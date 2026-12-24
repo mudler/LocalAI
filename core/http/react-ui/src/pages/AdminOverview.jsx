@@ -9,14 +9,15 @@ import { capacityOf, isFirstRun, statusHeadline } from '../utils/operateStatus'
 import { cssVars, gbLabel } from '../utils/modelLedger'
 import AdminPage from '../components/admin/AdminPage'
 import Icon from '../components/Icon'
-import { Button, StatusChip } from '../components/ui'
+import { Button, LoadError, StatusChip } from '../components/ui'
 import './admin-overview.css'
 
 // The Administration landing. What needs a person comes first, each row with
 // the button that deals with it; then a card for the cluster (or this machine),
 // one for traffic and one for access. Every number is one the summary already
 // holds (OperateSummaryContext); a card whose data does not exist, or whose
-// calls this viewer may not make, is left out rather than drawn empty.
+// calls this viewer may not make, is left out rather than drawn empty. A card
+// whose calls failed says so: it never shows the empty answer in their place.
 
 const NAMES_SHOWN = 3
 const names = list => list.slice(0, NAMES_SHOWN).join(', ') + (list.length > NAMES_SHOWN ? ', …' : '')
@@ -25,7 +26,7 @@ const person = u => u.name || u.email
 const RANK = { 'node-unhealthy': 0, 'operation-failed': 1, 'signups-waiting': 2, 'backend-update': 3 }
 
 export default function AdminOverview() {
-  const { t } = useTranslation('operate')
+  const { t, i18n } = useTranslation('operate')
   const { t: tu } = useTranslation('updates')
   const { addToast } = useOutletContext() || {}
   const summary = useOperateSummary()
@@ -44,17 +45,24 @@ export default function AdminOverview() {
   const loaded = summary?.loadedModels
   const refresh = summary?.refresh
   const userCounts = summary?.userCounts
+  const errors = summary?.errors || {}
+  const unread = summary?.unread || []
+  const retry = summary?.retry
   const memory = useMemo(
     () => capacityOf({ resources: summary?.resources, nodes, distributed }),
     [summary?.resources, nodes, distributed],
   )
-  const firstRun = ready && isFirstRun({
+  // An unread cluster or operations list could hide a running install, so
+  // neither allows calling this a first run.
+  const firstRun = ready && !errors.nodes && !errors.operations && isFirstRun({
     backends: summary?.installed?.backends,
     models: summary?.installed?.models,
     operations,
     loaded: loaded?.length || 0,
   })
-  const headline = statusHeadline({ needs: attention.length, looking: 0, firstRun })
+  const headline = statusHeadline({ needs: attention.length, looking: 0, firstRun, unread: unread.length > 0 })
+  const unreadNames = new Intl.ListFormat(i18n?.language, { type: 'conjunction' })
+    .format(unread.map(source => t(`overview.sources.${source}`)))
 
   const markPending = (key, on) => setPending(current => {
     const next = new Set(current)
@@ -81,10 +89,16 @@ export default function AdminOverview() {
     }
   })
 
-  const scope = !ready ? null : distributed ? t('status.scopeCluster', { count: nodes.length }) : t('status.scopeSingle')
+  // Neither a scope nor a worker count can be given while the workers are unread.
+  const scope = !ready || errors.nodes || headline.kind === 'unknown' ? null
+    : distributed ? t('status.scopeCluster', { count: nodes.length }) : t('status.scopeSingle')
   const sentence = !ready
     ? t('status.headline.loading')
-    : firstRun ? t('status.headline.firstRun') : t(`status.headline.${headline.kind === 'looking' ? 'ok' : headline.kind}`, { count: headline.count })
+    : headline.kind === 'unknown' ? t('status.headline.unknown', { sources: unreadNames })
+      : headline.kind === 'partial' ? t('status.headline.partial', { count: headline.count })
+        : firstRun ? t('status.headline.firstRun') : t(`status.headline.${headline.kind === 'looking' ? 'ok' : headline.kind}`, { count: headline.count })
+  // A failed probe leaves the mode unknown; only a cluster has workers to miss.
+  const cluster = distributed || Boolean(errors.nodes)
 
   return (
     <AdminPage
@@ -114,10 +128,15 @@ export default function AdminOverview() {
               {attention.length > 0 && <span className="ov-count" data-testid="operate-needs-count">{attention.length}</span>}
             </h2>
           </header>
+          {ready && unread.length > 0 && (
+            <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.needsUnknown')} onRetry={retry} testId="overview-needs-error">
+              {t('overview.needsUnread', { sources: unreadNames, message: errors[unread[0]] })}
+            </LoadError>
+          )}
           {!ready ? (
             <p className="ov-empty"><span className="dk-skeleton dk-skeleton--line" /></p>
           ) : attention.length === 0 ? (
-            <p className="ov-empty" data-testid="operate-attention-clear">{t('needs.clear')}</p>
+            unread.length === 0 && <p className="ov-empty" data-testid="operate-attention-clear">{t('needs.clear')}</p>
           ) : (
             <ul className="ov-rows">
               {attention.map(item => {
@@ -178,10 +197,14 @@ export default function AdminOverview() {
         <div className="ov-cards">
           <section className="ov-card" aria-labelledby="ov-cluster-h" data-testid="overview-cluster">
             <header className="ov-card__head">
-              <h2 className="ov-card__title" id="ov-cluster-h">{distributed ? t('overview.cluster') : t('overview.machine')}</h2>
-              <Link className="dk-link" to="/app/nodes">{distributed ? t('overview.openWorkers') : t('overview.openMachine')}</Link>
+              <h2 className="ov-card__title" id="ov-cluster-h">{cluster ? t('overview.cluster') : t('overview.machine')}</h2>
+              <Link className="dk-link" to="/app/nodes">{cluster ? t('overview.openWorkers') : t('overview.openMachine')}</Link>
             </header>
-            <ClusterBody t={t} distributed={distributed} nodes={nodes} loaded={loaded} memory={memory} resources={summary?.resources} />
+            {errors.nodes || (!cluster && (errors.system || errors.resources)) ? (
+              <LoadError className="ov-load-error" nothingChanged={false} title={cluster ? t('overview.workersFailed') : t('overview.machineFailed')} onRetry={retry} testId="overview-cluster-error" />
+            ) : (
+              <ClusterBody t={t} distributed={distributed} nodes={nodes} loaded={loaded} memory={memory} resources={summary?.resources} />
+            )}
           </section>
 
           <section className="ov-card" aria-labelledby="ov-traffic-h" data-testid="overview-traffic">
@@ -189,20 +212,28 @@ export default function AdminOverview() {
               <h2 className="ov-card__title" id="ov-traffic-h">{t('overview.traffic', { hours: traces?.window_hours || 24 })}</h2>
               <Link className="dk-link" to="/app/usage">{t('overview.openUsage')}</Link>
             </header>
-            <TrafficBody t={t} traces={traces} />
+            {errors.traces ? (
+              <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.trafficFailed')} onRetry={retry} testId="overview-traffic-error" />
+            ) : (
+              <TrafficBody t={t} traces={traces} />
+            )}
           </section>
 
-          {userCounts && (
+          {(userCounts || errors.users) && (
             <section className="ov-card" aria-labelledby="ov-access-h" data-testid="overview-access">
               <header className="ov-card__head">
                 <h2 className="ov-card__title" id="ov-access-h">{t('overview.access')}</h2>
                 <Link className="dk-link" to="/app/users">{t('overview.openUsers')}</Link>
               </header>
-              <dl className="ov-stats">
-                <Stat label={t('overview.users')} value={userCounts.total} />
-                <Stat label={t('overview.waiting')} value={summary.pendingUsers.length} tone={summary.pendingUsers.length > 0 ? 'warn' : undefined} />
-                <Stat label={t('overview.admins')} value={userCounts.admins} />
-              </dl>
+              {errors.users ? (
+                <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.usersFailed')} onRetry={retry} testId="overview-access-error" />
+              ) : (
+                <dl className="ov-stats">
+                  <Stat label={t('overview.users')} value={userCounts.total} />
+                  <Stat label={t('overview.waiting')} value={summary.pendingUsers.length} tone={summary.pendingUsers.length > 0 ? 'warn' : undefined} />
+                  <Stat label={t('overview.admins')} value={userCounts.admins} />
+                </dl>
+              )}
             </section>
           )}
         </div>

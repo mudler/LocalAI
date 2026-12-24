@@ -122,6 +122,8 @@ type appsWire struct {
 	ResourceSlots map[string]resourceSlot `json:"resourceSlots,omitempty"`
 	// ResourceTexts are the translated resource nouns of each app that has them.
 	ResourceTexts map[string]map[string]contract.ResourceText `json:"resourceTexts,omitempty"`
+	// RunToolsSince is apps.App.RunToolsSince of each app that has one.
+	RunToolsSince map[string]uint64 `json:"runToolsSince,omitempty"`
 }
 
 // resourceSlot is apps.App.ResourceArgument and apps.App.ResourceLabel.
@@ -163,6 +165,12 @@ func newAppsWire(list apps.List) appsWire {
 			}
 			w.ResourceTexts[a.ID] = a.ResourceTexts
 		}
+		if a.RunToolsSince != 0 {
+			if w.RunToolsSince == nil {
+				w.RunToolsSince = map[string]uint64{}
+			}
+			w.RunToolsSince[a.ID] = a.RunToolsSince
+		}
 		if a.ModelSearch != nil {
 			if w.ModelSearch == nil {
 				w.ModelSearch = map[string]*contract.ModelSearch{}
@@ -182,6 +190,7 @@ func (w appsWire) list() apps.List {
 		w.Apps[i].ResourceArgument = w.ResourceSlots[w.Apps[i].ID].Argument
 		w.Apps[i].ResourceLabel = w.ResourceSlots[w.Apps[i].ID].Label
 		w.Apps[i].ResourceTexts = w.ResourceTexts[w.Apps[i].ID]
+		w.Apps[i].RunToolsSince = w.RunToolsSince[w.Apps[i].ID]
 	}
 	w.List.ToolAccess = w.ToolAccess
 	return w.List

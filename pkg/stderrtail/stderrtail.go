@@ -6,8 +6,10 @@
 package stderrtail
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -120,11 +122,24 @@ func Clean(s string) string {
 
 // RedactValues replaces every value of secrets that has at least three
 // characters with "***". Shorter values would hide too much of the text.
+// Longer values are replaced first so a shorter value cannot break a longer
+// secret and leave the rest of it exposed.
 func RedactValues(s string, secrets map[string]string) string {
+	values := make([]string, 0, len(secrets))
 	for _, v := range secrets {
 		if len(v) >= 3 {
-			s = strings.ReplaceAll(s, v, "***")
+			values = append(values, v)
 		}
+	}
+	slices.SortFunc(values, func(a, b string) int {
+		if c := cmp.Compare(len(b), len(a)); c != 0 {
+			return c
+		}
+		return cmp.Compare(a, b)
+	})
+	values = slices.Compact(values)
+	for _, v := range values {
+		s = strings.ReplaceAll(s, v, "***")
 	}
 	return s
 }
@@ -156,6 +171,9 @@ func Wrap(err error, output string) error {
 
 // Split returns the message of err without the output, and the output.
 func Split(err error) (msg, output string) {
+	if err == nil {
+		return "", ""
+	}
 	var e *Error
 	if errors.As(err, &e) {
 		return strings.TrimSuffix(err.Error(), "\n"+Marker+"\n"+e.Output), e.Output

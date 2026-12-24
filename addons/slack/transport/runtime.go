@@ -78,6 +78,7 @@ var (
 	_ connector.Formatter     = platform{}
 	_ connector.Splitter      = platform{}
 	_ connector.HistoryReader = platform{}
+	_ connector.PlaceLister   = platform{}
 	_ connector.StreamReader  = platform{}
 	_ connector.StreamSender  = platform{}
 )
@@ -97,6 +98,48 @@ func bot(token string) (string, error) {
 		return "", missing(t)
 	}
 	return t.Bot, nil
+}
+
+// maxPlacePages bounds the pages of one listing: Slack may answer short ones.
+const maxPlacePages = 20
+
+// Places lists the channels that the bot is a member of. An app without
+// groups:read still lists the public ones, beside the missing scope.
+func (p platform) Places(ctx context.Context, token string) ([]contract.ConnectorPlace, bool, error) {
+	b, err := bot(token)
+	if err != nil {
+		return nil, false, err
+	}
+	out, more, err := p.r.conversations(ctx, b, false)
+	var ms *connector.MissingScope
+	if !errors.As(err, &ms) {
+		return out, more, err
+	}
+	// Slack names the scope in more than one way, so ask for the public
+	// channels alone: when that works, only groups:read is missing.
+	if out, more, perr := p.r.conversations(ctx, b, true); perr == nil {
+		return out, more, &connector.MissingScope{Scope: "groups:read"}
+	}
+	return nil, false, err
+}
+
+func (r *Runtime) conversations(ctx context.Context, bot string, publicOnly bool) ([]contract.ConnectorPlace, bool, error) {
+	var out []contract.ConnectorPlace
+	cursor := ""
+	for range maxPlacePages {
+		page, next, err := r.API.Conversations(ctx, bot, cursor, publicOnly)
+		if err != nil {
+			return nil, false, err
+		}
+		out = append(out, page...)
+		if next == "" {
+			return out, false, nil
+		}
+		if cursor = next; len(out) >= contract.MaxConnectorPlaces {
+			break
+		}
+	}
+	return out, true, nil
 }
 
 // Send posts one part. The first part of an answer replaces the "working"

@@ -43,7 +43,7 @@ var _ = Describe("WebSocket Responses PII guard", func() {
 			defer ws.Close()
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			handleWebSocketConnection(ctx, &lockedConn{Conn: ws}, "owner", cl, nil, nil, appCfg, policy, nil)
+			handleWebSocketConnection(ctx, &lockedConn{Conn: ws}, "owner", cl, nil, nil, appCfg, policy, nil, nil)
 		}))
 		DeferCleanup(srv.Close)
 

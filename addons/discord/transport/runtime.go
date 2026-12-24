@@ -64,6 +64,7 @@ var (
 	_ connector.Formatter     = platform{}
 	_ connector.Splitter      = platform{}
 	_ connector.HistoryReader = platform{}
+	_ connector.PlaceLister   = platform{}
 	_ connector.StreamReader  = platform{}
 	_ connector.StreamSender  = platform{}
 )

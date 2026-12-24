@@ -177,11 +177,13 @@ a channel. The add-on uses Socket Mode, so LocalAI needs no public address.
 2. At `api.slack.com/apps` make an app **From an app manifest**. The add-on page shows
    the manifest to paste under **How to make the Slack app**: it turns on Socket Mode,
    subscribes to `app_mention` and the `message.*` events, and asks for the bot scopes
-   `app_mentions:read`, `channels:history`, `groups:history`, `im:history`,
-   `mpim:history`, `chat:write`, `files:read`, `files:write` and `users:read`. An app
-   made before `files:write` was in the manifest cannot send files. Add the scope in
-   the app settings, then reinstall the app to the workspace: Slack applies new scopes
-   only after a reinstall.
+   `app_mentions:read`, `channels:history`, `channels:read`, `groups:history`,
+   `groups:read`, `im:history`, `mpim:history`, `chat:write`, `files:read`,
+   `files:write` and `users:read`. An app made before `files:write` was in the
+   manifest cannot send files, and one made before `channels:read` and `groups:read`
+   cannot list the channels it is in. Add the scope in the app settings, then
+   reinstall the app to the workspace: Slack applies new scopes only after a
+   reinstall.
 3. Install the app to your workspace and copy the **bot token** (`xoxb-`).
 4. Under **Basic Information**, **App-Level Tokens**, make a token with the scope
    `connections:write` and copy it (`xapp-`).

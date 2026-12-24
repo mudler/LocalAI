@@ -1,3 +1,4 @@
+import { isPartialRead } from './partialRead'
 import { API_CONFIG } from './config'
 import { localDailyPath, localHistoryPath, nodeDailyPath, nodeHistoryPath, nodesDailyPath, NODES_HISTORY_PATH } from './nodeTelemetry'
 import { apiUrl } from './basePath'
@@ -101,6 +102,9 @@ export const engineSettingsApi = {
 
 // Models API
 export const modelsApi = {
+  // Dry-run the install of a gallery entry (admin only). Nothing is installed.
+  // body: { entry, base_config?, probe? }; the answer is a SimulateReport.
+  simulate: (body, options) => postJSON('/models/simulate', body, options),
   list: (params) => fetchJSON(buildUrl(API_CONFIG.endpoints.models, params)),
   // Remote sources (Hugging Face and the sources that add-ons provide). params
   // come from remoteSearchParams().
@@ -391,10 +395,12 @@ export const filesApi = {
   list: (path = '/') => fetchJSON(API_CONFIG.endpoints.files + q({ path })),
   // The address that downloads a file, or with inline shows a safe type.
   contentUrl: (path, inline = false) => apiUrl(API_CONFIG.endpoints.filesContent) + q({ path, inline: inline ? 1 : undefined }),
-  readText: async (path, limit = 64 * 1024) => {
+  readText: async (path, limit = 64 * 1024) => (await filesApi.readTextPart(path, limit)).text,
+  // readText for an editor: partial says the file is longer than what came.
+  readTextPart: async (path, limit) => {
     const res = await fetch(filesApi.contentUrl(path), { headers: { Range: `bytes=0-${limit - 1}` } })
     if (!res.ok) { await handleResponse(res) }
-    return res.text()
+    return { text: await res.text(), partial: isPartialRead(res.status, res.headers.get('Content-Range')) }
   },
   // What the server reads out of a spreadsheet, a CSV or TSV file, a Word
   // document or a presentation: { kind: table | document | slides, ... }.
@@ -661,6 +667,8 @@ export const modelMCPServersApi = {
 // MCP connectors: the MCP servers a user defines for their chats. Tokens,
 // headers and environments only go in; the server never returns them.
 export const chatMCPConnectorsApi = {
+  oauthStart: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/start`, {}),
+  oauthDisconnect: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/disconnect`, {}),
   list: () => fetchJSON('/api/chats/mcp-connectors'),
   create: (body) => postJSON('/api/chats/mcp-connectors', body),
   update: (id, body) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'PUT', body: JSON.stringify(body) }),
@@ -809,6 +817,10 @@ export const chatConnectorsApi = {
   // setNotify chooses one of those chats (the person's own session; an add-on cannot).
   notify: (id) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`),
   setNotify: (id, chat) => fetchJSON(`/api/chats/connectors/${enc2(id)}/notify`, { method: 'PUT', body: JSON.stringify({ chat }) }),
+  // Verifying a person: a code that they send to the bot from their account,
+  // then "This is me" on the verified account.
+  pair: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/pairing`, {}),
+  setMe: (id, sender, me) => fetchJSON(`/api/chats/connectors/${enc2(id)}/paired/${enc2(sender)}`, { method: 'PUT', body: JSON.stringify({ me }) }),
   // Makes a binding of the caller shareable: { resource_id, shared_with }, the
   // ID of the binding in /api/shares/connection (sharesApi).
   share: (id) => postJSON(`/api/chats/connectors/${enc2(id)}/share`, {}),
@@ -918,6 +930,8 @@ export const chatChangesApi = {
   list: (status) => fetchJSON(`/api/chats/changes${q({ status })}`),
   get: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}`),
   confirm: (id, content) => postJSON(`/api/chats/changes/${enc2(id)}/confirm`, content === undefined ? {} : { content }),
+  // A delivery change is confirmed by the person's own tab only: it names the proposal.
+  confirmDelivery: (id) => fetchJSON(`/api/chats/changes/${enc2(id)}/confirm`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': id }, body: '{}' }),
   dismiss: (id) => postJSON(`/api/chats/changes/${enc2(id)}/dismiss`, {}),
   undo: (id) => postJSON(`/api/chats/changes/${enc2(id)}/undo`, {}),
   contextFiles: () => fetchJSON('/api/chats/context-files'),
@@ -1470,7 +1484,7 @@ export const apiKeysApi = {
   list: () => fetchJSON('/api/auth/api-keys'),
   // expiresIn is "30d", "90d" or "1y"; without it the server applies its own default.
   create: (name, expiresIn) => postJSON('/api/auth/api-keys', expiresIn ? { name, expiresIn } : { name }),
-  revoke: (id) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  revoke: (id, options) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, { ...options, method: 'DELETE' }),
   // pausedUntil is an RFC3339 string or null; disabled pauses until resumed.
   setPause: (id, disabled, pausedUntil = null) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, {
     method: 'PATCH',

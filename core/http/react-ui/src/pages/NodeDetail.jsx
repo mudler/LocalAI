@@ -22,9 +22,11 @@ import { LIVE_POLL_MS, NO_VALUE, readNodeList, readTelemetry } from '../utils/no
 import { useUpdates } from '../contexts/UpdatesContext'
 import { entriesFromPairs, entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import { Button, StatusChip, Tabs } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { useUnloadModel } from '../components/operate/useUnloadModel'
+import { replicaLogsPath } from '../utils/entityLinks'
 import ActionMenu from '../components/ActionMenu'
 import CapacityEditor from '../components/nodes/CapacityEditor'
 import NodeLimitsPane from '../components/nodes/NodeLimitsPane'
@@ -147,6 +149,9 @@ export default function NodeDetail() {
     return () => { cancelled = true }
   }, [nodeId, models.length])
 
+  const reread = useCallback(() => refresh({ quiet: true }), [refresh])
+  const everywhere = useUnloadModel({ addToast, onDone: reread })
+
   const confirmShrink = useCallback(ctx => new Promise(resolve => setConfirmShrinkState({ ...ctx, resolve })), [])
 
   const preview = useMemo(() => {
@@ -154,7 +159,7 @@ export default function NodeDetail() {
     return leavePreview({ node, rows: cluster.rows, nodes: cluster.nodes, rules: cluster.rules })
   }, [node, cluster])
 
-  if (loading) return <div className="page loading-center"><LoadingSpinner size="lg" /></div>
+  if (loading) return <div className="page loading-center"><PageLoading /></div>
   if (!node && loadError) {
     const notFound = loadError.includes('404') || loadError.toLowerCase().includes('not found')
     return (
@@ -229,7 +234,7 @@ export default function NodeDetail() {
   models.forEach(m => { if (m.state === 'loaded') loadedCounts[m.model_name] = (loadedCounts[m.model_name] || 0) + 1 })
   const replicaCounts = {}
   models.forEach(m => { replicaCounts[m.model_name] = (replicaCounts[m.model_name] || 0) + 1 })
-  const logTarget = (m) => `/app/node-backend-logs/${encodeURIComponent(id)}/${encodeURIComponent(`${m.model_name}#${m.replica_index ?? 0}`)}`
+  const logTarget = m => replicaLogsPath(id, m.model_name, m.replica_index)
   const telemetry = readTelemetry(node, { down, now })
   // Token counters do not cover embeddings, audio, or image requests.
   const noActiveRequests = node.in_flight_count === 0 && !models.some(model => model.in_flight > 0)
@@ -362,11 +367,13 @@ export default function NodeDetail() {
                 models={models} replicaCounts={replicaCounts} untimed={untimed} down={down} now={now}
                 onLogs={model => navigate(logTarget(model))}
                 onUnload={model => setConfirmUnload({ modelName: model.model_name, inFlight: model.in_flight ?? 0 })}
+                onStop={(model, invoker) => everywhere.ask({ id: model.model_name, backend: model.backend_type, everywhere: true }, invoker)}
               />
             )}
           <p className="sw-note sw-note--quiet">{t('detail.placementNote')} <Link className="dk-link" to="/app/scheduling">{t('detail.placementLink')}</Link></p>
         </section>
       )}
+      {everywhere.dialog}
 
       <Tabs
         className="sw-tabs"

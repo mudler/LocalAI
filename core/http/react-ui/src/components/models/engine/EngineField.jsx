@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Segmented, Slider, Tag } from '../../ui'
 import Icon from '../../Icon'
 import { namedChoice, readItem, validate } from '../../../utils/engineSettings'
+import { contextLabel } from '../../../utils/placement'
 import { choiceWords, fieldLabel } from './labels'
 // eslint-disable-next-line no-unused-vars
 import MoreText from './MoreText'
@@ -53,7 +54,9 @@ function automaticLabel(t, patch) {
 //   onValidity  (id, ok) => void
 //   patch       for a speed patch switch: { report, gpu }, where report is
 //               what the loaded model said (utils/engineDefaults switchReport)
-export default function RuntimeField({ item, values, onWrite, onValidity, readOnly, patch = null }) {
+//   presets     numbers offered as one-click buttons before the number box,
+//               beside the Default button that unsets the setting
+export default function RuntimeField({ item, annotation, presets, values, onWrite, onValidity, readOnly, patch = null, className = '' }) {
   const { t } = useTranslation('modelEditor')
   const value = readItem(values, item)
   const id = `rt-${item.id.replace(/\./g, '-')}`
@@ -103,6 +106,11 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
       {item.env && <code className="rt-flag rt-flag--hint" data-testid={`${id}-env`}>{item.env}</code>}
       {patch && <code className="rt-flag rt-flag--hint" data-testid={`${id}-option`}>{item.option}</code>}
       {doc && <MoreText text={doc} rest={details} />}
+      {patch && item.changesOutput && item.quality && (
+        <p className="rt-field__quality" data-testid={`${id}-quality`}>
+          {t(`engineSettings.speed.qualityOf.${item.option}`, { defaultValue: item.quality })}
+        </p>
+      )}
     </div>
   )
   // The hardware a setting changes, so nobody expects a Metal switch to do
@@ -113,6 +121,12 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   const hardware = item.hardware && !placed && (
     <Tag icon="cpu" title={t('engineSettings.hardware', { hardware: item.hardware })} testId={`${id}-hardware`}>
       {item.hardware}
+    </Tag>
+  )
+  // Whether the switch keeps the text exact or can change it slightly.
+  const exactness = patch && (
+    <Tag tone={item.changesOutput ? 'warn' : 'neutral'} testId={`${id}-exactness`}>
+      {t(`engineSettings.speed.${item.changesOutput ? 'changesOutput' : 'exact'}`)}
     </Tag>
   )
   const environment = patch?.report?.kind === 'environment' ? patch.report : null
@@ -164,6 +178,33 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
         />
         {current === 'fixed' && numberBox({ 'aria-labelledby': `${id}-label` })}
       </>
+    )
+  } else if (presets) {
+    const options = [
+      { id: 'default', label: defaultLabel(t, item) },
+      ...presets.map(n => ({ id: String(n), label: contextLabel(n) })),
+    ]
+    control = (
+      <div className="rt-presets">
+        <Segmented
+          mode="radio"
+          labelledBy={`${id}-label`}
+          value={value === undefined ? 'default' : String(value)}
+          options={options.map(o => ({ ...o, disabled: readOnly }))}
+          onChange={next => {
+            if (readOnly) return
+            const n = next === 'default' ? undefined : Number(next)
+            // Replaces whatever is in the box, a value that did not validate included.
+            editing.current = false
+            setError(null)
+            setText(shown(n))
+            onWrite(item, n)
+          }}
+          itemTestId={`${id}-preset-`}
+          testId={`${id}-presets`}
+        />
+        {numberBox()}
+      </div>
     )
   } else if (item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)) {
     const options = item.type === 'bool'
@@ -240,13 +281,14 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
   // A radio group is named by aria-labelledby; a label element would point at nothing.
   const grouped = Boolean(item.named) || item.type === 'bool' || (item.type === 'enum' && item.enum.length <= 3)
   return (
-    <div className="dk-field rt-field" data-testid={`${id}-field`}>
-      {hardware
+    <div className={`dk-field rt-field ${className}`.trim()} data-testid={`${id}-field`}>
+      {hardware || exactness
         ? (
           <div className="rt-field__head">
             {grouped
               ? <span className="dk-label" id={`${id}-label`}>{label}</span>
               : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
+            {exactness}
             {hardware}
           </div>
         )
@@ -254,6 +296,7 @@ export default function RuntimeField({ item, values, onWrite, onValidity, readOn
           ? <span className="dk-label" id={`${id}-label`}>{label}</span>
           : <label className="dk-label" id={`${id}-label`} htmlFor={id}>{label}</label>}
       {control}
+      {annotation}
       {environment && (
         <p className="rt-override rt-override--note" data-testid={`${id}-environment`}>
           <Icon name="lock" />

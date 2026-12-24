@@ -18,6 +18,8 @@ export default function DictateButton({ onText, onError, onStateChange }) {
   const [state, setState] = useState('idle') // idle | recording | transcribing
   const recorder = useRef(null)
   const chunks = useRef([])
+  const asking = useRef(false) // the permission prompt is open
+  const mounted = useRef(true)
   const model = models[0]?.id
 
   // The composer hides what cannot work while the microphone is in use.
@@ -25,6 +27,7 @@ export default function DictateButton({ onText, onError, onStateChange }) {
 
   // Release the microphone when the composer goes away mid-recording.
   useEffect(() => () => {
+    mounted.current = false
     const r = recorder.current
     if (r && r.state !== 'inactive') {
       r.onstop = null
@@ -32,6 +35,9 @@ export default function DictateButton({ onText, onError, onStateChange }) {
     }
     r?.stream?.getTracks().forEach(tr => tr.stop())
   }, [])
+
+  // StrictMode runs the cleanup above once on a composer that stays.
+  useEffect(() => { mounted.current = true }, [])
 
   const transcribe = useCallback(async (blob) => {
     setState('transcribing')
@@ -55,12 +61,19 @@ export default function DictateButton({ onText, onError, onStateChange }) {
       recorder.current?.stop()
       return
     }
-    if (state !== 'idle') return
+    if (state !== 'idle' || asking.current) return
+    asking.current = true
     let stream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch (err) {
       onError?.(t('input.dictateNoMic', { error: err?.message || String(err) }))
+      return
+    } finally {
+      asking.current = false
+    }
+    if (!mounted.current) {
+      stream.getTracks().forEach(tr => tr.stop())
       return
     }
     const r = new MediaRecorder(stream)

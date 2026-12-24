@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
 
@@ -97,6 +98,7 @@ func (g *UpgradeGuard) Check(ctx context.Context, name, nodeID, expectedTo strin
 	if g == nil {
 		return nil
 	}
+	name = model.ResolveBrandName(name)
 	installed, err := g.installed()
 	if err != nil {
 		xlog.Warn("Could not read the installed backends, not checking the upgrade request", "backend", name, "error", err)

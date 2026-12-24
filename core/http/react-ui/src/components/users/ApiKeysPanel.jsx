@@ -59,9 +59,9 @@ export default function ApiKeysPanel({ addToast, intro, connect = false }) {
 
   useEffect(() => { fetchKeys() }, [fetchKeys])
 
-  const revokeNow = useCallback(async (id) => {
+  const revokeNow = useCallback(async (id, _key, options) => {
     try {
-      await apiKeysApi.revoke(id)
+      await apiKeysApi.revoke(id, options)
       setKeys(prev => prev.filter(k => k.id !== id))
       addToast(t('account.apiKeys.revoked'), 'success')
     } catch (err) {

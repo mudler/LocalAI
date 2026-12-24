@@ -41,6 +41,20 @@ import (
 // declares the level.
 const AgentSetupFeatureLevel uint64 = 27
 
+// RunToolsFeatureLevel is the feature level of
+// capabilities.delegation.runTools.
+const RunToolsFeatureLevel uint64 = 40
+
+// RunToolsAgent is the value of DelegationCapability.RunTools with which the
+// runs of a delegated agent get the agent's own tools, without those the
+// person switched off.
+const RunToolsAgent = "agent"
+
+// RunsFollowAgent says whether the add-on declares runTools "agent".
+func (d *DelegationCapability) RunsFollowAgent() bool {
+	return d != nil && d.RunTools == RunToolsAgent
+}
+
 // Limits of capabilities.delegation.
 const (
 	MaxSetupSkills       = 8
@@ -74,6 +88,11 @@ type DelegationCapability struct {
 	// connector.notify among the host operations, or an event with recipients
 	// (the host then writes the messages).
 	NotifyPurposes []NotifyPurpose `json:"notifyPurposes,omitempty"`
+	// RunTools is RunToolsAgent when a person may let the runs have every
+	// tool of the agent, also tools it gains later, without those they switch
+	// off. Empty: a run has the tools the person ticked. It needs agent.run
+	// among the host operations. Feature level 40.
+	RunTools string `json:"runTools,omitempty"`
 }
 
 // Clone copies capabilities.delegation, so that a reader cannot change the
@@ -219,8 +238,16 @@ func validateDelegation(c Capabilities) error {
 	if d == nil {
 		return nil
 	}
-	if d.AgentSetup == nil && len(d.AgentRoles) == 0 && len(d.NotifyPurposes) == 0 {
-		return fmt.Errorf("delegation: declare agentSetup, agentRoles or notifyPurposes")
+	if d.AgentSetup == nil && len(d.AgentRoles) == 0 && len(d.NotifyPurposes) == 0 && d.RunTools == "" {
+		return fmt.Errorf("delegation: declare agentSetup, agentRoles, notifyPurposes or runTools")
+	}
+	if d.RunTools != "" {
+		if d.RunTools != RunToolsAgent {
+			return fmt.Errorf("delegation.runTools: the only value is %q", RunToolsAgent)
+		}
+		if !hostOp(c, AgentRunOp) {
+			return fmt.Errorf("delegation.runTools: needs the host operation %s", AgentRunOp)
+		}
 	}
 	if s := d.AgentSetup; s != nil {
 		if len(s.Skills) == 0 && s.Instructions == nil && len(s.Acts) == 0 {

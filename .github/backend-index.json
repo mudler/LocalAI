@@ -27,7 +27,7 @@
     },
     "cloud-proxy": {
       "path": "backend/go/cloud-proxy/",
-      "os": ["linux", "darwin"]
+      "os": ["linux", "darwin", "windows"]
     },
     "colibri": {
       "path": "backend/go/colibri/",
@@ -50,7 +50,7 @@
       "os": ["linux", "darwin"]
     },
     "ds4": {
-      "path": "backend/cpp/ds4/",
+      "path": "backend/go/ds4/",
       "os": ["linux", "darwin"]
     },
     "face-detect": {

@@ -41,11 +41,15 @@ const (
 	// marketplace. Only that tool proposes it, never a model through
 	// propose_change, and the action runs when the person confirms.
 	ChangePlugin ChangeKind = "plugin"
+	// ChangeDelivery adds or removes a place where an add-on may reach the
+	// person. Only the delivery tool of the host proposes it, and only the
+	// person confirms it: no model, add-on or approval setting can.
+	ChangeDelivery ChangeKind = "delivery"
 )
 
 // ChangeKinds lists every kind in a stable order.
 func ChangeKinds() []ChangeKind {
-	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin}
+	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
 }
 
 // ValidChangeKind reports whether s names a kind.

@@ -51,6 +51,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -319,6 +320,27 @@ choice choose(const std::vector<std::vector<double>> & cum, const std::vector<in
     return r;
 }
 
+// LLAMA_LOCALAI_SPEC_MULTI_FIXED=1 (set by the LocalAI server for its MTP default on the NVIDIA GB10 and Thor):
+// from multi_streams streams the many-stream path drafts its fixed length at every step, with no verdicts and no
+// probe steps. The arms of one stream are not touched. Read at each construction of mode_params.
+inline bool multi_fixed_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
+// LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN=N (set by the LocalAI server for its MTP default on the NVIDIA GB10): with
+// multi_fixed, up to multi_few_streams decoding streams (LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS, 4 when unset)
+// draft N tokens a step instead of multi_len. 0 or unset: one length at every number of streams.
+inline int32_t env_int_or(const char * name, int32_t def) {
+    const char * v = std::getenv(name);
+    if (v == nullptr || v[0] == '\0') {
+        return def;
+    }
+    char * end = nullptr;
+    const long n = std::strtol(v, &end, 10);
+    return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
+}
+
 // Automatic mode (spec_mode auto): the arms and how they are measured.
 struct mode_params {
     int32_t window       = 16;    // decode steps of one timing window
@@ -350,6 +372,11 @@ struct mode_params {
     // tokens won where one of 7 or 16 lost.
     int32_t multi_streams = 2;    // 0 turns this off (the arms above at every number of streams)
     int32_t multi_len     = 3;    // the fixed draft length (at most the ceiling); a length the user set wins
+    bool    multi_fixed   = multi_fixed_from_env(); // draft multi_len at every step from multi_streams streams:
+                                  // no probes and no verdicts (the stream count is the number of slots that may
+                                  // draft in the step). Measured on the GB10 and Thor with length 2.
+    int32_t multi_few_len = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", 0);      // multi_fixed, few streams: this length (0 = multi_len)
+    int32_t multi_few_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS", 4); // "few" is up to this many streams
     int32_t multi_window  = 16;   // steps with drafts measured before the verdict
     int32_t multi_probe   = 8;    // steps without drafts measured for the plain step time
     int32_t multi_backoff_min = 32;   // plain steps after a lost verdict, doubled each time
@@ -986,6 +1013,7 @@ public:
         double  td = 0.0, tp = 0.0, a = 0.0;
         bool    have_td = false, have_tp = false, have_a = false;
         int64_t since_probe = 0;
+        bool    fixed_noted = false; // multi_fixed: the first fixed plan was logged
         double  ratio = 0.0;       // last verdict: tokens per second with drafts over without
     };
     // Many-stream path of automatic mode (see mode_params::multi_streams): a fixed short draft for every
@@ -1001,6 +1029,12 @@ public:
             // the drafter skipped batches (a rest at one stream, or a pause): wake it before it drafts
             modes.woken();
             multi_wake_left = mode_par.wake;
+            if (mode_par.multi_fixed && multi_events < 16) {
+                char nb[160];
+                multi_events++;
+                std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams, the drafter rested: %d plain steps before it drafts again\n", (int) in.size(), (int) multi_wake_left);
+                multi_event += nb;
+            }
         }
         const int32_t key_b = slot_bucket((int32_t) in.size());
         multi_state & m = multi_[key_b];
@@ -1010,7 +1044,7 @@ public:
             last.multi_kind = -1;
             return out;
         }
-        if (!m.drafting) {
+        if (!mode_par.multi_fixed && !m.drafting) {
             if (m.probe_left > 0 || m.hold > 0) {
                 if (m.probe_left == 0) {
                     m.hold--;
@@ -1024,11 +1058,20 @@ public:
             }
             m.drafting = true;
         }
-        if (m.probe_left > 0) {
+        if (!mode_par.multi_fixed && m.probe_left > 0) {
             last.multi_kind = 2; // the plain step time is measured before the first verdict
             return out;
         }
-        const int32_t len = std::max<int32_t>(1, std::min(mode_par.multi_len, ceiling_seen));
+        const int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
+                                 ? mode_par.multi_few_len : mode_par.multi_len;
+        const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
+        if (mode_par.multi_fixed && !m.fixed_noted && multi_events < 16) {
+            char nb[160];
+            m.fixed_noted = true;
+            multi_events++;
+            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: fixed drafts of %d, no probes, no verdicts\n", (int) in.size(), (int) len);
+            multi_event += nb;
+        }
         for (size_t i = 0; i < in.size(); ++i) {
             out[i] = std::min(in[i].cap, len);
             stats.slots += in[i].cap > 0 ? 1 : 0;
@@ -1045,7 +1088,7 @@ public:
     void multi_fold() {
         const int kind = mp.kind;
         mp.kind = 0;
-        if (kind == 0 || kind == -1 || mp.us <= 0.0) {
+        if (mode_par.multi_fixed || kind == 0 || kind == -1 || mp.us <= 0.0) {
             return;
         }
         multi_state & m = multi_[mp.key];

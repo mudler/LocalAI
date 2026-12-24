@@ -149,8 +149,10 @@ type imageGenerationRequest struct {
 
 // GenerateImage sends Src and RefImages (local paths) as base64, asks for a
 // b64_json reply, and writes the result to Dst.
-func (p *LocalAIProxy) GenerateImage(req *pb.GenerateImageRequest) error {
-	ctx := context.Background()
+//
+// ctx is the gRPC call context: a caller that disconnects or gives up cancels
+// the upstream request instead of leaving it to run to completion.
+func (p *LocalAIProxy) GenerateImage(ctx context.Context, req *pb.GenerateImageRequest) error {
 	file, err := fileToBase64(req.GetSrc())
 	if err != nil {
 		return err

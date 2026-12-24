@@ -17,12 +17,15 @@ import (
 
 var _ Importer = &DS4Importer{}
 
-// DS4Importer detects antirez/ds4 weights - single-model DeepSeek V4 Flash
-// inference engine. ds4 only loads the GGUFs published at
-// huggingface.co/antirez/deepseek-v4-gguf; auto-detect keys on:
+// DS4Importer detects DeepSeek V4 Flash and Mistral 5 weights for
+// antirez/ds4, which runs other model families too; those take the backend
+// by hand. Auto-detect keys on:
 //
 //   - the repo name itself ("antirez/deepseek-v4-gguf" anywhere in URI)
 //   - the canonical filename pattern "DeepSeek-V4-Flash-*.gguf"
+//   - antirez's Mistral 5 repos ("antirez/mistral-5-nano-gguf" and
+//     "antirez/mistral-5-flash-gguf") and the filename pattern
+//     "NemoChonk-*-Preview-*.gguf"
 //
 // Must register BEFORE LlamaCPPImporter - both match .gguf, but ds4 is
 // more specific and first-match-wins.
@@ -31,6 +34,27 @@ type DS4Importer struct{}
 func (i *DS4Importer) Name() string      { return "ds4" }
 func (i *DS4Importer) Modality() string  { return "text" }
 func (i *DS4Importer) AutoDetects() bool { return true }
+
+var ds4Mistral5Repos = []string{
+	"antirez/mistral-5-nano-gguf",
+	"antirez/mistral-5-flash-gguf",
+}
+
+// isDeepSeekV4File reports whether base is a DeepSeek V4 Flash GGUF name.
+func isDeepSeekV4File(base string) bool {
+	base = strings.ToLower(base)
+	return strings.HasPrefix(base, "deepseek-v4-flash-") && strings.HasSuffix(base, ".gguf")
+}
+
+// isMistral5File reports whether base is a NemoChonk preview GGUF name.
+func isMistral5File(base string) bool {
+	base = strings.ToLower(base)
+	return strings.HasPrefix(base, "nemochonk-") && strings.Contains(base, "-preview-") && strings.HasSuffix(base, ".gguf")
+}
+
+func isDS4File(base string) bool {
+	return isDeepSeekV4File(base) || isMistral5File(base)
+}
 
 func (i *DS4Importer) Match(details Details) bool {
 	preferences, err := details.Preferences.MarshalJSON()
@@ -50,15 +74,19 @@ func (i *DS4Importer) Match(details Details) bool {
 		return true
 	}
 
-	base := filepath.Base(details.URI)
-	if strings.HasPrefix(base, "DeepSeek-V4-Flash-") && strings.HasSuffix(base, ".gguf") {
+	for _, repo := range ds4Mistral5Repos {
+		if strings.Contains(details.URI, repo) {
+			return true
+		}
+	}
+
+	if isDS4File(filepath.Base(details.URI)) {
 		return true
 	}
 
 	if details.HuggingFace != nil {
 		for _, file := range details.HuggingFace.Files {
-			fb := filepath.Base(file.Path)
-			if strings.HasPrefix(fb, "DeepSeek-V4-Flash-") && strings.HasSuffix(fb, ".gguf") {
+			if isDS4File(filepath.Base(file.Path)) {
 				return true
 			}
 		}
@@ -82,41 +110,10 @@ func (i *DS4Importer) Import(details Details) (gallery.ModelConfig, error) {
 		name = filepath.Base(details.URI)
 		name = strings.TrimSuffix(name, ".gguf")
 	}
-	description, ok := preferencesMap["description"].(string)
-	if !ok {
-		description = "DeepSeek V4 Flash - antirez/ds4 backend"
-	}
+	// Decided after the file is picked, since a repository holds one family.
+	description, hasDescription := preferencesMap["description"].(string)
 
-	modelConfig := config.ModelConfig{
-		Name:                name,
-		Description:         description,
-		KnownUsecaseStrings: []string{config.UsecaseChat},
-		Backend:             "ds4",
-		PredictionOptions: schema.PredictionOptions{
-			BasicModelRequest: schema.BasicModelRequest{
-				Model: "ds4flash.gguf",
-			},
-		},
-		TemplateConfig: config.TemplateConfig{
-			UseTokenizerTemplate: true,
-		},
-		FunctionsConfig: functions.FunctionsConfig{
-			GrammarConfig: functions.GrammarConfig{NoGrammar: true},
-			// ds4 emits OpenAI-shape tool_calls in ChatDelta natively via
-			// our DSML parser; the Go-side regex fallback should NOT fire.
-			AutomaticToolParsingFallback: false,
-		},
-	}
-
-	cfg := gallery.ModelConfig{
-		Name:        name,
-		Description: description,
-	}
-
-	// The file to fetch: derive from the URI. We standardize the local
-	// filename to "ds4flash.gguf" to match ds4's own convention (its CLI
-	// defaults to that path), so users can run the model without extra
-	// config.
+	// The file to fetch: derive from the URI.
 	selectedURI := details.URI
 	uriFilename, _ := downloader.URI(details.URI).FilenameFromUrl()
 	if !strings.HasSuffix(strings.ToLower(uriFilename), ".gguf") {
@@ -127,8 +124,7 @@ func (i *DS4Importer) Import(details Details) (gallery.ModelConfig, error) {
 		quantizations, _ := preferencesMap["quantizations"].(string)
 		var compatible []hfapi.ModelFile
 		for _, file := range details.HuggingFace.Files {
-			base := strings.ToLower(filepath.Base(file.Path))
-			if strings.HasPrefix(base, "deepseek-v4-flash-") && strings.HasSuffix(base, ".gguf") {
+			if isDS4File(filepath.Base(file.Path)) {
 				compatible = append(compatible, file)
 			}
 		}
@@ -137,6 +133,15 @@ func (i *DS4Importer) Import(details Details) (gallery.ModelConfig, error) {
 		}
 
 		selected := compatible[0].URL
+		// For Mistral 5 antirez recommends the -MXFP4.gguf file, the format
+		// Mistral ships; the first file in a listing is a 2-bit one he
+		// advises against.
+		for _, file := range compatible {
+			if isMistral5File(filepath.Base(file.Path)) && strings.HasSuffix(strings.ToLower(file.Path), "-mxfp4.gguf") {
+				selected = file.URL
+				break
+			}
+		}
 		if quantizations != "" {
 			selected = compatible[len(compatible)-1].URL
 			matched := false
@@ -158,9 +163,51 @@ func (i *DS4Importer) Import(details Details) (gallery.ModelConfig, error) {
 		selectedURI = selected
 	}
 
+	// DeepSeek V4 is stored as "ds4flash.gguf", ds4's own CLI default, so
+	// the model runs without extra config. Mistral 5 keeps its file name.
+	selectedFilename, _ := downloader.URI(selectedURI).FilenameFromUrl()
+	localFilename := "ds4flash.gguf"
+	if isMistral5File(selectedFilename) {
+		localFilename = selectedFilename
+	}
+	if !hasDescription {
+		if localFilename == "ds4flash.gguf" {
+			description = "DeepSeek V4 Flash - antirez/ds4 backend"
+		} else {
+			description = "Mistral 5 - antirez/ds4 backend"
+		}
+	}
+
+	modelConfig := config.ModelConfig{
+		Name:                name,
+		Description:         description,
+		KnownUsecaseStrings: []string{config.UsecaseChat},
+		Backend:             "ds4",
+		PredictionOptions: schema.PredictionOptions{
+			BasicModelRequest: schema.BasicModelRequest{
+				Model: localFilename,
+			},
+		},
+		TemplateConfig: config.TemplateConfig{
+			UseTokenizerTemplate: true,
+		},
+		FunctionsConfig: functions.FunctionsConfig{
+			GrammarConfig: functions.GrammarConfig{NoGrammar: true},
+			// ds4-server parses the tool calls and ds4 returns them as
+			// OpenAI-shape tool_calls in ChatDelta; the Go-side regex
+			// fallback should NOT fire.
+			AutomaticToolParsingFallback: false,
+		},
+	}
+
+	cfg := gallery.ModelConfig{
+		Name:        name,
+		Description: description,
+	}
+
 	uri := downloader.URI(selectedURI)
 	cfg.Files = append(cfg.Files, gallery.File{
-		Filename: "ds4flash.gguf",
+		Filename: localFilename,
 		URI:      string(uri),
 	})
 

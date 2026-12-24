@@ -307,6 +307,10 @@
           "label": "채팅 배경",
           "help": "채팅 뒤에 색, 그라데이션 또는 내 파일의 이미지를 표시합니다. 다른 페이지는 그대로입니다."
         },
+        "pageBackground": {
+          "label": "기타 페이지",
+          "help": "홈과 채팅을 제외한 모든 페이지에 적용됩니다."
+        },
         "look": {
           "label": "모양",
           "help": "글꼴, 모서리, 메시지, 코드를 정해진 목록에서 고릅니다."
@@ -329,7 +333,12 @@
     "details": "세부 정보",
     "bg": {
       "kind": "배경 종류",
+      "shape": "모양",
+      "linear": "선형",
+      "radial": "방사형",
+      "grain": "입자감 {{n}}%",
       "kinds": {
+        "theme": "테마",
         "none": "없음",
         "color": "색",
         "gradient": "그라데이션",
@@ -391,7 +400,8 @@
         "group": "그룹",
         "page": "페이지",
         "chat": "채팅",
-        "url": "링크"
+        "url": "링크",
+        "addon": "애드온"
       },
       "add": {
         "page": "페이지",
@@ -713,7 +723,11 @@
   "tabs": {
     "shared": "공유",
     "trashCount_one": "휴지통에 항목 {{count}}개",
-    "trashCount_other": "휴지통에 항목 {{count}}개"
+    "trashCount_other": "휴지통에 항목 {{count}}개",
+    "label": "보기",
+    "files": "파일",
+    "trash": "휴지통",
+    "history": "기록"
   },
   "trash": {
     "loadMore": "더 보기",
@@ -820,8 +834,6 @@
     "noText": "이 파일에는 표시할 텍스트가 없습니다.",
     "slide": "슬라이드 {{n}}",
     "notes": "발표자 노트",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "PDF가 여기 표시되지 않으면 다운로드하세요.",
     "htmlTitle": "{{name}} 미리보기",
     "imageFailed": "이미지를 표시할 수 없습니다.",
     "zoomIn": "원래 크기로 보기",
@@ -834,7 +846,8 @@
     "officeTooLarge": "이 파일은 {{size}}를 넘어 그리기에는 너무 커서 텍스트를 대신 표시합니다.",
     "slideOf": "슬라이드 {{n}} / {{total}}",
     "prevSlide": "이전 슬라이드",
-    "nextSlide": "다음 슬라이드"
+    "nextSlide": "다음 슬라이드",
+    "expand": "전체 화면"
   },
   "managed": {
     "group": "LocalAI가 관리",
@@ -981,7 +994,9 @@
     "everywhere": "모든 파일에서 “{{query}}” 검색",
     "everywhereShort": "모든 파일에서 검색",
     "noMatch": "이 폴더에는 “{{query}}”와(과) 일치하는 항목이 없습니다.",
-    "clear": "필터 지우기"
+    "clear": "필터 지우기",
+    "label": "파일 검색",
+    "none": "찾은 항목 없음."
   },
   "emptyHome": {
     "title": "내 파일이 여기에 있습니다"
@@ -1318,5 +1333,20 @@
   "projectMark": {
     "open": "프로젝트 {{name}} 열기"
   },
-  "extracting": "압축을 푸는 중…"
+  "extracting": "압축을 푸는 중…",
+  "title": "파일",
+  "home": "홈",
+  "breadcrumb": "폴더 경로",
+  "upload": "업로드",
+  "newFolder": "새 폴더",
+  "folderName": "폴더 이름",
+  "download": "다운로드",
+  "rename": "이름 변경",
+  "delete": "휴지통으로 이동",
+  "dismiss": "닫기",
+  "history": {
+    "empty": "아직 변경 사항 없음.",
+    "undo": "취소",
+    "agent": "채팅"
+  }
 }

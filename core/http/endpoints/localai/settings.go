@@ -284,6 +284,12 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 				Error:   "Invalid chats_host_exec: use off, ask or on",
 			})
 		}
+		if v := settings.ChatsToolBudgetPercent; v != nil && !config.ValidToolBudgetPercent(*v) {
+			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
+				Success: false,
+				Error:   "Invalid chats_tool_budget_percent: use 0 to disable or a percentage from 1 to 100",
+			})
+		}
 		if settings.ChatsToolSearch != nil && !config.ValidToolSearch(strings.ToLower(strings.TrimSpace(*settings.ChatsToolSearch))) {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
 				Success: false,

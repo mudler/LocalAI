@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import YAML from 'yaml'
 import CodeEditor from './CodeEditor'
 
@@ -20,8 +21,11 @@ import CodeEditor from './CodeEditor'
 //     editor form. We try to parse `text` on every edit; if the
 //     parse succeeds we publish the new structure, otherwise the
 //     structured value lags until the YAML is syntactically valid
-//     again (the linter shows the error inline).
-export default function StructuredCodeEditor({ value, onChange, minHeight }) {
+//     again. `onInvalid` tells the form, so that it does not save the
+//     lagging value meanwhile.
+export default function StructuredCodeEditor({ value, onChange, onInvalid, minHeight }) {
+  const { t } = useTranslation('modelEditor')
+  const [invalid, setInvalid] = useState(false)
   // Lazy-init: stringify the initial structured value once. Subsequent
   // re-renders driven by our own onChange keep `text` authoritative —
   // we only re-sync from `value` when it changes due to an external
@@ -38,30 +42,43 @@ export default function StructuredCodeEditor({ value, onChange, minHeight }) {
       const next = structuredToYAML(value)
       setText(next)
       setLastExternal(value)
+      setInvalid(false)
     }
   }, [value, lastExternal])
+
+  useEffect(() => {
+    onInvalid?.(invalid)
+    return () => onInvalid?.(false)
+  }, [invalid, onInvalid])
 
   const handleTextChange = (nextText) => {
     setText(nextText)
     // Empty buffer publishes empty array — the most common "I want to
     // start fresh" case and keeps a YAML-valid round-trip.
     if (!nextText.trim()) {
+      setInvalid(false)
       onChange([])
       setLastExternal([])
       return
     }
     try {
       const parsed = YAML.parse(nextText)
+      setInvalid(false)
       onChange(parsed)
       setLastExternal(parsed)
     } catch {
       // Hold the structured value steady while YAML is being typed
-      // and is temporarily invalid. The CodeMirror YAML linter
-      // surfaces the syntax error inline.
+      // and is temporarily invalid.
+      setInvalid(true)
     }
   }
 
-  return <CodeEditor value={text} onChange={handleTextChange} minHeight={minHeight} />
+  return (
+    <>
+      <CodeEditor value={text} onChange={handleTextChange} minHeight={minHeight} />
+      {invalid && <div className="text-error text-xs mt-xs">{t('fieldErrors.yaml')}</div>}
+    </>
+  )
 }
 
 // structuredToYAML renders the form-state value as the YAML text the

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import i18next from 'i18next'
 import {
-  CONFIRM_HEADERS, attentionOf, busyCount, endedNow, confirmedPost, isBusy, isEnded, needsAttention, countsAsAttention, countsOf, defaultSelection, runsUnavailable, initialRunState, isRunning, requestItemOf, retryableKeys,
+  CONFIRM_HEADERS, currentRun, attentionOf, busyCount, endedNow, confirmedPost, isBusy, isEnded, needsAttention, countsAsAttention, countsOf, defaultSelection, runsUnavailable, initialRunState, isRunning, requestItemOf, retryableKeys,
   nodePhase, reviewGroups, riskText, runKeys, runProgress, startItems, upgradeRunReducer,
 } from '../../src/utils/upgradeRun.js'
 import { upgradeFailureWords } from '../../src/components/addons/updateReview.js'
@@ -344,4 +344,21 @@ test('upgrade run: needs attention is counted as the end notification counts it'
   assert.equal(countsAsAttention(item('gallery:d', 'cancelled')), false)
   assert.equal(countsAsAttention(item('model:n', 'skipped')), false)
   assert.equal(countsAsAttention(item('addon:notes', 'skipped', { error_key: 'not_human_surface' })), true)
+})
+
+test('only unresolved run items contribute to current rows, counts and retries', () => {
+  const failure = item('addon:foreman', 'failed', { resolved: true })
+  const run = { state: 'finished', items: [failure], counts: { total: 1, failed: 1 } }
+  assert.equal(currentRun(run), null)
+  assert.equal(countsOf(run).failed, 1)
+  assert.equal(run.items[0].phase, 'failed')
+  const other = item('addon:other', 'failed', { retryable: true })
+  const mixed = { ...run, items: [failure, other], counts: { total: 2, failed: 2 } }
+  const visible = currentRun(mixed)
+  assert.equal(countsOf(visible).failed, 1)
+  assert.equal(attentionOf(visible), 1)
+  assert.deepEqual(retryableKeys(visible), ['addon:other'])
+  assert.equal(runKeys(visible).has('addon:foreman'), false)
+  assert.equal(currentRun(visible), visible)
+  assert.equal(currentRun(null), null)
 })

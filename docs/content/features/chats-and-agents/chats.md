@@ -180,21 +180,31 @@ The chat page (`/app/chats/<id>`) shows one chat.
   a screen reader hears "Preview opened: budget.xlsx". Close it and it stays
   closed in that chat (this browser remembers it) until you open it again.
 - **Chips under an answer** name the files its turn made: "Created
-  budget.xlsx · Open preview" or "Changed ...". A chip opens the pane on its
+  budget.xlsx · Open preview" or "Changed ...". A chip of a picture, a PDF, a
+  sound or a video opens the file viewer; any other chip opens the pane on its
   file. **Files** over the message box opens and closes the pane.
 - **What the pane shows.** The selected file or code block on top, with
   **Download**, **Copy** (text and code) and **Open in Files**, then the
   chat's files in two groups, **Created and changed** and **You gave it**,
   each with its size and turn. Spreadsheets, CSV and TSV files show as a table
   with a tab per sheet and the first 200 rows; Word documents and
-  presentations as their text (the formatting is not shown); PDF files in the
-  browser's viewer; HTML files run in the sandbox of
+  presentations as their text (the formatting is not shown); PDF files as
+  drawn pages, which also works on phones; HTML files run in the sandbox of
   [Pages]({{%relref "/features/pages-and-home/pages" %}}) with no network and no bridge;
   images, Markdown, JSON, code, audio and video with their own views; any
   other type as a card with **Download**. An add-on that previews a type (the
   `files.preview` slot) replaces the built-in view for it. Drop files on the
   pane to attach them to your next message. A file the model received as an
   image or video is marked **In context**.
+- **The file viewer** fills the window. It opens with a click on a thumbnail
+  or a file of a message (also a file you have not sent yet), on a picture of an
+  answer, on the chip of a picture, PDF, sound or video, and with **Full
+  screen** in the pane and on the **Files** page. Pictures zoom with the wheel,
+  a pinch, a double click or `+`, `-` and `0`, and move with a drag. PDF pages
+  zoom with the buttons and keys. The arrows step through the files of the chat,
+  and so does a swipe on a picture that is not zoomed. The viewer has
+  **Download** and closes with `Esc`. A PDF over 32 MiB and pages after the
+  500th are not drawn; download the file for them.
 - **Code blocks** in an answer have **Copy** and **Download**, and a block
   that is a result has **Open preview**.
 - **A trigger the model proposes** shows as a card under its tool line with

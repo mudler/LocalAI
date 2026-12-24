@@ -1,16 +1,17 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Segmented } from '../ui'
 import Icon from '../Icon'
 import { filesApi } from '../../utils/api'
-import { background, backgroundImagePath, backgroundVideoPath, backgroundStyle, backgroundVeil } from '../../utils/wellKnown'
+import { backgroundImagePath, backgroundVideoPath, pageBackgroundStyle, backgroundVeil } from '../../utils/wellKnown'
 import { sortEntries } from '../../utils/fileBrowser'
 import { BACKGROUND_FALLBACK } from '../../theme/background-defaults'
 
-const KINDS = ['none', 'color', 'gradient', 'image', 'video']
+const KINDS = ['theme', 'none', 'color', 'gradient', 'image', 'video']
 const IMAGE_FILE = /\.(png|jpe?g|webp|gif|avif)$/i
 const VIDEO_FILE = /\.(mp4|webm|mov)$/i
-const LAYERS = ['color', 'gradient', 'image', 'video']
+const LAYERS = ['plain', 'color', 'gradient', 'image', 'video']
 const FALLBACK = BACKGROUND_FALLBACK
 
 function kindOf(v) {
@@ -18,7 +19,7 @@ function kindOf(v) {
   if (v?.image) return 'image'
   if (v?.gradient) return 'gradient'
   if (v?.color) return 'color'
-  return 'none'
+  return v?.plain ? 'none' : 'theme'
 }
 
 // ImagePicker walks the folders of the user's files and offers the pictures in
@@ -65,16 +66,13 @@ export function ImagePicker({ onPick, onClose, pre, media = 'image' }) {
   )
 }
 
-// BackgroundField edits a background of ui.json (bgKey: homeBackground or
-// chatBackground): one kind (colour, gradient or picture) and the tuning (fit,
-// opacity, blur, veil). Keys it does not show stay in the value, so a save
-// keeps them. The veil default depends on the key, as the page that draws it does.
+// Preserve unknown fields when switching between custom backgrounds.
 export default function BackgroundField({ id, name, bgKey, value, onChange, disabled, describedBy }) {
   const { t } = useTranslation('workspace')
   const v = useMemo(() => (value && typeof value === 'object' && !Array.isArray(value) ? value : {}), [value])
   const [picked, setPicked] = useState(null)
   const [browsing, setBrowsing] = useState(false)
-  const kind = picked && kindOf(v) === 'none' ? picked : kindOf(v)
+  const kind = picked && kindOf(v) === 'theme' ? picked : kindOf(v)
   // The test ids of Home keep their first names; another background has its own.
   const pre = bgKey === 'homeBackground' ? 'wk-bg' : `wk-${bgKey}`
   const tid = (s) => `${pre}-${s}`
@@ -83,7 +81,8 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
   const pickKind = (k) => {
     setPicked(k)
     setBrowsing((k === 'image' && !v.image) || (k === 'video' && !v.video))
-    if (k === 'none') onChange({})
+    if (k === 'theme') onChange({})
+    else if (k === 'none') onChange({ plain: true })
     else if (k === 'color') onChange({ ...rest([]), color: v.color || FALLBACK.color })
     else if (k === 'gradient') onChange({ ...rest([]), gradient: v.gradient || { from: FALLBACK.from, to: FALLBACK.to, angle: 135 } })
     else if (k === 'video') onChange({ ...rest(['image', 'video']) })
@@ -93,7 +92,7 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
   const setGrad = (k, val) => set('gradient', { ...(v.gradient || { from: FALLBACK.from, to: FALLBACK.to }), [k]: val })
   const clear = () => { setPicked(null); setBrowsing(false); onChange({}) }
 
-  const style = useMemo(() => backgroundStyle(background({ [bgKey]: v }, bgKey), (p) => filesApi.contentUrl(`/${p}`, true)), [v, bgKey])
+  const style = useMemo(() => pageBackgroundStyle(v, bgKey, (p) => filesApi.contentUrl(`/${p}`, true)), [v, bgKey])
   const imageBad = !!v.image && !backgroundImagePath(v.image)
   const videoBad = !!v.video && !backgroundVideoPath(v.video)
   const veilDefault = backgroundVeil(bgKey, kind)
@@ -111,13 +110,8 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
 
   return (
     <div className="wk-bg" id={id} aria-describedby={describedBy} data-testid={`wk-field-${name}-${bgKey}`}>
-      <div className="dk-segmented" role="radiogroup" aria-label={t('wellKnown.bg.kind')}>
-        {KINDS.map(k => (
-          <button key={k} type="button" role="radio" aria-checked={kind === k} className="dk-seg" disabled={disabled} data-testid={tid(`kind-${k}`)} onClick={() => pickKind(k)}>
-            {t(`wellKnown.bg.kinds.${k}`)}
-          </button>
-        ))}
-      </div>
+      <Segmented mode="radio" label={t('wellKnown.bg.kind')} value={kind} onChange={pickKind}
+        itemTestId={tid('kind-')} options={KINDS.map(id => ({ id, label: t(`wellKnown.bg.kinds.${id}`), disabled }))} />
 
       {kind === 'color' && (
         <span className="wk-color">
@@ -134,9 +128,17 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
           <label className="wk-bg__small">{t('wellKnown.bg.to')}
             <input type="color" className="wk-color__swatch" value={colorOk(v.gradient?.to)} disabled={disabled} data-testid={tid('to')} onChange={e => setGrad('to', e.target.value)} />
           </label>
-          <label className="wk-bg__small wk-bg__grow">{t('wellKnown.bg.angle', { n: v.gradient?.angle ?? 180 })}
-            <input type="range" min="0" max="360" step="5" value={v.gradient?.angle ?? 180} disabled={disabled} data-testid={tid('angle')} onChange={e => setGrad('angle', Number(e.target.value))} />
+          <label className="wk-bg__small">{t('wellKnown.bg.shape')}
+            <span className="dk-select-wrap">
+              <select className="dk-select" value={v.gradient?.type || 'linear'} disabled={disabled} data-testid={tid('shape')} onChange={e => setGrad('type', e.target.value)}>
+                <option value="linear">{t('wellKnown.bg.linear')}</option>
+                <option value="radial">{t('wellKnown.bg.radial')}</option>
+              </select>
+            </span>
           </label>
+          {v.gradient?.type !== 'radial' && <label className="wk-bg__small wk-bg__grow">{t('wellKnown.bg.angle', { n: v.gradient?.angle ?? 180 })}
+            <input type="range" min="0" max="360" step="5" value={v.gradient?.angle ?? 180} disabled={disabled} data-testid={tid('angle')} onChange={e => setGrad('angle', Number(e.target.value))} />
+          </label>}
         </div>
       )}
 
@@ -170,7 +172,7 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
         </div>
       )}
 
-      {kind !== 'none' && (
+      {kind !== 'none' && kind !== 'theme' && (
         <div className="wk-bg__tune">
           <label className="wk-bg__small">{t('wellKnown.bg.opacity', { n: Math.round((v.opacity ?? 1) * 100) })}
             <input type="range" min="0" max="1" step="0.05" value={v.opacity ?? 1} disabled={disabled} data-testid={tid('opacity')} onChange={e => set('opacity', Number(e.target.value))} />
@@ -184,16 +186,23 @@ export default function BackgroundField({ id, name, bgKey, value, onChange, disa
         </div>
       )}
 
-      {style && (
-        <div className="wk-bg__preview" aria-hidden="true" data-testid={tid('preview')}>
-          <div className="bg-layer__art" style={style.art}>
+      {kind !== 'none' && (
+        <label className="wk-bg__small">{t('wellKnown.bg.grain', { n: Math.round(style.grain * 100) })}
+          <input type="range" min="0" max="1" step="0.01" value={style.grain} disabled={disabled} data-testid={tid('grain')} onChange={e => set('grain', Number(e.target.value))} />
+        </label>
+      )}
+
+      {(style.art || style.theme || style.texture) && (
+        <div className={`wk-bg__preview${style.theme ? ' bg-layer--theme' : ''}`} aria-hidden="true" data-testid={tid('preview')}>
+          {style.art && <div className="bg-layer__art" style={style.art}>
             {style.video && <video className={`bg-layer__video${style.video.fit === 'contain' ? ' bg-layer__video--contain' : ''}`} src={style.video.src} poster={style.video.poster} muted playsInline preload="metadata" data-testid={tid('preview-video')} />}
-          </div>
-          <div className="bg-layer__scrim" style={style.scrim} />
+          </div>}
+          {style.scrim && <div className="bg-layer__scrim" style={style.scrim} />}
+          {style.texture && <div className="bg-layer__grain" style={style.texture} />}
         </div>
       )}
 
-      {kind !== 'none' && (
+      {(kind !== 'theme' || v.grain != null) && (
         <div className="wk-actions">
           <button type="button" className="wk-linkbtn" disabled={disabled} data-testid={tid('clear')} onClick={clear}>
             <Icon name="close" /> {t('wellKnown.bg.clear')}

@@ -18,7 +18,7 @@ import AutomatedChats from '../components/AutomatedChats'
 import ChatsList from '../components/ChatsList'
 import ConfirmDialog from '../components/ConfirmDialog'
 import HomeUndoToast from '../components/home/HomeUndoToast'
-import { Button, EmptyState, LoadError, Page, PageHeader, SkeletonRows, Tabs } from '../components/ui'
+import { Button, EmptyState, LoadError, Page, PageHeader, PageLoading, Tabs } from '../components/ui'
 import './chat.css'
 import '../components/projects/projectchat.css'
 
@@ -261,7 +261,7 @@ export default function AllChats() {
             }))}
           />
         )}
-        {state.status === 'loading' && <SkeletonRows count={6} />}
+        {state.status === 'loading' && <PageLoading />}
         {state.status === 'error' && (
           <LoadError title={t('allChats.loadFailed')} error={state.error} onRetry={() => load()} nothingChanged={false} />
         )}

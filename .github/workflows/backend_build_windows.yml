@@ -81,7 +81,8 @@ jobs:
       # build for glslc (no ucrt64 shaderc exists; glslc is a standalone tool
       # so the prefix split is irrelevant). The loader's vulkan-1.dll is
       # bundled next to the image's DLLs; ggml-vulkan loads it dynamically, so
-      # it is never a hard import. spirv-headers provides the cmake config
+      # it is never a hard import. python: llama.cpp builds shaderc from source
+      # and its CMake needs an interpreter. spirv-headers provides the cmake config
       # ggml-vulkan requires (find_package(SPIRV-Headers CONFIG REQUIRED)).
       - name: Set up MSYS2
         uses: msys2/setup-msys2@v2
@@ -106,6 +107,7 @@ jobs:
             mingw-w64-ucrt-x86_64-vulkan-headers
             mingw-w64-ucrt-x86_64-vulkan-loader
             mingw-w64-ucrt-x86_64-spirv-headers
+            mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-protobuf
             mingw-w64-x86_64-shaderc
 
@@ -147,13 +149,13 @@ jobs:
             ccache-llama-windows-amd64-${{ steps.llama-version.outputs.version }}-
 
       # Two windows build paths exist: llama-cpp (CMake, bespoke make target)
-      # and the pure-Go backends (localai-proxy) (CGO_ENABLED=0,
+      # and the pure-Go backends (localai-proxy, cloud-proxy) (CGO_ENABLED=0,
       # scripts/build/golang-windows.sh). Fail loudly rather than upload an
       # empty tar if an entry dispatches here without a build step of its own.
       # Keep in sync with WINDOWS_BESPOKE_BUILDERS in
       # scripts/lib/backend-filter.mjs and with the includeWindows matrix.
       - name: Check backend is supported
-        if: inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy'
+        if: inputs.backend != 'llama-cpp' && inputs.backend != 'localai-proxy' && inputs.backend != 'cloud-proxy'
         run: |
           echo "::error::no windows build path for backend '${{ inputs.backend }}'"
           exit 1
@@ -164,7 +166,7 @@ jobs:
       # `go` is reachable, and hand it to the script to prepend.
       - name: Resolve Go toolchain path
         id: go-toolchain
-        if: inputs.backend == 'llama-cpp' || inputs.backend == 'localai-proxy'
+        if: inputs.backend == 'llama-cpp' || inputs.backend == 'localai-proxy' || inputs.backend == 'cloud-proxy'
         shell: bash
         run: echo "root=$(go env GOROOT)" >> "$GITHUB_OUTPUT"
 
@@ -202,7 +204,7 @@ jobs:
       # Pure-Go backends: no CMake, no React UI dist (the script stubs it).
       # Same PATH handling as the llama-cpp step above for the Go toolchain.
       - name: Build ${{ inputs.backend }} (pure Go)
-        if: inputs.backend == 'localai-proxy'
+        if: inputs.backend == 'localai-proxy' || inputs.backend == 'cloud-proxy'
         shell: msys2 {0}
         env:
           GO_TOOLCHAIN_ROOT: ${{ steps.go-toolchain.outputs.root }}

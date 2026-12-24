@@ -302,7 +302,7 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(contract.ValidMessageActions(p.Actions)).To(Succeed())
 
 		tok := strings.TrimPrefix(p.Actions[1].ID, contract.DelegatedActionsPrefix)
-		won, err := f.store.Consume(context.Background(), tok, delegations.Sender{ID: "42", Name: "Ann"}, "button", time.Now())
+		won, err := f.store.Consume(context.Background(), tok, delegations.Sender{ID: "42", Name: "Ann", Owner: false}, "button", time.Now())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(won).To(BeTrue())
 
@@ -321,7 +321,8 @@ var _ = Describe("Delegated host operations", func() {
 		Expect(ev.Action).To(Equal("no"))
 		Expect(ev.Delegation).To(Equal(id))
 		Expect(ev.Binding).To(Equal(contract.DelegationBinding{ID: "b-ann", Kind: "telegram", Name: "Ann's bot"}))
-		Expect(ev.Sender).To(Equal(contract.ActionSender{ID: "42", Name: "Ann"}))
+		// false is said, not left out: an add-on tells it from an older host.
+		Expect(ev.Sender).To(Equal(contract.ActionSender{ID: "42", Name: "Ann", Owner: new(bool)}))
 		Expect(ev.Via).To(Equal("button"))
 
 		// Not acknowledged: the next read returns it again, so an answer whose

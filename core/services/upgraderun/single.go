@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"time"
+
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 // DefaultStartWait bounds how long StartOne waits for the operation of its
@@ -22,6 +24,10 @@ const startPoll = 25 * time.Millisecond
 // The returned item is the state of the item when the wait ended. A zero
 // wait uses DefaultStartWait.
 func (s *Service) StartOne(ctx context.Context, actor string, si StartItem, source Source, wait time.Duration) (Run, Item, error) {
+	// The item is looked up by its key below, so resolve the name here too.
+	if si.Kind == KindGallery {
+		si.Name = model.ResolveBrandName(si.Name)
+	}
 	run, err := s.Start(ctx, actor, StartRequest{Items: []StartItem{si}, Source: source})
 	if err != nil {
 		return Run{}, Item{}, err

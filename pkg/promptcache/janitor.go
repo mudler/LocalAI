@@ -61,11 +61,13 @@ type Result struct {
 	Bytes int64 `json:"bytes"`
 }
 
-func (r *Result) remove(ctx context.Context, s Store, e Entry) {
-	if s.Delete(ctx, e.Key) == nil {
-		r.Files++
-		r.Bytes += e.Size
+func (r *Result) remove(ctx context.Context, s Store, e Entry) bool {
+	if s.Delete(ctx, e.Key) != nil {
+		return false
 	}
+	r.Files++
+	r.Bytes += e.Size
+	return true
 }
 
 // Sweep enforces p on the store, in this order: stale partial writes, time
@@ -126,9 +128,10 @@ func sweepEntries(ctx context.Context, s Store, entries []Entry, p Policy, capOf
 			if e.NSID == SharedNSID || used[e.NSID] <= p.QuotaBytes {
 				continue
 			}
-			res.remove(ctx, s, e)
-			used[e.NSID] -= e.Size
-			gone[i] = true
+			if res.remove(ctx, s, e) {
+				used[e.NSID] -= e.Size
+				gone[i] = true
+			}
 		}
 	}
 
@@ -149,9 +152,10 @@ func sweepEntries(ctx context.Context, s Store, entries []Entry, p Policy, capOf
 		if gone[i] {
 			continue
 		}
-		res.remove(ctx, s, e)
-		total -= e.Size
-		gone[i] = true
+		if res.remove(ctx, s, e) {
+			total -= e.Size
+			gone[i] = true
+		}
 	}
 	return res
 }

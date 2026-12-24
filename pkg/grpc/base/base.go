@@ -51,7 +51,7 @@ func (llm *Base) Embeddings(opts *pb.PredictOptions) ([]float32, error) {
 	return []float32{}, fmt.Errorf("unimplemented")
 }
 
-func (llm *Base) GenerateImage(*pb.GenerateImageRequest) error {
+func (llm *Base) GenerateImage(context.Context, *pb.GenerateImageRequest) error {
 	return fmt.Errorf("unimplemented")
 }
 

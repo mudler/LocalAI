@@ -230,7 +230,7 @@ var _ = Describe("Voice profile ownership over HTTP", func() {
 	})
 
 	It("limits the profiles of a user who is not an administrator", func() {
-		createdBySlice(userA, voiceprofile.MaxProfilesPerUser)
+		createdBySlice(userA, voiceprofile.DefaultMaxProfilesPerUser)
 		rec := create(serverFor(userA), "true")
 		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
 		// Another user, and an administrator, are not affected.

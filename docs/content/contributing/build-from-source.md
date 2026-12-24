@@ -104,6 +104,24 @@ docker build -t localai .
 docker run localai
 ```
 
+#### Faster local rebuilds
+
+Use the same BuildKit builder for successive `docker build` or
+`docker compose build` runs. The root Dockerfile caches Go module downloads,
+compiled Go packages and npm downloads on that builder. A source edit can
+rerun `make build` while Go reuses unchanged packages. The compiled package
+cache is separate for each target architecture and `BUILD_TYPE`.
+
+The first build fills the caches. Switching builders or pruning the build
+cache can make the next build slower. These caches stay out of the runtime
+image and need no Compose volumes. Docker builds the React UI from source,
+so you can edit the UI and rebuild the image without running npm on the host.
+
+To compare builds, run `docker build --progress=plain -t localai .`, edit a
+source file, then run the same command again. Check the time for `make build`
+and the number of `go: downloading` lines. An unchanged build can skip the
+whole step through Docker's layer cache.
+
 #### Choosing the ROCm release for `hipblas` builds
 
 For `BUILD_TYPE=hipblas` the ROCm release comes from the base image, and the

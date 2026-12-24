@@ -208,6 +208,9 @@
       "args": "Argumen",
       "argsHelp": "Satu argumen per baris.",
       "signIn": "Masuk",
+      "oauthScopes": "Cakupan OAuth",
+      "oauthHint": "Kosongkan kedua kolom untuk pengaturan otomatis. Menghubungkan akan menyimpan server dan membuka halaman masuk penyedia.",
+      "oauthReplace": "Menyimpan dengan OAuth mengganti token dan header yang tersimpan.",
       "signInHelp": "Hanya jika server meminta kunci.",
       "envIntro": "Variabel yang diterima perintah, misalnya kunci API.",
       "token": "Token bearer",
@@ -398,7 +401,25 @@
     "noAddonAccounts": "Belum ada add-on akun yang terpasang.",
     "noAddonAccountsHint": "Add-on akun menghubungkan sebuah layanan ke obrolan dan agen Anda. Pasang satu dari galeri add-on untuk menambahkan koneksi.",
     "noAddonMessaging": "Belum ada add-on pesan yang terpasang.",
-    "noAddonMessagingHint": "Add-on pesan membawa pesan dari platform obrolan. Pasang satu dari galeri add-on untuk menambahkan tautan."
+    "noAddonMessagingHint": "Add-on pesan membawa pesan dari platform obrolan. Pasang satu dari galeri add-on untuk menambahkan tautan.",
+    "empty": "Belum ada konektor.",
+    "agentOf": "Agen: {{name}}",
+    "accepts": "Menerima: {{who}}",
+    "modes": {
+      "anyone": "siapa saja",
+      "nobody": "belum ada siapa pun",
+      "listed_one": "1 pengirim tercantum",
+      "listed_other": "{{count}} pengirim tercantum"
+    },
+    "on": "Aktif",
+    "onFor": "{{name}} aktif",
+    "intro": "Konektor menghubungkan platform pesan ke obrolan Anda, sehingga orang dapat berbicara dengan salah satu agen Anda dari sana. Setiap platform berasal dari tambahan konektor.",
+    "manage": "Tambahkan atau ubah binding",
+    "noAddon": "Tidak ada tambahan konektor yang terpasang.",
+    "noAddonHint": "Tambahan konektor membawa pesan dari platform seperti Telegram. Pasang salah satu dari galeri tambahan untuk menambahkan binding.",
+    "gallery": "Buka galeri tambahan",
+    "inactive": "Tidak berjalan: {{reason}}.",
+    "bindingsOf": "Binding dari {{name}}"
   },
   "tools": {
     "commands": {
@@ -623,7 +644,13 @@
       }
     },
     "fromProject": "Dari proyek",
-    "fromProjectTitle": "Proyek melampirkan alat ini, jadi selalu aktif di sini. Untuk mematikannya, lepaskan di proyek."
+    "fromProjectTitle": "Proyek melampirkan alat ini, jadi selalu aktif di sini. Untuk mematikannya, lepaskan di proyek.",
+    "summary": "Alat ({{on}} dari {{total}} aktif)",
+    "addons": "Add-on",
+    "servers": "Server MCP model",
+    "connectors": "Konektor Anda",
+    "manage": "Kelola konektor",
+    "tools": "{{count}} alat"
   },
   "vision": {
     "describedBy": "Model ini tidak dapat melihat gambar. Pilih model lain, atau gambar akan dijelaskan oleh {{model}}.",
@@ -1224,7 +1251,8 @@
       "dashboard": "Dasbor",
       "knowledge": "Pengetahuan",
       "voice_profile": "Profil suara",
-      "plugin": "Plugin"
+      "plugin": "Plugin",
+      "delivery": "Tempat pengiriman"
     },
     "scope": {
       "user": "Semua obrolan Anda",
@@ -1281,10 +1309,12 @@
     },
     "why": {
       "expired": "Menunggu lebih dari sehari. Tidak ada yang disimpan.",
-      "stale": "Berkas berubah setelah usulan dibuat, jadi tidak ada yang disimpan."
+      "stale": "Berkas berubah setelah usulan dibuat, jadi tidak ada yang disimpan.",
+      "staleDelivery": "Tujuan berubah setelah usulan ini, jadi tidak ada yang disimpan."
     },
     "askAgain": "Minta lagi",
     "askAgainText": "Tolong usulkan perubahan ini lagi, berkas sudah berubah sejak itu: {{summary}} ({{target}})",
+    "askAgainDeliveryText": "Ajukan kembali perubahan ini: {{summary}}",
     "announce": {
       "applied": "Perubahan diterapkan.",
       "dismissed": "Perubahan ditolak.",
@@ -1338,6 +1368,45 @@
       "source": "Sumber",
       "ref": "Branch atau tag",
       "marketplace": "ID marketplace"
+    },
+    "delivery": {
+      "help": "Tidak ada yang berubah sebelum Anda mengonfirmasi.",
+      "title": {
+        "add": "Kirim pesan {{addon}} ke {{place}}?",
+        "remove": "Berhenti mengirim pesan {{addon}} ke {{place}}?",
+        "answer": "Ubah siapa yang boleh menjawab {{addon}} di {{place}}: dari {{old}} menjadi {{new}}?"
+      },
+      "addon": "Add-on",
+      "place": "Tempat",
+      "before": "Sekarang",
+      "after": "Sesudahnya",
+      "answer": "Siapa yang boleh menjawab",
+      "none": "Tidak ada tempat",
+      "another": "Pilih yang lain",
+      "cancel": "Batal",
+      "answers": {
+        "me": "Hanya Anda",
+        "verified": "Orang terverifikasi",
+        "everyone": "Semua di obrolan"
+      },
+      "type": {
+        "own": "Obrolan Anda",
+        "direct": "Obrolan langsung",
+        "chat": "Sebuah kanal",
+        "inbox": "Notifikasi LocalAI"
+      },
+      "who": {
+        "me": "hanya Anda",
+        "verified": "orang terverifikasi",
+        "everyone": "semua di obrolan"
+      },
+      "warn": {
+        "readers": "Semua orang di obrolan itu dapat membacanya, termasuk orang yang belum Anda verifikasi.",
+        "any": "{{addon}} dapat mengirim pesan apa pun miliknya ke sana.",
+        "everyone": "Dengan Semua, anggota mana pun dapat menyetujui pekerjaan atas nama Anda.",
+        "still": "Pengaturan milik {{addon}} masih dapat mengirim ke sana atau ke tempat lain.",
+        "stillDefault": "{{bots}} adalah koneksi default {{addon}} dan masih menerima pesannya. Pengaturannya sendiri masih dapat mengirim ke sana atau ke tempat lain."
+      }
     }
   },
   "proposalsPage": {
@@ -1354,6 +1423,8 @@
     "emptyTitle": "Belum ada catatan",
     "emptyBody": "Saat Anda meminta asisten mengingat sesuatu dan mengonfirmasinya, catatan muncul di sini.",
     "loadError": "Catatan Anda tidak dapat dimuat.",
+    "readError": "Berkas ini tidak dapat dibaca.",
+    "tooLarge": "Berkas ini terlalu besar untuk diedit di sini. Hanya bagian awalnya yang ditampilkan.",
     "use": "{{size}} dari {{max}} · {{lines}} dari {{maxLines}} baris",
     "useBytes": "{{size}} dari {{max}}",
     "useLabel": "Ukuran indeks terhadap batasnya",
@@ -1646,7 +1717,19 @@
       "stopped": "Dihentikan",
       "failed": "Gagal",
       "expired": "Kedaluwarsa"
-    }
+    },
+    "label": "Sub-agen",
+    "title": "Agen turunan yang dimulai obrolan ini",
+    "heading": "{{running}} berjalan, paling banyak {{limit}} di latar belakang",
+    "running": "Berjalan",
+    "untitled": "Agen turunan",
+    "show": "Tampilkan",
+    "hide": "Sembunyikan",
+    "stop": "Hentikan",
+    "loading": "Membaca...",
+    "empty": "Belum ada apa pun.",
+    "task": "Tugas",
+    "answer": "Jawaban"
   },
   "connectionsTabs": {
     "label": "Bagian koneksi",
@@ -1657,7 +1740,68 @@
   "triggersPage": {
     "runLimit": "Batas waktu satu proses",
     "presets": {
-      "event": "Saat ada peristiwa masuk"
+      "event": "Saat ada peristiwa masuk",
+      "daily": "Setiap hari",
+      "weekdays": "Setiap hari kerja",
+      "weekly": "Hari tertentu dalam seminggu",
+      "monthly": "Sekali sebulan",
+      "hourly": "Setiap jam",
+      "everyHours": "Beberapa jam sekali",
+      "everyMinutes": "Beberapa menit sekali",
+      "once": "Sekali",
+      "cron": "Lanjutan (cron)",
+      "file": "Saat berkas masuk"
+    },
+    "title": "Pemicu",
+    "new": "Pemicu baru",
+    "edit": "Sunting pemicu",
+    "intro": "Pemicu memulai obrolan sebagai Anda, secara otomatis: pada waktu tertentu, atau saat berkas masuk ke folder. Setiap eksekusi adalah obrolan biasa yang dapat Anda buka dan batalkan.",
+    "name": "Nama",
+    "when": "Kapan",
+    "time": "Waktu",
+    "dayOfMonth": "Hari dalam bulan",
+    "date": "Tanggal",
+    "minute": "Menit setelah jam",
+    "everyHours": "Setiap (jam)",
+    "everyMinutes": "Setiap (menit)",
+    "cron": "Cron (lima kolom)",
+    "zone": "Zona waktu",
+    "days": "Hari",
+    "folder": "Folder di berkas Anda",
+    "quiet": "Periode hening (detik)",
+    "prompt": "Apa yang dilakukan",
+    "agent": "Agen",
+    "dailyCap": "Paling banyak eksekusi per hari",
+    "on": "Aktif",
+    "onFor": "{{name}} aktif",
+    "runNow": "Jalankan sekarang",
+    "runs": "Execution",
+    "noRuns": "Belum ada eksekusi.",
+    "neverRan": "Belum pernah berjalan",
+    "openChat": "Buka obrolan",
+    "next": "{{time}} berikutnya",
+    "nextRuns": "Berikutnya: {{times}}",
+    "empty": "Belum ada pemicu.",
+    "noAgentNote": "Tanpa agen, eksekusi menggunakan model dan sakelar obrolan yang membuatnya, dan tidak ada alat yang bekerja seketika. Pilih agen untuk memberinya lebih banyak.",
+    "proposals": "Diusulkan oleh obrolan",
+    "proposalsNote": "Usulan tidak melakukan apa pun hingga Anda mengonfirmasinya.",
+    "confirm": "Konfirmasi",
+    "dismiss": "Tutup",
+    "status": {
+      "queued": "Menunggu",
+      "running": "Berjalan",
+      "done": "Selesai",
+      "failed": "Gagal",
+      "skipped": "Dilewati"
+    },
+    "day": {
+      "mon": "Sen",
+      "tue": "Sel",
+      "wed": "Rab",
+      "thu": "Kam",
+      "fri": "Jum",
+      "sat": "Sab",
+      "sun": "Min"
     }
   },
   "sandboxProfile": {
@@ -1980,16 +2124,225 @@
       "notApplied": "Tidak diterapkan",
       "previewStart": "Bagian awal berkas.",
       "pageNoDownload": "Halaman web tidak disediakan untuk diunduh.",
-"pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
+      "pageSealed": "File ini tidak dapat diunduh atau dipratinjau.",
       "downloadButton": "Unduh",
       "downloadFile": "Unduh {{name}}",
       "review": "Tinjau dan konfirmasi",
       "reviewUnavailable": "Add-on ini nonaktif atau tidak dapat menampilkan persetujuannya di sini, jadi perubahan ini tidak dapat dibuka dari obrolan.",
       "held_one": "1 perubahan menunggu konfirmasi Anda",
       "held_other": "{{count}} perubahan menunggu konfirmasi Anda"
+    },
+    "running": "Berjalan",
+    "failed": "Gagal",
+    "undo": "Membatalkan",
+    "undoing": "Membatalkan.",
+    "undoDone": "Diurungkan.",
+    "undoAlready": "Sudah dibatalkan.",
+    "undoStale": "Tidak dibatalkan. Data berubah setelah perubahan ini, jadi membatalkannya akan menimpa pekerjaan yang lebih baru. {{detail}}",
+    "undoNotFound": "Tidak dibatalkan. Rekaman perubahan ini telah hilang.",
+    "undoExpired": "Tidak dibatalkan. Perubahan ini terlalu tua untuk dibatalkan.",
+    "undoCannot": "Tidak dibatalkan. {{detail}}",
+    "undoDenied": "Tidak dibatalkan. Peran Anda pada data ini tidak mengizinkan.",
+    "undoUnknown": "Tidak yakin pembatalan berhasil. Tekan Undo untuk memeriksa; ini tidak akan berjalan dua kali.",
+    "undoUnavailable": "Tidak dibatalkan. Add-on tidak dapat diakses.",
+    "refused": {
+      "anAddon": "add-on",
+      "not_permitted": "Anda tidak memiliki izin yang dibutuhkan {{addon}} untuk ini. Tidak ada yang berubah. Administrator dapat memberikannya.",
+      "resource_unreachable": "{{addon}} tidak dapat menemukan sumber daya itu, atau Anda tidak memiliki akses ke sana. Tidak ada yang berubah.",
+      "not_running": "{{addon}} sedang dimulai atau dihentikan, jadi tidak ada yang dikirim. Coba lagi sebentar.",
+      "invalid_request": "{{addon}} menolak permintaan:",
+      "said": "Ia mengatakan: {{message}}"
     }
   },
   "confirmDelete": {
-    "workflow": "Alur kerja, riwayat jalannya, dan pemicunya dihapus."
+    "workflow": "Alur kerja, riwayat jalannya, dan pemicunya dihapus.",
+    "title": "Hapus {{name}}?",
+    "chat": "Chat dan pesannya dihapus secara permanen.",
+    "agent": "Chat yang menggunakan agen ini tetap disimpan. Pemicu yang menggunakannya berhenti berfungsi.",
+    "trigger": "Pemicu berhenti dan riwayat jalanannya dihapus.",
+    "skill": "Skill dihapus secara permanen.",
+    "confirm": "Hapus",
+    "pending": "Menghapus",
+    "mcp": "Konektor dihapus beserta token, header, dan lingkungannya. Agen tersimpan yang menyebutnya tidak dapat lagi menggunakannya.",
+    "task": "Tugas dihapus. Job-nya tetap ada sampai masa retensinya berakhir.",
+    "connector": "Konektor berhenti dan pengaturannya dihapus."
+  },
+  "title": "Chat",
+  "list": {
+    "new": "Chat baru",
+    "label": "Chat Anda",
+    "empty": "Belum ada chat.",
+    "untitled": "Chat baru",
+    "delete": "Hapus obrolan",
+    "deleteNamed": "Hapus chat {{title}}",
+    "toggle": "Chat",
+    "working": "Sedang berjalan",
+    "agentPicker": "Agen",
+    "noAgent": "Tanpa agen",
+    "agents": "Agen",
+    "triggers": "Pemicu",
+    "library": "Pustaka",
+    "automation": "Automasi",
+    "files": "Berkas",
+    "inbox": "Kotak masuk",
+    "automatic": "Dimulai oleh pemicu",
+    "unread": "Belum dibaca",
+    "connectors": "Konektor"
+  },
+  "empty": {
+    "title": "Mulai obrolan",
+    "body": "Pilih model dan tanyakan apa saja. Anda dapat terus mengetik saat model bekerja."
+  },
+  "model": "Model",
+  "transcript": "Percakapan",
+  "composer": {
+    "label": "Pesan",
+    "placeholder": "Pesan. Enter mengirim, Shift+Enter menambahkan baris.",
+    "send": "Kirim",
+    "stop": "Hentikan",
+    "sendNow": "Kirim sekarang"
+  },
+  "pending": {
+    "header_one": "1 pesan menunggu",
+    "header_other": "{{count}} pesan menunggu",
+    "note": "Mereka dikirim ke model secara berurutan pada langkah berikutnya.",
+    "afterStop": "Anda menghentikan giliran ini. Pesan-pesan ini menunggu Anda.",
+    "afterFailure": "Giliran berakhir lebih awal. Pesan-pesan ini menunggu Anda.",
+    "edit": "Ubah",
+    "cancel": "Batal",
+    "save": "Simpan",
+    "discard": "Buang"
+  },
+  "status": {
+    "working": "Sedang bekerja…",
+    "stopped": "Dihentikan",
+    "failed": "Giliran terakhir gagal.",
+    "interrupted": "Giliran terakhir terganggu.",
+    "done": "Selesai"
+  },
+  "app": {
+    "title": "Tampilan interaktif dari {{tool}}",
+    "loading": "Memuat tampilan",
+    "unavailable": "Tampilan tidak dapat dimuat ({{reason}}). Berikut hasilnya sebagai teks.",
+    "notRead": "hasil tidak dapat dibaca saat ini; halaman dicoba lagi saat giliran berakhir",
+    "suggests": "Aplikasi menyarankan pesan ini",
+    "send": "Kirim",
+    "dismiss": "Tutup",
+    "wantsLink": "Aplikasi ingin membuka {{host}}",
+    "open": "Buka"
+  },
+  "reasoning": "Penalaran",
+  "notes": {
+    "compacted": "Percakapan dipadatkan untuk memberi ruang ({{before}} ke {{after}} token).",
+    "subAgentDone": "Sub-agen selesai: {{title}}"
+  },
+  "errors": {
+    "send": "Pesan tidak dapat dikirim.",
+    "delete": "Chat tidak dapat dihapus.",
+    "dismiss": "Tutup"
+  },
+  "memoryNotice": "Obrolan disimpan hanya di memori. Obrolan hilang saat server dimulai ulang.",
+  "attach": {
+    "button": "Lampirkan berkas",
+    "busy": "Berkas menyertai pesan yang memulai satu giliran. Tunggu giliran ini selesai atau hentikan.",
+    "list": "File terlampir",
+    "remove": "Hapus {{name}}",
+    "off": "File dinonaktifkan di server ini.",
+    "queued": "Berkas yang dikirim sekarang menunggu bersama pesannya hingga model mengambilnya pada langkah berikutnya."
+  },
+  "skills": {
+    "summary": "Keterampilan ({{on}} dari {{total}} aktif)",
+    "none": "Belum ada keterampilan.",
+    "manage": "Kelola keahlian",
+    "off": "nonaktif untuk obrolan ini"
+  },
+  "addons": {
+    "summary": "Tambahan ({{on}} dari {{total}} aktif)",
+    "tools": "{{count}} alat"
+  },
+  "skillsPage": {
+    "title": "Skill",
+    "intro": "Keterampilan memberi tahu model cara melakukan satu jenis tugas. Obrolan mencantumkan keterampilan yang dapat digunakan, dan model membacanya saat tugas cocok. Jika dua keterampilan bernama sama, yang terdekat menang.",
+    "new": "Skill baru",
+    "edit": "Sunting keterampilan",
+    "editButton": "Ubah",
+    "delete": "Hapus",
+    "save": "Simpan",
+    "cancel": "Batal",
+    "layer": "Di mana",
+    "name": "Nama",
+    "description": "Deskripsi",
+    "body": "Instruksi",
+    "groups": {
+      "personal": "Pribadi",
+      "folder": "Di folder Anda",
+      "shared": "Dibagikan",
+      "builtin": "Bawaan"
+    },
+    "shadowed": "ditimpa oleh {{layer}}",
+    "invalid": "Dilewati: {{reason}}",
+    "empty": "Anda belum memiliki keterampilan.",
+    "back": "Kembali ke obrolan"
+  },
+  "agentsPage": {
+    "title": "Agen",
+    "new": "Agen baru",
+    "edit": "Sunting agen",
+    "intro": "Agen adalah kumpulan instruksi dan alat yang tersimpan. Obrolan dengan agen hanya mendapat apa yang tercantum dalam daftar, dan hanya apa yang dapat Anda gunakan saat itu.",
+    "name": "Nama",
+    "description": "Deskripsi",
+    "instructions": "Instruksi",
+    "model": "Model",
+    "grants": "Apa yang dapat digunakan obrolan dengan agen ini. Daftar kosong tidak memberi apa pun.",
+    "addons": "Add-on",
+    "addonsHint": "ID tambahan",
+    "mcp": "Server MCP model",
+    "mcpHint": "Nama server dari konfigurasi MCP model",
+    "collections": "Koleksi",
+    "collectionsHint": "Nama koleksi",
+    "skills": "Skill",
+    "skillsHint": "Nama keterampilan",
+    "save": "Simpan",
+    "cancel": "Batal",
+    "editButton": "Ubah",
+    "delete": "Hapus",
+    "chat": "Obrolan",
+    "empty": "Belum ada agen.",
+    "noGrants": "Tidak memberi alat",
+    "fixModel": "Selalu gunakan satu model (selain itu Anda memilih model untuk setiap obrolan)",
+    "mcpConnectors": "Konektor MCP Anda",
+    "connectorOff": "dimatikan",
+    "connectorGone": "{{id}} (dihapus)",
+    "noConnectors": "Anda belum memiliki konektor MCP.",
+    "manageConnectors": "Kelola konektor"
+  },
+  "title_agent": "Agen: {{name}}",
+  "conversionPage": {
+    "title": "Dikonversi dari obrolan lama",
+    "intro": "Obrolan lama, agen, tugas dan keterampilan telah dikonversi saat server ini dimulai. Pemicu dimatikan hingga Anda mengaktifkannya. Konektor tidak dikonversi: tambahkan kembali bot di halaman Konektor. Obrolan menyimpan apa yang dikatakan, bukan yang diingat model.",
+    "notRun": "Tidak ada konversi yang berjalan di server ini.",
+    "nothing": "Tidak ada yang Anda miliki yang perlu dikonversi.",
+    "allUsers": "Semua pengguna:",
+    "count": {
+      "converted": "{{count}} dikonversi",
+      "skipped": "{{count}} dilewati",
+      "failed": "{{count}} gagal",
+      "dropped": "{{count}} dibuang"
+    },
+    "kind": {
+      "agent": "Agen",
+      "trigger": "Pemicu",
+      "skill": "Keterampilan",
+      "chat": "Obrolan",
+      "connector": "Konektor"
+    },
+    "status": {
+      "converted": "Dikonversi",
+      "skipped": "Dilewati",
+      "failed": "Gagal",
+      "dropped": "Dibuang"
+    },
+    "openTriggers": "Pemicu",
+    "openConnectors": "Konektor"
   }
 }

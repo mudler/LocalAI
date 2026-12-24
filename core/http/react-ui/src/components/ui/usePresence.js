@@ -1,3 +1,4 @@
+import { reducedMotion } from '../../utils/motion'
 import { useEffect, useState } from 'react'
 
 // Keeps a surface mounted while it leaves, and names the phase for CSS:
@@ -17,6 +18,11 @@ export default function usePresence(open, exitMs) {
   }
 
   useEffect(() => {
+    if (reducedMotion()) {
+      setPhase(open ? 'open' : 'exit')
+      setMounted(open)
+      return
+    }
     if (open) {
       // Two frames: the browser must paint the start values once, or the
       // transition has nothing to run from.

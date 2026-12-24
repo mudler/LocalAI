@@ -31,6 +31,11 @@ test('sdk.ui exposes every shared primitive and widget, and the wrapper passes p
   assert.match(html, /\[&quot;actions&quot;,&quot;supporting&quot;,&quot;title&quot;\]/)
 })
 
+test('sdk.ui says that the file viewer draws a PDF, only where there is a viewer', () => {
+  assert.equal(make({ components: { ArtifactViewer: C('div') } }).sdk.ui.artifactViewerPdf, true)
+  assert.equal(make().sdk.ui.artifactViewerPdf, undefined)
+})
+
 test('sdk.hooks exposes the shared hooks as the host functions', () => {
   const { sdk } = make()
   assert.equal(sdk.hooks.useMediaCapture('audio'), 'cap')

@@ -90,8 +90,6 @@
     "noText": "Bu dosyada gösterilecek metin yok.",
     "slide": "Slayt {{n}}",
     "notes": "Konuşmacı notları",
-    "pdfTitle": "PDF {{name}}",
-    "pdfFallback": "PDF burada görünmezse indir.",
     "htmlTitle": "{{name}} önizlemesi",
     "imageFailed": "Görsel gösterilemedi.",
     "zoomIn": "Tam boyutta göster",
@@ -104,7 +102,8 @@
     "officeTooLarge": "Bu dosya {{size}} boyutunun üzerinde, burada çizilemeyecek kadar büyük, bu yüzden metin gösteriliyor.",
     "slideOf": "Slayt {{n}} / {{total}}",
     "prevSlide": "Önceki slayt",
-    "nextSlide": "Sonraki slayt"
+    "nextSlide": "Sonraki slayt",
+    "expand": "Tam ekran"
   },
   "wellKnown": {
     "revert": "Önceki sürüme dön",
@@ -414,6 +413,10 @@
           "label": "Sohbet arka planı",
           "help": "Sohbetlerinin arkasındaki bir renk, gradyan veya dosyalarından bir resim. Diğer sayfalar olduğu gibi kalır."
         },
+        "pageBackground": {
+          "label": "Diğer sayfalar",
+          "help": "Ana sayfa ve sohbet dışında her yerde geçerlidir."
+        },
         "look": {
           "label": "Görünüş",
           "help": "Yazı tipi, köşeler, mesajlar ve kod; sabit listelerden."
@@ -436,7 +439,12 @@
     "details": "Ayrıntılar",
     "bg": {
       "kind": "Arka plan türü",
+      "shape": "Şekil",
+      "linear": "Doğrusal",
+      "radial": "Radyal",
+      "grain": "Gren {{n}}%",
       "kinds": {
+        "theme": "Tema",
         "none": "Yok",
         "color": "Renk",
         "gradient": "Gradyan",
@@ -498,7 +506,8 @@
         "group": "grup",
         "page": "sayfa",
         "chat": "sohbet",
-        "url": "bağlantı"
+        "url": "bağlantı",
+        "addon": "eklenti"
       },
       "add": {
         "page": "Sayfa",

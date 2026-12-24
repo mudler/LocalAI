@@ -42,6 +42,30 @@ func registerStoreContract(open func() delegations.Store) {
 		Expect(ok).To(BeTrue())
 		Expect(got.Route).To(Equal(a.Route))
 	})
+	It("keeps the mode and the excluded tools of each agent, and reads an older record as a list", func() {
+		ctx, s, now := context.Background(), open(), time.Now()
+		d, err := s.Put(ctx, "u1", "notes", "", "", now)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = s.SetAgents(ctx, "u1", "notes", []delegations.DelegatedAgent{
+			{Agent: "a1", Mode: delegations.ModeInherit, Excluded: []delegations.ExcludedTool{{Name: "job"}, {Name: "bash"}, {Name: "job"}, {Name: ""}}},
+			{Agent: "a2", Tools: []delegations.AgentTool{{Name: "x", Source: "host", Hash: "h"}}},
+		}, now)
+		Expect(err).NotTo(HaveOccurred())
+		got, _, err := s.ByID(ctx, d.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Agents()[0].Inherits()).To(BeTrue())
+		Expect(got.Agents()[0].Excluded).To(Equal([]delegations.ExcludedTool{{Name: "bash"}, {Name: "job"}}))
+		Expect(got.Agents()[1].Inherits()).To(BeFalse())
+		// A rewrite that keeps the agents keeps the mode.
+		kept, err := s.Put(ctx, "u1", "notes", "b1", "", now.Add(time.Second))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(kept.Agents()[0].Inherits()).To(BeTrue())
+		// A release that knows no mode rewrites the row without More.
+		kept.UpdatedAt = now.Add(time.Hour)
+		kept.Agent = "a1"
+		Expect(kept.Agents()[0].Inherits()).To(BeFalse())
+		Expect(kept.Agents()[0].Excluded).To(BeEmpty())
+	})
 	It("gives one handle for a conversation, and takes the handles back with the delegation", func() {
 		ctx, s, now := context.Background(), open(), time.Now()
 		d, err := s.Put(ctx, "u1", "notes", "b1", "", now)

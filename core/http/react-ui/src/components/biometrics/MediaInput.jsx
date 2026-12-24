@@ -48,9 +48,10 @@ export default function MediaInput({ mode, label, value, onChange, onError, maxB
   const fileRef = useRef(null)
   const cap = useMediaCapture(mode)
 
-  // Release the device when switching away from the live tab.
+  // Release the device when switching away from the live tab. Not only when it
+  // is active: the permission prompt may still be open.
   useEffect(() => {
-    if (tab !== 'live' && cap.active) cap.stop()
+    if (tab !== 'live') cap.stop()
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const acceptFile = async (f, source = 'file') => {

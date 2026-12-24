@@ -8,20 +8,24 @@ import SearchField from '../ui/SearchField'
 // eslint-disable-next-line no-unused-vars
 import MoreRows from './MoreRows'
 import { fileIcon, fileSize } from '../../utils/fileInfo'
-import { filesApi } from '../../utils/api'
 import { undrawnImages } from '../../utils/chatMedia'
+import { openViewer } from '../../utils/viewerBus'
+import { fileItem, isMediaName } from '../../utils/viewerModel'
+import useImageSrc from '../viewer/useImageSrc'
 import './fileChips.css'
 
 // A file that a turn created or changed, as a chip under the answer:
-// "Created budget.xlsx · Open preview". The whole chip is one button that
-// opens the chat's preview pane on the file.
+// "Created budget.xlsx · Open preview". The whole chip is one button. A
+// picture, a PDF, a sound or a video opens in the large viewer; any other file
+// opens the chat's preview pane.
 //
 //   path    the file's path in the user's files (the pane finds it by path)
 //   name    what the chip says
 //   size    the size in bytes, in the button's title
 //   kind    'created' or 'changed'
 //   onOpen  opens the pane on the file
-export function FileChip({ path, name, size, kind = 'created', onOpen }) {
+//   files   the files of the same answer, for previous and next in the viewer
+export function FileChip({ path, name, size, kind = 'created', onOpen, files }) {
   const { t } = useTranslation('chat')
   const verb = kind === 'changed' ? t('preview.chip.changed') : t('preview.chip.created')
   return (
@@ -31,7 +35,7 @@ export function FileChip({ path, name, size, kind = 'created', onOpen }) {
       data-testid="chat-file-chip"
       data-kind={kind}
       data-path={path}
-      onClick={() => onOpen(path)}
+      onClick={() => (isMediaName(name) ? view({ path, name, size }, files) : onOpen(path))}
       title={size > 0 ? `${name} · ${fileSize(size)}` : name}
       aria-label={t('preview.chip.label', { verb, name })}
     >
@@ -44,20 +48,23 @@ export function FileChip({ path, name, size, kind = 'created', onOpen }) {
   )
 }
 
+const view = (file, files) => openViewer(fileItem(file), (files || [file]).map(fileItem))
+
 // An image the turn made, drawn under the answer: a thumbnail that opens the
-// pane. When it does not load it draws nothing (the file's chip is in the row),
+// viewer. When it does not load it draws nothing (the file's chip is in the row),
 // never a broken icon.
-function ImageTile({ file, onOpen }) {
+function ImageTile({ file, files }) {
   const { t } = useTranslation('chat')
   const [broken, setBroken] = useState(false)
+  const src = useImageSrc(fileItem(file))
   if (broken) return null
   return (
     <li>
     <button
       type="button" className="cx-fimg" data-testid="chat-file-image" data-path={file.path}
-      onClick={() => onOpen(file.path)} aria-label={t('preview.chip.label', { verb: file.kind === 'changed' ? t('preview.chip.changed') : t('preview.chip.created'), name: file.name })}
+      onClick={() => view(file, files)} aria-label={t('preview.chip.label', { verb: file.kind === 'changed' ? t('preview.chip.changed') : t('preview.chip.created'), name: file.name })}
     >
-      <img src={filesApi.contentUrl(file.path, true)} alt={file.name} loading="lazy" onError={() => setBroken(true)} />
+      <img src={src || undefined} alt={file.name} loading="lazy" onError={() => setBroken(true)} />
     </button>
     </li>
   )
@@ -83,7 +90,7 @@ function AllFiles({ id, files, onOpen }) {
       <SearchField value={query} onChange={(v) => { setQuery(v); setLimit(PAGE) }} label={t('preview.chip.filter')} testId="chat-files-filter" />
       {found.length === 0 && <p className="cx-fchips__none" role="status">{t('preview.chip.none')}</p>}
       <ul className="cx-fchips__list" aria-label={t('preview.chip.row')}>
-        {found.slice(0, limit).map(f => <li key={f.path}><FileChip {...f} onOpen={onOpen} /></li>)}
+        {found.slice(0, limit).map(f => <li key={f.path}><FileChip {...f} onOpen={onOpen} files={files} /></li>)}
         {found.length > limit && (
           <MoreRows count={limit} onMore={() => setLimit(n => n + PAGE)} label={t('preview.chip.showMore')} testId="chat-files-next" />
         )}
@@ -108,9 +115,9 @@ export const FileChipRow = memo(function FileChipRow({ files, onOpen, text = '' 
   const shown = folded ? files.slice(0, SHOWN) : files
   return (
     <ul className="cx-fchips" aria-label={t('preview.chip.row')} data-testid="chat-file-chips">
-      {tiles.map(f => <ImageTile key={f.path} file={f} onOpen={onOpen} />)}
+      {tiles.map(f => <ImageTile key={f.path} file={f} files={files} />)}
       {!all && shown.map(f => (
-        <li key={`c-${f.path}`}><FileChip {...f} onOpen={onOpen} /></li>
+        <li key={`c-${f.path}`}><FileChip {...f} onOpen={onOpen} files={files} /></li>
       ))}
       {folded && all && <AllFiles id={allId} files={files} onOpen={onOpen} />}
       {folded && (

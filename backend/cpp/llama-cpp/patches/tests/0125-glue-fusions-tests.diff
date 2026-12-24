@@ -1,8 +1,10 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -13075,6 +13075,235 @@
-     GGML_TYPE_BF16,
- };
+diff --git a/tests/test-backend-ops/main.cpp b/tests/test-backend-ops/main.cpp
+index f030e6f..2e97022 100644
+--- a/tests/test-backend-ops/main.cpp
++++ b/tests/test-backend-ops/main.cpp
+@@ -327,6 +327,235 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_from_file(const c
+     return test_cases;
+ }
  
 +// LocalAI 0125: the closing norm of a GDN layer and the quantiser of the next matmul, RMS_NORM -> MUL -> (SIGMOID of a strided
 +// view of z) -> MUL -> MUL_MAT. The CUDA backend runs the five nodes in one kernel plus the matmul for a batch of 32 tokens or more;
@@ -233,12 +235,12 @@
 +    }
 +};
 +
- #ifdef _MSC_VER
- // Workaround long compile time with msvc
- #pragma optimize("", off)
-@@ -17223,6 +17452,40 @@
+ 
+ static std::vector<std::unique_ptr<test_case>> make_test_cases(test_mode mode, const char * params_filter, const char * test_file_path) {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+@@ -359,6 +588,40 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases(test_mode mode, c
+             test_cases.end());
      }
-     test_cases.emplace_back(new test_lightning_indexer(128, 4, 65, 33, 2, 1, GGML_TYPE_F32, 1));
  
 +    // LocalAI 0125: the closing norm of a GDN layer folded into the quantiser of the next matmul
 +    for (int64_t n_tokens : { 31, 32, 64, 257, 512 }) {
@@ -276,4 +278,4 @@
 +
      return test_cases;
  }
- #ifdef _MSC_VER
+ 

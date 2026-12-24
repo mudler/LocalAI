@@ -1,4 +1,8 @@
 {
+  "pageLoad": {
+    "connecting": "正在连接 LocalAI",
+    "waiting": "正在等待 LocalAI 响应"
+  },
   "unsaved": {
     "title": "放弃未保存的更改？",
     "message": "你有未保存的更改，离开此页面将丢失这些更改。",
@@ -219,5 +223,54 @@
   },
   "galleryWarnings": {
     "unreadable": "无法读取：{{source}}"
+  },
+  "viewer": {
+    "label": "文件 {{name}}",
+    "actions": "文件操作",
+    "position": "第 {{n}} 个，共 {{total}} 个",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fit": "适应屏幕",
+    "download": "下载 {{name}}",
+    "fullScreen": "全屏",
+    "exitFullScreen": "退出全屏",
+    "close": "关闭",
+    "previous": "上一个文件",
+    "next": "下一个文件",
+    "loading": "正在加载 {{name}}",
+    "failed": "无法显示 {{name}}。它可能已被移动或删除。",
+    "pdf": {
+      "gone": "该文件已不在你的文件中。",
+      "large": "此 PDF 过大，无法在此显示。请下载查看。",
+      "broken": "无法显示此 PDF。它可能已损坏或受保护。"
+    }
+  },
+  "entity": {
+    "openModel": "打开模型页面",
+    "editConfig": "编辑配置",
+    "viewLogs": "查看日志",
+    "stopModel": "停止模型…",
+    "unloadWorker": "从此 worker 卸载…",
+    "stopEverywhere": "在所有位置停止模型…",
+    "menu": "{{name}} 操作",
+    "menuTrigger": "{{name}} 的操作",
+    "replicaMenu": "{{name}} 副本 {{n}} 操作",
+    "replicaMenuTrigger": "{{name}} 副本 {{n}} 的操作",
+    "openWorker": "打开 worker"
+  },
+  "distribution": {
+    "on_one": "在 {{count}} 个节点上",
+    "on_other": "在 {{count}} 个节点上",
+    "installedOn_one": "已安装到 {{count}} 个节点",
+    "installedOn_other": "已安装到 {{count}} 个节点",
+    "offline": "{{count}} 个离线",
+    "drift": "{{count}} 个不一致",
+    "modelLabel": "模型分布",
+    "backendLabel": "后端分布",
+    "node": "节点",
+    "status": "状态",
+    "state": "运行状态",
+    "version": "版本",
+    "digest": "摘要"
   }
 }

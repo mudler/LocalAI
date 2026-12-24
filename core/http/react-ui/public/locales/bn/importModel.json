@@ -65,7 +65,7 @@
     "enableParametersPlaceholder": "নেগেটিভ_প্রম্পট,ইনফারেন্স_স্টেপস_সংখ্যা (কমা-বিচ্ছিন্ন)",
     "enableParametersHint": "ডিফিউজার ব্যাকএন্ডের জন্য সক্ষম প্যারামিটারসমূহ (কoma-বিচ্ছিন্ন)।",
     "cuda": "CUDA",
-    "cudaHint": "Enable CUDA support for GPU acceleration.",
+    "cudaHint": "GPU ত্বরণের জন্য CUDA সাপোর্ট সক্রিয় করুন।",
     "yamlEditor": "মডেল কনফিগারেশন",
     "manualPick": "ম্যানুয়াল পিক",
     "manualPickTooltip": "অটো-ডিটেক্ট এই ব্যাকএন্ডে রাউটিং করবে না। যদি আপনি নিশ্চিত যে এটাই চান, তাহলে এখানে এটি নির্বাচন করুন।",
@@ -144,7 +144,7 @@
     "untouched": "এখানে শুধুমাত্র উৎস ফরম্যাটই স্বীকৃত। উৎসটিকে মডেল হিসেবে যোগাযোগ বা যাচাই করা হয়নি। LocalAI এটি ইমপোর্ট করার সময় সমাধান করে।",
     "examples": "অথবা একটি উদাহরণ থেকে শুরু করুন।",
     "kind": {
-      "huggingface": "Hugging Face repository",
+      "huggingface": "Hugging Face রিপোজিটরি",
       "url": "সরাসরি URL",
       "config": "কনফিগারেশন ফাইল",
       "oci": "ওসিআই ইমেজ",
@@ -206,7 +206,7 @@
     "notInstalled": "ইনস্টল করা হয়নি। LocalAI প্রথমে এটি ডাউনলোড করে।",
     "use": "{{name}}ব্যবহার করুন",
     "useTitle": "এই আমদানির জন্য {{name}} ব্যবহার করুন",
-    "useInstallTitle": "Use {{name}}. LocalAI will install it first.",
+    "useInstallTitle": "{{name}} ব্যবহার করুন। LocalAI প্রথমে এটি ইনস্টল করবে।",
     "dismiss": "বাতিল করুন"
   }
 }

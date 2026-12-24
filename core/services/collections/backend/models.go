@@ -31,6 +31,9 @@ func (b *backendInProcess) settings(name string) (CollectionModelSettings, error
 	if settings.EmbeddingModel == "" {
 		settings.EmbeddingModel = b.cfg.EmbeddingModel
 	}
+	if settings.RerankerModel == "" {
+		settings.RerankerModel = b.cfg.RerankerModel
+	}
 	return settings, nil
 }
 
@@ -215,13 +218,44 @@ func (b *backendInProcess) invalidate(name, model string) error {
 	return b.saveModel(name, model)
 }
 
+// rerankDocumentRunes bounds how much of each candidate the reranker scores.
+// A cross-encoder judges relevance from the opening of a passage, and the
+// cost of a rerank grows with the text it reads: full chunks of a large
+// collection made one search take most of a minute. The result keeps the
+// whole chunk.
+const rerankDocumentRunes = 4096
+
+// rerankFallbackTimeout bounds a rerank whose caller set no deadline. A caller
+// with a deadline decides alone: one reranker serves every search, so a
+// request can wait behind others for longer than any fixed limit.
+var rerankFallbackTimeout = 5 * time.Minute
+
+func headRunes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == n {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}
+
 func (b *backendInProcess) rerank(ctx context.Context, model, query string, results []SearchResult, maxResults int) ([]SearchResult, error) {
 	if model == "" || len(results) == 0 {
 		return results, nil
 	}
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, rerankFallbackTimeout)
+		defer cancel()
+	}
 	docs := make([]string, len(results))
 	for i, r := range results {
-		docs[i] = r.Content
+		docs[i] = headRunes(r.Content, rerankDocumentRunes)
 	}
 	payload, err := json.Marshal(map[string]any{"model": model, "query": query, "documents": docs, "top_n": maxResults})
 	if err != nil {
@@ -239,7 +273,7 @@ func (b *backendInProcess) rerank(ctx context.Context, model, query string, resu
 	if b.cfg.LLMAPIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+b.cfg.LLMAPIKey)
 	}
-	client := &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if b.cfg.HTTPClient != nil {
 		client.Transport = b.cfg.HTTPClient.Transport
 	}

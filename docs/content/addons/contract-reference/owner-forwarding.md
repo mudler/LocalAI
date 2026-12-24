@@ -707,3 +707,29 @@ requires an entry for each registered tool, so no test is weakened. The routes a
 in the generated Swagger document under the `Addons` tag.
 
 Run `sh scripts/addons/verify.sh policy` for the policy suite.
+
+## Who asked (feature level 42)
+
+People other than the owner can write to an agent in a chat of a messaging app. For a call
+of a tool in such a chat, the request envelope carries `requester`:
+
+```json
+{"requester": {"owner": false, "name": "Bea"}}
+```
+
+- `owner` is `true` only when every person whose message is part of the turn is the owner:
+  an account marked **This is me**, or the private chat of the notices under the rules of
+  [`sender.owner`]({{% relref "/addons/contract-reference/host-operations" %}}). One other
+  sender makes the whole turn `false`. Work that somebody set up earlier keeps the answer
+  for the people who set it up: a schedule, a wait, a handover, and each run of a trigger or
+  a timer, also the reminders of a watch. A trigger whose prompt somebody else rewrites
+  from a chat becomes theirs. It becomes the owner's when the owner writes another prompt
+  on the Triggers page.
+- `name` is what the platform calls the first of the others. It is for reading only and it
+  can be empty.
+- When `owner` is `false`, the add-on records what is said under that name, saves nothing as
+  the preference of the person, and refuses what only the person may do.
+- The field is absent in a chat that takes no messages of a chat platform, and in the run of
+  a trigger or a timer that nobody else set up. Absent means that nobody else is involved.
+- The host sets the field and drops any value a caller sent. An add-on below level 42 never
+  sees it. In distributed mode the frontend sends it in the signed message to the owner.

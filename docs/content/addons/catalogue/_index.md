@@ -36,6 +36,7 @@ Pick an add-on below. An administrator installs it, and anyone with the `addons`
 | [Mail]({{% relref "/addons/catalogue/services/mail" %}}) | Read a mailbox over IMAP and write mail over SMTP. |
 | [Google Drive]({{% relref "/addons/catalogue/services/google-drive" %}}) | Read Drive folders you choose, and write text files if you allow it. |
 | [GitHub]({{% relref "/addons/catalogue/services/github" %}}) | Read repositories, issues and pull requests, and comment if you allow it. |
+| [Forgejo]({{% relref "/addons/catalogue/services/forgejo" %}}) | Read repositories, issues and pull requests of your own Forgejo instance, and open pull requests or comment if you allow it. |
 | [Jellyfin]({{% relref "/addons/catalogue/services/jellyfin" %}}) | Search a Jellyfin library and see what is playing. |
 | [Home Assistant]({{% relref "/addons/catalogue/services/home-assistant" %}}) | Read a smart home, and switch things within limits you set. |
 | [PiKVM]({{% relref "/addons/catalogue/services/pikvm" %}}) | Check the status of a PiKVM. If you allow it, press its power buttons and type on its keyboard. |

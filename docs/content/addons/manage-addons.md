@@ -17,14 +17,20 @@ convenience: the owner checks administration again on every call, so a request t
 the page is denied the same way (403).
 
 The sidebar has the items **Chat**, **Models** and **Add-ons**. **Add-ons** opens the page at
-`/app/addons`. The add-ons a user shows in the sidebar are listed under it, in order, as indented links with the add-on icon and title; nothing is listed when none is
-shown, and the list is hidden when the sidebar is collapsed. The user adds an add-on to the sidebar with **Show in sidebar** in the menu of its card, and
-changes the order with **Move earlier** and **Move later** in the same menu. Pins belong to the user, follow the user across browsers, and are
-capped at eight. A pin whose add-on is stopped opens the [page of the add-on](#the-page-of-an-add-on); a pin whose add-on
-was removed or is hidden is not drawn. Operators who
+`/app/addons`. See [Add-ons in the sidebar](#add-ons-in-the-sidebar) for the pinned add-ons. Operators who
 need the previous sidebar can set `LOCALAI_LEGACY_NAVIGATION=true` (flag
 `--legacy-navigation`); it also brings back the Add-ons hub, a one-tab bar over `/app/addons` that the legacy sidebar lists. The switch is a rollback aid and is removed one release after the
 new navigation ships; the UI reads it from the `addon_navigation` key of `/api/features`.
+
+### Add-ons in the sidebar
+
+A pinned add-on is an entry of the sidebar, with its icon and title, after **Add-ons**. The collapsed sidebar shows its icon, and the mobile menu lists it too. A pin whose add-on is stopped is dimmed and opens the [page of the add-on](#the-page-of-an-add-on); a pin whose add-on
+was removed or that you may not see is not drawn.
+
+- **Pin your own.** Use **Show in sidebar** in the menu of a card or of an add-on page. **Remove from sidebar** takes it out. Pins belong to you, follow you across browsers, and are capped at eight.
+- **Arrange them.** **Account > Navigation** lists every pinned add-on. Move, rename or hide it there, as for a built-in entry (see [Navigation]({{% relref "/features/chats-and-agents/make-localai-yours#navigation" %}})). Hiding an entry there does not remove the pin. Accounts that cannot open that tab, because they have no chats, have **Move earlier** and **Move later** in the add-on menu for their own pins.
+- **Pin for everyone.** An administrator has **Pin for everyone** and **Unpin for everyone** in the same menu, when authentication is on. Every account that may see the add-on gets the entry, before its own pins, in the order the administrator pinned them. At most eight add-ons can be pinned for everyone, and they do not count against a person's own eight. A change reaches other people at their next page load.
+- **Remove a pin that is for everyone.** **Remove from sidebar** hides it for you only, and stays so if the administrator pins it again. **Show in sidebar** brings it back.
 
 ### The Plugins tab
 
@@ -205,8 +211,8 @@ first, then the installed add-ons by identifier. A card shows the icon, the name
 description, **Adds a page** when the add-on has a page and the number of **chat tools** when
 it has tools. A running add-on with a page also has an **Open** link. Each card has one
 overflow menu with **Show in sidebar** (or **Remove from sidebar**), **Details**, and, for an
-administrator, **Remove**. A pinned add-on also has **Move earlier** and **Move later** in the
-menu. Showing a ninth add-on in the sidebar opens a dialog that asks the user to remove one
+administrator, **Remove**, with the actions of [Add-ons in the sidebar](#add-ons-in-the-sidebar).
+Showing a ninth add-on of your own in the sidebar opens a dialog that asks you to remove one
 first. Selecting a card, or **Details**, opens the [page of the add-on](#the-page-of-an-add-on)
 and never its main page, because the main page needs a live process. Administrators also
 see **Find add-ons**.

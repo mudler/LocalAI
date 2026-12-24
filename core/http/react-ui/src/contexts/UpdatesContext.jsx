@@ -8,6 +8,7 @@ import { localizeRecord } from '../components/addons/addonState'
 import { newOperationId } from '../components/catalog/catalogState'
 import { usePolling } from '../hooks/usePolling'
 import { useOperations } from '../hooks/useOperations'
+import { addonUpgrades } from '../utils/addonUpgrades'
 import { liveWithServer } from '../utils/addonUpgradeRows'
 import { useAddonUpgrades } from '../hooks/useAddonUpgrades'
 import { useAuth } from '../context/AuthContext'
@@ -41,7 +42,7 @@ export const CHECK_COOLDOWN_MS = 15_000
 const settingsClient = createHostSettingsClient({ api: addonsApi })
 
 export function UpdatesProvider({ children, features, pollInterval = POLL_INTERVAL_MS }) {
-  const { isAdmin, hasFeature } = useAuth()
+  const { isAdmin, hasFeature, captureSessionAuthority } = useAuth()
   const { i18n } = useTranslation()
   const { operations } = useOperations()
   const upgrades = useAddonUpgrades()
@@ -81,12 +82,14 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
 
   const readAddons = useCallback(async () => {
     if (!addonsOn) return
+    const current = captureSessionAuthority()
     const [inst, grants, owner] = await Promise.allSettled([
       addonsApi.installed(),
       hostGrantsApi.overview().then(normalizeOverview),
       settingsClient.read(),
     ])
-    if (!alive.current) return
+    if (!alive.current || !current()) return
+    if (inst.status === 'fulfilled') addonUpgrades.reconcileInstalled(inst.value)
     setAddons(prev => {
       const next = { ...prev }
       if (inst.status === 'fulfilled') { next.status = 'ready'; next.installed = inst.value; next.error = '' } else { next.status = 'error'; next.error = inst.reason && inst.reason.kind ? inst.reason.kind : 'unavailable' }
@@ -95,7 +98,7 @@ export function UpdatesProvider({ children, features, pollInterval = POLL_INTERV
       if (owner.status === 'fulfilled') next.auto = owner.value.policy.auto_upgrade_addons === true
       return next
     })
-  }, [addonsOn])
+  }, [addonsOn, captureSessionAuthority])
 
   const tick = useCallback(async () => { await Promise.all([readBackend(), readAddons(), readModels()]) }, [readBackend, readAddons, readModels])
   // The add-on gate depends on /api/features, so the first tick waits for it.

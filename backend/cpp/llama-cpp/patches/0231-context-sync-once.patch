@@ -1,0 +1,208 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Wait for the device once per decode in the getters of the outputs. The
+getters (logits, sampled token, sampled logits and probabilities, embeddings)
+each called synchronize(), which synchronizes every backend. A host sampler
+calls four of them for every slot of a step, so eight streams made about
+forty stream synchronizations per step, all but the first with nothing to wait
+for. The context now remembers that it is synchronized: the flag is set by
+synchronize() and cleared when a graph is computed, so the outputs of the last
+decode are final until the next one. The values the getters return do not
+change. LLAMA_LOCALAI_SYNC_ONCE=0 restores the call on every getter.
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index fa7dc2d..82daac5 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -181,6 +181,16 @@ static int localai_graph_arenas_mode() {
+     return mode;
+ }
+ 
++// LocalAI: the output getters wait for the device once per decode, not once per call (patch 0231).
++// LLAMA_LOCALAI_SYNC_ONCE=0 gives the upstream behaviour back
++static bool localai_sync_once() {
++    static const bool on = [] {
++        const char * e = getenv("LLAMA_LOCALAI_SYNC_ONCE");
++        return !(e != nullptr && atoi(e) == 0);
++    }();
++    return on;
++}
++
+ llama_context::llama_context(
+         const llama_model & model,
+               llama_context_params params) :
+@@ -1197,12 +1207,22 @@ void llama_context::sched_reserve() {
+             __func__, (t_end_us - t_start_us)/1000.0, ggml_backend_sched_get_n_copies(sched.get()));
+ }
+ 
++// LocalAI: for the getters of the outputs. Once the device is synchronized, the outputs of the last decode stay final
++// until the next graph runs, so a second call has nothing to wait for (a sampler of eight streams made 40 calls a step).
++void llama_context::synchronize_outputs() {
++    if (outputs_synced && localai_sync_once()) {
++        return;
++    }
++    synchronize();
++}
++
+ void llama_context::synchronize() {
+     if (!sched) {
+         return;
+     }
+ 
+     ggml_backend_sched_synchronize(sched.get());
++    outputs_synced = true; // LocalAI: see synchronize_outputs
+ 
+     // FIXME: if multiple single tokens are evaluated without a synchronization,
+     // the stats will be added to the prompt evaluation stats
+@@ -3802,6 +3822,7 @@ ggml_status llama_context::graph_compute(
+ 
+     copy_experts.reset();
+ 
++    outputs_synced = false; // LocalAI: see synchronize_outputs
+     auto status = ggml_backend_sched_graph_compute_async(sched, gf);
+     if (status != GGML_STATUS_SUCCESS) {
+         LLAMA_LOG_ERROR("%s: ggml_backend_sched_graph_compute_async failed with error %d\n", __func__, status);
+@@ -5442,13 +5463,13 @@ void llama_synchronize(llama_context * ctx) {
+ }
+ 
+ float * llama_get_logits(llama_context * ctx) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_logits();
+ }
+ 
+ float * llama_get_logits_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     float * res = nullptr;
+ 
+@@ -5462,19 +5483,19 @@ float * llama_get_logits_ith(llama_context * ctx, int32_t i) {
+ }
+ 
+ float * llama_get_embeddings(llama_context * ctx) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings();
+ }
+ 
+ float * llama_get_embeddings_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_ith(i);
+ }
+ 
+ float * llama_get_embeddings_seq(llama_context * ctx, llama_seq_id seq_id) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_seq(seq_id);
+ }
+@@ -5484,7 +5505,7 @@ uint32_t llama_n_spans_max(const llama_context * ctx) {
+ }
+ 
+ float * llama_get_embeddings_pool_span(llama_context * ctx, int32_t span) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_span(span);
+ }
+@@ -5538,19 +5559,19 @@ llama_memory_t llama_get_memory(const struct llama_context * ctx) {
+ }
+ 
+ float * llama_get_embeddings_nextn(llama_context * ctx) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_nextn();
+ }
+ 
+ float * llama_get_embeddings_nextn_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_nextn_ith(i);
+ }
+ 
+ float * llama_get_embeddings_layer_inp(llama_context * ctx, uint32_t lid) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_embeddings_layer_inp(lid);
+ }
+@@ -5560,43 +5581,43 @@ bool llama_set_sampler(llama_context * ctx, llama_seq_id seq_id, llama_sampler *
+ }
+ 
+ llama_token llama_get_sampled_token_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_sampled_token_ith(i);
+ }
+ 
+ float * llama_get_sampled_probs_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_sampled_probs_ith(i);
+ }
+ 
+ float * llama_get_sampled_logits_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return ctx->get_sampled_logits_ith(i);
+ }
+ 
+ llama_token * llama_get_sampled_candidates_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return const_cast<llama_token *>(ctx->get_sampled_candidates_ith(i));
+ }
+ 
+ uint32_t llama_get_sampled_candidates_count_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return static_cast<uint32_t>(ctx->get_sampled_candidates_count(i));
+ }
+ 
+ uint32_t llama_get_sampled_logits_count_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return static_cast<uint32_t>(ctx->get_sampled_logits_count(i));
+ }
+ 
+ uint32_t llama_get_sampled_probs_count_ith(llama_context * ctx, int32_t i) {
+-    ctx->synchronize();
++    ctx->synchronize_outputs();
+ 
+     return static_cast<uint32_t>(ctx->get_sampled_probs_count(i));
+ }
+diff --git a/src/llama-context.h b/src/llama-context.h
+index 62a86a9..0da7a57 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -59,6 +59,7 @@ struct llama_context {
+     void sched_reserve();
+ 
+     void synchronize();
++    void synchronize_outputs(); // LocalAI: patch 0231
+ 
+     const llama_model   & get_model()   const;
+     const llama_cparams & get_cparams() const;
+@@ -570,6 +571,9 @@ private:
+ 
+     bool has_evaluated_once = false;
+ 
++    // LocalAI: patch 0231, true from a synchronize() until the next graph is computed
++    bool outputs_synced = false;
++
+     // env: LLAMA_GRAPH_REUSE_DISABLE
+     bool graph_reuse_disable = false;
+ 

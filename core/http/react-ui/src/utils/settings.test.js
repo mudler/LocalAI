@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  FIELDS, FIELD_BY_KEY, GROUPS, getValue, setValue, isChanged, hasDefault, parseGoDuration,
+  FIELDS, FIELD_BY_KEY, groupOf, getValue, setValue, isChanged, hasDefault, parseGoDuration,
   compactDuration, vramBudgetError, searchFields, normalizeLoaded, valuesEqual,
   layoutFields, systemLoopRuns, BLOCKS,
 } from './settingsSchema.js'
@@ -18,9 +18,8 @@ const base = () => ({
 })
 
 test('every field belongs to a known group and has a unique key', () => {
-  const ids = new Set(GROUPS.map(g => g.id))
   assert.equal(new Set(FIELDS.map(f => f.key)).size, FIELDS.length)
-  for (const f of FIELDS) assert.ok(ids.has(f.group), f.key)
+  for (const f of FIELDS) assert.ok(groupOf(f.group), f.key)
 })
 
 test('parseGoDuration reads what Go reads', () => {

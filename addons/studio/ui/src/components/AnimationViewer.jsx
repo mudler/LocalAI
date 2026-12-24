@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useRef, useState } from 'react'
+import { motionPreference, observePreview } from '../utils/previewMotion'
 import { useTranslation } from 'react-i18next'
 import { animationPose, parseAnimationGlb } from '../utils/animationGlb'
 
@@ -9,7 +10,8 @@ export default function AnimationViewer({ blob }) {
   const drag = useRef(null)
   const [animation, setAnimation] = useState(null)
   const [error, setError] = useState(null)
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(false)
+  const [visible, setVisible] = useState(true)
   const [time, setTime] = useState(0)
   const [yaw, setYaw] = useState(-0.6)
   const [zoom, setZoom] = useState(1)
@@ -22,17 +24,19 @@ export default function AnimationViewer({ blob }) {
     setTime(0)
     blob.arrayBuffer().then(parseAnimationGlb).then(value => {
       animationPose(value, 0)
-      if (!cancelled) { setAnimation(value); setPlaying(true) }
+      if (!cancelled) { setAnimation(value); setPlaying(!motionPreference()?.matches) }
     }).catch(err => { if (!cancelled) setError(err.message) })
     return () => { cancelled = true }
   }, [blob])
 
+  useEffect(() => observePreview(canvas.current, setVisible, () => setPlaying(false)), [])
+
   useEffect(() => {
-    if (!playing || !animation?.duration) return
+    if (!visible || !playing || !animation?.duration) return
     let frame, previous
     const tick = now => {
       if (previous === undefined) previous = now
-      if (now - previous >= 1000 / 30) {
+      if (now - previous >= 1000 / 30 - 0.5) {
         // Capture elapsed time before React defers the update; dropped frames
         // must skip ahead on the timeline rather than slow down playback.
         const elapsed = (now - previous) / 1000
@@ -43,7 +47,7 @@ export default function AnimationViewer({ blob }) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [playing, animation])
+  }, [visible, playing, animation])
 
   useEffect(() => {
     if (!canvas.current) return
@@ -56,8 +60,8 @@ export default function AnimationViewer({ blob }) {
     if (!canvas.current) return
     const context = canvas.current.getContext('2d')
     if (!context) return
-    context.clearRect(0, 0, ...size)
-    if (!animation) return
+    if (!animation) { context.clearRect(0, 0, ...size); return }
+    if (!visible) return
     try {
       const positions = animationPose(animation, time)
       const [width, height] = size
@@ -90,7 +94,7 @@ export default function AnimationViewer({ blob }) {
         context.beginPath(); context.arc(...point, 3, 0, 2*Math.PI); context.fill()
       })
     } catch (err) { setError(err.message); setPlaying(false) }
-  }, [animation, time, yaw, zoom, size])
+  }, [visible, animation, time, yaw, zoom, size])
 
   return (
     <div className="stack animation-viewer" data-testid="animation-viewer">

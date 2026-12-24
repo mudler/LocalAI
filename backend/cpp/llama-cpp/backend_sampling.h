@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <vector>
 #include <optional>
 #include <string>
 
@@ -16,6 +18,12 @@ enum class backend_sampling_mode {
     on,        // sample on the backend for every request llama.cpp allows
     automatic, // decide per request with use_backend_sampling
 };
+
+// The model option backend_sampling has no value when nobody sets it. The
+// server then runs the automatic mode with the thresholds below: only a
+// greedy request, and only while few requests run. Greedy decoding gives the
+// same token on the backend as on the CPU, so this default changes no output.
+// off is the way to switch it off.
 
 // parse_backend_sampling_mode reads on/off/auto. true/false, 1/0, yes/no and
 // enabled/disabled are on and off. An unknown value returns nullopt.
@@ -39,12 +47,79 @@ inline std::optional<backend_sampling_mode> parse_backend_sampling_mode(std::str
 // 12 and 6.5% at 16 (aggregate tokens per second).
 constexpr int backend_sampling_default_min_slots = 16;
 
+// The default of backend_sampling_greedy_max_slots: a greedy request with a
+// plain chain is sampled on the backend while at most this many requests run.
+// The gain at few slots is the logits copy and the host argmax of each token,
+// about 2.5% of a plain token on a GB10 with one stream. The host argmax and
+// the stream synchronizations of each slot grow with the number of slots, so
+// the limit covers the 1 to 8 slots that a plain decode step batches.
+constexpr int backend_sampling_default_greedy_max_slots = 8;
+
+// The chain of a request is greedy when the last sampler picks the maximum
+// (temperature 0, or top-k 1) and no probabilities are asked for.
+// backend_sampling_chain is the part of a request's sampling settings the
+// decision needs. A field is true when the setting is active.
+struct backend_sampling_chain {
+    bool greedy_pick      = false; // the chain ends in a greedy pick
+    bool penalties        = false; // repeat, frequency or presence penalty
+    bool dry              = false; // DRY repetition penalty
+    bool xtc              = false; // XTC sampler
+    bool typical          = false; // typical-p below 1
+    bool top_n_sigma      = false; // top-n-sigma sampler
+    bool mirostat         = false; // mirostat 1 or 2
+    bool adaptive_p       = false; // adaptive-p sampler
+    bool logit_bias       = false; // a logit bias that is not a ban (ignore_eos is one)
+    bool probabilities    = false; // n_probs above 0
+};
+
+// backend_sampling_bans_only is true when every logit bias of a request bans
+// its token (bias minus infinity). ignore_eos makes such a bias for the
+// end-of-generation tokens. The backend adds the same sparse bias to the
+// logits before the argmax, so a ban gives the token the host gives; any
+// other bias keeps the host path.
+inline bool backend_sampling_bans_only(const std::vector<float> & biases) {
+    return std::all_of(biases.begin(), biases.end(), [](float b) { return std::isinf(b) && b < 0.0f; });
+}
+
+// backend_sampling_default_allowed is false when the model drafts (MTP or a
+// draft model). A verify step puts several rows of one request in a batch, and
+// the backend sampler of the default policy does not handle them: with MTP on,
+// the GB10 and the Thor aborted with an illegal memory access in the second
+// 512-token request. Such a model keeps the host path unless the option says
+// otherwise (backend_sampling:on or auto).
+inline bool backend_sampling_default_allowed(bool speculative) {
+    return !speculative;
+}
+
+// backend_sampling_typical_active is true when a typical-p value filters tokens.
+// PredictOptions.TypicalP is a bare proto float, so a caller that names no value
+// sends 0 rather than 1 (off). 0 is treated as unset, the same as 1.
+inline bool backend_sampling_typical_active(float typ_p) {
+    return typ_p > 0.0f && typ_p < 1.0f;
+}
+
+// backend_sampling_greedy_chain is true when the whole chain of the request
+// leaves the maximum of the logits as the token, so the backend argmax equals
+// the host argmax: the filters of a plain chain (top-k, top-p, min-p) all keep
+// the best token, and every sampler that could change the order or remove the
+// best token is off. A request with such a setting keeps the host path.
+inline bool backend_sampling_greedy_chain(const backend_sampling_chain & c) {
+    return c.greedy_pick && !c.penalties && !c.dry && !c.xtc && !c.typical && !c.top_n_sigma &&
+           !c.mirostat && !c.adaptive_p && !c.logit_bias && !c.probabilities;
+}
+
 // backend_sampling_model is what backend_sampling:auto knows about the loaded
 // model.
 struct backend_sampling_model {
     bool gpu_offload  = false; // a GPU device is present and n_gpu_layers is not 0
     bool tensor_split = false; // split_mode is tensor
     int  min_slots    = backend_sampling_default_min_slots;
+    // A greedy request with a plain chain is sampled on the backend from one
+    // request up to greedy_max_slots requests. Above that, min_slots decides.
+    int  greedy_max_slots = backend_sampling_default_greedy_max_slots;
+    // Set when the option is unset. Only a greedy request with a plain chain
+    // is sampled on the backend, whatever the number of requests.
+    bool greedy_only = false;
 };
 
 // backend_sampling_request is what backend_sampling:auto knows about a request.
@@ -55,22 +130,27 @@ struct backend_sampling_request {
     bool grammar          = false; // a grammar, JSON schema or tool grammar
     bool reasoning_budget = false; // a reasoning budget sampler
     bool pre_sampling_probs = false; // logprobs taken before sampling
+    bool greedy_chain       = false; // backend_sampling_greedy_chain() of the request
 };
 
 // use_backend_sampling is the decision of backend_sampling:auto for one
 // request, given the number of completion requests running, this one included.
 // The gain of backend sampling grows with the number of slots that decode
 // together: one slot saves only a logits copy, many slots also stop the CPU
-// from sampling them one after the other.
+// from sampling them one after the other. A greedy request with a plain chain
+// takes the backend from one request on, up to greedy_max_slots requests,
+// because it gives the same token there as on the CPU.
 inline bool use_backend_sampling(const backend_sampling_model & model,
                                  const backend_sampling_request & request,
                                  int active_slots) {
-    return model.gpu_offload &&
-           !model.tensor_split &&
-           !request.grammar &&
-           !request.reasoning_budget &&
-           !request.pre_sampling_probs &&
-           active_slots >= std::max(1, model.min_slots);
+    if (!model.gpu_offload || model.tensor_split || request.grammar || request.reasoning_budget ||
+            request.pre_sampling_probs || active_slots < 1) {
+        return false;
+    }
+    if (request.greedy_chain && active_slots <= model.greedy_max_slots) {
+        return true;
+    }
+    return !model.greedy_only && active_slots >= std::max(1, model.min_slots);
 }
 
 } // namespace llama_grpc

@@ -1,6 +1,38 @@
 package upgraderun
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/mudler/LocalAI/pkg/addons/contract"
+)
+
+// runActor is the actor of a run as it is stored in the run (Run.Actor).
+type runActor struct {
+	User       string `json:"user"`
+	Credential string `json:"credential,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	// Human is set when the request came from the administrator's own
+	// browser session with the confirmation header.
+	Human bool `json:"human,omitempty"`
+}
+
+// EncodeRunActor writes the actor of a run. The credential is the reference
+// the add-on owner checks (a session or key id, never a secret).
+func EncodeRunActor(a contract.Actor, human bool) string {
+	b, _ := json.Marshal(runActor{User: a.UserID, Credential: a.CredentialID, Mode: a.Mode, Human: human})
+	return string(b)
+}
+
+// DecodeRunActor reads an actor written by EncodeRunActor. ok is false for an
+// actor that carries no add-on identity (a plain user id).
+func DecodeRunActor(s string) (a contract.Actor, human bool, ok bool) {
+	var r runActor
+	if s == "" || s[0] != '{' || json.Unmarshal([]byte(s), &r) != nil || r.User == "" || r.Mode == "" {
+		return contract.Actor{}, false, false
+	}
+	return contract.Actor{UserID: r.User, CredentialID: r.Credential, Mode: r.Mode}, r.Human, true
+}
 
 type actorKey struct{}
 

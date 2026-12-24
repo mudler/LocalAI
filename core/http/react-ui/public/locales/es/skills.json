@@ -13,17 +13,18 @@
     "export": "Exportar"
   },
   "search": {
-    "placeholder": "Buscar habilidades..."
+    "placeholder": "Buscar habilidades...",
+    "label": "Buscar habilidades"
   },
   "card": {
     "noDescription": "Sin descripción",
     "readOnly": "Solo lectura",
     "editTitle": "Editar habilidad",
     "deleteTitle": "Eliminar habilidad",
-    "invalid": "Skipped: not a valid skill",
+    "invalid": "Omitido: no es una habilidad válida",
     "invalidWhy": "Esta habilidad se omitió: {{reason}}",
-    "shadowed": "Hidden by a {{layer}} skill",
-    "shadowedLong": "Hidden by a {{layer}} skill of the same name",
+    "shadowed": "Oculto por una habilidad de {{layer}}",
+    "shadowedLong": "Oculto por una habilidad de {{layer}} con el mismo nombre",
     "providedBy": "Proporcionada por {{name}}",
     "replacedBy": "Reemplazada por {{name}}",
     "notActive": "No activa: se usa la habilidad integrada",
@@ -38,9 +39,9 @@
   "empty": {
     "title": "No se encontraron habilidades",
     "text": "Crea una habilidad o importa una para empezar.",
-    "stepWrite": "Write a skill: a name, a line that says when to use it, and the instructions.",
-    "stepTry": "Check it in the list: it shows who uses it and what it says.",
-    "stepAdd": "Add it to an agent when you want it used."
+    "stepWrite": "Escribe una habilidad: un nombre, una línea que indique cuándo usarla y las instrucciones.",
+    "stepTry": "Compruébalo en la lista: muestra quién la usa y qué dice.",
+    "stepAdd": "Añádela a un agente cuando quieras que se use."
   },
   "toasts": {
     "loadFailed": "Error al cargar habilidades",
@@ -52,7 +53,7 @@
     "label": "Layer",
     "personal": "Personal",
     "shared": "Shared",
-    "builtin": "Built-in",
+    "builtin": "Integrada",
     "folder": "Workspace",
     "addon": "Complemento",
     "agent": "Agente",
@@ -60,31 +61,43 @@
   },
   "pane": {
     "loading": "Loading...",
-    "loadFailed": "The skill could not be read.",
-    "tokensExplain": "A chat reads a skill only when a task matches its description, so it adds nothing until then. About {{count}} tokens when read (estimate)."
+    "loadFailed": "No se pudo leer la habilidad.",
+    "tokensExplain": "Un chat lee una habilidad solo cuando una tarea coincide con su descripción, así que no aporta nada hasta entonces. Aproximadamente {{count}} tokens al leerse (estimación).",
+    "back": "Todas las habilidades",
+    "pick": "Elige una habilidad para ver qué dice y quién la usa.",
+    "tabs": "Secciones de habilidades",
+    "tab": {
+      "overview": "Resumen",
+      "instructions": "Instrucciones"
+    },
+    "tokens": "Aproximadamente {{count}} tokens",
+    "tokensTitle": "Estimación: caracteres divididos por cuatro",
+    "noContent": "Esta habilidad no tiene instrucciones.",
+    "startsWith": "Empieza con",
+    "showAll": "Mostrar todas las instrucciones"
   },
   "edit": {
-    "back": "Back to skills",
-    "titleNew": "New skill",
-    "titleEdit": "Edit: {{name}}",
-    "basic": "Basic information",
+    "back": "Volver a habilidades",
+    "titleNew": "Nueva habilidad",
+    "titleEdit": "Editar: {{name}}",
+    "basic": "Información básica",
     "content": "Content",
     "layer": "Layer",
-    "layerHelp": "Personal is yours alone. Shared is read by every user.",
-    "name": "Name (lowercase, hyphens only)",
-    "nameLocked": "Name cannot be changed after creation.",
-    "description": "Description (when to use it)",
-    "descriptionHelp": "A chat reads this line to decide whether the skill fits the task.",
-    "body": "Skill content (markdown)",
+    "layerHelp": "Personal es solo tuyo. Compartido lo leen todos los usuarios.",
+    "name": "Nombre (en minúsculas, solo guiones)",
+    "nameLocked": "El nombre no se puede cambiar después de la creación.",
+    "description": "Descripción (cuándo usarla)",
+    "descriptionHelp": "Un chat lee esta línea para decidir si la habilidad encaja con la tarea.",
+    "body": "Contenido de la habilidad (markdown)",
     "cancel": "Cancel",
-    "save": "Save changes",
-    "create": "Create skill",
+    "save": "Guardar cambios",
+    "create": "Crear habilidad",
     "saving": "Saving...",
-    "created": "Skill created",
-    "updated": "Skill updated",
-    "required": "A name and a description are required",
-    "saveFailed": "Save failed",
-    "loadFailed": "Failed to load the skill",
+    "created": "Skill creada",
+    "updated": "Skill actualizada",
+    "required": "Se requieren un nombre y una descripción",
+    "saveFailed": "Error al guardar",
+    "loadFailed": "Error al cargar la habilidad",
     "readOnly": "Esta habilidad es de solo lectura aquí. Una habilidad integrada viene con el servidor, y una de tus archivos se cambia en Archivos.",
     "counter": "{{count}} de {{max}}",
     "nameInvalid": "Usa minúsculas, dígitos y guiones sencillos.",
@@ -117,6 +130,14 @@
     "countAll_one": "{{count}} habilidad",
     "countAll_other": "{{count}} habilidades",
     "countOf": "{{shown}} de {{total}} habilidades",
-    "menu": "Acciones de {{name}}"
+    "menu": "Acciones de {{name}}",
+    "label": "Habilidades",
+    "none": "Ninguna habilidad coincide."
+  },
+  "filters": {
+    "label": "Mostrar",
+    "all": "Todo",
+    "used": "Usada",
+    "unused": "No usada todavía"
   }
 }

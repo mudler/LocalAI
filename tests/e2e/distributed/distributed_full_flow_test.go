@@ -62,7 +62,7 @@ func (t *testLLM) Predict(opts *pb.PredictOptions) (string, error) {
 	return "test response from remote node", nil
 }
 
-func (t *testLLM) GenerateImage(req *pb.GenerateImageRequest) error {
+func (t *testLLM) GenerateImage(_ context.Context, req *pb.GenerateImageRequest) error {
 	t.lastSrc = req.Src
 	if req.Dst != "" && len(t.dstOutput) > 0 {
 		return os.WriteFile(req.Dst, t.dstOutput, 0644)

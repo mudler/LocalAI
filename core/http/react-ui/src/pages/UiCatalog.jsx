@@ -403,6 +403,7 @@ function Loading() {
         <LoadingSpinner size="lg" />
       </div>
       <h3 className="ui-cat__sub">Boot shell</h3>
+      <Button to="/app/ui-catalog/loading" variant="secondary" icon="arrow-right">Preview with sidebar</Button>
       <ShellFallback embedded />
     </Section>
   )

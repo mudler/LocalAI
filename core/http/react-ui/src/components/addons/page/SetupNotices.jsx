@@ -25,7 +25,7 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
       : item.kind === 'reconfirm' ? { label: t('card.review'), onClick: () => onTools(item.agent) }
         : item.kind === 'noGrant' || item.kind === 'unreadable' ? { label: t('setup.openAgent'), to: `/app/agents/${encodeURIComponent(item.agent)}/edit` }
           : item.kind === 'bindingOff' ? { label: t('setup.connection.open'), to: NEW_CONNECTION }
-            : { label: t('card.review'), onClick: () => onSection(item.kind.startsWith('binding') || item.kind === 'channelGone' ? 'connections' : 'agents') }
+            : { label: t('card.review'), onClick: () => onSection(item.kind === 'channelPaused' ? 'places' : item.kind.startsWith('binding') || item.kind === 'channelGone' ? 'connections' : 'agents') }
     return {
       key: `${item.kind}:${item.agent || item.role || item.id || ''}`,
       kind: item.kind,
@@ -38,7 +38,7 @@ export default function Attention({ app, setup, items, onTools, onSection }) {
   })
   if (rows.length === 1) {
     return (
-      <Callout tone="warn" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
+      <Callout tone="warn" className="ao-attention" title={rows[0].title} actions={rows[0].action} testId="setup-attention" data-kind={rows[0].kind}>
         {rows[0].text}
       </Callout>
     )

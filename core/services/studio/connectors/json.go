@@ -1,6 +1,7 @@
 package connectors
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,8 +37,10 @@ type jsonData struct {
 	Bindings map[string]Binding         `json:"bindings"`
 	Offsets  map[string]int64           `json:"offsets"`
 	Senders  map[string][]Sender        `json:"senders"`
-	Chats    map[string]string          `json:"chats"` // binding + "\x00" + sender
-	Pairings map[string]Pairing         `json:"pairings,omitempty"`
+	// Known are the groups and channels of each binding, newest first.
+	Known    map[string][]KnownChat `json:"knownChats,omitempty"`
+	Chats    map[string]string      `json:"chats"` // binding + "\x00" + sender
+	Pairings map[string]Pairing     `json:"pairings,omitempty"`
 	// Migrations are the one-time migrations that ran or are running.
 	Migrations map[string]migrationRecord `json:"migrations,omitempty"`
 	// Grants, OAuthClients and LoginStates are the OAuth records (by binding,
@@ -53,7 +57,7 @@ type migrationRecord struct {
 }
 
 func newData() jsonData {
-	return jsonData{Bindings: map[string]Binding{}, Offsets: map[string]int64{}, Senders: map[string][]Sender{}, Chats: map[string]string{}, Pairings: map[string]Pairing{}, Migrations: map[string]migrationRecord{},
+	return jsonData{Bindings: map[string]Binding{}, Offsets: map[string]int64{}, Senders: map[string][]Sender{}, Known: map[string][]KnownChat{}, Chats: map[string]string{}, Pairings: map[string]Pairing{}, Migrations: map[string]migrationRecord{},
 		Grants: map[string]Grant{}, OAuthClients: map[string]OAuthClient{}, LoginStates: map[string]LoginState{}}
 }
 
@@ -175,6 +179,7 @@ func (s *jsonStore) DeleteBinding(_ context.Context, id string) error {
 	delete(s.d.Bindings, id)
 	delete(s.d.Offsets, id)
 	delete(s.d.Senders, id)
+	delete(s.d.Known, id)
 	delete(s.d.Pairings, id)
 	delete(s.d.Grants, id)
 	for h, st := range s.d.LoginStates {
@@ -247,6 +252,46 @@ func (s *jsonStore) NoteSender(_ context.Context, binding, senderID string, n Se
 		}
 	}
 	return nil
+}
+
+func (s *jsonStore) NoteChat(_ context.Context, k KnownChat) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list := s.d.Known[k.Binding]
+	k.LastSeen = k.LastSeen.UTC()
+	if i := slices.IndexFunc(list, func(o KnownChat) bool { return o.Chat == k.Chat }); i >= 0 {
+		k.Name, k.Accepted = cmp.Or(k.Name, list[i].Name), k.Accepted || list[i].Accepted
+		list = slices.Delete(list, i, i+1)
+	}
+	newest := func(a, b KnownChat) int {
+		return cmp.Or(b.LastSeen.Compare(a.LastSeen), strings.Compare(b.Chat, a.Chat))
+	}
+	list = append(list, k)
+	if len(list) > MaxChatsKept {
+		// Accepted chats stay before the others.
+		slices.SortFunc(list, func(a, b KnownChat) int {
+			if a.Accepted != b.Accepted {
+				if a.Accepted {
+					return -1
+				}
+				return 1
+			}
+			return newest(a, b)
+		})
+		list = list[:MaxChatsKept]
+	}
+	slices.SortFunc(list, newest)
+	if s.d.Known == nil {
+		s.d.Known = map[string][]KnownChat{}
+	}
+	s.d.Known[k.Binding] = list
+	return s.save()
+}
+
+func (s *jsonStore) KnownChats(_ context.Context, binding string) ([]KnownChat, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.d.Known[binding]), nil
 }
 
 func (s *jsonStore) Senders(_ context.Context, binding string, limit int) ([]Sender, error) {

@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams, useOutletContext, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -104,6 +105,8 @@ import { EgressCardsContext } from '../components/chat/egressCardsContext'
 import { SettledChangesContext } from '../components/chat/settledChangesContext'
 import { settledChanges } from '../utils/addonChange'
 import MessageAttachments from '../components/chat/Attachments'
+import { setViewerCollection } from '../utils/viewerBus'
+import { conversationItems } from '../utils/viewerModel'
 import ChatMessage, { ActivityRow, ProposalsRow, StreamingTurn, ErrorCard } from '../components/chat/ChatMessage'
 // eslint-disable-next-line no-unused-vars
 import { AppRow } from '../components/chat/ActivityFold'
@@ -451,6 +454,8 @@ function ChatPage() {
   // reads no file list and draws no Files button and no preview pane.
   const filesOn = chat.files.on && !incognitoBlocked.attach
   const chatFiles = useChatFiles(filesOn ? activeId : null, chat.ticks.files)
+  // Previous and next in the file viewer step through this chat's files.
+  useEffect(() => setViewerCollection(() => conversationItems(chatFiles.files)), [chatFiles.files])
   // The preview pane on the right: the chat's files and what its answers
   // produced. It opens by itself on a new result (useChatPreviewPane).
   const pane = useChatPreviewPane({
@@ -603,7 +608,7 @@ function ChatPage() {
   // nothing waits for a change of data to scroll.
   useEffect(() => {
     if (!stickToBottomRef.current) return
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
   }, [messages.length, chat.pending.length])
   useEffect(() => {
     const el = messagesRef.current
@@ -1686,7 +1691,7 @@ function ChatPage() {
               onClick={() => {
                 stickToBottomRef.current = true
                 setScrolledUp(false)
-                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+                messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() })
               }}
             >
               <Icon name="arrow-down" /> {t('actions.jumpToLatest')}

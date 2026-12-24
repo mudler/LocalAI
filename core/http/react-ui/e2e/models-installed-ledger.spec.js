@@ -181,14 +181,14 @@ test.describe('Installed ledger - states', () => {
     await expect(empty.getByRole('button', { name: 'Import model' })).toBeVisible()
   })
 
-  test('the first load draws skeleton rows', async ({ page }) => {
+  test('the first load shows a loading ripple', async ({ page }) => {
     await mockLedger(page)
     await page.route('**/api/models/capabilities', async (route) => {
       await new Promise((r) => setTimeout(r, 1500))
       return route.fulfill({ json: { data: [{ id: 'only', backend: 'llama-cpp', capabilities: [] }] } })
     })
     await page.goto('/app/models?view=installed')
-    await expect(page.getByTestId('gallery-loader')).toBeVisible({ timeout: 5_000 })
+    await expect(page.getByTestId('gallery-loader').locator('.page-loading__ripple')).toBeVisible({ timeout: 5_000 })
     await expect(rows(page).first()).toBeVisible({ timeout: 10_000 })
   })
 

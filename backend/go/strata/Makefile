@@ -39,95 +39,95 @@ GOCMD=go
 # strata-inkling (file strata-inkling-...), with the pins STRATA_INKLING_TAG_<pkg>,
 # STRATA_INKLING_VERSION_<pkg> and STRATA_INKLING_SHA256_<pkg>.
 # ---------------------------------------------------------------------------
-STRATA_VERSION?=v0.2.27
-STRATA_COMMIT?=117c554a849ee34b46be7055de552d32fb1aa2b1
+STRATA_VERSION?=v0.2.41
+STRATA_COMMIT?=b931c30634583e5db46bb8ef95433b13d588c249
 
 # Qwen engine
-STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda12?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda12?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda12?=cd273b6d354f6e0cc96fe71fde543b5b18e484b7e407b964c2151d6b76de9676
-STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda13?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda13?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda13?=cb26b74a4e62b0f820e600e3dad0d30d33bb69f8de0f2ad3916f9c882cee41a2
-STRATA_ENGINE_TAG_linux_aarch64_cuda_cuda13?=v0.2.25
-STRATA_ENGINE_VERSION_linux_aarch64_cuda_cuda13?=0.1.73
-STRATA_ENGINE_SHA256_linux_aarch64_cuda_cuda13?=a2fb03996e0b85e6b3dcf0f4e237c2308154a5a78faf730b33844385be1ec40d
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx9070?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx9070?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx9070?=845192cb9234cdaec65449daa37a48cb52b50ef92862e47a73f1167d86d9e1b8
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx7900?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx7900?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx7900?=710a34c254cd4e0e27b00650b4e54617ab3787726b68f5ac8f85af8c14e7b7ef
-STRATA_ENGINE_TAG_linux_x86_64_hip_rx6000?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_hip_rx6000?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_hip_rx6000?=c1f8a2871c185d1dec88277ce48fff89ec87e4d2e2157b3b2a9acf93a73d679e
-STRATA_ENGINE_TAG_linux_x86_64_hip_halo?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_hip_halo?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_hip_halo?=0f23bf7e320f691dd4f4ddeaebee827f9d7fa456da57318da94502a2ebb18454
-STRATA_ENGINE_TAG_linux_x86_64_sycl?=v0.2.25
-STRATA_ENGINE_VERSION_linux_x86_64_sycl?=0.1.73
-STRATA_ENGINE_SHA256_linux_x86_64_sycl?=753c8b052b244387c746947045c07a2d773f33614039d4f63ca831910d4da013
-STRATA_ENGINE_TAG_macos_arm64_metal?=v0.2.25
-STRATA_ENGINE_VERSION_macos_arm64_metal?=0.1.73
-STRATA_ENGINE_SHA256_macos_arm64_metal?=16dd2e3ab8881bdfb321d6eb444fbd8904e66ca1043a7b37bd4b8e106d2c4f14
+STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda12?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda12?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda12?=de70c188affac0ca9fe46ef0e4d894af19fc945ed0ecbf43f3c61703d04f324e
+STRATA_ENGINE_TAG_linux_x86_64_cuda_cuda13?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_cuda_cuda13?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_cuda_cuda13?=2f2a9242e6253c483e08f4e93eb78cb2af4a7caa1ade82642ac75a9b829bc9a8
+STRATA_ENGINE_TAG_linux_aarch64_cuda_cuda13?=v0.2.41
+STRATA_ENGINE_VERSION_linux_aarch64_cuda_cuda13?=0.1.93
+STRATA_ENGINE_SHA256_linux_aarch64_cuda_cuda13?=f6f62d30d222e7f84304a586f2884c3f9e405c81bda20d18ec7c0ef7e40e47d5
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx9070?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx9070?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx9070?=cc8308f79873d4691cf79105cadcb25be79dd3205e9a69113d20be5f6e2403ed
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx7900?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx7900?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx7900?=079ed5dd9e8c870bf01dbbeef10c24ffc158c469e66a2d70aef40b36471881f7
+STRATA_ENGINE_TAG_linux_x86_64_hip_rx6000?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_hip_rx6000?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_hip_rx6000?=91ff7d498d7d4dd1ba8df3e6853e9b0843202f77888124c63c9d9847f202b1bd
+STRATA_ENGINE_TAG_linux_x86_64_hip_halo?=v0.2.41
+STRATA_ENGINE_VERSION_linux_x86_64_hip_halo?=0.1.93
+STRATA_ENGINE_SHA256_linux_x86_64_hip_halo?=1e7ac7a2e6a224e10564e696dfb001ec606ddf873d99b55139b30d1f9d9b590c
+STRATA_ENGINE_TAG_linux_x86_64_sycl?=v0.2.34
+STRATA_ENGINE_VERSION_linux_x86_64_sycl?=0.1.84
+STRATA_ENGINE_SHA256_linux_x86_64_sycl?=ccb217c53d7a9ce7961321833891ef2531dd9176c682b179477434f487f506d2
+STRATA_ENGINE_TAG_macos_arm64_metal?=v0.2.41
+STRATA_ENGINE_VERSION_macos_arm64_metal?=0.1.93
+STRATA_ENGINE_SHA256_macos_arm64_metal?=95c4b82c0add59993dc0e4fd0dabd16c9959c13871e1fc3a7e0bacf778faf329
 
 # Hy4-Flash engine (strata-hy4, a separate program; same packages per target)
-STRATA_HY4_TAG_linux_x86_64_cuda_cuda12?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_cuda_cuda12?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_cuda_cuda12?=4e69521a14e9a5845b319b8b16b9fdd14a26875837b0814e6ea5f07f8ba5ee1f
-STRATA_HY4_TAG_linux_x86_64_cuda_cuda13?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_cuda_cuda13?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_cuda_cuda13?=e411b07ef992be79a64a3af66f92cb53ec58115f25f1dc6b591042832e0e1f99
-STRATA_HY4_TAG_linux_aarch64_cuda_cuda13?=v0.2.21
-STRATA_HY4_VERSION_linux_aarch64_cuda_cuda13?=0.1.67
-STRATA_HY4_SHA256_linux_aarch64_cuda_cuda13?=ffd16155b7d2be38d9a7c2b99ea539f72a0dcfee0049d788c81953de096c6210
-STRATA_HY4_TAG_linux_x86_64_hip_rx9070?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_hip_rx9070?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_hip_rx9070?=33b4950494563a1e619b8c967a08db9f04d64788c452fe98a8a808308b7586eb
-STRATA_HY4_TAG_linux_x86_64_hip_rx7900?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_hip_rx7900?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_hip_rx7900?=f77a616d907010aeea0747436be7849afa3a6fbbc649bf87d97b66f464a389ab
-STRATA_HY4_TAG_linux_x86_64_hip_rx6000?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_hip_rx6000?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_hip_rx6000?=c36ddf77f31fdf8e5c1f3cf52d98d99cec07cce44290f5e3de520b1222a470e9
-STRATA_HY4_TAG_linux_x86_64_hip_halo?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_hip_halo?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_hip_halo?=b16d89d593e6ec3448246134ef4f82e9c6657a872e95bcf8020d8384a767e787
-STRATA_HY4_TAG_linux_x86_64_sycl?=v0.2.21
-STRATA_HY4_VERSION_linux_x86_64_sycl?=0.1.67
-STRATA_HY4_SHA256_linux_x86_64_sycl?=bee9b2579dfb5582dbf4ef28a9a9a33ae982d3fc17b86c8b3bddd5b42dfb0830
-STRATA_HY4_TAG_macos_arm64_metal?=v0.2.21
-STRATA_HY4_VERSION_macos_arm64_metal?=0.1.67
-STRATA_HY4_SHA256_macos_arm64_metal?=000492ed6826b945a6f56c1470a3fb130cd3baeb5ad600475b950cd00892743f
+STRATA_HY4_TAG_linux_x86_64_cuda_cuda12?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_cuda_cuda12?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_cuda_cuda12?=df6327740f6d765248be1e9d3866a95b494939e274bea6186e0f4c646f707ccd
+STRATA_HY4_TAG_linux_x86_64_cuda_cuda13?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_cuda_cuda13?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_cuda_cuda13?=70564e0ed272ac68e3ca3a84fc15c0e9c47e85fed957982f47851547893b647e
+STRATA_HY4_TAG_linux_aarch64_cuda_cuda13?=v0.2.33
+STRATA_HY4_VERSION_linux_aarch64_cuda_cuda13?=0.1.83
+STRATA_HY4_SHA256_linux_aarch64_cuda_cuda13?=0066022eb6d64f961cee4fa0ee13417cefea22aa436cb39d50dfb5c3d3df6f73
+STRATA_HY4_TAG_linux_x86_64_hip_rx9070?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_hip_rx9070?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_hip_rx9070?=13a7dd006e12eea5efd8c73c142e069b65abc228dda2264b46a121f3dc605258
+STRATA_HY4_TAG_linux_x86_64_hip_rx7900?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_hip_rx7900?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_hip_rx7900?=f0375de3109d3f12a21c0d5c80f5c2e6a852d3407c690e34e09b10f6f14cba57
+STRATA_HY4_TAG_linux_x86_64_hip_rx6000?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_hip_rx6000?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_hip_rx6000?=7a16267d114c4d02515cab5813355493ae16eae1a92b822e00a95353e55d88a4
+STRATA_HY4_TAG_linux_x86_64_hip_halo?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_hip_halo?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_hip_halo?=db484cc7481514e733fa364c43b6b14433a0de1f8308133198397504e0ab98f9
+STRATA_HY4_TAG_linux_x86_64_sycl?=v0.2.33
+STRATA_HY4_VERSION_linux_x86_64_sycl?=0.1.83
+STRATA_HY4_SHA256_linux_x86_64_sycl?=03b3a8a1dacf7eddf975d7438a394926d71d7e1864d2838311fcc0d02f37c322
+STRATA_HY4_TAG_macos_arm64_metal?=v0.2.33
+STRATA_HY4_VERSION_macos_arm64_metal?=0.1.83
+STRATA_HY4_SHA256_macos_arm64_metal?=b9ce7726f2e0f12d28d23c6300438ee04a8a5feb52fed4aa4ea6b0533b7e4ea2
 
 # Inkling 2 Mini engine (strata-inkling, a separate program; same packages per target)
-STRATA_INKLING_TAG_linux_x86_64_cuda_cuda12?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda12?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda12?=3253833b3302480619dea38feefcd236f2cfe2b1bbb3edbae242330b59e1df93
-STRATA_INKLING_TAG_linux_x86_64_cuda_cuda13?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda13?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda13?=80ada2c5b61606b2e2d655181b4eabada15b63e38989e840ecd59ba26a1107f4
-STRATA_INKLING_TAG_linux_aarch64_cuda_cuda13?=v0.2.25
-STRATA_INKLING_VERSION_linux_aarch64_cuda_cuda13?=0.1.73
-STRATA_INKLING_SHA256_linux_aarch64_cuda_cuda13?=2219da3fea2c41d72d721ff148ac1d555a6f1dffd005b6abd071435263b0d23b
-STRATA_INKLING_TAG_linux_x86_64_hip_rx9070?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx9070?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx9070?=4369b2d2a5e66941e70745a9f47148252fde8fce77aafd82bcaec1fb03c2c440
-STRATA_INKLING_TAG_linux_x86_64_hip_rx7900?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx7900?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx7900?=3dce219645e9b55159f010c740456ff2507f77621a064c74c156b25f540a713a
-STRATA_INKLING_TAG_linux_x86_64_hip_rx6000?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_hip_rx6000?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_hip_rx6000?=c1c6e3eea01b65fe9983c04826ccd57da35d89fd00d38dec966a061c33ed0a9c
-STRATA_INKLING_TAG_linux_x86_64_hip_halo?=v0.2.25
-STRATA_INKLING_VERSION_linux_x86_64_hip_halo?=0.1.73
-STRATA_INKLING_SHA256_linux_x86_64_hip_halo?=cb05d5dcb4dafd8051b1a728e3c6e48f44074afec74a39833575897936eb3af8
+STRATA_INKLING_TAG_linux_x86_64_cuda_cuda12?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda12?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda12?=a8977153de50c06a6c2e13d72595435db4f7c87c335aadc27e082af5882b1467
+STRATA_INKLING_TAG_linux_x86_64_cuda_cuda13?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_cuda_cuda13?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_cuda_cuda13?=d2122af7192c21bc59660f2582f84bfb0232dca13b22f5d19103661e88e54e3a
+STRATA_INKLING_TAG_linux_aarch64_cuda_cuda13?=v0.2.33
+STRATA_INKLING_VERSION_linux_aarch64_cuda_cuda13?=0.1.83
+STRATA_INKLING_SHA256_linux_aarch64_cuda_cuda13?=15663ab5e4ae177926e5e2ca18cf3fcd167a92096caa7bcd6a9c78e73669f3b9
+STRATA_INKLING_TAG_linux_x86_64_hip_rx9070?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx9070?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx9070?=b16467023ad1826c2665368de1076d0331cde2a471f212b5a5eeededdfdd37a6
+STRATA_INKLING_TAG_linux_x86_64_hip_rx7900?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx7900?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx7900?=c5cf87f2140573d1b0e33fcfc914cadf47b52ed5efbd32f714b8471f65d8edba
+STRATA_INKLING_TAG_linux_x86_64_hip_rx6000?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_hip_rx6000?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_hip_rx6000?=18aa073fd30e7a94f1e0410534b042dc81e375ea72efab273c39fcb9d06513a3
+STRATA_INKLING_TAG_linux_x86_64_hip_halo?=v0.2.33
+STRATA_INKLING_VERSION_linux_x86_64_hip_halo?=0.1.83
+STRATA_INKLING_SHA256_linux_x86_64_hip_halo?=a3d9a0560a9124b3dab36276d6d625ddd72cc3f9d43ca664c2a2c1c34d3120a5
 STRATA_INKLING_TAG_linux_x86_64_sycl?=v0.2.25
 STRATA_INKLING_VERSION_linux_x86_64_sycl?=0.1.73
 STRATA_INKLING_SHA256_linux_x86_64_sycl?=405665dbee08296b0e85ee2786eab4e98318dc5cb06a3c8c4635622858014de6
-STRATA_INKLING_TAG_macos_arm64_metal?=v0.2.25
-STRATA_INKLING_VERSION_macos_arm64_metal?=0.1.73
-STRATA_INKLING_SHA256_macos_arm64_metal?=7329a34219d9557ba54ea1342b647e29ae6179691ddd4fde2aeb57aba0ad9cd7
+STRATA_INKLING_TAG_macos_arm64_metal?=v0.2.33
+STRATA_INKLING_VERSION_macos_arm64_metal?=0.1.83
+STRATA_INKLING_SHA256_macos_arm64_metal?=37c7bf316cc3105ac2d5fb15b607c1ccf3a559ff87bef8d96c51f99ab438ae54
 
 STRATA_REPO?=https://github.com/Niko1221/Strata
 
@@ -282,24 +282,10 @@ engine-python:
 	touch python/$(STAMP)-$(PBS_RELEASE)-$(PBS_PYTHON)
 
 # Fails when a shipped Python file imports a Strata module that is not shipped.
-# Without it the miss shows up only when a model is loaded ("cannot import name
-# ... from 'serve'"). A serve module is one named by `from serve import`; a
-# tools module is any imported name that has a file in the tools/ folder of the
-# pinned Strata tree.
+# The check lives in check-modules.sh so that it can be run on its own, and tested
+# against a tree of any shape, without fetching the engine.
 define check_modules
-set -e; \
-p=; if [ -d $(SRC_DIR)/terminal/tools ]; then p=terminal/; fi; \
-known=$$(git -C $(SRC_DIR) ls-tree --name-only HEAD $${p}tools/ | sed -n 's|.*/\([A-Za-z0-9_]*\)\.py$$|\1|p'); \
-if [ -z "$$known" ]; then echo "strata: cannot list the tools modules in $(SRC_DIR)" >&2; exit 1; fi; \
-missing=; \
-for m in $$(grep -ho 'from serve import [a-z0-9_]*' strata-src/serve/*.py | awk '{print $$4}' | sort -u); do \
-  [ -f strata-src/serve/$$m.py ] || missing="$$missing serve/$$m.py"; \
-done; \
-for m in $$(sed -n -E 's/^[[:space:]]*(from|import)[[:space:]]+([A-Za-z0-9_]+).*/\2/p' strata-src/tools/*.py strata-src/serve/*.py | sort -u); do \
-  if echo "$$known" | grep -qx "$$m" && [ ! -f strata-src/tools/$$m.py ]; then missing="$$missing tools/$$m.py"; fi; \
-done; \
-if [ -n "$$missing" ]; then echo "strata: modules imported but not shipped:$$missing" >&2; exit 1; fi; \
-echo "==> every Strata module that is imported is shipped"
+sh ./check-modules.sh $(SRC_DIR) strata-src
 endef
 
 # The Strata files the backend uses, fetched at the pinned commit (the commit
@@ -326,6 +312,13 @@ endef
 # serve/frontend.py imports serve/qwen4_dialect.py when it inspects a Qwen4
 # chat template and serve/ling32_dialect.py when it inspects a Ling 3.2 one,
 # so both files ship too (Strata v0.2.27).
+# serve/frontend.py also imports serve/nemochonk_dialect.py (Strata v0.2.37),
+# so it ships. NemoChonk models are not supported: they also need upstream's
+# strata_control package, which the backend does not ship.
+# Since v0.2.38 serve/frontend.py also imports serve/muse_dialect.py (Muse tool
+# calls), serve/dsml.py (the dsml output parser) and serve/server_parts/opencc_filter.py
+# (the display-field filter); the last is the only file of that package that ships,
+# with its __init__.py.
 # Since v0.2.15 iq_pack.py uses strata_gguf by default. llama.cpp's gguf-py,
 # fetched at the commit Strata pins into third_party/llama.cpp/gguf-py under
 # the Strata tree, stays available as the STRATA_GGUF_PY alternative.
@@ -335,7 +328,7 @@ engine-source:
 	rm -rf $(SRC_DIR) strata-src; mkdir -p $(SRC_DIR) strata-src; \
 	cd $(SRC_DIR) && git init -q && git remote add origin $(STRATA_REPO) && \
 	git sparse-checkout init --no-cone && \
-	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py && \
+	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /serve/nemochonk_dialect.py /serve/muse_dialect.py /serve/dsml.py /serve/server_parts/__init__.py /serve/server_parts/opencc_filter.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py /terminal/serve/nemochonk_dialect.py /terminal/serve/muse_dialect.py /terminal/serve/dsml.py /terminal/serve/server_parts/__init__.py /terminal/serve/server_parts/opencc_filter.py && \
 	git fetch -q --depth 1 --filter=blob:none origin $(STRATA_COMMIT) && \
 	git checkout -q FETCH_HEAD; \
 	cd "$(CURDIR)"; \
@@ -352,7 +345,9 @@ engine-source:
 	cp $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
 	cp -r $(LLAMA_DIR)/gguf-py strata-src/third_party/llama.cpp/gguf-py; \
 	cp $(LLAMA_DIR)/LICENSE strata-src/third_party/llama.cpp/LICENSE; \
-	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/toolformat.py strata-src/serve/; \
+	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/nemochonk_dialect.py $$PYSRC/serve/muse_dialect.py $$PYSRC/serve/dsml.py $$PYSRC/serve/toolformat.py strata-src/serve/; \
+	mkdir -p strata-src/serve/server_parts; \
+	cp $$PYSRC/serve/server_parts/__init__.py $$PYSRC/serve/server_parts/opencc_filter.py strata-src/serve/server_parts/; \
 	touch strata-src/$(STAMP)-$(STRATA_COMMIT)
 	@$(check_modules)
 

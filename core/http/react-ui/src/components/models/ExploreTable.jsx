@@ -1,3 +1,4 @@
+import PageLoading from '../PageLoading'
 import { useCallback, useEffect, useRef } from 'react'
 import Icon from '../Icon'
 import FitCell from './FitCell'
@@ -20,23 +21,6 @@ function SortHead({ col, label, sort, order, onSort, className }) {
         <Icon name="arrow-up" />
       </button>
     </th>
-  )
-}
-
-// eslint-disable-next-line no-unused-vars
-function SkeletonRows({ count = 8 }) {
-  return (
-    <tbody data-testid="gallery-loader" className="ledger-skeleton">
-      {Array.from({ length: count }, (_, i) => (
-        <tr key={i} className="dk-table-loading" aria-hidden="true">
-          <td className="ledger-mark-cell" />
-          <td><span className="dk-skeleton dk-skeleton--line ledger-skeleton__name" /><span className="dk-skeleton dk-skeleton--line ledger-skeleton__sub" /></td>
-          <td className="dk-hide-phone"><span className="dk-skeleton dk-skeleton--line" /></td>
-          <td className="ledger-fit-cell"><span className="dk-skeleton dk-skeleton--line" /></td>
-          <td className="ledger-status"><span className="dk-skeleton dk-skeleton--line ledger-skeleton__action" /></td>
-        </tr>
-      ))}
-    </tbody>
   )
 }
 
@@ -316,7 +300,9 @@ export default function ExploreTable({
         </thead>
         {loading && models.length === 0 ? (
           <>
-            <SkeletonRows />
+            <tbody data-testid="gallery-loader">
+              <tr><td colSpan={5}><PageLoading /></td></tr>
+            </tbody>
             {onlineSections.length > 0 && <tbody ref={bodyRef}>{onlineSections.map(renderOnline)}</tbody>}
           </>
         ) : (

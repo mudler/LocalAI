@@ -7,7 +7,8 @@
     "label": "P2P",
     "devices": "Dispositivi e inviti",
     "federation": "Federazione",
-    "settings": "Impostazioni"
+    "settings": "Impostazioni",
+    "groups": "Gruppi"
   },
   "mode": {
     "off": {
@@ -180,7 +181,7 @@
       },
       "openRelay": {
         "title": "Questo invito indica un relay aperto.",
-        "body": "Chiunque può usare {{relay}} e potrebbe limitare la velocità di ogni connessione."
+        "body": "Un relay aperto può trasportare traffico cifrato o aiutare a stabilire una connessione diretta. In entrambi i casi può vedere quali dispositivi si connettono."
       },
       "noPublic": {
         "title": "Questo server non ha un indirizzo pubblico.",
@@ -411,7 +412,7 @@
       "inFlightNote": "Le richieste in corso sono quelle di questo server. Ogni server di un cluster conta le proprie.",
       "col": {
         "instance": "Istanza",
-        "peer": "Peer ID",
+        "peer": "ID peer",
         "path": "Percorso",
         "inFlight": "In corso",
         "models": "Modelli"
@@ -538,6 +539,67 @@
       "open": "Rinomina",
       "title": "Rinomina il telefono",
       "save": "Salva"
+    }
+  },
+  "groups": {
+    "title": "Gruppi di condivisione",
+    "loadFailed": "Impossibile leggere i gruppi di condivisione.",
+    "note": "Un gruppo di condivisione è un insieme con un nome di dispositivi associati e account locali, per esempio la tua famiglia. Ogni membro vede le risorse condivise con il gruppo. Non è un gruppo di federazione, che serve un nome di modello da più istanze.",
+    "new": "Nuovo gruppo",
+    "edit": "Modifica",
+    "delete": "Elimina",
+    "created": "Gruppo {{name}} creato.",
+    "saved": "Gruppo {{name}} salvato.",
+    "deleted": "Gruppo {{name}} eliminato.",
+    "deleteTitle": "Eliminare {{name}}?",
+    "deleteBody": "I suoi membri non vedono più ciò che condivide solo questo gruppo. Dispositivi, account e risorse restano.",
+    "deleteConfirm": "Elimina gruppo",
+    "empty": {
+      "title": "Ancora nessun gruppo di condivisione",
+      "body": "Crea un gruppo di dispositivi associati, poi scegli cosa condividere."
+    },
+    "list": {
+      "title": "Gruppi",
+      "caption": "Gruppi di condivisione con i loro membri",
+      "col": {
+        "name": "Nome",
+        "members": "Dispositivi",
+        "people": "Persone",
+        "shares": "Condiviso",
+        "actions": "Azioni"
+      },
+      "noMembers": "Nessun dispositivo",
+      "noPeople": "Nessuna",
+      "unpaired": "Non più associato: non vede nulla",
+      "unpairedShort": "non associato"
+    },
+    "kind": {
+      "remote": "Remoti",
+      "federation": "Gruppi di federazione",
+      "folder": "Cartelle",
+      "agent": "Agenti"
+    },
+    "matrix": {
+      "title": "Cosa è condiviso e con chi",
+      "note": "Spunta una cella per condividere la risorsa con il gruppo. I membri la vedono sulle loro istanze.",
+      "caption": "Risorse per gruppo di condivisione",
+      "resource": "Risorsa",
+      "empty": "Non c’è ancora nulla da condividere. Aggiungi prima un remoto o un gruppo di federazione.",
+      "cell": "Condividi {{resource}} con {{group}}",
+      "changeFailed": "Impossibile modificare la condivisione: {{message}}"
+    },
+    "sheet": {
+      "newTitle": "Nuovo gruppo di condivisione",
+      "editTitle": "Modifica gruppo di condivisione",
+      "description": "Scegli chi appartiene al gruppo.",
+      "save": "Salva",
+      "name": "Nome",
+      "namePlaceholder": "Famiglia",
+      "members": "Dispositivi associati ({{count}})",
+      "membersHint": "Questi dispositivi vedono ciò che il gruppo condivide.",
+      "noDevices": "Ancora nessun dispositivo associato. Associa prima un dispositivo.",
+      "people": "Account locali ({{count}})",
+      "peopleHint": "Le persone di questa istanza che appartengono al gruppo."
     }
   }
 }

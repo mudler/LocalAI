@@ -5,7 +5,7 @@ import { useNodeList } from '../hooks/useSwarm'
 import AdminPage from '../components/admin/AdminPage'
 import AddWorkerFlow from '../components/swarm/AddWorkerFlow'
 import CommandBlock from '../components/swarm/CommandBlock'
-import LoadingSpinner from '../components/LoadingSpinner'
+import PageLoading from '../components/PageLoading'
 import { Button } from '../components/ui'
 import { DISTRIBUTED_COMMAND } from '../utils/swarm'
 import './swarm.css'
@@ -30,7 +30,7 @@ export default function AddNode() {
       data-testid="add-node-page"
       action={<Button to="/app/nodes">{t('add.cancel')}</Button>}
     >
-      {status === 'loading' && <div className="sw-loading"><LoadingSpinner size="lg" /></div>}
+      {status === 'loading' && <div className="sw-loading"><PageLoading /></div>}
       {status === 'single' && !shard && <EnableDistributed addToast={addToast} />}
       {status !== 'loading' && (status !== 'single' || shard) && (
         <AddWorkerFlow nodes={status === 'single' ? [] : nodes} addToast={addToast} onApproved={refetch} initialMethod={shard ? 'shard' : 'worker'} single={status === 'single'} />

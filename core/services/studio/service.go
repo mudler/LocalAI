@@ -261,6 +261,8 @@ type Deps struct {
 	// own tools. Read
 	// at each turn. Nil: auto.
 	ToolSearchMode func() string
+	// ToolBudgetPercent reads the live server limit. Zero or a nil hook skips the check.
+	ToolBudgetPercent func() int
 	// ExtractLimits gives the limits of the Extract action of the Files page
 	// (the settings chats_extract_max_bytes, chats_extract_max_entries and
 	// chats_extract_7z_rar). Read at each request. Nil: the defaults.
@@ -326,6 +328,10 @@ type Deps struct {
 	// name, a shortcut, a schedule) to a user who did not choose. Read at each
 	// turn, so a change applies at once. Nil: on.
 	SuggestionsDefault func() bool
+	// TraceCapture says whether to keep what the chats send to the model
+	// (setting chat_trace_capture). It is read at each model request. Nil:
+	// nothing is kept.
+	TraceCapture func() bool
 	// EgressSettings returns the administrator's limits of the Sandbox
 	// network (chats_egress_*), read at each check. Nil: the ceiling is off and
 	// no command reaches the network.
@@ -495,6 +501,10 @@ type Service struct {
 	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
+	// traces holds one lock per chat for the writes of its trace. Per instance
+	// by design: one process runs a chat's turn and so sends its reports, and
+	// the store itself refuses a report of a removed turn.
+	traces sync.Map // chat ID to *chatTrace
 	// builtins holds the built-in chat tools an add-on may replace.
 	builtins *builtins.Registry
 	// access holds the grants of the running connector turns and the recent
@@ -748,6 +758,9 @@ func New(d Deps) (*Service, error) {
 	if err := s.registerOpenPage(); err != nil {
 		return nil, err
 	}
+	if err := s.registerDeliveryTools(); err != nil {
+		return nil, err
+	}
 	if err := s.registerTriggerTools(); err != nil {
 		return nil, err
 	}
@@ -802,6 +815,8 @@ func New(d Deps) (*Service, error) {
 	s.stopFolderWatch = s.bus.OnControl(folderAccessKey, s.onFolderAccess)
 	// A chat mounts the shared folders of its owner at /workspace/shared-<name>.
 	mgr, err := session.New(session.Options{Store: d.Store, Workspace: d.Files.Store(), Harness: h, StateDir: d.StateDir, Inputs: s.inputs, ChatTools: s.chatTools,
+		CheckTools: s.checkToolBudget,
+		Trace:      s.recordTrace, Tracing: s.tracing,
 		Shared: s.shared.Roots, Resolve: s.resolveAccess, ProductScope: s.productScope, Logger: log})
 	if err != nil {
 		return nil, err
@@ -1490,6 +1505,8 @@ func joinPending(taken []store.Pending, msg session.Message) session.Message {
 	msg.Note = strings.Join(notes, "") + msg.Note
 	msg.Attachments = append(atts, msg.Attachments...)
 	msg.Sender = mergeSender(senders)
+	// The mark of the report did not wait with its words.
+	msg.Report = msg.Report || slices.ContainsFunc(taken, isReport)
 	// A message that brings its own rights is taken alone (see setUpApart).
 	if taken[0].SetBy != nil {
 		msg.SetBy = taken[0].SetBy
@@ -1947,6 +1964,7 @@ func (s *Service) startTurn(ctx context.Context, p, conv, runID string, msg sess
 	k := key(p, conv)
 	// The tools of the turn are built with what its record holds now.
 	s.access.setStanding(conv, s.standingFor(ctx, p, conv, msg))
+	s.access.setSelfStarted(conv, msg.Loop != nil || msg.Goal || msg.Report || msg.Resume || msg.HostNote != "" || msg.SetBy != nil)
 	// Before the turn: its tools write to the place of the chat. A turn that
 	// does not start leaves the place as it was.
 	before, had := s.chatDestination(ctx, p, conv)
@@ -2368,6 +2386,9 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 		}
 		// Before the model gets them, so that no call it makes for them is
 		// checked without their senders.
+		if slices.ContainsFunc(taken, isReport) {
+			s.access.setSelfStarted(a.ChatID, true)
+		}
 		s.mu.Lock()
 		if r := s.runs[key(a.Principal, a.ChatID)]; r != nil {
 			for _, t := range taken {
@@ -2394,7 +2415,7 @@ func (s *Service) inputs(a workspace.Actor) func() ([]string, func(error)) {
 				s.access.narrow(a.ChatID, g)
 			}
 		} else if cur, held := s.access.get(a.ChatID); held && cur.Typed {
-			s.access.narrow(a.ChatID, turnGrant{})
+			s.access.narrow(a.ChatID, turnGrant{ByOwner: ownersWork(taken)})
 		}
 		return texts, func(err error) {
 			if err != nil {
@@ -2560,6 +2581,10 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 	// The jobs end at once, on the nodes the stubs name; the sweep of each
 	// node is the backstop for one that cannot be reached.
 	s.endChatJobs(ctx, rec)
+	// Before the chat goes: a failure leaves it to be deleted again.
+	if err := s.dropSubAgentTraces(ctx, p, conv, everyChat); err != nil {
+		return err
+	}
 	// A delete is the person's action: it needs no access of the chat, so a
 	// chat whose agent folder is missing can still be deleted.
 	if err := s.mgr.Delete(ctx, userChatActor(p, conv), conv); err != nil {
@@ -2569,6 +2594,7 @@ func (s *Service) Delete(ctx context.Context, user, conv string) error {
 		s.loops.forgetChat(ctx, p, conv)
 	}
 	s.access.forget(conv)
+	s.traces.Delete(conv)
 	return nil
 }
 

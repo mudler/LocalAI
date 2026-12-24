@@ -3,11 +3,12 @@ import { Callout, Segmented } from '../../ui'
 import { CUSTOM_PROFILE } from '../../../utils/engineSettings'
 
 // One choice of the quick setup: a label, the segmented choice with the
-// memory change of each option, and one line about the option chosen.
-export default function ProfileChoice({ t, testId, title, state }) {
+// memory change of each option, and one line about the option chosen. A
+// caller that words the line itself passes it as `line`.
+export default function ProfileChoice({ t, testId, title, state, line = null, hint = null }) {
   const { rows, current, fits, pick, memoryOf, readOnly, customInChoice, showNote } = state
   const labelId = `${testId}-label`
-  const choice = rows.filter(r => r.id !== CUSTOM_PROFILE || customInChoice)
+  const choice = rows.filter(r => r.id !== CUSTOM_PROFILE || customInChoice || current === CUSTOM_PROFILE)
   const memories = Object.fromEntries(rows.map(r => [r.id, memoryOf(r)]))
   const chosen = rows.find(r => r.id === current)
   const off = rows.filter(r => memories[r.id]?.kind === 'off')
@@ -39,7 +40,8 @@ export default function ProfileChoice({ t, testId, title, state }) {
           itemTestId={`${testId}-`}
           testId={`${testId}-choice`}
         />
-        {chosen && <p className="rt-quick__line" data-testid={`${testId}-line`}>{chosen.line}</p>}
+        {(line ?? chosen?.line) && <p className="rt-quick__line" data-testid={`${testId}-line`}>{line ?? chosen.line}</p>}
+        {hint}
         {off.map(r => (
           <p className="text-meta rt-quick__off" key={r.id}>
             <span className="rt-quick__off-name">{r.name}</span>

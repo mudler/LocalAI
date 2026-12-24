@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  changeWhyKey, askAgainKey,
   appliedReceiptKey, byteText, changeProposalIds, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isPluginAction, isVoiceProfile, KNOWN_KINDS, pluginActionFields, writesElsewhere, KNOWN_SCOPES, previewLines, sourceOfProposal, targetPath, timeLeft, voiceProfileFields,
 } from '../../src/utils/changeProposal.js'
 import { diffLines, diffStats, splitLines, withContext } from '../../src/utils/lineDiff.js'
@@ -230,4 +231,12 @@ test('change proposal: a plugin action names no file and shows only the fields o
   assert.equal(writesElsewhere(p), true)
   assert.deepEqual(pluginActionFields(p), [['action', 'install'], ['plugin', 'fmt@acme'], ['scope', 'instance']])
   assert.deepEqual(pluginActionFields({ content: 'not json' }), [])
+})
+
+test('a delivery change that is out of date does not speak of a file', () => {
+  assert.equal(changeWhyKey('stale', { kind: 'delivery' }), 'changes.why.staleDelivery')
+  assert.equal(changeWhyKey('stale', { kind: 'memory' }), 'changes.why.stale')
+  assert.equal(changeWhyKey('expired', { kind: 'delivery' }), 'changes.why.expired')
+  assert.equal(askAgainKey({ kind: 'delivery' }), 'changes.askAgainDeliveryText')
+  assert.equal(askAgainKey({ kind: 'memory' }), 'changes.askAgainText')
 })

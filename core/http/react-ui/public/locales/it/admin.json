@@ -23,7 +23,7 @@
       "apikeys": "Chiavi API",
       "agents": "Job degli agenti",
       "agentpool": "Pool agenti",
-      "assistant": "LocalAI Assistant",
+      "assistant": "Assistente LocalAI",
       "distributed": "Distribuito",
       "responses": "Risposte"
     },
@@ -394,7 +394,30 @@
   },
   "usage": {
     "title": "Utilizzo",
-    "subtitle": "Statistiche di utilizzo dei token API"
+    "subtitle": "Statistiche di utilizzo dei token API",
+    "sources": {
+      "tab": "Fonti",
+      "mixTitle": "Ripartizione per origine",
+      "ribbonAria": "Chiavi API {{apikey}}%, Web UI {{web}}%, Legacy {{legacy}}%",
+      "topSources": "Principali origini nel tempo",
+      "searchPlaceholder": "Cerca per nome o prefisso",
+      "sortBy": "Ordina",
+      "sortTokens": "Token",
+      "sortRequests": "Richieste",
+      "sortLastUsed": "Ultimo uso",
+      "sortName": "Nome",
+      "sortUser": "Utente",
+      "webUI": "Interfaccia web",
+      "legacy": "Legacy",
+      "revoked": "revocato",
+      "filteredTo": "Filtrato per: {{name}}",
+      "clearFilter": "Cancella filtro",
+      "other": "Altro ({{count}})",
+      "noTrafficShort": "Nessuna richiesta in questo periodo.",
+      "noKeysYet": "Quando arrivano le richieste, le vedrai qui dettagliate.",
+      "createKey": "Crea la tua prima chiave API",
+      "truncatedWarning": "Mostrando le prime 200 chiavi. Applica un filtro per restringere ulteriormente."
+    }
   },
   "operate": {
     "overview": {
@@ -1000,5 +1023,10 @@
         }
       }
     }
+  },
+  "tabs": {
+    "users": "Utenti",
+    "invites": "Inviti",
+    "keys": "Chiavi API"
   }
 }

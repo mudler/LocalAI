@@ -388,10 +388,10 @@ test.describe('Models ledger - disk strip', () => {
 })
 
 test.describe('Models ledger - states', () => {
-  test('the first load draws skeleton rows in the table', async ({ page }) => {
+  test('the first load shows a loading ripple in the table', async ({ page }) => {
     await mockLedger(page, { listingDelay: 1500 })
     await page.goto('/app/models')
-    await expect(page.getByTestId('gallery-loader')).toBeVisible({ timeout: 5_000 })
+    await expect(page.getByTestId('gallery-loader').locator('.page-loading__ripple')).toBeVisible({ timeout: 5_000 })
     await expect(page.locator('table.ledger-table')).toHaveAttribute('aria-busy', 'true')
     await expect(rows(page).first()).toBeVisible({ timeout: 10_000 })
     await expect(page.getByTestId('gallery-loader')).toHaveCount(0)

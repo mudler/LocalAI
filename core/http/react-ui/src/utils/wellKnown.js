@@ -503,7 +503,7 @@ export function formatMetric(value) {
   return String(+value.toFixed(2))
 }
 
-// ---- Backgrounds (ui.json: homeBackground, chatBackground) ----
+// ---- Backgrounds (ui.json: homeBackground, chatBackground, pageBackground) ----
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const BG_IMAGE_EXT = /\.(png|jpe?g|webp|gif|avif)$/i
@@ -538,9 +538,10 @@ const num = (v, min, max) => (typeof v === 'number' && Number.isFinite(v) ? Math
 // picture, which can be busy, a lighter one over a gradient; a plain colour is
 // the user's own pick and gets none unless they ask. A chat is mostly long
 // text, so its veils are stronger than the ones of Home.
-export const BACKGROUND_KEYS = ['homeBackground', 'chatBackground']
+export const BACKGROUND_KEYS = ['homeBackground', 'chatBackground', 'pageBackground']
 export const BACKGROUND_VEIL = {
   homeBackground: { video: 0.55, image: 0.55, gradient: 0.35, color: 0 },
+  pageBackground: { video: 0.8, image: 0.8, gradient: 0.6, color: 0 },
   chatBackground: { video: 0.8, image: 0.8, gradient: 0.6, color: 0 },
 }
 
@@ -561,6 +562,7 @@ export function background(data, key) {
   const g = v.gradient
   if (g && typeof g === 'object' && HEX.test(g.from) && HEX.test(g.to)) {
     out.gradient = { from: g.from, to: g.to, angle: Math.round(num(g.angle, 0, 360) ?? 180) }
+    if (g.type === 'radial') out.gradient.type = 'radial'
   }
   if (backgroundImagePath(v.image)) out.image = v.image
   if (backgroundVideoPath(v.video)) out.video = v.video
@@ -585,7 +587,12 @@ export function backgroundStyle(bg, imageUrl) {
   if (!bg) return null
   const layers = []
   if (bg.image && !bg.video) layers.push(`url("${imageUrl(bg.image)}")`)
-  if (bg.gradient) layers.push(`linear-gradient(${bg.gradient.angle}deg, ${bg.gradient.from}, ${bg.gradient.to})`)
+  if (bg.gradient) {
+    const { type, angle, from, to } = bg.gradient
+    layers.push(type === 'radial'
+      ? `radial-gradient(ellipse at center, ${from}, ${to})`
+      : `linear-gradient(${angle}deg, ${from}, ${to})`)
+  }
   const pad = bg.blur ? -(bg.blur * 2) : 0
   const art = {
     inset: pad ? `${pad}px` : 0,
@@ -600,4 +607,17 @@ export function backgroundStyle(bg, imageUrl) {
   const out = { art, scrim: { opacity: bg.overlay } }
   if (bg.video) out.video = { src: imageUrl(bg.video), poster: bg.image ? imageUrl(bg.image) : undefined, fit: bg.fit }
   return out
+}
+
+// Keep the theme in CSS so a palette switch updates the page and preview together.
+export function pageBackgroundStyle(value, key, imageUrl) {
+  const custom = backgroundStyle(background({ [key]: value }, key), imageUrl)
+  const theme = !custom && value?.plain !== true
+  const grain = num(value?.grain, 0, 1) ?? (theme ? 0.12 : 0)
+  return {
+    ...custom,
+    theme,
+    grain,
+    texture: grain ? { opacity: grain * 0.35 } : null,
+  }
 }

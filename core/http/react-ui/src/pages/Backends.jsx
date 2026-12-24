@@ -14,7 +14,7 @@ import { useUpdates } from '../contexts/UpdatesContext'
 import { galleryUpdateMap, withMetaUpdates } from '../utils/updates'
 import { isClusterRow } from '../utils/nodeUpdates'
 import { CANCEL_UNDO_MS, useUndoableCancel } from '../hooks/useUndoableCancel'
-import { backendState, libraryOrigin, opForBackend, shortDigest, sortInstalled, versionLabel } from '../utils/backendRows'
+import { backendDisplayName, backendState, libraryOrigin, opForBackend, shortDigest, sortInstalled, versionLabel } from '../utils/backendRows'
 import { addonsApi } from '../utils/addonsClient'
 import { backendDependents, recommendedBackend } from '../utils/operateStatus'
 import { renderMarkdown, stripMarkdown } from '../utils/markdown'
@@ -28,7 +28,7 @@ import BackendFilters from '../components/operate/BackendFilters'
 import SideSheet from '../components/SideSheet'
 import { InstallSteps } from '../components/addons/AddonBits'
 import HomeUndoToast from '../components/home/HomeUndoToast'
-import { Button, Callout, EmptyState, LoadError, SkeletonRows, Tag } from '../components/ui'
+import { Button, Callout, EmptyState, LoadError, PageLoading, Tag } from '../components/ui'
 import Icon from '../components/Icon'
 import CatalogSearchBox from '../components/catalog/CatalogSearchBox'
 import CatalogPager from '../components/catalog/CatalogPager'
@@ -673,7 +673,7 @@ export default function Backends() {
       const f = catalogFilter.toLowerCase()
       result = result.filter(b => {
         const tags = (b.tags || []).map(x => x.toLowerCase())
-        return tags.some(x => x.includes(f)) || (b.name || '').toLowerCase().includes(f) || (b.description || '').toLowerCase().includes(f)
+        return tags.some(x => x.includes(f)) || (b.name || '').toLowerCase().includes(f) || backendDisplayName(b.name).includes(f) || (b.description || '').toLowerCase().includes(f)
       })
     }
     return result
@@ -865,6 +865,7 @@ export default function Backends() {
   const installedVisible = sortInstalled(visibleBase.filter(b => passesState(b) && (
     !normalizedQuery
     || b.Name.toLowerCase().includes(normalizedQuery)
+    || backendDisplayName(b.Name).includes(normalizedQuery)
     || (b.Metadata?.alias || '').toLowerCase().includes(normalizedQuery)
     || (b.Metadata?.meta_backend_for || '').toLowerCase().includes(normalizedQuery)
   )), upgrades)
@@ -1281,7 +1282,7 @@ export default function Backends() {
       )}
 
       {showCatalogCold || showInstalledCold ? (
-        <SkeletonRows />
+        <PageLoading />
       ) : activeView === 'installed' ? (
         installedLoadFailed ? (
           <LoadError title={t('backends.installedLoadFailedTitle')} error={installedError} onRetry={fetchInstalled} />

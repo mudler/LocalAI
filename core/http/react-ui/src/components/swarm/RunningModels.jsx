@@ -1,13 +1,17 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { SearchField } from '../ui'
 import { Fragment, useId, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { backendControlApi } from '../../utils/api'
 import { filterModels, groupModels, paginateModels, sortModels } from '../../utils/nodeFleet'
 import { timeAgo } from '../nodes/nodeStatus'
 import ConfirmDialog from '../ConfirmDialog'
 import ActionMenu from '../ActionMenu'
+import ModelRef from '../entity/ModelRef'
+import WorkerRef from '../entity/WorkerRef'
+import { useModelMenu } from '../entity/useModelMenu'
+import { replicaLogsPath } from '../../utils/entityLinks'
 import LoadingSpinner from '../LoadingSpinner'
 import Icon from '../Icon'
 
@@ -41,6 +45,8 @@ function byNode(replicas, nodes) {
 export default function RunningModels({ nodes, replicas, addToast }) {
   const { t } = useTranslation('swarm')
   const navigate = useNavigate()
+  const from = useTranslation('nav').t('items.nodes')
+  const menu = useModelMenu(from)
   const baseId = useId()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState({ key: 'model_name', direction: 'asc' })
@@ -57,10 +63,10 @@ export default function RunningModels({ nodes, replicas, addToast }) {
   const pagination = useMemo(() => paginateModels(ordered, page), [ordered, page])
   const current = pagination.page
 
-  const logs = (nodeId, key) => navigate(`/app/node-backend-logs/${encodeURIComponent(nodeId)}/${encodeURIComponent(key)}`)
+  const logs = (nodeId, model, replica) => navigate(replicaLogsPath(nodeId, model, replica))
   const openLogs = (model) => {
     const list = model.replicas || []
-    if (list.length === 1 && list[0].node_id) logs(list[0].node_id, `${model.model_name}#${list[0].replica_index ?? 0}`)
+    if (list.length === 1 && list[0].node_id) logs(list[0].node_id, model.model_name, list[0].replica_index)
     else setOpen(model.model_name)
   }
 
@@ -130,7 +136,7 @@ export default function RunningModels({ nodes, replicas, addToast }) {
               return (
                 <Fragment key={model.model_name}>
                   <tr data-row data-clickable data-selected={isOpen ? 'true' : undefined} data-entity={model.model_name} onClick={event => { if (!event.target.closest('button, a, [role="menu"]')) setOpen(isOpen ? null : model.model_name) }}>
-                    <td><span className="dk-table-name dk-mono">{model.model_name}</span></td>
+                    <td><ModelRef name={model.model_name} from={from} className="dk-table-name dk-mono" /></td>
                     <td className="dk-num dk-mono">{model.replica_count}</td>
                     <td className="dk-hide-phone dk-num dk-mono">{model.node_count}</td>
                     <td className="dk-hide-phone dk-num dk-mono">{model.in_flight}</td>
@@ -142,18 +148,19 @@ export default function RunningModels({ nodes, replicas, addToast }) {
                           compact
                           ariaLabel={t('models.menu', { name: model.model_name })}
                           triggerLabel={t('models.menuTrigger', { name: model.model_name })}
-                          items={[
-                            { key: 'logs', icon: 'terminal', label: t('models.viewLogs'), onClick: () => openLogs(model) },
-                            { divider: true },
-                            {
+                          items={menu({
+                            name: model.model_name,
+                            onLogs: () => openLogs(model),
+                            logsLabel: t('models.viewLogs'),
+                            stops: [{
                               key: 'stop',
                               icon: 'stop',
                               label: stopping === model.model_name ? t('models.stopping') : t('models.stop'),
                               danger: true,
                               disabled: !!stopping,
                               onClick: node => { invoker.current = node; setConfirm(model) },
-                            },
-                          ]}
+                            }],
+                          })}
                         />
                         <button
                           type="button"
@@ -179,14 +186,13 @@ export default function RunningModels({ nodes, replicas, addToast }) {
                                 <div key={group.id || group.replicas[0]?.id} className="sw-replicas">
                                   <div className="sw-replicas__head">
                                     {group.node
-                                      ? <Link className="dk-link dk-mono" to={`/app/nodes/${encodeURIComponent(group.id)}`}>{name}</Link>
+                                      ? <WorkerRef id={group.id} name={name} className="dk-mono" />
                                       : <strong className="dk-mono">{name}</strong>}
                                     <span className="sw-count">{t('models.replicaCount', { count: group.replicas.length })}</span>
                                   </div>
                                   <ul className="sw-replicas__list">
                                     {group.replicas.map(replica => {
                                       const number = Number.isFinite(replica.replica_index) ? replica.replica_index + 1 : null
-                                      const key = `${model.model_name}#${replica.replica_index ?? 0}`
                                       return (
                                         <li key={replica.id || `${replica.replica_index}:${replica.address}`}>
                                           <span>{t('models.replica', { n: number ?? '—' })}</span>
@@ -196,7 +202,7 @@ export default function RunningModels({ nodes, replicas, addToast }) {
                                               type="button"
                                               className="dk-btn dk-btn--ghost dk-btn--sm"
                                               aria-label={t('models.logsFor', { name: model.model_name, n: number ?? '?', node: name })}
-                                              onClick={() => logs(group.id, key)}
+                                              onClick={() => logs(group.id, model.model_name, replica.replica_index)}
                                             >
                                               <Icon name="terminal" /> {t('models.logs')}
                                             </button>

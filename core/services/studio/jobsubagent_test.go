@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mudler/cogito"
@@ -61,18 +62,19 @@ func (c *claimingTurn) Turn(ctx context.Context, principal, conv string) (store.
 // subRig is a chat service whose sub-agents run commands on a fake machine
 // with a real job registry.
 type subRig struct {
-	r       *loopRig
-	host    *fakeJobHost
-	parent  string
-	mode    *string
+	r      *loopRig
+	host   *fakeJobHost
+	parent string
+	// mode holds a string. Atomic, because chat turns read it while a spec
+	// changes it.
+	mode    atomic.Value
 	release chan struct{}
 	gate    chan struct{}
 }
 
 func newSubRig(mode string, tweak ...func(*studio.Deps)) *subRig {
 	g := &subRig{host: newFakeJobHost(""), release: make(chan struct{}), gate: make(chan struct{})}
-	m := mode
-	g.mode = &m
+	g.mode.Store(mode)
 	jobCall := func(args map[string]any) studiotest.ToolStep {
 		raw, _ := json.Marshal(args)
 		return studiotest.ToolStep{Tool: "job", Args: string(raw)}
@@ -132,7 +134,7 @@ func newSubRig(mode string, tweak ...func(*studio.Deps)) *subRig {
 	}
 	g.r = newLoopRig(script, studio.LoopOptions{Limits: func() studio.LoopLimits { return studio.LoopLimits{MinInterval: 30 * time.Second} }}, func(d *studio.Deps) {
 		d.HostExec = g.host
-		d.HostExecMode = func() string { return *g.mode }
+		d.HostExecMode = func() string { return g.mode.Load().(string) }
 		d.IsAdmin = func(_ context.Context, user string) bool { return user == alice }
 		for _, f := range tweak {
 			f(d)
@@ -269,7 +271,7 @@ var _ = Describe("background jobs of sub-agents", func() {
 			g := newSubRig("on")
 			child := g.spawn("late")
 			until("the sub-agent's tools", func() bool { return slices.Contains(g.r.h.ToolNames(child), "job") })
-			*g.mode = "ask"
+			g.mode.Store("ask")
 			close(g.gate)
 			idle(g.r.svc, alice, child)
 			rs := g.r.h.ResultsFor("job")

@@ -42,6 +42,7 @@ var _ = Describe("Auth Middleware", func() {
 		{http.MethodGet, "/swagger"},
 		{http.MethodGet, "/swagger/index.html"},
 		{http.MethodGet, "/.well-known/localai.json"},
+		{http.MethodGet, "/.well-known/localai-mcp-client.json"},
 		{http.MethodGet, "/healthz"},
 		{http.MethodGet, "/readyz"},
 		{http.MethodGet, "/api/auth/status"},

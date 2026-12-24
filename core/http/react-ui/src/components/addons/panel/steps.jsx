@@ -5,12 +5,15 @@ import Icon from '../../Icon'
 import { Button, Callout, SkeletonRows, Tag } from '../../ui'
 import { apiUrl } from '../../../utils/basePath'
 import { MAX_CONNECTIONS, bindingNote } from '../../../addons/delegationCalls'
-import { agentName, bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, missingAddonGrant, toolFacts } from '../../../addons/delegationModel'
+import { agentName, bindingName, destinationFields, hasDestinations, keyWords, missingDefaults, missingAddonGrant, toolFacts, runTools } from '../../../addons/delegationModel'
 import { grantsOf } from '../../../addons/setupFlow'
 import { monogram } from '../addonState'
 import ToolPicker from '../page/ToolPicker'
 import { Choice } from '../page/SetupTab'
 import DestinationFields from '../page/DestinationFields'
+import GrantedPlaces from '../../places/GrantedPlaces'
+import { grantLabels } from '../../places/placesModel'
+import { placeWords } from '../../places/words'
 import { NEW_CONNECTION } from '../page/ConnectionsSection'
 import { changeWords, routeWords, grantTitle, list, titleOf } from '../page/words'
 
@@ -221,15 +224,15 @@ export function ToolsStep({ panel, app, title }) {
     : []
   return (
     <>
-      <p className="ao-note">{t('delegation.agentToolsNote')}</p>
+      <p className="ao-note">{t(tools.toolMode === 'inherit' ? 'delegation.agentToolsNoteFollows' : 'delegation.agentToolsNote')}</p>
       <div className="ao-picker" aria-busy={tools.loading || undefined}>
-        <ToolPicker app={app} title={title} agent={agent} read={tools.read} ticked={tools.ticked} busy={panel.busy || tools.loading} changed={new Set(tools.changed)} others={others} newTab onChange={panel.setTicked} />
+        <ToolPicker app={app} title={title} agent={agent} read={tools.read} row={panel.toolRow} offer={Boolean(view.inheritTools)} listed={panel.stored?.agentTools || []} busy={panel.busy || tools.loading} changed={new Set(tools.changed)} others={others} newTab onChange={panel.setTools} />
       </div>
     </>
   )
 }
 
-export function ReachStep({ panel }) {
+export function ReachStep({ panel, title, places }) {
   const { t, i18n } = useTranslation('addons')
   const { view, reach, asks } = panel
   const bindings = view.bindings || []
@@ -249,10 +252,14 @@ export function ReachStep({ panel }) {
   const gone = chosen.filter(c => !bindings.some(b => b.id === c.binding))
   return (
     <>
+      {places && (
+        <GrantedPlaces places={places} addonId={panel.addonId} addonTitle={title} disabled={panel.busy}
+          bindings={view.bindings} onDropChannel={panel.dropChannel} onChanged={(next) => panel.noteDelegation(next.delegation)} />
+      )}
       {asks.connection && (
         <section aria-label={t('panel.reachTitle')}>
-          <h3 className="ao-box__title">{t('panel.reachTitle')}</h3>
-          <p className="ao-note">{t(asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
+          <h3 className="ao-box__title">{t(places ? 'places.defaults.title' : 'panel.reachTitle')}</h3>
+          <p className="ao-note">{t(places ? 'places.defaults.note' : asks.reminderConnection ? 'connections.noteReminders' : several ? 'connections.note' : 'connections.noteOne')}</p>
           {bindings.length === 0 && <p className="ao-note">{t(asks.reminderConnection ? 'setup.connection.noneBodyReminders' : 'setup.connection.noneBody')}</p>}
           <ul className="ao-changes">
             {gone.map(c => (
@@ -288,7 +295,7 @@ export function ReachStep({ panel }) {
                     )}
                     {several && c && !c.every && !c.purposes.length && <span className="ao-note ao-warn-text">{t('panel.choosePurpose')}</span>}
                     {hasDestinations(view) && c && !b.unavailable && (
-                      <DestinationFields binding={b} grant={c} disabled={panel.busy} onChange={patch => update(b.id, patch)} />
+                      <DestinationFields binding={b} grant={c} places={places} disabled={panel.busy} onChange={patch => update(b.id, patch)} />
                     )}
                     {note && !(hasDestinations(view) && note === 'noChat') && <span className="ao-note ao-warn-text">{t(`delegation.note.${note}`)}</span>}
                   </div>
@@ -322,7 +329,7 @@ export function ReachStep({ panel }) {
             testId="panel-inbox" />
         )}
         {asks.conversations && <Choice checked={reach.conversations} disabled={panel.busy} onChange={(on) => panel.setReach({ conversations: on })} label={t('delegation.conversations')} note={t('delegation.conversationsNote')} testId="panel-conversations" />}
-        {asks.toolCalls && <Choice checked={reach.toolCalls} disabled={panel.busy} onChange={(on) => panel.setReach({ toolCalls: on })} label={t('delegation.toolCalls')} note={t('delegation.toolCallsNote')} testId="panel-tool-calls" widens />}
+        {asks.toolCalls && <Choice checked={reach.toolCalls} disabled={panel.busy} onChange={(on) => panel.setReach({ toolCalls: on })} label={t('delegation.toolCalls')} note={t(panel.toolRow?.toolMode === 'inherit' ? 'delegation.toolCallsNoteFollows' : 'delegation.toolCallsNote')} testId="panel-tool-calls" widens />}
       </ul>
     </>
   )
@@ -354,7 +361,7 @@ function Block({ label, onChange, children, testId }) {
 
 const Line = ({ icon, children }) => <li><Icon name={icon} aria-hidden="true" /><span>{children}</span></li>
 
-export function ReviewStep({ panel, app, title }) {
+export function ReviewStep({ panel, app, title, places }) {
   const { t, i18n } = useTranslation('addons')
   const { view, asks, reach, planned, tools, changes, options, state, role, steps, data } = panel
   const language = i18n.language
@@ -362,16 +369,20 @@ export function ReviewStep({ panel, app, title }) {
   if (!planned) return <ToolsStep panel={panel} app={app} title={title} />
   const name = state?.name || agentName(view, panel.agent)
   const held = tools?.read?.acts || []
-  const facts = asks.agent ? tools.read.tools.filter(x => tools.ticked.includes(x.name)).map(x => toolFacts(x, { addonId: app.id, addonTitle: title })) : []
+  const on = asks.agent ? runTools(tools.read, panel.toolRow) : []
+  const facts = asks.agent ? tools.read.tools.filter(x => on.includes(x.name)).map(x => toolFacts(x, { addonId: app.id, addonTitle: title })) : []
   const writes = facts.filter(f => f.writes)
   const own = facts.filter(f => f.private)
   const refused = (options?.acts || []).filter(a => !a.has && !grantsOf(changes).includes(a.grant))
-  const stops = asks.run && asks.agent && missingAddonGrant(tools.ticked, tools.read.tools, held)
+  const stops = asks.run && asks.agent && missingAddonGrant(on, tools.read.tools, held)
   const mayAllow = refused.some(a => a.grant === 'act.addons')
   const purposes = view.purposes || []
   const uncovered = hasDestinations(view) ? missingDefaults(view, reach.connections) : purposes.filter(p => !reach.connections.some(c => c.every || c.purposes.includes(p.id)))
   const lost = purposes.length ? uncovered.map(p => keyWords(p, 'title', language)) : []
   const go = (id) => (steps.includes(id) ? () => panel.setStep(id) : undefined)
+  const added = grantLabels(places?.data, placeWords(t))
+  const defaults = grantLabels(places?.data, placeWords(t), true)
+  const named = grantLabels(places?.data, placeWords(t), false)
   return (
     <>
       {asks.agent && (
@@ -408,10 +419,12 @@ export function ReviewStep({ panel, app, title }) {
       )}
       {steps.includes('reach') && (
         <Block label={t('panel.reviewReach')} onChange={go('reach')} testId="panel-review-reach">
+          {defaults.length > 0 && <Line icon="send">{t('places.summary', { places: list(defaults, language) })}</Line>}
+          {named.length > 0 && <Line icon="send">{t('places.only', { places: list(named, language) })}</Line>}
           {reach.connections.map(c => (
             <Line key={c.binding} icon="send">{routeWords(view, c, t, language)}</Line>
           ))}
-          {asks.connection && reach.connections.length === 0 && <Line icon="minus">{t(asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</Line>}
+          {asks.connection && reach.connections.length === 0 && added.length === 0 && <Line icon="minus">{t(asks.reminderConnection ? 'setup.connection.notChosenReminders' : 'setup.connection.notChosen')}</Line>}
           {reach.inbox && <Line icon="inbox">{t(asks.reminderInbox ? 'rail.inboxReminders' : 'rail.inbox')}</Line>}
           {reach.conversations && <Line icon="chat">{t('rail.conversations')}</Line>}
           {reach.toolCalls && <Line icon="book">{t('setup.toolCalls')}</Line>}
@@ -443,7 +456,7 @@ export function ReviewStep({ panel, app, title }) {
           </label>
         </Callout>
       )}
-      <p className="ao-note">{t(asks.agent ? 'rail.seesTools' : 'rail.sees')}</p>
+      <p className="ao-note">{t(asks.agent ? (view.inheritTools ? 'rail.seesToolsFollows' : 'rail.seesTools') : 'rail.sees')}</p>
     </>
   )
 }

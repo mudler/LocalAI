@@ -692,7 +692,8 @@
       "leaves": "Model diskinde {{amount}} boş bırakır.",
       "runningNote": "Bellekte yüklü ve hazır.",
       "idleNote": "Kurulu. İlk kullanımda yüklenir veya şimdi yükleyebilirsin.",
-      "disabledNote": "Kapalı. Kullanmak için etkinleştir."
+      "disabledNote": "Kapalı. Kullanmak için etkinleştir.",
+      "loadedOn": "{{workers}} üzerinde yüklü."
     },
     "overview": {
       "about": "Hakkında",
@@ -825,11 +826,27 @@
       "saveFailed": "Kaydedilemedi: {{message}}",
       "loading": "Yapılandırma okunuyor",
       "loadFailed": "Yapılandırma okunamadı: {{message}}",
-      "appliesNext": "Bu model yüklü. Değişiklikler bir sonraki yüklenişinde uygulanır."
+      "appliesNext": "Bu model yüklü. Kaydetmek onu durdurur. Değişiklikler bir sonraki yüklenişinde uygulanır."
     },
     "logs": {
       "note": "Backend sürecinin çıktısı",
       "fullPage": "Bu modeli barındıran düğümdeki günlükleri aç"
+    },
+    "where": {
+      "title": "Nerede çalışıyor",
+      "worker": "Worker",
+      "none": "Hiçbir worker'da yüklü değil.",
+      "failed": "Bu modelin nerede çalıştığı okunamadı.",
+      "loading": "Worker'lar okunuyor",
+      "notAnswering": "yanıt vermiyor",
+      "unknown": "Bilinmiyor"
+    },
+    "rule": {
+      "title": "Yerleştirme kuralı",
+      "none": "Kural yok. Nerede çalışacağına zamanlayıcı karar verir.",
+      "add": "Kural ekle",
+      "all": "Tüm yerleştirme kuralları",
+      "loading": "Yerleştirme kuralı okunuyor"
     }
   },
   "placement": {
@@ -1010,7 +1027,7 @@
     "resultCount_one": "{{count}} sonuç",
     "resultCount_other": "{{count}} sonuç",
     "downloads": "indirme",
-    "seeds_one": "{{count}} seed",
+    "seeds_one": "{{count}} tohum",
     "seeds_other": "{{count}} seed",
     "gated": "Erişim kısıtlı",
     "ggufOnly": "Yalnızca GGUF",
@@ -1180,5 +1197,45 @@
       "minFree": "Diskte {{limit}} boş kalmalı. Silinebilecek tüm modeller silinse bile {{shortfall}} eksik kalır.",
       "noSpace": "Yer açıldıktan sonra bile diskte yeterli boş alan yok."
     }
+  },
+  "simulator": {
+    "title": "Galeri simülatörü",
+    "supporting": "Bir galeri girdisini, hiçbir şey kurmadan, kurulumun yapacağı şekilde denetler.",
+    "openLink": "Bir galeri girdisini simüle et",
+    "entryLabel": "Galeri girdisi (YAML veya JSON, tek girdi veya liste)",
+    "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
+    "baseLabel": "Temel yapılandırma (isteğe bağlı, girdinin url alanının gösterdiğinin yerine geçer)",
+    "basePlaceholder": "Ortak yapılandırma dosyasının içeriğini buraya yapıştırın.",
+    "loadEntryFile": "Girdiyi dosyadan yükle",
+    "loadBaseFile": "Temel yapılandırmayı dosyadan yükle",
+    "loadSample": "Örnek yükle",
+    "clear": "Temizle",
+    "probe": "Her dosya adresinin yanıt verdiğini denetle",
+    "run": "Simülasyonu çalıştır",
+    "running": "Simüle ediliyor",
+    "failed": "Simülasyon çalıştırılamadı: {{message}}",
+    "reportOk": "Tüm girdiler geçti",
+    "reportNotOk": "Bazı girdilerde hata var",
+    "entries": "Girdiler",
+    "noName": "(adsız)",
+    "ok": "Tamam",
+    "notOk": "Hatalı",
+    "issues": "Sorunlar",
+    "noIssues": "Sorun yok",
+    "error": "Hata",
+    "warning": "Uyarı",
+    "backend": "Arka uç",
+    "files": "Dosyalar",
+    "noFiles": "Bu girdi hiçbir dosya indirmiyor.",
+    "filePicker": "Ayrıntılarını görmek için bir dosya seçin",
+    "fileDetail": "Dosya ayrıntıları",
+    "filename": "Dosya adı",
+    "uri": "Adres",
+    "sha256": "SHA-256",
+    "probeResult": "Erişim denetimi",
+    "config": "Oluşan model yapılandırması",
+    "copy": "Kopyala",
+    "copied": "Kopyalandı",
+    "baseConfig": "Kullanılan temel yapılandırma"
   }
 }

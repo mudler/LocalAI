@@ -97,7 +97,7 @@
     "tag": {
       "gallery": "Backend",
       "library": "Backend di libreria",
-      "addon": "Add-on",
+      "addon": "Componente aggiuntivo",
       "model": "Modello"
     },
     "origin": {
@@ -238,7 +238,7 @@
     "othersLabel": "Altri aggiornamenti da avviare",
     "othersIntro": "Questi non girano sui nodi. Partono uno dopo l’altro alla conferma. Un add-on si ferma mentre i suoi dati vengono salvati e migrati. Se la nuova versione non parte, quella attuale continua a funzionare.",
     "otherKind": {
-      "addon": "Add-on",
+      "addon": "Componente aggiuntivo",
       "library": "Backend di libreria",
       "gallery": "Backend"
     },

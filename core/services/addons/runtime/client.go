@@ -166,6 +166,7 @@ func (c *Client) admitIn(p pool) (func(), error) {
 func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 	e.Request.Privacy = ""
 	e.Request.AgentLimit = nil
+	e.Request.Requester = nil
 	e.Request.IdempotencyKey = ""
 	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
 		e.Request.IdempotencyKey = k
@@ -178,6 +179,14 @@ func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 		e.Request.Privacy = contract.PrivacyMemoryOff
 	case privacy.ZeroRetention:
 		e.Request.Privacy = contract.PrivacyZeroRetention
+	}
+}
+
+// withRequester puts in the request who asked for the call, when ctx says, for
+// an add-on that declares the level. An older SDK refuses the field.
+func (c *Client) withRequester(ctx context.Context, e *contract.Envelope) {
+	if r, ok := contract.RequesterFrom(ctx); ok && c.featureLevel >= contract.RequesterFeatureLevel {
+		e.Request.Requester = &r
 	}
 }
 
@@ -378,6 +387,7 @@ func (c *Client) Read(ctx context.Context, v contract.Envelope) (contract.Result
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
+	c.withRequester(ctx, &v)
 	if e := c.withAgentLimit(ctx, &v); e != nil {
 		return r, e
 	}
@@ -403,6 +413,7 @@ func (c *Client) Act(ctx context.Context, v contract.Envelope) (contract.Result,
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
+	c.withRequester(ctx, &v)
 	if e := c.withAgentLimit(ctx, &v); e != nil {
 		return r, e
 	}
@@ -656,6 +667,7 @@ func (c *Client) Preview(ctx context.Context, v contract.Envelope) (contract.Pre
 		return r, e
 	}
 	c.withHostFields(ctx, &v)
+	c.withRequester(ctx, &v)
 	if e := c.withAgentLimit(ctx, &v); e != nil {
 		return r, e
 	}

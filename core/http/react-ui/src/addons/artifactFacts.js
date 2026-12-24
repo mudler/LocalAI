@@ -3,7 +3,7 @@
 // own authenticated route and draws name, size, expiry and the download. The
 // only link the card builds is the host route of that identifier.
 
-import { opensAsPage, viewKind } from './artifactViewerModel.js'
+import { MAX_PDF, opensAsPage, viewKind } from './artifactViewerModel.js'
 
 // The host's artifact identifiers: "a" and 32 hex digits, opaque and
 // generated on the owner. An identifier that does not have this shape is
@@ -47,7 +47,8 @@ export function artifactFacts(record, now = Date.now()) {
   const expired = Number.isFinite(expiresAt) && expiresAt <= now
   const size = Number.isFinite(record.size) && record.size >= 0 ? record.size : null
   const state = typeof record.state === 'string' ? record.state : ''
-  const view = viewKind(record.name)
+  // A PDF over the bound has no view, so the card and the viewer agree on it.
+  const view = viewKind(size > MAX_PDF && viewKind(record.name).kind === 'pdf' ? '' : record.name)
   const page = opensAsPage(record.name, record.mediaType)
   return {
     id: record.id,

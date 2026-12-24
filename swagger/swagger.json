@@ -19,6 +19,22 @@
     },
     "basePath": "/",
     "paths": {
+        "/.well-known/localai-mcp-client.json": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "OAuth client metadata for remote MCP providers",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/3d/animate": {
             "post": {
                 "tags": [
@@ -1615,6 +1631,194 @@
                         "description": "Authentication required",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The pin store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/pins/dismissed": {
+            "get": {
+                "description": "Returns the add-on IDs that the caller dismissed: they stay out of the caller's sidebar even while an administrator pins them for everyone. Only IDs the caller may see right now are listed. Needs an authenticated caller and no administrator role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "List the admin pins the caller removed from their sidebar",
+                "responses": {
+                    "200": {
+                        "description": "Add-on IDs",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The pin store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Replaces the caller's dismissals with the list in the body. A dismissal hides an admin pin for this caller only; leaving an ID out brings the admin pin back. IDs the caller may not see are dropped, and dismissals that are only hidden for now are kept. At most 32 IDs are accepted. Needs an authenticated caller from a same-origin browser request or a credential header, and no administrator role.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Replace the admin pins the caller removed from their sidebar",
+                "parameters": [
+                    {
+                        "description": "Add-on IDs",
+                        "name": "pins",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The saved list the caller can see",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Not a list of strings, or longer than 32",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The pin store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/pins/global": {
+            "get": {
+                "description": "Returns the ordered add-on IDs that an administrator pinned to the sidebar of every account. The list holds only IDs the caller may see right now, so it does not reveal an add-on the caller has no access to. A person removes one of these from their own sidebar with a dismissal. Needs an authenticated caller and no administrator role.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "List the add-ons pinned for everyone",
+                "responses": {
+                    "200": {
+                        "description": "Ordered add-on IDs",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The pin store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Replaces the pins that every account sees with the ordered list in the body. At most 8 IDs are accepted (a longer list only when it adds no ID to the stored one), and they do not count against a person's own pins. IDs the caller may not see are dropped, and pins that are only hidden for now are kept. Needs an administrator, from a same-origin browser request or a credential header.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Replace the add-ons pinned for everyone",
+                "parameters": [
+                    {
+                        "description": "Ordered add-on IDs",
+                        "name": "pins",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The saved list the caller can see",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Not a list of strings, or longer than 8",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Administrator access required",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
                         }
                     },
                     "503": {
@@ -3868,6 +4072,360 @@
                     },
                     "503": {
                         "description": "The store or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places": {
+            "get": {
+                "description": "Lists the places of the signed-in person (chats of their own connections and the LocalAI inbox), why a connection shows fewer chats (issues), their connections with their own verification on each, and the places granted to the add-on with who may answer, the IDs the add-on passes to connector.notify and the last delivery, and the place of each channel saved before places existed (channels). The add-on must ask for connector.notify.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "List the places where an add-on can reach you",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A resource of the add-on, to suggest a place for it",
+                        "name": "resource",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Purposes of the messages",
+                        "name": "purpose",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Ask the platforms for their channels again",
+                        "name": "refresh",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The places and the grants",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "The add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Grants one place of the list (or \"inbox\") to the add-on, or changes who may answer there (me, verified, everyone). The choice is the permission to send there and nothing else. It needs the person's own browser session (same-origin fetch with X-LocalAI-Confirm equal to the add-on ID): an API key, a bearer token, an MCP session, a tool call or an add-on backend is refused with 403 not_human_surface.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Let an add-on reach you at a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The place and who may answer",
+                        "name": "place",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the write; saved names the grant",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a place that can be granted, or the add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session, or no connectors feature",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or place",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/channels": {
+            "delete": {
+                "description": "Removes one channel that was saved for the add-on before places existed. Removing one that is not saved succeeds. It needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Remove a saved channel from an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Connection ID",
+                        "name": "binding",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Channel ID",
+                        "name": "channel",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the removal",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "No connection or channel named, or the add-on sends no messages",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/test": {
+            "post": {
+                "description": "Sends one fixed line, written by the host, to a place of the signed-in person, which need not be granted to the add-on, and says why it failed when it did. It grants nothing. It needs the person's own browser session and is limited to 10 in 10 minutes per person on each frontend.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Send yourself a test message at a place",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The place",
+                        "name": "place",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How the message went",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlaceTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a place that can take a message",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session, or no connectors feature",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such add-on or place",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too many tests; Retry-After says when",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/addons/{id}/places/{destination}": {
+            "delete": {
+                "description": "Removes the grant of one place, named by its destinationId, also from an add-on that no longer sends messages or that the person lost access to. Messages still queued for it are not sent. Removing one that is not granted succeeds. It needs the person's own browser session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "AddonNavigation"
+                ],
+                "summary": "Take a place back from an add-on",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Add-on ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "destinationId of the grant",
+                        "name": "destination",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The picker after the removal",
+                        "schema": {
+                            "$ref": "#/definitions/addons.PlacesResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not the person's own browser session",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not an add-on ID",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "The store, the connectors or the add-on owner is unavailable",
                         "schema": {
                             "$ref": "#/definitions/addons.AddonErrorResponse"
                         }
@@ -8368,6 +8926,12 @@
                             "$ref": "#/definitions/contract.ChangeProposal"
                         }
                     },
+                    "403": {
+                        "description": "A delivery change needs the person's own browser session (X-LocalAI-Confirm equal to the proposal ID)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
                     "404": {
                         "description": "Not yours or unknown",
                         "schema": {
@@ -10451,7 +11015,7 @@
                 }
             },
             "post": {
-                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. OAuth for remote servers is not supported.",
+                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. OAuth connectors start disabled.",
                 "tags": [
                     "chats"
                 ],
@@ -10479,6 +11043,46 @@
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/oauth/callback": {
+            "get": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Complete an MCP OAuth login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Single-use state",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization code",
+                        "name": "code",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Authorization server issuer",
+                        "name": "iss",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Provider error",
+                        "name": "error",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "303": {
+                        "description": "Back to MCP servers"
                     }
                 }
             }
@@ -10614,6 +11218,56 @@
                         "description": "The connector",
                         "schema": {
                             "$ref": "#/definitions/schema.ChatsMCPConnector"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/{id}/oauth/disconnect": {
+            "post": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Disconnect an MCP OAuth login",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Connector ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorOAuthDisconnected"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/{id}/oauth/start": {
+            "post": {
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Start OAuth for a personal MCP connector",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Connector ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsConnectorOAuthStarted"
                         }
                     }
                 }
@@ -17981,6 +18635,41 @@
                 }
             }
         },
+        "/api/chats/{id}/trace": {
+            "get": {
+                "description": "Returns, for each recorded turn, the tool schemas and the messages sent to the model (tool calls with their arguments, tool results) and the replies. Only turns that ran while the setting chat_trace_capture was on are recorded; incognito chats have none. A sub-agent is a chat of its own, with its own id and trace. Only the owner of the chat can read it. The system messages are left out when the chat runs with a saved agent of which the caller is neither the owner nor a viewer, or one that is gone.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Export the trace of a chat.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "conversation id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The trace; captured is false and turns is empty when nothing was recorded",
+                        "schema": {
+                            "$ref": "#/definitions/studio.ChatTrace"
+                        }
+                    },
+                    "404": {
+                        "description": "No such chat of this user",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/cluster/join-tokens": {
             "get": {
                 "description": "Lists the join tokens with their state (unused, partly_used, used_up, expired, revoked), the uses left, the connections they allow and who minted them. A token stays in the list for a day after it ends. The secret is never in the list. Admin only.",
@@ -18183,7 +18872,7 @@
         },
         "/api/collections": {
             "get": {
-                "description": "The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:\u003cid\u003e when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts). An administrator can add all_users=true to also get the other users' collections in user_groups, or user_id=\u003cid\u003e to list that user's collections instead (all_users is then ignored). embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.",
+                "description": "The knowledge-base collections of the caller. shared lists the collections other people shared with the caller: name is the name to use in the other calls (the collection's own name, or shared:\u003cid\u003e when the caller has a collection of that name or two people share one under it), title its own name, owner the display name of the person who shared it and role viewer (search and read) or editor (also add and remove entries). shares gives, for each of the caller's own collections that was made shareable, its resource_id in /api/shares/collection and shared_with, the number of grants. sharing is false when this server cannot share collections (no named accounts); the legacy owner (LOCALAI_AUTH_LEGACY_OWNER) shares the collections of the root storage area. An administrator can add all_users=true to also get the other users' collections in user_groups, or user_id=\u003cid\u003e to list that user's collections instead (all_users is then ignored). embedding_model names the model that indexes and searches the collections (collections_embedding_model), and embedding_model_installed says whether this server has it: without it, adding files and searching fail. search_mode says how a search finds passages: semantic (by meaning only) or hybrid (by meaning and by keyword). max_chunk_size and chunk_overlap are the chunking of a text in characters: a text of N characters becomes about N / (max_chunk_size - chunk_overlap) passages, and each passage is embedded once. Needs the collections feature.",
                 "tags": [
                     "collections"
                 ],
@@ -22145,6 +22834,394 @@
                 }
             }
         },
+        "/api/p2p/groups": {
+            "get": {
+                "description": "A sharing group is a named set of paired peers and local accounts to which resources (remotes, federation groups) are shared: every member instance sees the resources of its groups. It is not a federation group. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "List sharing groups",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.GroupList"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Members are peer IDs of paired devices or remotes over P2P; people are IDs of local accounts; shares are {kind, id} of a remote or a federation group. 400 for an unknown peer, account or resource, 409 when the name is taken.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Create a sharing group",
+                "parameters": [
+                    {
+                        "description": "The group",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.CreateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/matrix": {
+            "get": {
+                "description": "One row per resource that can be shared, one column per group: the table of the Groups page.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Resources by sharing groups",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.Matrix"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/shares": {
+            "get": {
+                "description": "Served only on the P2P protocol /localai/http/1, and only to a paired device; the normal HTTP listener answers 404 and a peer that is not paired gets 403. The answer lists, once each, the resources of every sharing group that has the caller as a member, with the names of the groups. It has no address, key or path: a resource is reached the usual way.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "What the groups of this peer share (over P2P only)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.GroupShares"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Get a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Its members stop seeing what only this group shared. The resources, peers and accounts stay.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Delete a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2p.OKResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "description": "A field that is absent is left as it is; members, people and shares are replaced as a whole.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Update a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The change",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.UpdateRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/p2p/groups/{id}/shares": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Set the shares of a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The resources",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2p.SetSharesRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Assign a resource to a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The resource",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.ShareRef"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "p2p"
+                ],
+                "summary": "Remove a resource from a sharing group",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Kind of the resource",
+                        "name": "kind",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the resource",
+                        "name": "rid",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/p2pgroups.GroupView"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/p2p/identity/regenerate": {
             "post": {
                 "description": "Makes a new peer identity for this server and restarts P2P with it. The old key is kept next to the new one as a backup. Every paired device and remote knows the old peer ID, so each must pair again. The body must be {\"confirm\": true}. Needs P2P mode connect or share. Admin only.",
@@ -26076,7 +27153,7 @@
                 }
             },
             "post": {
-                "description": "Save a consent-confirmed PCM WAV reference clip and exact transcript for voice cloning. Needs the audio speech feature. The profile belongs to the caller (an administrator creates instance-wide profiles); a user who is not an administrator may own at most 20.",
+                "description": "Save a consent-confirmed PCM WAV reference clip and exact transcript for voice cloning. Needs the audio speech feature. The profile belongs to the caller (an administrator creates instance-wide profiles); a user who is not an administrator may own at most the number the administrator sets (20 by default).",
                 "consumes": [
                     "multipart/form-data",
                     "application/json"
@@ -27292,6 +28369,33 @@
                         "description": "Response",
                         "schema": {
                             "$ref": "#/definitions/galleryop.OpStatus"
+                        }
+                    }
+                }
+            }
+        },
+        "/models/simulate": {
+            "post": {
+                "tags": [
+                    "models"
+                ],
+                "summary": "Simulate the install of a gallery entry without installing it.",
+                "parameters": [
+                    {
+                        "description": "The entry to check",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.SimulateGalleryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Response",
+                        "schema": {
+                            "$ref": "#/definitions/gallery.SimulateReport"
                         }
                     }
                 }
@@ -29381,6 +30485,12 @@
                         "type": "string"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "reconfirm": {
                     "type": "boolean"
                 },
@@ -29391,6 +30501,14 @@
                         "type": "string"
                     }
                 },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\" when a run has every tool of the agent but\nExcludedTools, and absent when it has AgentTools only. AgentTools are\nin both modes what tool.call may run.",
+                    "type": "string",
+                    "enum": [
+                        "inherit"
+                    ],
+                    "example": "inherit"
+                },
                 "toolsChanged": {
                     "type": "array",
                     "items": {
@@ -29400,6 +30518,13 @@
                 "toolsUnavailable": {
                     "description": "ToolsUnavailable says that the tools of the agent cannot be read now,\nfor example because its folder was deleted. AgentTools are then the\ntools the person allowed, as stored. A save may keep them or take some\naway, but cannot add one.",
                     "type": "boolean"
+                },
+                "unavailableTools": {
+                    "description": "UnavailableTools are the tools of AgentTools that the agent does not\nhave at this moment, such as those of an add-on that is starting. They\nstay allowed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -29428,6 +30553,12 @@
                         "type": "string"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "keepChanged": {
                     "description": "KeepChanged says that the person saved without looking at this agent:\nthe stored tools that changed stay stored, and so off, and the stored\nact grants stay, so the read keeps asking for it (reconfirm).",
                     "type": "boolean"
@@ -29438,6 +30569,14 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\": the runs have every tool of the agent, also\nlater ones, but ExcludedTools; or \"list\": they have AgentTools only.\nAgentTools is in both modes what tool.call may run. Left out, the\nstored mode is kept: a tool of the stored list that is left out of\nAgentTools is then switched off, and a tool that is unavailable now is\nkept. Sent, the save says all: an unavailable tool left out of\nAgentTools is taken away.",
+                    "type": "string",
+                    "enum": [
+                        "inherit",
+                        "list"
+                    ]
                 }
             }
         },
@@ -29660,6 +30799,12 @@
                         "$ref": "#/definitions/addons.DelegationAgentChoice"
                     }
                 },
+                "excludedTools": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "inbox": {
                     "description": "Inbox is the person's agreement that the add-on adds notifications to\ntheir inbox (inbox.post), and that a message of connector.notify that\nno chosen connection can take goes there. It needs an add-on that asks\nfor inbox.post or connector.notify, and nothing else chosen.",
                     "type": "boolean"
@@ -29675,6 +30820,14 @@
                 "toolCalls": {
                     "description": "ToolCalls is the person's agreement that the add-on runs the ticked\ntools that only read itself, without the agent's model (tool.call). It\nneeds an agent and an add-on that asks for it.",
                     "type": "boolean"
+                },
+                "toolMode": {
+                    "description": "ToolMode is \"inherit\" or \"list\", and ExcludedTools the names of the\ntools switched off in the inherit mode. See DelegationAgentChoice.",
+                    "type": "string",
+                    "enum": [
+                        "inherit",
+                        "list"
+                    ]
                 }
             }
         },
@@ -29757,11 +30910,22 @@
                     "description": "InboxRemindersOnly says that the inbox shown here was chosen for\nreminders only and that the add-on now asks for an operation that would\nuse it. It does not use it until the person saves again.",
                     "type": "boolean"
                 },
+                "inheritTools": {
+                    "description": "InheritTools says that the add-on lets runs follow the agent's tools\n(capabilities.delegation.runTools), so toolMode \"inherit\" may be saved.",
+                    "type": "boolean"
+                },
                 "model": {
                     "type": "string"
                 },
                 "notificationDestinations": {
                     "type": "boolean"
+                },
+                "places": {
+                    "description": "Places are the destinationIds of the places the caller granted, so that\na page can tell that taking the delegation back would remove them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "purposes": {
                     "description": "Purposes are what the add-on's messages are for, and Roles the roles\nthat its agents can have, as the add-on declares them\n(capabilities.delegation). Empty when it declares none.",
@@ -29869,10 +31033,17 @@
                     ],
                     "example": "builtin"
                 },
+                "standIn": {
+                    "type": "boolean"
+                },
                 "title": {
                     "description": "Title is a readable name of the tool and Description what it says it\ndoes: the words of whoever serves it, to show as plain text.",
                     "type": "string",
                     "example": "Current time"
+                },
+                "unavailable": {
+                    "description": "Unavailable says that the agent does not have the tool now: it is a\ntool the caller allowed or switched off before. StandIn says that the\nrow is not a tool but the note of an add-on that cannot work now.",
+                    "type": "boolean"
                 },
                 "writes": {
                     "description": "Writes says that the tool is not known to only read: it may write,\nsend or spend.",
@@ -29972,6 +31143,67 @@
                 },
                 "version": {
                     "type": "string"
+                }
+            }
+        },
+        "addons.GrantedPlaceView": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string",
+                    "enum": [
+                        "me",
+                        "verified",
+                        "everyone"
+                    ]
+                },
+                "binding": {
+                    "type": "string"
+                },
+                "connectionId": {
+                    "description": "ConnectionID and DestinationID are what the add-on passes to\nconnector.notify. DestinationID also names the grant to DELETE.",
+                    "type": "string"
+                },
+                "destinationId": {
+                    "type": "string"
+                },
+                "lastDelivery": {
+                    "$ref": "#/definitions/delegations.Delivery"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "addon_off",
+                        "removed",
+                        "no_access"
+                    ]
+                },
+                "receives": {
+                    "description": "Receives says that the place gets the messages that name no destination.",
+                    "type": "boolean"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "ok",
+                        "unavailable"
+                    ]
+                },
+                "type": {
+                    "type": "string"
+                },
+                "unverified": {
+                    "type": "boolean"
+                },
+                "verification": {
+                    "$ref": "#/definitions/addons.PlaceVerification"
                 }
             }
         },
@@ -30135,6 +31367,202 @@
                 "stage": {
                     "description": "RuntimeState is an observation, never a durable execution receipt.",
                     "type": "string"
+                }
+            }
+        },
+        "addons.PlaceBindingView": {
+            "type": "object",
+            "properties": {
+                "buttons": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "verification": {
+                    "$ref": "#/definitions/addons.PlaceVerification"
+                },
+                "verified": {
+                    "description": "Verified is how many people are verified on the connection now.",
+                    "type": "integer"
+                }
+            }
+        },
+        "addons.PlaceIssueView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "missing_scope",
+                        "partial_list"
+                    ]
+                },
+                "scope": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.PlaceRequest": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "description": "Answer says who may answer there, \"me\" when empty. A test ignores it.",
+                    "type": "string",
+                    "enum": [
+                        "me",
+                        "verified",
+                        "everyone"
+                    ]
+                },
+                "place": {
+                    "type": "string"
+                },
+                "receives": {
+                    "description": "Receives is set when the person adds the place themselves, not for one\nthat an add-on asked for: it then also gets the messages that name no\ndestination. It is never turned off by a later write.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.PlaceTestResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "queued": {
+                    "description": "Queued says that the message waits for the limit of the connection.",
+                    "type": "boolean"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.PlaceVerification": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "verified",
+                        "expiring",
+                        "expired"
+                    ]
+                }
+            }
+        },
+        "addons.PlaceView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "description": "Binding is the ID of the connection, empty for the inbox.",
+                    "type": "string"
+                },
+                "granted": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "description": "ID is what a write names the place by. \"inbox\" is the LocalAI inbox.",
+                    "type": "string",
+                    "example": "3f9a0c1d2e4b5a6978c1d2e3f4a5b6c7"
+                },
+                "name": {
+                    "description": "Name is the name of the chat, empty when the host knows none.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "off",
+                        "addon_off"
+                    ]
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "ok",
+                        "unavailable"
+                    ]
+                },
+                "suggested": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "channel",
+                        "group",
+                        "own",
+                        "direct",
+                        "inbox"
+                    ]
+                },
+                "unknown": {
+                    "type": "boolean"
+                },
+                "unverified": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "addons.PlacesResponse": {
+            "type": "object",
+            "properties": {
+                "bindings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceBindingView"
+                    }
+                },
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.SavedChannelView"
+                    }
+                },
+                "delegation": {
+                    "type": "string"
+                },
+                "grants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.GrantedPlaceView"
+                    }
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceIssueView"
+                    }
+                },
+                "places": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/addons.PlaceView"
+                    }
+                },
+                "saved": {
+                    "$ref": "#/definitions/addons.SavedPlace"
                 }
             }
         },
@@ -30338,6 +31766,34 @@
                 },
                 "reason": {
                     "description": "Reason is why the owner stops waiting. Required, at most 512 characters.",
+                    "type": "string"
+                }
+            }
+        },
+        "addons.SavedChannelView": {
+            "type": "object",
+            "properties": {
+                "binding": {
+                    "type": "string"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "place": {
+                    "type": "string"
+                }
+            }
+        },
+        "addons.SavedPlace": {
+            "type": "object",
+            "properties": {
+                "connectionId": {
+                    "type": "string"
+                },
+                "destinationId": {
+                    "type": "string"
+                },
+                "place": {
                     "type": "string"
                 }
             }
@@ -31695,7 +33151,8 @@
                 "dashboard",
                 "knowledge",
                 "voice_profile",
-                "plugin"
+                "plugin",
+                "delivery"
             ],
             "x-enum-varnames": [
                 "ChangeMemory",
@@ -31705,7 +33162,8 @@
                 "ChangeDashboard",
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
-                "ChangePlugin"
+                "ChangePlugin",
+                "ChangeDelivery"
             ]
         },
         "contract.ChangeProposal": {
@@ -31857,6 +33315,10 @@
                     "items": {
                         "$ref": "#/definitions/contract.NotifyPurpose"
                     }
+                },
+                "runTools": {
+                    "description": "RunTools is RunToolsAgent when a person may let the runs have every\ntool of the agent, also tools it gains later, without those they switch\noff. Empty: a run has the tools the person ticked. It needs agent.run\namong the host operations. Feature level 40.",
+                    "type": "string"
                 }
             }
         },
@@ -32505,6 +33967,24 @@
                 }
             }
         },
+        "delegations.Delivery": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                },
+                "reason": {
+                    "description": "Reason is a short code of a failure, and Error what the platform or the\nhost said of it.",
+                    "type": "string"
+                }
+            }
+        },
         "enginesettings.Advice": {
             "type": "object",
             "properties": {
@@ -32580,14 +34060,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -32806,6 +34286,10 @@
         "enginesettings.Flag": {
             "type": "object",
             "properties": {
+                "changes_output": {
+                    "description": "ChangesOutput is true for a setting that can change the text a model\nwrites, even slightly. Only for LocalAI speed switches. Quality is the\nmeasured line about the change, set exactly when ChangesOutput is.",
+                    "type": "boolean"
+                },
                 "cli": {
                     "description": "CLI lists the accepted command-line spellings. The first one is used\nwhen a command is built. Empty for an engine with no command line.",
                     "type": "array",
@@ -32878,6 +34362,9 @@
                 },
                 "path": {
                     "description": "Path is the YAML path of the setting, for example \"context_size\",\n\"parameters.temperature\" or \"options\".",
+                    "type": "string"
+                },
+                "quality": {
                     "type": "string"
                 },
                 "repeatable": {
@@ -33167,7 +34654,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode, ProfileSetPlacement where the model is placed and\nProfileSetPatches the LocalAI speed patches. A switch within a set only unsets the keys of that set's\nprofiles. Profiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -33295,6 +34782,65 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "speed_rows": {
+                    "description": "SpeedRows are the speed rows of the quick setup. Absent without any.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.SpeedRow"
+                    }
+                }
+            }
+        },
+        "enginesettings.SpeedRow": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the stable name of the row, such as \"prompts\".",
+                    "type": "string"
+                },
+                "levels": {
+                    "description": "Levels lists the levels of the row: off, auto and, when a switch has\nMaximum, max.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "needs": {
+                    "description": "Needs says what a model must have for the row to be offered. Empty:\nevery model. NeedsDisk: a model that runs partly from disk or has a MoE\ncache.",
+                    "type": "string"
+                },
+                "quality": {
+                    "description": "Quality is the measured line a client shows for the max level. It is\nset exactly when a switch of the row has Maximum.",
+                    "type": "string"
+                },
+                "switches": {
+                    "description": "Switches are the switches of the row, by flag key, in table order.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.SpeedSwitch"
+                    }
+                }
+            }
+        },
+        "enginesettings.SpeedSwitch": {
+            "type": "object",
+            "properties": {
+                "changes_output": {
+                    "description": "ChangesOutput is true when the switch can change the text a model\nwrites, even slightly. False only where a measurement shows the same\noutput.",
+                    "type": "boolean"
+                },
+                "key": {
+                    "description": "Key is the key of the flag the switch writes.",
+                    "type": "string"
+                },
+                "maximum": {
+                    "description": "Maximum is true when the max level writes true for the switch.",
+                    "type": "boolean"
+                },
+                "quality": {
+                    "description": "Quality is the measured line about the change. It is set exactly when\nChangesOutput is true.",
+                    "type": "string"
                 }
             }
         },
@@ -33832,6 +35378,96 @@
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "gallery.SimulateIssue": {
+            "type": "object",
+            "properties": {
+                "level": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "gallery.SimulateReport": {
+            "type": "object",
+            "properties": {
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulatedEntry"
+                    }
+                },
+                "errors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "gallery.SimulatedEntry": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "type": "string"
+                },
+                "base_config": {
+                    "type": "string"
+                },
+                "config_yaml": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulatedFile"
+                    }
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulateIssue"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "ok": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "gallery.SimulatedFile": {
+            "type": "object",
+            "properties": {
+                "detail": {
+                    "type": "string"
+                },
+                "filename": {
+                    "type": "string"
+                },
+                "issues": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/gallery.SimulateIssue"
+                    }
+                },
+                "probe": {
+                    "description": "Probe is \"reachable\", \"unreachable\", \"blocked\" or \"skipped\".",
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                },
+                "uri": {
                     "type": "string"
                 }
             }
@@ -37112,6 +38748,23 @@
                 }
             }
         },
+        "localai.SimulateGalleryRequest": {
+            "type": "object",
+            "properties": {
+                "base_config": {
+                    "description": "BaseConfig is the content of the shared config the entry's url: points\nat. It replaces fetching that url.",
+                    "type": "string"
+                },
+                "entry": {
+                    "description": "Entry is the gallery entry, or a list of entries, as YAML or JSON text.",
+                    "type": "string"
+                },
+                "probe": {
+                    "description": "Probe asks the server to check that each http(s) file answers.",
+                    "type": "boolean"
+                }
+            }
+        },
         "localai.SingleUpgradePending": {
             "type": "object",
             "properties": {
@@ -38508,6 +40161,28 @@
                 }
             }
         },
+        "p2p.GroupList": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupView"
+                    }
+                }
+            }
+        },
+        "p2p.GroupShares": {
+            "type": "object",
+            "properties": {
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.VisibleShare"
+                    }
+                }
+            }
+        },
         "p2p.InviteList": {
             "type": "object",
             "properties": {
@@ -39124,6 +40799,17 @@
                 }
             }
         },
+        "p2p.SetSharesRequest": {
+            "type": "object",
+            "properties": {
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
         "p2p.SetUserPairingRequest": {
             "type": "object",
             "properties": {
@@ -39415,6 +41101,234 @@
                 },
                 "relays": {
                     "description": "Relays is auto or none.",
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.CreateRequest": {
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
+        "p2pgroups.GroupRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.GroupView": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.MemberView"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.PersonView"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.Resource"
+                    }
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.Kind": {
+            "type": "string",
+            "enum": [
+                "remote",
+                "federation",
+                "folder",
+                "agent"
+            ],
+            "x-enum-varnames": [
+                "KindRemote",
+                "KindFederation",
+                "KindFolder",
+                "KindAgent"
+            ]
+        },
+        "p2pgroups.Matrix": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupRef"
+                    }
+                },
+                "kinds": {
+                    "description": "Kinds are the kinds that can be assigned now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.Kind"
+                    }
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.MatrixRow"
+                    }
+                }
+            }
+        },
+        "p2pgroups.MatrixRow": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.MemberView": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "string"
+                },
+                "paired": {
+                    "description": "Paired is false when the peer is no longer paired: it sees nothing.",
+                    "type": "boolean"
+                },
+                "peer_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.PersonView": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.Resource": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "p2pgroups.ShareRef": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                }
+            }
+        },
+        "p2pgroups.UpdateRequest": {
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "shares": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.ShareRef"
+                    }
+                }
+            }
+        },
+        "p2pgroups.VisibleShare": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/p2pgroups.GroupRef"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/p2pgroups.Kind"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -48488,6 +50402,9 @@
                         "type": "string"
                     }
                 },
+                "client_id": {
+                    "type": "string"
+                },
                 "command": {
                     "type": "string"
                 },
@@ -48512,11 +50429,17 @@
                 "name": {
                     "type": "string"
                 },
+                "oauth": {
+                    "$ref": "#/definitions/schema.ChatsConnectorOAuth"
+                },
                 "plugin_install": {
                     "description": "PluginInstall and PluginServer name the plugin install and the MCP\nserver of a connector that a plugin owns. Such a connector is read\nonly: a change answers 403. Absent for a connector you made.",
                     "type": "string"
                 },
                 "plugin_server": {
+                    "type": "string"
+                },
+                "requested_scopes": {
                     "type": "string"
                 },
                 "transport": {
@@ -48619,6 +50542,9 @@
                         "type": "string"
                     }
                 },
+                "client_id": {
+                    "type": "string"
+                },
                 "command": {
                     "type": "string"
                 },
@@ -48638,6 +50564,12 @@
                     }
                 },
                 "name": {
+                    "type": "string"
+                },
+                "oauth": {
+                    "type": "boolean"
+                },
+                "requested_scopes": {
                     "type": "string"
                 },
                 "token": {
@@ -53567,7 +55499,8 @@
                     }
                 },
                 "instructions": {
-                    "type": "string"
+                    "description": "Instructions accepts a string or an array of input_text and input_json parts.",
+                    "type": "object"
                 },
                 "levels": {
                     "type": "array",
@@ -58750,6 +60683,45 @@
                 }
             }
         },
+        "session.TraceStep": {
+            "type": "object",
+            "properties": {
+                "incomplete": {
+                    "description": "Incomplete says that the reply, the last message, failed or was cut\nshort, so the loop may ask again without it.",
+                    "type": "boolean"
+                },
+                "messages": {
+                    "description": "request messages, then the reply",
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "tools": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    }
+                }
+            }
+        },
+        "session.TurnTrace": {
+            "type": "object",
+            "properties": {
+                "segments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/session.TraceStep"
+                    }
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "turn": {
+                    "type": "integer"
+                }
+            }
+        },
         "store.File": {
             "type": "object",
             "properties": {
@@ -58779,6 +60751,33 @@
                 },
                 "reason": {
                     "type": "string"
+                }
+            }
+        },
+        "studio.ChatTrace": {
+            "type": "object",
+            "properties": {
+                "captured": {
+                    "type": "boolean"
+                },
+                "chat_id": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason says why nothing was captured; empty otherwise.",
+                    "type": "string"
+                },
+                "turns": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/session.TurnTrace"
+                    }
+                },
+                "version": {
+                    "type": "integer"
                 }
             }
         },
@@ -59028,6 +61027,10 @@
                 "queued_reason": {
                     "description": "QueuedReason says why a queued item waits.",
                     "type": "string"
+                },
+                "resolved": {
+                    "description": "Resolved is derived for the reader. The recorded phase and error remain historical.",
+                    "type": "boolean"
                 },
                 "retryable": {
                     "type": "boolean"

@@ -31,10 +31,10 @@ and the patch report of 0090 says on, off or not used per device. See
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/common-context.cuh b/ggml/src/ggml-cuda/common-context.cuh
-index 1f5929541..8031afd49 100644
+index 1cfff27b8..93328e4e0 100644
 --- a/ggml/src/ggml-cuda/common-context.cuh
 +++ b/ggml/src/ggml-cuda/common-context.cuh
-@@ -202,10 +202,28 @@ struct ggml_cuda_hc_norm_state {
+@@ -204,10 +204,28 @@ struct ggml_cuda_hc_norm_state {
      int64_t             gate_nb1 = 0;
  };
  
@@ -64,7 +64,7 @@ index 1f5929541..8031afd49 100644
      void *  hc_post_q8          = nullptr;
      size_t  hc_post_q8_size     = 0;
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 78f096012..e6639b44b 100644
+index 33568ecf8..fbaa04de0 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
 @@ -5,6 +5,7 @@
@@ -75,7 +75,7 @@ index 78f096012..e6639b44b 100644
  #include "fp8.cuh"
  #include "gated_delta_net.cuh"
  #include "inkling2.cuh"
-@@ -2088,6 +2089,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2087,6 +2088,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
          }
      }
  
@@ -88,7 +88,7 @@ index 78f096012..e6639b44b 100644
      if (node->op == GGML_OP_RMS_NORM) {
          if (int n = ggml_cuda_try_fuse_hc_norm(cuda_ctx, cgraph, i)) {
              return n;
-@@ -2095,6 +2102,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2094,6 +2101,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
          if (int n = ggml_cuda_try_fuse_gdn_prologue(cuda_ctx, cgraph, i)) {
              return n;
          }
@@ -99,10 +99,10 @@ index 78f096012..e6639b44b 100644
  
      // a scaled matmul only takes part in the gate/up/GLU fusion, which passes its weight scale on
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 01bef99f5..fbfb02591 100644
+index 206f50f13..fe3ae41e4 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -1024,6 +1024,10 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
+@@ -1031,6 +1031,10 @@ ggml_backend_cuda_context::~ggml_backend_cuda_context() {
      if (copy_event != nullptr) {
          CUDA_CHECK(cudaEventDestroy(copy_event));
      }
@@ -113,7 +113,7 @@ index 01bef99f5..fbfb02591 100644
      // LocalAI 0116: buffers of the fused hc_post and norm
      if (hc_post_q8 != nullptr || hc_post_scales != nullptr || hc_gate_q8 != nullptr) {
          ggml_cuda_set_device(device);
-@@ -2672,6 +2676,7 @@ static void ggml_cuda_graph_launch_chunk(ggml_backend_cuda_context * cuda_ctx, g
+@@ -2670,6 +2674,7 @@ static void ggml_cuda_graph_launch_chunk(ggml_backend_cuda_context * cuda_ctx, g
  #endif // USE_CUDA_GRAPH
  
  static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, const bool use_cuda_graph, const bool cuda_graph_update_required, const void * graph_key) {
@@ -123,7 +123,7 @@ index 01bef99f5..fbfb02591 100644
      // flag used to determine whether it is an integrated_gpu
 diff --git a/ggml/src/ggml-cuda/localai-glue.cu b/ggml/src/ggml-cuda/localai-glue.cu
 new file mode 100644
-index 000000000..18756b2dc
+index 000000000..bf4a88fe4
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cu
 @@ -0,0 +1,431 @@
@@ -282,7 +282,7 @@ index 000000000..18756b2dc
 +            K % MATRIX_ROW_PADDING != 0) {
 +        return false;
 +    }
-+    const mmq_q8_1_ds_layout layout = mmq_get_q8_1_ds_layout(src0->type);
++    const mmq_q8_1_ds_layout layout = mmq_get_q8_1_ds_layout(src0->type, ggml_cuda_info().devices[ctx->device].cc);
 +    if (layout != MMQ_Q8_1_DS_LAYOUT_D4 && layout != MMQ_Q8_1_DS_LAYOUT_DS4) {
 +        return false;
 +    }
@@ -447,7 +447,7 @@ index 000000000..18756b2dc
 +    args.ncols       = (int) S_v;
 +    args.eps         = ggml_get_op_params_f32(rms, 0);
 +
-+    localai_glue_run_mm<true>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type), args, (int) H, T*S);
++    localai_glue_run_mm<true>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type, ggml_cuda_info().devices[ctx->device].cc), args, (int) H, T*S);
 +
 +    if (localai_glue_trace()) {
 +        const long c = ++localai_glue_count_gdn;
@@ -534,7 +534,7 @@ index 000000000..18756b2dc
 +    args.n_t         = (int) T;
 +    args.n_tok       = T;
 +
-+    localai_glue_run_mm<false>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type), args, (int) (K / 128), T);
++    localai_glue_run_mm<false>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type, ggml_cuda_info().devices[ctx->device].cc), args, (int) (K / 128), T);
 +
 +    if (localai_glue_trace()) {
 +        const long c = ++localai_glue_count_attn;
@@ -560,7 +560,7 @@ index 000000000..18756b2dc
 +#endif // GGML_USE_HIP || GGML_USE_MUSA
 diff --git a/ggml/src/ggml-cuda/localai-glue.cuh b/ggml/src/ggml-cuda/localai-glue.cuh
 new file mode 100644
-index 000000000..381518e5b
+index 000000000..3aad69cf1
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-glue.cuh
 @@ -0,0 +1,86 @@
@@ -650,11 +650,33 @@ index 000000000..381518e5b
 +
 +// at node i (a CONT): the output gate of a full-attention layer and the matmul after it; same return value
 +int ggml_cuda_try_fuse_attn_gate(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
+index e4578fcac..a4915abd4 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cu
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
+@@ -542,7 +542,7 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+     if (src1->type != GGML_TYPE_F32 || mmn->type != GGML_TYPE_F32 || src0->ne[2] != 1 || src0->ne[3] != 1 ||
+             src1->ne[0] != hc*ncols || src1->ne[1] != T || src1->ne[2] != 1 || src1->ne[3] != 1 ||
+             ggml_get_src_scale(mmn, 0) != nullptr || !ggml_is_quantized(src0->type) ||
+-            mmq_get_q8_1_ds_layout(src0->type) != MMQ_Q8_1_DS_LAYOUT_D4) {
++            mmq_get_q8_1_ds_layout(src0->type, ggml_cuda_info().devices[ctx->device].cc) != MMQ_Q8_1_DS_LAYOUT_D4) {
+         return false;
+     }
+     // a temporary weight would need its padding cleared, as ggml_cuda_mul_mat_q does; leave it to the unfused path
+@@ -654,7 +654,7 @@ static int localai_hc_gate_match(const ggml_backend_cuda_context * ctx, const gg
+             ggml_cuda_should_use_mmvq(src0->type, cc, T) ||
+             !ggml_cuda_should_use_mmq(src0->type, cc, T, 0) ||
+             ggml_cuda_mmq_get_prec_src1(src0->type, ggml_prec_get_src(g, 1), cc) == GGML_PREC_Q4 ||
+-            mmq_get_q8_1_ds_layout(src0->type) != MMQ_Q8_1_DS_LAYOUT_D4) {
++            mmq_get_q8_1_ds_layout(src0->type, ggml_cuda_info().devices[ctx->device].cc) != MMQ_Q8_1_DS_LAYOUT_D4) {
+         return -1;
+     }
+     return mm_idx;
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 6efb1e5ad..0e1012068 100644
+index 5b1221836..c60eb80b5 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -8,6 +8,7 @@
+@@ -9,6 +9,7 @@
  #include "localai-ssm-conv-policy.cuh"   // 0109
  #include "localai-gdn-mma.cuh"       // 0107
  #include "localai-hc-norm.cuh"           // 0097
@@ -662,7 +684,7 @@ index 6efb1e5ad..0e1012068 100644
  #include "localai-li-small-tile.cuh"     // 0096
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
-@@ -188,6 +189,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -187,6 +188,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_hc_norm",
                  !localai_hc_norm_supported(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
  
@@ -671,11 +693,11 @@ index 6efb1e5ad..0e1012068 100644
 +            localai_report_switch(out, first, "localai_glue",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_gdn_close_enabled(id) ? "on" : "off");
 +
-             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
-             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
              {
+                 const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index fe41dec39..61e60d77a 100644
+index c3b319023..1a50a15a6 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -2,6 +2,7 @@
@@ -686,7 +708,7 @@ index fe41dec39..61e60d77a 100644
  #include "localai-rdna35-q6k.cuh" // LocalAI: patch 0040
  #include "localai-moe-group-range.cuh" // LocalAI: patch 0121
  #include "quantize.cuh"
-@@ -342,6 +343,9 @@ bool ggml_cuda_mul_mat_q(
+@@ -350,6 +351,9 @@ bool ggml_cuda_mul_mat_q(
  
      const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);
  
@@ -696,7 +718,7 @@ index fe41dec39..61e60d77a 100644
      const int64_t s01 = src0->nb[1] / ts_src0;
      const int64_t s1  =  dst->nb[1] / ts_dst;
      const int64_t s02 = src0->nb[2] / ts_src0;
-@@ -400,6 +404,7 @@ bool ggml_cuda_mul_mat_q(
+@@ -408,6 +412,7 @@ bool ggml_cuda_mul_mat_q(
          const size_t nbytes_src1_q8_1 = ne13*ne12 * ne11*ne10_padded * y_block_size/y_values_per_block + src1_q8_1_padding;
          ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool(), nbytes_src1_q8_1);
          ggml_cuda_pool_alloc<float> src1_scale(ctx.pool());
@@ -704,7 +726,7 @@ index fe41dec39..61e60d77a 100644
          if (src0->type == GGML_TYPE_NVFP4 && use_native_fp4) {
              src1_scale.alloc(ne13*ne12*ne11 + J_best-1); // Needs to be padded for unconditional memory access.
          }
-@@ -411,6 +416,9 @@ bool ggml_cuda_mul_mat_q(
+@@ -419,6 +424,9 @@ bool ggml_cuda_mul_mat_q(
              if (hc_norm && hc_norm->q8_ready) {
                  // LocalAI 0116: the hc_post kernel before the norm quantised the stream already
                  GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
@@ -714,7 +736,7 @@ index fe41dec39..61e60d77a 100644
              } else if (hc_norm) {
                  // LocalAI 0097: the row scale, the norm weight and the q8_1 quantiser in one kernel
                  GGML_ASSERT(!use_native_fp4 && ne12 == 1 && ne13 == 1 && ne10 == ne10_padded);
-@@ -422,6 +430,29 @@ bool ggml_cuda_mul_mat_q(
+@@ -430,6 +438,29 @@ bool ggml_cuda_mul_mat_q(
                  quantize_mmq_fp4_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src1_scale.ptr, src0->type, use_aligned_float8, ne10, s11, s12, s13, ne10_padded,
                                          ne11, ne12, ne13, stream);
  
@@ -722,7 +744,7 @@ index fe41dec39..61e60d77a 100644
 +                    !localai_q8_capturing(stream)) {
 +                // LocalAI 0125: quantise into the buffer of the context, or take the image of the last matmul that read this tensor
 +                ggml_cuda_q8_keep & k = ctx.q8_keep;
-+                const int layout = (int) mmq_get_q8_1_ds_layout(src0->type);
++                const int layout = (int) mmq_get_q8_1_ds_layout(src0->type, cc);
 +                if (!(k.valid && k.src1 == src1 && k.data == src1->data && k.ne10 == ne10 && k.ne11 == ne11 && k.nb1 == src1->nb[1] && k.layout == layout)) {
 +                    // the padding of a tile depends on the weight type: leave room for the largest
 +                    const size_t need = ne11*ne10_padded * y_block_size/y_values_per_block + 65536;
@@ -744,7 +766,7 @@ index fe41dec39..61e60d77a 100644
              } else {
                  quantize_mmq_q8_1_cuda(src1->data, src1->type, nullptr, src1_q8_1.get(), src0->type, ne10, s11, s12, s13, ne10_padded,
                                         ne11, ne12, ne13, stream);
-@@ -436,7 +467,7 @@ bool ggml_cuda_mul_mat_q(
+@@ -444,7 +475,7 @@ bool ggml_cuda_mul_mat_q(
          const int64_t s13 = ne12*s12;
  
          const mmq_args args = {
@@ -753,22 +775,31 @@ index fe41dec39..61e60d77a 100644
              src0->type == GGML_TYPE_NVFP4 && use_native_fp4 ? src1_scale.ptr : nullptr,
              ne00, ne01, ne1, s01, ne11, s1,
              ne02, ne12, s02, s12, s2,
+@@ -471,7 +502,7 @@ bool ggml_cuda_mul_mat_q(
+         const size_t packed = ne_get_rows * (512/QK8_1_MMQ) * sizeof(block_q8_1_mmq);
+         direct_pack = config.I == 128 && config.nthreads == 256 && shared >= (64 + 64*68)*sizeof(float) &&
+             shared <= ggml_cuda_info().devices[id].smpb && packed + src1_q8_1_padding <= ggml_nbytes(dst) &&
+-            mmq_get_q8_1_ds_layout(GGML_TYPE_Q5_K) == MMQ_Q8_1_DS_LAYOUT_DS4 &&
++            mmq_get_q8_1_ds_layout(GGML_TYPE_Q5_K, cc) == MMQ_Q8_1_DS_LAYOUT_DS4 &&
+             ggml_cuda_mmq_get_J_best(GGML_TYPE_Q5_K, 64, false, cc, smpbo, GGML_PREC_Q8) == 64;
+     }
+ #else
 diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
-index 3bddfeaae..a769ab91e 100644
+index b21118b09..d00f12c0e 100644
 --- a/ggml/src/ggml-cuda/quantize.cu
 +++ b/ggml/src/ggml-cuda/quantize.cu
-@@ -12,7 +12,8 @@
+@@ -13,7 +13,8 @@
  struct alignas(4) mmq_i8x4 { int8_t x, y, z, w; };
  static_assert(sizeof(mmq_i8x4) == 4);
  
--static mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
+-static mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x, const int cc) {
 +// LocalAI: 0125. Not static: localai-glue.cu and mmq.cu read the layout of a weight type.
-+mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x) {
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x, const int cc) {
      switch (type_x) {
          case GGML_TYPE_Q1_0:
          case GGML_TYPE_Q2_0:
 diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
-index c273ad8e0..41245168d 100644
+index c273ad8e0..0d9bf2648 100644
 --- a/ggml/src/ggml-cuda/quantize.cuh
 +++ b/ggml/src/ggml-cuda/quantize.cuh
 @@ -13,6 +13,9 @@ static_assert(MATRIX_ROW_PADDING % (4*CUDA_QUANTIZE_BLOCK_SIZE_MMQ) == 0, "Risk
@@ -776,7 +807,7 @@ index c273ad8e0..41245168d 100644
  // x holds the src1 values, type_src1 is GGML_TYPE_F32 or GGML_TYPE_BF16
  
 +// LocalAI: 0125
-+mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x);
++mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x, const int cc);
 +
  void quantize_row_q8_1_cuda(
          const void * x, ggml_type type_src1, void * vy,

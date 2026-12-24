@@ -141,6 +141,25 @@ connectors load on demand in the same way. See
 [Tool search]({{% relref "/features/chats-and-agents/localai-client-tools#tool-search" %}}). The tools panel marks
 such a group with `"deferred":true`.
 
+Before sending a turn to the model, LocalAI estimates the total size of the
+enabled tool definitions at one token per four bytes of JSON. Tools loaded on
+demand count only through the search tools sent in their place. The actual
+token count varies with the tokenizer and chat template.
+
+By default, LocalAI refuses a turn if those definitions alone take more than
+60% of the context window. It uses the smaller known limit of the chat and the
+model and skips the check if both are unknown. Administrators can change
+**Settings → Tools → Tool context limit (%)** or set it to zero to disable it.
+
+This limit applies to Studio chats, including turns started through `/api/chats`
+and sub-agents. Direct inference requests to `/v1/chat/completions` bypass it.
+
+If a turn is refused, switch off unused groups in **Tools** or create
+[saved agents]({{% relref "/features/chats-and-agents/chats-agents" %}})
+with just the tools each task needs. A coordinator with **Sub-agents** and
+**Saved agents** enabled can delegate to these specialists. Each agent's
+turn has its own tool budget.
+
 `off` replaces the earlier list, and a name that is not a group is refused
 (400). A group the server does not offer is not listed: **Your files** and
 **Images and audio** need the files, **Images and audio** the helper models,

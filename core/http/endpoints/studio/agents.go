@@ -140,15 +140,25 @@ func portsIn(ps []schema.ChatsAgentPort) []fields.Field {
 	return out
 }
 
+// agentWriteBody reads an agent write and tells a field the body leaves out
+// from an empty one, for the fields where empty means something. The outer
+// fields hide the ones of the same name in the embedded struct.
+type agentWriteBody struct {
+	schema.ChatsAgentWrite
+	Network        *string `json:"network"`
+	SandboxProfile *string `json:"sandbox_profile"`
+}
+
 // agentIn reads the body. A model the user may not use is refused here, so a
 // saved agent never names one the service would refuse at the first turn.
 // When ok is false the refusal is already written and err is the write result,
 // so the caller returns err without writing a second body.
 func (h *Handlers) agentIn(c echo.Context) (a agents.Agent, folders *[]studiosvc.AgentFolderWrite, ok bool, err error) {
-	var req schema.ChatsAgentWrite
-	if err := c.Bind(&req); err != nil {
+	var body agentWriteBody
+	if err := c.Bind(&body); err != nil {
 		return a, nil, false, fail(c, http.StatusBadRequest, "invalid_request_error", "the body is not valid JSON")
 	}
+	req := body.ChatsAgentWrite
 	if req.Model != "" && h.models != nil {
 		switch err := h.models.Check(c.Request().Context(), auth.GetUser(c), req.Model); {
 		case errors.Is(err, ErrUnknownModel):
@@ -163,8 +173,15 @@ func (h *Handlers) agentIn(c echo.Context) (a agents.Agent, folders *[]studiosvc
 	if req.RunsAtOnce != nil {
 		runs = *req.RunsAtOnce
 	}
+	network, profile := agents.KeepSetting, agents.KeepSetting
+	if body.Network != nil {
+		network = *body.Network
+	}
+	if body.SandboxProfile != nil {
+		profile = *body.SandboxProfile
+	}
 	return agents.Agent{Name: req.Name, Description: req.Description, Instructions: req.Instructions, Model: req.Model, RunsAtOnce: runs,
-			MCPServers: req.MCPServers, Addons: req.Addons, Collections: req.Collections, Skills: req.Skills, Plugins: req.Plugins, Network: req.Network, SandboxProfile: req.SandboxProfile, Memory: req.Memory, MemorySave: req.MemorySave, ProjectID: req.ProjectID,
+			MCPServers: req.MCPServers, Addons: req.Addons, Collections: req.Collections, Skills: req.Skills, Plugins: req.Plugins, Network: network, SandboxProfile: profile, Memory: req.Memory, MemorySave: req.MemorySave, ProjectID: req.ProjectID,
 			BuiltinsOff: req.BuiltinsOff, BuiltinsOn: req.BuiltinsOn, Builtins: req.Builtins, Connections: req.Connections, SendTo: sendToIn(req.SendTo), Resources: req.Resources,
 			Inputs: portsIn(req.Takes), Outputs: portsIn(req.Gives)},
 		foldersIn(req), true, nil
@@ -423,7 +440,7 @@ func (h *Handlers) GetAgent(c echo.Context) error {
 
 // UpdateAgent replaces a saved agent.
 // @Summary Replace a saved agent.
-// @Description The body replaces every field but folder: a body without folder or folders keeps the folders the agent has, so a client that does not know the fields cannot widen the agent, and folders [] (or folder {path: ""}) clears them. Chats that already run with the agent use the new definition from their next turn.
+// @Description The body replaces the agent, but a few fields are kept when it leaves them out, so a client that does not know them cannot change them. Among them: folder and folders (folders [] or folder {path: ""} clears), plugins ([] clears), network ("off" or "" turns it off) and sandbox_profile ("" is the default). Chats that already run with the agent use the new definition from their next turn.
 // @Tags chats
 // @Param id path string true "the agent's id"
 // @Param request body schema.ChatsAgentWrite true "the agent"

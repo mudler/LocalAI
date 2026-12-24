@@ -16,6 +16,16 @@ package main
 //	           gets in the life of COLIBRI_STUB_MARK (a file it creates);
 //	           with COLIBRI_STUB_NORESTART set, a start that finds the file
 //	           fails instead
+//	edge       answers with an odd reply picked by the last message or the
+//	           prompt (see serveEdge), and like ok otherwise
+//	stubborn   like ok, but ignores SIGTERM, so only SIGKILL stops it
+//
+// COLIBRI_STUB_START_DELAY, a duration, makes coli serve wait that long
+// before it opens its port, as a gateway loading its model does;
+// COLIBRI_STUB_RESTART_DELAY does so only for a crash mode start that finds
+// COLIBRI_STUB_MARK, and COLIBRI_STUB_IMPORT_DELAY makes coli import wait
+// before it writes. A serve that starts appends "serve <pid>" to
+// COLIBRI_STUB_LOG first, and an import with a delay "importing <pid>".
 //
 // Every request body is appended to COLIBRI_STUB_LOG, one per line.
 // A chat request with tools gets a tool call back; one with
@@ -27,8 +37,10 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -65,22 +77,38 @@ func stubLog(s string) {
 
 func runStub(mode string, args []string) {
 	if len(args) > 0 && args[0] == "import" {
+		if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_IMPORT_DELAY")); err == nil {
+			stubLog(fmt.Sprintf("importing %d", os.Getpid()))
+			time.Sleep(d)
+		}
 		out := stubArg(args, "--out")
 		_ = os.MkdirAll(out, 0o750)
 		_ = os.WriteFile(filepath.Join(out, "config.json"), []byte(`{"model_type":"qwen3"}`), 0o600)
 		stubLog("import " + args[1])
 		os.Exit(0)
 	}
+	stubLog(fmt.Sprintf("serve %d", os.Getpid()))
 	mark := os.Getenv("COLIBRI_STUB_MARK")
 	if mode == "startfail" {
 		fmt.Fprintln(os.Stderr, "loading the model...")
 		fmt.Fprintln(os.Stderr, "error: this model needs 99 GB of RAM, 8 GB available")
 		os.Exit(3)
 	}
+	if mode == "stubborn" {
+		signal.Ignore(syscall.SIGTERM)
+	}
 	if mode == "crash" && os.Getenv("COLIBRI_STUB_NORESTART") != "" && mark != "" {
 		if _, err := os.Stat(mark); err == nil {
 			fmt.Fprintln(os.Stderr, "error: the engine binary is gone")
 			os.Exit(4)
+		}
+	}
+	if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_START_DELAY")); err == nil {
+		time.Sleep(d)
+	}
+	if d, err := time.ParseDuration(os.Getenv("COLIBRI_STUB_RESTART_DELAY")); err == nil && mode == "crash" && mark != "" {
+		if _, err := os.Stat(mark); err == nil {
+			time.Sleep(d)
 		}
 	}
 	key := os.Getenv("COLI_API_KEY")
@@ -117,6 +145,9 @@ func runStub(mode string, args []string) {
 			_, reasoning := req["reasoning_effort"]
 			if mode == "slow" {
 				serveSlow(w, r)
+				return
+			}
+			if mode == "edge" && serveEdge(w, req, chat, stream) {
 				return
 			}
 			if mode == "crash" && chat && mark != "" {
@@ -192,6 +223,58 @@ func serveStream(w http.ResponseWriter, chat, tools, reasoning bool) {
 	}
 	send(`{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3,"total_tokens":15}}`)
 	send("[DONE]")
+}
+
+// serveEdge answers the odd cases the edge mode serves, keyed by the content
+// of the last chat message or by the prompt, and reports whether it did.
+func serveEdge(w http.ResponseWriter, req map[string]any, chat, stream bool) bool {
+	key, _ := req["prompt"].(string)
+	if msgs, ok := req["messages"].([]any); ok && len(msgs) > 0 {
+		if m, ok := msgs[len(msgs)-1].(map[string]any); ok {
+			key, _ = m["content"].(string)
+		}
+	}
+	send := func(s string) {
+		_, _ = io.WriteString(w, s+"\n\n")
+		w.(http.Flusher).Flush()
+	}
+	switch {
+	case key == "plain error":
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, "upstream exploded")
+	case key == "no choices" && !stream:
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":0}}`)
+	case key == "two calls" && chat && !stream:
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"index":0,"message":{"role":"assistant","content":null,"tool_calls":[`+
+			`{"id":"a","type":"function","function":{"name":"one","arguments":"{}"}},`+
+			`{"id":"b","type":"function","function":{"name":"two","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
+	case key == "with logprobs" && !chat && !stream:
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"index":0,"text":" Paris.","logprobs":{"tokens":[" Paris"],"token_logprobs":[-0.1]},"finish_reason":"stop"}],`+
+			`"usage":{"prompt_tokens":6,"completion_tokens":2}}`)
+	case key == "malformed" && stream:
+		w.Header().Set("Content-Type", "text/event-stream")
+		send(`data: {"choices":[{"index":0,"delta":{"content":"Hel"}}]}`)
+		send(`data: {not json`)
+	case key == "error chunk" && stream:
+		w.Header().Set("Content-Type", "text/event-stream")
+		send(`data: {"error":{"message":"out of memory"}}`)
+	case key == "no done" && stream:
+		w.Header().Set("Content-Type", "text/event-stream")
+		send(`data: {"choices":[{"index":0,"delta":{"content":"Hel"}}]}`)
+	case key == "blank data" && stream:
+		w.Header().Set("Content-Type", "text/event-stream")
+		send(`data:`)
+		send(`event: message`)
+		send(`data: {"choices":[{"index":0,"delta":{"content":"Hello"}}]}`)
+		send(`data:  `)
+		send(`data: [DONE]`)
+	default:
+		return false
+	}
+	return true
 }
 
 func serveSlow(w http.ResponseWriter, r *http.Request) {

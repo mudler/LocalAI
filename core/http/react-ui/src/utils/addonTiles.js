@@ -3,8 +3,10 @@
 // no network.
 import { localizedText } from '../components/addons/addonState.js'
 
-// The sidebar shows at most this many pins. The drawer has no cap.
+// A person pins at most this many add-ons. The drawer has no cap.
 export const PIN_CAP = 8
+// The pins an administrator sets for everyone have a cap of their own.
+export const ADMIN_PIN_CAP = 8
 
 function detailPathFor(id) {
   return `/app/addons/${encodeURIComponent(id)}`
@@ -104,7 +106,54 @@ export function movePin(ids, id, delta) {
   return next
 }
 
-// The links shown under the Apps entry of the sidebar: the pinned tiles in pin
+// The pins of the sidebar come from three lists: the person's own pins, the
+// pins an administrator set for everyone, and the ones of those the person
+// dismissed. `lists` is {pinIds, globalIds, dismissedIds}.
+
+// The effective pins in order: admin pins, then own pins, once each.
+export function effectivePins({ pinIds = [], globalIds = [], dismissedIds = [] }) {
+  const admin = globalIds.filter(id => !dismissedIds.includes(id))
+  return [...new Set([...admin, ...pinIds])]
+}
+
+// What the Pin button of an add-on stands for: 'admin' (pinned for everyone),
+// 'own', 'dismissed' (pinned for everyone and removed by this person) or 'none'.
+export function pinState(id, { pinIds = [], globalIds = [], dismissedIds = [] }) {
+  const forAll = globalIds.includes(id)
+  if (forAll && !dismissedIds.includes(id)) return 'admin'
+  if (pinIds.includes(id)) return 'own'
+  return forAll ? 'dismissed' : 'none'
+}
+
+export const isPinned = (id, lists) => ['admin', 'own'].includes(pinState(id, lists))
+
+// The writes of one press of the Pin button, as [list name, new ids] in the
+// order to send them; null when the person is at the cap of their own pins.
+export function pinSteps(id, lists, cap = PIN_CAP) {
+  const { pinIds = [], dismissedIds = [] } = lists
+  const own = pinIds.filter(x => x !== id)
+  switch (pinState(id, lists)) {
+    case 'own': return [['pinIds', own]]
+    case 'dismissed': return [['dismissedIds', dismissedIds.filter(x => x !== id)]]
+    case 'admin': return [
+      ['dismissedIds', [...dismissedIds, id]],
+      ...(pinIds.includes(id) ? [['pinIds', own]] : []),
+    ]
+    default: return pinIds.length >= cap ? null : [['pinIds', [...pinIds, id]]]
+  }
+}
+
+// The own pins after moving id one place among the pins the person can order.
+// A pin that is also set for everyone keeps the administrator's place.
+export function moveOwnPin(lists, id, delta) {
+  const { pinIds = [] } = lists
+  const movable = pinIds.filter(x => pinState(x, lists) === 'own')
+  const next = movePin(movable, id, delta)
+  let i = 0
+  return pinIds.map(x => (movable.includes(x) ? next[i++] : x))
+}
+
+// The sidebar entries of the pinned add-ons: the pinned tiles in pin
 // order, each with the page it opens. A pin without a tile (not installed, hidden)
 // is left out. A stopped add-on has no live main page, so it opens its page in Add-ons.
 export function sidebarPinLinks(ids, tiles) {
@@ -119,3 +168,7 @@ export function sidebarPinLinks(ids, tiles) {
     stopped: tile.state === 'stopped',
   }))
 }
+
+// previous when next says the same, so a poll that changed nothing keeps the
+// identity of the list and nothing that depends on it runs again.
+export const keepIfSame = (previous, next) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next)

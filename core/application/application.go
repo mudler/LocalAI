@@ -557,7 +557,8 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 		modelLoader:        ml,
 		applicationConfig:  appConfig,
 		templatesEvaluator: templates.NewEvaluator(appConfig.SystemState.Model.ModelsPath),
-		voiceProfileStore:  voiceprofile.NewStore(appConfig.DataPath),
+		voiceProfileStore: voiceprofile.NewStore(appConfig.DataPath,
+			voiceprofile.WithUserLimits(appConfig.VoiceProfilesPerUser, appConfig.VoiceProfileBytesPerUser)),
 		// KNN corpus files live under <state dir>/router-corpus (same
 		// DataPath → DynamicConfigsDir precedence the agent pool uses).
 		routerCorpus: corpus.NewManager(filepath.Join(
@@ -1481,6 +1482,11 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
+	m.SetPackageChanged(func(id string) {
+		if cache := a.operationCache(); cache != nil {
+			cache.ResolveAddonFailure(id)
+		}
+	})
 	if c.RequireVerifiedManualFiles {
 		m.RequireVerifiedFiles()
 	}

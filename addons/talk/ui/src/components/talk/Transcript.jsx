@@ -15,7 +15,7 @@ export default function Transcript({ title, copyLabel, onCopy, canCopy, empty, t
   // down to the transcript box on mount; scoping to the box avoids it.
   useEffect(() => {
     const box = endRef.current?.parentElement
-    box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+    box?.scrollTo({ top: box.scrollHeight, behavior: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [follow])
 
   return (

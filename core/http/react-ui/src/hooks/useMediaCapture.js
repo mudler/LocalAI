@@ -72,10 +72,14 @@ export function useMediaCapture(mode) {
   const chunksRef = useRef([])
   const tickRef = useRef(null)
   const resolveStopRef = useRef(null)
+  // Bumped by every release. A permission prompt answered after that hands us
+  // a stream nobody will use, which start() then closes at once.
+  const requestRef = useRef(0)
 
   const supported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
   const stopStream = useCallback(() => {
+    requestRef.current++
     if (tickRef.current) {
       clearInterval(tickRef.current)
       tickRef.current = null
@@ -99,17 +103,25 @@ export function useMediaCapture(mode) {
     }
     setError(null)
     setErrorKind(null)
+    // Release what an earlier start holds or is still waiting for.
+    stopStream()
+    const request = requestRef.current
     try {
       const constraints = mode === 'audio'
         ? { audio: true }
         : { video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } }
       const stream = await navigator.mediaDevices.getUserMedia(constraints)
+      if (request !== requestRef.current) {
+        stream.getTracks().forEach(t => t.stop())
+        return
+      }
       streamRef.current = stream
       // Attachment happens in the useEffect below — videoRef.current is still
       // null at this point because the <video> element mounts only after React
       // processes the setActive(true) state change.
       setActive(true)
     } catch (e) {
+      if (request !== requestRef.current) return
       setError(e?.message || 'Could not access device')
       setErrorKind(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotFoundError' ? 'missing' : 'other')
       stopStream()

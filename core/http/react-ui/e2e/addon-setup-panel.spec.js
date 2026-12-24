@@ -317,25 +317,31 @@ test.describe('Destination permissions', () => {
     ],
   }
 
-  test('grants two destinations with automatic delivery off and no global chat', async ({ page }) => {
-    const state = await mockPlanner(page, options)
+  test('keeps saved channels and the default while a connection is edited', async ({ page }) => {
+    const state = await mockPlanner(page, {
+      ...options,
+      stored: {
+        id: 'dlg1', addon: 'planner', binding: 'garden', model: 'qwen3-8b', agents: [], inbox: false, conversations: false, tools: [],
+        connections: [{ binding: 'garden', purposes: ['harvest'], default: false, channels: ['1', '2'] }],
+      },
+    })
     await page.goto('/app/addons/planner?tab=setup')
-    await page.getByTestId('delegation-binding').click()
+    // Nothing delivers by default here, so default delivery starts closed.
+    await page.getByTestId('advanced').locator('summary').click()
+    await page.getByTestId('delegation-edit-connection').click()
     const dialog = page.getByTestId('connection-picker')
-    await dialog.getByRole('radio', { name: /Community garden/ }).check()
-    await page.getByTestId('connection-purpose-harvest').check()
+    await expect(dialog.getByTestId('saved-channel')).toHaveCount(2)
     await expect(dialog.getByRole('switch', { name: 'Use by default' })).not.toBeChecked()
-    await dialog.getByLabel('East wing').check()
-    await dialog.getByLabel('West wing').check()
+    await dialog.getByRole('button', { name: 'Remove West wing' }).click()
+    await expect(dialog.getByTestId('saved-channel')).toHaveCount(1)
     await page.getByTestId('connection-picker-add').click()
     await page.getByTestId('delegation-save').click()
     await expect.poll(() => state.writes.length).toBe(1)
-    expect(state.writes[0].body.connections).toEqual([{ binding: 'garden', purposes: ['harvest'], default: false, channels: ['1', '2'] }])
-    await expect(page.getByTestId('notify-choice')).toHaveCount(0)
+    expect(state.writes[0].body.connections).toEqual([{ binding: 'garden', purposes: ['harvest'], default: false, channels: ['1'] }])
     await page.getByTestId('delegation-edit-connection').click()
     await dialog.getByRole('radio', { name: /Home/ }).check()
     await expect(dialog.getByText('Notification chat · Family')).toBeVisible()
-    await expect(dialog.getByLabel('East wing')).toHaveCount(0)
+    await expect(dialog.getByTestId('saved-channel')).toHaveCount(0)
     await dialog.getByRole('switch').click()
     await page.getByTestId('connection-picker-add').click()
     await page.getByTestId('delegation-save').click()
@@ -343,24 +349,23 @@ test.describe('Destination permissions', () => {
     expect(state.writes[1].body.connections).toEqual([{ binding: 'home', purposes: ['harvest'], default: true, channels: [] }])
   })
 
-  test('the wizard preserves the selected channel and default across purpose changes', async ({ page }) => {
+  test('the wizard preserves the default across purpose changes', async ({ page }) => {
     const state = await openPanel(page, options)
     await pick(page, 'ag1')
     await next(page)
     await next(page)
     await next(page)
+    await expect(panel(page).getByTestId('granted-places')).toBeVisible()
     await page.getByTestId('panel-purpose-garden-harvest').check()
-    await panel(page).getByLabel('East wing').check()
     await page.getByTestId('panel-purpose-garden-weather').check()
     await page.getByTestId('panel-purpose-home-weather').check()
     await panel(page).getByTestId('connection-default').last().click()
     await page.getByTestId('panel-purpose-home-harvest').check()
     await next(page)
-    await expect(page.getByTestId('panel-review-reach')).toContainText('East wing')
     await page.getByTestId('panel-apply').click()
     await expect(page.getByTestId('panel-done')).toBeVisible()
     expect(writes(state, 'delegation')[0].body.connections).toEqual([
-      { binding: 'garden', purposes: ['harvest', 'weather'], default: false, channels: ['1'] },
+      { binding: 'garden', purposes: ['harvest', 'weather'], default: false, channels: [] },
       { binding: 'home', purposes: ['weather', 'harvest'], default: true, channels: [] },
     ])
   })
