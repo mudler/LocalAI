@@ -1215,7 +1215,7 @@
       "saveFailed": "Salvataggio fallito: {{message}}",
       "loading": "Lettura della configurazione",
       "loadFailed": "Impossibile leggere la configurazione: {{message}}",
-      "appliesNext": "Questo modello è caricato. Le modifiche si applicano la prossima volta che viene caricato."
+      "appliesNext": "Questo modello è caricato. Il salvataggio lo ferma. Le modifiche si applicano la prossima volta che viene caricato."
     },
     "logs": {
       "note": "Output del processo backend",

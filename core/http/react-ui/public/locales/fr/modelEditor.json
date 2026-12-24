@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "YAML non valide",
+        "json": "JSON non valide"
+    },
+    "notices": {
+        "invalidFields": "Corrigez le texte non analysable avant d’enregistrer : {{fields}}",
+        "stopsModel": "L’enregistrement arrête {{name}}, qui est en cours d’exécution. Il sera rechargé à la prochaine requête."
+    },
     "proxyVision": {
         "label": "Ce modèle peut regarder les images",
         "hint": "Activez-le si le modèle en amont accepte les images. LocalAI ne peut pas le vérifier. Les images jointes sont alors envoyées au modèle avec le message."

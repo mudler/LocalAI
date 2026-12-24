@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "YAML tidak valid",
+        "json": "JSON tidak valid"
+    },
+    "notices": {
+        "invalidFields": "Perbaiki teks yang tidak dapat diurai sebelum menyimpan: {{fields}}",
+        "stopsModel": "Menyimpan akan menghentikan {{name}} yang sedang berjalan. Model dimuat lagi pada permintaan berikutnya."
+    },
     "title": {
         "add": "Tambah Model",
         "edit": "Editor Model"

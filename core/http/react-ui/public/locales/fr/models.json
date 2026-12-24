@@ -1214,7 +1214,7 @@
       "saveFailed": "Échec de l'enregistrement : {{message}}",
       "loading": "Lecture de la configuration",
       "loadFailed": "Impossible de lire la configuration : {{message}}",
-      "appliesNext": "Ce modèle est chargé. Les modifications s’appliqueront la prochaine fois qu’il sera chargé."
+      "appliesNext": "Ce modèle est chargé. L’enregistrement l’arrête. Les modifications s’appliqueront la prochaine fois qu’il sera chargé."
     },
     "logs": {
       "note": "Sortie du processus du backend",

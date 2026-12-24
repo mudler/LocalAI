@@ -825,7 +825,7 @@
       "saveFailed": "保存失败：{{message}}",
       "loading": "正在读取配置",
       "loadFailed": "无法读取配置：{{message}}",
-      "appliesNext": "此模型已加载。更改将在下次加载时生效。"
+      "appliesNext": "此模型已加载。保存会停止它。更改将在下次加载时生效。"
     },
     "logs": {
       "note": "后端进程的输出",

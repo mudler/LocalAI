@@ -1214,7 +1214,7 @@
       "saveFailed": "저장 실패: {{message}}",
       "loading": "설정 읽는 중",
       "loadFailed": "설정을 읽을 수 없음: {{message}}",
-      "appliesNext": "이 모델이 로드됨. 변경 사항은 다음 로드 시 적용됨."
+      "appliesNext": "이 모델이 로드됨. 저장하면 중지됨. 변경 사항은 다음 로드 시 적용됨."
     },
     "logs": {
       "note": "백엔드 프로세스 출력",

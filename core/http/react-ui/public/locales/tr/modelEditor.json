@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "Geçersiz YAML",
+        "json": "Geçersiz JSON"
+    },
+    "notices": {
+        "invalidFields": "Kaydetmeden önce ayrıştırılamayan metni düzeltin: {{fields}}",
+        "stopsModel": "Kaydetmek, şu anda çalışan {{name}} modelini durdurur. Bir sonraki istekte yeniden yüklenir."
+    },
     "title": {
         "add": "Model Ekle",
         "edit": "Model Düzenleyici"
