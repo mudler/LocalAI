@@ -94,6 +94,62 @@ var _ = Describe("LocalAI grammar functions", func() {
 			Expect(fnName.Const).To(Equal("get_weather"))
 			Expect(fnArgs.Properties["city"].(map[string]any)["type"]).To(Equal("string"))
 		})
+
+		It("keeps the $defs of every function, not only the first one that has any", func() {
+			var functions Functions = []Function{
+				{
+					Name: "search",
+					Parameters: map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"query": map[string]any{"$ref": "#/$defs/Query"},
+						},
+						"$defs": map[string]any{
+							"Query": map[string]any{"type": "string"},
+						},
+					},
+				},
+				{
+					Name: "create_event",
+					Parameters: map[string]any{
+						"type": "object",
+						"properties": map[string]any{
+							"when": map[string]any{"$ref": "#/$defs/Slot"},
+						},
+						"$defs": map[string]any{
+							"Slot": map[string]any{
+								"type": "object",
+								"properties": map[string]any{
+									"date": map[string]any{"type": "string"},
+								},
+							},
+						},
+					},
+				},
+			}
+
+			js := functions.ToJSONStructure("name", "arguments")
+			Expect(js.Defs).To(HaveKey("Query"))
+			Expect(js.Defs).To(HaveKey("Slot"))
+
+			grammar, err := js.Grammar()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(grammar).To(ContainSubstring("date"))
+		})
+
+		It("keeps the first definition when two functions use the same $defs name", func() {
+			first := map[string]any{"type": "string"}
+			second := map[string]any{"type": "integer"}
+			var functions Functions = []Function{
+				{Name: "a", Parameters: map[string]any{"properties": map[string]any{}, "$defs": map[string]any{"Id": first}}},
+				{Name: "b", Parameters: map[string]any{"properties": map[string]any{}, "$defs": map[string]any{"Id": second, "Other": second}}},
+			}
+
+			js := functions.ToJSONStructure("name", "arguments")
+			Expect(js.Defs).To(HaveLen(2))
+			Expect(js.Defs["Id"]).To(Equal(first))
+			Expect(js.Defs["Other"]).To(Equal(second))
+		})
 	})
 	Context("Select()", func() {
 		It("selects one of the functions and returns a list containing only the selected one", func() {
