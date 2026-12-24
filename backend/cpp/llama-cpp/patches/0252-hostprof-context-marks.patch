@@ -1,0 +1,243 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Add finer marks to the stage counters of the context (patch 0230). The
+`ctxprof` line gives five stages of a decode call. A second line, `ctxsub`,
+now splits the host stages: the argument checks, the batch allocator, the
+memory update, the split into ubatches, the prepare of the recurrent state
+and of the attention cache, the output reserve, the cells of the ubatch, the
+indexer cache and its pool layout and pool state, the graph arena, the reuse
+check, and the build and launch of a call that had to rebuild the graph.
+LLAMA_LOCALAI_HOSTPROF_STEPS sets the calls per printed line (128). Nothing
+is measured and nothing is printed unless LLAMA_LOCALAI_HOSTPROF=1.
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index ad4e763..922cff8 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2215,6 +2215,7 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+     }
+     if (ctxprof::on()) {
+         ctxprof::mark(ctxprof::CT_APPLY); // LocalAI: hostprof
++        ctxprof::lap(-1);
+     }
+ 
+     auto & arena = get_gf_res_prev(graph_params(nullptr, ubatch, mctx, gtype, nullptr));
+@@ -2256,10 +2257,12 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+     const bool allocated = arena.allocated && arena.on_main == on_main && (!on_main || gf_res_prev_active == res) &&
+         ggml_backend_sched_can_reuse(sched_ub);
+ 
++    ctxprof::lap(ctxprof::SB_ARENA); // LocalAI: hostprof
+     if (!graph_reuse_disable && allocated && res->can_reuse(gparams)) {
+         //LLAMA_LOG_DEBUG("%s: reusing previous graph\n", __func__);
+ 
+         n_reused++;
++        ctxprof::lap(ctxprof::SB_REUSE); // LocalAI: hostprof
+     } else {
+         if (ctxprof::on()) {
+             ctxprof::rebuilt(); // LocalAI: hostprof
+@@ -2305,6 +2308,7 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         if (on_main) {
+             gf_res_prev_active = res;
+         }
++        ctxprof::lap(ctxprof::SB_REBUILD); // LocalAI: hostprof
+     }
+ 
+     if (ctxprof::on()) {
+@@ -2329,9 +2333,13 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         ctxprof::mark(ctxprof::CT_INPUTS); // LocalAI: hostprof
+     }
+ 
++    ctxprof::lap(-1); // LocalAI: hostprof
+     const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1, sched_ub);
+     if (ctxprof::on()) {
+         ctxprof::mark(ctxprof::CT_COMPUTE); // LocalAI: hostprof
++        if (ctxprof::is_rebuilt()) {
++            ctxprof::lap(ctxprof::SB_COMPUTE_REBUILD);
++        }
+     }
+     if (status != GGML_STATUS_SUCCESS) {
+         LLAMA_LOG_ERROR("%s: failed to compute graph, compute status: %d\n", __func__, status);
+@@ -2648,6 +2656,7 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+     if (ctxprof::on()) {
+         ctxprof::set_rows((int) batch_inp.tokens.size()); // LocalAI: hostprof
+         ctxprof::begin();
++        ctxprof::lap(-1);
+     }
+     if (!memory) {
+         LLAMA_LOG_DEBUG("%s: cannot decode batches with this context (calling encode() instead)\n", __func__);
+@@ -2723,10 +2732,12 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+         sched_need_reserve = true;
+     }
+ 
++    ctxprof::lap(ctxprof::SB_CHECKS); // LocalAI: hostprof
+     if (!balloc->init(batch_inp, vocab, output_all)) {
+         LLAMA_LOG_ERROR("%s: failed to initialize batch\n", __func__);
+         return -1;
+     }
++    ctxprof::lap(ctxprof::SB_BATCH); // LocalAI: hostprof
+ 
+     const uint32_t n_tokens_all  = balloc->get_n_tokens();
+     const uint32_t n_outputs_all = balloc->get_n_outputs();
+@@ -2781,12 +2792,15 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+     output_swaps.clear();
+     embd_batch_idxs.clear();
+ 
++    ctxprof::lap(ctxprof::SB_MISC); // LocalAI: hostprof
+     sched_reserve();
++    ctxprof::lap(ctxprof::SB_RESERVE); // LocalAI: hostprof
+ 
+     bool did_optimize = false;
+ 
+     // handle any pending shifts/copies
+     memory_update(false);
++    ctxprof::lap(ctxprof::SB_MEM_UPDATE); // LocalAI: hostprof
+ 
+     llama_memory_context_ptr mctx;
+ 
+@@ -2833,11 +2847,14 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+         break;
+     }
+ 
++    ctxprof::lap(ctxprof::SB_MEM_INIT); // LocalAI: hostprof
++
+     // reserve output buffer
+     if (output_reserve(n_outputs_all) < n_outputs_all) {
+         LLAMA_LOG_ERROR("%s: could not reserve space for batch with %d outputs\n", __func__, n_outputs_all);
+         return -2;
+     };
++    ctxprof::lap(ctxprof::SB_OUT_RESERVE); // LocalAI: hostprof
+ 
+     // start a new sampling transaction for this logical batch
+     for (const auto & entry : sampling.samplers) {
+@@ -2902,6 +2919,7 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+ 
+         ggml_status status;
+ 
++        ctxprof::lap(ctxprof::SB_PRE_UBATCH); // LocalAI: hostprof
+         const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx.get(), status);
+ 
+         if (!res) {
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index ecd14c6..4b2b068 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -4,6 +4,7 @@
+ #include "llama-io.h"
+ #include "llama-model.h"
+ #include "llama-context.h"
++#include "hostprof.h" // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ 
+ #include <algorithm>
+ #include <cassert>
+@@ -3330,6 +3331,7 @@ bool llama_kv_cache_context::apply() {
+     }
+ 
+     kv->apply_ubatch(sinfos[i_cur], ubatches[i_cur]);
++    ctxprof::lap(ctxprof::SB_KV_APPLY); // LocalAI: hostprof
+     n_kv      = kv->get_n_kv(sinfos[i_cur]);
+     n_kv_rows = kv->get_n_kv_rows(ubatches[i_cur]);
+ 
+diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
+index 0e26705..9db7c2d 100644
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -4,6 +4,7 @@
+ #include "llama-batch.h"
+ #include "llama-io.h"
+ #include "llama-model.h"
++#include "hostprof.h" // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ 
+ #include <algorithm>
+ #include <cassert>
+@@ -116,6 +117,7 @@ llama_memory_context_ptr llama_memory_hybrid_idx::init_batch(llama_batch_allocr
+             break;
+         }
+ 
++        ctxprof::lap(ctxprof::SB_SPLIT); // LocalAI: hostprof
+         // prepare the recurrent batches first
+         if (!get_mem_recr()->prepare(ubatches)) {
+             // TODO: will the recurrent cache be in an undefined context at this point?
+@@ -123,12 +125,14 @@ llama_memory_context_ptr llama_memory_hybrid_idx::init_batch(llama_batch_allocr
+             return std::make_unique<llama_memory_hybrid_idx_context>(LLAMA_MEMORY_STATUS_FAILED_PREPARE);
+         }
+ 
++        ctxprof::lap(ctxprof::SB_RECR_PREP); // LocalAI: hostprof
+         // prepare the attention cache
+         auto heads_attn = get_mem_attn()->prepare(ubatches);
+         if (heads_attn.empty()) {
+             LLAMA_LOG_ERROR("%s: failed to prepare attention ubatches\n", __func__);
+             return std::make_unique<llama_memory_hybrid_idx_context>(LLAMA_MEMORY_STATUS_FAILED_PREPARE);
+         }
++        ctxprof::lap(ctxprof::SB_ATTN_PREP); // LocalAI: hostprof
+ 
+         // the indexer uses the attention cache's slot layout; a separate one can drift from it
+         llama_kv_cache::slot_info_vec_t heads_idx;
+@@ -616,6 +620,7 @@ bool llama_memory_hybrid_idx_context::apply() {
+     if (ctx_idx) {
+         res = res & ctx_idx->apply();
+     }
++    ctxprof::lap(ctxprof::SB_IDX_APPLY); // LocalAI: hostprof
+ 
+     if (reserve_stale) {
+         mem->kpool_reserve_done();
+@@ -624,11 +629,13 @@ bool llama_memory_hybrid_idx_context::apply() {
+     // Extend the pool layout with this ubatch's cells, then pick what it must re-pool.
+     if (res && kpool_track()) {
+         mem->kpool_layout_update();
++        ctxprof::lap(ctxprof::SB_KPOOL_LAYOUT); // LocalAI: hostprof
+         if (!kpool_st) {
+             kpool_st = std::make_unique<kpool_state>();
+         }
+         kpool_build_state(get_ubatch());
+         i_kpool  = i_cur;
++        ctxprof::lap(ctxprof::SB_KPOOL_STATE); // LocalAI: hostprof
+     }
+ 
+     return res;
+diff --git a/src/llama-memory-hybrid.cpp b/src/llama-memory-hybrid.cpp
+index b594a2e..6c5fe5c 100644
+--- a/src/llama-memory-hybrid.cpp
++++ b/src/llama-memory-hybrid.cpp
+@@ -3,6 +3,7 @@
+ #include "llama-impl.h"
+ #include "llama-model.h"
+ #include "llama-context.h"
++#include "hostprof.h" // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ 
+ //
+ // llama_memory_hybrid
+@@ -110,6 +111,7 @@ llama_memory_context_ptr llama_memory_hybrid::init_batch(llama_batch_allocr & ba
+             break;
+         }
+ 
++        ctxprof::lap(ctxprof::SB_SPLIT); // LocalAI: hostprof
+         // prepare the recurrent batches first
+         if (!mem_recr->prepare(ubatches)) {
+             // TODO: will the recurrent cache be in an undefined context at this point?
+@@ -117,12 +119,14 @@ llama_memory_context_ptr llama_memory_hybrid::init_batch(llama_batch_allocr & ba
+             return std::make_unique<llama_memory_hybrid_context>(LLAMA_MEMORY_STATUS_FAILED_PREPARE);
+         }
+ 
++        ctxprof::lap(ctxprof::SB_RECR_PREP); // LocalAI: hostprof
+         // prepare the attention cache
+         auto heads_attn = mem_attn->prepare(ubatches);
+         if (heads_attn.empty()) {
+             LLAMA_LOG_ERROR("%s: failed to prepare attention ubatches\n", __func__);
+             return std::make_unique<llama_memory_hybrid_context>(LLAMA_MEMORY_STATUS_FAILED_PREPARE);
+         }
++        ctxprof::lap(ctxprof::SB_ATTN_PREP); // LocalAI: hostprof
+ 
+         return std::make_unique<llama_memory_hybrid_context>(
+                 this, std::move(heads_attn), std::move(ubatches));
+@@ -272,8 +276,11 @@ bool llama_memory_hybrid_context::apply() {
+ 
+     bool res = true;
+ 
++    ctxprof::lap(-1); // LocalAI: hostprof
+     res = res & ctx_attn->apply();
++    ctxprof::lap(ctxprof::SB_KV_SIZE); // LocalAI: hostprof, what follows the cells of the ubatch
+     res = res & ctx_recr->apply();
++    ctxprof::lap(ctxprof::SB_RECR_APPLY); // LocalAI: hostprof
+ 
+     return res;
+ }
