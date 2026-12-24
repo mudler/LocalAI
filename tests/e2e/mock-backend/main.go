@@ -1181,6 +1181,19 @@ func (m *MockBackend) VAD(ctx context.Context, in *pb.VADRequest) (*pb.VADRespon
 	if err := checkModelIdentity(in); err != nil {
 		return nil, err
 	}
+	// A file upload arrives as a path. The mock does not decode it: a non-empty
+	// file is one segment, an empty file is silence. Sample arrays keep the RMS path.
+	if len(in.Audio) == 0 && in.GetDst() != "" {
+		info, err := os.Stat(in.GetDst())
+		if err != nil {
+			return nil, err
+		}
+		if info.Size() == 0 {
+			return &pb.VADResponse{}, nil
+		}
+		return &pb.VADResponse{Segments: []*pb.VADSegment{{Start: 0, End: 1}}}, nil
+	}
+
 	// Compute RMS of the received float32 audio to decide whether speech is present.
 	var sumSq float64
 	for _, s := range in.Audio {

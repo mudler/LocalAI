@@ -47136,13 +47136,24 @@ paths:
     post:
       consumes:
       - application/json
+      - multipart/form-data
+      description: JSON body is model and audio (16 kHz mono float32 PCM). multipart/form-data
+        is model and file. The file is removed after the response. The body limit is the
+        server upload limit.
       parameters:
-      - description: query params
+      - description: JSON body (model, audio). Omit when sending a file.
         in: body
         name: request
-        required: true
         schema:
           $ref: '#/definitions/schema.VADRequest'
+      - description: model name when uploading a file
+        in: formData
+        name: model
+        type: string
+      - description: audio file
+        in: formData
+        name: file
+        type: file
       responses:
         "200":
           description: Response

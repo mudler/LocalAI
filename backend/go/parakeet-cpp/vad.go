@@ -9,10 +9,12 @@ import (
 	"strings"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/utils"
 )
 
-// vadSampleRate is the rate of VADRequest.audio: the VAD endpoint takes float32
-// PCM at 16 kHz, the rate the other VAD backends (silero-vad, whisper) assume.
+// vadSampleRate is the rate of VADRequest.audio, and of a file read from dst
+// after it is decoded to mono. The VAD endpoint takes float32 PCM at 16 kHz,
+// the rate the other VAD backends (silero-vad, whisper) assume.
 const vadSampleRate = 16000
 
 // vadTuning maps a model option to the key of the library's VAD options object.
@@ -119,6 +121,12 @@ func (p *ParakeetCpp) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
 	if CppVadPcmJSON == nil {
 		return pb.VADResponse{}, errors.New("parakeet-cpp: VAD needs a libparakeet.so with parakeet_capi_vad_pcm_json; rebuild the backend against a newer parakeet.cpp")
 	}
+	// Decode before the engine lock. A file upload can spawn ffmpeg, and that
+	// must not hold the lock the C call needs.
+	audio, err := utils.SamplesFromRequest(req.GetDst(), req.GetAudio())
+	if err != nil {
+		return pb.VADResponse{}, err
+	}
 	p.engineMu.Lock()
 	ctx := p.vadCtx
 	if ctx == 0 {
@@ -131,7 +139,7 @@ func (p *ParakeetCpp) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
 		}
 		return pb.VADResponse{}, errors.New("parakeet-cpp: no model loaded for VAD")
 	}
-	cstr := CppVadPcmJSON(ctx, req.GetAudio(), int32(len(req.GetAudio())), vadSampleRate, p.vadOptions)
+	cstr := CppVadPcmJSON(ctx, audio, int32(len(audio)), vadSampleRate, p.vadOptions)
 	var lastErr string
 	if cstr == 0 {
 		lastErr = CppLastError(ctx)
