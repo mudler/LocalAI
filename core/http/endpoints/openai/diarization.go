@@ -251,6 +251,10 @@ func selectKnownVoices(ctx context.Context, feature string, options []string, re
 // Field separators are spaces; one row per segment.
 func renderRTTM(r *schema.DiarizationResult, sourceFile string) string {
 	id := strings.TrimSuffix(filepath.Base(sourceFile), filepath.Ext(sourceFile))
+	// RTTM fields are separated by white space, so a file name with spaces
+	// ("team meeting.wav") would split the file ID into several fields and
+	// shift every column after it. Join the words with "_" instead.
+	id = strings.Join(strings.Fields(id), "_")
 	// filepath.Base("") returns "." — treat both as a missing source name and
 	// fall back to a stable placeholder so the RTTM row stays parseable.
 	if id == "" || id == "." {
