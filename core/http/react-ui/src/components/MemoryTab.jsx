@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { chatChangesApi, chatMemoryApi, filesApi } from '../utils/api'
@@ -41,14 +41,27 @@ function FileRow({ file, group, t, busy, onDelete, onSaved, setError }) {
   const [saving, setSaving] = useState(false)
   const [ask, setAsk] = useState(false)
 
+  // The note can change at any time (a confirmed proposal, another window), so
+  // what was read earlier is never reused: opening the row and Edit both read
+  // again. The token drops a read that the owner has since moved away from.
+  const readToken = useRef(0)
   const load = async () => {
+    const token = ++readToken.current
     setRead(null)
-    try { setRead(await filesApi.readTextPart(path(file.path), MEMORY_EDIT_LIMIT)) } catch (e) { setRead({ error: e }) }
+    let got
+    try { got = await filesApi.readTextPart(path(file.path), MEMORY_EDIT_LIMIT) } catch (e) { got = { error: e } }
+    if (readToken.current !== token) return null
+    setRead(got)
+    return got
   }
   const toggle = () => {
-    if (open) { setOpen(false); setEdit(null); return }
+    if (open) { readToken.current += 1; setOpen(false); setEdit(null); return }
     setOpen(true)
-    if (read === null || read.error) load()
+    load()
+  }
+  const startEdit = async () => {
+    const got = await load()
+    if (got && !got.error && !got.partial) setEdit(got.text)
   }
   const fit = file.index && edit !== null ? indexFits(group, edit) : null
   const save = async () => {
@@ -94,7 +107,7 @@ function FileRow({ file, group, t, busy, onDelete, onSaved, setError }) {
             <>
               {read.partial && <Callout tone="warn" testId="memory-too-large">{t('memoryPage.tooLarge')}</Callout>}
               <pre className="mt-text" tabIndex={0} aria-label={file.name} data-testid="memory-text">{read.text || t('memoryPage.emptyFile')}</pre>
-              {!read.partial && <Button size="sm" icon="edit" data-testid="memory-edit" onClick={() => setEdit(read.text)}>{t('memoryPage.edit')}</Button>}
+              {!read.partial && <Button size="sm" icon="edit" data-testid="memory-edit" onClick={startEdit}>{t('memoryPage.edit')}</Button>}
             </>
           ) : (
             <form onSubmit={(e) => { e.preventDefault(); if (!fit || fit.fits) save() }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setEdit(null) } }}>

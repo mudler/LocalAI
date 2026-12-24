@@ -220,6 +220,23 @@ test.describe('Projects', () => {
     expect(writes(s, 'PUT', '/memory/launch-plan.md')).toHaveLength(1)
   })
 
+  test('the memory editor reads what is stored now, not what the page loaded', async ({ page }) => {
+    const s = await mockProjects(page)
+    await page.goto('/app/projects/p1?tab=memory')
+    await expect(page.getByTestId('project-memory-edit')).toBeVisible()
+    s.memory.index = 'Written after the page loaded.\n'
+    await page.getByTestId('project-memory-edit').click()
+    const sheet = page.getByTestId('project-memory-sheet')
+    await expect(sheet.getByLabel('Content')).toHaveValue('Written after the page loaded.\n')
+
+    // A topic file stored since the sheet opened is shown, not saved over as new.
+    s.topics['launch-plan.md'] = 'Ship on Monday.\n'
+    s.memory.files.push({ name: 'launch-plan.md', size: 16, modified: new Date().toISOString() })
+    await sheet.getByLabel('New topic file').fill('launch-plan.md')
+    await sheet.getByRole('button', { name: 'Add' }).click()
+    await expect(sheet.getByLabel('Content')).toHaveValue('Ship on Monday.\n')
+  })
+
   test('a failed memory read is an error with a retry, not an empty memory to save over', async ({ page }) => {
     const s = await mockProjects(page)
     let fail = true
