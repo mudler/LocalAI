@@ -115,15 +115,30 @@ func RegisterJoinScriptRoutes(e *echo.Echo, tokens localai.JoinTokens, limiter *
 	}
 }
 
+// localOperatorPort is the port of the commands that a refusal shows, from
+// the listen address of the API.
+func localOperatorPort(listen string) string {
+	if _, p, err := net.SplitHostPort(listen); err == nil && p != "" {
+		return p
+	}
+	return "8080"
+}
+
 // LocalOperatorJoinTokenMessage is what a caller is told when a worker pool
 // with authentication off refuses to make a join token for it. listen is the
 // listen address of the API, which gives the port of the command.
 func LocalOperatorJoinTokenMessage(listen string) string {
-	port := "8080"
-	if _, p, err := net.SplitHostPort(listen); err == nil && p != "" {
-		port = p
-	}
+	port := localOperatorPort(listen)
 	return "authentication is off, so a join token can be made only on the machine that runs LocalAI, without a proxy. " +
 		"Run this there: curl -X POST http://127.0.0.1:" + port + ClusterJoinTokensPath + " -H 'Content-Type: application/json' -d '{}' " +
 		"(or open the web UI there at http://127.0.0.1:" + port + "). To make join tokens from another machine, turn on authentication (LOCALAI_AUTH=true)"
+}
+
+// LocalOperatorApproveMessage is what a caller is told when a worker pool with
+// authentication off refuses to approve a worker for it.
+func LocalOperatorApproveMessage(listen string) string {
+	port := localOperatorPort(listen)
+	return "authentication is off, so a worker can be approved only on the machine that runs LocalAI, without a proxy. " +
+		"Run this there: curl -X POST http://127.0.0.1:" + port + "/api/nodes/<id>/approve " +
+		"(or open the web UI there at http://127.0.0.1:" + port + "). To approve workers from another machine, turn on authentication (LOCALAI_AUTH=true)"
 }

@@ -34,6 +34,9 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		wkDir  string
 		token  string
 		nodeID string
+		// proxy is a reverse proxy on the same host: the frontend sees a
+		// loopback peer for every client of the proxy.
+		proxy string
 	)
 
 	const (
@@ -157,6 +160,22 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		wkDir = filepath.Join(stack.root, name)
 		Expect(os.MkdirAll(filepath.Join(wkDir, "models"), 0o755)).To(Succeed())
 		mockBackend(wkDir)
+
+		target, err := url.Parse(fe.url())
+		Expect(err).ToNot(HaveOccurred())
+		proxyPort := freePort()
+		srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", proxyPort), Handler: httputil.NewSingleHostReverseProxy(target)}
+		go func() { _ = srv.ListenAndServe() }()
+		DeferCleanup(func() { _ = srv.Close() })
+		proxy = fmt.Sprintf("http://127.0.0.1:%d", proxyPort)
+		Eventually(func() int {
+			resp, err := stack.httpClient.Get(proxy + "/readyz")
+			if err != nil {
+				return 0
+			}
+			_ = resp.Body.Close()
+			return resp.StatusCode
+		}, settle, poll).Should(Equal(http.StatusOK), "the proxy did not come up")
 	})
 
 	JustAfterEach(func() {
@@ -193,24 +212,6 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 	})
 
 	It("refuses to make a join token for a request that a proxy on this machine forwards", func() {
-		// A reverse proxy on the same host: the frontend sees a loopback peer
-		// for every client of the proxy.
-		target, err := url.Parse(fe.url())
-		Expect(err).ToNot(HaveOccurred())
-		proxyPort := freePort()
-		srv := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", proxyPort), Handler: httputil.NewSingleHostReverseProxy(target)}
-		go func() { _ = srv.ListenAndServe() }()
-		DeferCleanup(func() { _ = srv.Close() })
-		proxy := fmt.Sprintf("http://127.0.0.1:%d", proxyPort)
-		Eventually(func() int {
-			resp, err := stack.httpClient.Get(proxy + "/readyz")
-			if err != nil {
-				return 0
-			}
-			_ = resp.Body.Close()
-			return resp.StatusCode
-		}, settle, poll).Should(Equal(http.StatusOK))
-
 		r := mint(proxy)
 		Expect(r.code).To(Equal(http.StatusForbidden), r.body)
 		Expect(r.body).To(ContainSubstring("only on the machine that runs LocalAI"))
@@ -248,7 +249,7 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		token = minted.Token
 	})
 
-	It("holds the worker that joins until the operator approves it", func() {
+	It("holds the worker that joins until the operator on this machine approves it", func() {
 		stack.start(name, wkDir, []string{"LOCALAI_HEARTBEAT_INTERVAL=3s"}, "worker",
 			"--register-to", fe.url(),
 			"--routes", "websocket",
@@ -272,7 +273,29 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		// A worker that waits takes no load: this machine still serves.
 		Expect(chat(localModel).code).To(Equal(http.StatusOK))
 
-		Expect(call(http.MethodPost, fe.url()+"/api/nodes/"+nodeID+"/approve", "").code).To(Equal(http.StatusOK))
+		// The approval is bound to this machine, as the join token is: not
+		// through a proxy, not for a forwarded request, a rebound name or a
+		// page of another site.
+		approve := "/api/nodes/" + nodeID + "/approve"
+		r := call(http.MethodPost, proxy+approve, "")
+		Expect(r.code).To(Equal(http.StatusForbidden), r.body)
+		Expect(r.body).To(ContainSubstring("only on the machine that runs LocalAI"))
+		for _, h := range [][]string{
+			{"X-Forwarded-For: 127.0.0.1"},
+			{"Host: evil.example"},
+			{"Origin: http://evil.example", "Sec-Fetch-Site: cross-site"},
+		} {
+			r := call(http.MethodPost, fe.url()+approve, "", h...)
+			Expect(r.code).To(BeNumerically(">=", 400), "%v: %s", h, r.body)
+			Expect(r.code).To(BeNumerically("<", 500), "%v: %s", h, r.body)
+		}
+		for _, n := range nodes() {
+			if n.Name == name {
+				Expect(n.Status).To(Equal("pending"), "a refused request approved the worker")
+			}
+		}
+
+		Expect(call(http.MethodPost, fe.url()+approve, "").code).To(Equal(http.StatusOK))
 		Eventually(func() string {
 			for _, n := range nodes() {
 				if n.Name == name {

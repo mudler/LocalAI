@@ -10,7 +10,7 @@ var _ = Describe("The worker pool configuration", func() {
 		o := &ApplicationConfig{}
 		Expect(o.WorkerPoolEnabled()).To(BeFalse())
 		Expect(o.ValidateWorkerPool()).To(Succeed())
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeFalse())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeFalse())
 	})
 
 	It("is on with --accept-workers and a data path", func() {
@@ -26,7 +26,7 @@ var _ = Describe("The worker pool configuration", func() {
 		o.Distributed.Enabled = true
 		Expect(o.ValidateWorkerPool()).To(MatchError(ErrAcceptWorkersWithDistributed))
 		Expect(o.WorkerPoolEnabled()).To(BeFalse())
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeFalse())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeFalse())
 	})
 
 	It("is refused with no data path", func() {
@@ -38,16 +38,16 @@ var _ = Describe("The worker pool configuration", func() {
 	It("needs the local operator for a join token only when authentication is off", func() {
 		o := &ApplicationConfig{DataPath: "/data"}
 		WithAcceptWorkers(o)
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeTrue())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeTrue())
 		o.Auth.Enabled = true
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeFalse())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeFalse())
 	})
 
 	It("leaves distributed mode alone", func() {
 		o := &ApplicationConfig{}
 		o.Distributed.Enabled = true
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeFalse())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeFalse())
 		o.Auth.Enabled = true
-		Expect(o.JoinTokenNeedsLocalOperator()).To(BeFalse())
+		Expect(o.WorkerAdmissionNeedsLocalOperator()).To(BeFalse())
 	})
 })

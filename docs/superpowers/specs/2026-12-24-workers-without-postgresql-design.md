@@ -100,11 +100,13 @@ A registration must carry a join token, the registration token, or the own
 credential of a node. A registration with no proof is refused on a pool
 whatever the authentication setting is.
 
-### Join tokens when authentication is off
+### Admitting a worker when authentication is off
 
-With accounts, an admin makes join tokens, as in a cluster. Without accounts
-every caller is an admin, so the route that makes a join token takes one more
-check, `middleware.RequireLocalOperator`:
+Two steps admit a worker: a join token is made, and the worker that joined
+with it is approved. With accounts, an admin does both, as in a cluster.
+Without accounts every caller is an admin, so both routes
+(`POST /api/cluster/join-tokens` and `POST /api/nodes/:id/approve`) take one
+more check, `middleware.RequireLocalOperator`:
 
 - The peer address of the TCP connection is a loopback address. No header is
   read to decide this.
@@ -118,8 +120,21 @@ check, `middleware.RequireLocalOperator`:
   present, is `same-origin` or `none`. This stops a cross-site request from a
   browser on the same machine.
 
-A refusal is 403 and says how to make the token on the host. The check applies
-to every join token, not only the first.
+A refusal is 403 and says how to do the step on the host. The check applies to
+every join token and every approval, not only the first.
+
+The paths from `pending` to a node that serves, and what covers each on a pool
+with authentication off:
+
+| Path | Cover |
+|---|---|
+| `POST /api/nodes/:id/approve` | The local operator check |
+| A join token with `auto_approve` | The token is made behind the local operator check |
+| The `join_auto_approve` setting (default of the above) | Only the cluster settings API writes it, and a pool answers 503 there |
+| `--auto-approve-nodes` | A start option of the operator, not a request |
+| Open registration approved at once | A pool has no open registration: a registration always needs a secret |
+| Resume, drain, heartbeat, the health monitor | They refuse or skip a pending node, in every mode |
+| MCP tools and the LocalAI Assistant | No tool approves a node or makes a join token |
 
 A reverse proxy that strips or does not add forwarding headers and rewrites
 `Host` to a loopback name cannot be told from a local caller. The docs say to
@@ -157,12 +172,12 @@ Each is mergeable on its own and changes nothing for an existing install.
 - One real run: a frontend with SQLite and no PostgreSQL, one worker process on
   the same machine, a join token, a request served by the worker.
 
-## Open questions
+## Decisions
 
-- Should the pool start on the first join token, with no flag and no restart?
-  The routes take their services when they are registered, so this needs lazy
-  services behind every node route. Recommended: keep the flag, add the lazy
-  start with the UI work.
-- Should this machine be a placement target with a rank, so a small model stays
-  local while workers take the large ones? Recommended: decide with the
-  `preferred` placement, not here.
+Decided by the maintainer:
+
+- `--accept-workers` stays a flag. The pool does not start on the first join
+  token.
+- With authentication off, the approval of a pending worker is bound to this
+  machine under the same rule as the join token.
+- "This machine first" placement is left for later.

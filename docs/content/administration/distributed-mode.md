@@ -714,7 +714,7 @@ The scripts use the installer at `https://localai.io/install.sh` and `https://lo
 
 #### The join token API
 
-All routes are for an admin only and answer `503` when distributed mode and the [worker pool]({{% relref "/administration/worker-pool" %}}) are off. On a worker pool with authentication off, only a request made on the machine that runs LocalAI can mint a token. The schema is in the swagger UI.
+All routes are for an admin only and answer `503` when distributed mode and the [worker pool]({{% relref "/administration/worker-pool" %}}) are off. On a worker pool with authentication off, only a request made on the machine that runs LocalAI can mint a token or approve a worker. The schema is in the swagger UI.
 
 | Route | Purpose |
 |-------|---------|

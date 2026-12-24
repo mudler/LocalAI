@@ -37,13 +37,14 @@ func (o *ApplicationConfig) WorkerPoolEnabled() bool {
 	return o.AcceptWorkers && !o.Distributed.Enabled
 }
 
-// JoinTokenNeedsLocalOperator reports whether only a caller on this machine may
-// make a join token. It is so on a worker pool with authentication off: every
-// caller is an administrator there, and a join token lets a machine receive
-// the requests of the users.
+// WorkerAdmissionNeedsLocalOperator reports whether only a caller on this
+// machine may admit a worker: make a join token, and approve a worker that
+// joined. It is so on a worker pool with authentication off: every caller is
+// an administrator there, and an admitted machine receives the requests of the
+// users.
 //
 // With authentication an administrator makes the tokens. Distributed mode
 // requires authentication, so it is never concerned.
-func (o *ApplicationConfig) JoinTokenNeedsLocalOperator() bool {
+func (o *ApplicationConfig) WorkerAdmissionNeedsLocalOperator() bool {
 	return o.WorkerPoolEnabled() && !o.Auth.Enabled
 }

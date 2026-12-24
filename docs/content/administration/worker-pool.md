@@ -57,23 +57,23 @@ The option is off by default. Without it, LocalAI has no worker registry, makes 
 
    The worker must reach the API port of LocalAI. Nothing has to reach the worker.
 
-3. Approve the worker. A worker that joins waits, with the status `pending`, until you approve it:
+3. Approve the worker, on the machine that runs LocalAI. A worker that joins waits, with the status `pending`, until you approve it:
 
    ```bash
    curl -s http://127.0.0.1:8080/api/nodes                         # find the id
    curl -s -X POST http://127.0.0.1:8080/api/nodes/<id>/approve
    ```
 
-   To skip this step for one token, make the token with `"auto_approve": true`.
+   To skip this step for one token, make the token with `"auto_approve": true`. To skip it for every worker, start LocalAI with `--auto-approve-nodes`.
 
 After it joined, the worker holds its own credential, so it needs no token when it restarts.
 
-## Who may make a join token
+## Who may admit a worker
 
-A join token lets a machine receive the requests of your users, so LocalAI is strict about who makes one.
+A worker that is admitted receives the requests of your users, so LocalAI is strict about the two steps that admit one: making a join token, and approving the worker that joined with it.
 
-- **With authentication on**, an administrator makes join tokens, from any machine.
-- **With authentication off**, every caller is an administrator. So `POST /api/cluster/join-tokens` is answered only for a request that was made **on the machine that runs LocalAI**. Every other request gets `403` with the command to run on that machine.
+- **With authentication on**, an administrator does both, from any machine.
+- **With authentication off**, every caller is an administrator. So `POST /api/cluster/join-tokens` and `POST /api/nodes/<id>/approve` are answered only for a request that was made **on the machine that runs LocalAI**. Every other request gets `403` with the command to run on that machine.
 
 LocalAI decides that a request was made on its machine from the connection, never from a header:
 
@@ -86,7 +86,9 @@ If LocalAI is behind a reverse proxy that sets no forwarding header and rewrites
 
 API keys (`LOCALAI_API_KEY`) without authentication do not change this rule. A request needs the key as usual, and must also be made on the machine.
 
-The list of the tokens (`GET`) and the revocation (`DELETE`) follow the normal admin rule: they give no access to a new machine.
+Nothing else turns a worker that waits into one that serves. Resume and drain refuse a worker that waits, and the pool has no setting that approves workers: `join_auto_approve` is part of the cluster settings API, which a pool does not serve. A token with `auto_approve` was made on the machine, and `--auto-approve-nodes` is a start option of the operator.
+
+The other routes follow the normal admin rule, because they give no access to a new machine: the list of the tokens (`GET`), the revocation (`DELETE`), and the rest of the node management API (list, drain, remove, labels).
 
 ## The secret of the pool
 

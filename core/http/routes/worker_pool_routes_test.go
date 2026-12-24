@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/http/middleware"
@@ -87,6 +88,129 @@ var _ = Describe("Worker pool routes on SQLite", func() {
 			localai.WithJoinTokens(tokens, cluster.NewJoinFailureLimiter(10, 0)),
 			localai.WithRegistrationSecret(),
 		)
+		// A worker pool with authentication off, as the server configures it.
+		poolConfig := &config.ApplicationConfig{DataPath: GinkgoT().TempDir(), APIAddress: "0.0.0.0:8080"}
+		config.WithAcceptWorkers(poolConfig)
+		RegisterNodeAdminRoutes(e, registry, nil, nil, nil, poolConfig, noAuth, nil, "", poolSecret, natsauth.Config{}, nil, nil)
+	})
+
+	// pendingNode joins a worker with a join token and returns its id.
+	pendingNode := func(name string) string {
+		GinkgoHelper()
+		rec := mint(nil)
+		Expect(rec.Code).To(Equal(http.StatusCreated), rec.Body.String())
+		var minted struct {
+			Token string `json:"token"`
+		}
+		Expect(json.Unmarshal(rec.Body.Bytes(), &minted)).To(Succeed())
+		reg := request(http.MethodPost, "/api/node/register", `{"name":"`+name+`","join_token":"`+minted.Token+`"}`,
+			func(r *http.Request) { r.RemoteAddr = "192.168.1.30:40000" })
+		Expect(reg.Code).To(Equal(http.StatusCreated), reg.Body.String())
+		node, err := registry.GetByName(GinkgoT().Context(), name)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(node.Status).To(Equal(nodes.StatusPending))
+		return node.ID
+	}
+	statusOf := func(id string) string {
+		GinkgoHelper()
+		node, err := registry.Get(GinkgoT().Context(), id)
+		Expect(err).ToNot(HaveOccurred())
+		return node.Status
+	}
+
+	Describe("approving a worker that waits, with authentication off", func() {
+		It("is allowed to the operator on this machine", func() {
+			id := pendingNode("w-local")
+			rec := request(http.MethodPost, "/api/nodes/"+id+"/approve", "", nil)
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			Expect(statusOf(id)).To(Equal(nodes.StatusHealthy))
+		})
+
+		DescribeTable("is refused, and the worker keeps waiting",
+			func(change func(*http.Request)) {
+				id := pendingNode("w-remote")
+				rec := request(http.MethodPost, "/api/nodes/"+id+"/approve", "", change)
+				Expect(rec.Code).To(Equal(http.StatusForbidden), rec.Body.String())
+				Expect(rec.Body.String()).To(ContainSubstring("http://127.0.0.1:8080/api/nodes/"))
+				Expect(statusOf(id)).To(Equal(nodes.StatusPending))
+			},
+			Entry("to another machine", func(r *http.Request) { r.RemoteAddr = "192.168.1.20:40000" }),
+			Entry("to the worker itself", func(r *http.Request) { r.RemoteAddr = "192.168.1.30:40000" }),
+			Entry("to another machine that claims to be this one", func(r *http.Request) {
+				r.RemoteAddr = "192.168.1.20:40000"
+				r.Header.Set("X-Forwarded-For", "127.0.0.1")
+			}),
+			Entry("through a proxy on this machine (X-Forwarded-For)", func(r *http.Request) {
+				r.Header.Set("X-Forwarded-For", "203.0.113.9")
+			}),
+			Entry("through a proxy on this machine (Forwarded)", func(r *http.Request) {
+				r.Header.Set("Forwarded", "for=203.0.113.9;proto=https")
+			}),
+			Entry("through a proxy that sets only the public name", func(r *http.Request) {
+				r.Host = "localai.example.com"
+			}),
+			Entry("to a page of another site in a browser on this machine", func(r *http.Request) {
+				r.Header.Set("Origin", "https://evil.example")
+				r.Header.Set("Sec-Fetch-Site", "cross-site")
+			}),
+			Entry("to a name that was rebound to this machine", func(r *http.Request) {
+				r.Host = "evil.example:8080"
+				r.Header.Set("Origin", "http://evil.example:8080")
+				r.Header.Set("Sec-Fetch-Site", "same-origin")
+			}),
+		)
+
+		It("has no other admin route that ends the wait", func() {
+			id := pendingNode("w-wait")
+			remote := func(r *http.Request) { r.RemoteAddr = "192.168.1.20:40000" }
+			for _, path := range []string{"/resume", "/drain"} {
+				rec := request(http.MethodPost, "/api/nodes/"+id+path, "", remote)
+				Expect(rec.Code).To(BeNumerically(">=", 400), path+": "+rec.Body.String())
+				Expect(statusOf(id)).To(Equal(nodes.StatusPending), path)
+			}
+			// The rest of the admin API of the nodes follows the normal rule.
+			Expect(request(http.MethodGet, "/api/nodes", "", remote).Code).To(Equal(http.StatusOK))
+		})
+	})
+
+	Describe("approving a worker outside a pool with authentication off", func() {
+		// Distributed mode, and a pool with accounts: the admin middleware
+		// decides, from any machine.
+		DescribeTable("is not bound to this machine",
+			func(configure func(*config.ApplicationConfig)) {
+				cfg := &config.ApplicationConfig{DataPath: GinkgoT().TempDir()}
+				configure(cfg)
+				e = echo.New()
+				RegisterNodeAdminRoutes(e, registry, nil, nil, nil, cfg, noAuth, nil, "", poolSecret, natsauth.Config{}, nil, nil)
+				node := &nodes.BackendNode{Name: "w-far", NodeType: nodes.NodeTypeBackend, Address: "192.168.1.30:50051"}
+				Expect(registry.Register(GinkgoT().Context(), node, false)).To(Succeed())
+				rec := request(http.MethodPost, "/api/nodes/"+node.ID+"/approve", "", func(r *http.Request) {
+					r.RemoteAddr = "192.168.1.20:40000"
+					r.Host = "localai.example.com"
+					r.Header.Set("X-Forwarded-For", "203.0.113.9")
+				})
+				Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+				Expect(statusOf(node.ID)).To(Equal(nodes.StatusHealthy))
+			},
+			Entry("distributed mode", func(c *config.ApplicationConfig) {
+				c.Distributed.Enabled = true
+				c.Auth.Enabled = true
+			}),
+			Entry("a pool with authentication on", func(c *config.ApplicationConfig) {
+				config.WithAcceptWorkers(c)
+				c.Auth.Enabled = true
+			}),
+			Entry("no pool at all", func(*config.ApplicationConfig) {}),
+		)
+
+		It("takes a nil configuration, as some callers pass", func() {
+			e = echo.New()
+			RegisterNodeAdminRoutes(e, registry, nil, nil, nil, nil, noAuth, nil, "", poolSecret, natsauth.Config{}, nil, nil)
+			node := &nodes.BackendNode{Name: "w-nil", NodeType: nodes.NodeTypeBackend, Address: "192.168.1.30:50051"}
+			Expect(registry.Register(GinkgoT().Context(), node, false)).To(Succeed())
+			rec := request(http.MethodPost, "/api/nodes/"+node.ID+"/approve", "", func(r *http.Request) { r.RemoteAddr = "192.168.1.20:40000" })
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		})
 	})
 
 	Describe("making a join token with authentication off", func() {

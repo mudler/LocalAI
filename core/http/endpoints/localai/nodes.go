@@ -698,6 +698,8 @@ func checkJoinToken(c echo.Context, opts registerOptions, token string) (*cluste
 }
 
 // ApproveNodeEndpoint approves a pending node, setting its status to healthy.
+// On a worker pool with authentication off the route takes the local operator
+// check (see RegisterNodeAdminRoutes).
 func ApproveNodeEndpoint(registry *nodes.NodeRegistry, _ *gorm.DB, _ string, natsCfg natsauth.Config, _ ...RegisterOption) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()

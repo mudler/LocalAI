@@ -779,10 +779,14 @@ Rules:
   distributed mode.
 - A registration always needs a secret (`localai.WithRegistrationSecret`), with
   or without accounts, and the data plane token is never empty.
-- With authentication off, the route that mints a join token takes
-  `middleware.RequireLocalOperator` (`ClusterAdmin.MintGuard`). The check reads
-  the peer address of the connection and only refuses on headers. Do not add a
-  header that can grant it.
+- With authentication off, the two routes that admit a worker take
+  `middleware.RequireLocalOperator`: the mint of a join token
+  (`ClusterAdmin.MintGuard`) and the approval of a pending node
+  (`RegisterNodeAdminRoutes`), both when
+  `ApplicationConfig.WorkerAdmissionNeedsLocalOperator()` is true. The check
+  reads the peer address of the connection and only refuses on headers. Do not
+  add a header that can grant it. A new path that turns a pending node into a
+  node that serves (a route, an MCP tool, a setting) must take the same check.
 - The join token routes and the cluster settings routes register apart
   (`RegisterClusterAdminRoutes`): a pool has the first and answers 503 on the
   second.

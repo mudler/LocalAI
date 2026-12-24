@@ -790,7 +790,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens}
 		// Without accounts every caller is an administrator, so only a caller
 		// on this machine may make a join token.
-		if application.ApplicationConfig().JoinTokenNeedsLocalOperator() {
+		if application.ApplicationConfig().WorkerAdmissionNeedsLocalOperator() {
 			clusterAdmin.MintGuard = httpMiddleware.RequireLocalOperator(routes.LocalOperatorJoinTokenMessage(application.ApplicationConfig().APIAddress))
 		}
 	}

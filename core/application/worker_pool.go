@@ -400,8 +400,8 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 
 	xlog.Info("Worker pool enabled: this instance accepts workers that join with a join token",
 		"registry", filepath.Join(cfg.DataPath, workerPoolDBFile), "authentication", cfg.Auth.Enabled)
-	if cfg.JoinTokenNeedsLocalOperator() {
-		xlog.Info("Authentication is off, so a join token can be made only from this machine (POST /api/cluster/join-tokens on a loopback address)")
+	if cfg.WorkerAdmissionNeedsLocalOperator() {
+		xlog.Info("Authentication is off, so a join token can be made and a worker approved only from this machine (a loopback address, no proxy)")
 	}
 
 	success = true
