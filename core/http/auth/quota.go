@@ -101,7 +101,9 @@ func getUsageSince(db *gorm.DB, userID string, since time.Time, model string) (u
 		Select("COUNT(*) as request_count, COALESCE(SUM(total_tokens), 0) as total_tokens").
 		Where("user_id = ? AND created_at >= ?", userID, since)
 	if model != "" {
-		q = q.Where("model = ?", model)
+		// A routed request is attributed to both the requested model and the
+		// served candidate: model holds the latter, requested_model the former.
+		q = q.Where("(model = ? OR requested_model = ?)", model, model)
 	}
 	if err := q.Row().Scan(&result.RequestCount, &result.TotalTokens); err != nil {
 		return result, err
