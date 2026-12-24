@@ -128,6 +128,24 @@ test('a file opens to read, and the owner edits it directly; the index is held t
   expect(s.texts['Memory/index.md']).toBe('- home: Milan -> home.md\n')
 })
 
+for (const [name, reopen] of [['reopened', true], ['left open', false]]) {
+  test(`Edit starts from the stored text when the note changed while its row was ${name}`, async ({ page }) => {
+    const s = await open(page)
+    const f = group(page, 'notes-user:').getByTestId('memory-file').nth(1)
+    const toggle = f.locator('.mt-file__name')
+    await toggle.click()
+    await expect(f.getByTestId('memory-text')).toContainText('Rome')
+    if (reopen) await toggle.click()
+    s.texts['Memory/home.md'] = 'Milan, since 2026.\n'
+    if (reopen) {
+      await toggle.click()
+      await expect(f.getByTestId('memory-text')).toContainText('Milan')
+    }
+    await f.getByTestId('memory-edit').click()
+    await expect(f.getByTestId('memory-edit-text')).toHaveValue('Milan, since 2026.\n')
+  })
+}
+
 test('Escape leaves the editor without saving', async ({ page }) => {
   const s = await open(page)
   const f = group(page, 'notes-user:').getByTestId('memory-file').nth(1)

@@ -13,38 +13,43 @@ const EDIT_LIMIT = 1024 * 1024
 
 const memoryPath = (project, file) => `/Projects/${project.slug}/memory/${file}`
 
-// The sheet that edits the index and the topic files. Choosing a file reads
-// it; Save replaces that one file.
+// The sheet that edits the index and the topic files. Opening it and choosing
+// a file read what is stored now, not what the page loaded: a confirmed
+// proposal may have written since. Save replaces that one file.
 function MemorySheet({ project, memory, onClose, onSaved }) {
   const { t } = useTranslation(['projects', 'common'])
   const [file, setFile] = useState(MEMORY_INDEX)
   const [extra, setExtra] = useState([])
-  const [text, setText] = useState(memory.index || '')
-  const [state, setState] = useState('ready') // loading | ready | error | large
+  const [files, setFiles] = useState(memory.files)
+  const [text, setText] = useState('')
+  const [state, setState] = useState('loading') // loading | ready | error | large
   const [busy, setBusy] = useState(false)
   const [newName, setNewName] = useState('')
   const [nameError, setNameError] = useState('')
   const [saveError, setSaveError] = useState('')
-  const names = useMemo(() => [MEMORY_INDEX, ...memory.files.map(f => f.name).filter(n => n !== MEMORY_INDEX), ...extra], [memory, extra])
+  const names = useMemo(() => [...new Set([MEMORY_INDEX, ...files.map(f => f.name), ...extra, file])], [files, extra, file])
 
   // Each choice takes a token. A read that comes back after a newer choice, or
   // after the sheet closed, is dropped: it must not put the old file's text in
   // the box or set state on a sheet that is gone.
   const readToken = useRef(0)
-  useEffect(() => () => { readToken.current = -1 }, [])
 
   const choose = async (name) => {
     const token = ++readToken.current
     setFile(name)
     setSaveError('')
-    if (name === MEMORY_INDEX) { setText(memory.index || ''); setState('ready'); return }
-    if (extra.includes(name)) { setText(''); setState('ready'); return }
-    const listed = memory.files.find(f => f.name === name)
     // A file that is not read leaves no text of the one before it in the box.
-    if (listed && listed.size > EDIT_LIMIT) { setText(''); setState('large'); return }
     setText('')
     setState('loading')
     try {
+      const now = await chatProjectsApi.memory(project.id)
+      if (readToken.current !== token) return
+      setFiles(now.files || [])
+      if (name === MEMORY_INDEX) { setText(now.index || ''); setState('ready'); return }
+      const listed = (now.files || []).find(f => f.name === name)
+      // Not stored: a new file, which starts empty.
+      if (!listed) { setState('ready'); return }
+      if (listed.size > EDIT_LIMIT) { setState('large'); return }
       const body = await filesApi.readTextPart(memoryPath(project, name), EDIT_LIMIT)
       if (readToken.current !== token) return
       // The listed size may be old: the read itself says when it was cut.
@@ -52,10 +57,17 @@ function MemorySheet({ project, memory, onClose, onSaved }) {
       setState(body.partial ? 'large' : 'ready')
     } catch {
       if (readToken.current !== token) return
-      setText('')
       setState('error')
     }
   }
+
+  useEffect(() => {
+    choose(MEMORY_INDEX)
+    return () => { readToken.current += 1 }
+    // Once, when the sheet opens: a reload of the page behind it must not
+    // replace what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const addName = () => {
     const name = newName.trim()
@@ -64,11 +76,9 @@ function MemorySheet({ project, memory, onClose, onSaved }) {
     if (names.includes(name)) { setNameError(t('memory.errors.exists')); return }
     setNameError('')
     setNewName('')
-    readToken.current += 1
     setExtra(list => [...list, name])
-    setFile(name)
-    setText('')
-    setState('ready')
+    // Read it too: the name may have been stored since the sheet opened.
+    choose(name)
   }
 
   const save = async () => {
