@@ -1346,13 +1346,11 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				// If generation hit the max_tokens ceiling, report "length"
 				// instead of a natural "stop" (issue #9716). Mirrors the
 				// streaming path; tool/function finish reasons are untouched.
-				if reachedTokenBudget(tokenUsage.Completion, config.Maxtokens) {
-					for i := range result {
-						if result[i].FinishReason != nil && *result[i].FinishReason == FinishReasonStop {
-							lengthReason := FinishReasonLength
-							result[i].FinishReason = &lengthReason
-						}
-					}
+				// tokenUsage adds up the n completions, so it only describes a
+				// single choice when n is 1. With n > 1, ComputeChoices already
+				// checked each completion against its own token count.
+				if input.N <= 1 && reachedTokenBudget(tokenUsage.Completion, config.Maxtokens) {
+					markLengthFinish(result)
 				}
 
 				evidence.apply(result)

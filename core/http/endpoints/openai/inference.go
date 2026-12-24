@@ -21,6 +21,17 @@ func reachedTokenBudget(completion int, maxTokens *int) bool {
 	return maxTokens != nil && *maxTokens > 0 && completion >= *maxTokens
 }
 
+// markLengthFinish turns the "stop" finish reason of choices into "length".
+// Tool and function finish reasons are left alone.
+func markLengthFinish(choices []schema.Choice) {
+	for i := range choices {
+		if choices[i].FinishReason != nil && *choices[i].FinishReason == FinishReasonStop {
+			lengthReason := FinishReasonLength
+			choices[i].FinishReason = &lengthReason
+		}
+	}
+}
+
 func ComputeChoices(
 	req *schema.OpenAIRequest,
 	predInput string,
@@ -203,6 +214,12 @@ func ComputeChoices(
 		tokenUsage.Completion += attemptUsage.Completion
 		tokenUsage.TimingPromptProcessing += attemptUsage.TimingPromptProcessing
 		tokenUsage.TimingTokenGeneration += attemptUsage.TimingTokenGeneration
+
+		// Whether a completion stopped at max_tokens depends on its own token
+		// count: the sum over n completions says nothing about any one of them.
+		if reachedTokenBudget(attemptUsage.Completion, config.Maxtokens) {
+			markLengthFinish(result[choicesBefore:])
+		}
 
 		// Add logprobs to the last choice if present
 		if prediction.Logprobs != nil && len(result) > 0 {
