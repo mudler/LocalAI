@@ -4,6 +4,7 @@ package openresponses
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -117,6 +118,47 @@ var _ = Describe("a background Open Responses request", func() {
 
 		Eventually(statusOf(id)).Should(Equal(schema.ORStatusCompleted))
 		Expect(inferenceCtx.Value(middleware.CorrelationIDKey)).To(Equal("corr-background"))
+	},
+		Entry("without streaming", false),
+		Entry("streaming", true),
+	)
+
+	DescribeTable("records why it failed when the inference fails", func(stream bool) {
+		backend.ModelInferenceFunc = func(
+			ctx context.Context, prompt string, messages schema.Messages,
+			images, videos, audios []string, loader *model.ModelLoader,
+			cfg *config.ModelConfig, cl *config.ModelConfigLoader, app *config.ApplicationConfig,
+			tokenCallback func(string, backend.TokenUsage) bool, tools, toolChoice string,
+			logprobs, topLogprobs *int, logitBias map[string]float64, metadata map[string]string,
+		) (func() (backend.LLMResponse, error), error) {
+			defer close(returned)
+			return nil, errors.New("backend exploded")
+		}
+		id := queue(stream)
+		Eventually(statusOf(id)).Should(Equal(schema.ORStatusFailed))
+
+		stored, err := GetGlobalStore().Get(id)
+		Expect(err).ToNot(HaveOccurred())
+		stored.mu.RLock()
+		respErr := stored.Response.Error
+		stored.mu.RUnlock()
+		Expect(respErr).ToNot(BeNil())
+		Expect(respErr.Message).To(ContainSubstring("backend exploded"))
+
+		if stream {
+			events, err := GetGlobalStore().GetEventsAfter(id, 0)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(events).ToNot(BeEmpty())
+			last := events[len(events)-1]
+			Expect(last.EventType).To(Equal("response.failed"))
+			Expect(last.SequenceNumber).To(BeNumerically(">", events[0].SequenceNumber))
+			var event schema.ORStreamEvent
+			Expect(json.Unmarshal(last.Data, &event)).To(Succeed())
+			Expect(event.Response).ToNot(BeNil())
+			Expect(event.Response.Status).To(Equal(schema.ORStatusFailed))
+			Expect(event.Response.Error).ToNot(BeNil())
+			Expect(event.Response.Error.Message).To(ContainSubstring("backend exploded"))
+		}
 	},
 		Entry("without streaming", false),
 		Entry("streaming", true),

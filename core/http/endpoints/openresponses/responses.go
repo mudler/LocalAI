@@ -295,8 +295,7 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 
 				if bgErr != nil {
 					xlog.Error("Background response failed", "response_id", responseID, "error", bgErr)
-					now := time.Now().Unix()
-					_ = store.UpdateStatus(responseID, schema.ORStatusFailed, &now)
+					failBackgroundResponse(store, responseID, createdAt, input, bgErr)
 					return
 				}
 
@@ -1527,6 +1526,34 @@ func handleBackgroundStream(ctx context.Context, store *ResponseStore, responseI
 }
 
 // bufferEvent stores an SSE event in the response store for streaming resume
+// failBackgroundResponse records a failed background response: the stored
+// response carries the error so a poll can tell why it failed, and a streamed
+// one gets a terminal response.failed event so a resumed stream does not just
+// stop after response.in_progress. A response that already ended (for example
+// one that was cancelled) is left as it is.
+func failBackgroundResponse(store *ResponseStore, responseID string, createdAt int64, input *schema.OpenResponsesRequest, cause error) {
+	if status, err := store.statusOf(responseID); err != nil || isTerminalStatus(status) {
+		return
+	}
+	now := time.Now().Unix()
+	failed := buildORResponse(responseID, createdAt, &now, schema.ORStatusFailed, input, []schema.ORItemField{}, nil, true)
+	failed.Error = &schema.ORError{Type: "server_error", Message: cause.Error()}
+	if input.Stream {
+		// The event goes in before the end status: a resume that reads the
+		// status first relies on the events being complete by then.
+		event := &schema.ORStreamEvent{
+			Type:     "response.failed",
+			Response: failed,
+			Error:    &schema.ORErrorPayload{Type: "server_error", Message: cause.Error()},
+		}
+		normalizeORStreamEvent(event, nil)
+		if err := store.AppendEventNext(responseID, event); err != nil {
+			xlog.Error("Failed to buffer response.failed event", "response_id", responseID, "error", err)
+		}
+	}
+	_ = store.UpdateResponse(responseID, failed)
+}
+
 func bufferEvent(store *ResponseStore, responseID string, toolNames map[string]namespacedTool, event *schema.ORStreamEvent) {
 	normalizeORStreamEvent(event, toolNames)
 	if err := store.AppendEvent(responseID, event); err != nil {
