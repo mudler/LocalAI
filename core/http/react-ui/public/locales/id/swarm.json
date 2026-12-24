@@ -201,7 +201,13 @@
       "label": "Tampilan penempatan",
       "rules": "Aturan",
       "failover": "Failover"
-    }
+    },
+    "loading": "Memuat",
+    "retry": "Coba lagi",
+    "rosterFailed": "Daftar node tidak dapat dibaca",
+    "rosterFailedWhy": "Tempat model berjalan saat ini dan pratinjau penempatan tidak ditampilkan sampai node dimuat.",
+    "single": "Ini adalah instalasi tunggal",
+    "singleWhy": "Tidak ada node lain untuk menempatkan model, jadi pratinjau penempatan tidak ditampilkan."
   },
   "rules": {
     "byPrefix": "Kebijakannya adalah prefix cache.",
@@ -256,7 +262,10 @@
         "betweenAny": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node sehat mana pun.",
         "betweenLabels": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node dengan {{labels}}."
       }
-    }
+    },
+    "loadFailed": "Aturan penempatan tidak dapat dimuat.",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Hapus {{name}}"
   },
   "failover": {
     "lostConnection": "Koneksi:",
@@ -292,7 +301,8 @@
     "single_other": "{{count}} model berjalan pada satu replika.",
     "singleSub": "Jika node-nya hilang, replika berhenti hingga node itu kembali atau muatan dialihkan ke tempat lain.",
     "addRule": "Jalankan 2 replika",
-    "singleMore": "dan {{count}} lainnya."
+    "singleMore": "dan {{count}} lainnya.",
+    "chainsFailed": "Rantai failover tidak dapat dimuat."
   },
   "limits": {
     "title": "Batas",
@@ -761,7 +771,11 @@
       "shortfall": "{{count}} replika lebih banyak daripada yang dapat ditampung node-node ini berdasarkan batas replika mereka.",
       "placement": "akan memuat sesuai permintaan di salah satu {{count}} node yang cocok: {{nodes}}.",
       "how": "Dihitung di browser ini dari daftar node dan label. Scheduler juga memeriksa memori dan disk kosong saat memuat model."
-    }
+    },
+    "selectorAria": "Pemilih node",
+    "selectorKeyAria": "Kunci pemilih",
+    "selectorValueAria": "Nilai pemilih",
+    "selectorAdd": "Tambah pemilih"
   },
   "nodeLogs": {
     "noneTitle": "Tidak ada node atau model yang dipilih",

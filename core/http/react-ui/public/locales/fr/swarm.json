@@ -201,7 +201,13 @@
       "label": "Vues du placement",
       "rules": "Règles",
       "failover": "Basculement"
-    }
+    },
+    "loading": "Chargement",
+    "retry": "Réessayer",
+    "rosterFailed": "Impossible de lire la liste des nœuds",
+    "rosterFailedWhy": "Où les modèles tournent actuellement et l'aperçu du placement ne s'affichent qu'une fois les nœuds chargés.",
+    "single": "Ceci est une installation unique",
+    "singleWhy": "Il n'y a pas d'autre nœud où placer des modèles : l'aperçu du placement n'est donc pas affiché."
   },
   "rules": {
     "byPrefix": "Sa politique est prefix cache.",
@@ -256,7 +262,10 @@
         "betweenAny": "{{model}} conserve entre {{min}} et {{max}} réplicas sur tout nœud sain.",
         "betweenLabels": "{{model}} conserve entre {{min}} et {{max}} réplicas sur les nœuds avec {{labels}}."
       }
-    }
+    },
+    "loadFailed": "Impossible de charger les règles de placement.",
+    "editNamed": "Modifier {{name}}",
+    "deleteNamed": "Supprimer {{name}}"
   },
   "failover": {
     "lostConnection": "Connexion :",
@@ -292,7 +301,8 @@
     "single_other": "{{count}} modèles s’exécutent sur une seule réplique.",
     "singleSub": "Si son nœud disparaît, il s’arrête jusqu’au retour de ce nœud ou jusqu’à ce qu’un chargement ait lieu ailleurs.",
     "addRule": "Exécuter 2 répliques",
-    "singleMore": "et {{count}} autres."
+    "singleMore": "et {{count}} autres.",
+    "chainsFailed": "Impossible de charger les chaînes de basculement."
   },
   "limits": {
     "title": "Limites",
@@ -761,7 +771,11 @@
       "shortfall": "{{count}} répliques de plus que ces nœuds ne peuvent en accueillir selon leur limite de répliques.",
       "placement": "se chargerait à la demande sur l’un des {{count}} nœuds correspondants : {{nodes}}.",
       "how": "Calculé dans ce navigateur à partir de la liste des nœuds et des labels. Le planificateur vérifie aussi la mémoire et le disque libres lorsqu’il charge un modèle."
-    }
+    },
+    "selectorAria": "Sélecteur de nœud",
+    "selectorKeyAria": "Clé du sélecteur",
+    "selectorValueAria": "Valeur du sélecteur",
+    "selectorAdd": "Ajouter un sélecteur"
   },
   "nodeLogs": {
     "noneTitle": "Aucun nœud ni modèle sélectionné",

@@ -8,9 +8,8 @@ import { loadedOn, rulePlan, ruleKind, ruleTarget, selectorOf } from '../utils/s
 import { useNodeList, useReplicas, useRules } from '../hooks/useSwarm'
 import HomeUndoToast from '../components/home/HomeUndoToast'
 import RuleSheet from '../components/swarm/RuleSheet'
-import Icon from '../components/Icon'
 import './swarm.css'
-import { Button, EmptyState } from '../components/ui'
+import { Button, EmptyState, LoadError, Notice, SkeletonRows, Tag } from '../components/ui'
 
 const UNDO_MS = 6000
 const MATRIX_NODES = 8
@@ -48,13 +47,13 @@ function Sentence({ rule, t }) {
 // Rules say which model may run where. Each is written as a sentence, shows
 // where the model is loaded now, and opens in a side sheet to edit with a
 // preview of what the draft would do. Deleting waits a few seconds so it can be
-// taken back. `embedded` is the Rules view of the Placement page, which draws
-// the title.
-export default function Scheduling({ embedded = false, newRequest = 0 }) {
+// taken back. This is the Rules view of the Placement page, which draws the
+// title and the "New rule" action.
+export default function Scheduling({ newRequest = 0 }) {
   const { addToast } = useOutletContext()
-  const { t } = useTranslation('swarm')
+  const { t, i18n } = useTranslation('swarm')
   const [params, setParams] = useSearchParams()
-  const { rules, loaded, refresh } = useRules()
+  const { rules, loaded, status: rulesStatus, error: rulesError, refresh, retry } = useRules()
   const { nodes, status: nodeStatus } = useNodeList({ interval: 15000 })
   const replicas = useReplicas()
   const [sheet, setSheet] = useState(null)
@@ -135,23 +134,23 @@ export default function Scheduling({ embedded = false, newRequest = 0 }) {
   const matrixNodes = backendNodes.slice(0, MATRIX_NODES)
 
   return (
-    <div className={embedded ? 'sw-page' : 'page page--wide sw-page'} data-testid="placement-rules">
-      {!embedded && <h1 className="dk-sr-only">{t('rules.title')}</h1>}
+    <div className="sw-page" data-testid="placement-rules">
+      <p className="sw-note">{t('rules.lede')}</p>
 
-      <div className="sw-bar sw-bar--lede">
-        <p className="sw-note">{t('rules.lede')}</p>
-        {!embedded && (
-          <div className="sw-bar__acts">
-            <Button variant="primary" icon="plus" onClick={() => setSheet({ editing: false, initial: undefined })}>
-              {t('rules.new')}
-            </Button>
-          </div>
-        )}
-      </div>
+      {nodeStatus === 'error' && (
+        <Notice severity="warn" title={t('placement.rosterFailed')} reason={t('placement.rosterFailedWhy')} testId="placement-roster-error" />
+      )}
+      {nodeStatus === 'single' && (
+        <Notice severity="info" title={t('placement.single')} reason={t('placement.singleWhy')} testId="placement-single-install" />
+      )}
 
       <section className="sw-section" aria-labelledby="sw-rules-h">
-        <h2 className="sw-h2" id="sw-rules-h">{t('rules.heading')} <span className="sw-count dk-mono">{visible.length}</span></h2>
-        {loaded && visible.length === 0 ? (
+        <h2 className="sw-h2" id="sw-rules-h">{t('rules.heading')} {loaded && <span className="sw-count dk-mono">{visible.length}</span>}</h2>
+        {rulesStatus === 'loading' ? (
+          <SkeletonRows count={3} label={t('placement.loading')} testId="rules-loading" />
+        ) : rulesStatus === 'error' ? (
+          <LoadError title={t('rules.loadFailed')} error={rulesError} onRetry={retry} testId="rules-error" />
+        ) : loaded && visible.length === 0 ? (
           <EmptyState
             variant="first-run"
             icon="pin"
@@ -175,13 +174,13 @@ export default function Scheduling({ embedded = false, newRequest = 0 }) {
                   <div className="sw-rule__main">
                     <p className="sw-rule__sentence"><Sentence rule={rule} t={t} /></p>
                     <p className="sw-rule__meta">
-                      <span>{t(`rules.kind.${kind}`)}</span>
+                      <Tag tone="accent">{t(`rules.kind.${kind}`)}</Tag>
                       <span>{rule.route_policy ? t(`rules.route.${rule.route_policy}`, rule.route_policy) : t('rules.route.default')}</span>
                       {placed && (placed.length > 0
                         ? <span>{t('rules.placedOn')} <strong className="dk-mono">{placed.map(n => n.name).join(', ')}</strong></span>
                         : <span>{t('rules.notLoaded')}</span>)}
-                      {governs && <span className="text-meta scheduling-rule-target"><Icon name="arrow-right" className="icon-before" />{governs}</span>}
-                      {dangling && <span className="text-meta scheduling-rule-target--broken">{t('rules.aliasBroken')}</span>}
+                      {governs && <Tag icon="arrow-right" mono className="scheduling-rule-target">{governs}</Tag>}
+                      {dangling && <Tag tone="error" icon="alert-circle" className="scheduling-rule-target--broken">{t('rules.aliasBroken')}</Tag>}
                       {rule.route_policy === 'prefix_cache' && !!(rule.min_prefix_match || rule.balance_abs_threshold || rule.balance_rel_threshold) && (
                         <span className="dk-mono">{t('rules.thresholds', {
                           match: rule.min_prefix_match || t('rules.inherit'),
@@ -190,21 +189,18 @@ export default function Scheduling({ embedded = false, newRequest = 0 }) {
                         })}</span>
                       )}
                       {rule.shadowed && (
-                        <span className="scheduling-rule-shadowed" title={t('rules.shadowedTitle')}>
-                          <Icon name="eye-off" className="icon-before" />{t('rules.shadowed')}
-                        </span>
+                        <Tag tone="warn" icon="eye-off" title={t('rules.shadowedTitle')} className="scheduling-rule-shadowed">{t('rules.shadowed')}</Tag>
                       )}
                       {!rule.shadowed && unsatisfiable && (
-                        <span className="sw-unsat" title={t('rules.unsatisfiableTitle', { when: until.toLocaleString() })}>
-                          <Icon name="warning" className="icon-before" />
-                          {t('rules.unsatisfiable', { time: until.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
-                        </span>
+                        <Tag tone="warn" icon="warning" title={t('rules.unsatisfiableTitle', { when: until.toLocaleString(i18n.language) })} className="sw-unsat">
+                          {t('rules.unsatisfiable', { time: until.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }) })}
+                        </Tag>
                       )}
                     </p>
                   </div>
                   <div className="sw-rule__acts scheduling-rule-actions">
-                    <button type="button" className="dk-btn dk-btn--ghost dk-btn--icon" aria-label={`Edit ${rule.model_name}`} title={t('rules.edit')} onClick={() => setSheet({ editing: true, initial: rule })}><Icon name="edit" /></button>
-                    <button type="button" className="dk-btn dk-btn--ghost dk-btn--icon" aria-label={`Delete ${rule.model_name}`} title={t('rules.delete')} onClick={() => askDelete(rule)}><Icon name="trash" /></button>
+                    <Button variant="ghost" icon="edit" aria-label={t('rules.editNamed', { name: rule.model_name })} title={t('rules.edit')} onClick={() => setSheet({ editing: true, initial: rule })} />
+                    <Button variant="ghost" icon="trash" aria-label={t('rules.deleteNamed', { name: rule.model_name })} title={t('rules.delete')} onClick={() => askDelete(rule)} />
                   </div>
                 </li>
               )

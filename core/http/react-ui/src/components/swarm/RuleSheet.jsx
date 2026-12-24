@@ -6,6 +6,7 @@ import KeyValueChips from '../nodes/KeyValueChips'
 import { rulePlan, selectorOf } from '../../utils/swarm'
 import Icon from '../Icon'
 import SideSheet from '../SideSheet'
+import { Button, Segmented } from '../ui'
 
 function selectorObject(value) {
   return selectorOf({ node_selector: value })
@@ -117,12 +118,12 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
       labelId="sw-sheet-title"
       testId="rule-sheet"
       bodyClass="sw-sheet__body"
-      initialFocus="input:not([readonly]), button.dk-seg"
+      initialFocus="input:not([readonly]), button.ui-seg__item"
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="dk-btn dk-btn--secondary" onClick={onClose}>{t('actions.cancel')}</button>
-          <button type="button" className="dk-btn dk-btn--primary" disabled={!valid() || saving} onClick={submit}>{t('sheet.save')}</button>
+          <Button onClick={onClose}>{t('actions.cancel')}</Button>
+          <Button variant="primary" disabled={!valid()} busy={saving} onClick={submit}>{t('sheet.save')}</Button>
         </>
       )}
     >
@@ -142,11 +143,13 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
 
       <div className="dk-field">
         <span className="dk-label" id="sw-mode-label">{t('sheet.how')}</span>
-        <div className="dk-segmented" role="radiogroup" aria-labelledby="sw-mode-label">
-          {['placement', 'autoscaling', 'spread'].map(key => (
-            <button key={key} type="button" role="radio" aria-checked={mode === key} className="dk-seg" onClick={() => setMode(key)}>{t(`sheet.mode.${key}`)}</button>
-          ))}
-        </div>
+        <Segmented
+          mode="radio"
+          labelledBy="sw-mode-label"
+          value={mode}
+          onChange={setMode}
+          options={['placement', 'autoscaling', 'spread'].map(key => ({ id: key, label: t(`sheet.mode.${key}`) }))}
+        />
         <span className="sw-hint">{modeHelp}</span>
       </div>
 
@@ -158,10 +161,10 @@ export default function RuleSheet({ initial, editing, labels, aliases, nodes, on
           onRemove={k => setSelector(prev => { const next = { ...prev }; delete next[k]; return next })}
           placeholderKey={t('sheet.selectorKey')}
           placeholderValue={t('sheet.selectorValue')}
-          ariaLabel="Node selector"
-          ariaLabelKey="Selector key"
-          ariaLabelValue="Selector value"
-          addLabel="Add selector"
+          ariaLabel={t('sheet.selectorAria')}
+          ariaLabelKey={t('sheet.selectorKeyAria')}
+          ariaLabelValue={t('sheet.selectorValueAria')}
+          addLabel={t('sheet.selectorAdd')}
           suggestions={labels}
         />
         <span className="sw-hint">
