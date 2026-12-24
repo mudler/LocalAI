@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -118,6 +119,22 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 			Skip(skip)
 		}
 		DeferCleanup(stack.stopAll)
+		// Runs before stopAll: a process that gets SIGTERM stops its backends.
+		// A backend runs in its own process group, so the group kill of
+		// stopAll would leave it running.
+		DeferCleanup(func() {
+			for i := len(stack.procs) - 1; i >= 0; i-- {
+				p := stack.procs[i]
+				if !p.alive() {
+					continue
+				}
+				_ = syscall.Kill(p.pid(), syscall.SIGTERM)
+				select {
+				case <-p.done:
+				case <-time.After(20 * time.Second):
+				}
+			}
+		})
 
 		port := freePort()
 		feDir = filepath.Join(stack.root, "pool-frontend")
