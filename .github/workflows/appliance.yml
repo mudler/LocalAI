@@ -124,7 +124,10 @@ jobs:
       artifact-metadata: write
       security-events: write
       actions: read
-    uses: kairos-io/kairos/.github/workflows/reusable-factory.yaml@403c196f8160b329041a396ceefef427372e6832
+    # A Kairos master commit: no release has yet the runs_on input, test keys
+    # for outside callers and bare file names in the .sha256 files. Pin to
+    # the release tag once one has them.
+    uses: kairos-io/kairos/.github/workflows/reusable-factory.yaml@e77385f381ca63e1752b1bb649bb0b7b6ef9aa8c
     with:
       dockerfile_path: appliance/Dockerfile
       # The Dockerfile builds FROM this image itself; the factory reads it to

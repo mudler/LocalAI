@@ -22,11 +22,10 @@ off. The ISO has no GPU drivers yet.
 | The latest master | The **appliance ISO** workflow run of the master commit, in the Actions tab. The ISO is in the run's artifact `local-ai-appliance-<version>-amd64.iso` (you must be signed in to GitHub to download it) |
 | A pull request | The **appliance ISO** run of the pull request, if it changes the appliance |
 
-Check the download. The `.sha256` file names the ISO as `artifacts/<file>`,
-so drop that folder before checking:
+Check the download, with the ISO and its `.sha256` file in the same folder:
 
 ```bash
-sed 's| artifacts/| |' kairos-hadron-*.iso.sha256 | sha256sum --check
+sha256sum --check kairos-hadron-*.iso.sha256
 ```
 
 ## Install
