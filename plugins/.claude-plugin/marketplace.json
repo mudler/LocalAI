@@ -12,7 +12,7 @@
         "source": "git-subdir",
         "url": "https://github.com/mudler/LocalAI.git",
         "path": "plugins/localai",
-        "sha": "ad088f92f9643c489094812ce6d9e5da718b735f"
+        "sha": "328da01788f96c475049c77b10fae224fcb5d5ad"
       },
       "description": "Use a LocalAI server: the API, models and the gallery, add-ons and the Sandbox.",
       "category": "localai",
