@@ -1,0 +1,155 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Hand the results of one decode step to the readers together. The server
+loop sent each result (a token of each request, a final result) on its own:
+a lock, a scan and a wake-up of every reader thread per result. With eight
+streams that is eight wake-ups of eight readers per step, and the readers
+that wake take the lock that the next send needs. The loop now keeps the
+results that post_decode() makes and releases them when it returns: one
+lock, one wake-up, the same results in the same order. A reader that left
+before the release takes no result, as before. No result waits for the next
+decode. LLAMA_LOCALAI_RESULT_BATCH=0 sends each result at once.
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 65b435f..8b07ef2 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -291,6 +291,33 @@ struct server_batch {
+     }
+ };
+ 
++// LocalAI: result_batch (patch 0250). The results that one decode step makes (a token of each request, a final
++// result) reach the readers together, after the step has made all of them: one lock and one wake-up, not one of each
++// per request. Each wake-up starts every reader, and the readers then take the lock that the next send needs.
++// LLAMA_LOCALAI_RESULT_BATCH=0 sends each result at once, as upstream does.
++static bool localai_result_batch_on() {
++    static const bool on = [] {
++        const char * v = std::getenv("LLAMA_LOCALAI_RESULT_BATCH");
++        return !(v && v[0] == '0' && v[1] == '\0');
++    }();
++    return on;
++}
++
++// ends the hold of the results when the scope ends, also when it ends with an exception
++struct localai_result_hold {
++    server_response * q;
++    explicit localai_result_hold(server_response * q_) : q(q_) {
++        if (q) {
++            q->hold();
++        }
++    }
++    ~localai_result_hold() {
++        if (q) {
++            q->release();
++        }
++    }
++};
++
+ // LocalAI: idle_save. LLAMA_LOCALAI_IDLE_SAVE=0 keeps the upstream order (a slot is saved when the next task takes it).
+ static bool localai_idle_save_on() {
+     static const bool on = [] {
+@@ -5054,6 +5081,7 @@ private:
+             try {
+                 scoped_timer t(t_post_decode, n_post_decode);
+                 hostprof::scope hp_post(hostprof::ST_POST); // LocalAI: hostprof
++                localai_result_hold hold(localai_result_batch_on() ? &queue_results : nullptr); // LocalAI: result_batch
+                 post_decode(n_tokens, off, greedy);
+             } catch (const std::exception & e) {
+                 SRV_ERR("post_decode() failed: %s\n", e.what());
+diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
+index e79581e..93104c6 100644
+--- a/tools/server/server-queue.cpp
++++ b/tools/server/server-queue.cpp
+@@ -435,6 +435,12 @@ void server_response::remove_waiting_task_id(int id_task) {
+             return res->id == id_task;
+         }),
+         queue_results.end());
++    // LocalAI: result_batch, the results that wait for release() too
++    held.erase(
++        std::remove_if(held.begin(), held.end(), [id_task](const server_task_result_ptr & res) {
++            return res->id == id_task;
++        }),
++        held.end());
+ }
+ 
+ void server_response::remove_waiting_task_ids(const std::unordered_set<int> & id_tasks) {
+@@ -517,6 +523,10 @@ void server_response::send(server_task_result_ptr && result) {
+     std::unique_lock<std::mutex> lock(mutex_results);
+     for (const auto & id_task : waiting_task_ids) {
+         if (result->id == id_task) {
++            if (hold_active) { // LocalAI: result_batch
++                held.emplace_back(std::move(result));
++                return;
++            }
+             RES_DBG("task id = %d pushed to result queue\n", result->id);
+ 
+             queue_results.emplace_back(std::move(result));
+@@ -526,6 +536,31 @@ void server_response::send(server_task_result_ptr && result) {
+     }
+ }
+ 
++// LocalAI: result_batch (patch 0250)
++void server_response::hold() {
++    std::unique_lock<std::mutex> lock(mutex_results);
++    hold_active = true;
++}
++
++void server_response::release() {
++    {
++        std::unique_lock<std::mutex> lock(mutex_results);
++        hold_active = false;
++        if (held.empty()) {
++            return;
++        }
++        for (auto & result : held) {
++            // a reader that left since the send takes no result, as in send()
++            if (waiting_task_ids.find(result->id) != waiting_task_ids.end()) {
++                queue_results.emplace_back(std::move(result));
++            }
++        }
++        held.clear();
++    }
++    // the readers take the lock when they wake: notify them once it is free
++    condition_results.notify_all();
++}
++
+ void server_response::broadcast(server_task_result_ptr && result) {
+     std::unique_lock<std::mutex> lock(mutex_results);
+     for (const auto & id_task : waiting_task_ids) {
+@@ -539,6 +574,14 @@ void server_response::broadcast(server_task_result_ptr && result) {
+ 
+ void server_response::terminate() {
+     std::unique_lock<std::mutex> lock(mutex_results);
++    // LocalAI: result_batch, a reader gets the pending results first
++    for (auto & result : held) {
++        if (waiting_task_ids.find(result->id) != waiting_task_ids.end()) {
++            queue_results.emplace_back(std::move(result));
++        }
++    }
++    held.clear();
++    hold_active = false;
+     running = false;
+     condition_results.notify_all();
+ }
+diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
+index 6944ac7..bc8acbb 100644
+--- a/tools/server/server-queue.h
++++ b/tools/server/server-queue.h
+@@ -177,7 +177,17 @@ private:
+     std::mutex mutex_results;
+     std::condition_variable condition_results;
+ 
++    // LocalAI: result_batch (patch 0250), the results sent between hold() and release(), in the order of send()
++    bool hold_active = false;
++    std::vector<server_task_result_ptr> held;
++
+ public:
++    // LocalAI: result_batch (patch 0250). After hold(), send() keeps each result instead of waking the readers.
++    // release() hands the kept results to the readers in the order they were sent, with one lock and one wake-up,
++    // and ends the hold. A release() without results is free. Both are called by the thread of update_slots().
++    void hold();
++    void release();
++
+     // add the id_task to the list of tasks waiting for response
+     void add_waiting_task_id(int id_task);
+ 

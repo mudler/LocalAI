@@ -342,6 +342,24 @@ var PatchSwitches = []PatchSwitch{
 		Quality:       "The standalone test matched compact and indexed results across 28 layers with synthetic activations. Output differences against the standard kernel are unmeasured.",
 		Doc:           "Experimental single-token MXFP4 expert projections on DGX Spark for NemoChonk Nano 95B-A7B. Off by default. A different summation order can change the generated text.",
 	},
+	{
+		Row:    RowReplies,
+		Option: "localai_result_batch", Env: "LLAMA_LOCALAI_RESULT_BATCH",
+		Patch: "0250-server-result-batch.patch", Default: PatchOn, Hardware: "Every backend",
+		Doc: "The tokens that one decode step makes for the running requests reach the response streams together: one lock and one wake-up per step, where upstream takes the lock and wakes every waiting stream once for each request. The tokens and their order are the same. Off sends each token at once, as upstream does.",
+	},
+	{
+		Row:    RowReplies,
+		Option: "localai_yield_park", Env: "LLAMA_LOCALAI_YIELD_PARK",
+		Patch: "0251-server-yield-park.patch", Default: PatchAuto, Hardware: "GPU that shares memory with the CPU",
+		Doc: "A decode step runs while a helper thread answers metrics and slot queries. When the step ends and the helper holds no task, the server starts the next step without waking the helper and waiting for its answer. The queries are answered as before and the output is the same. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; off elsewhere, which keeps the upstream hand-over.",
+	},
+	{
+		Row:    RowReplies,
+		Option: "localai_kpool_reuse", Env: "LLAMA_LOCALAI_KPOOL_REUSE",
+		Patch: "0253-memory-kpool-state-reuse.patch", Default: PatchOn, Hardware: "Every backend",
+		Doc: "Models with a pooled indexer (Qwen4): each decode step built its list of the pools to compute again in new vectors with one entry for every cell of the context, and cleared them. The server now keeps these vectors from one step to the next. The pools that a step computes are the same, so the output is the same. Off allocates and clears the vectors in every step, as before.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

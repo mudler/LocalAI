@@ -1073,6 +1073,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         localai_default_env("LLAMA_LOCALAI_SYNC_ONCE", "0");
         localai_default_env("LLAMA_LOCALAI_PDL_STAGE_MAX_COLS", "0");
     }
+    // 0251 (no wait for an idle queue worker between two decode steps) is off in the library. It was
+    // measured faster on unified-memory GPUs (GB10, Thor), so it is on there. localai_yield_park and a
+    // variable of the caller are kept; every other load keeps the upstream hand-over until it is measured.
+    if (localai_gpu_unified_memory()) {
+        localai_default_env("LLAMA_LOCALAI_YIELD_PARK", "1");
+    }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
 

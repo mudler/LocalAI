@@ -485,7 +485,7 @@ the model is loaded, the line counts the steps that are on for its GPU.
 | Row | Switches (`localai_` options) |
 |---|---|
 | **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `int8_dense_wide`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue` |
-| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom` |
+| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `result_batch`, `yield_park`, `kpool_reuse` |
 | **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
 
 **Maximum** turns on `gdn_ninfer`, `int8_dense` and `int8_dense_wide` for prompts, and
@@ -590,6 +590,9 @@ the settings the row changed, with **Undo**.
 | Wider int8 matrix multiplication for prompts | `localai_int8_dense_wide` | `LLAMA_LOCALAI_INT8_DENSE_WIDE` | off | NVIDIA CUDA | Prompt batches of 128 tokens or more: the attention input projections (attn_qkv, attn_gate, attn_k, attn_v and the indexer projections) and the shared expert from layer 8 on run as the int8 matrix multiplication of localai_int8_dense, where the quantized one ran before. A model whose file keeps attn_qkv and attn_gate as separate tensors, such as the public NVFP4 file of Qwen4-35B-A3B, gains the most. This changes the numerical output: on Qwen4-35B-A3B the mean KL divergence to the default output is 0.039 at a 4K and 0.053 at a 16K context, the same top token at 93.4% and 93.4% of positions, which is as much as a change of the batch size alone gives on the same text (0.040 and 0.053). A prompt of 4096 tokens was read 4.5% faster and one of 16,384 tokens 4.0% faster on DGX Spark (GB10). Off by default; On runs it on every NVIDIA GPU from Ampere on. Needs localai_int8_dense to be on or Auto for the GPU. |
 | Faster replies of NVFP4 expert models on DGX Spark and Jetson Thor | `localai_nvfp4_mmvq_geom` | `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM` | auto | NVIDIA CUDA | Reply speed of mixture-of-experts models whose experts are stored as NVFP4 (the public NVFP4 file of Qwen4-35B-A3B), one token at a time: one warp reads one row of an expert matrix, where the upstream kernel lets two or four warps share a block of rows, so the weight reads come closer to the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor, where decode with one stream was 3% to 4% faster on GB10 and 19% faster on Thor without a draft model, in every round, and 3% to 5% (GB10) and 2% to 8% (Thor) faster with MTP drafting. Rows longer than 2048 columns keep the upstream kernel. On runs it on every NVIDIA GPU. Off runs the upstream kernel. The RTX 5090 keeps the upstream kernel unless the option is on. |
 | Experimental single-token MXFP4 experts for NemoChonk Nano 95B-A7B. Can change generated text. | `localai_mxfp4_gb10` | `LLAMA_LOCALAI_MXFP4_GB10` | off | NVIDIA GB10 | Uses a dedicated CUDA kernel for unfused 768 → 4096 and 4096 → 768 projections with 10 of 512 experts. |
+| Hand the words of one step to all requests together | `localai_result_batch` | `LLAMA_LOCALAI_RESULT_BATCH` | on | Every backend | The tokens that one decode step makes for the running requests reach the response streams together: one lock and one wake-up per step, where upstream takes the lock and wakes every waiting stream once for each request. The tokens and their order are the same. Off sends each token at once, as upstream does. |
+| No wait for an idle helper thread between words | `localai_yield_park` | `LLAMA_LOCALAI_YIELD_PARK` | auto | GPU that shares memory with the CPU | A decode step runs while a helper thread answers metrics and slot queries. When the step ends and the helper holds no task, the server starts the next step without waking the helper and waiting for its answer. The queries are answered as before and the output is the same. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; off elsewhere, which keeps the upstream hand-over. |
+| No per-step work list for the whole context on Qwen4 models | `localai_kpool_reuse` | `LLAMA_LOCALAI_KPOOL_REUSE` | on | Every backend | Models with a pooled indexer (Qwen4): each decode step built its list of the pools to compute again in new vectors with one entry for every cell of the context, and cleared them. The server now keeps these vectors from one step to the next. The pools that a step computes are the same, so the output is the same. Off allocates and clears the vectors in every step, as before. |
 
 The backend reads each patch's variable once per process, so it sets the
 variable from the option before it loads the model. A change applies the next
@@ -687,6 +690,9 @@ options:
   - localai_ext_hc_pre:false
   - localai_int8_dense_wide:false
   - localai_nvfp4_mmvq_geom:false
+  - localai_result_batch:false
+  - localai_yield_park:false
+  - localai_kpool_reuse:false
 ```
 
 A model with none of these options has every row on **Automatic**.

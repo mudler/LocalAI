@@ -2,7 +2,7 @@
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 84 patches through `0153-cuda-pdl-stage-column-cap.patch` in filename order.
+applies all 93 patches through `0253-memory-kpool-state-reuse.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -114,7 +114,10 @@ description. `patch` ignores all of it.
 | `0230-server-hostprof.patch` | Server loop and context, all hosts. Stage counters, off by default: `LLAMA_LOCALAI_HOSTPROF=1` prints, to stderr and for every 128 steps of the same row count, the average microseconds of the part of a decode step that the GPU waits for (the gap between the end of one step and the launch of the next, split into `pre_decode`, `post_decode`, the sampling, the token text, `process_token`, the partial result and the rest), the time of the launch and of the wait, the parts of `decode()` (batch and memory set-up, memory apply, graph reuse or rebuild, inputs, compute, tail), the number of steps that took the device token IDs or a backend sampler, and why the device IDs were refused. The counters live in `hostprof.h`. It changes no output; off, each hook is one branch on a static flag. Rules below. |
 | `0231-context-sync-once.patch` | llama.cpp library, all backends. The getters of the outputs (`llama_get_logits_ith`, the sampled token, logits and probabilities, the embeddings) wait for the device once per decode instead of once per call. Each call used to synchronize every backend; a host sampler makes four or five calls per slot, so eight streams made about forty stream synchronizations per step. The context remembers that it is synchronized: `synchronize()` sets the flag and every graph compute clears it. The returned values do not change. `LLAMA_LOCALAI_SYNC_ONCE=0` restores the call on every getter (backend-only A/B switch, no model option). Rules below. |
 | `0232-cuda-argmax-lowest-index.patch` | CUDA backend. The argmax kernel returns the lowest index when the largest values of a row are equal, as the CPU sampler does; before, the merge of lanes and warps made the winner depend on the layout. Rows without ties give the same index. No switch: it makes the device pick equal to the host pick. Found by the tie test of the backend sampling default (see 0220). |
+| `0250-server-result-batch.patch` | Server loop, all hosts. The results that one decode step makes (a token of each running request, a final result) reach the reader threads together: `post_decode()` runs between `hold()` and `release()` of the result queue, so a step takes the queue lock once and wakes the readers once. Upstream takes the lock, scans the waiting IDs and wakes every reader for each result; with eight streams that is eight wake-ups of eight readers per step, and the readers that wake take the lock the next send needs. The results and their order do not change, and no result waits for the next decode. On by default: `localai_result_batch:false` or `LLAMA_LOCALAI_RESULT_BATCH=0` sends each result at once, as upstream does. Measured on Thor with Qwen4-35B-A3B NVFP4 (stage counters of 0230, two alternated rounds): the send stage of a step goes from 286-296 us to 15 us with eight streams and from 99-109 us to 8 us with four; with one stream it is 6 us and 3 us. Rules below. |
+| `0251-server-yield-park.patch` | Server loop, all hosts. A decode runs inside `yield_to_queue()`, where a worker thread answers metrics and slot queries. At the end of the yield upstream wakes the worker and waits until it says it is done, also when the worker holds no task, which is nearly every step: two thread wake-ups in the gap between two steps. With the switch on, the loop thread waits only for a worker that holds a task; a worker that holds none leaves on its own under the queue lock, or serves the next yield when that one starts first. The tasks a yield serves and declines do not change. Off in the library: `LLAMA_LOCALAI_YIELD_PARK=1` turns it on and any other value keeps the upstream hand-over. The backend turns it on for a load whose GPUs share the memory of the CPU (GB10, Thor), where it is measured; `localai_yield_park:false` or `LLAMA_LOCALAI_YIELD_PARK=0` turns it off there, and `localai_yield_park:true` turns it on anywhere. A discrete card, Metal and a CPU load keep the upstream hand-over until they are measured. Measured with Qwen4-35B-A3B NVFP4 (stage counters of 0230): the part of the gap between two steps that no other stage owns (`other`) goes from 312-385 us to 12-56 us on GB10 at one, four and eight streams (three alternated rounds), and from 82-127 us to 50-75 us on Thor (two rounds). Rules below. |
 | `0252-hostprof-context-marks.patch` | llama.cpp library, all hosts. Finer marks for the stage counters of 0230: with `LLAMA_LOCALAI_HOSTPROF=1` a `ctxsub` line follows each `ctxprof` line and splits the host stages of a decode call (argument checks, batch allocator, memory update, split into ubatches, prepare of the recurrent state and of the attention cache, output reserve, cells of the ubatch, the indexer cache with its pool layout and pool state, graph arena, reuse check, and the build and the launch of a call that rebuilt the graph). `LLAMA_LOCALAI_HOSTPROF_STEPS` sets the calls per printed line (128). It changes no output; off, each mark is one branch on a static flag. |
+| `0253-memory-kpool-state-reuse.patch` | llama.cpp library, all backends; it acts on a model with a pooled indexer (the indexed hybrid memory of Qwen4). The pool state of a ubatch (which pools to compute again) lives in the batch context, which is new for every decode, so every decode allocated two work vectors, one of them with one entry per cell of the indexer cache, and cleared them: 384 KiB for a context of 98304 tokens, whatever the number of streams. An entry counts only when it equals the generation of the current ubatch, so the memory object keeps the vectors and the generation of the last batch context and the next one goes on from them. The pools a ubatch marks do not change. On by default: `localai_kpool_reuse:false` or `LLAMA_LOCALAI_KPOOL_REUSE=0` makes new vectors for every decode. Measured on Thor with Qwen4-35B-A3B NVFP4 at a context of 98304 tokens (stage counters of 0230 and 0252, two alternated rounds): the pool state mark goes from 102-109 us to 2-3 us per decode, and the `apply` stage with it from 117 us to 16 us with one stream and from 154 us to 48-53 us with eight. Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
@@ -7704,3 +7707,85 @@ Scope: `src/llama-context.cpp` and `src/llama-context.h`.
 - Measure: greedy text equal with the variable at 0 and 1; per-stream tokens per second at 4 and 8
   streams with the host sampler (`backend_sampling:off`), where the getters run for every slot.
 
+## Rules for 0250 (the results of one step in one hand-over)
+
+Scope: `tools/server/server-queue.h`, `tools/server/server-queue.cpp` and one line of
+`update_slots()` in `tools/server/server-context.cpp`.
+
+- Only the thread of `update_slots()` calls `hold()` and `release()`, around `post_decode()`. The
+  hold ends when `post_decode()` returns or throws, so a result is never kept across a decode.
+- `send()` keeps a result only when a reader waits for its ID, as before; `release()` checks the
+  ID again, so a reader that left in between takes nothing. `remove_waiting_task_id()` and
+  `terminate()` also clear the kept results.
+- Results sent outside `post_decode()` (errors of a failed decode, task answers, the results of
+  `pre_decode()`) go out at once, as upstream sends them.
+- `release()` notifies after it frees the lock, so a reader that wakes does not block on it.
+- Measure with the stage counters of 0230: `send` per step, at 1, 4 and 8 streams, and the text of
+  each stream with the variable at 0 and unset.
+
+## Rules for 0251 (no wait for a queue worker that holds no task)
+
+Scope: `tools/server/server-queue.h` and `tools/server/server-queue.cpp`.
+
+- Off in the library; `grpc-server.cpp` sets the variable to 1 for a unified-memory load (`localai_gpu_unified_memory()`), unless the caller or the model option set it. Every rule below describes the switch on; off, the code is the upstream hand-over.
+- `worker.parked` is true only while the worker waits inside its yield loop with the queue lock
+  released by the wait. It is read and written under `mutex_tasks`.
+- End of a yield: the loop thread clears `yielding`, notifies, and waits for `!busy` only when the
+  worker is not parked. A worker that runs a task is waited for, as upstream does, so no task of
+  the worker thread overlaps the work of the loop thread.
+- A parked worker that wakes and sees the yield over clears `busy` under the same lock and leaves
+  the yield loop. If the next yield starts first, it sets `yielding` again and the same worker
+  serves it; it is notified when a task waits in the queue.
+- The worker takes only the task types upstream lets it take during a yield. A task it declines
+  goes back to the queue at the end of the yield, in order.
+- `yield_to_queue()` cannot be nested: the assert stays in both branches.
+- Measure with the stage counters of 0230: `other` per step (it holds the end of the yield), and a
+  stress run that polls `/metrics` and `/slots` while requests start, run and are cancelled.
+
+## Rules for 0253 (the work vectors of the indexer pool state stay between decodes)
+
+Scope: `src/llama-memory-hybrid-idx.h` and `src/llama-memory-hybrid-idx.cpp`.
+
+- The vectors and the generation move as one set: a batch context takes them from the memory object
+  when it builds its first pool state and gives them back in its destructor. An entry is read only
+  through a comparison with the current generation, and the generation of a set never goes back, so
+  an entry of an older ubatch never counts.
+- A second context that lives at the same time finds empty vectors, which fit any generation. The
+  set that is given back last stays.
+- The context made for the graph reserve keeps its own state and gives nothing back.
+- Every scalar of the pool state is written again for each ubatch. Only the two vectors and the
+  generation go from one decode to the next.
+- Measure with the stage counters of 0230 and 0252: `kpool_state` per call, and the text of each
+  stream with the variable at 0 and unset.
+
+### 0250, 0251 and 0253 together
+
+GB10 (clocks capped at 1482 of 3003 MHz), Qwen4-35B-A3B NVFP4, context 98304, eight slots, no
+drafting, greedy requests of 320 tokens without `ignore_eos`, three alternated rounds. `off` is all
+three variables at 0, `0250+0253` is the default of a load without 0251, `all` adds 0251, which is
+the default on GB10 and Thor:
+
+| Streams | Host time per step: off | 0250+0253 | all | Step: off | 0250+0253 | all | Tokens per second, all against off, per round |
+|---|---|---|---|---|---|---|---|
+| 1 | 555-574 us | 463-529 us | 115-130 us | 17.43 ms | 17.34 ms | 16.94 ms | +3.1%, +2.8%, +3.3% |
+| 4 | 610-736 us | 528-632 us | 148-154 us | 28.49 ms | 28.41 ms | 27.95 ms | +2.7%, +1.6%, +2.0% |
+| 8 | 850-874 us | 602-623 us | 219-223 us | 40.00 ms | 39.61 ms | 39.40 ms | +2.2%, +1.4%, +1.8% |
+
+Host time is the gap between two decode calls plus the prepare, apply, inputs and tail stages of
+the call. The graph stage is left out: it holds the rebuild that a longer context needs.
+
+- 0250+0253 against off, per round: -0.0%, +0.2%, +1.3% with one stream, +0.8%, +0.4%, +0.2% with
+  four, +1.3%, +0.6%, +1.3% with eight. 0251 against 0250+0253: +1.9% to +3.1% with one stream,
+  +1.2% to +2.0% with four, +0.5% to +0.8% with eight.
+- NemoChonk Nano 95B-A7B on GB10, one stream, two rounds: 0251 gives +2.0% and +2.2%; 0250 alone is
+  within the noise (-0.3%, -0.4%), and 0253 does not act on that model. Its requests stop at their
+  own end of text at different lengths with four and eight streams, so those cells are not measured.
+- Thor, same model as above, two rounds, all three on against off: host time 355-409 us to 232-246 us
+  with one stream, 595-646 us to 394-397 us with four, 939-945 us to 504-538 us with eight; tokens
+  per second -0.1% and +0.9%, +0.4% and +0.7%, +0.8% and +0.9%.
+- One stream gives the same text with every setting of the three switches, on both models. With
+  four and eight streams the text of a stream depends on the step at which the other streams join,
+  also between two runs of the same setting, so that harness cannot show the multi-stream case; the
+  patches do not touch the numbers a graph computes.
+- Not measured: discrete cards (0251 stays off there; 0250 and 0253 are the same host code and each
+  switch restores the upstream path), Metal, CPU loads.

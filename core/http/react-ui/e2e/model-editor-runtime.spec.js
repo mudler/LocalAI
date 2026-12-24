@@ -365,6 +365,9 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_hc_pre: 'NVIDIA CUDA',
       localai_int8_dense_wide: 'NVIDIA CUDA',
       localai_nvfp4_mmvq_geom: 'NVIDIA CUDA',
+      localai_result_batch: 'Every backend',
+      localai_yield_park: 'GPU that shares memory with the CPU',
+      localai_kpool_reuse: 'Every backend',
     }
     for (const [option, text] of Object.entries(hardware)) {
       await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)

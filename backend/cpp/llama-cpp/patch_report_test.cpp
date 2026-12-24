@@ -82,6 +82,9 @@ int main() {
         EXPECT(state_of(r, "localai_rdna35_q6k_mmq") == "not_used");
         EXPECT(state_of(r, "localai_drop_page_cache") == "on");
         EXPECT(state_of(r, "localai_fast_sample") == "on");
+        EXPECT(state_of(r, "localai_result_batch") == "on");
+        EXPECT(state_of(r, "localai_yield_park") == "off"); // off by default
+        EXPECT(state_of(r, "localai_kpool_reuse") == "on");
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");
         EXPECT(state_of(r, "localai_mmq_stream_k_order") == "on");
         EXPECT(state_of(r, "localai_fa_ncols2") == "off");
@@ -227,10 +230,16 @@ int main() {
     // Switched off by the model option or the environment, and who set it.
     {
         const llama_grpc::switch_origin origin = {
-            {"localai_fast_sample", "model"}, {"localai_metal_fa_gqa", "environment"},
+            {"localai_fast_sample", "model"}, {"localai_metal_fa_gqa", "environment"}, {"localai_yield_park", "model"},
+            {"localai_result_batch", "model"},
         };
         const auto r = build_engine_defaults({{"MTL0", "Metal", "Apple M4", false}}, nullptr, origin,
-            env_of({{"LLAMA_LOCALAI_FAST_SAMPLE", "0"}, {"LLAMA_LOCALAI_METAL_FA_GQA", "0"}, {"LLAMA_LOCALAI_GRAPH_ARENAS", "1"}}));
+            env_of({{"LLAMA_LOCALAI_FAST_SAMPLE", "0"}, {"LLAMA_LOCALAI_METAL_FA_GQA", "0"}, {"LLAMA_LOCALAI_GRAPH_ARENAS", "1"},
+                    {"LLAMA_LOCALAI_YIELD_PARK", "1"}, {"LLAMA_LOCALAI_RESULT_BATCH", "0"}}));
+        EXPECT(state_of(r, "localai_yield_park") == "on"); // turned on by the model
+        EXPECT(find_switch(r, "localai_yield_park")->value("set_by", std::string()) == "model");
+        EXPECT(state_of(r, "localai_result_batch") == "off");
+        EXPECT(state_of(r, "localai_kpool_reuse") == "on");
         EXPECT(state_of(r, "localai_fast_sample") == "off");
         EXPECT(find_switch(r, "localai_fast_sample")->value("set_by", std::string()) == "model");
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "off");
