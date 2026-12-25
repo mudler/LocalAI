@@ -339,7 +339,12 @@ export default function Models() {
   const ramAvailable = resources?.ram?.available ?? resources?.ram?.free ?? null
   const disk = diskState(resources)
 
+  // Every listing request takes a number. Replies can arrive out of order, and
+  // only the reply to the newest request is applied: an older one would put the
+  // rows of an earlier search back under the term now in the box.
+  const listSeq = useRef(0)
   const fetchModels = useCallback(async (params = {}) => {
+    const seq = ++listSeq.current
     try {
       setLoading(true)
       const searchVal = params.search !== undefined ? params.search : search
@@ -368,6 +373,7 @@ export default function Models() {
         queryParams.order = params.order || order
       }
       const data = await modelsApi.list(queryParams)
+      if (seq !== listSeq.current) return
       setModels(data?.models || [])
       setTotalPages(data?.totalPages || data?.total_pages || 1)
       setStats({
@@ -380,10 +386,13 @@ export default function Models() {
       setLoadError('')
     } catch (err) {
       // Shown inline, as a banner that stays until a load works, so no toast.
-      setLoadError(err.message || String(err))
+      if (seq === listSeq.current) setLoadError(err.message || String(err))
     } finally {
-      loadedOnce.current = true
-      setLoading(false)
+      // A newer request is still on its way and ends the loading state itself.
+      if (seq === listSeq.current) {
+        loadedOnce.current = true
+        setLoading(false)
+      }
     }
   }, [page, search, filters, sort, order, backendFilter, collapseVariants, addToast, t])
 

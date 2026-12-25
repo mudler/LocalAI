@@ -1871,3 +1871,75 @@ test.describe("Models Gallery - Explore ledger", () => {
     await expect(page).toHaveURL(/[?&]model=llama-model(&|$)/);
   });
 });
+
+test.describe("Models Gallery - Late Replies", () => {
+  const listing = (name) => ({
+    ...MOCK_MODELS_RESPONSE,
+    models: [{ name, description: name, backend: "llama-cpp", installed: false, tags: [] }],
+    availableModels: 1,
+  });
+
+  // Holds the reply for the term "fi" until the test lets it go, so it arrives
+  // after the reply for "fib".
+  async function holdEarlierReply(page, reply) {
+    let release;
+    let asked;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const held = new Promise((resolve) => { asked = resolve; });
+    await page.route("**/api/models*", async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      // The facet counts ask for one item each; they do not feed the rows.
+      const term = params.get("items") === "1" ? null : params.get("term");
+      if (term === "fi") {
+        asked();
+        await gate;
+        return route.fulfill(reply);
+      }
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(listing(term === "fib" ? "newer-result" : "first-result")),
+      });
+    });
+    return { release: () => release(), held };
+  }
+
+  // Types "fi", waits for its request, types "fib" and lets the reply to "fi"
+  // arrive after the reply to "fib".
+  async function overtake(page, reply) {
+    const earlier = await holdEarlierReply(page, reply);
+    await page.goto("/app/models");
+    const rows = page.getByTestId("discover-rail-item");
+    await expect(rows.filter({ hasText: "first-result" })).toHaveCount(1);
+    const search = page.getByTestId("models-search");
+    await search.fill("fi");
+    await earlier.held;
+    await search.fill("fib");
+    await expect(rows.filter({ hasText: "newer-result" })).toHaveCount(1);
+    const late = page.waitForResponse((r) => new URL(r.url()).searchParams.get("term") === "fi"
+      && new URL(r.url()).searchParams.get("items") !== "1");
+    earlier.release();
+    await (await late).finished();
+    // Give the page the time to apply the late reply, if it is going to.
+    await page.waitForTimeout(500);
+    return rows;
+  }
+
+  test("a late reply does not replace the rows of a newer search", async ({ page }) => {
+    const rows = await overtake(page, {
+      contentType: "application/json",
+      body: JSON.stringify(listing("earlier-result")),
+    });
+    await expect(rows.filter({ hasText: "newer-result" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "earlier-result" })).toHaveCount(0);
+  });
+
+  test("a late failure does not report an error over a newer search", async ({ page }) => {
+    const rows = await overtake(page, {
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "earlier request failed" }),
+    });
+    await expect(rows.filter({ hasText: "newer-result" })).toHaveCount(1);
+    await expect(page.getByText("earlier request failed")).toHaveCount(0);
+  });
+});
