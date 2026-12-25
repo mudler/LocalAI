@@ -14,7 +14,7 @@ import { averageSpeed, liveRate, speedView, speedValue } from '../../utils/chatF
 import { formatDuration } from '../../utils/toolLabels'
 import { goalProgress } from '../../utils/chatGoal'
 import { nodeLabel } from '../../utils/inferenceCall'
-import { levelOf } from '../../utils/chatReach'
+import { LEVEL_TONE, levelOf } from '../../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { ShieldGlyph } from './PrivacyShield'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -314,7 +314,7 @@ function MeterDetails({ bodyRef, meter, usage, model, backend, speed, average, f
       <footer className="cx-pop__foot">
         {onPrivacy
           ? (
-            <button type="button" className="cx-meter-pop__privacy" data-tone={shield === 'local' ? 'ok' : shield === 'tools' ? 'warn' : 'error'} data-testid="chat-meter-privacy" onClick={onPrivacy}>
+            <button type="button" className="cx-meter-pop__privacy" data-tone={LEVEL_TONE[shield]} data-testid="chat-meter-privacy" onClick={onPrivacy}>
               <ShieldGlyph level={shield} />
               <span>{t('foot.details.privacy', { label: shieldLabel })}</span>
             </button>

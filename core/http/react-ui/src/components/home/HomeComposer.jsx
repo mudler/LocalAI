@@ -66,6 +66,8 @@ function Marked({ text, upto }) {
 //                hidden while dictation records or transcribes.
 //   mode         a node drawn before dictation and Live, beside Send (the
 //                incognito button)
+//   privacy      a node drawn after Live, right before Send (the privacy
+//                button). It stays while dictation records.
 //   blockedReason why no message can be sent now (the agent is paused): the
 //                box, Send, dictation and attach are off and the reason is
 //                said under the box. Stop stays.
@@ -78,7 +80,7 @@ export default function HomeComposer({
   placeholder, slashContext, onRunAction, slash,
   streaming = false, onStop, stopTitle, onPaste, onKeyDownExtra,
   rows = 3, strictEnter = false, testId = 'home-composer',
-  textareaTestId, textareaClass = '', sendId, sendTestId, hint, onDictateError, extras, live, mode, dock,
+  textareaTestId, textareaClass = '', sendId, sendTestId, hint, onDictateError, extras, live, mode, privacy, dock,
   attachDisabled: noAttach = false, blockedReason = '', attachTitle, fileTestId, queueWhileStreaming = false, onDictate, onClearFiles,
 }) {
   const { t } = useTranslation('home')
@@ -349,6 +351,7 @@ export default function HomeComposer({
             />
           )}
           {dictation === 'idle' ? live : null}
+          {privacy}
         </div>
         {streaming && (
           <button

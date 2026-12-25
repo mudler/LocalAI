@@ -264,8 +264,12 @@ decides the level (`GET /api/chats/{id}/reach`, and
 `GET /api/chats/draft/reach` for a new chat) and reads it again when the
 model, the tools or the network of the chat change.
 
-Home shows the same shield under its message box, for the chat that your next
-message creates. For a new chat the page also counts two choices that the
+Home shows the same shield as an icon button in the message box, beside the
+Incognito and Live buttons, for the chat that your next message creates. The
+colour of the icon follows the level (green, amber, red), and the shape inside
+the shield says it without colour. When the page does not know the level, for
+example because the request failed, the shield is grey with a dashed outline
+and a question mark. Hover the button to read the level in words. For a new chat the page also counts two choices that the
 server does not know yet: a network that you picked for commands, and the
 tools that the project attaches. Dictation and Live send audio to their own
 models, which the shield does not rate.

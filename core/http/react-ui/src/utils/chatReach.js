@@ -8,8 +8,9 @@
 //         tools   the model runs here, but some tools send data outside
 //         remote  the model, or a model it can hand the request to, is
 //                 served outside this server, or where it runs is not known
-//         unknown the page has no answer (the request failed). It is drawn
-//                 like remote: nothing unknown is shown as local.
+//         unknown the page has no answer (the request failed). It has the
+//                 question mark of remote in neutral grey, with a dashed
+//                 outline: nothing unknown is shown as local.
 
 export const REACH_LEVELS = ['local', 'tools', 'remote', 'unknown']
 
@@ -17,8 +18,10 @@ export const REACH_LEVELS = ['local', 'tools', 'remote', 'unknown']
 // a tick, an exclamation mark and a question mark.
 export const LEVEL_GLYPH = { local: 'tick', tools: 'bang', remote: 'question', unknown: 'question' }
 
-// The tone of the kit (ok, warn, error) each level is drawn in.
-export const LEVEL_TONE = { local: 'ok', tools: 'warn', remote: 'error', unknown: 'error' }
+// The tone each level is drawn in: the kit's ok, warn and error, and muted
+// (neutral grey) for a level the page does not know: it is not a warning, it
+// is the lack of an answer.
+export const LEVEL_TONE = { local: 'ok', tools: 'warn', remote: 'error', unknown: 'muted' }
 
 // levelOf reads the level of an answer; anything the page does not know is
 // unknown.

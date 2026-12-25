@@ -7,18 +7,20 @@ import Popover from '../Popover'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { SidePane } from '../ui'
 // eslint-disable-next-line no-unused-vars -- used as JSX
-import { PrivacyButton, PrivacyPanel } from './PrivacyShield'
+import { PrivacyButton, PrivacyPanel, PrivacyPill } from './PrivacyShield'
 
 const SHEET_QUERY = '(max-width: 639px)'
 
 // The shield of a privacy level with its panel: a popover over the shield, a
-// bottom sheet on a phone. The chat footer and the composer of Home draw it.
+// bottom sheet on a phone. The chat footer draws it as a pill with the level
+// in words; the composer of Home draws it as an icon button.
 //
+//   variant   'pill' (default) or 'icon'
 //   level     the level to show, or null to draw nothing
 //   reasons   the reasons of the server's answer
 //   open      the panel is open; setOpen changes it
 //   onAction  (action) => void, for the actions that change the chat
-export default function PrivacyControl({ level, reasons = [], open, setOpen, onAction }) {
+export default function PrivacyControl({ level, reasons = [], open, setOpen, onAction, variant = 'pill' }) {
   const { t } = useTranslation('chat')
   const { isAdmin } = useAuth()
   const phone = usePhone(SHEET_QUERY)
@@ -57,7 +59,9 @@ export default function PrivacyControl({ level, reasons = [], open, setOpen, onA
   )
   return (
     <>
-      <PrivacyButton level={level} open={open} buttonRef={anchor} onClick={() => setOpen(!open)} />
+      {variant === 'icon'
+        ? <PrivacyButton level={level} open={open} buttonRef={anchor} onClick={() => setOpen(!open)} />
+        : <PrivacyPill level={level} open={open} buttonRef={anchor} onClick={() => setOpen(!open)} />}
       {phone
         ? <SidePane open={open} title={title} onClose={() => setOpen(false)} className="cx-pop-sheet" testId="chat-privacy-sheet">{panel}</SidePane>
         : <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} ariaLabel={title} className="cx-pop-surface">{panel}</Popover>}

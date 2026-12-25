@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { Button } from '../ui'
+import { buttonClass } from '../ui/buttonClass'
 import { LEVEL_GLYPH, LEVEL_TONE, reasonView } from '../../utils/chatReach'
 import './privacy.css'
 
@@ -23,7 +24,7 @@ const INNER = {
 export function ShieldGlyph({ level, className = '' }) {
   const glyph = LEVEL_GLYPH[level] || 'question'
   return (
-    <svg className={`cx-pshield ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-glyph={glyph}>
+    <svg className={`cx-pshield ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-glyph={glyph} data-level={level}>
       <path d={SHIELD} />
       {INNER[glyph].map((d) => <path key={d} d={d} />)}
     </svg>
@@ -32,7 +33,7 @@ export function ShieldGlyph({ level, className = '' }) {
 
 // The pill in the chat footer that opens the privacy panel. Its name says the
 // level in words; the label hides on a narrow footer and the name stays.
-export function PrivacyButton({ level, open, onClick, buttonRef }) {
+export function PrivacyPill({ level, open, onClick, buttonRef }) {
   const { t } = useTranslation('chat')
   const label = t(`privacy.level.${level}.label`)
   return (
@@ -51,6 +52,34 @@ export function PrivacyButton({ level, open, onClick, buttonRef }) {
     >
       <ShieldGlyph level={level} />
       <span className="cx-privacy__label">{label}</span>
+    </button>
+  )
+}
+
+// The icon button of the composer's send group, beside Incognito and Live. It
+// is a button of the same family (ghost, small, round) with the shield of the
+// level inside. The colour follows the level and the shape inside the shield
+// (a tick, an exclamation mark, a question mark) says it without colour; the
+// name and the tooltip carry the level in words.
+export function PrivacyButton({ level, open, onClick, buttonRef }) {
+  const { t } = useTranslation('chat')
+  const label = t(`privacy.level.${level}.label`)
+  const name = t('privacy.name', { label })
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={buttonClass({ variant: 'ghost', size: 'sm', iconOnly: true, className: 'home-attach-btn cx-pvbtn' })}
+      data-testid="chat-privacy"
+      data-level={level}
+      data-tone={LEVEL_TONE[level]}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={name}
+      title={`${name} · ${t(`privacy.level.${level}.summary`)}`}
+      onClick={onClick}
+    >
+      <ShieldGlyph level={level} />
     </button>
   )
 }

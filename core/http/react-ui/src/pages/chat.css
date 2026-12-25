@@ -1002,6 +1002,7 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 .cx-meter-pop__privacy[data-tone="ok"] .cx-pshield { color: var(--dk-ok-text); }
 .cx-meter-pop__privacy[data-tone="warn"] .cx-pshield { color: var(--dk-warn-text); }
 .cx-meter-pop__privacy[data-tone="error"] .cx-pshield { color: var(--dk-error-text); }
+.cx-meter-pop__privacy[data-tone="muted"] .cx-pshield { color: var(--dk-muted); }
 /* A narrow line: the percentage takes the place of used / limit, and the bar
    gets shorter. Narrower still, the speed goes to the details. */
 @container cx-foot (max-width: 559px) {

@@ -81,6 +81,9 @@ import '../../pages/chat.css'
 //                  runs /model with a name, /models, and "turn on saved agents"
 //   toolbarSlot    the composerToolbar slot of ui.json, drawn after the
 //                  add-on buttons
+//   live, mode, privacy   nodes of the send group, left to right: mode (the
+//                  Incognito button), live (the Live button), privacy (the
+//                  privacy button). They go to HomeComposer as they are.
 // The other props go to HomeComposer as they are.
 export default function ChatComposer({
   composer, chatId = null, activeChat = null, filesOn = true, loadedIds, imageModel = '',

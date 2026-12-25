@@ -941,6 +941,9 @@ export default function Home() {
                   onChange={(l) => setIncognito(l ? offeredLevel(chatServer.incognito, l) : '')}
                 />
               )}
+              privacy={draftModel && hasFeature('chats') ? (
+                <PrivacyControl variant="icon" level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
+              ) : null}
               onSubmit={doSubmit}
               canSend={canSend}
               sending={sending}
@@ -963,13 +966,8 @@ export default function Home() {
             )}
             {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
             {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-            {/* The shield keeps its place while a new answer is on the way. */}
+            {/* A loaded model says nothing: only a cold or missing one, or an edited setup, does. */}
             <div className="home-status">
-              {draftModel && hasFeature('chats') && (
-                <span className="home-status__shield">
-                  <PrivacyControl level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
-                </span>
-              )}
               <div className="home-status__line">
                 {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
                   <SetupStatusLine
@@ -983,7 +981,7 @@ export default function Home() {
                     onSaveAs={(name) => saveSetupAs(cleanName(name))}
                     onReset={() => activeSetup && applySetup(activeSetup)}
                   />
-                ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+                ) : (!firstRun && !loadedIds.has(selectedModel) && <ReadyLine model={selectedModel} warm={false} />)}
               </div>
             </div>
             {setupsShown && agentPicked && (

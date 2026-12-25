@@ -65,10 +65,35 @@
 }
 .cx-privacy[data-tone="ok"] { --cx-pv-fg: var(--dk-ok-text); --cx-pv-bg: var(--dk-ok-wash); }
 .cx-privacy[data-tone="warn"] { --cx-pv-fg: var(--dk-warn-text); --cx-pv-bg: var(--dk-warn-wash); }
+.cx-privacy[data-tone="muted"] { --cx-pv-fg: var(--dk-muted); --cx-pv-bg: var(--dk-hover); }
 .cx-privacy:hover, .cx-privacy[aria-expanded="true"] { border-color: color-mix(in srgb, var(--cx-pv-fg) 55%, var(--cx-pv-bg)); }
 .cx-privacy:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 1px; }
 .cx-privacy .cx-pshield { width: 16px; height: 16px; }
 .cx-privacy__label { white-space: nowrap; }
+
+/* An unknown level is a dashed outline, a shape cue besides the grey. */
+.cx-pshield[data-level="unknown"] > path:first-child { stroke-dasharray: 2.4 2.2; }
+
+/* The icon button of the composer (PrivacyButton): the ghost small button of
+   Incognito and Live, round, tinted with the colour of its level. */
+.cx-pvbtn.dk-btn--ghost {
+  --cx-pv-fg: var(--dk-error-text);
+  --cx-pv-bg: var(--dk-error-wash);
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--cx-pv-bg);
+  color: var(--cx-pv-fg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cx-pv-fg) 28%, var(--cx-pv-bg));
+}
+.cx-pvbtn[data-tone="ok"] { --cx-pv-fg: var(--dk-ok-text); --cx-pv-bg: var(--dk-ok-wash); }
+.cx-pvbtn[data-tone="warn"] { --cx-pv-fg: var(--dk-warn-text); --cx-pv-bg: var(--dk-warn-wash); }
+.cx-pvbtn[data-tone="muted"] { --cx-pv-fg: var(--dk-muted); --cx-pv-bg: var(--dk-hover); }
+.cx-pvbtn.dk-btn--ghost:hover,
+.cx-pvbtn.dk-btn--ghost[aria-expanded="true"] {
+  background: var(--cx-pv-bg);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cx-pv-fg) 55%, var(--cx-pv-bg));
+}
+.cx-pvbtn .cx-pshield { width: 16px; height: 16px; }
 
 /* The privacy panel. */
 .cx-privacy-pop { width: 400px; }
@@ -87,6 +112,7 @@
 }
 .cx-privacy-pop__head[data-tone="ok"] .cx-privacy-pop__tile { background: var(--dk-ok-wash); color: var(--dk-ok-text); }
 .cx-privacy-pop__head[data-tone="warn"] .cx-privacy-pop__tile { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
+.cx-privacy-pop__head[data-tone="muted"] .cx-privacy-pop__tile { background: var(--dk-hover); color: var(--dk-muted); }
 .cx-privacy-pop__tile .cx-pshield { width: 26px; height: 26px; }
 .cx-privacy-pop__intro { display: grid; gap: 2px; min-width: 0; }
 .cx-privacy-pop__summary { margin: 0; color: var(--dk-text); }
