@@ -92,7 +92,12 @@ func (l *legacyJSONScan) scan(s string) ([]map[string]any, error) {
 			found     bool
 		)
 		if n := skipNonJSON(s[offset:]); n > 0 {
-			next, end = offset+n, offset+n
+			next = offset + n
+			end = next
+			if jsonLiterals[s[offset]] != "" {
+				// skipNonJSON inspected s[offset+n] to confirm the literal broke.
+				end = next + 1
+			}
 		} else {
 			decoder := json.NewDecoder(strings.NewReader(s[offset:]))
 			err := decoder.Decode(&obj)
@@ -106,8 +111,8 @@ func (l *legacyJSONScan) scan(s string) ([]map[string]any, error) {
 				end = next + 1
 				found = true
 			case errors.As(err, &syntaxErr):
-				next = offset + int(syntaxErr.Offset)
-				end = next + 1
+				next = offset + max(1, int(syntaxErr.Offset)-1)
+				end = offset + int(syntaxErr.Offset) + 1
 			case errors.As(err, &typeErr):
 				// The decoder read the whole value before it found the type
 				// wrong, and the offset can point inside it.
