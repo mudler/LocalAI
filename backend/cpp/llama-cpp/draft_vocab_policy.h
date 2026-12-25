@@ -23,12 +23,14 @@
 // - shortlist(): the ids the drafter scores, from the token attributes of the
 //   vocabulary, when no list is given (see the notes at the function).
 // - controller: the guard of `auto`. It measures the speed of the server with
-//   the shortlist and with the full head, in alternating windows of steps,
-//   and keeps the faster one, so a text the shortlist does not cover (another
-//   language, say) falls back to the full vocabulary.
+//   the shortlist and with the full head, in alternating windows of steps (or
+//   in paired probes with the wide MTP drafts of patch 0311), and keeps the
+//   faster one, so a text the shortlist does not cover (another language, say)
+//   falls back to the full vocabulary.
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -136,28 +138,80 @@ inline std::vector<int32_t> shortlist(int32_t n_vocab, int32_t size, const std::
 // text is noticed. A head wins when its tokens per second beat the other's by
 // `margin`; a tie keeps the shortlist, which reads less memory. Rates are
 // smoothed with `alpha`, so one slow window does not decide.
+//
+// Paired probes (`pair` > 0, the wide MTP drafts of patch 0311). A window of 48
+// steps holds 1 to 3 replies when the drafts are long, and the tokens per step
+// of two replies can differ by a factor of 5, so the two heads were compared on
+// different text. On NVIDIA Thor (Qwen4-35B-A3B NVFP4, one stream) the guard kept the
+// full head on most replies, although the shortlist was faster on every kind of
+// text (6% to 47%): the drafter took 2.8 ms a drafted token with the full head
+// against 1.1 ms with the shortlist. Its first window, in the first reply, also
+// fell into the timing windows of the drafting arms (draft_policy.h), which
+// include plain decoding. A paired probe changes the head every `pair` steps for
+// `segments` segments, in the order shortlist, full, full, shortlist, so both
+// heads see the same replies, and decides on the sums of that probe alone. The
+// server starts on the shortlist and makes its first probe after `first_period`
+// steps. A probe costs 32 steps on the losing head: on Thor one probe in a
+// table reply cut that reply by 12%. So a probe that keeps the head doubles the
+// wait for the next one, up to `period` * `max_backoff` steps; a probe that
+// changes the head sets the wait back to `period`.
 struct controller {
     int32_t window = 48;
     int32_t period = 512;
     double  margin = 1.02;
     double  alpha  = 0.5;
+    int32_t pair   = -1;  // steps per segment of a paired probe; 0: windows; -1: paired_from_env() at the first step
+    int32_t segments      = 16;
+    double  paired_margin = 1.10; // the full head wins a paired probe only by this much
+    int32_t first_period  = 128;  // paired: steps before the first probe
+    int32_t max_backoff   = 4;    // paired: the longest wait between probes is period * max_backoff
 
     bool    use_trim = true; // the head the next step uses
     int32_t n_in_win = 0;
-    int32_t n_since  = 0;    // steps since the last probe started
+    int32_t n_since  = 0;    // steps since the last probe started (paired: since the last probe ended)
     double  tokens   = 0.0;
     double  us       = 0.0;
     double  rate[2]  = { 0.0, 0.0 }; // [0] full head, [1] shortlist: tokens per second, 0 = not measured
+    bool    probing  = false; // paired: a probe runs
+    int32_t seg      = 0;     // paired: the segment of the probe
+    double  p_tokens[2] = { 0.0, 0.0 }; // paired: tokens and time of each head in the probe
+    double  p_us[2]     = { 0.0, 0.0 };
+    int32_t backoff  = 0;     // paired: the wait is period * backoff steps; 0 before the first probe
+    bool    held     = true;  // paired: the head before the probe
+
+    // Paired: the steps between the end of a probe and the start of the next.
+    int32_t wait() const { return backoff == 0 ? first_period : period * backoff; }
 
     bool head() const { return use_trim; }
 
     double rate_of(bool trim) const { return rate[trim ? 1 : 0]; }
 
     // The head a step should use once both rates are known.
-    bool best() const { return !(rate[0] > rate[1] * margin); }
+    bool best() const { return !(rate[0] > rate[1] * (pair > 0 ? paired_margin : margin)); }
+
+    // Paired probes follow the wide MTP drafts: LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1 turns them on, 0 off; without
+    // it they are on when LLAMA_LOCALAI_MTP_WIDE is 1 (localai_mtp_wide, the Thor default). Read at the first
+    // step, after the backend has set its defaults.
+    static int32_t paired_from_env() {
+        const auto is = [](const char * v, char c) { return v != nullptr && v[0] == c && v[1] == '\0'; };
+        const char * v = std::getenv("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED");
+        if (is(v, '0') || is(v, '1')) {
+            return is(v, '1') ? 4 : 0;
+        }
+        return is(std::getenv("LLAMA_LOCALAI_MTP_WIDE"), '1') ? 4 : 0;
+    }
+
+    // The head of segment k of a paired probe.
+    static bool segment_trim(int32_t k) { return k % 4 == 0 || k % 4 == 3; }
 
     // Returns true when the head changes for the next step.
     bool observe(int32_t n_tokens, double step_us) {
+        if (pair < 0) {
+            pair = paired_from_env();
+        }
+        if (pair > 0) {
+            return observe_paired(n_tokens, step_us);
+        }
         tokens += n_tokens;
         us     += step_us;
         ++n_in_win;
@@ -183,6 +237,40 @@ struct controller {
             use_trim = !use_trim; // probe the other head for one window
             n_since  = 0;
         }
+        return use_trim != before;
+    }
+
+    bool observe_paired(int32_t n_tokens, double step_us) {
+        const bool before = use_trim;
+        if (!probing) {
+            if (++n_since < wait()) {
+                return false;
+            }
+            held    = use_trim;
+            probing = true;
+            seg     = 0;
+            n_in_win = 0;
+            p_tokens[0] = p_tokens[1] = p_us[0] = p_us[1] = 0.0;
+            use_trim = segment_trim(0);
+            return use_trim != before;
+        }
+        p_tokens[use_trim ? 1 : 0] += n_tokens;
+        p_us[use_trim ? 1 : 0]     += step_us;
+        if (++n_in_win < pair) {
+            return false;
+        }
+        n_in_win = 0;
+        if (++seg < segments) {
+            use_trim = segment_trim(seg);
+            return use_trim != before;
+        }
+        for (int h = 0; h < 2; ++h) {
+            rate[h] = p_us[h] > 0.0 ? p_tokens[h] / p_us[h] * 1e6 : 0.0;
+        }
+        use_trim = best();
+        backoff  = use_trim == held ? std::min(std::max(backoff, 1) * 2, max_backoff) : 1;
+        probing  = false;
+        n_since  = 0;
         return use_trim != before;
     }
 };

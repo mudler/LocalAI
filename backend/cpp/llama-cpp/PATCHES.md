@@ -1662,6 +1662,29 @@ only lowers the acceptance.
   alternating windows of 48 steps, probing the other head for one window every 512
   steps. A text the shortlist does not cover (another language) falls back to
   the full vocabulary, and comes back when the shortlist wins again.
+- Paired probes, with the wide MTP drafts of 0311 (`LLAMA_LOCALAI_MTP_WIDE=1`,
+  the Thor default; `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1` or `0` forces them on
+  or off). A window of 48 steps holds one to three replies when a draft has up
+  to 16 tokens, and two replies can differ by a factor of 5 in tokens per step,
+  so the windows compared the two heads on different text. On Thor the guard
+  then kept the full head on most steps (in 15 of 18 measured passes, 12% to 30%
+  of the steps were on the shortlist), although the shortlist was faster on every kind of text: the
+  drafter waited 2.7 ms for each drafted token with the full head and 1.2 ms
+  with the shortlist. This was the cause of the cells of the second pass that
+  moved between rounds (rules for 0311). A paired probe changes the head every
+  4 steps for 16 segments, in the order shortlist, full, full, shortlist, so
+  both heads see the same replies, and it decides on the sums of that probe
+  alone (the full head must be 10% faster to win). The server starts on the
+  shortlist and probes after 128 steps. A probe costs 32 steps on the losing
+  head (one probe in a table reply made that reply 12% slower), so a probe that
+  keeps the head doubles the wait for the next one, from 512 to at most 2048
+  steps, and a probe that changes the head sets it back to 512. Text that the
+  shortlist stops covering is found within one wait and one probe.
+  Without the wide drafts the windows stay as they are. Paired probes with
+  the ceiling of 6 (`LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1`) were faster on Thor
+  (all prompts +6.5% to +8.6% in the first pass, +2.1% to +7.4% in the
+  second) with one cell slower in every round (list copy -6%); that default
+  is a separate change, not measured on GB10.
 
 LocalAI sets the fields from the model option `spec_vocab_trim` in
 `grpc-server.cpp`: `auto` (for `draft-mtp` only), `auto` (for `draft-mtp` only; the default, `draft_vocab_policy::default_mode`), `off`, a number, or
@@ -8826,13 +8849,22 @@ On this model a draft of the default is short (3.0 draft rows a step, 2.4 accept
 
 Timing of plain decoding with the floor arm. Before its first choice the controller times every arm in two windows of 16 steps. A window of plain decoding rests the drafter, so it costs 16 plain steps and a wake of 32. With the floor arm, plain decoding gets one window (`warmup_windows` in `draft_policy.h`); a load without the floor arm keeps two. Cause: on a new server the second plain window fell across the end of the first request and into the second, which then started with 37 plain steps. That request (a JSON transform of 256 tokens) ran at 84.2 tokens per second against 94.7 for the default of 6, 9.3% slower in every round, while the default of 6 pays the same window inside its first request. With one window the same request has no plain step and runs at 113.7 (+21.7% in every round), and the first pass over the ten prompts is 14.4% to 16.0% faster than the default of 6 (11.8%, 10.7% and 12.3% before); tables are 1.2% slower in every round, no other cell is slower. The variable `LLAMA_LOCALAI_SPEC_FLOOR=2` and the floor that the patch sets gave the same step trace, so the two paths are one.
 
-A second pass over the same prompts in the same server (the controller has chosen its arms; 3 rounds, same binary) gains less and varies: all prompts +2.6% to +10.9% against the default of 6, and single cells move between rounds of the same setting (tables 93 to 118 tokens per second against 116, code edits 108 to 136 against 117). The default of 6 is also faster in its second pass than in its first. The choice between the arms of 16 and 8 on text that accepts 8 to 16 tokens is not stable yet; this is open work, not corrected here.
+A second pass over the same prompts in the same server (the controller has chosen its arms; 3 rounds, same binary) gained less and varied before the paired probes of 0019: all prompts +2.6% to +10.9% against the default of 6, and single cells moved between rounds of the same setting (tables 93 to 118 tokens per second against 116, code edits 108 to 136 against 117). The cause was not the choice of the drafting arms. The MTP drafter ran in one of two speeds, 1.1 to 1.3 ms or 2.7 to 3.3 ms for each drafted token, and every cell followed it: the draft vocabulary guard of 0019 chose the full head of 248,320 tokens on most replies, because its windows of 48 steps compared the heads on different replies (rules for 0018 and 0019). CUDA graphs, host sampling and the graph arenas were measured and are not the cause. With the wide drafts the guard now compares the heads in paired probes. Thor, Qwen4-35B-A3B NVFP4, ten prompts of 256 tokens, two passes per server, 3 alternated rounds, ratio to `LLAMA_LOCALAI_MTP_WIDE=0` (the default of 6), `*` = faster in every round:
+
+| setting | JSON gen | JSON xform | code gen | code edit | table | list copy | list gen | series count | series mult | prose | all, per round |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| before, second pass | -1.7% | +33.7%* | -4.0% | -3.2% | -15.7% | +13.2%* | +6.9%* | +17.6%* | +8.2%* | -2.3% | +9.0, +2.5, +2.7 |
+| paired probes, second pass | +9.9%* | +57.5%* | +14.6%* | +17.2%* | +4.1% | +21.8%* | +42.2%* | +47.0%* | +9.5%* | +3.4%* | +23.5, +16.9, +16.5 |
+| before, first pass | +24.4%* | +21.8%* | +14.1%* | +18.0%* | -0.0% | +29.8%* | +27.1%* | +31.1%* | +1.6% | +6.3%* | +14.0, +15.5, +16.3 |
+| paired probes, first pass | +33.2%* | +35.9%* | +26.3%* | +20.0%* | +12.9%* | +35.2%* | +70.3%* | +82.3%* | +38.3%* | +25.7%* | +32.9, +34.2, +34.3 |
+
+Second pass, tokens per second over all prompts: 123.8, 123.6, 123.1 with paired probes, 109.3, 108.4, 108.6 before, 100.3, 105.7, 105.7 for the default of 6. One cell is below the default of 6 in one round (table 113 against 116 in round 3). The greedy text equals plain decoding on 16 of 20 replies for every setting, as before. Still open: at the end of a reply the cap on the draft shortens the long arms, so the controller moves to the floor arm, and the next reply decides between 16 and 8 again; on tables an arm of 8 can be faster than 16.
 
 GB10 (clocks capped below the stock values during the run, before 0155): a ceiling of 16 without the floor arm was equal over all prompts (-0.2%; lists +13.5%, series +6.7%, code -9.8%, tables -8.0%, JSON -3.1%), a ceiling of 8 was 4.2% slower in every round and 32 was 3.3% slower. Wide with the floor arm is not measured there. The GB10 keeps the ceiling of 6.
 
 Output. Every draft token is verified by the model, and a token is kept only when it is the token the model samples. Greedy replies with drafting on are not bit-equal to replies with drafting off on this model, with or without this patch: in the run above the default differed from plain decoding on 2 of the ten prompts and wide on 3 (a different batch shape changes the last bits, and a near tie flips).
 
-Caveat: the gain of the wide default (14% to 16% faster over the ten prompts) is a first-pass figure. In the steady state, a second pass over the same prompts, it is about 2% to 11% and differs between rounds. The controller is under study.
+Steady state: with the paired probes of 0019, the wide default is 16% to 24% faster than the default of 6 in a second pass over the ten prompts, and 33% to 34% faster in the first pass (table above).
 
 Not measured: a discrete GPU (the backend keeps the ceiling of 6 there; by the code, 6 and 16 rows use the same few-row kernels, and the logits copied per step grow with the rows), Metal, CPU loads, more than one stream (the floor arm is off there and the paused-drafting rules of 0017 are unchanged), sampling with a temperature above 0.
 
