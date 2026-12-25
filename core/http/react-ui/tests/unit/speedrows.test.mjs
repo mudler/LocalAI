@@ -41,7 +41,7 @@ test('speed rows: Off writes every switch of the row false, Automatic writes non
   }
   const max = profile(prompts, 'max').settings
   const taking = prompts.switches.filter(s => s.maximum).map(s => s.id).sort()
-  assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
+  assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_heads', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
   assert.deepEqual(Object.entries(max).filter(([, v]) => v === true).map(([k]) => k).sort(), taking)
   assert.ok(Object.entries(max).filter(([, v]) => v !== true).every(([, v]) => v === null))
   // Only a switch that changes the output takes part in Maximum.
@@ -58,7 +58,7 @@ test('speed rows: a level is read back from the options, and a mix reads Custom'
   assert.equal(level({ options: ['keep:1', ...off(prompts)] }), 'off')
   assert.equal(level({ options: optionsOf(prompts).map(o => `${o}:off`) }), 'off')
   // The Maximum switches on and the rest unset: Maximum.
-  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true', 'localai_ext_moe_fp4:true'] }), 'max')
+  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_gdn_heads:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true', 'localai_ext_moe_fp4:true'] }), 'max')
   // Some switches, or other values: Custom.
   assert.equal(level({ options: ['localai_int8_dense:true'] }), CUSTOM_PROFILE)
   assert.equal(level({ options: ['localai_glue:false'] }), CUSTOM_PROFILE)
@@ -89,7 +89,7 @@ test('speed rows: picking a level writes or removes only the switches of its row
 
   // Maximum writes the true switches; leaving it removes them.
   const max = pick(back, prompts, 'max')
-  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_metal_fa_gqa:false', 'localai_prompt_chunk:true'])
+  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_heads:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_metal_fa_gqa:false', 'localai_prompt_chunk:true'])
   assert.equal(rowLevel(schema, max, prompts), 'max')
   assert.deepEqual(pick(max, prompts, 'off').options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false'])
 

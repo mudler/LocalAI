@@ -2367,6 +2367,21 @@
       "quality": "Mean KL 0.0064 at a 4K and 0.0138 at a 16K context, the same top token at 98.3% and 96.3% (Qwen4-35B-A3B)."
     },
     {
+      "key": "localai_gdn_heads",
+      "target": "option",
+      "path": "options",
+      "option": "localai_gdn_heads",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing of models with gated delta net layers that do not have 16 query/key heads and 32 value heads, for example 24 and 24 (NemoChonk Nano): these ran the kernel that goes one token at a time, and the chunked kernels adapted from NInfer now run these layouts too. The padded value heads of NemoChonk Nano (64 live columns of 128) run through it too. The chunked kernels round q, k and the value tile to BF16 for the tensor cores, so the output changes slightly, in the last bits, and a greedy reply can differ. It acts only where the chunked kernels of the switch for Qwen3.5 and Qwen4 models run. Auto runs it on Jetson Thor and DGX Spark (GB10), both with unified memory; on Jetson Thor prompts of 512, 4K and 16K tokens ran 9.2%, 12.7% and 12.4% faster (NemoChonk Nano), and GB10 is not measured yet. Every other GPU, the RTX 5090 included, keeps the upstream path unless it is on, because none was measured. On runs it on every GPU where those kernels run. Off keeps the kernel that goes one token at a time for these layouts.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GDN_HEADS",
+      "hardware": "NVIDIA GB10 and Thor",
+      "changes_output": true,
+      "quality": "Mean KL 0.0040 at a 4K and 0.0028 at a 16K context against the output without the switch, the same top token at 98.39% and 98.30% (NemoChonk Nano)."
+    },
+    {
       "key": "localai_prefill_fusion",
       "target": "option",
       "path": "options",
@@ -3291,6 +3306,12 @@
           "key": "localai_gdn_ninfer",
           "changes_output": true,
           "quality": "Mean KL 0.0064 at a 4K and 0.0138 at a 16K context, the same top token at 98.3% and 96.3% (Qwen4-35B-A3B).",
+          "maximum": true
+        },
+        {
+          "key": "localai_gdn_heads",
+          "changes_output": true,
+          "quality": "Mean KL 0.0040 at a 4K and 0.0028 at a 16K context against the output without the switch, the same top token at 98.39% and 98.30% (NemoChonk Nano).",
           "maximum": true
         },
         {

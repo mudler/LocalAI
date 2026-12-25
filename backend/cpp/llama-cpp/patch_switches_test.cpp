@@ -67,6 +67,7 @@ int main() {
         { "localai_int8_dense",           "LLAMA_LOCALAI_INT8_DENSE",           "0122" },
         { "localai_glue",                 "LLAMA_LOCALAI_GLUE",                 "0125" },
         { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER",           "0128" },
+        { "localai_gdn_heads",            "LLAMA_LOCALAI_GDN_HEADS",            "0320" },
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
         { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },
         { "localai_ext_hc_gate_mma",      "LLAMA_LOCALAI_EXT_HC_GATE_MMA",      "ggml-ext" },

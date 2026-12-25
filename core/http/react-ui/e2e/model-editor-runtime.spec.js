@@ -324,7 +324,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     expect([...lastPatch(state).options].sort()).toEqual([
-      'keep_me:true', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_li_small_tile:true', 'localai_mmvq_geom:true', 'localai_moe_groups:true', 'localai_prompt_chunk:true',
+      'keep_me:true', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_heads:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_li_small_tile:true', 'localai_mmvq_geom:true', 'localai_moe_groups:true', 'localai_prompt_chunk:true',
     ])
   })
 
@@ -417,6 +417,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_int8_dense: 'NVIDIA CUDA',
       localai_glue: 'NVIDIA CUDA',
       localai_gdn_ninfer: 'NVIDIA CUDA',
+      localai_gdn_heads: 'NVIDIA GB10 and Thor',
       localai_prefill_fusion: 'NVIDIA CUDA',
       localai_ext_hc_pre: 'NVIDIA CUDA',
       localai_ext_hc_gate_mma: 'NVIDIA CUDA',

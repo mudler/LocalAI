@@ -1,0 +1,137 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: chunked gated delta net for more head layouts. The chunked kernels of 0128 run only for
+16 q/k heads and 32 value heads, and 0107 for 16 q/k heads and 16, 32, 48 or 64 value heads.
+Other layouts (NemoChonk: 24 q/k and 24 value heads, three steps per token) took the kernel
+that runs the tokens one by one. The kernels of 0128 do not depend on the head counts; this
+patch sends the other layouts with whole q/k head groups to them. q, k and the value tile are
+BF16 for the tensor cores, as in 0128, so the output differs in the last bits.
+Switch: LLAMA_LOCALAI_GDN_HEADS (auto, 1, 0); auto is on for Jetson Thor and GB10. Other GPUs,
+discrete cards included, keep the upstream path unless the switch is 1.
+
+diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
+index 021a490..d20a20a 100644
+--- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu
++++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
+@@ -7,6 +7,7 @@
+ #include "mma.cuh"
+ #include "localai-gdn-mma.cuh" // LocalAI: 0107
+ #include "localai-gdn-ninfer.cuh" // LocalAI: 0128
++#include "localai-gdn-heads.cuh" // LocalAI: 0320
+ #include <type_traits> // LocalAI: 0128
+ 
+ #include <climits>
+@@ -451,6 +452,14 @@ enum class gdn_path {
+ template <typename T>
+ static gdn_path select_gdn_mma_path(int device, const ggml_cuda_gdn_mma_args<T> & a, bool allow_ninfer = true) {
+     GGML_ASSERT(device >= 0 && device < GGML_CUDA_MAX_DEVICES);
++    // LocalAI: 0320. Head layouts that 0107 and 0128 do not take run the 0128 kernels when both switches allow it.
++    if constexpr (std::is_same_v<T, float>) {
++        if (allow_ninfer && localai_gdn_mma_mode() != 0 && localai_gdn_mma_mode() != 2 && localai_gdn_heads_enabled(device) &&
++            localai_gdn_heads_shape_ok(a)) {
++            localai_gdn_heads_trace(a);
++            return gdn_path::ninfer;
++        }
++    }
+     if (!a.eligible || a.H_k != 16 || (a.H != 16 && a.H != 32 && a.H != 48 && a.H != 64) || a.n_tokens < 64 ||
+         a.n_tokens > INT64_MAX - 32 || a.rq3 <= 0 || a.n_seqs <= 0 || a.n_seqs > INT_MAX / (a.H * 4)) {
+         return gdn_path::ar;
+diff --git a/ggml/src/ggml-cuda/localai-gdn-heads.cuh b/ggml/src/ggml-cuda/localai-gdn-heads.cuh
+new file mode 100644
+index 0000000..9a0821a
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-heads.cuh
+@@ -0,0 +1,69 @@
++#pragma once
++
++#include "common.cuh"
++#include "gated-delta-net-mma.cuh"
++#include "localai-gdn-ninfer.cuh"
++
++#include <climits>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++
++// LocalAI: 0320. The chunked NInfer kernels of 0128 for other head layouts than 16 q/k heads and 32 value heads,
++// for example 24 q/k heads and 24 value heads (NemoChonk): the value heads are a whole multiple of the q/k heads.
++// The kernels do not depend on the head counts; 0128 and 0107 only accept the layout that was measured. Without
++// this patch such a model runs the one-token-at-a-time kernel for its prompts.
++//
++// LLAMA_LOCALAI_GDN_HEADS: auto (default), 1 or on, 0 or off. It acts only where the 0128 kernels are on.
++static inline int localai_gdn_heads_mode() {
++    static const int mode = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_GDN_HEADS");
++        if (!s || !std::strcmp(s, "auto")) {
++            return -1;
++        }
++        if (!std::strcmp(s, "1") || !std::strcmp(s, "on")) {
++            return 1;
++        }
++        return !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
++    }();
++    return mode;
++}
++
++// Cards where the automatic choice turns it on: Jetson Thor (integrated SM110) and GB10 (SM121), where it was measured.
++// Discrete cards were not measured: there it needs LLAMA_LOCALAI_GDN_HEADS=1.
++static inline bool localai_gdn_heads_auto_device(int device) {
++#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
++    GGML_UNUSED(device);
++    return false;
++#else
++    const auto & info = ggml_cuda_info().devices[device];
++    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++#endif
++}
++
++static inline bool localai_gdn_heads_enabled(int device) {
++    const int mode = localai_gdn_heads_mode();
++    return localai_gdn_ninfer_enabled(device) && (mode == 1 || (mode == -1 && localai_gdn_heads_auto_device(device)));
++}
++
++// LLAMA_LOCALAI_GDN_HEADS_TRACE: a line on stderr the first time and every 256th time a layout is sent to the kernels.
++static inline void localai_gdn_heads_trace(const ggml_cuda_gdn_mma_args<float> & a) {
++    static const bool trace = std::getenv("LLAMA_LOCALAI_GDN_HEADS_TRACE") != nullptr;
++    static long       count = 0;
++    if (trace && (++count == 1 || count % 256 == 0)) {
++        fprintf(stderr, "localai gdn heads: %ld (H %lld, H_k %lld, tokens %lld)\n", count, (long long) a.H, (long long) a.H_k, (long long) a.n_tokens);
++    }
++}
++
++// The layouts that 0128 does not take, with the limits of its kernels: whole q/k head groups, 16-byte loads of q, k and v.
++static inline bool localai_gdn_heads_shape_ok(const ggml_cuda_gdn_mma_args<float> & a) {
++    if (a.H_k == 16 && (a.H == 16 || a.H == 32 || a.H == 48 || a.H == 64)) {
++        return false; // the layouts of 0107 and 0128 keep their kernels
++    }
++    if (!a.eligible || a.H_k < 1 || a.H < a.H_k || a.H % a.H_k != 0 || a.H > 256 || a.n_tokens < 64 || a.n_tokens > (1 << 24) ||
++        a.rq3 <= 0 || a.n_seqs <= 0 || a.n_seqs > 4096 || a.n_seqs > INT32_MAX / (a.H * 4)) {
++        return false;
++    }
++    const uintptr_t p = (uintptr_t) a.q | (uintptr_t) a.k | (uintptr_t) a.v;
++    return (p & 15) == 0 && ((a.sq1 | a.sq2 | a.sq3 | a.sv1 | a.sv2 | a.sv3) & 3) == 0;
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 0dd8359..49d5208 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -9,6 +9,7 @@
+ #include "localai-ssm-conv-policy.cuh"   // 0109
+ #include "localai-gdn-mma.cuh"       // 0107
+ #include "localai-gdn-ninfer.cuh"    // 0128
++#include "localai-gdn-heads.cuh"     // 0320
+ #include "localai-hc-norm.cuh"           // 0097
+ #include "localai-glue.cuh"             // 0125
+ #include "localai-li-small-tile.cuh"     // 0096
+@@ -209,6 +210,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_gdn_ninfer",
+                 !localai_gdn_ninfer_hw_ok(id) ? "not_used" : localai_gdn_ninfer_enabled(id) ? "on" : "off");
+ 
++            // 0320: the same kernels for other head layouts (NemoChonk); only where the kernels of 0128 run.
++            localai_report_switch(out, first, "localai_gdn_heads",
++                !localai_gdn_ninfer_hw_ok(id) ? "not_used" : localai_gdn_heads_enabled(id) ? "on" : "off");
++
+             // 0096: the small-batch tile of the 4-head lightning indexer; the automatic choice runs it on GB10 and Thor.
+             localai_report_switch(out, first, "localai_li_small_tile",
+                 localai_li_small_tile_enabled(id) ? "on" : "off");
