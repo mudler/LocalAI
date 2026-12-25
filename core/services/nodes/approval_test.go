@@ -91,6 +91,55 @@ var _ = Describe("The approval record of a node", func() {
 		})
 	})
 
+	// The approval goes with the credential of the node, which the registry
+	// does not check: the caller says whether it saw it.
+	Describe("a registration under the name of an approved node", func() {
+		var id string
+		BeforeEach(func() {
+			id = register("w1", false).ID
+			Expect(registry.ApproveNode(ctx, id)).To(Succeed())
+		})
+		newHolder := func(autoApprove bool) *nodes.BackendNode {
+			GinkgoHelper()
+			node := &nodes.BackendNode{Name: "w1", NodeType: nodes.NodeTypeBackend, Address: "10.0.0.9:50051"}
+			Expect(registry.RegisterNewHolder(ctx, node, autoApprove)).To(Succeed())
+			return node
+		}
+
+		It("keeps the row and makes a new holder wait for approval", func() {
+			Expect(registry.SetNodeModel(ctx, id, "a-model", 0, "loaded", "10.0.0.1:9001", 0)).To(Succeed())
+			n := newHolder(false)
+			Expect(n.ID).To(Equal(id))
+			Expect(n.Status).To(Equal(nodes.StatusPending))
+			Expect(stored(id).Status).To(Equal(nodes.StatusPending))
+			Expect(stored(id).ApprovedAt).To(BeNil())
+			// Nothing of the node before is left to route to.
+			models, err := registry.GetNodeModels(ctx, id)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(models).To(BeEmpty())
+			// The new holder stays there when it registers again as itself.
+			Expect(register("w1", false).Status).To(Equal(nodes.StatusPending))
+		})
+
+		It("approves a new holder at once when the registration says so", func() {
+			Expect(newHolder(true).Status).To(Equal(nodes.StatusHealthy))
+			Expect(stored(id).ApprovedAt).ToNot(BeNil())
+		})
+
+		It("makes a node that changes its type wait for approval", func() {
+			agent := &nodes.BackendNode{Name: "w1", NodeType: nodes.NodeTypeAgent}
+			Expect(registry.Register(ctx, agent, false)).To(Succeed())
+			Expect(agent.Status).To(Equal(nodes.StatusPending))
+			Expect(stored(id).ApprovedAt).To(BeNil())
+		})
+
+		It("reads an empty type as a backend node", func() {
+			same := &nodes.BackendNode{Name: "w1", Address: "10.0.0.1:50051"}
+			Expect(registry.Register(ctx, same, false)).To(Succeed())
+			Expect(same.Status).To(Equal(nodes.StatusHealthy))
+		})
+	})
+
 	Describe("a node that waits for approval", func() {
 		var id string
 		BeforeEach(func() { id = register("w1", false).ID })

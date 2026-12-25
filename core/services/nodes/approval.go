@@ -33,6 +33,14 @@ func (n *BackendNode) AwaitsApproval() bool {
 	return n == nil || n.ApprovedAt == nil || n.Status == StatusPending
 }
 
+// nodeTypeOf is the type of a node, where an empty type is a backend node.
+func nodeTypeOf(n *BackendNode) string {
+	if n.NodeType == "" {
+		return NodeTypeBackend
+	}
+	return n.NodeType
+}
+
 // unwritten says why a status write that is limited to approved nodes changed
 // no row: the node does not exist, or it waits for approval.
 func (r *NodeRegistry) unwritten(ctx context.Context, nodeID string) error {

@@ -548,7 +548,14 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 				opts.joins.Refund(ctx, joinRow.ID)
 			}
 		}
-		if err := registry.Register(ctx, node, approve); err != nil {
+		// The approval of a node goes with its credential. A registration that
+		// presented it, or that came from the peer of the node, is the node
+		// that was approved. Any other one is a new holder of the name.
+		register := registry.RegisterNewHolder
+		if via == viaNodeCredential || via == viaPeer {
+			register = registry.Register
+		}
+		if err := register(ctx, node, approve); err != nil {
 			refund()
 			if errors.Is(err, nodes.ErrNodePinned) {
 				xlog.Warn("Refusing a registration under the name of a node that belongs to another worker", "name", req.Name, "p2p", viaP2P)

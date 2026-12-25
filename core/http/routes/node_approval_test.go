@@ -26,12 +26,16 @@ import (
 // heartbeats; none of those may change whether an admin approved the node.
 // These specs drive the node routes as a worker does, on a SQLite registry.
 var _ = Describe("The approval state of a node over the node routes", func() {
-	const regToken = "shared-registration-token"
+	const sharedToken = "shared-registration-token"
 
 	var (
 		e        *echo.Echo
+		db       *gorm.DB
 		registry *nodes.NodeRegistry
 		tokens   *cluster.JoinTokenStore
+		// regToken is the registration token of the frontend, and empty for
+		// a frontend with open registration.
+		regToken string
 	)
 
 	type answer struct {
@@ -99,9 +103,11 @@ var _ = Describe("The approval state of a node over the node routes", func() {
 		return token
 	}
 
-	setup := func(autoApprove bool) {
+	setup := func(autoApprove bool, registrationToken string) {
 		GinkgoHelper()
-		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+		regToken = registrationToken
+		var err error
+		db, err = sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 		Expect(err).ToNot(HaveOccurred())
 		DeferCleanup(func() {
 			if sqlDB, err := db.DB(); err == nil {
@@ -122,7 +128,7 @@ var _ = Describe("The approval state of a node over the node routes", func() {
 	}
 
 	Context("when an admin must approve a node", func() {
-		BeforeEach(func() { setup(false) })
+		BeforeEach(func() { setup(false, sharedToken) })
 
 		It("holds a new node, and refuses its tunnel", func() {
 			a := join("w1")
@@ -198,8 +204,101 @@ var _ = Describe("The approval state of a node over the node routes", func() {
 		})
 	})
 
+	// The approval belongs to the node that holds the credential. A
+	// registration that does not present it is a new holder of the name: it
+	// gets a credential of its own, and it waits for approval as a new node
+	// does.
+	Context("when a registration takes the name of an approved node", func() {
+		var id, credential, tunnelToken string
+
+		BeforeEach(func() {
+			setup(false, sharedToken)
+			a := join("w1")
+			id, credential, tunnelToken = str(a, "id"), str(a, "node_token"), str(a, "tunnel_token")
+			approve(id)
+			Expect(tunnelDial(id, tunnelToken)).To(Equal(http.StatusBadRequest))
+		})
+
+		waits := func(b answer) {
+			GinkgoHelper()
+			Expect(str(b, "id")).To(Equal(id))
+			Expect(str(b, "status")).To(Equal(nodes.StatusPending))
+			Expect(statusOf(id)).To(Equal(nodes.StatusPending))
+			Expect(b.body).ToNot(HaveKey("nats_jwt"))
+			// Neither the credentials of the node before nor the new ones
+			// open a tunnel.
+			Expect(tunnelDial(id, tunnelToken)).ToNot(Equal(http.StatusBadRequest))
+			Expect(tunnelDial(id, str(b, "tunnel_token"))).To(Equal(http.StatusForbidden))
+		}
+
+		It("makes it wait for approval when it comes with the registration token", func() {
+			b := join("w1")
+			waits(b)
+			// The credential of the node before stopped working, as it always did.
+			Expect(call(http.MethodPost, "/api/node/"+id+"/heartbeat", `{}`, credential).code).To(Equal(http.StatusUnauthorized))
+			c := again("w1", str(b, "node_token"), "")
+			Expect(str(c, "status")).To(Equal(nodes.StatusPending))
+
+			approve(id)
+			Expect(statusOf(id)).To(Equal(nodes.StatusHealthy))
+			Expect(tunnelDial(id, str(c, "tunnel_token"))).To(Equal(http.StatusBadRequest))
+		})
+
+		It("makes it wait for approval when it comes with a join token", func() {
+			b := call(http.MethodPost, "/api/node/register",
+				`{"name":"w1","join_token":"`+mintJoinToken(false)+`","routes":["tunnel"],"routable":false}`, "")
+			Expect(b.code).To(Equal(http.StatusCreated), b.raw)
+			waits(b)
+		})
+
+		It("approves it at once when its join token says so", func() {
+			b := call(http.MethodPost, "/api/node/register",
+				`{"name":"w1","join_token":"`+mintJoinToken(true)+`","routes":["tunnel"],"routable":false}`, "")
+			Expect(b.code).To(Equal(http.StatusCreated), b.raw)
+			Expect(str(b, "status")).To(Equal(nodes.StatusHealthy))
+			Expect(tunnelDial(id, str(b, "tunnel_token"))).To(Equal(http.StatusBadRequest))
+		})
+
+		It("makes a node that changes its type wait for approval, also with its own credential", func() {
+			b := again("w1", credential, `,"node_type":"agent"`)
+			Expect(str(b, "status")).To(Equal(nodes.StatusPending))
+			Expect(statusOf(id)).To(Equal(nodes.StatusPending))
+			Expect(tunnelDial(id, str(b, "tunnel_token"))).To(Equal(http.StatusForbidden))
+		})
+	})
+
+	Context("when registration is open and an admin must approve a node", func() {
+		BeforeEach(func() { setup(false, "") })
+
+		open := func(name string) answer {
+			GinkgoHelper()
+			return call(http.MethodPost, "/api/node/register", `{"name":"`+name+`","routes":["tunnel"],"routable":false}`, "")
+		}
+
+		It("refuses the name of a node that holds a credential", func() {
+			a := open("w1")
+			Expect(a.code).To(Equal(http.StatusCreated), a.raw)
+			approve(str(a, "id"))
+			Expect(open("w1").code).To(Equal(http.StatusConflict))
+			Expect(statusOf(str(a, "id"))).To(Equal(nodes.StatusHealthy))
+		})
+
+		It("makes the new holder of the name of an approved node with no credential wait for approval", func() {
+			a := open("w1")
+			id := str(a, "id")
+			approve(id)
+			// A node of a version before the credentials has none.
+			Expect(db.Model(&nodes.BackendNode{}).Where("id = ?", id).Update("node_token_hash", "").Error).To(Succeed())
+
+			b := open("w1")
+			Expect(b.code).To(Equal(http.StatusCreated), b.raw)
+			Expect(str(b, "status")).To(Equal(nodes.StatusPending))
+			Expect(tunnelDial(id, str(b, "tunnel_token"))).To(Equal(http.StatusForbidden))
+		})
+	})
+
 	Context("when nodes are approved at once", func() {
-		BeforeEach(func() { setup(true) })
+		BeforeEach(func() { setup(true, sharedToken) })
 
 		It("serves a node from its first registration and after every restart", func() {
 			a := join("w1")

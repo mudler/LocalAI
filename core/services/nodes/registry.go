@@ -933,7 +933,25 @@ func capAvailable(reported, ceilingBytes, totalBytes uint64) uint64 {
 // On re-registration (same name), a node that was approved returns to "healthy"
 // and a node that was not stays "pending", whatever its status was: the
 // approval is the approved_at column (see approval.go).
+//
+// Register is for a caller that showed that it is the node of that name: with
+// the own credential of the node, or from the peer that the node is pinned to.
+// Any other registration under an existing name is RegisterNewHolder.
 func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoApprove bool) error {
+	return r.register(ctx, node, autoApprove, true)
+}
+
+// RegisterNewHolder is Register for a caller that did not show that it is the
+// node that holds the name: it came with a join token, with the registration
+// token, or with nothing on a frontend with open registration. It takes the
+// row and its settings, as Register does, and it does not take the approval:
+// that was given to the node that held the credential. Unless autoApprove is
+// set, the node waits for approval as a new node does.
+func (r *NodeRegistry) RegisterNewHolder(ctx context.Context, node *BackendNode, autoApprove bool) error {
+	return r.register(ctx, node, autoApprove, false)
+}
+
+func (r *NodeRegistry) register(ctx context.Context, node *BackendNode, autoApprove, sameHolder bool) error {
 	node.Weight = NormalizeNodeWeight(node.Weight)
 	node.LastHeartbeat = time.Now()
 	node.ReclaimProtocolAt = nil
@@ -966,7 +984,12 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		}
 		// The approval is read from its own record. The status is not one: a
 		// node that waits for approval and stops is not thereby approved.
-		node.ApprovedAt = existing.ApprovedAt
+		// An approval is for one holder of the credential and for one type of
+		// node: an agent worker is given other work than a backend worker.
+		node.ApprovedAt = nil
+		if sameHolder && nodeTypeOf(&existing) == nodeTypeOf(node) {
+			node.ApprovedAt = existing.ApprovedAt
+		}
 		if node.ApprovedAt == nil && autoApprove {
 			node.ApprovedAt = &node.LastHeartbeat
 		}
@@ -1012,6 +1035,18 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		node.AvailableVRAM = capAvailable(node.AvailableVRAM, node.VRAMBudgetBytes, node.TotalVRAM)
 		if err := updateDB.Updates(node).Error; err != nil {
 			return fmt.Errorf("updating node %s: %w", node.Name, err)
+		}
+		// Updates(struct) skips a nil, so an approval that is not kept is
+		// removed here.
+		if node.ApprovedAt == nil {
+			if err := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", node.ID).
+				Update("approved_at", nil).Error; err != nil {
+				return fmt.Errorf("recording that node %s waits for approval: %w", node.Name, err)
+			}
+			if existing.ApprovedAt != nil {
+				xlog.Info("Node waits for approval again: it registered without the credential of the approved node, or as another type",
+					"name", node.Name, "id", node.ID, "sameHolder", sameHolder, "type", nodeTypeOf(node), "typeBefore", nodeTypeOf(&existing))
+			}
 		}
 		// The struct Updates above zero-skips fields, so a worker that dropped
 		// LOCALAI_VRAM_BUDGET (now reporting an empty budget / 0 ceiling) would

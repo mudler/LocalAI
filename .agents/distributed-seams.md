@@ -710,6 +710,29 @@ no option for this. Ties between equally fit nodes are broken by the carrier
 weights (see the cluster settings above). The holders route each call by the
 same list (see "Holders and the route table").
 
+## Approval of a node
+
+The approval of a node is `BackendNode.ApprovedAt` (`approved_at`), and the
+status is not a record of it: the status says whether the node is reachable.
+See `core/services/nodes/approval.go`.
+
+- A node with no approval has the status `pending`, and no other. Every writer
+  of the status keeps that: `setStatus`, `MarkUnhealthy`, `transitionStatus`,
+  the heartbeat and `DrainNode` change approved nodes only, and `MarkOffline`
+  leaves a waiting node `pending`. A new writer of the status must select on
+  `approved_at IS NOT NULL` too.
+- `Register` and `ApproveNode` are the only writers of the approval.
+- Where a node is given a tunnel, a credential or work, read
+  `BackendNode.AwaitsApproval()`, not `Status == StatusPending`. A node built
+  by hand in a test needs `ApprovedAt` to pass it.
+- The approval goes with the credential. `Register` is for a caller that
+  proved to be the node (own credential, or the pinned P2P peer). Every other
+  registration under an existing name is `RegisterNewHolder`, which does not
+  keep the approval. A change of the node type does not keep it either.
+- `backfillNodeApprovals` writes the record for rows of an earlier version. Do
+  not add a status to the ones it trusts without a reason that holds for a
+  node that was never approved.
+
 ## Health of a node
 
 `nodes.RouteJudge` says, for each route of a node, if it is live
