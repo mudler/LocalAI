@@ -8,13 +8,16 @@ attn_output, ssm_out) as an int8 GEMM. A GGUF that keeps the attention input
 projections as separate tensors (attn_qkv, attn_gate, attn_k, attn_v), and every
 shared expert projection, stayed on MMQ at 25 to 60 TOPS on GB10.
 
-LLAMA_LOCALAI_INT8_DENSE_WIDE, read once, off when unset. 1 turns on the groups
-that measured within the quality limit: the attention projections (attn_qkv,
-attn_gate, attn_k, attn_v, indexer q_proj and k_proj) and the shared expert
-(ffn_gate_shexp, ffn_up_shexp, ffn_down_shexp), from block 8 on, on every NVIDIA
-GPU from Ampere on. Other numbers are bit masks for tests: 2 attention, 4 shared
-expert, 8 hyper-connection down and up matrices, 16 blocks below block 8 for every
-group that is on. LLAMA_LOCALAI_INT8_DENSE=0 still means MMQ everywhere.
+LLAMA_LOCALAI_INT8_DENSE_WIDE, read once. 1 turns on the groups that measured
+within the quality limit: the attention projections (attn_qkv, attn_gate, attn_k,
+attn_v, indexer q_proj and k_proj) and the shared expert (ffn_gate_shexp,
+ffn_up_shexp, ffn_down_shexp), from block 8 on, on every NVIDIA GPU from Ampere on.
+Unset (automatic) turns the same groups on for Jetson Thor and GB10 only, where
+they measured faster with the output change inside the accepted floor; every other
+GPU, discrete cards included, keeps MMQ unless the switch is 1. 0 is off. Other
+numbers are bit masks for tests: 2 attention, 4 shared expert, 8 hyper-connection
+down and up matrices, 16 blocks below block 8 for every group that is on.
+LLAMA_LOCALAI_INT8_DENSE=0 still means MMQ everywhere.
 
 The path is that of 0122: int8 rows built from the weights at first use, one scale
 per weight row and per token, exact int32 sums. The result differs from MMQ, see
@@ -22,17 +25,18 @@ PATCHES.md for the KL divergence. The patch report of 0090 gets a row
 localai_int8_dense_wide. test-int8-dense gets cases for the new names.
 
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-index f85245e18..4fc45be43 100644
+index f85245e18..678790fc8 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-@@ -36,3 +36,29 @@ static int localai_int8_dense_first_layer() {
+@@ -36,3 +36,39 @@ static int localai_int8_dense_first_layer() {
      }();
      return first;
  }
 +
-+// LocalAI: the wide switch of the int8 dense projections (0146). LLAMA_LOCALAI_INT8_DENSE_WIDE, read once. Unset or 0 = off
-+// (the 0122 classes only). 1 = the groups below that measured within the quality limit, on every NVIDIA GPU from Ampere on.
-+// Another number is a bit mask of the groups, for tests.
++// LocalAI: the wide switch of the int8 dense projections (0146). LLAMA_LOCALAI_INT8_DENSE_WIDE, read once. 0 = off (the 0122
++// classes only). 1 = the groups below that measured within the quality limit, on every NVIDIA GPU from Ampere on. Unset = the
++// groups of 1 on Jetson Thor and GB10, where they measured faster with the output change inside the accepted floor, and off on
++// every other GPU (not measured). Another number is a bit mask of the groups, for tests.
 +#define LOCALAI_INT8_WIDE_ATTN    2   // attn_qkv, attn_gate, attn_k, attn_v, indexer q_proj and k_proj (the unmerged names)
 +#define LOCALAI_INT8_WIDE_SHEXP   4   // ffn_gate_shexp, ffn_up_shexp, ffn_down_shexp
 +#define LOCALAI_INT8_WIDE_HC      8   // hc_*_down and hc_*_up of the hyper-connection mixes
@@ -43,7 +47,7 @@ index f85245e18..4fc45be43 100644
 +    static const int mask = [] {
 +        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_WIDE");
 +        if (env == nullptr) {
-+            return 0;
++            return -1; // automatic: see localai_int8_dense_wide_mask_for
 +        }
 +        const int v = atoi(env);
 +        return v == 1 ? LOCALAI_INT8_WIDE_DEFAULT : (v < 0 ? 0 : v);
@@ -51,12 +55,21 @@ index f85245e18..4fc45be43 100644
 +    return mask;
 +}
 +
++// the groups that are on for a device of compute capability cc
++static int localai_int8_dense_wide_mask_for(const int cc) {
++    const int mask = localai_int8_dense_wide_mask();
++    if (mask >= 0) {
++        return mask;
++    }
++    return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10 ? LOCALAI_INT8_WIDE_DEFAULT : 0;
++}
++
 +static bool localai_int8_dense_wide_enabled(const int cc) {
 +    // LLAMA_LOCALAI_INT8_DENSE=0 keeps MMQ everywhere, wide or not
-+    return localai_int8_dense_wide_mask() != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
++    return localai_int8_dense_wide_mask_for(cc) != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
-index 0dca76543..318bc2edf 100644
+index 0dca76543..e486e9f70 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
 @@ -167,17 +167,29 @@ static void localai_int8_dense_forget(const void * base, const size_t size) {
@@ -99,7 +112,7 @@ index 0dca76543..318bc2edf 100644
 +    if (cls == 0) {
 +        return false;
 +    }
-+    const int mask = wide ? localai_int8_dense_wide_mask() : 0;
++    const int mask = wide ? localai_int8_dense_wide_mask_for(cc) : 0;
 +    if (cls == 1 ? !(wide || localai_int8_dense_enabled(cc)) : !(mask & cls)) {
          return false;
      }
@@ -110,14 +123,14 @@ index 0dca76543..318bc2edf 100644
      }
  
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 08b5d1758..7bc2a050f 100644
+index 08b5d1758..935db34ff 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -165,6 +165,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_int8_dense",
                  !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_enabled(cc) ? "on" : "off");
  
-+            // 0146: the wide group of int8 dense projections; off unless the switch is set.
++            // 0146: the wide group of int8 dense projections; automatic on Jetson Thor and GB10.
 +            localai_report_switch(out, first, "localai_int8_dense_wide",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_wide_enabled(cc) ? "on" : "off");
 +

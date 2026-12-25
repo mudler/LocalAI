@@ -82,10 +82,10 @@ export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
   switches: [
     ...integrated,
-    ...switches('on', 'ext_hc_gate_tile', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr'),
+    ...switches('on', 'ext_hc_gate_tile', 'mmq_stream_k_order', 'fa_ncols2', 'direct_pack', 'expert_pf', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr'),
     sw('mmq_few_short', 'off'),
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
-    ...switches('off', 'mtp_wide', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
+    ...switches('off', 'mtp_wide', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
   ],
 }
 export const DISCRETE_DEFAULTS = {
@@ -110,8 +110,8 @@ export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
   switches: [
     ...integrated,
-    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'int8_dense_wide', 'ext_rows16', 'prompt_chunk'),
-    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+    ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'prompt_chunk'),
+    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
     ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'mxfp4_gb10'),
   ],
 }

@@ -20,10 +20,10 @@ LLAMA_LOCALAI_INT8_DENSE_QUANT=0 runs the block quantiser for every K, so that a
 test-int8-dense prints the time of each case with LLAMA_LOCALAI_TEST_BENCH=1.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 42618c7..7f82feb 100644
+index 1ad2369f3..c11089295 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -2675,6 +2675,7 @@ static void ggml_cuda_graph_launch_chunk(ggml_backend_cuda_context * cuda_ctx, g
+@@ -2677,6 +2677,7 @@ static void ggml_cuda_graph_launch_chunk(ggml_backend_cuda_context * cuda_ctx, g
  
  static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, const bool use_cuda_graph, const bool cuda_graph_update_required, const void * graph_key) {
      cuda_ctx->q8_keep.valid = false; // LocalAI 0125: a tensor of the last graph may have the address of one of this graph
@@ -32,12 +32,12 @@ index 42618c7..7f82feb 100644
  
      // flag used to determine whether it is an integrated_gpu
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-index 43d42a8..f3e4a52 100644
+index 678790fc8..747d200fa 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-@@ -62,3 +62,31 @@ static bool localai_int8_dense_wide_enabled(const int cc) {
+@@ -72,3 +72,31 @@ static bool localai_int8_dense_wide_enabled(const int cc) {
      // LLAMA_LOCALAI_INT8_DENSE=0 keeps MMQ everywhere, wide or not
-     return localai_int8_dense_wide_mask() != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
+     return localai_int8_dense_wide_mask_for(cc) != 0 && localai_int8_dense_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
  }
 +
 +// LLAMA_LOCALAI_INT8_DENSE_SHARE (default on, 0 = quantise the activation for every matmul as 0122 does): the int8 image of an
@@ -68,7 +68,7 @@ index 43d42a8..f3e4a52 100644
 +    return on;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
-index d962b2e..c5d0496 100644
+index e486e9f70..cba74700b 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
 +++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
 @@ -123,6 +123,37 @@ static __global__ void li8d_quant_tok(const float* __restrict__ x,int8_t* __rest

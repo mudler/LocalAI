@@ -107,7 +107,7 @@ description. `patch` ignores all of it.
 | `0140-cuda-ssm-conv-hist-prefill.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. Fuse the prefill convolution of the rollback layout too. With drafting on (MTP), a recurrent layer keeps the history of its conv columns, and 0109 did not cover that layout: every prompt ubatch of a Qwen4 model ran an unfused concat, a copy, a transpose and the slow long-token convolution (about 4.5% of a 16,384-token prompt). The same tile kernel now reads the window from the history and stores the last columns back in place. Same arithmetic as 0109, so the output is identical. The switch of 0109 covers it; `LLAMA_LOCALAI_SSM_CONV_HIST=0` turns off only this layout, a backend-only A/B switch with no model option. Rules below. |
 | `0141-moshi-kv-cache-include.patch` | Build fix: `src/models/moshi.cpp` does `new llama_kv_cache(...)` without including `llama-kv-cache.h`, so the file does not compile at the pin. One include line. Drop it when the pin has the include. |
 | `0145-ckpt-hugepages.patch` | llama.cpp library, all hosts with Linux transparent huge pages set to `madvise`. Ask for huge pages (`madvise` with `MADV_HUGEPAGE`) on the host buffer of a state save before its first byte is written: the context checkpoint taken at the end of every prompt (two per request), the prompt-cache save and the idle save of 0138. The buffer is fresh and never touched, and with 4 KiB pages its first touch costs a page fault, or the pinning by `cudaHostRegister` of the batched copy, about 24 ms for the 63 MiB checkpoint of a Qwen4 prompt on NVIDIA GB10. The bytes of the state do not change, so the output is identical. Linux only and a hint only, and given only when the kernel has plenty of free huge pages (`/proc/buddyinfo`: after the buffer, at least 1 GiB and a quarter of the free memory): without free huge pages a huge-page fault waits for memory compaction and the save takes many times longer. `LLAMA_LOCALAI_CKPT_HUGEPAGES=0` turns it off, a backend-only A/B switch with no model option. Rules below. |
-| `0146-cuda-int8-dense-wide.patch` | CUDA, dense projections of a prompt batch that 0122 leaves on MMQ: `attn_qkv`, `attn_gate`, `attn_k`, `attn_v`, the indexer `q_proj` and `k_proj`, and the shared expert (`ffn_gate_shexp`, `ffn_up_shexp`, `ffn_down_shexp`), block 8 or later, 128 or more columns. The same int8 W8A8 GEMM as 0122. Off when unset on every GPU. `LLAMA_LOCALAI_INT8_DENSE_WIDE=1` (`localai_int8_dense_wide:true`) turns it on for every NVIDIA GPU from Ampere on; `LLAMA_LOCALAI_INT8_DENSE=0` still wins. **Changes the output (mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output; a change of the batch size alone gives 0.040 and 0.053).** Rules below. |
+| `0146-cuda-int8-dense-wide.patch` | CUDA, dense projections of a prompt batch that 0122 leaves on MMQ: `attn_qkv`, `attn_gate`, `attn_k`, `attn_v`, the indexer `q_proj` and `k_proj`, and the shared expert (`ffn_gate_shexp`, `ffn_up_shexp`, `ffn_down_shexp`), block 8 or later, 128 or more columns. The same int8 W8A8 GEMM as 0122. Automatic when unset: on for Jetson Thor and GB10, off on every other GPU. `LLAMA_LOCALAI_INT8_DENSE_WIDE=1` (`localai_int8_dense_wide:true`) turns it on for every NVIDIA GPU from Ampere on, `LLAMA_LOCALAI_INT8_DENSE_WIDE=0` (`localai_int8_dense_wide:false`) turns it off; `LLAMA_LOCALAI_INT8_DENSE=0` still wins. **Changes the output (mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output; a change of the batch size alone gives 0.040 and 0.053).** Rules below. |
 | `0147-cuda-int8-dense-share-quant.patch` | CUDA, the int8 dense path of 0122 and 0146: a warp-per-token quantiser, the int8 image of an activation kept for the next matmul of the graph that reads the same tensor, a token tile of 64. The output is bit-identical to the output of 0122 and 0146 without it. `LLAMA_LOCALAI_INT8_DENSE_SHARE=0` quantises for every matmul, `LLAMA_LOCALAI_INT8_DENSE_BN=128` restores the 128 tile from 1024 tokens up, `LLAMA_LOCALAI_INT8_DENSE_QUANT=0` restores the block quantiser (all three for tests, not editor switches). Rules below. |
 | `0149-cuda-nvfp4-mmvq-warp-per-row.patch` | CUDA, NVFP4 expert matmul of one token (`MUL_MAT_ID` with `ncols_dst` 1, fused gate/up included): one warp reads one row of an expert matrix, where the upstream block of two or four warps shares a row group, so the weight reads reach more of the memory bandwidth. The sum of every row is added in the same order, so the output is bit-identical. Rows of 2048 columns or less only. Automatic when unset: on for GB10 and Jetson Thor, upstream geometry on every other GPU, the RTX 5090 included. `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=1` (`localai_nvfp4_mmvq_geom:true`) forces it on, `LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=0` (`localai_nvfp4_mmvq_geom:false`) restores the upstream geometry. Rules below. |
 | `0150-cuda-mxfp4-gb10.patch` | Experimental CUDA single-token MXFP4 expert projections on GB10. Off by default. Enable with `LLAMA_LOCALAI_MXFP4_GB10=1` or `localai_mxfp4_gb10:true`. A different reduction order can change the output. |
@@ -152,7 +152,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -8189,10 +8189,14 @@ empty for now; the changes that add families fill it.
 
 ## Rules for 0146 (int8 W8A8 for more dense projections of a prompt batch)
 
-Status: carried, off by default, one switch. It changes the output, so by the decision
-of 2026-12-16 it is behind a switch, and the Maximum level of Faster prompts turns it on.
-There is no Auto default. The figures below are for one model (Qwen4-35B-A3B, public NVFP4
-file) on two devices.
+Status: carried, one switch, automatic when unset: on for Jetson Thor and GB10, off on every
+other GPU. It changes the output, so by the decision of 2026-12-16 it is behind a switch, and
+the Maximum level of Faster prompts turns it on. From 2026-12-25 it is also the Auto default on
+Jetson Thor and GB10, the two devices where its change of the output was measured inside the
+floor below (a step of the Maximum level may be on by default where it was measured at the
+floor). Every other GPU, discrete cards such as the RTX 5090 included, keeps MMQ unless the
+switch is set to 1, because none was measured. The figures below are for one model
+(Qwen4-35B-A3B, public NVFP4 file) on two devices.
 
 Scope: the CUDA backend, `localai-int8-dense.cuh` and `localai-int8-dense-policy.cuh` of
 0122 and one line in `localai-patch-report.cu`. HIP and MUSA compile the stub of 0122.
@@ -8203,8 +8207,9 @@ the public NVFP4 file of Qwen4-35B-A3B does) and every shared expert projection 
 MMQ, at 22 to 59 TOP/s against 127 TOP/s for the int8 GEMM of 0122 on `ssm_out` and
 `attn_output` (16K prompt, NVIDIA GB10).
 
-Switch. `LLAMA_LOCALAI_INT8_DENSE_WIDE`, read once. Unset or `0`: off. `1`: the groups
-below that measured within the limit. Any other number is a bit mask, for tests only:
+Switch. `LLAMA_LOCALAI_INT8_DENSE_WIDE`, read once. Unset: `1` on Jetson Thor (compute
+capability 11.0) and GB10 (12.1), off elsewhere. `0`: off. `1`: the groups below that measured
+within the limit. Any other number is a bit mask, for tests only:
 2 attention (`attn_qkv`, `attn_gate`, `attn_k`, `attn_v`, indexer `q_proj` and `k_proj`),
 4 shared expert, 8 the hyper-connection matrices (down and up), 16 blocks below block
 8 for every group that is on. `1` is 2 and 4. `LLAMA_LOCALAI_INT8_DENSE=0` runs MMQ everywhere
@@ -8262,6 +8267,41 @@ Every round with 0146 on was faster than the same round of the default (4K +3.8%
 | `LLAMA_LOCALAI_INT8_DENSE=0` | 1592 (-2.2%) | 1720 (-2.5%) |
 | **0146 on (with 0147)** | **1715 (+5.3%)** | **1864 (+5.7%)** |
 | 0146 on, 0147 quantiser, share and tile off | 1722 (+5.7%) | 1861 (+5.5%) |
+
+Speed on the stack of 2026-12-25 (0320, 0322 and 0327 in the series), Jetson Thor, `llama-server -ub 2048
+-fa on`, prompt processing in ms, mean of 2 rounds with the arms alternated (round 1 / round 2):
+
+| Prompt tokens | 0146 off | 0146 on |
+|---:|---|---|
+| 512 | 500.7 (498.7 / 502.6) | 477.8 (472.6 / 482.9), -4.6% |
+| 4096 | 2317.9 (2320.8 / 2315.0) | 2188.9 (2185.2 / 2192.6), -5.6% |
+| 16384 | 9336.8 (9338.7 / 9334.9) | 8845.4 (8860.1 / 8830.8), -5.3% |
+
+Every round with 0146 on was faster. Quality on the same stack, Jetson Thor, the text and chunks
+above, against the output with 0146 off (mean KL and top-1):
+
+| Change against the reference | KL 4K | Top-1 4K | KL 16K | Top-1 16K |
+|---|---|---|---|---|
+| Qwen4-35B-A3B, ub 1024 instead of 2048 (the floor) | 0.0241 | 96.09% | 0.0157 | 96.69% |
+| **Qwen4-35B-A3B, 0146 on** | **0.0245** | **96.04%** | **0.0162** | **96.61%** |
+| NemoChonk Nano, ub 1024 instead of 2048 (the floor) | 0.0041 | 98.22% | 0.0029 | 98.40% |
+| **NemoChonk Nano, 0146 on (the shared expert)** | **0.0054** | **98.05%** | **0.0039** | **98.08%** |
+
+Both are within 0.01 of the floor, the criterion above. 0327 on top of 0146 gives the same
+numbers bit for bit. On Qwen4-35B-A3B the greedy replies (16 tokens) of the 4K and the 16K prompt differ
+with 0146 on and off.
+
+NemoChonk Nano on the same device and harness (its shared expert takes the int8 path; 0327 does
+not act on this model and is on in the second column):
+
+| Prompt tokens | 0146 off | 0146 on |
+|---:|---|---|
+| 512 | 853.2 (850.9 / 855.6) | 778.8 (775.0 / 782.7), -8.7% |
+| 4096 | 4292.8 (4296.3 / 4289.4) | 3790.3 (3797.4 / 3783.2), -11.7% |
+| 16384 | 17421.0 (17430.8 / 17411.1) | 15450.8 (15468.8 / 15432.8), -11.3% |
+
+Every round was faster. The greedy reply of the 4K prompt (16 tokens) is the same with 0146 on
+and off; the one of the 16K prompt differs.
 
 Upstream invariants. The class of a matmul is read from the name of its weight tensor; a
 GGUF that merges or renames the tensors changes the class, and a name that matches no class
