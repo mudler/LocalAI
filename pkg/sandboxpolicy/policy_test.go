@@ -53,17 +53,22 @@ func TestParseRefusesBadPolicies(t *testing.T) {
 		t.Fatalf("the empty policy is valid: %v", err)
 	}
 	for name, raw := range map[string]string{
-		"unknown field": `{"x":1}`,
-		"bad default":   `{"default":"Media Pro"}`,
-		"bad role":      `{"access":{"media":{"roles":["root"]}}}`,
-		"bad id":        `{"access":{"Me dia":{}}}`,
-		"empty user":    `{"access":{"media":{"users":[""]}}}`,
-		"low memory":    `{"memory_mib":10}`,
-		"huge disk":     `{"disk_mib":99999999999}`,
-		"repeat pin":    `{"pin_previous":["media","media"]}`,
-		"trailing":      `{} {}`,
-		"not an object": `[]`,
-		"too large":     `{"default":"` + strings.Repeat("a", 70<<10) + `"}`,
+		"unknown field":        `{"x":1}`,
+		"bad default":          `{"default":"Media Pro"}`,
+		"bad role":             `{"access":{"media":{"roles":["root"]}}}`,
+		"bad id":               `{"access":{"Me dia":{}}}`,
+		"empty user":           `{"access":{"media":{"users":[""]}}}`,
+		"low memory":           `{"memory_mib":10}`,
+		"huge disk":            `{"disk_mib":99999999999}`,
+		"repeat pin":           `{"pin_previous":["media","media"]}`,
+		"trailing":             `{} {}`,
+		"trailing close brace": `{"default":"media"}}`,
+		"trailing close brack": `{"default":"media"}]`,
+		"trailing after brace": `{"default":"media"}} trailing`,
+		"duplicate top key":    `{"access":{"media":{"roles":["admin"]}},"access":{}}`,
+		"duplicate nested key": `{"access":{"media":{"roles":["admin"]},"media":{}}}`,
+		"not an object":        `[]`,
+		"too large":            `{"default":"` + strings.Repeat("a", 70<<10) + `"}`,
 	} {
 		if _, err := sandboxpolicy.Parse([]byte(raw)); err == nil {
 			t.Errorf("%s was accepted", name)
@@ -72,8 +77,12 @@ func TestParseRefusesBadPolicies(t *testing.T) {
 }
 
 func TestNormalizedDropsOpenAccess(t *testing.T) {
-	p := sandboxpolicy.Policy{Access: map[string]sandboxpolicy.Access{"media": {}, "heavy": {Roles: []string{"admin"}}}}.Normalized()
+	orig := sandboxpolicy.Policy{Access: map[string]sandboxpolicy.Access{"media": {}, "heavy": {Roles: []string{"admin"}}}}
+	p := orig.Normalized()
 	if _, ok := p.Access["media"]; ok || len(p.Access) != 1 || p.PinPrevious == nil {
 		t.Fatalf("%+v", p)
+	}
+	if _, ok := orig.Access["media"]; !ok || len(orig.Access) != 2 {
+		t.Fatalf("Normalized mutated caller's Access map: %+v", orig.Access)
 	}
 }
