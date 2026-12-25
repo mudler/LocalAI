@@ -80,10 +80,11 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		return call(http.MethodPost, target+"/api/cluster/join-tokens", `{"routes":["websocket"],"label":"`+name+`"}`, header...)
 	}
 	type nodeRow struct {
-		ID       string `json:"id"`
-		Name     string `json:"name"`
-		Status   string `json:"status"`
-		Attached string `json:"attached"`
+		ID            string    `json:"id"`
+		Name          string    `json:"name"`
+		Status        string    `json:"status"`
+		Attached      string    `json:"attached"`
+		LastHeartbeat time.Time `json:"last_heartbeat"`
 	}
 	nodes := func() []nodeRow {
 		GinkgoHelper()
@@ -267,27 +268,62 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 	})
 
 	It("holds the worker that joins until the operator on this machine approves it", func() {
-		stack.start(name, wkDir, []string{"LOCALAI_HEARTBEAT_INTERVAL=3s"}, "worker",
-			"--register-to", fe.url(),
-			"--routes", "websocket",
-			"--join-token", token,
-			"--backends-path", filepath.Join(wkDir, "backends"),
-			"--backends-system-path", filepath.Join(wkDir, "nosys"),
-			"--models-path", filepath.Join(wkDir, "models"),
-			"--node-name", name,
-			"--serve-addr", fmt.Sprintf("127.0.0.1:%d", workerBasePort()),
-			"--log-level", "debug",
-		)
-		Eventually(func() string {
+		startWorker := func() *stackProc {
+			GinkgoHelper()
+			return stack.start(name, wkDir, []string{"LOCALAI_HEARTBEAT_INTERVAL=3s"}, "worker",
+				"--register-to", fe.url(),
+				"--routes", "websocket",
+				"--join-token", token,
+				"--backends-path", filepath.Join(wkDir, "backends"),
+				"--backends-system-path", filepath.Join(wkDir, "nosys"),
+				"--models-path", filepath.Join(wkDir, "models"),
+				"--node-name", name,
+				"--serve-addr", fmt.Sprintf("127.0.0.1:%d", workerBasePort()),
+				"--log-level", "debug",
+			)
+		}
+		worker := func() nodeRow {
+			GinkgoHelper()
 			for _, n := range nodes() {
 				if n.Name == name {
-					nodeID = n.ID
-					return n.Status
+					return n
 				}
 			}
-			return ""
+			return nodeRow{}
+		}
+		wk := startWorker()
+		Eventually(func() string {
+			n := worker()
+			nodeID = n.ID
+			return n.Status
 		}, settle, poll).Should(Equal("pending"))
 		// A worker that waits takes no load: this machine still serves.
+		Expect(chat(localModel).code).To(Equal(http.StatusOK))
+
+		// The worker keeps waiting when it stops and starts again: the
+		// approval is a record of its own, and a restart writes none. The
+		// worker is stopped, and its node is deregistered with its own
+		// credential, which is the last call of a worker that shuts down.
+		Expect(syscall.Kill(wk.pid(), syscall.SIGTERM)).To(Succeed())
+		Eventually(wk.done, 60*time.Second).Should(BeClosed(), "the worker did not stop")
+		raw, err := os.ReadFile(filepath.Join(wkDir, "data", "node-credential.json"))
+		Expect(err).ToNot(HaveOccurred())
+		var own struct {
+			NodeToken string `json:"node_token"`
+		}
+		Expect(json.Unmarshal(raw, &own)).To(Succeed())
+		Expect(own.NodeToken).ToNot(BeEmpty())
+		gone := call(http.MethodPost, fe.url()+"/api/node/"+nodeID+"/deregister", "", "Authorization: Bearer "+own.NodeToken)
+		Expect(gone.code).To(Equal(http.StatusOK), gone.body)
+		Expect(worker().Status).To(Equal("pending"))
+		stopped := time.Now()
+		startWorker()
+		Eventually(func() time.Time { return worker().LastHeartbeat }, settle, poll).
+			Should(BeTemporally(">", stopped), "the worker did not register again")
+		Consistently(func() string {
+			n := worker()
+			return n.ID + "/" + n.Status + "/" + n.Attached
+		}, 10*time.Second, poll).Should(Equal(nodeID+"/pending/"), "a restart of the worker changed its approval")
 		Expect(chat(localModel).code).To(Equal(http.StatusOK))
 
 		// The approval is bound to this machine, as the join token is: not

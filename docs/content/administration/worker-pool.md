@@ -86,7 +86,7 @@ If LocalAI is behind a reverse proxy that sets no forwarding header and rewrites
 
 API keys (`LOCALAI_API_KEY`) without authentication do not change this rule. A request needs the key as usual, and must also be made on the machine.
 
-Nothing else turns a worker that waits into one that serves. Resume and drain refuse a worker that waits, and the pool has no setting that approves workers: `join_auto_approve` is part of the cluster settings API, which a pool does not serve. A token with `auto_approve` was made on the machine, and `--auto-approve-nodes` is a start option of the operator.
+Nothing else turns a worker that waits into one that serves. The approval is a record of the worker, apart from its status, so a worker that waits still waits after it stops and starts again, and a worker that joins again under the same name with a new join token waits for approval again (see [Node Approval]({{% relref "/administration/distributed-mode" %}}#node-approval)). Resume and drain refuse a worker that waits, and the pool has no setting that approves workers: `join_auto_approve` is part of the cluster settings API, which a pool does not serve. A token with `auto_approve` was made on the machine, and `--auto-approve-nodes` is a start option of the operator.
 
 The other routes follow the normal admin rule, because they give no access to a new machine: the list of the tokens (`GET`), the revocation (`DELETE`), and the rest of the node management API (list, drain, remove, labels).
 

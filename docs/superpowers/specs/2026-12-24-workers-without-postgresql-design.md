@@ -134,6 +134,8 @@ with authentication off:
 | `--auto-approve-nodes` | A start option of the operator, not a request |
 | Open registration approved at once | A pool has no open registration: a registration always needs a secret |
 | Resume, drain, heartbeat, the health monitor | They refuse or skip a pending node, in every mode |
+| A worker that stops and registers again | The approval is the `approved_at` record, not the status: a node with no approval stays `pending` |
+| A registration under the name of an approved node | Without the credential of the node it is a new holder of the name, and it waits for approval |
 | MCP tools and the LocalAI Assistant | No tool approves a node or makes a join token |
 
 A reverse proxy that strips or does not add forwarding headers and rewrites
