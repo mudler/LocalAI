@@ -86,7 +86,7 @@ in **Settings > Tools**. Then the search uses SearXNG alone; list it with the
 keyless engines (`searxng,duckduckgo,brave_html`) to fall back to them when
 SearXNG does not answer. The instance must allow the JSON format: add `json`
 to `search.formats` in its `settings.yml`. The [Web add-on](#the-web-add-on)
-adds providers with a key (Brave Search API, Tavily, Google, Sofya) and Keenable, which also works without one.
+adds providers with a key (Brave Search API, Tavily, Google, Sofya, SerpApi) and Keenable, which also works without one.
 
 **Privacy.** The query of each search goes to the engine that answers it, and
 to each engine before it that failed. The engines see the address of the
@@ -239,9 +239,9 @@ and `builtins[].providers` (the provider of each tool). **Settings > Tools** sho
 The Web add-on is an optional add-on of the official library (`web`). It replaces both
 `web_search` and `web_fetch` while it is installed, running and on for the chat. It adds:
 
-- search providers that need a key: Brave Search, Tavily, Google Programmable Search and
-  Sofya, and Keenable, which takes a key but also works without one, next to SearXNG and the
-  keyless pages of the built-in tool;
+- search providers that need a key: Brave Search, Tavily, Google Programmable Search,
+  Sofya and SerpApi, plus Keenable, which takes an optional key, SearXNG and the keyless
+  pages of the built-in tool;
 - an order of providers: when one fails (it refuses the key, its key reached its limit, it
   is down or does not answer in 8 seconds), the next one is tried;
 - the text of PDF files in `web_fetch`.
@@ -258,7 +258,7 @@ Settings > Tools, with the same choice, and those rows on Settings > Tools link 
 ### Providers
 
 An administrator sets the providers on the **Settings** tab of the Web add-on's page
-on the Add-ons page (the Web page links to it). The tab lists the seven providers in the
+on the Add-ons page (the Web page links to it). The tab lists the providers in the
 order they are tried; a switch takes a provider in or out of the order, and Up and Down
 move it. A provider without what it needs is
 skipped.
@@ -270,6 +270,7 @@ skipped.
 | Google Programmable Search | An API key of the Custom Search JSON API and the search engine ID (`cx`) | `X-Goog-Api-Key` header |
 | Keenable | Nothing, or an optional API key | `X-API-Key` header with a key; without one, the `X-Keenable-Title` header names LocalAI |
 | Sofya | An API key, made on the [Sofya dashboard](https://sofya.co/dashboard) | `Authorization: Bearer` header |
+| SerpApi | A [SerpApi API key](https://serpapi.com/dashboard), with an optional engine name | `api_key` query parameter over HTTPS |
 | SearXNG | The address of your instance (it must allow the JSON format) | no key |
 | Search without a key | nothing | no key |
 
@@ -281,7 +282,11 @@ without a key, so with no key set the add-on searches like the built-in tool doe
 Keenable is not in the default order: an administrator adds it. Without a key it uses the
 keyless Keenable endpoint, which Keenable limits per IP address, and your queries go to
 Keenable.
-Sofya is not in the default order either: an administrator sets its key and adds it.
+Sofya and SerpApi are not in the default order either. To enable SerpApi, enter its API
+key, turn on **Use SerpApi**, and save. Leave **SerpApi engine** blank to use `google`,
+or enter an engine such as `search_index` or `google_news`. Choose an engine that
+accepts a search query and returns organic or news results. The add-on enables
+SafeSearch for `google` and passes freshness to `google` and `google_news`.
 Installing the add-on only to read PDF files does not make search worse. Take Search
 without a key out of the order to never use the keyless pages.
 
@@ -290,7 +295,8 @@ its cool-down, with the reason ("Bing page is skipped for a few minutes: it answ
 bot check."). The cool-down is kept in the memory of the add-on process (like the built-in's) and starts again when the settings are saved.
 
 A key is a secret of the add-on. It is saved in the add-on's data folder (`settings.json`,
-mode 0600) and sent only to its provider, in a header, never in a URL. The add-on's clients
+mode 0600) and sent only to its provider. SerpApi requires the key in the HTTPS
+query string; the other providers use request headers. The add-on's clients
 follow no redirect, so the key cannot travel to another host. The Settings page never shows a
 saved key: it says "A key is set", and an empty field keeps it. **Remove the key** deletes it.
 No tool result, error, log line or prompt holds a key.

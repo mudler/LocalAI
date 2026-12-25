@@ -9,7 +9,7 @@ export function createAddon(sdk) {
   const h = React.createElement
   sdk.locale.define('en', {
     'web.title': 'Web',
-    'web.intro': 'Your chats search the web and read web pages through this add-on, in place of the built-in web tools. It can search with Brave Search, Tavily, Google Programmable Search or Sofya when an administrator sets a key, or with Keenable, with or without a key, and it reads the text of PDF files.',
+    'web.intro': 'Your chats search the web and read web pages through this add-on, in place of the built-in web tools. It can search with Brave Search, Tavily, Google Programmable Search, Sofya or SerpApi when an administrator sets a key, or with Keenable, with or without a key, and it reads the text of PDF files.',
     'web.rules.order': 'The search providers are tried in the order an administrator chose. When one fails, the next one is tried.',
     'web.rules.untrusted': 'What a page says is given to the model as untrusted text. Addresses inside your network are never read.',
     'web.rules.settings': 'An administrator sets the providers and their keys on the Settings tab of the Web details, under Add-ons.',
@@ -18,6 +18,7 @@ export function createAddon(sdk) {
     'web.provider.google': 'Google Programmable Search',
     'web.provider.keenable': 'Keenable',
     'web.provider.sofya': 'Sofya',
+    'web.provider.serpapi': 'SerpApi',
     'web.provider.searxng': 'SearXNG',
     'web.provider.duckduckgo': 'Search without a key',
     'web.keyless.duckduckgo': 'DuckDuckGo page',
@@ -39,6 +40,7 @@ export function createAddon(sdk) {
     'web.settings.key': 'API key',
     'web.settings.keyOf': 'API key of {{name}}',
     'web.settings.googleEngineHelp': 'The ID of your Programmable Search Engine, from its control panel.',
+    'web.settings.serpapiEngineHelp': 'Leave blank to use google, or enter an engine name such as search_index or google_news.',
     'web.settings.searxngHelp': 'An instance that allows the JSON format.',
     'web.settings.testsTitle': 'Test results',
     'web.settings.testPassed': 'Works',
@@ -50,6 +52,7 @@ export function createAddon(sdk) {
     'web.settings.keyPlaceholder': 'API key',
     'web.settings.removeKey': 'Remove the key',
     'web.settings.googleEngine': 'Search engine ID (cx)',
+    'web.settings.serpapiEngine': 'SerpApi engine',
     'web.settings.searxngUrl': 'SearXNG address',
     'web.settings.save': 'Save',
     'web.settings.saved': 'Saved.',
