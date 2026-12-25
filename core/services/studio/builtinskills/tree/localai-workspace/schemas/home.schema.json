@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://localai.io/schemas/workspace/home.json",
   "title": "LocalAI/home.json",
-  "description": "The headline, the page area and the widgets of the Home page, in order.",
+  "description": "The headline, the page area, the sections and the widgets of the Home page, in order.",
   "type": "object",
   "properties": {
     "headline": {
@@ -30,6 +30,26 @@
         }
       ]
     },
+    "sections": {
+      "type": "object",
+      "title": "Sections",
+      "description": "Which parts of Home show. Every key is optional; a key left out uses the default: recent chats shown as a strip, the machine overview off (on for an administrator on a distributed server), shortcuts on, the page area on, the examples only for a user with no chats yet. An administrator who turned the page area off for everyone wins over pageArea here.",
+      "properties": {
+        "recent": {
+          "type": "object",
+          "title": "Recent chats",
+          "description": "The chats to jump back into. shown turns them on or off; layout is strip (a row of cards), list (rows) or split (the list beside the composer).",
+          "properties": {
+            "shown": { "type": "boolean", "title": "Show recent chats" },
+            "layout": { "enum": ["strip", "list", "split"], "title": "Layout" }
+          }
+        },
+        "machine": { "type": "boolean", "title": "Machine overview" },
+        "shortcuts": { "type": "boolean", "title": "Shortcuts" },
+        "pageArea": { "type": "boolean", "title": "Page area" },
+        "examples": { "type": "boolean", "title": "Examples" }
+      }
+    },
     "widgets": {
       "type": "array",
       "maxItems": 12,
@@ -43,6 +63,11 @@
           "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
           "type": { "enum": ["list", "metric", "chats", "page", "addon"], "title": "Type", "description": "An addon widget is drawn by an installed add-on. The user adds it in Edit layout: keep it as it is, and do not add one." },
           "title": { "type": "string", "title": "Title", "minLength": 1, "maxLength": 60 },
+          "hidden": {
+            "type": "boolean",
+            "title": "Hidden",
+            "description": "true keeps the widget and all its settings in the file but does not draw it on Home. A hidden widget still counts toward the limit of 12 widgets (and 3 page widgets)."
+          },
           "source": {
             "type": "string",
             "title": "Data file",

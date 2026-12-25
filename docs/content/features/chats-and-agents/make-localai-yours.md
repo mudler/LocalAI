@@ -294,6 +294,40 @@ assistant**. A `home.json` with a headline and no widgets is valid.
 the widgets. Pick it in **Edit layout** under **Page area**, or ask the
 assistant. See [A page in the page area of Home]({{% relref "/features/pages-and-home/pages-on-home#a-page-in-the-page-area-of-home" %}}).
 
+`sections` chooses which parts of Home show. Every key is optional, and a key
+you leave out uses the default:
+
+```json
+{
+  "sections": {
+    "recent": { "shown": true, "layout": "strip" },
+    "machine": false,
+    "shortcuts": true,
+    "pageArea": true,
+    "examples": false
+  }
+}
+```
+
+- `recent`: the chats to jump back into. `layout` is `strip` (a row of cards),
+  `list` or `split`. Default: shown, as a strip.
+- `machine`: the machine overview. Default: off, except for administrators on a
+  distributed server. Only administrators see it.
+- `shortcuts`: the shortcut chips under the composer. Default: on.
+- `pageArea`: the page area. Default: on. When an administrator turns the page
+  area off for everyone, that wins.
+- `examples`: the "Make LocalAI yours" examples. Default: only for a user with
+  no chats yet.
+
+Older files keep working without a change. When `sections` leaves a key out,
+the recent chats are hidden if `widgets` has a `chats` widget, the shortcuts are
+hidden if you saved an empty `shortcuts.json`, and the examples are hidden if
+you chose **Hide these**. A value in `sections` wins over these.
+
+A widget can have `"hidden": true`. It stays in the file with all its settings
+but Home does not draw it. A hidden widget still counts toward the limit of 12
+widgets.
+
 ```json
 { "headline": "{time_of_day}, {user.name}" }
 ```

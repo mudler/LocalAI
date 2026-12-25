@@ -584,6 +584,52 @@ var _ = Describe("widget data and home widgets", func() {
 		Entry("an object without a folder", `{"page":"today"}`),
 	)
 
+	DescribeTable("takes the sections of Home, every key optional",
+		func(sections string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"sections":`+sections+`,"widgets":[]}`))
+			Expect(errs).To(BeEmpty())
+		},
+		Entry("empty", `{}`),
+		Entry("all keys", `{"recent":{"shown":true,"layout":"split"},"machine":true,"shortcuts":false,"pageArea":true,"examples":false}`),
+		Entry("recent with only a layout", `{"recent":{"layout":"list"}}`),
+		Entry("recent with only shown", `{"recent":{"shown":false}}`),
+		Entry("a key the schema does not know is kept", `{"future":1,"recent":{"shown":true,"extra":"x"}}`),
+	)
+
+	DescribeTable("refuses sections that break the schema",
+		func(sections, want string) {
+			_, errs := wellknown.Validate(wellknown.Home, []byte(`{"sections":`+sections+`}`))
+			Expect(errs).NotTo(BeEmpty())
+			Expect(strings.Join(errs, "\n")).To(ContainSubstring(want))
+		},
+		Entry("a layout that is not in the list", `{"recent":{"layout":"grid"}}`, `sections.recent.layout: grid is not a layout; use one of strip, list, split`),
+		Entry("a layout that is a number", `{"recent":{"layout":3}}`, `sections.recent.layout: 3 is not a layout`),
+		Entry("a switch that is not a boolean", `{"machine":"yes"}`, `machine`),
+		Entry("recent as a boolean", `{"recent":true}`, `recent`),
+		Entry("sections as a list", `[]`, `sections`),
+	)
+
+	It("keeps a hidden widget and counts it toward the limits", func() {
+		_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[{"id":"c","type":"chats","title":"Chats","hidden":true}]}`))
+		Expect(errs).To(BeEmpty())
+		_, errs = wellknown.Validate(wellknown.Home, []byte(`{"widgets":[{"id":"c","type":"chats","title":"Chats","hidden":"yes"}]}`))
+		Expect(errs).NotTo(BeEmpty())
+		var twelve []string
+		for i := 0; i < 13; i++ {
+			twelve = append(twelve, fmt.Sprintf(`{"id":"w%d","type":"chats","title":"C","hidden":true}`, i))
+		}
+		_, errs = wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+strings.Join(twelve[:12], ",")+`]}`))
+		Expect(errs).To(BeEmpty())
+		_, errs = wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+strings.Join(twelve, ",")+`]}`))
+		Expect(errs).NotTo(BeEmpty())
+		var pages []string
+		for i := 0; i < 4; i++ {
+			pages = append(pages, fmt.Sprintf(`{"id":"p%d","type":"page","page":"news","hidden":true}`, i))
+		}
+		_, errs = wellknown.Validate(wellknown.Home, []byte(`{"widgets":[`+strings.Join(pages, ",")+`]}`))
+		Expect(strings.Join(errs, "\n")).To(ContainSubstring("at most 3 page widgets"))
+	})
+
 	It("takes a home.json without a pageArea, as before", func() {
 		_, errs := wellknown.Validate(wellknown.Home, []byte(`{"widgets":[]}`))
 		Expect(errs).To(BeEmpty())

@@ -167,6 +167,7 @@ func Validate(n Name, data []byte) (map[string]any, []string) {
 		errs = append(errs, pageWidgetErrors(obj)...)
 		errs = append(errs, addonWidgetErrors(obj)...)
 		errs = append(errs, pageAreaErrors(obj)...)
+		errs = append(errs, sectionsErrors(obj)...)
 		errs = append(errs, templateErrors("headline", obj["headline"], identityPlaceholders)...)
 	}
 	if n == Persona {
@@ -839,4 +840,29 @@ func check(c compiled, obj map[string]any) []string {
 
 func clean(err error) string {
 	return strings.TrimPrefix(err.Error(), "validating root: ")
+}
+
+// sectionLayouts are the layouts the recent chats of Home can take.
+var sectionLayouts = []string{"strip", "list", "split"}
+
+// sectionsErrors says, in words, what is wrong with the sections of home.json:
+// recent.layout must be one of the known layouts. The schema checks the types;
+// a key it does not know is kept, as everywhere else in home.json.
+func sectionsErrors(obj map[string]any) []string {
+	sections, ok := obj["sections"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	recent, ok := sections["recent"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	raw, ok := recent["layout"]
+	if !ok {
+		return nil
+	}
+	if name, isString := raw.(string); isString && slices.Contains(sectionLayouts, name) {
+		return nil
+	}
+	return []string{fmt.Sprintf("sections.recent.layout: %v is not a layout; use one of %s", raw, strings.Join(sectionLayouts, ", "))}
 }
