@@ -25,7 +25,7 @@ func ListModelsEndpoint(bcl *config.ModelConfigLoader, ml *model.ModelLoader) ec
 			return ollamaError(c, 500, fmt.Sprintf("failed to list models: %v", err))
 		}
 
-		var models []schema.OllamaModelEntry
+		models := []schema.OllamaModelEntry{}
 		for _, name := range modelNames {
 			ollamaName := name
 			if !strings.Contains(ollamaName, ":") {
@@ -93,7 +93,7 @@ func ListRunningEndpoint(bcl *config.ModelConfigLoader, ml *model.ModelLoader) e
 	return func(c echo.Context) error {
 		loadedModels := ml.ListLoadedModels()
 
-		var models []schema.OllamaPsEntry
+		models := []schema.OllamaPsEntry{}
 		for _, m := range loadedModels {
 			name := m.ID
 			ollamaName := name
