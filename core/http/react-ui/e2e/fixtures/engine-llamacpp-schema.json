@@ -2525,6 +2525,21 @@
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MMQ_FEW_DENSE",
       "hardware": "NVIDIA Thor"
+    },
+    {
+      "key": "localai_mmq_few_short",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mmq_few_short",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Reply and prompt speed with several tokens in one step (decoding sequences, the verify batch of a draft, a small prompt chunk), for dense (not expert) weights stored as Q8_0 or Q6_K whose rows are shorter than 2048 values, such as the output projection of an attention block with a narrow inner width or the down projection of a shared expert: these rows run on the few-row matrix multiplication, where the mat-vec kernel (up to 8 tokens) and the batch kernel (9 to 24 tokens) ran before. Jetson Thor: from 4 tokens, where these matrix products ran 17% to 560% faster and models decoded up to 1.9% faster with 4 to 16 sequences; Automatic runs it there. DGX Spark (GB10): from 9 tokens, where these matrix products ran 39% to 135% faster but models ran the same within the noise, so it runs there only when the option is on. The kernels round differently, so the last bits of the output can differ. Off runs the upstream kernels. Other GPUs, the RTX 5090 included, are not changed.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MMQ_FEW_SHORT",
+      "hardware": "NVIDIA GB10 and Thor",
+      "changes_output": true,
+      "quality": "Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ."
     }
   ],
   "groups": [
@@ -3310,6 +3325,11 @@
         },
         {
           "key": "localai_mmq_few_dense"
+        },
+        {
+          "key": "localai_mmq_few_short",
+          "changes_output": true,
+          "quality": "Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ."
         }
       ],
       "quality": "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only."
