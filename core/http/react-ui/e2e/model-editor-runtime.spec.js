@@ -302,7 +302,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 15 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 16 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
