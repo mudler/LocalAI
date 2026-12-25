@@ -1,48 +1,105 @@
 Author: Ettore Di Giacinto <mudler@localai.io>
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased: the include comes after mmq-config.cuh)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased: the include comes after mmq-config.cuh; shape rule added)
 
-LocalAI: HIP on RDNA3.5, Q6_K matrix multiplications with 257 to 512 columns on MMQ.
+LocalAI: HIP on RDNA3.5, Q6_K matrix multiplications with 257 to 512 columns on MMQ, for the weight shapes where it is faster.
 
 Upstream sends Q6_K weights with more than 256 columns to dequantize + hipBLAS
-on RDNA3.5 (gfx115x). Up to 512 columns, MMQ is faster there: the Q6_K tensors
-of a Q4_K_M model (ffn_down, attn_v) and every tensor of a Q6_K model at the
-default micro-batch of 512. Above 512, hipBLAS stays faster and is kept.
+on RDNA3.5 (gfx115x). Up to 512 columns, MMQ is faster there for some weight
+shapes: the Q6_K tensors of a Q4_K_M 8B model (ffn_down) and the large
+projections of a Q6_K model at the default micro-batch of 512. Above 512,
+hipBLAS stays faster and is kept.
+It is slower for other shapes. One Q6_K matrix multiplication with 500
+columns, MMQ time over hipBLAS time on a Radeon 8060S: 0.75 to 0.96 for an
+input size (ne00) that is a multiple of 2048 with 3072 or more output rows
+(ne01); 1.01 to 1.73 for an input size of 1536 or 3072, and 1.05 to 1.92 for
+2048 or fewer output rows. So MMQ is used only for the first group, and only
+in the dense dispatch of mm.cu, which asks a new function with the shape of
+the weight; the other callers of ggml_cuda_should_use_mmq get MMQ, as before.
+On a hybrid model whose Q6_K weights all have an input size of 3072
+(NemoChonk Nano) MMQ made the time to the first token of a 512-token prompt
+3% longer than stock llama.cpp.
 MMQ sums a row in another order than hipBLAS, so the output differs from
 the upstream result in the last bits; a greedy text can diverge after some
-tens of tokens (4 of 5 test prompts equal over 64 tokens on a dense 8B
-model, 1 of 5 on a 35B-A3B mixture-of-experts model). Prompt processing was
-2.4% to 2.7% faster on a Q4_K_M 8B model and 1.7% to 1.8% on the
-35B-A3B model, 8% on a Q6_K 8B model.
-Switch: LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice. New code:
-ggml/src/ggml-cuda/localai-rdna35-q6k.cuh; one include and one branch in
-mmq.cu carry "LocalAI:" comments. Drop when the pin tunes the RDNA3.5 Q6_K
-threshold in ggml_cuda_should_use_mmq (watch ggml-org/llama.cpp#28613 and
-later RDNA3.5 tuning PRs). See backend/cpp/llama-cpp/PATCHES.md.
+tens of tokens.
+Switch: LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice, "all"
+takes MMQ for every shape (the rule before the shape rule). New code:
+ggml/src/ggml-cuda/localai-rdna35-q6k.cuh; one include, one branch and a new
+function at the end of mmq.cu, its declaration at the end of mm.cuh and one
+call in mm.cu carry "LocalAI:" comments. Drop when the pin tunes the RDNA3.5
+Q6_K threshold in ggml_cuda_should_use_mmq (watch ggml-org/llama.cpp#28613
+and later RDNA3.5 tuning PRs). See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
 new file mode 100644
-index 000000000..9f879d30b
+index 0000000..2b03242
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-rdna35-q6k.cuh
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,38 @@
 +#pragma once
 +
 +// LocalAI (patch 0040): on RDNA3.5 (gfx115x), Q6_K matrix multiplications with 257 to 512 columns run on MMQ
-+// instead of dequantizing to F16 and calling hipBLAS (upstream uses hipBLAS above 256 columns).
-+// LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0 restores the upstream choice. Read once.
++// instead of dequantizing to F16 and calling hipBLAS (upstream uses hipBLAS above 256 columns), for the weight
++// shapes where MMQ measured faster: an input size (ne00) that is a multiple of 2048 and at least 3072 output rows
++// (ne01). Other shapes (an input size of 1536 or 3072, few output rows) stay on hipBLAS, which is faster there.
++// Only the dense dispatch in mm.cu asks localai_rdna35_q6k_should_use_mmq_dense (defined in mmq.cu) with the shape;
++// the other callers of ggml_cuda_should_use_mmq get MMQ, as before the shape rule.
++// LLAMA_LOCALAI_RDNA35_Q6K_MMQ: unset or 1 the shape rule, "all" every shape, 0 the upstream choice. Read once.
 +
++#include <cstdint>
 +#include <cstdlib>
 +#include <cstring>
 +
-+static inline bool localai_rdna35_q6k_mmq() {
-+    static const bool on = [] {
++enum localai_rdna35_q6k_mode : int { LOCALAI_Q6K_UPSTREAM, LOCALAI_Q6K_SHAPES, LOCALAI_Q6K_ALL };
++
++static inline localai_rdna35_q6k_mode localai_rdna35_q6k_mode_now() {
++    static const localai_rdna35_q6k_mode m = [] {
 +        const char * v = getenv("LLAMA_LOCALAI_RDNA35_Q6K_MMQ");
-+        return v == nullptr || strcmp(v, "0") != 0;
++        if (v == nullptr || strcmp(v, "0") != 0) {
++            return v != nullptr && strcmp(v, "all") == 0 ? LOCALAI_Q6K_ALL : LOCALAI_Q6K_SHAPES;
++        }
++        return LOCALAI_Q6K_UPSTREAM;
 +    }();
-+    return on;
++    return m;
 +}
++
++static inline bool localai_rdna35_q6k_mmq() {
++    return localai_rdna35_q6k_mode_now() != LOCALAI_Q6K_UPSTREAM;
++}
++
++// k and m are ne00 and ne01 of the weight; 0 when the caller does not know them.
++static inline bool localai_rdna35_q6k_mmq_shape(int64_t k, int64_t m) {
++    if (localai_rdna35_q6k_mode_now() == LOCALAI_Q6K_ALL || k == 0) {
++        return true;
++    }
++    return k % 2048 == 0 && m >= 3072;
++}
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index f4a6191..cd2e709 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -513,7 +513,7 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+         ggml_cuda_mul_mat_q_few(ctx, src0, src1, nullptr, dst, scale_fold ? &fusion : nullptr);
+         return scale_fold;
+     }
+-    if (ggml_cuda_should_use_mmq(src0->type, cc, ne11, /*n_experts =*/ 0)) {
++    if (localai_rdna35_q6k_should_use_mmq_dense(src0->type, cc, ne11, src0->ne[0], src0->ne[1])) { // LocalAI: patch 0040
+         ggml_cuda_mul_mat_q(ctx, src0, src1, nullptr, dst, scale_fold ? &fusion : nullptr);
+         return scale_fold;
+     }
+diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
+index 1063782..3d68cef 100644
+--- a/ggml/src/ggml-cuda/mm.cuh
++++ b/ggml/src/ggml-cuda/mm.cuh
+@@ -64,3 +64,7 @@ bool ggml_cuda_mmq_prec_src1_supported(ggml_prec prec_requested);
+ 
+ // prec_requested: the src1 precision requested by the fused MUL_MATs.
+ bool ggml_cuda_mmq_fusion_is_efficient(ggml_type type, ggml_prec prec_requested, int64_t nrows_x, int64_t ncols, int64_t nchannels, int device);
++
++// LocalAI: patch 0040. ggml_cuda_should_use_mmq for a dense weight of ne00 x ne01: on RDNA3.5, Q6_K weights with 257
++// to 512 columns whose shape measured slower on MMQ go to hipBLAS (localai-rdna35-q6k.cuh).
++bool localai_rdna35_q6k_should_use_mmq_dense(enum ggml_type type, int cc, int64_t ne11, int64_t ne00, int64_t ne01);
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index 316a1c0b9..d320a270e 100644
+index 316a1c0..cca3b9d 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -1,6 +1,7 @@
@@ -63,3 +120,18 @@ index 316a1c0b9..d320a270e 100644
                      return ne11 <= (GGML_CUDA_CC_IS_RDNA3_0(cc) ? 128 : 256);
                  case GGML_TYPE_IQ2_XS:
                  case GGML_TYPE_IQ2_S:
+@@ -566,3 +570,14 @@ bool ggml_cuda_mmq_fusion_is_efficient(
+     const int64_t tiles_efficiency_percent = 100 * ntiles / (nsm*tiles_nwaves);
+     return tiles_efficiency_percent >= 90;
+ }
++
++// LocalAI: patch 0040
++bool localai_rdna35_q6k_should_use_mmq_dense(enum ggml_type type, int cc, int64_t ne11, int64_t ne00, int64_t ne01) {
++    if (!ggml_cuda_should_use_mmq(type, cc, ne11, /*n_experts =*/ 0)) {
++        return false;
++    }
++    if (type == GGML_TYPE_Q6_K && GGML_CUDA_CC_IS_RDNA3_5(cc) && ne11 > 256 && localai_rdna35_q6k_mmq()) {
++        return localai_rdna35_q6k_mmq_shape(ne00, ne01);
++    }
++    return true;
++}

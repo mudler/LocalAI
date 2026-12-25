@@ -51,7 +51,7 @@ description. `patch` ignores all of it.
 | `0024-cuda-mmvq-split-gate-weights.patch` | Only the header of the `localai_split_gate` switch. The gate/up read split of ggml-org/llama.cpp#33019 is in the pin and always on, so the switch has no effect and always reports on. Kept so the patch report and the option name keep working. | Drop with the option `localai_split_gate`. |
 | `0025-cuda-mmvq-small-k-inclusive.patch` | CUDA and HIP: the pin takes the small-k mat-vec kernel for a row of exactly the small-k limit on every GPU (ggml-org/llama.cpp#33019). This patch keeps that cutoff on by default only on NVIDIA Thor and uses `<` elsewhere, because `<=` made plain decode slower on GB10. `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=0`, or the model option `localai_small_k_inclusive:false`, uses `<` on every GPU; `LLAMA_LOCALAI_SMALL_K_INCLUSIVE=1`, or `localai_small_k_inclusive:true`, uses `<=` on every GPU. Rules below. | Drop when upstream chooses the cutoff per GPU, with the option. |
 | `0026-cuda-mmvq-thor-geometry.patch` | **Changes output: results can differ from upstream in the last bits (the sum of a row is added in another order).** CUDA, NVIDIA Thor: the quantized mat-vec kernel (MMVQ) runs a block of 1 or 2 warps on 4 rows, not 4 warps on one row, for one token of an expert matmul (`MUL_MAT_ID`, rows up to 2048 long) and for 1 to 3 columns of the dense matmuls with at least 2048 rows (Q6_K, Q8_0; 1 warp up to 2048 long, 2 warps up to 4096). Q5_K, Q6_K and Q8_0 only. Runs by default on NVIDIA Thor only (compute capability 11.0, shared memory); `LLAMA_LOCALAI_MMVQ_GEOM=0` or the model option `localai_mmvq_geom:false` turns it off, `LLAMA_LOCALAI_MMVQ_GEOM=1` or `localai_mmvq_geom:true` turns it on for every NVIDIA GPU. Measured on GB10 and not turned on there: forced on, plain decode is 2 to 4% slower. Drop it when upstream takes a geometry of this kind for Thor. Rules below. |
-| `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code. Rules below. |
+| `0040-hip-rdna35-q6k-mmq.patch` | HIP on RDNA3.5 (gfx115x): Q6_K matrix multiplications with 257 to 512 columns run on MMQ instead of dequantize + hipBLAS, for the weight shapes where MMQ is faster (an input size that is a multiple of 2048, 3072 or more output rows). `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0`, or the model option `localai_rdna35_q6k_mmq:false`, runs the upstream code; `all` takes MMQ for every shape. Rules below. |
 | `0041-hip-rdna35-fa-wmma-nogqa.patch` | HIP on RDNA3.5: prompt flash attention for models without GQA runs on the WMMA kernel instead of the tile kernel. `LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA=0`, or the model option `localai_rdna35_fa_wmma_nogqa:false`, runs the upstream code. Rules below. |
 | `0060-fit-report.patch` | A record of what the memory fit (`--fit`, `common/fit.cpp`) decided: status, the reason when it gave up, `n_gpu_layers` and the context before and after, in `common_params::localai_fit`. `grpc-server.cpp` returns it with the load result (`fit_report.h`). Changes no decision. Rules below. |
 | `0061-fit-auto.patch` | fit_stream, the host-memory part of the memory fit: sizes the MoE cache from the GPU memory the fit left free, and when the host weights do not fit in the available RAM, loads them from the mapped file (mmap, no repack, no pinned host buffer) with random access advice and expert-keyed read-ahead instead of running out of memory. Model option `fit_stream` (auto by default), `LLAMA_LOCALAI_FIT_STREAM`. Rules below. |
@@ -3242,7 +3242,9 @@ dense part of the patch one at a time on GB10.
 
 Scope: the HIP build of `ggml-cuda`, RDNA3.5 GPUs (gfx115x, for example
 Radeon 8060S). New file `ggml/src/ggml-cuda/localai-rdna35-q6k.cuh` (the
-switch), one include and one branch in `mmq.cu`.
+switch and the shape rule), one include, one branch and one new function
+(`localai_rdna35_q6k_should_use_mmq_dense`) at the end of `mmq.cu`, its
+declaration at the end of `mm.cuh`, and one call in `mm.cu`.
 
 Upstream `ggml_cuda_should_use_mmq` sends a Q6_K weight with more than 256
 columns (`ne11`, the tokens of the micro-batch) to dequantize-to-F16 plus a
@@ -3250,6 +3252,33 @@ hipBLAS GEMM on RDNA3.5. Up to 512 columns, MMQ (int8 WMMA) is faster on
 that GPU. That covers the default micro-batch of 512: the Q6_K tensors of a
 Q4_K_M model (half of `ffn_down` and `attn_v`) and every weight of a Q6_K
 model. From 1024 columns hipBLAS is faster again, so the patch stops at 512.
+
+MMQ is not faster for every weight shape. One Q6_K matrix multiplication with
+500 and 512 columns, `test-backend-ops perf -o MUL_MAT` with the switch on
+and off, 2 alternated rounds, Radeon 8060S, ROCm 7.2.4, medians of MMQ time
+over hipBLAS time:
+
+| Input size (ne00) | Output rows (ne01) | MMQ / hipBLAS |
+|---|---|---|
+| 2048 | 8192, 12288 | 0.75, 0.85 |
+| 4096 | 3072, 4096, 14336 | 0.93 to 0.96, 0.75, 1.01 to 1.02 |
+| 12288, 14336 | 4096 | 0.77 to 0.79 |
+| 2048 | 64, 512 | 1.05, 1.55 |
+| 4096 | 1024, 2048 | 1.91, 1.52 |
+| 1536 | 3072 | 1.63 to 1.73 |
+| 3072 | 256, 1536, 3072, 4096, 4608, 9216 | 1.01 to 1.44 |
+
+So MMQ is used only when the input size is a multiple of 2048 and the weight
+has 3072 or more output rows (`localai_rdna35_q6k_mmq_shape`). Only the dense
+dispatch in `mm.cu` asks with the shape, through
+`localai_rdna35_q6k_should_use_mmq_dense`. The other callers of
+`ggml_cuda_should_use_mmq` (the fusions of 0097, the glue and the image
+paths) get MMQ, as before the shape rule. `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=all`
+takes MMQ for every shape, the rule before 2026-12-25. Before the shape rule,
+a hybrid model whose Q6_K weights all have an input size of 3072 (NemoChonk
+Nano) read a 512-token prompt about 3% slower than stock llama.cpp on
+Strix Halo (prompt 766 to 782 ms against 750 to 756 ms); with the switch off
+it was 742 to 753 ms.
 
 `LLAMA_LOCALAI_RDNA35_Q6K_MMQ=0` (read once per process) restores the
 upstream choice. It is on by default: it passes `test-backend-ops -o MUL_MAT`
@@ -3272,6 +3301,8 @@ must be a new measurement, not a guess.
 |---|---|---|
 | Q1 | `localai-rdna35-q6k.cuh` in `mmq.cu` | Include of the switch. |
 | Q2 | `LocalAI: patch 0040` in `mmq.cu` | In the RDNA3/RDNA4_M branch of `ggml_cuda_should_use_mmq`, `case GGML_TYPE_Q6_K`: on RDNA3.5 with the switch on, return `ne11 <= 512`. |
+| Q3 | `localai_rdna35_q6k_should_use_mmq_dense` at the end of `mmq.cu` and `mm.cuh` | `ggml_cuda_should_use_mmq`, then for Q6_K on RDNA3.5 with more than 256 columns and the switch on, the shape rule: false sends the weight to hipBLAS. |
+| Q4 | `LocalAI: patch 0040` in `mm.cu` | The dense dispatch in `ggml_cuda_mul_mat` calls Q3 with `src0->ne[0]` and `src0->ne[1]` in place of `ggml_cuda_should_use_mmq`. |
 
 Upstream invariants it relies on. Check them after a bump:
 
@@ -3279,6 +3310,8 @@ Upstream invariants it relies on. Check them after a bump:
    `amd_wmma_available(cc)` branch with a per-type `switch` that returns
    `ne11 <= 256` for Q6_K on RDNA3.5.
 2. `GGML_CUDA_CC_IS_RDNA3_5(cc)` exists in `common.cuh`.
+3. The dense path of `ggml_cuda_mul_mat` in `mm.cu` asks
+   `ggml_cuda_should_use_mmq(src0->type, cc, ne11, 0)` once, with `src0` the weight.
 
 Measured on Radeon 8060S (gfx1151, ROCm 7.2.4), pin `75bfc7de2e`, the same
 binary with the switch off and on, alternated, 4 to 6 pairs, warm, medians
