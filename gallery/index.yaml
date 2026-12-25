@@ -82808,6 +82808,83 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: deepseek-v4.1-flash-1214-atomic-iq2_xxs
+  description: |
+    DeepSeek-V4.1-Flash-1214 is DeepSeek's upgraded mixture-of-experts release of
+    DeepSeek-V4.1-Flash, for reasoning, coding and agent work. It can call
+    independent tools in parallel.
+
+    This entry is AtomicChat's IQ2_XXS GGUF build, quantized with their own
+    importance matrix: 115 expert tensors are IQ2_XXS and 5 are Q2_K. It is about
+    214 GB to download in 7 shards, of which 65 GB is the Engram lookup table
+    (Q2_K). The experts are streamed from disk when they do not fit in GPU memory,
+    so use fast local SSD storage.
+
+    The entry keeps all experts off the GPU placement (cpu_moe) and serves them
+    through a 64 GiB cache on the GPU and a 2 GiB cache in host memory, with a
+    context of 131072 tokens. It was tested on a machine with 128 GB of unified
+    memory, where it used about 81 GiB of GPU memory. The cache sizes are fixed:
+    on a machine with less memory, lower moe_cache_mib and context_size.
+  license: mit
+  urls:
+    - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+    - https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  tags:
+    - llm
+    - gguf
+    - deepseek
+    - moe
+    - reasoning
+  files:
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00001-of-00007.gguf
+      sha256: 6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00001-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00002-of-00007.gguf
+      sha256: c516e804946f598f5bed1c569ba7194adc55524be1b525b73bd93035d7176801
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00002-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00003-of-00007.gguf
+      sha256: 22c9b164d81537c9440d5cdd947264530ef76a56ba5c8d7a4fbf77509d32a218
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00003-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00004-of-00007.gguf
+      sha256: e900da4c52ad320069e59bb760c8f8156fc6df188ae9e1f94f98667a7e44e2d7
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00004-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00005-of-00007.gguf
+      sha256: 2874d3777d6ad1e582e16a72dbfa12a94e734f3ed344c4264c4f34c6656b05d4
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00005-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00006-of-00007.gguf
+      sha256: b2f5190adf5aad48a2117e4603222a65910a81e123fa791ed9be4f107f2a9d27
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00006-of-00007.gguf
+    - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00007-of-00007.gguf
+      sha256: 3a573bb30e1aa798cf3b4ca4d52b70efd1a81e8af8fa8f42b8843a19dc4a3300
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00007-of-00007.gguf
+    - filename: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+      sha256: f64f55130b490ef480df81e86a6cfcdc03e644e0213168428633bc1cca7d1437
+      uri: huggingface://AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+  overrides:
+    backend: llama-cpp
+    context_size: 131072
+    function:
+      automatic_tool_parsing_fallback: true
+      grammar:
+        disable: true
+    known_usecases:
+      - chat
+    mmproj: llama-cpp/mmproj/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf
+    options:
+      - use_jinja:true
+      - cpu_moe:true
+      - moe_cache_mib:65536
+      - moe_cache_host_mib:2048
+    parameters:
+      min_p: 0
+      model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00001-of-00007.gguf
+      repeat_penalty: 1
+      temperature: 1
+      top_p: 1
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: deepseek-v4.1-flash-1214-uncensored-gsq-rco
   description: |
     # DeepSeek-V4.1-Flash-1214
