@@ -1,0 +1,95 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Fit the experts again when a MoE cache reserved by the fit leaves no room for the tiers.
+
+The streaming fit (0083) refits the placement only when there is no device
+tier yet. fit_stream (0061) reserves one itself for a model whose experts do
+not fit, so the placement of the first fit stayed: experts filled the device up
+to the margin, and the host tier and the device tier were added on top. On
+unified memory that leaves less RAM than the fit means to keep. When the
+reserved tier is the fit's own and the tiers do not fit, the fit runs again
+with the shortfall added to its margin, which moves experts to the file. A
+cache size that the user sets is not changed. The rule is
+`tiers_over` in moe_stream_policy.h (unit tested).
+
+diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
+index c4872bc..641f6d6 100644
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -376,8 +376,60 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+         return false;
+     }
+ 
+-    // RAM left for the two tiers: on unified memory the device allocations come from it too
++    // LocalAI: patches/0326. The fit placed the experts before it knew about the host tier, and a tier that
++    // the fit reserved itself (not the user) leaves that placement as it is. When the two tiers do not fit
++    // next to it, fit again with the shortfall added to the margin, so that experts leave the device.
+     const int64_t margin = params.fit_params_target.empty() ? 1024 * lms::MiB : int64_t(params.fit_params_target[0]);
++    int64_t extra = 0;
++    for (int attempt = 0; attempt < 3 && r.moe_cache_auto && r.ran && r.status == COMMON_PARAMS_FIT_STATUS_SUCCESS &&
++            r.n_gpu_layers_in < 0 && u.n_dev == 1; attempt++) {
++        const int64_t over = lms::tiers_over(f, u.dev_free, u.dev_used, int64_t(cparams.moe_cache_size), margin,
++            ram_avail, LOCALAI_RAM_MARGIN + (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0), u.host_used,
++            int64_t(mparams.moe_cache_host_size));
++        if (over <= 0) {
++            break;
++        }
++        extra += over;
++        const llama_model_params   m0  = mparams;
++        const llama_context_params c0  = cparams;
++        const auto                 tbo = params.tensor_buft_overrides;
++        float split[sizeof(params.tensor_split) / sizeof(float)];
++        std::memcpy(split, params.tensor_split, sizeof(split));
++        for (auto & o : params.tensor_buft_overrides) {
++            o = { nullptr, nullptr };
++        }
++        std::memset(params.tensor_split, 0, sizeof(split));
++        mparams.n_gpu_layers          = r.n_gpu_layers_in;
++        mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
++        mparams.tensor_split          = params.tensor_split;
++        cparams.n_ctx                 = r.n_ctx_in;
++        std::vector<size_t> margins(params.fit_params_target);
++        margins[0] = size_t(margin + extra);
++        const auto st = common_fit_params(paths, &mparams, &cparams, params.tensor_split,
++            params.tensor_buft_overrides.data(), margins.data(), params.fit_params_min_ctx, nullptr, log_level);
++        usage v;
++        if (st == COMMON_PARAMS_FIT_STATUS_SUCCESS) {
++            v = measure();
++        }
++        if (!v.ok) {
++            mparams = m0;
++            cparams = c0;
++            params.tensor_buft_overrides = tbo;
++            std::memcpy(params.tensor_split, split, sizeof(split));
++            mparams.tensor_buft_overrides = params.tensor_buft_overrides.data();
++            mparams.tensor_split          = params.tensor_split;
++            r.reasons.push_back("the MoE cache tiers do not fit next to the experts on the GPU, and no other placement was found");
++            break;
++        }
++        u = v;
++        r.overrides.clear();
++        localai_fit_report_end(r, COMMON_PARAMS_FIT_STATUS_SUCCESS, mparams, cparams, params.tensor_split, params.tensor_buft_overrides.data());
++        r.reasons.push_back("experts took the memory of the MoE cache tiers: fitted again with " +
++            std::to_string(extra / lms::MiB) + " MiB more margin");
++        LOG_INF("%s: %s\n", __func__, r.reasons.back().c_str());
++    }
++
++    // RAM left for the two tiers: on unified memory the device allocations come from it too
+     auto ram_left = [&](const usage & x) {
+         if (ram_avail < 0) {
+             return int64_t(-1);
+@@ -425,11 +477,9 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+             if (!v.ok) {
+                 break;
+             }
+-            int64_t over = v.dev_used + dev_tier + margin - v.dev_free;
+-            if (f.unified && ram_avail >= 0) {
+-                over = std::max(over, v.dev_used + v.host_used + dev_tier + host.bytes + LOCALAI_RAM_MARGIN +
+-                    (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0) - ram_avail);
+-            }
++            // LocalAI: patches/0326, the same rule as the placement check above
++            const int64_t over = lms::tiers_over(f, v.dev_free, v.dev_used, dev_tier, margin, ram_avail,
++                LOCALAI_RAM_MARGIN + (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0), v.host_used, host.bytes);
+             if (over <= 0 || u.n_dev != 1) {
+                 break;
+             }

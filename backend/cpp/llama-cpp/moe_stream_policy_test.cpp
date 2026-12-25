@@ -231,7 +231,22 @@ static void test_ubatch_first() {
     CHECK(s.batch.n_ubatch == 4096);
 }
 
+// patches/0326: experts resident on the device leave no room for the tiers
+static void test_tiers_over() {
+    model_facts f = big_moe(true);
+    const int64_t margin = 1 * GiB, reserve = 3 * GiB;
+    // 100 GiB free and 100 GiB of RAM, 90 GiB resident, a 4 GiB device tier and a 2 GiB host tier
+    CHECK(tiers_over(f, 100 * GiB, 90 * GiB, 4 * GiB, margin, 100 * GiB, reserve, 0, 2 * GiB) == -1 * GiB);
+    // the fit filled the device: 95 GiB resident leaves the RAM 4 GiB short
+    CHECK(tiers_over(f, 100 * GiB, 95 * GiB, 4 * GiB, margin, 100 * GiB, reserve, 0, 2 * GiB) == 4 * GiB);
+    // no RAM figure, or a discrete GPU: the device budget alone
+    CHECK(tiers_over(f, 100 * GiB, 95 * GiB, 4 * GiB, margin, -1, reserve, 0, 2 * GiB) == 0);
+    f.unified = false;
+    CHECK(tiers_over(f, 100 * GiB, 95 * GiB, 4 * GiB, margin, 100 * GiB, reserve, 0, 2 * GiB) == 0);
+}
+
 int main() {
+    test_tiers_over();
     test_minimums();
     test_host_tier();
     test_device_tier();

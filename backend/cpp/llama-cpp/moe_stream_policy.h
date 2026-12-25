@@ -195,6 +195,20 @@ inline int64_t device_tier_bytes(const model_facts & f, int64_t dev_free, int64_
 // experts it uses from the file, so a long prompt read in one ubatch reads each
 // expert once per layer instead of once per 512 tokens. Raises n_ubatch (and
 // n_batch, which bounds it) to `target`, capped by the context; never lowers.
+// patches/0326: the bytes that the two tiers, next to what is already placed, take over the budget.
+// The device needs its margin free; unified memory also has to hold the host weights, the host tier and
+// `ram_reserve` (kept for the system and the mapped pages) out of the same RAM. Zero or less: they fit.
+// An unknown RAM figure (negative) leaves the device budget alone.
+inline int64_t tiers_over(const model_facts & f, int64_t dev_free, int64_t dev_used, int64_t dev_tier,
+                          int64_t margin, int64_t ram_avail, int64_t ram_reserve, int64_t host_used,
+                          int64_t host_tier) {
+    int64_t over = dev_used + dev_tier + margin - dev_free;
+    if (f.unified && ram_avail >= 0) {
+        over = std::max(over, dev_used + host_used + dev_tier + host_tier + ram_reserve - ram_avail);
+    }
+    return over;
+}
+
 struct batch_choice {
     uint32_t n_batch  = 0;
     uint32_t n_ubatch = 0;
