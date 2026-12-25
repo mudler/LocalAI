@@ -8899,7 +8899,7 @@ Output. q, k and the value tile are BF16 in the tensor cores, as in 0128, so the
 greedy reply can differ. Against the kernel that goes one token at a time (`LLAMA_LOCALAI_GDN_HEADS=0`): mean KL
 0.0040 at a 4K and 0.0028 at a 16K context, the same top token at 98.39% and 98.30% of positions, perplexity ratio 1.0007 and 0.9997 (`llama-perplexity --kl-divergence`, NemoChonk Nano, 2 chunks at 4K and 1 chunk at 16K).
 
-Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048 -fa on`: prompt processing in ms, mean of 2 rounds with the arms alternated (round 1 / round 2). The other switches of this series are off. GB10 is not measured yet.
+Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048 -fa on`: prompt processing in ms, mean of 2 rounds with the arms alternated (round 1 / round 2). The other switches of this series are off.
 
 | Prompt tokens | all off | 0320 on |
 |---:|---|---|
@@ -8908,6 +8908,16 @@ Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048
 | 16384 | 21071.0 (21088.1 / 21053.9) | 18451.3 (18470.6 / 18432.1), -12.4% |
 
 Every round was faster.
+
+Speed, GB10 (DGX Spark), same model and harness. The clocks were capped (the SM clock was 2184 to 2190 MHz under load, the maximum is 3003 MHz), so the absolute times are below a stock GB10.
+
+| Prompt tokens | all off | 0320 on |
+|---:|---|---|
+| 512 | 494.9 (491.7 / 498.1) | 456.7 (450.3 / 463.2), -7.7% |
+| 4096 | 2687.3 (2703.0 / 2671.5) | 2460.9 (2456.3 / 2465.5), -8.4% |
+| 16384 | 10553.9 (10514.4 / 10593.5) | 9762.5 (9721.2 / 9803.7), -7.5% |
+
+Every round was faster. The KL figures above were measured on Jetson Thor only.
 
 Tests: apply `patches/tests/0320-gdn-heads-tests.diff` and run `test-backend-ops -o GATED_DELTA_NET`
 with `LLAMA_LOCALAI_GDN_HEADS=0`, unset and `=1`. The 5 added cases of `test_gated_delta_net` use 24 and 8 heads
@@ -8930,7 +8940,7 @@ on the device test). It acts on prompt batches of 64 tokens or more; shorter one
 
 Output. The arithmetic is that of the existing kernel, so the output is bit-identical. The logits hash of the first 16 tokens at 4K and at 16K is the same with the switch on and off.
 
-Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048 -fa on`: prompt processing in ms, mean of 2 rounds with the arms alternated (round 1 / round 2). 0322 is added to 0320 (on in both columns); the other switches of this series are off. GB10 is not measured yet.
+Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048 -fa on`: prompt processing in ms, mean of 2 rounds with the arms alternated (round 1 / round 2). 0322 is added to 0320 (on in both columns); the other switches of this series are off.
 
 | Prompt tokens | all off | 0320 on | 0320 and 0322 on |
 |---:|---|---|---|
@@ -8939,6 +8949,16 @@ Speed, Jetson Thor, NemoChonk Nano (Mistral 5 Nano GGUF), `llama-server -ub 2048
 | 16384 | 21071.0 (21088.1 / 21053.9) | 18451.3 (18470.6 / 18432.1), -12.4% | 17362.1 (17386.6 / 17337.6), -5.9% against 0320 alone, -17.6% against all off |
 
 Every round was faster in both steps.
+
+Speed, GB10 (DGX Spark), same model and harness, with the same capped clocks (2184 to 2190 MHz under load, maximum 3003 MHz; the absolute times are below a stock GB10).
+
+| Prompt tokens | all off | 0320 on | 0320 and 0322 on |
+|---:|---|---|---|
+| 512 | 494.9 (491.7 / 498.1) | 456.7 (450.3 / 463.2), -7.7% | 445.4 (440.7 / 450.1), -2.5% against 0320 alone, -10.0% against all off |
+| 4096 | 2687.3 (2703.0 / 2671.5) | 2460.9 (2456.3 / 2465.5), -8.4% | 2342.9 (2332.9 / 2352.9), -4.8% against 0320 alone, -12.8% against all off |
+| 16384 | 10553.9 (10514.4 / 10593.5) | 9762.5 (9721.2 / 9803.7), -7.5% | 9261.9 (9193.4 / 9330.5), -5.1% against 0320 alone, -12.2% against all off |
+
+Every round was faster in both steps. On GB10 too the logits hash of the first 16 tokens at 4K and at 16K is the same with the switch on and off.
 
 Tests: apply `patches/tests/0322-0324-gdn-glue-tests.diff` and run `test-backend-ops` (the fusion cases) with
 `LLAMA_LOCALAI_QKV_CONV=0`, unset and `=1`. `test_qkv_conv` adds 5 cases: two and three projections, tails, two and
