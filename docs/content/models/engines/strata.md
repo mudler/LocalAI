@@ -9,15 +9,15 @@ aliases = ["/features/strata/"]
 [Strata](https://github.com/Niko1221/Strata) runs very large mixture-of-experts models, such as a 125B Qwen, on one machine with a GPU, a lot of RAM and a lot of disk. Strata is a separate project. LocalAI wraps it in the experimental `strata` backend, which starts the Strata engine as a child process and talks to it over the engine's line protocol.
 
 {{% callout style="warning" %}}
-This backend is experimental. The Qwen path has been run against a real Strata engine and model. LocalAI's tests start the backend against a stub engine, not a real one, and they do not cover the gallery entries. The pack build has not been run on a real model file. The Hy4-Flash and Inkling 2 Mini entries have not been run on real hardware either: their tests use a stub engine and the real tokenizer data of the model file. The speed, memory and quality figures on this page are Strata's own.
+This backend is experimental. The Qwen path has been run against a real Strata engine and model. LocalAI's tests start the backend against a stub engine, not a real one, and they do not cover the gallery entries. The pack build has not been run on a real model file. The Hy4-Flash, Inkling 2 Mini and Muse-Glimmer entries have not been run on real hardware either: their tests use a stub engine and the real tokenizer data of the model file. The speed, memory and quality figures on this page are Strata's own.
 {{% /callout %}}
 
-Qwen entries, Tencent Hy4-Flash and Inkling 2 Mini take text and images.
+Qwen entries, Tencent Hy4-Flash, Inkling 2 Mini and Meta Muse-Glimmer 1.5 30B take text and images.
 
 ## What you need
 
 - A GPU from the [supported hardware](#supported-hardware) list.
-- RAM and disk as listed for the model in [Models](#models). Even the smallest Qwen entry downloads about 24 GB, and the largest ones more than 250 GB. Tencent Hy4-Flash needs at least 64 GiB of RAM and about 130 GB of disk. Inkling 2 Mini is much smaller: from about 9 GB of disk, and a 4 GiB GPU is enough to start.
+- RAM and disk as listed for the model in [Models](#models). Even the smallest Qwen entry downloads about 24 GB, and the largest ones more than 250 GB. Tencent Hy4-Flash needs at least 64 GiB of RAM and about 130 GB of disk. Inkling 2 Mini is much smaller: from about 9 GB of disk, and a 4 GiB GPU is enough to start. Muse-Glimmer 1.5 30B downloads about 15 to 17 GB and runs on a 12 GB card.
 - An SSD or NVMe drive for the larger entries, because the n-gram table is read from disk.
 
 ## Installing
@@ -47,9 +47,10 @@ those hosts `local-ai backends install strata` reports that no variant fits the 
 
 The images are large because each engine package carries its own GPU runtime libraries
 (CUDA, ROCm or oneAPI). The ROCm image carries four engines, one per GPU family. Each image
-also carries the same set of engines for Tencent Hy4-Flash and for Inkling 2 Mini, which run on their own
-engine programs (`strata-hy4` and `strata-inkling`) and have their own packages; the launcher picks the one
-that matches the card, as it does for the Qwen engine. Upstream publishes both engines for the same targets as above.
+also carries the same set of engines for Tencent Hy4-Flash, for Inkling 2 Mini and for Muse-Glimmer 1.5 30B, which run on their own
+engine programs (`strata-hy4`, `strata-inkling` and `strata-glimmer`) and have their own packages; the launcher picks the one
+that matches the card, as it does for the Qwen engine. Upstream publishes the Hy4-Flash and Inkling engines for the same targets as above.
+It publishes no Linux Intel (SYCL) engine for Muse-Glimmer, so the `intel-strata` image holds none: a Muse-Glimmer model there stops at load with a message that says so.
 
 ## Licensing
 
@@ -213,18 +214,56 @@ Options of the Inkling 2 Mini entries (set in `options:`; the backend README lis
 
 The engine takes no `logprobs` and no logit bias, and the backend refuses a request for them.
 
+**Muse-Glimmer 1.5 30B** (Meta, 30B parameters, text and image input, tool calling, four reasoning levels, Apache 2.0
+plus Meta's usage policy). It runs on its own engine, `strata-glimmer`, from a single GGUF file. Each entry downloads three
+files into one directory: the model, Meta's DFlash-2 drafter (1.6 GB, lossless speculative decoding) and the vision projector
+(2.1 GB). The drafter and the projector are shared, so they are downloaded once. There is no pack to build: the engine
+writes the tokenizer and the chat template from the GGUF on the first load (seconds), with `--export-tokenizer`.
+
+```bash
+local-ai models install muse-glimmer-1.5-30b-gsq-rco-iq2_xs-strata
+```
+
+| Gallery name | Format | Download | Made for |
+|---|---|---|---|
+| `muse-glimmer-1.5-30b-gsq-rco-iq2_xs-strata` | ISTA-DASLab GSQ-RCO IQ2_XS | about 15 GB | a 12 GB card; 8 to 10 GB cards with part of the work on the CPU |
+| `muse-glimmer-1.5-30b-gsq-rco-iq3_s-strata` | ISTA-DASLab GSQ-RCO IQ3_S | about 17 GB | a 16 to 24 GB card |
+
+The sizing column is Strata's own guidance, not measured by LocalAI. The entries set a context of 32768 tokens. The
+reasoning effort of a request is `low`, `medium`, `high` or `xhigh` (the default); the model has no way to switch
+thinking off, so `none` and `off` mean `low`. Other Strata builds of the model (the Unsloth quantizations, Meta's
+INT4-Q4_K, the community CHiPS-Abliterated ones) run on the same options with a hand-written model config.
+
+Options of the Muse-Glimmer entries (set in `options:`; the backend README lists all options):
+
+| Option | Meaning |
+|---|---|
+| `family:glimmer` | Selects the Glimmer engine and file layout. |
+| `native` | The model GGUF, relative to the model directory. |
+| `drafter` | `auto` (default: the DFlash-2 file next to the model, if any), `off`, or a file name. |
+| `vision` | `on` (default: the projector next to the model, if any), `off`, or a file name. A model without a projector refuses images. |
+| `kv`, `vision_mode` | The engine's `--kv` (`auto`, `fp16`, `q8_0`, `q5_0`, `q4_0`, `q4_1`, `nvfp4`) and `--vision-mode` (`auto`, `cpu`, `gpu`). |
+
+The engine takes no `logprobs` and no logit bias, and the backend refuses a request for them. Any other engine flag
+(`--gpus 2`, `--parallel`, `--draft-k`) goes in `engine_args`.
+
 **Licences.** Qwen3.8-Flash-Next models are under the Qwen Community License 1.0: free use, but it
 asks for a separate licence from Qwen if you run a Model as a Service or AI Work Assistant
 business with it, and for the model name to be shown in products above its user and revenue
 limits. Swift 1.5 adds UkisAI's Swift Open License 1.0. The NVIDIA checkpoint adds the NVIDIA
-Open Model License Agreement. Qwen3.6 and Inkling 2 Mini are Apache 2.0. Tencent Hy4-Flash is under the Tencent Hy
+Open Model License Agreement. Qwen3.6, Inkling 2 Mini and Muse-Glimmer 1.5 30B are Apache 2.0 (Muse-Glimmer comes with Meta's usage policy, which the model repository holds). Tencent Hy4-Flash is under the Tencent Hy
 License 1.0, derived from Apache 2.0 with extra commercial terms for very large Model as a
 Service businesses. Read the `LICENSE` file of the repository
 before you offer a model to other people. The ISTA-DASLab model cards also carry an Apache 2.0
 tag; their text says the weights inherit the base model's licence, and the entries follow the
 text.
 
-DeepSeek V4.1-Flash is not supported: Strata v0.2.15 removed it, and the backend refuses `family:deepseek41`.
+Not supported by this backend, though Strata has an engine for each (see the backend README for why):
+
+- DeepSeek-V4.1-Flash-1214 (`strata-dsv41`, back since Strata v0.2.39; Strata v0.2.15 had removed the first version). The backend refuses `family:deepseek41`. The smallest build is about 97 GB and the engine needs its own Engram, drafter and vision files.
+- NemoChonk-Nano-95B-A7B (`strata-nemochonk`). It needs Strata's `strata_control` Python package and its own Tekken tokenizer tool, and its engine reads no images over the line protocol.
+- Qwen4-35B-A3B (`strata-q4-lite`). It takes different engine flags (`--max-ctx`), an MTP sidecar and a Loop file, which Strata still marks provisional.
+- Ling-3.2-Air (`strata-ling32`). It is a tiered engine (VRAM, RAM and SSD) that refuses `min_p` and the repetition penalties, and its AMD package is one `hip` build, not the per-GPU-family set the launcher picks from.
 
 Not in the gallery:
 
@@ -246,7 +285,7 @@ changes the placeholder used between LocalAI and Strata.
 
 ## Limits
 
-The backend has no embeddings, no grammar and no video or audio input, and it serves one request at a time. Qwen entries support images, logprobs, tool calls and reasoning. Hy4-Flash supports images, tool calls and reasoning, and no logprobs. Inkling 2 Mini supports images and tool calls, has no thinking mode, and no logprobs. The backend README has the full list.
+The backend has no embeddings, no grammar and no video or audio input, and it serves one request at a time. Qwen entries support images, logprobs, tool calls and reasoning. Hy4-Flash supports images, tool calls and reasoning, and no logprobs. Inkling 2 Mini supports images and tool calls, has no thinking mode, and no logprobs. Muse-Glimmer supports images, tool calls and reasoning, and no logprobs. The backend README has the full list.
 
 ## Versions
 
@@ -254,6 +293,6 @@ Upstream versions each platform on its own, and a release doesn't always hold ev
 
 `backend/go/strata/Makefile` pins every package on its own: the release tag it comes from, its version and its SHA-256 (`STRATA_ENGINE_TAG_<package>`, `STRATA_ENGINE_VERSION_<package>` and `STRATA_ENGINE_SHA256_<package>`). The download URL is built from the package's own tag. `STRATA_VERSION` and `STRATA_COMMIT` name the newest release, and the backend's Python modules are fetched at that commit.
 
-The Hy4-Flash and Inkling engine packages have their own pins of the same kind (`STRATA_HY4_TAG_<package>`, `STRATA_HY4_VERSION_<package>` and `STRATA_HY4_SHA256_<package>`, and the same with `STRATA_INKLING_`), and the same job moves them.
+The Hy4-Flash and Inkling engine packages have their own pins of the same kind (`STRATA_HY4_TAG_<package>`, `STRATA_HY4_VERSION_<package>` and `STRATA_HY4_SHA256_<package>`, and the same with `STRATA_INKLING_` and `STRATA_GLIMMER_`), and the same job moves them. Muse-Glimmer has no pins for the Linux Intel target, because upstream publishes no package for it.
 
 A nightly job (`bump-strata` in `.github/workflows/bump_deps.yaml`, script `.github/bump_strata.sh`) takes each package from the newest release that has it and opens one pull request when any pin changes. If a package is missing from the newest release, the job takes it from an older one and logs a notice. If a package is in no release, it keeps its pin and prints a warning. The job fails when a SHA-256 in the release's `SHA256SUMS.txt` differs from the digest GitHub computed for the uploaded file. The pull request lists each package that changed, with its old and new tag and version. The backend speaks an unversioned line protocol, so review each bump against the backend README.

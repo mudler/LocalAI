@@ -64,6 +64,9 @@ type Strata struct {
 	// Inkling seams: the tokenizer from the model files, and the engine's --info.
 	prepareInklingTokenizer func(inklingTokenizerJob) error
 	probeInklingInfo        func(enginePath string, args, env []string) (map[string]string, error)
+
+	// Glimmer seam: the tokenizer directory, made by the engine itself.
+	prepareGlimmerTokenizer func(glimmerTokenizerJob) error
 }
 
 func NewStrata() *Strata {
@@ -76,6 +79,7 @@ func NewStrata() *Strata {
 
 		prepareInklingTokenizer: prepareInklingTokenizer,
 		probeInklingInfo:        probeInklingInfo,
+		prepareGlimmerTokenizer: prepareGlimmerTokenizer,
 		newTokenizer: func(python, root, pack, family string, timeout time.Duration) (Tokenizer, error) {
 			return newHelperTokenizer(python, root, pack, family, timeout)
 		},
@@ -122,6 +126,12 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 		}
 	}
 
+	if c.glimmer != nil {
+		if err := s.prepareGlimmer(&c); err != nil {
+			return err
+		}
+	}
+
 	tok, err := s.newTokenizer(c.python, c.strataRoot, c.pack, c.family, c.readyTimeout)
 	if err != nil {
 		return fmt.Errorf("strata: %w", err)
@@ -151,8 +161,8 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 		s.eos[id] = true
 	}
 	s.padID, s.startID, s.padLiteral = -1, -1, nil
-	// Hy4 and Inkling: the engine reads pictures itself, so there is no encoder to start.
-	if c.hy4 == nil && c.inkling == nil && c.vision != nil {
+	// Hy4, Inkling and Glimmer: the engine reads pictures itself, so there is no encoder to start.
+	if c.hy4 == nil && c.inkling == nil && c.glimmer == nil && c.vision != nil {
 		s.vision = newImageEncoder(*c.vision)
 		if ids, err := tok.Encode(imagePadText, true); err == nil && len(ids) == 1 {
 			s.padID = ids[0]
@@ -162,7 +172,7 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 		}
 		s.padLiteral, _ = tok.Encode(imagePadText, false)
 	}
-	xlog.Info("strata: engine ready", "context", eng.ctxLen, "stop_supported", eng.canStop, "vision", c.vision != nil || (c.hy4 != nil && c.hy4.useVision) || (c.inkling != nil && c.inkling.useVision))
+	xlog.Info("strata: engine ready", "context", eng.ctxLen, "stop_supported", eng.canStop, "vision", c.vision != nil || (c.hy4 != nil && c.hy4.useVision) || (c.inkling != nil && c.inkling.useVision) || c.glimmer.useVision())
 	return nil
 }
 
@@ -241,6 +251,8 @@ func defaultEOS(tok Tokenizer, family string) []int {
 		names, fallback = hy4EOSTexts, defaultHy4EOSIDs
 	case familyInkling:
 		names, fallback = inklingEOSTexts, defaultInklingEOSIDs
+	case familyGlimmer:
+		names, fallback = glimmerEOSTexts, defaultGlimmerEOSIDs
 	}
 	var out []int
 	for _, t := range names {
@@ -276,6 +288,22 @@ func (s *Strata) prepareHy4(c *loadConfig) error {
 	for _, n := range h.applyInfo(info) {
 		xlog.Info("strata: " + n)
 	}
+	return nil
+}
+
+// prepareGlimmer makes the tokenizer directory with the engine's own
+// --export-tokenizer. It sets the pack the tokenizer helper reads.
+func (s *Strata) prepareGlimmer(c *loadConfig) error {
+	g := c.glimmer
+	if c.strataRoot == "" {
+		return errors.New("strata: strata_root option (a Strata source checkout, used for its tokenizer and chat template) is required")
+	}
+	pack := glimmerPackDir(g.native)
+	job := glimmerTokenizerJob{native: g.native, pack: pack, engine: c.enginePath, env: c.env}
+	if err := s.prepareGlimmerTokenizer(job); err != nil {
+		return fmt.Errorf("strata: cannot make the tokenizer for %s: %w", filepath.Base(g.native), err)
+	}
+	c.pack = pack
 	return nil
 }
 
@@ -459,6 +487,8 @@ func (s *Strata) preparePrompt(tok Tokenizer, opts *pb.PredictOptions) (prepared
 			text = strings.ReplaceAll(text, marker, hy4ImageStartText+hy4ImagePadText+hy4ImageEndText)
 		case s.cfg.inkling != nil:
 			text = strings.ReplaceAll(text, marker, inklingImageText)
+		case s.cfg.glimmer != nil:
+			text = strings.ReplaceAll(text, marker, glimmerImageText)
 		default:
 			text = strings.ReplaceAll(text, marker, visionStartText+imagePadText+visionEndText)
 		}
@@ -626,6 +656,8 @@ func (s *Strata) noBiasEngine() string {
 		return "the Hy4-Flash engine"
 	case s.cfg.inkling != nil:
 		return "the Inkling engine"
+	case s.cfg.glimmer != nil:
+		return "the Muse-Glimmer engine"
 	case s.cfg.noPackFlag:
 		return "the Qwen engine of a model that runs without a pack"
 	}
@@ -713,6 +745,18 @@ func (s *Strata) run(ctx context.Context, opts *pb.PredictOptions, emit func(raw
 				return res, errors.New("strata: this model cannot read images: the vision file is missing or the engine does not support it")
 			}
 			if imageKeys, release, err = directImageKeys("strata-inkling-images-", p.Images); err != nil {
+				return res, fmt.Errorf("strata: %w", err)
+			}
+		}
+	} else if s.cfg.glimmer != nil {
+		if logprobsK(opts) >= 0 {
+			return res, errors.New("strata: logprobs are not supported by the Muse-Glimmer engine")
+		}
+		if len(p.Images) > 0 {
+			if !s.cfg.glimmer.useVision() {
+				return res, errors.New("strata: this model cannot read images: the mmproj file is missing (or vision is off)")
+			}
+			if imageKeys, release, err = glimmerImageKeys(p.Images); err != nil {
 				return res, fmt.Errorf("strata: %w", err)
 			}
 		}

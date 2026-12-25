@@ -10,8 +10,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
-// Strata v0.2.15 removed DeepSeek V4.1, so the backend refuses the family at
-// load, before it looks for an engine or a pack.
+// The backend does not drive Strata's DeepSeek V4.1 engine (the model was
+// removed in v0.2.15 and is back since v0.2.39 as strata-dsv41), so it refuses
+// the family at load, before it looks for an engine or a pack.
 var _ = Describe("deepseek41 family", func() {
 	It("is refused with a clear error", func() {
 		dir := GinkgoT().TempDir()

@@ -3643,6 +3643,148 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b-gsq-rco-iq2_xs-strata
+  description: |
+    Muse-Glimmer 1.5 30B from Meta, a 30B-parameter model with text and image
+    input, tool calling and four reasoning levels (low, medium, high, xhigh; the
+    default is xhigh). This is ISTA-DASLab's 2.5-bit GSQ-RCO quantization
+    (IQ2_XS, 11.0 GB), the smallest size: Strata says it fits 12 GB GPUs cleanly
+    and runs part of the feed-forward layers on the CPU on 8 to 10 GB cards. Meta's
+    DFlash-2 drafter (1.6 GB) turns on lossless speculative decoding, and the
+    Q8_0 vision projector (2.1 GB) reads images; about 15 GB to download in all.
+    The model files of all Muse-Glimmer entries share one directory, so the
+    drafter and the projector are downloaded once. Needs about 12 GB of VRAM, or
+    less with the CPU assist, and some RAM for the rest. Runs only on the
+    experimental strata backend, on the Glimmer engine that ships in its image,
+    for NVIDIA, AMD and Apple Silicon GPUs (Strata has no Linux Intel engine for
+    this model). The memory figures are Strata's own, not measured by LocalAI.
+    Licensed under the Apache License 2.0 (inherited from
+    meta-models/Muse-Glimmer-1.5-30B), plus Meta's usage policy in that
+    repository; read it first. The GGUF quantization is by ISTA-DASLab; Strata is
+    by Niko1221.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+    - https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/muse-glimmer-1.5-30b/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf
+      sha256: 06ad2611f6118d314d478f52d9b99bc74e58e6185b6f7fe923e3d97ce81f9484
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf
+    - filename: strata/models/muse-glimmer-1.5-30b/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      sha256: c3e5501f312c505bd77debe4094e45a192aa7b06ec0d7e3a7a3ce0492b15d076
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+    - filename: strata/models/muse-glimmer-1.5-30b/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+      sha256: 8934867026bc5c3a34ae42a2fc56b122c30c4e3e8c6724c3ec5ab598371dc107
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:glimmer
+      - native:Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf
+      - drafter:dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      - vision:mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+    parameters:
+      model: strata/models/muse-glimmer-1.5-30b
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: muse-glimmer-1.5-30b-gsq-rco-iq3_s-strata
+  description: |
+    Muse-Glimmer 1.5 30B from Meta, a 30B-parameter model with text and image
+    input, tool calling and four reasoning levels (low, medium, high, xhigh; the
+    default is xhigh). This is ISTA-DASLab's 3.25-bit GSQ-RCO quantization
+    (IQ3_S, 13.4 GB), the all-round size Strata recommends for 16 to 24 GB GPUs.
+    Meta's DFlash-2 drafter (1.6 GB) turns on lossless speculative decoding, and
+    the Q8_0 vision projector (2.1 GB) reads images; about 17 GB to download in
+    all. The model files of all Muse-Glimmer entries share one directory, so the
+    drafter and the projector are downloaded once. Needs about 16 GB of VRAM and
+    some RAM. Runs only on the experimental strata backend, on the Glimmer engine
+    that ships in its image, for NVIDIA, AMD and Apple Silicon GPUs (Strata has
+    no Linux Intel engine for this model). The memory figures are Strata's own,
+    not measured by LocalAI. Licensed under the Apache License 2.0 (inherited
+    from meta-models/Muse-Glimmer-1.5-30B), plus Meta's usage policy in that
+    repository; read it first. The GGUF quantization is by ISTA-DASLab; Strata is
+    by Niko1221.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+    - https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/muse-glimmer-1.5-30b/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf
+      sha256: 646f88d3fc5837a5d1c2a5e698c26669c800ca3a693ad069301708849ea984a5
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf
+    - filename: strata/models/muse-glimmer-1.5-30b/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      sha256: c3e5501f312c505bd77debe4094e45a192aa7b06ec0d7e3a7a3ce0492b15d076
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+    - filename: strata/models/muse-glimmer-1.5-30b/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+      sha256: 8934867026bc5c3a34ae42a2fc56b122c30c4e3e8c6724c3ec5ab598371dc107
+      uri: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:glimmer
+      - native:Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_S.gguf
+      - drafter:dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf
+      - vision:mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+    parameters:
+      model: strata/models/muse-glimmer-1.5-30b
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: qwen3.5-4b-3d-coder-q8
   description: |
     CCORE's early preview fine-tune of Qwen3.5-4B for coding and Three.js
