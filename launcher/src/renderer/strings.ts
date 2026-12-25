@@ -537,7 +537,7 @@ export const S = {
     'reclaim-interval': { label: 'Check the limits every', help: 'At least 10s.', defaultText: '10m' },
     'reclaim-models-enabled': { label: 'Free space: models', help: 'Deletes the least recently used models when a limit below is passed.' },
     'reclaim-models-max-size': { label: 'Most space for models', help: 'Such as 200GB or 500GiB.', defaultText: 'no cap' },
-    'reclaim-models-min-free': { label: 'Free disk to keep (models)', help: 'A percentage like 10% or an amount like 50GB. 0 is none.', defaultText: '10%' },
+    'reclaim-models-min-free': { label: 'Free disk to keep (models)', help: 'A percentage like 10%, an amount like 50GB, or auto. 0 is none.', defaultText: 'auto' },
     'reclaim-models-ttl': { label: 'Delete models unused for', help: 'Such as 7d or 6h. 0 is none.', defaultText: 'none' },
     'reclaim-outputs-enabled': { label: 'Free space: generated files', help: 'Deletes the least recently used generated files when a limit below is passed.' },
     'reclaim-outputs-max-size': { label: 'Most space for generated files', help: 'Such as 200GB or 500GiB.', defaultText: 'no cap' },

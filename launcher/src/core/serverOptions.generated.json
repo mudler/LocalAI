@@ -2262,17 +2262,6 @@
     "runtimeKey": "prompt_cache_disk_reclaim_dry_run"
   },
   {
-    "flag": "prompt-cache-disk-reclaim-models",
-    "env": [
-      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM_MODELS"
-    ],
-    "type": "bool",
-    "default": "false",
-    "group": "models",
-    "help": "Let the disk space reclaimer delete the least recently used models that are not loaded, pinned or busy, as the last step. Off by default: a model is expensive to download again",
-    "runtimeKey": "prompt_cache_disk_reclaim_models"
-  },
-  {
     "flag": "prompt-cache-disk-shared",
     "env": [
       "LOCALAI_PROMPT_CACHE_DISK_SHARED"
@@ -2353,7 +2342,7 @@
     ],
     "type": "string",
     "group": "models",
-    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the models: 10%",
+    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB), or auto. 0 is none. Empty is auto: the low watermark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB",
     "runtimeKey": "reclaim_models_min_free"
   },
   {

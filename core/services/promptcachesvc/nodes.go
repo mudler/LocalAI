@@ -10,6 +10,8 @@ import (
 type NodeReport struct {
 	// Node names the node; "local" for the node that answers.
 	Node string `json:"node"`
+	// NodeID is the id of the node in the cluster, empty for this server.
+	NodeID string `json:"node_id,omitempty"`
 	// Enabled is false when the tier is off on the node.
 	Enabled bool `json:"enabled"`
 	// OffReason says why the tier is off on the node (see the Off

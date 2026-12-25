@@ -92,7 +92,7 @@ type Config struct {
 	// never touches a shared models directory (see stagedcollector).
 	ReclaimModelsEnabled bool   `env:"LOCALAI_RECLAIM_MODELS_ENABLED" default:"true" help:"Delete the least recently used staged models of this worker when a limit below is passed. The frontend sends a deleted model again at its next load. On by default; set to false to keep every staged model. An admin can override this and the limits per worker from the frontend" group:"server"`
 	ReclaimModelsMaxSize string `env:"LOCALAI_RECLAIM_MODELS_MAX_SIZE" help:"Most space the staged models may use, such as 200GB or 500GiB. Empty is no cap" group:"server"`
-	ReclaimModelsMinFree string `env:"LOCALAI_RECLAIM_MODELS_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is 10%" group:"server"`
+	ReclaimModelsMinFree string `env:"LOCALAI_RECLAIM_MODELS_MIN_FREE" help:"Free disk space to keep, as a percentage (10%) or an amount (50GB), or auto. 0 is none. Empty is auto: the low watermark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB" group:"server"`
 	ReclaimModelsTTL     string `env:"LOCALAI_RECLAIM_MODELS_TTL" help:"Delete staged models not used for this long, such as 7d or 36h. 0 or empty is none" group:"server"`
 	ReclaimModelsPolicy  string `env:"LOCALAI_RECLAIM_MODELS_POLICY" help:"Order of deletion. Only lru is supported. Empty is lru" group:"server"`
 

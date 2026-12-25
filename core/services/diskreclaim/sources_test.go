@@ -219,7 +219,7 @@ func (f *fakeCollector) Delete(_ context.Context, it reclaim.Item) error {
 	return nil
 }
 
-func TestModelsNeverListsProtectedModelsAndOrdersByLastUse(t *testing.T) {
+func TestStagedModelsNeverListsProtectedModelsAndOrdersByLastUse(t *testing.T) {
 	c := &fakeCollector{items: []reclaim.Item{
 		{ID: "newer", Size: 10, LastUsed: epoch.Add(-time.Hour)},
 		{ID: "loaded", Size: 10, LastUsed: epoch.Add(-100 * time.Hour), Protected: true, ProtectedReason: "in_use"},
@@ -227,7 +227,7 @@ func TestModelsNeverListsProtectedModelsAndOrdersByLastUse(t *testing.T) {
 		{ID: "older", Size: 10, LastUsed: epoch.Add(-50 * time.Hour)},
 		{ID: "empty", Size: 0, LastUsed: epoch.Add(-300 * time.Hour)},
 	}, skip: "newer"}
-	s := &ModelsSource{Collector: c}
+	s := &StagedModelsSource{Collector: c}
 	cs, err := s.Candidates(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -243,5 +243,18 @@ func TestModelsNeverListsProtectedModelsAndOrdersByLastUse(t *testing.T) {
 	}
 	if len(c.deleted) != 1 || c.deleted[0] != "older" {
 		t.Fatalf("deleted %v", c.deleted)
+	}
+}
+
+func TestStagedModelsTierListsNothingWhileSwitchedOff(t *testing.T) {
+	c := &fakeCollector{items: []reclaim.Item{{ID: "m", Size: 10, LastUsed: epoch}}}
+	on := false
+	s := &StagedModelsSource{Collector: c, Enabled: func() bool { return on }}
+	if cs, _ := s.Candidates(context.Background()); len(cs) != 0 {
+		t.Fatalf("switched off, got %v", ids(cs))
+	}
+	on = true
+	if cs, _ := s.Candidates(context.Background()); len(cs) != 1 {
+		t.Fatalf("switched on, got %v", ids(cs))
 	}
 }

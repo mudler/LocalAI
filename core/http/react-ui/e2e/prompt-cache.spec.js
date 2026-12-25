@@ -100,6 +100,11 @@ test.describe('Disk prompt cache', () => {
     await expect(numbers).toContainText('Free: 4 GB of 200 GB')
     await expect(numbers).toContainText('Low mark: 30 GB (critical: 10 GB), short by 26 GB')
     await expect(numbers).toContainText('The last reclaim freed 1 GB in 2 files.')
+    // The switches and the link to the section that holds them.
+    await expect(banner.getByTestId('prompt-cache-banner-switches')).toContainText('Automatic reclaim is on.')
+    await expect(banner.getByTestId('prompt-cache-edit-settings')).toHaveAttribute('href', /group=memory#settings-field-prompt_cache_disk_reclaim/)
+    await expect(banner.getByTestId('prompt-cache-reclaim-on')).toHaveCount(0)
+    await expect(banner).toContainText('never deletes a model you installed')
 
     await banner.getByTestId('prompt-cache-free-space').click()
     const plan = page.getByTestId('prompt-cache-reclaim-plan')
@@ -121,6 +126,10 @@ test.describe('Disk prompt cache', () => {
     const banner = page.getByTestId('prompt-cache-banner')
     await expect(banner).toContainText('The disk prompt cache is off')
     await expect(banner.getByTestId('prompt-cache-free-space')).toHaveCount(0)
+    // A node runs its own reclaimer: the banner says so and links to its page
+    // when the server gave the node id.
+    await expect(banner).toContainText('this server cannot start it')
+    await expect(banner.getByTestId('prompt-cache-edit-settings')).toBeVisible()
   })
 
   test('a running cache has no banner', async ({ page }) => {

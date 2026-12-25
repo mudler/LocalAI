@@ -131,10 +131,6 @@ type PromptCacheConfig struct {
 	// ReclaimDryRun makes the automatic reclaimer only log what it would
 	// delete.
 	ReclaimDryRun bool
-	// ReclaimModels lets the reclaimer delete the least recently used
-	// models that are not loaded, not pinned and not busy. Off by default:
-	// a model is expensive to download again.
-	ReclaimModels bool
 }
 
 // DefaultPromptCacheConfig is the configuration of an option-less run.
@@ -201,11 +197,6 @@ func WithPromptCacheDiskReclaim(enabled bool) AppOption {
 // WithPromptCacheDiskReclaimDryRun makes the automatic reclaimer only log.
 func WithPromptCacheDiskReclaimDryRun(dry bool) AppOption {
 	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDryRun = dry }
-}
-
-// WithPromptCacheDiskReclaimModels lets the reclaimer delete idle models.
-func WithPromptCacheDiskReclaimModels(on bool) AppOption {
-	return func(o *ApplicationConfig) { o.PromptCache.ReclaimModels = on }
 }
 
 // WithPromptCachePath sets the root of the disk tier; it wins over the data

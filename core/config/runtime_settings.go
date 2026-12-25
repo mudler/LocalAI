@@ -87,7 +87,6 @@ type RuntimeSettings struct {
 	PromptCacheDiskShared          *bool   `json:"prompt_cache_disk_shared,omitempty"`            // one namespace for every user (default: false)
 	PromptCacheDiskReclaim         *bool   `json:"prompt_cache_disk_reclaim,omitempty"`           // free space the node owns before the disk cache pauses (default: true)
 	PromptCacheDiskReclaimDryRun   *bool   `json:"prompt_cache_disk_reclaim_dry_run,omitempty"`   // the automatic reclaimer only logs what it would delete (default: false)
-	PromptCacheDiskReclaimModels   *bool   `json:"prompt_cache_disk_reclaim_models,omitempty"`    // the reclaimer may delete idle models, last (default: false)
 	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = 15% clamped between 10 GiB and 50 GiB (default: 0)
 	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5%, at most 10 GiB (default: 0)
 
@@ -97,7 +96,7 @@ type RuntimeSettings struct {
 	ReclaimInterval       *string `json:"reclaim_interval,omitempty"`        // time between checks (default: 10m, at least 10s)
 	ReclaimModelsEnabled  *bool   `json:"reclaim_models_enabled,omitempty"`  // reclaim installed models (default: false)
 	ReclaimModelsMaxSize  *string `json:"reclaim_models_max_size,omitempty"` // cap of the models, such as 200GB (default: none)
-	ReclaimModelsMinFree  *string `json:"reclaim_models_min_free,omitempty"` // free space to keep: 10% or 50GB, 0 for none (default: 10%)
+	ReclaimModelsMinFree  *string `json:"reclaim_models_min_free,omitempty"` // free space to keep: 10%, 50GB or auto, 0 for none (default: auto)
 	ReclaimModelsTTL      *string `json:"reclaim_models_ttl,omitempty"`      // delete after this time unused, such as 30d (default: none)
 	ReclaimModelsPolicy   *string `json:"reclaim_models_policy,omitempty"`   // order of deletion: lru (default: lru)
 	ReclaimOutputsEnabled *bool   `json:"reclaim_outputs_enabled,omitempty"` // reclaim generated files (default: false)

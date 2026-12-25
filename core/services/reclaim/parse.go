@@ -23,11 +23,19 @@ func ParseSize(s string) (int64, error) {
 	return int64(n), nil
 }
 
-// ParseMinFree parses a free-space floor: a percentage of the disk ("10%")
-// or an amount ("50GB"). Empty, "0" and "0%" mean no floor. A percentage
-// above 100 is an error.
+// MinFreeAuto is the value of a floor that follows the low watermark of the
+// disk prompt cache.
+const MinFreeAuto = "auto"
+
+// ParseMinFree parses a free-space floor: a percentage of the disk ("10%"),
+// an amount ("50GB") or "auto", the low watermark of the disk prompt cache
+// (15% of the disk, between 10 GiB and 50 GiB). Empty, "0" and "0%" mean no
+// floor. A percentage above 100 is an error.
 func ParseMinFree(s string) (MinFree, error) {
 	s = strings.TrimSpace(s)
+	if strings.EqualFold(s, MinFreeAuto) {
+		return MinFree{Auto: true}, nil
+	}
 	if p, ok := strings.CutSuffix(s, "%"); ok {
 		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
 		if err != nil || math.IsNaN(v) || v < 0 || v > 100 {
@@ -37,7 +45,7 @@ func ParseMinFree(s string) (MinFree, error) {
 	}
 	n, err := ParseSize(s)
 	if err != nil {
-		return MinFree{}, fmt.Errorf("invalid min_free %q: use a percentage such as 10%% or an amount such as 50GB", s)
+		return MinFree{}, fmt.Errorf("invalid min_free %q: use a percentage such as 10%% or an amount such as 50GB, or auto", s)
 	}
 	return MinFree{Bytes: n}, nil
 }

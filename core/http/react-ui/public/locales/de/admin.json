@@ -992,7 +992,7 @@
           "min_free": {
             "label": "Freizuhaltender Speicher",
             "desc": "Ein Prozentsatz oder eine Menge. Leer ist der Standard, 10%. 0 schaltet es aus.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Modelle löschen, die unbenutzt sind seit",

@@ -45,6 +45,7 @@ func PromptCacheStatusEndpoint(app *application.Application) echo.HandlerFunc {
 			xlog.Warn("prompt cache usage failed", "error", err)
 			return promptCacheError(c, http.StatusInternalServerError, "could not read the prompt cache")
 		}
+		resp.Reclaim = promptcachesvc.SwitchesOf(app.ApplicationConfig().PromptCache)
 		return c.JSON(http.StatusOK, resp)
 	}
 }

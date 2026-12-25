@@ -104,7 +104,6 @@ The server settings are in Settings > Models in memory > Disk prompt cache, and 
 | `prompt_cache_disk_critical_free_mib` | `prompt_cache_disk_critical_free_mib` | `0`: 5% of the disk, at most 10 GiB | Critical free-space mark. Never above the low mark. |
 | `prompt_cache_disk_reclaim` | | `true` | Free space that LocalAI owns before the cache pauses. See [Space reclaim](#space-reclaim). |
 | `prompt_cache_disk_reclaim_dry_run` | | `false` | The automatic reclaim only logs what it would delete. |
-| `prompt_cache_disk_reclaim_models` | | `false` | Let the reclaim delete idle models as its last step. |
 
 The automatic size cap is the smaller of 20 GiB and a tenth of the free disk, measured at start. The automatic quota is an equal share of the cap when authentication is on and has more than one user; otherwise there is no quota. Set the quota to `-1` for no quota.
 
@@ -143,23 +142,44 @@ When the free space falls under the low mark, the node first frees space that Lo
 | 1. Staging | Working directories of image downloads, partial artifact trees and `.partial` download files that nothing wrote to for an hour | A download that is still writing |
 | 2. Prompt cache | Stale partial writes, then entries past their time to live, then the least recently used entries | A write in progress |
 | 3. Backends | Previous builds that an upgrade left next to a live backend (`.backup`, `.install-backup`, `.failed`), untouched for 24 hours | The live backend, a backend a loaded model runs, a previous build with no live build next to it |
-| 4. Models | The least recently used models. **Off by default**, see below | A loaded, pinned or busy model |
+| 4. Staged models | **Distributed worker only.** The least recently used copies of models that the worker fetched from a frontend or a shared store, see below | A loaded, loading, pinned or busy model, a file the worker did not receive from a frontend, a file the frontend cannot send again, and anything in a directory that may be shared |
 
-Nothing outside the directories that LocalAI owns is touched, and no link is followed out of them. Every deletion is logged with its size and the reason. A distributed worker runs tiers 1 to 3 for its own files and never deletes a model through this reclaim: its staged models have the [storage reclaim]({{%relref "/administration/storage-reclaim" %}}).
+Nothing outside the directories that LocalAI owns is touched, and no link is followed out of them. Every deletion is logged with its size and the reason. **The models you installed are never deleted by the reclaim.** An installed model is the only copy: a model an administrator installed on the frontend, or on a single node. No tier lists it, no setting turns that on, and **Free space now** does not touch it.
 
 | Setting | Environment variable | Default |
 |---|---|---|
 | `prompt_cache_disk_reclaim` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM` | `true`. `false` switches the whole reclaim off, also the manual run |
 | `prompt_cache_disk_reclaim_dry_run` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN` | `false`. `true` makes the automatic run only log `would delete` lines |
-| `prompt_cache_disk_reclaim_models` | `LOCALAI_PROMPT_CACHE_DISK_RECLAIM_MODELS` | `false`. `true` adds tier 4 |
 
-Tier 4 is off because a model is expensive to download again. In distributed mode a frontend never runs it: deleting a model there also removes it from the workers.
+### Staged copies of models on a worker
 
-Settings > Models in memory has a **Free space now** button while the cache is paused. It first runs a dry run and lists what it would delete, and deletes only after you confirm. It is for administrators, and it is there only in single mode: each worker of a cluster runs its own reclaim.
+A distributed worker keeps a copy of each model a frontend sent to it. That copy can be fetched again, so tier 4 deletes it, automatically, least recently used first, when the free space is under the low mark. It stops when the free space is above the low mark plus the margin. It is the same low mark as the cache uses (15% of the disk, between 10 GiB and 50 GiB, or `prompt_cache_disk_low_free_mib`).
+
+The tier is the [storage reclaim of staged models]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) seen from the disk reclaim. It keeps its settings (`--reclaim-models-enabled`, `--reclaim-models-max-size`, `--reclaim-models-min-free`, `--reclaim-models-ttl`). Only the default of `min-free` changed: it is now `auto`, the same low mark, and no longer 10% of the disk. `--reclaim-models-enabled=false` also switches tier 4 off.
+
+Only a copy that is provably re-fetchable is deleted. A worker deletes a file only when all of these hold:
+
+1. The worker received the bytes from a frontend over the file transfer, and recorded them. A file that was installed on the worker, prefetched, downloaded by a backend or already on the disk before the record are never listed.
+2. The frontend answers now that it has the file and can send it again.
+3. The models directory of the worker is not shared with a frontend or another worker. The worker writes a probe file in it and asks the frontend to look for it below its own models directory, through any mount or link. It also refuses when the cluster runs with `LOCALAI_DISTRIBUTED_SHARED_MODELS=true`, when another worker announced itself in the directory, when a backend node of an older version is registered, and when any of these could not be verified.
+4. No loaded, loading, pinned or serving model uses it, and it is not a file that another staged model also uses.
+
+If the models directory of a worker is the source of the models (a `hostPath` that is the frontend directory, a shared mount, or the same path on one machine), step 3 fails and the models there are treated as installed: nothing is deleted. Specs in `core/services/diskreclaim` cover a separate directory, the same directory, a shared mount through a link, shared-models mode, files the worker did not receive, and a file the frontend cannot send again.
+
+## Free space now
+
+Settings > Models in memory shows a banner while the cache is paused or off. It gives the numbers, the state of the reclaim switches, and these buttons:
+
+- **Free space now** runs the reclaimer once. It first runs a dry run and lists what it would delete, and deletes only after you confirm. It is for administrators. It is there only for the node of the server in single mode, and only while the reclaim is on.
+- **Open the node page** in a cluster. Each worker runs its own reclaimer, and a frontend cannot start it, so the banner links to the page of the node and says so.
+- **Turn automatic reclaim on**, only while `prompt_cache_disk_reclaim` is off. The reclaim is on by default, so the button is otherwise not shown.
+- **Edit reclaim settings** opens the section with the low mark and the reclaim switches.
+
+The inbox item of an [alert](#alerts) has the same buttons.
 
 ## Alerts
 
-When a node changes to paused or off, or comes back, the administrators get one inbox item. The change must last 10 minutes before it is told, so a disk that flips around the mark does not fill the inbox. The item names the node, the free space and the mark, and what the reclaim freed. In a cluster every frontend sees the same change and writes it once.
+When a node changes to paused or off, or comes back, the administrators get one inbox item. The change must last 10 minutes before it is told, so a disk that flips around the mark does not fill the inbox. The item names the node, the free space and the mark, what the reclaim freed, and whether the automatic reclaim is on, off or in dry run. It carries the buttons of [Free space now](#free-space-now). In a cluster every frontend sees the same change and writes it once.
 
 ## Retention
 

@@ -117,7 +117,7 @@ func (d *Distributed) Usage(ctx context.Context) ([]NodeReport, error) {
 	out := make([]NodeReport, len(peers))
 	var wg sync.WaitGroup
 	for i, p := range peers {
-		out[i] = NodeReport{Node: p.Name}
+		out[i] = NodeReport{Node: p.Name, NodeID: p.ID}
 		if !p.Online {
 			out[i].Error = "offline"
 			continue
@@ -133,7 +133,7 @@ func (d *Distributed) Usage(ctx context.Context) ([]NodeReport, error) {
 }
 
 func (d *Distributed) usageOf(ctx context.Context, p Peer) NodeReport {
-	r := NodeReport{Node: p.Name}
+	r := NodeReport{Node: p.Name, NodeID: p.ID}
 	reply, err := d.Sender.PromptCacheUsage(ctx, p.ID, d.Timeout)
 	if err != nil {
 		if isNoRoute(err) {

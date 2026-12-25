@@ -65,7 +65,7 @@ var _ = Describe("Storage reclaim of a worker, controlled from the frontend", fu
 		m := category(reply, reclaim.CategoryModels)
 		Expect(m.Available).To(BeTrue())
 		Expect(m.Settings.Enabled).To(Equal(workerctl.ReclaimBool{Value: true, Source: "default"}))
-		Expect(m.Settings.MinFree).To(Equal(workerctl.ReclaimValue{Value: "10%", Source: "default"}))
+		Expect(m.Settings.MinFree).To(Equal(workerctl.ReclaimValue{Value: "auto", Source: "default"}))
 		s := category(reply, reclaim.CategoryStaging)
 		Expect(s.Available).To(BeFalse())
 		Expect(s.Reason).To(Equal(workerctl.ReasonDisabled))

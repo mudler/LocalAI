@@ -67,11 +67,11 @@ func TestDoesNothingAboveTheLowWatermark(t *testing.T) {
 
 func TestRunsTiersInOrderAndStopsAtTheTargetWithMargin(t *testing.T) {
 	// Low 50 GiB, margin max(5, 1) = 5 GiB: the target is 55 GiB.
-	r, _, src := newRig(40, 50, Settings{Enabled: true, Models: true})
+	r, _, src := newRig(40, 50, Settings{Enabled: true})
 	src[TierStaging].cands = []Candidate{cand("s1", 4)}
 	src[TierPromptCache].cands = []Candidate{cand("p1", 6), cand("p2", 6), cand("p3", 6)}
 	src[TierBackends].cands = []Candidate{cand("b1", 20)}
-	src[TierModels].cands = []Candidate{cand("m1", 50)}
+	src[TierStagedModels].cands = []Candidate{cand("m1", 50)}
 	rep, err := r.Run(context.Background(), RunOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestRunsTiersInOrderAndStopsAtTheTargetWithMargin(t *testing.T) {
 	if got := src[TierPromptCache].deleted; len(got) != 2 || got[0] != "p1" || got[1] != "p2" {
 		t.Fatalf("prompt cache entries in order, only as many as needed: %v", got)
 	}
-	if len(src[TierBackends].deleted) != 0 || len(src[TierModels].deleted) != 0 {
+	if len(src[TierBackends].deleted) != 0 || len(src[TierStagedModels].deleted) != 0 {
 		t.Fatal("later tiers must not run once the target is met")
 	}
 	if !rep.Met || rep.FreeAfter != uint64(56*gib) || rep.Freed != 16*gib {
@@ -94,36 +94,28 @@ func TestRunsTiersInOrderAndStopsAtTheTargetWithMargin(t *testing.T) {
 	}
 }
 
-func TestModelsTierIsOffByDefaultAndNeverRuns(t *testing.T) {
+func TestStagedModelsTierRunsLast(t *testing.T) {
 	r, _, src := newRig(10, 50, Settings{Enabled: true})
-	src[TierModels].cands = []Candidate{cand("m1", 100)}
-	rep, err := r.Run(context.Background(), RunOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(src[TierModels].deleted) != 0 || rep.Met {
-		t.Fatalf("a model must not be deleted unless the setting is on: %+v", rep)
-	}
-	var skipped bool
-	for _, ts := range rep.Tiers {
-		if ts.Tier == TierModels && ts.Skipped == "disabled" {
-			skipped = true
-		}
-	}
-	if !skipped {
-		t.Fatal("the report must say the models tier is off")
-	}
-}
-
-func TestModelsTierRunsLastWhenSwitchedOn(t *testing.T) {
-	r, _, src := newRig(10, 50, Settings{Enabled: true, Models: true})
 	src[TierPromptCache].cands = []Candidate{cand("p1", 5)}
-	src[TierModels].cands = []Candidate{cand("m1", 100)}
+	src[TierStagedModels].cands = []Candidate{cand("m1", 100)}
 	if _, err := r.Run(context.Background(), RunOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(src[TierPromptCache].deleted) != 1 || len(src[TierModels].deleted) != 1 {
-		t.Fatal("cheaper tiers first, then models")
+	if len(src[TierPromptCache].deleted) != 1 || len(src[TierStagedModels].deleted) != 1 {
+		t.Fatal("cheaper tiers first, then the staged copies of models")
+	}
+}
+
+// Installed models are the only copy: no tier of the reclaimer is named for
+// them, and no setting turns one on.
+func TestNoTierIsForInstalledModels(t *testing.T) {
+	for _, tier := range Tiers {
+		if tier == "models" {
+			t.Fatal("a tier for installed models must not exist")
+		}
+	}
+	if got := Tiers[len(Tiers)-1]; got != TierStagedModels {
+		t.Fatalf("the last tier is the staged copies, got %s", got)
 	}
 }
 

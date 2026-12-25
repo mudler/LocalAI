@@ -28,7 +28,7 @@ type Settings struct {
 	Enabled bool
 	// MaxSize is the cap of the category, such as "200GB". Empty: no cap.
 	MaxSize string
-	// MinFree is the free-space floor of the disk: "10%" or "50GB". Empty:
+	// MinFree is the free-space floor of the disk: "10%", "50GB" or "auto". Empty:
 	// the default of the category. "0" switches the floor off.
 	MinFree string
 	// TTL is how long an item may stay unused, such as "7d" or "6h". Empty:
@@ -39,10 +39,11 @@ type Settings struct {
 }
 
 // DefaultMinFree is the free-space floor of a category when none is set:
-// 10% for models, none for the others.
+// "auto" for models, the low watermark of the disk prompt cache (15% of the
+// disk, between 10 GiB and 50 GiB), and none for the others.
 func DefaultMinFree(c Category) string {
 	if c == CategoryModels {
-		return "10%"
+		return MinFreeAuto
 	}
 	return ""
 }

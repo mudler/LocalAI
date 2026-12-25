@@ -8,9 +8,11 @@
 //     the least recently used;
 //  3. backends: previous builds of backends that an upgrade or a failed start
 //     left next to the live backend;
-//  4. models: the least recently used models that are not loaded, not pinned
-//     and not busy. This tier is off unless an administrator switches it on,
-//     because a model is expensive to download again.
+//  4. staged_models: on a distributed worker only, the least recently used
+//     copies of models that the worker fetched from a frontend or a shared
+//     store, never one that is loaded, pinned or busy, and never in a
+//     directory that may be shared. The models an administrator installed are
+//     the only copy, so no tier ever deletes them.
 //
 // A tier is a Source. A Source lists what it may delete, in the order to
 // delete it, and never lists what is in use. The Reclaimer runs the tiers in
@@ -32,14 +34,14 @@ type Tier string
 
 // The tiers, in the order the reclaimer runs them.
 const (
-	TierStaging     Tier = "staging"
-	TierPromptCache Tier = "prompt_cache"
-	TierBackends    Tier = "backends"
-	TierModels      Tier = "models"
+	TierStaging      Tier = "staging"
+	TierPromptCache  Tier = "prompt_cache"
+	TierBackends     Tier = "backends"
+	TierStagedModels Tier = "staged_models"
 )
 
 // Tiers lists the tiers in the order the reclaimer runs them.
-var Tiers = []Tier{TierStaging, TierPromptCache, TierBackends, TierModels}
+var Tiers = []Tier{TierStaging, TierPromptCache, TierBackends, TierStagedModels}
 
 // ErrSkipped is what Source.Delete wraps when it leaves an item alone because
 // the item is in use now. The item is not counted as freed and is not an
@@ -86,8 +88,6 @@ type Settings struct {
 	Enabled bool
 	// DryRun makes the automatic runs only log what they would delete.
 	DryRun bool
-	// Models allows the models tier. It is off by default.
-	Models bool
 }
 
 // Disk is what the reclaimer needs to know about the disk.
@@ -105,7 +105,7 @@ func Margin(low uint64) uint64 { return max(low/10, uint64(1)<<30) }
 type Reclaimer struct {
 	// Sources are the tiers, in any order; Run sorts them by Tiers.
 	Sources []Source
-	// Settings gives the switches. Nil: enabled, no dry run, no models.
+	// Settings gives the switches. Nil: enabled, no dry run.
 	Settings func() Settings
 	// Disk reads the free space and the low watermark. ok is false when the
 	// disk cannot be read: the reclaimer then does nothing.
@@ -118,6 +118,16 @@ type Reclaimer struct {
 
 	mu   sync.Mutex
 	last *Report
+
+	srcMu sync.RWMutex
+}
+
+// Add appends tiers. It is safe while the reclaimer runs: a worker adds its
+// staged models tier after the node has started.
+func (r *Reclaimer) Add(src ...Source) {
+	r.srcMu.Lock()
+	defer r.srcMu.Unlock()
+	r.Sources = append(r.Sources, src...)
 }
 
 // RunOptions say how one run differs from the automatic one.
@@ -144,8 +154,7 @@ type TierSummary struct {
 	Tier  Tier  `json:"tier"`
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`
-	// Skipped says why the tier did not run: "disabled" for the models tier
-	// that is switched off.
+	// Skipped says why the tier did not run.
 	Skipped string `json:"skipped,omitempty"`
 	Error   string `json:"error,omitempty"`
 }
@@ -231,11 +240,6 @@ func (r *Reclaimer) Run(ctx context.Context, o RunOptions) (Report, error) {
 			continue
 		}
 		sum := TierSummary{Tier: tier}
-		if tier == TierModels && !set.Models {
-			sum.Skipped = "disabled"
-			rep.Tiers = append(rep.Tiers, sum)
-			continue
-		}
 		if free >= rep.Target {
 			break
 		}
@@ -295,6 +299,8 @@ func (r *Reclaimer) Run(ctx context.Context, o RunOptions) (Report, error) {
 }
 
 func (r *Reclaimer) source(t Tier) Source {
+	r.srcMu.RLock()
+	defer r.srcMu.RUnlock()
 	for _, s := range r.Sources {
 		if s.Tier() == t {
 			return s

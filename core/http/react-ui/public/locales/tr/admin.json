@@ -868,7 +868,7 @@
           "min_free": {
             "label": "Boş bırakılacak alan",
             "desc": "Yüzde veya miktar. Boşsa varsayılan 10% olur. 0 kapatır.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Şu süre kullanılmayan modelleri sil",

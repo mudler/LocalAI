@@ -143,13 +143,11 @@ var _ = Describe("the reclaimer settings on the wire", func() {
 	It("reach a worker as the frontends hold them, and a worker without them keeps the defaults", func() {
 		c := config.DefaultPromptCacheConfig()
 		Expect(promptcachesvc.ConfigOf(promptcachesvc.WireSettings(c, false, 0)).ReclaimDisabled).To(BeFalse())
-		Expect(promptcachesvc.ConfigOf(promptcachesvc.WireSettings(c, false, 0)).ReclaimModels).To(BeFalse())
 
-		c.ReclaimDisabled, c.ReclaimDryRun, c.ReclaimModels = true, true, true
+		c.ReclaimDisabled, c.ReclaimDryRun = true, true
 		got := promptcachesvc.ConfigOf(promptcachesvc.WireSettings(c, false, 0))
 		Expect(got.ReclaimDisabled).To(BeTrue())
 		Expect(got.ReclaimDryRun).To(BeTrue())
-		Expect(got.ReclaimModels).To(BeTrue())
 
 		a := promptcachesvc.WireSettings(config.DefaultPromptCacheConfig(), false, 0)
 		b := promptcachesvc.WireSettings(c, false, 0)

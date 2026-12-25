@@ -992,7 +992,7 @@
           "min_free": {
             "label": "유지할 여유 공간",
             "desc": "비율 또는 용량. 비워 두면 기본값 10%입니다. 0이면 끕니다.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "다음 기간 사용하지 않은 모델 삭제",

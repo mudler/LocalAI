@@ -269,6 +269,7 @@
 
 /* The actions cover the top right of the row on hover or focus, so the text
    keeps its width; on a touch screen they stay in view. */
+.nx-item__do { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0 var(--sp-4) var(--sp-3) calc(var(--sp-4) + 32px + var(--sp-3)); }
 .nx-item__acts {
   position: absolute;
   top: var(--sp-2);

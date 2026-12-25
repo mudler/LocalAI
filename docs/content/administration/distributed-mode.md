@@ -626,7 +626,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--reclaim-staging-policy` | `LOCALAI_RECLAIM_STAGING_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
 | `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `true` | Delete the least recently used staged models of this worker when a limit is passed. The frontend sends a deleted model again at its next load. `false` keeps every staged model. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) |
 | `--reclaim-models-max-size` | `LOCALAI_RECLAIM_MODELS_MAX_SIZE` | *(empty)* | Most space the staged models may use, such as `200GB`. Empty is no cap |
-| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `10%` | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
+| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `auto` | Free disk space to keep: a percentage (`10%`), an amount (`50GB`) or `auto`, the low mark of the disk prompt cache (15% of the disk, between 10 GiB and 50 GiB). `0` is none |
 | `--reclaim-models-ttl` | `LOCALAI_RECLAIM_MODELS_TTL` | none | Delete staged models not used for this long, such as `7d`. `0` is none |
 | `--reclaim-models-policy` | `LOCALAI_RECLAIM_MODELS_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
 | `--register-to` | `LOCALAI_REGISTER_TO` | *(empty)* | Frontend URL for self-registration. Required unless `--join` is given |

@@ -18,7 +18,7 @@ var _ = Describe("storage reclaim settings", func() {
 			Expect(*on).To(BeFalse())
 		}
 		Expect(*s.ReclaimModelsMaxSize).To(BeEmpty())
-		Expect(*s.ReclaimModelsMinFree).To(Equal("10%"))
+		Expect(*s.ReclaimModelsMinFree).To(Equal("auto"))
 		Expect(*s.ReclaimModelsTTL).To(BeEmpty())
 		Expect(*s.ReclaimOutputsTTL).To(Equal("7d"))
 		Expect(*s.ReclaimOutputsMinFree).To(BeEmpty())

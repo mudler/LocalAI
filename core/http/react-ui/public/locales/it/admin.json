@@ -992,7 +992,7 @@
           "min_free": {
             "label": "Spazio libero da mantenere",
             "desc": "Una percentuale o una quantità. Vuoto è il predefinito, 10%. 0 la disattiva.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Elimina i modelli inutilizzati da",

@@ -46,6 +46,8 @@ var _ = Describe("parsing", func() {
 		Entry("percent", "10%", reclaim.MinFree{Percent: 10}, true),
 		Entry("fractional percent", "7.5%", reclaim.MinFree{Percent: 7.5}, true),
 		Entry("bytes", "50GB", reclaim.MinFree{Bytes: 50 * gb}, true),
+		Entry("auto", "auto", reclaim.MinFree{Auto: true}, true),
+		Entry("auto in capitals", " AUTO ", reclaim.MinFree{Auto: true}, true),
 		Entry("over 100 percent", "101%", reclaim.MinFree{}, false),
 		Entry("negative percent", "-1%", reclaim.MinFree{}, false),
 		Entry("words", "plenty", reclaim.MinFree{}, false),
@@ -96,18 +98,27 @@ var _ = Describe("parsing", func() {
 var _ = Describe("Settings", func() {
 	It("has defaults per category", func() {
 		m := reclaim.Settings{Enabled: true}.Effective(reclaim.CategoryModels)
-		Expect(m).To(Equal(reclaim.Settings{Enabled: true, MinFree: "10%", Policy: "lru"}))
+		Expect(m).To(Equal(reclaim.Settings{Enabled: true, MinFree: "auto", Policy: "lru"}))
 		o := reclaim.Settings{Enabled: true}.Effective(reclaim.CategoryOutputs)
 		Expect(o).To(Equal(reclaim.Settings{Enabled: true, TTL: "7d", Policy: "lru"}))
 		s := reclaim.Settings{Enabled: true}.Effective(reclaim.CategoryStaging)
 		Expect(s).To(Equal(reclaim.Settings{Enabled: true, TTL: "6h", Policy: "lru"}))
 	})
 
+	It("makes the auto floor the low watermark of the disk prompt cache", func() {
+		auto := reclaim.MinFree{Auto: true}
+		Expect(auto.IsSet()).To(BeTrue())
+		// 15% of the disk, between 10 GiB and 50 GiB.
+		Expect(auto.Required(40 * gb)).To(Equal(int64(10) << 30))
+		Expect(auto.Required(200 << 30)).To(Equal(int64(30) << 30))
+		Expect(auto.Required(4 << 40)).To(Equal(int64(50) << 30))
+	})
+
 	It("resolves defaults to limits", func() {
 		p, l, err := reclaim.Settings{Enabled: true, MaxSize: "200GB"}.Resolve(reclaim.CategoryModels)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(p).To(Equal(reclaim.PolicyLRU))
-		Expect(l).To(Equal(reclaim.Limits{MaxSize: 200 * gb, MinFree: reclaim.MinFree{Percent: 10}}))
+		Expect(l).To(Equal(reclaim.Limits{MaxSize: 200 * gb, MinFree: reclaim.MinFree{Auto: true}}))
 
 		_, l, err = reclaim.Settings{Enabled: true}.Resolve(reclaim.CategoryOutputs)
 		Expect(err).NotTo(HaveOccurred())

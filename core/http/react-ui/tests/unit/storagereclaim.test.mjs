@@ -20,7 +20,7 @@ test('storage reclaim: sizes read as the server reads them', () => {
 })
 
 test('storage reclaim: each field accepts and refuses what the server does', () => {
-  for (const ok of ['', '10%', '0', '0%', '100%', '50GB']) assert.equal(err('reclaim_models_min_free', ok), '', ok)
+  for (const ok of ['', '10%', '0', '0%', '100%', '50GB', 'auto', 'AUTO']) assert.equal(err('reclaim_models_min_free', ok), '', ok)
   assert.equal(err('reclaim_models_min_free', '101%'), 'percent')
   assert.equal(err('reclaim_models_min_free', 'some'), 'minFree')
   for (const ok of ['', '0', '1h', '7d', '1.5d', '90m']) assert.equal(err('reclaim_outputs_ttl', ok), '', ok)

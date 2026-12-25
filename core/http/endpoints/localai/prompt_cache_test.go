@@ -167,11 +167,25 @@ var _ = Describe("Prompt cache endpoints", func() {
 			Expect(leftover).To(BeAnExistingFile())
 		})
 
-		It("deletes the leftover on a real run, and never a model while the setting is off", func() {
+		It("deletes the leftover on a real run, and never an installed model", func() {
 			rec := do(http.MethodPost, "/api/prompt-cache/reclaim", `{"dry_run":false}`)
 			Expect(rec.Code).To(Equal(http.StatusOK))
 			Expect(leftover).ToNot(BeAnExistingFile())
 			Expect(model).To(BeAnExistingFile())
+			var rep diskreclaim.Report
+			Expect(json.Unmarshal(rec.Body.Bytes(), &rep)).To(Succeed())
+			for _, tier := range rep.Tiers {
+				Expect(string(tier.Tier)).ToNot(Equal("models"), "there is no tier for installed models")
+			}
+		})
+
+		It("shows the reclaim switches next to the status, for the banner", func() {
+			app.ApplicationConfig().PromptCache.ReclaimDisabled = true
+			rec := do(http.MethodGet, "/api/prompt-cache", "")
+			var resp promptcachesvc.StatusReport
+			Expect(json.Unmarshal(rec.Body.Bytes(), &resp)).To(Succeed())
+			Expect(resp.Reclaim.On).To(BeFalse())
+			Expect(resp.Reclaim.LowFreeMiB).To(Equal(1 << 40))
 		})
 
 		It("refuses when the reclaimer is switched off", func() {

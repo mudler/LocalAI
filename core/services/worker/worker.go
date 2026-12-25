@@ -156,8 +156,8 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		promptcachesvc.WithUsers(promptCache.Users))
 	promptCacheNode.CheckRoot()
 	// Tiers of the disk space reclaimer that a worker owns: abandoned partial
-	// downloads and previous builds of backends. It never deletes a model
-	// here: the staged models have their own reclaim.
+	// downloads and previous builds of backends. The staged models tier is
+	// added below, once the record of staged models exists.
 	promptCacheNode.AddReclaimSources(
 		&diskreclaim.StagingSource{ModelsPath: cfg.ModelsPath, StagingPath: systemState.StagingPath},
 		&diskreclaim.BackendsSource{BackendsPath: cfg.BackendsPath},
@@ -259,6 +259,13 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 		return fmt.Errorf("initializing the record of staged models: %w", err)
 	}
 	reclaimControl.attach(stagedModels, outputDirs)
+	// The staged copies of models are the last tier of the disk space
+	// reclaimer. The store deletes only files this worker received and the
+	// frontend can send again, and nothing in a directory that may be shared.
+	promptCacheNode.AddReclaimSources(&diskreclaim.StagedModelsSource{
+		Collector: stagedModels,
+		Enabled:   func() bool { return stagedModels.Settings().Enabled },
+	})
 	stopReclaim := reclaimControl.start(shutdownCtx)
 	defer stopReclaim()
 	// The control verbs are served over HTTP on this server when the worker holds

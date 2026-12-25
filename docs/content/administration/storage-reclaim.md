@@ -8,7 +8,9 @@ keywords = ["disk","storage","cleanup","reclaim","lru","models","outputs","reten
 
 By default LocalAI only adds to disk: models are installed, generated files are written, and distributed workers keep the files they receive. Storage reclaim sets limits on that growth. When a category passes a limit, LocalAI deletes the items that were used longest ago until the category is back under it.
 
-Storage reclaim is **off by default**, with one exception: a distributed worker reclaims the [staged copies of models](#staged-models-on-a-worker) when its disk has less than 10% free. Everywhere else nothing is deleted until you switch on a category.
+Storage reclaim is **off by default**, with one exception: a distributed worker reclaims the [staged copies of models](#staged-models-on-a-worker) when its disk has less free space than the low mark of the disk prompt cache (15% of the disk, at least 10 GiB and at most 50 GiB). Everywhere else nothing is deleted until you switch on a category.
+
+The [disk space reclaim of the prompt cache]({{%relref "/models/disk-prompt-cache#space-reclaim" %}}) never deletes an installed model. The `models` category below does, on a frontend or single node, only when you switch it on and set a limit.
 
 ## Categories
 
@@ -46,7 +48,7 @@ A worker has no `runtime_settings.json`. Give it the staging settings as flags o
 
 A distributed worker receives a copy of each model it loads and keeps it. The worker deletes the least recently used copies when its disk passes a limit. The model and its configuration stay on the frontend, and the next load of the model on that worker transfers the files again.
 
-This is **on by default**, with a `min_free` of `10%`, no size cap and no `ttl`. To keep every copy, start the worker with `--reclaim-models-enabled=false` or `LOCALAI_RECLAIM_MODELS_ENABLED=false`.
+This is **on by default**, with a `min_free` of `auto`, no size cap and no `ttl`. To keep every copy, start the worker with `--reclaim-models-enabled=false` or `LOCALAI_RECLAIM_MODELS_ENABLED=false`.
 
 The unit is one staged model with all the files the frontend sent for it. The last use is the last time a replica of the model on this worker was picked for a request, or the last time its files were staged, whichever is later. The worker asks the frontend once a minute and keeps the answer in `<models path>/../data/staged-models-<id>.json`, where `<id>` is derived from the models path, so it survives a restart. What it receives in between goes to a `.json.journal` file beside it, one line per file. A request served less than a minute before the model was unloaded can be missed.
 
@@ -63,12 +65,14 @@ The worker never deletes:
 
 The worker also makes room before a transfer that would break `max_size` or `min_free`. It does so for all the files of a model before the first one, so nothing is deleted for a model that cannot fit.
 
-**A disk that is already below the floor.** Because the reclaim is on by default, a worker whose disk has less than 10% free deletes its idle staged models after an upgrade, least recently used first, until 10% is free. Each deleted model is transferred again at its next load on that worker. When deleting every idle model would still not reach 10%, the background check deletes none, and a transfer deletes only what it needs to fit. Switch the reclaim off, or set a lower `min_free`, if a transfer is expensive for you.
+**The default floor is `auto`.** It is the low mark of the disk prompt cache: 15% of the disk, at least 10 GiB and at most 50 GiB, so a large disk does not keep 10% (190 GiB of a 1.9 TB disk) free. A value you set (`10%`, `50GB`) still works and replaces it. The same reclaim also runs as the last tier of the [disk space reclaim]({{%relref "/models/disk-prompt-cache#space-reclaim" %}}), so a worker frees its staged copies before the prompt cache pauses.
+
+**A disk that is already below the floor.** Because the reclaim is on by default, a worker whose disk has less free than the floor deletes its idle staged models after an upgrade, least recently used first, until the floor is met. Each deleted model is transferred again at its next load on that worker. When deleting every idle model would still not reach the floor, the background check deletes none, and a transfer deletes only what it needs to fit. Switch the reclaim off, or set a lower `min_free`, if a transfer is expensive for you.
 
 What happens when a limit cannot be met depends on who set it:
 
 - **A limit that you set** (`max_size`, or a `min_free` that you gave by flag or override): the worker deletes nothing and refuses the transfer with a storage limit error.
-- **The default floor of 10%**: it never refuses a transfer. The worker frees what the transfer itself needs when it can, then lets the transfer proceed and logs a warning. A load that works without reclaim keeps working, also on a disk that is already below the floor.
+- **The default floor (`auto`)**: it never refuses a transfer. The worker frees what the transfer itself needs when it can, then lets the transfer proceed and logs a warning. A load that works without reclaim keeps working, also on a disk that is already below the floor.
 
 **Shared models directory.** A worker that deletes from a directory that others read could remove files in use, so it deletes nothing in these cases, and logs `Storage reclaim of staged models is not available`. The API gives the reason:
 
@@ -145,7 +149,7 @@ Each category has three limits. You can set any of them. A category with no limi
 | Setting | Meaning | Default |
 |---|---|---|
 | `max_size` | The most space the category may use, such as `200GB` or `500GiB` | No cap |
-| `min_free` | The free space to keep on the disk: a percentage (`10%`) or an amount (`50GB`) | `models`: `10%`. Others: none |
+| `min_free` | The free space to keep on the disk: a percentage (`10%`), an amount (`50GB`) or `auto` | `models`: `auto`, the low mark of the disk prompt cache. Others: none |
 | `ttl` | Delete items not used for this long, such as `7d`, `36h` or `90m` | `outputs`: `7d`. `staging`: `6h`. `models`: none |
 
 The shortest `ttl` is `1h`. A shorter value is refused, because a file that is deleted a few minutes after it is written may be one that a client is about to fetch. Write `0` to switch the `ttl` off.
@@ -212,7 +216,7 @@ local-ai run
 | `--reclaim-staging-policy` | `LOCALAI_RECLAIM_STAGING_POLICY` | `lru` |
 | `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `true` |
 | `--reclaim-models-max-size` | `LOCALAI_RECLAIM_MODELS_MAX_SIZE` | none |
-| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `10%` |
+| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `auto` |
 | `--reclaim-models-ttl` | `LOCALAI_RECLAIM_MODELS_TTL` | none |
 | `--reclaim-models-policy` | `LOCALAI_RECLAIM_MODELS_POLICY` | `lru` |
 

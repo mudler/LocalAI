@@ -49,7 +49,7 @@ var _ = Describe("Worker storage reclaim of staged models", func() {
 		Expect(cfg.ReclaimModelsEnabled).To(BeTrue())
 		_, limits, err := cfg.modelsReclaimSettings().Resolve(reclaim.CategoryModels)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(limits).To(Equal(reclaim.Limits{MinFree: reclaim.MinFree{Percent: 10}}))
+		Expect(limits).To(Equal(reclaim.Limits{MinFree: reclaim.MinFree{Auto: true}}))
 	})
 
 	It("reads the flags", func() {

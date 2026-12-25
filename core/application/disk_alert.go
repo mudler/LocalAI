@@ -15,6 +15,10 @@ func (a *Application) diskAlertEmitter() *diskalert.Emitter {
 	return &diskalert.Emitter{
 		Inbox:  a.Notifier,
 		Admins: a.updateAdmins,
+		Settings: func() diskalert.Settings {
+			c := a.applicationConfig.PromptCache
+			return diskalert.Settings{ReclaimOn: !c.ReclaimDisabled, DryRun: c.ReclaimDryRun, LowFreeMiB: c.LowFreeMiB, CriticalFreeMiB: c.CriticalFreeMiB}
+		},
 	}
 }
 
@@ -43,7 +47,7 @@ func (a *Application) watchPromptCacheDisk(ctx context.Context) {
 			nodes := make([]diskalert.Node, 0, len(reports))
 			for _, r := range reports {
 				if r.Error == "" && r.Enabled {
-					nodes = append(nodes, diskalert.Node{Name: r.Node, Status: r.Status})
+					nodes = append(nodes, diskalert.Node{Name: r.Node, ID: r.NodeID, Status: r.Status, CanReclaim: r.CanReclaim})
 				}
 			}
 			if err := em.Observe(ctx, nodes); err != nil {

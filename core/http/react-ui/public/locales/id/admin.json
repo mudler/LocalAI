@@ -992,7 +992,7 @@
           "min_free": {
             "label": "Ruang kosong yang disisakan",
             "desc": "Persentase atau jumlah. Kosong berarti bawaan, 10%. 0 mematikannya.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Hapus model yang tidak dipakai selama",

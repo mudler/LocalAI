@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  RECLAIM_SETTING_KEY,
+  RECLAIM_SETTINGS_LINK,
+  RECLAIM_TIERS,
+  diskActionsOf,
   promptCacheBannerTitle,
   promptCacheMessage,
   promptCacheNeedsSpace,
@@ -10,6 +14,7 @@ import {
   reclaimErrorMessage,
   reclaimPlanLines,
   reclaimPlanOutcome,
+  reclaimSwitchesLine,
 } from '../../src/utils/promptCache.js'
 
 const GiB = 1024 ** 3
@@ -83,4 +88,44 @@ test('the errors of the reclaim call are put in the words of the page', () => {
   assert.match(reclaimErrorMessage(new Error('a reclaim run is already going on')), /Try again/)
   assert.equal(reclaimErrorMessage(new Error('boom')), 'boom')
   assert.equal(reclaimErrorMessage(null), 'Could not free space.')
+})
+
+test('there is no tier for installed models; the staged copies of a worker are the last one', () => {
+  const ids = RECLAIM_TIERS.map(t => t.id)
+  assert.equal(ids.includes('models'), false)
+  assert.equal(ids.at(-1), 'staged_models')
+  const lines = reclaimPlanLines({ items: [{ tier: 'staged_models', id: 'a', size: 5 }] })
+  assert.equal(lines[0].label, 'Staged copies of models')
+})
+
+test('the switches line uses the words of the inbox items', () => {
+  assert.equal(reclaimSwitchesLine({ on: true }), 'Automatic reclaim is on.')
+  assert.equal(reclaimSwitchesLine({ on: false }), 'Automatic reclaim is off.')
+  assert.equal(reclaimSwitchesLine({ on: true, dry_run: true }), 'Automatic reclaim only logs (dry run).')
+  assert.equal(reclaimSwitchesLine(undefined), '')
+})
+
+test('an inbox item runs only the actions this feature knows', () => {
+  const item = (actions, code = 'promptCache.disk.paused') => ({ code, params: { actions } })
+  const good = [
+    { id: 'free_space', kind: 'reclaim', label: 'Free space now' },
+    { id: 'open_node', kind: 'link', label: 'Open the node page', to: '/app/nodes/n1' },
+    { id: 'reclaim_on', kind: 'setting', label: 'Turn automatic reclaim on', key: RECLAIM_SETTING_KEY, value: true },
+    { id: 'edit_settings', kind: 'link', label: 'Edit reclaim settings', to: RECLAIM_SETTINGS_LINK },
+  ]
+  assert.deepEqual(diskActionsOf(item(good)).map(a => a.id), ['free_space', 'open_node', 'reclaim_on', 'edit_settings'])
+  // A page outside the app, a setting that is not the reclaim switch, a value that
+  // turns something off, an unknown kind and a missing label are all dropped.
+  const bad = [
+    { id: 'a', kind: 'link', label: 'x', to: 'https://example.com/' },
+    { id: 'b', kind: 'link', label: 'x', to: '//example.com/app/' },
+    { id: 'c', kind: 'setting', label: 'x', key: 'api_keys', value: true },
+    { id: 'd', kind: 'setting', label: 'x', key: RECLAIM_SETTING_KEY, value: false },
+    { id: 'e', kind: 'run', label: 'x' },
+    { id: 'f', kind: 'reclaim', label: '' },
+  ]
+  assert.deepEqual(diskActionsOf(item(bad)), [])
+  // Another code never gets actions, whatever its params say.
+  assert.deepEqual(diskActionsOf(item(good, 'updates.digest')), [])
+  assert.deepEqual(diskActionsOf({ code: 'promptCache.disk.paused' }), [])
 })

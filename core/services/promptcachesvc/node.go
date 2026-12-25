@@ -123,7 +123,7 @@ func NewNode(root, modelsPath string, settings func() config.PromptCacheConfig, 
 // reclaimSettings are the switches of the reclaimer, from the live settings.
 func (n *Node) reclaimSettings() diskreclaim.Settings {
 	s := n.settings()
-	return diskreclaim.Settings{Enabled: !s.ReclaimDisabled, DryRun: s.ReclaimDryRun, Models: s.ReclaimModels}
+	return diskreclaim.Settings{Enabled: !s.ReclaimDisabled, DryRun: s.ReclaimDryRun}
 }
 
 // reclaimDisk reads the free space and the low watermark that decide the
@@ -134,10 +134,10 @@ func (n *Node) reclaimDisk() (diskreclaim.Disk, bool) {
 }
 
 // AddReclaimSources adds tiers to the reclaimer of the node: the staging, the
-// backends and the models tiers know things only the host knows. Call it
-// before Start.
+// backends and the staged models tiers know things only the host knows. Call it
+// at any time.
 func (n *Node) AddReclaimSources(src ...diskreclaim.Source) {
-	n.reclaimer.Sources = append(n.reclaimer.Sources, src...)
+	n.reclaimer.Add(src...)
 }
 
 // ReclaimNow runs the reclaimer once, for an administrator. With dryRun it

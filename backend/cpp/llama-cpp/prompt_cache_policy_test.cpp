@@ -156,7 +156,7 @@ static void test_watermarks() {
     EXPECT(low_watermark(20 * GiB) == 10 * GiB, "small disk: at least 10 GiB");
     EXPECT(low_watermark(1900 * GiB) == 50 * GiB, "a 1.9 TB disk asks for 50 GiB, not 285 GiB");
     EXPECT(critical_watermark(big) == 10 * GiB, "critical: 5% clamped to 10 GiB");
-    EXPECT(critical_watermark(20 * GiB) == GiB, "critical on a small disk: 5%");
+    EXPECT(critical_watermark(100 * GiB) == 5 * GiB, "critical on a small disk: 5%");
 
     using L = disk_level;
     EXPECT(classify(500 * GiB, big, L::ok) == L::ok, "plenty of space");

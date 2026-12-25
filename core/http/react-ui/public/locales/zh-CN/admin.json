@@ -868,7 +868,7 @@
           "min_free": {
             "label": "要保留的可用空间",
             "desc": "百分比或容量。留空为默认值 10%。0 表示关闭。",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "删除超过以下时间未使用的模型",

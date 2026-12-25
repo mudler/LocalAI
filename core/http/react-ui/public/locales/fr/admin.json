@@ -863,7 +863,7 @@
           "min_free": {
             "label": "Espace libre à conserver",
             "desc": "Un pourcentage ou une quantité. Vide : valeur par défaut, 10%. 0 la désactive.",
-            "placeholder": "10%"
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Supprimer les modèles inutilisés depuis",
