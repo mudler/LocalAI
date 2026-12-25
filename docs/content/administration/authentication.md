@@ -391,6 +391,18 @@ model gets a default model, and that model must also be in the list. A request
 is refused when it names a model outside the list in the path, the query or the
 body.
 
+Quotas are managed with `PUT /api/auth/admin/users/{id}/quotas`, using a
+`window` string. The shortest window is `1s`. Existing aliases (`1m`, `5m`,
+`1h`, `6h`, `1d`, `7d`, `30d`) and Go duration strings such as `90m` are
+accepted. Fractional durations are rounded down to whole seconds when saved
+(`1.5s` becomes `1s`). Zero, negative and sub-second windows answer `400`.
+
+Upgrade note: earlier versions saved zero or negative windows without an
+error, and such rules do not enforce their window reliably. Check
+`quota_rules` for rows with `window_seconds <= 0` and re-save each rule with
+the intended window. The stored rows hold only seconds, so the original input
+cannot be recovered automatically.
+
 ### Add-on access
 
 An administrator chooses, for each user, which [add-ons]({{% relref "/addons" %}}) that user may use. There are two modes:
