@@ -57,6 +57,30 @@ var _ = Describe("StoresSet", func() {
 		got := singleGet(s, []float32{0.1, 0, 0})
 		Expect(string(got)).To(Equal("a-updated"))
 	})
+
+	It("keeps the last value when a batch repeats a key", func() {
+		s := NewStore()
+		mustSet(s,
+			[][]float32{{0.1, 0, 0}, {0.2, 0, 0}, {0.1, 0, 0}},
+			[][]byte{[]byte("first"), []byte("b"), []byte("last")},
+		)
+		Expect(s.keys).To(HaveLen(2))
+		Expect(string(singleGet(s, []float32{0.1, 0, 0}))).To(Equal("last"))
+
+		// Repeating a key that is already stored also upserts it once.
+		mustSet(s,
+			[][]float32{{0.2, 0, 0}, {0.2, 0, 0}},
+			[][]byte{[]byte("b1"), []byte("b2")},
+		)
+		Expect(s.keys).To(HaveLen(2))
+		Expect(string(singleGet(s, []float32{0.2, 0, 0}))).To(Equal("b2"))
+
+		// Deleting the key removes it for good.
+		Expect(s.StoresDelete(&pb.StoresDeleteOptions{
+			Keys: wrapKeys([][]float32{{0.1, 0, 0}, {0.2, 0, 0}}),
+		})).To(Succeed())
+		Expect(s.keys).To(BeEmpty())
+	})
 })
 
 var _ = Describe("StoresGet", func() {
