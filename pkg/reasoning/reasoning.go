@@ -52,40 +52,27 @@ func detectThinkingStartToken(prompt string, config *Config, honorClosingToken b
 	}
 	thinkingStartTokens = append(thinkingStartTokens, defaultTokens...)
 
-	// Check if prompt ends with any of these tokens (allowing for trailing whitespace/newlines)
 	trimmedPrompt := strings.TrimRight(prompt, " \t\n\r")
+	if !honorClosingToken {
+		// Unrendered tokenizer template (e.g. Jinja conditionals): match anywhere.
+		for _, token := range thinkingStartTokens {
+			if strings.Contains(trimmedPrompt, token) {
+				return token
+			}
+		}
+		return ""
+	}
+
+	// Rendered prompt: only match when the prompt ends with the thinking start
+	// token (allowing trailing whitespace/newlines), so user messages that
+	// mention a tag like "<think>" do not falsely trigger reasoning prefill.
 	for _, token := range thinkingStartTokens {
-		if strings.Contains(trimmedPrompt, token) &&
-			(!honorClosingToken || !thinkingTokenClosedAfterLastStart(trimmedPrompt, token, config)) {
+		if strings.HasSuffix(trimmedPrompt, token) {
 			return token
 		}
 	}
 
-	// Also check if any of these tokens appear near the end (within last 100 chars)
-	// This handles cases where there might be stop tokens or other content after
-	if len(trimmedPrompt) > 100 {
-		lastPart := trimmedPrompt[len(trimmedPrompt)-100:]
-		for _, token := range thinkingStartTokens {
-			if idx := strings.LastIndex(lastPart, token); idx != -1 {
-				// Check if this is the last meaningful content (only whitespace after)
-				afterToken := lastPart[idx+len(token):]
-				if strings.TrimSpace(afterToken) == "" {
-					return token
-				}
-			}
-		}
-	}
-
 	return ""
-}
-
-func thinkingTokenClosedAfterLastStart(prompt, startToken string, config *Config) bool {
-	endToken := ClosingTokenForStart(startToken, config)
-	if endToken == "" {
-		return false
-	}
-
-	return strings.LastIndex(prompt, endToken) > strings.LastIndex(prompt, startToken)
 }
 
 // ExtractReasoningWithConfig extracts reasoning from content with the given config.
