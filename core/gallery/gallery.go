@@ -307,10 +307,12 @@ func AvailableGalleryModels(galleries []config.Gallery, systemState *system.Syst
 
 	// Get models from galleries
 	for _, gallery := range galleries {
+		unlock := lockOCIGallery(gallery)
 		galleryModels, err := getGalleryElements(gallery, systemState.Model.ModelsPath, systemState.RequireBackendIntegrity, func(model *GalleryModel) bool {
 			return isInstalled(model.GetName())
 		})
 		if err != nil {
+			unlock()
 			failures = append(failures, skipSource(gallery, err))
 			continue
 		}
@@ -344,6 +346,7 @@ func AvailableGalleryModels(galleries []config.Gallery, systemState *system.Syst
 			}
 		}
 		galleryModels = usable
+		unlock()
 
 		// Pre-warm cache with parallel fetches to avoid sequential HTTP
 		// requests on cold start (~50 unique gallery config files).

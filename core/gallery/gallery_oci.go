@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -60,6 +62,24 @@ func (e *galleryVerificationError) Unwrap() error { return e.err }
 //
 // A var so specs can drive expiry without sleeping.
 var ociGalleryCacheTTL = time.Hour
+
+// ociGalleryLocks holds one *sync.Mutex for each OCI gallery URL.
+var ociGalleryLocks sync.Map
+
+// lockOCIGallery keeps one load at a time for a gallery that is an OCI
+// artifact. A fetch replaces the unpacked copy by removing it and renaming the
+// new one into place, and relative entry urls are resolved against that copy
+// after the fetch returns. A load that runs beside another one could find the
+// copy gone and drop those entries, with no source failure to say so.
+func lockOCIGallery(g config.Gallery) (unlock func()) {
+	if !slices.ContainsFunc(galleryCandidates(g), looksLikeOCIGallery) {
+		return func() {}
+	}
+	v, _ := ociGalleryLocks.LoadOrStore(g.URL, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
 
 // verifyGalleryArtifact checks the publisher signature over a digest-pinned
 // artifact reference.
