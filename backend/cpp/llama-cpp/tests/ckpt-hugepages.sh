@@ -2,6 +2,7 @@
 # Test the huge-page hint of the checkpoint copy: the replies must not depend on LLAMA_LOCALAI_CKPT_HUGEPAGES.
 # Each prompt is sent, then sent again with a suffix, so the second request restores a context checkpoint
 # on a model that keeps its state in checkpoints (recurrent or sliding window).
+# The rule that decides when the hint is given has its own test, tests/ckpt-hugepages-policy.sh.
 # Usage: bash tests/ckpt-hugepages.sh /path/to/llama-server /path/to/model.gguf [extra llama-server args]
 set -euo pipefail
 
