@@ -49,6 +49,20 @@ var _ = Describe("StoresSet", func() {
 		Expect(err).To(HaveOccurred(), "mixed-dimension within one batch should fail")
 	})
 
+	It("leaves an empty store open after a rejected batch", func() {
+		s := NewStore()
+		err := s.StoresSet(&pb.StoresSetOptions{
+			Keys:   wrapKeys([][]float32{{3, 4, 0}, {1, 0}}),
+			Values: wrapValues([][]byte{[]byte("3d"), []byte("2d")}),
+		})
+		Expect(err).To(HaveOccurred())
+
+		// Nothing was stored, so the dimension is still open.
+		mustSet(s, [][]float32{{1, 0}}, [][]byte{[]byte("2d")})
+		Expect(string(singleGet(s, []float32{1, 0}))).To(Equal("2d"))
+		Expect(s.keysAreNormalized).To(BeTrue(), "rejected batch must not change normalization state")
+	})
+
 	It("merges sorted and updates existing key", func() {
 		s := NewStore()
 		mustSet(s, [][]float32{{0.3, 0, 0}, {0.1, 0, 0}}, [][]byte{[]byte("c"), []byte("a")})
