@@ -6987,7 +6987,8 @@
           "says a dropped column or table was too large to keep, at apply time",
           "renames the database back only while it still has the new name",
           "undoes a creation only while the database is untouched, and marks that the resource is deleted",
-          "keeps the change sets in the database file, so deleting the database removes them"
+          "keeps the change sets in the database file, so deleting the database removes them",
+          "advertises only row limits that the store accepts"
         ]
       },
       {
@@ -7146,7 +7147,8 @@
           "says a dropped column or table was too large to keep, at apply time",
           "renames the database back only while it still has the new name",
           "undoes a creation only while the database is untouched, and marks that the resource is deleted",
-          "keeps the change sets in the database file, so deleting the database removes them"
+          "keeps the change sets in the database file, so deleting the database removes them",
+          "advertises only row limits that the store accepts"
         ]
       },
       {
@@ -7305,7 +7307,8 @@
           "says a dropped column or table was too large to keep, at apply time",
           "renames the database back only while it still has the new name",
           "undoes a creation only while the database is untouched, and marks that the resource is deleted",
-          "keeps the change sets in the database file, so deleting the database removes them"
+          "keeps the change sets in the database file, so deleting the database removes them",
+          "advertises only row limits that the store accepts"
         ]
       },
       {

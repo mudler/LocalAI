@@ -101,9 +101,9 @@
             },
             "limit": {
               "type": "integer",
-              "description": "Rows per page, 1 to 1000.",
+              "description": "Rows per page, 1 to 500.",
               "minimum": 1,
-              "maximum": 1000
+              "maximum": 500
             },
             "cursor": {
               "type": "string",
