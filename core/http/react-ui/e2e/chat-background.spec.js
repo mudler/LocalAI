@@ -144,10 +144,13 @@ test('chat background: the Appearance editor has a second section that picks a p
   await expect(field).toBeVisible()
   await expect(card.getByTestId('wk-field-ui-homeBackground')).toBeVisible()
 
-  await field.getByTestId('wk-chatBackground-kind-gradient').click()
-  await field.getByTestId('wk-chatBackground-angle').fill('90')
+  const sheet = page.getByTestId('wk-chatBackground-sheet')
+  await field.getByTestId('wk-chatBackground-change').click()
+  await sheet.getByTestId('wk-chatBackground-tile-gradient').click()
+  await sheet.getByTestId('wk-chatBackground-angle').fill('90')
   // The veil slider starts at the chat default for a gradient.
-  await expect(field.getByTestId('wk-chatBackground-overlay')).toHaveValue('0.6')
+  await expect(sheet.getByTestId('wk-chatBackground-overlay')).toHaveValue('0.6')
+  await sheet.getByTestId('wk-chatBackground-apply').click()
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.chatBackground?.gradient?.angle).toBe(90)
   let saved = (await read(request, 'ui')).data
@@ -155,13 +158,11 @@ test('chat background: the Appearance editor has a second section that picks a p
   expect(saved.theme).toBe('dark')
   expect(saved.homeBackground).toEqual({ color: '#112233' })
 
-  await field.getByTestId('wk-chatBackground-kind-image').click()
-  await expect(field.getByTestId('wk-chatBackground-picker')).toBeVisible()
-  await field.getByTestId('wk-chatBackground-picker').getByRole('button', { name: /Pictures/ }).click()
-  await field.getByTestId('wk-chatBackground-pick-sky.png').click()
-  await expect(field.getByTestId('wk-chatBackground-image')).toHaveValue('Pictures/sky.png')
-  await expect(field.getByTestId('wk-chatBackground-overlay')).toHaveValue('0.8')
-  await field.getByTestId('wk-chatBackground-fit').selectOption('contain')
+  await field.getByTestId('wk-chatBackground-change').click()
+  await sheet.getByTestId('wk-chatBackground-pick-sky.png').click()
+  await expect(sheet.getByTestId('wk-chatBackground-overlay')).toHaveValue('0.8')
+  await sheet.getByTestId('wk-chatBackground-fit-contain').click()
+  await sheet.getByTestId('wk-chatBackground-apply').click()
   await expect(field.getByTestId('wk-chatBackground-preview').locator('.bg-layer__art')).toHaveCSS('position', 'absolute')
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.chatBackground?.image).toBe('Pictures/sky.png')
@@ -170,13 +171,6 @@ test('chat background: the Appearance editor has a second section that picks a p
   expect(saved.chatBackground.gradient).toBeUndefined()
   expect(saved.x_mood).toBe('calm')
   expect(saved.homeBackground).toEqual({ color: '#112233' })
-
-  // A typed path that is not allowed says so and is not saved.
-  await field.getByTestId('wk-chatBackground-image').fill('../secret.png')
-  await expect(field.getByTestId('wk-chatBackground-image-error')).toBeVisible()
-  await card.getByTestId('wk-save-ui').click()
-  await expect(card.getByTestId('wk-problem-ui')).toBeVisible()
-  expect((await read(request, 'ui')).data.chatBackground.image).toBe('Pictures/sky.png')
 
   await field.getByTestId('wk-chatBackground-clear').click()
   await card.getByTestId('wk-save-ui').click()

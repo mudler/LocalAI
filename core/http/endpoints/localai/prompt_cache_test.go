@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	. "github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/promptcache"
+	"github.com/mudler/LocalAI/core/services/diskreclaim"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
 	"github.com/mudler/LocalAI/pkg/system"
 	. "github.com/onsi/ginkgo/v2"
@@ -61,6 +62,7 @@ var _ = Describe("Prompt cache endpoints", func() {
 		e.GET("/api/prompt-cache", PromptCacheStatusEndpoint(app))
 		e.POST("/api/prompt-cache/clear", PromptCacheClearEndpoint(app))
 		e.DELETE("/api/prompt-cache/mine", PromptCacheClearMineEndpoint(app))
+		e.POST("/api/prompt-cache/reclaim", PromptCacheReclaimEndpoint(app))
 	})
 
 	AfterEach(func() {
@@ -135,5 +137,62 @@ var _ = Describe("Prompt cache endpoints", func() {
 		Expect(env).To(HaveKeyWithValue(config.EnvPromptCacheRoot, root))
 		app.ApplicationConfig().PromptCache.DiskDisabled = true
 		Expect(app.PromptCacheNode().BackendEnv()).To(HaveKeyWithValue(config.EnvPromptCacheRoot, ""))
+	})
+
+	Describe("the reclaimer", func() {
+		var leftover, model string
+
+		BeforeEach(func() {
+			// A disk that is always under the low watermark.
+			app.ApplicationConfig().PromptCache.LowFreeMiB = 1 << 40
+			models := filepath.Join(tmp, "models")
+			leftover = filepath.Join(models, "qwen.gguf.partial")
+			Expect(os.WriteFile(leftover, make([]byte, 1024), 0o600)).To(Succeed())
+			old := time.Now().Add(-3 * time.Hour)
+			Expect(os.Chtimes(leftover, old, old)).To(Succeed())
+			model = filepath.Join(models, "qwen.gguf")
+			Expect(os.WriteFile(model, make([]byte, 1024), 0o600)).To(Succeed())
+		})
+
+		It("lists what it would delete by default, and deletes nothing", func() {
+			rec := do(http.MethodPost, "/api/prompt-cache/reclaim", "")
+			Expect(rec.Code).To(Equal(http.StatusOK))
+			var rep diskreclaim.Report
+			Expect(json.Unmarshal(rec.Body.Bytes(), &rep)).To(Succeed())
+			Expect(rep.DryRun).To(BeTrue())
+			Expect(rep.Items).To(HaveLen(1))
+			Expect(rep.Items[0].ID).To(Equal("qwen.gguf.partial"))
+			Expect(rep.Items[0].Deleted).To(BeFalse())
+			Expect(rec.Body.String()).ToNot(ContainSubstring(tmp), "no local path leaves the server")
+			Expect(leftover).To(BeAnExistingFile())
+		})
+
+		It("deletes the leftover on a real run, and never an installed model", func() {
+			rec := do(http.MethodPost, "/api/prompt-cache/reclaim", `{"dry_run":false}`)
+			Expect(rec.Code).To(Equal(http.StatusOK))
+			Expect(leftover).ToNot(BeAnExistingFile())
+			Expect(model).To(BeAnExistingFile())
+			var rep diskreclaim.Report
+			Expect(json.Unmarshal(rec.Body.Bytes(), &rep)).To(Succeed())
+			for _, tier := range rep.Tiers {
+				Expect(string(tier.Tier)).ToNot(Equal("models"), "there is no tier for installed models")
+			}
+		})
+
+		It("shows the reclaim switches next to the status, for the banner", func() {
+			app.ApplicationConfig().PromptCache.ReclaimDisabled = true
+			rec := do(http.MethodGet, "/api/prompt-cache", "")
+			var resp promptcachesvc.StatusReport
+			Expect(json.Unmarshal(rec.Body.Bytes(), &resp)).To(Succeed())
+			Expect(resp.Reclaim.On).To(BeFalse())
+			Expect(resp.Reclaim.LowFreeMiB).To(Equal(1 << 40))
+		})
+
+		It("refuses when the reclaimer is switched off", func() {
+			app.ApplicationConfig().PromptCache.ReclaimDisabled = true
+			rec := do(http.MethodPost, "/api/prompt-cache/reclaim", `{"dry_run":false}`)
+			Expect(rec.Code).To(Equal(http.StatusConflict))
+			Expect(leftover).To(BeAnExistingFile())
+		})
 	})
 })

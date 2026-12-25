@@ -2,8 +2,8 @@
    panes and bars it is opened from. */
 .dk-veil:has(> .fv) { padding: 0; z-index: 1150; }
 .dk-dialog.fv {
-  width: 100vw;
-  max-width: 100vw;
+  width: 100%;
+  max-width: 100%;
   height: 100vh;
   height: 100dvh;
   max-height: none;

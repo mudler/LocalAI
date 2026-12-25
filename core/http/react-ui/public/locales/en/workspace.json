@@ -475,7 +475,84 @@
       "pickFailed": "The folder could not be read.",
       "pickEmpty": "No pictures or folders here.",
       "pickEmptyVideo": "No videos or folders here.",
-      "pickClose": "Close"
+      "pickClose": "Close",
+      "sheet": {
+        "title": "Choose the background",
+        "previewLabel": "Preview of the background",
+        "hello": "Good morning",
+        "intensity": "Strength",
+        "blur": "Blur",
+        "veil": "Veil for the text",
+        "grain": "Grain",
+        "fitCover": "Fill",
+        "fitContain": "Show all",
+        "search": "Search by name",
+        "filters": "Filter",
+        "filter": {
+          "all": "All",
+          "image": "Pictures",
+          "video": "Videos",
+          "mine": "Mine"
+        },
+        "sort": "Sort",
+        "sorts": {
+          "recent": "Most recent",
+          "name": "Name"
+        },
+        "shown": "Showing {{shown}} of {{total}}",
+        "loading": "Loading files…",
+        "drop": "Drop to upload",
+        "loadMore": "Load more",
+        "emptyTitle": "No pictures or videos in your files",
+        "emptyHint": "Drop a file here, or use Upload. Pictures (png, jpg, webp, gif, avif) and videos (mp4, webm, mov) work; the type is read from the file.",
+        "uploadOne": "Upload a file",
+        "noMatch": "No results for “{{q}}”",
+        "noneHere": "Nothing of this kind yet.",
+        "listFailed": "Your files could not be read.",
+        "retry": "Try again",
+        "gridLabel": "Available backgrounds",
+        "keyMove": "move",
+        "keyEnter": "Enter",
+        "keyChoose": "chooses",
+        "keySearch": "search",
+        "apply": "Apply",
+        "cancel": "Cancel",
+        "notApplied": "preview, not applied yet",
+        "uploading": "Uploading {{done}} of {{total}}…",
+        "videoBadge": "Video",
+        "kind": {
+          "image": "Picture",
+          "video": "Video"
+        },
+        "change": "Change",
+        "remove": "Remove",
+        "special": {
+          "upload": {
+            "name": "Upload",
+            "sub": "or drop here"
+          },
+          "theme": {
+            "name": "Default",
+            "sub": "Follows the theme"
+          },
+          "none": {
+            "name": "None",
+            "sub": "Plain page"
+          },
+          "color": {
+            "name": "Colour",
+            "sub": "Flat colour"
+          },
+          "gradient": {
+            "name": "Gradient",
+            "sub": "Two colours"
+          }
+        },
+        "uploadFailed_one": "{{count}} file could not be uploaded.",
+        "uploadFailed_other": "{{count}} files could not be uploaded.",
+        "ignored_one": "{{count}} file skipped: use a picture or a video.",
+        "ignored_other": "{{count}} files skipped: use pictures or videos."
+      }
     },
     "nav": {
       "title": "Navigation",

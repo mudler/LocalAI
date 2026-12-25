@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"net"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -45,6 +46,10 @@ type ClusterAdmin struct {
 	// JoinTokens is the store of join tokens. Nil on a frontend that is not
 	// distributed.
 	JoinTokens localai.JoinTokens
+	// MintGuard, when set, runs after the admin middleware on the route that
+	// makes a join token. A worker pool with authentication off sets it to the
+	// local operator check: every caller is an administrator there.
+	MintGuard echo.MiddlewareFunc
 }
 
 // ClusterJoinTokensPath is the admin API of the join tokens of workers.
@@ -61,19 +66,31 @@ const ClusterJoinTokensPath = "/api/cluster/join-tokens"
 // The routes are registered on every frontend, as the connect route is, so that
 // the route coverage test walks them and a frontend that is not distributed
 // answers 503 and not 404. The admin middleware runs first.
+//
+// The two groups are apart. A worker pool has join tokens and no cluster
+// settings API: its settings API would manage the NATS address and the live
+// frontends, and a pool has neither. So the join token routes answer there and
+// the settings routes answer 503.
 func RegisterClusterAdminRoutes(e *echo.Echo, adminMw echo.MiddlewareFunc, admin ClusterAdmin) {
-	if admin.Settings == nil || admin.NATS == nil || admin.State == nil || admin.JoinTokens == nil {
-		unavailable := localai.UnavailableClusterEndpoint()
-		e.GET(ClusterSettingsPath, unavailable, adminMw)
-		e.PUT(ClusterSettingsPath, unavailable, adminMw)
+	unavailable := localai.UnavailableClusterEndpoint()
+	if admin.Settings == nil || admin.JoinTokens == nil {
 		e.POST(ClusterJoinTokensPath, unavailable, adminMw)
 		e.GET(ClusterJoinTokensPath, unavailable, adminMw)
 		e.DELETE(ClusterJoinTokensPath+"/:id", unavailable, adminMw)
+	} else {
+		mintMw := []echo.MiddlewareFunc{adminMw}
+		if admin.MintGuard != nil {
+			mintMw = append(mintMw, admin.MintGuard)
+		}
+		e.POST(ClusterJoinTokensPath, localai.MintJoinTokenEndpoint(admin.JoinTokens, admin.Settings), mintMw...)
+		e.GET(ClusterJoinTokensPath, localai.ListJoinTokensEndpoint(admin.JoinTokens), adminMw)
+		e.DELETE(ClusterJoinTokensPath+"/:id", localai.RevokeJoinTokenEndpoint(admin.JoinTokens), adminMw)
+	}
+	if admin.Settings == nil || admin.NATS == nil || admin.State == nil {
+		e.GET(ClusterSettingsPath, unavailable, adminMw)
+		e.PUT(ClusterSettingsPath, unavailable, adminMw)
 		return
 	}
-	e.POST(ClusterJoinTokensPath, localai.MintJoinTokenEndpoint(admin.JoinTokens, admin.Settings), adminMw)
-	e.GET(ClusterJoinTokensPath, localai.ListJoinTokensEndpoint(admin.JoinTokens), adminMw)
-	e.DELETE(ClusterJoinTokensPath+"/:id", localai.RevokeJoinTokenEndpoint(admin.JoinTokens), adminMw)
 	e.GET(ClusterSettingsPath, localai.GetClusterSettingsEndpoint(admin.Settings, admin.State), adminMw)
 	e.PUT(ClusterSettingsPath, localai.PutClusterSettingsEndpoint(admin.Settings, admin.NATS), adminMw)
 }
@@ -96,4 +113,32 @@ func RegisterJoinScriptRoutes(e *echo.Echo, tokens localai.JoinTokens, limiter *
 		}
 		e.GET(path, localai.JoinScriptEndpoint(tokens, limiter, kind))
 	}
+}
+
+// localOperatorPort is the port of the commands that a refusal shows, from
+// the listen address of the API.
+func localOperatorPort(listen string) string {
+	if _, p, err := net.SplitHostPort(listen); err == nil && p != "" {
+		return p
+	}
+	return "8080"
+}
+
+// LocalOperatorJoinTokenMessage is what a caller is told when a worker pool
+// with authentication off refuses to make a join token for it. listen is the
+// listen address of the API, which gives the port of the command.
+func LocalOperatorJoinTokenMessage(listen string) string {
+	port := localOperatorPort(listen)
+	return "authentication is off, so a join token can be made only on the machine that runs LocalAI, without a proxy. " +
+		"Run this there: curl -X POST http://127.0.0.1:" + port + ClusterJoinTokensPath + " -H 'Content-Type: application/json' -d '{}' " +
+		"(or open the web UI there at http://127.0.0.1:" + port + "). To make join tokens from another machine, turn on authentication (LOCALAI_AUTH=true)"
+}
+
+// LocalOperatorApproveMessage is what a caller is told when a worker pool with
+// authentication off refuses to approve a worker for it.
+func LocalOperatorApproveMessage(listen string) string {
+	port := localOperatorPort(listen)
+	return "authentication is off, so a worker can be approved only on the machine that runs LocalAI, without a proxy. " +
+		"Run this there: curl -X POST http://127.0.0.1:" + port + "/api/nodes/<id>/approve " +
+		"(or open the web UI there at http://127.0.0.1:" + port + "). To approve workers from another machine, turn on authentication (LOCALAI_AUTH=true)"
 }

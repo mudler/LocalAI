@@ -8,6 +8,7 @@ import { filterLocalModels, sortLocalModels } from '../../utils/localHost'
 import ConfirmDialog from '../ConfirmDialog'
 import LoadingSpinner from '../LoadingSpinner'
 import LocalModelTable from './LocalModelTable'
+import { modelLogsPath } from '../../utils/entityLinks'
 import Icon from '../Icon'
 
 // Running models on this machine: search, sort, logs and stop. Takes the
@@ -112,7 +113,7 @@ export default function LocalRunningModels({ machine, addToast, limit, moreHref,
             sort={sort}
             onSortChange={setSort}
             stoppingName={stoppingName}
-            onViewLogs={model => navigate(`/app/backend-logs/${encodeURIComponent(model.model_name)}`)}
+            onViewLogs={model => navigate(modelLogsPath(model.model_name))}
             onStop={promptStop}
           />
           {moreHref && (

@@ -65,7 +65,7 @@ func splitRelayCandidates(devs []p2ppair.Device, nodeList []nodes.BackendNode, r
 		switch {
 		case n.PeerID != "":
 			c.State, c.Reason = p2papi.NodeRelayNotNeeded, "the node joined over P2P; the relays admit it as a paired device"
-		case n.Status == nodes.StatusPending:
+		case n.AwaitsApproval():
 			c.State, c.Reason = p2papi.NodeRelayRefused, "the node is not approved yet"
 		case tokenHash != "" && n.JoinTokenID == "" && n.TokenHash != tokenHash:
 			c.State, c.Reason = p2papi.NodeRelayRefused, "the node registered with a registration token that is no longer valid"

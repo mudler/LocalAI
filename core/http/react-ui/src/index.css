@@ -7,6 +7,9 @@
 
 html {
   height: 100%;
+  /* The scrollbar's room is always kept, so a page that scrolls the document
+     and one that scrolls inside (chat) have the same content width. */
+  scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

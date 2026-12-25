@@ -314,6 +314,15 @@
       "stuckInvite": "Ancora nulla? Verifica che la macchina esegua il comando con il link di invito e che il link non sia scaduto.",
       "another": "Aggiungi un altro worker",
       "done": "Fatto"
+    },
+    "pool": {
+      "supporting": "Aggiungi una macchina che esegue modelli per questa istanza.",
+      "attach": "Questo worker si collega a questa istanza con un solo WebSocket e non richiede alcuna porta aperta.",
+      "loopback": "Questo comando raggiunge questa istanza all'indirizzo {{url}}, quindi funziona solo su questa macchina. Per un'altra macchina, sostituisci quell'indirizzo con uno che la macchina può raggiungere, oppure imposta l'URL di base esterno di questo server."
+    },
+    "refused": {
+      "title": "Il server ha rifiutato questa richiesta dal tuo browser.",
+      "onHost": "Esegui questo sulla macchina che esegue LocalAI:"
     }
   },
   "live": {

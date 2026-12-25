@@ -75,7 +75,7 @@ test('Hide these hides the section, records it in user.json, and Undo brings it 
   await expect(section(page)).toBeVisible()
   expect(state.files.user.seen.home_examples).toBeUndefined()
 
-  // Hidden for good: a reload keeps them hidden, and the library line offers Customise Home.
+  // Hidden for good: a reload keeps them hidden, and the Customise button is on Home.
   await page.getByTestId('home-examples-hide').click()
   await page.reload()
   await expect(page.getByTestId('home-library')).toBeVisible({ timeout: 15_000 })
@@ -88,7 +88,7 @@ test('a user who already changed LocalAI on their own never sees the examples', 
   await mockDiscovery(page, state)
   await page.goto('/app')
   await expect(page.getByTestId('home-library')).toBeVisible({ timeout: 15_000 })
-  // Customise Home shows once every file was read: the examples stay away.
+  // The Customise button is always there; the examples stay away.
   await expect(page.getByTestId('home-customise')).toBeVisible()
   await expect(section(page)).toHaveCount(0)
 })

@@ -1,33 +1,33 @@
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -6454,6 +6454,8 @@
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+index 526807f..ab6dad0 100644
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -2028,6 +2028,8 @@ struct test_ssm_scan_cache_fusion : public test_case {
  struct test_ssm_conv_state : public test_case {
      const int64_t C, Ts, S;
      const bool    replay;
 +    const int64_t ld;
 +    const bool    shared;
      const bool    keep; // replay: store the new columns behind the window, else only the last window
-
+ 
      static constexpr int64_t n_conv = 3;
-@@ -6470,11 +6472,11 @@
+@@ -2044,11 +2046,11 @@ struct test_ssm_conv_state : public test_case {
      std::vector<ggml_tensor *> fusion_test_nodes() override { return verify; }
-
+ 
      std::string vars() override {
 -        return VARS_TO_STR5(C, Ts, S, replay, keep);
--    }
--
++        return VARS_TO_STR7(C, Ts, S, replay, keep, ld, shared);
+     }
+ 
 -    test_ssm_conv_state(int64_t C = 1024, int64_t Ts = 4, int64_t S = 1, bool replay = true, bool keep = true)
 -        : C(C), Ts(Ts), S(S), replay(replay), keep(keep) {}
-+        return VARS_TO_STR7(C, Ts, S, replay, keep, ld, shared);
-+    }
-+
 +    test_ssm_conv_state(int64_t C = 1024, int64_t Ts = 4, int64_t S = 1, bool replay = true, bool keep = true, int64_t ld = 0, bool shared = false)
 +        : C(C), Ts(Ts), S(S), replay(replay), ld(ld), shared(shared), keep(keep) {}
-
+ 
      void initialize_tensors(ggml_context * ctx) override {
          for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
-@@ -6501,7 +6503,10 @@
-
+@@ -2075,7 +2077,10 @@ struct test_ssm_conv_state : public test_case {
+ 
          // the cells of the ubatch start at cell 1
          ggml_tensor * state = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, C*n_cols, S + 2);
 -        ggml_tensor * x     = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, C, Ts, S);
@@ -37,8 +37,8 @@
 +        }
          ggml_tensor * w     = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_conv + 1, C);
          ggml_set_name(state, "state");
-
-@@ -6537,6 +6542,10 @@
+ 
+@@ -2111,6 +2116,10 @@ struct test_ssm_conv_state : public test_case {
          ggml_tensor * out = ggml_silu(ctx, ggml_ssm_conv(ctx, conv_x, w));
          ggml_set_name(out, "out");
          verify.push_back(out);
@@ -49,7 +49,7 @@
          return out;
      }
  };
-@@ -16874,6 +16883,26 @@
+@@ -4799,6 +4808,26 @@ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases)
      }
      test_cases.emplace_back(new test_ssm_conv_state(10240, 1, 1, false, false));
      test_cases.emplace_back(new test_ssm_conv_state(256,   3, 5, false, false));
@@ -73,6 +73,6 @@
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  515, 2, false, false, 9216));
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  517, 1, false, false, 12288, true));
 +    test_cases.emplace_back(new test_ssm_conv_state(8192,  519, 1, true, false));
-
+ 
      // gdn + its inputs + the stores fusion; with replay and 5 tokens, or without it and 65 tokens, it is not fused
      test_cases.emplace_back(new test_gdn_prologue(2,  2,  4, 1, true,  true,  false));

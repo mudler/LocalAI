@@ -53,7 +53,7 @@ var _ = Describe("Registering a replica that peers dial", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		db := testutil.SetupTestDB()
+		db := testutil.SetupPostgresTestDB()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)
 	})

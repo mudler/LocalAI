@@ -180,6 +180,12 @@ type ResumableTurn struct {
 	InterruptedAt     time.Time
 }
 
+// SlimChatLister is a Store that can list chats without the snapshot and the
+// harness state of each row. A store that does not have it is listed in full.
+type SlimChatLister interface {
+	ListChatsSlim(ctx context.Context, principal string, before session.ChatCursor, limit int) ([]session.ChatRecord, error)
+}
+
 // Store is the studio loop's storage.
 type Store interface {
 	PutOutput(ctx context.Context, user, id, key string, data []byte, quota int64) error

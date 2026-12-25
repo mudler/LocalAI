@@ -673,7 +673,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		if backendFilter != "" {
 			var filtered gallery.GalleryElements[*gallery.GalleryModel]
 			for _, m := range models {
-				if m.Backend == backendFilter {
+				if m.Backend == model.ResolveBrandName(backendFilter) {
 					filtered = append(filtered, m)
 				}
 			}
@@ -1720,6 +1720,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				"error": "invalid backend ID",
 			})
 		}
+		backendID = model.ResolveBrandName(backendID)
 		xlog.Debug("API job submitted to install backend", "backendID", backendID)
 
 		id, err := uuid.NewUUID()
@@ -1826,6 +1827,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				"error": "invalid backend ID",
 			})
 		}
+		backendID = model.ResolveBrandName(backendID)
 		xlog.Debug("API job submitted to delete backend", "backendID", backendID)
 
 		var backendName = backendID
@@ -1970,6 +1972,8 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			})
 		}
 
+		backendName = model.ResolveBrandName(backendName)
+
 		expectedTo, err := localai.ExpectedToOf(c)
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -2082,6 +2086,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 	// their own cached prompts.
 	app.GET("/api/prompt-cache", localai.PromptCacheStatusEndpoint(applicationInstance), adminMiddleware)
 	app.POST("/api/prompt-cache/clear", localai.PromptCacheClearEndpoint(applicationInstance), adminMiddleware)
+	app.POST("/api/prompt-cache/reclaim", localai.PromptCacheReclaimEndpoint(applicationInstance), adminMiddleware)
 	app.DELETE("/api/prompt-cache/mine", localai.PromptCacheClearMineEndpoint(applicationInstance))
 
 	// Branding / whitelabeling. The read endpoint and the asset server are

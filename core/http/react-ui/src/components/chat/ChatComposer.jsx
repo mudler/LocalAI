@@ -81,6 +81,9 @@ import '../../pages/chat.css'
 //                  runs /model with a name, /models, and "turn on saved agents"
 //   toolbarSlot    the composerToolbar slot of ui.json, drawn after the
 //                  add-on buttons
+//   live, mode, privacy   nodes of the send group, left to right: mode (the
+//                  Incognito button), live (the Live button), privacy (the
+//                  privacy button). They go to HomeComposer as they are.
 // The other props go to HomeComposer as they are.
 export default function ChatComposer({
   composer, chatId = null, activeChat = null, filesOn = true, loadedIds, imageModel = '',
@@ -195,11 +198,14 @@ export default function ChatComposer({
           ? <Button size="sm" variant="ghost" iconEnd="arrow-right" to="/app/mcp-connectors" data-testid="chat-tools-manage">{tc('tools.manage')}</Button>
           : null}
       />
+      {chips}
+      {toolsExtra}
+      {/* These come with the answers of the server (the commands, the memory,
+          the skills), so they are appended after the controls that are always
+          there: one that arrives later does not push the others along. */}
       <CommandsChip notice={commands} />
       <MemoryChip memory={switches.memory} builtins={switches.builtins} />
       <SkillsMenu skills={switches.skills} replaced={switches.replacedSkills} onSet={switches.setSkillsOn} error={switches.skillsError} plugins={plugins} />
-      {chips}
-      {toolsExtra}
     </>
   )
 

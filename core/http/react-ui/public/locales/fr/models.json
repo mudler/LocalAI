@@ -1081,7 +1081,8 @@
       "leaves": "Laisse {{amount}} libre sur le disque des modèles.",
       "runningNote": "Chargé en mémoire et prêt.",
       "idleNote": "Installé. Il se charge à la première utilisation, ou chargez-le maintenant.",
-      "disabledNote": "Désactivé. Activez-le pour l'utiliser."
+      "disabledNote": "Désactivé. Activez-le pour l'utiliser.",
+      "loadedOn": "Chargé sur {{workers}}."
     },
     "overview": {
       "about": "À propos",
@@ -1214,11 +1215,27 @@
       "saveFailed": "Échec de l'enregistrement : {{message}}",
       "loading": "Lecture de la configuration",
       "loadFailed": "Impossible de lire la configuration : {{message}}",
-      "appliesNext": "Ce modèle est chargé. Les modifications s’appliqueront la prochaine fois qu’il sera chargé."
+      "appliesNext": "Ce modèle est chargé. L’enregistrement l’arrête. Les modifications s’appliqueront la prochaine fois qu’il sera chargé."
     },
     "logs": {
       "note": "Sortie du processus du backend",
       "fullPage": "Ouvrir les journaux sur le nœud qui héberge ce modèle"
+    },
+    "where": {
+      "title": "Où il s'exécute",
+      "worker": "Worker",
+      "none": "Chargé sur aucun worker.",
+      "failed": "Impossible de lire où ce modèle s'exécute.",
+      "loading": "Lecture des workers",
+      "notAnswering": "ne répond pas",
+      "unknown": "Inconnu"
+    },
+    "rule": {
+      "title": "Règle de placement",
+      "none": "Aucune règle. L'ordonnanceur décide où il s'exécute.",
+      "add": "Ajouter une règle",
+      "all": "Toutes les règles de placement",
+      "loading": "Lecture de la règle de placement"
     }
   }
 }

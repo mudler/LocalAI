@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"syscall"
 	"time"
 
 	cliContext "github.com/mudler/LocalAI/core/cli/context"
@@ -167,7 +168,16 @@ func (cmd *AgentWorkerCMD) Run(ctx *cliContext.Context) error {
 	xlog.Info("Registered with frontend", "nodeID", nodeID, "frontend", cmd.RegisterTo, "routes", routes)
 	// The token that guards the control server of the tunnel: the frontend hands
 	// it over, or it is derived from the registration token.
-	controlToken := cmp.Or(regClient.WorkerToken(), workerctl.WorkerAuthToken(cmd.RegistrationToken))
+	// A frontend gives the token to an approved node only: a node that waits
+	// for approval waits here, before its control server exists.
+	tokenCtx, stopTokenWait := signal.NotifyContext(shutdownCtx, os.Interrupt, syscall.SIGTERM)
+	controlToken, err := regClient.AwaitWorkerToken(tokenCtx, register(),
+		workerctl.WorkerAuthToken(cmd.RegistrationToken), workerregistry.WorkerTokenWait{})
+	stopTokenWait()
+	if err != nil {
+		xlog.Info("Stopped while the node waited for approval", "nodeID", nodeID)
+		return nil
+	}
 	if slices.Contains(routes, worker.RouteTunnel) && controlToken == "" {
 		return fmt.Errorf("the tunnel route of an agent worker needs a token for its control server: set a registration token on the frontend")
 	}

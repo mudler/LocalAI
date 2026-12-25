@@ -63,8 +63,21 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER"           }, // patches/0128
     { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION"       }, // patches/0134
     { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE"           }, // ggml-ext, op localai.hc.pre
+    { "localai_ext_hc_gate_mma",      "LLAMA_LOCALAI_EXT_HC_GATE_MMA"      }, // ggml-ext, the gate kernel of localai.hc.pre
+    { "localai_ext_hc_post",          "LLAMA_LOCALAI_EXT_HC_POST"          }, // ggml-ext, op localai.hc.post
     { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
+    { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16"           }, // ggml-ext, 16-bit rows between the extension ops
     { "localai_nvfp4_mmvq_geom",      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM"      }, // patches/0149
+    { "localai_mxfp4_gb10",           "LLAMA_LOCALAI_MXFP4_GB10"           }, // patches/0150
+    { "localai_softcap_relu_sqr",     "LLAMA_LOCALAI_SOFTCAP_RELU_SQR"     }, // patches/0154
+    { "localai_result_batch",         "LLAMA_LOCALAI_RESULT_BATCH"         }, // patches/0250
+    { "localai_yield_park",           "LLAMA_LOCALAI_YIELD_PARK"           }, // patches/0251
+    { "localai_kpool_reuse",          "LLAMA_LOCALAI_KPOOL_REUSE"          }, // patches/0253
+    { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD"               }, // patches/0310
+    { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE"        }, // patches/0155
+    { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT"        }, // patches/0156
+    { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE"             }, // patches/0311
+    { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK"         }, // grpc-server.cpp, prompt_chunk.h (no patch)
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

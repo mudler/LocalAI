@@ -48,6 +48,8 @@ func baseTools() []contract.ProfileTool {
 		tool("poppler", "pdftotext, pdftoppm", "pdftotext -v", "pdftoppm -v"),
 		tool("git", "", "git --version"),
 		tool("curl", "", "curl --version"),
+		tool("node", "runs JavaScript, builds npm packages", "node --version"),
+		tool("npm", "", "npm --version"),
 	}
 }
 

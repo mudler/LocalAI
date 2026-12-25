@@ -20,7 +20,7 @@
 // Item and tab fields:
 //   path          route the item links to
 //   labelKey      `nav` i18n key of the item label
-//   adminOnly, authOnly, feature, requiresCollections, unlessFeature  gating
+//   adminOnly, authOnly, feature, onlyFeature, requiresCollections, unlessFeature  gating
 //                 (unlessFeature takes one flag or a list: the item hides
 //                 while any of them is not answered false)
 //   match         extra path prefixes that belong to the tab (sub-pages)
@@ -96,7 +96,10 @@ export const operateHub = {
       id: 'machine',
       labelKey: 'admin.groups.machine',
       items: [
-        { path: '/app/nodes', labelKey: 'items.thisMachine', icon: 'monitor', adminOnly: true, unlessFeature: 'distributed', signal: { key: 'running', kind: 'count' } },
+        { path: '/app/nodes', labelKey: 'items.thisMachine', icon: 'monitor', adminOnly: true, unlessFeature: ['distributed', 'worker_pool'], signal: { key: 'running', kind: 'count' } },
+        // An instance that accepts workers (--accept-workers) keeps the group
+        // and shows the same route as its roster of workers.
+        { path: '/app/nodes', labelKey: 'items.nodes', icon: 'server', adminOnly: true, onlyFeature: 'worker_pool', signal: { key: 'nodes', kind: 'count' } },
         // With P2P off on a single server its pages sit here, where the
         // administrator switches it on. With P2P on, or in distributed mode,
         // they are in the Cluster group.
@@ -189,6 +192,8 @@ export function isHubItemVisible(item, { isAdmin, authEnabled, hasFeature, featu
   if (item.requiresCollections && features.collections === false) return false
   if (item.feature && features[item.feature] === false) return false
   if (item.feature && !hasFeature(item.feature)) return false
+  // Shown only once /api/features says the switch is on.
+  if (item.onlyFeature && features[item.onlyFeature] !== true) return false
   // Hidden until /api/features has answered: showing it and then swapping it
   // for the cluster tab would move the bar under the user's pointer.
   if (item.unlessFeature && flags(item.unlessFeature).some(f => features[f] !== false)) return false

@@ -284,6 +284,7 @@ func summarizeNodeDrift(nodes []NodeBackendRef) (majority struct{ version, diges
 // UpgradeBackend upgrades a single backend to the latest gallery version using
 // an atomic swap with backup-based rollback on failure.
 func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelLoader *model.ModelLoader, galleries []config.Gallery, backendName string, downloadStatus func(string, string, string, float64), requireIntegrity bool, opts ...UpgradeOption) error {
+	backendName = model.ResolveBrandName(backendName)
 	if systemState.DisableBackendInstall {
 		return fmt.Errorf("%w: %s", ErrBackendInstallDisabled, backendName)
 	}

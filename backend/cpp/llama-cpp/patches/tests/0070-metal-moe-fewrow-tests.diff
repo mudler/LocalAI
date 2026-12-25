@@ -1,8 +1,8 @@
-diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 520f31470..d11f04ef5 100644
---- a/tests/test-backend-ops.cpp
-+++ b/tests/test-backend-ops.cpp
-@@ -14341,6 +14341,13 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+diff --git a/tests/test-backend-ops/gemm.cpp b/tests/test-backend-ops/gemm.cpp
+index 293e7dd..bcb4387 100644
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -1662,6 +1662,13 @@ void add_eval_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
      test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F32, GGML_TYPE_F32, 4, 2, false, 8,  1, 64, 64));
      test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_F16, GGML_TYPE_F32, 4, 2, false, 8, 16, 64, 64));
  
@@ -16,9 +16,9 @@ index 520f31470..d11f04ef5 100644
      test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q4_0, GGML_TYPE_F32, 576, 512, 576, {1,1}, {1,1}));
      test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q4_0, GGML_TYPE_F32, 1, 2048, 8192, {1,  1}, {1, 1}));
  
-@@ -16355,6 +16362,14 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
+@@ -2028,6 +2035,14 @@ void add_perf_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
+         }
      }
- 
  
 +    // LocalAI: patches/0070 - few tokens on 64 experts (top-8) and on 8 experts (top-2)
 +    for (int bs : {1, 4, 8, 16, 31}) {

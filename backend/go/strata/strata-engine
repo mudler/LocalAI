@@ -12,6 +12,8 @@
 # and their program, strata-hy4, in place of engines/ and strata. The package names and the choice among them
 # are the same.
 # STRATA_ENGINE_FAMILY=inkling (Thinking Machines Inkling 2 Mini) does the same with engines-inkling/ and strata-inkling.
+# STRATA_ENGINE_FAMILY=glimmer (Meta Muse-Glimmer 1.5 30B) does the same with engines-glimmer/ and strata-glimmer. Upstream
+# publishes no Linux Intel (SYCL) package for it, so on that target engines-glimmer/ is empty and the launcher says so.
 #
 # STRATA_KFD_NODES names another folder of kernel driver nodes (tests use it).
 # STRATA_ENGINES_DIR and STRATA_ENGINE_BIN select another folder and program. Unsupported hardware stops here with
@@ -31,6 +33,10 @@ inkling)
 	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-inkling}"
 	BIN="${STRATA_ENGINE_BIN:-strata-inkling}"
 	;;
+glimmer)
+	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-glimmer}"
+	BIN="${STRATA_ENGINE_BIN:-strata-glimmer}"
+	;;
 *)
 	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines}"
 	BIN="${STRATA_ENGINE_BIN:-strata}"
@@ -43,6 +49,9 @@ die() {
 }
 
 [ -d "$ENGINES" ] || die "no engines directory in $HERE"
+if [ "${STRATA_ENGINE_FAMILY:-}" = glimmer ] && [ -z "$(ls -A "$ENGINES")" ]; then
+	die "Strata publishes no Muse-Glimmer engine for this build (it has none for Linux Intel/SYCL); use an NVIDIA, AMD or Apple build"
+fi
 
 # gfx name of every AMD GPU the amdgpu driver lists (gfx_target_version is
 # MMmmss, for example 120001 for gfx1201, 110501 for gfx1151).

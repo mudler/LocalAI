@@ -3337,7 +3337,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       },
       {
@@ -4708,7 +4711,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       },
       {
@@ -5591,7 +5597,10 @@
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
           "answers 503 without a connector service",
-          "keeps the granted places through a save that clears everything, until a revoke"
+          "keeps the granted places through a save that clears everything, until a revoke",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       }
     ]
@@ -6586,7 +6595,10 @@
           "returns the real reason of a failed test",
           "tests the inbox in the person's language and keeps it for a granted inbox",
           "limits the test messages of one person",
-          "answers 503 without a connector service"
+          "answers 503 without a connector service",
+          "admin pins",
+          "dismissals",
+          "refuses more than eight admin pins"
         ]
       }
     ]
@@ -9322,7 +9334,17 @@
       "isolates two people and two add-ons",
       "holds the inbox as a place without the inbox consent",
       "keeps the last delivery of a place: what the sender reports, or why nothing went",
-      "keeps the last delivery to the inbox place"
+      "keeps the last delivery to the inbox place",
+      "reads and edits the file that the file tools name",
+      "creates the file in the home, not a copy under a folder named workspace",
+      "mounts and commits a folder named by its guest path",
+      "keeps a real folder named workspace apart and names it so it can be read again",
+      "reaches a shared folder, and writes only where the grant allows",
+      "takes home/x as the top level and /home/x as a real folder named home",
+      "refuses an import and a commit into project memory",
+      "refuses parents, control characters, other users and places that are no mount",
+      "takes a chat folder file name with outer spaces",
+      "keeps paths literal for a call that no chat made"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },

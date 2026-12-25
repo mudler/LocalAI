@@ -980,15 +980,41 @@ func (s *Service) ListChats(ctx context.Context, user string, limit int) ([]sess
 	return s.ListChatsWhere(ctx, user, limit, nil)
 }
 
+// ListForView is List for a list that is only shown: the records come without
+// the snapshot and the harness state when the store can leave them out. Do not
+// save such a record back.
+func (s *Service) ListForView(ctx context.Context, user string, limit int) ([]session.ChatRecord, error) {
+	return s.listChatsPage(ctx, principal(user), session.ChatCursor{}, limit, true)
+}
+
+// ListChatsWhereForView is ListChatsWhere for a list that is only shown. See
+// ListForView.
+func (s *Service) ListChatsWhereForView(ctx context.Context, user string, limit int, keep func(session.ChatRecord) bool) ([]session.ChatRecord, error) {
+	return s.listChatsWhere(ctx, user, limit, keep, true)
+}
+
+// listChatsPage reads one page of the store, without the blobs of the rows
+// when slim is set and the store has a read for that.
+func (s *Service) listChatsPage(ctx context.Context, p string, cur session.ChatCursor, n int, slim bool) ([]session.ChatRecord, error) {
+	if l, ok := s.d.Store.(store.SlimChatLister); ok && slim {
+		return l.ListChatsSlim(ctx, p, cur, n)
+	}
+	return s.d.Store.ListChats(ctx, p, cur, n)
+}
+
 // ListChatsWhere is ListChats for the chats that keep returns true for (nil
 // keeps all). The limit counts the chats kept, so a flood of chats that a
 // connector or a trigger started cannot push a person's chats out of a page of
 // person-started chats, and the other way round.
 func (s *Service) ListChatsWhere(ctx context.Context, user string, limit int, keep func(session.ChatRecord) bool) ([]session.ChatRecord, error) {
+	return s.listChatsWhere(ctx, user, limit, keep, false)
+}
+
+func (s *Service) listChatsWhere(ctx context.Context, user string, limit int, keep func(session.ChatRecord) bool, slim bool) ([]session.ChatRecord, error) {
 	var out []session.ChatRecord
 	var cur session.ChatCursor
 	for {
-		page, err := s.d.Store.ListChats(ctx, principal(user), cur, 200)
+		page, err := s.listChatsPage(ctx, principal(user), cur, 200, slim)
 		if err != nil {
 			return nil, err
 		}

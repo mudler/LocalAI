@@ -201,7 +201,13 @@
       "label": "Visões de posicionamento",
       "rules": "Regras",
       "failover": "Failover"
-    }
+    },
+    "loading": "Carregando",
+    "retry": "Tentar novamente",
+    "rosterFailed": "Não foi possível ler a lista de nós",
+    "rosterFailedWhy": "Onde os modelos estão rodando agora e a prévia de posicionamento só aparecem depois que os nós carregarem.",
+    "single": "Esta é uma instalação única",
+    "singleWhy": "Não há outros nós para posicionar modelos, então a prévia de posicionamento não é exibida."
   },
   "rules": {
     "byPrefix": "A política dele é prefix cache.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "Insatisfatível até {{time}}",
     "unsatisfiableTitle": "O reconciliador não conseguiu satisfazer esta regra (capacidade esgotada). Ele tenta novamente até {{when}}, ou antes quando um nó entra ou sai.",
     "edit": "Editar regra",
-    "delete": "Excluir regra",
+    "delete": "Excluir regra…",
     "saved": "Regra de colocação salva",
     "saveFailed": "Falha ao salvar a regra: {{message}}",
     "removed": "Regra de colocação removida",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mantém de {{min}} a {{max}} réplicas em qualquer nó íntegro.",
         "betweenLabels": "{{model}} mantém de {{min}} a {{max}} réplicas em nós com {{labels}}."
       }
+    },
+    "loadFailed": "Não foi possível carregar as regras de posicionamento.",
+    "editNamed": "Editar {{name}}",
+    "deleteNamed": "Excluir {{name}}",
+    "filter": {
+      "all": "Todas",
+      "search": "Buscar regras por modelo",
+      "kind": "Filtrar regras por tipo",
+      "attention": "Precisam de atenção ({{n}})",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "noneTitle": "Nenhuma regra corresponde",
+      "none": "Nenhuma regra corresponde a esta busca e a estes filtros.",
+      "clear": "Limpar filtros"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modelos executam em uma única réplica.",
     "singleSub": "Se o seu nó desaparece, ele para até que o nó retorne ou uma carga caia em outro lugar.",
     "addRule": "Executar 2 réplicas",
-    "singleMore": "e mais {{count}}."
+    "singleMore": "e mais {{count}}.",
+    "chainsFailed": "Não foi possível carregar as cadeias de failover."
   },
   "limits": {
     "title": "Limites",
@@ -362,8 +382,6 @@
     "state": "Estado",
     "actions": "Ações",
     "replicaTitle": "Réplica {{n}} neste node",
-    "viewLogs": "Ver logs",
-    "unload": "Descarregar modelo…",
     "placementNote": "Para onde os modelos vão é decidido pelo scheduler e por",
     "placementLink": "regras de placement",
     "installedBackends": "Backends instalados",
@@ -468,6 +486,18 @@
       "review": "Revisar por nó"
     }
   },
+  "localMachine": {
+    "name": "Esta máquina",
+    "running_one": "executa {{count}} modelo agora.",
+    "running_other": "executa {{count}} modelos agora.",
+    "idle": "não executa nenhum modelo agora.",
+    "rule": "Ela carrega um modelo somente quando nenhum worker pode atendê-lo.",
+    "workers_one": "{{healthy}} de {{count}} worker saudável",
+    "workers_other": "{{healthy}} de {{count}} workers saudáveis",
+    "noWorkers": "Nenhum worker conectado",
+    "openWorkers": "Abrir workers",
+    "addWorker": "Adicionar um worker"
+  },
   "attention": {
     "connection": "Problema de conexão",
     "connectionFilter": "Problema de conexão",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "Nenhum worker registrado ainda",
-    "sub": "Execute um comando em uma máquina para adicionar computação. Ele se registra com esta instância e aparece aqui automaticamente."
+    "sub": "Execute um comando em uma máquina para adicionar computação. Ele se registra com esta instância e aparece aqui automaticamente.",
+    "poolSub": "Esta máquina executa seus modelos até que um worker entre. Adicione um worker para executar modelos em outra máquina: ele entra com um token de uso único e aguarda a sua aprovação."
   },
   "bulk": {
     "label": "Nós selecionados",
@@ -705,6 +736,9 @@
     "more": "Exibindo {{shown}} de {{total}} nós."
   },
   "sheet": {
+    "replace": "Substituir regra",
+    "editExisting": "Editar essa regra",
+    "exists": "{{name}} já tem uma regra. Salvar substitui os rótulos, o número de réplicas e o roteamento dela.",
     "newTitle": "Nova regra",
     "editTitle": "Editar regra",
     "desc": "Escolha o modelo, quantas réplicas e onde.",
@@ -761,7 +795,11 @@
       "shortfall": "{{count}} réplicas a mais do que esses nós podem comportar sob seu limite de réplicas.",
       "placement": "seria carregado sob demanda em um dos {{count}} nós correspondentes: {{nodes}}.",
       "how": "Calculado neste navegador a partir da lista de nós e rótulos. O agendador também verifica a memória livre e o disco ao carregar um modelo."
-    }
+    },
+    "selectorAria": "Seletor de nó",
+    "selectorKeyAria": "Chave do seletor",
+    "selectorValueAria": "Valor do seletor",
+    "selectorAdd": "Adicionar seletor"
   },
   "nodeLogs": {
     "noneTitle": "Nenhum nó ou modelo selecionado",

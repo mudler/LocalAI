@@ -51,6 +51,12 @@ func withApply(f fieldSpec, apply func(o *ApplicationConfig, s *RuntimeSettings)
 	return f
 }
 
+// withEnvSet replaces the test that says whether env or a flag set the field.
+func withEnvSet(f fieldSpec, envSet func(cur, base *ApplicationConfig) bool) fieldSpec {
+	f.envSet = envSet
+	return f
+}
+
 func restartRequired() fieldOpt { return func(f *fieldSpec) { f.requiresRestart = true } }
 func fromFileAlways() fieldOpt  { return func(f *fieldSpec) { f.fileAuthoritative = true } }
 
@@ -460,6 +466,14 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.PromptCacheDisk },
 		func(o *ApplicationConfig) bool { return !o.PromptCache.DiskDisabled },
 		func(o *ApplicationConfig, v bool) { o.PromptCache.DiskDisabled = !v }),
+	field("prompt_cache_disk_reclaim",
+		func(s *RuntimeSettings) **bool { return &s.PromptCacheDiskReclaim },
+		func(o *ApplicationConfig) bool { return !o.PromptCache.ReclaimDisabled },
+		func(o *ApplicationConfig, v bool) { o.PromptCache.ReclaimDisabled = !v }),
+	field("prompt_cache_disk_reclaim_dry_run",
+		func(s *RuntimeSettings) **bool { return &s.PromptCacheDiskReclaimDryRun },
+		func(o *ApplicationConfig) bool { return o.PromptCache.ReclaimDryRun },
+		func(o *ApplicationConfig, v bool) { o.PromptCache.ReclaimDryRun = v }),
 	withApply(field("prompt_cache_disk_max_size_mib",
 		func(s *RuntimeSettings) **int { return &s.PromptCacheDiskMaxSizeMiB },
 		func(o *ApplicationConfig) int { return o.PromptCache.MaxSizeMiB },
@@ -639,10 +653,15 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig, v bool) { o.Distributed.DiskHeadroomDisabled = !v }),
 
 	// Inference placement. Read per load by the fused router: no restart.
-	withApply(field("local_inference",
+	// The value shown is the effective one, which depends on --distributed.
+	// Only a value that was chosen counts as set by env or flag: otherwise
+	// every distributed frontend would differ from the baseline and write
+	// its default into the cluster settings.
+	withApply(withEnvSet(field("local_inference",
 		func(s *RuntimeSettings) **string { return &s.LocalInference },
 		func(o *ApplicationConfig) string { return o.EffectiveLocalInference() },
 		func(o *ApplicationConfig, v string) { o.LocalInference = v }),
+		func(cur, base *ApplicationConfig) bool { return cur.LocalInference != base.LocalInference }),
 		func(o *ApplicationConfig, s *RuntimeSettings) bool {
 			if err := ValidateLocalInference(*s.LocalInference); err != nil {
 				xlog.Warn("invalid local_inference in runtime settings", "error", err)

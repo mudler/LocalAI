@@ -9,7 +9,8 @@ export function jsxServer(stubs = {}) {
   return createServer({
     configFile: false,
     logLevel: 'error',
-    ssr: { noExternal: ['react-i18next'] },
+    // A package a test stubs must go through the plugin, not be loaded by node.
+    ssr: { noExternal: ['react-i18next', ...Object.keys(stubs).filter(id => !id.startsWith('.'))] },
     server: { middlewareMode: true, hmr: false, ws: false },
     plugins: [{
       name: 'test-stubs',

@@ -363,3 +363,31 @@ test('theme grain is optional and custom backgrounds retain their original appea
     assert.equal(style({ gradient: { ...gradient, type: 'unexpected' } }).art.backgroundImage, 'linear-gradient(180deg, #112233, #445566)')
   }
 })
+
+test('store: a seeded copy shows before the read and is replaced by it', async () => {
+  const fresh = { name: 'persona', data: { name: 'Fresh' }, version: 2 }
+  const store = createWellKnownStore({ api: { get: async () => fresh } })
+  store.seed('persona', undefined, { name: 'persona', data: { name: 'Old' }, version: 1 })
+  assert.equal(store.snapshot('persona').doc.data.name, 'Old')
+  assert.equal(store.snapshot('persona').loaded, false)
+  await store.load('persona')
+  assert.equal(store.snapshot('persona').doc.data.name, 'Fresh')
+  assert.equal(store.snapshot('persona').loaded, true)
+  store.seed('persona', undefined, { name: 'persona', data: { name: 'Older' } })
+  assert.equal(store.snapshot('persona').doc.data.name, 'Fresh')
+})
+
+test('last seen: round trip, a broken value and another version read as nothing', async () => {
+  const mem = new Map()
+  globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) }
+  const { readLastSeen, writeLastSeen } = await import('../../src/utils/lastSeen.js')
+  assert.equal(readLastSeen('branding'), null)
+  writeLastSeen('branding', { instanceName: 'Acme' })
+  assert.deepEqual(readLastSeen('branding'), { instanceName: 'Acme' })
+  const key = [...mem.keys()][0]
+  mem.set(key, '{not json')
+  assert.equal(readLastSeen('branding'), null)
+  mem.set(key, JSON.stringify({ v: 99, data: { instanceName: 'Acme' } }))
+  assert.equal(readLastSeen('branding'), null)
+  delete globalThis.localStorage
+})

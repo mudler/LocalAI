@@ -314,6 +314,15 @@
       "stuckInvite": "Noch nichts? Prüfe, ob die Maschine den Befehl mit dem Einladungslink ausführt und ob der Link noch gültig ist.",
       "another": "Weiteren Worker hinzufügen",
       "done": "Fertig"
+    },
+    "pool": {
+      "supporting": "Fügen Sie einen Rechner hinzu, der Modelle für diese Instanz ausführt.",
+      "attach": "Dieser Worker verbindet sich über einen einzigen WebSocket mit dieser Instanz und braucht keinen offenen Port.",
+      "loopback": "Dieser Befehl erreicht diese Instanz unter {{url}} und funktioniert deshalb nur auf diesem Rechner. Ersetzen Sie für einen anderen Rechner die Adresse durch eine, die dieser Rechner erreicht, oder legen Sie die externe Basis-URL dieses Servers fest."
+    },
+    "refused": {
+      "title": "Der Server hat diese Anfrage Ihres Browsers abgelehnt.",
+      "onHost": "Führen Sie dies auf dem Rechner aus, auf dem LocalAI läuft:"
     }
   },
   "live": {

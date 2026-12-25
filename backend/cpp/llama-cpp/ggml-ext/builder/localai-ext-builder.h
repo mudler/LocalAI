@@ -17,3 +17,25 @@ struct llm_graph_context;
 bool localai_ext_build_hc_pre(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
         ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject,
         float eps, int il, ggml_tensor ** mixed, ggml_tensor ** inject);
+
+// ---- localai.hc.post (LLAMA_LOCALAI_EXT_HC_POST) and the 16-bit rows (LLAMA_LOCALAI_EXT_ROWS16), localai-ext-rows16.cpp.
+// A function below returns before it creates a node when its switch is off or the device says no, and
+// localai_ext_rows_f32 returns its argument when it gets F32 rows, so the graph is then the upstream graph.
+
+// x as F32: x itself, or a cast of 16-bit rows for a consumer that does not read them
+ggml_tensor * localai_ext_rows_f32(const llm_graph_context & g, ggml_tensor * x);
+
+// the same in front of the control vector of a layer, which is added with an F32 op: a cast only when the layer has one
+ggml_tensor * localai_ext_rows_for_cvec(const llm_graph_context & g, ggml_tensor * x, int il);
+
+// localai.hc.post for the stream update of a hyper-connection layer (qwen4exp build_hc_combine), when the mix before it
+// was a localai.hc.pre node. inject holds the raw scatter weights. On true, *out is the new residual: F32 rows (the bits
+// of the upstream op), or 16-bit rows when the switch of the rows is on for the device.
+bool localai_ext_build_hc_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
+        ggml_tensor * inject, int il, ggml_tensor ** out);
+
+// localai.sm.read and localai.sm.write for the streams of a nemochonk layer: the weighted sum of the streams (F32), or
+// the new streams (16-bit rows). They return null when the node is not emitted.
+ggml_tensor * localai_ext_build_sm_read(const llm_graph_context & g, ggml_tensor * w, ggml_tensor * streams, int il);
+ggml_tensor * localai_ext_build_sm_write(const llm_graph_context & g, ggml_tensor * mix, ggml_tensor * w,
+        ggml_tensor * streams, ggml_tensor * update);

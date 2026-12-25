@@ -18,6 +18,14 @@
 //                         skips it under mmap (detail "mmap")
 //   0021 fast_sample      every backend
 //   0022 graph_arenas     every backend
+//   0250 result_batch     every backend (server loop)
+//   0251 yield_park       every backend (server loop); off unless its variable is 1, which
+//                         grpc-server.cpp sets for a unified-memory load
+//   0253 kpool_reuse      every backend (it acts only on a model with a pooled indexer)
+//   0310 kv_pad           every backend (pads for several decoding sequences; grpc-server.cpp sets 0 for a load
+//                         that is not unified-memory)
+//   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,
+//                         which grpc-server.cpp sets on NVIDIA Thor for an MTP head in the model file
 //   0070, 0071 (Metal)    a Metal device
 //   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
 // A switch this file does not know, or a CUDA switch without the CUDA report
@@ -95,9 +103,23 @@ inline bool report_env_off(const env_lookup & env, const char * var) {
     return v != nullptr && std::string(v) == "0";
 }
 
+// A patch that is off by default runs only with "1", the value the model
+// option writes for true.
+inline bool report_env_on(const env_lookup & env, const char * var) {
+    const char * v = env ? env(var) : nullptr;
+    return v != nullptr && std::string(v) == "1";
+}
+
+// A switch that is off unless its variable asks for it (any value but "0" or
+// an empty one).
+inline bool report_env_asked(const env_lookup & env, const char * var) {
+    const char * v = env ? env(var) : nullptr;
+    return v != nullptr && *v != '\0' && std::string(v) != "0";
+}
+
 // Where a switch's patch can run. Every switch of patch_switches.h needs a
 // rule here; patch_report_test checks it.
-enum class report_rule { unknown, cuda, integrated_gpu, every_backend, metal, any_gpu };
+enum class report_rule { unknown, cuda, integrated_gpu, every_backend, every_backend_opt_in, metal, any_gpu, opt_in_gpu };
 
 inline report_rule report_rule_of(const std::string & option) {
     static const std::map<std::string, report_rule> rules = {
@@ -136,8 +158,21 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_gdn_ninfer",          report_rule::cuda           }, // 0128
         { "localai_prefill_fusion",      report_rule::cuda           }, // 0134
         { "localai_ext_hc_pre",          report_rule::cuda           }, // ggml-ext
+        { "localai_ext_hc_gate_mma",     report_rule::cuda           }, // ggml-ext
+        { "localai_ext_hc_post",         report_rule::cuda           }, // ggml-ext
         { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
+        { "localai_ext_rows16",          report_rule::cuda           }, // ggml-ext
         { "localai_nvfp4_mmvq_geom",     report_rule::cuda           }, // 0149
+        { "localai_mxfp4_gb10",          report_rule::cuda           }, // 0150
+        { "localai_softcap_relu_sqr",    report_rule::cuda           }, // 0154
+        { "localai_result_batch",        report_rule::every_backend  }, // 0250
+        { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
+        { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
+        { "localai_kv_pad",              report_rule::every_backend  }, // 0310
+        { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
+        { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
+        { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
+        { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;
@@ -258,6 +293,13 @@ inline nlohmann::json build_engine_defaults(const std::vector<report_device> & d
                 break;
             case report_rule::every_backend:
                 state = report_env_off(env, s.env) ? "off" : "on";
+                break;
+            case report_rule::every_backend_opt_in:
+                state = report_env_on(env, s.env) ? "on" : "off";
+                break;
+            case report_rule::opt_in_gpu:
+                // Off unless the variable asks for it: "1", or a chunk size.
+                state = !any_gpu ? "not_used" : report_env_asked(env, s.env) ? "on" : "off";
                 break;
         }
 

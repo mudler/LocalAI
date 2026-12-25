@@ -27,10 +27,17 @@ test('a cluster: Workers, Placement and Sharing under Cluster, no This machine g
 })
 
 test('a single server: This machine, and Failover among the runtime pages', () => {
-  const v = view({ distributed: false, p2p: false, chats: true }, '/app/nodes')
+  const v = view({ distributed: false, worker_pool: false, p2p: false, chats: true }, '/app/nodes')
   assert.ok(!v.ids.includes('cluster'))
   assert.deepEqual(v.items.machine, ['/app/nodes', '/app/p2p'])
   assert.ok(v.items.runtime.includes('/app/failover'))
+  assert.equal(v.current, 'machine:/app/nodes')
+})
+
+test('a worker pool keeps the machine group and its roster of workers on the same route', () => {
+  const v = view({ distributed: false, worker_pool: true, p2p: false, chats: true }, '/app/nodes/add')
+  assert.ok(!v.ids.includes('cluster'))
+  assert.deepEqual(v.items.machine, ['/app/nodes', '/app/p2p'])
   assert.equal(v.current, 'machine:/app/nodes')
 })
 

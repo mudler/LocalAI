@@ -10,10 +10,12 @@ import { mintBody, needsToken } from '../utils/addWorker'
 // open does not leave live tokens behind.
 //
 //   status  'idle' | 'minting' | 'ready' | 'error'
+//   errorStatus  the HTTP status of a failed mint (403: the server refuses a
+//                request that is not from the machine that runs it), else 0
 //
 // `mintAgain` makes a new one with the same settings (for an expired token).
 export function useJoinToken({ ways, uses, ttl, enabled }) {
-  const [state, setState] = useState({ status: 'idle', minted: null, error: '' })
+  const [state, setState] = useState({ status: 'idle', minted: null, error: '', errorStatus: 0 })
   const wanted = enabled && needsToken(ways)
   const request = useRef(0)
   const lastId = useRef(null)
@@ -21,7 +23,7 @@ export function useJoinToken({ ways, uses, ttl, enabled }) {
 
   const mint = useCallback(async () => {
     const mine = ++request.current
-    setState(current => ({ status: 'minting', minted: current.minted, error: '' }))
+    setState(current => ({ status: 'minting', minted: current.minted, error: '', errorStatus: 0 }))
     try {
       const minted = await clusterApi.mintJoinToken(JSON.parse(body))
       if (mine !== request.current) {
@@ -32,9 +34,9 @@ export function useJoinToken({ ways, uses, ttl, enabled }) {
       const previous = lastId.current
       lastId.current = minted.id
       if (previous) clusterApi.revokeJoinToken(previous).catch(() => {})
-      setState({ status: 'ready', minted, error: '' })
+      setState({ status: 'ready', minted, error: '', errorStatus: 0 })
     } catch (error) {
-      if (mine === request.current) setState({ status: 'error', minted: null, error: error.message || '' })
+      if (mine === request.current) setState({ status: 'error', minted: null, error: error.message || '', errorStatus: error.status || 0 })
     }
   }, [body])
 

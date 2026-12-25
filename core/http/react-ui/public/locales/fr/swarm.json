@@ -201,7 +201,13 @@
       "label": "Vues du placement",
       "rules": "Règles",
       "failover": "Basculement"
-    }
+    },
+    "loading": "Chargement",
+    "retry": "Réessayer",
+    "rosterFailed": "Impossible de lire la liste des nœuds",
+    "rosterFailedWhy": "Où les modèles tournent actuellement et l'aperçu du placement ne s'affichent qu'une fois les nœuds chargés.",
+    "single": "Ceci est une installation unique",
+    "singleWhy": "Il n'y a pas d'autre nœud où placer des modèles : l'aperçu du placement n'est donc pas affiché."
   },
   "rules": {
     "byPrefix": "Sa politique est prefix cache.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "Insatisfaisable jusqu'à {{time}}",
     "unsatisfiableTitle": "Le reconciler n'a pas pu satisfaire cette règle (capacité épuisée). Il réessaie d'ici {{when}}, ou plus tôt lorsqu'un nœud rejoint ou quitte le cluster.",
     "edit": "Modifier la règle",
-    "delete": "Supprimer la règle",
+    "delete": "Supprimer la règle…",
     "saved": "Règle de placement enregistrée",
     "saveFailed": "Échec de l'enregistrement de la règle : {{message}}",
     "removed": "Règle de placement supprimée",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} conserve entre {{min}} et {{max}} réplicas sur tout nœud sain.",
         "betweenLabels": "{{model}} conserve entre {{min}} et {{max}} réplicas sur les nœuds avec {{labels}}."
       }
+    },
+    "loadFailed": "Impossible de charger les règles de placement.",
+    "editNamed": "Modifier {{name}}",
+    "deleteNamed": "Supprimer {{name}}",
+    "filter": {
+      "all": "Toutes",
+      "search": "Rechercher des règles par modèle",
+      "kind": "Filtrer les règles par type",
+      "attention": "À examiner ({{n}})",
+      "showing": "{{shown}} sur {{total}} affichées",
+      "noneTitle": "Aucune règle ne correspond",
+      "none": "Aucune règle ne correspond à cette recherche et à ces filtres.",
+      "clear": "Effacer les filtres"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modèles s’exécutent sur une seule réplique.",
     "singleSub": "Si son nœud disparaît, il s’arrête jusqu’au retour de ce nœud ou jusqu’à ce qu’un chargement ait lieu ailleurs.",
     "addRule": "Exécuter 2 répliques",
-    "singleMore": "et {{count}} autres."
+    "singleMore": "et {{count}} autres.",
+    "chainsFailed": "Impossible de charger les chaînes de basculement."
   },
   "limits": {
     "title": "Limites",
@@ -362,8 +382,6 @@
     "state": "État",
     "actions": "Actions",
     "replicaTitle": "Replica {{n}} sur ce nœud",
-    "viewLogs": "Afficher les journaux",
-    "unload": "Décharger le modèle…",
     "placementNote": "La destination des modèles est décidée par le scheduler et par les",
     "placementLink": "règles de placement",
     "installedBackends": "Backends installés",
@@ -468,6 +486,18 @@
       "review": "Vérifier nœud par nœud"
     }
   },
+  "localMachine": {
+    "name": "Cette machine",
+    "running_one": "exécute {{count}} modèle en ce moment.",
+    "running_other": "exécute {{count}} modèles en ce moment.",
+    "idle": "n'exécute aucun modèle en ce moment.",
+    "rule": "Elle charge un modèle seulement quand aucun worker ne peut le servir.",
+    "workers_one": "{{healthy}} worker sur {{count}} en bon état",
+    "workers_other": "{{healthy}} workers sur {{count}} en bon état",
+    "noWorkers": "Aucun worker n'est connecté",
+    "openWorkers": "Ouvrir les workers",
+    "addWorker": "Ajouter un worker"
+  },
   "attention": {
     "connection": "Problème de connexion",
     "connectionFilter": "Problème de connexion",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "Aucun worker enregistré pour l'instant",
-    "sub": "Exécutez une commande sur une machine pour ajouter de la puissance de calcul. Il s'enregistre auprès de cette instance et apparaît ici automatiquement."
+    "sub": "Exécutez une commande sur une machine pour ajouter de la puissance de calcul. Il s'enregistre auprès de cette instance et apparaît ici automatiquement.",
+    "poolSub": "Cette machine exécute vos modèles tant qu'aucun worker ne se joint. Ajoutez un worker pour exécuter des modèles sur une autre machine : il se joint avec un jeton à usage unique et attend votre approbation."
   },
   "bulk": {
     "label": "Nœuds sélectionnés",
@@ -705,6 +736,9 @@
     "more": "Affichage de {{shown}} nœuds sur {{total}}."
   },
   "sheet": {
+    "replace": "Remplacer la règle",
+    "editExisting": "Modifier cette règle",
+    "exists": "{{name}} a déjà une règle. L’enregistrement remplace ses labels, ses nombres de répliques et son routage.",
     "newTitle": "Nouvelle règle",
     "editTitle": "Modifier la règle",
     "desc": "Choisissez le modèle, le nombre de réplicas et le lieu.",
@@ -761,7 +795,11 @@
       "shortfall": "{{count}} répliques de plus que ces nœuds ne peuvent en accueillir selon leur limite de répliques.",
       "placement": "se chargerait à la demande sur l’un des {{count}} nœuds correspondants : {{nodes}}.",
       "how": "Calculé dans ce navigateur à partir de la liste des nœuds et des labels. Le planificateur vérifie aussi la mémoire et le disque libres lorsqu’il charge un modèle."
-    }
+    },
+    "selectorAria": "Sélecteur de nœud",
+    "selectorKeyAria": "Clé du sélecteur",
+    "selectorValueAria": "Valeur du sélecteur",
+    "selectorAdd": "Ajouter un sélecteur"
   },
   "nodeLogs": {
     "noneTitle": "Aucun nœud ni modèle sélectionné",

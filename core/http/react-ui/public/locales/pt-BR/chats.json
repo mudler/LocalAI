@@ -1423,6 +1423,8 @@
     "emptyTitle": "Ainda não há notas",
     "emptyBody": "Quando você pede a um assistente que lembre de algo e confirma, as notas aparecem aqui.",
     "loadError": "Não foi possível carregar suas notas.",
+    "readError": "Não foi possível ler este arquivo.",
+    "tooLarge": "Este arquivo é grande demais para ser editado aqui. Apenas o início é mostrado.",
     "use": "{{size}} de {{max}} · {{lines}} de {{maxLines}} linhas",
     "useBytes": "{{size}} de {{max}}",
     "useLabel": "Tamanho do índice em relação ao limite",

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/mudler/xlog"
 )
@@ -14,26 +15,39 @@ import (
 // Free-space watermarks. The backend applies the same constants before it
 // writes (prompt_cache_policy.h), so both sides agree on when the disk is too
 // full for the cache.
+//
+// A pure percentage of the disk is wrong on a large disk: 15% of 2 TB is
+// 300 GB, and a node with 200 GB free would stop caching for no reason. The
+// low watermark is a percentage of the disk clamped between an absolute floor
+// and an absolute ceiling, so a node that has more than the ceiling free
+// always keeps the cache on.
 const (
-	// LowWatermarkPercent and LowWatermarkMinBytes make the low watermark:
-	// max(15% of the disk, 10 GiB) free. Below it the cache is paused and
-	// shrinks until the disk has that much free again.
-	LowWatermarkPercent  = 15
+	// LowWatermarkPercent is the share of the disk the low watermark asks
+	// for, before the floor and the ceiling apply.
+	LowWatermarkPercent = 15
+	// LowWatermarkMinBytes is the floor of the low watermark.
 	LowWatermarkMinBytes = uint64(10) << 30
-	// CriticalWatermarkPercent is the critical watermark: 5% of the disk
-	// free. Below it the cache is disabled until the free space rises above
-	// the low watermark again.
-	CriticalWatermarkPercent = 5
+	// LowWatermarkMaxBytes is the ceiling of the low watermark: a disk with
+	// more than this free is never paused by the default rule.
+	LowWatermarkMaxBytes = uint64(50) << 30
+	// CriticalWatermarkPercent and CriticalWatermarkMaxBytes make the
+	// critical watermark: 5% of the disk, at most 10 GiB. The percentage
+	// only matters on a small disk.
+	CriticalWatermarkPercent  = 5
+	CriticalWatermarkMaxBytes = uint64(10) << 30
 )
 
-// LowWatermark is the free space under which the cache pauses.
+// LowWatermark is the free space under which the cache pauses:
+// clamp(15% of the disk, 10 GiB, 50 GiB). A disk of 40 GiB or less asks for
+// 10 GiB, a disk of 1.9 TB asks for 50 GiB.
 func LowWatermark(total uint64) uint64 {
-	return max(total/100*LowWatermarkPercent, LowWatermarkMinBytes)
+	return min(max(total/100*LowWatermarkPercent, LowWatermarkMinBytes), LowWatermarkMaxBytes)
 }
 
-// CriticalWatermark is the free space under which the cache is disabled.
+// CriticalWatermark is the free space under which the cache is disabled:
+// 5% of the disk, at most 10 GiB.
 func CriticalWatermark(total uint64) uint64 {
-	return total / 100 * CriticalWatermarkPercent
+	return min(total/100*CriticalWatermarkPercent, CriticalWatermarkMaxBytes)
 }
 
 // Watermarks are the low and critical watermarks of a filesystem of total
@@ -123,6 +137,27 @@ type Status struct {
 	SharesModelsDisk bool `json:"shares_models_disk"`
 	// Removed is what the sweep deleted.
 	Removed Result `json:"removed"`
+	// Since is the time, in Unix seconds, of the last change of State seen
+	// by this process, or 0 when the state has not changed since start (a
+	// node that starts paused reports its start). Alerts key on it.
+	Since int64 `json:"since,omitempty"`
+	// PreviousBadSeconds is, after a return to StateOn, how long the cache
+	// stayed paused or disabled. 0 in any other state.
+	PreviousBadSeconds int64 `json:"previous_bad_seconds,omitempty"`
+	// Reclaimed is what the last reclaim run freed before this sweep.
+	Reclaimed *Reclaimed `json:"reclaimed,omitempty"`
+}
+
+// Reclaimed is the outcome of the last run of the reclaimer of a node, as the
+// status shows it.
+type Reclaimed struct {
+	// At is the time of the run, in Unix seconds.
+	At int64 `json:"at"`
+	// Files and Bytes are what the run deleted.
+	Files int   `json:"files"`
+	Bytes int64 `json:"bytes"`
+	// DryRun is true when nothing was deleted.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 // Janitor sweeps one root and remembers the disk state between sweeps, for
@@ -139,8 +174,30 @@ type Janitor struct {
 	ModelsPath string
 	Stats      StatProvider
 
-	mu   sync.Mutex
-	last Status
+	// Now is the clock; time.Now when nil.
+	Now func() time.Time
+
+	mu        sync.Mutex
+	last      Status
+	since     int64
+	badSince  int64
+	prevBad   int64
+	reclaimed *Reclaimed
+}
+
+func (j *Janitor) now() time.Time {
+	if j.Now != nil {
+		return j.Now()
+	}
+	return time.Now()
+}
+
+// NoteReclaim records the outcome of a reclaim run for the status.
+func (j *Janitor) NoteReclaim(r Reclaimed) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.reclaimed = &r
+	j.last.Reclaimed = &r
 }
 
 // ExistingDir is path or its nearest parent that exists, so a root that the
@@ -163,6 +220,37 @@ func (j *Janitor) store() Store {
 	return NewDiskStore(j.Root)
 }
 
+// readDisk reads the filesystem that decides: the one of the models when it is
+// the one of the cache, else the one of the cache. ok is false when it cannot
+// be read.
+func (j *Janitor) readDisk() (st FSStats, ok, sharesModels bool) {
+	if j.Stats == nil {
+		return FSStats{}, false, false
+	}
+	s, err := j.Stats.Stat(ExistingDir(j.Root))
+	if err != nil {
+		return FSStats{}, false, false
+	}
+	if j.ModelsPath != "" {
+		if m, err := j.Stats.Stat(ExistingDir(j.ModelsPath)); err == nil && m.Device == s.Device {
+			return m, true, true
+		}
+	}
+	return s, true, false
+}
+
+// DiskNumbers gives the free space and the watermarks of the filesystem that
+// decides the state of the cache, with the overrides of p. ok is false when
+// the filesystem cannot be read.
+func (j *Janitor) DiskNumbers(p Policy) (free, total, low, critical uint64, ok bool) {
+	st, ok, _ := j.readDisk()
+	if !ok {
+		return 0, 0, 0, 0, false
+	}
+	low, critical = Watermarks(st.Total, p.LowFreeBytes, p.CriticalFreeBytes)
+	return st.Free, st.Total, low, critical, true
+}
+
 // Sweep enforces p, with p.MaxBytes as the configured cap (0 for none), and
 // the free-space watermarks of the filesystem on top.
 func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
@@ -173,19 +261,8 @@ func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
 	}
 
 	st := Status{State: StateUnknown, MaxBytes: p.MaxBytes}
-	var fsStats FSStats
-	haveStats := false
-	if j.Stats != nil {
-		if s, err := j.Stats.Stat(ExistingDir(j.Root)); err == nil {
-			fsStats, haveStats = s, true
-			if j.ModelsPath != "" {
-				if m, err := j.Stats.Stat(ExistingDir(j.ModelsPath)); err == nil && m.Device == s.Device {
-					fsStats = m
-					st.SharesModelsDisk = true
-				}
-			}
-		}
-	}
+	fsStats, haveStats, shares := j.readDisk()
+	st.SharesModelsDisk = shares
 
 	j.mu.Lock()
 	prev := j.last.State
@@ -227,6 +304,7 @@ func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
 	}
 
 	if st.State != prev {
+		j.noteChange(st.State)
 		switch st.State {
 		case StateDisabled:
 			xlog.Warn("prompt cache disk tier disabled: the disk is almost full",
@@ -242,9 +320,34 @@ func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
 	}
 
 	j.mu.Lock()
+	st.Since, st.Reclaimed = j.since, j.reclaimed
+	if st.State == StateOn {
+		st.PreviousBadSeconds = j.prevBad
+	}
 	j.last = st
 	j.mu.Unlock()
 	return st, nil
+}
+
+// noteChange keeps the time of a change of state and how long a bad period
+// lasted. A change to or from unknown is not a change of the disk, so it sets
+// nothing; a first reading of a bad state counts.
+func (j *Janitor) noteChange(next State) {
+	now := j.now().Unix()
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	bad := func(s State) bool { return s == StatePaused || s == StateDisabled }
+	switch {
+	case bad(next) && j.badSince == 0:
+		j.badSince, j.prevBad = now, 0
+		j.since = now
+	case bad(next):
+		j.since = now // paused to disabled, or back
+	case next == StateOn && j.badSince != 0:
+		j.prevBad = now - j.badSince
+		j.badSince = 0
+		j.since = now
+	}
 }
 
 // Last is the status of the last sweep.

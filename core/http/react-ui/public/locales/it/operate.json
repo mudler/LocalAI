@@ -370,7 +370,19 @@
     "users": "Utenti",
     "waiting": "In attesa",
     "admins": "Amministratori",
-    "openUsers": "Apri utenti"
+    "openUsers": "Apri utenti",
+    "needsUnknown": "Non è possibile sapere cosa richiede il tuo intervento.",
+    "needsUnread": "Lettura non riuscita: {{sources}}. {{message}}. Potrebbero esserci problemi non elencati qui.",
+    "workersFailed": "Impossibile caricare i worker.",
+    "machineFailed": "Impossibile caricare questa macchina.",
+    "trafficFailed": "Impossibile caricare il traffico.",
+    "usersFailed": "Impossibile caricare gli utenti.",
+    "sources": {
+      "nodes": "worker",
+      "operations": "operazioni",
+      "updates": "aggiornamenti",
+      "users": "iscrizioni"
+    }
   },
   "status": {
     "ledger": "Stato di questa installazione",
@@ -387,7 +399,10 @@
       "needs_other": "{{count}} elementi richiedono il tuo intervento.",
       "looking_one": "In esecuzione, con {{count}} elemento da esaminare.",
       "looking_other": "In esecuzione, con {{count}} elementi da esaminare.",
-      "firstRun": "Nulla è in esecuzione."
+      "firstRun": "Nulla è in esecuzione.",
+      "unknown": "Stato sconosciuto. LocalAI non è riuscito a leggere: {{sources}}.",
+      "partial_one": "{{count}} cosa richiede il tuo intervento. Non è stato possibile leggere tutto.",
+      "partial_other": "{{count}} cose richiedono il tuo intervento. Non è stato possibile leggere tutto."
     },
     "firstRunBody": "La sezione Amministrazione mostra lo stato del sistema dopo il caricamento di un modello. Inizia da un backend, il programma che esegue i modelli.",
     "firstRunBackend": "Installa un backend",
@@ -465,7 +480,8 @@
     "confirm": "Ferma modello",
     "pending": "Arresto in corso…",
     "done": "{{name}} arrestato",
-    "failed": "Impossibile arrestare {{name}}: {{message}}"
+    "failed": "Impossibile arrestare {{name}}: {{message}}",
+    "messageEverywhere": "Ferma {{name}} su tutti i worker che lo hanno caricato e ne libera la memoria. La prossima richiesta che lo usa lo ricarica."
   },
   "machine": {
     "title": "Questa macchina",

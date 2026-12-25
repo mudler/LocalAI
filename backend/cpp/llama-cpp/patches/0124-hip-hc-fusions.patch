@@ -185,15 +185,15 @@ index 92d8b794e..7e92b09c7 100644
  
  // the MUL_MAT node of the gate: quantise its input into a buffer of the context and write no gate
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 27c281936..c37b204d4 100644
+index 301a371c1..3761f0cd8 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -187,7 +187,7 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -185,7 +185,7 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
  
              // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.
              localai_report_switch(out, first, "localai_hc_norm",
 -                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
 +                !localai_hc_norm_supported(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
  
-             // 0024 and 0025: short-row mat-vec, CUDA and HIP except RDNA. The 0024 device report
-             // shows eligibility. The launch also checks the weight shape on GPUs other than Thor.
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
+             {

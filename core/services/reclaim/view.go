@@ -30,6 +30,9 @@ type LimitsView struct {
 	MinFreeBytes int64 `json:"min_free_bytes"`
 	// MinFreePercent is the free space to keep, as a share of the disk.
 	MinFreePercent float64 `json:"min_free_percent"`
+	// MinFreeAuto is true when the floor follows the low watermark of the
+	// disk prompt cache. MinFreeBytes then holds the watermark of this disk.
+	MinFreeAuto bool `json:"min_free_auto,omitempty"`
 	// TTLSeconds is how long an item may stay unused.
 	TTLSeconds int64 `json:"ttl_seconds"`
 }
@@ -215,11 +218,15 @@ func itemStatuses(rep Report) []ItemStatusView {
 	return out
 }
 
-func limitsView(l Limits) LimitsView {
-	return LimitsView{
+func limitsView(l Limits, diskTotal int64) LimitsView {
+	v := LimitsView{
 		MaxSizeBytes: l.MaxSize, MinFreeBytes: l.MinFree.Bytes, MinFreePercent: l.MinFree.Percent,
 		TTLSeconds: int64(l.TTL / time.Second),
 	}
+	if l.MinFree.Auto {
+		v.MinFreeAuto, v.MinFreeBytes = true, l.MinFree.Required(diskTotal)
+	}
+	return v
 }
 
 func itemView(it Item, reason Reason) ItemView {
@@ -244,7 +251,7 @@ func BuildStatus(ctx context.Context, r Reclaimer) StatusView {
 				cv.UsedBytes = rep.Used
 				cv.ItemCount = rep.ItemCount
 				cv.ProtectedCount = len(rep.Protected)
-				cv.Limits = limitsView(rep.Limits)
+				cv.Limits = limitsView(rep.Limits, rep.DiskTotal)
 				cv.DiskFreeBytes, cv.DiskTotalBytes = rep.DiskFree, rep.DiskTotal
 			}
 		}

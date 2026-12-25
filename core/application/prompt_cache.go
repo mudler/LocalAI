@@ -47,9 +47,11 @@ func (a *Application) startPromptCache(o *config.ApplicationConfig) {
 	}
 	a.promptCacheMu.Unlock()
 
+	node.AddReclaimSources(a.diskReclaimSources(o)...)
 	a.ModelLoader().SetBackendEnv(node.BackendEnv)
 	o.PromptCacheAutoQuota = func() int64 { return node.Policy().QuotaBytes }
 	node.Start(o.Context)
+	a.watchPromptCacheDisk(o.Context)
 	if a.distributed != nil {
 		a.startDistributedPromptCache(o)
 	}
@@ -120,7 +122,7 @@ func promptCachePeers(ctx context.Context, registry *nodes.NodeRegistry) ([]prom
 		if n.NodeType != "" && n.NodeType != nodes.NodeTypeBackend {
 			continue
 		}
-		if n.Status == nodes.StatusPending {
+		if n.AwaitsApproval() {
 			continue
 		}
 		out = append(out, promptcachesvc.Peer{
@@ -153,6 +155,14 @@ func (a *Application) PromptCacheEnabled() bool {
 		return !a.ApplicationConfig().PromptCache.DiskDisabled
 	}
 	return a.PromptCacheNode().Enabled()
+}
+
+// PromptCacheLocalOnly reports that this server holds the disk tier itself
+// (single mode), so an administrator can act on it from here.
+func (a *Application) PromptCacheLocalOnly() bool {
+	a.promptCacheMu.RLock()
+	defer a.promptCacheMu.RUnlock()
+	return a.promptCacheDist == nil
 }
 
 // PromptCacheNode is the disk tier of this node, nil before start.

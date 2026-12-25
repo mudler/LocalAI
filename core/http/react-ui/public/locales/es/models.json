@@ -1082,7 +1082,8 @@
       "leaves": "Deja {{amount}} GB libres en el disco de modelos.",
       "runningNote": "Cargado en memoria y listo.",
       "idleNote": "Instalado. Se carga en el primer uso, o cárgalo ahora.",
-      "disabledNote": "Desactivado. Actívalo para usarlo."
+      "disabledNote": "Desactivado. Actívalo para usarlo.",
+      "loadedOn": "Cargado en {{workers}}."
     },
     "overview": {
       "about": "Acerca de",
@@ -1215,11 +1216,27 @@
       "saveFailed": "Error al guardar: {{message}}",
       "loading": "Leyendo la configuración",
       "loadFailed": "No se pudo leer la configuración: {{message}}",
-      "appliesNext": "Este modelo está cargado. Los cambios se aplican la próxima vez que se cargue."
+      "appliesNext": "Este modelo está cargado. Al guardar se detiene. Los cambios se aplican la próxima vez que se cargue."
     },
     "logs": {
       "note": "Salida del proceso del backend",
       "fullPage": "Abre los registros en el nodo que aloja este modelo"
+    },
+    "where": {
+      "title": "Dónde se ejecuta",
+      "worker": "Worker",
+      "none": "No está cargado en ningún worker.",
+      "failed": "No se pudo leer dónde se ejecuta este modelo.",
+      "loading": "Leyendo los workers",
+      "notAnswering": "no responde",
+      "unknown": "Desconocido"
+    },
+    "rule": {
+      "title": "Regla de ubicación",
+      "none": "Sin regla. El planificador decide dónde se ejecuta.",
+      "add": "Añadir regla",
+      "all": "Todas las reglas de ubicación",
+      "loading": "Leyendo la regla de ubicación"
     }
   }
 }

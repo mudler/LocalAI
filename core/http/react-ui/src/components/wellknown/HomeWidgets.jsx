@@ -8,6 +8,7 @@ import Skeleton from '../Skeleton'
 import { ProblemDetails } from './WellKnownCard'
 import { useWellKnown } from '../../hooks/useWellKnown'
 import { filesApi } from '../../utils/api'
+import { visibleWidgets } from '../../utils/homeSections'
 import { widgetList, widgetData, cleanWidgets, withoutWidget, move, sparkPath, formatMetric, wellKnownProblem, itemLinkTarget, WIDGET_TYPES } from '../../utils/wellKnown'
 import PageLinkAsk from '../PageLinkAsk'
 import { usePageLinks } from '../../hooks/usePageLinks'
@@ -196,9 +197,12 @@ function PagePick({ r, eligible, byKey, onPick, t }) {
 // LayoutEditor edits home.json: add, remove and reorder widgets, and pick the
 // data file of each. The data files offered are the .json files of the home
 // and of its data folder; any other path can be typed.
-function LayoutEditor({ wk, onDone, cols, eligible, byKey, areaPages, areaOn, unitsOf, addons }) {
+function LayoutEditor({ wk, startNew = false, onDone, cols, eligible, byKey, areaPages, areaOn, unitsOf, addons }) {
   const { t } = useTranslation('workspace')
-  const [rows, setRows] = useState(() => widgetList(wk.doc))
+  // startNew: opened by "Add widget" of Home's Customise panel, with one new row.
+  const [rows, setRows] = useState(() => (startNew
+    ? [...widgetList(wk.doc), { id: '', type: 'list', title: t('wellKnown.home.newTitle'), source: '' }]
+    : widgetList(wk.doc)))
   const sizeOf = (r) => widgetSize(r, byKey.get(refKey(tileRef(r)))?.page, addons.declOf(r))
   const nameOf = (r) => (r.type === 'addon'
     ? r.title || addons.declOf(r)?.title || addons.titleOf(r)
@@ -402,9 +406,13 @@ function LayoutEditor({ wk, onDone, cols, eligible, byKey, areaPages, areaOn, un
 //   onAsk          opens a chat with a prompt about the layout
 //   editRequest    a number that, when it grows, opens Edit layout (the
 //                  "Customise Home" link of the library line)
+//   addRequest     like editRequest, and the editor opens with a new widget
+//   showBar        false leaves out the Edit layout and Ask buttons: Home's
+//                  Customise panel opens the editor instead. The editor and
+//                  the schedule note stay.
 //   barSlot        an element above Home's grid that takes the layout bar and
 //                  its editor, so they head the built-in widgets too
-export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRequest = 0, barSlot = null }) {
+export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRequest = 0, addRequest = 0, showBar = true, barSlot = null }) {
   const { t } = useTranslation('workspace')
   const [editing, setEditing] = useState(false)
   const own = usePages()
@@ -428,12 +436,21 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
     setEditing(true)
     reveal()
   }
+  const [startNew, setStartNew] = useState(false)
   useEffect(() => {
     if (editRequest <= 0) return
+    setStartNew(false)
     setEditing(true)
     reveal()
   }, [editRequest])
-  const widgets = useMemo(() => widgetList(wk.doc), [wk.doc])
+  useEffect(() => {
+    if (addRequest <= 0) return
+    setStartNew(true)
+    setEditing(true)
+    reveal()
+  }, [addRequest])
+  // The widgets Home draws: the hidden ones stay in the file and in the editor.
+  const widgets = useMemo(() => visibleWidgets(wk.doc), [wk.doc])
   // The apps list of the signed-in person: it alone says which add-on widgets
   // exist for them. Read while a widget or the editor needs it.
   const registry = useContext(RegistryContext)
@@ -471,11 +488,11 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
   const scheduled = scheduledCount(widgets.filter(fed), triggers.triggers)
 
   const bar = editing ? (
-        <LayoutEditor wk={wk} onDone={() => setEditing(false)} cols={cols} eligible={eligible} byKey={byKey} areaPages={areaPages} areaOn={own.pageAreaOn} unitsOf={unitsOf} addons={addons} />
-      ) : (
+        <LayoutEditor wk={wk} startNew={startNew} onDone={() => setEditing(false)} cols={cols} eligible={eligible} byKey={byKey} areaPages={areaPages} areaOn={own.pageAreaOn} unitsOf={unitsOf} addons={addons} />
+      ) : (showBar || scheduled > 0) && (
         <div className="wk-layoutbar">
-          <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm" onClick={() => setEditing(true)} data-testid="home-edit-layout"><Icon name="pencil" /> {t('wellKnown.home.editLayout')}</button>
-          <button type="button" className="wk-linkbtn" onClick={onAsk} data-testid="home-ask-layout"><Icon name="sparkles" /> {t('wellKnown.home.ask')}</button>
+          {showBar && <button type="button" className="dk-btn dk-btn--ghost dk-btn--sm" onClick={() => setEditing(true)} data-testid="home-edit-layout"><Icon name="pencil" /> {t('wellKnown.home.editLayout')}</button>}
+          {showBar && <button type="button" className="wk-linkbtn" onClick={onAsk} data-testid="home-ask-layout"><Icon name="sparkles" /> {t('wellKnown.home.ask')}</button>}
           {scheduled > 0 && <span className="wk-src" data-testid="home-schedule-note"><Icon name="clock" /> {t('wellKnown.home.footer.scheduleNote', { count: scheduled })}</span>}
         </div>
       )
@@ -497,7 +514,7 @@ export default function HomeWidgets({ wk, conversations, onResume, onAsk, editRe
         </PackedGrid>
       )}
       {removeProblem && <div className="wk-note wk-note--error" role="alert"><Icon name="alert-circle" /><div><p>{removeProblem.message}</p><ProblemDetails errors={removeProblem.errors} /></div></div>}
-      {barSlot ? createPortal(bar, barSlot) : bar}
+      {bar && (barSlot ? createPortal(bar, barSlot) : bar)}
     </div>
   )
 }

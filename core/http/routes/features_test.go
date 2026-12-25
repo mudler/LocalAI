@@ -114,6 +114,17 @@ var _ = Describe("GET /api/features and the addons gate", func() {
 		Expect(features(config.WithDataPath(GinkgoT().TempDir()))).To(HaveKeyWithValue("p2p", true))
 	})
 
+	It("reports worker_pool only on an instance that accepts workers", func() {
+		Expect(features()).To(HaveKeyWithValue("worker_pool", false))
+		Expect(features(config.WithDataPath(GinkgoT().TempDir()), config.WithAcceptWorkers)).To(HaveKeyWithValue("worker_pool", true))
+	})
+
+	It("keeps worker_pool off in distributed mode, which has its own worker pages", func() {
+		cfg := &config.ApplicationConfig{AcceptWorkers: true}
+		cfg.Distributed.Enabled = true
+		Expect(cfg.WorkerPoolEnabled()).To(BeFalse())
+	})
+
 	It("switches off the triggers or the connectors alone", func() {
 		got := features(config.DisableTriggers)
 		Expect(got).To(And(HaveKeyWithValue("chats", true), HaveKeyWithValue("triggers", false), HaveKeyWithValue("connectors", true)))

@@ -20,6 +20,7 @@ import (
 	httpUtils "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/LocalAI/pkg/vram"
 
@@ -243,6 +244,10 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 
 		if modelURLMoved && bodyMap != nil {
 			moveModelURLToDownloadFiles(bodyMap, modelURLDownload)
+		}
+
+		if backend, ok := bodyMap["backend"].(string); ok {
+			bodyMap["backend"] = model.ResolveBrandName(backend)
 		}
 
 		var yamlData []byte

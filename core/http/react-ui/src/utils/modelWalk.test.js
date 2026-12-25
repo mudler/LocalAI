@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { modelPath, publishWalk, resetWalk, walkFor } from './modelWalk.js'
+import { publishWalk, resetWalk, walkFor } from './modelWalk.js'
+import { modelPath } from './entityLinks.js'
 
 test('a model in the middle of the published list has both neighbours and a position', () => {
   publishWalk('explore', ['a', 'b', 'c', 'd'])

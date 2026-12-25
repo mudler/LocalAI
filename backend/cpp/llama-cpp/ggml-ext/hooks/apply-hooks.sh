@@ -6,7 +6,7 @@
 # after the series) and insert its hook lines. Run by prepare.sh. Fails, with the file and the anchor, when an upstream line
 # that a hook sits next to is missing or not unique, so a pin bump that moves one stops the build here and not in a
 # confusing compile error. Safe to run twice: a hook line that is there is not added again. With --tests it also puts the
-# test cases into tests/test-backend-ops.cpp (prepare.sh does not: test builds only, like the test diffs of the patches).
+# test cases into tests/test-backend-ops/other.cpp (prepare.sh does not: test builds only, like the test diffs of the patches).
 
 set -euo pipefail
 

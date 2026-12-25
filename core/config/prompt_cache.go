@@ -119,11 +119,18 @@ type PromptCacheConfig struct {
 	// Shared puts every user in one namespace, so users share entries.
 	Shared bool
 	// LowFreeMiB is the free space under which the tier pauses and shrinks.
-	// 0 is the default rule: max(15% of the filesystem, 10 GiB).
+	// 0 is the default rule: 15% of the filesystem clamped between 10 GiB and 50 GiB.
 	LowFreeMiB int
 	// CriticalFreeMiB is the free space under which the tier is disabled.
-	// 0 is the default rule: 5% of the filesystem. Never above the low one.
+	// 0 is the default rule: 5% of the filesystem, at most 10 GiB. Never above the low one.
 	CriticalFreeMiB int
+	// ReclaimDisabled turns off the reclaimer that frees space the node
+	// owns before the cache pauses. Stored negated so the zero value keeps
+	// it on.
+	ReclaimDisabled bool
+	// ReclaimDryRun makes the automatic reclaimer only log what it would
+	// delete.
+	ReclaimDryRun bool
 }
 
 // DefaultPromptCacheConfig is the configuration of an option-less run.
@@ -180,6 +187,16 @@ func WithPromptCacheDiskLowFreeMiB(mib int) AppOption {
 // 0 is the default rule.
 func WithPromptCacheDiskCriticalFreeMiB(mib int) AppOption {
 	return func(o *ApplicationConfig) { o.PromptCache.CriticalFreeMiB = max(mib, 0) }
+}
+
+// WithPromptCacheDiskReclaim turns the reclaimer of the disk tier on or off.
+func WithPromptCacheDiskReclaim(enabled bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDisabled = !enabled }
+}
+
+// WithPromptCacheDiskReclaimDryRun makes the automatic reclaimer only log.
+func WithPromptCacheDiskReclaimDryRun(dry bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDryRun = dry }
 }
 
 // WithPromptCachePath sets the root of the disk tier; it wins over the data

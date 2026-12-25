@@ -9,6 +9,8 @@ import { useApprovals } from '../../hooks/useApprovals'
 import { disablePush, enablePush, pushState } from '../../utils/chatPush'
 import { relativeDate } from '../../utils/fileBrowser'
 import { cssVars } from '../../utils/modelLedger'
+import { settingsApi } from '../../utils/api'
+import { diskActionsOf } from '../../utils/promptCache'
 import {
   addonOf, bodyOf, failed, filterItems, groupByDay, iconOf, linkDisabled, runItemKind, runProgressOf, sourceOf, targetOf, textOf, toneOf,
 } from '../../utils/inbox'
@@ -20,6 +22,7 @@ import { apiUrl } from '../../utils/basePath'
 import { AppIcon } from '../addons/AddonBits'
 import { localizedText } from '../addons/addonState'
 import ActionMenu from '../ActionMenu'
+import { useReclaimFlow } from '../settings/ReclaimFlow'
 import ActivityTab from './ActivityTab'
 import ApprovalsWaiting from './ApprovalsWaiting'
 import { WaitingRow } from '../addons/WaitingChanges'
@@ -112,7 +115,7 @@ function whenText(iso, day, locale) {
 
 // One notification: the row opens what it is about and marks it read; the
 // actions on the right mark it read or delete it.
-function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, onOpen, onRead, onDelete }) {
+function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, diskFlow, onOpen, onRead, onDelete, onAct }) {
   const id = useId()
   const when = whenText(n.created, day, locale)
   const isFailed = failed(n)
@@ -131,6 +134,9 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, onOpen, on
   // An update run: the live item has a bar, and both say where they lead.
   const run = runItemKind(n)
   const progress = runProgressOf(n)
+  // The buttons of a disk space item: free space now, turn the reclaim on, or
+  // open a page. They sit under the row, not inside it: a button in a button.
+  const acts = diskActionsOf(n)
   return (
     <li className={cls} data-testid="inbox-item" data-id={n.id} data-read={n.read ? 'true' : 'false'}>
       <button
@@ -179,6 +185,13 @@ function InboxItem({ n, day, t, locale, fresh, busy, chatsOn, addons, onOpen, on
         </span>
         {!n.read && <span className="nx-item__dot" aria-hidden="true" />}
       </button>
+      {acts.length > 0 && (
+        <span className="nx-item__do" data-testid="inbox-item-actions">
+          {acts.map(a => a.kind === 'link'
+            ? <Button key={a.id} size="sm" variant="ghost" to={a.to} data-testid={`inbox-action-${a.id}`} onClick={() => onAct(n, a)}>{a.label}</Button>
+            : <Button key={a.id} size="sm" disabled={busy || (a.kind === 'reclaim' && diskFlow.planning)} data-testid={`inbox-action-${a.id}`} onClick={() => onAct(n, a)}>{a.label}</Button>)}
+        </span>
+      )}
       <span className="nx-item__acts">
         {!n.read && (
           <Button
@@ -260,7 +273,7 @@ export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose
   useEffect(() => {
     const onDown = (e) => {
       if (panelRef.current?.contains(e.target)) return
-      if (e.target?.closest?.('.popover, [data-inbox-trigger], .dk-toast-region')) return
+      if (e.target?.closest?.('.popover, [data-inbox-trigger], .dk-toast-region, .dk-veil')) return
       onClose(false)
     }
     const onKey = (e) => {
@@ -305,6 +318,24 @@ export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose
     setDone('')
     setBusy(true)
     try { await call() } catch (e) { setError(e?.message || t('errors.send')) } finally { setBusy(false) }
+  }
+
+  // The actions of a disk space item. "Free space now" opens the dry run and
+  // the confirmation; the setting action saves the one switch it names.
+  const diskFlow = useReclaimFlow({
+    notify: (message, type) => (type === 'error' ? (setDone(''), setError(message)) : (setError(''), setDone(message))),
+    onDone: () => inbox.refresh(),
+  })
+  const actOn = async (n, a) => {
+    if (!n.read) inbox.markRead([n.id]).catch(() => {})
+    if (a.kind === 'link') { onClose(false); return }
+    if (a.kind === 'reclaim') { setError(''); setDone(''); await diskFlow.start(); return }
+    if (a.kind === 'setting') {
+      await attempt(async () => {
+        await settingsApi.save({ [a.key]: a.value })
+        setDone(t('inbox.diskReclaimOn', { defaultValue: 'Automatic reclaim is on.' }))
+      })
+    }
   }
 
   const openItem = async (n) => {
@@ -499,6 +530,7 @@ export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose
                 {g.items.map(n => (
                   <InboxItem
                     key={n.id} n={n} day={g.day} t={t} locale={i18n.language} fresh={fresh.has(n.id)} busy={busy} chatsOn={chatsOn} addons={addons}
+                    diskFlow={diskFlow} onAct={actOn}
                     onOpen={openItem}
                     onRead={(x) => attempt(() => inbox.markRead([x.id]))}
                     onDelete={(x) => attempt(() => inbox.remove([x.id]))}
@@ -519,6 +551,7 @@ export default function InboxPanel({ inbox, addonWaiting = [], anchorEl, onClose
           {onNotifications && <PushSwitch t={t} />}
         </footer>
       </div>
+      {diskFlow.dialog}
     </>
   )
 }

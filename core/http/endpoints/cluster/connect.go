@@ -151,7 +151,7 @@ func admitTunnel(ctx context.Context, registry *nodes.NodeRegistry, tunnels *tun
 	// Draining and unhealthy nodes keep their tunnels: draining means finish
 	// what you have, and a node marked unhealthy for missed heartbeats needs
 	// the pipe to recover.
-	if node.Status == nodes.StatusPending {
+	if node.AwaitsApproval() {
 		xlog.Warn("Refusing a worker tunnel: this node is awaiting admin approval", "node", nodeID)
 		return "", &tunnelRefusal{http.StatusForbidden, "node is pending approval"}
 	}

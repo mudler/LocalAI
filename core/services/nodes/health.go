@@ -222,7 +222,7 @@ func (hm *HealthMonitor) doCheckAll(ctx context.Context) {
 			hm.checkDrainingNode(ctx, &node, judge, now)
 			continue
 		}
-		if node.Status == StatusPending {
+		if node.AwaitsApproval() {
 			continue
 		}
 

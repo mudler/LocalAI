@@ -54,7 +54,13 @@
     "enterHint": "Enter para enviar, Shift+Enter para una nueva línea",
     "send": "Enviar",
     "removeFile": "Eliminar {{name}}",
-    "stop": "Detener"
+    "stop": "Detener",
+    "examples": {
+      "summary": "Resume este documento en cinco puntos",
+      "email": "Escribe un correo para cambiar la fecha de la reunión",
+      "explain": "Explícame este error, paso a paso",
+      "outline": "Prepara un esquema para la presentación"
+    }
   },
   "quickLinks": {
     "manageByChat": "Administrar por chat",
@@ -359,5 +365,62 @@
   "library": {
     "connect": "Conectar aplicaciones",
     "label": "Biblioteca"
+  },
+  "customise": {
+    "button": "Personalizar",
+    "title": "Personalizar Inicio",
+    "lede": "Elige qué muestra tu Inicio. Solo vale para ti.",
+    "reset": "Restablecer",
+    "sections": "Secciones",
+    "recent": "Chats recientes",
+    "layoutLabel": "Disposición de los chats recientes",
+    "layouts": {
+      "strip": "Tira",
+      "list": "Lista",
+      "split": "En paralelo"
+    },
+    "layoutNote": {
+      "strip": "Una fila de hasta cuatro tarjetas.",
+      "list": "Un chat por fila, agrupados por día.",
+      "split": "Chats a la izquierda, resumen de la máquina a la derecha."
+    },
+    "machine": "Resumen de la máquina",
+    "machineSub": "Memoria, modelos activos, nodos",
+    "machineSplit": "Junto a los chats",
+    "shortcuts": "Atajos",
+    "edit": "Editar",
+    "editShortcuts": "Editar atajos",
+    "pageArea": "Área de página",
+    "pageAreaNone": "Ninguna página elegida. Elígela en el editor de diseño.",
+    "examples": "Ejemplos",
+    "examplesSub": "«Haz LocalAI tuyo»",
+    "widgets": "Widgets",
+    "widgetCount": "{{n}} de {{max}}",
+    "noWidgets": "Aún no hay widgets.",
+    "move": "Mover {{name}}",
+    "moveHint": "Arrastra el asa, o usa las flechas arriba y abajo.",
+    "moved": "{{name}} movido al puesto {{position}} de {{count}}.",
+    "kindAddon": "Complemento · {{name}}",
+    "add": "Añadir widget",
+    "addFull": "El límite es de {{max}} widgets.",
+    "layoutEditor": "Editor de diseño",
+    "assistant": "Personalizar con el asistente",
+    "assistantSub": "Describe el Inicio que quieres, en un chat",
+    "keyTab": "mueve",
+    "keySpace": "activa",
+    "keyEsc": "cierra",
+    "look": "Aspecto",
+    "background": "Fondo",
+    "bgNone": "Ninguno",
+    "bgImage": "Imagen",
+    "bgVideo": "Vídeo",
+    "bgColour": "Color o degradado",
+    "change": "Cambiar",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "themeSystem": "Sistema",
+    "style": "Estilo",
+    "appearanceLink": "Aspecto en los ajustes"
   }
 }

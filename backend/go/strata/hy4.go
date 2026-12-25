@@ -485,6 +485,12 @@ func hy4ImageKeys(sources []string) (keys []string, release func(), err error) {
 // directImageKeys is hy4ImageKeys for any engine that reads picture files
 // itself; dirPrefix names the temporary directory.
 func directImageKeys(dirPrefix string, sources []string) (keys []string, release func(), err error) {
+	return directImageKeysWith(dirPrefix, sources, normalizeImage)
+}
+
+// directImageKeysWith is directImageKeys with the engine's own rule for which
+// picture formats it reads.
+func directImageKeysWith(dirPrefix string, sources []string, normalize func([]byte) ([]byte, error)) (keys []string, release func(), err error) {
 	if len(sources) == 0 {
 		return nil, func() {}, nil
 	}
@@ -496,7 +502,7 @@ func directImageKeys(dirPrefix string, sources []string) (keys []string, release
 	for i, src := range sources {
 		data, err := loadImage(src)
 		if err == nil {
-			data, err = normalizeImage(data)
+			data, err = normalize(data)
 		}
 		if err != nil {
 			release()
@@ -523,6 +529,8 @@ func imageExt(data []byte) string {
 		return ".bmp"
 	case bytes.HasPrefix(data, []byte("GIF")):
 		return ".gif"
+	case len(data) > 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return ".webp"
 	}
 	return ".img"
 }

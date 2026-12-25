@@ -55,7 +55,7 @@ func enableParametersWithMask(existing, maskPath string) string {
 func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		// Parse basic form values
-		modelName := c.FormValue("model")
+		modelName := servedModelName(c)
 		prompt := c.FormValue("prompt")
 		stepsStr := c.FormValue("steps")
 

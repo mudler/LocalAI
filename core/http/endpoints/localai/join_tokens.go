@@ -92,7 +92,8 @@ func joinError(c echo.Context, status int, msg string) error {
 // @Param request body localai.MintJoinTokenRequest true "token options"
 // @Success 201 {object} localai.MintJoinTokenResponse
 // @Failure 400 {object} map[string]string "A limit is out of range or a connection is unknown"
-// @Failure 503 {object} map[string]string "Distributed mode is not enabled"
+// @Failure 403 {object} map[string]string "Worker pool with authentication off: the request was not made on the machine that runs LocalAI"
+// @Failure 503 {object} map[string]string "Neither distributed mode nor the worker pool is enabled"
 // @Router /api/cluster/join-tokens [post]
 func MintJoinTokenEndpoint(tokens JoinTokens, settings ClusterSettings) echo.HandlerFunc {
 	return func(c echo.Context) error {

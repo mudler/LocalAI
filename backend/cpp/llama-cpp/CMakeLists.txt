@@ -257,6 +257,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(load_progress_test PRIVATE cxx_std_17)
     add_test(NAME load_progress_test COMMAND load_progress_test)
 
+    # Prompt chunk of the Maximum level of faster prompts (standard library only).
+    add_executable(prompt_chunk_test prompt_chunk_test.cpp prompt_chunk.h)
+    target_include_directories(prompt_chunk_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(prompt_chunk_test PRIVATE cxx_std_17)
+    add_test(NAME prompt_chunk_test COMMAND prompt_chunk_test)
+
     add_executable(model_load_error_test model_load_error_test.cpp model_load_error.h)
     target_include_directories(model_load_error_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(model_load_error_test PRIVATE cxx_std_17)

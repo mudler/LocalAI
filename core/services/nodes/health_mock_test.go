@@ -345,7 +345,7 @@ func (f *fakeBackendClientFactory) NewClient(_, address string, _ bool) grpc.Bac
 
 // helper to make a BackendNode with given properties
 func makeTestNode(id, name, address string, status string, lastHeartbeat time.Time) *BackendNode {
-	return &BackendNode{
+	n := &BackendNode{
 		ID:            id,
 		Name:          name,
 		Address:       address,
@@ -353,6 +353,11 @@ func makeTestNode(id, name, address string, status string, lastHeartbeat time.Ti
 		LastHeartbeat: lastHeartbeat,
 		NodeType:      NodeTypeBackend,
 	}
+	// Every status but pending is one of an approved node.
+	if status != StatusPending {
+		n.ApprovedAt = &lastHeartbeat
+	}
+	return n
 }
 
 // makeTestNodeWithHTTP creates a BackendNode with HTTPAddress set

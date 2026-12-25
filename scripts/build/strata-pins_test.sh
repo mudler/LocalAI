@@ -103,6 +103,34 @@ fi
 # The Python sources of the Inkling family are fetched with the others.
 grep -q 'inkling_tokenizer.py' "$DIR/Makefile" && grep -q 'inkling_dialect.py' "$DIR/Makefile" || fail "make engine-source does not fetch the Inkling Python sources"
 
+# Muse-Glimmer: the same, with its own program strata-glimmer. Upstream publishes
+# no Linux SYCL package for it, so that target has no pins and gets an empty
+# engines-glimmer/ (the launcher then says why the model cannot run).
+for pkg in $(packages_for cublas 12 x86_64) $(packages_for cublas 13 x86_64) $(packages_for cublas 13 aarch64) \
+    $(packages_for hipblas "" x86_64) $(make -C "$DIR" -s print-packages UNAME_S=Darwin UNAME_M=arm64); do
+    for var in TAG VERSION SHA256; do
+        grep -q "^STRATA_GLIMMER_${var}_${pkg}?=" "$DIR/Makefile" || fail "no STRATA_GLIMMER_${var}_${pkg} pin"
+    done
+done
+if grep -q "^STRATA_GLIMMER_SHA256_linux_x86_64_sycl?=" "$DIR/Makefile"; then
+    fail "a Glimmer SYCL pin exists: drop the SYCL exception in this test and in the Makefile comment"
+fi
+glimmer_version=$(pin_version GLIMMER linux_x86_64_cuda_cuda12)
+[ -n "$glimmer_version" ] || fail "no STRATA_GLIMMER_VERSION_linux_x86_64_cuda_cuda12 pin"
+want="strata-glimmer-${glimmer_version}-linux-x86_64-cuda-cuda12.tar.gz"
+got=$(make -C "$DIR" -s print-asset-glimmer PKG=linux_x86_64_cuda_cuda12)
+[ "$got" = "$want" ] || fail "Glimmer asset name: want '$want', got '$got'"
+grep -q '"GLIMMER": "strata-glimmer"' "$REPO_ROOT/.github/bump_strata.sh" || fail "bump_strata.sh does not read the Glimmer packages"
+plan_glimmer=$(make -C "$DIR" -n engine BUILD_TYPE=cublas CUDA_MAJOR_VERSION=12 UNAME_S=Linux UNAME_M=x86_64)
+if ! grep -q "strata-glimmer-${glimmer_version}-linux-x86_64-cuda-cuda12.tar.gz.*engines-glimmer strata-glimmer" <<<"$plan_glimmer"; then
+    fail "make engine does not fetch the Glimmer package into engines-glimmer"
+fi
+plan_glimmer_sycl=$(make -C "$DIR" -n engine BUILD_TYPE=intel UNAME_S=Linux UNAME_M=x86_64)
+if grep -q "strata-glimmer-.*fetch-engine" <<<"$plan_glimmer_sycl" || grep -q "fetch-engine.sh.*strata-glimmer" <<<"$plan_glimmer_sycl"; then
+    fail "make engine tries to fetch a Glimmer package for SYCL"
+fi
+grep -q 'muse_dialect.py' "$DIR/Makefile" || fail "make engine-source does not fetch the Muse Python sources"
+
 # Every strata matrix entry must resolve to a package.
 entries=$(python3 -I - "$MATRIX" <<'PY'
 import sys, yaml

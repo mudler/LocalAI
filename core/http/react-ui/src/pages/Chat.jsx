@@ -134,6 +134,8 @@ import { copyToClipboard } from '../utils/clipboard'
 import { chatAddress, seqOfSearch } from '../utils/chatSearch'
 import Icon from '../components/Icon'
 // eslint-disable-next-line no-unused-vars
+import ThreadSkeleton from '../components/chat/ThreadSkeleton'
+// eslint-disable-next-line no-unused-vars
 import BackgroundLayer from '../components/wellknown/BackgroundLayer'
 import { useIdentity, useUiString } from '../components/wellknown/Identity'
 // eslint-disable-next-line no-unused-vars
@@ -1245,7 +1247,10 @@ function ChatPage() {
   const stepFind = (delta) => setFind(f => (f.count === 0 ? f : { ...f, index: (f.index + delta + f.count) % f.count }))
 
   // The first message of a new chat is drawn before the chat exists.
-  const isEmpty = messages.length === 0 && (!activeId || (!chat.running && !chat.loading))
+  // The address names a chat that is not selected yet (it is selected in an
+  // effect, after the first paint): it is being opened, not empty.
+  const openingChat = !!routeId && activeId !== routeId
+  const isEmpty = messages.length === 0 && !openingChat && (!activeId || (!chat.running && !chat.loading))
   // An agent shared with you runs with your own access: before the first
   // message the chat says what of it you lack.
   const emptyAgentId = isEmpty ? ((activeId ? activeChat?.agent_id : agentId) || '') : ''
@@ -1520,6 +1525,7 @@ function ChatPage() {
           manageMode={manage}
           name={activeId ? title : t('menu.newChat')}
           canRename={!!activeId}
+          pending={openingChat || (!!activeId && !activeChat)}
           onRename={(name) => chat.rename(activeId, name)}
           renaming={renaming}
           setRenaming={setRenaming}
@@ -1601,6 +1607,7 @@ function ChatPage() {
             )}
             {needsAgent && <div className="cx-agent-needs"><AgentNeedsNotice agentId={needsAgent} /></div>}
             <div className="cx-thread" data-testid="chat-thread" role="region" aria-label={tc('transcript')} hidden={isEmpty}>
+              {(openingChat || (!!activeId && chat.loading)) && messages.length === 0 && <ThreadSkeleton />}
               <SettledChangesContext.Provider value={settled}>
               <EgressCardsContext.Provider value={egressCards}>
               <ChatSendContext.Provider value={sendLive}>

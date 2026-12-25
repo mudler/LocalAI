@@ -29,7 +29,7 @@ var _ = Describe("Instance registry", func() {
 	}
 
 	BeforeEach(func() {
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		ctx = context.Background()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)

@@ -15,8 +15,8 @@ fact. They keep working and are not changed by this directory.
 | `core/localai-ext-switches.h` | The switches and the development selector. Plain `getenv`, no POSIX-only call, so it builds with MinGW. |
 | `include/localai-ext.h` | What the hook lines of a backend see: the table macros and the entry points. |
 | `adapter/localai-ext-adapter.cuh` | The only file that includes ggml-cuda internals. `static_assert`s pin the layouts it relies on. |
-| `cuda/` | CUDA kernels and the forward function of each operation. |
-| `cpu/` | The CPU reference of each operation, one file per operation. `apply-hooks.sh` joins them into one `.inc`. |
+| `cuda/` | CUDA kernels and the forward function of each operation. `localai-ext-rows16.cuh` is the 16-bit row format (see below). |
+| `cpu/` | The CPU references, one file per group of operations, each with its list of table entries. `apply-hooks.sh` joins them in name order into one `.inc`; `localai-ext-cpu-table.cpp`, the last one, joins the lists. |
 | `builder/` | The decision and the node creation of the model graph builder. |
 | `tests/` | `test-backend-ops` cases, copied in by `apply-hooks.sh --tests`. |
 | `hooks/` | `hooks.sh` (the table of hook lines), `apply-hooks.sh`, `check-hooks.sh`, `test-hooks.sh` (the negative test of the other two). |
@@ -25,6 +25,34 @@ An operation is a `GGML_OP_CUSTOM` node with no function and a string id (`local
 dispatches such nodes by id: the CPU table in `ops.cpp` and the table in `ggml-cuda/internal-ops.cu`.
 Our parameters sit in the `op_params` slots from `GGML_INTERNAL_OP_PARAMS` on, so the three
 words of upstream's own parameters are not touched.
+
+## Operations
+
+| Id | Model | What it replaces |
+|---|---|---|
+| `localai.hc.pre` | qwen4exp | The norm, the down and inject matmuls, the gate and the stream mix of a hyper-connection mix. Variant 1 reads the streams as 16-bit rows. |
+| `localai.hc.post` | qwen4exp | The stream update after a block (`DSV4_HC_POST` with its sigmoid). Reads and writes F32 or 16-bit rows. |
+| `localai.sm.read` | nemochonk | The weighted sum of the residual streams. Reads F32 or 16-bit rows. |
+| `localai.sm.write` | nemochonk | The mix of the streams plus the output of the block. Reads and writes F32 or 16-bit rows. |
+
+## 16-bit rows
+
+A tensor of rows that one operation of the extension writes and another reads (a residual stream) can be
+half precision (`LOCALAI_EXT_ROW16_TYPE`, IEEE FP16) in place of F32, so both sides move half the bytes.
+`LLAMA_LOCALAI_EXT_ROWS16` turns it on (`0` is off; it changes the numerical output; at `1` it acts on
+the devices of `localai_ext_rows16_auto_device` only, and unset is the same as `1`). `localai.hc.post` with F32 rows keeps the bits of the
+upstream node and has its own switch, `LLAMA_LOCALAI_EXT_HC_POST` (automatic on the devices of `localai_ext_hc_post_auto_device`).
+
+- The format is not tied to a model. `cuda/localai-ext-rows16.cuh` has the loads (`get`, `get4`) and the
+  epilogue of a producer (`put`, `put4`: round to nearest, saturate at 65504). A kernel is a template on the
+  element type of its rows, so the F32 instance keeps the bits it had.
+- Only the wiring is per architecture (`builder/localai-ext-rows16.cpp` and the hook lines of the model
+  file): which node writes the rows, which nodes read them.
+- A reader that is not an operation of the extension gets a cast (`localai_ext_rows_f32`). Put that hook
+  line in front of every upstream reader of the tensor; a node that the builder refuses also takes this
+  path, so a 16-bit tensor never reaches an upstream op.
+- `LLAMA_LOCALAI_EXT_ROWS16_F32=1` is a development selector: the same nodes with F32 rows. It separates
+  the gain of the bytes from the gain of the fused node.
 
 ## Hook lines
 
@@ -51,7 +79,8 @@ that bumps the pin or changes the series.
    proc address `ggml_backend_localai_ext_allowed`, whether it takes this node. If not, the builder
    returns before it creates a node, and the graph is the upstream graph.
 2. An operation computes with the arithmetic of the upstream nodes it replaces. A test puts both in one
-   graph and compares the bits (`..._EXACT` cases).
+   graph and compares the bits (`..._EXACT` cases). A variant that changes the numerics (16-bit rows) has
+   its own switch, off by default, and its own test against the CPU reference.
 3. The operation has a CPU reference, a switch in `pkg/enginesettings/llamacpp/patches.go`, a trace
    (`LLAMA_LOCALAI_EXT_TRACE=1`) and a row in `PATCHES.md`.
 4. Every call that is not plain C++ goes through a file that has an `#if` for HIP and MUSA.
@@ -60,4 +89,5 @@ that bumps the pin or changes the series.
 ## Attribution
 
 The idea of fusing the norm, the low-rank gate and the stream mix of a hyper-connection layer comes
-from Basalt (MIT). No code of it is used. See `THIRD_PARTY_NOTICES.md`.
+from Basalt (MIT), and so does the idea of a residual stream kept in 16 bits between the kernels of a
+prompt. No code of it is used. See `THIRD_PARTY_NOTICES.md`.

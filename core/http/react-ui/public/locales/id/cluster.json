@@ -314,6 +314,15 @@
       "stuckInvite": "Belum ada apa-apa? Periksa apakah mesin menjalankan perintah dengan tautan undangan dan tautannya belum kedaluwarsa.",
       "another": "Tambah worker lain",
       "done": "Selesai"
+    },
+    "pool": {
+      "supporting": "Tambahkan mesin yang menjalankan model untuk instans ini.",
+      "attach": "Worker ini terhubung ke instans ini lewat satu WebSocket dan tidak memerlukan port terbuka.",
+      "loopback": "Perintah ini menjangkau instans ini di {{url}}, jadi hanya berfungsi di mesin ini. Untuk mesin lain, ganti alamat itu dengan alamat yang dapat dijangkau mesin tersebut, atau atur URL dasar eksternal server ini."
+    },
+    "refused": {
+      "title": "Server menolak permintaan ini dari browser Anda.",
+      "onHost": "Jalankan ini di mesin yang menjalankan LocalAI:"
     }
   },
   "live": {

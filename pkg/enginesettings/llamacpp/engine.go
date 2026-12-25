@@ -148,16 +148,19 @@ var loadMode = es.Combined{
 	},
 }
 
-// backendSampling is the GPU sampling choice of the editor. Off writes no
-// entry, so a model without the option keeps the backend default.
+// backendSampling is the GPU sampling choice of the editor. Default writes no
+// entry, so the backend picks: on a unified-memory GPU a greedy request that runs
+// with few others is sampled on the GPU. Off writes the entry that keeps every request on the CPU.
 var backendSampling = es.Combined{
 	ID: "backend_sampling", Group: GroupSpeed,
 	Doc:   "Where the next token is picked: on the CPU or on the GPU.",
 	Keys:  []string{"backend_sampling"},
-	Unset: map[string]any{"backend_sampling": "off"},
+	Unset: map[string]any{"backend_sampling": "default"},
 	Choices: []es.Choice{
-		{Value: "off", Label: "Off", Set: map[string]any{"backend_sampling": nil},
-			Doc: "Sample tokens on the CPU. Nothing is written to the file."},
+		{Value: "default", Label: "Default", Set: map[string]any{"backend_sampling": nil},
+			Doc: "Sample tokens on the GPU for a greedy request that runs alone, on the CPU otherwise. Nothing is written to the file."},
+		{Value: "off", Label: "Off", Set: map[string]any{"backend_sampling": "off"},
+			Doc: "Always sample tokens on the CPU."},
 		{Value: "auto", Label: "Auto", Set: map[string]any{"backend_sampling": "auto"},
 			Doc: "Use GPU sampling when the model runs on a GPU with several parallel requests and the request does not need grammar or logprobs."},
 		{Value: "on", Label: "On", Set: map[string]any{"backend_sampling": "on"},

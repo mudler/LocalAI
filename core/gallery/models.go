@@ -716,6 +716,12 @@ func planInstall(ctx context.Context, systemState *system.SystemState, nameOverr
 			}
 		}
 
+		// A config that LocalAI writes holds the backend id, so that an older
+		// release can read it.
+		if backend, ok := configMap["backend"].(string); ok {
+			configMap["backend"] = model.ResolveBrandName(backend)
+		}
+
 		// Marshal the merged map for typed validation and default application.
 		updatedConfigYAML, err = yaml.Marshal(configMap)
 		if err != nil {

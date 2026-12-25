@@ -98,21 +98,21 @@ index 000000000..7ca6896fb
 +    ggml_cuda_mul_mat_q_switch_type(ctx, small, stream, prec);
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index a89712363..5769ddc1f 100644
+index edfe737b9..d531ebbce 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -11,6 +11,7 @@
+@@ -10,6 +10,7 @@
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
  #include "localai-mmq-few-start.cuh"  // 0015
- #include "localai-mmvq-split-gate.cuh"   // 0024
- #include "localai-mmvq-small-k-limit.cuh" // 0025
 +#include "localai-mmq-group-policy.cuh" // 0106
  #include "localai-mmq-fused-iq.cuh"   // 0092
  #include "localai-fa-q4-0-rows.cuh"   // 0094
  #include "localai-rdna35-q6k.cuh"     // 0040
-@@ -104,6 +105,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -103,6 +104,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
                      !nv ? "not_used" : localai_fa_ncols2_enabled(cc) ? "on" : "off");
              }
-
+ 
 +            // 0106: the operator checks the routed batch and the two tile configurations.
 +            localai_report_switch(out, first, "localai_mmq_group",
 +                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_mmq_group_enabled(id) ? "on" : "off");
@@ -121,13 +121,13 @@ index a89712363..5769ddc1f 100644
              {
                  bool hw = false;
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index e06d13b91..8ca0a6ac6 100644
+index 2e8d576b7..f40891eb7 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
-@@ -92,6 +92,10 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con
+@@ -100,6 +100,10 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con
      }
  }
-
+ 
 +// LocalAI: narrow expert tails (0106), after the type dispatcher.
 +#include "localai-mmq-group-policy.cuh"
 +#include "localai-mmq-group.cuh"
@@ -135,9 +135,10 @@ index e06d13b91..8ca0a6ac6 100644
  // overrides the src1 precision requested by the graph, "auto" keeps the requested one
  static ggml_prec ggml_cuda_mmq_get_prec_env() {
      const char * env_c = getenv("GGML_CUDA_MMQ_PREC");
-@@ -402,4 +406,9 @@ void ggml_cuda_mul_mat_q(
+@@ -413,6 +417,11 @@ void ggml_cuda_mul_mat_q(
+         ne03, ne13, s03, s13, s3,
          ntj, J_best, fusion_device};
-
+ 
 +    // LocalAI: the narrow pass consumes short tails and marks their original tiles empty.
 +    if (J_best == 64 && !fallback && !use_native_fp4 && localai_mmq_group_enabled(ctx.device) &&
 +        localai_mmq_group_shape(src0->type, ne00, ne01, ne02, n_expert_used, ne12)) {
@@ -145,3 +146,4 @@ index e06d13b91..8ca0a6ac6 100644
 +    }
      ggml_cuda_mul_mat_q_switch_type(ctx, args, stream, prec_src1);
  }
+ 

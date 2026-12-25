@@ -16,7 +16,7 @@ test.describe('Chat privacy shield', () => {
   const cases = [
     ['local', 'Local only', 'tick', 'Everything in this chat stays on this LocalAI server.'],
     ['tools', 'Tools reach outside', 'bang', 'The model runs here, but some tools send data to other services.'],
-    ['remote', 'Leaves this server', 'question', 'Messages go to a service outside this server. Treat them as shared.'],
+    ['remote', 'Leaves this server', 'out', 'Messages go to a service outside this server. Treat them as shared.'],
   ]
   for (const [level, label, glyph, summary] of cases) {
     test(`the ${level} level has its own label, shape and sentence`, async ({ page }) => {

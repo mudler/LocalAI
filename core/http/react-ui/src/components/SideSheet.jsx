@@ -11,6 +11,8 @@ import { pushLayer } from '../utils/modalLayers'
 //   headActions          controls drawn in the head, before the close button
 //   footer               buttons for the foot (primary action last)
 //   wide                 the 720 px width
+//   large                a centred panel up to 1080 px wide (two columns, a
+//                        preview beside a list); on a phone a bottom sheet
 //   closeLabel           accessible name of the close button
 //   initialFocus         'close' puts the first focus on the close button (a
 //                        sheet that opens to read before it acts); another
@@ -25,7 +27,7 @@ import { pushLayer } from '../utils/modalLayers'
 //   bodyProps, footProps extra attributes (aria-busy, data-*) on the body and
 //                        the foot
 export default function SideSheet({
-  title, description, footer, headActions, onClose, wide = false, closeLabel = 'Close', testId,
+  title, description, footer, headActions, onClose, wide = false, large = false, closeLabel = 'Close', testId,
   labelId = 'side-sheet-title', describedBy, initialFocus, pending = false,
   className = '', veilClass = '', bodyClass = '', footClass = '', bodyProps, footProps, children,
 }) {
@@ -77,7 +79,7 @@ export default function SideSheet({
     <div className={cls('dk-sheet-veil', veilClass)} data-state="open" onMouseDown={() => { if (!pending) onClose() }}>
       <div
         ref={sheetRef}
-        className={cls(`dk-sheet${wide ? ' dk-sheet--wide' : ''}`, className)}
+        className={cls(`dk-sheet${large ? ' dk-sheet--large' : wide ? ' dk-sheet--wide' : ''}`, className)}
         role="dialog" aria-modal="true" aria-labelledby={labelId} aria-describedby={describedBy} data-state="open" data-testid={testId}
         onMouseDown={e => e.stopPropagation()}
       >

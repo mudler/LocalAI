@@ -244,5 +244,33 @@
       "large": "Este PDF é grande demais para ser mostrado aqui. Baixe-o.",
       "broken": "Não é possível mostrar este PDF. Ele pode estar danificado ou protegido."
     }
+  },
+  "entity": {
+    "openModel": "Abrir a página do modelo",
+    "editConfig": "Editar configuração",
+    "viewLogs": "Ver logs",
+    "stopModel": "Parar modelo…",
+    "unloadWorker": "Descarregar deste worker…",
+    "stopEverywhere": "Parar modelo em todos os lugares…",
+    "menu": "Ações de {{name}}",
+    "menuTrigger": "Ações para {{name}}",
+    "replicaMenu": "Ações da réplica {{n}} de {{name}}",
+    "replicaMenuTrigger": "Ações para a réplica {{n}} de {{name}}",
+    "openWorker": "Abrir worker"
+  },
+  "distribution": {
+    "on_one": "em {{count}} nó",
+    "on_other": "em {{count}} nós",
+    "installedOn_one": "Instalado em {{count}} nó",
+    "installedOn_other": "Instalado em {{count}} nós",
+    "offline": "{{count}} offline",
+    "drift": "{{count}} divergentes",
+    "modelLabel": "Distribuição do modelo",
+    "backendLabel": "Distribuição do backend",
+    "node": "Nó",
+    "status": "Status",
+    "state": "Estado",
+    "version": "Versão",
+    "digest": "Digest"
   }
 }

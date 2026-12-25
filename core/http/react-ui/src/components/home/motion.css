@@ -1,0 +1,271 @@
+/* Motion of Home and of the move from Home into a new chat. Three parts:
+   the hand-off (hooks/useComposerTransition.js), Send and the idle life of
+   Home (hooks/useHomeIdle.js), and the entrance of the recent chats.
+   Only transform and opacity move, on the tokens of theme.css; the keyframes
+   are the kit's (ui-appear, ui-sweep, homeRise) or are played by the hooks
+   with the Web Animations API. A person who asks for less motion gets none
+   of it: every rule that moves is under prefers-reduced-motion: no-preference,
+   and index.css ends the rest at once. */
+
+/* ---- Hand-off from Home --------------------------------------------------
+   While <html> has data-handoff, the layout must not move on its own: the
+   sidebar folding for focus mode and the route's rise are switched off, so
+   what a transition captures is where everything ends. The rises end at once
+   (duration 0) rather than being removed, so they do not start again when the
+   attribute goes. The handed-off message never rises: it is there already. */
+html[data-handoff] .sidebar,
+html[data-handoff] .main-content { transition: none; }
+html[data-handoff] .page-transition,
+.cx-msg[data-handoff] { animation-duration: 0s; }
+
+/* The stage: Home as the chat will open. The composer stands at the dock and
+   the message is the first bubble; the hook gives the column's width and the
+   two offsets (--stage-w, --stage-x, --stage-y). The draft stays in the box,
+   unseen, so a send that fails loses nothing. */
+.home-stage { display: none; }
+.home-page[data-depart='stage'] .home-stage {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  width: var(--stage-w);
+  transform: translate(var(--stage-x, 0), var(--stage-y, 0));
+  pointer-events: none;
+}
+/* The look of the chat's own bubble (.cx-bubble and .cx-text in chat.css,
+   which is not loaded yet). */
+.home-stage__bubble {
+  max-width: min(600px, 88%);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-xl) var(--r-xl) var(--r-sm) var(--r-xl);
+  background: var(--dk-card);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+  color: var(--dk-text);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.home-page[data-depart='stage'] .home-compose form.home-cmd {
+  z-index: 2;
+  width: var(--stage-w);
+  transform: translate(var(--stage-x, 0), var(--stage-y, 0));
+  pointer-events: none;
+}
+/* The box is the dock's: one short, empty line (.cx-dock .home-textarea). */
+.home-page[data-depart='stage'] .home-textarea {
+  height: 52px !important;
+  min-height: 52px;
+  overflow: hidden;
+  color: transparent;
+  caret-color: transparent;
+  resize: none;
+}
+.home-page[data-depart='stage'] .home-textarea::placeholder { color: transparent; }
+.home-page[data-depart='stage'] .home-file-tags { display: none; }
+/* Send shows its arrow, not the spinner: the bubble says the message went. */
+.home-page[data-depart='stage'] .home-send-btn[data-loading] > * { visibility: visible; }
+.home-page[data-depart='stage'] .home-send-btn[data-loading]::after { content: none; }
+/* The rest of Home is gone. Where the browser has view transitions its
+   picture falls back (the 'dock' animations); elsewhere it fades with the
+   transition of home.css. */
+.home-page[data-depart='stage'] > .page > :not(.home-col),
+.home-page[data-depart='stage'] .home-col > :not(.home-compose),
+.home-page[data-depart='stage'] .home-compose > :not(.home-cmd) {
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-handoff='dock'] .home-page[data-depart='stage'] .home-col > :not(.home-compose),
+html[data-handoff='dock'] .home-page[data-depart='stage'] .home-compose > :not(.home-cmd) { transition: none; }
+
+/* dock: the view transition of the press, from Home to its stage. Home's
+   column, the composer and the bubble are the parts; the sidebar and the
+   background do not change. The composer's travel is the browser's group
+   animation, timed here. The rest (Home falling back, the old card giving
+   way, the bubble rising) is played on these parts by the hook, with the
+   keyframes of utils/composerMotion.js, so the browser's own cross-fades
+   are off. */
+html[data-handoff='dock'] .home-page > .page { view-transition-name: handoff-home; }
+html[data-handoff='dock'] .home-page form.home-cmd,
+html[data-handoff='land'] .home-page form.home-cmd,
+html[data-handoff='land'] .cx-dock .home-cmd { view-transition-name: handoff-composer; }
+html[data-handoff='dock'] .home-stage__bubble,
+html[data-handoff='land'] .home-stage__bubble,
+html[data-handoff='land'] .cx-msg[data-handoff] .cx-bubble { view-transition-name: handoff-text; }
+html[data-handoff='land'] .cx-msg[data-handoff] .cx-atts { view-transition-name: handoff-files; }
+html[data-handoff='land'] .sidebar { view-transition-name: handoff-rail; }
+
+html[data-handoff='dock']::view-transition-group(handoff-composer) {
+  animation-duration: var(--dur-settle);
+  animation-timing-function: var(--dk-ease-spring);
+}
+html[data-handoff='dock']::view-transition-old(handoff-home),
+html[data-handoff='dock']::view-transition-new(handoff-home),
+html[data-handoff='dock']::view-transition-old(handoff-composer),
+html[data-handoff='dock']::view-transition-new(handoff-composer),
+html[data-handoff='dock']::view-transition-new(handoff-text) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Home's card is taller than the dock's (more lines, the files): its picture
+   is cut to the moving card instead of being squeezed into it. */
+html[data-handoff='dock']::view-transition-old(handoff-composer),
+html[data-handoff='land']::view-transition-old(handoff-composer) {
+  block-size: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* land: the stage gives way to the chat page. Every part is where the stage
+   had it, or a few pixels away, so this is short: a part slides over what
+   differs, the new picture comes in over the old one, and the old one goes
+   after it, so nothing dips on the way. */
+html[data-handoff='land']::view-transition-group(*) {
+  animation-duration: var(--dur-base);
+  animation-timing-function: var(--ease-out-strong);
+}
+html[data-handoff='land']::view-transition-old(*),
+html[data-handoff='land']::view-transition-new(*) { mix-blend-mode: normal; }
+html[data-handoff='land']::view-transition-new(*) { animation: ui-appear var(--dur-fast) var(--ease-out) both; }
+html[data-handoff='land']::view-transition-old(*) { animation: ui-appear var(--dur-instant) var(--ease-in) var(--dur-fast) both reverse; }
+html[data-handoff='land']::view-transition-old(root) { animation: none; }
+html[data-handoff='land']::view-transition-new(root) { animation: ui-appear var(--dur-base) var(--ease-out) both; }
+/* Text, files and the sidebar keep their size: a picture is cut to its part,
+   never stretched, so no letter is scaled. */
+html[data-handoff='land']::view-transition-old(handoff-text),
+html[data-handoff='land']::view-transition-new(handoff-text),
+html[data-handoff='land']::view-transition-old(handoff-files),
+html[data-handoff='land']::view-transition-new(handoff-files),
+html[data-handoff='land']::view-transition-old(handoff-rail),
+html[data-handoff='land']::view-transition-new(handoff-rail) {
+  block-size: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+/* The dock's empty box says nothing while the chat lands; its hint comes
+   back after (the transition is in chat.css). */
+html[data-handoff='land'] .cx-dock .home-textarea::placeholder,
+html[data-handoff='sweep'] .cx-dock .home-textarea::placeholder { color: transparent; }
+
+/* fade: less motion. Only a short cross-fade of the whole page. */
+html[data-handoff='fade']::view-transition-old(root),
+html[data-handoff='fade']::view-transition-new(root) {
+  animation-duration: var(--dur-fast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* What the model does next (the dots, a load card) comes in under the
+     message once the chat has landed. */
+  html[data-handoff='land'] .cx-msg:not([data-handoff]) { animation-delay: var(--dur-fast); }
+
+  /* sweep (no View Transitions API): the stage cross-fades in while Home
+     fades, and one line of light runs along the top edge of the composer.
+     The chat page's chrome then fades in around what is already there. */
+  html[data-handoff='sweep'] .home-page[data-depart='stage'] .home-compose form.home-cmd {
+    overflow: clip;
+    animation: ui-appear var(--dur-base) var(--ease-out) both;
+  }
+  html[data-handoff='sweep'] .home-stage__bubble { animation: homeRise var(--dur-base) var(--ease-out) both; }
+  html[data-handoff='sweep'] .home-page[data-depart='stage'] .home-compose form.home-cmd::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--dk-accent) 70%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: ui-sweep var(--dur-settle) var(--ease-out) both;
+    pointer-events: none;
+  }
+  html[data-handoff='sweep'] .cx-conv > :not(.cx-stage):not(.cx-dock),
+  html[data-handoff='sweep'] .cx-dock__in > :not(.home-cmd) {
+    animation: ui-appear var(--dur-slow) var(--ease-out) both;
+  }
+}
+
+/* ---- Send ----------------------------------------------------------------
+   The ring that leaves the button when a message goes. It is a layer whose
+   opacity and scale the hook animates; at rest it is not seen. The press
+   itself is the scale of composer.css (--dk-press-scale). */
+.home-send-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px var(--dk-accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Idle ----------------------------------------------------------------
+   Home at rest (hooks/useHomeIdle.js sets data-idle on the page: 'on' or
+   'paused'; nothing for a person who asked for less motion). The edge of the
+   composer breathes: a glow layer whose opacity goes up and down. The mark
+   floats (played by the hook). The empty box changes its hint with a fade.
+   It all stands still while the person types, while the page is hidden and
+   while a message leaves. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-page[data-idle] .home-compose form.home-cmd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--dk-accent) 70%, transparent),
+      0 0 28px 0 color-mix(in srgb, var(--dk-accent) 26%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-slow) var(--ease-out);
+  }
+  .home-page[data-idle='on']:not([data-depart]) .home-compose form.home-cmd::before {
+    opacity: 1;
+    animation: ui-appear calc(var(--dur-breath) / 2) ease-in-out infinite alternate;
+  }
+  .home-page[data-idle] .home-compose .home-textarea::placeholder { transition: color var(--dk-dur-2) var(--dk-ease-out); }
+  .home-page[data-idle] .home-compose[data-hint='out'] .home-textarea::placeholder { color: transparent; }
+}
+
+/* ---- Entrance of the recent chats -----------------------------------------
+   The rows, or the cards of a strip, come up one after the other when the
+   list is drawn, and a card lifts under the pointer. .home-rise and
+   .home-lift give the same to any other part of Home; --i is the place in
+   the line. Less motion: they are simply there, and nothing lifts. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-rise,
+  .home-resume .home-row,
+  .home-resume .hc-strip__item {
+    animation: homeRise var(--dk-dur-2) var(--dk-ease-out) both;
+    animation-delay: calc(var(--dur-fast) + var(--i, 0) * var(--dur-instant) / 2);
+  }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(2) { --i: 1; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(3) { --i: 2; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(4) { --i: 3; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(5) { --i: 4; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(6) { --i: 5; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(7) { --i: 6; }
+  :is(.home-rise, .home-row, .hc-strip__item):nth-child(n + 8) { --i: 7; }
+
+  /* The lift: the card goes up two pixels and a shadow layer fades in. */
+  .home-lift,
+  .home-resume .hc-card {
+    position: relative;
+    transition: transform var(--dk-dur-1) var(--dk-ease-out), background var(--dk-dur-1) var(--dk-ease-out);
+  }
+  :is(.home-lift, .home-resume .hc-card)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--dk-shadow-float);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dk-dur-1) var(--dk-ease-out);
+  }
+  :is(.home-lift, .home-resume .hc-card):hover { transform: translateY(-2px); }
+  :is(.home-lift, .home-resume .hc-card):hover::after { opacity: .6; }
+  :is(.home-lift, .home-resume .hc-card):active { transform: scale(var(--dk-press-scale)); }
+  /* A row is part of one card: it does not leave it, its title steps aside. */
+  .home-resume .home-row__main { transition: transform var(--dk-dur-1) var(--dk-ease-out); }
+  .home-resume .home-row:hover .home-row__main { transform: translateX(2px); }
+}

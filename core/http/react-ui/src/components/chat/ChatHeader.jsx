@@ -9,7 +9,7 @@ import Icon from '../Icon'
 // settings and the rest.
 export default function ChatHeader({
   historyMenu, manageMode, name, onRename, renaming, setRenaming,
-  onFind, findOpen, onSettings, settingsOpen, moreItems, extra, chips, canRename = true,
+  onFind, findOpen, onSettings, settingsOpen, moreItems, extra, chips, canRename = true, pending = false,
 }) {
   const { t } = useTranslation('chat')
   const inputRef = useRef(null)
@@ -56,6 +56,8 @@ export default function ChatHeader({
             }}
             aria-label={t('header.chatName')}
           />
+        ) : pending ? (
+          <span className="skeleton cx-ttl__skel" aria-hidden="true" />
         ) : (
           <button type="button" className="cx-ttl__btn" data-testid="chat-title" title={name} disabled={!canRename} onClick={() => setRenaming(true)}>
             {name}

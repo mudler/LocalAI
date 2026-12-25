@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/xlog"
 )
@@ -157,6 +158,8 @@ func (mgs *BackendEndpointService) ApplyBackendEndpoint(systemState *system.Syst
 			return err
 		}
 
+		input.ID = model.ResolveBrandName(input.ID)
+
 		// In distributed mode, refuse to fan out a hardware-specific build to
 		// every node — a CPU build landing on a GPU cluster is almost always
 		// wrong, and the silent footgun is exactly what this guard exists for.
@@ -252,7 +255,7 @@ func concreteFanOutGuard(c echo.Context, galleries []config.Gallery, systemState
 // @Router /backends/delete/{name} [post]
 func (mgs *BackendEndpointService) DeleteBackendEndpoint() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		backendName := c.Param("name")
+		backendName := model.ResolveBrandName(c.Param("name"))
 
 		uuid, err := uuid.NewUUID()
 		if err != nil {
@@ -355,7 +358,7 @@ func (mgs *BackendEndpointService) UpgradeGuard() *BackendUpgradeGuard {
 // @Router /backends/upgrade/{name} [post]
 func (mgs *BackendEndpointService) UpgradeBackendEndpoint() echo.HandlerFunc {
 	return func(c echo.Context) error {
-		backendName := c.Param("name")
+		backendName := model.ResolveBrandName(c.Param("name"))
 
 		expectedTo, err := ExpectedToOf(c)
 		if err != nil {

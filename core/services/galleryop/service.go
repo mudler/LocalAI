@@ -187,7 +187,7 @@ func (g *GalleryService) DeleteBackend(name string) error {
 	g.Lock()
 	mgr := g.backendManager
 	g.Unlock()
-	return mgr.DeleteBackend(name)
+	return mgr.DeleteBackend(model.ResolveBrandName(name))
 }
 
 // opWriteRejected reports whether next must not replace prev. A processed

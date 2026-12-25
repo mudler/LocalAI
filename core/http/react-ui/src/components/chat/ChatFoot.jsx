@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 // eslint-disable-next-line no-unused-vars -- Trans is used as JSX
 import { Trans, useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
-import { Link } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import WorkerRef from '../entity/WorkerRef'
 import Icon from '../Icon'
 // eslint-disable-next-line no-unused-vars
 import Popover from '../Popover'
@@ -15,7 +14,7 @@ import { averageSpeed, liveRate, speedView, speedValue } from '../../utils/chatF
 import { formatDuration } from '../../utils/toolLabels'
 import { goalProgress } from '../../utils/chatGoal'
 import { nodeLabel } from '../../utils/inferenceCall'
-import { levelOf } from '../../utils/chatReach'
+import { LEVEL_TONE, levelOf } from '../../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { ShieldGlyph } from './PrivacyShield'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -158,7 +157,7 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
               t={t}
               i18nKey={nodeKey}
               values={{ node: nodeName }}
-              components={{ node: <NodeRef id={node} /> }}
+              components={{ node: <WorkerRef bare className="cx-node" data-testid="chat-node" title={node} id={node} /> }}
             />
             </span>
           )}
@@ -217,20 +216,6 @@ export default function ChatFoot({ state, status, model, backend, hint, chat, sh
   )
 }
 
-// A worker node by name. The title keeps the ID. An admin gets a link to the
-// node's page; the page is for admins only, so anyone else gets plain text,
-// not a link that sends them back to the home page.
-// eslint-disable-next-line no-unused-vars -- used as JSX
-function NodeRef({ id, children }) {
-  const { isAdmin } = useAuth()
-  if (!isAdmin) return <span className="cx-node" data-testid="chat-node" title={id}>{children}</span>
-  return (
-    <Link className="cx-node" data-testid="chat-node" title={id} to={`/app/nodes/${encodeURIComponent(id)}`}>
-      {children}
-    </Link>
-  )
-}
-
 // The bar of the meter. Decorative: the figures beside it say the same.
 // eslint-disable-next-line no-unused-vars -- used as JSX
 function MeterBar({ pct, wide = false }) {
@@ -269,7 +254,7 @@ function MeterDetails({ bodyRef, meter, usage, model, backend, speed, average, f
   const rows = [
     model && { key: 'model', label: t('foot.details.model'), value: model, title: model, mono: true },
     backend && { key: 'backend', label: t('foot.details.backend'), value: backend, title: backend, mono: true },
-    usage?.node && { key: 'node', label: t('foot.details.node'), value: <NodeRef id={usage.node}>{nodeName}</NodeRef>, title: nodeName, mono: !usage.node_name },
+    usage?.node && { key: 'node', label: t('foot.details.node'), value: <WorkerRef bare className="cx-node" data-testid="chat-node" title={usage.node} id={usage.node}>{nodeName}</WorkerRef>, title: nodeName, mono: !usage.node_name },
     { key: 'in', label: t('foot.details.tokensIn'), value: n(usage?.used || 0) },
     usage?.completion > 0 && { key: 'out', label: t('foot.details.tokensOut'), value: n(usage.completion) },
     firstTokenMs !== null && firstTokenMs !== undefined && { key: 'ttft', label: t('foot.details.firstToken'), value: formatDuration(firstTokenMs, t, lng) },
@@ -329,7 +314,7 @@ function MeterDetails({ bodyRef, meter, usage, model, backend, speed, average, f
       <footer className="cx-pop__foot">
         {onPrivacy
           ? (
-            <button type="button" className="cx-meter-pop__privacy" data-tone={shield === 'local' ? 'ok' : shield === 'tools' ? 'warn' : 'error'} data-testid="chat-meter-privacy" onClick={onPrivacy}>
+            <button type="button" className="cx-meter-pop__privacy" data-tone={LEVEL_TONE[shield]} data-testid="chat-meter-privacy" onClick={onPrivacy}>
               <ShieldGlyph level={shield} />
               <span>{t('foot.details.privacy', { label: shieldLabel })}</span>
             </button>

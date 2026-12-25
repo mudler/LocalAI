@@ -201,7 +201,13 @@
       "label": "Tampilan penempatan",
       "rules": "Aturan",
       "failover": "Failover"
-    }
+    },
+    "loading": "Memuat",
+    "retry": "Coba lagi",
+    "rosterFailed": "Daftar node tidak dapat dibaca",
+    "rosterFailedWhy": "Tempat model berjalan saat ini dan pratinjau penempatan tidak ditampilkan sampai node dimuat.",
+    "single": "Ini adalah instalasi tunggal",
+    "singleWhy": "Tidak ada node lain untuk menempatkan model, jadi pratinjau penempatan tidak ditampilkan."
   },
   "rules": {
     "byPrefix": "Kebijakannya adalah prefix cache.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "Tidak dapat dipenuhi hingga {{time}}",
     "unsatisfiableTitle": "Reconciler tidak dapat memenuhi aturan ini (kapasitas habis). Ini mencoba lagi pada {{when}}, atau lebih cepat saat node bergabung atau keluar.",
     "edit": "Edit aturan",
-    "delete": "Hapus aturan",
+    "delete": "Hapus aturan…",
     "saved": "Aturan penempatan disimpan",
     "saveFailed": "Gagal menyimpan aturan: {{message}}",
     "removed": "Aturan penempatan dihapus",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node sehat mana pun.",
         "betweenLabels": "{{model}} mempertahankan {{min}} hingga {{max}} replika pada node dengan {{labels}}."
       }
+    },
+    "loadFailed": "Aturan penempatan tidak dapat dimuat.",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Hapus {{name}}",
+    "filter": {
+      "all": "Semua",
+      "search": "Cari aturan berdasarkan model",
+      "kind": "Saring aturan menurut jenis",
+      "attention": "Perlu perhatian ({{n}})",
+      "showing": "Menampilkan {{shown}} dari {{total}}",
+      "noneTitle": "Tidak ada aturan yang cocok",
+      "none": "Tidak ada aturan yang cocok dengan pencarian dan filter ini.",
+      "clear": "Hapus filter"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} model berjalan pada satu replika.",
     "singleSub": "Jika node-nya hilang, replika berhenti hingga node itu kembali atau muatan dialihkan ke tempat lain.",
     "addRule": "Jalankan 2 replika",
-    "singleMore": "dan {{count}} lainnya."
+    "singleMore": "dan {{count}} lainnya.",
+    "chainsFailed": "Rantai failover tidak dapat dimuat."
   },
   "limits": {
     "title": "Batas",
@@ -362,8 +382,6 @@
     "state": "Status",
     "actions": "Tindakan",
     "replicaTitle": "Replika {{n}} di node ini",
-    "viewLogs": "Lihat log",
-    "unload": "Bongkar model…",
     "placementNote": "Tujuan model ditentukan oleh scheduler dan",
     "placementLink": "aturan penempatan",
     "installedBackends": "Backend terinstal",
@@ -468,6 +486,18 @@
       "review": "Tinjau per node"
     }
   },
+  "localMachine": {
+    "name": "Mesin ini",
+    "running_one": "menjalankan {{count}} model sekarang.",
+    "running_other": "menjalankan {{count}} model sekarang.",
+    "idle": "tidak menjalankan model sekarang.",
+    "rule": "Mesin ini memuat model hanya saat tidak ada worker yang dapat melayaninya.",
+    "workers_one": "{{healthy}} dari {{count}} worker sehat",
+    "workers_other": "{{healthy}} dari {{count}} worker sehat",
+    "noWorkers": "Tidak ada worker yang terhubung",
+    "openWorkers": "Buka worker",
+    "addWorker": "Tambahkan worker"
+  },
   "attention": {
     "connection": "Masalah koneksi",
     "connectionFilter": "Masalah koneksi",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "Belum ada worker terdaftar",
-    "sub": "Jalankan satu perintah di mesin untuk menambahkan daya komputasi. Perintah itu terdaftar secara otomatis pada instance ini dan muncul di sini."
+    "sub": "Jalankan satu perintah di mesin untuk menambahkan daya komputasi. Perintah itu terdaftar secara otomatis pada instance ini dan muncul di sini.",
+    "poolSub": "Mesin ini menjalankan model Anda sampai sebuah worker bergabung. Tambahkan worker untuk menjalankan model di mesin lain: worker bergabung dengan token sekali pakai dan menunggu persetujuan Anda."
   },
   "bulk": {
     "label": "Node terpilih",
@@ -705,6 +736,9 @@
     "more": "Menampilkan {{shown}} dari {{total}} node."
   },
   "sheet": {
+    "replace": "Ganti aturan",
+    "editExisting": "Ubah aturan itu",
+    "exists": "{{name}} sudah punya aturan. Menyimpan akan mengganti label, jumlah replika, dan perutean aturan itu.",
     "newTitle": "Aturan baru",
     "editTitle": "Edit aturan",
     "desc": "Pilih model, jumlah replika, dan lokasinya.",
@@ -761,7 +795,11 @@
       "shortfall": "{{count}} replika lebih banyak daripada yang dapat ditampung node-node ini berdasarkan batas replika mereka.",
       "placement": "akan memuat sesuai permintaan di salah satu {{count}} node yang cocok: {{nodes}}.",
       "how": "Dihitung di browser ini dari daftar node dan label. Scheduler juga memeriksa memori dan disk kosong saat memuat model."
-    }
+    },
+    "selectorAria": "Pemilih node",
+    "selectorKeyAria": "Kunci pemilih",
+    "selectorValueAria": "Nilai pemilih",
+    "selectorAdd": "Tambah pemilih"
   },
   "nodeLogs": {
     "noneTitle": "Tidak ada node atau model yang dipilih",

@@ -125,6 +125,8 @@ var launcherRuntimeFlags = map[string]string{
 	"prefer-development-backends":          "prefer_development_backends",
 	"prompt-cache-disk":                    "prompt_cache_disk",
 	"prompt-cache-disk-critical-free-mi-b": "prompt_cache_disk_critical_free_mib",
+	"prompt-cache-disk-reclaim":            "prompt_cache_disk_reclaim",
+	"prompt-cache-disk-reclaim-dry-run":    "prompt_cache_disk_reclaim_dry_run",
 	"prompt-cache-disk-low-free-mi-b":      "prompt_cache_disk_low_free_mib",
 	"prompt-cache-disk-max-size-mi-b":      "prompt_cache_disk_max_size_mib",
 	"prompt-cache-disk-min-tokens":         "prompt_cache_disk_min_tokens",

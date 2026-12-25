@@ -294,6 +294,40 @@ assistant**. A `home.json` with a headline and no widgets is valid.
 the widgets. Pick it in **Edit layout** under **Page area**, or ask the
 assistant. See [A page in the page area of Home]({{% relref "/features/pages-and-home/pages-on-home#a-page-in-the-page-area-of-home" %}}).
 
+`sections` chooses which parts of Home show. Every key is optional, and a key
+you leave out uses the default:
+
+```json
+{
+  "sections": {
+    "recent": { "shown": true, "layout": "strip" },
+    "machine": false,
+    "shortcuts": true,
+    "pageArea": true,
+    "examples": false
+  }
+}
+```
+
+- `recent`: the chats to jump back into. `layout` is `strip` (a row of cards),
+  `list` or `split`. Default: shown, as a strip.
+- `machine`: the machine overview. Default: off, except for administrators on a
+  distributed server. Only administrators see it.
+- `shortcuts`: the shortcut chips under the composer. Default: on.
+- `pageArea`: the page area. Default: on. When an administrator turns the page
+  area off for everyone, that wins.
+- `examples`: the "Make LocalAI yours" examples. Default: only for a user with
+  no chats yet.
+
+Older files keep working without a change. When `sections` leaves a key out,
+the recent chats are hidden if `widgets` has a `chats` widget, the shortcuts are
+hidden if you saved an empty `shortcuts.json`, and the examples are hidden if
+you chose **Hide these**. A value in `sections` wins over these.
+
+A widget can have `"hidden": true`. It stays in the file with all its settings
+but Home does not draw it. A hidden widget still counts toward the limit of 12
+widgets.
+
 ```json
 { "headline": "{time_of_day}, {user.name}" }
 ```
@@ -571,10 +605,23 @@ gradient that follows your theme and accent. Drag **Grain** to adjust the
 texture, or set it to zero for a smooth background. Choose **None** for a
 plain canvas and **Theme** to restore the default.
 
-For your own colours, choose **Gradient** and pick **Linear** or **Radial**
-under **Shape**. Linear gradients have an angle. Radial gradients run from
-the centre to the edges. You can also choose a solid colour, picture or video.
-Preview the result before saving, or ask the assistant to edit `LocalAI/ui.json`.
+Each background is a small card with a live preview, the name of the file
+and, for a video, its length. Press **Change** to open the picker. The left
+side shows your background behind a small Home, with **Intensity**, **Blur**,
+**Veil for the text**, **Grain** and **Fit**. The right side lists the files of
+your **Pictures** and **Videos** folders, 48 at a time. Search by name, filter
+by **All**, **Pictures**, **Videos** or **Mine** (the files you uploaded here
+on this device), and sort by newest or by name. Use **Upload**, or drop files
+on the list, to add pictures and videos. LocalAI reads the type from the file,
+so you never choose "picture" or "video". The other tiles are **Default** (the
+theme), **None**, **Colour** and **Gradient**. For a gradient, pick **Linear**
+or **Radial** under **Shape**. Linear gradients have an angle. Radial gradients
+run from the centre to the edges.
+
+Move through the list with the arrow keys, press **Enter** to try a file, and
+press **/** to search. Nothing changes until you press **Apply**; **Cancel**
+or **Escape** keeps the old background. Then save the Appearance tab. You can
+also ask the assistant to edit `LocalAI/ui.json`.
 
 ```json
 {
@@ -621,7 +668,7 @@ Appearance tab. A video background stops while the browser tab is hidden. When t
 for reduced motion, it does not play: the page shows the `image` you set, or
 the first frame of the video. A short, small clip works best, because the
 browser loads it from your files like any other file.
-To restore the theme background, press **Remove the background** or delete its key.
+To restore the theme background, press **Remove** on its card or delete its key.
 
 ## Navigation
 

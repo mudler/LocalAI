@@ -115,6 +115,13 @@ export function createWellKnownStore({ api, onOwnWrite = () => {} }) {
   }
 
   return {
+    // seed gives a document that is not loaded yet a last known copy to draw
+    // while the read is on its way. It does not notify and it never replaces
+    // a document that was read.
+    seed(name, file, doc) {
+      const e = entry(name, file)
+      if (!e.snap.loaded && !e.snap.doc && doc) e.snap = { ...e.snap, doc }
+    },
     snapshot: (name, file) => entry(name, file).snap,
     subscribe(name, file, fn) {
       const e = entry(name, file)
@@ -392,6 +399,7 @@ export function cleanWidgets(rows) {
       else delete w.title
       if (!(Number.isInteger(r.folder) && r.folder > 0)) delete w.folder
       if (!isSize(w.size)) delete w.size
+      if (w.hidden !== true) delete w.hidden
       out.push(w)
       continue
     }
@@ -406,6 +414,7 @@ export function cleanWidgets(rows) {
       if (title) w.title = title
       else delete w.title
       if (!isSize(w.size)) delete w.size
+      if (w.hidden !== true) delete w.hidden
       out.push(w)
       continue
     }
@@ -421,6 +430,7 @@ export function cleanWidgets(rows) {
     if (r.type !== 'chats' && source) w.source = source
     if (r.type === 'chats') delete w.trigger
     if (!isSize(w.size)) delete w.size
+    if (w.hidden !== true) delete w.hidden
     out.push(w)
   }
   return out

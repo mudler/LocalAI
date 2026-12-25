@@ -21,6 +21,7 @@
 #include "quantize.cuh"
 #include "fwht.cuh"
 #include "mm.cuh"
+#include "mma.cuh"
 #include "mmq-few.cuh"
 #include "mmvf.cuh"
 #include "mmvq.cuh"
@@ -57,10 +58,18 @@ static inline bool is_nvidia(const int device) {
 
 // the devices where an op that measured faster runs when the switch is unset: DGX Spark (compute capability 12.1)
 // and Jetson Thor (11.0 with memory shared with the CPU)
-static inline bool is_auto_device(const int device) {
+static inline bool is_thor(const int device) {
     const auto & info = ggml_cuda_info().devices[device];
-    const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
-    return thor || info.cc == GGML_CUDA_CC_GB10;
+    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+}
+static inline bool is_auto_device(const int device) {
+    return is_thor(device) || ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10;
+}
+
+// does the build have code with the int8 tensor-core instruction (mma m16n8k32, Ampere and newer) for this device
+static inline bool has_int8_mma(const int device) {
+    const int cc = cc_of(device);
+    return GGML_CUDA_CC_IS_NVIDIA(cc) && ggml_cuda_highest_compiled_arch(cc) >= GGML_CUDA_CC_AMPERE;
 }
 
 // a tensor that only has a shape and a type, to ask the dispatch of the upstream matmul a question, or to give
@@ -104,8 +113,9 @@ static inline bool mul_mat_takes_mmq(const ggml_tensor * w, const int64_t n_cols
 }
 
 // is the q8_1 layout of the MMQ kernel for this weight the one with one scale per 32 values (what our norm kernel writes)
-static inline bool image_layout_is_d4(const ggml_type weight_type) {
-    return mmq_get_q8_1_ds_layout(weight_type) == MMQ_Q8_1_DS_LAYOUT_D4;
+static inline bool image_layout_is_d4(const ggml_type weight_type, const int device) {
+    // the layout of Q2_K depends on the GPU; without a device (a check of shapes and types only) take a GPU with MMA
+    return mmq_get_q8_1_ds_layout(weight_type, device >= 0 ? cc_of(device) : GGML_CUDA_CC_AMPERE) == MMQ_Q8_1_DS_LAYOUT_D4;
 }
 
 // dst[t*dst_stride + r] = MUL_MAT(w, x)[r, t] with the MMQ kernel, where x was quantised already: q8 is its image of

@@ -6,6 +6,8 @@ import { apiUrl } from '../utils/basePath'
 import { useAuth } from '../context/AuthContext'
 import { useBranding, DEFAULT_BRANDING } from '../contexts/BrandingContext'
 // eslint-disable-next-line no-unused-vars
+import FadeSwap from '../components/FadeSwap'
+// eslint-disable-next-line no-unused-vars
 import ConfirmDialog from '../components/ConfirmDialog'
 // eslint-disable-next-line no-unused-vars
 import HomeConnect, { connectBaseUrl, isConnectDismissed } from '../components/HomeConnect'
@@ -45,10 +47,16 @@ import { liveBlockedReason } from '../hooks/useLive'
 // eslint-disable-next-line no-unused-vars
 import LiveButton from '../components/chat/LiveButton'
 import { useComposerDeparture } from '../hooks/useComposerTransition'
+import { useHomeIdle } from '../hooks/useHomeIdle'
+import ComposerStage from '../components/home/ComposerStage'
 // eslint-disable-next-line no-unused-vars
 import HomeMachine from '../components/home/HomeMachine'
 // eslint-disable-next-line no-unused-vars
 import HomeResume from '../components/home/HomeResume'
+// eslint-disable-next-line no-unused-vars
+import HomeRecentStrip from '../components/home/HomeRecentStrip'
+// eslint-disable-next-line no-unused-vars
+import HomeCustomise from '../components/home/HomeCustomise'
 // eslint-disable-next-line no-unused-vars
 import HomeFirstRun from '../components/home/HomeFirstRun'
 // eslint-disable-next-line no-unused-vars
@@ -58,13 +66,18 @@ import HomeWidgets from '../components/wellknown/HomeWidgets'
 // eslint-disable-next-line no-unused-vars
 import PageAreaHost from '../components/wellknown/PageAreaHost'
 // eslint-disable-next-line no-unused-vars
-import HomeExamples, { useExamplesGone } from '../components/wellknown/HomeExamples'
+import HomeExamples from '../components/wellknown/HomeExamples'
 // eslint-disable-next-line no-unused-vars
 import BackgroundLayer from '../components/wellknown/BackgroundLayer'
 // eslint-disable-next-line no-unused-vars
 import { AssistantAvatar, useIdentity, useUiString } from '../components/wellknown/Identity'
 import { useWellKnown } from '../hooks/useWellKnown'
-import { widgetList } from '../utils/wellKnown'
+import { useHomeCustomise } from '../hooks/useHomeCustomise'
+import { useFlipGlide } from '../hooks/useFlipGlide'
+import { usePages } from '../hooks/usePages'
+import { resolveSections } from '../utils/homeSections'
+import { effectiveLayout } from '../utils/homeCustomise'
+import { seenOf } from '../utils/discovery'
 import { useResources } from '../hooks/useResources'
 import { usePolling } from '../hooks/usePolling'
 import { keepIfSame } from '../utils/sameData'
@@ -314,10 +327,12 @@ export default function Home() {
   const [connectOpen, setConnectOpen] = useState(false)
   const [connectGone, setConnectGone] = useState(isConnectDismissed)
   const [conversations, setConversations] = useState([])
+  // How many chats the server listed, undefined until it answered.
+  const [chatCount, setChatCount] = useState(undefined)
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
   // Send moves the composer into the new chat (useComposerTransition).
-  const { depart, begin: beginSend, fail: failSend, handOff } = useComposerDeparture(composeRef)
+  const { depart, stage, begin: beginSend, fail: failSend, handOff } = useComposerDeparture(composeRef)
   const pickerRef = useRef(null)
   const stripRef = useRef(null)
   const location = useLocation()
@@ -546,8 +561,9 @@ export default function Home() {
       addToast(t('input.selectModelToast'), 'warning')
       return
     }
-    // One send at a time, even for two Enters in the same frame.
-    if (!beginSend()) return
+    // One send at a time, even for two Enters in the same frame. The message
+    // shows as the first bubble of its chat from here on.
+    if (!beginSend({ text })) return
     setSending(true)
     let id = ''
     try {
@@ -685,23 +701,29 @@ export default function Home() {
     chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
       setConversations(resumeItems(r.conversations))
+      setChatCount(resumeItems(r.conversations).length)
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
     }).catch(() => { if (live) setConversations([]) })
     return () => { live = false }
   }, [])
 
   const resumeConversation = useCallback((conv) => navigate(`/app/chats/${encodeURIComponent(conv.id)}`), [navigate])
-  // The widgets of home.json. A chats widget takes the place of the list of
-  // recent chats below, so the page does not show them twice.
+  // home.json: its sections and widgets, which the Customise panel changes
+  // (a change shows at once and is saved in the background).
   const chatsOn = hasFeature('chats')
   const homeFile = useWellKnown('home', { enabled: chatsOn })
-  const chatsWidget = useMemo(() => widgetList(homeFile.doc).some(w => w.type === 'chats'), [homeFile.doc])
+  const shortcutsFile = useWellKnown('shortcuts', { enabled: chatsOn })
+  const customise = useHomeCustomise(homeFile, { onError: (m) => addToast(m, 'error') })
+  const homeView = useMemo(() => ({ ...homeFile, doc: customise.doc }), [homeFile, customise.doc])
+  const pageList = usePages(chatsOn)
   // The "Make LocalAI yours" examples. A card puts its prompt into the
   // composer and sends nothing; the line under the composer says so.
   const userFile = useWellKnown('user', { enabled: chatsOn })
   const [examplePicked, setExamplePicked] = useState(false)
   const [liveNote, setLiveNote] = useState('')
   const [editLayout, setEditLayout] = useState(0)
+  const [addWidget, setAddWidget] = useState(0)
+  const [customising, setCustomising] = useState(false)
   const pickExample = useCallback((prompt) => {
     setMessage(prompt)
     setExamplePicked(true)
@@ -721,10 +743,12 @@ export default function Home() {
     setMessage(sc.prompt)
     requestAnimationFrame(() => textareaRef.current?.focus())
   }, [setMessage, selectedModel, doSubmit])
-  const askLayout = useCallback(() => {
-    const q = selectedModel ? `?model=${encodeURIComponent(selectedModel)}` : ''
-    navigate(`/app/chats${q}`, { state: { draft: tw('wellKnown.home.askPrompt') } })
-  }, [navigate, selectedModel, tw])
+  // The assistant entry of the Customise panel: the prompt goes into the
+  // composer, as the one of the shortcuts does, and the person sends it.
+  const askAssistant = useCallback(() => {
+    setMessage(tw('wellKnown.home.askPrompt'))
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }, [setMessage, tw])
 
   // ----- Derived state -----------------------------------------------------
 
@@ -732,8 +756,20 @@ export default function Home() {
   const hasModels = configuredModels === null || configuredModels.length > 0
   const firstRun = configuredModels !== null && configuredModels.length === 0
   const setupsShown = setupsOn && !firstRun && setups.available
+  const setupsPending = setupsOn && !firstRun && setups.pending
   const examplesOn = chatsOn && configuredModels !== null && !firstRun
-  const examplesGone = useExamplesGone(examplesOn)
+  const homeWithheld = Array.isArray(homeFile.doc?.withheld) && homeFile.doc.withheld.includes('pageArea')
+  const pageAreaOff = pageList.pageAreaOn === false || homeWithheld
+  const sections = useMemo(() => resolveSections({
+    home: customise.doc, shortcutsDoc: shortcutsFile.doc, seen: seenOf(userFile.doc),
+    isAdmin, distributed: distributedMode, chatCount, pageAreaOff,
+  }), [customise.doc, shortcutsFile.doc, userFile.doc, isAdmin, distributedMode, chatCount, pageAreaOff])
+  const recentLayout = effectiveLayout(sections)
+  const colRef = useRef(null)
+  const flip = useFlipGlide(colRef, `${sections.recent.shown}|${recentLayout}|${sections.machine}|${sections.shortcuts}|${sections.pageArea}|${sections.examples}`)
+  const areaRef = customise.doc?.data?.pageArea
+  const areaName = typeof areaRef === 'string' ? areaRef : areaRef?.page || ''
+  const pageAreaPage = areaName ? (pageList.pages.find(p => p.name === areaName)?.title || areaName) : ''
   const loadedCount = loadedList.length
   // An alias is warm when its target is loaded: the server lists the target only.
   const loadedIds = useMemo(() => withLoadedAliases(new Set(loadedList.map(m => m.id)), composer.models), [loadedList, composer.models])
@@ -827,6 +863,16 @@ export default function Home() {
     : selectedModel
       ? uiString('composer.placeholder', ownName ? tw('identity.messageName', { name: identity.name }) : undefined, { model: selectedModel })
       : undefined
+  // At rest the box goes through a few example prompts after its own hint.
+  // Only the composer's default hint does: a hint the operator wrote, or the
+  // assistant's name, stays.
+  const idle = useHomeIdle(composeRef, {
+    base: !firstRun && selectedModel && !homePlaceholder ? tch('input.placeholderModel', { model: selectedModel }) : '',
+    examples: [t('input.examples.summary'), t('input.examples.email'), t('input.examples.explain'), t('input.examples.outline')],
+    text: message,
+    hasText: hasInput,
+    departing: Boolean(depart),
+  })
 
   if (firstRun && !isAdmin) {
     return (
@@ -834,7 +880,7 @@ export default function Home() {
         <div className="page page--medium">
           <div className="home-wizard">
             <div className="home-wizard-hero">
-              <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" />
+              <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" width="72" height="72" />
               <h1>{t('wizard.noModelsTitle')}</h1>
               <p>{t('wizard.noModelsBody')}</p>
             </div>
@@ -857,9 +903,12 @@ export default function Home() {
   const persona = ownAvatar || identity.headline
   const horizontal = branding.logoHorizontalUrl !== DEFAULT_BRANDING.logoHorizontalUrl
   const machineShown = !firstRun && !!loadedModels && (!modelsFailed || configuredModels !== null)
-  const machineSkeleton = modelsLoading && isAdmin
-  const resumeShown = !chatsWidget && (!firstRun || conversations.length > 0)
-  const resumeList = resumeShown && (
+  const machineSkeleton = modelsLoading && isAdmin && sections.machine
+  const resumeShown = sections.recent.shown && (!firstRun || conversations.length > 0)
+  const asStrip = recentLayout === 'strip' && !firstRun && conversations.length > 0
+  const resumeList = resumeShown && (asStrip ? (
+    <HomeRecentStrip items={conversations} onResume={resumeConversation} onAll={() => navigate('/app/chats/all')} />
+  ) : (
     <HomeResume
       items={conversations}
       onResume={resumeConversation}
@@ -872,33 +921,42 @@ export default function Home() {
         </div>
       )}
     />
-  )
+  ))
 
   return (
-    <div className="home-page" data-depart={depart || undefined}>
+    <div className="home-page" data-depart={depart || undefined} data-customising={customising ? '' : undefined}>
       <BackgroundLayer bgKey="homeBackground" testId="home-bg" />
+      {chatsOn && !firstRun && (
+        <HomeCustomise
+          sections={sections} home={customise.doc} isAdmin={isAdmin} pageAreaOff={pageAreaOff} pageAreaPage={pageAreaPage}
+          filesOn={chatServer.files} commit={customise.commit} capture={flip.capture} onOpenChange={setCustomising}
+          onEditLayout={() => setEditLayout(n => n + 1)} onAddWidget={() => setAddWidget(n => n + 1)} onAsk={askAssistant}
+          onError={(m) => addToast(m, 'error')}
+        />
+      )}
+      <ComposerStage stage={stage} />
       <div className="page page--medium">
-        <div className="home-col">
+        <div className="home-col" ref={colRef}>
           <header className="home-header">
             {persona ? (ownAvatar && (
-              <div className="home-brand home-brand--persona">
+              <FadeSwap sig={`p|${identity.avatar || ''}|${identity.name || ''}`} className="home-brand home-brand--persona">
                 <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
                 {identity.name && <span className="home-brand__name">{identity.name}</span>}
-              </div>
+              </FadeSwap>
             )) : (
-              <div className="home-brand" data-testid="home-brand">
+              <FadeSwap sig={`b|${branding.logoUrl}|${branding.logoHorizontalUrl}|${branding.instanceName}`} className="home-brand" data-testid="home-brand">
                 {horizontal ? (
-                  <img className="home-brand__wide" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
+                  <img className="home-brand__wide" width="240" height="64" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
                 ) : (
                   <>
-                    <img className="home-brand__mark" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
+                    <img className="home-brand__mark" width="40" height="40" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
                     <span className="home-brand__name"><BrandName /></span>
                   </>
                 )}
-              </div>
+              </FadeSwap>
             )}
             <div className="home-header__line" data-persona={persona ? 'true' : undefined}>
-              <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
+              <FadeSwap as="h1" sig={identity.headline || ''} className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</FadeSwap>
               <span className="home-date">{dateLabel}</span>
             </div>
           </header>
@@ -907,6 +965,7 @@ export default function Home() {
             {/* The notices stay above the tabs, which sit on the card. */}
             {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
             {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
+            {setupsPending && <div className="setup-tabs setup-tabs--pending" aria-hidden="true" />}
             {setupsShown && (
               <SetupTabs
                 list={setups.list}
@@ -941,12 +1000,15 @@ export default function Home() {
                   onChange={(l) => setIncognito(l ? offeredLevel(chatServer.incognito, l) : '')}
                 />
               )}
+              privacy={draftModel && hasFeature('chats') ? (
+                <PrivacyControl variant="icon" level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
+              ) : null}
               onSubmit={doSubmit}
               canSend={canSend}
               sending={sending}
               sendTitle={sendTitle}
               textareaRef={textareaRef}
-              placeholder={homePlaceholder}
+              placeholder={idle.placeholder || homePlaceholder}
               slashSurface="home"
               slashContext={slashContext}
               onRunAction={runAction}
@@ -963,13 +1025,8 @@ export default function Home() {
             )}
             {addonUnavailable && <Callout tone="info" role="status">{t('notice.appUnavailable')}</Callout>}
             {help && <SlashHelpCard entries={help.entries} skills={help.skills} onClose={() => setHelp(null)} />}
-            {/* The shield keeps its place while a new answer is on the way. */}
+            {/* A loaded model says nothing: only a cold or missing one, or an edited setup, does. */}
             <div className="home-status">
-              {draftModel && hasFeature('chats') && (
-                <span className="home-status__shield">
-                  <PrivacyControl level={shield} reasons={reach.failed ? [] : reach.reach?.reasons || []} open={privacyOpen} setOpen={setPrivacyOpen} onAction={onReachAction} />
-                </span>
-              )}
               <div className="home-status__line">
                 {setupsShown && !agentPicked && (naming || (activeSetup && setupEdited) || keptMissing) ? (
                   <SetupStatusLine
@@ -983,7 +1040,7 @@ export default function Home() {
                     onSaveAs={(name) => saveSetupAs(cleanName(name))}
                     onReset={() => activeSetup && applySetup(activeSetup)}
                   />
-                ) : (!firstRun && <ReadyLine model={selectedModel} warm={loadedIds.has(selectedModel)} />)}
+                ) : (!firstRun && !loadedIds.has(selectedModel) && <ReadyLine model={selectedModel} warm={false} />)}
               </div>
             </div>
             {setupsShown && agentPicked && (
@@ -1016,13 +1073,8 @@ export default function Home() {
             <span className="sr-only" aria-live="polite">{liveNote}</span>
           </div>
 
-          {chatsOn && !firstRun && (
-            <ShortcutsRow
-              quiet
-              filesOn={chatServer.files}
-              onPick={pickShortcut}
-              onEditWithAssistant={() => { setMessage(tw('wellKnown.shortcuts.assistantPrompt')); textareaRef.current?.focus() }}
-            />
+          {chatsOn && !firstRun && sections.shortcuts && (
+            <ShortcutsRow quiet editable={false} filesOn={chatServer.files} onPick={pickShortcut} />
           )}
 
           <div className="home-below">
@@ -1087,9 +1139,9 @@ export default function Home() {
 
           {/* The page area of home.json: a page below the composer, under a strip
               the shell draws. A failure of the page replaces only this area. */}
-          {chatsOn && !firstRun && (
+          {chatsOn && !firstRun && (sections.pageArea || pageAreaOff) && (
             <Suspense fallback={null}>
-              <PageAreaHost wk={homeFile} />
+              <PageAreaHost wk={homeView} />
             </Suspense>
           )}
 
@@ -1097,10 +1149,10 @@ export default function Home() {
               examples. The first-run guide takes its place. */}
           <div className="home-gridarea">
             <div ref={setBarSlot} className="home-gridarea__bar" />
-            <div className="home-bento">
+            <div className="home-bento" data-layout={recentLayout}>
               {!firstRun && resumeList}
-              {(machineShown || machineSkeleton || firstRun) && (
-                <div ref={stripRef} className="home-bento__machine">
+              {((sections.machine && (machineShown || machineSkeleton)) || firstRun) && (
+                <div ref={stripRef} className="home-bento__machine" data-flip="machine">
                   {machineSkeleton ? (
                     <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
                       <Skeleton variant="line" width="60%" />
@@ -1127,17 +1179,18 @@ export default function Home() {
             </div>
             {chatsOn && !firstRun && (
               <Suspense fallback={null}>
-                <HomeWidgets wk={homeFile} conversations={conversations} onResume={resumeConversation} onAsk={askLayout} editRequest={editLayout} barSlot={barSlot} />
+                <HomeWidgets wk={homeView} conversations={conversations} onResume={resumeConversation} showBar={false} editRequest={editLayout} addRequest={addWidget} barSlot={barSlot} />
               </Suspense>
             )}
             {/* The examples read the pages strings, which load when they first
                 show. Their own boundary keeps that wait to them: without it the
                 route's boundary hides all of Home, and the composer loses the
                 focus and what was typed meanwhile. */}
-            {examplesOn && (
+            {examplesOn && sections.examples && (
               <Suspense fallback={null}>
                 <HomeExamples
                   enabled={examplesOn}
+                  forced
                   name={userFile.doc?.data?.name || user?.name || ''}
                   onPick={pickExample}
                   addToast={addToast}
@@ -1170,14 +1223,9 @@ export default function Home() {
 
           <div className="home-libline" data-testid="home-library">
             <span>{t('library.label')}</span>
-            {chatsOn && chatsWidget && (
+            {chatsOn && !sections.recent.shown && (
               <button type="button" className="home-ghost" onClick={() => navigate('/app/chats/all')} data-testid="home-all-chats">
                 {t('jump.allChats')}
-              </button>
-            )}
-            {examplesOn && examplesGone && (
-              <button type="button" className="home-ghost" onClick={() => setEditLayout(n => n + 1)} data-testid="home-customise">
-                {tw('discovery.home.customise')}
               </button>
             )}
             {isAdmin && (

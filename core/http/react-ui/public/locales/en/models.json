@@ -603,7 +603,8 @@
       "leaves": "Leaves {{amount}} free on the models disk.",
       "runningNote": "Loaded in memory and ready.",
       "idleNote": "Installed. It loads on first use, or load it now.",
-      "disabledNote": "Turned off. Enable it to use it."
+      "disabledNote": "Turned off. Enable it to use it.",
+      "loadedOn": "Loaded on {{workers}}."
     },
     "overview": {
       "about": "About",
@@ -736,11 +737,27 @@
       "saveFailed": "Save failed: {{message}}",
       "loading": "Reading the configuration",
       "loadFailed": "Could not read the configuration: {{message}}",
-      "appliesNext": "This model is loaded. Changes apply the next time it loads."
+      "appliesNext": "This model is loaded. Saving stops it. Changes apply the next time it loads."
     },
     "logs": {
       "note": "Output of the backend process",
       "fullPage": "Open the logs on the node that hosts this model"
+    },
+    "where": {
+      "title": "Where it runs",
+      "worker": "Worker",
+      "none": "Not loaded on any worker.",
+      "failed": "Could not read where this model runs.",
+      "loading": "Reading the workers",
+      "notAnswering": "not answering",
+      "unknown": "Unknown"
+    },
+    "rule": {
+      "title": "Placement rule",
+      "none": "No rule. The scheduler decides where it runs.",
+      "add": "Add rule",
+      "all": "All placement rules",
+      "loading": "Reading the placement rule"
     }
   },
   "placement": {

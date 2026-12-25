@@ -80,6 +80,23 @@ var _ = Describe("check-modules", func() {
 		})
 	}
 
+	It("passes a serve module that ships as a package", func() {
+		t := build(nil, map[string]string{
+			"serve/__init__.py":                   "from serve.server_parts.opencc_filter import f\n",
+			"serve/server_parts/__init__.py":      "",
+			"serve/server_parts/opencc_filter.py": "",
+		})
+		out, err := run(t)
+		Expect(err).NotTo(HaveOccurred(), out)
+	})
+
+	It("flags a serve package that is not shipped", func() {
+		t := build(nil, map[string]string{"serve/__init__.py": "from serve.server_parts.opencc_filter import f\n"})
+		out, err := run(t)
+		Expect(err).To(HaveOccurred(), out)
+		Expect(out).To(ContainSubstring("serve/server_parts.py"))
+	})
+
 	It("reads a multi-name import and its aliases", func() {
 		t := build(nil, map[string]string{
 			"serve/__init__.py":   "from serve import toolformat as _toolformat, qwen4_dialect\n",

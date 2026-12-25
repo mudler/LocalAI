@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout, Switch, Tag } from '../../ui'
 import Icon from '../../Icon'
-import { useEngineSchema } from '../../../hooks/useEngineSettings'
 import { engineSettingsApi } from '../../../utils/api'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
 import { applyDraftProfile } from '../../../utils/drafting'
@@ -25,6 +24,7 @@ import RawOptions from './RawOptions'
 import { CommandPreview, PasteCommand } from './CommandTools'
 // eslint-disable-next-line no-unused-vars
 import QuickSetup from './QuickSetup'
+import { CONTEXT_PRESETS } from '../../../utils/placement'
 // eslint-disable-next-line no-unused-vars
 import DraftingSection from './DraftingSection'
 // eslint-disable-next-line no-unused-vars
@@ -78,14 +78,18 @@ function changeLabel(t, change) {
 //   onOpenYaml      switches the editor to the YAML tab (the fallback when the
 //                   schema cannot be read)
 //   onValidity      (ok) => void; false while a field holds text that does not validate
-export default function EngineRuntimeSection({ engine, model, values, onChange, readOnly = false, onOpenYaml, onValidity }) {
+export default function EngineRuntimeSection({ engine, state, contextAnnotation, model, values, onChange, readOnly = false, onOpenYaml, onValidity }) {
   const { t } = useTranslation('modelEditor')
-  const state = useEngineSchema(engine.id)
   const schema = state.schema
   // The speed switches are drawn in the Advanced fold of the quick setup, so
   // the group of fields is left out when the quick setup is there.
+  // The context size is drawn at the top, with its presets, and nowhere else.
+  const contextItem = schema?.items.find(i => i.key === 'context_size')
   const blocks = useMemo(() => (schema
-    ? groupItems(schema).filter(g => !(g.id === PATCHES_GROUP && schema.profiles.length > 0 && schema.speedRows.length > 0))
+    ? groupItems(schema)
+      .filter(g => !(g.id === PATCHES_GROUP && schema.profiles.length > 0 && schema.speedRows.length > 0))
+      .map(g => ({ ...g, items: g.items.filter(i => i.key !== 'context_size') }))
+      .filter(g => g.placement || g.drafting || g.items.length > 0 || g.combined.length > 0)
     : []), [schema])
   const owned = useMemo(() => (schema ? ownedOptionNames(schema) : new Set()), [schema])
   const words = { engine: engine.name, binary: engine.binary || engine.name }
@@ -271,6 +275,13 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
     </div>
   )
 
+  const contextField = contextItem && (
+    <EngineField
+      item={contextItem} presets={CONTEXT_PRESETS} className="rt-context" annotation={contextAnnotation}
+      values={values} onWrite={write} onValidity={onFieldValidity} readOnly={readOnly}
+    />
+  )
+
   const hasFlags = schema.items.some(i => i.flag) || schema.combined.some(c => c.flag)
 
   return (
@@ -283,8 +294,11 @@ export default function EngineRuntimeSection({ engine, model, values, onChange, 
         </Callout>
       )}
 
+      {schema.profiles.length === 0 && contextField}
+
       {schema.profiles.length > 0 && (
         <QuickSetup
+          lead={contextField}
           schema={schema} model={model} values={values} onPick={runPreset} onWrite={write} onValidity={onFieldValidity}
           readOnly={readOnly} draftPending={draftPending}
         />

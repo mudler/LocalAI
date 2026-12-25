@@ -1,37 +1,13 @@
-Upstream-PR: none (LocalAI performance fix, extends 0109)
-Author: Ettore Di Giacinto <mudler@localai.io>
-
-CUDA: fuse the prefill convolution of the rollback layout too.
-A recurrent layer keeps the history of its conv columns when speculative
-decoding is on (CONCAT of the history window and x, the store of the last
-columns, TRANSPOSE, CONT, SSM_CONV, SILU). Patch 0109 fuses the layout without
-rollback for long batches; the rollback layout was fused only up to 32 tokens,
-so with drafting on (MTP) every prompt ubatch of a Qwen4 model ran an unfused
-concat, a copy, a transpose and the slow long-token convolution. The same
-tile kernel now reads the window from the history columns and stores the last
-n_dst columns back in place. Same arithmetic as 0109, so the output is
-identical. The switch of 0109 (LLAMA_LOCALAI_SSM_CONV_PREFILL) covers it;
-LLAMA_LOCALAI_SSM_CONV_HIST=0 turns off only this layout, for A/B tests.
-
-diff -ruN a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 811f185fc..315f9c328 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -1503,7 +1503,8 @@ static int ggml_cuda_try_fuse_ssm_conv_hist(ggml_backend_cuda_context * cuda_ctx
-         }
-     }
-     // the kernel takes d_conv 4 and one thread per channel in blocks of 128
--    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || n_t > 32 || cat->ne[3] != 1 ||
-+    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % 128 != 0 || n_t < 1 || cat->ne[3] != 1 ||
-+        (n_t > 32 && !localai_ssm_conv::eligible_hist(cuda_ctx->device, x, w, hist, n_dst)) || // LocalAI: 0140
-         hist->ne[0] != C || hist->ne[2] != S || cols->ne[0] != n_conv || cols->ne[1] != S || cols->nb[0] != sizeof(int32_t) ||
-         x->ne[0] != C || x->ne[2] != S || !ggml_is_contiguous(cat) || !ggml_is_contiguous(silu) ||
-         silu->ne[0] != C || silu->ne[1] != n_t || silu->ne[2] != S) {
-@@ -1533,6 +1534,12 @@ static int ggml_cuda_try_fuse_ssm_conv_hist(ggml_backend_cuda_context * cuda_ctx
+@@ -1534,6 +1534,12 @@ static int ggml_cuda_try_fuse_ssm_conv_hist(ggml_backend_cuda_context * cuda_ctx
          }
      }
  
-+    // LocalAI: 0140. The original decode kernel handles at most 32 tokens.
-+    if (n_t > 32) {
++    // LocalAI: 0140. Long prompt batches of the shapes it supports: its kernel; any other batch: the upstream tiled kernel.
++    if (n_t > 32 && localai_ssm_conv::eligible_hist(cuda_ctx->device, x, w, hist, n_dst)) {
 +        localai_ssm_conv::launch_hist(cuda_ctx->stream(), x, w, hist, cols, silu, n_dst);
 +        return n - 1;
 +    }
@@ -39,7 +15,8 @@ diff -ruN a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
      ggml_cuda_ssm_conv_state args = {};
      args.state    = (const float *) hist->data;
      args.state_sc = 1;
-diff -ruN a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
+index 2ca3bdc48..0feb073c3 100644
 --- a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 +++ b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 @@ -31,6 +31,31 @@ static inline bool eligible(int device, const ggml_tensor * x, const ggml_tensor

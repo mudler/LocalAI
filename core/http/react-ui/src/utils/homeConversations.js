@@ -46,3 +46,15 @@ export function groupConversations(items, now = Date.now()) {
   }
   return groups
 }
+
+// How long ago a chat was updated, as the pair Intl.RelativeTimeFormat takes:
+// minutes under an hour, hours under a day, then whole days (by calendar day,
+// so a chat from last night is "yesterday" even when it is only a few hours old).
+export function agoParts(ts, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - ts) / 60000))
+  if (minutes < 1) return { value: 0, unit: 'minute' }
+  if (minutes < 60) return { value: -minutes, unit: 'minute' }
+  const days = Math.round((startOfDay(now) - startOfDay(ts)) / DAY_MS)
+  if (days <= 0) return { value: -Math.round(minutes / 60), unit: 'hour' }
+  return { value: -days, unit: 'day' }
+}

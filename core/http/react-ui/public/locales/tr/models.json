@@ -692,7 +692,8 @@
       "leaves": "Model diskinde {{amount}} boş bırakır.",
       "runningNote": "Bellekte yüklü ve hazır.",
       "idleNote": "Kurulu. İlk kullanımda yüklenir veya şimdi yükleyebilirsin.",
-      "disabledNote": "Kapalı. Kullanmak için etkinleştir."
+      "disabledNote": "Kapalı. Kullanmak için etkinleştir.",
+      "loadedOn": "{{workers}} üzerinde yüklü."
     },
     "overview": {
       "about": "Hakkında",
@@ -825,11 +826,27 @@
       "saveFailed": "Kaydedilemedi: {{message}}",
       "loading": "Yapılandırma okunuyor",
       "loadFailed": "Yapılandırma okunamadı: {{message}}",
-      "appliesNext": "Bu model yüklü. Değişiklikler bir sonraki yüklenişinde uygulanır."
+      "appliesNext": "Bu model yüklü. Kaydetmek onu durdurur. Değişiklikler bir sonraki yüklenişinde uygulanır."
     },
     "logs": {
       "note": "Backend sürecinin çıktısı",
       "fullPage": "Bu modeli barındıran düğümdeki günlükleri aç"
+    },
+    "where": {
+      "title": "Nerede çalışıyor",
+      "worker": "Worker",
+      "none": "Hiçbir worker'da yüklü değil.",
+      "failed": "Bu modelin nerede çalıştığı okunamadı.",
+      "loading": "Worker'lar okunuyor",
+      "notAnswering": "yanıt vermiyor",
+      "unknown": "Bilinmiyor"
+    },
+    "rule": {
+      "title": "Yerleştirme kuralı",
+      "none": "Kural yok. Nerede çalışacağına zamanlayıcı karar verir.",
+      "add": "Kural ekle",
+      "all": "Tüm yerleştirme kuralları",
+      "loading": "Yerleştirme kuralı okunuyor"
     }
   },
   "placement": {

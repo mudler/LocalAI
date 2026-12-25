@@ -23,6 +23,7 @@
 
 /* The chip is a plain button around a status chip, so it takes the keyboard
    and the focus ring without looking like a second kind of chip. */
+.cmd-chip { animation: ui-appear var(--dur-base) var(--ease-out) both; }
 .cmd-chip {
   display: inline-flex;
   align-items: center;

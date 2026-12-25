@@ -13,10 +13,10 @@ import (
 // reads only what every frontend sees alike (the replicas in the database,
 // the model configurations and files), so any frontend may answer.
 func (a *Application) StagedModels(ctx context.Context, nodeID string, q workerctl.StagedModelsQuery) (*workerctl.StagedModelsAnswer, error) {
-	if a.distributed == nil || a.backendLoader == nil {
-		return nil, errors.New("distributed mode is not enabled")
+	registry := a.WorkerRegistry()
+	if registry == nil || a.backendLoader == nil {
+		return nil, errors.New("this instance has no workers")
 	}
-	registry := a.distributed.Registry
 	answerer := nodes.StagedModelAnswerer{
 		Replicas:     registry.GetNodeModels,
 		Config:       a.backendLoader.GetModelConfig,
@@ -42,12 +42,13 @@ func (a *Application) StagedModels(ctx context.Context, nodeID string, q workerc
 	return answerer.Answer(ctx, nodeID, q)
 }
 
-// NodeStorage is the storage reclaim of the workers, or nil outside
-// distributed mode. It keeps no state: the overrides are on the node rows.
+// NodeStorage is the storage reclaim of the workers, or nil on an instance
+// with no workers. It keeps no state: the overrides are on the node rows.
 func (a *Application) NodeStorage() *nodes.WorkerStorage {
-	if a.distributed == nil {
+	registry := a.WorkerRegistry()
+	if registry == nil {
 		return nil
 	}
-	control, _ := a.distributed.Unloader.(nodes.ReclaimControl)
-	return &nodes.WorkerStorage{Registry: a.distributed.Registry, Control: control}
+	control, _ := a.WorkerControl().(nodes.ReclaimControl)
+	return &nodes.WorkerStorage{Registry: registry, Control: control}
 }

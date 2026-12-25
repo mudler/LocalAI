@@ -10,8 +10,14 @@ Qwen4 prompt checkpoint on a kernel whose transparent huge pages are set to
 madvise, with the GPU idle. madvise with MADV_HUGEPAGE on the buffer before
 the first byte is written lets the kernel back it with 2 MiB pages. The bytes
 of the state do not change. Linux only, and only a hint.
+The hint is given only when /proc/buddyinfo shows plenty of free blocks of the
+huge page size: after the buffer, at least 1 GiB and a quarter of the free
+memory. Without free huge pages the page faults of a MADV_HUGEPAGE region wait
+for memory compaction, which costs far more than the 4 KiB faults, and when few
+are left the kernel compacts in the background (measured on a 30 GiB host with
+an AMD integrated GPU).
 LLAMA_LOCALAI_CKPT_HUGEPAGES=0 leaves the pages alone, as upstream does, for
-A/B tests.
+A/B tests; any value other than 0, off and auto gives the hint always.
 
 diff -ruN a/src/llama-context.cpp b/src/llama-context.cpp
 --- a/src/llama-context.cpp
@@ -43,7 +49,7 @@ diff -ruN a/src/llama-context.cpp b/src/llama-context.cpp
 diff -ruN a/src/localai-hugepages.h b/src/localai-hugepages.h
 --- a/src/localai-hugepages.h
 +++ b/src/localai-hugepages.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,182 @@
 +#pragma once
 +
 +// LocalAI: 0145. Huge pages for the host buffer of a state save.
@@ -54,9 +60,23 @@ diff -ruN a/src/localai-hugepages.h b/src/localai-hugepages.h
 +// state of a Qwen4 prompt checkpoint, with the GPU idle, on a kernel whose transparent huge pages are set to madvise.
 +// madvise(MADV_HUGEPAGE) on the buffer before the first byte is written lets the kernel back it with 2 MiB pages. The
 +// bytes of the state do not change. The call is Linux only and only a hint: a refusal is ignored.
-+// LLAMA_LOCALAI_CKPT_HUGEPAGES=0 leaves the pages alone, as upstream does.
++//
++// The hint is given only when the kernel has plenty of free huge pages. A region with MADV_HUGEPAGE makes the page
++// fault wait for memory compaction when no free block of the huge page size is left (the "madvise" and
++// "defer+madvise" settings of transparent_hugepage/defrag). On a host with little free memory that wait is much longer
++// than the page faults it saves: a server with 30 GiB of RAM and a prompt cache of a few GiB took 150 ms and more for a
++// save that takes 20 ms with 4 KiB pages. And before the free huge pages are all gone the kernel starts to compact
++// memory in the background (when less than about a tenth of the free memory is in huge blocks, until a fifth is, with
++// vm.compaction_proactiveness at its default of 20), which slows the faults too. So the free memory is read from
++// /proc/buddyinfo before every hint, and the hint is skipped unless the free blocks of the huge page size, less the
++// buffer, are at least 1 GiB and at least a quarter of the free memory (more when vm.compaction_proactiveness is
++// higher). The hints then leave more free huge blocks than the share at which the kernel starts to compact.
++//
++// LLAMA_LOCALAI_CKPT_HUGEPAGES: unset or "auto" as above, "0" or "off" leaves the pages alone, as upstream does,
++// any other value gives the hint always.
 +
 +#include <cstdint>
++#include <cstdio>
 +#include <cstdlib>
 +#include <cstring>
 +
@@ -67,26 +87,140 @@ diff -ruN a/src/localai-hugepages.h b/src/localai-hugepages.h
 +
 +namespace localai_hugepages {
 +
-+static inline bool enabled() {
-+    static const bool on = [] {
-+        const char * s = std::getenv("LLAMA_LOCALAI_CKPT_HUGEPAGES");
-+        return !s || (std::strcmp(s, "0") != 0 && std::strcmp(s, "off") != 0);
-+    }();
-+    return on;
++enum mode : int { MODE_OFF, MODE_AUTO, MODE_ALWAYS };
++
++static inline mode mode_of(const char * s) {
++    if (!s || !*s || std::strcmp(s, "auto") == 0) {
++        return MODE_AUTO;
++    }
++    if (std::strcmp(s, "0") == 0 || std::strcmp(s, "off") == 0) {
++        return MODE_OFF;
++    }
++    return MODE_ALWAYS;
 +}
++
++static inline mode current_mode() {
++    static const mode m = mode_of(std::getenv("LLAMA_LOCALAI_CKPT_HUGEPAGES"));
++    return m;
++}
++
++// free memory beyond the buffer that the hint leaves in blocks of the huge page size
++constexpr int64_t reserve_bytes = 1ll << 30;
++
++struct buddy_free {
++    int64_t total = 0; // all free memory
++    int64_t huge  = 0; // the part in blocks of the huge page size or larger
++};
++
++// The free memory that lines of /proc/buddyinfo show. A line is "Node 0, zone   Normal  n0 n1 n2 ...", where n<i> is
++// the number of free blocks of page_size << i bytes.
++static inline buddy_free buddy_free_bytes(const char * text, int64_t page_size, int64_t huge_size) {
++    buddy_free res;
++    for (const char * line = text; line && *line; ) {
++        const char * eol = std::strchr(line, '\n');
++        const char * p   = std::strstr(line, "zone");
++        if (p && (!eol || p < eol)) {
++            p += 4;
++            while (*p == ' ' || *p == '\t') {
++                p++;
++            }
++            while (*p && *p != ' ' && *p != '\t' && *p != '\n') {
++                p++; // the zone name
++            }
++            for (int order = 0; order < 48; order++) {
++                char * end = nullptr;
++                const long long n = std::strtoll(p, &end, 10);
++                // strtoll skips a line break: stop at the end of this line
++                if (end == p || n < 0 || (eol && end > eol)) {
++                    break;
++                }
++                const int64_t block = page_size << order;
++                res.total += (int64_t) n * block;
++                if (block >= huge_size) {
++                    res.huge += (int64_t) n * block;
++                }
++                p = end;
++            }
++        }
++        line = eol ? eol + 1 : nullptr;
++    }
++    return res;
++}
++
++// The share of the free memory, in percent, that stays in huge blocks after a hint: 5 points above the share the
++// kernel compacts to in the background (vm.compaction_proactiveness), and 25 or more.
++static inline int64_t huge_share_percent(int64_t proactiveness) {
++    const int64_t p = proactiveness < 0 ? 20 : (proactiveness > 95 ? 95 : proactiveness);
++    return p + 5 > 25 ? p + 5 : 25;
++}
++
++// Whether a buffer of `span` bytes gets the hint with this free memory.
++static inline bool allowed(const buddy_free & f, int64_t span, int64_t share_percent) {
++    const int64_t left = f.huge - span;
++    return left >= reserve_bytes && left >= f.total / 100 * share_percent;
++}
++
++#if defined(__linux__) && defined(MADV_HUGEPAGE)
++// The size of a transparent huge page, 2 MiB when the kernel does not say.
++static inline int64_t huge_page_size() {
++    static const int64_t v = [] {
++        long long n = 0;
++        if (FILE * f = std::fopen("/sys/kernel/mm/transparent_hugepage/hpage_pmd_size", "r")) {
++            if (std::fscanf(f, "%lld", &n) != 1) {
++                n = 0;
++            }
++            std::fclose(f);
++        }
++        return (int64_t) (n > 0 ? n : 2ll << 20);
++    }();
++    return v;
++}
++
++// vm.compaction_proactiveness, -1 when it cannot be read.
++static inline int64_t compaction_proactiveness() {
++    static const int64_t v = [] {
++        long long n = -1;
++        if (FILE * f = std::fopen("/proc/sys/vm/compaction_proactiveness", "r")) {
++            if (std::fscanf(f, "%lld", &n) != 1) {
++                n = -1;
++            }
++            std::fclose(f);
++        }
++        return (int64_t) n;
++    }();
++    return v;
++}
++
++// The free memory now. All zero, so no hint, when /proc/buddyinfo cannot be read.
++static inline buddy_free free_now(int64_t page_size) {
++    FILE * f = std::fopen("/proc/buddyinfo", "r");
++    if (!f) {
++        return {};
++    }
++    char buf[8192];
++    const size_t n = std::fread(buf, 1, sizeof(buf) - 1, f);
++    std::fclose(f);
++    buf[n] = '\0';
++    return buddy_free_bytes(buf, page_size, huge_page_size());
++}
++#endif
 +
 +// Returns 1 when the hint was given, 0 when the kernel refused it, -1 when it was not tried.
 +static inline int hint(void * dst, size_t size) {
 +#if defined(__linux__) && defined(MADV_HUGEPAGE)
 +    // below this the pages cost less than a millisecond
 +    constexpr uintptr_t min_span = 4u << 20;
-+    if (dst == nullptr || !enabled()) {
++    const mode m = current_mode();
++    if (dst == nullptr || m == MODE_OFF) {
 +        return -1;
 +    }
 +    const uintptr_t pg = (uintptr_t) sysconf(_SC_PAGESIZE);
 +    const uintptr_t b  = ((uintptr_t) dst + pg - 1) / pg * pg;
 +    const uintptr_t e  = ((uintptr_t) dst + size) / pg * pg;
 +    if (e <= b || e - b < min_span) {
++        return -1;
++    }
++    if (m == MODE_AUTO && !allowed(free_now((int64_t) pg), (int64_t) (e - b), huge_share_percent(compaction_proactiveness()))) {
 +        return -1;
 +    }
 +    return madvise((void *) b, e - b, MADV_HUGEPAGE) == 0 ? 1 : 0;

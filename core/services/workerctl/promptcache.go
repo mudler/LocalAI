@@ -28,8 +28,13 @@ type PromptCacheSettings struct {
 	Shared          bool   `json:"shared,omitempty"`
 	LowFreeMiB      int    `json:"low_free_mib,omitempty"`
 	CriticalFreeMiB int    `json:"critical_free_mib,omitempty"`
-	AuthOn          bool   `json:"auth_on,omitempty"`
-	Users           int    `json:"users,omitempty"`
+	// ReclaimOff and ReclaimDryRun are the switches of the
+	// reclaimer of the node. ReclaimOff is negated so the zero value keeps
+	// it on.
+	ReclaimOff    bool `json:"reclaim_off,omitempty"`
+	ReclaimDryRun bool `json:"reclaim_dry_run,omitempty"`
+	AuthOn        bool `json:"auth_on,omitempty"`
+	Users         int  `json:"users,omitempty"`
 }
 
 // PromptCachePurge is one purge of the purge log (a tombstone). Exactly one

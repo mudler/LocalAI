@@ -33,6 +33,7 @@ func fakeBackend(packages []string, withVision ...string) string {
 	for _, name := range packages {
 		write(filepath.Join("engines", name, "strata"), "#!/bin/sh\n")
 		write(filepath.Join("engines-hy4", name, "strata-hy4"), "#!/bin/sh\n")
+		write(filepath.Join("engines-glimmer", name, "strata-glimmer"), "#!/bin/sh\n")
 	}
 	for _, name := range withVision {
 		write(filepath.Join("engines", name, "strata-vision"), "#!/bin/sh\n")

@@ -85,8 +85,10 @@ type RuntimeSettings struct {
 	PromptCacheDiskUserQuotaMiB    *int    `json:"prompt_cache_disk_user_quota_mib,omitempty"`    // quota of one user, 0 = automatic, -1 = none (default: 0)
 	PromptCacheDiskMinTokens       *int    `json:"prompt_cache_disk_min_tokens,omitempty"`        // shortest prompt written to disk (default: 1024)
 	PromptCacheDiskShared          *bool   `json:"prompt_cache_disk_shared,omitempty"`            // one namespace for every user (default: false)
-	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = max(15%, 10 GiB) (default: 0)
-	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5% (default: 0)
+	PromptCacheDiskReclaim         *bool   `json:"prompt_cache_disk_reclaim,omitempty"`           // free space the node owns before the disk cache pauses (default: true)
+	PromptCacheDiskReclaimDryRun   *bool   `json:"prompt_cache_disk_reclaim_dry_run,omitempty"`   // the automatic reclaimer only logs what it would delete (default: false)
+	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = 15% clamped between 10 GiB and 50 GiB (default: 0)
+	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5%, at most 10 GiB (default: 0)
 
 	// Storage reclaim (see ReclaimConfig): per category (models, outputs,
 	// staging) LocalAI deletes the least recently used items when a limit is
@@ -94,7 +96,7 @@ type RuntimeSettings struct {
 	ReclaimInterval       *string `json:"reclaim_interval,omitempty"`        // time between checks (default: 10m, at least 10s)
 	ReclaimModelsEnabled  *bool   `json:"reclaim_models_enabled,omitempty"`  // reclaim installed models (default: false)
 	ReclaimModelsMaxSize  *string `json:"reclaim_models_max_size,omitempty"` // cap of the models, such as 200GB (default: none)
-	ReclaimModelsMinFree  *string `json:"reclaim_models_min_free,omitempty"` // free space to keep: 10% or 50GB, 0 for none (default: 10%)
+	ReclaimModelsMinFree  *string `json:"reclaim_models_min_free,omitempty"` // free space to keep: 10%, 50GB or auto, 0 for none (default: auto)
 	ReclaimModelsTTL      *string `json:"reclaim_models_ttl,omitempty"`      // delete after this time unused, such as 30d (default: none)
 	ReclaimModelsPolicy   *string `json:"reclaim_models_policy,omitempty"`   // order of deletion: lru (default: lru)
 	ReclaimOutputsEnabled *bool   `json:"reclaim_outputs_enabled,omitempty"` // reclaim generated files (default: false)
@@ -133,8 +135,8 @@ type RuntimeSettings struct {
 	// DistributedConfig.DiskHeadroomDisabled for UI clarity.
 	DistributedDiskHeadroomCheck *bool `json:"distributed_disk_headroom_check,omitempty"` // Reject nodes without room to store the model (default: true)
 
-	// Where models run when workers exist: auto, disabled or preferred. Read
-	// on every load, so a change needs no restart.
+	// Whether a distributed frontend may run a model itself: disabled or
+	// auto. Read on every load, so a change needs no restart.
 	LocalInference *string `json:"local_inference,omitempty"`
 
 	// MCP connectors that users define in the chats. Read at each connection, so

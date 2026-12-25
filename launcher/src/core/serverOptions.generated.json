@@ -1,5 +1,15 @@
 [
   {
+    "flag": "accept-workers",
+    "env": [
+      "LOCALAI_ACCEPT_WORKERS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. Not distributed mode (cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine"
+  },
+  {
     "flag": "addon-host-blanket",
     "env": [
       "LOCALAI_ADDON_HOST_BLANKET"
@@ -1141,7 +1151,7 @@
     "type": "bool",
     "default": "false",
     "group": "distributed",
-    "help": "Deprecated: same as --local-inference=disabled plus the PostgreSQL-backed worker registry (requires PostgreSQL; NATS is optional)"
+    "help": "Enable distributed mode (requires PostgreSQL; NATS is optional)"
   },
   {
     "flag": "distributed-chat-workers",
@@ -1501,7 +1511,7 @@
     ],
     "type": "string",
     "group": "distributed",
-    "help": "Where models run when worker nodes exist: auto (workers first, this machine only when no worker is eligible; the default), disabled (never on this machine) or preferred (this machine first, workers take the overflow). Can also be changed at runtime.",
+    "help": "Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting.",
     "runtimeKey": "local_inference"
   },
   {
@@ -2203,7 +2213,7 @@
     "type": "int",
     "default": "0",
     "group": "models",
-    "help": "Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk",
+    "help": "Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB",
     "runtimeKey": "prompt_cache_disk_critical_free_mib"
   },
   {
@@ -2214,7 +2224,7 @@
     "type": "int",
     "default": "0",
     "group": "models",
-    "help": "Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: the larger of 15% of the disk and 10 GiB",
+    "help": "Free disk space, in MiB, under which the disk prompt cache stops writing and shrinks. 0 is automatic: 15% of the disk, between 10 GiB and 50 GiB",
     "runtimeKey": "prompt_cache_disk_low_free_mib"
   },
   {
@@ -2238,6 +2248,28 @@
     "group": "models",
     "help": "Shortest prompt, in tokens, that the disk prompt cache keeps",
     "runtimeKey": "prompt_cache_disk_min_tokens"
+  },
+  {
+    "flag": "prompt-cache-disk-reclaim",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "models",
+    "help": "When the free disk space falls under the low mark of the disk prompt cache, free space that LocalAI owns before the cache pauses: staging leftovers, then cache entries, then previous backend builds. Never deletes a loaded or pinned model",
+    "runtimeKey": "prompt_cache_disk_reclaim"
+  },
+  {
+    "flag": "prompt-cache-disk-reclaim-dry-run",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Make the automatic disk space reclaimer only log what it would delete",
+    "runtimeKey": "prompt_cache_disk_reclaim_dry_run"
   },
   {
     "flag": "prompt-cache-disk-shared",
@@ -2320,7 +2352,7 @@
     ],
     "type": "string",
     "group": "models",
-    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB). 0 is none. Empty is the default of the models: 10%",
+    "help": "Free disk space to keep, as a percentage (10%) or an amount (50GB), or auto. 0 is none. Empty is auto: the low watermark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB",
     "runtimeKey": "reclaim_models_min_free"
   },
   {

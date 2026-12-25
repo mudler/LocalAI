@@ -16,8 +16,14 @@ family "inkling" is Thinking Machines Inkling 2 Mini: the tokenizer directory co
 (inkling_tokenizer.py), the model has no thinking mode, the prompt gets Strata's explicit answer opener
 (inkling_dialect.finish_prompt) and the output parser reads the model's channel tokens (InklingOutputParser).
 
-family "deepseek41" is refused: Strata dropped its DeepSeek V4.1 code (serve.dsml and the V4.1 template)
-in v0.2.15, so the helper cannot render that model's prompts or read its tool calls. Any other family
+family "glimmer" is Meta Muse-Glimmer 1.5 30B: the tokenizer directory is the one the engine writes from the GGUF
+(strata-glimmer --export-tokenizer), the reasoning effort words are Muse's (low, medium, high, xhigh; the template
+has no off switch) and the output parser is Strata's MuseOutputParser, which reads the `to=self` reasoning channel and
+the tool-call spelling (ATEM) of that model. A forced tool call is written in the same spelling.
+
+family "deepseek41" is refused: this backend does not drive Strata's DeepSeek V4.1 engine (strata-dsv41; Strata
+dropped the model in v0.2.15 and brought it back in v0.2.39), so the helper does not render that model's prompts or read
+its tool calls. Any other family
 (or none) is the Qwen path.
 
 Requests (one JSON object per line) and replies:
@@ -56,7 +62,7 @@ PARSERS = {}
 FAMILY = ""
 # Texts that stay plain text when they appear inside a message, beyond the tokenizer's control tokens.
 EXTRA_LITERALS = ()
-# The output parser class; the Hy4 and Inkling families replace it at load.
+# The output parser class; the Hy4, Inkling and Glimmer families replace it at load.
 PARSER_CLASS = None
 
 
@@ -97,6 +103,11 @@ def build_prompt(tk, template, req):
         prompt = inkling_dialect.finish_prompt(prompt, has_tools=bool(tools))
         if force:
             force = inkling_dialect.force_text(force)
+    if FAMILY == "glimmer" and force:
+        from serve import muse_dialect  # noqa: E402
+
+        # The forced call is opened in Muse's channel/ATEM spelling, not the Qwen XML form.
+        force = muse_dialect.force_text(force)
     ids = tk.encode(prompt, parse_special=True, plain=plain) if plain else tk.encode(prompt, parse_special=True)
     if force:
         ids = ids + tk.encode(force, parse_special=True)
@@ -107,7 +118,7 @@ def build_prompt(tk, template, req):
 def load(strata_root, pack, family=""):
     global EXTRA_LITERALS, PARSER_CLASS
     if family == "deepseek41":
-        raise RuntimeError("the DeepSeek V4.1 family is not supported by this Strata version (its DeepSeek code was removed upstream)")
+        raise RuntimeError("the DeepSeek V4.1 family is not supported by this Strata version (this backend does not drive the DeepSeek engine)")
     root = pathlib.Path(strata_root)
     sys.path.insert(0, str(root))
     sys.path.insert(0, str(root / "tools"))
@@ -148,6 +159,14 @@ def load(strata_root, pack, family=""):
 
         frontend.use_family("inkling2")
         PARSER_CLASS = frontend.InklingOutputParser
+        # Control tokens are matched in text; a quoted one in a message must be kept as text, as the Strata server does.
+        types = tk.token_types or []
+        EXTRA_LITERALS = tuple(tk.tokens[i] for i, ty in enumerate(types) if ty == 4 and i < len(tk.tokens))
+    if family == "glimmer":
+        from serve import frontend  # noqa: E402
+
+        frontend.use_family("muse")
+        PARSER_CLASS = frontend.MuseOutputParser
         # Control tokens are matched in text; a quoted one in a message must be kept as text, as the Strata server does.
         types = tk.token_types or []
         EXTRA_LITERALS = tuple(tk.tokens[i] for i, ty in enumerate(types) if ty == 4 and i < len(tk.tokens))

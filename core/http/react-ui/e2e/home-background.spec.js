@@ -92,21 +92,24 @@ test('home background: the Appearance editor picks a gradient and a picture, kee
   const field = card.getByTestId('wk-field-ui-homeBackground')
   await expect(field).toBeVisible()
 
-  await field.getByTestId('wk-bg-kind-gradient').click()
-  await field.getByTestId('wk-bg-angle').fill('90')
+  // The picker sheet: a gradient tile, then a picture from the Pictures folder.
+  await field.getByTestId('wk-bg-change').click()
+  const sheet = page.getByTestId('wk-bg-sheet')
+  await sheet.getByTestId('wk-bg-tile-gradient').click()
+  await sheet.getByTestId('wk-bg-angle').fill('90')
+  await sheet.getByTestId('wk-bg-apply').click()
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.homeBackground?.gradient?.angle).toBe(90)
   let saved = (await read(request, 'ui')).data
   expect(saved.x_mood).toBe('calm')
   expect(saved.theme).toBe('dark')
 
-  await field.getByTestId('wk-bg-kind-image').click()
-  await expect(field.getByTestId('wk-bg-picker')).toBeVisible()
-  await field.getByTestId('wk-bg-picker').getByRole('button', { name: /Pictures/ }).click()
-  await field.getByTestId('wk-bg-pick-sky.png').click()
-  await expect(field.getByTestId('wk-bg-image')).toHaveValue('Pictures/sky.png')
-  await field.getByTestId('wk-bg-fit').selectOption('contain')
-  // The preview draws the same layers as Home, so it must be laid out on this page too.
+  await field.getByTestId('wk-bg-change').click()
+  await sheet.getByTestId('wk-bg-pick-sky.png').click()
+  await sheet.getByTestId('wk-bg-fit-contain').click()
+  await sheet.getByTestId('wk-bg-apply').click()
+  await expect(field.getByTestId('wk-bg-name')).toHaveText('sky.png')
+  // The card preview draws the same layers as Home, so it must be laid out on this page too.
   await expect(field.getByTestId('wk-bg-preview').locator('.bg-layer__art')).toHaveCSS('position', 'absolute')
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.homeBackground?.image).toBe('Pictures/sky.png')
@@ -115,12 +118,11 @@ test('home background: the Appearance editor picks a gradient and a picture, kee
   expect(saved.homeBackground.gradient).toBeUndefined()
   expect(saved.x_mood).toBe('calm')
 
-  // A typed path that is not allowed says so and is not saved.
-  await field.getByTestId('wk-bg-image').fill('../secret.png')
-  await expect(field.getByTestId('wk-bg-image-error')).toBeVisible()
-  await card.getByTestId('wk-save-ui').click()
-  await expect(card.getByTestId('wk-problem-ui')).toBeVisible()
-  expect((await read(request, 'ui')).data.homeBackground.image).toBe('Pictures/sky.png')
+  // Cancel leaves the background as it was.
+  await field.getByTestId('wk-bg-change').click()
+  await sheet.getByTestId('wk-bg-tile-none').click()
+  await sheet.getByTestId('wk-bg-cancel').click()
+  await expect(field.getByTestId('wk-bg-name')).toHaveText('sky.png')
 
   await field.getByTestId('wk-bg-clear').click()
   await card.getByTestId('wk-save-ui').click()
@@ -132,8 +134,10 @@ test('home background: the editor shows what the assistant wrote and keeps unkno
   await upload(request, '/LocalAI/ui.json', { homeBackground: { color: '#445566', x_future: 1 } })
   await page.goto('/app/account?tab=appearance')
   const card = page.getByTestId('wk-card-ui')
-  await expect(card.getByTestId('wk-bg-color')).toHaveValue('#445566')
-  await card.getByTestId('wk-bg-opacity').fill('0.5')
+  await expect(card.getByTestId('wk-bg-name')).toHaveText('#445566')
+  await card.getByTestId('wk-bg-change').click()
+  await page.getByTestId('wk-bg-opacity').fill('0.5')
+  await page.getByTestId('wk-bg-apply').click()
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.homeBackground?.opacity).toBe(0.5)
   expect((await read(request, 'ui')).data.homeBackground).toEqual({ color: '#445566', x_future: 1, opacity: 0.5 })

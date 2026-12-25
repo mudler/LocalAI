@@ -201,7 +201,13 @@
       "label": "Viste del posizionamento",
       "rules": "Regole",
       "failover": "Failover"
-    }
+    },
+    "loading": "Caricamento",
+    "retry": "Riprova",
+    "rosterFailed": "Impossibile leggere l'elenco dei nodi",
+    "rosterFailedWhy": "Dove i modelli sono in esecuzione ora e l'anteprima di posizionamento compaiono solo dopo il caricamento dei nodi.",
+    "single": "Questa è un'installazione singola",
+    "singleWhy": "Non ci sono altri nodi su cui posizionare i modelli, quindi l'anteprima di posizionamento non viene mostrata."
   },
   "rules": {
     "byPrefix": "La sua policy è prefix cache.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "Insoddisfacibile fino a {{time}}",
     "unsatisfiableTitle": "Il reconciler non ha potuto soddisfare questa regola (capacità esaurita). Riprova entro {{when}}, o prima quando un nodo entra o esce.",
     "edit": "Modifica regola",
-    "delete": "Elimina regola",
+    "delete": "Elimina regola…",
     "saved": "Regola di posizionamento salvata",
     "saveFailed": "Salvataggio della regola non riuscito: {{message}}",
     "removed": "Regola di posizionamento rimossa",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}} mantiene da {{min}} a {{max}} repliche su qualsiasi nodo sano.",
         "betweenLabels": "{{model}} mantiene da {{min}} a {{max}} repliche sui nodi con {{labels}}."
       }
+    },
+    "loadFailed": "Impossibile caricare le regole di posizionamento.",
+    "editNamed": "Modifica {{name}}",
+    "deleteNamed": "Elimina {{name}}",
+    "filter": {
+      "all": "Tutte",
+      "search": "Cerca regole per modello",
+      "kind": "Filtra le regole per tipo",
+      "attention": "Richiedono attenzione ({{n}})",
+      "showing": "Mostrate {{shown}} di {{total}}",
+      "noneTitle": "Nessuna regola corrisponde",
+      "none": "Nessuna regola corrisponde a questa ricerca e a questi filtri.",
+      "clear": "Cancella i filtri"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} modelli in esecuzione su una singola replica.",
     "singleSub": "Se il suo nodo va perso, si ferma finché quel nodo non torna o il carico non atterra altrove.",
     "addRule": "Esegui 2 repliche",
-    "singleMore": "e altre {{count}}."
+    "singleMore": "e altre {{count}}.",
+    "chainsFailed": "Impossibile caricare le catene di failover."
   },
   "limits": {
     "title": "Limiti",
@@ -362,8 +382,6 @@
     "state": "Stato",
     "actions": "Azioni",
     "replicaTitle": "Replica {{n}} su questo nodo",
-    "viewLogs": "Visualizza log",
-    "unload": "Rimuovi modello dalla memoria…",
     "placementNote": "La posizione dei modelli dipende dallo scheduler e dalle",
     "placementLink": "regole di posizionamento",
     "installedBackends": "Backend installati",
@@ -468,6 +486,18 @@
       "review": "Rivedi nodo per nodo"
     }
   },
+  "localMachine": {
+    "name": "Questa macchina",
+    "running_one": "esegue ora {{count}} modello.",
+    "running_other": "esegue ora {{count}} modelli.",
+    "idle": "non esegue alcun modello ora.",
+    "rule": "Carica un modello solo quando nessun worker può servirlo.",
+    "workers_one": "{{healthy}} di {{count}} worker in salute",
+    "workers_other": "{{healthy}} di {{count}} worker in salute",
+    "noWorkers": "Nessun worker collegato",
+    "openWorkers": "Apri i worker",
+    "addWorker": "Aggiungi un worker"
+  },
   "attention": {
     "connection": "Problema di connessione",
     "connectionFilter": "Problema di connessione",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "Ancora nessun worker registrato",
-    "sub": "Per aggiungere capacità di calcolo, esegui un comando su un computer. Il computer si registra su questa istanza e compare qui automaticamente."
+    "sub": "Per aggiungere capacità di calcolo, esegui un comando su un computer. Il computer si registra su questa istanza e compare qui automaticamente.",
+    "poolSub": "Questa macchina esegue i tuoi modelli finché non si unisce un worker. Aggiungi un worker per eseguire modelli su un'altra macchina: si unisce con un token monouso e attende la tua approvazione."
   },
   "bulk": {
     "label": "Nodi selezionati",
@@ -705,6 +736,9 @@
     "more": "{{shown}} nodi visualizzati su {{total}}."
   },
   "sheet": {
+    "replace": "Sostituisci regola",
+    "editExisting": "Modifica quella regola",
+    "exists": "{{name}} ha già una regola. Il salvataggio sostituisce etichette, numero di repliche e instradamento.",
     "newTitle": "Nuova regola",
     "editTitle": "Modifica regola",
     "desc": "Scegli il modello, il numero di repliche e dove eseguirle.",
@@ -761,7 +795,11 @@
       "shortfall": "{{count}} repliche in più di quelle che questi nodi possono contenere secondo il loro limite di repliche.",
       "placement": "si caricherebbe su richiesta su uno dei {{count}} nodi corrispondenti: {{nodes}}.",
       "how": "Calcolato in questo browser dall'elenco dei nodi e dalle etichette. Lo scheduler verifica anche memoria libera e disco quando carica un modello."
-    }
+    },
+    "selectorAria": "Selettore del nodo",
+    "selectorKeyAria": "Chiave del selettore",
+    "selectorValueAria": "Valore del selettore",
+    "selectorAdd": "Aggiungi selettore"
   },
   "nodeLogs": {
     "noneTitle": "Nessun nodo o modello selezionato",

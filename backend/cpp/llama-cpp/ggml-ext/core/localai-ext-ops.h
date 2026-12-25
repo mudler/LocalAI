@@ -16,7 +16,20 @@
 #include <cstdint>
 #include <cstring>
 
-#define LOCALAI_EXT_OP_HC_PRE "localai.hc.pre"
+#define LOCALAI_EXT_OP_HC_PRE   "localai.hc.pre"
+#define LOCALAI_EXT_OP_HC_POST  "localai.hc.post"
+#define LOCALAI_EXT_OP_SM_READ  "localai.sm.read"
+#define LOCALAI_EXT_OP_SM_WRITE "localai.sm.write"
+
+// The 16-bit row format: IEEE half precision (GGML_TYPE_F16). A tensor of rows (a residual stream, an activation) that
+// one extension op writes and another reads can have this type in place of F32, so both move half the bytes. The writer
+// rounds to nearest and saturates at the largest half (65504), so a large value never becomes an infinity. Ops that take
+// rows read either type; variant 1 of an op is the one that reads or writes 16-bit rows (a numerics variant).
+#define LOCALAI_EXT_ROW16_TYPE GGML_TYPE_F16
+#define LOCALAI_EXT_ROW16_MAX  65504.0f
+
+// the most streams localai.sm.read and localai.sm.write take
+#define LOCALAI_EXT_SM_MAX_STREAMS 8
 
 #define LOCALAI_EXT_PARAMS_VERSION 1
 
@@ -27,10 +40,10 @@
 // the 8 int32 slots of an op that follow GGML_INTERNAL_OP_PARAMS
 struct localai_ext_params {
     int32_t version; // LOCALAI_EXT_PARAMS_VERSION
-    int32_t variant; // 0 = the exact kernel; other values are numerics variants and need their own switch
+    int32_t variant; // 0 = the exact kernel; other values are numerics variants and need their own switch (1 = 16-bit rows)
     int32_t flags;
     float   eps;     // hc.pre: epsilon of the RMS norm
-    float   scale;   // hc.pre: 1/hc, the factor of the scale nodes and of the mean over the streams
+    float   scale;   // hc.pre: 1/hc, the factor of the scale nodes and of the mean over the streams; hc.post: the factor of the sigmoid
     int32_t n_lo;    // hc.pre: rows of the low-rank projection (hc_down rows without the inject rows)
     int32_t spare[2];
 };
@@ -84,7 +97,7 @@ static inline ggml_tensor * localai_ext_hc_pre_new(ggml_context * ctx, ggml_tens
 
     localai_ext_params p = {};
     p.version = LOCALAI_EXT_PARAMS_VERSION;
-    p.variant = 0;
+    p.variant = x->type == LOCALAI_EXT_ROW16_TYPE ? 1 : 0; // 16-bit rows in: the streams are read as half precision
     p.flags   = flags | (w_inject ? LOCALAI_EXT_HC_PRE_SPLIT : 0);
     p.eps     = eps;
     p.scale   = 1.0f/(float) hc;
@@ -105,4 +118,69 @@ static inline ggml_tensor * localai_ext_hc_pre_inject(ggml_context * ctx, ggml_t
     const int64_t hc     = x->ne[1];
     const int64_t T      = x->ne[2];
     return ggml_view_2d(ctx, out, hc, T, hc*sizeof(float), n_embd*T*sizeof(float));
+}
+
+// true when one operand or the result of an op is a tensor of 16-bit rows
+static inline bool localai_ext_is_row16(const ggml_tensor * t) {
+    return t != nullptr && t->type == LOCALAI_EXT_ROW16_TYPE;
+}
+
+// localai.hc.post: the update of the hyper-connection streams of a qwen4exp layer after a block (build_hc_combine).
+//
+//   p        = scale * sigmoid(inject)                           inject [hc, T], the raw scatter weights of localai.hc.pre
+//   out      = block_out * p + residual                          block_out [n_embd, T], residual and out [n_embd, hc, T]
+//
+// The residual is F32 or 16-bit rows; the result has the type row_type (F32 or LOCALAI_EXT_ROW16_TYPE). With F32 on both
+// sides it is the arithmetic of DSV4_HC_POST with its fused SIGMOID and SCALE; with a 16-bit side it is variant 1.
+static inline ggml_tensor * localai_ext_hc_post_new(ggml_context * ctx, ggml_tensor * block_out, ggml_tensor * residual,
+        ggml_tensor * inject, float scale, ggml_type row_type) {
+    const int64_t n_embd = residual->ne[0];
+    const int64_t hc     = residual->ne[1];
+    const int64_t T      = residual->ne[2];
+
+    ggml_tensor * args[3] = { block_out, residual, inject };
+    ggml_tensor * out = ggml_custom_4d(ctx, row_type, n_embd, hc, T, 1, args, 3, nullptr, 1, (void *) LOCALAI_EXT_OP_HC_POST);
+
+    localai_ext_params p = {};
+    p.version = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant = (row_type == LOCALAI_EXT_ROW16_TYPE || residual->type == LOCALAI_EXT_ROW16_TYPE) ? 1 : 0;
+    p.scale   = scale;
+    localai_ext_set_params(out, p);
+    return out;
+}
+
+// localai.sm.read: the weighted sum of the streams of a model that keeps n_stream residual streams per value, stream
+// index first (x [n_stream, n], n = n_embd * tokens).
+//
+//   out[i] = sum over s of w[s] * x[s, i]                         w [n_stream] F32, out [n] F32
+//
+// x is F32 or 16-bit rows. It replaces MUL_MAT(w, x) of a [n_stream, 1] weight; the sum runs in stream order in F32,
+// which is not the order of every matmul kernel, so the node is a numerics variant (variant 1) for both row types.
+static inline ggml_tensor * localai_ext_sm_read_new(ggml_context * ctx, ggml_tensor * w, ggml_tensor * x) {
+    ggml_tensor * args[2] = { w, x };
+    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_F32, x->ne[1], 1, 1, 1, args, 2, nullptr, 1, (void *) LOCALAI_EXT_OP_SM_READ);
+
+    localai_ext_params p = {};
+    p.version = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant = 1;
+    localai_ext_set_params(out, p);
+    return out;
+}
+
+// localai.sm.write: the update of the streams after a block.
+//
+//   out[d, i] = sum over s of mix[s, d] * x[s, i]  +  w[d] * u[i]   mix [n_stream, n_stream] and w [n_stream] F32, u [n] F32
+//
+// mix is the weight of MUL_MAT(mix, x): element (s, d) at s + n_stream*d. x is F32 or 16-bit rows, the result has the
+// type row_type. It replaces ADD(MUL_MAT(mix, x), MUL_MAT(w, u)); variant 1 as localai.sm.read.
+static inline ggml_tensor * localai_ext_sm_write_new(ggml_context * ctx, ggml_tensor * mix, ggml_tensor * w, ggml_tensor * x,
+        ggml_tensor * u, ggml_type row_type) {
+    ggml_tensor * args[4] = { mix, w, x, u };
+    ggml_tensor * out = ggml_custom_4d(ctx, row_type, x->ne[0], x->ne[1], 1, 1, args, 4, nullptr, 1, (void *) LOCALAI_EXT_OP_SM_WRITE);
+
+    localai_ext_params p = {};
+    p.version = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant = 1;
+    localai_ext_set_params(out, p);
+    return out;
 }

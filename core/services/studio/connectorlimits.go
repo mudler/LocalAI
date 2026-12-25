@@ -98,7 +98,7 @@ func (c *Connectors) fileCeiling(ctx context.Context) int64 {
 func (c *Connectors) FileLimits(ctx context.Context, b connectors.Binding) FileLimits {
 	var files *contract.ConnectorFiles
 	title := ""
-	if kinds, err := c.o.Transport.Kinds(ctx); err == nil {
+	if kinds, err := c.kinds(ctx); err == nil {
 		if k, ok := kindFor(kinds, b); ok {
 			files, title = k.Files, k.Title
 		}
@@ -154,7 +154,7 @@ func (c *Connectors) checkOwnerLimits(ctx context.Context, b connectors.Binding,
 	if (in.FileReceiveMax == nil || *in.FileReceiveMax == 0) && (in.FileSendMax == nil || *in.FileSendMax == 0) {
 		return nil
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil
 	}

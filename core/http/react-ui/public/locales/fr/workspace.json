@@ -369,7 +369,84 @@
       "pickFailed": "Le dossier n'a pas pu être lu.",
       "pickEmpty": "Aucune image ni aucun dossier ici.",
       "pickEmptyVideo": "Aucune vidéo ni aucun dossier ici.",
-      "pickClose": "Fermer"
+      "pickClose": "Fermer",
+      "sheet": {
+        "title": "Choisir l'arrière-plan",
+        "previewLabel": "Aperçu de l'arrière-plan",
+        "hello": "Bonjour",
+        "intensity": "Intensité",
+        "blur": "Flou",
+        "veil": "Voile pour le texte",
+        "grain": "Grain",
+        "fitCover": "Remplir",
+        "fitContain": "Tout afficher",
+        "search": "Rechercher par nom",
+        "filters": "Filtre",
+        "filter": {
+          "all": "Tous",
+          "image": "Images",
+          "video": "Vidéos",
+          "mine": "Les miens"
+        },
+        "sort": "Trier",
+        "sorts": {
+          "recent": "Plus récents",
+          "name": "Nom"
+        },
+        "shown": "{{shown}} affichés sur {{total}}",
+        "loading": "Chargement des fichiers…",
+        "drop": "Déposez pour importer",
+        "loadMore": "Charger plus",
+        "emptyTitle": "Aucune image ni vidéo dans vos fichiers",
+        "emptyHint": "Déposez un fichier ici ou utilisez Importer. Les images (png, jpg, webp, gif, avif) et les vidéos (mp4, webm, mov) conviennent ; le type est lu dans le fichier.",
+        "uploadOne": "Importer un fichier",
+        "noMatch": "Aucun résultat pour « {{q}} »",
+        "noneHere": "Rien de ce type pour l'instant.",
+        "listFailed": "Vos fichiers n'ont pas pu être lus.",
+        "retry": "Réessayer",
+        "gridLabel": "Arrière-plans disponibles",
+        "keyMove": "déplacer",
+        "keyEnter": "Entrée",
+        "keyChoose": "choisit",
+        "keySearch": "rechercher",
+        "apply": "Appliquer",
+        "cancel": "Annuler",
+        "notApplied": "aperçu, pas encore appliqué",
+        "uploading": "Import de {{done}} sur {{total}}…",
+        "videoBadge": "Vidéo",
+        "kind": {
+          "image": "Image",
+          "video": "Vidéo"
+        },
+        "change": "Changer",
+        "remove": "Retirer",
+        "special": {
+          "upload": {
+            "name": "Importer",
+            "sub": "ou déposez ici"
+          },
+          "theme": {
+            "name": "Par défaut",
+            "sub": "Suit le thème"
+          },
+          "none": {
+            "name": "Aucun",
+            "sub": "Page simple"
+          },
+          "color": {
+            "name": "Couleur",
+            "sub": "Aplat"
+          },
+          "gradient": {
+            "name": "Dégradé",
+            "sub": "Deux couleurs"
+          }
+        },
+        "uploadFailed_one": "{{count}} fichier n'a pas pu être importé.",
+        "uploadFailed_other": "{{count}} fichiers n'ont pas pu être importés.",
+        "ignored_one": "{{count}} fichier ignoré : utilisez une image ou une vidéo.",
+        "ignored_other": "{{count}} fichiers ignorés : utilisez des images ou des vidéos."
+      }
     },
     "nav": {
       "title": "Navigation",

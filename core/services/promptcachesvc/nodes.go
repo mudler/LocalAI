@@ -10,6 +10,8 @@ import (
 type NodeReport struct {
 	// Node names the node; "local" for the node that answers.
 	Node string `json:"node"`
+	// NodeID is the id of the node in the cluster, empty for this server.
+	NodeID string `json:"node_id,omitempty"`
 	// Enabled is false when the tier is off on the node.
 	Enabled bool `json:"enabled"`
 	// OffReason says why the tier is off on the node (see the Off
@@ -17,6 +19,10 @@ type NodeReport struct {
 	OffReason string `json:"off_reason,omitempty"`
 	// Error says why the node gave no usage (offline, no answer).
 	Error string `json:"error,omitempty"`
+	// CanReclaim is true for the node that answers in single mode: an
+	// administrator can run its reclaimer from the server (see
+	// Node.ReclaimNow). A worker runs its own, on its own schedule.
+	CanReclaim bool `json:"can_reclaim,omitempty"`
 	pc.NodeUsage
 }
 
@@ -52,5 +58,5 @@ func (l Local) Usage(ctx context.Context) ([]NodeReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []NodeReport{{Node: LocalNodeName, Enabled: l.Node.Enabled(), OffReason: l.Node.OffReason(), NodeUsage: u}}, nil
+	return []NodeReport{{Node: LocalNodeName, Enabled: l.Node.Enabled(), OffReason: l.Node.OffReason(), CanReclaim: l.Node.Enabled(), NodeUsage: u}}, nil
 }

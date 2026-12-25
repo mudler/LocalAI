@@ -58,7 +58,3 @@ export function resetWalk() {
     // Nothing to clear.
   }
 }
-
-export function modelPath(id) {
-  return `/app/models/${encodeURIComponent(id)}`
-}

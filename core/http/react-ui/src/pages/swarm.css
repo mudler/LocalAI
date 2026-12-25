@@ -63,7 +63,7 @@
   border-radius: var(--dk-radius-pill);
   background: var(--dk-inset);
   box-shadow: inset 0 0 0 1px var(--dk-edge);
-  font: 500 var(--fs-meta) / 18px var(--font-sans);
+  font: 500 var(--dk-text-12) / 18px var(--font-sans);
   color: var(--dk-muted);
 }
 .sw-badge-preview--block { align-self: flex-start; margin: 0 0 var(--dk-space-3); }
@@ -343,7 +343,7 @@
 .sw-note[data-level="error"] { color: var(--dk-error-text); }
 
 /* The view switch of the Placement page: links in the kit tab style. */
-.placement-tabs { margin-bottom: var(--sp-5); }
+.placement-tabs { margin-bottom: var(--dk-space-5); }
 .placement-tabs .dk-tab { text-decoration: none; }
 .placement-tabs .dk-tab[aria-current="page"] { color: var(--dk-text); }
 .placement-tabs .dk-tab[aria-current="page"]::after { transform: scaleX(1); }

@@ -328,6 +328,26 @@ inline bool multi_fixed_from_env() {
     return v != nullptr && v[0] == '1' && v[1] == '\0';
 }
 
+// LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN=N (set by the LocalAI server for its MTP default on the NVIDIA GB10): with
+// multi_fixed, up to multi_few_streams decoding streams (LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS, 4 when unset)
+// draft N tokens a step instead of multi_len. 0 or unset: one length at every number of streams.
+inline int32_t env_int_or(const char * name, int32_t def) {
+    const char * v = std::getenv(name);
+    if (v == nullptr || v[0] == '\0') {
+        return def;
+    }
+    char * end = nullptr;
+    const long n = std::strtol(v, &end, 10);
+    return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
+}
+
+// The floor draft of automatic mode (LLAMA_LOCALAI_SPEC_FLOOR): 1 to 3 is its length, anything else,
+// or no value, turns it off. Read at each construction of mode_params.
+inline int32_t floor_len_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_FLOOR");
+    return v != nullptr && v[0] >= '1' && v[0] <= '3' && v[1] == '\0' ? v[0] - '0' : 0;
+}
+
 // Automatic mode (spec_mode auto): the arms and how they are measured.
 struct mode_params {
     int32_t window       = 16;    // decode steps of one timing window
@@ -350,6 +370,13 @@ struct mode_params {
     int32_t trial        = 8;     // one stream, a drafter that cannot catch up (wake > 0): steps at the ceiling
                                   // with which a new request starts, so that the arm is chosen from its own
                                   // acceptance (0: it keeps the last choice)
+    // One stream, a drafter that cannot catch up (wake > 0), a ceiling of 4 or more: a fourth arm, the
+    // floor, drafts floor_len tokens without the drafter's confidence cut. On text that accepts little
+    // the other arms left only plain decoding, which rests the drafter and costs a wake of 32 plain
+    // steps before the next draft. Qwen4-35B-A3B on NVIDIA Thor, prose: a fixed draft of 1 ran at 63.7
+    // tokens per second, the three arms at 54.7, plain decoding at 49.5. A second draft row there costs
+    // 4 ms of verify and 3 ms of drafter against 20 ms for a plain step. 0: no floor arm.
+    int32_t floor_len    = floor_len_from_env();
     // Many streams, for a drafter that cannot catch up (wake > 0: MTP, EAGLE3, the DFlash family). The arms
     // above cost 16 steps of timing each and a wake of 32 steps after every rest, which at several streams
     // is most of a short request. From multi_streams streams one fixed short length is drafted instead and
@@ -362,6 +389,8 @@ struct mode_params {
     bool    multi_fixed   = multi_fixed_from_env(); // draft multi_len at every step from multi_streams streams:
                                   // no probes and no verdicts (the stream count is the number of slots that may
                                   // draft in the step). Measured on the GB10 and Thor with length 2.
+    int32_t multi_few_len = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", 0);      // multi_fixed, few streams: this length (0 = multi_len)
+    int32_t multi_few_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS", 4); // "few" is up to this many streams
     int32_t multi_window  = 16;   // steps with drafts measured before the verdict
     int32_t multi_probe   = 8;    // steps without drafts measured for the plain step time
     int32_t multi_backoff_min = 32;   // plain steps after a lost verdict, doubled each time
@@ -371,7 +400,8 @@ struct mode_params {
 };
 
 // The arms of automatic mode: 0 plain decoding, 1 drafts of the ceiling
-// (spec_n_max), 2 drafts of half the ceiling (for a ceiling of 4 or more).
+// (spec_n_max), 2 drafts of half the ceiling (for a ceiling of 4 or more),
+// 3 the floor (mode_params::floor_len, a short draft without the confidence cut).
 // The step time of an arm (decode, drafter and catch-up) depends on the load,
 // not on the text, so it is measured per number of decoding streams and only
 // refreshed now and then. What depends on the text, the acceptance, comes from
@@ -380,13 +410,17 @@ struct mode_params {
 //     (streams + expected accepted tokens at its length) / its step time.
 class mode_controller {
 public:
-    static constexpr int max_arms = 3;
+    static constexpr int max_arms  = 4;
+    static constexpr int floor_arm = 3;
 
     explicit mode_controller(mode_params p = mode_params()) : par(p) {}
 
-    static int32_t arm_len(int arm_index, int32_t ceiling) {
+    static int32_t arm_len(int arm_index, int32_t ceiling, int32_t floor_len = 0) {
         if (arm_index <= 0 || ceiling <= 0) {
             return 0;
+        }
+        if (arm_index == floor_arm) {
+            return std::min(floor_len, ceiling);
         }
         return arm_index == 1 ? ceiling : std::max(1, ceiling / 2);
     }
@@ -407,7 +441,7 @@ public:
             cur_sample = false;
             return 0;
         }
-        b.arms    = std::max(b.arms, ceiling >= 4 ? 3 : 2);
+        b.arms    = std::max(b.arms, ceiling >= 4 ? (has_floor(ceiling) ? 4 : 3) : 2);
         b.ceiling = ceiling;
         cur_sample = false;
         if (!b.settled && !b.seen) {
@@ -431,7 +465,7 @@ public:
         if (!b.settled) {
             trial_left = 0; // the arms are timed now, which shows the request's acceptance too
             // the ceiling first (a drafter was asked for), then plain, then half; one window each in turn
-            static const int order[max_arms] = { 1, 0, 2 };
+            static const int order[max_arms] = { 1, 0, 2, 3 };
             int best = -1;
             for (int k = 0; k < max_arms; ++k) {
                 const int x = order[k];
@@ -485,6 +519,13 @@ public:
         }
         return rest_or_wake(b);
     }
+
+    // Whether the floor arm exists at this ceiling: a drafter that cannot catch up, and a floor shorter
+    // than half the ceiling (otherwise the half arm covers it).
+    bool has_floor(int32_t ceiling) const {
+        return par.floor_len > 0 && par.wake > 0 && ceiling >= 4 && par.floor_len < ceiling / 2;
+    }
+    int32_t floor_len() const { return par.floor_len; }
 
     // A new request at one stream, for a drafter that cannot catch up. It can have rested through the
     // whole request before and would stay plain, or wait for a wake: when the drafter processed the new
@@ -719,7 +760,7 @@ private:
         if (b.chosen == 0) {
             std::snprintf(mode, sizeof(mode), "plain decoding");
         } else {
-            std::snprintf(mode, sizeof(mode), "drafting up to %d tokens", arm_len(b.chosen, b.ceiling));
+            std::snprintf(mode, sizeof(mode), "drafting up to %d tokens", arm_len(b.chosen, b.ceiling, par.floor_len));
         }
         char buf[260];
         std::snprintf(buf, sizeof(buf), "spec_auto: %s %s at %d%s decoding streams (predicted tokens/s: plain %.1f, drafting %d: %.1f",
@@ -728,6 +769,10 @@ private:
         event += buf;
         if (b.arms > 2) {
             std::snprintf(buf, sizeof(buf), ", drafting %d: %.1f", arm_len(2, b.ceiling), predicted(b, 2, n, expected) * 1e6);
+            event += buf;
+        }
+        if (b.arms > floor_arm) {
+            std::snprintf(buf, sizeof(buf), ", floor %d: %.1f", arm_len(floor_arm, b.ceiling, par.floor_len), predicted(b, floor_arm, n, expected) * 1e6);
             event += buf;
         }
         event += ")\n";
@@ -869,7 +914,10 @@ public:
             double expected[mode_controller::max_arms] = {};
             for (int x = 1; x < mode_controller::max_arms; ++x) {
                 // the effective length: a drafter may stop before the arm's length
-                const int32_t len = mode_controller::arm_len(x, ceiling);
+                const int32_t len = mode_controller::arm_len(x, ceiling, modes.floor_len());
+                if (len <= 0) {
+                    continue; // no floor arm
+                }
                 const double  r   = modes.length_ratio((int32_t) in.size(), x);
                 expected[x] = expected_accepted(in, std::max<int32_t>(1, (int32_t) std::lround(r * len)));
             }
@@ -897,7 +945,8 @@ public:
                 }
                 return out;
             }
-            const int32_t len = mode_controller::arm_len(arm, ceiling);
+            const int32_t len = mode_controller::arm_len(arm, ceiling, modes.floor_len());
+            last.floor = arm == mode_controller::floor_arm;
             // the chosen length for every stream that may draft
             for (size_t i = 0; i < in.size(); ++i) {
                 out[i] = std::min(in[i].cap, len);
@@ -1047,7 +1096,9 @@ public:
             last.multi_kind = 2; // the plain step time is measured before the first verdict
             return out;
         }
-        const int32_t len = std::max<int32_t>(1, std::min(mode_par.multi_len, ceiling_seen));
+        const int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
+                                 ? mode_par.multi_few_len : mode_par.multi_len;
+        const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
         if (mode_par.multi_fixed && !m.fixed_noted && multi_events < 16) {
             char nb[160];
             m.fixed_noted = true;
@@ -1148,8 +1199,9 @@ public:
         (void) key_b;
     }
 
-    // The last plan drafts for several streams (the fixed short length).
-    bool many_streams() const { return last.multi_kind == 1; }
+    // The last plan drafts without the drafter's confidence cut: several streams (the fixed short
+    // length), or the floor arm at one stream. The server sets p_min 0 for the step.
+    bool uncut_step() const { return last.multi_kind == 1 || last.floor; }
 
     // Wall time of the drafter for the last plan.
     void observe_draft(int64_t us) {
@@ -1339,6 +1391,7 @@ private:
         bool    mode_free = false; // no stream could draft: plain whatever the mode
         bool    idle      = false; // automatic mode chose plain decoding with the drafter idle
         bool    sample    = false; // automatic mode: one stream drafts a sample in plain decoding
+        bool    floor     = false; // automatic mode: the floor arm drafts in this step
         double  sample_expect = 0.0; // the share of the sample the estimate expected to be accepted
         int32_t accepted  = 0;     // draft tokens accepted in this step
         int32_t drafted   = 0;     // draft tokens verified in this step

@@ -34,3 +34,6 @@ patch credits the idea and this file has no entry.
 - Also used by: the ggml extension operation `localai.hc.pre` (`ggml-ext/`), as a source of the
   idea only: one kernel that computes the norm of a hyper-connection mix, the low-rank gate
   and the stream mix. No Basalt code is copied.
+- Also used by: the 16-bit rows of the ggml extension (`LLAMA_LOCALAI_EXT_ROWS16`, `ggml-ext/`), as a
+  source of the idea only: the residual stream of a prompt kept in 16 bits between the kernels
+  that write and read it. No Basalt code is copied.

@@ -1,3 +1,4 @@
+import { isPartialRead } from './partialRead'
 import { API_CONFIG } from './config'
 import { localDailyPath, localHistoryPath, nodeDailyPath, nodeHistoryPath, nodesDailyPath, NODES_HISTORY_PATH } from './nodeTelemetry'
 import { apiUrl } from './basePath'
@@ -394,10 +395,12 @@ export const filesApi = {
   list: (path = '/') => fetchJSON(API_CONFIG.endpoints.files + q({ path })),
   // The address that downloads a file, or with inline shows a safe type.
   contentUrl: (path, inline = false) => apiUrl(API_CONFIG.endpoints.filesContent) + q({ path, inline: inline ? 1 : undefined }),
-  readText: async (path, limit = 64 * 1024) => {
+  readText: async (path, limit = 64 * 1024) => (await filesApi.readTextPart(path, limit)).text,
+  // readText for an editor: partial says the file is longer than what came.
+  readTextPart: async (path, limit) => {
     const res = await fetch(filesApi.contentUrl(path), { headers: { Range: `bytes=0-${limit - 1}` } })
     if (!res.ok) { await handleResponse(res) }
-    return res.text()
+    return { text: await res.text(), partial: isPartialRead(res.status, res.headers.get('Content-Range')) }
   },
   // What the server reads out of a spreadsheet, a CSV or TSV file, a Word
   // document or a presentation: { kind: table | document | slides, ... }.
@@ -1029,6 +1032,8 @@ export const promptCacheApi = {
   status: () => fetchJSON(API_CONFIG.endpoints.promptCache),
   clear: (model) => postJSON(API_CONFIG.endpoints.promptCacheClear, model ? { model } : {}),
   clearMine: () => fetchJSON(API_CONFIG.endpoints.promptCacheMine, { method: 'DELETE' }),
+  // One run of the disk space reclaimer. A dry run lists what it would delete.
+  reclaim: (dryRun = true) => postJSON(API_CONFIG.endpoints.promptCacheReclaim, { dry_run: dryRun }),
 }
 
 // P2P relays and identity (the P2P settings page). Status, invites and devices
@@ -1512,7 +1517,7 @@ export const apiKeysApi = {
   list: () => fetchJSON('/api/auth/api-keys'),
   // expiresIn is "30d", "90d" or "1y"; without it the server applies its own default.
   create: (name, expiresIn) => postJSON('/api/auth/api-keys', expiresIn ? { name, expiresIn } : { name }),
-  revoke: (id) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  revoke: (id, options) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, { ...options, method: 'DELETE' }),
   // pausedUntil is an RFC3339 string or null; disabled pauses until resumed.
   setPause: (id, disabled, pausedUntil = null) => fetchJSON(`/api/auth/api-keys/${encodeURIComponent(id)}`, {
     method: 'PATCH',

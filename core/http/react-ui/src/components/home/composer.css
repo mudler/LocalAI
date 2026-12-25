@@ -159,7 +159,7 @@
 .home-send-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--dk-accent) 88%, white); }
 .home-send-btn:hover:not(:disabled) .home-send-btn__glyph { transform: translateX(-2px); }
 .home-send-btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(var(--dk-press-scale));
   background: color-mix(in srgb, var(--dk-accent) 82%, black);
 }
 .home-send-btn:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 2px; }

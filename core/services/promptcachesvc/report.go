@@ -21,14 +21,19 @@ type ModelUsage struct {
 
 // NodeStatus is the disk prompt cache of one node.
 type NodeStatus struct {
-	Node string `json:"node"`
+	// NodeID is the id of the node in the cluster, empty for this server.
+	NodeID string `json:"node_id,omitempty"`
+	Node   string `json:"node"`
 	// Enabled is false when the tier is off on the node; Error says why a
 	// node gave no usage (offline, no answer).
 	Enabled bool `json:"enabled"`
 	// OffReason says why the tier is off on the node: no_path,
 	// switched_off, network_disk or not_writable.
-	OffReason  string       `json:"off_reason,omitempty"`
-	Error      string       `json:"error,omitempty"`
+	OffReason string `json:"off_reason,omitempty"`
+	Error     string `json:"error,omitempty"`
+	// CanReclaim is true when an administrator can run the reclaimer of the
+	// node from this server ("Free space now").
+	CanReclaim bool         `json:"can_reclaim,omitempty"`
 	Bytes      int64        `json:"bytes"`
 	Files      int          `json:"files"`
 	Namespaces int          `json:"namespaces"`
@@ -45,6 +50,24 @@ type StatusReport struct {
 	Nodes  []NodeStatus `json:"nodes"`
 	// Total sums the nodes that answered.
 	Total Total `json:"total"`
+	// Reclaim is the switches and the marks of the disk space reclaimer, as
+	// the banner and the inbox items show them next to the link to the
+	// settings.
+	Reclaim ReclaimSwitches `json:"reclaim"`
+}
+
+// ReclaimSwitches are the settings that decide what happens when the disk
+// runs low. A mark of 0 is automatic.
+type ReclaimSwitches struct {
+	On              bool `json:"on"`
+	DryRun          bool `json:"dry_run"`
+	LowFreeMiB      int  `json:"low_free_mib"`
+	CriticalFreeMiB int  `json:"critical_free_mib"`
+}
+
+// SwitchesOf reads the switches from the configuration.
+func SwitchesOf(c config.PromptCacheConfig) ReclaimSwitches {
+	return ReclaimSwitches{On: !c.ReclaimDisabled, DryRun: c.ReclaimDryRun, LowFreeMiB: c.LowFreeMiB, CriticalFreeMiB: c.CriticalFreeMiB}
 }
 
 // Total is the disk tier of every node that answered.
@@ -82,7 +105,7 @@ func Report(ctx context.Context, nodes Nodes, enabled, shared bool, names map[st
 	}
 	for _, r := range reports {
 		ns := NodeStatus{
-			Node: r.Node, Enabled: r.Enabled, OffReason: r.OffReason, Error: r.Error, Bytes: r.Bytes, Files: r.Files, Namespaces: len(r.Namespaces),
+			Node: r.Node, NodeID: r.NodeID, Enabled: r.Enabled, OffReason: r.OffReason, Error: r.Error, CanReclaim: r.CanReclaim, Bytes: r.Bytes, Files: r.Files, Namespaces: len(r.Namespaces),
 			Status: r.Status, Models: []ModelUsage{},
 		}
 		if r.Error != "" && r.Files == 0 && r.Status.State == "" {

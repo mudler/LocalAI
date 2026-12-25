@@ -231,6 +231,13 @@ of the sessions that a replica holds, and `Splice`. The connect endpoint is
   derivation: the registration token itself never leaves the frontends. The
   registration answer carries it as `worker_token`. A frontend with no
   registration token has none, and the data plane is open as it always was.
+  It is one value for every worker, so only an approved node gets it
+  (`attachWorkerToken`): a node that waits gets `worker_token_held` and a
+  random value in its place, never an empty one, because a worker of an
+  earlier version starts its servers open with no token. The worker waits in
+  `RegistrationClient.AwaitWorkerToken` before it starts a server or a
+  backend. Do not put this token, or any value that another worker accepts,
+  in an answer to a node that `AwaitsApproval`.
 - The join scripts (`/join.sh`, `/join.ps1`, `/join.yaml`) are public and
   answer only for a token that `Peek` accepts; they never spend it. Anything
   that logs a request must leave out the query string of these paths, and the
@@ -710,6 +717,29 @@ no option for this. Ties between equally fit nodes are broken by the carrier
 weights (see the cluster settings above). The holders route each call by the
 same list (see "Holders and the route table").
 
+## Approval of a node
+
+The approval of a node is `BackendNode.ApprovedAt` (`approved_at`), and the
+status is not a record of it: the status says whether the node is reachable.
+See `core/services/nodes/approval.go`.
+
+- A node with no approval has the status `pending`, and no other. Every writer
+  of the status keeps that: `setStatus`, `MarkUnhealthy`, `transitionStatus`,
+  the heartbeat and `DrainNode` change approved nodes only, and `MarkOffline`
+  leaves a waiting node `pending`. A new writer of the status must select on
+  `approved_at IS NOT NULL` too.
+- `Register` and `ApproveNode` are the only writers of the approval.
+- Where a node is given a tunnel, a credential or work, read
+  `BackendNode.AwaitsApproval()`, not `Status == StatusPending`. A node built
+  by hand in a test needs `ApprovedAt` to pass it.
+- The approval goes with the credential. `Register` is for a caller that
+  proved to be the node (own credential, or the pinned P2P peer). Every other
+  registration under an existing name is `RegisterNewHolder`, which does not
+  keep the approval. A change of the node type does not keep it either.
+- `backfillNodeApprovals` writes the record for rows of an earlier version. Do
+  not add a status to the ones it trusts without a reason that holds for a
+  node that was never approved.
+
 ## Health of a node
 
 `nodes.RouteJudge` says, for each route of a node, if it is live
@@ -752,6 +782,50 @@ replica that runs the checks (the advisory lock gives each tick to one
 replica). A replica that has not seen the node for more than three check
 intervals starts the grace again, so a route that came back meanwhile is not
 missed; this only delays a demotion.
+
+## The worker pool: workers beside a single-machine application
+
+`--accept-workers` builds a `WorkerPool` (`core/application/worker_pool.go`),
+not `DistributedServices`. `Application.Distributed()` stays nil, so every
+feature that asks "is this distributed mode" keeps its single-machine form.
+Code that must serve workers in both forms asks for the piece
+(`Application.WorkerRegistry()`, `WorkerControl()`), never for the mode.
+
+What the pool holds, and what stands in for a distributed piece:
+
+| Distributed mode | Worker pool |
+|---|---|
+| PostgreSQL | `workers.db`, a SQLite file in the data path (`auth.OpenSQLiteFile`) |
+| `cluster.Registry` (instances, tunnel ownership, presence) | `cluster.LocalOwnership`, in memory, behind `tunnel.Ownership` (`tunnel.NewRegistryOn`) |
+| Broadcast buses (PostgreSQL, NATS) | `carrier.LocalBus`, in the process, as the floor of the `Broadcaster` holder |
+| Routes NATS, tunnel, P2P | The tunnel route only, pinned in the route table; the dialer has no relay |
+| Peer link | None: one frontend holds every tunnel |
+| Registration token set by the operator | A secret made at the first start (`worker-pool-secret`), unless the operator set one |
+
+Rules:
+
+- One frontend. `LocalOwnership` and `LocalBus` are per-process on purpose, and
+  the pool refuses `--distributed`. Do not add a second process to a pool: use
+  distributed mode.
+- A registration always needs a secret (`localai.WithRegistrationSecret`), with
+  or without accounts, and the data plane token is never empty.
+- With authentication off, the two routes that admit a worker take
+  `middleware.RequireLocalOperator`: the mint of a join token
+  (`ClusterAdmin.MintGuard`) and the approval of a pending node
+  (`RegisterNodeAdminRoutes`), both when
+  `ApplicationConfig.WorkerAdmissionNeedsLocalOperator()` is true. The check
+  reads the peer address of the connection and only refuses on headers. Do not
+  add a header that can grant it. A new path that turns a pending node into a
+  node that serves (a route, an MCP tool, a setting) must take the same check.
+- The join token routes and the cluster settings routes register apart
+  (`RegisterClusterAdminRoutes`): a pool has the first and answers 503 on the
+  second.
+- The loader gets the same fused router as a distributed frontend
+  (`nodes.NewFusedRouter`), with `local_inference` reporting `auto` unless the
+  operator chose otherwise, so a pool with no worker loads on this machine.
+- The node registry specs run on SQLite with `make test-registry-sqlite`; the
+  pool with real processes runs with `make test-e2e-worker-pool` (no
+  container).
 
 ## Open items
 

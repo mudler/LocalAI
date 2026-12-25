@@ -4,6 +4,8 @@
    and the active one has the card's surface and edge, so it reads as part of
    the card. The row overlaps the card by its 1px edge to hide that edge under
    the active tab. */
+.setup-tabs--pending { height: var(--ctl-h); } /* the place of the tabs while setups.json is read */
+.setup-tabs:not(.setup-tabs--pending) { animation: ui-appear var(--dur-base) var(--ease-out) both; }
 .setup-tabs { position: relative; z-index: 1; display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 2px; margin-bottom: -1px; min-width: 0; }
 /* The card under the tabs has a square top-left corner, where the first tab starts. */
 .home-compose:has(> .setup-tabs) .home-cmd { border-top-left-radius: 0; }

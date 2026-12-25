@@ -196,7 +196,8 @@
   },
   "first": {
     "title": "Henüz kayıtlı worker yok",
-    "sub": "İşlem gücü eklemek için bir makinede tek bir komut çalıştır. Worker bu örneğe kaydolur ve burada kendiliğinden görünür."
+    "sub": "İşlem gücü eklemek için bir makinede tek bir komut çalıştır. Worker bu örneğe kaydolur ve burada kendiliğinden görünür.",
+    "poolSub": "Bir worker katılana kadar modelleriniz bu makinede çalışır. Modelleri başka bir makinede çalıştırmak için bir worker ekleyin: tek kullanımlık bir jetonla katılır ve onayınızı bekler."
   },
   "table": {
     "caption": "Düğümler: durumları, belleği ve modelleri",
@@ -379,8 +380,6 @@
     "state": "Durum",
     "actions": "İşlemler",
     "replicaTitle": "Bu düğümde replika {{n}}",
-    "viewLogs": "Günlükleri görüntüle",
-    "unload": "Modeli kaldır…",
     "placementNote": "Modellerin nereye gideceğine zamanlayıcı ve şunlar karar verir:",
     "placementLink": "yerleşim kuralları",
     "installedBackends": "Kurulu backend'ler",
@@ -467,7 +466,7 @@
     "unsatisfiable": "{{time}} zamanına kadar karşılanamaz",
     "unsatisfiableTitle": "Uzlaştırıcı bu kuralı karşılayamadı (kapasite tükendi). {{when}} zamanına kadar veya bir düğüm katıldığında ya da ayrıldığında daha erken yeniden dener.",
     "edit": "Kuralı düzenle",
-    "delete": "Kuralı sil",
+    "delete": "Kuralı sil…",
     "saved": "Yerleşim kuralı kaydedildi",
     "saveFailed": "Kural kaydedilemedi: {{message}}",
     "removed": "Yerleşim kuralı kaldırıldı",
@@ -490,6 +489,19 @@
         "betweenAny": "{{model}}, herhangi bir sağlıklı düğümde {{min}} ile {{max}} arasında replika tutar.",
         "betweenLabels": "{{model}}, {{labels}} etiketli düğümlerde {{min}} ile {{max}} arasında replika tutar."
       }
+    },
+    "loadFailed": "Yerleşim kuralları yüklenemedi.",
+    "editNamed": "{{name}} düzenle",
+    "deleteNamed": "{{name}} sil",
+    "filter": {
+      "all": "Tümü",
+      "search": "Kuralları modele göre ara",
+      "kind": "Kuralları türe göre süz",
+      "attention": "Dikkat gerektirenler ({{n}})",
+      "showing": "{{total}} kuraldan {{shown}} tanesi gösteriliyor",
+      "noneTitle": "Eşleşen kural yok",
+      "none": "Bu arama ve filtrelerle eşleşen kural yok.",
+      "clear": "Filtreleri temizle"
     }
   },
   "matrix": {
@@ -505,6 +517,9 @@
     "more": "{{total}} düğümden {{shown}} tanesi gösteriliyor."
   },
   "sheet": {
+    "replace": "Kuralı değiştir",
+    "editExisting": "O kuralı düzenle",
+    "exists": "{{name}} için zaten bir kural var. Kaydetmek etiketlerini, kopya sayılarını ve yönlendirmesini değiştirir.",
     "newTitle": "Yeni kural",
     "editTitle": "Kuralı düzenle",
     "desc": "Modeli, kaç replika olacağını ve nerede çalışacağını seç.",
@@ -561,7 +576,11 @@
       "shortfall": "Bu düğümlerin replika sınırı altında taşıyabileceğinden {{count}} replika fazla.",
       "placement": "eşleşen {{count}} düğümden birinde istek geldiğinde yüklenir: {{nodes}}.",
       "how": "Düğüm listesinden ve etiketlerden bu tarayıcıda hesaplandı. Zamanlayıcı ayrıca bir modeli yüklerken boş belleği ve diski kontrol eder."
-    }
+    },
+    "selectorAria": "Düğüm seçici",
+    "selectorKeyAria": "Seçici anahtarı",
+    "selectorValueAria": "Seçici değeri",
+    "selectorAdd": "Seçici ekle"
   },
   "failover": {
     "lede": "Yük devretme zinciri, tek bir model adını sıralı bir hedef listesinden sunar ve istekleri bir sonraki sağlıklı hedefe taşır. Bir worker yanıt vermeyi bıraktığında yönlendirici ve sağlık izleyici zaten onun çevresinden yönlendirme yapar.",
@@ -597,7 +616,8 @@
     "singleSub": "Düğümü giderse, o düğüm dönene veya bir yükleme başka yere düşene kadar durur.",
     "addRule": "2 replika çalıştır",
     "singleMore": "ve {{count}} tane daha.",
-    "lostConnection": "Bağlantı:"
+    "lostConnection": "Bağlantı:",
+    "chainsFailed": "Failover zincirleri yüklenemedi."
   },
   "add": {
     "distributed": {
@@ -682,7 +702,13 @@
       "label": "Yerleşim görünümleri",
       "rules": "Kurallar",
       "failover": "Yük devretme"
-    }
+    },
+    "loading": "Yükleniyor",
+    "retry": "Yeniden dene",
+    "rosterFailed": "Düğüm listesi okunamadı",
+    "rosterFailedWhy": "Modellerin şu an nerede çalıştığı ve yerleşim önizlemesi, düğümler yüklenene kadar gösterilmez.",
+    "single": "Bu tek bir kurulumdur",
+    "singleWhy": "Modelleri yerleştirecek başka düğüm yok, bu yüzden yerleşim önizlemesi gösterilmiyor."
   },
   "limits": {
     "title": "Sınırlar",
@@ -778,5 +804,17 @@
   },
   "lent": {
     "by": "Lent by {{name}}"
+  },
+  "localMachine": {
+    "name": "Bu makine",
+    "running_one": "şu anda {{count}} model çalıştırıyor.",
+    "running_other": "şu anda {{count}} model çalıştırıyor.",
+    "idle": "şu anda model çalıştırmıyor.",
+    "rule": "Bir modeli yalnızca hiçbir worker ona hizmet veremediğinde yükler.",
+    "workers_one": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "workers_other": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
+    "noWorkers": "Bağlı worker yok",
+    "openWorkers": "Worker'ları aç",
+    "addWorker": "Worker ekle"
   }
 }

@@ -1081,7 +1081,8 @@
       "leaves": "Deixa {{amount}} livres no disco dos modelos.",
       "runningNote": "Carregado na memória e pronto.",
       "idleNote": "Instalado. Ele carrega no primeiro uso, ou carregue-o agora.",
-      "disabledNote": "Desativado. Ative-o para usá-lo."
+      "disabledNote": "Desativado. Ative-o para usá-lo.",
+      "loadedOn": "Carregado em {{workers}}."
     },
     "overview": {
       "about": "Sobre",
@@ -1214,11 +1215,27 @@
       "saveFailed": "Falha ao salvar: {{message}}",
       "loading": "Lendo a configuração",
       "loadFailed": "Não foi possível ler a configuração: {{message}}",
-      "appliesNext": "Este modelo está carregado. As alterações se aplicam na próxima vez que ele carregar."
+      "appliesNext": "Este modelo está carregado. Salvar o interrompe. As alterações se aplicam na próxima vez que ele carregar."
     },
     "logs": {
       "note": "Saída do processo de backend",
       "fullPage": "Abra os logs no nó que hospeda este modelo"
+    },
+    "where": {
+      "title": "Onde é executado",
+      "worker": "Worker",
+      "none": "Não está carregado em nenhum worker.",
+      "failed": "Não foi possível ler onde este modelo é executado.",
+      "loading": "Lendo os workers",
+      "notAnswering": "sem resposta",
+      "unknown": "Desconhecido"
+    },
+    "rule": {
+      "title": "Regra de posicionamento",
+      "none": "Sem regra. O agendador decide onde executá-lo.",
+      "add": "Adicionar regra",
+      "all": "Todas as regras de posicionamento",
+      "loading": "Lendo a regra de posicionamento"
     }
   }
 }

@@ -258,3 +258,52 @@ var _ = Describe("the GORM store on SQLite", func() {
 		Expect(rec.Goal.Text).To(Equal("g"))
 	})
 })
+
+var _ = Describe("the chat list of the GORM store without the blobs", func() {
+	ctx := context.Background()
+	var st store.Store
+	BeforeEach(func() {
+		var err error
+		st, err = store.NewGORM(openSQLite(filepath.Join(GinkgoT().TempDir(), "studio.db")))
+		Expect(err).NotTo(HaveOccurred())
+	})
+
+	It("lists the same chats and leaves out the harness state", func() {
+		now := time.Now().UTC().Truncate(time.Second)
+		for i, id := range []string{"c1", "c2", "c3"} {
+			Expect(st.CreateChat(ctx, session.ChatRecord{
+				ID: id, Principal: "alice", Title: "chat " + id, Kind: session.KindChat, Model: "m",
+				Origin: session.OriginAddon, OriginID: "dlg", Created: now, Updated: now.Add(time.Duration(i) * time.Minute),
+				HarnessState: []byte("a very large harness state"),
+			})).To(Succeed())
+		}
+		lister, ok := st.(store.SlimChatLister)
+		Expect(ok).To(BeTrue(), "the GORM store lists without the blobs")
+
+		full, err := st.ListChats(ctx, "alice", session.ChatCursor{}, 10)
+		Expect(err).NotTo(HaveOccurred())
+		slim, err := lister.ListChatsSlim(ctx, "alice", session.ChatCursor{}, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(slim).To(HaveLen(3))
+		for i := range full {
+			Expect(full[i].HarnessState).NotTo(BeEmpty())
+			Expect(slim[i].HarnessState).To(BeEmpty())
+			full[i].HarnessState = slim[i].HarnessState
+			Expect(slim[i]).To(Equal(full[i]), "only the blobs differ")
+		}
+		// The paging still works.
+		page, err := lister.ListChatsSlim(ctx, "alice", session.ChatCursor{Updated: slim[0].Updated, ID: slim[0].ID}, 10)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(page).To(HaveLen(2))
+	})
+	It("reads the turn of a chat from the columns of the turn only", func() {
+		now := time.Now().UTC()
+		Expect(st.CreateChat(ctx, session.ChatRecord{ID: "c1", Principal: "alice", Kind: session.KindChat, Created: now, Updated: now,
+			HarnessState: []byte("state")})).To(Succeed())
+		info, err := st.Turn(ctx, "alice", "c1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(info.Running).To(BeFalse())
+		_, err = st.Turn(ctx, "bob", "c1")
+		Expect(err).To(MatchError(session.ErrNotFound))
+	})
+})

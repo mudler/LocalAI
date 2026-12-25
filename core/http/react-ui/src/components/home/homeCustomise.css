@@ -1,0 +1,132 @@
+/* The Customise button and panel of Home, and the recent chats as a strip.
+   Colours are the kit roles; the panel surface is the kit popover. */
+
+/* The button sits in the top-right corner of Home. */
+.hc-anchor { position: absolute; top: var(--sp-3); right: var(--sp-4); z-index: 2; }
+
+/* The panel is sized here, not drawn: width and height of the kit popover. */
+.popover.hc-popover {
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: min(720px, calc(100vh - 72px));
+}
+.hc-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.hc-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) 0; }
+.hc-title { margin: 0; font-size: var(--fs-body); font-weight: 650; letter-spacing: 0; }
+.hc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--sp-4) var(--sp-3); }
+.hc-lede { margin: var(--sp-1) 0 0; color: var(--dk-muted); font-size: var(--fs-small); }
+.hc-group {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin: var(--sp-4) 0 var(--sp-1);
+  color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 600; letter-spacing: .09em; text-transform: uppercase;
+}
+.hc-group--count h3 { margin: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.hc-count { font-family: var(--font-mono); letter-spacing: 0; text-transform: none; }
+
+.hc-row { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; padding: var(--sp-1) 0; box-shadow: inset 0 -1px 0 var(--dk-edge); }
+.hc-row__text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.hc-row__name { font-weight: 600; font-size: var(--fs-small); color: var(--dk-text); }
+.hc-row__sub { color: var(--dk-muted); font-size: var(--fs-meta); }
+.hc-layout { padding: var(--sp-1) 0 var(--sp-2); box-shadow: inset 0 -1px 0 var(--dk-edge); }
+.hc-layout .ui-seg { width: 100%; }
+.hc-layout .ui-seg > button { flex: 1 1 0; justify-content: center; }
+.hc-note { margin: var(--sp-1) 0 0; color: var(--dk-muted); font-size: var(--fs-meta); }
+.hc-empty { margin: var(--sp-2) 0; color: var(--dk-muted); font-size: var(--fs-small); }
+
+.hc-link {
+  display: inline-flex; align-items: center; gap: var(--sp-1);
+  padding: 4px 2px; border: 0; background: none; font: inherit; font-size: var(--fs-small); font-weight: 600;
+  color: var(--dk-accent-text); cursor: pointer; white-space: nowrap;
+}
+.hc-link:hover:not(:disabled) { text-decoration: underline; }
+.hc-link:disabled { color: var(--dk-muted); cursor: default; }
+.hc-link:focus-visible, .hc-handle:focus-visible, .hc-assistant:focus-visible, .hc-card:focus-visible {
+  outline: 2px solid var(--dk-accent-text); outline-offset: 2px; border-radius: var(--r-xs);
+}
+
+.hc-widgets { margin: 0; padding: 0; list-style: none; }
+.hc-w {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 42px;
+  box-shadow: inset 0 -1px 0 var(--dk-edge); background: transparent;
+}
+.hc-w[data-dragging='true'] { opacity: .5; }
+.hc-w[data-over='true'] { box-shadow: inset 0 2px 0 var(--dk-accent-text), inset 0 -1px 0 var(--dk-edge); }
+.hc-w__name { font-weight: 600; font-size: var(--fs-small); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc-w__kind { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-muted); font-size: var(--fs-meta); }
+.hc-handle {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 32px; padding: 0; border: 0; background: none; color: var(--dk-muted); cursor: grab;
+}
+.hc-handle:hover { color: var(--dk-text); }
+/* Six dots, drawn with a gradient so the kit icon set needs no new glyph. */
+.hc-grip {
+  width: 10px; height: 14px;
+  background: radial-gradient(circle, currentColor 1.2px, transparent 1.6px) 0 0 / 5px 5px;
+}
+.hc-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding-top: var(--sp-2); }
+
+.hc-foot { flex: none; padding: var(--sp-2) var(--sp-4) var(--sp-3); box-shadow: inset 0 1px 0 var(--dk-edge); }
+.hc-assistant {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: var(--sp-2) 0; border: 0; background: none;
+  font: inherit; color: var(--dk-accent-text); text-align: left; cursor: pointer;
+}
+.hc-assistant__text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; color: var(--dk-text); }
+.hc-assistant:hover .hc-row__name { text-decoration: underline; }
+.hc-keys { margin: var(--sp-1) 0 0; color: var(--dk-muted); font-size: var(--fs-meta); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+
+/* The panel floats over the page on every width: opening it moves nothing, so
+   the page does not jump under the pointer. A phone gets a sheet. */
+@media (max-width: 760px) {
+  .popover.hc-popover { inset: auto 0 0 0 !important; width: auto; max-width: none; max-height: 80vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+}
+.hc-anchor ~ * { min-width: 0; }
+
+/* The recent chats as a strip: up to four cards in one row. */
+.hc-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-2) 0 0; padding: 0; list-style: none; }
+.hc-card {
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--sp-4);
+  width: 100%; height: 100%; min-height: 104px; padding: var(--sp-3);
+  border: 0; border-radius: var(--r-md); background: var(--dk-card); box-shadow: inset 0 0 0 1px var(--dk-edge);
+  color: var(--dk-text); font: inherit; text-align: left; cursor: pointer;
+  transition: background var(--dk-dur-1) var(--dk-ease-out);
+}
+.hc-card:hover { background: var(--dk-hover); }
+.hc-card__title {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-weight: 600; font-size: var(--fs-small); line-height: 1.35;
+}
+.hc-card__foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); color: var(--dk-muted); font-size: var(--fs-meta); }
+.hc-card__model { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.hc-card__time { flex: none; }
+@media (max-width: 860px) { .hc-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .hc-strip { grid-template-columns: minmax(0, 1fr); } }
+
+/* The bento of Home: a strip and a list take the full width with the overview
+   below them; only the split layout puts them side by side. */
+.home-bento[data-layout='strip'], .home-bento[data-layout='list'] { grid-template-columns: minmax(0, 1fr); }
+.home-bento[data-layout='strip'] > .home-resume,
+.home-bento[data-layout='list'] > .home-resume { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.home-bento[data-layout='strip'] > .home-resume { margin-top: 0; }
+
+/* The Look part: background, theme, palette. */
+.hc-group--toggle { display: block; }
+.hc-disclose {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; padding: var(--sp-1) 0; border: 0; background: none;
+  color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer;
+}
+.hc-disclose:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 2px; border-radius: var(--r-xs); }
+.hc-look__body { display: flex; flex-direction: column; gap: var(--sp-1); }
+.hc-row--stack { flex-direction: column; align-items: stretch; gap: var(--sp-1); padding: var(--sp-2) 0; }
+.hc-row--stack .ui-seg { width: 100%; }
+.hc-row--stack .ui-seg > button { flex: 1 1 0; justify-content: center; }
+.hc-bgthumb { position: relative; flex: none; width: 48px; height: 32px; overflow: hidden; border-radius: var(--r-sm); background: var(--dk-inset, var(--dk-card)); box-shadow: inset 0 0 0 1px var(--dk-edge); }
+.hc-bgthumb__art { position: absolute; inset: 0; }
+.hc-swatches { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.hc-swatch {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
+  background: linear-gradient(135deg, var(--tp-canvas) 0 50%, var(--tp-accent) 50% 100%);
+  box-shadow: inset 0 0 0 1px var(--tp-edge); color: var(--tp-on-accent); cursor: pointer;
+}
+.hc-swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--dk-card), 0 0 0 4px var(--dk-accent); }
+.hc-swatch .lai-icon { width: 12px; height: 12px; color: var(--tp-text); }
+.hc-swatch:focus-visible { outline: 2px solid var(--dk-accent-text); outline-offset: 3px; }

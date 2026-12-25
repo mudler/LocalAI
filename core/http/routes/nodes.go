@@ -98,7 +98,16 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	admin.DELETE("/:id", localai.DeregisterNodeEndpoint(registry, unloader, options...))
 	admin.POST("/:id/drain", localai.DrainNodeEndpoint(registry, unloader))
 	admin.POST("/:id/resume", localai.ResumeNodeEndpoint(registry))
-	admin.POST("/:id/approve", localai.ApproveNodeEndpoint(registry, authDB, hmacSecret, natsCfg, options...))
+	// Approval is what makes a worker that joined a trusted one. On a worker
+	// pool with authentication off every caller is an administrator, so the
+	// approval is bound to this machine, as the join token is. It is the only
+	// admin route that ends the wait of a node: resume and drain refuse a
+	// pending node.
+	var approveMw []echo.MiddlewareFunc
+	if appConfig != nil && appConfig.WorkerAdmissionNeedsLocalOperator() {
+		approveMw = append(approveMw, middleware.RequireLocalOperator(LocalOperatorApproveMessage(appConfig.APIAddress)))
+	}
+	admin.POST("/:id/approve", localai.ApproveNodeEndpoint(registry, authDB, hmacSecret, natsCfg, options...), approveMw...)
 
 	// Backend management on workers
 	admin.GET("/:id/backends", localai.ListBackendsOnNodeEndpoint(unloader, registry))

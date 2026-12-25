@@ -1,0 +1,25 @@
+diff --git a/tests/test-backend-ops/gemm.cpp b/tests/test-backend-ops/gemm.cpp
+index 86e54f78f..878274500 100644
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -1296,6 +1296,20 @@ void add_eval_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
+         test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32, 16, 4, true,   72, 13, 2048));
+         test_cases.emplace_back(new test_mul_mat_id(type_a, GGML_TYPE_F32,  4, 2, false, 202, 24,  512));
+     }
++    // LocalAI: patches/0156, MUL_MAT with a short row (K below 8 units of 256 values): few-row MMQ with the warps split over the rows.
++    // 1 to 6 units, 1-3 column groups, a partial last tile (1000 and 77 rows), a single tile, broadcast batches, a BF16 result
++    for (ggml_type type_a : {GGML_TYPE_Q8_0, GGML_TYPE_Q6_K}) {
++        for (int64_t k : {256, 512, 768, 1536}) {
++            for (int64_t n : {2, 3, 4, 5, 8, 9, 16, 24}) {
++                test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32, 1000, n, k, {1, 1}, {1, 1}));
++            }
++            test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32,   77,  6, k, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32,   16,  7, k, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32,   70,  4, k, {2, 3}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(type_a, GGML_TYPE_F32,   70, 13, k, {3, 2}, {2, 2}));
++        }
++        test_cases.emplace_back(new test_mul_mat_compute_type(GGML_TYPE_BF16, type_a, GGML_TYPE_F32, 300, 8, 1536, {1, 1}, {1, 1}, 0, GGML_TYPE_F32));
++    }
+     // MXFP4 3 column groups (17-24 columns) and BF16 src1 with few-row MMQ (on Blackwell W4A8 exercises ncg=3)
+     test_cases.emplace_back(new test_mul_mat_w4a8(GGML_TYPE_MXFP4, GGML_TYPE_F32,  1000, 21, 4608));
+     test_cases.emplace_back(new test_mul_mat_w4a8(GGML_TYPE_MXFP4, GGML_TYPE_BF16, 1000, 13, 2304));

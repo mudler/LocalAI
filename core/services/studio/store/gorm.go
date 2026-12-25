@@ -529,9 +529,23 @@ func (s *gormStore) GetChat(ctx context.Context, principal, id string) (session.
 }
 
 func (s *gormStore) ListChats(ctx context.Context, principal string, before session.ChatCursor, limit int) ([]session.ChatRecord, error) {
+	return s.listChats(ctx, principal, before, limit, false)
+}
+
+// ListChatsSlim is ListChats without the snapshot and the harness state, the
+// two blobs of a row (the state may be megabytes). The records it returns have
+// them empty, so a caller must not save one back with UpdateChat.
+func (s *gormStore) ListChatsSlim(ctx context.Context, principal string, before session.ChatCursor, limit int) ([]session.ChatRecord, error) {
+	return s.listChats(ctx, principal, before, limit, true)
+}
+
+func (s *gormStore) listChats(ctx context.Context, principal string, before session.ChatCursor, limit int, slim bool) ([]session.ChatRecord, error) {
 	q := s.db.WithContext(ctx).Where("principal = ?", principal)
 	if !before.Updated.IsZero() {
 		q = q.Where("updated < ? OR (updated = ? AND id < ?)", before.Updated, before.Updated, before.ID)
+	}
+	if slim {
+		q = q.Omit("snapshot", "harness_state")
 	}
 	q = q.Order("updated DESC, id DESC")
 	if limit > 0 {
@@ -1745,7 +1759,11 @@ func (s *gormStore) ReleaseTurn(ctx context.Context, principal, id, runID string
 
 func (s *gormStore) Turn(ctx context.Context, principal, id string) (TurnInfo, error) {
 	var row chatRow
-	err := s.db.WithContext(ctx).Where("id = ? AND principal = ?", id, principal).Take(&row).Error
+	// Only the columns of the turn: the row also holds the harness state, which
+	// can be megabytes and is not needed here.
+	err := s.db.WithContext(ctx).
+		Select("run_id", "run_since", "run_beat", "last_turn", "resume_attempts", "interrupted_at", "resume_not_before", "owner_instance").
+		Where("id = ? AND principal = ?", id, principal).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return TurnInfo{}, session.ErrNotFound
 	}

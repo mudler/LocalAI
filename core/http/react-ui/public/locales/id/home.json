@@ -54,7 +54,13 @@
     "enterHint": "Enter untuk mengirim, Shift+Enter untuk baris baru",
     "send": "Kirim",
     "removeFile": "Hapus {{name}}",
-    "stop": "Hentikan"
+    "stop": "Hentikan",
+    "examples": {
+      "summary": "Ringkas dokumen ini dalam lima poin",
+      "email": "Tulis email untuk memindahkan jadwal rapat",
+      "explain": "Jelaskan kesalahan ini, langkah demi langkah",
+      "outline": "Buat kerangka untuk presentasi"
+    }
   },
   "quickLinks": {
     "manageByChat": "Kelola melalui obrolan",
@@ -359,5 +365,62 @@
   "library": {
     "connect": "Hubungkan aplikasi",
     "label": "Pustaka"
+  },
+  "customise": {
+    "button": "Sesuaikan",
+    "title": "Sesuaikan Beranda",
+    "lede": "Pilih apa yang ditampilkan Beranda Anda. Hanya berlaku untuk Anda.",
+    "reset": "Atur ulang",
+    "sections": "Bagian",
+    "recent": "Obrolan terbaru",
+    "layoutLabel": "Tata letak obrolan terbaru",
+    "layouts": {
+      "strip": "Strip",
+      "list": "Daftar",
+      "split": "Berdampingan"
+    },
+    "layoutNote": {
+      "strip": "Satu baris berisi hingga empat kartu.",
+      "list": "Satu obrolan per baris, dikelompokkan per hari.",
+      "split": "Obrolan di kiri, ringkasan mesin di kanan."
+    },
+    "machine": "Ringkasan mesin",
+    "machineSub": "Memori, model aktif, node",
+    "machineSplit": "Di samping obrolan",
+    "shortcuts": "Pintasan",
+    "edit": "Ubah",
+    "editShortcuts": "Ubah pintasan",
+    "pageArea": "Area halaman",
+    "pageAreaNone": "Belum ada halaman. Pilih di editor tata letak.",
+    "examples": "Contoh",
+    "examplesSub": "“Jadikan LocalAI milik Anda”",
+    "widgets": "Widget",
+    "widgetCount": "{{n}} dari {{max}}",
+    "noWidgets": "Belum ada widget.",
+    "move": "Pindahkan {{name}}",
+    "moveHint": "Seret gagang, atau tekan tombol panah atas dan bawah.",
+    "moved": "{{name}} dipindah ke urutan {{position}} dari {{count}}.",
+    "kindAddon": "Add-on · {{name}}",
+    "add": "Tambah widget",
+    "addFull": "Batasnya {{max}} widget.",
+    "layoutEditor": "Editor tata letak",
+    "assistant": "Sesuaikan dengan asisten",
+    "assistantSub": "Jelaskan Beranda yang Anda mau, lewat obrolan",
+    "keyTab": "pindah",
+    "keySpace": "aktifkan",
+    "keyEsc": "tutup",
+    "look": "Tampilan",
+    "background": "Latar",
+    "bgNone": "Tidak ada",
+    "bgImage": "Gambar",
+    "bgVideo": "Video",
+    "bgColour": "Warna atau gradasi",
+    "change": "Ubah",
+    "theme": "Tema",
+    "themeLight": "Terang",
+    "themeDark": "Gelap",
+    "themeSystem": "Sistem",
+    "style": "Gaya",
+    "appearanceLink": "Tampilan di pengaturan"
   }
 }

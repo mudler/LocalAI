@@ -67,6 +67,10 @@ cp -r draft_policy.h llama.cpp/tools/server/
 ## from tools/server/server-context.cpp.
 cp -r ngram_gate.h llama.cpp/tools/server/
 cp -r mtp_lookup.h llama.cpp/tools/server/
+## Host stage counters (hostprof.h). patches/0230 includes it from tools/server/server-context.cpp
+## and from src/llama-context.cpp.
+cp -r hostprof.h llama.cpp/tools/server/
+cp -r hostprof.h llama.cpp/src/
 ## Draft vocabulary trim policy (draft_vocab_policy.h). patches/0019 includes it
 ## from common/speculative.cpp and tools/server/server-context.cpp (the server
 ## finds it through the include path of common); grpc-server.cpp parses the
@@ -227,6 +231,8 @@ cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # and its standalone unit test.
 cp -r load_progress.h llama.cpp/tools/grpc-server/
 cp -r load_progress_test.cpp llama.cpp/tools/grpc-server/
+# The prompt chunk of the Maximum level (included by grpc-server.cpp) and its unit test.
+cp -r prompt_chunk.h prompt_chunk_test.cpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/nlohmann/json.hpp llama.cpp/tools/grpc-server/
 cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 

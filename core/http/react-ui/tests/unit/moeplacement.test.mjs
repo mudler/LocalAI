@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cacheLabel, hasMoeOptions, isLlamaCppBackend, parseMoeOptions, setMoeOptions } from '../../src/utils/moePlacement.js'
+import { cacheLabel, hasMoeOptions, isLlamaCppBackend, supportsPlacement, parseMoeOptions, setMoeOptions } from '../../src/utils/moePlacement.js'
 
 const others = ['context_shift:true', 'parallel:2', 'devices:CUDA1,CUDA2']
 
@@ -96,5 +96,14 @@ test('backend: other engines, and the separate ik-llama-cpp, are not llama.cpp',
   for (const name of ['vllm', 'mlx', 'whisper', 'transformers', 'stablediffusion-ggml', 'ik-llama-cpp',
     'cuda12-ik-llama-cpp', 'llama-cpp-rpc', 'cloud-proxy', 'llamafile']) {
     assert.equal(isLlamaCppBackend(name), false, name)
+  }
+})
+
+test('placement: both llama.cpp engines support splitting, proxies and unrelated engines do not', () => {
+  for (const name of [undefined, 'llama.cpp', 'cuda12-llama-cpp', 'ik-llama-cpp', 'cuda12-ik-llama-cpp']) {
+    assert.equal(supportsPlacement(name), true, name)
+  }
+  for (const name of ['cloud-proxy', 'vllm', 'whisper', 'router', 'llama-cpp-rpc']) {
+    assert.equal(supportsPlacement(name), false, name)
   }
 })

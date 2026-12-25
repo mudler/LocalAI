@@ -370,7 +370,19 @@
     "users": "Pengguna",
     "waiting": "Menunggu",
     "admins": "Admin",
-    "openUsers": "Buka pengguna"
+    "openUsers": "Buka pengguna",
+    "needsUnknown": "Tidak dapat mengetahui apa yang memerlukan Anda.",
+    "needsUnread": "Tidak dapat membaca: {{sources}}. {{message}}. Mungkin ada masalah yang tidak tercantum di sini.",
+    "workersFailed": "Tidak dapat memuat worker.",
+    "machineFailed": "Tidak dapat memuat mesin ini.",
+    "trafficFailed": "Tidak dapat memuat lalu lintas.",
+    "usersFailed": "Tidak dapat memuat pengguna.",
+    "sources": {
+      "nodes": "worker",
+      "operations": "operasi",
+      "updates": "pembaruan",
+      "users": "pendaftaran"
+    }
   },
   "status": {
     "ledger": "Status instalasi ini",
@@ -387,7 +399,10 @@
       "needs_other": "{{count}} hal membutuhkanmu.",
       "looking_one": "Berjalan, dengan {{count}} hal untuk dilihat.",
       "looking_other": "Berjalan, dengan {{count}} hal untuk dilihat.",
-      "firstRun": "Belum ada yang berjalan."
+      "firstRun": "Belum ada yang berjalan.",
+      "unknown": "Status tidak diketahui. LocalAI tidak dapat membaca: {{sources}}.",
+      "partial_one": "{{count}} hal memerlukan Anda. Sebagian data tidak dapat dibaca.",
+      "partial_other": "{{count}} hal memerlukan Anda. Sebagian data tidak dapat dibaca."
     },
     "firstRunBody": "Administrasi menampilkan kesehatan setelah model dimuat. Mulai dengan backend: ini adalah program yang menjalankan model.",
     "firstRunBackend": "Instal backend",
@@ -465,7 +480,8 @@
     "confirm": "Hentikan model",
     "pending": "Menghentikan…",
     "done": "{{name}} dihentikan",
-    "failed": "Tidak dapat menghentikan {{name}}: {{message}}"
+    "failed": "Tidak dapat menghentikan {{name}}: {{message}}",
+    "messageEverywhere": "Ini menghentikan {{name}} di setiap worker yang memuatnya dan membebaskan memorinya. Permintaan berikutnya yang memakainya akan memuatnya lagi."
   },
   "machine": {
     "title": "Mesin ini",

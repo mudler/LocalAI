@@ -14,13 +14,14 @@ test('chat reach: the level of an answer; anything else is unknown, never local'
   assert.equal(levelOf({ level: 'green' }), 'unknown')
 })
 
-test('chat reach: each level has its own shape and tone, and unknown looks like remote', () => {
-  assert.deepEqual(new Set([LEVEL_GLYPH.local, LEVEL_GLYPH.tools, LEVEL_GLYPH.remote]).size, 3)
-  assert.equal(LEVEL_GLYPH.unknown, LEVEL_GLYPH.remote)
+test('chat reach: each level has its own glyph and tone; unknown is neutral', () => {
+  assert.equal(new Set(Object.values(LEVEL_GLYPH)).size, 4)
+  assert.equal(LEVEL_GLYPH.remote, 'out')
+  assert.equal(LEVEL_GLYPH.unknown, 'question')
   assert.equal(LEVEL_TONE.local, 'ok')
   assert.equal(LEVEL_TONE.tools, 'warn')
   assert.equal(LEVEL_TONE.remote, 'error')
-  assert.equal(LEVEL_TONE.unknown, 'error')
+  assert.equal(LEVEL_TONE.unknown, 'muted')
 })
 
 test('chat reach: the mark of a reason', () => {

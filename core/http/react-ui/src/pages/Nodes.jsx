@@ -1,6 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
@@ -32,6 +32,9 @@ import RunningModels from '../components/swarm/RunningModels'
 import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
+import ThisMachineLine from '../components/swarm/ThisMachineLine'
+import LocalOperatorRefusal from '../components/swarm/LocalOperatorRefusal'
+import { localOperatorRefusal } from '../utils/addWorker'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
 import Icon from '../components/Icon'
 import './swarm.css'
@@ -49,17 +52,28 @@ const TYPES = ['backend', 'agent', 'model-split']
 // running across them. A single install never reaches the cluster view: it
 // shows the machine instead, with the way to add more.
 export default function Nodes() {
-  const { addToast } = useOutletContext()
+  const { addToast, features } = useOutletContext()
+  // A worker pool (--accept-workers) has no cluster settings to edit, and its
+  // Add worker flow needs no distributed mode.
+  const pool = features?.worker_pool === true
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
   const summary = useOperateSummary()
   const { nodes, aggregates, status: loadStatus, refetch } = useNodeList()
   const replicas = useReplicas()
-  const cluster = useClusterSettings({ enabled: loadStatus === 'ready' })
+  const cluster = useClusterSettings({ enabled: loadStatus === 'ready' && !pool })
   const m = useSplitManagement({ addToast, nodes: loadStatus === 'ready' ? nodes : undefined, enabled: loadStatus === 'ready' })
   const phone = usePhone()
 
-  const [view, setView] = useState('list')
+  // The view is in the address, so Back from a model's page returns to it.
+  const [params, setParams] = useSearchParams()
+  const view = ['map', 'models', 'history'].includes(params.get('view')) ? params.get('view') : 'list'
+  const setView = useCallback(next => setParams(current => {
+    const query = new URLSearchParams(current)
+    if (next === 'list') query.delete('view')
+    else query.set('view', next)
+    return query
+  }, { replace: true }), [setParams])
   const [query, setQuery] = useState('')
   const [chip, setChip] = useState('all')
   const [type, setType] = useState('')
@@ -157,14 +171,21 @@ export default function Nodes() {
   useEffect(() => { if (pagination.page !== page) setPage(pagination.page) }, [page, pagination.page])
   useEffect(() => { setPage(1) }, [query, chip, type, reason, groupBy])
 
+  // The server refuses an approval that is not from its own machine when
+  // authentication is off. Its message and the command for the host show on the
+  // page, where a toast would be gone before the command is read.
+  const [refusal, setRefusal] = useState(null)
   const approve = async id => {
     setBusyId(id)
+    setRefusal(null)
     try {
       await nodesApi.approve(id)
       addToast(t('toast.approvedOne'), 'success')
       await refetch()
     } catch (error) {
-      addToast(error.message, 'error')
+      const refused = localOperatorRefusal(error, id)
+      if (refused) setRefusal({ ...refused, id })
+      else addToast(error.message, 'error')
     } finally {
       setBusyId(null)
     }
@@ -214,7 +235,7 @@ export default function Nodes() {
 
   const cta = (
     <>
-      <Button icon="settings" onClick={() => setClusterOpen(true)} data-testid="cluster-settings-open">{tc('sheet.title')}</Button>
+      {!pool && <Button icon="settings" onClick={() => setClusterOpen(true)} data-testid="cluster-settings-open">{tc('sheet.title')}</Button>}
       <Button variant="primary" icon="plus" to="/app/nodes/add" data-testid="add-worker">{tc('page.add')}</Button>
       {m.split.distributed && (
         <ActionMenu
@@ -225,7 +246,7 @@ export default function Nodes() {
       )}
     </>
   )
-  const clusterSheet = clusterOpen ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
+  const clusterSheet = clusterOpen && !pool ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
   if (loadStatus === 'loading') return <div className="page sw-page"><PageLoading /></div>
   if (loadStatus === 'single') {
@@ -237,8 +258,9 @@ export default function Nodes() {
         title={t('nodes.title')} action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
         supporting={<ConnectivitySupporting text={tc('page.supportingEmpty')} settings={cluster.data} />}
       >
+        {pool && <ThisMachineLine settings={clusterSettings} />}
         <EmptyState
-          title={t('first.title')} body={t('first.sub')} icon="nodes"
+          title={t('first.title')} body={pool ? t('first.poolSub') : t('first.sub')} icon="nodes"
           actions={<Button variant="primary" icon="plus" to="/app/nodes/add">{tc('page.add')}</Button>}
         />
       </AdminPage>
@@ -349,6 +371,8 @@ export default function Nodes() {
             </div>
           )}
 
+          <ThisMachineLine settings={clusterSettings} />
+          {refusal && <LocalOperatorRefusal refusal={refusal} onRetry={() => approve(refusal.id)} addToast={addToast} className="aw-refusal--page" testId="approve-refusal" />}
           <div className="wk-roster">
             <WorkerRoster
               rows={pagination.items}

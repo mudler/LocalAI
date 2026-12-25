@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { openLayoutEditor } from './home-customise.js'
 
 // The page area of Home, against the real test server: the pageArea of
 // home.json runs a page below the composer, under a strip the shell draws;
@@ -300,7 +301,7 @@ test('an administrator switches the page area off for everyone: pageArea is igno
     await shot(page, 'area-off-light')
     // The picker says so too. The server serves no pageArea while the area
     // is off and names it as withheld; the file keeps its page.
-    await page.getByTestId('home-edit-layout').click()
+    await openLayoutEditor(page)
     await expect(page.getByTestId('home-layout-area-hint')).toContainText('administrator')
     const held = await homeJson(request)
     expect(held.data.pageArea).toBeUndefined()
@@ -317,7 +318,7 @@ test('the layout editor picks the page area and writes home.json, keeping the ot
   await setHome(request, { headline: 'Hi', widgets: [chatsWidget] })
   await home(page)
   await expect(area(page)).toHaveCount(0)
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   const pick = page.getByTestId('home-layout-area-pick')
   await expect(pick).toHaveValue('')
   await expect(pick.locator('option').first()).toHaveText('None')
@@ -331,7 +332,7 @@ test('the layout editor picks the page area and writes home.json, keeping the ot
   let doc = await homeJson(request)
   expect(doc.data.pageArea).toBe(TODAY)
   expect(doc.data.headline).toBe('Hi')
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   await expect(page.getByTestId('home-layout-area-pick')).toHaveValue(TODAY)
   await page.getByTestId('home-layout-area-pick').selectOption('')
   await page.getByTestId('home-layout-save').click()

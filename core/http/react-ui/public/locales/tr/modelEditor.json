@@ -1,4 +1,12 @@
 {
+    "fieldErrors": {
+        "yaml": "Geçersiz YAML",
+        "json": "Geçersiz JSON"
+    },
+    "notices": {
+        "invalidFields": "Kaydetmeden önce ayrıştırılamayan metni düzeltin: {{fields}}",
+        "stopsModel": "Kaydetmek, şu anda çalışan {{name}} modelini durdurur. Bir sonraki istekte yeniden yüklenir."
+    },
     "title": {
         "add": "Model Ekle",
         "edit": "Model Düzenleyici"
@@ -103,6 +111,7 @@
             "options_cache_ram": "Prompt önbellek belleği (MiB)",
             "options_mmproj_use_gpu": "Görüntü projektörü GPU'da",
             "options_backend_sampling_min_slots": "GPU örnekleme için en az slot",
+            "options_backend_sampling_greedy_max_slots": "GPU örnekleme için en çok slot (greedy istek)",
             "options_context_shift": "Bağlam kaydırma",
             "options_cont_batching": "Sürekli batch",
             "options_kv_unified": "Birleşik KV önbelleği",
@@ -206,9 +215,22 @@
             "options_localai_glue": "DGX Spark ve Jetson Thor üzerinde Qwen4 modellerinde daha hızlı istem işleme",
             "options_localai_gdn_ninfer": "DGX Spark ve Jetson Thor’da gated delta net modelleri için daha hızlı istemler",
             "options_localai_int8_dense_wide": "İstemler için daha geniş int8 matris çarpımı",
+            "options_localai_ext_rows16": "Jetson Thor ve NVIDIA GB10'da promptlar için 16 bit artık akışlar",
             "options_localai_prefill_fusion": "Birleştirilmiş istem çekirdekleri",
             "options_localai_ext_hc_pre": "DGX Spark ve Jetson Thor'da ayrık karışım ağırlıklı Qwen4 modellerinde daha hızlı promptlar",
+            "options_localai_ext_hc_gate_mma": "Jetson Thor'da tensör çekirdeklerinde Qwen4 karışım kapısı",
+            "options_localai_ext_hc_post": "Jetson Thor'da tek işlem olarak Qwen4 akış güncellemesi",
+            "options_localai_mxfp4_gb10": "GB10 üzerinde deneysel MXFP4 kod çözme",
+            "options_localai_result_batch": "Bir adımın sözcüklerini tüm isteklere birlikte ilet",
+            "options_localai_yield_park": "Sözcükler arasında boşta duran yardımcı iş parçacığı beklenmez",
+            "options_localai_kpool_reuse": "Qwen4 modellerinde her adımda tüm bağlam için iş listesi yok",
+            "options_localai_kv_pad": "Birden çok paralel istekte daha az yavaş adım",
+            "options_localai_mtp_wide": "Jetson Thor'da daha uzun MTP taslakları",
             "options_localai_nvfp4_mmvq_geom": "DGX Spark ve Jetson Thor'da NVFP4 uzman modellerinde daha hızlı yanıtlar",
+            "options_localai_softcap_relu_sqr": "Nemotron ve NemoChonk modellerinde daha hızlı promptlar",
+            "options_localai_mmq_few_dense": "Jetson Thor'da birden çok dizide daha hızlı yanıtlar",
+            "options_localai_mmq_few_short": "Jetson Thor'da birden çok token ile daha hızlı kısa satırlı matris çarpımları",
+            "options_localai_prompt_chunk": "Daha uzun istem blokları",
             "options_localai_ngram_auto": "Taslak model yokken metinden öner",
             "options_spec_adaptive": "Uyarlanabilir uzunluk (eski seçenek)",
             "options_spec_mode": "Taslak uzunluğu"
@@ -223,6 +245,7 @@
                 "direct_io": "Doğrudan G/Ç"
             },
             "backend_sampling": {
+                "default": "Varsayılan",
                 "off": "Kapalı",
                 "auto": "Otomatik",
                 "on": "Açık"
@@ -641,7 +664,8 @@
         },
         "choiceHints": {
             "backend_sampling": {
-                "off": "Token'ları CPU'da örnekle. Dosyaya hiçbir şey yazılmaz.",
+                "default": "Greedy bir istek tek başına çalışırken token'ları GPU'da, aksi halde CPU'da örnekle. Dosyaya hiçbir şey yazılmaz.",
+                "off": "Token'ları her zaman CPU'da örnekle.",
                 "auto": "Model birkaç paralel istekle bir GPU'da çalıştığında ve istek grammar ya da logprobs gerektirmediğinde GPU örneklemesini kullan.",
                 "on": "Token'ları GPU'da örnekle. Çok sayıda paralel istekte daha hızlıdır. Grammar, akıl yürütme bütçesi ya da logprobs kullanan isteklerde kendiliğinden kapanır."
             },
@@ -718,9 +742,22 @@
             "options_localai_glue": "Qwen4 (qwen4exp) modellerinde istem işleme: gated delta net katmanının kapanış normu, tam dikkat katmanının çıkış kapısı ve her birinin ardından gelen matris çarpımının q8_1 nicemleyicisi tek bir çekirdekte çalışır; bir çarpım girdisinin q8_1 görüntüsü, aynı tensörü okuyan sonraki çarpım için saklanır. Sonuç değişmez: çıktı bit düzeyinde aynıdır. Otomatik mod bunu yalnızca DGX Spark (GB10) ve Jetson Thor üzerinde çalıştırır; orada istem işleme yaklaşık %3 ile %6 arasında daha hızlıydı (16K istem: GB10 +%6,1, Thor +%3,6) ve kod çözme değişmedi. Açık, her NVIDIA GPU'da çalıştırır. Kapalı, llama.cpp düğümlerini çalıştırır.",
             "options_localai_gdn_ninfer": "Gated delta net katmanlı modellerde (Qwen3.5 ve Qwen4 35B-A3B’deki gibi 16 sorgu/anahtar ve 32 değer başlığı) istem işleme: NInfer’dan uyarlanan parçalı bir çekirdek durumu yazmaçlarda tutar ve parçaları bir üretici warp ile akıtır. q, k ve değer bloğunu tensör çekirdekleri için BF16’ya yuvarlar; bu yüzden çıktı son bitlerde hafifçe değişir ve açgözlü bir yanıt farklı olabilir. Otomatik, DGX Spark (GB10) ve Jetson Thor’da kullanır; 4K ve 16K belirteçli istemler GB10’da %1,7 ile %1,9, Thor’da yaklaşık %5 daha hızlıydı ve kod çözme değişmedi. Açık, hesaplama yeteneği 8.0 veya üzeri her NVIDIA GPU’sunda kullanır. Kapalı, upstream çekirdeklerini kullanır ve eski çıktıyı korur.",
             "options_localai_int8_dense_wide": "128 veya daha fazla belirteçlik istem toplu işleri: dikkat girdi projeksiyonları (attn_qkv, attn_gate, attn_k, attn_v ve indeksleyici projeksiyonları) ile paylaşılan uzman, 8. katmandan itibaren nicemlenmiş çarpım yerine localai_int8_dense’in int8 matris çarpımıyla çalışır. Dosyasında attn_qkv ve attn_gate ayrı tensörler olan bir model, örneğin Qwen4-35B-A3B’nin herkese açık NVFP4 dosyası, en çok kazanır. Bu sayısal çıktıyı değiştirir: Qwen4-35B-A3B’de varsayılan çıktıya göre ortalama KL ıraksaması 4K bağlamda 0,039, 16K’da 0,053’tür; aynı en olası belirteç konumların %93,4 ve %93,4’ünde, yani aynı metinde yalnızca toplu iş boyutunu değiştirmenin verdiği kadar (0,040 ve 0,053). 4096 belirteçlik bir istem DGX Spark’ta (GB10) %4,5, 16.384 belirteçlik bir istem %4,0 daha hızlı okundu. Varsayılan olarak kapalı; Açık, Ampere’den itibaren her NVIDIA GPU’da çalıştırır. localai_int8_dense’in açık ya da GPU için Otomatik olmasını gerektirir.",
+            "options_localai_ext_rows16": "Qwen4 modellerinde (localai_ext_hc_pre ve localai_ext_hc_post'un çalıştığı herkese açık NVFP4 dosyası) ve NemoChonk modellerinde prompt okuma, 32 token veya daha büyük gruplar: katmanlar arasındaki artık akışlar 32 bit yerine yarım duyarlıkta (16 bit) saklanır, böylece onları okuyan ve yazan işlemler baytların yarısını taşır. Her değer en yakın yarım duyarlıklı sayıya yuvarlanır. Bu, sayısal çıktıyı değiştirir: 32 bit akışlı çıktıya göre ortalama KL ıraksaması Qwen4-35B-A3B'de 4K bağlamda 0,020, 16K bağlamda 0,017; konumların %94,0 ve %94,8 kadarında en olası token aynıdır; NemoChonk Nano'da 0,0022 ve 0,0020, %98,0 ve %98,1. Jetson Thor'da 4K ve 16K tokenlik promptlar Qwen4'te %2,8 ve %2,9, NemoChonk Nano'da %4,4 ve %4,4 daha hızlı okundu. NVIDIA GB10'da aynı değerler Qwen4-35B-A3B'de 0,071 ve 0,060, %89,2 ve %90,5; NemoChonk Nano'da 0,036 ve 0,032, %92,4 ve %93,3; 4K ve 16K tokenlik promptlar Qwen4'te %6,3 ve %6,4, NemoChonk Nano'da %9,0 ve %9,3 daha hızlı okundu. Otomatik ve Açık bunu yalnızca Jetson Thor ve NVIDIA GB10'da kullanır; orada bu değişiklik, daha önce kabul edilen çıktı değişiklikleri düzeyindedir. Diğer GPU'lar 32 bit akışları korur. Kapalı, 32 bit akışları ve tam çıktıyı korur.",
             "options_localai_prefill_fusion": "NVIDIA GPU'larda istem işleme: tek bir çekirdek birkaç grafik düğümünün işini yapar ve sonraki matris çarpımının nicemlenmiş girdisini doğrudan yazar, böylece ayrı nicemleme adımı atlanır. Çıktı bit düzeyinde aynıdır; Otomatik bunu DGX Spark (GB10) ve Jetson Thor üzerinde çalıştırır, kendi kendine sınama birleştirmesi ise yalnızca seçenek açıkken çalışır.",
             "options_localai_ext_hc_pre": "Hiper bağlantı karışımı down ve inject ağırlıklarını iki tensör olarak saklayan Qwen4 modellerinde prompt okuma (herkese açık NVFP4 dosyasının düzeni): norm, iki matris çarpımı, geçit ve akış karışımı, modelin graf oluşturucusunun çıkardığı tek bir işlem olarak çalışır; böylece karışım akışı yalnızca bir kez okur. Çıktı, llama.cpp düğümleriyle bit düzeyinde aynıdır. Auto bunu DGX Spark (GB10) ve Jetson Thor'da çalıştırır; orada 4K ve 16K token'lık promptlar %19 ve %5 daha hızlı okundu, kod çözme değişmedi. On bunu her NVIDIA GPU'da çalıştırır. Off llama.cpp düğümlerini kullanır. Down ve inject ağırlıklarını tek tensörde tutan dosyalar bu anahtardan etkilenmez: hc_norm anahtarının füzyonunu korurlar.",
+            "options_localai_ext_hc_gate_mma": "Qwen4 modellerinde prompt okuma, localai_ext_hc_pre karışım işleminin içinde: kapının tamsayı iç çarpımları (256 sütunlu bir Q8_0 ağırlığı) dp4a komutları yerine int8 tensör çekirdeklerinde çalışır ve kernel her ağırlık satırı grubunu 256 tokene kadar bir kez okur. İki kernel de aynı tamsayı blok toplamlarını aynı sırayla toplar, bu yüzden çıktı bit düzeyinde aynıdır. Otomatik bunu Jetson Thor'da 1024 token ve üzeri prompt yığınlarında kullanır; daha küçük yığınlar dp4a kernelini korur. DGX Spark (GB10), orada daha hızlı ölçülen dp4a kernelini korur. Açık, karışım işleminin çalıştığı int8 tensör çekirdekli her NVIDIA GPU'da (Ampere veya daha yeni) kullanır. Kapalı dp4a kernelini korur. localai_ext_hc_pre kapalıyken etkisi yoktur.",
+            "options_localai_ext_hc_post": "Karışımı localai_ext_hc_pre işlemi olarak çalışan Qwen4 modellerinde (herkese açık NVFP4 dosyası) prompt okuma: her bloktan sonra artık akışların güncellenmesi, modelin graf oluşturucusunun ürettiği tek bir işlem olarak çalışır ve kernel'i, upstream kernel'in bir değer işlediği yerde iş parçacığı başına dört değer işler. Upstream kernel'in ifadesini hesaplar, bu yüzden çıktı bit düzeyinde aynıdır. Otomatik bunu Jetson Thor'da kullanır; orada 4K ve 16K tokenlik promptlar %3,6 ve %3,3 daha hızlı okundu. Açık, localai_ext_hc_pre'nin çalıştığı her NVIDIA GPU'da kullanır. Kapalı, upstream düğümlerini kullanır.",
+            "options_localai_mxfp4_gb10": "NemoChonk Nano 95B-A7B uzmanlarının tek token için yaptığı izdüşümlerde toplama sırasını değiştirir. Varsayılan olarak kapalıdır. Üretilen metin değişebilir.",
+            "options_localai_result_batch": "Bir çözümleme adımının çalışan istekler için ürettiği token'lar yanıt akışlarına birlikte ulaşır: adım başına bir kilit ve bir uyandırma; upstream ise her istek için bir kez kilidi alır ve bekleyen her akışı uyandırır. Token'lar ve sıraları aynıdır. Kapalı, upstream gibi her token'ı hemen gönderir.",
+            "options_localai_yield_park": "Bir çözümleme adımı çalışırken bir yardımcı iş parçacığı metrik ve slot sorgularını yanıtlar. Adım bittiğinde yardımcı iş parçacığının elinde görev yoksa sunucu, onu uyandırıp yanıtını beklemeden sonraki adımı başlatır. Sorgular eskisi gibi yanıtlanır ve çıktı aynıdır. Belleğini CPU ile paylaşan bir GPU'da (DGX Spark, Jetson Thor), ölçüldüğü yerde, varsayılan olarak açıktır; diğerlerinde kapalıdır ve upstream devrini korur.",
+            "options_localai_kpool_reuse": "Havuzlu indeksleyicisi olan modeller (Qwen4): her çözümleme adımı, yeniden hesaplanacak havuzların listesini bağlamın her hücresi için bir girdisi olan yeni vektörlerde kuruyor ve bunları sıfırlıyordu. Sunucu artık bu vektörleri bir adımdan sonrakine saklar. Bir adımın hesapladığı havuzlar aynıdır, bu yüzden çıktı aynıdır. Kapalı, eskisi gibi vektörleri her adımda ayırır ve sıfırlar.",
+            "options_localai_kv_pad": "Birden çok paralel istekte her adımın baktığı pencere 256 hücrenin katına, bir Qwen4 dizinleyicisinin havuz listesi ise 64 havuza yuvarlanır. Sekiz istek bu yuvarlamalardan birini her 32 adımda aşar; sunucu adımı yeniden kurar ve yakalanmış grafiği olmadan bir kez çalıştırır: 55 ms'lik adımda +40 ms. Yuvarlamalar artık paralel istek sayısıyla büyür (2048 hücreye kadar), bu yüzden yaklaşık her 128 adımda bir olur. Eklenen hücreler maskelidir, çıktı aynıdır. Tek istek özgün yuvarlamayı korur. CPU ile belleği paylaşan bir GPU'da (DGX Spark, Jetson Thor) varsayılan olarak açıktır, ölçüm orada yapıldı; diğer yükler orada ölçülene kadar özgün yuvarlamayı korur. Kapalı özgün yuvarlamayı kullanır.",
+            "options_localai_mtp_wide": "Otomatik taslaklarda çok belirteçli tahmin (MTP) başlığı olan modeller, bir seferde tek istek: bir taslak 6 yerine 16 belirtece kadar olur ve az taslak belirteci kabul eden metin, taslak modelin duraklaması yerine iki belirteçlik taslaklar alır. Model her taslak belirtecini doğrular. Qwen4-35B-A3B, Jetson Thor'da on istemde %12,8 daha hızlı yanıt verdi (listeler %18,5, kod %17,7, seriler %16,5, veri %13,8, tablolar %2,2, düzyazı aynı). DGX Spark'ta 16 sınırı daha hızlı olmadı ve ayrı bir MTP taslak dosyası olan model (NemoChonk) uzun taslaklarla daha yavaştı; bu yüzden otomatik mod bunu yalnızca Jetson Thor'da, model dosyasının içindeki MTP başlığı için açar. Modelin ayarladığı taslak uzunluğu önceliklidir.",
             "options_localai_nvfp4_mmvq_geom": "Uzmanları NVFP4 olarak saklanan uzman karışımı modellerinin (Qwen4-35B-A3B'nin herkese açık NVFP4 dosyası) yanıt hızı, bir seferde bir token: bir warp bir uzman matrisinin bir satırını okur, oysa upstream çekirdek iki veya dört warp'ın bir satır bloğunu paylaşmasını sağlar; böylece ağırlık okumaları bellek bant genişliğine daha çok yaklaşır. Her satırın toplamı aynı sırayla alınır, bu yüzden çıktı bit düzeyinde aynıdır (DGX Spark ve Jetson Thor'da aynı logits ve aynı greedy metin). Otomatik bunu DGX Spark (GB10) ve Jetson Thor'da çalıştırır; taslak modeli olmadan tek akışla kod çözme her turda GB10'da %3 ile %4, Thor'da %19 daha hızlıydı, MTP taslağıyla ise %3 ile %5 (GB10) ve %2 ile %8 (Thor) daha hızlıydı. 2048 sütundan uzun satırlar upstream çekirdeği kullanmaya devam eder. Açık bunu her NVIDIA GPU'da çalıştırır. Kapalı upstream çekirdeği çalıştırır. Seçenek açık değilse RTX 5090 upstream çekirdeği kullanır.",
+            "options_localai_softcap_relu_sqr": "Uzman katmanları sınırlı bir kare ReLU kullanan Nemotron ve NemoChonk modellerinde prompt işleme: beş grafik düğümü (scale, tanh, scale, relu, square) tek bir çekirdek olarak çalışır, böylece etkinleştirme iki kez yerine bir kez okunur ve yazılır. Aynı kayan nokta işlemleri aynı sırayla çalışır, bu yüzden çıktı bit düzeyinde aynıdır (Jetson Thor'da aynı açgözlü metin ve aynı logitler). Otomatik bunu DGX Spark (GB10) ve Jetson Thor'da çalıştırır; daha önceki bir testte NemoChonk Nano 95B-A7B'nin 512, 4.096 ve 16.384 tokenlık promptları Thor'da %2,5, %3,4 ve %3,0, GB10'da yaklaşık %5 daha hızlı okundu, her turda, kod çözme değişmedi. Açık, bunu her NVIDIA GPU'sunda çalıştırır. Kapalı, önceki iki füzyonu çalıştırır.",
+            "options_localai_mmq_few_dense": "Jetson Thor'da tek adımda 4 ila 16 dizi veya doğrulama token'ı olduğunda yanıt hızı; Q8_0 veya Q6_K olarak saklanan yoğun (uzman olmayan) ağırlıklar için: az satırlı matris çarpımı önce kendi bloğunun ağırlık satırlarını adres sırasıyla önbelleğe yükler; upstream çekirdek bunu yalnızca DGX Spark'ta (GB10) yapar. Toplamlar ve sıraları değişmez, bu yüzden çıktı bit düzeyinde aynıdır. Jetson Thor'da bu matris çarpımları 4 ila 8 dizide %1 ila %16 daha hızlı çalıştı. 6 MiB veya daha büyük ağırlıklarda çalışır: 16 diziye kadar Q8_0, 8 diziye kadar ve 4096 değere kadar satırlarla Q6_K; diğer şekiller daha yavaş veya aynı ölçüldü ve upstream kodunu korur. Kapalı upstream çekirdeğini çalıştırır. DGX Spark ve RTX 5090 dahil diğer GPU'lar değişmez.",
+            "options_localai_mmq_few_short": "Tek adımda birden çok token olduğunda (kod çözülen diziler, bir taslağın doğrulama grubu, küçük bir istem parçası) yanıt ve istem hızı; satırları 2048 değerden kısa olan, Q8_0 veya Q6_K olarak saklanan yoğun (uzman olmayan) ağırlıklar için, örneğin dar iç genişlikli bir dikkat bloğunun çıkış izdüşümü veya paylaşılan bir uzmanın down izdüşümü: bu satırlar, daha önce mat-vec çekirdeğinin (8 token'a kadar) ve toplu çekirdeğin (9 ila 24 token) çalıştığı yerde, az satırlı matris çarpımında çalışır. Jetson Thor: 4 token'dan itibaren; bu matris çarpımları %17 ila %560 daha hızlı çalıştı ve modeller 4 ila 16 dizide %1,9'a kadar daha hızlı kod çözdü; Otomatik orada çalıştırır. DGX Spark (GB10): 9 token'dan itibaren; bu matris çarpımları %39 ila %135 daha hızlı çalıştı ama modeller gürültü sınırları içinde aynı hızda çalıştı, bu yüzden orada yalnızca seçenek açıkken çalışır. Çekirdekler farklı yuvarlar, bu yüzden çıktının son bitleri farklı olabilir. Kapalı upstream çekirdeklerini çalıştırır. RTX 5090 dahil diğer GPU'lar değişmez.",
+            "options_localai_prompt_chunk": "Bir GPU üzerindeki modelin istem okuması, toplu iş boyutu LocalAI'nin seçtiği boyut olduğunda (sizin belirlediğiniz değil): toplu iş ve mikro toplu iş 2048'den 4096 jetona çıkar, böylece bir istem daha az blokta okunur ve uzman karışımı modeli uzman ağırlıklarını daha az kez okur. Bu sayısal çıktıyı değiştirir: çekirdekler başka bir toplu iş boyutu için başka bir sırayla toplar, bu yüzden son bitler farklılaşır; toplu iş boyutundaki her değişiklikte olduğu gibi. Hesaplama tamponu blokla birlikte büyür ve bellek uyarlaması bunu sayar. Kendi toplu iş veya mikro toplu iş değeri olan bir model, bir gömme modeli ve CPU üzerindeki bir model boyutlarını korur. Varsayılan olarak kapalı; Açık daha uzun bloğu ayarlar.",
             "options_localai_ngram_auto": "Taslak model ve MTP yokken sunucu belirteçleri metnin kendisinden önerir: şu anki sözcüklerin son görüldüğü yerden sonra gelenleri kopyalar ve model önerilen her belirteci doğrular, bu yüzden çıktı aynı kalır. Önermenin maliyetini ölçer ve karşılığını vermediği yerde durdurur; bu yüzden kısmen diskten çalışan modeller kaybetmez. GB10'da Qwen3-8B ile 1 akışta girdisini tekrarlayan yanıtlar (kod düzenlemeleri, alıntılar) 2,7 ila 5,4 kat hızlı çalıştı; diğer metinler onsuz hızın %1'i içinde kaldı. spec_type: none olan bir model, bu anahtar açık olsa da bu önerileri hiç almaz. Kapalı, llama.cpp davranışını korur: taslak model yoksa öneri yapılmaz."
         },
         "fieldHints": {
@@ -757,9 +794,22 @@
             "options_localai_glue": "Qwen4 modellerinde istem işleme DGX Spark ve Jetson Thor üzerinde biraz daha hızlıdır. Sonuç değişmez. Otomatik mod bunu yalnızca orada kullanır.",
             "options_localai_gdn_ninfer": "Gated delta net modellerinin istemleri DGX Spark ve Jetson Thor’da daha hızlı çalışır. Çıktı son bitlerde hafifçe değişir. Otomatik modda yalnızca orada kullanılır.",
             "options_localai_int8_dense_wide": "Uzun istemler daha hızlı okunur. Çıktı hafifçe değişir. Varsayılan olarak kapalı; Maksimum açar.",
+            "options_localai_ext_rows16": "Uzun Qwen4 ve NemoChonk promptları Jetson Thor ve NVIDIA GB10'da biraz daha hızlı okunur. Çıktı biraz değişir. Otomatik bunu yalnızca orada kullanır. Kapalı, tam çıktıyı korur.",
             "options_localai_prefill_fusion": "İstemler NVIDIA GPU'larda biraz daha hızlı işlenebilir, çıktı aynı kalır. Otomatik bunu DGX Spark ve Jetson Thor üzerinde kullanır.",
             "options_localai_ext_hc_pre": "Ayrık karışım ağırlıklı Qwen4 promptları DGX Spark ve Jetson Thor'da daha hızlı okunur. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
+            "options_localai_ext_hc_gate_mma": "Qwen4 promptları Jetson Thor'da biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
+            "options_localai_ext_hc_post": "Qwen4 promptları Jetson Thor'da biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
+            "options_localai_mxfp4_gb10": "Varsayılan olarak kapalıdır. Üretilen metin değişebilir.",
+            "options_localai_result_batch": "Birden çok istek aynı anda çalışırken yanıtlar biraz daha hızlı gelir. Sonuç değişmez.",
+            "options_localai_yield_park": "Bir yanıtın her adımı biraz daha erken başlar. Sonuç değişmez. DGX Spark ve Jetson Thor'da varsayılan olarak açıktır.",
+            "options_localai_kpool_reuse": "Qwen4 yanıtları biraz daha hızlı gelir. Sonuç değişmez.",
+            "options_localai_kv_pad": "Birden çok paralel isteğin yanıtlarında daha az yavaş adım olur. Sonuç değişmez.",
+            "options_localai_mtp_wide": "MTP başlığı olan modeller Jetson Thor'da tek istekle daha hızlı yanıt verir. Model her taslak belirtecini doğrular. Otomatik mod bunu yalnızca orada kullanır.",
             "options_localai_nvfp4_mmvq_geom": "NVFP4 uzmanlı Qwen4 modellerinin yanıtları DGX Spark ve Jetson Thor'da daha hızlı gelir. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
+            "options_localai_softcap_relu_sqr": "Nemotron ve NemoChonk modellerinin promptları DGX Spark ve Jetson Thor'da biraz daha hızlı okunur, çıktı aynı kalır. Otomatik bunu yalnızca orada kullanır.",
+            "options_localai_mmq_few_dense": "Birden çok istek veya taslak token'ı tek adımda çalıştığında yanıtlar Jetson Thor'da daha hızlıdır. Sonuç değişmez.",
+            "options_localai_mmq_few_short": "Birden çok token içeren adımlar (paralel istekler, taslak kontrolleri, kısa istemler) Jetson Thor'da daha hızlıdır. DGX Spark'ta yalnızca açıldığında çalışır. Sonucun son bitleri farklı olabilir.",
+            "options_localai_prompt_chunk": "Uzun istemler daha hızlı okunur. Çıktı hafifçe değişir ve hesaplama tamponu büyür. Varsayılan olarak kapalı; Maksimum bunu açar.",
             "options_localai_ngram_auto": "İstemdeki metni tekrarlayan yanıtlar, örneğin kod düzenlemeleri ve alıntılar, daha hızlı gelir; diğer yanıtlar yavaşlamaz.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
         },
@@ -815,7 +865,7 @@
                     "custom": "Özel: {{count}} adım Gelişmiş bölümünde tek tek ayarlanmış. Bunları değiştirmek için bir düzey seçin."
                 },
                 "quality": {
-                    "prompts": "Çıktı hafifçe farklılaşır: kesin yola göre ortalama KL 0,006 ile 0,014 arası, konumların %96 ile %98’inde aynı en olası belirteç; daha geniş int8 matris çarpımı, toplu iş boyutunu değiştirmek kadar bir değişiklik ekler (Qwen4-35B-A3B).",
+                    "prompts": "Çıktı hafifçe farklılaşır: kesin yola göre ortalama KL 0,006 ile 0,014 arası, konumların %96 ile %98’inde aynı en olası belirteç; daha geniş int8 matris çarpımı, toplu iş boyutunu değiştirmek kadar bir değişiklik ekler; 16 bit artık akışlar bu büyüklükte veya daha küçük bir değişiklik ekler (Qwen4-35B-A3B).",
                     "replies": "Çıktı son bitlerde farklılaşabilir ve açgözlü bir yanıt değişebilir; kazanç yalnızca Jetson Thor ve GB10’da ölçüldü."
                 },
                 "qualityOf": {
@@ -835,7 +885,10 @@
                     "localai_moe_groups": "25 ile 64 belirteçlik toplu işlerde bit düzeyinde aynı değil: son bitler farklı.",
                     "localai_int8_dense": "Kesin yola göre ortalama KL 0,012 ile 0,013 ve konumların yaklaşık %96’sında aynı en olası belirteç (Qwen4-35B-A3B); Thor’da 5 açgözlü yanıttan 4’ü farklıydı.",
                     "localai_gdn_ninfer": "4K bağlamda ortalama KL 0,0064, 16K’da 0,0138; aynı en olası belirteç %98,3 ve %96,3’te (Qwen4-35B-A3B).",
-                    "localai_int8_dense_wide": "Varsayılan çıktıya göre ortalama KL 4K bağlamda 0,039, 16K’da 0,053; aynı en olası belirteç %93,4 ve %93,4’te; yalnızca toplu iş boyutu aynı metinde 0,040 ve 0,053 verir (Qwen4-35B-A3B)."
+                    "localai_int8_dense_wide": "Varsayılan çıktıya göre ortalama KL 4K bağlamda 0,039, 16K’da 0,053; aynı en olası belirteç %93,4 ve %93,4’te; yalnızca toplu iş boyutu aynı metinde 0,040 ve 0,053 verir (Qwen4-35B-A3B).",
+                    "localai_ext_rows16": "32 bit akışlı çıktıya göre ortalama KL 4K bağlamda 0,020, 16K bağlamda 0,017; en olası token %94,0 ve %94,8 oranında aynı (Qwen4-35B-A3B); NemoChonk Nano'da 0,0022 ve 0,0020, %98,0 ve %98,1. NVIDIA GB10'da: 0,071 ve 0,060, %89,2 ve %90,5 (Qwen4-35B-A3B); 0,036 ve 0,032, %92,4 ve %93,3 (NemoChonk Nano).",
+                    "localai_mmq_few_short": "Bit düzeyinde aynı değil: varsayılan çekirdeklere göre bir matris çarpımının en büyük göreli farkı 4 ila 8 sütunda 2,9e-04, 9 ila 24 sütunda 3,1e-07 oldu; açgözlü bir yanıt farklı olabilir.",
+                    "localai_prompt_chunk": "Yalnızca mikro toplu iş değişikliği (2048'den 1024'e), varsayılan çıktıya göre 4K bağlamda ortalama KL 0,040, 16K bağlamda 0,053 verir; en olası jeton %93,0 ve %93,3 oranında aynıdır (GB10 üzerinde Qwen4-35B-A3B); daha uzun blok aynı türden bir değişikliktir."
                 },
                 "applied": "{{row}}: {{level}}",
                 "changesOutput": "Çıktıyı değiştirir",

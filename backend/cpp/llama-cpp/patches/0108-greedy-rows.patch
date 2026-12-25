@@ -6,7 +6,7 @@ Keep full logits for all other requests. LLAMA_LOCALAI_FAST_SAMPLE=0
 disables this shortcut together with 0021.
 
 diff --git a/common/sampling.cpp b/common/sampling.cpp
-index c906b2c..dfaa000 100644
+index c906b2ccd..dfaa00067 100644
 --- a/common/sampling.cpp
 +++ b/common/sampling.cpp
 @@ -630,7 +630,17 @@ struct llama_sampler * common_sampler_get(const struct common_sampler * gsmpl) {
@@ -41,7 +41,7 @@ index c906b2c..dfaa000 100644
      if (!grammar_on && gsmpl->lfast.argmax && (id = localai_fast_sample_argmax(gsmpl->lfast, ctx, idx)) != LLAMA_TOKEN_NULL) {
          return id;
 diff --git a/common/sampling.h b/common/sampling.h
-index c930637..325e2c9 100644
+index c9306376f..325e2c9e6 100644
 --- a/common/sampling.h
 +++ b/common/sampling.h
 @@ -65,7 +65,11 @@ struct llama_sampler * common_sampler_get(const struct common_sampler * gsmpl);
@@ -58,7 +58,7 @@ index c930637..325e2c9 100644
  // generalized version of common_sampler_sample
  //
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index f8a3dc1..7fe1d1a 100644
+index f8a3dc18e..7fe1d1a17 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -4273,7 +4273,100 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t
@@ -163,7 +163,7 @@ index f8a3dc1..7fe1d1a 100644
      if (strcmp(name, "ggml_backend_comm_init") == 0) {
          return (void *)ggml_backend_cuda_comm_init;
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 97cbdaa..355dfe2 100644
+index 97cbdaae4..355dfe217 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
 @@ -2516,7 +2516,12 @@ static bool needs_raw_logits(const llama_ubatch & ubatch, const std::map<llama_s
@@ -222,7 +222,7 @@ index 97cbdaa..355dfe2 100644
          }
  
 diff --git a/src/llama-context.h b/src/llama-context.h
-index 802e4de..6b27ccf 100644
+index 802e4de80..6b27ccf52 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
 @@ -166,7 +166,7 @@ struct llama_context {
@@ -235,7 +235,7 @@ index 802e4de..6b27ccf 100644
      // compat version
      int encode(const llama_batch & batch_inp);
 diff --git a/src/llama-ext.h b/src/llama-ext.h
-index 65e2c74..6fa2762 100644
+index 65e2c7497..6fa276256 100644
 --- a/src/llama-ext.h
 +++ b/src/llama-ext.h
 @@ -40,6 +40,16 @@ LLAMA_API bool llama_arch_supports_save(llm_arch arch);
@@ -256,7 +256,7 @@ index 65e2c74..6fa2762 100644
  // instead of the layer input. Returns false if the model has no such tap (only hyper-connection models do).
  LLAMA_API bool llama_set_embeddings_layer_inp_attn(struct llama_context * ctx, bool value);
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 3d59b76..1fdf801 100644
+index 3d59b764f..1fdf80137 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -4985,12 +4985,13 @@ private:

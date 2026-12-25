@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { test, expect } from './coverage-fixtures.js'
 import { ADMIN, MEMBER, app, mockAddons, ok, sessionFor } from './addons-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { openLayoutEditor } from './home-customise.js'
 
 // Widgets of add-ons on Home. The add-on is the real module and style sheet of
 // the slots fixture (tests/addons/fixture/ui/slots), which declares an example
@@ -72,7 +73,7 @@ test('installing an add-on mounts nothing; the person adds its widget in Edit la
   await expect(tile(page, 'recent')).toBeVisible()
   await expect(page.getByTestId('fx-widget')).toHaveCount(0)
 
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   const offers = page.getByTestId('home-layout-addons')
   await expect(offers.getByRole('heading', { name: 'From add-ons' })).toBeVisible()
   await expect(offers.getByTestId('home-layout-addon-widget')).toHaveCount(2)
@@ -107,7 +108,7 @@ test('installing an add-on mounts nothing; the person adds its widget in Edit la
   await expect.poll(() => painted(added.locator('[data-addon="slots"]'))).toBe(RED)
   expect(await painted(added)).not.toBe(RED)
   await expect(added.getByRole('heading')).not.toHaveCSS('color', RED)
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   expect(await painted(page.getByTestId('home-layout-addon-widget').first())).not.toBe(RED)
   await page.getByTestId('home-layout-editor').getByRole('button', { name: 'Cancel' }).click()
   await expect(added.getByTestId('fx-widget-answer')).toHaveText('The add-on answered.')
@@ -154,7 +155,7 @@ test('a widget that throws says so in its own tile and leaves Home working', asy
   await expect(bad.getByTestId('addon-widget-error')).toBeVisible()
   await expect(tile(page, 'good').getByTestId('fx-widget')).toBeVisible()
   await expect(tile(page, 'recent')).toBeVisible()
-  await expect(page.getByTestId('home-edit-layout')).toBeVisible()
+  await expect(page.getByTestId('home-customise')).toBeVisible()
 })
 
 test('a module that does not load can be tried again', async ({ page, request }) => {
@@ -202,7 +203,7 @@ test('a person without add-ons gets no add-on widget and is offered none', async
   const state = await setup(page, { user: MEMBER, permissions: { addons: false, chats: true } })
   await page.goto('/app')
   await expect(tile(page, 'denied').getByTestId('addon-widget-denied')).toContainText('You cannot use add-ons.')
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   await expect(page.getByTestId('home-layout-addons')).toHaveCount(0)
   expect(state.assets).toEqual([])
 })
@@ -223,7 +224,7 @@ test('screenshots of Home with the example widget', async ({ page, request }) =>
       await page.getByTestId('home-widgets').scrollIntoViewIfNeeded()
       await page.getByTestId('home-widgets').screenshot({ path: `${SHOTS}/widgets-${name}-${theme}.png` })
       await page.screenshot({ path: `${SHOTS}/home-${name}-${theme}.png`, fullPage: true })
-      await page.getByTestId('home-edit-layout').click()
+      await openLayoutEditor(page)
       await page.getByTestId('home-layout-editor').screenshot({ path: `${SHOTS}/editor-${name}-${theme}.png` })
     }
   }

@@ -1,0 +1,90 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Keep the work vectors of the indexer pool state between decodes. A model
+with a pooled indexer (the indexed hybrid memory of Qwen4) builds a pool
+state for every ubatch. The state lives in the batch context, which is new
+for every decode, so each decode allocated a vector with one entry per cell
+of the indexer cache and cleared it: 384 KiB for a context of 98304 tokens,
+whatever the number of streams. An entry counts only when it equals the
+generation of the current ubatch. The memory object now keeps the vectors
+and the generation of the last batch context, and the next one goes on from
+them, so no entry is allocated or cleared. The pools that a ubatch marks do
+not change. LLAMA_LOCALAI_KPOOL_REUSE=0 makes new vectors for every decode.
+
+diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
+index 9db7c2d..ed749d5 100644
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -9,6 +9,7 @@
+ #include <algorithm>
+ #include <cassert>
+ #include <cmath>
++#include <cstdlib>
+ #include <iterator>
+ #include <stdexcept>
+ #include <type_traits>
+@@ -597,7 +598,26 @@ llama_memory_hybrid_idx_context::llama_memory_hybrid_idx_context(
+     mem_idx_stale_batch = mem->mem_idx_stale_get();
+ }
+ 
+-llama_memory_hybrid_idx_context::~llama_memory_hybrid_idx_context() = default;
++// LocalAI: kpool_reuse (patch 0253). An entry of the two vectors of the pool state counts only when it equals the
++// generation of the current ubatch, so the vectors of the last batch context are as good as new ones as long as
++// the generation goes on from theirs. LLAMA_LOCALAI_KPOOL_REUSE=0 makes new vectors for every batch, as before.
++static bool localai_kpool_reuse_on() {
++    static const bool on = [] {
++        const char * v = std::getenv("LLAMA_LOCALAI_KPOOL_REUSE");
++        return !(v && v[0] == '0' && v[1] == '\0');
++    }();
++    return on;
++}
++
++llama_memory_hybrid_idx_context::~llama_memory_hybrid_idx_context() {
++    // LocalAI: kpool_reuse, the next batch context takes the vectors and the generation as one set
++    if (localai_kpool_reuse_on() && mem != nullptr && kpool_st && !kpool_st->rep_gen.empty()) {
++        auto & spare = mem->kpool_spare;
++        spare.is_new     = std::move(kpool_st->is_new);
++        spare.rep_gen    = std::move(kpool_st->rep_gen);
++        spare.generation = kpool_st->generation;
++    }
++}
+ 
+ bool llama_memory_hybrid_idx_context::next() {
+     // Clear only after a successful ubatch.
+@@ -632,6 +652,15 @@ bool llama_memory_hybrid_idx_context::apply() {
+         ctxprof::lap(ctxprof::SB_KPOOL_LAYOUT); // LocalAI: hostprof
+         if (!kpool_st) {
+             kpool_st = std::make_unique<kpool_state>();
++            if (localai_kpool_reuse_on()) { // LocalAI: kpool_reuse
++                // a second context that is alive at the same time finds empty vectors, which fit any generation
++                auto & spare = mem->kpool_spare;
++                kpool_st->is_new     = std::move(spare.is_new);
++                kpool_st->rep_gen    = std::move(spare.rep_gen);
++                kpool_st->generation = spare.generation;
++                spare.is_new.clear();
++                spare.rep_gen.clear();
++            }
+         }
+         kpool_build_state(get_ubatch());
+         i_kpool  = i_cur;
+diff --git a/src/llama-memory-hybrid-idx.h b/src/llama-memory-hybrid-idx.h
+index a53ae74..2760f8d 100644
+--- a/src/llama-memory-hybrid-idx.h
++++ b/src/llama-memory-hybrid-idx.h
+@@ -119,6 +119,16 @@ public:
+     }
+ 
+     const stale_pos_t & mem_idx_stale_get() const { return mem_idx_stale; }
++
++    // LocalAI: kpool_reuse (patch 0253). The two work vectors of the pool state of a batch context, and the
++    // generation their entries were written under. A batch context takes them when it builds its pool state and
++    // gives them back when it ends, so a decode does not allocate and clear one entry per cache cell.
++    struct kpool_scratch {
++        std::vector<uint32_t> is_new;
++        std::vector<uint32_t> rep_gen;
++        uint32_t generation = 0;
++    };
++    kpool_scratch kpool_spare;
+     void mem_idx_stale_clear() { mem_idx_stale.fill(POS_CLEAN); }
+ 
+ private:

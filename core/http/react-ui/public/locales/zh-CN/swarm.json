@@ -196,7 +196,8 @@
   },
   "first": {
     "title": "尚未注册工作节点",
-    "sub": "在机器上运行一条命令即可添加算力。它会向此实例注册，并自动显示在此处。"
+    "sub": "在机器上运行一条命令即可添加算力。它会向此实例注册，并自动显示在此处。",
+    "poolSub": "在有 worker 加入之前，这台机器会运行你的模型。添加 worker 即可在另一台机器上运行模型：它使用一次性令牌加入，并等待你的批准。"
   },
   "table": {
     "caption": "节点及其状态、内存和模型",
@@ -379,8 +380,6 @@
     "state": "状态",
     "actions": "操作",
     "replicaTitle": "此节点上的副本 {{n}}",
-    "viewLogs": "查看日志",
-    "unload": "卸载模型…",
     "placementNote": "模型的部署位置由调度器及以下规则决定：",
     "placementLink": "部署规则",
     "installedBackends": "已安装的后端",
@@ -467,7 +466,7 @@
     "unsatisfiable": "在 {{time}} 前无法满足",
     "unsatisfiableTitle": "协调器无法满足此规则（容量耗尽）。将在 {{when}} 前重试，或在节点加入或离开时提前重试。",
     "edit": "编辑规则",
-    "delete": "删除规则",
+    "delete": "删除规则…",
     "saved": "部署规则已保存",
     "saveFailed": "保存规则失败：{{message}}",
     "removed": "部署规则已移除",
@@ -490,6 +489,19 @@
         "betweenAny": "{{model}}在任意健康节点上保留 {{min}} 至 {{max}} 个副本。",
         "betweenLabels": "{{model}}在带有 {{labels}} 标签的节点上保留 {{min}} 至 {{max}} 个副本。"
       }
+    },
+    "loadFailed": "无法加载放置规则。",
+    "editNamed": "编辑 {{name}}",
+    "deleteNamed": "删除 {{name}}",
+    "filter": {
+      "all": "全部",
+      "search": "按模型搜索规则",
+      "kind": "按类型筛选规则",
+      "attention": "需要关注（{{n}}）",
+      "showing": "显示 {{shown}} / {{total}}",
+      "noneTitle": "没有匹配的规则",
+      "none": "没有规则符合此搜索和筛选条件。",
+      "clear": "清除筛选"
     }
   },
   "matrix": {
@@ -505,6 +517,9 @@
     "more": "显示 {{shown}} / {{total}} 个节点。"
   },
   "sheet": {
+    "replace": "替换规则",
+    "editExisting": "编辑该规则",
+    "exists": "{{name}} 已有规则。保存将替换其标签、副本数和路由设置。",
     "newTitle": "新建规则",
     "editTitle": "编辑规则",
     "desc": "选择模型、副本数及部署位置。",
@@ -561,7 +576,11 @@
       "shortfall": "超出这些节点副本容量上限 {{count}} 个副本。",
       "placement": "将在 {{count}} 个匹配节点之一按需加载：{{nodes}}。",
       "how": "由此浏览器根据节点列表和标签计算。调度器加载模型时还会检查可用内存和磁盘。"
-    }
+    },
+    "selectorAria": "节点选择器",
+    "selectorKeyAria": "选择器键",
+    "selectorValueAria": "选择器值",
+    "selectorAdd": "添加选择器"
   },
   "failover": {
     "lede": "故障转移链通过有序目标列表提供一个模型名称，并将请求转移到下一个健康目标。工作节点停止响应时，路由器和健康监控已会绕过该节点重新路由。",
@@ -597,7 +616,8 @@
     "singleSub": "节点失联后，模型会停止，直到节点恢复或在其他位置加载。",
     "addRule": "运行 2 个副本",
     "singleMore": "以及另外 {{count}} 个。",
-    "lostConnection": "连接："
+    "lostConnection": "连接：",
+    "chainsFailed": "无法加载故障转移链。"
   },
   "add": {
     "distributed": {
@@ -682,7 +702,13 @@
       "label": "部署视图",
       "rules": "规则",
       "failover": "故障转移"
-    }
+    },
+    "loading": "正在加载",
+    "retry": "重试",
+    "rosterFailed": "无法读取节点列表",
+    "rosterFailedWhy": "节点加载完成前,不显示模型当前的运行位置和放置预览。",
+    "single": "这是单机安装",
+    "singleWhy": "没有其他节点可放置模型,因此不显示放置预览。"
   },
   "limits": {
     "title": "限制",
@@ -778,5 +804,17 @@
   },
   "lent": {
     "by": "Lent by {{name}}"
+  },
+  "localMachine": {
+    "name": "本机",
+    "running_one": "当前运行 {{count}} 个模型。",
+    "running_other": "当前运行 {{count}} 个模型。",
+    "idle": "当前未运行模型。",
+    "rule": "仅当没有工作节点能够提供模型时，本机才加载模型。",
+    "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
+    "noWorkers": "没有已连接的工作节点",
+    "openWorkers": "打开工作节点",
+    "addWorker": "添加 worker"
   }
 }

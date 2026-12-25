@@ -207,18 +207,18 @@ test('P2P sits under Swarm whenever P2P is on, and under This machine only with 
     return { ids: tabs.map(t => t.id), current: current?.id }
   }
   // A single server with P2P on: both tabs, P2P under Swarm, Nodes under This machine.
-  let r = at({ distributed: false, p2p: true }, '/app/p2p')
+  let r = at({ distributed: false, worker_pool: false, p2p: true }, '/app/p2p')
   assert.ok(r.ids.includes('machine') && r.ids.includes('cluster'))
   assert.equal(r.current, 'cluster')
-  assert.equal(at({ distributed: false, p2p: true }, '/app/p2p/settings').current, 'cluster')
-  assert.equal(at({ distributed: false, p2p: true }, '/app/nodes').current, 'machine')
+  assert.equal(at({ distributed: false, worker_pool: false, p2p: true }, '/app/p2p/settings').current, 'cluster')
+  assert.equal(at({ distributed: false, worker_pool: false, p2p: true }, '/app/nodes').current, 'machine')
   // A single server with P2P off: no Cluster group, P2P under This machine.
-  r = at({ distributed: false, p2p: false }, '/app/p2p')
+  r = at({ distributed: false, worker_pool: false, p2p: false }, '/app/p2p')
   assert.ok(!r.ids.includes('cluster'))
   assert.equal(r.current, 'machine')
   // A cluster: Swarm owns everything, P2P on or off.
   for (const p2p of [true, false]) {
-    r = at({ distributed: true, p2p }, '/app/p2p')
+    r = at({ distributed: true, worker_pool: false, p2p }, '/app/p2p')
     assert.ok(!r.ids.includes('machine'))
     assert.equal(r.current, 'cluster')
   }

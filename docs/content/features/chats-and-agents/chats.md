@@ -264,8 +264,12 @@ decides the level (`GET /api/chats/{id}/reach`, and
 `GET /api/chats/draft/reach` for a new chat) and reads it again when the
 model, the tools or the network of the chat change.
 
-Home shows the same shield under its message box, for the chat that your next
-message creates. For a new chat the page also counts two choices that the
+Home shows the same shield as an icon button in the message box, beside the
+Incognito and Live buttons, for the chat that your next message creates. The
+colour of the icon follows the level (green, amber, red), and the shape inside
+the shield says it without colour. When the page does not know the level, for
+example because the request failed, the shield is grey with a dashed outline
+and a question mark. Hover the button to read the level in words. For a new chat the page also counts two choices that the
 server does not know yet: a network that you picked for commands, and the
 tools that the project attaches. Dictation and Live send audio to their own
 models, which the shield does not rate.
@@ -274,7 +278,7 @@ models, which the shield does not rate.
 |---|---|
 | **Local only** (shield with a tick) | Every model a turn can reach runs on a backend of this instance or of its cluster, and nothing that is on in the chat is known to send data outside. |
 | **Tools reach outside** (shield with `!`) | The model runs here, but a tool that is on can send data to another service, or the server cannot tell that it cannot. |
-| **Leaves this server** (shield with `?`) | The model, or a model it can hand the request to, is served outside this server, or the server cannot tell where it runs. |
+| **Leaves this server** (shield with an arrow going out) | The model, or a model it can hand the request to, is served outside this server, or the server cannot tell where it runs. |
 
 The server is cautious: what it cannot establish is never **Local only**.
 **Leaves this server** wins over **Tools reach outside**.

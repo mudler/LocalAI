@@ -54,7 +54,13 @@
     "enterHint": "Enter로 전송, Shift+Enter로 줄 바꿈",
     "send": "보내기",
     "removeFile": "{{name}} 제거",
-    "stop": "중지"
+    "stop": "중지",
+    "examples": {
+      "summary": "이 문서를 다섯 가지로 요약해 줘",
+      "email": "회의 일정을 옮기는 이메일을 써 줘",
+      "explain": "이 오류를 단계별로 설명해 줘",
+      "outline": "발표 개요를 만들어 줘"
+    }
   },
   "quickLinks": {
     "manageByChat": "채팅으로 관리",
@@ -359,5 +365,62 @@
   "library": {
     "connect": "앱 연결",
     "label": "라이브러리"
+  },
+  "customise": {
+    "button": "맞춤 설정",
+    "title": "홈 맞춤 설정",
+    "lede": "홈에 표시할 항목을 고르세요. 나에게만 적용됩니다.",
+    "reset": "초기화",
+    "sections": "섹션",
+    "recent": "최근 채팅",
+    "layoutLabel": "최근 채팅 배치",
+    "layouts": {
+      "strip": "가로 줄",
+      "list": "목록",
+      "split": "나란히"
+    },
+    "layoutNote": {
+      "strip": "최대 네 장의 카드가 한 줄로 표시됩니다.",
+      "list": "한 줄에 채팅 하나, 날짜별로 묶어 표시합니다.",
+      "split": "채팅은 왼쪽, 장비 개요는 오른쪽에 표시됩니다."
+    },
+    "machine": "장비 개요",
+    "machineSub": "메모리, 사용 중인 모델, 노드",
+    "machineSplit": "채팅 옆에 표시",
+    "shortcuts": "바로가기",
+    "edit": "편집",
+    "editShortcuts": "바로가기 편집",
+    "pageArea": "페이지 영역",
+    "pageAreaNone": "선택한 페이지가 없습니다. 레이아웃 편집기에서 고르세요.",
+    "examples": "예시",
+    "examplesSub": "“LocalAI를 내 것으로”",
+    "widgets": "위젯",
+    "widgetCount": "{{n}} / {{max}}",
+    "noWidgets": "아직 위젯이 없습니다.",
+    "move": "{{name}} 이동",
+    "moveHint": "손잡이를 끌거나 위/아래 화살표 키를 누르세요.",
+    "moved": "{{name}}을(를) {{count}}개 중 {{position}}번째로 옮겼습니다.",
+    "kindAddon": "애드온 · {{name}}",
+    "add": "위젯 추가",
+    "addFull": "최대 {{max}}개의 위젯을 둘 수 있습니다.",
+    "layoutEditor": "레이아웃 편집기",
+    "assistant": "어시스턴트로 맞춤 설정",
+    "assistantSub": "원하는 홈을 채팅으로 설명하세요",
+    "keyTab": "이동",
+    "keySpace": "전환",
+    "keyEsc": "닫기",
+    "look": "모양",
+    "background": "배경",
+    "bgNone": "없음",
+    "bgImage": "이미지",
+    "bgVideo": "동영상",
+    "bgColour": "색상 또는 그라데이션",
+    "change": "변경",
+    "theme": "테마",
+    "themeLight": "라이트",
+    "themeDark": "다크",
+    "themeSystem": "시스템",
+    "style": "스타일",
+    "appearanceLink": "설정의 모양"
   }
 }

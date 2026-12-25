@@ -201,7 +201,13 @@
       "label": "Ansichten der Platzierung",
       "rules": "Regeln",
       "failover": "Failover"
-    }
+    },
+    "loading": "Wird geladen",
+    "retry": "Erneut versuchen",
+    "rosterFailed": "Die Knotenliste konnte nicht gelesen werden",
+    "rosterFailedWhy": "Wo Modelle gerade laufen und die Platzierungsvorschau erscheinen erst, wenn die Knoten geladen sind.",
+    "single": "Dies ist eine Einzelinstallation",
+    "singleWhy": "Es gibt keine weiteren Knoten für Modelle, daher wird die Platzierungsvorschau nicht angezeigt."
   },
   "rules": {
     "byPrefix": "Die Richtlinie ist Prefix-Cache.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "Bis {{time}} nicht erfüllbar",
     "unsatisfiableTitle": "Der Reconciler konnte diese Regel nicht erfüllen (Kapazität erschöpft). Er wiederholt den Versuch bis {{when}}, oder früher, wenn ein Knoten beitritt oder austritt.",
     "edit": "Regel bearbeiten",
-    "delete": "Regel löschen",
+    "delete": "Regel löschen…",
     "saved": "Placement-Regel gespeichert",
     "saveFailed": "Speichern der Regel fehlgeschlagen: {{message}}",
     "removed": "Placement-Regel entfernt",
@@ -256,6 +262,19 @@
         "betweenAny": "Für {{model}} bleiben {{min}} bis {{max}} Replikate aktiv. Dafür kommen alle funktionsfähigen Knoten infrage.",
         "betweenLabels": "{{model}} hält {{min}} bis {{max}} Replikate auf Knoten mit {{labels}}."
       }
+    },
+    "loadFailed": "Die Platzierungsregeln konnten nicht geladen werden.",
+    "editNamed": "{{name}} bearbeiten",
+    "deleteNamed": "{{name}} löschen",
+    "filter": {
+      "all": "Alle",
+      "search": "Regeln nach Modell durchsuchen",
+      "kind": "Regeln nach Art filtern",
+      "attention": "Braucht Aufmerksamkeit ({{n}})",
+      "showing": "{{shown}} von {{total}} angezeigt",
+      "noneTitle": "Keine passenden Regeln",
+      "none": "Keine Regel passt zu dieser Suche und diesen Filtern.",
+      "clear": "Filter zurücksetzen"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "{{count}} Modelle laufen auf einem einzigen Replikat.",
     "singleSub": "Fällt der Knoten aus, stoppt das Modell, bis der Knoten zurückkehrt oder das Modell auf einem anderen Knoten geladen wird.",
     "addRule": "2 Replikate ausführen",
-    "singleMore": "und {{count}} weitere."
+    "singleMore": "und {{count}} weitere.",
+    "chainsFailed": "Die Failover-Ketten konnten nicht geladen werden."
   },
   "limits": {
     "title": "Limits",
@@ -362,8 +382,6 @@
     "state": "Status",
     "actions": "Aktionen",
     "replicaTitle": "Replikat {{n}} auf diesem Knoten",
-    "viewLogs": "Logs anzeigen",
-    "unload": "Modell entladen…",
     "placementNote": "Die Platzierung der Modelle bestimmen der Scheduler und",
     "placementLink": "Placement-Regeln",
     "installedBackends": "Installierte Backends",
@@ -468,6 +486,18 @@
       "review": "Pro Knoten prüfen"
     }
   },
+  "localMachine": {
+    "name": "Diese Maschine",
+    "running_one": "führt jetzt {{count}} Modell aus.",
+    "running_other": "führt jetzt {{count}} Modelle aus.",
+    "idle": "führt jetzt kein Modell aus.",
+    "rule": "Sie lädt ein Modell nur, wenn kein Worker es bedienen kann.",
+    "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
+    "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
+    "noWorkers": "Kein Worker ist verbunden",
+    "openWorkers": "Worker öffnen",
+    "addWorker": "Worker hinzufügen"
+  },
   "attention": {
     "connection": "Verbindungsproblem",
     "connectionFilter": "Verbindungsproblem",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "Noch keine Workers registriert",
-    "sub": "Führen Sie einen Befehl auf einem Rechner aus, um Rechenleistung hinzuzufügen. Er registriert sich bei dieser Instanz und erscheint hier automatisch."
+    "sub": "Führen Sie einen Befehl auf einem Rechner aus, um Rechenleistung hinzuzufügen. Er registriert sich bei dieser Instanz und erscheint hier automatisch.",
+    "poolSub": "Dieser Rechner führt Ihre Modelle aus, bis ein Worker beitritt. Fügen Sie einen Worker hinzu, um Modelle auf einem anderen Rechner auszuführen: Er tritt mit einem Einmal-Token bei und wartet auf Ihre Freigabe."
   },
   "bulk": {
     "label": "Ausgewählte Knoten",
@@ -705,6 +736,9 @@
     "more": "Zeigt {{shown}} von {{total}} Knoten."
   },
   "sheet": {
+    "replace": "Regel ersetzen",
+    "editExisting": "Diese Regel bearbeiten",
+    "exists": "{{name}} hat bereits eine Regel. Speichern ersetzt ihre Labels, Replikatzahlen und das Routing.",
     "newTitle": "Neue Regel",
     "editTitle": "Regel bearbeiten",
     "desc": "Modell, Anzahl der Replikate und Ziel auswählen.",
@@ -761,7 +795,11 @@
       "shortfall": "{{count}} Replikate mehr, als diese Knoten nach ihrem Replikatlimit aufnehmen können.",
       "placement": "würde bei Bedarf auf einem von {{count}} passenden Knoten geladen werden: {{nodes}}.",
       "how": "Im Browser auf Basis der Knotenliste und Bezeichnungen berechnet. Der Scheduler prüft beim Laden eines Modells auch freien Speicher und Festplatte."
-    }
+    },
+    "selectorAria": "Knotenselektor",
+    "selectorKeyAria": "Selektor-Schlüssel",
+    "selectorValueAria": "Selektor-Wert",
+    "selectorAdd": "Selektor hinzufügen"
   },
   "nodeLogs": {
     "noneTitle": "Kein Knoten oder Modell ausgewählt",

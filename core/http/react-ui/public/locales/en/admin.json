@@ -491,7 +491,7 @@
       },
       "modelsMinFree": {
         "label": "Free space to keep for models",
-        "desc": "Free space to keep on the models disk: a percentage or an amount. Empty is the default, 10%. 0 switches it off."
+        "desc": "Free space to keep on the models disk: a percentage, an amount, or auto. Empty is auto: the low free space mark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB. 0 switches it off."
       },
       "modelsTtl": {
         "label": "Delete models unused for",
@@ -528,7 +528,7 @@
     "errors": {
       "size": "Use an amount such as 200GB, 500GiB or a number of bytes.",
       "percent": "A percentage must be from 0% to 100%.",
-      "minFree": "Use a percentage such as 10% or an amount such as 50GB.",
+      "minFree": "Use a percentage such as 10%, an amount such as 50GB, or auto.",
       "ttl": "Use a duration such as 7d, 36h or 90m.",
       "ttlShort": "The shortest value is 1h. Write 0 to switch it off.",
       "interval": "Use a duration such as 30s, 10m or 1h.",
@@ -867,8 +867,8 @@
           },
           "min_free": {
             "label": "Free space to keep",
-            "desc": "A percentage or an amount. Empty is the default, 10%. 0 switches it off.",
-            "placeholder": "10%"
+            "desc": "A percentage, an amount, or auto. Empty is auto: the low free space mark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB. 0 switches it off.",
+            "placeholder": "auto"
           },
           "ttl": {
             "label": "Delete models unused for",

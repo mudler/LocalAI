@@ -370,7 +370,19 @@
     "users": "사용자",
     "waiting": "대기 중",
     "admins": "관리자",
-    "openUsers": "사용자 열기"
+    "openUsers": "사용자 열기",
+    "needsUnknown": "무엇을 확인해야 하는지 알 수 없습니다.",
+    "needsUnread": "읽지 못한 항목: {{sources}}. {{message}}. 여기에 없는 문제가 있을 수 있습니다.",
+    "workersFailed": "워커를 불러오지 못했습니다.",
+    "machineFailed": "이 머신의 정보를 불러오지 못했습니다.",
+    "trafficFailed": "트래픽을 불러오지 못했습니다.",
+    "usersFailed": "사용자를 불러오지 못했습니다.",
+    "sources": {
+      "nodes": "워커",
+      "operations": "작업",
+      "updates": "업데이트",
+      "users": "가입 요청"
+    }
   },
   "status": {
     "ledger": "이 설치의 상태",
@@ -387,7 +399,10 @@
       "needs_other": "확인 필요한 항목 {{count}}개.",
       "looking_one": "실행 중이며 확인해야 할 항목 {{count}}개.",
       "looking_other": "실행 중이며 확인해야 할 항목 {{count}}개.",
-      "firstRun": "아직 실행 중인 항목이 없습니다."
+      "firstRun": "아직 실행 중인 항목이 없습니다.",
+      "unknown": "상태를 알 수 없습니다. LocalAI가 다음을 읽지 못했습니다: {{sources}}.",
+      "partial_one": "확인이 필요한 항목이 {{count}}개 있습니다. 일부는 읽지 못했습니다.",
+      "partial_other": "확인이 필요한 항목이 {{count}}개 있습니다. 일부는 읽지 못했습니다."
     },
     "firstRunBody": "관리에서는 모델이 로드된 후 상태를 표시합니다. 백엔드부터 시작하세요. 백엔드는 모델을 실행하는 프로그램입니다.",
     "firstRunBackend": "백엔드 설치",
@@ -465,7 +480,8 @@
     "confirm": "모델 중지",
     "pending": "중지 중…",
     "done": "{{name}} 중지됨",
-    "failed": "{{name}}을(를) 중지할 수 없음: {{message}}"
+    "failed": "{{name}}을(를) 중지할 수 없음: {{message}}",
+    "messageEverywhere": "{{name}}을(를) 보유한 모든 워커에서 중지하고 메모리를 해제합니다. 다음에 이 모델을 사용하는 요청이 다시 로드합니다."
   },
   "machine": {
     "title": "이 머신",

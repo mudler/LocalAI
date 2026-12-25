@@ -81,7 +81,8 @@ jobs:
       # build for glslc (no ucrt64 shaderc exists; glslc is a standalone tool
       # so the prefix split is irrelevant). The loader's vulkan-1.dll is
       # bundled next to the image's DLLs; ggml-vulkan loads it dynamically, so
-      # it is never a hard import. spirv-headers provides the cmake config
+      # it is never a hard import. python: llama.cpp builds shaderc from source
+      # and its CMake needs an interpreter. spirv-headers provides the cmake config
       # ggml-vulkan requires (find_package(SPIRV-Headers CONFIG REQUIRED)).
       - name: Set up MSYS2
         uses: msys2/setup-msys2@v2
@@ -106,6 +107,7 @@ jobs:
             mingw-w64-ucrt-x86_64-vulkan-headers
             mingw-w64-ucrt-x86_64-vulkan-loader
             mingw-w64-ucrt-x86_64-spirv-headers
+            mingw-w64-ucrt-x86_64-python
             mingw-w64-ucrt-x86_64-protobuf
             mingw-w64-x86_64-shaderc
 

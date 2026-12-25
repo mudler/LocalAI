@@ -69,8 +69,21 @@ int main() {
         { "localai_gdn_ninfer",           "LLAMA_LOCALAI_GDN_NINFER",           "0128" },
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
         { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },
+        { "localai_ext_hc_gate_mma",      "LLAMA_LOCALAI_EXT_HC_GATE_MMA",      "ggml-ext" },
+        { "localai_ext_hc_post",          "LLAMA_LOCALAI_EXT_HC_POST",          "ggml-ext" },
         { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE",      "0146" },
+        { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16",           "ggml-ext" },
         { "localai_nvfp4_mmvq_geom",      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",      "0149" },
+        { "localai_mxfp4_gb10",           "LLAMA_LOCALAI_MXFP4_GB10",           "0150" },
+        { "localai_softcap_relu_sqr",     "LLAMA_LOCALAI_SOFTCAP_RELU_SQR",     "0154" },
+        { "localai_result_batch",         "LLAMA_LOCALAI_RESULT_BATCH",         "0250" },
+        { "localai_yield_park",           "LLAMA_LOCALAI_YIELD_PARK",           "0251" },
+        { "localai_kpool_reuse",          "LLAMA_LOCALAI_KPOOL_REUSE",          "0253" },
+        { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD",               "0310" },
+        { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE",        "0155" },
+        { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT",        "0156" },
+        { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE",             "0311" },
+        { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK",         "grpc-server" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

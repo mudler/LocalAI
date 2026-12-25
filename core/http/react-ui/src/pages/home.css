@@ -31,6 +31,9 @@
   padding: var(--sp-6) 0 var(--sp-6);
   text-align: center;
 }
+/* A brand or headline that the server changes after the first frame fades in
+   (components/FadeSwap.jsx); what the last visit left is drawn without it. */
+.fade-swap { animation: ui-appear var(--dur-base) var(--ease-out) both; }
 .home-brand { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
 .home-brand--persona { flex-direction: column; gap: var(--sp-2); }
 .home-brand__mark { display: block; flex: none; width: 40px; height: 40px; object-fit: contain; }
@@ -148,12 +151,7 @@
    content; its rules are in components/wellknown/wellKnown.css. */
 .home-page { position: relative; isolation: isolate; }
 
-/* The privacy shield of the next chat, beside the setup's status line. */
+/* The status line under the composer: a cold or missing model, or an edited
+   setup. The privacy shield is a button of the composer, not part of it. */
 .home-status { display: flex; align-items: flex-start; gap: var(--sp-2); }
-.home-status__shield { display: flex; flex: none; align-items: center; min-width: 7.5rem; min-height: 24px; margin-top: var(--sp-2); }
-.home-status__shield .cx-privacy { margin: 0; font-size: var(--fs-small); }
 .home-status__line { flex: 1 1 auto; min-width: 0; }
-/* A phone gives the setup line the whole width, under the shield. */
-@media (max-width: 639px) {
-  .home-status { flex-direction: column; align-items: stretch; gap: 0; }
-}

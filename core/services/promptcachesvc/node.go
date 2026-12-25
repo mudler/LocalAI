@@ -22,6 +22,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/promptcache"
+	"github.com/mudler/LocalAI/core/services/diskreclaim"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
 	"github.com/mudler/xlog"
 )
@@ -44,7 +45,11 @@ type Node struct {
 
 	store   pc.Store
 	janitor *pc.Janitor
-	stats   pc.StatProvider
+	// reclaimer frees space the node owns before the cache pauses. Its
+	// prompt cache tier is built here; the other tiers are added by the host
+	// (AddReclaimSources).
+	reclaimer *diskreclaim.Reclaimer
+	stats     pc.StatProvider
 	// writable checks that the node can write under the root.
 	writable func(root string) error
 
@@ -107,6 +112,66 @@ func NewNode(root, modelsPath string, settings func() config.PromptCacheConfig, 
 	}
 	n.store = pc.NewDiskStore(root)
 	n.janitor = &pc.Janitor{Store: n.store, Root: root, ModelsPath: modelsPath, Stats: n.stats}
+	n.reclaimer = &diskreclaim.Reclaimer{
+		Sources:  []diskreclaim.Source{&diskreclaim.PromptCacheSource{Store: n.store, Policy: n.Policy}},
+		Settings: n.reclaimSettings,
+		Disk:     n.reclaimDisk,
+	}
+	return n
+}
+
+// reclaimSettings are the switches of the reclaimer, from the live settings.
+func (n *Node) reclaimSettings() diskreclaim.Settings {
+	s := n.settings()
+	return diskreclaim.Settings{Enabled: !s.ReclaimDisabled, DryRun: s.ReclaimDryRun}
+}
+
+// reclaimDisk reads the free space and the low watermark that decide the
+// state of the cache, with the overrides of the settings.
+func (n *Node) reclaimDisk() (diskreclaim.Disk, bool) {
+	free, _, low, _, ok := n.janitor.DiskNumbers(n.Policy())
+	return diskreclaim.Disk{Free: free, Low: low}, ok
+}
+
+// AddReclaimSources adds tiers to the reclaimer of the node: the staging, the
+// backends and the staged models tiers know things only the host knows. Call it
+// at any time.
+func (n *Node) AddReclaimSources(src ...diskreclaim.Source) {
+	n.reclaimer.Add(src...)
+}
+
+// ReclaimNow runs the reclaimer once, for an administrator. With dryRun it
+// lists what it would delete and deletes nothing. It does not need the
+// automatic switch on the dry-run setting, but the reclaimer must not be
+// switched off.
+func (n *Node) ReclaimNow(ctx context.Context, dryRun bool) (diskreclaim.Report, error) {
+	if n == nil || n.root == "" || n.rootOff() != "" {
+		return diskreclaim.Report{}, ErrNoTier
+	}
+	return n.runReclaim(ctx, diskreclaim.RunOptions{Manual: true, DryRun: dryRun})
+}
+
+// ErrNoTier means the node has no disk prompt cache to protect.
+var ErrNoTier = errors.New("promptcachesvc: the disk prompt cache is off on this node")
+
+func (n *Node) runReclaim(ctx context.Context, o diskreclaim.RunOptions) (diskreclaim.Report, error) {
+	rep, err := n.reclaimer.Run(ctx, o)
+	if err != nil {
+		return rep, err
+	}
+	if len(rep.Items) > 0 {
+		n.janitor.NoteReclaim(pc.Reclaimed{At: rep.At.Unix(), Files: countDeleted(rep, rep.DryRun), Bytes: rep.Freed, DryRun: rep.DryRun})
+	}
+	return rep, nil
+}
+
+func countDeleted(r diskreclaim.Report, dry bool) int {
+	n := 0
+	for _, it := range r.Items {
+		if it.Deleted || dry {
+			n++
+		}
+	}
 	return n
 }
 
@@ -316,6 +381,14 @@ func (n *Node) Policy() pc.Policy {
 func (n *Node) Sweep(ctx context.Context) (pc.Status, error) {
 	if n.root == "" || n.rootOff() != "" {
 		return pc.Status{}, nil
+	}
+	// Free what the node owns before the sweep reads the disk: the cache
+	// pauses only when that was not enough.
+	if n.Enabled() {
+		if _, err := n.runReclaim(ctx, diskreclaim.RunOptions{}); err != nil &&
+			!errors.Is(err, diskreclaim.ErrDisabled) && !errors.Is(err, diskreclaim.ErrBusy) {
+			xlog.Warn("disk reclaim failed", "root", n.root, "error", err)
+		}
 	}
 	st, err := n.janitor.Sweep(ctx, n.Policy())
 	if err == nil && st.Removed.Files > 0 {

@@ -1,0 +1,25 @@
+diff --git a/tests/test-backend-ops/gemm.cpp b/tests/test-backend-ops/gemm.cpp
+index 86e54f78f..3388be0cf 100644
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -2024,6 +2024,20 @@ void add_perf_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
+         }
+     }
+ 
++    // LocalAI: patches/0155 and 0152, dense projections of a decode step with 1 to 8 sequences (rows x K of the weight):
++    // attention and shared expert shapes of a 35B-A3B and a 95B-A7B MoE model, K from 512 to 12288
++    for (int n : {1, 2, 4, 8}) {
++        for (ggml_type t : {GGML_TYPE_Q8_0, GGML_TYPE_Q6_K}) {
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  2048, n,   512, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  3072, n,   768, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  3072, n,  1536, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  8192, n,  2048, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  9216, n,  3072, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  3072, n,  4096, {1, 1}, {1, 1}));
++            test_cases.emplace_back(new test_mul_mat(t, GGML_TYPE_F32,  3072, n, 12288, {1, 1}, {1, 1}));
++        }
++    }
++
+     // LoRA at prefill: B is [rank, n_out], so K = rank
+     for (int64_t k : {16, 32, 48, 64}) {
+         test_cases.emplace_back(new test_mul_mat(GGML_TYPE_F16, GGML_TYPE_F32, 2048, 512, k, {1, 1}, {1, 1}));

@@ -1,5 +1,6 @@
 import { useFormContext } from '../contexts/FormContext'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import SettingRow from './SettingRow'
 import SearchableSelect from './SearchableSelect'
 import ModelPicker from './ModelPicker'
@@ -111,20 +112,26 @@ function MapEditor({ value, onChange }) {
   )
 }
 
-function JsonEditor({ value, onChange }) {
+function JsonEditor({ value, onChange, onInvalid }) {
+  const { t } = useTranslation('modelEditor')
   const [text, setText] = useState(() =>
     typeof value === 'string' ? value : JSON.stringify(value, null, 2) || ''
   )
-  const [parseError, setParseError] = useState(null)
+  const [invalid, setInvalid] = useState(false)
+
+  useEffect(() => {
+    onInvalid(invalid)
+    return () => onInvalid(false)
+  }, [invalid, onInvalid])
 
   const handleChange = (val) => {
     setText(val)
     try {
       const parsed = JSON.parse(val)
-      setParseError(null)
+      setInvalid(false)
       onChange(parsed)
     } catch {
-      setParseError('Invalid JSON')
+      setInvalid(true)
     }
   }
 
@@ -135,7 +142,7 @@ function JsonEditor({ value, onChange }) {
         value={text}
         onChange={e => handleChange(e.target.value)}
       />
-      {parseError && <div className="text-error text-xs mt-xs">{parseError}</div>}
+      {invalid && <div className="text-error text-xs mt-xs">{t('fieldErrors.json')}</div>}
     </div>
   )
 }
@@ -158,15 +165,16 @@ function FieldLabel({ field }) {
   )
 }
 
-export default function ConfigFieldRenderer({ field, value, onChange, onRemove, annotation }) {
+export default function ConfigFieldRenderer({ field, value, onChange, onRemove, onInvalid, annotation }) {
   const context = useFormContext()
+  const reportInvalid = useCallback((invalid) => onInvalid?.(field.path, invalid), [onInvalid, field.path])
   const conditional = field.autocomplete_by
   const provider = conditional?.providers[context?.formData?.[conditional.field]] ?? field.autocomplete_provider
   const handleChange = (raw) => {
     onChange(coerceValue(raw, field.ui_type))
   }
 
-  const removeBtn = (
+  const removeBtn = onRemove && (
     <button type="button" onClick={() => onRemove(field.path)}
       title="Remove field"
       className="cfr-clear">
@@ -320,7 +328,7 @@ export default function ConfigFieldRenderer({ field, value, onChange, onRemove, 
           </div>
         </div>
         {isStructured
-          ? <StructuredCodeEditor value={value} onChange={handleChange} minHeight="80px" />
+          ? <StructuredCodeEditor value={value} onChange={handleChange} onInvalid={reportInvalid} minHeight="80px" />
           : <CodeEditor value={value || ''} onChange={handleChange} minHeight="80px" language={field.language} />}
       </div>
     )
@@ -351,7 +359,7 @@ export default function ConfigFieldRenderer({ field, value, onChange, onRemove, 
             <div className="text-meta mt-xs">{description}</div>
           </div>
         </div>
-        <JsonEditor value={value} onChange={handleChange} />
+        <JsonEditor value={value} onChange={handleChange} onInvalid={reportInvalid} />
       </div>
     )
   }

@@ -58,9 +58,19 @@ test.describe('Runtime tuning: when it shows', () => {
     await expect(field(page, 'context_size')).toHaveValue('8192')
   })
 
+  test('context size appears once with its VRAM estimate in Runtime tuning', async ({ page }) => {
+    await mockRuntime(page)
+    await page.route('**/api/models/vram-estimate', route => route.fulfill({ json: { vram_display: '4 GB' } }))
+    await page.goto(`/app/model-editor/${MODEL}`)
+    await ready(page)
+    await expect(page.locator('input.cfr-num')).toHaveCount(0)
+    await expect(field(page, 'context_size-field')).toContainText('4 GB VRAM')
+  })
+
   test('a model on another backend has no section', async ({ page }) => {
     await open(page, 'vllm-model')
-    await expect(page.getByTestId('editor-placement')).toBeVisible()
+    await expect(page.getByTestId('editor-save')).toBeVisible()
+    await expect(page.getByTestId('editor-placement')).toHaveCount(0)
     await expect(section(page)).toHaveCount(0)
     await expect(page.getByTestId('rail-runtime')).toHaveCount(0)
   })
@@ -81,6 +91,7 @@ test.describe('Runtime tuning: when it shows', () => {
     const state = await open(page, MODEL, { schema: 'error' })
     const callout = page.getByTestId('runtime-schema-error')
     await expect(callout).toBeVisible()
+    await expect(page.locator('input.cfr-num')).toHaveValue('8192')
     await expect(callout).toContainText('Runtime tuning is not available.')
     await expect(callout).toContainText('settings table unavailable')
     await expect(callout).toContainText('as text in the other tab')
@@ -90,7 +101,64 @@ test.describe('Runtime tuning: when it shows', () => {
     state.schema = 'ok'
     await page.getByTestId('runtime-retry').click()
     await ready(page)
+    await expect(page.locator('input.cfr-num')).toHaveCount(0)
   })
+})
+
+test.describe('Runtime tuning: context size', () => {
+  const preset = (page, id) => page.getByTestId(`rt-context_size-preset-${id}`)
+
+  test('the presets and the box are one value at the top of the quick setup', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    await expect(page.getByTestId('rt-quick').getByTestId('rt-context_size-field')).toBeVisible()
+    await expect(page.getByTestId('rt-group-memory').getByTestId('rt-context_size')).toHaveCount(0)
+    await expect(page.getByTestId('rt-context_size')).toHaveCount(1)
+    await expect(preset(page, '8192')).toHaveAttribute('aria-checked', 'true')
+
+    await preset(page, '32768').click()
+    await expect(field(page, 'context_size')).toHaveValue('32768')
+    // A typed value that is no preset checks none of them.
+    await field(page, 'context_size').fill('20000')
+    await expect(page.getByTestId('rt-context_size-presets').locator('[aria-checked="true"]')).toHaveCount(0)
+    await preset(page, '16384').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).context_size).toBe(16384)
+  })
+
+  test('Default unsets the key and replaces text that does not validate', async ({ page }) => {
+    const state = await open(page)
+    await ready(page)
+    await field(page, 'context_size').fill('12.5')
+    await expect(save(page)).toBeDisabled()
+    await preset(page, 'default').click()
+    await expect(field(page, 'context_size')).toHaveValue('')
+    await expect(page.getByTestId('rt-context_size-error')).toHaveCount(0)
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect(lastPatch(state).context_size).toBeNull()
+  })
+})
+
+test.describe('Runtime tuning: segmented switchers with long labels', () => {
+  for (const width of [390, 900, 1280]) {
+    test(`no label is drawn outside its button in Italian at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(() => localStorage.setItem('localai-language', 'it'))
+      await mockRuntime(page)
+      await page.goto(`/app/model-editor/${MODEL}`)
+      await ready(page)
+      await expect(page.getByTestId('rt-options-grammar_engine')).toBeVisible()
+      const spilled = await page.getByTestId('runtime').evaluate(root => [...root.querySelectorAll('.ui-seg')].flatMap(seg => {
+        const tray = seg.getBoundingClientRect()
+        return [...seg.children]
+          .filter(b => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > tray.right + 1)
+          .map(b => `${seg.dataset.testid}: ${b.textContent}`)
+      }))
+      expect(spilled).toEqual([])
+    })
+  }
 })
 
 test.describe('Runtime tuning: fields', () => {
@@ -215,16 +283,16 @@ test.describe('Runtime tuning: speed rows', () => {
       await expect(level(page, row, 'auto')).toHaveAttribute('aria-checked', 'true')
     }
     // Nothing is loaded: the lines count the steps of the schema, and one line says how to learn more.
-    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 14 steps, each on the hardware where it measured faster.')
-    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 15 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 19 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 22 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     // The row for models that run partly from disk waits for a model that does.
     await expect(page.getByTestId('rt-speed-larger_than_memory')).toHaveCount(0)
     // No patch, kernel or fusion in the words of a row.
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
-    // The 37 switches are in one fold, closed, and the old group is gone.
+    // The 40 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (37)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (50)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -234,7 +302,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 14 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 19 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
@@ -256,7 +324,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     expect([...lastPatch(state).options].sort()).toEqual([
-      'keep_me:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_li_small_tile:true', 'localai_mmvq_geom:true', 'localai_moe_groups:true',
+      'keep_me:true', 'localai_ext_rows16:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_li_small_tile:true', 'localai_mmvq_geom:true', 'localai_moe_groups:true', 'localai_prompt_chunk:true',
     ])
   })
 
@@ -270,7 +338,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 14 + 15 + 3)
+    expect(written).toHaveLength(1 + 19 + 22 + 3)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -308,7 +376,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const [row, title] of [['prompts', 'Faster prompts'], ['replies', 'Faster replies'], ['larger_than_memory', 'Larger than memory'], ['other', 'For one kind of hardware']]) {
       await expect(page.getByTestId(`rt-switches-${row}`)).toContainText(title)
     }
-    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(5)
+    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(6)
     // Exact or changes output, with the measured line.
     await expect(field(page, 'options-localai_pdl_stage-exactness')).toHaveText('Exact output')
     await expect(field(page, 'options-localai_pdl_stage-quality')).toHaveCount(0)
@@ -351,8 +419,21 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_gdn_ninfer: 'NVIDIA CUDA',
       localai_prefill_fusion: 'NVIDIA CUDA',
       localai_ext_hc_pre: 'NVIDIA CUDA',
+      localai_ext_hc_gate_mma: 'NVIDIA CUDA',
+      localai_ext_hc_post: 'NVIDIA CUDA',
       localai_int8_dense_wide: 'NVIDIA CUDA',
+      localai_ext_rows16: 'NVIDIA CUDA',
+      localai_prompt_chunk: 'GPU',
       localai_nvfp4_mmvq_geom: 'NVIDIA CUDA',
+      localai_result_batch: 'Every backend',
+      localai_yield_park: 'GPU that shares memory with the CPU',
+      localai_kpool_reuse: 'Every backend',
+      localai_kv_pad: 'Every backend',
+      localai_mtp_wide: 'Every backend with native MTP',
+      localai_softcap_relu_sqr: 'NVIDIA CUDA',
+      localai_mxfp4_gb10: 'NVIDIA GB10',
+      localai_mmq_few_dense: 'NVIDIA Thor',
+      localai_mmq_few_short: 'NVIDIA GB10 and Thor',
     }
     for (const [option, text] of Object.entries(hardware)) {
       await expect(field(page, `options-${option}-hardware`), option).toHaveText(text)
@@ -548,7 +629,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Default (On)')
-    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 14 steps')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 19 steps')
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
   })
 })

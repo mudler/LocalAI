@@ -246,7 +246,8 @@ var _ = Describe("Staged models of a worker", func() {
 		})
 
 		It("does not refuse what worked before on a disk full of unrecorded copies", func() {
-			// Default floor of 10% of 1 GiB, and less than that is free.
+			// The default floor is the low watermark, 10 GiB on a disk this small, and
+			// less than that is free.
 			settings = reclaim.Settings{Enabled: true}
 			free = 50 << 20
 			s := open()

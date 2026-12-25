@@ -26,7 +26,11 @@ import (
 //     vision files are downloaded once;
 //   - an Inkling 2 Mini set (family:inkling): a .strata build or a GGUF, the
 //     vision file, the tokenizer files and, for a GGUF, the DSpark drafter. The
-//     entries share one directory. There is no pack.
+//     entries share one directory. There is no pack;
+//   - a Muse-Glimmer set (family:glimmer): one GGUF, the DFlash-2 drafter GGUF
+//     and the vision projector GGUF, all next to each other. The tokenizer is
+//     made from the GGUF by the engine, so none is downloaded and there is no
+//     pack. The entries share one directory.
 var _ = Describe("gallery/index.yaml strata entries", func() {
 	strataEntries := func() []gallery.GalleryModel {
 		entries, err := loadGalleryIndex()
@@ -62,6 +66,15 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 		return false
 	}
 
+	isGlimmer := func(e gallery.GalleryModel) bool {
+		for _, o := range optionList(e) {
+			if o == "family:glimmer" {
+				return true
+			}
+		}
+		return false
+	}
+
 	isBuilt := func(e gallery.GalleryModel) bool {
 		for _, o := range optionList(e) {
 			if strings.HasPrefix(o, "pack_gguf:") {
@@ -80,6 +93,8 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 				Expect(dir).To(Equal("strata/models/hy4-flash"), e.Name)
 			} else if isInkling(e) {
 				Expect(dir).To(Equal("strata/models/inkling-2-mini"), e.Name)
+			} else if isGlimmer(e) {
+				Expect(dir).To(Equal("strata/models/muse-glimmer-1.5-30b"), e.Name)
 			} else {
 				Expect(dir).To(Equal("strata/models/"+e.Name), e.Name)
 			}
@@ -100,7 +115,7 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 		fileOptions := map[string]bool{
 			"native": true, "native_dense_gguf": true, "ple_gguf": true, "embd_gguf": true,
 			"expert_profile": true, "mtp": true, "pack_gguf": true, "engram": true,
-			"vision": true, "dspark": true, "tokenizer_json": true, "chat_template": true,
+			"vision": true, "dspark": true, "tokenizer_json": true, "chat_template": true, "drafter": true,
 		}
 		for _, e := range strataEntries() {
 			dir := modelDir(e)
@@ -128,6 +143,12 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 			}
 			if isInkling(e) {
 				Expect(seen).To(HaveKey("vision"), e.Name)
+				Expect(e.Overrides["known_input_modalities"]).To(ContainElement("image"), e.Name)
+				Expect(e.Overrides).ToNot(HaveKey("mmproj"), e.Name)
+			}
+			if isGlimmer(e) {
+				Expect(seen).To(HaveKey("vision"), e.Name)
+				Expect(seen).To(HaveKey("drafter"), e.Name)
 				Expect(e.Overrides["known_input_modalities"]).To(ContainElement("image"), e.Name)
 				Expect(e.Overrides).ToNot(HaveKey("mmproj"), e.Name)
 			}
@@ -176,6 +197,22 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 				}
 				for rel := range have {
 					Expect(rel).ToNot(HavePrefix("pack/"), e.Name)
+				}
+				continue
+			}
+			if isGlimmer(e) {
+				opts := map[string]string{}
+				for _, o := range optionList(e) {
+					k, v, _ := strings.Cut(o, ":")
+					opts[k] = v
+				}
+				Expect(opts["native"]).To(MatchRegexp(`^Muse-Glimmer-1\.5-30B-[A-Za-z0-9_.-]+\.gguf$`), e.Name)
+				Expect(opts["drafter"]).To(MatchRegexp(`^dflash-Muse-Glimmer-1\.5-30B-[A-Za-z0-9_-]+\.gguf$`), e.Name)
+				Expect(opts["vision"]).To(MatchRegexp(`^mmproj-Muse-Glimmer-1\.5-30B-[A-Za-z0-9_-]+\.gguf$`), e.Name)
+				Expect(have).To(HaveLen(3), e.Name)
+				for rel := range have {
+					Expect(rel).ToNot(HavePrefix("pack/"), e.Name)
+					Expect(rel).To(HaveSuffix(".gguf"), e.Name)
 				}
 				continue
 			}
@@ -245,7 +282,7 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 		}
 	})
 
-	It("has no DeepSeek V4.1 entry: Strata v0.2.15 removed that family", func() {
+	It("has no DeepSeek V4.1 entry: this backend does not drive Strata's strata-dsv41 engine", func() {
 		for _, e := range strataEntries() {
 			for _, o := range optionList(e) {
 				Expect(o).ToNot(Equal("family:deepseek41"), e.Name)
@@ -276,6 +313,7 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 			"inkling-2-mini-ud-iq4_xs-strata", "inkling-2-mini-ud-q3_k_xl-strata", "inkling-2-mini-ud-iq3_xxs-strata",
 			"inkling-2-mini-ud-q2_k_xl-strata", "inkling-2-mini-ud-iq2_xxs-strata", "inkling-2-mini-ud-iq1_m-strata",
 			"inkling-2-mini-ud-iq1_s-strata",
+			"muse-glimmer-1.5-30b-gsq-rco-iq2_xs-strata", "muse-glimmer-1.5-30b-gsq-rco-iq3_s-strata",
 		} {
 			Expect(names).To(HaveKey(want))
 		}

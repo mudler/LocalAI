@@ -14,7 +14,10 @@
       "needs_other": "{{count}} things need you.",
       "looking_one": "Running, with {{count}} thing to look at.",
       "looking_other": "Running, with {{count}} things to look at.",
-      "firstRun": "Nothing is running yet."
+      "firstRun": "Nothing is running yet.",
+      "unknown": "Status unknown. LocalAI could not read {{sources}}.",
+      "partial_one": "{{count}} thing needs you. Some parts could not be read.",
+      "partial_other": "{{count}} things need you. Some parts could not be read."
     },
     "firstRunBody": "Administration shows health once a model is loaded. Start with a backend: it is the program that runs models.",
     "firstRunBackend": "Install a backend",
@@ -118,7 +121,8 @@
     "confirm": "Stop model",
     "pending": "Stopping…",
     "done": "Stopped {{name}}",
-    "failed": "Could not stop {{name}}: {{message}}"
+    "failed": "Could not stop {{name}}: {{message}}",
+    "messageEverywhere": "This stops {{name}} on every worker that holds it and frees its memory. The next request that uses it loads it again."
   },
   "machine": {
     "title": "This machine",
@@ -556,6 +560,18 @@
     "users": "Users",
     "waiting": "Waiting",
     "admins": "Admins",
-    "openUsers": "Open users"
+    "openUsers": "Open users",
+    "needsUnknown": "Cannot tell what needs you.",
+    "needsUnread": "Could not read {{sources}}: {{message}}. Problems may exist that are not listed here.",
+    "workersFailed": "Could not load workers.",
+    "machineFailed": "Could not load this machine.",
+    "trafficFailed": "Could not load traffic.",
+    "usersFailed": "Could not load users.",
+    "sources": {
+      "nodes": "workers",
+      "operations": "operations",
+      "updates": "updates",
+      "users": "sign-ups"
+    }
   }
 }

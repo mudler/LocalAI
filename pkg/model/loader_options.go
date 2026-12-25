@@ -31,6 +31,11 @@ type Options struct {
 	grpcAttemptsDelay int
 	parallelRequests  bool
 
+	// localPlacement marks a load that a distributed frontend runs on this
+	// machine because the router said that no worker can serve the model.
+	// Only Load sets it.
+	localPlacement bool
+
 	// modelSize returns the estimated total weight size in bytes, computed by
 	// the caller with the vram estimation scaffolding. The loader calls it only
 	// after it loads a model, and registers a non-zero size with the watchdog
@@ -53,6 +58,12 @@ type Option func(*Options)
 
 var EnableParallelRequests = func(o *Options) {
 	o.parallelRequests = true
+}
+
+func withLocalPlacement() Option {
+	return func(o *Options) {
+		o.localPlacement = true
+	}
 }
 
 func WithExternalBackend(name string, uri string) Option {

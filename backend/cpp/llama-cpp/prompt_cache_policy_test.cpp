@@ -150,25 +150,29 @@ static void test_retention() {
 
 // The watermarks use a fake filesystem: free and total bytes as numbers.
 static void test_watermarks() {
-    const uint64_t big = 1000 * GiB; // low = 150 GiB, critical = 50 GiB
-    EXPECT(low_watermark(big) == big / 100 * 15, "large disk: 15%");
+    const uint64_t big = 1000 * GiB; // low = 50 GiB (ceiling), critical = 10 GiB (ceiling)
+    EXPECT(low_watermark(big) == 50 * GiB, "large disk: 15% clamped to the 50 GiB ceiling");
+    EXPECT(low_watermark(200 * GiB) == 30 * GiB, "middle disk: 15%");
     EXPECT(low_watermark(20 * GiB) == 10 * GiB, "small disk: at least 10 GiB");
-    EXPECT(critical_watermark(big) == 50 * GiB, "critical: 5%");
+    EXPECT(low_watermark(1900 * GiB) == 50 * GiB, "a 1.9 TB disk asks for 50 GiB, not 285 GiB");
+    EXPECT(critical_watermark(big) == 10 * GiB, "critical: 5% clamped to 10 GiB");
+    EXPECT(critical_watermark(100 * GiB) == 5 * GiB, "critical on a small disk: 5%");
 
     using L = disk_level;
     EXPECT(classify(500 * GiB, big, L::ok) == L::ok, "plenty of space");
-    EXPECT(classify(100 * GiB, big, L::ok) == L::low, "below 15%: low");
-    EXPECT(classify(40 * GiB, big, L::low) == L::critical, "below 5%: critical");
-    EXPECT(classify(100 * GiB, big, L::critical) == L::critical, "from critical, stay off until above low");
-    EXPECT(classify(160 * GiB, big, L::critical) == L::ok, "above low again: back on");
-    EXPECT(classify(100 * GiB, big, L::low) == L::low, "low stays low");
+    EXPECT(classify(195 * GiB, 1900 * GiB, L::ok) == L::ok, "195 GiB free on a big disk keeps the cache on");
+    EXPECT(classify(40 * GiB, big, L::ok) == L::low, "below the low watermark: low");
+    EXPECT(classify(5 * GiB, big, L::low) == L::critical, "below the critical watermark: critical");
+    EXPECT(classify(40 * GiB, big, L::critical) == L::critical, "from critical, stay off until above low");
+    EXPECT(classify(60 * GiB, big, L::critical) == L::ok, "above low again: back on");
+    EXPECT(classify(40 * GiB, big, L::low) == L::low, "low stays low");
     EXPECT(classify(0, 0, L::critical) == L::ok, "no numbers: no watermark");
 
-    EXPECT(bytes_to_free(160 * GiB, big) == 0, "nothing to give back");
-    EXPECT(bytes_to_free(100 * GiB, big) == 50 * GiB, "give back down to the low watermark");
+    EXPECT(bytes_to_free(60 * GiB, big) == 0, "nothing to give back");
+    EXPECT(bytes_to_free(40 * GiB, big) == 10 * GiB, "give back down to the low watermark");
 
-    EXPECT(room_for(GiB, 200 * GiB, big), "a write that stays above low");
-    EXPECT(!room_for(GiB, 150 * GiB, big), "a write that would cross low");
+    EXPECT(room_for(GiB, 100 * GiB, big), "a write that stays above low");
+    EXPECT(!room_for(GiB, 50 * GiB, big), "a write that would cross low");
     EXPECT(!room_for(300 * GiB, 200 * GiB, big), "a write larger than the free space");
     EXPECT(room_for(GiB, 0, 0), "no numbers: allowed");
 

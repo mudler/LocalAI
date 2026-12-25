@@ -94,18 +94,19 @@ export default function ProjectPage() {
   }
 
   // The project, its chats and its memory. The chats and the memory are best
-  // effort: a project that loads with a failed side read still opens.
+  // effort: a project that loads with a failed side read still opens. A failed
+  // memory read is marked, never taken as empty: the editor would save over it.
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setState('loading')
     try {
       const p = await chatProjectsApi.get(id)
       const [c, m] = await Promise.all([
         chatProjectsApi.chats(id).catch(() => ({ conversations: [] })),
-        chatProjectsApi.memory(id).catch(() => ({ index: '', files: [] })),
+        chatProjectsApi.memory(id).catch((error) => ({ error })),
       ])
       setProject(p)
       setChats(c.conversations || [])
-      setMemory({ index: m.index || '', files: m.files || [] })
+      setMemory({ index: m.index || '', files: m.files || [], error: m.error })
       setState('ready')
     } catch (err) {
       if (isProjectsOff(err)) { setOff(err.body.error.message); setState('off') }
@@ -350,7 +351,7 @@ function Overview({ project, waiting, chats, memory, archived, starting, loading
           <div className="pj-stats">
             <div className="pj-stat" data-testid="project-stat-chats"><strong>{project.chat_count || chats.length}</strong><span>{t('overview.statChats')}</span></div>
             <div className="pj-stat" data-testid="project-stat-agents"><strong>{project.agent_count || 0}</strong><span>{t('overview.statAgents')}</span></div>
-            <div className="pj-stat" data-testid="project-stat-memory"><strong>{topics}</strong><span>{t('overview.statMemory')}</span></div>
+            <div className="pj-stat" data-testid="project-stat-memory"><strong>{memory.error ? '–' : topics}</strong><span>{t('overview.statMemory')}</span></div>
             <div className="pj-stat" data-testid="project-stat-tools"><strong>{defaultsCount(project.defaults)}</strong><span>{t('overview.statTools')}</span></div>
           </div>
         </section>
@@ -361,7 +362,7 @@ function Overview({ project, waiting, chats, memory, archived, starting, loading
           </div>
           <div className="pj-card">
             <p className="pj-mono">{t('memory.index')}</p>
-            {firstLine ? <p className="pj-clamp">{firstLine}</p> : <p className="pj-muted">{t('overview.memoryEmpty')}</p>}
+            {firstLine ? <p className="pj-clamp">{firstLine}</p> : <p className="pj-muted" data-testid="project-overview-memory">{memory.error ? t('load.memory') : t('overview.memoryEmpty')}</p>}
           </div>
         </section>
       </aside>

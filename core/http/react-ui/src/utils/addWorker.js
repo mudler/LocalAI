@@ -127,3 +127,46 @@ export function usesLeft(row, arrived, maxUses) {
   if (row && Number.isFinite(row.max_uses) && Number.isFinite(row.uses)) return Math.max(0, row.max_uses - row.uses)
   return Math.max(0, (maxUses || 1) - arrived)
 }
+
+// ---- The worker pool of a single machine ------------------------------------
+
+// A pool has no NATS and no P2P: a worker holds one WebSocket to this server.
+export const POOL_WAYS = ['websocket']
+
+// The command that a refusal of the local operator check carries. The server
+// answers 403 with a sentence that ends in how to do the step on the host:
+// "... Run this there: <command> (or open the web UI there ...". The command
+// is the part between those two phrases. A message of another shape has none.
+export function hostCommandOf(message) {
+  const match = /Run this there:\s+(.+?)\s+\(or open\b/s.exec(String(message || ''))
+  return match ? match[1] : ''
+}
+
+// What the page shows when the server refuses a step because the request did
+// not come from the machine that runs LocalAI: the server's own message and the
+// command to run on the host. `id` fills the node of an approval. Any other
+// error is not a refusal, and the answer is null.
+export function localOperatorRefusal(error, id) {
+  if (!error || error.status !== 403) return null
+  const message = String(error.message || '')
+  const command = hostCommandOf(message)
+  return { message, command: id ? command.replace('<id>', id) : command }
+}
+
+// The address a worker is told to register to, from the commands of a minted
+// token: the environment form carries it in LOCALAI_REGISTER_TO.
+export function registerUrlOf(commands) {
+  const match = /LOCALAI_REGISTER_TO='([^']*)'/.exec(String(commands?.manual || ''))
+  return match ? match[1] : ''
+}
+
+// Whether an address names this machine only. A command with such an address
+// works on the machine that shows the page and on no other.
+export function isLoopbackUrl(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^\[|\]$/g, '')
+    return host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host)
+  } catch {
+    return false
+  }
+}

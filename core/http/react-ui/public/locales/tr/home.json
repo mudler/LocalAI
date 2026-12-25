@@ -54,7 +54,13 @@
     "dictateEmpty": "Konuşma algılanmadı.",
     "dictateFailed": "Yazıya dökme başarısız oldu: {{error}}",
     "dictateNoMic": "Mikrofon kullanılamıyor: {{error}}",
-    "pdfScannedAsImages": "{{name}} dosyasında metin katmanı yok (tarama). {{total}} sayfanın {{count}} tanesi, görüntü anlayan bir model için görsel olarak eklendi."
+    "pdfScannedAsImages": "{{name}} dosyasında metin katmanı yok (tarama). {{total}} sayfanın {{count}} tanesi, görüntü anlayan bir model için görsel olarak eklendi.",
+    "examples": {
+      "summary": "Bu belgeyi beş maddede özetle",
+      "email": "Toplantıyı ertelemek için bir e-posta yaz",
+      "explain": "Bu hatayı adım adım açıkla",
+      "outline": "Sunum için bir taslak hazırla"
+    }
   },
   "quickLinks": {
     "manageByChat": "Sohbetle yönet",
@@ -353,5 +359,62 @@
     "done_other": "{{name}} bağlandı. {{count}} model eklendi.",
     "skipped": "{{count}} model eklenmedi:",
     "skipped_other": "{{count}} model eklenmedi:"
+  },
+  "customise": {
+    "button": "Özelleştir",
+    "title": "Ana sayfayı özelleştir",
+    "lede": "Ana sayfanızın neyi göstereceğini seçin. Yalnızca sizin için geçerlidir.",
+    "reset": "Sıfırla",
+    "sections": "Bölümler",
+    "recent": "Son sohbetler",
+    "layoutLabel": "Son sohbetlerin düzeni",
+    "layouts": {
+      "strip": "Şerit",
+      "list": "Liste",
+      "split": "Yan yana"
+    },
+    "layoutNote": {
+      "strip": "En fazla dört kartlık bir sıra.",
+      "list": "Satır başına bir sohbet, güne göre gruplanır.",
+      "split": "Solda sohbetler, sağda makine özeti."
+    },
+    "machine": "Makine özeti",
+    "machineSub": "Bellek, etkin modeller, düğümler",
+    "machineSplit": "Sohbetlerin yanında",
+    "shortcuts": "Kısayollar",
+    "edit": "Düzenle",
+    "editShortcuts": "Kısayolları düzenle",
+    "pageArea": "Sayfa alanı",
+    "pageAreaNone": "Sayfa seçilmedi. Düzen düzenleyicisinden seçin.",
+    "examples": "Örnekler",
+    "examplesSub": "“LocalAI'yi kendinize göre yapın”",
+    "widgets": "Widget'lar",
+    "widgetCount": "{{max}} içinde {{n}}",
+    "noWidgets": "Henüz widget yok.",
+    "move": "{{name}} öğesini taşı",
+    "moveHint": "Tutamacı sürükleyin veya yukarı ve aşağı ok tuşlarına basın.",
+    "moved": "{{name}}, {{count}} içinde {{position}}. sıraya taşındı.",
+    "kindAddon": "Eklenti · {{name}}",
+    "add": "Widget ekle",
+    "addFull": "Sınır {{max}} widget.",
+    "layoutEditor": "Düzen düzenleyicisi",
+    "assistant": "Asistanla özelleştir",
+    "assistantSub": "İstediğiniz ana sayfayı bir sohbette anlatın",
+    "keyTab": "geçer",
+    "keySpace": "açar/kapar",
+    "keyEsc": "kapatır",
+    "look": "Görünüm",
+    "background": "Arka plan",
+    "bgNone": "Yok",
+    "bgImage": "Görsel",
+    "bgVideo": "Video",
+    "bgColour": "Renk veya geçiş",
+    "change": "Değiştir",
+    "theme": "Tema",
+    "themeLight": "Açık",
+    "themeDark": "Koyu",
+    "themeSystem": "Sistem",
+    "style": "Stil",
+    "appearanceLink": "Ayarlarda görünüm"
   }
 }

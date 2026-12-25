@@ -54,7 +54,13 @@
     "enterHint": "Invio per inviare, Shift+Invio per una nuova riga",
     "send": "Invia",
     "removeFile": "Rimuovi {{name}}",
-    "stop": "Interrompi"
+    "stop": "Interrompi",
+    "examples": {
+      "summary": "Riassumi questo documento in cinque punti",
+      "email": "Scrivi un’email per spostare la riunione",
+      "explain": "Spiegami questo errore, passo per passo",
+      "outline": "Prepara una scaletta per la presentazione"
+    }
   },
   "quickLinks": {
     "manageByChat": "Gestisci via chat",
@@ -359,5 +365,62 @@
   "library": {
     "connect": "Collega app",
     "label": "Libreria"
+  },
+  "customise": {
+    "button": "Personalizza",
+    "title": "Personalizza Home",
+    "lede": "Scegli cosa mostra la tua Home. Vale solo per te.",
+    "reset": "Reimposta",
+    "sections": "Sezioni",
+    "recent": "Chat recenti",
+    "layoutLabel": "Disposizione delle chat recenti",
+    "layouts": {
+      "strip": "Striscia",
+      "list": "Elenco",
+      "split": "Affiancata"
+    },
+    "layoutNote": {
+      "strip": "Una riga di al massimo quattro schede.",
+      "list": "Una chat per riga, raggruppate per giorno.",
+      "split": "Chat a sinistra, panoramica macchina a destra."
+    },
+    "machine": "Panoramica macchina",
+    "machineSub": "Memoria, modelli attivi, nodi",
+    "machineSplit": "Accanto alle chat",
+    "shortcuts": "Scorciatoie",
+    "edit": "Modifica",
+    "editShortcuts": "Modifica scorciatoie",
+    "pageArea": "Area pagina",
+    "pageAreaNone": "Nessuna pagina scelta. Sceglila nell'editor del layout.",
+    "examples": "Esempi",
+    "examplesSub": "«Rendi LocalAI tuo»",
+    "widgets": "Widget",
+    "widgetCount": "{{n}} di {{max}}",
+    "noWidgets": "Ancora nessun widget.",
+    "move": "Sposta {{name}}",
+    "moveHint": "Trascina la maniglia, oppure usa le frecce su e giù.",
+    "moved": "{{name}} spostato al posto {{position}} di {{count}}.",
+    "kindAddon": "Add-on · {{name}}",
+    "add": "Aggiungi widget",
+    "addFull": "Il limite è {{max}} widget.",
+    "layoutEditor": "Editor del layout",
+    "assistant": "Personalizza con l'assistente",
+    "assistantSub": "Descrivi la Home che vuoi, in una chat",
+    "keyTab": "sposta",
+    "keySpace": "attiva",
+    "keyEsc": "chiude",
+    "look": "Aspetto",
+    "background": "Sfondo",
+    "bgNone": "Nessuno",
+    "bgImage": "Immagine",
+    "bgVideo": "Video",
+    "bgColour": "Colore o sfumatura",
+    "change": "Cambia",
+    "theme": "Tema",
+    "themeLight": "Chiaro",
+    "themeDark": "Scuro",
+    "themeSystem": "Sistema",
+    "style": "Stile",
+    "appearanceLink": "Aspetto nelle impostazioni"
   }
 }

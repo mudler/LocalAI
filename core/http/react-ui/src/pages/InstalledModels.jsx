@@ -7,6 +7,7 @@ import { fromState } from '../utils/editorNav'
 import ActionMenu from '../components/ActionMenu'
 import ConfirmDialog from '../components/ConfirmDialog'
 import NodeDistributionChip from '../components/NodeDistributionChip'
+import ModelPlacement from '../components/entity/ModelPlacement'
 import DetailHeader from '../components/split/DetailHeader'
 import StatGrid from '../components/split/StatGrid'
 import { rowKeyDown, useRestoreRowFocus } from '../components/models/rowKeys'
@@ -942,6 +943,7 @@ function InstalledModelDetail({ model, enriched, disk, sharing, onSelectModel, d
           <dd className="cell-muted">{t('lifecycle.detail.fileCount', { count: disk ? disk.files.length : files.length })}</dd>
         </>)}
       </dl>
+      {distributedMode && <ModelPlacement modelName={model.id} />}
     </div>
   )
 }

@@ -70,7 +70,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
   // The speculative group is the Drafting section, drawn open.
   assert.equal(blocks.find(g => g.id === 'speculative').drafting, true)
   const advanced = blocks.find(g => g.id === 'engine_advanced').items.map(i => i.id)
-  for (const id of ['options.context_shift', 'options.kv_unified', 'options.cont_batching', 'options.backend_sampling_min_slots']) assert.ok(advanced.includes(id), id)
+  for (const id of ['options.context_shift', 'options.kv_unified', 'options.cont_batching', 'options.backend_sampling_min_slots', 'options.backend_sampling_greedy_max_slots']) assert.ok(advanced.includes(id), id)
   const block = (id) => blocks.find(g => g.id === id)
   assert.equal(block('placement').placement, true)
   assert.deepEqual(block('serving').items.map(i => i.id), [
@@ -95,7 +95,7 @@ test('engine settings: blocks follow the schema groups; composite settings are l
 
 test('engine settings: the patch switches carry their variable and hardware, in a group of their own', () => {
   const patches = groupItems(schema).find(g => g.id === 'localai_patches')
-  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf', 'options.localai_moe_groups', 'options.localai_int8_dense', 'options.localai_glue', 'options.localai_gdn_ninfer', 'options.localai_prefill_fusion', 'options.localai_ext_hc_pre', 'options.localai_int8_dense_wide', 'options.localai_nvfp4_mmvq_geom'])
+  assert.deepEqual(patches.items.map(i => i.id), ['options.localai_mmq_stream_k_order', 'options.localai_fa_ncols2', 'options.localai_pdl_stage', 'options.localai_mmq_few_start', 'options.localai_moe_group_small', 'options.localai_drop_page_cache', 'options.localai_fast_sample', 'options.localai_graph_arenas', 'options.localai_split_gate', 'options.localai_small_k_inclusive', 'options.localai_mmvq_geom', 'options.localai_li_small_tile', 'options.localai_hc_norm', 'options.localai_rdna35_q6k_mmq', 'options.localai_rdna35_fa_wmma_nogqa', 'options.localai_metal_moe_fewrow', 'options.localai_metal_fa_gqa', 'options.localai_moe_stream', 'options.localai_moe_prefetch', 'options.localai_moe_cache_preload', 'options.localai_mmq_fused_iq', 'options.localai_fa_q4_0_rows', 'options.localai_ngram_auto', 'options.localai_mtp_lookup', 'options.localai_mmq_group', 'options.localai_gdn_mma', 'options.localai_ssm_conv_prefill', 'options.localai_direct_pack', 'options.localai_expert_pf', 'options.localai_moe_groups', 'options.localai_int8_dense', 'options.localai_glue', 'options.localai_gdn_ninfer', 'options.localai_prefill_fusion', 'options.localai_ext_hc_pre', 'options.localai_ext_hc_gate_mma', 'options.localai_ext_hc_post', 'options.localai_int8_dense_wide', 'options.localai_ext_rows16', 'options.localai_nvfp4_mmvq_geom', 'options.localai_mxfp4_gb10', 'options.localai_result_batch', 'options.localai_yield_park', 'options.localai_kpool_reuse', 'options.localai_kv_pad', 'options.localai_softcap_relu_sqr', 'options.localai_mmq_few_dense', 'options.localai_mmq_few_short', 'options.localai_mtp_wide', 'options.localai_prompt_chunk'])
   // Every switch is a bool of the LocalAI backend with its variable and hardware.
   for (const i of patches.items) {
     assert.equal(i.type, 'bool', i.id)
@@ -142,8 +142,21 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_gdn_ninfer': 'NVIDIA CUDA',
     'options.localai_prefill_fusion': 'NVIDIA CUDA',
     'options.localai_ext_hc_pre': 'NVIDIA CUDA',
+    'options.localai_ext_hc_gate_mma': 'NVIDIA CUDA',
+    'options.localai_ext_hc_post': 'NVIDIA CUDA',
     'options.localai_int8_dense_wide': 'NVIDIA CUDA',
+    'options.localai_ext_rows16': 'NVIDIA CUDA',
+    'options.localai_prompt_chunk': 'GPU',
     'options.localai_nvfp4_mmvq_geom': 'NVIDIA CUDA',
+    'options.localai_mxfp4_gb10': 'NVIDIA GB10',
+    'options.localai_result_batch': 'Every backend',
+    'options.localai_yield_park': 'GPU that shares memory with the CPU',
+    'options.localai_kpool_reuse': 'Every backend',
+    'options.localai_kv_pad': 'Every backend',
+    'options.localai_mtp_wide': 'Every backend with native MTP',
+    'options.localai_softcap_relu_sqr': 'NVIDIA CUDA',
+    'options.localai_mmq_few_dense': 'NVIDIA Thor',
+    'options.localai_mmq_few_short': 'NVIDIA GB10 and Thor',
   })
   const fewrow = byId['options.localai_metal_moe_fewrow']
   assert.equal(fewrow.type, 'bool')
@@ -185,8 +198,15 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   assert.equal(byId['options.localai_glue'].default, 'auto')
   assert.equal(byId['options.localai_gdn_ninfer'].default, 'auto')
   assert.equal(byId['options.localai_ext_hc_pre'].default, 'auto')
+  assert.equal(byId['options.localai_ext_hc_gate_mma'].default, 'auto')
+  assert.equal(byId['options.localai_ext_hc_post'].default, 'auto')
   assert.equal(byId['options.localai_int8_dense_wide'].default, 'off')
+  assert.equal(byId['options.localai_ext_rows16'].default, 'auto')
+  assert.equal(byId['options.localai_prompt_chunk'].default, 'off')
   assert.equal(byId['options.localai_nvfp4_mmvq_geom'].default, 'auto')
+  assert.equal(byId['options.localai_softcap_relu_sqr'].default, 'auto')
+  assert.equal(byId['options.localai_mmq_few_dense'].default, 'on')
+  assert.equal(byId['options.localai_mmq_few_short'].default, 'auto')
   const values = { options: ['keep:1'] }
   assert.equal(readItem(values, item), undefined)
   writeItem(values, item, true)
@@ -417,18 +437,19 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
     assert.equal(byId[id].group, 'serving', id)
   }
   assert.equal(byId['options.parallel'].group, 'serving')
-  // GPU sampling: a three-way choice over one plain options entry, Off writing none.
+  // GPU sampling: a four-way choice over one plain options entry, Default writing none.
   const gpu = byId['options.backend_sampling']
   assert.equal(gpu.localAIOnly, true)
   assert.equal(gpu.flag, undefined)
   assert.ok(!groupItems(schema).flatMap(g => g.items).includes(gpu))
   const sampling = schema.combined.find(c => c.id === 'backend_sampling')
   assert.equal(sampling.group, 'speed')
-  assert.deepEqual(sampling.choices.map(c => c.value), ['off', 'auto', 'on'])
-  assert.match(sampling.choices[1].doc, /^Use GPU sampling when the model runs on a GPU/)
-  assert.match(sampling.choices[2].doc, /^Sample tokens on the GPU\. Faster with many parallel requests\./)
-  // Off is the backend default, so a file without the option reads as Off and Off writes nothing.
-  assert.equal(readCombined(schema, {}, sampling), 'off')
+  assert.deepEqual(sampling.choices.map(c => c.value), ['default', 'off', 'auto', 'on'])
+  assert.match(sampling.choices[2].doc, /^Use GPU sampling when the model runs on a GPU/)
+  assert.match(sampling.choices[3].doc, /^Sample tokens on the GPU\. Faster with many parallel requests\./)
+  // Default is the backend default, so a file without the option reads as Default and Default writes nothing.
+  assert.equal(readCombined(schema, {}, sampling), 'default')
+  assert.equal(readCombined(schema, { options: ['backend_sampling:off'] }, sampling), 'off')
   assert.equal(readCombined(schema, { options: ['backend_sampling:auto'] }, sampling), 'auto')
   const draft = { options: ['my_option:true'] }
   writeCombined(schema, draft, sampling, 'on')
@@ -436,6 +457,8 @@ test('engine settings: the quick setup profiles are apart from the presets', () 
   writeCombined(schema, draft, sampling, 'auto')
   assert.deepEqual(draft.options, ['my_option:true', 'backend_sampling:auto'])
   writeCombined(schema, draft, sampling, 'off')
+  assert.deepEqual(draft.options, ['my_option:true', 'backend_sampling:off'])
+  writeCombined(schema, draft, sampling, 'default')
   assert.deepEqual(draft.options, ['my_option:true'])
   // No batch profile touches it; the 16 and 32 stream setups do.
   assert.ok(schema.profiles.every(p => !('options.backend_sampling' in p.settings)))

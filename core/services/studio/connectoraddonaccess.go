@@ -52,7 +52,7 @@ func addonAccessCause(ctx context.Context, access func(context.Context, string, 
 // ConnectorKinds lists what the running connector add-ons that the user may
 // use serve, for the page that adds a binding.
 func (c *Connectors) ConnectorKinds(ctx context.Context, user string) ([]ConnectorKind, error) {
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil, err
 	}

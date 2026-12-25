@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 // eslint-disable-next-line no-unused-vars -- used as JSX
 import { Button } from '../ui'
+import { buttonClass } from '../ui/buttonClass'
 import { LEVEL_GLYPH, LEVEL_TONE, reasonView } from '../../utils/chatReach'
 import './privacy.css'
 
@@ -10,12 +11,13 @@ import './privacy.css'
 export const REACH_DOCS = 'https://localai.io/features/chats/#where-the-data-of-a-chat-goes'
 
 // The shapes drawn inside the shield, one per level, so the level does not
-// rest on colour: a tick, an exclamation mark, a question mark. The outline
+// rest on colour: a tick, an exclamation mark, an arrow going out, a question mark. The outline
 // is the kit's shield icon.
 const SHIELD = 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z'
 const INNER = {
   tick: ['M8.6 12.2l2.4 2.4 4.4-4.9'],
   bang: ['M12 8.2v4.6', 'M12 16h.01'],
+  out: ['M8.5 15.5l7-7', 'M10 8.5h5.5V14'],
   question: ['M9.9 9.6a2.2 2.2 0 1 1 3.1 2c-.6.3-1 .8-1 1.4v.3', 'M12 16.2h.01'],
 }
 
@@ -23,7 +25,7 @@ const INNER = {
 export function ShieldGlyph({ level, className = '' }) {
   const glyph = LEVEL_GLYPH[level] || 'question'
   return (
-    <svg className={`cx-pshield ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-glyph={glyph}>
+    <svg className={`cx-pshield ${className}`.trim()} viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-glyph={glyph} data-level={level}>
       <path d={SHIELD} />
       {INNER[glyph].map((d) => <path key={d} d={d} />)}
     </svg>
@@ -32,7 +34,7 @@ export function ShieldGlyph({ level, className = '' }) {
 
 // The pill in the chat footer that opens the privacy panel. Its name says the
 // level in words; the label hides on a narrow footer and the name stays.
-export function PrivacyButton({ level, open, onClick, buttonRef }) {
+export function PrivacyPill({ level, open, onClick, buttonRef }) {
   const { t } = useTranslation('chat')
   const label = t(`privacy.level.${level}.label`)
   return (
@@ -51,6 +53,34 @@ export function PrivacyButton({ level, open, onClick, buttonRef }) {
     >
       <ShieldGlyph level={level} />
       <span className="cx-privacy__label">{label}</span>
+    </button>
+  )
+}
+
+// The icon button of the composer's send group, beside Incognito and Live. It
+// is a button of the same family (ghost, small, round) with the shield of the
+// level inside. The colour follows the level and the shape inside the shield
+// (a tick, an exclamation mark, a question mark) says it without colour; the
+// name and the tooltip carry the level in words.
+export function PrivacyButton({ level, open, onClick, buttonRef }) {
+  const { t } = useTranslation('chat')
+  const label = t(`privacy.level.${level}.label`)
+  const name = t('privacy.name', { label })
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={buttonClass({ variant: 'ghost', size: 'sm', iconOnly: true, className: 'home-attach-btn cx-pvbtn' })}
+      data-testid="chat-privacy"
+      data-level={level}
+      data-tone={LEVEL_TONE[level]}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-label={name}
+      title={`${name} · ${t(`privacy.level.${level}.summary`)}`}
+      onClick={onClick}
+    >
+      <ShieldGlyph level={level} />
     </button>
   )
 }

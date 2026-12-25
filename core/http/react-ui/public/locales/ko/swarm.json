@@ -201,7 +201,13 @@
       "label": "배치 보기",
       "rules": "규칙",
       "failover": "페일오버"
-    }
+    },
+    "loading": "불러오는 중",
+    "retry": "다시 시도",
+    "rosterFailed": "노드 목록을 읽을 수 없습니다",
+    "rosterFailedWhy": "노드를 불러오기 전에는 모델이 현재 실행 중인 위치와 배치 미리보기가 표시되지 않습니다.",
+    "single": "단일 설치입니다",
+    "singleWhy": "모델을 배치할 다른 노드가 없어 배치 미리보기가 표시되지 않습니다."
   },
   "rules": {
     "byPrefix": "정책은 프리픽스 캐시입니다.",
@@ -233,7 +239,7 @@
     "unsatisfiable": "{{time}}까지 충족 불가",
     "unsatisfiableTitle": "리콘실러가 이 규칙을 충족할 수 없습니다(용량 고갈). 노드가 입장하거나 퇴장할 때 더 빨리 재시도하거나 {{when}}에 재시도합니다.",
     "edit": "규칙 편집",
-    "delete": "규칙 삭제",
+    "delete": "규칙 삭제…",
     "saved": "배치 규칙 저장됨",
     "saveFailed": "규칙 저장 실패: {{message}}",
     "removed": "배치 규칙 제거됨",
@@ -256,6 +262,19 @@
         "betweenAny": "{{model}}이(가 모든 정상 노드에서 {{min}}~{{max}}개의 복제본을 유지합니다.",
         "betweenLabels": "{{model}}이(가 {{labels}}가 있는 노드에서 {{min}}~{{max}}개의 복제본을 유지합니다."
       }
+    },
+    "loadFailed": "배치 규칙을 불러올 수 없습니다.",
+    "editNamed": "{{name}} 편집",
+    "deleteNamed": "{{name}} 삭제",
+    "filter": {
+      "all": "전체",
+      "search": "모델로 규칙 검색",
+      "kind": "종류별로 규칙 필터링",
+      "attention": "확인 필요 ({{n}})",
+      "showing": "{{total}}개 중 {{shown}}개 표시",
+      "noneTitle": "일치하는 규칙 없음",
+      "none": "이 검색어와 필터에 맞는 규칙이 없습니다.",
+      "clear": "필터 지우기"
     }
   },
   "failover": {
@@ -292,7 +311,8 @@
     "single_other": "단일 복제본에서 {{count}}개 모델 실행",
     "singleSub": "노드가 사라지면 해당 노드가 돌아오거나 다른 곳에서 로드가 될 때까지 중지가 됩니다.",
     "addRule": "복제본 2개 실행",
-    "singleMore": "그리고 {{count}}개 더."
+    "singleMore": "그리고 {{count}}개 더.",
+    "chainsFailed": "장애 조치 체인을 불러올 수 없습니다."
   },
   "limits": {
     "title": "제한",
@@ -362,8 +382,6 @@
     "state": "상태",
     "actions": "작업",
     "replicaTitle": "이 노드의 복제본 {{n}}",
-    "viewLogs": "로그 보기",
-    "unload": "모델 언로드…",
     "placementNote": "모델 배치 위치는 스케줄러와",
     "placementLink": "배치 규칙",
     "installedBackends": "설치된 백엔드",
@@ -468,6 +486,18 @@
       "review": "노드별로 검토"
     }
   },
+  "localMachine": {
+    "name": "이 머신",
+    "running_one": "현재 모델 {{count}}개를 실행 중입니다.",
+    "running_other": "현재 모델 {{count}}개를 실행 중입니다.",
+    "idle": "현재 실행 중인 모델이 없습니다.",
+    "rule": "어떤 워커도 모델을 제공할 수 없을 때만 모델을 로드합니다.",
+    "workers_one": "워커 {{count}}개 중 {{healthy}}개 정상",
+    "workers_other": "워커 {{count}}개 중 {{healthy}}개 정상",
+    "noWorkers": "연결된 워커가 없습니다",
+    "openWorkers": "워커 열기",
+    "addWorker": "워커 추가"
+  },
   "attention": {
     "connection": "연결 문제",
     "connectionFilter": "연결 문제",
@@ -550,7 +580,8 @@
   },
   "first": {
     "title": "등록된 워커가 아직 없습니다",
-    "sub": "컴퓨팅 자원을 추가하려면 해당 컴퓨터에서 명령어 하나를 실행하세요. 이 인스턴스에 자동으로 등록되어 여기에 표시됩니다."
+    "sub": "컴퓨팅 자원을 추가하려면 해당 컴퓨터에서 명령어 하나를 실행하세요. 이 인스턴스에 자동으로 등록되어 여기에 표시됩니다.",
+    "poolSub": "워커가 참여하기 전까지는 이 머신이 모델을 실행합니다. 다른 머신에서 모델을 실행하려면 워커를 추가하세요. 일회용 토큰으로 참여하고 승인을 기다립니다."
   },
   "bulk": {
     "label": "선택한 노드",
@@ -705,6 +736,9 @@
     "more": "{{total}}개 노드 중 {{shown}}개 표시 중."
   },
   "sheet": {
+    "replace": "규칙 바꾸기",
+    "editExisting": "기존 규칙 편집",
+    "exists": "{{name}}에는 이미 규칙이 있습니다. 저장하면 해당 규칙의 레이블, 복제본 수, 라우팅이 바뀝니다.",
     "newTitle": "새 규칙",
     "editTitle": "규칙 편집",
     "desc": "모델, 복제본 수, 위치를 선택하세요.",
@@ -761,7 +795,11 @@
       "shortfall": "복제본 한도 내에서 해당 노드가 보관 가능한 복제본 수보다 {{count}}개 더 많습니다.",
       "placement": "{{count}}개 일치 노드({{nodes}}) 중 하나에서 온디맨드로 로드됩니다.",
       "how": "노드 목록과 레이블을 기반으로 이 브라우저에서 계산했습니다. 스케줄러는 모델 로드 시 여분 메모리와 디스크도 확인합니다."
-    }
+    },
+    "selectorAria": "노드 선택기",
+    "selectorKeyAria": "선택기 키",
+    "selectorValueAria": "선택기 값",
+    "selectorAdd": "선택기 추가"
   },
   "nodeLogs": {
     "noneTitle": "노드 또는 모델이 선택되지 않음",

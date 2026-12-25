@@ -27,7 +27,7 @@ model option localai_int8_dense sets the switch, and the patch report of 0090 sa
 on, off or not used per device. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index c2d7fe970..01bef99f5 100644
+index 2206b1667..bb0b73a74 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -35,6 +35,7 @@
@@ -48,7 +48,7 @@ index c2d7fe970..01bef99f5 100644
  
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 new file mode 100644
-index 000000000..c68b9c8d4
+index 000000000..f85245e18
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 @@ -0,0 +1,38 @@
@@ -380,18 +380,18 @@ index 000000000..0dca76543
 +
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 9e4176cbe..ca6bab83b 100644
+index a18e30d24..301a371c1 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -12,6 +12,7 @@
+@@ -13,6 +13,7 @@
  #include "localai-fa-ncols2.cuh"      // 0012
  #include "localai-pdl-stage.cuh"      // 0014
  #include "localai-expert-prefetch.cuh" // 0120
 +#include "localai-int8-dense-policy.cuh" // 0122
  #include "localai-moe-group-range.cuh" // 0121
  #include "localai-mmq-few-start.cuh"  // 0015
- #include "localai-mmvq-split-gate.cuh"   // 0024
-@@ -158,6 +159,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+ #include "localai-mmq-group-policy.cuh" // 0106
+@@ -157,6 +158,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
              localai_report_switch(out, first, "localai_moe_groups",
                  !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_moe_groups_enabled(cc) ? "on" : "off");
  
@@ -403,7 +403,7 @@ index 9e4176cbe..ca6bab83b 100644
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
-index 465d94553..bd383ac7e 100644
+index 2a50529aa..8221824ef 100644
 --- a/ggml/src/ggml-cuda/mm.cu
 +++ b/ggml/src/ggml-cuda/mm.cu
 @@ -2,6 +2,7 @@
@@ -414,7 +414,7 @@ index 465d94553..bd383ac7e 100644
  #include "convert.cuh"
  #include "fp8.cuh"
  #include "fusion.cuh"
-@@ -446,6 +447,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+@@ -450,6 +451,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
          return false;
      }
  

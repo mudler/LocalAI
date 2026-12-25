@@ -14,6 +14,8 @@ Distributed mode scales LocalAI across several machines. **PostgreSQL** holds th
 Distributed mode needs authentication and a **PostgreSQL** database. SQLite is not supported, because the node registry, the job store, and the other distributed state are PostgreSQL tables.
 {{% /callout %}}
 
+For one LocalAI that only needs the GPU of another machine, there is a smaller option with no PostgreSQL, no NATS and no required authentication: see [Workers on a single machine]({{% relref "/administration/worker-pool" %}}).
+
 ## Architecture Overview
 
 {{< diagram "distributed-mode-arch" "Distributed mode: clients reach a load balancer, then stateless frontends with a SmartRouter, then generic workers that each run one gRPC process per loaded model. The frontends and the workers share PostgreSQL, a broadcast bus (NATS or PostgreSQL) and optional S3. Workers attach over NATS, WebSocket or P2P and never connect to PostgreSQL." >}}
@@ -141,8 +143,8 @@ The frontend is a standard LocalAI instance with distributed mode enabled. These
 
 | Flag | Env Var | Default | Description |
 |------|---------|---------|-------------|
-| `--distributed` | `LOCALAI_DISTRIBUTED` | `false` | Deprecated: same as `--local-inference=disabled` plus the PostgreSQL-backed worker registry. Needs PostgreSQL. NATS is optional. |
-| `--local-inference` | `LOCALAI_LOCAL_INFERENCE` | `auto` | Where models run when worker nodes exist: `auto` (workers first, this machine only when no worker is eligible), `disabled` (never on this machine; a request no worker can serve fails with 503) or `preferred` (this machine first, workers take the overflow). Also changeable at runtime via the `local_inference` setting; takes effect on the next model load. |
+| `--distributed` | `LOCALAI_DISTRIBUTED` | `false` | Enable distributed mode. Needs PostgreSQL. NATS is optional. |
+| `--local-inference` | `LOCALAI_LOCAL_INFERENCE` | `disabled` | Whether this frontend may run a model itself: `disabled` or `auto`. Also changeable at runtime with the `local_inference` setting. See [Local fallback on the frontend](#local-fallback-on-the-frontend). |
 | `--instance-id` | `LOCALAI_INSTANCE_ID` | auto UUID | Unique instance ID for this frontend |
 | `--peer-address` | `LOCALAI_PEER_ADDRESS` | *(found from the route to the database)* | `host:port` at which the other frontends and chat workers dial this one. A frontend publishes it so that a replica that does not hold the connection of a worker can reach the replica that does, and so that chat starts, chat replay and background jobs reach it. A frontend or chat worker that has none is not ready (`/readyz` answers `503`). Set it when the address found from the route to the database is not the one the other frontends should use. The link carries the credential of the replica and every request that it relays, so by default it is clear text. Use `--peer-tls` when the replicas sit behind TLS. |
 | `--peer-tls` | `LOCALAI_PEER_TLS` | `false` | Dial the other frontends over `wss` and not `ws`. Every frontend must then be reachable over TLS at the address it publishes with `--peer-address`, for example behind a reverse proxy that terminates TLS. A frontend that serves the API over TLS itself (`--tls-cert`, `--tls-self-signed`) dials `wss` without this flag. LocalAI warns at start-up when it publishes an address that is not on the local host and the link is clear text. |
@@ -170,6 +172,37 @@ The frontend is a standard LocalAI instance with distributed mode enabled. These
 | `--drain-timeout` | `LOCALAI_DRAIN_TIMEOUT` | `10m` | How long a [drained](#draining-a-node) worker keeps the models it serves while their replacements load on other nodes. After it, what is left on the node is removed. A drain request can set its own deadline with `?timeout=`. |
 | `--model-config-resync-interval` | `LOCALAI_MODEL_CONFIG_RESYNC_INTERVAL` | `30s` | How often each frontend compares its model configs with the shared models directory, to apply a change whose NATS message it missed. A frontend that missed a message serves the old config for at most this long. See [Model configs across frontends](#model-configs-across-frontends). |
 | `--expose-node-header` | `LOCALAI_EXPOSE_NODE_HEADER` | `false` | When enabled, inference responses carry an `X-LocalAI-Node` header with the ID of the worker node that served the request. Coverage spans the OpenAI-compatible endpoints (chat completions, completions, embeddings, audio transcriptions, audio speech / TTS, image generations, image inpainting), the Jina rerank endpoint (`/v1/rerank`), the VAD endpoints (`/v1/vad`, `/vad`), and the Anthropic Messages (`/v1/messages`) and Ollama (`/api/chat`, `/api/generate`, `/api/embed`) shims. Useful for debugging, observability and load-balancer attribution. Off by default: the node ID reveals internal cluster topology and should not be exposed on a public endpoint. Best-effort: under heavy concurrency for the same model across multiple replicas, the header may reflect a recent routing decision rather than this exact request's. Acceptable for observability and debugging. |
+
+### Local fallback on the frontend
+
+By default a distributed frontend never runs a model itself. When no worker can serve a request, the client gets `503` with a `Retry-After` header.
+
+`--local-inference=auto` (or the `local_inference` setting, **Settings → Swarm and sharing → Inference placement**, option "Workers, then this machine") lets the frontend load a model itself in one case only. All of these must hold:
+
+- The scheduler found no node for the model.
+- No backend node is `healthy` or `draining`.
+- No scheduling rule governs the model. A rule always wins, also when its nodes are away.
+- The backend of the model is installed on the frontend. Backend installs in distributed mode go to the workers, so most frontends have no backend. Such a frontend keeps answering `503`.
+
+In every other case the answer is the same as with `disabled`. A full or busy cluster, a model that does not fit, model swap off, a load in progress and a worker that failed to load never move a model to the frontend.
+
+A model that the frontend loads is subject to the limits of the frontend, as on a single install: `--max-active-backends`, concurrency groups, model swap, the watchdog and the cooldown after a failed load.
+
+The scheduler is still asked first on every request. When a worker can serve the model again, the request goes to the worker and the frontend stops its own copy after the running calls end. The frontend holds a copy only for itself: with several frontends, each one can load its own.
+
+If you change the setting back to `disabled`, a copy that already runs on the frontend is no longer used. It stays loaded until a worker serves the model, the watchdog or the model limit stops it, or you stop the model.
+
+What applies to a copy that the frontend runs:
+
+- A change of the model configuration stops the copy, so that the next request loads it with the new configuration. Each frontend stops its own copy.
+- Its output is on `GET /api/backend-logs` and `GET /api/backend-logs/:modelId` of that frontend. The logs of a worker stay on `/api/nodes/:id/backend-logs`.
+- The **Workers** page shows a line "This machine" above the workers, with the number of models that the frontend runs now. The frontend is not a node: it has no row, and you cannot drain, label or remove it.
+
+Limits to know:
+
+- Backend install, upgrade and delete go to the workers, never to the frontend. A backend must already be on the disk of the frontend, for example in its image.
+- When the watchdog or the model limit stops a copy on the frontend, the replicas of that model on the workers are unloaded too.
+- A frontend does not see the copy that another frontend runs. `POST /backend/shutdown` stops the copy of the frontend that answers, and the worker replicas.
 
 ### Add-ons
 
@@ -492,6 +525,10 @@ during installation as well as the committed snapshot.
 
 {{% callout style="warning" %}}
 The worker HTTP file transfer server is authenticated by a data plane token that the frontend derives from `LOCALAI_REGISTRATION_TOKEN` and hands to the worker at registration. If the frontend has no registration token, the token is **empty** and the server **fails open** - anyone who can reach the port gets read/write access to the worker's models/staging/data directories (a remote model-poisoning / exfiltration vector). The worker logs a loud warning at startup in this case. Always set `LOCALAI_REGISTRATION_TOKEN` in distributed mode, and set `LOCALAI_DISTRIBUTED_REQUIRE_AUTH=true` (frontend **and** workers) to make a missing token *or* missing NATS credentials a hard startup error rather than a silent fail-open. Firewall the file-transfer port (gRPC base − 1) so only the frontend can reach it.
+
+The frontend hands the data plane token to an **approved** node. A node that waits for [approval](#node-approval) gets the answer `worker_token_held: true`, and the worker then registers again every few seconds until an admin approves the node. Until then the worker starts no file server and no backend, and nothing of it listens. After the approval it gets the token and starts, with no restart. A worker that registers with the registration token itself derives the data plane token from it, so it does not wait.
+
+**Upgrade.** Upgrade the workers with the frontend. A worker of an earlier version does not know `worker_token_held`: it starts its servers once, with the value of its first registration. For a node that waits, that value is a random one that the frontend made for that answer, so the worker serves nobody, and it must be **restarted after it is approved**. Workers that are approved already, workers that register with the registration token, and frontends that approve nodes at once are not affected.
 {{% /callout %}}
 
 ### Automatic backend updates
@@ -595,7 +632,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--reclaim-staging-policy` | `LOCALAI_RECLAIM_STAGING_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
 | `--reclaim-models-enabled` | `LOCALAI_RECLAIM_MODELS_ENABLED` | `true` | Delete the least recently used staged models of this worker when a limit is passed. The frontend sends a deleted model again at its next load. `false` keeps every staged model. See [Storage Reclaim]({{%relref "/administration/storage-reclaim#staged-models-on-a-worker" %}}) |
 | `--reclaim-models-max-size` | `LOCALAI_RECLAIM_MODELS_MAX_SIZE` | *(empty)* | Most space the staged models may use, such as `200GB`. Empty is no cap |
-| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `10%` | Free disk space to keep: a percentage (`10%`) or an amount (`50GB`). `0` is none |
+| `--reclaim-models-min-free` | `LOCALAI_RECLAIM_MODELS_MIN_FREE` | `auto` | Free disk space to keep: a percentage (`10%`), an amount (`50GB`) or `auto`, the low mark of the disk prompt cache (15% of the disk, between 10 GiB and 50 GiB). `0` is none |
 | `--reclaim-models-ttl` | `LOCALAI_RECLAIM_MODELS_TTL` | none | Delete staged models not used for this long, such as `7d`. `0` is none |
 | `--reclaim-models-policy` | `LOCALAI_RECLAIM_MODELS_POLICY` | `lru` | Order of deletion. Only `lru` is supported |
 | `--register-to` | `LOCALAI_REGISTER_TO` | *(empty)* | Frontend URL for self-registration. Required unless `--join` is given |
@@ -648,7 +685,7 @@ A worker joins with a **join token** that an admin mints. It is the safe default
 - **Connections.** A token can allow only `nats`, only `websocket`, or both. A worker that asks for another connection is refused, also when it registers again. Workers over P2P keep the [worker invite](#workers-over-p2p).
 - **Approval.** A node that joins with a token waits for an admin to approve it, as before. A token can carry `auto_approve`, and the cluster setting `join_auto_approve` sets its default. Both are **off** unless you turn them on.
 
-After it joined, the worker holds **its own credential**. The frontend returns it once, in the answer to the registration, and stores only its hash. The worker keeps it in its state directory (`<models path>/../data/node-credential.json`, mode `0600`) and presents it for the heartbeat, drain, deregister and models routes, and to register again after a restart. So a restart needs no join token, and a node cannot act on another node. A new registration with a join token or with the registration token replaces the credential, and the old one stops working at once; LocalAI also ends the tunnel session of the old one. A worker whose credential is lost (for example its state directory is deleted) joins again with a new join token.
+After it joined, the worker holds **its own credential**. The frontend returns it once, in the answer to the registration, and stores only its hash. The worker keeps it in its state directory (`<models path>/../data/node-credential.json`, mode `0600`) and presents it for the heartbeat, drain, deregister and models routes, and to register again after a restart. So a restart needs no join token, and a node cannot act on another node. A new registration with a join token or with the registration token replaces the credential, and the old one stops working at once; LocalAI also ends the tunnel session of the old one. A worker whose credential is lost (for example its state directory is deleted) joins again with a new join token. The approval of a node goes with its credential, so that worker waits for approval again unless the token carries `auto_approve`: see [Node Approval](#node-approval). Keep the state directory of a worker on storage that outlives its container.
 
 **Upgrade.** This is a hard break for old workers: a worker that predates join tokens sends the shared registration token for its heartbeat, and the frontend now refuses it. Upgrade the workers with the frontend. A worker that registers again gets its own credential.
 
@@ -681,7 +718,7 @@ The scripts use the installer at `https://localai.io/install.sh` and `https://lo
 
 #### The join token API
 
-All routes are for an admin only and answer `503` when distributed mode is off. The schema is in the swagger UI.
+All routes are for an admin only and answer `503` when distributed mode and the [worker pool]({{% relref "/administration/worker-pool" %}}) are off. On a worker pool with authentication off, only a request made on the machine that runs LocalAI can mint a token or approve a worker. The schema is in the swagger UI.
 
 | Route | Purpose |
 |-------|---------|
@@ -1220,7 +1257,7 @@ The **Running models** view groups replicas by model. Its **View logs…** actio
 
 **Add a node** (`/app/nodes/add`) explains how a machine joins: a registered worker (by the server address or with a P2P invite) or a [model-split worker]({{% relref "/administration/p2p-model-split" %}}). Another LocalAI instance is not a node: add it as a remote and group it under [Federation]({{% relref "/administration/federation" %}}). It prints the command to run on the new machine with a **Copy** button, and updates the page when the machine appears. On a single-node install it starts with the command that turns distributed mode on.
 
-Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
+Open a worker for node-scoped work. The **Backends** tab has update and delete, the **Logs** tab and the menu of a running model open the logs of a replica, the menu also unloads it from this worker or stops it on every worker, and the **Settings** tab holds the replica capacity and the labels. **Drain** shows what the drain would change before it does anything; **Remove** asks for the name of the node. **Update** in the **Backends** tab is offered only for a backend that has a newer version on this node, and asks first like the bulk button. A node that stopped answering says so, shows what its loss changes and dims the last figures it reported.
 
 The "what happens if I drain this node" list is a preview worked out in the browser from the node list, the loaded replicas and the placement rules. The server does not compute it, and the scheduler also weighs free memory and disk when it loads a model, so the preview never claims a model will fit.
 
@@ -1284,6 +1321,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 The **Nodes** page reads `GET /api/nodes` every five seconds and renders 50 workers at a time. Bulk drain, resume and remove run with bounded concurrency, so the page stays usable for fleets with thousands of registrations. Selecting the visible page or a group does not discard selections elsewhere; selections are removed only when a later poll confirms the worker no longer exists.
 
 The list never fetches backend inventory, and the **Running models** and **Map** views stay lazy: the first use of either makes one controller database request that is kept until the page is left. A node's backends are read only when its page opens.
+
+On the Workers pages, on **Placement** and on **This machine**, a model name opens the model's page and a worker name opens the worker's page. The menu of a model row also opens its configuration editor.
 
 Use a model row's actions menu in **Running models** to stop that model across the fleet. LocalAI sends one controller shutdown request for the model, which stops all loaded placements; the browser does not contact workers individually. The view refreshes the running-model inventory after both successful and failed shutdown attempts because a failed request can still have stopped some replicas.
 
@@ -1632,6 +1671,16 @@ A worker that joins with a [worker invite](#workers-over-p2p) always waits for a
 
 To skip manual approval and let nodes join immediately, set `--auto-approve-nodes` (or `LOCALAI_AUTO_APPROVE_NODES=true`) on the frontend. This is convenient for development and trusted environments.
 
+The approval is a record of the node, apart from its status: `GET /api/nodes` shows it as `approved_at`. The status says whether the node can be reached now. So:
+
+- An approved node keeps its approval when its worker stops, drains, misses heartbeats or registers again.
+- The approval goes with the credential of the node. A worker that registers again with its own credential, or from its P2P peer, is the node that was approved. A registration under the same name that comes with a join token or with the registration token (or with nothing, on a frontend with open registration) is a new holder of the name: it gets a new credential, and the node waits for approval again unless the frontend or the join token approves at once.
+- An approval is for one type of node. A node that registers again as another type (`backend` or `agent`) waits for approval again.
+- A node that waits for approval gets no data plane token, so its worker serves nothing until the approval (see the data plane token under [Model artifact staging](#model-artifact-staging)).
+- A node that waits for approval keeps waiting, whatever its worker does. When the worker stops and starts again, the node is still `pending`. Drain, resume and the heartbeat do not change it. Only an approval does, or a registration on a frontend, or with a join token, that approves at once.
+
+**Upgrade.** A database of an earlier version has no approval record, so LocalAI writes one at the first start. A node that is `healthy`, `unhealthy` or `draining` keeps serving, and a `pending` node stays `pending`. An `offline` node is approved when the database shows that it served before: models were staged to it, requests were measured on it, or it joined with a join token that approves at once. Any other `offline` node becomes `pending`, and LocalAI logs its name: approve it again on the **Nodes** page. With `--auto-approve-nodes` it is approved when its worker registers. Look at the **Nodes** page after the upgrade to check the list. During a rolling upgrade, a node that a frontend of the earlier version approves gets its record when a frontend of the new version starts.
+
 ## Node Statuses
 
 | Status | Meaning |
@@ -1639,7 +1688,7 @@ To skip manual approval and let nodes join immediately, set `--auto-approve-node
 | `pending` | Node registered but waiting for admin approval (when `--auto-approve-nodes` is `false`) |
 | `healthy` | Node is active and responding to heartbeats |
 | `unhealthy` | The HealthMonitor found no live route to the node: it heartbeats, but neither NATS nor its tunnel is live (see [Node health and routes](#node-health-and-routes)), or it missed heartbeats while auto-offline is off. Status only: nothing of the node is deleted, and it becomes `healthy` again when a route is live |
-| `offline` | Node is temporarily offline (graceful shutdown or stale heartbeat). The node row is preserved so re-registration restores the previous approval status without requiring re-approval |
+| `offline` | An approved node that is temporarily offline (graceful shutdown or stale heartbeat). The node row stays, and with it the approval: the node is `healthy` again when its worker registers. A node that waits for approval is never `offline`: it stays `pending` |
 | `draining` | Nothing new is placed on the node. Its loaded models keep serving until replacements load on other nodes, then leave. See [Draining a node](#draining-a-node) |
 
 ## Draining a node
@@ -2100,7 +2149,7 @@ local-ai worker \
 
 ## Model Scheduling
 
-Model scheduling controls where models are placed and how many replicas are maintained. In the React WebUI it has its own page, **Placement** (**Admin → Cluster → Placement**, the **Rules** view, at `/app/scheduling`). Each rule is written as a sentence, shows the nodes the model is loaded on now, and opens in a side sheet that previews which nodes the draft rule could use. The preview is worked out in the browser from the node list and labels; the scheduler also checks free memory and disk when it loads a model. A deleted rule can be taken back for a few seconds. A rule combines two optional features:
+Model scheduling controls where models are placed and how many replicas are maintained. In the React WebUI it has its own page, **Placement** (**Admin → Cluster → Placement**, the **Rules** view, at `/app/scheduling`). Each rule is written as a sentence, shows the nodes the model is loaded on now, and opens in a side sheet that previews which nodes the draft rule could use. The preview is worked out in the browser from the node list and labels; the scheduler also checks free memory and disk when it loads a model. The menu of a rule opens the model's page or its configuration editor, shows the logs, stops the model and deletes the rule. A deleted rule can be taken back for a few seconds. The address `/app/scheduling?rule=<model>` opens the rule of a model, or a new rule for a model that has none. A rule combines two optional features:
 
 ### Node Selectors
 
@@ -2605,6 +2654,7 @@ The numbers come from a benchmark of the pgbus and the tunnel on one machine (4 
 - A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Settings** tab of the worker, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
 - Verify `--heartbeat-interval` is not set too high
 - Offline nodes automatically restore to healthy when they re-register (no re-approval needed)
+- A node that is `pending` after an upgrade had no record of an approval: see [Node Approval](#node-approval)
 
 **InsightFace reports a missing MiniFASNet file after staging:**
 - Gallery models such as `insightface-buffalo-m` use a virtual primary name and load their files through options. The frontend derives the worker's model directory from successfully staged companion files or directories, so relative options resolve inside the model's staging directory.

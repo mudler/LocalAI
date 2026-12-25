@@ -387,7 +387,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 		application.modelLoader.SetRemoteUnloader(distSvc.Unloader)
 		// Wire ModelRouter so grpcModel() delegates to SmartRouter in distributed mode
 		// The placement is read on every load from the live config, so the
-		// local_inference setting needs no restart.
+		// local_inference setting needs no restart. The default is disabled:
+		// the frontend never runs a model itself.
 		placement := func() model.Placement {
 			p, err := model.ParsePlacement(application.ApplicationConfig().EffectiveLocalInference())
 			if err != nil {
@@ -395,8 +396,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 			}
 			return p
 		}
-		application.modelLoader.SetPlacementResolver(placement)
-		application.modelLoader.SetModelRouter(nodes.NewFusedRouter(distSvc.ModelAdapter.AsModelRouter(), placement))
+		application.modelLoader.SetModelRouter(nodes.NewFusedRouter(
+			distSvc.ModelAdapter.AsModelRouter(), placement, nodes.NoWorkerCanServe(distSvc.Registry)))
 		// Wire DistributedModelStore so shutdown/list/watchdog can find remote models
 		distStore := nodes.NewDistributedModelStore(
 			model.NewInMemoryModelStore(),
@@ -494,6 +495,21 @@ func New(opts ...config.AppOption) (*Application, error) {
 			application.galleryService.SetBackendManager(
 				nodes.NewDistributedBackendManager(options, application.modelLoader, distSvc.Unloader, distSvc.Registry, application.galleryService),
 			)
+		}
+	}
+
+	// The worker pool of a single-machine instance (--accept-workers). Nil by
+	// default, and never built in distributed mode.
+	if distSvc == nil {
+		pool, err := initWorkerPool(options, application.ModelConfigLoader(),
+			&failoverPinnedResolver{base: application.ModelConfigLoader(), fm: application.failoverManager})
+		if err != nil {
+			return nil, fmt.Errorf("worker pool initialization failed: %w", err)
+		}
+		if pool != nil {
+			application.workers = pool
+			application.attachWorkerPool(pool)
+			pool.Start(options.Context)
 		}
 	}
 

@@ -43,7 +43,7 @@ func NodeStagedModelsEndpoint(registry *nodes.NodeRegistry, options ...RegisterO
 		}
 		// A node that no admin approved has no staged models and learns
 		// nothing about this server.
-		if node.Status == nodes.StatusPending || (node.NodeType != "" && node.NodeType != nodes.NodeTypeBackend) {
+		if node.AwaitsApproval() || (node.NodeType != "" && node.NodeType != nodes.NodeTypeBackend) {
 			return c.JSON(http.StatusForbidden, nodeError(http.StatusForbidden, "this node has no staged models"))
 		}
 		c.Request().Body = http.MaxBytesReader(c.Response(), c.Request().Body, maxStagedQueryBytes)

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mudler/LocalAI/pkg/promptcache"
 )
 
 // Category names a group of stored items that has its own limits.
@@ -118,14 +120,22 @@ type MinFree struct {
 	Bytes int64
 	// Percent is the floor as a share of the disk size, from 0 to 100.
 	Percent float64
+	// Auto is the floor that the disk prompt cache uses as its low
+	// watermark: 15% of the disk, at least 10 GiB and at most 50 GiB. It is
+	// the default of the models category, so the staged models of a worker
+	// and the prompt cache agree on when a disk is low.
+	Auto bool
 }
 
 // IsSet reports whether the floor is set.
-func (m MinFree) IsSet() bool { return m.Bytes > 0 || m.Percent > 0 }
+func (m MinFree) IsSet() bool { return m.Auto || m.Bytes > 0 || m.Percent > 0 }
 
 // Required returns the bytes that must be free on a disk of diskTotal bytes.
 // A percentage needs a known disk size: with diskTotal of 0 it gives 0.
 func (m MinFree) Required(diskTotal int64) int64 {
+	if m.Auto {
+		return int64(min(promptcache.LowWatermark(uint64(max(diskTotal, 0))), uint64(math.MaxInt64)))
+	}
 	if m.Bytes > 0 {
 		return m.Bytes
 	}

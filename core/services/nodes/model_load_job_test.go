@@ -122,12 +122,12 @@ var _ = Describe("ModelLoadJob", func() {
 
 			// Expire the lease on the database clock, as a replica killed
 			// mid-load would leave it.
-			Expect(db.Exec("UPDATE model_load_jobs SET lease_until = now() - interval '1 second' WHERE tracking_key = 'orphan'").Error).To(Succeed())
+			Expect(db.Exec("UPDATE model_load_jobs SET lease_until = ? WHERE tracking_key = 'orphan'", testutil.DBTime(db, -time.Second)).Error).To(Succeed())
 			_, claimed, err = registry.ClaimLoadJob(ctx, "orphan", "live-replica")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeFalse(), "the dead owner's remote work may still run, so the stop window applies")
 
-			Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = now() - interval '1 second' WHERE tracking_key = 'orphan'").Error).To(Succeed())
+			Expect(db.Exec("UPDATE model_load_jobs SET stop_deadline = ? WHERE tracking_key = 'orphan'", testutil.DBTime(db, -time.Second)).Error).To(Succeed())
 			job, claimed, err := registry.ClaimLoadJob(ctx, "orphan", "live-replica")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(claimed).To(BeTrue(), "a dead replica must not wedge the model permanently")
@@ -270,8 +270,8 @@ var _ = Describe("ModelLoadJob", func() {
 			fresh := testutil.SetupTestDB()
 			Expect(fresh.Migrator().CreateTable(&legacyLoadJob{})).To(Succeed())
 			Expect(fresh.Exec(`INSERT INTO model_load_jobs (tracking_key, state, owner_replica, node_id, last_progress, created_at, updated_at)
-				VALUES ('model-x', 'staging', 'old-frontend', 'node-a', now(), now(), now()),
-				       ('model-y', 'pending', 'old-frontend', NULL, now(), now(), now())`).Error).To(Succeed())
+				VALUES ('model-x', 'staging', 'old-frontend', 'node-a', ?, ?, ?),
+				       ('model-y', 'pending', 'old-frontend', NULL, ?, ?, ?)`, time.Now(), time.Now(), time.Now(), time.Now(), time.Now(), time.Now()).Error).To(Succeed())
 
 			reg, err := NewNodeRegistry(fresh)
 			Expect(err).ToNot(HaveOccurred())

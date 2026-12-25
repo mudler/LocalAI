@@ -9,6 +9,8 @@ import { displayValue } from '../../utils/settingsPending'
 import LibrarySourcesField from './LibrarySourcesField'
 import HostListField from './HostListField'
 import EvictionMeta from './EvictionMeta'
+import PlacementWorkers from './PlacementWorkers'
+import { Segmented } from '../ui'
 
 // What applying the field does, in words. Only a field the code speaks about
 // has a hint (see settingsSchema.js); the others say nothing.
@@ -90,6 +92,15 @@ function Control({ field, settings, onChange, id, labelId, disabled, assets, err
       )
     }
     case 'select':
+      // A few named options are a choice to make, not a list to open.
+      if (field.choices) {
+        return (
+          <Segmented
+            mode="radio" labelledBy={labelId} value={value} onChange={set}
+            options={field.choices.map(c => ({ ...c, disabled }))} itemTestId={`${id}-`}
+          />
+        )
+      }
       return (
         <div className="dk-select-wrap st-short">
           <select id={id} className="dk-select" value={value} disabled={disabled} onChange={(e) => set(e.target.value)}>
@@ -190,7 +201,7 @@ export default function SettingField({ field, settings, onChange, assets, showWh
     <div id={`settings-field-${field.key}`} className="st-row" data-wide={wide || undefined} data-bool={field.kind === 'bool' || undefined} data-changed={changed || undefined} data-draft={pending || undefined} data-disabled={disabled || undefined} data-field={field.key}>
       <div className="st-row__main">
         <div className="st-row__title">
-          <label id={labelId} htmlFor={field.kind === 'bool' ? undefined : id} className="st-row__label">{labelOf(field)}</label>
+          <label id={labelId} htmlFor={field.kind === 'bool' || field.choices ? undefined : id} className="st-row__label">{labelOf(field)}</label>
           {field.tag && <span className="st-tag">{field.tag}</span>}
           {pending && <span className="st-tag" data-tone="draft">Draft</span>}
           {changed && <span className="st-tag" data-tone="changed">Changed</span>}
@@ -204,12 +215,13 @@ export default function SettingField({ field, settings, onChange, assets, showWh
           <ApplyHint field={field} />
           {changed && hasDefault(field) && (
             <span className="st-default">
-              default <span className="dk-mono">{displayValue(field, field.default)}</span>
+              default <span className="dk-mono">{field.choices?.find(c => c.id === field.default)?.label || displayValue(field, field.default)}</span>
               {' · '}
               <button type="button" className="st-reset" onClick={() => onChange(setValue(field, settings, field.default))}>Reset</button>
             </span>
           )}
           {field.key === 'distributed_memory_eviction' && <EvictionMeta settings={settings} />}
+          {field.key === 'local_inference' && <PlacementWorkers />}
           {disabled && <span className="st-note">Needs the setting above it</span>}
         </div>
       </div>

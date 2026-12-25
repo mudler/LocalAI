@@ -31,7 +31,7 @@ import { NETWORK_POLICY, TOOL_PROVIDERS, hasControl, ownedByControl } from '../a
 import { formatBytes } from '../utils/format'
 import { reclaimSaveError, storageFieldError } from '../utils/storageReclaim'
 import {
-  FIELDS, GROUPS, OLD_SECTIONS, FIELD_BY_KEY, BLOCKS, getValue, setValue, isChanged, hasDefault, searchFields, normalizeLoaded, layoutFields,
+  FIELDS, GROUPS, OLD_SECTIONS, FIELD_BY_KEY, BLOCKS, getValue, setValue, isChanged, hasDefault, searchFields, normalizeLoaded, layoutFields, fieldsForInstall,
 } from '../utils/settingsSchema'
 import {
   pendingChanges, visibleChanges, runChecks, storageChecks, payloadFor, historyEntries,
@@ -150,6 +150,9 @@ export default function Settings() {
   const { t: tc } = useTranslation('cluster')
   const { features, featuresLoaded } = useHubAuth()
   const clusterOn = features.distributed === true
+  // A worker pool (--accept-workers) is a single install with workers, so the
+  // settings that place a load on a worker apply to it too.
+  const poolOn = features.worker_pool === true
   const branding = useBranding()
   const [settings, setSettings] = useState(null)
   const [initial, setInitial] = useState(null)
@@ -374,12 +377,15 @@ export default function Settings() {
   const searching = query.trim().length > 0
   // A setting that a host control draws is on the add-on's page, not here. In
   // distributed mode a frontend never reclaims models, so it has no settings
-  // for it.
+  // for it. A setting that acts only on a distributed frontend is left out on
+  // a single install, unless that install accepts workers.
   const onPage = f => !ownedByControl(f.key)
     && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')
     && !(clusterOn && f.category === 'models')
+    && !(f.cluster && !clusterOn && !poolOn)
   const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
-  const withDefaults = FIELDS.filter(f => hasDefault(f) && onPage(f))
+  const fields = fieldsForInstall(FIELDS, { pool: poolOn, distributed: clusterOn })
+  const withDefaults = fields.filter(f => hasDefault(f) && onPage(f))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length
   // The Add-ons group always exists: it holds the add-on settings of the host
   // (updates, connector files) next to the list of add-ons with settings.
@@ -389,9 +395,9 @@ export default function Settings() {
   // The sections of the cluster form that a search finds.
   const clusterFound = searching && clusterOn ? matchSections(query, id => `${tc(`${id}.title`)} ${tc('group.title')}`) : []
   const shown = results.length + clusterFound.length
-  const pageFields = FIELDS.filter(onPage).length
-  const addonFields = FIELDS.filter(f => f.group === ADDONS_GROUP && onPage(f))
-  const groupFields = onAddons || onCluster ? [] : FIELDS.filter(f => f.group === group && onPage(f))
+  const pageFields = fields.filter(onPage).length
+  const addonFields = fields.filter(f => f.group === ADDONS_GROUP && onPage(f))
+  const groupFields = onAddons || onCluster ? [] : fields.filter(f => f.group === group && onPage(f))
   const active = GROUPS.find(g => g.id === group) || GROUPS[0]
   const clusterButton = clusterOn && (
     <button
@@ -404,8 +410,8 @@ export default function Settings() {
     </button>
   )
 
-  const countFor = (g) => FIELDS.filter(f => f.group === g.id && onPage(f) && isChanged(f, settings)).length
-  const draftIn = (g) => FIELDS.some(f => f.group === g.id && pendingKeys.has(f.key))
+  const countFor = (g) => fields.filter(f => f.group === g.id && onPage(f) && isChanged(f, settings)).length
+  const draftIn = (g) => fields.some(f => f.group === g.id && pendingKeys.has(f.key))
 
   const renderField = (field, showWhere) => {
     const problem = pendingKeys.has(field.key) ? storageFieldError(field, getValue(field, settings)) : ''

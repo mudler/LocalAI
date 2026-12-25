@@ -22,6 +22,9 @@
 //                      runtime-settings.md, the page's own hint)
 //             none      the code does not say, so the page says nothing
 //   note     what applying does, only where the handler says it
+//   cluster  true for a setting that acts only on a frontend with workers: a
+//            distributed one, or a single install that accepts workers. The
+//            page leaves it out elsewhere, where it would do nothing.
 
 export const GROUPS = [
   { id: 'memory', label: 'Models in memory', hint: 'When models stop, what gets evicted, GPU budget', icon: 'memory' },
@@ -137,11 +140,17 @@ export const FIELDS = [
     desc: 'A shorter prompt is never written to disk: it is faster to compute it again.',
     placeholder: '1024', default: 1024, min: 1, ...PROMPT_CACHE_LIVE },
   { key: 'prompt_cache_disk_low_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Low free space (MiB)',
-    desc: 'Under this free disk the cache stops writing and deletes its oldest entries. 0 is automatic: the larger of 15% of the disk and 10 GiB.',
+    desc: 'Under this free disk the cache stops writing and deletes its oldest entries. 0 is automatic: 15% of the disk, between 10 GiB and 50 GiB.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
   { key: 'prompt_cache_disk_critical_free_mib', group: 'memory', block: 'promptCache', advanced: true, kind: 'int', label: 'Critical free space (MiB)',
-    desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk.',
+    desc: 'Under this free disk the cache turns off until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB.',
     placeholder: '0', default: 0, min: 0, ...PROMPT_CACHE_LIVE },
+  { key: 'prompt_cache_disk_reclaim', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Free space before pausing',
+    desc: 'When the free disk falls under the low mark, delete LocalAI\'s own leftovers first (download leftovers, cached prompts, previous backend builds), so the cache does not have to pause. Never deletes an installed model, and never a loaded or pinned one.',
+    default: true, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk' },
+  { key: 'prompt_cache_disk_reclaim_dry_run', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Only log what it would delete',
+    desc: 'The automatic reclaim writes what it would delete to the log and deletes nothing.',
+    default: false, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk_reclaim' },
 
   // ---- Storage --------------------------------------------------------------
   // Storage reclaim (core/config/reclaim.go, docs/content/administration/
@@ -157,8 +166,8 @@ export const FIELDS = [
     desc: 'The most space models may use, such as 200GB or 500GiB. Empty means no limit.',
     default: '', apply: 'live', needs: 'reclaim_models_enabled' },
   { key: 'reclaim_models_min_free', group: 'storage', category: 'models', kind: 'text', mono: true, check: 'minFree', i18n: 'modelsMinFree', label: 'Free space to keep for models',
-    desc: 'Free space to keep on the models disk: a percentage or an amount. Empty is the default, 10%. 0 switches it off.',
-    placeholder: '10%', default: '10%', emptyIsDefault: true, apply: 'live', needs: 'reclaim_models_enabled' },
+    desc: 'Free space to keep on the models disk: a percentage, an amount, or auto. Empty is auto: the low free space mark of the disk prompt cache, 15% of the disk between 10 GiB and 50 GiB. 0 switches it off.',
+    placeholder: 'auto', default: 'auto', emptyIsDefault: true, apply: 'live', needs: 'reclaim_models_enabled' },
   { key: 'reclaim_models_ttl', group: 'storage', category: 'models', kind: 'text', mono: true, check: 'ttl', i18n: 'modelsTtl', placeholderKey: 'never', label: 'Delete models unused for',
     desc: 'Such as 30d. Empty means models never expire. The shortest value is 1h.',
     default: '', apply: 'live', needs: 'reclaim_models_enabled' },
@@ -496,9 +505,17 @@ export const FIELDS = [
     desc: 'Reject worker nodes that lack free space for the model, at scheduling time instead of partway through staging. Free space is measured on each worker and compared with the model size plus a small margin. Off restores selection that ignores free disk; the check still runs and warns when it would have rejected every node.',
     default: true, fallback: true, apply: 'live' },
 
+<<<<<<< HEAD
   { key: 'local_inference', group: 'swarm', was: 'distributed', kind: 'select', options: ['auto', 'disabled', 'preferred'], label: 'Inference placement',
     desc: 'Where models run when worker nodes are registered. auto: on workers first, on this machine only when no worker is eligible (with no workers, models run here). disabled: never on this machine; a request that no worker can serve fails with 503. preferred: on this machine first, workers take the overflow. Takes effect on the next model load. Instances started with --distributed stay on disabled until you change this.',
     default: 'auto', fallback: 'auto', emptyIsDefault: true, apply: 'live' },
+=======
+  // `choices` names each option: the page draws them as a radio group.
+  { key: 'local_inference', group: 'swarm', was: 'distributed', kind: 'select', options: ['disabled', 'auto'], label: 'Inference placement', cluster: true,
+    choices: [{ id: 'disabled', label: 'Workers only' }, { id: 'auto', label: 'Workers, then this machine' }],
+    desc: 'Where a model may run. Workers only: this frontend never runs a model; a request that no worker can serve fails with 503. Workers, then this machine: workers first; the frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on the frontend. Its own model limits apply. Takes effect on the next model load.',
+    default: 'disabled', fallback: 'disabled', emptyIsDefault: true, apply: 'live' },
+>>>>>>> upstream/master
 
   // ---- Look and feel -------------------------------------------------------
   { key: 'instance_name', group: 'look', was: 'branding', kind: 'text', label: 'Instance Name',
@@ -685,6 +702,16 @@ function normalJson(text) {
 }
 
 export function valuesEqual(field, a, b) { return sameValue(field, a, b) }
+
+// The fields as one install runs them. A worker pool (--accept-workers, not
+// distributed) places loads with local_inference auto, while the schema
+// default is disabled, the default of a distributed frontend (see
+// EffectiveLocalInference in core/config/local_inference.go). Without this the
+// page flags the effective value of a pool as changed.
+export function fieldsForInstall(fields, { pool = false, distributed = false } = {}) {
+  if (!pool || distributed) return fields
+  return fields.map(f => (f.key === 'local_inference' ? { ...f, default: 'auto', fallback: 'auto' } : f))
+}
 
 export function hasDefault(field) { return Object.prototype.hasOwnProperty.call(field, 'default') }
 

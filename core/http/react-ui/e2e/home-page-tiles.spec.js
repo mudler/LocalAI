@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { openLayoutEditor } from './home-customise.js'
 
 // Pages as Home tiles, against the real test server: a page with a widget
 // block runs in its compact mode in a tile, the same page runs its full layout
@@ -236,7 +237,7 @@ test('the tiles on a phone in the light theme', async ({ page }) => {
 
 test('Customise Home lists the pages that can be a tile, with their size', async ({ page }) => {
   await home(page)
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   const editor = page.getByTestId('home-layout-editor')
   await expect(editor).toBeVisible()
   const picks = editor.getByTestId('home-layout-page')

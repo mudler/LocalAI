@@ -1,0 +1,171 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+llama: pad n_kv and the indexer pool count by the number of decoding sequences.
+With a unified cache each decoding sequence adds one cell a step, so 8
+sequences cross a 256-cell boundary of n_kv every 32 steps. The k-pool of
+the sparse-attention indexer (4 cells per pool) crosses its pad of 64 pools
+at the same rate. Each crossing builds the llama graph again, and ggml-cuda
+runs it once cell by cell and captures it again: a step of +40 ms on a 55 ms
+step. Both pads now grow with the tokens of a decode ubatch (128 cells per
+token for n_kv, a multiple of 256, at most 2048; the pool pad in units of
+64 to 1024 pools, never above the pad of the reserved graph), which keeps
+the time between rebuilds near 128 steps whatever the number of sequences.
+One sequence, a ubatch of more than 64 tokens (a prompt chunk) and the
+graph reserve keep the upstream pads. The padded cells and pools are masked
+and add nothing to the sums. LLAMA_LOCALAI_KV_PAD=0 gives the upstream pads,
+1 or unset the pads of this patch, a number a fixed n_kv pad.
+
+diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
+index 4b2b0689b..93c0496f8 100644
+--- a/src/llama-kv-cache.cpp
++++ b/src/llama-kv-cache.cpp
+@@ -4,6 +4,7 @@
+ #include "llama-io.h"
+ #include "llama-model.h"
+ #include "llama-context.h"
++#include "localai-kv-pad.h" // LocalAI: 0310
+ #include "hostprof.h" // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ 
+ #include <algorithm>
+@@ -1454,11 +1455,12 @@ uint32_t llama_kv_cache::get_n_kv(const slot_info & sinfo) const {
+ 
+     // pad the n_kv value so that the graph remains constant across batches and can be reused
+     // note: this also helps some backends with performance (f.ex https://github.com/ggml-org/llama.cpp/pull/16812#issuecomment-3455112220)
+-    const uint32_t n_pad = 256;
+-
+     for (uint32_t s = 0; s < sinfo.n_stream(); ++s) {
+         const auto & cells = v_cells[sinfo.strm[s]];
+ 
++        // LocalAI: 0310. The pad grows with the number of tokens of a decode ubatch (one per sequence)
++        const uint32_t n_pad = localai_kv_pad::pad((uint32_t) sinfo.size());
++
+         result = std::max(std::min(cells.size(), std::max(n_pad, GGML_PAD(cells.used_max_p1(), n_pad))), result);
+     }
+ 
+diff --git a/src/llama-memory-hybrid-idx.cpp b/src/llama-memory-hybrid-idx.cpp
+index ed749d598..1caf46a26 100644
+--- a/src/llama-memory-hybrid-idx.cpp
++++ b/src/llama-memory-hybrid-idx.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-memory-hybrid-idx.h"
++#include "localai-kv-pad.h" // LocalAI: 0310
+ 
+ #include "llama-impl.h"
+ #include "llama-batch.h"
+@@ -367,6 +368,7 @@ struct llama_memory_hybrid_idx_context::kpool_state {
+ 
+     uint32_t n_pool_real = 0;
+     uint32_t n_pool_ub   = 0; // pools of the ubatch's sequences, the only ones the indexer scores
++    uint32_t n_seq_ub    = 0; // LocalAI: 0310. Sequences of the ubatch, 0 for the reserve
+     uint32_t n_new       = 0;
+     uint32_t n_new_g     = 1; // graph size of the new pool list, stable across decode steps
+ };
+@@ -804,6 +806,7 @@ void llama_memory_hybrid_idx_context::kpool_build_state(const llama_ubatch & uba
+ 
+     // the indexer scores only the pools of the ubatch's sequences
+     st.n_pool_ub = 0;
++    st.n_seq_ub  = ubatch.n_seqs_unq; // LocalAI: 0310
+     for (uint32_t i = 0; i < ubatch.n_seqs_unq; ++i) {
+         st.n_pool_ub += (uint32_t) lay.seqs[ubatch.seq_id_unq[i]].pools.size();
+     }
+@@ -852,7 +855,9 @@ const llama_memory_hybrid_idx_context::kpool_state & llama_memory_hybrid_idx_con
+ }
+ 
+ uint32_t llama_memory_hybrid_idx_context::get_n_kpool() const {
+-    return kpool_pad(kpool_cur().n_pool_ub);
++    // LocalAI: 0310. The pad grows with the number of sequences, see localai-kv-pad.h
++    const auto & st = kpool_cur();
++    return localai_kv_pad::kpool_pad(st.n_pool_ub, st.n_seq_ub, mem->get_kpool(), mem->kpool_n_max());
+ }
+ 
+ uint32_t llama_memory_hybrid_idx_context::get_n_kpool_new() const {
+@@ -882,7 +887,7 @@ void llama_memory_hybrid_idx_context::set_input_kpool(ggml_tensor * pool_cells,
+ 
+     const bool by_order = mem->get_kpool_by_order();
+ 
+-    GGML_ASSERT(n_pool == kpool_pad(st.n_pool_ub));
++    GGML_ASSERT(n_pool == get_n_kpool());
+     GGML_ASSERT(st.is_new.size() == st.n_pool_real);
+     GGML_ASSERT(pool_mask->ne[0] == (int64_t) n_pool && pool_mask->ne[1] == (int64_t) n_tokens);
+     GGML_ASSERT(tail_idxs->ne[0] == (int64_t) kpool - 1 && tail_idxs->ne[1] == (int64_t) n_tokens);
+diff --git a/src/localai-kv-pad.h b/src/localai-kv-pad.h
+new file mode 100644
+index 000000000..60d8a65b6
+--- /dev/null
++++ b/src/localai-kv-pad.h
+@@ -0,0 +1,74 @@
++#pragma once
++
++// LocalAI: 0310. Padding of n_kv for a cache that several sequences share.
++//
++// The attention mask has n_kv columns, and n_kv is the highest used cell rounded up to a pad (256 upstream). When the
++// rounded value changes, the llama graph cannot be reused: it is built again, and ggml-cuda runs it once cell by cell
++// and then captures it as a CUDA graph again. With a unified cache every decoding sequence adds one cell a step, so
++// 8 sequences cross a 256-cell boundary every 32 steps, and each crossing costs two slow steps (about 25 ms in total
++// for a 5400-node graph). A pad that grows with the number of decoding sequences keeps the time between rebuilds near 128
++// steps whatever the number of sequences. The padded cells are masked, so they add nothing to the attention sum.
++//
++// The number of cells a step adds is the number of tokens of the ubatch: one per decoding sequence. A ubatch of more
++// than 64 tokens is a prompt chunk, which gets the upstream pad (a big pad would only grow its mask).
++//
++// LLAMA_LOCALAI_KV_PAD: unset, "auto" or "1" = pad of 128 cells per token of a decode ubatch, at least 256, at most 2048,
++// a multiple of 256; "0" or "off" = 256, as upstream; a number = that pad, rounded up to a multiple of 256, at most 16384.
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdlib>
++#include <cstring>
++
++namespace localai_kv_pad {
++
++static constexpr uint32_t base = 256;
++
++// 0 = auto, otherwise the fixed pad
++static inline uint32_t fixed() {
++    static const uint32_t v = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_KV_PAD");
++        if (!s || !*s || std::strcmp(s, "auto") == 0) {
++            return 0u;
++        }
++        const long n = std::strtol(s, nullptr, 10);
++        if (n == 1) {
++            return 0u; // the model option writes "1" for true
++        }
++        if (n <= 0) {
++            return base;
++        }
++        return (uint32_t) std::min<long>(((n + base - 1)/base)*base, 16384);
++    }();
++    return v;
++}
++
++// n_tokens: tokens of the ubatch per stream
++static inline uint32_t pad(uint32_t n_tokens) {
++    const uint32_t f = fixed();
++    if (f != 0) {
++        return f;
++    }
++    if (n_tokens > 64) {
++        return base;
++    }
++    const uint32_t want = 128u*std::max(n_tokens, 1u);
++    return std::min(std::max(base, ((want + base - 1)/base)*base), 2048u);
++}
++
++// Pools of the indexer's k-pool (a pool covers kpool cells): upstream pads the pool count of the ubatch's sequences to 64, and
++// each decoding sequence adds 1/kpool pools a step, so the count crosses a pad every 64*kpool/n_seq steps. The pad grows
++// with n_seq to keep that near 128 steps; it never passes the pad of the largest pool count the cache can hold, which is
++// the size of the reserved graph. One sequence, the reserve (n_seq 0) and LLAMA_LOCALAI_KV_PAD=0 give the upstream pad.
++static inline uint32_t kpool_pad(uint32_t n_pool, uint32_t n_seq, uint32_t kpool, uint32_t n_pool_max) {
++    const uint32_t up = std::max<uint32_t>(64u, ((n_pool + 1 + 63)/64)*64);
++    if (fixed() == base || kpool == 0 || n_seq == 0 || n_seq > 64) {
++        return up;
++    }
++    const uint32_t unit = std::min<uint32_t>(std::max<uint32_t>(64u, ((128u*n_seq/kpool + 63)/64)*64), 1024u);
++    const uint32_t r    = ((n_pool + 1 + unit - 1)/unit)*unit;
++    const uint32_t cap  = std::max(up, ((n_pool_max + 1 + 63)/64)*64);
++    return std::max(up, std::min(r, cap));
++}
++
++} // namespace localai_kv_pad

@@ -369,7 +369,84 @@
       "pickFailed": "No se pudo leer la carpeta.",
       "pickEmpty": "Aquí no hay imágenes ni carpetas.",
       "pickEmptyVideo": "No hay vídeos ni carpetas aquí.",
-      "pickClose": "Cerrar"
+      "pickClose": "Cerrar",
+      "sheet": {
+        "title": "Elige el fondo",
+        "previewLabel": "Vista previa del fondo",
+        "hello": "Buenos días",
+        "intensity": "Intensidad",
+        "blur": "Desenfoque",
+        "veil": "Velo para el texto",
+        "grain": "Grano",
+        "fitCover": "Rellenar",
+        "fitContain": "Mostrar entera",
+        "search": "Buscar por nombre",
+        "filters": "Filtro",
+        "filter": {
+          "all": "Todos",
+          "image": "Imágenes",
+          "video": "Vídeos",
+          "mine": "Míos"
+        },
+        "sort": "Ordenar",
+        "sorts": {
+          "recent": "Más recientes",
+          "name": "Nombre"
+        },
+        "shown": "Mostrando {{shown}} de {{total}}",
+        "loading": "Cargando archivos…",
+        "drop": "Suelta para subir",
+        "loadMore": "Cargar más",
+        "emptyTitle": "No hay imágenes ni vídeos en tus archivos",
+        "emptyHint": "Suelta un archivo aquí o usa Subir. Sirven imágenes (png, jpg, webp, gif, avif) y vídeos (mp4, webm, mov); el tipo se reconoce por el archivo.",
+        "uploadOne": "Subir un archivo",
+        "noMatch": "Sin resultados para «{{q}}»",
+        "noneHere": "Todavía no hay nada de este tipo.",
+        "listFailed": "No se pudieron leer tus archivos.",
+        "retry": "Reintentar",
+        "gridLabel": "Fondos disponibles",
+        "keyMove": "mover",
+        "keyEnter": "Intro",
+        "keyChoose": "elige",
+        "keySearch": "buscar",
+        "apply": "Aplicar",
+        "cancel": "Cancelar",
+        "notApplied": "vista previa, aún sin aplicar",
+        "uploading": "Subiendo {{done}} de {{total}}…",
+        "videoBadge": "Vídeo",
+        "kind": {
+          "image": "Imagen",
+          "video": "Vídeo"
+        },
+        "change": "Cambiar",
+        "remove": "Quitar",
+        "special": {
+          "upload": {
+            "name": "Subir",
+            "sub": "o suelta aquí"
+          },
+          "theme": {
+            "name": "Predeterminado",
+            "sub": "Sigue el tema"
+          },
+          "none": {
+            "name": "Ninguno",
+            "sub": "Página simple"
+          },
+          "color": {
+            "name": "Color",
+            "sub": "Color liso"
+          },
+          "gradient": {
+            "name": "Degradado",
+            "sub": "Dos colores"
+          }
+        },
+        "uploadFailed_one": "No se pudo subir {{count}} archivo.",
+        "uploadFailed_other": "No se pudieron subir {{count}} archivos.",
+        "ignored_one": "{{count}} archivo omitido: usa una imagen o un vídeo.",
+        "ignored_other": "{{count}} archivos omitidos: usa imágenes o vídeos."
+      }
     },
     "nav": {
       "title": "Navegación",

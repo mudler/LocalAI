@@ -37,6 +37,8 @@ export function parseSize(text) {
 
 function minFreeError(text) {
   const s = String(text ?? '').trim()
+  // "auto" is the low watermark of the disk prompt cache.
+  if (s.toLowerCase() === 'auto') return ''
   if (s.endsWith('%')) {
     const raw = s.slice(0, -1).trim()
     return NUMBER.test(raw) && Number(raw) <= 100 ? '' : 'percent'
@@ -79,7 +81,7 @@ export function storageFieldError(field, value) {
 export function sizeConversion(field, value) {
   if (field.check !== 'size' && field.check !== 'minFree') return null
   const typed = String(value ?? '').trim()
-  if (!typed || typed.endsWith('%')) return null
+  if (!typed || typed.endsWith('%') || typed.toLowerCase() === 'auto') return null
   const bytes = parseSize(typed)
   if (!bytes) return null
   const shown = formatBytes(bytes)
@@ -101,6 +103,7 @@ export function reclaimSaveError(err) {
 // The free space a category keeps, in bytes: an amount, or a share of the disk.
 export function floorBytes(category) {
   const limits = category?.limits || {}
+  // For "auto" the server gives the watermark of the disk in min_free_bytes.
   if (limits.min_free_bytes > 0) return limits.min_free_bytes
   return Math.round(((limits.min_free_percent || 0) / 100) * (category?.disk_total_bytes || 0))
 }
