@@ -22,7 +22,7 @@ GOCMD=go
 # Upstream pin. .github/workflows/bump_deps.yaml rewrites every line that
 # holds this variable's name followed by its assignment, so only the
 # assignment below spells it that way.
-DS4_VERSION?=dd23541a2df726dae82fbba1cbb4fb233a6e5f02
+DS4_VERSION?=d8d7f5e12b2577042f584db5a46c390a43c2b366
 DS4_REPO?=https://github.com/antirez/ds4
 DS4_SRC=sources/ds4
 
