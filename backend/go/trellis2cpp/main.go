@@ -33,7 +33,7 @@ func main() {
 
 	lib, err := purego.Dlopen(libName, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 	if err != nil {
-		panic(err)
+		panic(fmt.Errorf("dlopen %s: %w", libName, err))
 	}
 
 	registerLibFuncs(lib)
