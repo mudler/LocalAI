@@ -292,7 +292,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 39 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (42)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (43)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
