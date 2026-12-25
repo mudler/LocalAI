@@ -55,3 +55,6 @@ A second set of files is derived from a later commit of the same project:
 - Also used by: the 16-bit rows of the ggml extension (`LLAMA_LOCALAI_EXT_ROWS16`, `ggml-ext/`), as a
   source of the idea only: the residual stream of a prompt kept in 16 bits between the kernels
   that write and read it. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.ffn.post` (`LLAMA_LOCALAI_EXT_FFN_POST`, `ggml-ext/`),
+  as a source of the idea only: the weighted sum of the routed experts folded into the next read of
+  the residual streams. No Basalt code is copied.

@@ -138,6 +138,16 @@ need src/llama-graph.h 'ggml_tensor * get_weight_scale(const ggml_tensor * w) co
 need src/llama-graph.h 'ggml_tensor * get_input_scale(const ggml_tensor * w) const;'
 need src/llama-cparams.h 'bool fused_dsv4_hc_pre;'
 need src/llama-cparams.h 'bool fused_dsv4_hc_post;'
+# the arithmetic that localai.moe.sum and localai.ffn.post repeat: the weighted sum of build_moe_ffn, the shared-expert
+# tail of qwen4exp (the shexp_tail family of patch 0139)
+need src/llama-graph.cpp 'experts = ggml_mul(ctx0, experts, weights);'
+need src/llama-graph.cpp 'moe_out = ggml_add(ctx0, moe_out, cur_experts[i]);'
+need ggml/src/ggml-cuda/moe-weighted-reduction.cu 'float          sum         = (ggml_cuda_cast<float>(experts[first_row * n_embd + col]) * first_scale) * weights[first_row];'
+need ggml/src/ggml-cuda/moe-weighted-reduction.cu 'sum += (ggml_cuda_cast<float>(experts[row * n_embd + col]) * scale) * weights[row];'
+need src/models/qwen4exp.cpp 'shared_gate = ggml_sigmoid(ctx0, shared_gate);'
+need src/models/qwen4exp.cpp 'ffn_shexp = ggml_mul(ctx0, ffn_shexp, shared_gate);'
+need src/models/qwen4exp.cpp 'cur = ggml_add(ctx0, moe_out, ffn_shexp);'
+need ggml/src/ggml-cuda/localai-pf-fam-shexp_tail.cu 'r.x = __fadd_rn(a.x, __fmul_rn(b.x, s));'
 need src/llama-graph.h 'const llama_adapter_cvec     * cvec;'
 need src/llama-adapter.h 'ggml_tensor * tensor_for(int il) const;'
 need ggml/include/ggml.h 'GGML_API ggml_fp16_t ggml_fp32_to_fp16(float);'

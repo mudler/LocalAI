@@ -17,6 +17,7 @@
 //   LOCALAI_SM_READ_UP, LOCALAI_SM_WRITE_UP    the stream ops with F32 rows and the upstream nodes they replace in one
 //                          graph (NMSE between the two: the order of the sums is not the one of the matmul)
 //   LOCALAI_MOE_FP4*       see test_localai_moe_fp4 below
+//   LOCALAI_FFN_POST*, LOCALAI_MOE_SUM*        see localai-ext-ffn-post-cases.inc
 // The perf cases (test-backend-ops perf -o 'LOCALAI_.*') time one node each, with the shapes of a 2048 token batch.
 
 #include "../../ggml/src/localai-ext/localai-ext-ops.h"
@@ -587,8 +588,11 @@ struct test_localai_sm : public test_case {
     }
 };
 
+#include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
+
 // the perf cases: one node each, the shapes of a batch of 2048 tokens of the two models
 static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
+    localai_ext_register_ffn_post_perf(test_cases);
     for (bool rows16 : { false, true }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 2048, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, rows16));
     }
@@ -674,4 +678,5 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     }
 
     localai_ext_register_moe_tests(test_cases);
+    localai_ext_register_ffn_post_tests(test_cases);
 }

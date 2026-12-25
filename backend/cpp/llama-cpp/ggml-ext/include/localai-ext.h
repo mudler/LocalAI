@@ -33,13 +33,23 @@ void localai_ext_cuda_sm_write(ggml_backend_cuda_context & ctx, ggml_tensor * ds
 bool localai_ext_cuda_moe_fp4_supported(const ggml_tensor * op);
 void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 
+// ---- CUDA (cuda/localai-ext-ffn-post.cu): localai.moe.sum and localai.ffn.post
+bool localai_ext_cuda_moe_sum_supported(const ggml_tensor * op);
+void localai_ext_cuda_moe_sum(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_ffn_post_supported(const ggml_tensor * op);
+void localai_ext_cuda_ffn_post(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_ffn_post_allowed(int device, const ggml_tensor * op);
+const char * localai_ext_cuda_ffn_post_switch_state(int device);
+
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
     { LOCALAI_EXT_OP_HC_PRE,   localai_ext_cuda_hc_pre_supported,   localai_ext_cuda_hc_pre   }, \
     { LOCALAI_EXT_OP_HC_POST,  localai_ext_cuda_hc_post_supported,  localai_ext_cuda_hc_post  }, \
     { LOCALAI_EXT_OP_SM_READ,  localai_ext_cuda_sm_read_supported,  localai_ext_cuda_sm_read  }, \
     { LOCALAI_EXT_OP_SM_WRITE, localai_ext_cuda_sm_write_supported, localai_ext_cuda_sm_write }, \
-    { LOCALAI_EXT_OP_MOE_FP4,  localai_ext_cuda_moe_fp4_supported,  localai_ext_cuda_moe_fp4  },
+    { LOCALAI_EXT_OP_MOE_FP4,  localai_ext_cuda_moe_fp4_supported,  localai_ext_cuda_moe_fp4  }, \
+    { LOCALAI_EXT_OP_MOE_SUM,  localai_ext_cuda_moe_sum_supported,  localai_ext_cuda_moe_sum  }, \
+    { LOCALAI_EXT_OP_FFN_POST, localai_ext_cuda_ffn_post_supported, localai_ext_cuda_ffn_post },
 
 // may the model builder emit this op on this device: the structure the kernels take, and the switch
 // (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed", which

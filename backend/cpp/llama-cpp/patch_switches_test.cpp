@@ -75,6 +75,7 @@ int main() {
         { "localai_ext_hc_gate_mma",      "LLAMA_LOCALAI_EXT_HC_GATE_MMA",      "ggml-ext" },
         { "localai_ext_hc_gate_tile",     "LLAMA_LOCALAI_EXT_HC_GATE_TILE",     "ggml-ext" },
         { "localai_ext_hc_post",          "LLAMA_LOCALAI_EXT_HC_POST",          "ggml-ext" },
+        { "localai_ext_ffn_post",         "LLAMA_LOCALAI_EXT_FFN_POST",         "ggml-ext" },
         { "localai_ext_moe_fp4",          "LLAMA_LOCALAI_EXT_MOE_FP4",          "ggml-ext" },
         { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE",      "0146" },
         { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16",           "ggml-ext" },

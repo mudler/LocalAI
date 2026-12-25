@@ -2488,6 +2488,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_ext_ffn_post",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_ffn_post",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of Qwen4 models where localai_ext_hc_post runs (the public NVFP4 file), batches of 32 tokens or more: the weighted sum of the routed experts, the gate of the shared expert and the update of the residual streams after the feed-forward block run as one operation, so the sum and the output of the block are no longer written to memory and read again. With localai_ext_moe_fp4 the expert operation makes the sum and this operation does the rest. It computes the expressions of the upstream kernels in the same order, so the output is bit-identical. Auto runs it on Jetson Thor, where prompts of 4K and 16K tokens were read 0.9% and 1.0% faster, and on NVIDIA GB10, where they were read 1.8% and 2.3% faster. On runs it on every NVIDIA GPU where localai_ext_hc_post runs. Off runs the upstream nodes.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_FFN_POST",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_int8_dense_wide",
       "target": "option",
       "path": "options",
@@ -3391,6 +3404,9 @@
         },
         {
           "key": "localai_ext_hc_post"
+        },
+        {
+          "key": "localai_ext_ffn_post"
         },
         {
           "key": "localai_softcap_relu_sqr"

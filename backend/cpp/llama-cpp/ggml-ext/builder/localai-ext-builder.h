@@ -46,3 +46,8 @@ ggml_tensor * localai_ext_build_sm_write(const llm_graph_context & g, ggml_tenso
 // before the experts, the MoE cache). Returns the [n_embd, T] sum, or null: the caller then builds the upstream nodes.
 ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
         ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il);
+
+// localai.moe.sum (in build_moe_ffn, from the weighted products) and localai.ffn.post (in build_hc_combine of qwen4exp),
+// localai-ext-ffn-post.cpp. Both return null when the node is not emitted.
+ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, int il);
+ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out, ggml_tensor * inject, int il);

@@ -18,6 +18,7 @@ fact. They keep working and are not changed by this directory.
 | `cuda/` | CUDA kernels and the forward function of each operation. `localai-ext-rows16.cuh` is the 16-bit row format (see below). |
 | `cpu/` | The CPU references, one file per group of operations, each with its list of table entries. `apply-hooks.sh` joins them in name order into one `.inc`; `localai-ext-cpu-table.cpp`, the last one, joins the lists. |
 | `builder/` | The decision and the node creation of the model graph builder. |
+| `core/localai-ext-ffn-post.h` | The names, the flags, the switch and the node constructors of `localai.ffn.post` and `localai.moe.sum`. Included at the end of `localai-ext-ops.h`. |
 | `core/localai-ext-moe-layout.h` | The layout of the weight planes and of the job list of `localai.moe.fp4`. No ggml and no CUDA header: the kernels, the CPU reference and the host test share it. |
 | `tests/` | `test-backend-ops` cases, copied in by `apply-hooks.sh --tests`, and `localai-ext-moe-layout-test.cpp`, a host test of the layout header that needs only a C++ compiler. |
 | `hooks/` | `hooks.sh` (the table of hook lines), `apply-hooks.sh`, `check-hooks.sh`, `test-hooks.sh` (the negative test of the other two). |
@@ -35,6 +36,8 @@ words of upstream's own parameters are not touched.
 | `localai.hc.post` | qwen4exp | The stream update after a block (`DSV4_HC_POST` with its sigmoid). Reads and writes F32 or 16-bit rows. |
 | `localai.sm.read` | nemochonk | The weighted sum of the residual streams. Reads F32 or 16-bit rows. |
 | `localai.sm.write` | nemochonk | The mix of the streams plus the output of the block. Reads and writes F32 or 16-bit rows. |
+| `localai.ffn.post` | qwen4exp | The end of the feed-forward block: the weighted sum of the experts, the shared-expert tail and the stream update. Reads and writes F32 or 16-bit rows. |
+| `localai.moe.sum` | qwen4exp | The weighted sum of the experts (`build_moe_ffn`), as the input of `localai.ffn.post`. |
 
 ## 16-bit rows
 
@@ -97,6 +100,7 @@ that bumps the pin or changes the series.
 |---|---|---|---|
 | `localai.hc.pre` | norm, low-rank gate and stream mix of a hyper-connection layer (`build_hc_mix`) | CUDA | `LLAMA_LOCALAI_EXT_HC_PRE`, `LLAMA_LOCALAI_EXT_HC_GATE_MMA` |
 | `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
+| `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
 
 `localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
 kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up
@@ -110,6 +114,7 @@ the node in every layer or in none.
 
 The idea of fusing the norm, the low-rank gate and the stream mix of a hyper-connection layer comes
 from Basalt (MIT), and so does the idea of a residual stream kept in 16 bits between the kernels of a
-prompt. No code of it is used. The tensor-core kernel of `localai.moe.fp4` and the sort of its routes
+prompt, and the idea of folding the weighted sum of the experts into the next read of the streams
+(`localai.ffn.post`). No code of it is used. The tensor-core kernel of `localai.moe.fp4` and the sort of its routes
 are a port of NInfer (Apache-2.0); the two derived files keep the licence header and say what was
 changed. See `THIRD_PARTY_NOTICES.md`.
