@@ -325,6 +325,12 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Row:    RowPrompts,
+		Option: "localai_gdn_close_split", Env: "LLAMA_LOCALAI_GDN_CLOSE_SPLIT",
+		Patch: "0327-cuda-gdn-close-split.patch", Default: PatchAuto, Hardware: "NVIDIA GB10 and Thor",
+		Doc: "Prompt processing of Qwen4 (qwen4exp) models whose file keeps the gate projection of the gated delta net layers as a tensor of its own (attn_gate, as the public NVFP4 file of Qwen4-35B-A3B does): the closing norm and the output gate of each such layer run in one kernel with the quantizer of the next matrix multiplication, as localai_glue does for a file with one merged projection, also when that multiplication takes the int8 path of localai_int8_dense. The arithmetic is the same: the output is bit-identical. On Jetson Thor (Qwen4-35B-A3B, public NVFP4 file) prompts of 512, 4K and 16K tokens ran 1.1%, 1.3% and 1.1% faster, and 0.3%, 1.2% and 1.0% faster with localai_int8_dense_wide on; GB10 is not measured yet. Auto runs it on Jetson Thor and DGX Spark (GB10), both with unified memory. Every other GPU, the RTX 5090 included, keeps the separate nodes unless it is on, because none was measured. On runs it on every NVIDIA GPU where localai_glue runs. Off keeps the separate nodes. No effect when localai_glue is off.",
+	},
+	{
+		Row:    RowPrompts,
 		Option: "localai_prefill_fusion", Env: "LLAMA_LOCALAI_PREFILL_FUSION",
 		Patch: "0134-cuda-prefill-framework.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
 		Doc: "Prompt processing on NVIDIA GPUs: a framework in the CUDA backend lets one kernel do the work of several graph nodes and write the quantized input of the next matrix multiplication directly, so the separate quantize pass is skipped. This option covers only the fusions whose output is bit-identical to the unfused path; a fusion that changes the numbers gets its own option. Auto runs the exact fusions that are marked for it on DGX Spark (GB10) and Jetson Thor. Today that is the shared-expert tail of mixture-of-experts models (sigmoid gate, multiply and add in one kernel), which was 0.2% to 0.8% faster on prompts of 4K and 16K tokens in every round on GB10 and Thor. A self-test fusion (RMS norm and multiply writing the quantized input of the next matrix multiplication) runs only when the option is on. Off runs the upstream code.",

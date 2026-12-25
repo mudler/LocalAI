@@ -1,0 +1,434 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the closing norm of a GDN layer when its output gate is a matmul of its own.
+
+A GGUF that keeps the gate projection of a GDN layer as a tensor of its own
+(attn_gate, as the public NVFP4 file of Qwen4-35B-A3B does) computes the gate
+where the graph first needs it: between the norm of the GDN output and the
+sigmoid. 0125 then never finds RMS_NORM, MUL, SIGMOID, MUL, MUL_MAT in a row, and
+the close runs as separate passes: the norm, the sigmoid product, and the
+quantiser of ssm_out.
+
+graph_optimize moves the norm and its weight product behind the gate matmul. No
+node in between reads them, so only the order changes. 0125 then fuses the close
+into the q8_1 blocks of MMQ. When ssm_out takes the int8 path of 0122 (from block
+8 on), the close writes the int8 image and the per-token scales that the int8
+GEMM reads instead; the int8 path gets a hook for such a producer. Both kernels
+repeat the arithmetic of the unfused nodes, so the output is bit-identical. A
+file with one merged qkvz tensor does not change: its gate is a slice of that
+matmul.
+
+Switch: LLAMA_LOCALAI_GDN_CLOSE_SPLIT (auto, 1, 0); auto is on for Jetson Thor
+and GB10. Other GPUs, discrete cards included, keep the upstream order and nodes
+unless the switch is 1. Needs LLAMA_LOCALAI_GLUE (0125) on for the device. HIP
+and MUSA compile it out. The patch report of 0090 gets a row
+localai_gdn_close_split. test-backend-ops gets GDN_CLOSE_SPLIT.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 616dbfa3c..5573fd23f 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2004,6 +2004,7 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
+ }
+ 
+ #include "localai-qkv-conv.cuh" // LocalAI: 0322
++#include "localai-gdn-close-order.cuh" // LocalAI: 0327
+ 
+ // MUL -> ADD -> SIGMOID -> SCALE of the hyper-connection pre/post weights (deepseek4, glm5-next)
+ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
+@@ -2760,6 +2761,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+         localai_qkv_conv::gather(cgraph, i, params); // LocalAI: 0322
+         ggml_cuda_gather_gdn_prologue(cgraph, i, params);
+         ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
++        localai_gdn_close_order::gather(cuda_ctx, cgraph, i); // LocalAI: 0327
+     }
+     for (int i = 0; i + 5 < cgraph->n_nodes; ++i) {
+         if (cgraph->nodes[i]->op != GGML_OP_MUL_MAT_ID) {
+diff --git a/ggml/src/ggml-cuda/localai-gdn-close-i8.cuh b/ggml/src/ggml-cuda/localai-gdn-close-i8.cuh
+new file mode 100644
+index 000000000..1daed5ade
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-close-i8.cuh
+@@ -0,0 +1,141 @@
++#pragma once
++
++// LocalAI 0327: the closing norm of a GDN layer written as the int8 image of the ssm_out matmul of 0122 (localai-int8-dense.cuh).
++// Included by localai-glue.cu after the kernel of 0125, whose argument block and sigmoid it uses.
++//
++// One warp per token. For every head of 128 values the warp repeats the arithmetic of the unfused nodes as 0125 does (the norm
++// of rms_norm_f32 with its weight product, the product with the sigmoid of the gate), then the warp quantiser of 0147
++// (li8d_quant_tok_w: the maximum over the row, one scale per token, lrintf) runs on the products. The bytes and the scales are
++// those that the int8 path gets from the unfused nodes. 16 or 32 heads keep the row in registers; other head counts compute
++// each head twice (once for the maximum, once for the bytes), with the same expressions.
++
++#include "localai-int8-dense.cuh"
++#include "localai-gdn-close-split.cuh"
++
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++
++template <int NH>
++static __global__ void __launch_bounds__(256) localai_gdn_close_i8(const localai_glue_args a, int8_t * __restrict__ xq, float * __restrict__ xs) {
++    const int     lane = threadIdx.x % WARP_SIZE;
++    const int64_t tok  = (int64_t) blockIdx.x*8 + threadIdx.x / WARP_SIZE;
++    if (tok >= a.n_tok) {
++        return;
++    }
++    const int     H = NH > 0 ? NH : a.n_kb;
++    const int64_t s = tok / a.n_t;
++    const int64_t t = tok % a.n_t;
++
++    const float * xr = a.x + s*a.sx3 + t*a.sx2 + 4*lane;
++    const float * zr = a.z + s*a.sz3 + t*a.sz2 + 4*lane;
++    const float4  m  = ((const float4 *) a.w)[lane];
++
++    const auto head = [&](const int h) {
++        const float4 xv = *(const float4 *) (xr + h*a.sx1);
++        const float4 zv = *(const float4 *) (zr + h*a.sz1);
++
++        // rms_norm_f32, vec path, one warp (as localai_glue_quantize)
++        float tmp = xv.x*xv.x + xv.y*xv.y + xv.z*xv.z + xv.w*xv.w;
++        tmp = warp_reduce_sum(tmp);
++        const float scale = rsqrtf(tmp / a.ncols + a.eps);
++
++        float4 r = make_float4(scale*xv.x, scale*xv.y, scale*xv.z, scale*xv.w);
++        r.x *= m.x;
++        r.y *= m.y;
++        r.z *= m.z;
++        r.w *= m.w;
++
++        r.x *= localai_glue_sigmoid(zv.x);
++        r.y *= localai_glue_sigmoid(zv.y);
++        r.z *= localai_glue_sigmoid(zv.z);
++        r.w *= localai_glue_sigmoid(zv.w);
++        return r;
++    };
++    // li8d_quant_tok_w: the maximum, the scale and the rounding
++    const auto amax4 = [](const float4 v) {
++        return fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
++    };
++    const auto q4 = [](const float4 v, const float inv) {
++        char4 o;
++        o.x = (signed char) lrintf(v.x*inv);
++        o.y = (signed char) lrintf(v.y*inv);
++        o.z = (signed char) lrintf(v.z*inv);
++        o.w = (signed char) lrintf(v.w*inv);
++        return o;
++    };
++
++    char4 * qr = (char4 *) (xq + tok*(int64_t) H*128);
++    float mx = 0;
++    if constexpr (NH > 0) {
++        float4 v[NH];
++#pragma unroll
++        for (int h = 0; h < NH; ++h) {
++            v[h] = head(h);
++            mx = fmaxf(mx, amax4(v[h]));
++        }
++#pragma unroll
++        for (int o = 16; o; o >>= 1) {
++            mx = fmaxf(mx, __shfl_xor_sync(~0u, mx, o));
++        }
++        const float sc = mx/127.f, inv = mx > 0 ? 127.f/mx : 0;
++        if (lane == 0) {
++            xs[tok] = sc;
++        }
++#pragma unroll
++        for (int h = 0; h < NH; ++h) {
++            qr[lane + h*32] = q4(v[h], inv);
++        }
++    } else {
++        for (int h = 0; h < H; ++h) {
++            mx = fmaxf(mx, amax4(head(h)));
++        }
++#pragma unroll
++        for (int o = 16; o; o >>= 1) {
++            mx = fmaxf(mx, __shfl_xor_sync(~0u, mx, o));
++        }
++        const float sc = mx/127.f, inv = mx > 0 ? 127.f/mx : 0;
++        if (lane == 0) {
++            xs[tok] = sc;
++        }
++        for (int h = 0; h < H; ++h) {
++            qr[lane + h*32] = q4(head(h), inv);
++        }
++    }
++}
++
++static void localai_gdn_close_i8_run(const void * user, int8_t * xq, float * xs, cudaStream_t st) {
++    const localai_glue_args & a = *(const localai_glue_args *) user;
++    const dim3 grid((unsigned) ((a.n_tok + 7)/8));
++    switch (a.n_kb) {
++        case 16: localai_gdn_close_i8<16><<<grid, 256, 0, st>>>(a, xq, xs); break;
++        case 32: localai_gdn_close_i8<32><<<grid, 256, 0, st>>>(a, xq, xs); break;
++        default: localai_gdn_close_i8<0><<<grid, 256, 0, st>>>(a, xq, xs); break;
++    }
++    CUDA_CHECK(cudaGetLastError());
++}
++
++static std::atomic<long> localai_gdn_close_i8_count{0};
++
++// mm reads the close of a gate z: run the close into the int8 image and the int8 GEMM when the gate is a matmul of its own (the
++// whole row of its output, at offset 0) and the int8 path of 0122 takes mm. false: nothing ran
++static bool localai_gdn_close_i8_mul_mat(ggml_backend_cuda_context * ctx, ggml_tensor * mm, const ggml_tensor * z, const localai_glue_args & args) {
++    if (!localai_gdn_close_split_enabled(ctx->device)) {
++        return false;
++    }
++    const ggml_tensor * zr = z->view_src ? z->view_src : z;
++    if (zr->op != GGML_OP_MUL_MAT || z->view_offs != 0 || zr->ne[0] != (int64_t) args.n_kb*128) {
++        return false;
++    }
++    const localai_int8_dense_pre pre = { localai_gdn_close_i8_run, &args };
++    if (!localai_int8_dense_mul_mat(*ctx, mm->src[0], mm->src[1], mm, &pre)) {
++        return false;
++    }
++    if (localai_glue_trace()) {
++        const long c = ++localai_gdn_close_i8_count;
++        if (c == 1 || c % 256 == 0) {
++            fprintf(stderr, "localai glue: gdn_close int8 %ld\n", c);
++        }
++    }
++    return true;
++}
++
++#endif // !GGML_USE_HIP && !GGML_USE_MUSA
+diff --git a/ggml/src/ggml-cuda/localai-gdn-close-order.cuh b/ggml/src/ggml-cuda/localai-gdn-close-order.cuh
+new file mode 100644
+index 000000000..8f310b232
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-close-order.cuh
+@@ -0,0 +1,85 @@
++#pragma once
++
++// LocalAI 0327: the graph_optimize part of localai-gdn-close-split.cuh, included by fusion.cu after ggml_cuda_gather_nodes.
++//
++// At an RMS_NORM of 128 columns followed by its weight product: when one or more MUL_MAT nodes (and views) sit between that
++// product and a SIGMOID of a view of one of them, and the MUL of the sigmoid with the weighted norm follows, the norm and the
++// product move to right before the SIGMOID. No node in between reads them, so the values do not change. No batch size checks:
++// graph_optimize gives the same node order for every ubatch size.
++
++#include "localai-gdn-close-split.cuh"
++
++namespace localai_gdn_close_order {
++
++static void gather(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
++    const int n = cgraph->n_nodes;
++    if (i + 4 >= n || !localai_gdn_close_split_enabled(ctx->device) || !localai_gdn_close_enabled(ctx->device)) {
++        return;
++    }
++    const ggml_tensor * rms  = cgraph->nodes[i];
++    const ggml_tensor * mul1 = cgraph->nodes[i + 1];
++    if (rms->op != GGML_OP_RMS_NORM || rms->type != GGML_TYPE_F32 || rms->ne[0] != 128 || mul1->op != GGML_OP_MUL || mul1->src[0] != rms) {
++        return;
++    }
++    const auto reads_close = [&](const ggml_tensor * t) {
++        if (t->view_src == rms || t->view_src == mul1) {
++            return true;
++        }
++        for (int s = 0; s < GGML_MAX_SRC; ++s) {
++            const ggml_tensor * src = t->src[s];
++            if (src && (src == rms || src == mul1 || src->view_src == rms || src->view_src == mul1)) {
++                return true;
++            }
++        }
++        return false;
++    };
++
++    int n_mm = 0;
++    int sig  = -1;
++    for (int j = i + 2; j < std::min(n, i + 2 + 16); ++j) {
++        const ggml_tensor * node = cgraph->nodes[j];
++        if (reads_close(node)) {
++            return;
++        }
++        if (ggml_cuda_is_view_or_noop(node)) {
++            continue;
++        }
++        if (node->op == GGML_OP_MUL_MAT) {
++            ++n_mm;
++            continue;
++        }
++        if (node->op == GGML_OP_UNARY && ggml_get_unary_op(node) == GGML_UNARY_OP_SIGMOID) {
++            sig = j;
++        }
++        break;
++    }
++    if (sig < 0 || n_mm == 0) {
++        return;
++    }
++
++    // the gate is a view of one of the matmuls in between, and the product with the weighted norm comes next
++    const ggml_tensor * sg = cgraph->nodes[sig];
++    const ggml_tensor * zr = ggml_cuda_view_root(sg->src[0]);
++    if (zr->op != GGML_OP_MUL_MAT || ggml_cuda_node_idx(cgraph, zr, i + 2, sig) < 0) {
++        return;
++    }
++    int mul2 = -1;
++    for (int j = sig + 1; j < std::min(n, sig + 1 + 8); ++j) {
++        const ggml_tensor * node = cgraph->nodes[j];
++        if (ggml_cuda_is_view_or_noop(node)) {
++            continue;
++        }
++        if (node->op == GGML_OP_MUL && ((node->src[0] == mul1 && node->src[1] == sg) || (node->src[1] == mul1 && node->src[0] == sg))) {
++            mul2 = j;
++        }
++        break;
++    }
++    if (mul2 < 0) {
++        return;
++    }
++
++    const std::vector<int> moved = { i, i + 1 };
++    ggml_cuda_gather_nodes(cgraph, moved, sig, nullptr);
++}
++
++} // namespace localai_gdn_close_order
+diff --git a/ggml/src/ggml-cuda/localai-gdn-close-split.cuh b/ggml/src/ggml-cuda/localai-gdn-close-split.cuh
+new file mode 100644
+index 000000000..3c78090a9
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-gdn-close-split.cuh
+@@ -0,0 +1,43 @@
++#pragma once
++
++// LocalAI 0327: the closing norm of a GDN layer when its output gate is a matmul of its own.
++//
++// A GGUF that keeps the gate projection of a GDN layer as a tensor of its own (attn_gate, the public NVFP4 file of Qwen4-35B-A3B)
++// computes z = MUL_MAT(attn_gate, x) where the graph first needs it: between the norm of the GDN output and the sigmoid,
++//
++//   RMS_NORM(out), MUL(w), MUL_MAT(attn_gate) -> z, SIGMOID(view of z), MUL, MUL_MAT(ssm_out)
++//
++// so 0125 never finds its five nodes in a row and the close runs as four passes over the layer. graph_optimize moves the norm and
++// its weight product behind that matmul (the values do not change, only the order), so 0125 sees RMS_NORM, MUL, SIGMOID, MUL,
++// MUL_MAT. When ssm_out takes the int8 path of 0122, the close writes the int8 image and the per-token scales that the int8 GEMM
++// reads (localai-gdn-close-i8.cuh) instead of the q8_1 blocks of MMQ. Both kernels repeat the arithmetic of the unfused nodes, so
++// the output is bit-identical. A file with one merged qkvz tensor is not changed: its z is a slice of that matmul.
++//
++// Switch: LLAMA_LOCALAI_GDN_CLOSE_SPLIT, read once. Unset = on for NVIDIA GB10 and Jetson Thor, 0 = the upstream order and nodes,
++// 1 = on for every NVIDIA GPU. Needs LLAMA_LOCALAI_GLUE (0125) to be on for the device.
++
++#include "common.cuh"
++#include "ggml-backend-impl.h"
++
++#include <cstdlib>
++
++static inline int localai_gdn_close_split_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_GDN_CLOSE_SPLIT");
++        return env == nullptr ? -1 : (atoi(env) != 0 ? 1 : 0);
++    }();
++    return mode;
++}
++
++static inline bool localai_gdn_close_split_enabled(const int device) {
++    const auto & info = ggml_cuda_info().devices[device];
++    if (!GGML_CUDA_CC_IS_NVIDIA(info.cc)) {
++        return false;
++    }
++    const int mode = localai_gdn_close_split_mode();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    // Jetson Thor (11.0, a GPU that shares the CPU memory) and GB10 (12.1), where it was measured
++    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++}
+diff --git a/ggml/src/ggml-cuda/localai-glue.cu b/ggml/src/ggml-cuda/localai-glue.cu
+index bf4a88fe4..e05fd466b 100644
+--- a/ggml/src/ggml-cuda/localai-glue.cu
++++ b/ggml/src/ggml-cuda/localai-glue.cu
+@@ -208,6 +208,8 @@ static void localai_glue_run_mm(ggml_backend_cuda_context * ctx, ggml_tensor * m
+     ctx->glue_q8   = nullptr;
+ }
+ 
++#include "localai-gdn-close-i8.cuh" // LocalAI 0327
++
+ int ggml_cuda_try_fuse_gdn_close(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i) {
+     const int n = cgraph->n_nodes;
+     if (!localai_gdn_close_enabled(ctx->device) || i + 3 >= n || !ctx->stream_context().concurrent_events.empty()) {
+@@ -318,7 +320,9 @@ int ggml_cuda_try_fuse_gdn_close(ggml_backend_cuda_context * ctx, ggml_cgraph *
+     args.ncols       = (int) S_v;
+     args.eps         = ggml_get_op_params_f32(rms, 0);
+ 
+-    localai_glue_run_mm<true>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type, ggml_cuda_info().devices[ctx->device].cc), args, (int) H, T*S);
++    if (!localai_gdn_close_i8_mul_mat(ctx, mmn, z, args)) { // LocalAI 0327: the int8 image of 0122 for a gate of its own
++        localai_glue_run_mm<true>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type, ggml_cuda_info().devices[ctx->device].cc), args, (int) H, T*S);
++    }
+ 
+     if (localai_glue_trace()) {
+         const long c = ++localai_glue_count_gdn;
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index cba74700b..c6630c481 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -249,8 +249,16 @@ static int localai_int8_dense_class(const char * name) {
+     return 0;
+ }
+ 
++// LocalAI 0327: a producer of the int8 image of src1 (T rows of K bytes and T scales, the bytes of li8d_quantise_tokens) for a
++// src1 that was never written; the GDN close of localai-gdn-close-i8.cuh. Null: quantise src1.
++struct localai_int8_dense_pre {
++    void (*run)(const void * user, int8_t * xq, float * xs, cudaStream_t st);
++    const void * user;
++};
++
+ // Returns true when it computed dst = src0 * src1 with the int8 path.
+-static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
++static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst,
++        const localai_int8_dense_pre * pre = nullptr) {
+     const int cc = ggml_cuda_info().devices[ctx.device].cc;
+     const bool wide = localai_int8_dense_wide_enabled(cc);
+     if (!wide && !localai_int8_dense_enabled(cc)) {
+@@ -338,7 +346,7 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     ggml_cuda_pool_alloc<int8_t> xq_pool;
+     ggml_cuda_pool_alloc<float>  xs_pool;
+     cudaStreamCaptureStatus cap_now = cudaStreamCaptureStatusNone;
+-    const bool keep_ok = localai_int8_dense_share_enabled() && cudaStreamIsCapturing(st, &cap_now) == cudaSuccess && cap_now == cudaStreamCaptureStatusNone;
++    const bool keep_ok = pre == nullptr && localai_int8_dense_share_enabled() && cudaStreamIsCapturing(st, &cap_now) == cudaSuccess && cap_now == cudaStreamCaptureStatusNone;
+     if (keep_ok) {
+         localai_int8_dense_keep & k = localai_int8_dense_keep_of(ctx);
+         const bool hit = k.valid && k.src1 == src1 && k.data == src1->data && k.K == K && k.T == T && k.nb1 == src1->nb[1] && k.stream == st && k.cap_q >= (size_t) (Tpad * K) && k.cap_s >= (size_t) Tpad;
+@@ -366,7 +374,11 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     } else {
+         xq_pool.alloc(ctx.pool(), Tpad * K);
+         xs_pool.alloc(ctx.pool(), Tpad);
+-        li8d_quantise_tokens((const float *) src1->data, xq_pool.get(), xs_pool.get(), (int) K, (int) T, st);
++        if (pre != nullptr) {
++            pre->run(pre->user, xq_pool.get(), xs_pool.get(), st); // LocalAI 0327
++        } else {
++            li8d_quantise_tokens((const float *) src1->data, xq_pool.get(), xs_pool.get(), (int) K, (int) T, st);
++        }
+         if (Tpad > T) {
+             CUDA_CHECK(cudaMemsetAsync(xq_pool.get() + T * K, 0, (Tpad - T) * K, st));
+             CUDA_CHECK(cudaMemsetAsync(xs_pool.get() + T, 0, (Tpad - T) * sizeof(float), st));
+@@ -393,6 +405,7 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+ 
+ static void localai_int8_dense_forget(const void *, const size_t) {}
+ static void localai_int8_dense_graph_begin(ggml_backend_cuda_context *) {}
+-static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *) { return false; }
++struct localai_int8_dense_pre;
++static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *, const localai_int8_dense_pre * = nullptr) { return false; }
+ 
+ #endif
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index fb3ecc62f..e55c7f72b 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -13,6 +13,7 @@
+ #include "localai-qkv-conv-policy.cuh" // 0322
+ #include "localai-hc-norm.cuh"           // 0097
+ #include "localai-glue.cuh"             // 0125
++#include "localai-gdn-close-split.cuh"  // 0327
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
+@@ -232,6 +233,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_glue",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_gdn_close_enabled(id) ? "on" : "off");
+ 
++            // 0327: the GDN close of 0125 when the gate is a matmul of its own, also into the int8 image of 0122; GB10 and Thor.
++            localai_report_switch(out, first, "localai_gdn_close_split",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_gdn_close_split_enabled(id) && localai_gdn_close_enabled(id) ? "on" : "off");
++
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
+             {
+                 const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;

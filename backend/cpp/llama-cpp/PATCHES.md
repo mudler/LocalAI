@@ -131,6 +131,7 @@ description. `patch` ignores all of it.
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. A second switch selects the kernel of the gate inside the node: the integer dot products run on the int8 tensor cores (MMA) in place of dp4a, with the same int32 block sums in the same order, so the output has the same bits. Automatic when unset: on for Jetson Thor, for batches of 1,024 tokens or more; GB10 keeps dp4a, which measured faster there. `LLAMA_LOCALAI_EXT_HC_GATE_MMA=0` (`localai_ext_hc_gate_mma:false`) keeps the dp4a kernel, `LLAMA_LOCALAI_EXT_HC_GATE_MMA=1` (`localai_ext_hc_gate_mma:true`) runs the tensor-core kernel for every batch on every NVIDIA GPU from Ampere on where the node runs. A third switch is the second operation, `localai.hc.post`: the update of the hyper-connection streams after a block (`DSV4_HC_POST` with its sigmoid) as one node whose kernel handles four values per thread, with the expression of the upstream kernel, so the output has the same bits. Automatic when unset: on for Jetson Thor. `LLAMA_LOCALAI_EXT_HC_POST=0` (`localai_ext_hc_post:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_POST=1` (`localai_ext_hc_post:true`) runs it on every NVIDIA GPU where `localai.hc.pre` runs. A fourth switch changes the numerical output: the residual streams of a prompt batch stay in half precision (16 bits) between the operations of the extension that write and read them (`localai.hc.post` and `localai.hc.pre` for qwen4exp, `localai.sm.read` and `localai.sm.write` for nemochonk). Automatic when unset: on for Jetson Thor and NVIDIA GB10, where the change of the output is measured at the level of the changes already accepted. `LLAMA_LOCALAI_EXT_ROWS16=0` (`localai_ext_rows16:false`) keeps the F32 streams and the bits of the upstream graph, `LLAMA_LOCALAI_EXT_ROWS16=1` (`localai_ext_rows16:true`) is the same as unset; other GPUs keep the F32 streams. The Maximum level of the prompts row lists it. A fifth switch selects the third operation, `localai.moe.fp4`: the expert feed-forward of a prompt batch (256 tokens or more) of a model whose expert weights are NVFP4, as one node on the FP4 tensor cores (compute capability 12.0 and 12.1), in place of the upstream `MUL_MAT_ID` chain. It is a numerics variant: the activations are quantised to NVFP4 by the rule of the upstream path and the sums are made in another order, so the output changes (figures in the rules). It keeps a second copy of the expert weights on the device. Off when unset. `LLAMA_LOCALAI_EXT_MOE_FP4=1` (`localai_ext_moe_fp4:true`) runs it on NVIDIA GB10 when that copy needs at most half of the free memory; `LLAMA_LOCALAI_EXT_MOE_FP4=0` (`localai_ext_moe_fp4:false`) builds the upstream nodes. Rules below. |
 | `0325-gguf-split-readers.patch` | `common/`, all backends and all hosts. Every reader of tensor headers opens all shards of a split GGUF (`gguf_shards.h`): the expert facts of the MoE streaming fit (0083), the resident expert check (0110) and the MTP head detection of a draft model. `params.model.get_paths()` lists only the first shard of a model that is loaded by its name. Unit test `gguf_shards_check`. |
 | `0326-moe-fit-tiers-placement.patch` | `common/`, all backends. When the MoE cache that the fit reserved itself (not the user) and the host tier do not fit next to the experts on the GPU, the streaming fit (0083) fits the placement again with the shortfall added to the margin. The rule is `tiers_over` in `moe_stream_policy.h` (unit tested). A cache size set by the user is not changed. |
+| `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 8192 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Off when unset on every GPU. `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. The chunk size and the figures are provisional until the measured rows in "Rules for the prompt chunk" are filled. |
@@ -150,7 +151,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320 and 0322 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs. Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -3636,6 +3637,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0156 `localai_mmq_few_short` | `localai_mmq_few_short_state(cc)`: `not_used` unless the GPU is Thor or GB10 and the build has its device code, then `localai_mmq_few_short_enabled(cc)`: unset is `on` for Thor and `off` for GB10 |
 | 0320 `localai_gdn_heads` | `not_used` where `localai_gdn_ninfer_hw_ok(id)` is false (the hardware of 0128), then `localai_gdn_heads_enabled(id)`, which asks `localai_gdn_ninfer_enabled(id)` too |
 | 0322 `localai_qkv_conv` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::enabled(id)` |
+| 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
@@ -8995,3 +8997,49 @@ Every round was faster in both steps. On GB10 too the logits hash of the first 1
 Tests: apply `patches/tests/0322-0324-gdn-glue-tests.diff` and run `test-backend-ops` (the fusion cases) with
 `LLAMA_LOCALAI_QKV_CONV=0`, unset and `=1`. `test_qkv_conv` adds 5 cases: two and three projections, tails, two and
 three sequences, and a batch too short to fuse. `LLAMA_LOCALAI_QKV_CONV_TRACE` prints the runs.
+
+## Rules for 0327 (the GDN close of a separate attn_gate, also into the int8 path)
+
+Status: carried, editor switch `localai_gdn_close_split` in the row "Faster prompts"; it does not take part in Maximum.
+Unset (Automatic): on for Jetson Thor and GB10, off elsewhere. Every other GPU, discrete cards such as the RTX 5090
+included, keeps the separate nodes unless the switch is set to 1, because none was measured. Set to 1: every NVIDIA GPU
+where 0125 runs. The output is bit-identical. It needs 0125 (`LLAMA_LOCALAI_GLUE`) on for the device.
+
+Why. 0125 fuses the close of a gated delta net layer (`RMS_NORM`, `MUL` by the norm weight, `SIGMOID` of the gate z,
+`MUL`, then the `MUL_MAT` of `ssm_out`) into the q8_1 quantizer of MMQ, but only when nothing else is between the nodes.
+A file that keeps the gate projection as a tensor of its own (`attn_gate`; the public NVFP4 file of Qwen4-35B-A3B does)
+puts that `MUL_MAT` between the norm and the `SIGMOID`, so the close never fused on that file. From block 8 on `ssm_out`
+also takes the int8 GEMM of 0122, which 0125 does not feed.
+
+What it does. `graph_optimize` moves the `RMS_NORM` and its `MUL` to just in front of the `SIGMOID` when the nodes between
+them are only the gate `MUL_MAT` and views, and none of them reads the norm (`localai-gdn-close-order.cuh`). The fusion of
+0125 then matches. When `ssm_out` takes the int8 path of 0122, a new kernel (`localai-gdn-close-i8.cuh`) does the norm,
+the weight, the gate and the per-token int8 quantization of 0147 in one pass (one warp per token) and writes the int8
+image and the scales that the int8 GEMM reads; an optional producer argument of `localai_int8_dense_mul_mat` takes it.
+Otherwise the q8_1 quantizer of 0125 runs. A file with one merged qkvz tensor is not changed: its z is a slice of that
+matmul, and 0125 handles it as before.
+
+Output. Both kernels repeat the arithmetic of the unfused nodes (the same sum, scale, sigmoid and rounding), so the
+output is bit-identical. The logits hash of the first 16 tokens at 4K and at 16K is the same with the switch on and off, with `localai_int8_dense_wide` off and on (Jetson Thor).
+
+Speed. Jetson Thor, Qwen4-35B-A3B (public NVFP4 file), `llama-server -ub 2048 -fa on`: prompt processing in ms,
+mean of 2 rounds with the arms alternated (round 1 / round 2). The other switches are at their defaults; the last two
+columns also have `LLAMA_LOCALAI_INT8_DENSE_WIDE=1` (0146).
+
+| Prompt tokens | 0327 off | 0327 on | 0146 on, 0327 off | 0146 and 0327 on |
+|---:|---|---|---|---|
+| 512 | 500.7 (498.7 / 502.6) | 495.3 (495.2 / 495.4), -1.1% | 477.8 (472.6 / 482.9) | 476.5 (473.6 / 479.5), -0.3% |
+| 4096 | 2317.9 (2320.8 / 2315.0) | 2287.9 (2282.7 / 2293.1), -1.3% | 2188.9 (2185.2 / 2192.6) | 2163.3 (2164.4 / 2162.2), -1.2% |
+| 16384 | 9336.8 (9338.7 / 9334.9) | 9231.7 (9228.0 / 9235.3), -1.1% | 8845.4 (8860.1 / 8830.8) | 8756.0 (8759.9 / 8752.1), -1.0% |
+
+Every round with 0327 on was faster than the same round with it off, except the first 512-token round with 0146 on
+(473.6 against 472.6 ms). It acts on the 30 gated delta net layers of this model. Measured with an nsys trace at 16K
+on Thor: without 0327 the close is three kernels per layer (norm, gate and the quantizer of the next matmul).
+
+Tests: apply `patches/tests/0327-gdn-close-split-tests.diff` and run `test-backend-ops -o GDN_CLOSE_SPLIT` with
+`LLAMA_LOCALAI_GDN_CLOSE_SPLIT` unset and `=1`, and with `LLAMA_LOCALAI_INT8_DENSE=0` for the q8_1 path (7 of 7 pass at each
+on Jetson Thor). With `=0` both copies get the extra reader, because 0125 alone fuses the first copy onto MMQ while
+the int8 path takes the second. `test_gdn_close_split` builds the graph in the node order of a
+separate `attn_gate` and compares two copies of it bit for bit, the second with a reader of the norm that blocks the move;
+7 cases: Q8_0, Q6_K and Q5_K weights, 8 to 32 heads, two sequences, tails, and a batch too short for the int8 path.
+`LLAMA_LOCALAI_GLUE_TRACE=1` prints `gdn_close int8` for each close that feeds the int8 GEMM.

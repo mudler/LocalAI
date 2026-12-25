@@ -1,0 +1,105 @@
+diff --git a/tests/test-backend-ops/main.cpp b/tests/test-backend-ops/main.cpp
+index 2e970228f..dc2cb51b7 100644
+--- a/tests/test-backend-ops/main.cpp
++++ b/tests/test-backend-ops/main.cpp
+@@ -556,6 +556,84 @@ struct test_glue_q8_reuse : public test_case {
+     }
+ };
+ 
++// LocalAI 0327: the closing norm of a GDN layer whose gate is a matmul of its own (attn_gate), in the order that graph_optimize gives
++// it: MUL_MAT (gate), RMS_NORM -> MUL -> SIGMOID (view of the gate) -> MUL -> MUL_MAT (ssm_out). The weight is named as the ssm_out of
++// block 8, so the int8 path of 0122 takes the matmul when it is on for the device: the close then writes the int8 image of that path,
++// else the q8_1 blocks of 0125. Two copies, the second with an extra reader of the norm so that it cannot be fused; the test fails
++// when one value differs in its bits. Run it with LLAMA_LOCALAI_GDN_CLOSE_SPLIT unset or 1.
++struct test_gdn_close_split : public test_case {
++    const int64_t   n_head;
++    const int64_t   n_tokens;
++    const int64_t   n_seqs;
++    const ggml_type type_w;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return "GDN_CLOSE_SPLIT";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR4(type_w, n_head, n_tokens, n_seqs);
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        GGML_UNUSED(b);
++        const size_t half = n / 2;
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_gdn_close_split(int64_t n_head = 32, int64_t n_tokens = 256, int64_t n_seqs = 1, ggml_type type_w = GGML_TYPE_Q8_0)
++        : n_head(n_head), n_tokens(n_tokens), n_seqs(n_seqs), type_w(type_w) {}
++
++    ggml_tensor * close(ggml_context * ctx, ggml_tensor * out, ggml_tensor * zm, ggml_tensor * w_norm, ggml_tensor * w_out, bool spy) {
++        const int64_t S_v = 128;
++        ggml_tensor * z = ggml_view_4d(ctx, zm, S_v, n_head, n_tokens, n_seqs, ggml_row_size(zm->type, S_v), zm->nb[1], zm->nb[1]*n_tokens, 0);
++        ggml_tensor * n = ggml_mul(ctx, ggml_rms_norm(ctx, out, 1e-6f), w_norm);
++        ggml_tensor * o = ggml_mul(ctx, n, ggml_sigmoid(ctx, z));
++        ggml_tensor * y = ggml_mul_mat(ctx, w_out, ggml_reshape_2d(ctx, o, S_v*n_head, n_tokens*n_seqs));
++        if (spy) {
++            y = ggml_add(ctx, y, ggml_scale(ctx, ggml_sum(ctx, n), 0.0f));
++        }
++        return y;
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const int64_t S_v = 128;
++        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 256, n_tokens*n_seqs);
++        ggml_set_name(x, "x");
++        ggml_tensor * w_gate = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 256, S_v*n_head);
++        ggml_set_name(w_gate, "w_gate");
++        ggml_tensor * out = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, S_v, n_head, n_tokens, n_seqs);
++        ggml_set_name(out, "out");
++        ggml_tensor * w_norm = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, S_v);
++        ggml_set_name(w_norm, "w_norm");
++        ggml_tensor * w_out = ggml_new_tensor_2d(ctx, type_w, S_v*n_head, 2048);
++        ggml_set_name(w_out, "blk.8.ssm_out.weight");
++
++        // the gate matmul first, as graph_optimize leaves it
++        ggml_tensor * zm = ggml_mul_mat(ctx, w_gate, x);
++        if (gf) {
++            ggml_build_forward_expand(gf, zm);
++        }
++        // LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0: the first copy is in the order that 0125 alone fuses, and 0125 sends the matmul to MMQ
++        // while the int8 path takes the second copy, so the copies differ by design; both copies then get the extra reader.
++        const char * split = getenv("LLAMA_LOCALAI_GDN_CLOSE_SPLIT");
++        const bool   off   = split != nullptr && atoi(split) == 0;
++        ggml_tensor * y  = close(ctx, out, zm, w_norm, w_out, off);
++        ggml_tensor * y2 = close(ctx, out, zm, w_norm, w_out, true);
++        ggml_tensor * res = ggml_concat(ctx, ggml_reshape_1d(ctx, ggml_cont(ctx, y), ggml_nelements(y)),
++                                             ggml_reshape_1d(ctx, ggml_cont(ctx, y2), ggml_nelements(y2)), 0);
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
+ 
+ static std::vector<std::unique_ptr<test_case>> make_test_cases(test_mode mode, const char * params_filter, const char * test_file_path) {
+     std::vector<std::unique_ptr<test_case>> test_cases;
+@@ -622,6 +700,15 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases(test_mode mode, c
+     test_cases.emplace_back(new test_glue_q8_reuse(2048, 64, GGML_TYPE_Q5_K, GGML_TYPE_Q4_K, true));
+     test_cases.emplace_back(new test_glue_q8_reuse(2048, 64, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true));
+ 
++    // LocalAI 0327: the GDN close with a gate matmul of its own, into the int8 image of 0122 or the q8_1 blocks of 0125
++    test_cases.emplace_back(new test_gdn_close_split(32, 256, 1, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_gdn_close_split(32, 200, 1, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_gdn_close_split(32, 2048, 1, GGML_TYPE_Q6_K));
++    test_cases.emplace_back(new test_gdn_close_split(16, 96, 2, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_gdn_close_split(8, 256, 1, GGML_TYPE_Q5_K));
++    test_cases.emplace_back(new test_gdn_close_split(24, 160, 1, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_gdn_close_split(32, 64, 1, GGML_TYPE_Q8_0));
++
+     return test_cases;
+ }
+ 
