@@ -19,6 +19,7 @@
 #include "common-launch.cuh"
 #include "common-math.cuh"
 #include "common-reduce.cuh"
+#include "cp-async.cuh"
 #include "quantize.cuh"
 #include "fwht.cuh"
 #include "mm.cuh"

@@ -29,6 +29,7 @@
 
 #include "localai-ext-adapter.cuh"
 #include "localai-ext-rows16.cuh"
+#include "localai-ext-hc-gate-tile.cuh" // the pipelined gate kernel (LLAMA_LOCALAI_EXT_HC_GATE_TILE)
 #include "../localai-ext/localai-ext-switches.h"
 
 #include <atomic>
@@ -691,6 +692,7 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
         const bool kernel = localai_ext_hc_gate_is_kernel(wu, n_lo, hc, n_embd);
         fprintf(stderr, "localai-ext: hc.pre fired %s T=%lld n_embd=%d hc=%d n_lo=%d gate=%s%s%s\n", split ? "split" : "merged",
             (long long) T, n_embd, hc, n_lo, kernel ? "kernel" : "matmul",
+            kernel && localai_ext_hc_gate_tile_use(ctx.device, T, p.variant == 1) ? " tile" :
             kernel && localai_ext_hc_gate_use_mma(ctx.device, T) ? " mma" : "", p.variant == 1 ? " rows16" : "");
     }
     localai_ext_hc_pre_fired[split ? 0 : 1].fetch_add(1);
@@ -725,7 +727,10 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
         ggml_cuda_pool_alloc<char> gq(ctx.pool(), gq_bytes);
         localai_ext_adapter::quantize_image(ctx, lo.get(), gq.get(), wu->type, n_lo, T);
 
-        if (localai_ext_hc_gate_use_mma(ctx.device, T)) {
+        if (localai_ext_hc_gate_tile_use(ctx.device, T, p.variant == 1)) {
+            localai_ext_hc_gate_tile((const X *) x->data, (const float *) wn->data, (const float *) scales.get(),
+                (const char *) wu->data, (int64_t) wu->nb[1], gq.get(), mixed, n_embd, T, p.scale, stream);
+        } else if (localai_ext_hc_gate_use_mma(ctx.device, T)) {
             const dim3 grid((unsigned) ((T + EXT_HCM_SEG - 1)/EXT_HCM_SEG), (unsigned) (n_embd/EXT_HCM_TI), 1);
             const ggml_cuda_kernel_launch_params gate_params(grid, dim3(32, 8, 1), 0, stream);
             ggml_cuda_kernel_launch(localai_ext_hc_gate_pre_mma<X>, gate_params,

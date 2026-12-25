@@ -70,6 +70,8 @@ static inline int hc_gate_mma_mode() {
     static const int mode = switch_mode("LLAMA_LOCALAI_EXT_HC_GATE_MMA");
     return mode;
 }
+// The switch of the pipelined gate kernel of localai.hc.pre (cuda/localai-ext-hc-gate-tile.cu): LLAMA_LOCALAI_EXT_HC_GATE_TILE, unset Automatic, on for Jetson Thor (option localai_ext_hc_gate_tile).
+static inline int hc_gate_tile_mode() { static const int mode = switch_mode("LLAMA_LOCALAI_EXT_HC_GATE_TILE"); return mode; }
 // The switch of localai.hc.post, the stream update of a hyper-connection layer as one node with F32 rows (the bits of
 // the upstream op): LLAMA_LOCALAI_EXT_HC_POST, 0 the upstream nodes, 1 on for every NVIDIA GPU, unset Automatic, on for
 // Jetson Thor (the model option localai_ext_hc_post writes it). Returns -1 for unset, 0 or 1. Read once.

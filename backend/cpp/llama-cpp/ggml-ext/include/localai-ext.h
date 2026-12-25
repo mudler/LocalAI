@@ -57,6 +57,9 @@ const char * localai_ext_cuda_switch_state(int device);
 // the same for the switch of the tensor-core gate product of localai.hc.pre (LLAMA_LOCALAI_EXT_HC_GATE_MMA)
 const char * localai_ext_cuda_gate_mma_switch_state(int device);
 
+// the same for the switch of the pipelined gate kernel of localai.hc.pre (LLAMA_LOCALAI_EXT_HC_GATE_TILE)
+const char * localai_ext_cuda_hc_gate_tile_switch_state(int device);
+
 // the same for the switch of the 16-bit rows (LLAMA_LOCALAI_EXT_ROWS16)
 const char * localai_ext_cuda_rows16_switch_state(int device);
 const char * localai_ext_cuda_hc_post_switch_state(int device);

@@ -2447,6 +2447,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_ext_hc_gate_tile",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_hc_gate_tile",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of Qwen4 models, inside the mix operation of localai_ext_hc_pre: the gate product and the stream mix run in one tensor-core kernel that keeps its weight rows in shared memory and copies the next 32 tokens (their low-rank input, the streams and their row scales) into shared memory while the tensor cores work on the current ones. It computes the same int32 block sums and the same float expressions in the same order as the kernel of localai_ext_hc_gate_mma, so the output is bit-identical. Auto runs it on Jetson Thor for prompt batches of 256 tokens or more, where prompts of 512, 4K and 16K tokens were read 3.1%, 1.1% and 1.1% faster on Qwen4-35B-A3B, in every request; there it takes the place of the kernel of localai_ext_hc_gate_mma. GB10 and the other GPUs keep the kernel that localai_ext_hc_gate_mma chooses. On runs it for every batch on every NVIDIA GPU with int8 tensor cores (Ampere or newer) and enough shared memory, where the mix operation runs. Off keeps the kernel of localai_ext_hc_gate_mma. No effect when localai_ext_hc_pre is off.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_HC_GATE_TILE",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_ext_moe_fp4",
       "target": "option",
       "path": "options",
@@ -3366,6 +3379,9 @@
         },
         {
           "key": "localai_ext_hc_gate_mma"
+        },
+        {
+          "key": "localai_ext_hc_gate_tile"
         },
         {
           "key": "localai_ext_moe_fp4",

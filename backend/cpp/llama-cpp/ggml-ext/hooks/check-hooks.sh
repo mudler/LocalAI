@@ -100,6 +100,7 @@ need ggml/src/ggml-cuda/mma.cuh 't.x[l] = xs0[t.get_i(l)*stride + t.get_j(l)];'
 need ggml/src/ggml-cuda/mma.cuh 'return ((l / 2) * 8) + (threadIdx.x / 4);'
 need ggml/src/ggml-cuda/mma.cuh 'return ((threadIdx.x % 4) * 2) + (l % 2);'
 need ggml/src/ggml-cuda/mma.cuh 'return (l * 4) + (threadIdx.x % 4);'
+need ggml/src/ggml-cuda/cp-async.cuh 'static __device__ __forceinline__ void cp_async_cg_16(const unsigned int dst, const void * src) {' # the pipelined gate kernel
 need ggml/src/ggml-cuda/common.cuh '#define AMPERE_MMA_AVAILABLE'
 need ggml/src/ggml-cuda/common-arch.cuh 'constexpr int ggml_cuda_highest_compiled_arch(const int arch) {'
 need ggml/src/ggml-cuda/ggml-cuda.cu 'case GGML_OP_CUSTOM:'

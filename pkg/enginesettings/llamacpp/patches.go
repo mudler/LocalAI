@@ -348,6 +348,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt reading of Qwen4 models, inside the mix operation of localai_ext_hc_pre: the integer dot products of the gate (a Q8_0 weight of 256 columns) run on the int8 tensor cores instead of dp4a instructions, and the kernel reads each group of weight rows once for up to 256 tokens. Both kernels add the same integer block sums in the same order, so the output is bit-identical. Auto runs it on Jetson Thor for prompt batches of 1024 tokens or more, where prompts of 4K and 16K tokens were read 2.7% faster; smaller batches keep the dp4a kernel. DGX Spark (GB10) keeps the dp4a kernel, which measured 1.7% to 1.9% faster there. On runs it for every batch on every NVIDIA GPU with int8 tensor cores (Ampere or newer) where the mix operation runs. Off keeps the dp4a kernel. No effect when localai_ext_hc_pre is off.",
 	},
 	{
+		Row:    RowPrompts,
+		Option: "localai_ext_hc_gate_tile", Env: "LLAMA_LOCALAI_EXT_HC_GATE_TILE",
+		Patch: "ggml-ext/core/localai-ext-switches.h", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt reading of Qwen4 models, inside the mix operation of localai_ext_hc_pre: the gate product and the stream mix run in one tensor-core kernel that keeps its weight rows in shared memory and copies the next 32 tokens (their low-rank input, the streams and their row scales) into shared memory while the tensor cores work on the current ones. It computes the same int32 block sums and the same float expressions in the same order as the kernel of localai_ext_hc_gate_mma, so the output is bit-identical. Auto runs it on Jetson Thor for prompt batches of 256 tokens or more, where prompts of 512, 4K and 16K tokens were read 3.1%, 1.1% and 1.1% faster on Qwen4-35B-A3B, in every request; there it takes the place of the kernel of localai_ext_hc_gate_mma. GB10 and the other GPUs keep the kernel that localai_ext_hc_gate_mma chooses. On runs it for every batch on every NVIDIA GPU with int8 tensor cores (Ampere or newer) and enough shared memory, where the mix operation runs. Off keeps the kernel of localai_ext_hc_gate_mma. No effect when localai_ext_hc_pre is off.",
+	},
+	{
 		Row: RowPrompts, ChangesOutput: true, Maximum: true,
 		Quality: "Mean KL 0.072 at a 4K and 0.061 at a 16K context against the default output, the same top token at 89.4% and 90.4%; against a reference with 8-bit activations it is as close as the default path (0.05 for both at both contexts) (Qwen4-35B-A3B).",
 		Option:  "localai_ext_moe_fp4", Env: "LLAMA_LOCALAI_EXT_MOE_FP4",

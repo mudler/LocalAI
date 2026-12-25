@@ -86,7 +86,7 @@ export const GB10_DEFAULTS = {
     sw('mmq_few_dense', 'not_used'),
     sw('mmq_few_short', 'off'),
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
-    ...switches('off', 'mtp_wide', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
+    ...switches('off', 'ext_hc_gate_tile', 'mtp_wide', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
   ],
 }
 export const DISCRETE_DEFAULTS = {
@@ -95,7 +95,7 @@ export const DISCRETE_DEFAULTS = {
     ...common,
     ...switches('off', 'yield_park', 'mtp_wide', 'moe_group_small', 'mmvq_geom', 'li_small_tile', 'ext_moe_fp4', 'prompt_chunk'),
     ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
-      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'mxfp4_gb10', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+      'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'mxfp4_gb10', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
   ],
 }
 export const NVIDIA_DEFAULTS = {
@@ -103,7 +103,7 @@ export const NVIDIA_DEFAULTS = {
   switches: [
     ...nvidia,
     ...switches('off', 'yield_park', 'mtp_wide', 'prompt_chunk', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
-      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'mxfp4_gb10', 'softcap_relu_sqr'),
+      'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'int8_dense_wide', 'ext_rows16', 'nvfp4_mmvq_geom', 'mxfp4_gb10', 'softcap_relu_sqr'),
     ...switches('not_used', 'mmq_few_dense', 'mmq_few_short', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack', 'ext_moe_fp4'),
   ],
 }
@@ -112,7 +112,7 @@ export const THOR_DEFAULTS = {
   switches: [
     ...integrated,
     ...switches('off', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'int8_dense_wide', 'ext_rows16', 'prompt_chunk'),
-    ...switches('on', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
     ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'mxfp4_gb10'),
   ],
 }
