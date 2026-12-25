@@ -64,7 +64,9 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION"       }, // patches/0134
     { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE"           }, // ggml-ext, op localai.hc.pre
     { "localai_ext_hc_gate_mma",      "LLAMA_LOCALAI_EXT_HC_GATE_MMA"      }, // ggml-ext, the gate kernel of localai.hc.pre
+    { "localai_ext_hc_post",          "LLAMA_LOCALAI_EXT_HC_POST"          }, // ggml-ext, op localai.hc.post
     { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
+    { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16"           }, // ggml-ext, 16-bit rows between the extension ops
     { "localai_nvfp4_mmvq_geom",      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM"      }, // patches/0149
     { "localai_mxfp4_gb10",           "LLAMA_LOCALAI_MXFP4_GB10"           }, // patches/0150
     { "localai_softcap_relu_sqr",     "LLAMA_LOCALAI_SOFTCAP_RELU_SQR"     }, // patches/0154

@@ -2406,6 +2406,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_ext_hc_post",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_hc_post",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of Qwen4 models whose mix runs as the operation of localai_ext_hc_pre (the public NVFP4 file): the update of the residual streams after each block runs as one operation that the model graph builder emits, and its kernel handles four values per thread where the upstream kernel handles one. It computes the expression of the upstream kernel, so the output is bit-identical. Auto runs it on Jetson Thor, where prompts of 4K and 16K tokens were read 3.6% and 3.3% faster. On runs it on every NVIDIA GPU where localai_ext_hc_pre runs. Off runs the upstream nodes.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_HC_POST",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_int8_dense_wide",
       "target": "option",
       "path": "options",
@@ -2419,6 +2432,21 @@
       "hardware": "NVIDIA CUDA",
       "changes_output": true,
       "quality": "Mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.4% and 93.4%; a change of the batch size alone gives 0.040 and 0.053 on the same text (Qwen4-35B-A3B)."
+    },
+    {
+      "key": "localai_ext_rows16",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_rows16",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of Qwen4 models (the public NVFP4 file, where localai_ext_hc_pre and localai_ext_hc_post run) and of NemoChonk models, batches of 32 tokens or more: the residual streams between the layers are stored in half precision (16 bits) and no longer in 32 bits, so the operations that read and write them move half the bytes. Each value is rounded to the nearest half-precision number. This changes the numerical output: the mean KL divergence to the output with 32-bit streams is 0.020 at a 4K and 0.017 at a 16K context on Qwen4-35B-A3B, the same top token at 94.0% and 94.8% of positions, and 0.0022 and 0.0020, 98.0% and 98.1% on NemoChonk Nano. On Jetson Thor prompts of 4K and 16K tokens were read 2.8% and 2.9% faster on Qwen4 and 4.4% and 4.4% faster on NemoChonk Nano. On NVIDIA GB10 the same figures are 0.071 and 0.060, 89.2% and 90.5% on Qwen4-35B-A3B and 0.036 and 0.032, 92.4% and 93.3% on NemoChonk Nano, and prompts of 4K and 16K tokens were read 6.3% and 6.4% faster on Qwen4 and 9.0% and 9.3% faster on NemoChonk Nano. Auto and On run it on Jetson Thor and NVIDIA GB10 only, where this change is at the level of the output changes already accepted. Other GPUs keep the 32-bit streams. Off keeps the 32-bit streams and the exact output.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_ROWS16",
+      "hardware": "NVIDIA CUDA",
+      "changes_output": true,
+      "quality": "Mean KL 0.020 at a 4K and 0.017 at a 16K context against the output with 32-bit streams, the same top token at 94.0% and 94.8% (Qwen4-35B-A3B); 0.0022 and 0.0020, 98.0% and 98.1% on NemoChonk Nano. On NVIDIA GB10: 0.071 and 0.060, 89.2% and 90.5% (Qwen4-35B-A3B); 0.036 and 0.032, 92.4% and 93.3% (NemoChonk Nano)."
     },
     {
       "key": "localai_nvfp4_mmvq_geom",
@@ -3229,6 +3257,12 @@
           "maximum": true
         },
         {
+          "key": "localai_ext_rows16",
+          "changes_output": true,
+          "quality": "Mean KL 0.020 at a 4K and 0.017 at a 16K context against the output with 32-bit streams, the same top token at 94.0% and 94.8% (Qwen4-35B-A3B); 0.0022 and 0.0020, 98.0% and 98.1% on NemoChonk Nano. On NVIDIA GB10: 0.071 and 0.060, 89.2% and 90.5% (Qwen4-35B-A3B); 0.036 and 0.032, 92.4% and 93.3% (NemoChonk Nano).",
+          "maximum": true
+        },
+        {
           "key": "localai_prefill_fusion"
         },
         {
@@ -3238,10 +3272,13 @@
           "key": "localai_ext_hc_gate_mma"
         },
         {
+          "key": "localai_ext_hc_post"
+        },
+        {
           "key": "localai_softcap_relu_sqr"
         }
       ],
-      "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size (Qwen4-35B-A3B)."
+      "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less (Qwen4-35B-A3B)."
     },
     {
       "id": "replies",

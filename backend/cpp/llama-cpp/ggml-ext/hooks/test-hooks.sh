@@ -35,7 +35,7 @@ bash "$HERE/check-hooks.sh" "$TREE" > "$SCRATCH/out.log" 2>&1 || { cat "$SCRATCH
 mk() {
     rm -rf "$SCRATCH/t"
     mkdir -p "$SCRATCH/t"
-    (cd "$TREE" && tar -cf - ggml/src/ggml-cuda/*.cu ggml/src/ggml-cuda/*.cuh ggml/src/ggml-cpu/ops.cpp ggml/src/ggml-impl.h ggml/include/ggml.h src/*.h src/models/qwen4exp.cpp) | (cd "$SCRATCH/t" && tar -xf -)
+    (cd "$TREE" && tar -cf - ggml/src/ggml-cuda/*.cu ggml/src/ggml-cuda/*.cuh ggml/src/ggml-cpu/ops.cpp ggml/src/ggml-impl.h ggml/include/ggml.h src/*.h src/models/qwen4exp.cpp src/models/nemochonk.cpp) | (cd "$SCRATCH/t" && tar -xf -)
 }
 
 # 1. an anchor moved: a line between the hook and the anchor
@@ -53,6 +53,11 @@ expect_fail "missing hook line" bash "$HERE/check-hooks.sh" "$SCRATCH/t"
 mk
 sed -i 's|lo = ggml_silu(ctx0, lo);|lo = ggml_gelu(ctx0, lo);|' "$SCRATCH/t/src/models/qwen4exp.cpp"
 expect_fail "changed arithmetic of build_hc_mix" bash "$HERE/check-hooks.sh" "$SCRATCH/t"
+
+# 3b. an upstream line of the streams of nemochonk changed
+mk
+sed -i 's|streams = ggml_add(ctx0, build_lora_mm(mix, streams), build_lora_mm(w, u));|streams = ggml_sub(ctx0, build_lora_mm(mix, streams), build_lora_mm(w, u));|' "$SCRATCH/t/src/models/nemochonk.cpp"
+expect_fail "changed arithmetic of the nemochonk streams" bash "$HERE/check-hooks.sh" "$SCRATCH/t"
 
 # 4. an upstream symbol is gone
 mk

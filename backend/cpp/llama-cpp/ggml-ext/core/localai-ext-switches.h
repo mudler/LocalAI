@@ -70,6 +70,39 @@ static inline int hc_gate_mma_mode() {
     static const int mode = switch_mode("LLAMA_LOCALAI_EXT_HC_GATE_MMA");
     return mode;
 }
+// The switch of localai.hc.post, the stream update of a hyper-connection layer as one node with F32 rows (the bits of
+// the upstream op): LLAMA_LOCALAI_EXT_HC_POST, 0 the upstream nodes, 1 on for every NVIDIA GPU, unset Automatic, on for
+// Jetson Thor (the model option localai_ext_hc_post writes it). Returns -1 for unset, 0 or 1. Read once.
+static inline int hc_post_mode() {
+    static const int mode = switch_mode("LLAMA_LOCALAI_EXT_HC_POST");
+    return mode;
+}
+// The switch of the 16-bit rows (the residual streams between the extension ops of a prompt batch):
+// LLAMA_LOCALAI_EXT_ROWS16, 0 off (F32 rows, the bits of the upstream graph), unset or 1 on for the devices where the
+// change of the output is measured (Jetson Thor; see PATCHES.md for the numbers that allow the default), 2 on for every
+// NVIDIA GPU (for a measurement on another GPU; no model option writes 2). The model option localai_ext_rows16 writes
+// 0 or 1. For qwen4exp the rows are written by localai.hc.post, so the switch does nothing there when
+// LLAMA_LOCALAI_EXT_HC_POST is 0. Returns 0, 1 or 2. Read once.
+static inline int rows16_mode() {
+    static const int mode = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_ROWS16");
+        if (v == nullptr || *v == '\0') {
+            return 1;
+        }
+        const int n = std::atoi(v);
+        return n <= 0 ? 0 : (n >= 2 ? 2 : 1);
+    }();
+    return mode;
+}
+// Development selector LLAMA_LOCALAI_EXT_ROWS16_F32=1, read only when the switch above is on: the same nodes with F32
+// rows. It separates what the nodes gain from what the 16-bit rows gain in a measurement. Read once.
+static inline bool rows16_keep_f32() {
+    static const bool on = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_ROWS16_F32");
+        return v != nullptr && std::atoi(v) != 0;
+    }();
+    return on;
+}
 // LLAMA_LOCALAI_EXT_TRACE=1: one log line per run of an extension op and per refused layer. For tests and debugging. Read once.
 static inline bool trace() {
     static const bool on = [] {

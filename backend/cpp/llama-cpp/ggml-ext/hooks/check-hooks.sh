@@ -119,6 +119,16 @@ need src/models/qwen4exp.cpp 'ggml_tensor * gated = ggml_mul(ctx0, xn, ggml_sigm
 need src/models/qwen4exp.cpp 'mixed = ggml_scale(ctx0, mixed, 1.0f / (float) hc);'
 need src/models/qwen4exp.cpp 'inject = ggml_scale(ctx0, build_lora_mm(w_inject, xn), 1.0f / (float) hc);'
 need src/models/qwen4exp.cpp 'if (cparams.fused_dsv4_hc_pre && il >= 0) {'
+# the arithmetic of build_hc_combine (localai.hc.post) and of the streams of nemochonk (localai.sm.read, localai.sm.write)
+need src/models/qwen4exp.cpp 'ggml_tensor * w = ggml_sigmoid(ctx0, inject);'
+need src/models/qwen4exp.cpp 'w = ggml_scale(ctx0, w, 2.0f);'
+need src/models/qwen4exp.cpp 'cur = ggml_dsv4_hc_post(ctx0, block_out, residual, w, nullptr);'
+need src/models/qwen4exp.cpp 'if (cparams.fused_dsv4_hc_post && il >= 0) {'
+need src/models/nemochonk.cpp 'auto * streams = ggml_repeat_4d(ctx0, ggml_reshape_2d(ctx0, x, 1, n_embd*n_tokens), n_stream, n_embd*n_tokens, 1, 1);'
+need src/models/nemochonk.cpp 'return build_norm(ggml_reshape_2d(ctx0, sum, n_embd, n_tokens), norm, nullptr, LLM_NORM_RMS, il);'
+need src/models/nemochonk.cpp 'auto * u = ggml_reshape_2d(ctx0, update, 1, n_embd*n_tokens);'
+need src/models/nemochonk.cpp 'streams = ggml_add(ctx0, build_lora_mm(mix, streams), build_lora_mm(w, u));'
+need src/models/nemochonk.cpp 'return read(model.hc_head_read, model.output_norm, -1);'
 # the members of the graph context that the builder reads
 need src/llama-graph.h 'const llama_hadamard * hdmd;'
 need src/llama-graph.h 'const llama_adapter_loras    * loras;'
@@ -126,6 +136,10 @@ need src/llama-graph.h 'const llama_prec_policy & prec_policy;'
 need src/llama-graph.h 'ggml_tensor * get_weight_scale(const ggml_tensor * w) const;'
 need src/llama-graph.h 'ggml_tensor * get_input_scale(const ggml_tensor * w) const;'
 need src/llama-cparams.h 'bool fused_dsv4_hc_pre;'
+need src/llama-cparams.h 'bool fused_dsv4_hc_post;'
+need src/llama-graph.h 'const llama_adapter_cvec     * cvec;'
+need src/llama-adapter.h 'ggml_tensor * tensor_for(int il) const;'
+need ggml/include/ggml.h 'GGML_API ggml_fp16_t ggml_fp32_to_fp16(float);'
 need src/llama-model.h 'ggml_backend_dev_t dev_layer(int il) const;'
 
 # 3. the extension includes upstream through its adapter only
