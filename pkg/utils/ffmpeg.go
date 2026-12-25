@@ -319,7 +319,7 @@ func AudioConvert(src string, format string) (string, error) {
 	extension := ""
 	// compute file extension from format, default to wav
 	switch format {
-	case "opus":
+	case "opus", "ogg":
 		extension = ".ogg"
 	case "mp3", "aac", "flac":
 		extension = fmt.Sprintf(".%s", format)
