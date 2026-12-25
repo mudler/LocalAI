@@ -109,7 +109,18 @@ func (s *Store) StoresSet(opts *pb.StoresSetOptions) error {
 		s.keysAreNormalized = false
 	}
 
-	slices.SortFunc(kvs, func(a, b incomingPair) int { return slices.Compare(a.key, b.key) })
+	// Stable sort, then keep only the last value of a key repeated within
+	// the batch, so Set stays an upsert and never stores duplicate keys.
+	slices.SortStableFunc(kvs, func(a, b incomingPair) int { return slices.Compare(a.key, b.key) })
+	deduped := kvs[:0]
+	for _, kv := range kvs {
+		if n := len(deduped); n > 0 && slices.Compare(deduped[n-1].key, kv.key) == 0 {
+			deduped[n-1] = kv
+			continue
+		}
+		deduped = append(deduped, kv)
+	}
+	kvs = deduped
 
 	merged := mergeSortedPairs(s.keys, s.values, kvs)
 	s.keys = merged.keys
