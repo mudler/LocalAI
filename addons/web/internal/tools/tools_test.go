@@ -187,6 +187,51 @@ var _ = Describe("the manifest", func() {
 	})
 })
 
+var _ = Describe("SerpApi runtime", func() {
+	It("uses the saved engine for chat and provider checks and keeps an empty search out of fallback", func() {
+		seen := make(chan url.Values, 2)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			params := r.URL.Query()
+			select {
+			case seen <- params:
+			case <-r.Context().Done():
+				return
+			}
+			if params.Get("q") == "no results" {
+				_, _ = w.Write([]byte(`{"search_metadata":{"status":"Success"},"error":"No results"}`))
+			} else {
+				_, _ = w.Write([]byte(`{"news_results":[{"title":"LocalAI release","link":"https://localai.io/"}]}`))
+			}
+		}))
+		DeferCleanup(srv.Close)
+		store, err := settings.Open(GinkgoT().TempDir())
+		Expect(err).NotTo(HaveOccurred())
+		fallback := &pages{}
+		endpoints := tools.DefaultEndpoints()
+		endpoints.SerpAPI = srv.URL + "/search"
+		rt := tools.New(tools.Options{Settings: store, Admin: fakeAdmin{"opadmin": true}, Fetch: fallback, Endpoints: endpoints})
+		set := map[string]any{"order": []string{"serpapi"}, "keys": map[string]string{"serpapi": key}, "serpapiEngine": "google_news"}
+		Expect(read(rt, env("set-settings", "op1", "alice", set))["ok"]).To(BeFalse())
+		Expect(read(rt, env("set-settings", "opadmin", "root", set))["ok"]).To(BeTrue())
+
+		out := read(rt, env("test-search", "opadmin", "root", nil))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(out["providers"]).To(Equal([]any{map[string]any{"name": "serpapi", "ready": true, "ok": true, "results": float64(1), "host": "127.0.0.1"}}))
+		Expect(read(rt, env("set-settings", "opadmin", "root", map[string]any{"order": []string{"serpapi", "duckduckgo"}}))["ok"]).To(BeTrue())
+		out = read(rt, env("search", "op1", "alice", map[string]any{"query": "no results"}))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(out["output"]).To(ContainSubstring("No results"))
+		Expect(fallback.got).To(BeEmpty())
+		for _, query := range []string{"LocalAI", "no results"} {
+			var got url.Values
+			Expect(seen).To(Receive(&got))
+			Expect(got.Get("q")).To(Equal(query))
+			Expect(got.Get("engine")).To(Equal("google_news"))
+			Expect(got.Get("api_key")).To(Equal(key))
+		}
+	})
+})
+
 var _ = Describe("search", func() {
 	var f *fixture
 	BeforeEach(func() { f = newFixture() })

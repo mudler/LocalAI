@@ -67,14 +67,18 @@ type Admin interface {
 
 // Endpoints are the addresses of the providers. Tests point them at fakes.
 type Endpoints struct {
-	Brave, Tavily, Google, Keenable, Sofya string
+	Brave, Tavily, Google, Keenable, Sofya, SerpAPI string
 	// Keyless are the result pages of the keyless chain.
 	Keyless search.KeylessEndpoints
 }
 
 // DefaultEndpoints are the documented addresses.
 func DefaultEndpoints() Endpoints {
-	return Endpoints{Brave: providers.BraveEndpoint, Tavily: providers.TavilyEndpoint, Google: providers.GoogleEndpoint, Keenable: providers.KeenableEndpoint, Sofya: providers.SofyaEndpoint, Keyless: search.DefaultKeylessEndpoints()}
+	return Endpoints{
+		Brave: providers.BraveEndpoint, Tavily: providers.TavilyEndpoint, Google: providers.GoogleEndpoint,
+		Keenable: providers.KeenableEndpoint, Sofya: providers.SofyaEndpoint, SerpAPI: providers.SerpAPIEndpoint,
+		Keyless: search.DefaultKeylessEndpoints(),
+	}
 }
 
 // Options configure the runtime.
@@ -148,6 +152,8 @@ func (r *runtime) build(s settings.Settings) []search.Provider {
 			p, err = providers.NewKeenable(r.o.Endpoints.Keenable, s.Keys[n])
 		case providers.Sofya:
 			p, err = providers.NewSofya(r.o.Endpoints.Sofya, s.Keys[n])
+		case providers.SerpAPI:
+			p, err = providers.NewSerpAPI(r.o.Endpoints.SerpAPI, s.Keys[n], s.SerpAPIEngine)
 		case providers.SearXNG:
 			p, err = search.NewSearXNG(s.SearXNGURL)
 		case providers.DuckDuckGo:
@@ -420,7 +426,9 @@ func (r *runtime) test(ctx context.Context, query string) []ProviderTest {
 			out = append(out, pt)
 			continue
 		}
-		built := r.build(settings.Settings{Order: []string{n}, Keys: s.Keys, GoogleEngine: s.GoogleEngine, SearXNGURL: s.SearXNGURL})
+		one := s
+		one.Order = []string{n}
+		built := r.build(one)
 		if len(built) == 0 {
 			pt.Error = "it could not be set up"
 			out = append(out, pt)
