@@ -85,6 +85,8 @@ cp -r moe_stream_policy.h llama.cpp/common/
 cp -r resident_expert_fit.h llama.cpp/common/
 cp -r engram_fit.h llama.cpp/common/
 cp -r engram_metadata.h llama.cpp/common/
+## Shard list of a split GGUF (patches/0325): the patches include it from common/.
+cp -r gguf_shards.h llama.cpp/common/
 cp -r engram_placement.h llama.cpp/common/
 
 ## Apple RDMA link fixup.
@@ -177,6 +179,7 @@ cp -r fit_report.h llama.cpp/tools/grpc-server/
 cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
 cp engram_metadata_check.cpp llama.cpp/tools/grpc-server/
 cp engram_loader_check.cpp llama.cpp/tools/grpc-server/
+cp gguf_shards_check.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/

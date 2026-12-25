@@ -302,6 +302,14 @@ if(LLAMA_GRPC_BUILD_TESTS)
         file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/engram-fixture")
         add_test(NAME engram_metadata_check COMMAND engram_metadata_check)
         set_tests_properties(engram_metadata_check PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/engram-fixture")
+
+        # Shard list of a split GGUF (patches/0325).
+        add_executable(gguf_shards_check gguf_shards_check.cpp)
+        target_include_directories(gguf_shards_check PRIVATE ${CMAKE_SOURCE_DIR}/common)
+        target_link_libraries(gguf_shards_check PRIVATE llama ggml)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shards-fixture")
+        add_test(NAME gguf_shards_check COMMAND gguf_shards_check)
+        set_tests_properties(gguf_shards_check PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/shards-fixture")
     endif()
 
     add_executable(fit_report_test fit_report_test.cpp fit_report.h)

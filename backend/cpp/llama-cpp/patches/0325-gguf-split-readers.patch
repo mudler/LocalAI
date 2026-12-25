@@ -1,0 +1,106 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Read every shard of a split GGUF when only its first shard is named.
+
+A split model is loaded by its first shard and llama.cpp opens the others, but
+params.model.get_paths() lists only the first one. Three readers of tensor
+headers looked at that file alone: the expert facts of the MoE streaming fit
+(0083), the Q8 check of the resident experts (0110) and the MTP head detection
+of a draft model. With a first shard that holds no tensor, the streaming fit
+said "the model has no routed experts" and did not turn the MoE cache tiers on.
+The shard list comes from gguf_shards.h (LocalAI, unit tested by
+gguf_shards_check).
+
+diff --git a/common/localai-fit-auto.cpp b/common/localai-fit-auto.cpp
+index 38acb7c..be5e727 100644
+--- a/common/localai-fit-auto.cpp
++++ b/common/localai-fit-auto.cpp
+@@ -7,6 +7,7 @@
+ #include "fit.h"
+ #include "log.h"
+ #include "gguf.h"
++#include "gguf_shards.h" // LocalAI: patches/0325
+ #include "engram_placement.h"
+ 
+ #include "../src/localai-stream.h"
+@@ -248,12 +249,26 @@ static bool localai_resident_q8(const std::vector<std::string> & paths, size_t m
+         !is("qwen4exp.nextn_predict_layers", 1) || !is("qwen4exp.expert_count", 256) ||
+         !is("qwen4exp.expert_used_count", 8) || !is("qwen4exp.embedding_length", 2048) ||
+         !is("qwen4exp.expert_feed_forward_length", 512)) return false;
++    // LocalAI: patches/0325, the tensors of a split model are in any of its shards
++    std::vector<std::unique_ptr<gguf_context, decltype(&gguf_free)>> shards;
++    for (const auto & path : localai_gguf::shard_paths(paths)) {
++        shards.emplace_back(gguf_init_from_file(path.c_str(), {true, nullptr}), gguf_free);
++        if (!shards.back()) return false;
++    }
+     for (int i = 0; i < 40; ++i) {
+         for (const std::string part : {"gate", "up", "down"}) {
+             const auto name = "blk." + std::to_string(i) + ".ffn_" + part + "_exps.weight";
+-            const auto id = gguf_find_tensor(h.get(), name.c_str());
+-            if (id < 0 || gguf_get_tensor_type(h.get(), id) != GGML_TYPE_Q8_0) return false;
+-            const auto * ne = gguf_get_tensor_ne(h.get(), id);
++            const gguf_context * found = nullptr;
++            int64_t id = -1;
++            for (const auto & shard : shards) {
++                id = gguf_find_tensor(shard.get(), name.c_str());
++                if (id >= 0) {
++                    found = shard.get();
++                    break;
++                }
++            }
++            if (!found || gguf_get_tensor_type(found, id) != GGML_TYPE_Q8_0) return false;
++            const auto * ne = gguf_get_tensor_ne(found, id);
+             if (ne[0] != (part == "down" ? 512 : 2048) || ne[1] != (part == "down" ? 2048 : 512) ||
+                 ne[2] != 256 || ne[3] != 1) return false;
+         }
+diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
+index 20e83fd..c4872bc 100644
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -4,6 +4,7 @@
+ #include "common.h"
+ #include "fit.h"
+ #include "gguf.h"
++#include "gguf_shards.h" // LocalAI: patches/0325
+ #include "log.h"
+ #include "moe_stream_policy.h"
+ 
+@@ -46,7 +47,9 @@ struct localai_gguf_moe {
+     std::set<int> layers;
+ };
+ 
+-static void localai_read_gguf_moe(const std::vector<std::string> & paths, localai_gguf_moe & m) {
++static void localai_read_gguf_moe(const std::vector<std::string> & model_paths, localai_gguf_moe & m) {
++    // LocalAI: patches/0325, a split model is named by its first shard only
++    const auto paths = localai_gguf::shard_paths(model_paths);
+     for (size_t ip = 0; ip < paths.size(); ip++) {
+         gguf_init_params gp = { /*.no_alloc =*/ true, /*.ctx =*/ nullptr };
+         gguf_context * ctx = gguf_init_from_file(paths[ip].c_str(), gp);
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index ccabe4f..39cabe5 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1,6 +1,7 @@
+ #include "speculative.h"
+ 
+ #include "common.h"
++#include "gguf_shards.h" // LocalAI: patches/0325
+ #include "localai-draft-vocab.h" // LocalAI: draft vocabulary trim
+ #include "ggml.h"
+ #include "ggml-cpp.h"
+@@ -3099,8 +3100,13 @@ std::vector<common_speculative_type> common_speculative_types_from_gguf(const st
+     if (arch != "dflash") {
+         const uint32_t block_count = gguf_get_val_u32(gguf_ctx.get(), gguf_find_key(gguf_ctx.get(), (arch + ".block_count").c_str()));
+ 
+-        if (gguf_find_tensor(gguf_ctx.get(), ("blk." + std::to_string(block_count - 1) + ".nextn.eh_proj.weight").c_str()) >= 0) {
+-            return { COMMON_SPECULATIVE_TYPE_DRAFT_MTP };
++        // LocalAI: patches/0325, the head of a split draft is not in its first shard
++        const std::string head = "blk." + std::to_string(block_count - 1) + ".nextn.eh_proj.weight";
++        for (const auto & shard : localai_gguf::shard_paths({ path })) {
++            gguf_context_ptr shard_ctx(gguf_init_from_file(shard.c_str(), gguf_params));
++            if (shard_ctx && gguf_find_tensor(shard_ctx.get(), head.c_str()) >= 0) {
++                return { COMMON_SPECULATIVE_TYPE_DRAFT_MTP };
++            }
+         }
+ 
+         return {};
