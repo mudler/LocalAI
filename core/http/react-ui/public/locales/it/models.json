@@ -1219,8 +1219,7 @@
       "appliesNext": "Questo modello è caricato. Il salvataggio lo ferma. Le modifiche si applicano la prossima volta che viene caricato."
     },
     "logs": {
-      "note": "Output del processo backend",
-      "fullPage": "Apri i log sul nodo che ospita questo modello"
+      "note": "Output del processo backend"
     },
     "where": {
       "title": "Dove è in esecuzione",

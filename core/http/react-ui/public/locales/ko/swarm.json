@@ -805,13 +805,6 @@
     "noneTitle": "노드 또는 모델이 선택되지 않음",
     "noneBefore": "에서 복제본 로그 열기",
     "noneLink": "노드 페이지",
-    "backNode": "노드",
-    "replica": "복제본 {{n}}",
-    "merged": "병합됨 · 복제본 {{count}}개",
-    "supporting": "노드 {{node}}의 백엔드 로그",
-    "scope": "복제본 범위",
-    "replicaN": "복제본 {{n}}",
-    "allMerged": "모두 병합",
-    "mergedTitle": "모든 복제본을 교차 배치한 타임라인으로 나란히 비교"
+    "supporting": "노드 {{node}}의 백엔드 로그"
   }
 }

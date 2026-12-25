@@ -805,13 +805,6 @@
     "noneTitle": "Ningún nodo ni modelo seleccionado",
     "noneBefore": "Abre los registros de una réplica desde la",
     "noneLink": "página Nodos",
-    "backNode": "Nodo",
-    "replica": "réplica {{n}}",
-    "merged": "combinados · {{count}} réplicas",
-    "supporting": "Registros del backend del nodo {{node}}",
-    "scope": "Ámbito de réplica",
-    "replicaN": "Réplica {{n}}",
-    "allMerged": "Todo combinado",
-    "mergedTitle": "Una línea de tiempo intercalada de cada réplica, para compararlos lado a lado"
+    "supporting": "Registros del backend del nodo {{node}}"
   }
 }

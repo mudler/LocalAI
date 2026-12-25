@@ -805,13 +805,6 @@
     "noneTitle": "Kein Knoten oder Modell ausgewählt",
     "noneBefore": "Öffnen Sie die Protokolle eines Replikats auf der",
     "noneLink": "Knoten-Seite",
-    "backNode": "Knoten",
-    "replica": "Replikat {{n}}",
-    "merged": "zusammengeführt · {{count}} Replikate",
-    "supporting": "Backend-Logs vom Knoten {{node}}",
-    "scope": "Replikat-Umfang",
-    "replicaN": "Replika {{n}}",
-    "allMerged": "Alle zusammengeführt",
-    "mergedTitle": "Eine verschachtelte Zeitleiste aller Replikate, um sie nebeneinander zu vergleichen"
+    "supporting": "Backend-Logs vom Knoten {{node}}"
   }
 }

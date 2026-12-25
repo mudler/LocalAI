@@ -368,36 +368,6 @@
 .bk-warning p:last-child { margin-bottom: 0; }
 .bk-warning .lai-icon { flex: none; margin-top: 2px; }
 
-/* ---- Runtime: Logs ------------------------------------------------------- */
-
-.lg { gap: var(--dk-space-3); }
-.lg-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding-top: var(--dk-space-3); font-size: var(--dk-text-13); }
-.lg-picker .dk-select { min-width: 200px; }
-.lg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-3); }
-.lg-filter { flex: 1 1 180px; max-width: 280px; }
-.lg-bar__right { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dk-space-3); margin-left: auto; }
-.lg-live { display: inline-flex; align-items: center; gap: 6px; font-size: var(--dk-text-12); color: var(--dk-muted); }
-.lg-switch { display: inline-flex; align-items: center; gap: 6px; font-size: var(--dk-text-13); color: var(--dk-muted); }
-.lg-log {
-  max-height: calc(100vh - 340px);
-  min-height: 240px;
-  overflow: auto;
-  padding: var(--dk-space-2) 0;
-  border-radius: var(--dk-radius-3);
-  background: var(--dk-inset);
-  box-shadow: inset 0 0 0 1px var(--dk-edge);
-  font: 12.5px / 1.55 var(--dk-font-mono);
-}
-.lg-log--embedded { max-height: min(520px, calc(100vh - 460px)); min-height: 200px; }
-.lg-log:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
-.lg-line { display: flex; gap: var(--dk-space-3); padding: 1px var(--dk-space-3); align-items: flex-start; }
-.lg-line[data-mark="true"] { background: var(--dk-accent-wash); }
-.lg-line__time { flex: none; min-width: 9ch; color: var(--dk-muted); }
-.lg-line__stream { flex: none; width: 3ch; color: var(--dk-muted); text-transform: uppercase; font-size: 11px; line-height: 1.8; }
-.lg-line[data-stream="stderr"] .lg-line__stream, .lg-line[data-stream="stderr"] .lg-line__text { color: var(--dk-error-text); }
-.lg-line__text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dk-text); }
-.lg-processes { max-width: 560px; }
-
 /* ---- Phone --------------------------------------------------------------- */
 
 @media (max-width: 760px) {
@@ -455,12 +425,6 @@
   .bk-table tbody tr.dk-table-detail, .bk-table tbody tr.dk-table-detail > td { display: block; }
   .bk-table .dk-table-sub { max-width: none; white-space: normal; }
   .bk-state__bar.dk-progress { width: 96px; }
-  .lg-bar__right { margin-left: 0; }
-  .lg-filter { max-width: none; }
-  .lg-log { max-height: calc(100vh - 400px); }
-  /* The time and the stream take a line of their own, so the text keeps the width. */
-  .lg-line { flex-wrap: wrap; gap: 0 var(--dk-space-3); padding-top: 4px; padding-bottom: 4px; }
-  .lg-line__text { flex-basis: 100%; }
 }
 
 .bk-library { margin-inline-start: var(--dk-space-2, 8px); font-size: var(--dk-text-12, 12px); vertical-align: middle; }

@@ -637,14 +637,7 @@
     "noneTitle": "Düğüm veya model seçilmedi",
     "noneBefore": "Bir replikanın günlüklerini şuradan aç:",
     "noneLink": "Düğümler sayfası",
-    "backNode": "Düğüm",
-    "replica": "replika {{n}}",
-    "merged": "birleşik · {{count}} replika",
-    "supporting": "{{node}} düğümünden backend günlükleri",
-    "scope": "Replika kapsamı",
-    "replicaN": "Replika {{n}}",
-    "allMerged": "Tümü birleşik",
-    "mergedTitle": "Karşılaştırmak için tüm replikaların iç içe geçmiş bir zaman çizelgesi"
+    "supporting": "{{node}} düğümünden backend günlükleri"
   },
   "row": {
     "noHeartbeat": "Sinyal yok",

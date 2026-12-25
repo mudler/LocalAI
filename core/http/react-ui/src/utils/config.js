@@ -78,6 +78,8 @@ export const API_CONFIG = {
     clearBackendTraces: '/api/backend-traces/clear',
 
     // Backend Logs
+    loadOutcomes: '/api/load-outcomes',
+    dismissLoadOutcome: '/api/load-outcomes/dismiss',
     backendLogs: '/api/backend-logs',
     backendLogsModel: (modelId) => `/api/backend-logs/${encodeURIComponent(modelId)}`,
     clearBackendLogs: (modelId) => `/api/backend-logs/${encodeURIComponent(modelId)}/clear`,

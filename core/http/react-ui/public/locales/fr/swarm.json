@@ -805,13 +805,6 @@
     "noneTitle": "Aucun nœud ni modèle sélectionné",
     "noneBefore": "Ouvrez les logs d’une réplique depuis la",
     "noneLink": "page Nœuds",
-    "backNode": "Nœud",
-    "replica": "réplica {{n}}",
-    "merged": "fusionnés · {{count}} répliques",
-    "supporting": "Logs backend du nœud {{node}}",
-    "scope": "Portée de réplique",
-    "replicaN": "Replica {{n}}",
-    "allMerged": "Tout fusionner",
-    "mergedTitle": "Une chronologie entrelacée de chaque réplique, pour les comparer côte à côte"
+    "supporting": "Logs backend du nœud {{node}}"
   }
 }

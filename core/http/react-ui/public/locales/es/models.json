@@ -1219,8 +1219,7 @@
       "appliesNext": "Este modelo está cargado. Al guardar se detiene. Los cambios se aplican la próxima vez que se cargue."
     },
     "logs": {
-      "note": "Salida del proceso del backend",
-      "fullPage": "Abre los registros en el nodo que aloja este modelo"
+      "note": "Salida del proceso del backend"
     },
     "where": {
       "title": "Dónde se ejecuta",

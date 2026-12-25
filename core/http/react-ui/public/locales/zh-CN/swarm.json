@@ -637,14 +637,7 @@
     "noneTitle": "未选择节点或模型",
     "noneBefore": "从以下页面打开副本日志：",
     "noneLink": "节点页面",
-    "backNode": "节点",
-    "replica": "副本 {{n}}",
-    "merged": "合并 · {{count}} 个副本",
-    "supporting": "来自节点 {{node}} 的后端日志",
-    "scope": "副本范围",
-    "replicaN": "副本 {{n}}",
-    "allMerged": "全部合并",
-    "mergedTitle": "所有副本的交错时间线，便于并排比较"
+    "supporting": "来自节点 {{node}} 的后端日志"
   },
   "row": {
     "noHeartbeat": "无心跳",

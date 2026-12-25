@@ -1219,8 +1219,7 @@
       "appliesNext": "Model ini sedang dimuat. Menyimpan akan menghentikannya. Perubahan diterapkan pada saat berikutnya model dimuat."
     },
     "logs": {
-      "note": "Output proses backend",
-      "fullPage": "Buka log pada node yang menghosting model ini"
+      "note": "Output proses backend"
     },
     "where": {
       "title": "Tempat model berjalan",

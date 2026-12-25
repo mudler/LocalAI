@@ -223,7 +223,6 @@ a.modelpage-chip { cursor: pointer; text-decoration: none; color: inherit; }
 
 .modelpage-logs { display: grid; gap: var(--dk-space-3); }
 .modelpage-logs .modelpage-section-head { margin-bottom: 0; }
-.logs-embedded__note { margin: 0; }
 
 /* --- States -------------------------------------------------------------------------- */
 

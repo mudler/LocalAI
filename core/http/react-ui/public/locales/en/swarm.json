@@ -637,14 +637,7 @@
     "noneTitle": "No node or model selected",
     "noneBefore": "Open the logs of a replica from the",
     "noneLink": "Nodes page",
-    "backNode": "Node",
-    "replica": "replica {{n}}",
-    "merged": "merged · {{count}} replicas",
-    "supporting": "Backend logs from node {{node}}",
-    "scope": "Replica scope",
-    "replicaN": "Replica {{n}}",
-    "allMerged": "All merged",
-    "mergedTitle": "An interleaved timeline of every replica, to compare them side by side"
+    "supporting": "Backend logs from node {{node}}"
   },
   "row": {
     "noHeartbeat": "No heartbeat",

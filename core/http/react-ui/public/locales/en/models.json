@@ -740,8 +740,7 @@
       "appliesNext": "This model is loaded. Saving stops it. Changes apply the next time it loads."
     },
     "logs": {
-      "note": "Output of the backend process",
-      "fullPage": "Open the logs on the node that hosts this model"
+      "note": "Output of the backend process"
     },
     "where": {
       "title": "Where it runs",

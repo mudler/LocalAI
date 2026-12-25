@@ -79,11 +79,40 @@ stop working without it. The catalog does not report a size per backend, and
 LocalAI keeps no earlier version of a backend once an upgrade has finished, so
 there is no size column and no rollback after the fact.
 
-**Admin → Runtime → Logs** (`/app/backend-logs`) lists the backend processes
-that have printed something. Open one to read its output live, filter by stream
-or text, follow the end, show or hide times, export the lines as JSON, or clear
-them. Clearing hides the lines at once and wipes them on the server after 6
-seconds, unless you press **Undo**.
+**Admin → Logs** (`/app/backend-logs`) shows what each model printed, and why a
+model did not start. The list on the left has three groups: models that did not
+start, models that are loaded, and models that are not loaded but whose output
+is still kept. On a cluster the list includes the logs of every worker. The log
+page of a worker and the **Logs** tab of a model use the same viewer.
+
+- **Problems** and **Errors** keep only the lines that report one. The level
+  comes from the text of the line, because most backends write normal output to
+  stderr too.
+- Similar lines in a row, such as the metadata of a model, are folded into one
+  row that you can open.
+- Search marks each match. Enter goes to the next one and Shift+Enter to the
+  previous one.
+- The log follows the newest line. When you scroll up it pauses and counts the
+  new lines.
+- Click the time of a line to copy a link to it.
+- **Copy** and **Download** take the lines that the filters show.
+- **View** has the switches for times, wrapping, folding, matching lines only
+  and stdout or stderr. It also has **Clear** for the logs of this server.
+  Clear hides the lines at once and wipes them after 6 seconds, unless you press
+  **Undo**.
+
+When the last load of a model failed, the viewer opens at the line that says
+why. Above the log it shows that line, a likely reason when it knows one, and
+what to try next. That a load failed comes from the server, not from the text of
+the log (see [Outcomes of model loads]({{% relref "/administration/distributed-mode" %}}#outcomes-of-model-loads)).
+A backend that fails before it starts a process has no log, so you see only the
+error of the server.
+
+A model that runs on several workers has a button for each worker, with its
+state. **All** shows the lines of all of them together. Their order is
+approximate, because it follows the clock of each worker. With more than six
+workers, **All** shows the ones that failed, and you add others by choosing
+them, up to six. When you show one worker you can also choose one replica.
 
 Installs run in the background. The strip at the top of the app follows the
 current one, and **Admin → Activity** lists everything in flight, what needs
