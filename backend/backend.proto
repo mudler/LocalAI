@@ -750,6 +750,7 @@ message TranscriptWord {
   int64 end = 2;
   string text = 3;
   string speaker = 4;   // backend speaker label when diarizing; empty otherwise
+  float confidence = 5; // recognizer confidence in (0,1]; 0 => not reported by the backend
 }
 
 message TranscriptSegment {

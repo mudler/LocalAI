@@ -208,7 +208,7 @@ var _ = Describe("audio methods", func() {
 				"segments": []any{map[string]any{
 					"id": 0, "start": 0.5, "end": 1.25, "text": "hello world", "tokens": []int{1, 2},
 					"speaker": "SPEAKER_00",
-					"words":   []any{map[string]any{"start": 0.5, "end": 0.75, "text": "hello"}},
+					"words":   []any{map[string]any{"start": 0.5, "end": 0.75, "text": "hello", "confidence": 0.62}},
 				}},
 			})
 			in := writeInput("speech.wav", "RIFF-speech")
@@ -242,6 +242,7 @@ var _ = Describe("audio methods", func() {
 			Expect(seg.Words).To(HaveLen(1))
 			Expect(seg.Words[0].Start).To(Equal(int64(500 * time.Millisecond)))
 			Expect(seg.Words[0].Text).To(Equal("hello"))
+			Expect(seg.Words[0].Confidence).To(BeNumerically("~", 0.62, 1e-6))
 		})
 
 		It("sends diarize=false explicitly because the upstream defaults it on", func() {

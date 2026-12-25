@@ -70,6 +70,20 @@ var _ = Describe("liveEventFromProto", func() {
 		Expect(ev.Final.Segments[1].Speaker).To(Equal("1"))
 	})
 
+	It("carries word confidence for live words and final segments", func() {
+		words := []*proto.TranscriptWord{{Text: "hi", Confidence: 0.75}}
+		ev := liveEventFromProto(&proto.TranscriptLiveResponse{Words: words})
+		Expect(ev.Words[0].Confidence).To(BeNumerically("==", 0.75))
+		ev = liveEventFromProto(&proto.TranscriptLiveResponse{
+			FinalResult: &proto.TranscriptResult{
+				Text:     "hi",
+				Segments: []*proto.TranscriptSegment{{Text: "hi", Words: words}},
+			},
+		})
+		Expect(ev.Final.Words[0].Confidence).To(BeNumerically("==", 0.75))
+		Expect(ev.Final.Segments[0].Words[0].Confidence).To(BeNumerically("==", 0.75))
+	})
+
 	It("maps the eob backchannel flag separately from eou", func() {
 		ev := liveEventFromProto(&proto.TranscriptLiveResponse{Delta: "uh-huh", Eob: true})
 		Expect(ev.Eob).To(BeTrue())

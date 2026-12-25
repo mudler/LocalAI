@@ -17,6 +17,9 @@ type TranscriptionWord struct {
 	End     time.Duration `json:"end"`
 	Text    string        `json:"text"`
 	Speaker string        `json:"speaker,omitempty"`
+	// Confidence is the recognizer's confidence in (0,1]. Zero means the
+	// backend does not report one, so the field is left out of the JSON.
+	Confidence float32 `json:"confidence,omitempty"`
 }
 
 type TranscriptionResult struct {
@@ -47,6 +50,8 @@ type TranscriptionWordSeconds struct {
 	End     float64 `json:"end"`
 	Text    string  `json:"text"`
 	Speaker string  `json:"speaker,omitempty"`
+	// Confidence: see TranscriptionWord.
+	Confidence float32 `json:"confidence,omitempty"`
 }
 
 type TranscriptionResultSeconds struct {
