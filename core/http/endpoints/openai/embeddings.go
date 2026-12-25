@@ -89,6 +89,13 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			modelConfig.InputStrings = append(modelConfig.InputStrings, rendered)
 		}
 
+		// An empty string, an empty array or a missing input leaves nothing
+		// to embed. Answer 400 like the OpenAI API instead of an empty list,
+		// which a client reads as a successful call with data[0] missing.
+		if len(modelConfig.InputStrings) == 0 && len(modelConfig.InputToken) == 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "input is required: send a non-empty string, an array of strings or an array of token ids")
+		}
+
 		xlog.Debug("Parameter Config", "config", modelConfig)
 		items := []schema.Item{}
 		// Each input is a separate backend call and tokenization, so usage is
