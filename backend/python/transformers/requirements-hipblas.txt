@@ -1,5 +1,5 @@
 --extra-index-url https://download.pytorch.org/whl/rocm7.0
-torch==2.10.0+rocm7.0
+torch==2.16.0+xpu
 accelerate
 transformers>=5.27.1
 llvmlite==0.50.0
