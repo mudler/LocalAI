@@ -369,7 +369,84 @@
       "pickFailed": "Folder tidak dapat dibaca.",
       "pickEmpty": "Tidak ada gambar atau folder di sini.",
       "pickEmptyVideo": "Tidak ada video atau folder di sini.",
-      "pickClose": "Tutup"
+      "pickClose": "Tutup",
+      "sheet": {
+        "title": "Pilih latar belakang",
+        "previewLabel": "Pratinjau latar belakang",
+        "hello": "Selamat pagi",
+        "intensity": "Intensitas",
+        "blur": "Buram",
+        "veil": "Selubung untuk teks",
+        "grain": "Butiran",
+        "fitCover": "Isi penuh",
+        "fitContain": "Tampilkan utuh",
+        "search": "Cari menurut nama",
+        "filters": "Filter",
+        "filter": {
+          "all": "Semua",
+          "image": "Gambar",
+          "video": "Video",
+          "mine": "Milik saya"
+        },
+        "sort": "Urutkan",
+        "sorts": {
+          "recent": "Terbaru",
+          "name": "Nama"
+        },
+        "shown": "Menampilkan {{shown}} dari {{total}}",
+        "loading": "Memuat file…",
+        "drop": "Lepas untuk mengunggah",
+        "loadMore": "Muat lagi",
+        "emptyTitle": "Tidak ada gambar atau video di file Anda",
+        "emptyHint": "Seret file ke sini atau gunakan Unggah. Gambar (png, jpg, webp, gif, avif) dan video (mp4, webm, mov) bisa dipakai; jenisnya dikenali dari file.",
+        "uploadOne": "Unggah file",
+        "noMatch": "Tidak ada hasil untuk “{{q}}”",
+        "noneHere": "Belum ada yang seperti ini.",
+        "listFailed": "File Anda tidak dapat dibaca.",
+        "retry": "Coba lagi",
+        "gridLabel": "Latar belakang tersedia",
+        "keyMove": "pindah",
+        "keyEnter": "Enter",
+        "keyChoose": "memilih",
+        "keySearch": "cari",
+        "apply": "Terapkan",
+        "cancel": "Batal",
+        "notApplied": "pratinjau, belum diterapkan",
+        "uploading": "Mengunggah {{done}} dari {{total}}…",
+        "videoBadge": "Video",
+        "kind": {
+          "image": "Gambar",
+          "video": "Video"
+        },
+        "change": "Ubah",
+        "remove": "Hapus",
+        "special": {
+          "upload": {
+            "name": "Unggah",
+            "sub": "atau seret ke sini"
+          },
+          "theme": {
+            "name": "Bawaan",
+            "sub": "Mengikuti tema"
+          },
+          "none": {
+            "name": "Tidak ada",
+            "sub": "Halaman polos"
+          },
+          "color": {
+            "name": "Warna",
+            "sub": "Warna solid"
+          },
+          "gradient": {
+            "name": "Gradasi",
+            "sub": "Dua warna"
+          }
+        },
+        "uploadFailed_one": "{{count}} file tidak dapat diunggah.",
+        "uploadFailed_other": "{{count}} file tidak dapat diunggah.",
+        "ignored_one": "{{count}} file dilewati: gunakan gambar atau video.",
+        "ignored_other": "{{count}} file dilewati: gunakan gambar atau video."
+      }
     },
     "nav": {
       "title": "Navigasi",

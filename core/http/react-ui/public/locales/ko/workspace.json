@@ -369,7 +369,84 @@
       "pickFailed": "폴더를 읽을 수 없습니다.",
       "pickEmpty": "이미지나 폴더가 없습니다.",
       "pickEmptyVideo": "여기에는 동영상이나 폴더가 없습니다.",
-      "pickClose": "닫기"
+      "pickClose": "닫기",
+      "sheet": {
+        "title": "배경 선택",
+        "previewLabel": "배경 미리보기",
+        "hello": "좋은 아침입니다",
+        "intensity": "강도",
+        "blur": "흐림",
+        "veil": "글자용 덮개",
+        "grain": "입자",
+        "fitCover": "채우기",
+        "fitContain": "전체 보기",
+        "search": "이름으로 검색",
+        "filters": "필터",
+        "filter": {
+          "all": "전체",
+          "image": "이미지",
+          "video": "동영상",
+          "mine": "내 파일"
+        },
+        "sort": "정렬",
+        "sorts": {
+          "recent": "최신순",
+          "name": "이름"
+        },
+        "shown": "{{total}}개 중 {{shown}}개 표시",
+        "loading": "파일을 불러오는 중…",
+        "drop": "놓으면 업로드됩니다",
+        "loadMore": "더 불러오기",
+        "emptyTitle": "내 파일에 이미지나 동영상이 없습니다",
+        "emptyHint": "파일을 여기로 끌어다 놓거나 업로드를 사용하세요. 이미지(png, jpg, webp, gif, avif)와 동영상(mp4, webm, mov)을 쓸 수 있으며, 종류는 파일에서 자동으로 인식합니다.",
+        "uploadOne": "파일 업로드",
+        "noMatch": "“{{q}}” 검색 결과가 없습니다",
+        "noneHere": "아직 이런 파일이 없습니다.",
+        "listFailed": "파일을 읽을 수 없습니다.",
+        "retry": "다시 시도",
+        "gridLabel": "사용 가능한 배경",
+        "keyMove": "이동",
+        "keyEnter": "Enter",
+        "keyChoose": "선택",
+        "keySearch": "검색",
+        "apply": "적용",
+        "cancel": "취소",
+        "notApplied": "미리보기, 아직 적용 안 됨",
+        "uploading": "{{total}}개 중 {{done}}번째 업로드 중…",
+        "videoBadge": "동영상",
+        "kind": {
+          "image": "이미지",
+          "video": "동영상"
+        },
+        "change": "변경",
+        "remove": "제거",
+        "special": {
+          "upload": {
+            "name": "업로드",
+            "sub": "또는 여기에 끌어다 놓기"
+          },
+          "theme": {
+            "name": "기본",
+            "sub": "테마를 따름"
+          },
+          "none": {
+            "name": "없음",
+            "sub": "단순한 페이지"
+          },
+          "color": {
+            "name": "색상",
+            "sub": "단색"
+          },
+          "gradient": {
+            "name": "그라데이션",
+            "sub": "두 가지 색"
+          }
+        },
+        "uploadFailed_one": "파일 {{count}}개를 업로드하지 못했습니다.",
+        "uploadFailed_other": "파일 {{count}}개를 업로드하지 못했습니다.",
+        "ignored_one": "파일 {{count}}개를 건너뛰었습니다: 이미지나 동영상을 사용하세요.",
+        "ignored_other": "파일 {{count}}개를 건너뛰었습니다: 이미지나 동영상을 사용하세요."
+      }
     },
     "nav": {
       "title": "탐색",

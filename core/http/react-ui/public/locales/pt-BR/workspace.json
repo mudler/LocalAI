@@ -369,7 +369,84 @@
       "pickFailed": "Não foi possível ler a pasta.",
       "pickEmpty": "Não há imagens nem pastas aqui.",
       "pickEmptyVideo": "Nenhum vídeo ou pasta aqui.",
-      "pickClose": "Fechar"
+      "pickClose": "Fechar",
+      "sheet": {
+        "title": "Escolher o plano de fundo",
+        "previewLabel": "Prévia do plano de fundo",
+        "hello": "Bom dia",
+        "intensity": "Intensidade",
+        "blur": "Desfoque",
+        "veil": "Véu para o texto",
+        "grain": "Granulação",
+        "fitCover": "Preencher",
+        "fitContain": "Mostrar inteira",
+        "search": "Buscar por nome",
+        "filters": "Filtro",
+        "filter": {
+          "all": "Todos",
+          "image": "Imagens",
+          "video": "Vídeos",
+          "mine": "Meus"
+        },
+        "sort": "Ordenar",
+        "sorts": {
+          "recent": "Mais recentes",
+          "name": "Nome"
+        },
+        "shown": "Mostrando {{shown}} de {{total}}",
+        "loading": "Carregando arquivos…",
+        "drop": "Solte para enviar",
+        "loadMore": "Carregar mais",
+        "emptyTitle": "Nenhuma imagem ou vídeo nos seus arquivos",
+        "emptyHint": "Solte um arquivo aqui ou use Enviar. Servem imagens (png, jpg, webp, gif, avif) e vídeos (mp4, webm, mov); o tipo é reconhecido pelo arquivo.",
+        "uploadOne": "Enviar um arquivo",
+        "noMatch": "Nenhum resultado para “{{q}}”",
+        "noneHere": "Ainda não há nada deste tipo.",
+        "listFailed": "Não foi possível ler seus arquivos.",
+        "retry": "Tentar de novo",
+        "gridLabel": "Planos de fundo disponíveis",
+        "keyMove": "mover",
+        "keyEnter": "Enter",
+        "keyChoose": "escolhe",
+        "keySearch": "buscar",
+        "apply": "Aplicar",
+        "cancel": "Cancelar",
+        "notApplied": "prévia, ainda não aplicada",
+        "uploading": "Enviando {{done}} de {{total}}…",
+        "videoBadge": "Vídeo",
+        "kind": {
+          "image": "Imagem",
+          "video": "Vídeo"
+        },
+        "change": "Alterar",
+        "remove": "Remover",
+        "special": {
+          "upload": {
+            "name": "Enviar",
+            "sub": "ou solte aqui"
+          },
+          "theme": {
+            "name": "Padrão",
+            "sub": "Segue o tema"
+          },
+          "none": {
+            "name": "Nenhum",
+            "sub": "Página simples"
+          },
+          "color": {
+            "name": "Cor",
+            "sub": "Cor sólida"
+          },
+          "gradient": {
+            "name": "Gradiente",
+            "sub": "Duas cores"
+          }
+        },
+        "uploadFailed_one": "Não foi possível enviar {{count}} arquivo.",
+        "uploadFailed_other": "Não foi possível enviar {{count}} arquivos.",
+        "ignored_one": "{{count}} arquivo ignorado: use uma imagem ou um vídeo.",
+        "ignored_other": "{{count}} arquivos ignorados: use imagens ou vídeos."
+      }
     },
     "nav": {
       "title": "Navegação",

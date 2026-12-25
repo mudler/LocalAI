@@ -605,10 +605,23 @@ gradient that follows your theme and accent. Drag **Grain** to adjust the
 texture, or set it to zero for a smooth background. Choose **None** for a
 plain canvas and **Theme** to restore the default.
 
-For your own colours, choose **Gradient** and pick **Linear** or **Radial**
-under **Shape**. Linear gradients have an angle. Radial gradients run from
-the centre to the edges. You can also choose a solid colour, picture or video.
-Preview the result before saving, or ask the assistant to edit `LocalAI/ui.json`.
+Each background is a small card with a live preview, the name of the file
+and, for a video, its length. Press **Change** to open the picker. The left
+side shows your background behind a small Home, with **Intensity**, **Blur**,
+**Veil for the text**, **Grain** and **Fit**. The right side lists the files of
+your **Pictures** and **Videos** folders, 48 at a time. Search by name, filter
+by **All**, **Pictures**, **Videos** or **Mine** (the files you uploaded here
+on this device), and sort by newest or by name. Use **Upload**, or drop files
+on the list, to add pictures and videos. LocalAI reads the type from the file,
+so you never choose "picture" or "video". The other tiles are **Default** (the
+theme), **None**, **Colour** and **Gradient**. For a gradient, pick **Linear**
+or **Radial** under **Shape**. Linear gradients have an angle. Radial gradients
+run from the centre to the edges.
+
+Move through the list with the arrow keys, press **Enter** to try a file, and
+press **/** to search. Nothing changes until you press **Apply**; **Cancel**
+or **Escape** keeps the old background. Then save the Appearance tab. You can
+also ask the assistant to edit `LocalAI/ui.json`.
 
 ```json
 {
@@ -655,7 +668,7 @@ Appearance tab. A video background stops while the browser tab is hidden. When t
 for reduced motion, it does not play: the page shows the `image` you set, or
 the first frame of the video. A short, small clip works best, because the
 browser loads it from your files like any other file.
-To restore the theme background, press **Remove the background** or delete its key.
+To restore the theme background, press **Remove** on its card or delete its key.
 
 ## Navigation
 

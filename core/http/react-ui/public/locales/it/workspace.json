@@ -369,7 +369,84 @@
       "pickFailed": "Non è stato possibile leggere la cartella.",
       "pickEmpty": "Qui non ci sono immagini né cartelle.",
       "pickEmptyVideo": "Nessun video o cartella qui.",
-      "pickClose": "Chiudi"
+      "pickClose": "Chiudi",
+      "sheet": {
+        "title": "Scegli lo sfondo",
+        "previewLabel": "Anteprima dello sfondo",
+        "hello": "Buongiorno",
+        "intensity": "Intensità",
+        "blur": "Sfocatura",
+        "veil": "Velo per il testo",
+        "grain": "Grana",
+        "fitCover": "Riempi",
+        "fitContain": "Mostra tutta",
+        "search": "Cerca per nome",
+        "filters": "Filtra",
+        "filter": {
+          "all": "Tutti",
+          "image": "Immagini",
+          "video": "Video",
+          "mine": "Miei"
+        },
+        "sort": "Ordina",
+        "sorts": {
+          "recent": "Più recenti",
+          "name": "Nome"
+        },
+        "shown": "Mostrati {{shown}} di {{total}}",
+        "loading": "Carico i file…",
+        "drop": "Rilascia per caricare",
+        "loadMore": "Carica altri",
+        "emptyTitle": "Nessuna immagine o video nei tuoi file",
+        "emptyHint": "Trascina qui un file, oppure usa Carica. Vanno bene immagini (png, jpg, webp, gif, avif) e video (mp4, webm, mov): il tipo si riconosce dal file.",
+        "uploadOne": "Carica un file",
+        "noMatch": "Nessun risultato per «{{q}}»",
+        "noneHere": "Non c'è ancora nulla di questo tipo.",
+        "listFailed": "Non è stato possibile leggere i tuoi file.",
+        "retry": "Riprova",
+        "gridLabel": "Sfondi disponibili",
+        "keyMove": "sposta",
+        "keyEnter": "Invio",
+        "keyChoose": "sceglie",
+        "keySearch": "cerca",
+        "apply": "Applica",
+        "cancel": "Annulla",
+        "notApplied": "anteprima, non ancora applicato",
+        "uploading": "Carico {{done}} di {{total}}…",
+        "videoBadge": "Video",
+        "kind": {
+          "image": "Immagine",
+          "video": "Video"
+        },
+        "change": "Cambia",
+        "remove": "Rimuovi",
+        "special": {
+          "upload": {
+            "name": "Carica",
+            "sub": "o trascina qui"
+          },
+          "theme": {
+            "name": "Predefinito",
+            "sub": "Segue il tema"
+          },
+          "none": {
+            "name": "Nessuno",
+            "sub": "Pagina semplice"
+          },
+          "color": {
+            "name": "Colore",
+            "sub": "Tinta unita"
+          },
+          "gradient": {
+            "name": "Gradiente",
+            "sub": "Due colori"
+          }
+        },
+        "uploadFailed_one": "Non è stato possibile caricare {{count}} file.",
+        "uploadFailed_other": "Non è stato possibile caricare {{count}} file.",
+        "ignored_one": "{{count}} file ignorato: serve un'immagine o un video.",
+        "ignored_other": "{{count}} file ignorati: servono immagini o video."
+      }
     },
     "nav": {
       "title": "Navigazione",

@@ -475,7 +475,84 @@
       "pickFailed": "无法读取该文件夹。",
       "pickEmpty": "这里没有图片或文件夹。",
       "pickEmptyVideo": "这里没有视频或文件夹。",
-      "pickClose": "关闭"
+      "pickClose": "关闭",
+      "sheet": {
+        "title": "选择背景",
+        "previewLabel": "背景预览",
+        "hello": "早上好",
+        "intensity": "强度",
+        "blur": "模糊",
+        "veil": "文字遮罩",
+        "grain": "颗粒",
+        "fitCover": "填满",
+        "fitContain": "完整显示",
+        "search": "按名称搜索",
+        "filters": "筛选",
+        "filter": {
+          "all": "全部",
+          "image": "图片",
+          "video": "视频",
+          "mine": "我的"
+        },
+        "sort": "排序",
+        "sorts": {
+          "recent": "最近",
+          "name": "名称"
+        },
+        "shown": "显示 {{total}} 个中的 {{shown}} 个",
+        "loading": "正在加载文件…",
+        "drop": "松开即可上传",
+        "loadMore": "加载更多",
+        "emptyTitle": "你的文件中没有图片或视频",
+        "emptyHint": "把文件拖到这里，或点击“上传”。支持图片（png、jpg、webp、gif、avif）和视频（mp4、webm、mov），类型由文件自动识别。",
+        "uploadOne": "上传文件",
+        "noMatch": "没有与“{{q}}”匹配的结果",
+        "noneHere": "还没有这类文件。",
+        "listFailed": "无法读取你的文件。",
+        "retry": "重试",
+        "gridLabel": "可用的背景",
+        "keyMove": "移动",
+        "keyEnter": "回车",
+        "keyChoose": "选择",
+        "keySearch": "搜索",
+        "apply": "应用",
+        "cancel": "取消",
+        "notApplied": "预览，尚未应用",
+        "uploading": "正在上传第 {{done}} 个，共 {{total}} 个…",
+        "videoBadge": "视频",
+        "kind": {
+          "image": "图片",
+          "video": "视频"
+        },
+        "change": "更改",
+        "remove": "移除",
+        "special": {
+          "upload": {
+            "name": "上传",
+            "sub": "或拖到这里"
+          },
+          "theme": {
+            "name": "默认",
+            "sub": "跟随主题"
+          },
+          "none": {
+            "name": "无",
+            "sub": "纯净页面"
+          },
+          "color": {
+            "name": "颜色",
+            "sub": "纯色"
+          },
+          "gradient": {
+            "name": "渐变",
+            "sub": "双色"
+          }
+        },
+        "uploadFailed_one": "{{count}} 个文件无法上传。",
+        "uploadFailed_other": "{{count}} 个文件无法上传。",
+        "ignored_one": "已跳过 {{count}} 个文件：请使用图片或视频。",
+        "ignored_other": "已跳过 {{count}} 个文件：请使用图片或视频。"
+      }
     },
     "nav": {
       "title": "导航",

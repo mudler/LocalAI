@@ -369,7 +369,84 @@
       "pickFailed": "Der Ordner konnte nicht gelesen werden.",
       "pickEmpty": "Hier sind keine Bilder oder Ordner.",
       "pickEmptyVideo": "Keine Videos oder Ordner hier.",
-      "pickClose": "Schließen"
+      "pickClose": "Schließen",
+      "sheet": {
+        "title": "Hintergrund wählen",
+        "previewLabel": "Vorschau des Hintergrunds",
+        "hello": "Guten Morgen",
+        "intensity": "Stärke",
+        "blur": "Unschärfe",
+        "veil": "Schleier für den Text",
+        "grain": "Körnung",
+        "fitCover": "Füllen",
+        "fitContain": "Ganz zeigen",
+        "search": "Nach Namen suchen",
+        "filters": "Filter",
+        "filter": {
+          "all": "Alle",
+          "image": "Bilder",
+          "video": "Videos",
+          "mine": "Meine"
+        },
+        "sort": "Sortieren",
+        "sorts": {
+          "recent": "Neueste",
+          "name": "Name"
+        },
+        "shown": "{{shown}} von {{total}} angezeigt",
+        "loading": "Dateien werden geladen…",
+        "drop": "Zum Hochladen loslassen",
+        "loadMore": "Mehr laden",
+        "emptyTitle": "Keine Bilder oder Videos in deinen Dateien",
+        "emptyHint": "Zieh eine Datei hierher oder nutze Hochladen. Bilder (png, jpg, webp, gif, avif) und Videos (mp4, webm, mov) funktionieren; der Typ wird an der Datei erkannt.",
+        "uploadOne": "Datei hochladen",
+        "noMatch": "Keine Treffer für „{{q}}“",
+        "noneHere": "Noch nichts dieser Art.",
+        "listFailed": "Deine Dateien konnten nicht gelesen werden.",
+        "retry": "Erneut versuchen",
+        "gridLabel": "Verfügbare Hintergründe",
+        "keyMove": "bewegen",
+        "keyEnter": "Enter",
+        "keyChoose": "wählt",
+        "keySearch": "suchen",
+        "apply": "Übernehmen",
+        "cancel": "Abbrechen",
+        "notApplied": "Vorschau, noch nicht übernommen",
+        "uploading": "{{done}} von {{total}} wird hochgeladen…",
+        "videoBadge": "Video",
+        "kind": {
+          "image": "Bild",
+          "video": "Video"
+        },
+        "change": "Ändern",
+        "remove": "Entfernen",
+        "special": {
+          "upload": {
+            "name": "Hochladen",
+            "sub": "oder hierher ziehen"
+          },
+          "theme": {
+            "name": "Standard",
+            "sub": "Folgt dem Design"
+          },
+          "none": {
+            "name": "Keiner",
+            "sub": "Einfache Seite"
+          },
+          "color": {
+            "name": "Farbe",
+            "sub": "Einfarbig"
+          },
+          "gradient": {
+            "name": "Verlauf",
+            "sub": "Zwei Farben"
+          }
+        },
+        "uploadFailed_one": "{{count}} Datei konnte nicht hochgeladen werden.",
+        "uploadFailed_other": "{{count}} Dateien konnten nicht hochgeladen werden.",
+        "ignored_one": "{{count}} Datei übersprungen: nimm ein Bild oder ein Video.",
+        "ignored_other": "{{count}} Dateien übersprungen: nimm Bilder oder Videos."
+      }
     },
     "nav": {
       "title": "Navigation",
