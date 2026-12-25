@@ -8303,6 +8303,26 @@ not act on this model and is on in the second column):
 Every round was faster. The greedy reply of the 4K prompt (16 tokens) is the same with 0146 on
 and off; the one of the 16K prompt differs.
 
+GB10 (DGX Spark) on the same stack, with the capped clocks (2184 to 2190 MHz under load), 0327 on
+in both columns (prompt ms, mean of 2 alternated rounds):
+
+| Prompt tokens | Qwen4, 0146 off | Qwen4, 0146 on | NemoChonk Nano, 0146 off | NemoChonk Nano, 0146 on |
+|---:|---|---|---|---|
+| 512 | 228.6 (227.9 / 229.3) | 221.1 (216.3 / 225.9), -3.3% | 441.8 (438.6 / 444.9) | 416.3 (414.8 / 417.9), -5.8% |
+| 4096 | 1127.9 (1130.0 / 1125.8) | 1087.1 (1091.4 / 1082.7), -3.6% | 2308.3 (2319.0 / 2297.6) | 2112.2 (2130.4 / 2094.0), -8.5% |
+| 16384 | 4419.6 (4431.3 / 4407.9) | 4244.0 (4242.1 / 4245.8), -4.0% | 9143.9 (9134.7 / 9153.1) | 8414.4 (8427.4 / 8401.4), -8.0% |
+
+Every round was faster. Quality on GB10 against the output with 0146 off:
+
+| Change against the reference | KL 4K | Top-1 4K | KL 16K | Top-1 16K |
+|---|---|---|---|---|
+| Qwen4-35B-A3B, ub 1024 (the floor) | 0.0918 | 92.53% | 0.0612 | 93.48% |
+| **Qwen4-35B-A3B, 0146 on** | **0.0965** | **92.09%** | **0.0559** | **94.07%** |
+| NemoChonk Nano, ub 1024 (the floor) | 0.0869 | 92.04% | 0.0502 | 94.18% |
+| **NemoChonk Nano, 0146 on** | **0.0840** | **92.84%** | **0.0493** | **94.05%** |
+
+Within 0.01 of the floor at every point; the floor on GB10 is higher than on Thor.
+
 Upstream invariants. The class of a matmul is read from the name of its weight tensor; a
 GGUF that merges or renames the tensors changes the class, and a name that matches no class
 stays on MMQ.
@@ -9218,7 +9238,18 @@ columns also have `LLAMA_LOCALAI_INT8_DENSE_WIDE=1` (0146).
 | 16384 | 9336.8 (9338.7 / 9334.9) | 9231.7 (9228.0 / 9235.3), -1.1% | 8845.4 (8860.1 / 8830.8) | 8756.0 (8759.9 / 8752.1), -1.0% |
 
 Every round with 0327 on was faster than the same round with it off, except the first 512-token round with 0146 on
-(473.6 against 472.6 ms). It acts on the 30 gated delta net layers of this model. Measured with an nsys trace at 16K
+(473.6 against 472.6 ms). It acts on the 30 gated delta net layers of this model.
+
+GB10 (DGX Spark), same model and harness, with the capped clocks (2184 to 2190 MHz under load):
+
+| Prompt tokens | 0327 off | 0327 on | 0146 on, 0327 off | 0146 and 0327 on |
+|---:|---|---|---|---|
+| 512 | 235.7 (227.4 / 244.0) | 228.6 (227.9 / 229.3), -3.0% | 227.2 (227.5 / 226.9) | 221.1 (216.3 / 225.9), -2.7% |
+| 4096 | 1152.9 (1144.9 / 1160.9) | 1127.9 (1130.0 / 1125.8), -2.2% | 1106.2 (1099.4 / 1112.9) | 1087.1 (1091.4 / 1082.7), -1.7% |
+| 16384 | 4567.6 (4555.1 / 4580.1) | 4419.6 (4431.3 / 4407.9), -3.2% | 4361.3 (4346.9 / 4375.7) | 4244.0 (4242.1 / 4245.8), -2.7% |
+
+Every round was faster except the first 512-token round with 0146 off (227.9 against 227.4 ms). The logits hash
+is the same with the switch on and off. On NemoChonk Nano 0327 does not act (same hash). Measured with an nsys trace at 16K
 on Thor: without 0327 the close is three kernels per layer (norm, gate and the quantizer of the next matmul).
 
 Tests: apply `patches/tests/0327-gdn-close-split-tests.diff` and run `test-backend-ops -o GDN_CLOSE_SPLIT` with
