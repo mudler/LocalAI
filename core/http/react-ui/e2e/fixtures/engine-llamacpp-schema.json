@@ -2382,6 +2382,19 @@
       "quality": "Mean KL 0.0040 at a 4K and 0.0028 at a 16K context against the output without the switch, the same top token at 98.39% and 98.30% (NemoChonk Nano)."
     },
     {
+      "key": "localai_qkv_conv",
+      "target": "option",
+      "path": "options",
+      "option": "localai_qkv_conv",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt processing, batches of 64 tokens or more, of models whose recurrent layers feed the short convolution with the concatenation of the query, key and value projections (NemoChonk Nano): the convolution reads each projection where it is instead of a concatenated copy, and one kernel also writes the convolution state. The arithmetic is the same: the output is bit-identical. Auto runs it on Jetson Thor and DGX Spark (GB10), both with unified memory; on Jetson Thor, on top of the switch for other head layouts, prompts of 512, 4K and 16K tokens ran 3.4%, 6.0% and 5.9% faster (NemoChonk Nano), and GB10 is not measured yet. Every other GPU, the RTX 5090 included, keeps the upstream path unless it is on, because none was measured. On runs it on every NVIDIA GPU. Off copies the projections into one tensor first, as before.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_QKV_CONV",
+      "hardware": "NVIDIA GB10 and Thor"
+    },
+    {
       "key": "localai_prefill_fusion",
       "target": "option",
       "path": "options",
@@ -3313,6 +3326,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.0040 at a 4K and 0.0028 at a 16K context against the output without the switch, the same top token at 98.39% and 98.30% (NemoChonk Nano).",
           "maximum": true
+        },
+        {
+          "key": "localai_qkv_conv"
         },
         {
           "key": "localai_int8_dense_wide",

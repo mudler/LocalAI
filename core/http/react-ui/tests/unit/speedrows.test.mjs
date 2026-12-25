@@ -114,7 +114,7 @@ test('speed rows: picking a level writes or removes only the switches of its row
 
 test('speed rows: a saved file keeps its meaning, as the old patch profiles wrote it', () => {
   const all = schema.items.filter(i => i.group === 'localai_patches')
-  assert.equal(all.length, 51)
+  assert.equal(all.length, 53)
   // Upstream llama.cpp wrote every switch false: every row reads Off, and the hardware-only ones are in the Advanced fold.
   const upstream = { options: all.map(i => `${i.option}:false`) }
   for (const r of schema.speedRows) assert.equal(rowLevel(schema, upstream, r), 'off', r.id)
@@ -153,7 +153,7 @@ test('speed rows: the line under a level says what it does on the loaded hardwar
   // Before a model is loaded the line counts the steps of the schema.
   assert.deepEqual(rowLine(schema, {}, prompts, 'auto', null), { key: 'autoUnknown', params: { count: prompts.switches.length } })
   assert.deepEqual(rowLine(schema, {}, prompts, 'off', null), { key: 'off', params: {} })
-  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 6 } })
+  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 7 } })
   // With a report the line counts the steps that are on, and says when some change the output.
   const line = rowLine(schema, {}, prompts, 'auto', GB10)
   assert.equal(line.params.count, 3)
@@ -192,7 +192,7 @@ test('speed rows: a row is drawn only where it applies to the model', () => {
 test('speed rows: the Advanced fold lists every switch once, grouped by row, the hardware-only ones last', () => {
   const groups = advancedGroups(schema)
   assert.deepEqual(groups.map(g => g.row), ['prompts', 'replies', 'larger_than_memory', null])
-  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 51)
+  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 53)
   assert.deepEqual(groups[3].items.map(i => i.option).sort(), [
     'localai_drop_page_cache', 'localai_metal_fa_gqa', 'localai_metal_moe_fewrow', 'localai_mxfp4_gb10', 'localai_rdna35_fa_wmma_nogqa', 'localai_rdna35_q6k_mmq',
   ])
