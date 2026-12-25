@@ -7,11 +7,12 @@ import Button from '../ui/Button'
 import Segmented from '../ui/Segmented'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useAuth } from '../../context/AuthContext'
-import { useWellKnown, wellKnownStore } from '../../hooks/useWellKnown'
+import { useWellKnown } from '../../hooks/useWellKnown'
 import { PALETTE_IDS } from '../../utils/palette'
 import { filesApi } from '../../utils/api'
 import { background, backgroundStyle } from '../../utils/wellKnown'
 import { pageMode } from '../wellknown/contrast'
+import { saveUi } from '../../utils/saveUi'
 
 // The "Look" part of the Customise panel: the Home background, the theme
 // (light, dark, or the system's) and the colour palette, with a link to the
@@ -19,32 +20,13 @@ import { pageMode } from '../wellknown/contrast'
 // that tab use: ThemeContext for what is on the page, and ui.json for what is
 // kept (the same file and keys, so the two never disagree).
 //
-//   onChangeBackground()  opens the background picker. TODO: the background
-//       card and sheet are built on their own branch (feat/home-background);
-//       until Home passes this prop the row only shows the current background.
+//   onChangeBackground()  opens the background sheet (HomeBackgroundSheet,
+//       which HomeCustomise renders). The row shows the current choice.
 //   onNavigate()          called before the link moves to the settings, so the
 //       panel can close
 
 function systemTheme() {
   try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark' } catch { return 'dark' }
-}
-
-// Saves keys of ui.json from the version this tab read, once again on top of a
-// newer file after a conflict. Returns an error or null; never throws.
-async function saveUi(values) {
-  try {
-    let doc = await wellKnownStore.load('ui')
-    for (let i = 0; i < 2; i++) {
-      try {
-        await wellKnownStore.save('ui', values, { version: doc?.version ?? 0 })
-        return null
-      } catch (e) {
-        if (!e?.conflict) return e
-        doc = e.current || await wellKnownStore.load('ui')
-      }
-    }
-    return new Error('conflict')
-  } catch (e) { return e }
 }
 
 export default function HomeCustomiseLook({ onChangeBackground, onNavigate, onError, defaultOpen = false }) {

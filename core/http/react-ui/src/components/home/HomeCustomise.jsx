@@ -9,6 +9,7 @@ import Segmented from '../ui/Segmented'
 import ShortcutsEditor from '../wellknown/ShortcutsEditor'
 import HomeCustomiseWidgets from './HomeCustomiseWidgets'
 import HomeCustomiseLook from './HomeCustomiseLook'
+import HomeBackgroundSheet from './HomeBackgroundSheet'
 import { canAddWidget, layoutPatch, machinePatch, showAllWidgets, widgetRows, MAX_WIDGETS, isCustomised } from '../../utils/homeCustomise'
 import { RECENT_LAYOUTS } from '../../utils/homeSections'
 import './homeCustomise.css'
@@ -29,7 +30,7 @@ import './homeCustomise.css'
 //   onEditLayout()  opens the layout editor of the widgets
 //   onAddWidget()   opens the layout editor with a new widget
 //   onAsk()         puts the assistant prompt into the composer
-//   onChangeBackground()  opens the background picker (optional, see HomeCustomiseLook)
+//   onChangeBackground()  optional, called when the background sheet opens (the sheet is HomeBackgroundSheet)
 //   onError(message)  a change of the look could not be kept
 //   onOpenChange(open)  Home makes room for the panel while it is open
 export default function HomeCustomise({
@@ -38,6 +39,7 @@ export default function HomeCustomise({
   const { t } = useTranslation('home')
   const [open, setOpenState] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [backgroundOpen, setBackgroundOpen] = useState(false)
   const anchor = useRef(null)
   const panelId = useId()
   const setOpen = (v) => { setOpenState(v); onOpenChange?.(v) }
@@ -63,13 +65,14 @@ export default function HomeCustomise({
           onEditLayout={() => { setOpen(false); onEditLayout?.() }}
           onAddWidget={() => { setOpen(false); onAddWidget?.() }}
           onAsk={() => { setOpen(false); onAsk?.() }}
-          onChangeBackground={onChangeBackground ? () => { setOpen(false); onChangeBackground() } : undefined}
+          onChangeBackground={() => { setOpen(false); setBackgroundOpen(true); onChangeBackground?.() }}
           onNavigate={() => setOpen(false)} onError={onError} defaultLookOpen={defaultLookOpen}
         />
       </Popover>
       <Popover anchor={anchor} open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} align="end" ariaLabel={t('customise.editShortcuts')}>
         <ShortcutsEditor onDone={() => setShortcutsOpen(false)} />
       </Popover>
+      {backgroundOpen && <HomeBackgroundSheet onClose={() => setBackgroundOpen(false)} onError={onError} />}
     </div>
   )
 }
