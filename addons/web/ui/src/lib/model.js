@@ -2,8 +2,8 @@
 // status tool answers the settings only to an administrator, and never the
 // keys: a provider says whether its key is set.
 
-export const PROVIDERS = ['brave', 'tavily', 'google', 'keenable', 'sofya', 'searxng', 'duckduckgo']
-export const KEYED = ['brave', 'tavily', 'google', 'keenable', 'sofya']
+export const PROVIDERS = ['brave', 'tavily', 'google', 'keenable', 'sofya', 'serpapi', 'searxng', 'duckduckgo']
+export const KEYED = ['brave', 'tavily', 'google', 'keenable', 'sofya', 'serpapi']
 // The keyless entry of the order ('duckduckgo', its saved name) is the chain
 // of the built-in search: these result pages, tried in turn.
 export const KEYLESS_ENTRY = 'duckduckgo'
@@ -49,6 +49,7 @@ export function settingsModel(status) {
     order,
     providers,
     googleEngine: text(s.googleEngine),
+    serpapiEngine: text(s.serpapiEngine),
     searxngUrl: text(s.searxngUrl),
     serving: servingEntries(status.serving),
     cooling: coolingRows(status.cooling),
@@ -64,6 +65,7 @@ export function draftOf(model) {
     keys: Object.fromEntries(KEYED.map(n => [n, ''])),
     clear: [],
     googleEngine: model.googleEngine,
+    serpapiEngine: model.serpapiEngine,
     searxngUrl: model.searxngUrl,
   }
 }
@@ -105,7 +107,12 @@ export function change(draft) {
     const v = text(draft.keys[n]).trim()
     if (v) keys[n] = v
   }
-  const out = { order: [...draft.order], googleEngine: draft.googleEngine.trim(), searxngUrl: draft.searxngUrl.trim() }
+  const out = {
+    order: [...draft.order],
+    googleEngine: draft.googleEngine.trim(),
+    serpapiEngine: draft.serpapiEngine.trim(),
+    searxngUrl: draft.searxngUrl.trim(),
+  }
   if (Object.keys(keys).length > 0) out.keys = keys
   if (draft.clear.length > 0) out.clear = [...draft.clear]
   return out

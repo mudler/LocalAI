@@ -34,7 +34,7 @@ func Definitions() []contract.ToolDefinition {
 	for i, n := range providers.Names {
 		names[i] = n
 	}
-	keyed := []any{providers.Brave, providers.Tavily, providers.Google, providers.Keenable, providers.Sofya}
+	keyed := []any{providers.Brave, providers.Tavily, providers.Google, providers.Keenable, providers.Sofya, providers.SerpAPI}
 	return []contract.ToolDefinition{
 		{
 			Name: ToolSearch, Kind: contract.ToolKindRead, Shadows: ShadowsSearch,
@@ -80,10 +80,12 @@ func Definitions() []contract.ToolDefinition {
 							providers.Google:   obj{"type": "string", "maxLength": 256},
 							providers.Keenable: obj{"type": "string", "maxLength": 256},
 							providers.Sofya:    obj{"type": "string", "maxLength": 256},
+							providers.SerpAPI:  obj{"type": "string", "maxLength": 256},
 						}},
-					"clear":        obj{"type": "array", "maxItems": len(keyed), "items": obj{"type": "string", "enum": keyed}, "description": "Remove the saved key of these providers."},
-					"googleEngine": obj{"type": "string", "maxLength": 128, "description": "The Programmable Search Engine ID (cx)."},
-					"searxngUrl":   obj{"type": "string", "maxLength": 2048, "description": "The address of a SearXNG instance."},
+					"clear":         obj{"type": "array", "maxItems": len(keyed), "items": obj{"type": "string", "enum": keyed}, "description": "Remove the saved key of these providers."},
+					"googleEngine":  obj{"type": "string", "maxLength": 128, "description": "The Programmable Search Engine ID (cx)."},
+					"serpapiEngine": obj{"type": "string", "maxLength": 128, "description": "The SerpApi engine name. Leave blank for google."},
+					"searxngUrl":    obj{"type": "string", "maxLength": 2048, "description": "The address of a SearXNG instance."},
 				},
 			}),
 		},

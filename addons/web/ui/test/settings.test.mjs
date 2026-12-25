@@ -16,10 +16,11 @@ const status = (over = {}) => ({
       { name: 'google', keyed: true, keySet: false, ready: false, missing: 'no key and no search engine ID' },
       { name: 'keenable', keyed: true, keySet: false, ready: true },
       { name: 'sofya', keyed: true, keySet: false, ready: false, missing: 'no key' },
+      { name: 'serpapi', keyed: true, keySet: false, ready: false, missing: 'no key' },
       { name: 'searxng', keyed: false, keySet: false, ready: false, missing: 'no address' },
       { name: 'duckduckgo', keyed: false, keySet: false, ready: true },
     ],
-    googleEngine: '', searxngUrl: '',
+    googleEngine: '', serpapiEngine: 'search_index', searxngUrl: '',
   },
   ...over,
 })
@@ -36,7 +37,7 @@ test('settings: the providers of the order come first, in order', async () => {
   const { settingsModel, draftOf, rows, move, toggle } = await lib()
   const m = settingsModel(status())
   let d = draftOf(m)
-  assert.deepEqual(rows(m, d).map(r => [r.name, r.on]), [['brave', true], ['duckduckgo', true], ['tavily', false], ['google', false], ['keenable', false], ['sofya', false], ['searxng', false]])
+  assert.deepEqual(rows(m, d).map(r => [r.name, r.on]), [['brave', true], ['duckduckgo', true], ['tavily', false], ['google', false], ['keenable', false], ['sofya', false], ['serpapi', false], ['searxng', false]])
   d = move(d, 'duckduckgo', -1)
   assert.deepEqual(d.order, ['duckduckgo', 'brave'])
   assert.deepEqual(move(d, 'duckduckgo', -1).order, ['duckduckgo', 'brave'], 'the first stays first')
@@ -48,8 +49,9 @@ test('settings: the providers of the order come first, in order', async () => {
 test('settings: a saved key is never sent back, a typed one is, and a removal is explicit', async () => {
   const { settingsModel, draftOf, setKey, clearKey, change } = await lib()
   const d = draftOf(settingsModel(status()))
-  assert.deepEqual(change(d), { order: ['brave', 'duckduckgo'], googleEngine: '', searxngUrl: '' })
-  assert.deepEqual(change(setKey(d, 'tavily', '  abcdefghij  ')).keys, { tavily: 'abcdefghij' })
+  assert.deepEqual(change(d), { order: ['brave', 'duckduckgo'], googleEngine: '', serpapiEngine: 'search_index', searxngUrl: '' })
+  assert.deepEqual(change(setKey(d, 'serpapi', '  abcdefghij  ')).keys, { serpapi: 'abcdefghij' })
+  assert.equal(change({ ...d, serpapiEngine: '' }).serpapiEngine, '', 'clearing the engine restores the default')
   const cleared = clearKey(d, 'brave')
   assert.deepEqual(change(cleared).clear, ['brave'])
   assert.equal(change(cleared).keys, undefined)
@@ -80,6 +82,8 @@ test('settings: the view draws the order, the key state as text and no saved key
   assert.match(html, /data-testid="web-clear-brave"/)
   assert.match(html, /type="password"/)
   assert.match(html, /data-testid="web-key-sofya"/)
+  assert.match(html, /data-testid="web-key-serpapi"/)
+  assert.match(html, /data-testid="web-serpapi-engine"[^>]*value="search_index"/)
   assert.ok(!html.includes('data-testid="web-clear-sofya"'), 'no key of Sofya is set')
   assert.ok(html.indexOf('data-provider="duckduckgo"') < html.indexOf('data-provider="tavily"'))
   assert.equal(renderToString(React.createElement(View, { model: { hidden: true } })), '')

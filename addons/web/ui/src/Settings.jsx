@@ -3,7 +3,7 @@ import { settingsModel, draftOf, rows, toggle, move, setKey, clearKey, change, t
 // The settings section of the Web add-on, drawn on the Settings tab of the
 // add-on's details for an administrator: the search providers in the order
 // they are tried, a field for each key (a saved key is never shown, only that
-// it is set), the Google search engine ID, the SearXNG address, and a test of
+// it is set), engine options, the SearXNG address, and a test of
 // each provider. It is drawn with the host's settings kit (sdk.ui).
 export function createSettings(sdk, t) {
   const { React } = sdk
@@ -47,6 +47,11 @@ export function createSettings(sdk, t) {
         {p.name === 'google' && (
           <Field label={t('web.settings.googleEngine')} help={t('web.settings.googleEngineHelp')}>
             <TextInput value={draft.googleEngine} disabled={busy} onChange={v => onDraft({ ...draft, googleEngine: v })} testId="web-google-engine" mono />
+          </Field>
+        )}
+        {p.name === 'serpapi' && (
+          <Field label={t('web.settings.serpapiEngine')} help={t('web.settings.serpapiEngineHelp')}>
+            <TextInput value={draft.serpapiEngine} disabled={busy} placeholder="google" onChange={v => onDraft({ ...draft, serpapiEngine: v })} testId="web-serpapi-engine" mono />
           </Field>
         )}
         {p.name === 'searxng' && (

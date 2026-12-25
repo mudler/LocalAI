@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-// Package providers holds the search providers of the Web add-on that need a
-// key: Brave Search, Tavily, Google Programmable Search and Sofya, and Keenable,
-// whose key is optional (without one it uses Keenable's keyless endpoint,
-// limited per IP). Each implements
-// search.Provider of pkg/web/search, next to the keyless DuckDuckGo and
-// SearXNG providers that the built-in web_search uses.
+// Package providers holds the keyed search providers of the Web add-on,
+// including Keenable, whose key is optional. Each implements search.Provider
+// of pkg/web/search.
 //
-// A key is a secret. It travels only in a request header to the provider's
-// fixed endpoint, never in a URL, and no error text holds it: the errors are
-// sentences built here from the status code, never from the transport error
-// (which names the URL) or the answer body. The clients follow no redirect,
-// so a provider cannot send the key header on to another host.
+// Keys travel only to the provider's fixed endpoint and the clients do not
+// follow redirects. SerpApi requires its key in the query string; the other
+// providers use request headers. Errors never include the request URL, the
+// transport error or the answer body.
 package providers
 
 import (
@@ -39,6 +35,7 @@ const (
 	// Keenable takes a key but does not need one.
 	Keenable = "keenable"
 	Sofya    = "sofya"
+	SerpAPI  = "serpapi"
 	SearXNG  = "searxng"
 	// DuckDuckGo is the keyless entry. Its name stays for the saved
 	// settings; it stands for the whole keyless chain of the built-in
@@ -48,12 +45,12 @@ const (
 
 // Names lists every provider, in the default order: the keyed ones first,
 // then SearXNG, then the keyless chain, which needs nothing.
-var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SearXNG, DuckDuckGo}
+var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SerpAPI, SearXNG, DuckDuckGo}
 
 // Keyed reports whether the provider takes a key. Keenable takes one but
 // also works without it.
 func Keyed(name string) bool {
-	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya
+	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya || name == SerpAPI
 }
 
 // maxBody bounds the answer of a provider.
@@ -78,7 +75,7 @@ func newClient() *http.Client {
 	}
 }
 
-// keyed is what the three keyed providers share.
+// keyed is the shared client of the keyed providers.
 type keyed struct {
 	name, label string
 	endpoint    *url.URL
@@ -101,14 +98,7 @@ func (k keyed) Host() string { return k.endpoint.Hostname() }
 func (k keyed) do(req *http.Request) ([]byte, error) {
 	resp, err := k.hc.Do(req) // #nosec G704 -- req goes to the fixed provider endpoint given at construction, never to a URL from a tool call
 	if err != nil {
-		var ne net.Error
-		if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
-			return nil, search.ErrTimeout
-		}
-		if errors.Is(err, context.Canceled) {
-			return nil, context.Canceled
-		}
-		return nil, fmt.Errorf("%w: %s could not be reached", search.ErrProvider, k.label)
+		return nil, keyedError(err, "%w: %s could not be reached", k.label)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
@@ -121,9 +111,20 @@ func (k keyed) do(req *http.Request) ([]byte, error) {
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
-		return nil, fmt.Errorf("%w: the answer of %s could not be read", search.ErrProvider, k.label)
+		return nil, keyedError(err, "%w: the answer of %s could not be read", k.label)
 	}
 	return b, nil
+}
+
+func keyedError(err error, message, label string) error {
+	var ne net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
+		return search.ErrTimeout
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	return fmt.Errorf(message, search.ErrProvider, label)
 }
 
 func (k keyed) badJSON() error {

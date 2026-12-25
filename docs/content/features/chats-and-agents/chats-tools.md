@@ -346,8 +346,8 @@ default. They only read. Every result is labelled as untrusted content from the
 internet, and `web_fetch` refuses addresses inside your network. An
 administrator can switch each tool off, set a SearXNG instance for the
 searches and allow more ports in **Settings > Tools**. An add-on can replace
-either tool by name: the optional Web add-on replaces both, to search with Brave
-Search, Tavily or Google with a key and to read PDF files. See
+either tool by name: the optional Web add-on replaces both to offer additional
+search providers, including SerpApi, and read PDF files. See
 [Search the web in chats]({{% relref "/features/chats-and-agents/web" %}}).
 
 ## Collections

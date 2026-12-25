@@ -110,11 +110,12 @@
                   "tavily",
                   "google",
                   "keenable",
-                  "sofya"
+                  "sofya",
+                  "serpapi"
                 ],
                 "type": "string"
               },
-              "maxItems": 5,
+              "maxItems": 6,
               "type": "array"
             },
             "googleEngine": {
@@ -138,6 +139,10 @@
                   "maxLength": 256,
                   "type": "string"
                 },
+                "serpapi": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
                 "sofya": {
                   "maxLength": 256,
                   "type": "string"
@@ -158,17 +163,23 @@
                   "google",
                   "keenable",
                   "sofya",
+                  "serpapi",
                   "searxng",
                   "duckduckgo"
                 ],
                 "type": "string"
               },
-              "maxItems": 7,
+              "maxItems": 8,
               "type": "array"
             },
             "searxngUrl": {
               "description": "The address of a SearXNG instance.",
               "maxLength": 2048,
+              "type": "string"
+            },
+            "serpapiEngine": {
+              "description": "The SerpApi engine name. Leave blank for google.",
+              "maxLength": 128,
               "type": "string"
             }
           },
