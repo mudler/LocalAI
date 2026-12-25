@@ -28,6 +28,12 @@
   margin-left: var(--sidebar-width-collapsed);
 }
 
+/* The column follows the rail while it collapses or opens, instead of
+   snapping to its final width. */
+@media (prefers-reduced-motion: no-preference) {
+  .main-content { transition: margin-left var(--dur-slow) var(--ease-in-out); }
+}
+
 .main-content-inner {
   flex: 1;
   display: flex;

@@ -32,6 +32,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable; /* the thread does not narrow when it starts to scroll */
   padding: 8px 24px 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--dk-control-edge) transparent;

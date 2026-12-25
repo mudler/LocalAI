@@ -74,12 +74,8 @@
 .hc-assistant:hover .hc-row__name { text-decoration: underline; }
 .hc-keys { margin: var(--sp-1) 0 0; color: var(--dk-muted); font-size: var(--fs-meta); display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 
-/* Room for the panel. While it is open on a wide window the page keeps its
-   own width minus the panel, so the composer and its Send button stay clear of
-   it. A narrower window gets the panel on top, and a phone a sheet. */
-@media (min-width: 1180px) {
-  .home-page[data-customising] { padding-right: 372px; }
-}
+/* The panel floats over the page on every width: opening it moves nothing, so
+   the page does not jump under the pointer. A phone gets a sheet. */
 @media (max-width: 760px) {
   .popover.hc-popover { inset: auto 0 0 0 !important; width: auto; max-width: none; max-height: 80vh; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 }

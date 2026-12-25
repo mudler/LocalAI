@@ -877,7 +877,7 @@ export default function Home() {
         <div className="page page--medium">
           <div className="home-wizard">
             <div className="home-wizard-hero">
-              <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" />
+              <img src={apiUrl(branding.logoUrl)} alt={branding.instanceName} className="home-logo" width="72" height="72" />
               <h1>{t('wizard.noModelsTitle')}</h1>
               <p>{t('wizard.noModelsBody')}</p>
             </div>
@@ -943,10 +943,10 @@ export default function Home() {
             )) : (
               <div className="home-brand" data-testid="home-brand">
                 {horizontal ? (
-                  <img className="home-brand__wide" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
+                  <img className="home-brand__wide" width="240" height="64" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
                 ) : (
                   <>
-                    <img className="home-brand__mark" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
+                    <img className="home-brand__mark" width="40" height="40" src={apiUrl(branding.logoUrl)} alt="" data-brand-default={branding.logoUrl === DEFAULT_BRANDING.logoUrl ? '' : undefined} />
                     <span className="home-brand__name"><BrandName /></span>
                   </>
                 )}
