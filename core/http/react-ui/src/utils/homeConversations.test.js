@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { dayBucket, groupConversations, resumeItems } from './homeConversations.js'
+import { agoParts, dayBucket, groupConversations, resumeItems } from './homeConversations.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = new Date(2026, 9, 7, 15, 0, 0).getTime()
@@ -29,4 +29,16 @@ test('days group as today, yesterday, this week and older, keeping the order', (
   assert.deepEqual(groups.map(g => [g.key, g.items.map(i => i.id)]), [
     ['today', ['a', 'b']], ['yesterday', ['c']], ['older', ['d']],
   ])
+})
+
+test('agoParts gives minutes, hours, then calendar days', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 24, h, m).getTime()
+  const now = at(15)
+  assert.deepEqual(agoParts(at(14, 59), now), { value: -1, unit: 'minute' })
+  assert.deepEqual(agoParts(at(15), now), { value: 0, unit: 'minute' })
+  assert.deepEqual(agoParts(at(14, 48), now), { value: -12, unit: 'minute' })
+  assert.deepEqual(agoParts(at(12), now), { value: -3, unit: 'hour' })
+  assert.deepEqual(agoParts(new Date(2026, 11, 23, 23, 30).getTime(), now), { value: -1, unit: 'day' })
+  assert.deepEqual(agoParts(new Date(2026, 11, 20, 9).getTime(), now), { value: -4, unit: 'day' })
+  assert.deepEqual(agoParts(at(16), now), { value: 0, unit: 'minute' })
 })

@@ -1,6 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
 import { offerMockModel, composer, openNewChat } from './journey-fixtures.js'
+import { openLayoutEditor } from './home-customise.js'
 
 // The well-known files of the home (persona.json, user.json, shortcuts.json,
 // home.json, ui.json) and their editors: the Account tabs, the shortcuts row of
@@ -203,7 +204,7 @@ test('home widgets: list, metric and chats widgets read their data, a broken fil
   await expect(page.getByTestId('home-widget-old')).toContainText('Kept row')
   await expect(page.getByTestId('home-widget-missing')).toHaveAttribute('data-state', 'empty')
 
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   const editor = page.getByTestId('home-layout-editor')
   await expect(editor.getByTestId('home-layout-row')).toHaveCount(4)
   await editor.getByRole('button', { name: 'Remove' }).nth(3).click()
@@ -218,9 +219,10 @@ test('home widgets: list, metric and chats widgets read their data, a broken fil
   expect(home.map(w => w.type)).toEqual(['list', 'metric', 'chats'])
   await expect(page.getByTestId('home-widget-last-chats')).toBeVisible()
 
-  await page.getByTestId('home-ask-layout').click()
-  await page.waitForURL(/\/app\/chats/)
-  await expect(composer(page)).toHaveValue('Change my Home page: ')
+  // The assistant entry of the Customise panel puts its prompt into Home's composer.
+  await page.getByTestId('home-customise').click()
+  await page.getByTestId('home-customise-assistant').click()
+  await expect(page.getByTestId('home-input')).toHaveValue('Change my Home page: ')
 })
 
 test('the editors fit a phone screen without a sideways scroll', async ({ page, request }) => {

@@ -1,5 +1,6 @@
 import { test, expect } from './coverage-fixtures.js'
 import { holdHomeFiles, unlockHomeFiles } from './home-files-lock.js'
+import { openLayoutEditor } from './home-customise.js'
 
 // The Home grid, against the real test server: every widget has a size (s, m,
 // l), the grid has 4, 2 or 1 columns, and any mix of 12 widgets in any order
@@ -230,7 +231,7 @@ test('the layout editor draws the grid of Home and sets the size of every kind o
   for (const [w, cols] of WIDTHS) {
     await page.setViewportSize({ width: w, height: 900 })
     await openHome(page)
-    await page.getByTestId('home-edit-layout').click()
+    await openLayoutEditor(page)
     await expect(page.getByTestId('home-layout-grid')).toHaveAttribute('data-cols', String(cols))
     const home = await cellsOf(page, 'home-widget-grid', '.wk-widget')
     const pv = await cellsOf(page, 'home-layout-grid', '.wk-pv')
@@ -259,7 +260,7 @@ test('the S M L control of a row changes its block and Home, and Save writes siz
   expect((await put(request, '/LocalAI/home.json', { widgets })).ok()).toBeTruthy()
   await page.setViewportSize({ width: 1280, height: 900 })
   await openHome(page)
-  await page.getByTestId('home-edit-layout').click()
+  await openLayoutEditor(page)
   const rows = page.getByTestId('home-layout-row')
   // The control shows the size in force: the defaults of the types and the page's.
   const pressed = async (i) => rows.nth(i).locator('[aria-pressed="true"]').getAttribute('data-filter')
@@ -294,7 +295,7 @@ test('screenshots of Home with a mix of sizes at 1280, 900 and 390 px, light and
       await page.waitForTimeout(600)
       await page.screenshot({ path: `${shots}/home-${w}-${theme}.png`, fullPage: true })
       if (theme === 'dark') {
-        await page.getByTestId('home-edit-layout').click()
+        await openLayoutEditor(page)
         await page.waitForTimeout(300)
         await page.screenshot({ path: `${shots}/editor-${w}-dark.png`, fullPage: true })
       }

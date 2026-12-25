@@ -49,8 +49,10 @@ function useExampleState(enabled, { connectors = true } = {}) {
 // sends nothing. A card leaves once its own result exists; one that got its
 // result during this visit says "Done" until the user leaves Home. The section
 // never shows to a user who already changed LocalAI on their own, nor after
-// "Hide these" (kept under seen in user.json).
-export default function HomeExamples({ enabled, name, onPick, addToast }) {
+// "Hide these" (kept under seen in user.json), unless `forced` is set: Home
+// sets it when the Customise panel (sections.examples) decides, which already
+// accounts for those two.
+export default function HomeExamples({ enabled, name, onPick, addToast, forced = false }) {
   const { t } = useTranslation('workspace')
   const navigate = useNavigate()
   const st = useExampleState(enabled)
@@ -67,8 +69,8 @@ export default function HomeExamples({ enabled, name, onPick, addToast }) {
   const [picked, setPicked] = useState('')
   const [copying, setCopying] = useState('')
 
-  if (!enabled || !st.ready || visitExperienced === null || visitExperienced) return null
-  if (examplesHidden(st.seen)) return null
+  if (!enabled || !st.ready || visitExperienced === null) return null
+  if (!forced && (visitExperienced || examplesHidden(st.seen))) return null
   const start = atStart.current || results
   const cards = exampleCards({ t, name, mail: st.mail }).filter(c => !start[c.id])
   if (cards.length === 0) return null

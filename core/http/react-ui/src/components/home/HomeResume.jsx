@@ -55,7 +55,7 @@ export default function HomeResume({ items, onResume, onAll, emptyHint }) {
 
   if (items.length === 0) {
     return (
-      <section className="home-resume" aria-labelledby="home-resume-title">
+      <section className="home-resume" aria-labelledby="home-resume-title" data-flip="recent">
         <div className="home-resume__head"><h2 id="home-resume-title">{t('jump.heading')}</h2></div>
         <div className="home-empty">
           <p><b>{t('jump.emptyTitle')}</b> {t('jump.emptyBody')}</p>
@@ -66,7 +66,7 @@ export default function HomeResume({ items, onResume, onAll, emptyHint }) {
   }
 
   return (
-    <section className="home-resume" aria-labelledby="home-resume-title">
+    <section className="home-resume" aria-labelledby="home-resume-title" data-flip="recent">
       <div className="home-resume__head">
         <h2 id="home-resume-title">{t('jump.heading')}</h2>
         <span className="home-resume__keys">
@@ -92,6 +92,7 @@ export default function HomeResume({ items, onResume, onAll, emptyHint }) {
                   <li
                     key={c.id}
                     className="home-row"
+                    data-flip={c.id}
                     data-testid="home-conversation"
                   >
                     <button type="button" className="home-row__open" onClick={() => onResume(c)}>

@@ -20,7 +20,9 @@ import './wellKnown.css'
 //                           defaults show and nothing can be edited
 //   quiet                   Home's form: a broken file is marked on Edit
 //                           instead of in a line of its own
-export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, filesOn = true, quiet = false }) {
+//   editable                false hides the Edit buttons (Home edits the list
+//                           from its Customise panel)
+export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, filesOn = true, quiet = false, editable = true }) {
   const { t } = useTranslation('workspace')
   const { t: tc } = useTranslation('chat')
   const wk = useWellKnown('shortcuts', { enabled: filesOn })
@@ -55,7 +57,7 @@ export default function ShortcutsRow({ onPick, onEditWithAssistant, starters, fi
           ))}
         </div>
       )}
-      {filesOn && (
+      {filesOn && editable && (
         <div className="wk-shortcuts__note">
           {!fromFile && <span className="wk-src">{t('wellKnown.shortcuts.defaults')}</span>}
           {!quiet && invalid && <span className="wk-src" role="status"><Icon name="warning" /> {t('wellKnown.shortcuts.invalid')}</span>}
