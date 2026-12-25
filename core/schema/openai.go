@@ -133,6 +133,21 @@ type Choice struct {
 	Logprobs     *Logprobs `json:"logprobs,omitempty"`
 }
 
+// MarshalJSON always writes "text" on completion and edit choices, which
+// carry neither a message nor a delta. OpenAI clients treat text as a
+// required string there, and the last chunk of a streamed completion has
+// no text, so omitempty would drop it and the official SDK reads None.
+func (c Choice) MarshalJSON() ([]byte, error) {
+	type plain Choice
+	if c.Message != nil || c.Delta != nil {
+		return json.Marshal(plain(c))
+	}
+	return json.Marshal(struct {
+		plain
+		Text string `json:"text"`
+	}{plain(c), c.Text})
+}
+
 type Logprobs struct {
 	Content []LogprobContent `json:"content,omitempty"`
 }
