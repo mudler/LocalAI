@@ -1017,6 +1017,13 @@ func MergeOpenResponsesConfig(config *config.ModelConfig, input *schema.OpenResp
 		config.TopP = input.TopP
 	}
 
+	if input.PresencePenalty != nil {
+		config.PresencePenalty = *input.PresencePenalty
+	}
+	if input.FrequencyPenalty != nil {
+		config.FrequencyPenalty = *input.FrequencyPenalty
+	}
+
 	// MaxOutputTokens -> Maxtokens
 	if input.MaxOutputTokens != nil {
 		config.Maxtokens = input.MaxOutputTokens
