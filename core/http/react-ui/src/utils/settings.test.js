@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   FIELDS, FIELD_BY_KEY, groupOf, getValue, setValue, isChanged, hasDefault, parseGoDuration,
   compactDuration, vramBudgetError, searchFields, normalizeLoaded, valuesEqual,
-  layoutFields, systemLoopRuns, BLOCKS,
+  layoutFields, systemLoopRuns, BLOCKS, fieldsForInstall,
 } from './settingsSchema.js'
 import {
   pendingChanges, visibleChanges, runChecks, hasBlockingCheck, payloadFor, displayValue,
@@ -207,4 +207,15 @@ test('the run limit shows the effective maximum of a chat of a messaging app', (
   assert.match(f.extra({ chats_loop_max_runs: 50 }), /at most 50 times.*at most 10 times/)
   assert.match(f.extra({ chats_loop_max_runs: 3 }), /at most 3 times.*at most once\./)
   assert.deepEqual(searchFields('command checks', {}).map(x => x.key), ['chats_loop_daily_script_checks'], 'search finds an advanced field')
+})
+
+test('a worker pool defaults local_inference to auto and does not flag it', () => {
+  const pool = fieldsForInstall(FIELDS, { pool: true }).find(f => f.key === 'local_inference')
+  assert.equal(pool.default, 'auto')
+  assert.equal(isChanged(pool, { local_inference: 'auto' }), false)
+  assert.equal(isChanged(pool, { local_inference: 'disabled' }), true)
+  const plain = FIELD_BY_KEY.local_inference
+  assert.equal(isChanged(plain, { local_inference: 'disabled' }), false)
+  const dist = fieldsForInstall(FIELDS, { pool: true, distributed: true }).find(f => f.key === 'local_inference')
+  assert.equal(dist.default, 'disabled')
 })

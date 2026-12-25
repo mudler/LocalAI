@@ -697,6 +697,16 @@ function normalJson(text) {
 
 export function valuesEqual(field, a, b) { return sameValue(field, a, b) }
 
+// The fields as one install runs them. A worker pool (--accept-workers, not
+// distributed) places loads with local_inference auto, while the schema
+// default is disabled, the default of a distributed frontend (see
+// EffectiveLocalInference in core/config/local_inference.go). Without this the
+// page flags the effective value of a pool as changed.
+export function fieldsForInstall(fields, { pool = false, distributed = false } = {}) {
+  if (!pool || distributed) return fields
+  return fields.map(f => (f.key === 'local_inference' ? { ...f, default: 'auto', fallback: 'auto' } : f))
+}
+
 export function hasDefault(field) { return Object.prototype.hasOwnProperty.call(field, 'default') }
 
 export function isChanged(field, s) {
