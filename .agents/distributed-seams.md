@@ -231,6 +231,13 @@ of the sessions that a replica holds, and `Splice`. The connect endpoint is
   derivation: the registration token itself never leaves the frontends. The
   registration answer carries it as `worker_token`. A frontend with no
   registration token has none, and the data plane is open as it always was.
+  It is one value for every worker, so only an approved node gets it
+  (`attachWorkerToken`): a node that waits gets `worker_token_held` and a
+  random value in its place, never an empty one, because a worker of an
+  earlier version starts its servers open with no token. The worker waits in
+  `RegistrationClient.AwaitWorkerToken` before it starts a server or a
+  backend. Do not put this token, or any value that another worker accepts,
+  in an answer to a node that `AwaitsApproval`.
 - The join scripts (`/join.sh`, `/join.ps1`, `/join.yaml`) are public and
   answer only for a token that `Peek` accepts; they never spend it. Anything
   that logs a request must leave out the query string of these paths, and the

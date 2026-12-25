@@ -12,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/tunnel"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/natsauth"
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"gorm.io/gorm"
@@ -122,7 +123,8 @@ var _ = Describe("The approval state of a node over the node routes", func() {
 		e = echo.New()
 		noAuth := func(next echo.HandlerFunc) echo.HandlerFunc { return next }
 		RegisterNodeSelfServiceRoutes(e, registry, regToken, autoApprove, nil, "", natsauth.Config{},
-			localai.WithJoinTokens(tokens, cluster.NewJoinFailureLimiter(100, 0)))
+			localai.WithJoinTokens(tokens, cluster.NewJoinFailureLimiter(100, 0)),
+			localai.WithWorkerToken(workerctl.WorkerAuthToken(sharedToken)))
 		RegisterNodeAdminRoutes(e, registry, nil, nil, nil, nil, noAuth, nil, "", regToken, natsauth.Config{}, nil, nil)
 		RegisterClusterRoutes(e, registry, tunnel.NewRegistry(nil, "spec"), nil, nil)
 	}
@@ -294,6 +296,109 @@ var _ = Describe("The approval state of a node over the node routes", func() {
 			Expect(b.code).To(Equal(http.StatusCreated), b.raw)
 			Expect(str(b, "status")).To(Equal(nodes.StatusPending))
 			Expect(tunnelDial(id, str(b, "tunnel_token"))).To(Equal(http.StatusForbidden))
+		})
+	})
+
+	// The data plane token is the one bearer token between the frontends and
+	// every worker. A node gets it when it is approved, and not before. A
+	// node that waits gets a value of its own in its place, with
+	// worker_token_held: a worker of an earlier version starts its servers
+	// with what it is given, and must not start them with nothing.
+	Context("the data plane token of a node that waits for approval", func() {
+		dataToken := workerctl.WorkerAuthToken(sharedToken)
+
+		BeforeEach(func() { setup(false, sharedToken) })
+
+		joinWith := func(name string, autoApprove bool) answer {
+			GinkgoHelper()
+			a := call(http.MethodPost, "/api/node/register",
+				`{"name":"`+name+`","join_token":"`+mintJoinToken(autoApprove)+`","routes":["tunnel"],"routable":false}`, "")
+			Expect(a.code).To(Equal(http.StatusCreated), a.raw)
+			return a
+		}
+		held := func(a answer) string {
+			GinkgoHelper()
+			Expect(a.body).To(HaveKeyWithValue("worker_token_held", true), a.raw)
+			placeholder := str(a, "worker_token")
+			Expect(placeholder).ToNot(BeEmpty(), "a worker of an earlier version must not get an empty token")
+			Expect(placeholder).ToNot(Equal(dataToken))
+			Expect(a.raw).ToNot(ContainSubstring(dataToken))
+			return placeholder
+		}
+		given := func(a answer) {
+			GinkgoHelper()
+			Expect(str(a, "worker_token")).To(Equal(dataToken), a.raw)
+			Expect(a.body).ToNot(HaveKey("worker_token_held"))
+		}
+
+		It("is held until the node is approved, and given at the next registration", func() {
+			a := joinWith("w1", false)
+			id, credential := str(a, "id"), str(a, "node_token")
+			first := held(a)
+			// Every answer carries another value: it is not a token of anything.
+			Expect(held(again("w1", credential, ""))).ToNot(Equal(first))
+			Expect(held(call(http.MethodPost, "/api/node/register", `{"name":"w1"}`, credential))).ToNot(BeEmpty())
+
+			approve(id)
+			given(again("w1", credential, ""))
+			// An approved worker that stops and starts again gets it as before.
+			Expect(call(http.MethodPost, "/api/node/"+id+"/deregister", "", credential).code).To(Equal(http.StatusOK))
+			given(again("w1", credential, ""))
+		})
+
+		It("does not come with the approval answer", func() {
+			a := joinWith("w1", false)
+			b := call(http.MethodPost, "/api/nodes/"+str(a, "id")+"/approve", "", "")
+			Expect(b.code).To(Equal(http.StatusOK))
+			Expect(b.raw).ToNot(ContainSubstring(dataToken))
+		})
+
+		It("is given at once to a node that its join token approves", func() {
+			given(joinWith("w1", true))
+		})
+
+		It("is held for an agent node that waits", func() {
+			a := call(http.MethodPost, "/api/node/register",
+				`{"name":"agent-1","node_type":"agent","join_token":"`+mintJoinToken(false)+`","routes":["tunnel"]}`, "")
+			Expect(a.code).To(Equal(http.StatusCreated), a.raw)
+			held(a)
+			approve(str(a, "id"))
+			given(call(http.MethodPost, "/api/node/register", `{"name":"agent-1","node_type":"agent"}`, str(a, "node_token")))
+		})
+
+		It("is held again for a new holder of the name of an approved node", func() {
+			a := joinWith("w1", false)
+			approve(str(a, "id"))
+			given(again("w1", str(a, "node_token"), ""))
+			held(joinWith("w1", false))
+		})
+
+		It("is given to a node that holds the registration token, which the token derives from", func() {
+			a := join("w1")
+			Expect(str(a, "status")).To(Equal(nodes.StatusPending))
+			given(a)
+			// Also when it registers again with its own credential.
+			given(again("w1", str(a, "node_token"), ""))
+		})
+
+		It("is held for a node that took the name of such a node with a join token", func() {
+			a := join("w1")
+			approve(str(a, "id"))
+			b := joinWith("w1", false)
+			held(b)
+			held(again("w1", str(b, "node_token"), ""))
+		})
+	})
+
+	Context("the data plane token when nodes are approved at once", func() {
+		BeforeEach(func() { setup(true, sharedToken) })
+
+		It("is given at the first registration, as before", func() {
+			a := call(http.MethodPost, "/api/node/register",
+				`{"name":"w1","join_token":"`+mintJoinToken(false)+`","routes":["tunnel"],"routable":false}`, "")
+			Expect(a.code).To(Equal(http.StatusCreated), a.raw)
+			Expect(str(a, "worker_token")).To(Equal(workerctl.WorkerAuthToken(sharedToken)))
+			Expect(a.body).ToNot(HaveKey("worker_token_held"))
 		})
 	})
 

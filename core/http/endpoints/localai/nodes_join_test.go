@@ -72,13 +72,17 @@ var _ = Describe("Registration of a worker with a join token", func() {
 		tunnels = &fakeTunnels{}
 	})
 
-	It("registers the worker, pending, and hands over its own credential and the data plane token", func() {
+	It("registers the worker, pending, and hands over its own credential, and holds the data plane token", func() {
 		token := mint(cluster.JoinTokenRequest{})
 		code, resp, body := register(`{"name":"w","address":"10.0.0.1:50051","join_token":"`+token+`","routes":["tunnel"]}`, "", false)
 		Expect(code).To(Equal(http.StatusCreated), body)
 		Expect(resp["status"]).To(Equal(nodes.StatusPending), "admin approval stays required")
 		Expect(resp["node_token"]).ToNot(BeEmpty())
-		Expect(resp["worker_token"]).To(Equal("data-plane-token"))
+		// The token comes with the approval. Until then the answer carries a
+		// value of its own, never an empty one.
+		Expect(resp["worker_token_held"]).To(BeTrue())
+		Expect(resp["worker_token"]).ToNot(BeEmpty())
+		Expect(body).ToNot(ContainSubstring("data-plane-token"))
 		Expect(resp).To(HaveKey("tunnel_token"))
 
 		node, err := registry.GetByName(ctx, "w")
