@@ -292,6 +292,14 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			return err
 		}
 
+		// seed is optional: without it the model uses the seed its config sets
+		// (-1, a random seed, unless the YAML sets one), as on
+		// /v1/images/generations. stablediffusion-ggml takes 0 as a fixed
+		// seed, so every request without a seed rendered the same video.
+		if input.Seed == 0 && config.Seed != nil && int(int32(*config.Seed)) == *config.Seed {
+			input.Seed = int32(*config.Seed)
+		}
+
 		stageInput := func(name, ref string) (string, error) {
 			path, err := stageVideoMedia(c.Request().Context(), appConfig.GeneratedContentDir, ref)
 			if err != nil {
