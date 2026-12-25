@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -356,6 +357,13 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		width := input.Width
 		height := input.Height
 
+		// step is optional: without it the model uses the step its config
+		// sets, as on /v1/images/generations.
+		step := input.Step
+		if step == 0 && config.Step > 0 && config.Step <= math.MaxInt32 {
+			step = int32(config.Step)
+		}
+
 		b64JSON := input.ResponseFormat == "b64_json"
 
 		tempDir := ""
@@ -397,7 +405,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			"num_frames", input.NumFrames,
 			"fps", input.FPS,
 			"cfg_scale", input.CFGScale,
-			"step", input.Step,
+			"step", step,
 			"seed", input.Seed,
 			"width", width,
 			"height", height,
@@ -421,7 +429,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				FPS:            input.FPS,
 				Seed:           input.Seed,
 				CFGScale:       input.CFGScale,
-				Step:           input.Step,
+				Step:           step,
 				Params:         input.Params,
 			},
 			ml,
