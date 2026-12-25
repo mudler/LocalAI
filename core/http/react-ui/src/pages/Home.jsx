@@ -756,6 +756,7 @@ export default function Home() {
   const hasModels = configuredModels === null || configuredModels.length > 0
   const firstRun = configuredModels !== null && configuredModels.length === 0
   const setupsShown = setupsOn && !firstRun && setups.available
+  const setupsPending = setupsOn && !firstRun && setups.pending
   const examplesOn = chatsOn && configuredModels !== null && !firstRun
   const homeWithheld = Array.isArray(homeFile.doc?.withheld) && homeFile.doc.withheld.includes('pageArea')
   const pageAreaOff = pageList.pageAreaOn === false || homeWithheld
@@ -964,6 +965,7 @@ export default function Home() {
             {/* The notices stay above the tabs, which sit on the card. */}
             {!chatServer.persistent && <p className="cx-notice" role="note">{tc('memoryNotice')}</p>}
             {!chatServer.files && <p className="cx-notice" role="note">{chatServer.filesReason || tc('attach.off')}</p>}
+            {setupsPending && <div className="setup-tabs setup-tabs--pending" aria-hidden="true" />}
             {setupsShown && (
               <SetupTabs
                 list={setups.list}

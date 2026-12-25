@@ -71,9 +71,13 @@ export function useSetups({ enabled = true } = {}) {
   const setDefault = useCallback((id) => apply((d) => withDefault(d, id)), [apply])
 
   // Also false when a reload fails after a good read: the chip hides until it works again.
-  const ready = enabled && !loading
+  // A last known copy (utils/lastSeen) counts as read: the tabs draw from it at
+  // once, and the read then confirms or changes them.
+  const ready = enabled && (!loading || !!doc)
   return {
     ready,
+    // The file is on its way and nothing is known: the tabs' place is kept.
+    pending: enabled && loading && !doc,
     available: ready && !loadError && !!doc,
     list: data.setups,
     defaultId: data.default,

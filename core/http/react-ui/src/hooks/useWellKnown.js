@@ -11,9 +11,9 @@ export const wellKnownApi = createWellKnownApi({ fetch: (...a) => window.fetch(.
 export const wellKnownStore = createWellKnownStore({ api: wellKnownApi, onOwnWrite: (path) => invalidate(path) })
 
 // The files that draw the first frame of Home (the identity and the sections,
-// the setups). Their last known copy is kept per account, so the next visit
+// the setups and the shortcuts row). Their last known copy is kept per account, so the next visit
 // shows them at once and the read then confirms or changes them.
-const REMEMBERED = new Set(['persona', 'user', 'home', 'ui', 'setups'])
+const REMEMBERED = new Set(['persona', 'user', 'home', 'ui', 'setups', 'shortcuts'])
 
 const schemaCache = new Map()
 
