@@ -54,7 +54,13 @@
     "enterHint": "Enter zum Senden, Shift+Enter für eine neue Zeile",
     "send": "Senden",
     "removeFile": "{{name}} entfernen",
-    "stop": "Stopp"
+    "stop": "Stopp",
+    "examples": {
+      "summary": "Fasse dieses Dokument in fünf Punkten zusammen",
+      "email": "Schreibe eine E-Mail, um das Meeting zu verschieben",
+      "explain": "Erkläre mir diesen Fehler Schritt für Schritt",
+      "outline": "Entwirf eine Gliederung für die Präsentation"
+    }
   },
   "quickLinks": {
     "manageByChat": "Per Chat verwalten",

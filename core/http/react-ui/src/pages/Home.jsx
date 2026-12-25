@@ -45,6 +45,8 @@ import { liveBlockedReason } from '../hooks/useLive'
 // eslint-disable-next-line no-unused-vars
 import LiveButton from '../components/chat/LiveButton'
 import { useComposerDeparture } from '../hooks/useComposerTransition'
+import { useHomeIdle } from '../hooks/useHomeIdle'
+import ComposerStage from '../components/home/ComposerStage'
 // eslint-disable-next-line no-unused-vars
 import HomeMachine from '../components/home/HomeMachine'
 // eslint-disable-next-line no-unused-vars
@@ -328,7 +330,7 @@ export default function Home() {
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
   // Send moves the composer into the new chat (useComposerTransition).
-  const { depart, begin: beginSend, fail: failSend, handOff } = useComposerDeparture(composeRef)
+  const { depart, stage, begin: beginSend, fail: failSend, handOff } = useComposerDeparture(composeRef)
   const pickerRef = useRef(null)
   const stripRef = useRef(null)
   const location = useLocation()
@@ -557,8 +559,9 @@ export default function Home() {
       addToast(t('input.selectModelToast'), 'warning')
       return
     }
-    // One send at a time, even for two Enters in the same frame.
-    if (!beginSend()) return
+    // One send at a time, even for two Enters in the same frame. The message
+    // shows as the first bubble of its chat from here on.
+    if (!beginSend({ text })) return
     setSending(true)
     let id = ''
     try {
@@ -857,6 +860,16 @@ export default function Home() {
     : selectedModel
       ? uiString('composer.placeholder', ownName ? tw('identity.messageName', { name: identity.name }) : undefined, { model: selectedModel })
       : undefined
+  // At rest the box goes through a few example prompts after its own hint.
+  // Only the composer's default hint does: a hint the operator wrote, or the
+  // assistant's name, stays.
+  const idle = useHomeIdle(composeRef, {
+    base: !firstRun && selectedModel && !homePlaceholder ? tch('input.placeholderModel', { model: selectedModel }) : '',
+    examples: [t('input.examples.summary'), t('input.examples.email'), t('input.examples.explain'), t('input.examples.outline')],
+    text: message,
+    hasText: hasInput,
+    departing: Boolean(depart),
+  })
 
   if (firstRun && !isAdmin) {
     return (
@@ -918,6 +931,7 @@ export default function Home() {
           onError={(m) => addToast(m, 'error')}
         />
       )}
+      <ComposerStage stage={stage} />
       <div className="page page--medium">
         <div className="home-col" ref={colRef}>
           <header className="home-header">
@@ -990,7 +1004,7 @@ export default function Home() {
               sending={sending}
               sendTitle={sendTitle}
               textareaRef={textareaRef}
-              placeholder={homePlaceholder}
+              placeholder={idle.placeholder || homePlaceholder}
               slashSurface="home"
               slashContext={slashContext}
               onRunAction={runAction}

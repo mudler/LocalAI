@@ -124,6 +124,8 @@
   --dur-slow: 280ms;     /* side panes, sheets, sidebar collapse */
   --dur-page: 180ms;     /* route cross-fade */
   --dur-glide: 360ms;    /* a part that travels to its place on the next page */
+  --dur-settle: 420ms;   /* a part that comes to rest: the composer docking into a new chat */
+  --dur-breath: 7s;      /* one breath of an idle surface (Home's composer, the mark) */
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);         /* default enter */
   --ease-out-strong: cubic-bezier(0.2, 0.7, 0.3, 1);  /* panes, sheets */
   --ease-in: cubic-bezier(0.4, 0, 0.8, 0.5);          /* exits */

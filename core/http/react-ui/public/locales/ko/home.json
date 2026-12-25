@@ -54,7 +54,13 @@
     "enterHint": "Enter로 전송, Shift+Enter로 줄 바꿈",
     "send": "보내기",
     "removeFile": "{{name}} 제거",
-    "stop": "중지"
+    "stop": "중지",
+    "examples": {
+      "summary": "이 문서를 다섯 가지로 요약해 줘",
+      "email": "회의 일정을 옮기는 이메일을 써 줘",
+      "explain": "이 오류를 단계별로 설명해 줘",
+      "outline": "발표 개요를 만들어 줘"
+    }
   },
   "quickLinks": {
     "manageByChat": "채팅으로 관리",

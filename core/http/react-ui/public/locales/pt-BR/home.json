@@ -54,7 +54,13 @@
     "enterHint": "Enter para enviar, Shift+Enter para uma nova linha",
     "send": "Enviar",
     "removeFile": "Remover {{name}}",
-    "stop": "Parar"
+    "stop": "Parar",
+    "examples": {
+      "summary": "Resuma este documento em cinco pontos",
+      "email": "Escreva um e-mail para remarcar a reunião",
+      "explain": "Explique este erro, passo a passo",
+      "outline": "Prepare um roteiro para a apresentação"
+    }
   },
   "quickLinks": {
     "manageByChat": "Gerenciar por chat",

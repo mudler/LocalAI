@@ -54,7 +54,13 @@
     "dictateEmpty": "未识别到语音。",
     "dictateFailed": "转写失败：{{error}}",
     "dictateNoMic": "麦克风不可用：{{error}}",
-    "pdfScannedAsImages": "{{name}} 没有文本层（扫描件）。已将 {{total}} 页中的 {{count}} 页作为图片附加，供视觉模型使用。"
+    "pdfScannedAsImages": "{{name}} 没有文本层（扫描件）。已将 {{total}} 页中的 {{count}} 页作为图片附加，供视觉模型使用。",
+    "examples": {
+      "summary": "用五点总结这份文档",
+      "email": "写一封邮件，把会议改期",
+      "explain": "一步一步解释这个错误",
+      "outline": "为演示文稿拟一份提纲"
+    }
   },
   "quickLinks": {
     "manageByChat": "通过聊天管理",

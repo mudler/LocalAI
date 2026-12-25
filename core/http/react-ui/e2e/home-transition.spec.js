@@ -1,12 +1,14 @@
 import { test, expect } from './coverage-fixtures.js'
 import { mockHome } from './home-fixtures.js'
 
-// Send on Home opens the new chat as one move: the composer travels to the
-// dock, the message is in the thread from the first frame of the chat page,
-// and Home is gone by then (hooks/useComposerTransition.js). A probe in the
-// page records every animation frame, so the specs can say what was never on
-// screen: the empty chat, the route's loading placeholder, Home and the
-// message together, the message twice.
+// Send on Home opens the new chat as one move that starts at the press: Home
+// shows the composer at the dock and the message as the first bubble while
+// the server makes the chat, the message is in the thread from the first
+// frame of the chat page, and Home is gone by then
+// (hooks/useComposerTransition.js). A probe in the page records every
+// animation frame, so the specs can say what was never on screen: the empty
+// chat, the route's loading placeholder, Home and the message together, the
+// message twice.
 
 const CONV = { id: 'n1', title: 'New chat', model: 'qwen3-8b-instruct', kind: 'chat', created: '2026-10-30T10:00:00Z', updated: '2026-10-30T10:00:00Z', running: false }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
@@ -68,6 +70,8 @@ function probe() {
         placeholder: !!document.querySelector('.route-fallback'),
         chat: !!document.querySelector('[data-testid="chats-page"]'),
         users: document.querySelectorAll('[data-testid="chat-message"][data-role="user"]').length,
+        // The message drawn on Home before the chat exists.
+        stage: shown(document.querySelector('.home-stage__bubble')),
         handoff: document.documentElement.dataset.handoff || '',
       })
     }
@@ -124,37 +128,32 @@ test.describe('Home to chat', () => {
     await mockHome(page)
   })
 
-  test('the composer glides into the chat and the message is there from the first frame', async ({ page }) => {
+  test('the composer docks at the press and the message is there before the chat exists', async ({ page }) => {
     await server(page)
     await ready(page)
     const text = 'What changed in the 3.4 release?'
     await send(page, text)
     const frames = await expectOneMove(page, text)
-    expect(frames.some(f => f.handoff === 'glide')).toBe(true)
+    expect(frames.some(f => f.handoff === 'dock')).toBe(true)
+    expect(frames.some(f => f.handoff === 'land')).toBe(true)
+    // The bubble is on Home while the server works, and never beside the
+    // real message.
+    expect(frames.some(f => f.path === '/app' && f.stage)).toBe(true)
+    expect(frames.filter(f => f.stage && f.users > 0)).toEqual([])
+    await expect(page.locator('.home-stage')).toHaveCount(0)
     // The model is working: its indicator follows the message.
     await expect(page.getByTestId('chat-streaming')).toBeVisible()
   })
 
-  test('without view transitions the composer and the message slide in from Home', async ({ page }) => {
+  test('without view transitions the message cross-fades in on Home and the chat takes its place', async ({ page }) => {
     const text = 'Draft the release post'
     await server(page, { text })
     await ready(page, { noViewTransitions: true })
-    await page.getByTestId('home-input').fill(text)
-    // Catch the slide on the dock's composer as it starts.
-    await page.evaluate(() => {
-      window.__slid = false
-      const check = () => {
-        const card = document.querySelector('.cx-dock form.home-cmd')
-        if (card && card.getAnimations().length > 0) { window.__slid = true; return }
-        requestAnimationFrame(check)
-      }
-      requestAnimationFrame(check)
-      window.__probeOn = true
-    })
-    await page.getByTestId('home-input').press('Enter')
+    await send(page, text)
     const frames = await expectOneMove(page, text)
-    expect(frames.some(f => f.handoff === 'flip')).toBe(true)
-    expect(await page.evaluate(() => window.__slid)).toBe(true)
+    expect(frames.some(f => f.handoff === 'sweep')).toBe(true)
+    expect(frames.some(f => f.path === '/app' && f.stage)).toBe(true)
+    expect(frames.filter(f => f.stage && f.users > 0)).toEqual([])
   })
 
   test('the files travel with the message and show once', async ({ page }) => {
@@ -212,7 +211,7 @@ test.describe('Home to chat, less motion', () => {
     await ready(page)
     await send(page, text)
     const frames = await expectOneMove(page, text)
-    expect(frames.some(f => f.handoff === 'glide')).toBe(false)
+    expect(frames.some(f => f.handoff === 'dock' || f.handoff === 'land' || f.stage)).toBe(false)
     // Home does not fade away while the message goes.
     const leaving = frames.filter(f => f.path === '/app')
     expect(leaving.length).toBeGreaterThan(0)

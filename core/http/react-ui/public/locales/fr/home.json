@@ -54,7 +54,13 @@
     "dictateEmpty": "Aucune parole reconnue.",
     "dictateFailed": "Échec de la transcription : {{error}}",
     "dictateNoMic": "Micro non disponible : {{error}}",
-    "pdfScannedAsImages": "{{name}} n'a pas de couche texte (scan). {{count}} pages sur {{total}} jointes en tant qu'images pour un modèle de vision."
+    "pdfScannedAsImages": "{{name}} n'a pas de couche texte (scan). {{count}} pages sur {{total}} jointes en tant qu'images pour un modèle de vision.",
+    "examples": {
+      "summary": "Résume ce document en cinq points",
+      "email": "Écris un e-mail pour déplacer la réunion",
+      "explain": "Explique-moi cette erreur, étape par étape",
+      "outline": "Prépare un plan pour la présentation"
+    }
   },
   "quickLinks": {
     "manageByChat": "Gérer par chat",

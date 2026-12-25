@@ -54,7 +54,13 @@
     "dictateEmpty": "Konuşma algılanmadı.",
     "dictateFailed": "Yazıya dökme başarısız oldu: {{error}}",
     "dictateNoMic": "Mikrofon kullanılamıyor: {{error}}",
-    "pdfScannedAsImages": "{{name}} dosyasında metin katmanı yok (tarama). {{total}} sayfanın {{count}} tanesi, görüntü anlayan bir model için görsel olarak eklendi."
+    "pdfScannedAsImages": "{{name}} dosyasında metin katmanı yok (tarama). {{total}} sayfanın {{count}} tanesi, görüntü anlayan bir model için görsel olarak eklendi.",
+    "examples": {
+      "summary": "Bu belgeyi beş maddede özetle",
+      "email": "Toplantıyı ertelemek için bir e-posta yaz",
+      "explain": "Bu hatayı adım adım açıkla",
+      "outline": "Sunum için bir taslak hazırla"
+    }
   },
   "quickLinks": {
     "manageByChat": "Sohbetle yönet",

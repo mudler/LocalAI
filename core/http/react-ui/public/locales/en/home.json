@@ -54,7 +54,13 @@
     "dictateEmpty": "No speech recognised.",
     "dictateFailed": "Transcription failed: {{error}}",
     "dictateNoMic": "Microphone not available: {{error}}",
-    "pdfScannedAsImages": "{{name}} has no text layer (scan). Attached {{count}} of {{total}} pages as images for a vision model."
+    "pdfScannedAsImages": "{{name}} has no text layer (scan). Attached {{count}} of {{total}} pages as images for a vision model.",
+    "examples": {
+      "summary": "Summarize this document in five points",
+      "email": "Write an email to move the meeting",
+      "explain": "Explain this error, step by step",
+      "outline": "Draft an outline for the presentation"
+    }
   },
   "quickLinks": {
     "manageByChat": "Manage by chat",

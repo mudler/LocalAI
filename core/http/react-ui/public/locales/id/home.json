@@ -54,7 +54,13 @@
     "enterHint": "Enter untuk mengirim, Shift+Enter untuk baris baru",
     "send": "Kirim",
     "removeFile": "Hapus {{name}}",
-    "stop": "Hentikan"
+    "stop": "Hentikan",
+    "examples": {
+      "summary": "Ringkas dokumen ini dalam lima poin",
+      "email": "Tulis email untuk memindahkan jadwal rapat",
+      "explain": "Jelaskan kesalahan ini, langkah demi langkah",
+      "outline": "Buat kerangka untuk presentasi"
+    }
   },
   "quickLinks": {
     "manageByChat": "Kelola melalui obrolan",
