@@ -158,6 +158,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
         { "localai_kv_pad",              report_rule::every_backend  }, // 0310
+        { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;

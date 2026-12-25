@@ -1,0 +1,169 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: L2 prefetch of few-row MMQ for dense matmuls on Thor.
+Few-row MMQ reads each src0 row once for all src1 columns (decoding
+sequences or verify tokens). On GB10 the kernel first prefetches the src0
+rows of its CUDA block into L2 in address order; upstream compiles that
+into the GB10 device code only. A kernel flag runs the same prefetch in
+the NVIDIA Thor (sm_110) device code, for MUL_MAT with Q8_0 (up to 16
+columns) or Q6_K (up to 8 columns, rows of up to 4096 values) weights of
+6 MiB or more.
+The sums and their order do not change:
+the result is bit-identical.
+Switch: LLAMA_LOCALAI_MMQ_FEW_DENSE. Unset = the prefetch on Thor.
+0 = upstream. Other GPUs are not changed. New code:
+ggml/src/ggml-cuda/localai-mmq-few-dense.cuh; the hooks in mmq-few.cu and
+localai-patch-report.cu carry "LocalAI" comments. See
+backend/cpp/llama-cpp/PATCHES.md.
+diff --git a/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh b/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh
+new file mode 100644
+index 000000000..2804f3d14
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh
+@@ -0,0 +1,69 @@
++#pragma once
++
++// LocalAI: L2 prefetch of few-row MMQ for the dense matmuls of up to 16 src1 columns on NVIDIA Thor (0155).
++//
++// Few-row MMQ (mmq-few.cu) reads each src0 row once for all src1 columns, through 16 byte cp.async copies into a
++// shared memory ring. On GB10 the kernel first prefetches the src0 rows of its CUDA block into L2 in address order.
++// Upstream compiles that only into the GB10 device code. Flag LOCALAI_MMQ_FEW_DENSE_PF runs the same prefetch on
++// Thor (sm_110), which has the same kind of memory, for the dense projections (MUL_MAT, Q8_0 and Q6_K) of a decode
++// step with several sequences. The sums and their order do not change, so the result is bit-identical.
++//
++// Where it runs, from the measurements (see PATCHES.md):
++//   - weights of 6 MiB or more. Smaller weights measured slower or the same.
++//   - Q8_0: one or two groups of 8 src1 columns (up to 16 columns). With three groups it measured slower on some
++//     shapes.
++//   - Q6_K: one group (up to 8 columns) and rows of up to 4096 values. With more columns, and with a row of 12288
++//     values, it measured slower.
++// MUL_MAT_ID, the other types and the mode where the warps split the rows keep the upstream code.
++//
++// Switch: LLAMA_LOCALAI_MMQ_FEW_DENSE, read once. Unset or not 0 = the prefetch on Thor. 0 = upstream.
++// Other GPUs are not changed at any value.
++
++#include "common.cuh"
++
++#include <cstdlib>
++
++#define LOCALAI_MMQ_FEW_DENSE_CC_THOR 1100
++
++// kernel flag: prefetch the src0 rows of the CUDA block into L2 (device code of Thor; GB10 always does it)
++#define LOCALAI_MMQ_FEW_DENSE_PF 1
++
++// the smallest src0 matrix that gets the prefetch
++#define LOCALAI_MMQ_FEW_DENSE_MIN_BYTES ((size_t) 6*1024*1024)
++
++static inline bool localai_mmq_few_dense_enabled() {
++    static const bool enabled = [] {
++        const char * env = getenv("LLAMA_LOCALAI_MMQ_FEW_DENSE");
++        return env == nullptr || atoi(env) != 0;
++    }();
++    return enabled;
++}
++
++// Host: Thor with its own device code. The prefetch was measured with that code only.
++static inline bool localai_mmq_few_dense_gpu(const int cc) {
++    return cc == LOCALAI_MMQ_FEW_DENSE_CC_THOR && ggml_cuda_highest_compiled_arch(cc) == cc;
++}
++
++// Host: what the switch does on this GPU, for the patch report: "not_used", "off" or "on".
++static inline const char * localai_mmq_few_dense_state(const int cc) {
++    if (!localai_mmq_few_dense_gpu(cc)) {
++        return "not_used";
++    }
++    return localai_mmq_few_dense_enabled() ? "on" : "off";
++}
++
++// Host: the flags of the few-row MMQ kernel for this matmul. ncg: groups of 8 src1 columns. ksplit: the warps split K,
++// see mmq_few_ksplit().
++static inline int localai_mmq_few_dense_flags(
++        const ggml_type type, const bool has_ids, const int cc, const int64_t ne00, const int64_t ne01, const int ncg, const bool ksplit) {
++    if (!localai_mmq_few_dense_enabled() || !localai_mmq_few_dense_gpu(cc) || has_ids || !ksplit) {
++        return 0;
++    }
++    if (ggml_row_size(type, ne00)*(size_t) ne01 < LOCALAI_MMQ_FEW_DENSE_MIN_BYTES) {
++        return 0;
++    }
++    if ((type == GGML_TYPE_Q8_0 && ncg <= 2) || (type == GGML_TYPE_Q6_K && ncg == 1 && ne00 <= 4096)) {
++        return LOCALAI_MMQ_FEW_DENSE_PF;
++    }
++    return 0;
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 1c0a0f8aa..cdf031b8c 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -20,6 +20,7 @@
+ #include "localai-moe-group-range.cuh" // 0121
+ #include "localai-pf.cuh"             // 0134
+ #include "localai-mmq-few-start.cuh"  // 0015
++#include "localai-mmq-few-dense.cuh"  // 0155
+ #include "localai-mmq-group-policy.cuh" // 0106
+ #include "localai-mmq-fused-iq.cuh"   // 0092
+ #include "localai-fa-q4-0-rows.cuh"   // 0094
+@@ -138,6 +139,9 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 localai_report_switch(out, first, "localai_mmq_few_start", state);
+             }
+ 
++            // 0155: the L2 prefetch of few-row MMQ on Thor; other GPUs are not changed.
++            localai_report_switch(out, first, "localai_mmq_few_dense", localai_mmq_few_dense_state(cc));
++
+             // 0016: auto runs it for some types on some GPUs, 1 for every supported type.
+             {
+                 char types[256] = {0};
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index 08fed29e3..908b4420c 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -12,6 +12,7 @@
+ #include "vecdotq.cuh"
+ #include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
+ #include "localai-moe-group-range.cuh" // LocalAI: MUL_MAT_ID token range of few-row MMQ (0121)
++#include "localai-mmq-few-dense.cuh" // LocalAI: L2 prefetch on Thor (0155)
+ 
+ #include <type_traits>
+ 
+@@ -741,7 +742,7 @@ static __global__ void mul_mat_q_few(
+         const int nunits, const int nrows_x, const int ncols_dst, const int64_t stride_row_x, const int stride_col_dst,
+         const int channel_ratio, const int64_t stride_channel_x, const int stride_channel_dst,
+         const int sample_ratio, const int64_t stride_sample_x, const int stride_sample_dst, const bool x_is_constant, const int * pairs,
+-        const ggml_type type_dst) {
++        const ggml_type type_dst, const int localai_flags) { // LocalAI: flags of localai-mmq-few-dense.cuh (0155)
+ #if defined(CP_ASYNC_AVAILABLE)
+     constexpr int nwarps    = MMQ_FEW_NWARPS;
+     constexpr int warp_size = ggml_cuda_get_physical_warp_size();
+@@ -834,9 +835,10 @@ static __global__ void mul_mat_q_few(
+         ggml_cuda_pdl_sync();
+     }
+ 
+-#if __CUDA_ARCH__ == GGML_CUDA_CC_GB10
++    GGML_UNUSED(localai_flags); // LocalAI: only the Thor device code reads it (0155)
++#if __CUDA_ARCH__ == GGML_CUDA_CC_GB10 || __CUDA_ARCH__ == LOCALAI_MMQ_FEW_DENSE_CC_THOR // LocalAI: also in the Thor device code (0155)
+     // DGX Spark DRAM serves the short row pieces of the stage copies slowly, so the rows of the block are first prefetched into L2 in address order.
+-    {
++    if (__CUDA_ARCH__ == GGML_CUDA_CC_GB10 || (localai_flags & LOCALAI_MMQ_FEW_DENSE_PF)) { // LocalAI
+         const int     tid       = threadIdx.y*warp_size + threadIdx.x;
+         const int     nrows_blk = min(ksplit ? nrows : nwarps*nrows, nrows_x - row0_blk);
+         const int64_t row_bytes = int64_t(nunits)*unit_size;
+@@ -974,7 +976,7 @@ static __global__ void mul_mat_q_few(
+ #else
+     GGML_UNUSED_VARS(x, y_ptr, y_scale, x_scale, dst, nunits, nrows_x, ncols_dst, stride_row_x, stride_col_dst,
+         channel_ratio, stride_channel_x, stride_channel_dst,
+-        sample_ratio, stride_sample_x, stride_sample_dst, x_is_constant, pairs, type_dst);
++        sample_ratio, stride_sample_x, stride_sample_dst, x_is_constant, pairs, type_dst, localai_flags); // LocalAI
+     NO_DEVICE_CODE;
+ #endif // defined(CP_ASYNC_AVAILABLE)
+ }
+@@ -1357,7 +1359,9 @@ static void launch_mul_mat_q_few(const ggml_tensor * src0, const ggml_tensor * s
+         (const char *) src0->data, src1_q, y_scale, x_scale, dst->data,
+         nunits, (int) ne01, (int) ne1, (int64_t) nb01, (int) (nb1/ts_dst),
+         (int) (ne12/ne02), (int64_t) nb02, (int) (nb2/ts_dst),
+-        (int) (ne13/ne03), (int64_t) nb03, (int) (nb3/ts_dst), x_is_constant, pairs, dst->type);
++        (int) (ne13/ne03), (int64_t) nb03, (int) (nb3/ts_dst), x_is_constant, pairs, dst->type,
++        localai_mmq_few_dense_flags(type, has_ids, ggml_cuda_info().devices[ggml_cuda_get_device()].cc, ne00, ne01, ncg, // LocalAI: (0155)
++            mmq_few_ksplit(has_ids, nunits))); // LocalAI
+ }
+ 
+ static int mmq_few_ncg(const int64_t ncols) {

@@ -356,6 +356,12 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Row:    RowReplies,
+		Option: "localai_mmq_few_dense", Env: "LLAMA_LOCALAI_MMQ_FEW_DENSE",
+		Patch: "0155-cuda-mmq-few-dense.patch", Default: PatchOn, Hardware: "NVIDIA Thor",
+		Doc: "Reply speed on Jetson Thor with 4 to 16 sequences or verify tokens in one step, for dense (not expert) weights stored as Q8_0 or Q6_K: the few-row matrix multiplication first prefetches the weight rows of its block into the cache in address order, which the upstream kernel does on DGX Spark (GB10) only. The sums and their order do not change, so the output is bit-identical. On Jetson Thor these matrix products ran 1% to 16% faster with 4 to 8 sequences. It runs for weights of 6 MiB or more: Q8_0 with up to 16 sequences, Q6_K with up to 8 sequences and rows of up to 4096 values; the other shapes measured slower or the same and keep the upstream code. Off runs the upstream kernel. Other GPUs, DGX Spark and the RTX 5090 included, are not changed.",
+	},
+	{
+		Row:    RowReplies,
 		Option: "localai_result_batch", Env: "LLAMA_LOCALAI_RESULT_BATCH",
 		Patch: "0250-server-result-batch.patch", Default: PatchOn, Hardware: "Every backend",
 		Doc: "The tokens that one decode step makes for the running requests reach the response streams together: one lock and one wake-up per step, where upstream takes the lock and wakes every waiting stream once for each request. The tokens and their order are the same. Off sends each token at once, as upstream does.",

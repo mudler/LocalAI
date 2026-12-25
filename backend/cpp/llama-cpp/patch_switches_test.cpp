@@ -78,6 +78,7 @@ int main() {
         { "localai_yield_park",           "LLAMA_LOCALAI_YIELD_PARK",           "0251" },
         { "localai_kpool_reuse",          "LLAMA_LOCALAI_KPOOL_REUSE",          "0253" },
         { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD",               "0310" },
+        { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE",        "0155" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);
