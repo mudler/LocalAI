@@ -847,9 +847,11 @@ func InjectMCPContext(
 				xlog.Error("Failed to get MCP prompt", "error", getErr)
 			} else {
 				for _, pm := range promptMsgs {
+					text := PromptMessageToText(pm)
 					result.PromptMessages = append(result.PromptMessages, schema.Message{
-						Role:    string(pm.Role),
-						Content: PromptMessageToText(pm),
+						Role:          string(pm.Role),
+						Content:       text,
+						StringContent: text,
 					})
 				}
 				xlog.Debug("MCP prompt discovered", "prompt", mcpPromptName, "messages", len(result.PromptMessages))
@@ -889,16 +891,23 @@ func InjectMCPContext(
 }
 
 // AppendResourceSuffix appends the resource suffix from an MCPContextResult
-// to the last message's content in the given message slice.
+// to the last message's content in the given message slice. The suffix goes
+// into StringContent too, which the chat templates read; array content gets
+// it as one more text part.
 func AppendResourceSuffix(messages []schema.Message, suffix string) {
 	if suffix == "" || len(messages) == 0 {
 		return
 	}
-	lastIdx := len(messages) - 1
-	switch ct := messages[lastIdx].Content.(type) {
+	last := &messages[len(messages)-1]
+	switch ct := last.Content.(type) {
 	case string:
-		messages[lastIdx].Content = ct + suffix
+		last.Content = ct + suffix
+	case []any:
+		last.Content = append(ct, map[string]any{"type": "text", "text": suffix})
+	case nil:
+		last.Content = last.StringContent + suffix
 	default:
-		messages[lastIdx].Content = fmt.Sprintf("%v%s", ct, suffix)
+		last.Content = fmt.Sprintf("%v%s", ct, suffix)
 	}
+	last.StringContent += suffix
 }
