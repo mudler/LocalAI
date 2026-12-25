@@ -7031,8 +7031,10 @@ Use rules:
   `test-backend-ops` with `v_repeat=2`, `permuted`, `n_seqs=2` and a partial last
   chunk cover this.
 - The workspace (the q/k packets and the control packets, 26 MB at 2048 tokens)
-  is a per-device, per-stream buffer that grows on demand. During CUDA graph
-  capture, or when the allocation fails, the call runs the 0107 kernels.
+  is a per-device, per-stream buffer that grows on demand. The kernels also run
+  while a CUDA graph is captured (see "CUDA graph capture" below): a buffer that
+  a captured graph can hold is never freed, a larger one replaces it and the old
+  one is kept. Only when the allocation fails does the call run the 0107 kernels.
 - On a pin update, compare `chunk_recurrence.cuh` and `chunk_prepare.cuh` of
   NInfer with the file, and `ggml_cuda_gdn_mma_args` with the fields the file
   reads.
@@ -7064,6 +7066,63 @@ for 1 of 10 prompts; the first different token was at position 0 to 25. The
 prompts start in the middle of a text, so the next token is often a near tie.
 Switch 0 repeated against switch 0 gave identical replies for all 10. These
 samples do not establish equal quality.
+
+### CUDA graph capture
+
+Until 2026-12-25 the call returned without the kernels while a CUDA graph was captured,
+and the 0107 kernels ran in that graph. The two sets of kernels differ in the last bits,
+so one server gave two results for one prompt: the first with the direct run, the second
+after ggml-cuda had captured the graph of a ubatch (the second or third time the same
+ubatch shape came, which with 0022 is every ubatch smaller than `n_ubatch`). Seen on
+Thor with Qwen4-35B-A3B and a prompt of 16,000 tokens (ubatches of 2048, 1664 and 2044
+tokens): from the third request the top 3 log probabilities moved by 0.04 to 0.13 and
+the prompt took 1.3% longer, because the two short ubatches ran the 0107 kernels.
+
+Now the kernels run in the captured graph too. A captured graph keeps the pointer of the
+workspace, so a workspace that a graph can hold is not freed when a larger one is needed:
+it is kept, and the new one is at least twice as large (all kept buffers of a stream
+together are smaller than the live one, 26 MB at 2048 tokens).
+
+Thor, `llama-server`, one slot, `-b 2048 -ub 2048`, temperature 0, the same prompt
+repeated, a hash of the top 40 log probabilities of 8 tokens per request (the GPU clock
+is not reported by the driver on this device; the devfreq limits were recorded):
+
+| Build | Requests of 16,000 tokens | Different results | Prompt time, median |
+|---|---|---|---|
+| before, CUDA graphs on (4 server starts) | 13 + 3 x 5 | 2 in every start | 9,587 ms direct, 9,709 ms after capture |
+| before, `GGML_CUDA_DISABLE_GRAPHS=1` | 13 | 1 | 9,539 ms |
+| before, `LLAMA_LOCALAI_GDN_NINFER=0`, graphs on and off | 13 + 5 | 1 | 10,048 ms |
+| before, `LLAMA_LOCALAI_GRAPH_ARENAS=0` | 5 | 1 | 9,553 ms |
+| after, graphs on (2 server starts) | 13 + 5 | 1, equal to graphs off | 9,584 ms |
+| upstream at the same pin, no patches, graphs on and off | 13 + 13 | 1 | 13,458 ms |
+
+A prompt of one ubatch of 1,664 tokens gave, after capture, exactly the result of
+`LLAMA_LOCALAI_GDN_NINFER=0`. Switching off the row-scale fusions (0097, 0116, 0117), the
+glue fusions, the prefill framework, the extension node, PDL or the graph chunks one at
+a time did not remove the second result. A sequence that captures a graph with a small
+workspace, grows the workspace with longer prompts and then replays the first graph
+(1,664, 16,000, 1,664, 3,808 tokens) gave the results of the run without graphs in every
+request, in two server starts.
+
+`llama-perplexity` on Thor against the saved logits of a run without CUDA graphs (same
+build, same switches). It repeats the ubatch shapes of a chunk in the next chunk, so
+before this change every chunk after the first ran in captured graphs at 4,096 tokens:
+
+| Context, chunks | Arm | Mean KLD | Same top token | Perplexity ratio |
+|---|---|---|---|---|
+| 4,096, 8 | before, graphs on | 0.0185 | 95.0% | 1.0021 ± 0.0019 |
+| 4,096, 8 | after, graphs on | 0.0000 | 100.0% | 1.0012 ± 0.0005 (a second run without graphs gives the same) |
+| 4,096, 8 | `LLAMA_LOCALAI_GDN_NINFER=0`, graphs off | 0.0211 | 94.2% | 1.0023 ± 0.0020 |
+| 16,384, 4 | before and after, graphs on | 0.0000 | 99.99% | 1.0008 ± 0.0002 |
+| 16,384, 4 | `LLAMA_LOCALAI_GDN_NINFER=0`, graphs off | 0.0170 | 94.9% | 0.9995 ± 0.0013 |
+
+The two results of one prompt were therefore as far apart as the switch itself, with no
+difference in perplexity outside the error. A quality or speed figure taken before this
+change with repeated shapes (`llama-perplexity` with several chunks of 4,096 tokens,
+`llama-bench` repeats) ran the 0107 kernels from the second repeat.
+
+Not measured: GB10 and the RTX 5090, where the switch is also on by default and the
+same code ran.
 
 ### Speed
 

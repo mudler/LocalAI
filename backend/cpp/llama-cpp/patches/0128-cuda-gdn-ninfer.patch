@@ -10,7 +10,7 @@ for the tensor cores, the state stays FP32. The output differs from the other GD
 the last bits. Switch: LLAMA_LOCALAI_GDN_NINFER (auto, 1, 0).
 
 diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
-index 66833f0b2..dfd84406a 100644
+index 8fe2f1d53..021a49037 100644
 --- a/ggml/src/ggml-cuda/gated-delta-net-mma.cu
 +++ b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
 @@ -6,6 +6,8 @@
@@ -279,10 +279,10 @@ index 000000000..261eeb9e9
 +   limitations under the License.
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
 new file mode 100644
-index 000000000..26646e6c1
+index 000000000..080da6943
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
-@@ -0,0 +1,668 @@
+@@ -0,0 +1,683 @@
 +#include "common-arch.cuh"
 +#include "common-context.cuh"
 +// Chunked gated delta net (GDN) kernels for prompt processing.
@@ -325,6 +325,7 @@ index 000000000..26646e6c1
 +#include <cmath>
 +#include <map>
 +#include <mutex>
++#include <vector>
 +
 +namespace localai_gdn_ninfer {
 +
@@ -871,9 +872,14 @@ index 000000000..26646e6c1
 +    chunk_recurrence_kernel<DV><<<(unsigned) blocks, kThreads<DV>, shared_bytes, stream>>>(args, qk, control);
 +}
 +
++// A captured CUDA graph keeps the pointer of the workspace that it was captured with and uses it at every
++// replay. A buffer that a graph can hold is therefore never freed: when it must grow it goes to `kept`. It is
++// large enough for every graph that holds it, and one stream runs its graphs and its direct calls in order.
 +struct Workspace {
-+    char * ptr  = nullptr;
-+    size_t size = 0;
++    char * ptr      = nullptr;
++    size_t size     = 0;
++    bool   captured = false; // a CUDA graph can hold ptr
++    std::vector<char *> kept;
 +};
 +
 +static std::mutex                                  g_ws_mutex;
@@ -902,9 +908,9 @@ index 000000000..26646e6c1
 +        (void) cudaGetLastError();
 +        return false;
 +    }
-+    if (capture != cudaStreamCaptureStatusNone) {
-+        return false;
-+    }
++    // The same kernels run with and without a CUDA graph: a fallback during capture would give one prompt two
++    // different results, because the other GDN kernels differ from these in the last bits.
++    const bool capturing = capture != cudaStreamCaptureStatusNone;
 +    const int chunks = (int) ((a.n_tokens + kChunk - 1) / kChunk);
 +    const size_t qk_bytes      = (size_t) a.n_seqs * a.H_k * chunks * sizeof(QkChunk);
 +    const size_t control_bytes = (size_t) a.n_seqs * a.H * chunks * sizeof(ControlChunk);
@@ -914,19 +920,28 @@ index 000000000..26646e6c1
 +        std::lock_guard<std::mutex> lock(g_ws_mutex);
 +        Workspace & w = g_ws[{ device, stream }];
 +        if (w.size < need) {
-+            if (w.ptr) {
-+                (void) cudaStreamSynchronize(stream);
-+                cudaFree(w.ptr);
-+                w = Workspace{};
-+            }
-+            if (cudaMalloc((void **) &w.ptr, need) != cudaSuccess) {
++            // No stream synchronisation is possible during capture, and kernels queued before the capture can
++            // still read the buffer: keep it then, too. A kept buffer at least doubles the size, so all kept
++            // buffers of a stream together are smaller than the live one.
++            const bool   keep = w.ptr != nullptr && (w.captured || capturing);
++            const size_t size = keep ? std::max(need, 2 * w.size) : need;
++            char *       ptr  = nullptr;
++            if (cudaMalloc((void **) &ptr, size) != cudaSuccess) {
 +                (void) cudaGetLastError();
-+                w = Workspace{};
 +                return false;
 +            }
-+            w.size = need;
++            if (keep) {
++                w.kept.push_back(w.ptr);
++            } else if (w.ptr) {
++                (void) cudaStreamSynchronize(stream);
++                cudaFree(w.ptr);
++            }
++            w.ptr      = ptr;
++            w.size     = size;
++            w.captured = false;
 +        }
-+        ws = w.ptr;
++        w.captured = w.captured || capturing;
++        ws         = w.ptr;
 +    }
 +    Args args = { a.q, a.k, a.v, a.g, a.beta, a.state, a.state_out, a.dst, (int) a.H, (int) a.H_k, (int) a.n_tokens,
 +                  (int) a.n_seqs, (int) a.rq3, chunks, a.sq1, a.sq2, a.sq3, a.sv1, a.sv2, a.sv3, a.sb1, a.sb2, a.sb3, a.scale };
@@ -953,7 +968,7 @@ index 000000000..26646e6c1
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 new file mode 100644
-index 000000000..29a017926
+index 000000000..e5b2f88d2
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 @@ -0,0 +1,59 @@
@@ -1014,13 +1029,13 @@ index 000000000..29a017926
 +
 +// True when the shape, the strides and the pointers suit the kernels.
 +bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> & args);
-+// Runs the two kernels. Returns false (and runs nothing) when it cannot, for example during graph capture.
++// Runs the two kernels, also while a CUDA graph is captured. Returns false (and runs nothing) when the workspace cannot be allocated.
 +bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> & args, cudaStream_t stream);
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 0e1012068..f741d37f8 100644
+index c60eb80b5..4d770328d 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
-@@ -7,6 +7,7 @@
+@@ -8,6 +8,7 @@
  #include "localai-direct-pack.cuh"      // 0114
  #include "localai-ssm-conv-policy.cuh"   // 0109
  #include "localai-gdn-mma.cuh"       // 0107
@@ -1028,7 +1043,7 @@ index 0e1012068..f741d37f8 100644
  #include "localai-hc-norm.cuh"           // 0097
  #include "localai-glue.cuh"             // 0125
  #include "localai-li-small-tile.cuh"     // 0096
-@@ -181,6 +182,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+@@ -180,6 +181,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
                      (!standard && !extra) || !ampere_mma_available(cc) ? "not_used" : enabled ? "on" : "off");
              }
  
