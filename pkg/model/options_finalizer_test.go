@@ -61,7 +61,12 @@ var _ = Describe("Load options finalizer", func() {
 		cause := errors.New("no key")
 		opts := NewOptions(WithLoadGRPCLoadModelOpts(&pb.ModelOptions{}),
 			WithLoadGRPCOptionsFinalizer(func(context.Context, *pb.ModelOptions) error { return cause }))
+		var reported []BackendLoadEvent
+		ml.SetLoadObserver(func(ev BackendLoadEvent) { reported = append(reported, ev) })
 		_, err := ml.grpcModel("b", opts)("id", "n", "f")
 		Expect(err).To(MatchError(cause))
+		Expect(reported).To(HaveLen(1))
+		Expect(reported[0].ModelID).To(Equal("id"))
+		Expect(reported[0].Err).To(MatchError(cause))
 	})
 })

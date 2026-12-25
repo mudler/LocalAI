@@ -38,6 +38,7 @@ func TestDiscoveryListsLocalBackendLogsOnACluster(t *testing.T) {
 
 	single := discoveryMonitoringRoutes(false)
 	g.Expect(single).To(gomega.HaveKeyWithValue("backend_logs", "/api/backend-logs"))
+	g.Expect(single).To(gomega.HaveKeyWithValue("load_outcomes", "/api/load-outcomes"))
 	g.Expect(single).ToNot(gomega.HaveKey("node_backend_logs"))
 
 	cluster := discoveryMonitoringRoutes(true)

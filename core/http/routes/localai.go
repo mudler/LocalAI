@@ -429,6 +429,10 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	router.POST("/api/backend-logs/:modelId/clear", localai.ClearBackendLogsEndpoint(ml), adminMiddleware)
 	router.GET("/ws/backend-logs/:modelId", localai.BackendLogsWebSocketEndpoint(ml), adminMiddleware)
 
+	// How the last load of each model ended, here and on the workers.
+	router.GET("/api/load-outcomes", localai.ListLoadOutcomesEndpoint(app.LoadOutcomes(), loadOutcomeScope(cl, ml, app)), adminMiddleware)
+	router.POST("/api/load-outcomes/dismiss", localai.DismissLoadOutcomeEndpoint(app.LoadOutcomes()), adminMiddleware)
+
 	// Score (logprob over candidate continuations) — admin-only smoke-test
 	// surface for the gRPC Score primitive. Production consumers should
 	// use application.ScorerFactory() directly rather than HTTP.
@@ -721,6 +725,8 @@ func discoveryMonitoringRoutes(distributed bool) map[string]string {
 		"backend_traces":       "/api/backend-traces",
 		"backend_trace":        "/api/backend-traces/:id",
 		"backend_traces_clear": "/api/backend-traces/clear",
+		"load_outcomes":        "/api/load-outcomes",
+		"load_outcome_dismiss": "/api/load-outcomes/dismiss",
 		"backend_logs":         "/api/backend-logs",
 		"backend_logs_model":   "/api/backend-logs/:modelId",
 		"backend_logs_clear":   "/api/backend-logs/:modelId/clear",

@@ -640,6 +640,12 @@ var _ = Describe("Auth Middleware", func() {
 
 			rec = doRequest(app, http.MethodGet, "/api/backend-logs", withSessionCookie(sessionID))
 			Expect(rec.Code).To(Equal(http.StatusOK))
+
+			rec = doRequest(app, http.MethodGet, "/api/load-outcomes", withSessionCookie(sessionID))
+			Expect(rec.Code).To(Equal(http.StatusOK))
+
+			rec = doRequest(app, http.MethodPost, "/api/load-outcomes/dismiss", withSessionCookie(sessionID))
+			Expect(rec.Code).To(Equal(http.StatusOK))
 		})
 
 		It("blocks non-admin from trace endpoints", func() {
@@ -651,6 +657,12 @@ var _ = Describe("Auth Middleware", func() {
 			Expect(rec.Code).To(Equal(http.StatusForbidden))
 
 			rec = doRequest(app, http.MethodGet, "/api/backend-logs", withSessionCookie(sessionID))
+			Expect(rec.Code).To(Equal(http.StatusForbidden))
+
+			rec = doRequest(app, http.MethodGet, "/api/load-outcomes", withSessionCookie(sessionID))
+			Expect(rec.Code).To(Equal(http.StatusForbidden))
+
+			rec = doRequest(app, http.MethodPost, "/api/load-outcomes/dismiss", withSessionCookie(sessionID))
 			Expect(rec.Code).To(Equal(http.StatusForbidden))
 		})
 

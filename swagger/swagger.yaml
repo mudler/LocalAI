@@ -6168,6 +6168,39 @@ definitions:
       url:
         type: string
     type: object
+  loadoutcome.Outcome:
+    properties:
+      backend:
+        type: string
+      dismissed:
+        description: |-
+          Dismissed is set when an administrator put the failure aside. The
+          next load clears it.
+        type: boolean
+      ended_at:
+        type: string
+      error:
+        type: string
+      model:
+        type: string
+      node_id:
+        description: |-
+          NodeID and NodeName name the worker. Both are empty for a model that
+          the server itself loaded.
+        type: string
+      node_name:
+        type: string
+      replica:
+        type: integer
+      started_at:
+        description: StartedAt and EndedAt bound the load, on the clock of the server.
+        type: string
+      status:
+        enum:
+        - loaded
+        - failed
+        type: string
+    type: object
   localai.APIInstructionResponse:
     properties:
       description:
@@ -6279,6 +6312,17 @@ definitions:
         items:
           $ref: '#/definitions/localai.ReplicaView'
         type: array
+    type: object
+  localai.DismissLoadOutcomeRequest:
+    properties:
+      ended_at:
+        description: EndedAt is the ended_at of the failure that the caller saw.
+        type: string
+      model:
+        type: string
+      node_id:
+        description: NodeID is empty for a model that this server itself loaded.
+        type: string
     type: object
   localai.DrainNodeResponse:
     properties:
@@ -6542,6 +6586,15 @@ definitions:
       sources:
         items:
           $ref: '#/definitions/library.Info'
+        type: array
+    type: object
+  localai.LoadOutcomesResponse:
+    properties:
+      outcomes:
+        description: Outcomes holds one entry for each model and worker, the newest
+          first.
+        items:
+          $ref: '#/definitions/loadoutcome.Outcome'
         type: array
     type: object
   localai.MintJoinTokenRequest:
@@ -40106,6 +40159,53 @@ paths:
       summary: Turn a library source on or off
       tags:
       - library
+  /api/load-outcomes:
+    get:
+      description: 'Returns one entry for each model and worker: loaded or failed,
+        when, and the error. The record is in memory: it starts empty when the server
+        starts.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Outcomes, the newest first
+          schema:
+            $ref: '#/definitions/localai.LoadOutcomesResponse'
+      summary: List the outcome of the last load of each model
+      tags:
+      - monitoring
+  /api/load-outcomes/dismiss:
+    post:
+      consumes:
+      - application/json
+      description: Marks a failed load as dismissed for every administrator. The next
+        load of the model on that worker clears the mark. ended_at must be the value
+        from the list, so a newer failure is never dismissed unseen.
+      parameters:
+      - description: The failed load
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/localai.DismissLoadOutcomeRequest'
+      responses:
+        "204":
+          description: Dismissed
+        "400":
+          description: Bad request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No failed load of this model
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: A newer load of this model has ended
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Dismiss a failed model load
+      tags:
+      - monitoring
   /api/models/{id}/load-cancel:
     post:
       consumes:

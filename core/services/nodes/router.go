@@ -221,6 +221,9 @@ type SmartRouter struct {
 	// onMemoryEviction, when set, hears each eviction for GPU memory (see
 	// SetMemoryEvictionHook).
 	onMemoryEviction atomic.Pointer[func(MemoryEvictionEvent)]
+	// onLoadOutcome, when set, hears the end of each load (see
+	// SetLoadOutcomeHook).
+	onLoadOutcome atomic.Pointer[func(LoadOutcomeEvent)]
 	// modelFiles resolves a model's declared files (see
 	// SmartRouterOptions.ModelFiles). nil stages the path fields alone.
 	modelFiles func(modelName string) []string
@@ -508,7 +511,7 @@ func withLoadPhaseTimeout(ctx context.Context, err error) error {
 }
 
 func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, trackingKey, modelName string,
-	configRevision string, modelOpts *pb.ModelOptions, parallel bool, initialInFlight int, restrictTo []string, placed *replicaPlacement) (*scheduleLoadResult, error) {
+	configRevision string, modelOpts *pb.ModelOptions, parallel bool, initialInFlight int, restrictTo []string, placed *replicaPlacement) (_ *scheduleLoadResult, loadErr error) {
 
 	// With a database every cold load runs under a job row. Mark the path so a
 	// registry write that lost its ownership value is refused, not waved through.
@@ -522,6 +525,10 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 		replicaIndex int
 		err          error
 	)
+	started := time.Now()
+	defer func() {
+		r.announceLoadOutcome(ctx, node, trackingKey, backendType, replicaIndex, started, withLoadPhaseTimeout(ctx, loadErr))
+	}()
 	if placed != nil {
 		node, replicaIndex = placed.node, placed.replicaIdx
 		backendAddr, err = r.installPlacement(ctx, placed, backendType, trackingKey, modelOpts)
@@ -1578,7 +1585,9 @@ type roomPlan struct {
 //
 // Returns (node, gRPC address, replicaIndex, err). replicaIndex is the slot
 // the worker has been told to use; the caller must pass the same index into
-// SetNodeModel so the registry row matches the live process.
+// SetNodeModel so the registry row matches the live process. When the backend
+// could not be installed, the node and the slot come back with the error: they
+// name the worker the load failed on.
 //
 // restrictTo, when non-empty, narrows the candidates to those nodes. When no
 // node is left after that, it fails instead of falling back to any node.
@@ -1592,7 +1601,7 @@ func (r *SmartRouter) scheduleNewModel(ctx context.Context, backendType, modelID
 	}
 	addr, err := r.installPlacement(ctx, p, backendType, modelID, modelOpts)
 	if err != nil {
-		return nil, "", 0, err
+		return p.node, "", p.replicaIdx, err
 	}
 	return p.node, addr, p.replicaIdx, nil
 }

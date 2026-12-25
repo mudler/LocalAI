@@ -196,6 +196,7 @@ What applies to a copy that the frontend runs:
 
 - A change of the model configuration stops the copy, so that the next request loads it with the new configuration. Each frontend stops its own copy.
 - Its output is on `GET /api/backend-logs` and `GET /api/backend-logs/:modelId` of that frontend. The logs of a worker stay on `/api/nodes/:id/backend-logs`.
+- How its last load ended is on `GET /api/load-outcomes`, next to the loads on the workers (see [Outcomes of model loads](#outcomes-of-model-loads)).
 - The **Workers** page shows a line "This machine" above the workers, with the number of models that the frontend runs now. The frontend is not a node: it has no row, and you cannot drain, label or remove it.
 
 Limits to know:
@@ -309,6 +310,37 @@ The router also bounds how long a single cold load may hold the per-model adviso
 While **model files are staging**, however, the deadline extends every time staging does real work, and expires only once staging has been silent for a 5-minute stall window. Real work means uploaded bytes, and also the resumable-upload verify phase: when a shard is already present on the worker from an earlier attempt, the frontend HEADs it and hashes the local copy to confirm it matches, then skips the transfer. That phase uploads nothing at all, on a 70 GB model resuming with 56 GB already staged it ran for six-plus consecutive minutes at ~45s per shard, so hashing counts as progress too. Otherwise a resumed transfer would be mistaken for a wedged one. Staging time is a function of checkpoint size and available bandwidth, not a constant: a 70 GB model at 26 MB/s needs about 45 minutes, and a 600 GB checkpoint needs hours. A fixed ceiling would therefore be a model-size cliff, every increase just moves the cliff to the next larger model. Extending on progress means a large model transfers for as long as it legitimately needs, while a worker that dies mid-transfer still releases the lock within the stall window.
 
 An absolute cap of 24h ends the hold even if progress keeps arriving, so a degenerate peer trickling a few bytes at a time, or a backend that reports a tiny load progress forever, cannot pin the lock forever. No configuration is needed for either value; both are sized well above any legitimate transfer.
+
+### Outcomes of model loads
+
+The server records how the last load of each model ended on each worker: loaded or failed, when it started and ended, and the error. `GET /api/load-outcomes` (administrators only) lists the records, the newest first:
+
+```json
+{
+  "outcomes": [
+    {
+      "model": "qwen3-8b",
+      "node_id": "6f1c...",
+      "node_name": "worker-a",
+      "replica": 0,
+      "backend": "llama-cpp",
+      "status": "failed",
+      "error": "loading model ... out of memory",
+      "started_at": "2026-12-20T09:02:01Z",
+      "ended_at": "2026-12-20T09:02:09Z"
+    }
+  ]
+}
+```
+
+A record without `node_id` is a load that the server itself ran. A single server gives the same list, with those records only. The Logs page and **Needs you** on the Overview page use the list.
+
+- The next load of the model on the same worker replaces its record. A successful load clears the failure.
+- `POST /api/load-outcomes/dismiss` with `model`, `node_id` and the `ended_at` of the record hides a failure from **Needs you** for every administrator. The server answers 409 when a newer load has ended since.
+- A load that somebody cancelled, or that a change of the configuration stopped, leaves no record. A load for which no worker was found leaves no record either: it never started on a worker.
+- The records of a deleted model or of a removed worker are not listed.
+
+The records are shared state in memory: the frontend that ran the load sends the record to the other frontends over the broadcast bus, and nothing is stored in the database. Two effects follow. A frontend that starts later lists only the loads that end after its start, so two frontends can differ until each model loads again. When the last frontend stops, the records are gone.
 
 ### Requests for a model that is still loading
 

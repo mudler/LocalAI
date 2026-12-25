@@ -493,6 +493,7 @@ When authentication is enabled, the following endpoints require admin role:
 - `GET /api/traces`, `GET /api/traces/summary`, `GET /api/traces/{id}`, `POST /api/traces/clear`
 - `GET /api/backend-traces`, `GET /api/backend-traces/{id}`, `POST /api/backend-traces/clear`
 - `GET /api/backend-logs/*`, `POST /api/backend-logs/*/clear`
+- `GET /api/load-outcomes`, `POST /api/load-outcomes/dismiss`
 - `GET /api/resources`, `GET /api/settings`, `POST /api/settings`
 - `GET /system`, `GET /backend/monitor`, `POST /backend/shutdown`, `POST /backend/load`
 - `POST /v1/slots/save`, `POST /v1/slots/restore` (write and read prompt-cache files on the host)

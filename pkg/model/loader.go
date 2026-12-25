@@ -65,7 +65,9 @@ type ModelRouter func(ctx context.Context, backend, modelID, modelName, modelFil
 	configRevision string, opts *pb.ModelOptions, parallel bool) (*Model, error)
 
 // BackendLoadEvent describes one actual backend load attempt: a backend
-// process spawn (or remote-address attach) followed by its LoadModel RPC.
+// process spawn (or remote-address attach) followed by its LoadModel RPC. A
+// load whose options cannot be completed is reported too, as a failure with no
+// BackendURI.
 // Cache hits and loads coalesced onto another goroutine's in-flight attempt
 // never produce an event, so observers see real loads only. Distributed-mode
 // routing is excluded too: there grpcModel runs per inference request and the
