@@ -278,7 +278,7 @@ models, which the shield does not rate.
 |---|---|
 | **Local only** (shield with a tick) | Every model a turn can reach runs on a backend of this instance or of its cluster, and nothing that is on in the chat is known to send data outside. |
 | **Tools reach outside** (shield with `!`) | The model runs here, but a tool that is on can send data to another service, or the server cannot tell that it cannot. |
-| **Leaves this server** (shield with `?`) | The model, or a model it can hand the request to, is served outside this server, or the server cannot tell where it runs. |
+| **Leaves this server** (shield with an arrow going out) | The model, or a model it can hand the request to, is served outside this server, or the server cannot tell where it runs. |
 
 The server is cautious: what it cannot establish is never **Local only**.
 **Leaves this server** wins over **Tools reach outside**.

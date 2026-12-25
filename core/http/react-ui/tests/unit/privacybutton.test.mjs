@@ -44,7 +44,7 @@ const mount = async (props) => {
 const LEVELS = [
   ['local', 'ok', 'tick'],
   ['tools', 'warn', 'bang'],
-  ['remote', 'error', 'question'],
+  ['remote', 'error', 'out'],
   ['unknown', 'muted', 'question'],
 ]
 
@@ -66,14 +66,14 @@ for (const [level, tone, glyph] of LEVELS) {
   })
 }
 
-test('privacy button: the glyphs of the three known levels differ', async () => {
+test('privacy button: the glyphs of the four levels all differ', async () => {
   const seen = new Set()
-  for (const [level] of LEVELS.slice(0, 3)) {
+  for (const [level] of LEVELS) {
     const { el, root } = await mount({ level })
     seen.add(el.querySelector('svg').dataset.glyph)
     await act(async () => root.unmount())
   }
-  assert.equal(seen.size, 3)
+  assert.equal(seen.size, 4)
 })
 
 test('privacy button: nothing is drawn while the level is not known to the client', async () => {

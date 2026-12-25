@@ -8,15 +8,16 @@
 //         tools   the model runs here, but some tools send data outside
 //         remote  the model, or a model it can hand the request to, is
 //                 served outside this server, or where it runs is not known
-//         unknown the page has no answer (the request failed). It has the
-//                 question mark of remote in neutral grey, with a dashed
-//                 outline: nothing unknown is shown as local.
+//         unknown the page has no answer (the request failed). It has its
+//                 own question mark, in neutral grey with a dashed outline:
+//                 nothing unknown is shown as local.
 
 export const REACH_LEVELS = ['local', 'tools', 'remote', 'unknown']
 
 // The shape inside the shield, so the level does not rest on colour alone:
-// a tick, an exclamation mark and a question mark.
-export const LEVEL_GLYPH = { local: 'tick', tools: 'bang', remote: 'question', unknown: 'question' }
+// a tick, an exclamation mark, an arrow going out (the data leaves) and a
+// question mark (not known).
+export const LEVEL_GLYPH = { local: 'tick', tools: 'bang', remote: 'out', unknown: 'question' }
 
 // The tone each level is drawn in: the kit's ok, warn and error, and muted
 // (neutral grey) for a level the page does not know: it is not a warning, it

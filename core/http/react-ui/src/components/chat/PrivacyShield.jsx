@@ -11,12 +11,13 @@ import './privacy.css'
 export const REACH_DOCS = 'https://localai.io/features/chats/#where-the-data-of-a-chat-goes'
 
 // The shapes drawn inside the shield, one per level, so the level does not
-// rest on colour: a tick, an exclamation mark, a question mark. The outline
+// rest on colour: a tick, an exclamation mark, an arrow going out, a question mark. The outline
 // is the kit's shield icon.
 const SHIELD = 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z'
 const INNER = {
   tick: ['M8.6 12.2l2.4 2.4 4.4-4.9'],
   bang: ['M12 8.2v4.6', 'M12 16h.01'],
+  out: ['M8.5 15.5l7-7', 'M10 8.5h5.5V14'],
   question: ['M9.9 9.6a2.2 2.2 0 1 1 3.1 2c-.6.3-1 .8-1 1.4v.3', 'M12 16.2h.01'],
 }
 
