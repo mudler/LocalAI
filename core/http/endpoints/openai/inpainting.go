@@ -2,6 +2,7 @@ package openai
 
 import (
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -57,19 +58,22 @@ func InpaintingEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		// Parse basic form values
 		modelName := servedModelName(c)
 		prompt := c.FormValue("prompt")
-		stepsStr := c.FormValue("steps")
 
 		if modelName == "" || prompt == "" {
 			xlog.Error("Inpainting Endpoint - missing model or prompt")
 			return echo.ErrBadRequest
 		}
 
-		// steps default
+		// steps defaults to 25. An explicit value must be a positive integer,
+		// as on the edits route, so a malformed or negative one is an error
+		// instead of being dropped or passed to the backend.
 		steps := 25
-		if stepsStr != "" {
-			if v, err := strconv.Atoi(stepsStr); err == nil {
-				steps = v
+		if stepsStr := strings.TrimSpace(c.FormValue("steps")); stepsStr != "" {
+			v, err := strconv.Atoi(stepsStr)
+			if err != nil || v < 1 || v > math.MaxInt32 {
+				return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'steps'")
 			}
+			steps = v
 		}
 
 		// An explicit but invalid size is an error, so a caller does not
