@@ -1881,6 +1881,9 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 	var currentMessageID string
 	var currentContentIndex int
 	var lastEmittedToolCallCount int
+	// callItemIDs holds the id of each function_call item streamed in this
+	// iteration, by position, so response.completed reuses it.
+	var callItemIDs []string
 	outputIndex := 0
 	inToolCallMode := false
 
@@ -1929,6 +1932,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 				extractor.Reset()
 				currentMessageID = ""
 				lastEmittedToolCallCount = 0
+				callItemIDs = nil
 				currentReasoningID = ""
 
 				predInput = evaluator.TemplateMessages(*openAIReq, openAIReq.Messages, cfg, funcs, shouldUseFn)
@@ -2027,6 +2031,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 					for i := lastEmittedToolCallCount; i < len(partialResults); i++ {
 						tc := partialResults[i]
 						toolCallID := fmt.Sprintf("fc_%s", uuid.New().String())
+						callItemIDs = append(callItemIDs, toolCallID)
 						outputIndex++
 
 						// Emit function_call item added
@@ -2097,6 +2102,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 					for i := lastEmittedToolCallCount; i < len(jsonResults); i++ {
 						tc := jsonResults[i]
 						toolCallID := fmt.Sprintf("fc_%s", uuid.New().String())
+						callItemIDs = append(callItemIDs, toolCallID)
 						outputIndex++
 
 						functionCallItem := &schema.ORItemField{
@@ -2563,6 +2569,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 			for i := lastEmittedToolCallCount; i < len(toolCalls); i++ {
 				tc := toolCalls[i]
 				toolCallID := fmt.Sprintf("fc_%s", uuid.New().String())
+				callItemIDs = append(callItemIDs, toolCallID)
 				outputIndex++
 
 				functionCallItem := &schema.ORItemField{
@@ -2618,9 +2625,12 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 				Content: []schema.ORContentPart{makeOutputTextPartWithLogprobs(textContent, lastStreamLogprobs)},
 			})
 		}
-		// Add tool call items
-		for _, tc := range toolCalls {
+		// Add tool call items, with the ids they were streamed under
+		for i, tc := range toolCalls {
 			toolCallID := fmt.Sprintf("fc_%s", uuid.New().String())
+			if i < len(callItemIDs) {
+				toolCallID = callItemIDs[i]
+			}
 			allOutputItems = append(allOutputItems, schema.ORItemField{
 				Type:      "function_call",
 				ID:        toolCallID,
