@@ -196,7 +196,8 @@
   },
   "first": {
     "title": "No workers registered yet",
-    "sub": "Run one command on a machine to add compute. It registers with this instance and appears here by itself."
+    "sub": "Run one command on a machine to add compute. It registers with this instance and appears here by itself.",
+    "poolSub": "This machine runs your models until a worker joins. Add a worker to run models on another machine: it joins with a one-time token and waits for your approval."
   },
   "table": {
     "caption": "Nodes with their state, memory and models",
@@ -810,6 +811,7 @@
     "workers_one": "{{healthy}} of {{count}} worker healthy",
     "workers_other": "{{healthy}} of {{count}} workers healthy",
     "noWorkers": "No worker is connected",
-    "openWorkers": "Open workers"
+    "openWorkers": "Open workers",
+    "addWorker": "Add a worker"
   }
 }

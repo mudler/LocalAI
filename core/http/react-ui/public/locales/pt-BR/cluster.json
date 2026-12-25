@@ -314,6 +314,15 @@
       "stuckInvite": "Nada ainda? Verifique se a máquina executa o comando com o link de convite e se o link não expirou.",
       "another": "Adicionar outro worker",
       "done": "Concluído"
+    },
+    "pool": {
+      "supporting": "Adicione uma máquina que execute modelos para esta instância.",
+      "attach": "Este worker se conecta a esta instância por um único WebSocket e não precisa de nenhuma porta aberta.",
+      "loopback": "Este comando alcança esta instância em {{url}}, então funciona somente nesta máquina. Para outra máquina, troque esse endereço por um que a máquina consiga alcançar, ou defina a URL base externa deste servidor."
+    },
+    "refused": {
+      "title": "O servidor recusou esta solicitação do seu navegador.",
+      "onHost": "Execute isto na máquina que executa o LocalAI:"
     }
   },
   "live": {

@@ -314,6 +314,15 @@
       "stuckInvite": "Nothing yet? Check that the machine runs the command with the invite link, and that the link has not expired.",
       "another": "Add another worker",
       "done": "Done"
+    },
+    "pool": {
+      "supporting": "Add a machine that runs models for this instance.",
+      "attach": "This worker connects to this instance over one WebSocket and needs no open port.",
+      "loopback": "This command reaches this instance at {{url}}, so it works on this machine only. For another machine, replace that address with one the machine can reach, or set the external base URL of this server."
+    },
+    "refused": {
+      "title": "The server refused this request from your browser.",
+      "onHost": "Run this on the machine that runs LocalAI:"
     }
   },
   "live": {

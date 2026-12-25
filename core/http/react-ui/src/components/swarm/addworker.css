@@ -18,6 +18,8 @@
 .aw-panel { display: flex; flex-direction: column; gap: var(--dk-space-4); min-width: 0; }
 .aw-panel__title { margin: 0; font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: 600; }
 .aw-panel__note { margin: 0; color: var(--dk-muted); font-size: var(--fs-body); }
+.aw-refusal { display: flex; flex-direction: column; gap: var(--dk-space-3); min-width: 0; }
+.aw-refusal--page { margin-bottom: var(--dk-space-4); }
 .aw-hint { margin: 0; color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }
 .aw-label { font-size: var(--fs-small); font-weight: 600; }
 

@@ -196,7 +196,8 @@
   },
   "first": {
     "title": "Henüz kayıtlı worker yok",
-    "sub": "İşlem gücü eklemek için bir makinede tek bir komut çalıştır. Worker bu örneğe kaydolur ve burada kendiliğinden görünür."
+    "sub": "İşlem gücü eklemek için bir makinede tek bir komut çalıştır. Worker bu örneğe kaydolur ve burada kendiliğinden görünür.",
+    "poolSub": "Bir worker katılana kadar modelleriniz bu makinede çalışır. Modelleri başka bir makinede çalıştırmak için bir worker ekleyin: tek kullanımlık bir jetonla katılır ve onayınızı bekler."
   },
   "table": {
     "caption": "Düğümler: durumları, belleği ve modelleri",
@@ -810,6 +811,7 @@
     "workers_one": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
     "workers_other": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
     "noWorkers": "Bağlı worker yok",
-    "openWorkers": "Worker'ları aç"
+    "openWorkers": "Worker'ları aç",
+    "addWorker": "Worker ekle"
   }
 }

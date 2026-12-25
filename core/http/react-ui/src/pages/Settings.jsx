@@ -150,6 +150,9 @@ export default function Settings() {
   const { t: tc } = useTranslation('cluster')
   const { features, featuresLoaded } = useHubAuth()
   const clusterOn = features.distributed === true
+  // A worker pool (--accept-workers) is a single install with workers, so the
+  // settings that place a load on a worker apply to it too.
+  const poolOn = features.worker_pool === true
   const branding = useBranding()
   const [settings, setSettings] = useState(null)
   const [initial, setInitial] = useState(null)
@@ -375,11 +378,11 @@ export default function Settings() {
   // A setting that a host control draws is on the add-on's page, not here. In
   // distributed mode a frontend never reclaims models, so it has no settings
   // for it. A setting that acts only on a distributed frontend is left out on
-  // a single install.
+  // a single install, unless that install accepts workers.
   const onPage = f => !ownedByControl(f.key)
     && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')
     && !(clusterOn && f.category === 'models')
-    && !(f.cluster && !clusterOn)
+    && !(f.cluster && !clusterOn && !poolOn)
   const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
   const withDefaults = FIELDS.filter(f => hasDefault(f) && onPage(f))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length

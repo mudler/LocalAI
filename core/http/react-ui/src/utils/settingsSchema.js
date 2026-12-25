@@ -22,8 +22,9 @@
 //                      runtime-settings.md, the page's own hint)
 //             none      the code does not say, so the page says nothing
 //   note     what applying does, only where the handler says it
-//   cluster  true for a setting that acts only on a distributed frontend. The
-//            page leaves it out on a single install, where it would do nothing.
+//   cluster  true for a setting that acts only on a frontend with workers: a
+//            distributed one, or a single install that accepts workers. The
+//            page leaves it out elsewhere, where it would do nothing.
 
 export const GROUPS = [
   { id: 'memory', label: 'Models in memory', hint: 'When models stop, what gets evicted, GPU budget', icon: 'memory' },

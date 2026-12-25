@@ -495,7 +495,8 @@
     "workers_one": "{{healthy}} dari {{count}} worker sehat",
     "workers_other": "{{healthy}} dari {{count}} worker sehat",
     "noWorkers": "Tidak ada worker yang terhubung",
-    "openWorkers": "Buka worker"
+    "openWorkers": "Buka worker",
+    "addWorker": "Tambahkan worker"
   },
   "attention": {
     "connection": "Masalah koneksi",
@@ -579,7 +580,8 @@
   },
   "first": {
     "title": "Belum ada worker terdaftar",
-    "sub": "Jalankan satu perintah di mesin untuk menambahkan daya komputasi. Perintah itu terdaftar secara otomatis pada instance ini dan muncul di sini."
+    "sub": "Jalankan satu perintah di mesin untuk menambahkan daya komputasi. Perintah itu terdaftar secara otomatis pada instance ini dan muncul di sini.",
+    "poolSub": "Mesin ini menjalankan model Anda sampai sebuah worker bergabung. Tambahkan worker untuk menjalankan model di mesin lain: worker bergabung dengan token sekali pakai dan menunggu persetujuan Anda."
   },
   "bulk": {
     "label": "Node terpilih",

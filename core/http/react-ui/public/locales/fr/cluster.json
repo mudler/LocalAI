@@ -314,6 +314,15 @@
       "stuckInvite": "Toujours rien ? Vérifiez que la machine exécute la commande avec le lien d'invitation et que ce lien n'a pas expiré.",
       "another": "Ajouter un autre worker",
       "done": "Terminé"
+    },
+    "pool": {
+      "supporting": "Ajoutez une machine qui exécute des modèles pour cette instance.",
+      "attach": "Ce worker se connecte à cette instance par un seul WebSocket et n'a besoin d'aucun port ouvert.",
+      "loopback": "Cette commande joint cette instance à l'adresse {{url}}, elle ne fonctionne donc que sur cette machine. Pour une autre machine, remplacez cette adresse par une adresse que cette machine peut atteindre, ou définissez l'URL de base externe de ce serveur."
+    },
+    "refused": {
+      "title": "Le serveur a refusé cette requête de votre navigateur.",
+      "onHost": "Exécutez ceci sur la machine qui fait tourner LocalAI :"
     }
   },
   "live": {

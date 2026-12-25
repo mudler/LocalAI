@@ -495,7 +495,8 @@
     "workers_one": "{{healthy}} de {{count}} worker en buen estado",
     "workers_other": "{{healthy}} de {{count}} workers en buen estado",
     "noWorkers": "No hay ningún worker conectado",
-    "openWorkers": "Abrir workers"
+    "openWorkers": "Abrir workers",
+    "addWorker": "Añadir un worker"
   },
   "attention": {
     "connection": "Problema de conexión",
@@ -579,7 +580,8 @@
   },
   "first": {
     "title": "Aún no hay nodos de trabajo registrados",
-    "sub": "Ejecuta un comando en una máquina para añadir capacidad de cálculo. Se registra con esta instancia y aparece aquí automáticamente."
+    "sub": "Ejecuta un comando en una máquina para añadir capacidad de cálculo. Se registra con esta instancia y aparece aquí automáticamente.",
+    "poolSub": "Esta máquina ejecuta tus modelos hasta que se una un worker. Añade un worker para ejecutar modelos en otra máquina: se une con un token de un solo uso y espera tu aprobación."
   },
   "bulk": {
     "label": "Nodos seleccionados",

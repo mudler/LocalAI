@@ -495,7 +495,8 @@
     "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
     "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
     "noWorkers": "Kein Worker ist verbunden",
-    "openWorkers": "Worker öffnen"
+    "openWorkers": "Worker öffnen",
+    "addWorker": "Worker hinzufügen"
   },
   "attention": {
     "connection": "Verbindungsproblem",
@@ -579,7 +580,8 @@
   },
   "first": {
     "title": "Noch keine Workers registriert",
-    "sub": "Führen Sie einen Befehl auf einem Rechner aus, um Rechenleistung hinzuzufügen. Er registriert sich bei dieser Instanz und erscheint hier automatisch."
+    "sub": "Führen Sie einen Befehl auf einem Rechner aus, um Rechenleistung hinzuzufügen. Er registriert sich bei dieser Instanz und erscheint hier automatisch.",
+    "poolSub": "Dieser Rechner führt Ihre Modelle aus, bis ein Worker beitritt. Fügen Sie einen Worker hinzu, um Modelle auf einem anderen Rechner auszuführen: Er tritt mit einem Einmal-Token bei und wartet auf Ihre Freigabe."
   },
   "bulk": {
     "label": "Ausgewählte Knoten",

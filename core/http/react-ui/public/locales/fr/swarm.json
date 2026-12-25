@@ -495,7 +495,8 @@
     "workers_one": "{{healthy}} worker sur {{count}} en bon état",
     "workers_other": "{{healthy}} workers sur {{count}} en bon état",
     "noWorkers": "Aucun worker n'est connecté",
-    "openWorkers": "Ouvrir les workers"
+    "openWorkers": "Ouvrir les workers",
+    "addWorker": "Ajouter un worker"
   },
   "attention": {
     "connection": "Problème de connexion",
@@ -579,7 +580,8 @@
   },
   "first": {
     "title": "Aucun worker enregistré pour l'instant",
-    "sub": "Exécutez une commande sur une machine pour ajouter de la puissance de calcul. Il s'enregistre auprès de cette instance et apparaît ici automatiquement."
+    "sub": "Exécutez une commande sur une machine pour ajouter de la puissance de calcul. Il s'enregistre auprès de cette instance et apparaît ici automatiquement.",
+    "poolSub": "Cette machine exécute vos modèles tant qu'aucun worker ne se joint. Ajoutez un worker pour exécuter des modèles sur une autre machine : il se joint avec un jeton à usage unique et attend votre approbation."
   },
   "bulk": {
     "label": "Nœuds sélectionnés",

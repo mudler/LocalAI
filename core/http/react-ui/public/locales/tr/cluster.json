@@ -314,6 +314,15 @@
       "stuckInvite": "Henüz bir şey yok mu? Makinenin komutu davet bağlantısıyla çalıştırdığını ve bağlantının süresinin dolmadığını kontrol et.",
       "another": "Başka bir worker ekle",
       "done": "Bitti"
+    },
+    "pool": {
+      "supporting": "Bu örnek için modelleri çalıştıran bir makine ekleyin.",
+      "attach": "Bu worker, bu örneğe tek bir WebSocket ile bağlanır ve açık bir porta ihtiyaç duymaz.",
+      "loopback": "Bu komut bu örneğe {{url}} adresinden ulaşır, bu yüzden yalnızca bu makinede çalışır. Başka bir makine için bu adresi o makinenin erişebileceği bir adresle değiştirin veya bu sunucunun harici temel URL'sini ayarlayın."
+    },
+    "refused": {
+      "title": "Sunucu tarayıcınızdan gelen bu isteği reddetti.",
+      "onHost": "Bunu LocalAI'nin çalıştığı makinede çalıştırın:"
     }
   },
   "live": {

@@ -196,7 +196,8 @@
   },
   "first": {
     "title": "尚未注册工作节点",
-    "sub": "在机器上运行一条命令即可添加算力。它会向此实例注册，并自动显示在此处。"
+    "sub": "在机器上运行一条命令即可添加算力。它会向此实例注册，并自动显示在此处。",
+    "poolSub": "在有 worker 加入之前，这台机器会运行你的模型。添加 worker 即可在另一台机器上运行模型：它使用一次性令牌加入，并等待你的批准。"
   },
   "table": {
     "caption": "节点及其状态、内存和模型",
@@ -810,6 +811,7 @@
     "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "noWorkers": "没有已连接的工作节点",
-    "openWorkers": "打开工作节点"
+    "openWorkers": "打开工作节点",
+    "addWorker": "添加 worker"
   }
 }

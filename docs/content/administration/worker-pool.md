@@ -38,6 +38,16 @@ The option is off by default. Without it, LocalAI has no worker registry, makes 
 
 ## Add a worker
 
+### In the WebUI
+
+Open **Workers** and select **Add worker**. The page makes a join token, shows the command to run on the new machine with the token and the address of LocalAI filled in (an install script, `docker run`, Docker Compose, Kubernetes, or the plain `local-ai worker` form), and waits. The token is hidden on the page and is in the command only when you copy it. It is not kept in the browser. When the worker connects it appears on the page as `pending`. Select **Approve** to admit it.
+
+The commands use the address you opened the page with. If you opened it at `http://127.0.0.1:8080`, the address works on that machine only. For a worker on another machine, replace it with an address of LocalAI that the worker can reach, or set `LOCALAI_BASE_URL`.
+
+With authentication off, LocalAI makes a token and approves a worker only for a request made on its own machine (see [Who may admit a worker](#who-may-admit-a-worker)). If you open the page from another machine, the page shows the message of the server and the command to run on the LocalAI machine instead. When no worker is connected, the **Inference placement** setting also links to this page.
+
+### With the API
+
 1. On the machine that runs LocalAI, make a join token:
 
    ```bash
@@ -118,5 +128,4 @@ LocalAI asks the pool on every request, not only at the first load. When a worke
 - **WebSocket tunnel only.** Workers on NATS and workers over P2P need distributed mode.
 - **No cluster settings API.** `GET` and `PUT /api/cluster/settings` answer `503`. Use `auto_approve` on a token in place of the `join_auto_approve` setting.
 - **Backend workers only.** Agent workers and chat workers need distributed mode.
-- **The Workers page of the WebUI** does not show the pool yet. Use the API routes above and the [node management API]({{% relref "/administration/distributed-mode#node-management-api" %}}).
 - **After a restart of LocalAI**, the workers connect again by themselves. Until a worker is back, its models are not reachable.
