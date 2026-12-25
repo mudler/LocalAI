@@ -342,7 +342,7 @@ func (c *Connectors) kindOf(ctx context.Context, b connectors.Binding) *contract
 // servingKind is kindOf for a caller that must not take a failure to ask as
 // "no kind runs".
 func (c *Connectors) servingKind(ctx context.Context, b connectors.Binding) (*contract.ConnectorKind, error) {
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("studio: list the connector kinds: %w: %w", gateway.ErrUnavailable, err)
 	}

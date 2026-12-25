@@ -376,7 +376,7 @@ func (c *Connectors) Sync(ctx context.Context) {
 		c.log.Warn("studio: could not list the connector bindings", "error", err)
 		return
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		c.log.Warn("studio: could not list the connector kinds", "error", err)
 		return
@@ -558,7 +558,7 @@ func (c *Connectors) sleep(ctx context.Context, d time.Duration) {
 // binding declares: the owner's choice, or the default. A choice that the
 // kind no longer offers is replaced by the default.
 func (c *Connectors) optionsOf(ctx context.Context, b connectors.Binding) map[string]string {
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil
 	}
@@ -768,7 +768,7 @@ func (c *Connectors) declaredRoles(ctx context.Context, b connectors.Binding, id
 	if len(ids) == 0 {
 		return nil
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil
 	}

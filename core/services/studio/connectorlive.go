@@ -187,7 +187,7 @@ func (c *Connectors) livePaceOf(b connectors.Binding) livePace {
 	p := livePace{every: c.o.EditEvery}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return p
 	}

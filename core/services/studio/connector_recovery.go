@@ -20,7 +20,7 @@ type bindingPoll struct {
 // HoldBindings stops selected polls before the runtime is quiesced. Save
 // the registered kinds while available so validation still works offline.
 func (c *Connectors) HoldBindings(ctx context.Context, ids []string) error {
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (c *Connectors) RecoveryKinds(ctx context.Context) ([]ConnectorKind, error)
 	if held {
 		return kinds, nil
 	}
-	return c.o.Transport.Kinds(ctx)
+	return c.kinds(ctx)
 }
 
 // PublishBindings serializes the final duplicate check with local edits.

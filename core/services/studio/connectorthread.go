@@ -44,7 +44,7 @@ func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, 
 	if m.Thread == "" {
 		return "", threadStats{}, carried{}
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return "", threadStats{}, carried{}
 	}

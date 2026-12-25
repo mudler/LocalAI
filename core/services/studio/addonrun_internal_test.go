@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -143,5 +144,69 @@ var _ = Describe("the tools of an agent run of an add-on", func() {
 
 	It("is unattended, and holds the act grants of its agent at most", func() {
 		Expect(unattended(session.OriginAddon)).To(BeTrue())
+	})
+})
+
+var _ = Describe("naming the add-on of a list of chats", func() {
+	var (
+		s     *Service
+		calls atomic.Int64
+	)
+	chats := func(n int) []session.ChatRecord {
+		out := make([]session.ChatRecord, n)
+		for i := range out {
+			// Many chats, two delegations.
+			out[i] = session.ChatRecord{ID: fmt.Sprintf("c%d", i), Principal: "alice", AgentID: "ag1", Origin: session.OriginAddon, OriginID: fmt.Sprintf("dlg_%d", i%2)}
+		}
+		return out
+	}
+	BeforeEach(func() {
+		calls.Store(0)
+		s = &Service{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+		s.d.AddonRunPolicy = func(_ context.Context, owner, id, _ string) (AddonRunPolicy, bool, error) {
+			calls.Add(1)
+			if id == "dlg_1" {
+				return AddonRunPolicy{}, false, nil // taken back
+			}
+			return AddonRunPolicy{AddonID: "crm"}, true, nil
+		}
+	})
+
+	It("reads each delegation once per request, and names the same add-on as without the memo", func() {
+		recs := chats(200)
+		plain := context.Background()
+		var want []string
+		for _, r := range recs {
+			want = append(want, s.AddonOf(plain, "alice", r))
+		}
+		Expect(calls.Load()).To(BeEquivalentTo(200))
+
+		calls.Store(0)
+		memo := WithAddonOfMemo(plain)
+		var got []string
+		for _, r := range recs {
+			got = append(got, s.AddonOf(memo, "alice", r))
+		}
+		Expect(got).To(Equal(want))
+		Expect(calls.Load()).To(BeEquivalentTo(2))
+		Expect(got[0]).To(Equal("crm"))
+		Expect(got[1]).To(BeEmpty())
+	})
+	It("asks again in the next request", func() {
+		recs := chats(4)
+		for range 2 {
+			ctx := WithAddonOfMemo(context.Background())
+			for _, r := range recs {
+				s.AddonOf(ctx, "alice", r)
+			}
+		}
+		Expect(calls.Load()).To(BeEquivalentTo(4))
+	})
+	It("keeps the answers of two owners apart", func() {
+		ctx := WithAddonOfMemo(context.Background())
+		r := chats(1)[0]
+		s.AddonOf(ctx, "alice", r)
+		s.AddonOf(ctx, "bob", r)
+		Expect(calls.Load()).To(BeEquivalentTo(2))
 	})
 })

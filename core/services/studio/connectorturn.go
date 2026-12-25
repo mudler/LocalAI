@@ -31,7 +31,7 @@ func (s *Service) connectorBlock(ctx context.Context, rec session.ChatRecord, ca
 			limits = c.FileLimits(ctx, b)
 			sends, known = b.SendsFiles() && limits.Send.Bytes > 0, true
 			platform = b.Kind
-			if kinds, err := c.o.Transport.Kinds(ctx); err == nil {
+			if kinds, err := c.kinds(ctx); err == nil {
 				if k, ok := kindFor(kinds, b); ok && k.Title != "" {
 					platform = k.Title
 				}

@@ -244,7 +244,7 @@ func (c *Connectors) withState(ctx context.Context, i ConnectorInfo) ConnectorIn
 	if i.UsesOAuth() {
 		i.OAuth = c.oauthView(ctx, i.Binding)
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return i
 	}
@@ -348,7 +348,7 @@ func (c *Connectors) withUsage(ctx context.Context, owner string, items ...*Conn
 
 // kindTitle is the name of the platform of a binding, for people.
 func (c *Connectors) kindTitle(ctx context.Context, b connectors.Binding) string {
-	if kinds, err := c.o.Transport.Kinds(ctx); err == nil {
+	if kinds, err := c.kinds(ctx); err == nil {
 		if k, ok := kindFor(kinds, b); ok {
 			return k.Title
 		}
@@ -392,7 +392,7 @@ func (c *Connectors) checkOptions(ctx context.Context, b connectors.Binding) err
 	if len(b.Options) == 0 {
 		return nil
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil
 	}
@@ -414,7 +414,7 @@ func (c *Connectors) checkPermissions(ctx context.Context, b connectors.Binding)
 	if len(b.Grants) == 0 {
 		return nil
 	}
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return nil
 	}
@@ -906,6 +906,7 @@ func (c *Connectors) withDuplicates(ctx context.Context, i ConnectorInfo) Connec
 
 // ListConnectors returns the user's bindings, without their tokens.
 func (c *Connectors) ListConnectors(ctx context.Context, user string) ([]ConnectorInfo, error) {
+	ctx = withKindsMemo(ctx)
 	all, err := c.o.Store.ListBindings(ctx, principal(user))
 	if err != nil {
 		return nil, err

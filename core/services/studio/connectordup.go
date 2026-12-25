@@ -100,7 +100,7 @@ func markDuplicates(infos []ConnectorInfo, all []connectors.Binding) {
 // not tell, or the call fails: the identity is a help, never a reason to
 // refuse a token.
 func (c *Connectors) accountOf(ctx context.Context, b connectors.Binding, token string) string {
-	kinds, err := c.o.Transport.Kinds(ctx)
+	kinds, err := c.kinds(ctx)
 	if err != nil {
 		return ""
 	}

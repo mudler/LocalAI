@@ -288,17 +288,23 @@ func harnessJSON(v studiosvc.Harness) *schema.ChatsHarness {
 }
 
 func (h *Handlers) describe(c echo.Context, user string, rec session.ChatRecord) (schema.ChatsConversation, error) {
-	info, err := h.svc.Turn(c.Request().Context(), user, rec.ID)
+	return h.describeCtx(c.Request().Context(), c, user, rec)
+}
+
+// describeCtx is describe with the context of the request, which a list may
+// have given a memo.
+func (h *Handlers) describeCtx(ctx context.Context, c echo.Context, user string, rec session.ChatRecord) (schema.ChatsConversation, error) {
+	info, err := h.svc.Turn(ctx, user, rec.ID)
 	if err != nil {
 		return schema.ChatsConversation{}, err
 	}
 	conv := conversation(rec, info)
 	conv.Goal = h.goalJSON(rec.Goal)
 	conv.Incognito = h.incognitoOf(rec.ID)
-	conv.OriginAddon = h.svc.AddonOf(c.Request().Context(), user, rec)
+	conv.OriginAddon = h.svc.AddonOf(ctx, user, rec)
 	if rec.Origin == session.OriginConnector {
 		if conns := h.svc.Connectors(); conns != nil {
-			if p, ok := conns.InfoOf(c.Request().Context(), rec.OriginID, rec.ID); ok {
+			if p, ok := conns.InfoOf(ctx, rec.OriginID, rec.ID); ok {
 				conv.Place = &schema.ChatsPlace{Direct: p.Direct, Thread: p.Thread, Name: p.Name, Link: p.Link}
 			}
 		}
@@ -385,17 +391,22 @@ func (h *Handlers) Create(c echo.Context) error {
 func (h *Handlers) List(c echo.Context) error {
 	limit := intParam(c, "limit", defaultListLimit, maxListLimit)
 	user := userID(c)
-	list := h.svc.List
+	// The list is only shown: the records come without the blobs of the rows,
+	// and the add-on of a chat is read once per delegation.
+	ctx := studiosvc.WithAddonOfMemo(c.Request().Context())
+	list := h.svc.ListForView
 	if c.QueryParam("kind") == "chat" {
-		list = h.svc.ListChats
+		list = func(ctx context.Context, user string, limit int) ([]session.ChatRecord, error) {
+			return h.svc.ListChatsWhereForView(ctx, user, limit, nil)
+		}
 	}
 	// An origin filter reads chats only: a sub-agent run has no origin of its own.
 	if keep := originFilter(c.QueryParam("origin")); keep != nil {
 		list = func(ctx context.Context, user string, limit int) ([]session.ChatRecord, error) {
-			return h.svc.ListChatsWhere(ctx, user, limit, keep)
+			return h.svc.ListChatsWhereForView(ctx, user, limit, keep)
 		}
 	}
-	recs, err := list(c.Request().Context(), user, limit)
+	recs, err := list(ctx, user, limit)
 	if err != nil {
 		return failFor(c, err)
 	}
@@ -405,7 +416,7 @@ func (h *Handlers) List(c echo.Context) error {
 		out.Incognito = &set
 	}
 	for _, rec := range recs {
-		conv, err := h.describe(c, user, rec)
+		conv, err := h.describeCtx(ctx, c, user, rec)
 		if err != nil {
 			return failFor(c, err)
 		}

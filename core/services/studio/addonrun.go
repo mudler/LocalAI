@@ -490,17 +490,56 @@ func (s *Service) addonRunTurn(ctx context.Context, convID string) (turn int, re
 	}
 }
 
+// addonOfMemoKey keys the per-request memo of AddonOf in a context.
+type addonOfMemoKey struct{}
+
+type addonOfKey struct{ owner, delegation, agent string }
+
+// addonOfMemo holds the answers of AddonOf for the life of one request.
+type addonOfMemo struct {
+	mu sync.Mutex
+	m  map[addonOfKey]string
+}
+
+// WithAddonOfMemo returns a context in which AddonOf asks for the policy of
+// a delegation and agent once. A list of chats that add-ons started holds
+// many chats of few delegations, and the policy read can be a round trip to
+// the node that runs the add-ons. The memo ends with the context.
+func WithAddonOfMemo(ctx context.Context) context.Context {
+	if _, ok := ctx.Value(addonOfMemoKey{}).(*addonOfMemo); ok {
+		return ctx
+	}
+	return context.WithValue(ctx, addonOfMemoKey{}, &addonOfMemo{m: map[addonOfKey]string{}})
+}
+
 // AddonOf names the add-on that started a chat of origin addon, or "" when
 // the chat has another origin or the person took the delegation back.
 func (s *Service) AddonOf(ctx context.Context, owner string, rec session.ChatRecord) string {
 	if rec.Origin != session.OriginAddon || s.d.AddonRunPolicy == nil {
 		return ""
 	}
-	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID, rec.AgentID)
-	if err != nil || !ok {
-		return ""
+	memo, _ := ctx.Value(addonOfMemoKey{}).(*addonOfMemo)
+	k := addonOfKey{owner, rec.OriginID, rec.AgentID}
+	if memo != nil {
+		memo.mu.Lock()
+		id, ok := memo.m[k]
+		memo.mu.Unlock()
+		if ok {
+			return id
+		}
 	}
-	return pol.AddonID
+	pol, ok, err := s.d.AddonRunPolicy(ctx, owner, rec.OriginID, rec.AgentID)
+	id := ""
+	if err == nil && ok {
+		id = pol.AddonID
+	}
+	// A failed read is kept too: the request would only repeat it.
+	if memo != nil {
+		memo.mu.Lock()
+		memo.m[k] = id
+		memo.mu.Unlock()
+	}
+	return id
 }
 
 // addonRunStartGrace is how long a run whose chat has no turn yet holds its
