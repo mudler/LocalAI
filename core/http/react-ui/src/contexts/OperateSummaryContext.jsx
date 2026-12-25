@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react'
-import { adminUsersApi, backendsApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi } from '../utils/api'
+import { adminUsersApi, backendsApi, loadOutcomesApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
 import { useOperations } from '../hooks/useOperations'
@@ -7,6 +7,7 @@ import { useUpdates } from './UpdatesContext'
 import { useDistributedMode } from '../hooks/useDistributedMode'
 import { galleryUpdateMap, needsPersonRows } from '../utils/updates'
 import { appendSample, capacityOf } from '../utils/operateStatus'
+import { failedLoads } from '../utils/logModels'
 
 // The state of the installation, assembled once for everything in the Operate
 // console: the rail's per-item signals and the overview's attention list.
@@ -43,7 +44,7 @@ async function settle(source, promise, fallback, errors) {
 
 // The sources of "Needs you". When one of them is unread, the list is not
 // known to be complete.
-const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users']
+const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users', 'loads']
 
 export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_MS, enabled = true }) {
   const [nodes, setNodes] = useState([])
@@ -56,6 +57,8 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   const [pendingUsers, setPendingUsers] = useState([])
   // How many people there are and how many administer, for the Overview.
   const [userCounts, setUserCounts] = useState(null)
+  // The models whose last load failed, with how many workers run them.
+  const [loads, setLoads] = useState([])
   const { authEnabled, isAdmin } = useAuth()
   // The models this process holds in memory, for the Status page's capacity
   // row. Null until read, and on a cluster controller, whose models live on
@@ -93,7 +96,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       unknown = Boolean(answer.error)
       if (unknown) failed.nodes = answer.error.message
     }
-    const [n, r, tr, bi, mi, sys, us] = await Promise.all([
+    const [n, r, tr, bi, mi, sys, us, outcomes, replicas] = await Promise.all([
       cluster ? settle('nodes', nodesApi.list(), [], failed) : Promise.resolve([]),
       settle('resources', resourcesApi.get(), null, failed),
       settle('traces', tracesApi.summary(), null, failed),
@@ -103,7 +106,11 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       // live on workers, and the Nodes entry carries the cluster signal.
       cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
       authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
+      settle('loads', loadOutcomesApi.list(), [], failed),
+      // Only says on how many workers a failing model runs, so its error is not one.
+      cluster ? settle('replicas', nodesApi.allModels(), [], {}) : Promise.resolve([]),
     ])
+    setLoads(failedLoads(outcomes, Array.isArray(replicas) ? replicas : []))
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
     setUserCounts(Array.isArray(us) || us?.users ? { total: userList.length, admins: userList.filter(u => u.role === 'admin').length } : null)
@@ -162,6 +169,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         name: op.name || op.id,
         detail: op.error,
       })),
+      ...loads.map(load => ({ id: `load:${load.model}`, kind: 'load-failed', ...load })),
       ...(pendingUsers.length > 0 ? [{
         id: 'signups',
         kind: 'signups-waiting',
@@ -217,7 +225,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         pendingUsers: pendingUsers.length || null,
       },
     }
-  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userCounts])
+  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userCounts, loads])
 
   return (
     <OperateSummaryContext.Provider value={value}>

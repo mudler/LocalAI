@@ -21,6 +21,8 @@ The first card lists only things that want a decision, most urgent first. Each
 row has the button that deals with it:
 
 - a worker that is not answering, with **Open worker**
+- a model whose last load failed, with **Open log**, **Try again** and
+  **Dismiss**. On a cluster the row says on how many workers it fails
 - an operation that failed, with **Retry** and **Dismiss**
 - sign-ups waiting for approval (with sign-in on), with **Approve** (or
   **Approve all** for several) and **Review**
@@ -29,6 +31,8 @@ row has the button that deals with it:
 
 **Retry** installs the failed model or backend again, after moving the failure
 into the Activity record, and **Dismiss** moves it there without retrying.
+A failed load leaves the list when the model loads, or when you dismiss it.
+**Dismiss** hides it for every administrator until the model fails again.
 **Approve** activates the people who signed up, with the same call the Users
 page makes. When nothing needs you the card says so in one line. There is no
 green panel: a status page that shouts when everything is fine teaches you to

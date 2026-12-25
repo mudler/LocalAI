@@ -25,6 +25,8 @@
 .ov-row__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ov-row__text strong { font-size: var(--fs-small); font-weight: 600; }
 .ov-row__text span { color: var(--dk-muted); font-size: var(--fs-small); overflow-wrap: anywhere; }
+/* An error can be a page long; the log has all of it. */
+.ov-row__text .ov-row__error { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .ov-row__acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); flex: none; }
 
 .ov-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-5); }
