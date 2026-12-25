@@ -7784,7 +7784,7 @@
     - deepseek
   files:
     - filename: ds4flash.gguf
-      sha256: 61bc7bf68cd68f4e11b8067cdca372e919f661135974fd6f481305ba63130255
+      sha256: f517fde8d20c86bbc265adc676d120a2447db2137d0382e07ad4d536df5fb2ec
       uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
   overrides:
     backend: ds4
@@ -66021,7 +66021,7 @@
     - gpu
   files:
     - filename: llama-cpp/models/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
-      sha256: e0f4cf9c14ff81537cae1f6fd5cc7b098726ae3ed5dce913b69ee789cb88d60e
+      sha256: 3e6fbe38a87305b4772a2bf01cd7f04413b2db5d9321b42c95f797c9025b7285
       uri: https://huggingface.co/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/resolve/main/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
   overrides:
     backend: llama-cpp
