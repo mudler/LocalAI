@@ -828,7 +828,7 @@ func tunnelEligible(nodeType string) bool {
 
 // attachNatsJWT adds a per-node NATS user JWT to a register/approve response when minting is enabled.
 func attachNatsJWT(response map[string]any, node *nodes.BackendNode, natsCfg natsauth.Config) {
-	if !natsCfg.CanMintWorkers() || node == nil || node.Status == nodes.StatusPending {
+	if !natsCfg.CanMintWorkers() || node.AwaitsApproval() {
 		return
 	}
 	jwt, seed, err := natsCfg.MintWorkerJWT(node.ID, node.NodeType)
@@ -913,7 +913,8 @@ func DeregisterNodeEndpoint(registry *nodes.NodeRegistry, unloader nodes.NodeCom
 }
 
 // DeactivateNodeEndpoint marks a node as offline without deleting it.
-// Used by workers on graceful shutdown to preserve approval status across restarts.
+// Used by workers on graceful shutdown: the row stays, and with it the approval
+// of the node. A node that waits for approval stays pending.
 func DeactivateNodeEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()

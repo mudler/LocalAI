@@ -1667,6 +1667,13 @@ A worker that joins with a [worker invite](#workers-over-p2p) always waits for a
 
 To skip manual approval and let nodes join immediately, set `--auto-approve-nodes` (or `LOCALAI_AUTO_APPROVE_NODES=true`) on the frontend. This is convenient for development and trusted environments.
 
+The approval is a record of the node, apart from its status: `GET /api/nodes` shows it as `approved_at`. The status says whether the node can be reached now. So:
+
+- An approved node keeps its approval when its worker stops, drains, misses heartbeats or registers again.
+- A node that waits for approval keeps waiting, whatever its worker does. When the worker stops and starts again, the node is still `pending`. Drain, resume and the heartbeat do not change it. Only an approval does, or a registration on a frontend, or with a join token, that approves at once.
+
+**Upgrade.** A database of an earlier version has no approval record, so LocalAI writes one at the first start. A node that is `healthy`, `unhealthy` or `draining` keeps serving, and a `pending` node stays `pending`. An `offline` node is approved when the database shows that it served before: models were staged to it, requests were measured on it, or it joined with a join token that approves at once. Any other `offline` node becomes `pending`, and LocalAI logs its name: approve it again on the **Nodes** page. With `--auto-approve-nodes` it is approved when its worker registers. Look at the **Nodes** page after the upgrade to check the list. During a rolling upgrade, a node that a frontend of the earlier version approves gets its record when a frontend of the new version starts.
+
 ## Node Statuses
 
 | Status | Meaning |
@@ -1674,7 +1681,7 @@ To skip manual approval and let nodes join immediately, set `--auto-approve-node
 | `pending` | Node registered but waiting for admin approval (when `--auto-approve-nodes` is `false`) |
 | `healthy` | Node is active and responding to heartbeats |
 | `unhealthy` | The HealthMonitor found no live route to the node: it heartbeats, but neither NATS nor its tunnel is live (see [Node health and routes](#node-health-and-routes)), or it missed heartbeats while auto-offline is off. Status only: nothing of the node is deleted, and it becomes `healthy` again when a route is live |
-| `offline` | Node is temporarily offline (graceful shutdown or stale heartbeat). The node row is preserved so re-registration restores the previous approval status without requiring re-approval |
+| `offline` | An approved node that is temporarily offline (graceful shutdown or stale heartbeat). The node row stays, and with it the approval: the node is `healthy` again when its worker registers. A node that waits for approval is never `offline`: it stays `pending` |
 | `draining` | Nothing new is placed on the node. Its loaded models keep serving until replacements load on other nodes, then leave. See [Draining a node](#draining-a-node) |
 
 ## Draining a node
@@ -2640,6 +2647,7 @@ The numbers come from a benchmark of the pgbus and the tunnel on one machine (4 
 - A node that is `unhealthy` with a fresh heartbeat has no live route. Look at its `route_state` (the **Settings** tab of the worker, or `GET /api/nodes`): the reason of each `down` route is the one the worker reported, for example `nats: connecting` for a NATS server it cannot reach, or a tunnel that is gone. The node becomes `healthy` again as soon as one route is live.
 - Verify `--heartbeat-interval` is not set too high
 - Offline nodes automatically restore to healthy when they re-register (no re-approval needed)
+- A node that is `pending` after an upgrade had no record of an approval: see [Node Approval](#node-approval)
 
 **InsightFace reports a missing MiniFASNet file after staging:**
 - Gallery models such as `insightface-buffalo-m` use a virtual primary name and load their files through options. The frontend derives the worker's model directory from successfully staged companion files or directories, so relative options resolve inside the model's staging directory.

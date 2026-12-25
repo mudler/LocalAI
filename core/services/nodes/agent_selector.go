@@ -105,7 +105,7 @@ func (s *AgentSelector) PickConnectedExcluding(ctx context.Context, tried map[st
 func (r *NodeRegistry) selectableAgentNodes(ctx context.Context) ([]BackendNode, error) {
 	var agents []BackendNode
 	if err := r.db.WithContext(ctx).
-		Where("node_type = ? AND status NOT IN ?", NodeTypeAgent, []string{StatusPending, StatusDraining}).
+		Where("node_type = ? AND status NOT IN ? AND "+approvedClause, NodeTypeAgent, []string{StatusPending, StatusDraining}).
 		Order("id").
 		Find(&agents).Error; err != nil {
 		return nil, fmt.Errorf("listing agent nodes: %w", err)

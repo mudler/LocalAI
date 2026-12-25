@@ -94,14 +94,16 @@ func (r *NodeRegistry) DrainNode(ctx context.Context, nodeID string, opts DrainO
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var node BackendNode
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Select("id", "status", "drain_deadline").
+			Select("id", "status", "approved_at", "drain_deadline").
 			First(&node, "id = ?", nodeID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return fmt.Errorf("node %s: %w", nodeID, ErrNodeNotFound)
 			}
 			return fmt.Errorf("reading node %s: %w", nodeID, err)
 		}
-		if node.Status == StatusPending {
+		// AwaitsApproval and not the status alone: draining is a status that
+		// ResumeNode turns into healthy.
+		if node.AwaitsApproval() {
 			return fmt.Errorf("node %s has status %s and cannot drain: %w", nodeID, node.Status, ErrNodeStatusConflict)
 		}
 		res.PreviousStatus = node.Status

@@ -120,7 +120,7 @@ func promptCachePeers(ctx context.Context, registry *nodes.NodeRegistry) ([]prom
 		if n.NodeType != "" && n.NodeType != nodes.NodeTypeBackend {
 			continue
 		}
-		if n.Status == nodes.StatusPending {
+		if n.AwaitsApproval() {
 			continue
 		}
 		out = append(out, promptcachesvc.Peer{

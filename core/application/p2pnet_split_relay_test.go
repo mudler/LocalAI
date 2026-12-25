@@ -222,7 +222,7 @@ var _ = Describe("relay admission of the backend nodes that serve split workers"
 			return p2ppair.Device{ID: "d-" + node, Kind: p2ppair.KindSplit, PeerID: "w", NodeID: node}
 		}
 		node := func(id string, mod func(*nodes.BackendNode)) nodes.BackendNode {
-			n := nodes.BackendNode{ID: id, Name: id, NodeType: nodes.NodeTypeBackend, Status: nodes.StatusHealthy, TokenHash: tokenHash("tok"), SplitServer: true}
+			n := nodes.BackendNode{ID: id, Name: id, NodeType: nodes.NodeTypeBackend, Status: nodes.StatusHealthy, ApprovedAt: &now, TokenHash: tokenHash("tok"), SplitServer: true}
 			if mod != nil {
 				mod(&n)
 			}

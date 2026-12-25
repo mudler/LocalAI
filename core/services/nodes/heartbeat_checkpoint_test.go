@@ -58,9 +58,10 @@ var _ = Describe("heartbeat checkpointing", func() {
 		ctx = context.Background()
 
 		nodeID = "hb-node"
+		approvedAt := time.Now().Add(-2 * time.Hour)
 		Expect(db.Create(&BackendNode{
 			ID: nodeID, Name: "hb-box", NodeType: "backend",
-			Status: StatusHealthy, LastHeartbeat: time.Now().Add(-time.Hour),
+			Status: StatusHealthy, ApprovedAt: &approvedAt, LastHeartbeat: time.Now().Add(-time.Hour),
 		}).Error).ToNot(HaveOccurred())
 	})
 
