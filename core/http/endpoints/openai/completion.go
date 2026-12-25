@@ -93,6 +93,12 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			return echo.ErrBadRequest
 		}
 
+		// n is optional and 0 means one choice; a negative n would skip the
+		// generation loop and answer with no choices at all.
+		if input.N < 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'n'")
+		}
+
 		if config.ResponseFormatMap != nil {
 			d := schema.ChatCompletionResponseFormat{}
 			dat, _ := json.Marshal(config.ResponseFormatMap)
