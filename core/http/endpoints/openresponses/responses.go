@@ -1674,6 +1674,15 @@ func handleOpenResponsesNonStream(c echo.Context, responseID string, createdAt i
 				assistantMsg := schema.Message{Role: "assistant", Content: result, ToolCalls: toolCalls}
 				openAIReq.Messages = append(openAIReq.Messages, assistantMsg)
 
+				// Keep the text the model wrote before the calls.
+				if textContent != "" {
+					outputItems = append(outputItems, schema.ORItemField{
+						Type: "message", ID: fmt.Sprintf("msg_%s", uuid.New().String()),
+						Status: "completed", Role: "assistant",
+						Content: []schema.ORContentPart{makeOutputTextPart(textContent)},
+					})
+				}
+
 				// Execute each MCP tool call and append results
 				for _, tc := range toolCalls {
 					if mcpExecutor == nil || !mcpExecutor.IsTool(tc.FunctionCall.Name) {
@@ -1731,9 +1740,10 @@ func handleOpenResponsesNonStream(c echo.Context, responseID string, createdAt i
 			})
 		}
 
-		// If we have no output items but the model did produce output, include the cleaned result as a message
+		// If we have no output items but the model did produce output, include the cleaned result as a message.
+		// Only this round's items count: a message from an earlier MCP round is not the answer.
 		hasMessageItem := false
-		for _, item := range outputItems {
+		for _, item := range outputItems[len(mcpTrail):] {
 			if item.Type == "message" {
 				hasMessageItem = true
 				break
@@ -2433,6 +2443,39 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 							Status:  "completed",
 							Content: []schema.ORContentPart{makeOutputTextPart(finalReasoning)},
 						})
+					}
+
+					// Text the model wrote before the calls was streamed into a
+					// message item: finish it and keep it in the trail, or the
+					// client is left with an open item and the completed
+					// response loses the text.
+					if currentMessageID != "" && textContent != "" {
+						textPart := makeOutputTextPart(textContent)
+						if !inToolCallMode {
+							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+								Type: "response.output_text.done", SequenceNumber: sequenceNumber,
+								ItemID: currentMessageID, OutputIndex: &outputIndex, ContentIndex: &currentContentIndex,
+								Text: strPtr(textContent), Logprobs: emptyLogprobs(),
+							})
+							sequenceNumber++
+							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+								Type: "response.content_part.done", SequenceNumber: sequenceNumber,
+								ItemID: currentMessageID, OutputIndex: &outputIndex, ContentIndex: &currentContentIndex,
+								Part: &textPart,
+							})
+							sequenceNumber++
+						}
+						messageItem := &schema.ORItemField{
+							Type: "message", ID: currentMessageID, Status: "completed",
+							Role: "assistant", Content: []schema.ORContentPart{textPart},
+						}
+						sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
+							Type: "response.output_item.done", SequenceNumber: sequenceNumber,
+							OutputIndex: &outputIndex, Item: messageItem,
+						})
+						sequenceNumber++
+						collectedOutputItems = append(collectedOutputItems, *messageItem)
+						mcpTrailItems = append(mcpTrailItems, *messageItem)
 					}
 
 					for idx, tc := range toolCalls {
