@@ -469,7 +469,7 @@ public:
             int best = -1;
             for (int k = 0; k < max_arms; ++k) {
                 const int x = order[k];
-                if (x < b.arms && b.a[x].n < par.warmup && (best < 0 || b.a[x].n < b.a[best].n)) {
+                if (x < b.arms && b.a[x].n < warmup_windows(x, ceiling) && (best < 0 || b.a[x].n < b.a[best].n)) {
                     best = x;
                 }
             }
@@ -518,6 +518,15 @@ public:
             cur_sample = true;
         }
         return rest_or_wake(b);
+    }
+
+    // Timing windows of an arm before the first choice. With the floor arm, plain decoding gets one: a
+    // window of it rests the drafter, which costs the window and a wake (16 + 32 plain steps), and the
+    // time of a plain step does not depend on the text. On NVIDIA Thor the second window fell into the
+    // second request of a new server and made that reply 10% slower than without the floor arm. Without
+    // the floor arm the windows are as before.
+    int32_t warmup_windows(int arm_index, int32_t ceiling) const {
+        return arm_index == 0 && has_floor(ceiling) ? std::min(par.warmup, 1) : par.warmup;
     }
 
     // Whether the floor arm exists at this ceiling: a drafter that cannot catch up, and a floor shorter

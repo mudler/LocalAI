@@ -531,6 +531,23 @@ static void test_auto_floor_arm() {
         mc3.observe(t[a], true, a ? e[a] : 0.0, a ? 1.0 * mode_controller::arm_len(a, 6) : 0.0);
     }
     EXPECT(three, "without the floor the arms are the three of before");
+
+    // the timing before the first choice: plain decoding is timed in one window with the floor arm (its
+    // window rests the drafter and costs a wake), in two without it
+    const auto plain_before_choice = [&](const mode_params & p, int32_t ceiling) {
+        mode_controller c(p);
+        int plain = 0;
+        for (int i = 0; i < 4000 && !c.settled(1); ++i) {
+            const int a = c.choose(1, ceiling, e2);
+            plain += a == 0 ? 1 : 0;
+            c.observe(t[a], true, a ? e2[a] : 0.0, a ? 1.0 * mode_controller::arm_len(a, ceiling, p.floor_len) : 0.0);
+        }
+        return plain;
+    };
+    const int with_floor = plain_before_choice(mp, 6), without_floor = plain_before_choice(off, 6);
+    EXPECT(without_floor >= 2 * (off.window + off.wake), "two plain windows and their wakes without the floor arm");
+    EXPECT(with_floor >= mp.window && with_floor == without_floor - (mp.window + mp.wake),
+           "one plain window and its wake less before the first choice with the floor arm");
 }
 
 static void test_auto_follows_new_prompts() {
