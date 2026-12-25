@@ -79,17 +79,18 @@ func ComputeChoices(
 	var logprobs *int
 	var topLogprobs *int
 	if req.Logprobs.IsEnabled() {
-		// If logprobs is enabled, use top_logprobs if provided, otherwise default to 1
+		// top_logprobs defaults to 0: the logprob of each sampled token, no alternatives.
+		top := 0
 		if req.TopLogprobs != nil {
-			topLogprobs = req.TopLogprobs
-			// For backend compatibility, set logprobs to the top_logprobs value
-			logprobs = req.TopLogprobs
-		} else {
-			// Default to 1 if logprobs is true but top_logprobs not specified
-			val := 1
-			logprobs = &val
-			topLogprobs = &val
+			top = *req.TopLogprobs
 		}
+		topLogprobs = &top
+		// The backends read Logprobs as the number of candidates to score per
+		// position and treat 0 as "off", so ask for at least one: the sampled
+		// token's logprob is returned either way, and a top_logprobs of 0
+		// would otherwise switch logprobs off altogether.
+		count := max(top, 1)
+		logprobs = &count
 	}
 
 	// Extract logit_bias from request
