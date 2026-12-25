@@ -329,6 +329,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt reading of Qwen4 models, inside the mix operation of localai_ext_hc_pre: the integer dot products of the gate (a Q8_0 weight of 256 columns) run on the int8 tensor cores instead of dp4a instructions, and the kernel reads each group of weight rows once for up to 256 tokens. Both kernels add the same integer block sums in the same order, so the output is bit-identical. Auto runs it on Jetson Thor for prompt batches of 1024 tokens or more, where prompts of 4K and 16K tokens were read 2.7% faster; smaller batches keep the dp4a kernel. DGX Spark (GB10) keeps the dp4a kernel, which measured 1.7% to 1.9% faster there. On runs it for every batch on every NVIDIA GPU with int8 tensor cores (Ampere or newer) where the mix operation runs. Off keeps the dp4a kernel. No effect when localai_ext_hc_pre is off.",
 	},
 	{
+		Row: RowPrompts, ChangesOutput: true, Maximum: true,
+		Quality: "Mean KL 0.072 at a 4K and 0.061 at a 16K context against the default output, the same top token at 89.4% and 90.4%; against a reference with 8-bit activations it is as close as the default path (0.05 for both at both contexts) (Qwen4-35B-A3B).",
+		Option:  "localai_ext_moe_fp4", Env: "LLAMA_LOCALAI_EXT_MOE_FP4",
+		Patch: "ggml-ext/core/localai-ext-switches.h", Default: PatchOff, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt reading of mixture-of-experts models whose experts are stored as NVFP4 (the public NVFP4 file of Qwen4-35B-A3B), for prompt batches of 256 tokens or more: one operation runs the gate, up and down products of the routed experts of a layer on the FP4 tensor cores, with a kernel that streams the weights into shared memory while the tensor cores work (adapted from NInfer, Apache-2.0), where three expert matrix multiplications ran before, each with its own sort and quantization. The activations are quantized by the same rule as before, but the sums are made in another order, so the output changes: on Qwen4-35B-A3B the mean KL divergence to the default output is 0.072 at a 4K and 0.061 at a 16K context, the same top token at 89.4% and 90.4% of positions. Against a reference with 8-bit activations it is as close as the default path: 0.05 at 4K and 0.05 at 16K for both. It keeps a second copy of the expert weights on the GPU, in the layout the kernel reads: 432 MiB per layer, 16.9 GiB for Qwen4-35B-A3B. A prompt of 4096 tokens was read in 14.3% less time and one of 16,384 tokens in 14.5% less time on DGX Spark (GB10), in every round. Off by default; On runs it on DGX Spark when that copy needs at most half of the free memory, and other GPUs keep the default path.",
+	},
+	{
 		Row:    RowPrompts,
 		Option: "localai_ext_hc_post", Env: "LLAMA_LOCALAI_EXT_HC_POST",
 		Patch: "ggml-ext/core/localai-ext-switches.h", Default: PatchAuto, Hardware: "NVIDIA CUDA",
@@ -439,7 +446,7 @@ func patchFlags() []es.Flag {
 // maximumQuality is the measured line each row shows for its Maximum level:
 // the figures of its Maximum switches, as the patch notes record them.
 var maximumQuality = map[string]string{
-	RowPrompts: "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less (Qwen4-35B-A3B).",
+	RowPrompts: "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
 	RowReplies: "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only.",
 }
 

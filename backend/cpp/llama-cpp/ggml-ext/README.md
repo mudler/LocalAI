@@ -18,7 +18,8 @@ fact. They keep working and are not changed by this directory.
 | `cuda/` | CUDA kernels and the forward function of each operation. `localai-ext-rows16.cuh` is the 16-bit row format (see below). |
 | `cpu/` | The CPU references, one file per group of operations, each with its list of table entries. `apply-hooks.sh` joins them in name order into one `.inc`; `localai-ext-cpu-table.cpp`, the last one, joins the lists. |
 | `builder/` | The decision and the node creation of the model graph builder. |
-| `tests/` | `test-backend-ops` cases, copied in by `apply-hooks.sh --tests`. |
+| `core/localai-ext-moe-layout.h` | The layout of the weight planes and of the job list of `localai.moe.fp4`. No ggml and no CUDA header: the kernels, the CPU reference and the host test share it. |
+| `tests/` | `test-backend-ops` cases, copied in by `apply-hooks.sh --tests`, and `localai-ext-moe-layout-test.cpp`, a host test of the layout header that needs only a C++ compiler. |
 | `hooks/` | `hooks.sh` (the table of hook lines), `apply-hooks.sh`, `check-hooks.sh`, `test-hooks.sh` (the negative test of the other two). |
 
 An operation is a `GGML_OP_CUSTOM` node with no function and a string id (`localai.hc.pre`). Upstream
@@ -81,13 +82,34 @@ that bumps the pin or changes the series.
 2. An operation computes with the arithmetic of the upstream nodes it replaces. A test puts both in one
    graph and compares the bits (`..._EXACT` cases). A variant that changes the numerics (16-bit rows) has
    its own switch, off by default, and its own test against the CPU reference.
+   An operation that can not keep the bits at all is a numerics variant: it says so in the header of its
+   files and in its `PATCHES.md` section, it has its own switch, and a test puts it and the upstream
+   nodes in one graph and compares the error of both against the unquantised value
+   (`LOCALAI_MOE_FP4_ERR`). `localai.moe.fp4` is one.
 3. The operation has a CPU reference, a switch in `pkg/enginesettings/llamacpp/patches.go`, a trace
    (`LLAMA_LOCALAI_EXT_TRACE=1`) and a row in `PATCHES.md`.
 4. Every call that is not plain C++ goes through a file that has an `#if` for HIP and MUSA.
    Host code uses no POSIX-only call (`setenv`, `unistd.h`).
 
+## Operations
+
+| Id | Stands for | Devices | Switch |
+|---|---|---|---|
+| `localai.hc.pre` | norm, low-rank gate and stream mix of a hyper-connection layer (`build_hc_mix`) | CUDA | `LLAMA_LOCALAI_EXT_HC_PRE`, `LLAMA_LOCALAI_EXT_HC_GATE_MMA` |
+| `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
+
+`localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
+kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up
+to 64, split SwiGLU, no bias. Every other layer, type or batch keeps the upstream nodes. The kernel
+reads the weights from planes that it builds once per layer on the device (a second copy of the
+expert weights of that layer); the builder passes the free memory of the device and the number of
+layers, and the first layer is taken only when the copies of all the layers fit, so a model gets
+the node in every layer or in none.
+
 ## Attribution
 
 The idea of fusing the norm, the low-rank gate and the stream mix of a hyper-connection layer comes
 from Basalt (MIT), and so does the idea of a residual stream kept in 16 bits between the kernels of a
-prompt. No code of it is used. See `THIRD_PARTY_NOTICES.md`.
+prompt. No code of it is used. The tensor-core kernel of `localai.moe.fp4` and the sort of its routes
+are a port of NInfer (Apache-2.0); the two derived files keep the licence header and say what was
+changed. See `THIRD_PARTY_NOTICES.md`.

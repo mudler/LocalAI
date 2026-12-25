@@ -612,7 +612,7 @@ static bool localai_ext_hc_pre_check(const ggml_tensor * op, const int device) {
 static std::atomic<int64_t> localai_ext_hc_pre_fired[2]; // split, merged
 
 bool localai_ext_cuda_hc_pre_supported(const ggml_tensor * op) {
-    // the device of the node is the one of its weights (the builder asked localai_ext_cuda_allowed about the device of the
+    // the device of the node is the one of its weights (the builder asked localai_ext_cuda_hc_pre_allowed about the device of the
     // layer, and the thread may have another device current)
     if (op->src[2] == nullptr) {
         return false;
@@ -623,7 +623,7 @@ bool localai_ext_cuda_hc_pre_supported(const ggml_tensor * op) {
     return device >= 0 && localai_ext_hc_pre_check(op, device);
 }
 
-bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
+bool localai_ext_cuda_hc_pre_allowed(const int device, const ggml_tensor * op) {
     if (device < 0 || device >= ggml_cuda_info().device_count) {
         return false;
     }
@@ -776,7 +776,7 @@ void localai_ext_cuda_hc_pre(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
     GGML_ABORT("localai.hc.pre is not available on this backend");
 }
 
-bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
+bool localai_ext_cuda_hc_pre_allowed(const int device, const ggml_tensor * op) {
     GGML_UNUSED(device);
     GGML_UNUSED(op);
     return false;

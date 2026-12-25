@@ -142,6 +142,43 @@ need src/llama-adapter.h 'ggml_tensor * tensor_for(int il) const;'
 need ggml/include/ggml.h 'GGML_API ggml_fp16_t ggml_fp32_to_fp16(float);'
 need src/llama-model.h 'ggml_backend_dev_t dev_layer(int il) const;'
 
+# localai.moe.fp4: the nodes of build_moe_ffn that the node stands for, and the members its hook line reads
+need src/llama-graph.cpp 'cur = ggml_reshape_3d(ctx0, cur, n_embd, 1, n_tokens);'
+need src/llama-graph.cpp 'up = build_lora_mm_id(up_exps, cur, ids, mm_ids, cached, il); // [n_ff, n_expert_used, n_tokens]'
+need src/llama-graph.cpp 'cur = build_lora_mm_id(gate_exps, cur, ids, mm_ids, cached, il); // [n_ff, n_expert_used, n_tokens]'
+need src/llama-graph.cpp 'cur = ggml_swiglu_split(ctx0, cur, up);'
+need src/llama-graph.cpp 'ggml_tensor * experts = build_lora_mm_id(down_exps, cur, ids, mm_ids, cached, il); // [n_embd, n_expert_used, n_tokens]'
+need src/llama-graph.cpp 'experts = ggml_mul(ctx0, experts, weights);'
+need src/llama-graph.cpp 'cb(moe_out, "ffn_moe_out", il);'
+need src/llama-graph.cpp 'ggml_mul_mat_id_ext(ctx0, w, cur_mm, ids, w_s, x_s) :'
+need src/llama-graph.cpp '    ggml_tensor * w_s = get_weight_scale(w);'
+need src/llama-graph.cpp '    ggml_tensor * x_s = get_input_scale(w);'
+# the input scale of MUL_MAT_ID (src[4]) is read by no CUDA matmul: localai.moe.fp4 does not read it either
+for f in mmq.cu mmid.cu mm.cu quantize.cu; do
+    if grep -qF -- 'src[4]' "$TREE/ggml/src/ggml-cuda/$f" 2>/dev/null; then
+        fail "ggml/src/ggml-cuda/$f: reads src[4] now: the input scale of MUL_MAT_ID may be in use, localai.moe.fp4 must follow"
+    fi
+done
+need src/llama-graph.cpp '    ggml_tensor * cur_mm = build_hadamard_input(w, cur);'
+need src/llama-arch.h 'bool llm_arch_mmid_down_bf16(const llm_arch & arch);'
+need src/llama-hparams.h 'std::array<float, LLAMA_MAX_LAYERS> swiglu_clamp_exp;'
+need src/llama-hparams.h 'uint32_t n_expert_used(uint32_t il = 0) const;'
+need src/llama-model.h '    bool no_alloc() const;'
+need src/llama-model.h 'std::unordered_map<const ggml_tensor *, ggml_prec> prec_src1;'
+# the quantiser of the upstream NVFP4 matmul, which the node repeats (ext_moe_quantize_group, ext_moe_quantize_column)
+need ggml/src/ggml-cuda/quantize.cu 'warp_amax[0] = amax / (6.0f * 448.0f);'
+need ggml/src/ggml-cuda/quantize.cu 'static constexpr int test_offsets[5] = { 0, -1, 1, -2, 2 };'
+need ggml/src/ggml-cuda/quantize.cu 'const int first_fp8_code = (int) ggml_cuda_fp32_to_ue4m3(amax_sub / 6.0f);'
+need ggml/src/ggml-cuda/quantize.cu 'valid[i]          = i == 0 || (test_code >= 0 && test_code <= 0x7e);'
+need ggml/src/ggml-cuda/quantize.cu 'test_inv_scale[i] = test_scale[i] > 0.0f ? 0.5f / test_scale[i] : 0.0f;'
+need ggml/src/ggml-cuda/quantize.cu 'const float scale_dequant = 2.0f * scale[c];'
+need ggml/src/ggml-cuda/common-float.cuh 'static __device__ __forceinline__ uint8_t ggml_cuda_fp32_to_ue4m3(float x) {'
+need ggml/src/ggml-cuda/common-float.cuh 'static __device__ __forceinline__ float ggml_cuda_ue4m3_to_fp32(uint8_t x) {'
+need ggml/src/ggml-cuda/common.cuh '#    define BLACKWELL_MMA_AVAILABLE'
+# the driver API of the tensor maps is linked unless GGML_CUDA_NO_VMM is set (the node is compiled out then)
+need ggml/src/ggml-cuda/CMakeLists.txt 'target_link_libraries(ggml-cuda PRIVATE CUDA::cuda_driver)'
+need ggml/src/ggml-cuda/CMakeLists.txt 'add_compile_definitions(GGML_CUDA_NO_VMM)'
+
 # 3. the extension includes upstream through its adapter only
 for f in "$EXT"/cuda/*.cu "$EXT"/cuda/*.cuh "$EXT"/builder/*.cpp "$EXT"/builder/*.h "$EXT"/cpu/*.cpp "$EXT"/core/*.h "$EXT"/include/*.h; do
     [ -f "$f" ] || continue

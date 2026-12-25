@@ -20,6 +20,7 @@
 #define LOCALAI_EXT_OP_HC_POST  "localai.hc.post"
 #define LOCALAI_EXT_OP_SM_READ  "localai.sm.read"
 #define LOCALAI_EXT_OP_SM_WRITE "localai.sm.write"
+#define LOCALAI_EXT_OP_MOE_FP4  "localai.moe.fp4"
 
 // The 16-bit row format: IEEE half precision (GGML_TYPE_F16). A tensor of rows (a residual stream, an activation) that
 // one extension op writes and another reads can have this type in place of F32, so both move half the bytes. The writer
@@ -37,6 +38,15 @@
 #define LOCALAI_EXT_HC_PRE_SPLIT 1 // the hc_down and hc_inject weights are two tensors (src[4] is hc_inject)
 #define LOCALAI_EXT_HC_PRE_FORCE 2 // the switch was forced on: skip the automatic per-device choice
 
+// flags of localai.moe.fp4
+#define LOCALAI_EXT_MOE_FP4_FORCE  1 // the switch is 2, or a test: every device that has the kernel, no half-of-memory rule
+#define LOCALAI_EXT_MOE_FP4_SCALES 2 // src[6..8] are the F32 scales of the gate, up and down experts
+#define LOCALAI_EXT_MOE_FP4_JOBS   8 // the down kernel takes its first tile (128 values of a step) also where the second one fits: tests and measurement
+#define LOCALAI_EXT_MOE_FP4_EXACT  4 // tests only: the CPU reference does not quantise the activations (the CUDA op ignores it)
+
+// the variant of localai.moe.fp4: the sums of the expert products have another order than the upstream nodes
+#define LOCALAI_EXT_MOE_FP4_VARIANT 1
+
 // the 8 int32 slots of an op that follow GGML_INTERNAL_OP_PARAMS
 struct localai_ext_params {
     int32_t version; // LOCALAI_EXT_PARAMS_VERSION
@@ -45,7 +55,7 @@ struct localai_ext_params {
     float   eps;     // hc.pre: epsilon of the RMS norm
     float   scale;   // hc.pre: 1/hc, the factor of the scale nodes and of the mean over the streams; hc.post: the factor of the sigmoid
     int32_t n_lo;    // hc.pre: rows of the low-rank projection (hc_down rows without the inject rows)
-    int32_t spare[2];
+    int32_t spare[2]; // moe.fp4: [0] the free memory of the device in MiB as the model builder saw it (0 = not known), [1] the layers of the model
 };
 static_assert(sizeof(localai_ext_params) == 8*sizeof(int32_t), "localai_ext_params must fill the 8 slots of an internal op");
 
@@ -181,6 +191,38 @@ static inline ggml_tensor * localai_ext_sm_write_new(ggml_context * ctx, ggml_te
     localai_ext_params p = {};
     p.version = LOCALAI_EXT_PARAMS_VERSION;
     p.variant = 1;
+    localai_ext_set_params(out, p);
+    return out;
+}
+
+// localai.moe.fp4: the routed experts of a MoE feed-forward block whose expert weights are NVFP4, for a batch of prompt
+// tokens, as one node. It stands for the upstream nodes of build_moe_ffn from the expert input to the sum:
+//
+//   gate[k] = scale_gate[e] * mul_mat(w_gate[e], x)     e = ids[k, t], x [n_embd, T]
+//   up[k]   = scale_up[e]   * mul_mat(w_up[e],   x)
+//   h[k]    = silu(gate[k]) * up[k]                     [n_ff]
+//   out     = sum over k of weights[k, t] * scale_down[e] * mul_mat(w_down[e], h[k])     [n_embd, T]
+//
+// A slot with a negative id adds nothing. Both matmuls quantise their input to NVFP4 as the upstream CUDA matmul does
+// (one scale per column, the E4M3 scale of 16 values chosen from 5 candidates). The scales are per expert ([n_expert]) or
+// one value; null for all three when the weights have none.
+static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down,
+        ggml_tensor * s_gate, ggml_tensor * s_up, ggml_tensor * s_down, int flags, int free_mib, int n_layers = 1) {
+    const int64_t n_embd = w_down->ne[1];
+    const int64_t T      = ids->ne[1];
+    const bool    scales = s_gate != nullptr && s_up != nullptr && s_down != nullptr;
+
+    ggml_tensor * args[9] = { x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down };
+    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_F32, n_embd, T, 1, 1, args, scales ? 9 : 6,
+            nullptr, 1, (void *) LOCALAI_EXT_OP_MOE_FP4);
+
+    localai_ext_params p = {};
+    p.version  = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant  = LOCALAI_EXT_MOE_FP4_VARIANT;
+    p.flags    = flags | (scales ? LOCALAI_EXT_MOE_FP4_SCALES : 0);
+    p.spare[0] = free_mib;
+    p.spare[1] = n_layers;
     localai_ext_set_params(out, p);
     return out;
 }

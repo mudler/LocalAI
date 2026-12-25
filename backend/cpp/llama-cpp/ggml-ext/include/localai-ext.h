@@ -8,6 +8,8 @@
 
 #include "localai-ext-ops.h"
 
+#include <cstddef>
+
 struct ggml_tensor;
 struct ggml_backend_cuda_context;
 
@@ -27,16 +29,27 @@ void localai_ext_cuda_sm_read(ggml_backend_cuda_context & ctx, ggml_tensor * dst
 bool localai_ext_cuda_sm_write_supported(const ggml_tensor * op);
 void localai_ext_cuda_sm_write(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 
+// ---- CUDA (cuda/localai-ext-moe-fp4.cu): localai.moe.fp4, and the answer to the model builder for every op
+bool localai_ext_cuda_moe_fp4_supported(const ggml_tensor * op);
+void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
     { LOCALAI_EXT_OP_HC_PRE,   localai_ext_cuda_hc_pre_supported,   localai_ext_cuda_hc_pre   }, \
     { LOCALAI_EXT_OP_HC_POST,  localai_ext_cuda_hc_post_supported,  localai_ext_cuda_hc_post  }, \
     { LOCALAI_EXT_OP_SM_READ,  localai_ext_cuda_sm_read_supported,  localai_ext_cuda_sm_read  }, \
-    { LOCALAI_EXT_OP_SM_WRITE, localai_ext_cuda_sm_write_supported, localai_ext_cuda_sm_write },
+    { LOCALAI_EXT_OP_SM_WRITE, localai_ext_cuda_sm_write_supported, localai_ext_cuda_sm_write }, \
+    { LOCALAI_EXT_OP_MOE_FP4,  localai_ext_cuda_moe_fp4_supported,  localai_ext_cuda_moe_fp4  },
 
 // may the model builder emit this op on this device: the structure the kernels take, and the switch
-// (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed".
+// (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed", which
+// asks the function of the op of the node.
 bool localai_ext_cuda_allowed(int device, const ggml_tensor * op);
+bool localai_ext_cuda_hc_pre_allowed(int device, const ggml_tensor * op); // also the ops of the 16-bit rows
+bool localai_ext_cuda_moe_fp4_allowed(int device, const ggml_tensor * op);
+
+// a CUDA buffer is freed: the extension drops what it derived from the weights in it (the planes of localai.moe.fp4)
+void localai_ext_cuda_forget(const void * base, size_t size);
 
 // "on", "off" or "not_used": what the switch of the op does on this device, for the patch report
 const char * localai_ext_cuda_switch_state(int device);
@@ -47,3 +60,5 @@ const char * localai_ext_cuda_gate_mma_switch_state(int device);
 // the same for the switch of the 16-bit rows (LLAMA_LOCALAI_EXT_ROWS16)
 const char * localai_ext_cuda_rows16_switch_state(int device);
 const char * localai_ext_cuda_hc_post_switch_state(int device);
+// the same for the switch of localai.moe.fp4 (LLAMA_LOCALAI_EXT_MOE_FP4)
+const char * localai_ext_cuda_moe_fp4_switch_state(int device);

@@ -35,7 +35,7 @@ bash "$HERE/check-hooks.sh" "$TREE" > "$SCRATCH/out.log" 2>&1 || { cat "$SCRATCH
 mk() {
     rm -rf "$SCRATCH/t"
     mkdir -p "$SCRATCH/t"
-    (cd "$TREE" && tar -cf - ggml/src/ggml-cuda/*.cu ggml/src/ggml-cuda/*.cuh ggml/src/ggml-cpu/ops.cpp ggml/src/ggml-impl.h ggml/include/ggml.h src/*.h src/models/qwen4exp.cpp src/models/nemochonk.cpp) | (cd "$SCRATCH/t" && tar -xf -)
+    (cd "$TREE" && tar -cf - ggml/src/ggml-cuda/*.cu ggml/src/ggml-cuda/*.cuh ggml/src/ggml-cpu/ops.cpp ggml/src/ggml-impl.h ggml/include/ggml.h ggml/src/ggml-cuda/CMakeLists.txt src/*.h src/llama-graph.cpp src/models/qwen4exp.cpp src/models/nemochonk.cpp) | (cd "$SCRATCH/t" && tar -xf -)
 }
 
 # 1. an anchor moved: a line between the hook and the anchor

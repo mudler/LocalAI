@@ -39,3 +39,10 @@ bool localai_ext_build_hc_post(const llm_graph_context & g, ggml_tensor * residu
 ggml_tensor * localai_ext_build_sm_read(const llm_graph_context & g, ggml_tensor * w, ggml_tensor * streams, int il);
 ggml_tensor * localai_ext_build_sm_write(const llm_graph_context & g, ggml_tensor * mix, ggml_tensor * w,
         ggml_tensor * streams, ggml_tensor * update);
+
+// localai.moe.fp4 for the routed experts of a MoE feed-forward block (build_moe_ffn of llama-graph.cpp), from the expert
+// input to the sum over the selected experts. `plain` is false when the block has something the node does not compute (a
+// bias, a merged gate_up tensor, an activation other than the split SwiGLU, a clamp, a norm after the experts, weights
+// before the experts, the MoE cache). Returns the [n_embd, T] sum, or null: the caller then builds the upstream nodes.
+ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il);

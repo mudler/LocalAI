@@ -219,6 +219,7 @@
             "options_localai_prefill_fusion": "融合的提示词内核",
             "options_localai_ext_hc_pre": "在 DGX Spark 和 Jetson Thor 上更快读取混合权重分开存放的 Qwen4 模型的提示词",
             "options_localai_ext_hc_gate_mma": "在 Jetson Thor 上用张量核心计算 Qwen4 混合门控",
+            "options_localai_ext_moe_fp4": "在 DGX Spark 上更快读取 NVFP4 专家模型的提示词",
             "options_localai_ext_hc_post": "在 Jetson Thor 上以单个运算执行 Qwen4 流更新",
             "options_localai_mxfp4_gb10": "GB10 实验性 MXFP4 解码",
             "options_localai_result_batch": "把一步生成的词一起交给所有请求",
@@ -746,6 +747,7 @@
             "options_localai_prefill_fusion": "NVIDIA GPU 上的提示词处理：一个内核完成多个计算图节点的工作，并直接写出下一次矩阵乘法所需的量化输入，因此跳过单独的量化步骤。输出与未融合时逐位相同；自动模式在 DGX Spark（GB10）和 Jetson Thor 上运行它，自测融合仅在该选项开启时运行。",
             "options_localai_ext_hc_pre": "对于超连接混合把 down 和 inject 权重存成两个张量的 Qwen4 模型(公开 NVFP4 文件的布局),读取提示词时:范数、两次矩阵乘法、门和流混合作为模型图构建器发出的一个操作运行,因此混合只读取一次数据流。输出与 llama.cpp 节点逐位相同。自动模式在 DGX Spark(GB10)和 Jetson Thor 上运行,4K 和 16K 词元的提示词分别快了 19% 和 5%,解码速度不变。开启会在所有 NVIDIA GPU 上运行。关闭则使用 llama.cpp 的节点。把 down 和 inject 权重放在一个张量里的文件不受此开关影响,它们沿用 hc_norm 开关的融合。",
             "options_localai_ext_hc_gate_mma": "读取 Qwen4 模型的提示词时,在 localai_ext_hc_pre 的混合运算内部:门控的整数点积(256 列的 Q8_0 权重)在 int8 张量核心上运行,而不是用 dp4a 指令,并且内核对每组权重行只读取一次,最多用于 256 个词元。两个内核以相同的顺序累加相同的整数块和,因此输出逐位相同。自动模式在 Jetson Thor 上对 1024 个词元及以上的提示词批次使用;更小的批次保留 dp4a 内核。DGX Spark(GB10)保留 dp4a 内核,因为在该设备上测得它更快。开启时,在运行该混合运算且具有 int8 张量核心的所有 NVIDIA GPU(Ampere 或更新)上使用。关闭时保留 dp4a 内核。localai_ext_hc_pre 关闭时无效。",
+            "options_localai_ext_moe_fp4": "读取专家以 NVFP4 存储的混合专家模型(Qwen4-35B-A3B 的公开 NVFP4 文件)的提示词时,用于 256 个 token 及以上的提示词批次:一个运算在 FP4 张量核心上完成一层中被选中专家的 gate、up 和 down 乘积,其内核在张量核心计算的同时把权重载入共享内存(改编自 NInfer,Apache-2.0);此前是三次专家矩阵乘法,各自排序并量化。激活值按与之前相同的规则量化,但求和顺序不同,因此输出会变化:在 Qwen4-35B-A3B 上,相对默认输出的平均 KL 散度在 4K 上下文为 0.072,在 16K 为 0.061,最高概率 token 在 89.4% 和 90.4% 的位置相同。相对于使用 8 位激活值的参考,它与默认路径同样接近:两者在 4K 均为 0.05,在 16K 均为 0.05。它会在 GPU 上按内核读取的布局保留一份专家权重的副本:每层 432 MiB,Qwen4-35B-A3B 共 16.9 GiB。在 DGX Spark(GB10)上,4096 个 token 的提示词读取时间减少 14.3%,16,384 个 token 的减少 14.5%,每一轮都是如此。默认关闭;On 在 DGX Spark 上、当该副本最多占用空闲内存的一半时使用,其他 GPU 保持默认路径。",
             "options_localai_ext_hc_post": "读取混合运算以 localai_ext_hc_pre 运算执行的 Qwen4 模型（公开的 NVFP4 文件）的提示词时：每个块之后的残差流更新作为模型图构建器生成的单个运算执行，其内核每个线程处理四个值，而上游内核每个线程处理一个。它计算的是上游内核的表达式，因此输出逐位相同。自动模式在 Jetson Thor 上使用，在那里 4K 和 16K 词元的提示词读取快了 3.6% 和 3.3%。开启时，在所有运行 localai_ext_hc_pre 的 NVIDIA GPU 上使用。关闭时使用上游节点。",
             "options_localai_mxfp4_gb10": "更改 NemoChonk Nano 95B-A7B 单个词元的专家投影求和顺序。 默认关闭。生成的文本可能会发生变化。",
             "options_localai_result_batch": "一次解码步骤为正在运行的请求生成的 token 会一起送到各个响应流：每步只加一次锁、唤醒一次；而 upstream 会为每个请求加一次锁并唤醒所有等待中的流。token 及其顺序不变。关闭后与 upstream 一样，每个 token 立即发送。",
@@ -798,6 +800,7 @@
             "options_localai_prefill_fusion": "在 NVIDIA GPU 上处理提示词可能稍快，输出保持不变。自动模式在 DGX Spark 和 Jetson Thor 上使用它。",
             "options_localai_ext_hc_pre": "混合权重分开存放的 Qwen4 提示词在 DGX Spark 和 Jetson Thor 上读取更快,结果不变。自动模式只在这些设备上使用。",
             "options_localai_ext_hc_gate_mma": "Qwen4 提示词在 Jetson Thor 上读取略快,结果不变。自动模式只在该设备上使用。",
+            "options_localai_ext_moe_fp4": "使用 NVFP4 专家的模型的提示词在 DGX Spark 上读取更快。会在 GPU 内存中保留一份专家权重的副本,结果略有不同。默认关闭；选择“最大”时开启。",
             "options_localai_ext_hc_post": "Qwen4 提示词在 Jetson Thor 上读取略快，结果不变。自动模式只在该设备上使用。",
             "options_localai_mxfp4_gb10": "默认关闭。生成的文本可能会发生变化。",
             "options_localai_result_batch": "多个请求同时运行时，回复会稍快一些。结果不变。",
@@ -865,7 +868,7 @@
           "custom": "自定义：有 {{count}} 步在“高级”中逐项设置。选择一个级别可替换它们。"
         },
         "quality": {
-          "prompts": "输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同；更宽的 int8 矩阵乘法带来的变化与改变批大小相当；16 位残差流带来的变化与此相当或更小（Qwen4-35B-A3B）。",
+          "prompts": "输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同；更宽的 int8 矩阵乘法带来的变化与改变批大小相当；16 位残差流带来的变化与此相当或更小；DGX Spark 上的 NVFP4 专家内核带来更大的变化，相对默认输出的平均 KL 为 0.061 到 0.072（Qwen4-35B-A3B）。",
           "replies": "输出的最后几位可能不同，贪心回复也可能不同；该提速只在 Jetson Thor 和 GB10 上测过。"
         },
         "qualityOf": {

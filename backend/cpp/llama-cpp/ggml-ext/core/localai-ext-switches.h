@@ -103,6 +103,73 @@ static inline bool rows16_keep_f32() {
     }();
     return on;
 }
+// The switch of localai.moe.fp4: LLAMA_LOCALAI_EXT_MOE_FP4 (the model option localai_ext_moe_fp4 writes 0 or 1). The node
+// changes the output, so it is off when the variable is unset. 1 turns it on where it was measured (DGX Spark, GB10)
+// and where its copy of the expert weights needs at most half of the free memory. 2, for measurement only, turns it on
+// for every GPU that has the FP4 tensor-core instruction (sm_120a, sm_121a) and where the copy fits. Returns 0, 1 or 2.
+// Read once.
+static inline int moe_fp4_mode() {
+    static const int mode = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4");
+        const int x = v != nullptr ? std::atoi(v) : 0;
+        return x >= 2 ? 2 : x == 1 ? 1 : 0;
+    }();
+    return mode;
+}
+// Measurement knob of localai.moe.fp4: LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T, the smallest batch in tokens that the model
+// builder gives to the node. Unset: LOCALAI_EXT_MOE_FP4_MIN_TOKENS. Not a model option. Read once.
+#define LOCALAI_EXT_MOE_FP4_MIN_TOKENS 256
+static inline int moe_fp4_min_tokens() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T");
+        const int x = v != nullptr ? std::atoi(v) : 0;
+        return x > 0 ? x : LOCALAI_EXT_MOE_FP4_MIN_TOKENS;
+    }();
+    return n;
+}
+// Two more measurement knobs of localai.moe.fp4, read once, not model options:
+//   LLAMA_LOCALAI_EXT_MOE_FP4_ROWS=0       the down kernel keeps its first tile (128 values of a step, the tasks go
+//                                          over the weight rows of a job first). Unset: when the feed-forward size
+//                                          is a multiple of 512 it takes the second tile (256 values of a step, the
+//                                          tasks go over the jobs first), which gives the same bits and is faster
+//   LLAMA_LOCALAI_EXT_MOE_FP4_STEP_BITS=n  the terms of the down product are rounded to the bound of the token times
+//                                          2^-n, n from 8 to 22 (unset: 22). A smaller n is a coarser sum: it shows how
+//                                          much a change in the last digits of one operation moves the output of a model.
+static inline int moe_fp4_rows() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4_ROWS");
+        return v != nullptr ? std::atoi(v) : 1;
+    }();
+    return n;
+}
+//   LLAMA_LOCALAI_EXT_MOE_FP4_FUSE=0       the gate kernel writes the hidden columns as FP32 and a pass of its own
+//                                          quantises them with the scale of the stock path (largest value of the
+//                                          column / (6*448)). Unset: the gate kernel quantises them itself, with a power
+//                                          of two as the scale of the column.
+static inline int moe_fp4_fuse() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4_FUSE");
+        return v != nullptr ? std::atoi(v) : 1;
+    }();
+    return n;
+}
+static inline int moe_fp4_step_bits() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4_STEP_BITS");
+        const int x = v != nullptr ? std::atoi(v) : 22;
+        return x < 8 ? 8 : x > 22 ? 22 : x;
+    }();
+    return n;
+}
+// LLAMA_LOCALAI_EXT_TRACE: 0 or unset no trace, 1 one line per run, 2 also waits for the GPU between the steps of
+// localai.moe.fp4 and prints their times (measurements only: the waits cost time). Read once.
+static inline int trace_level() {
+    static const int level = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_TRACE");
+        return v != nullptr ? std::atoi(v) : 0;
+    }();
+    return level;
+}
 // LLAMA_LOCALAI_EXT_TRACE=1: one log line per run of an extension op and per refused layer. For tests and debugging. Read once.
 static inline bool trace() {
     static const bool on = [] {

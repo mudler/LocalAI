@@ -183,6 +183,7 @@
             "options_localai_prefill_fusion": "프롬프트 커널 융합",
             "options_localai_ext_hc_pre": "DGX Spark와 Jetson Thor에서 분리된 믹스 가중치를 쓰는 Qwen4 모델의 더 빠른 프롬프트",
             "options_localai_ext_hc_gate_mma": "Jetson Thor에서 텐서 코어로 실행하는 Qwen4 믹스 게이트",
+            "options_localai_ext_moe_fp4": "DGX Spark에서 NVFP4 전문가 모델의 프롬프트 가속",
             "options_localai_ext_hc_post": "Jetson Thor에서 하나의 연산으로 실행하는 Qwen4 스트림 업데이트",
             "options_localai_mxfp4_gb10": "GB10용 실험적 MXFP4 디코딩",
             "options_localai_result_batch": "한 단계의 단어를 모든 요청에 함께 전달",
@@ -710,6 +711,7 @@
             "options_localai_prefill_fusion": "NVIDIA GPU의 프롬프트 처리: 커널 하나가 여러 그래프 노드의 일을 하고 다음 행렬 곱셈에 쓸 양자화된 입력을 바로 기록하므로 별도의 양자화 단계를 건너뜁니다. 출력은 비트 단위로 동일합니다. 자동은 DGX Spark(GB10)와 Jetson Thor에서 이를 실행하고, 자체 테스트 융합은 이 옵션이 켜져 있을 때만 실행됩니다.",
             "options_localai_ext_hc_pre": "하이퍼 커넥션 믹스가 down과 inject 가중치를 두 개의 텐서로 저장하는 Qwen4 모델(공개 NVFP4 파일의 배치)의 프롬프트 읽기: 노름, 두 번의 행렬 곱, 게이트, 스트림 혼합이 모델 그래프 빌더가 내보내는 하나의 연산으로 실행되므로 믹스가 스트림을 한 번만 읽습니다. 출력은 llama.cpp 노드와 비트 단위로 같습니다. Auto는 DGX Spark(GB10)와 Jetson Thor에서 실행하며, 거기서 4K와 16K 토큰 프롬프트는 19%와 5% 더 빠르게 읽혔고 디코딩은 그대로였습니다. On은 모든 NVIDIA GPU에서 실행합니다. Off는 llama.cpp 노드를 사용합니다. down과 inject 가중치를 하나의 텐서에 두는 파일은 이 스위치의 영향을 받지 않고 hc_norm 스위치의 융합을 그대로 씁니다.",
             "options_localai_ext_hc_gate_mma": "Qwen4 모델의 프롬프트 읽기에서 localai_ext_hc_pre의 믹스 연산 내부: 게이트의 정수 내적(256열 Q8_0 가중치)을 dp4a 명령 대신 int8 텐서 코어에서 실행하고, 커널은 가중치 행 묶음을 최대 256개 토큰에 대해 한 번만 읽습니다. 두 커널 모두 같은 정수 블록 합을 같은 순서로 더하므로 출력은 비트 단위로 동일합니다. 자동은 Jetson Thor에서 1024개 토큰 이상의 프롬프트 배치에 사용하며, 더 작은 배치는 dp4a 커널을 유지합니다. DGX Spark(GB10)는 그곳에서 더 빠르게 측정된 dp4a 커널을 유지합니다. 켜짐은 믹스 연산이 실행되는, int8 텐서 코어가 있는 모든 NVIDIA GPU(Ampere 이상)에서 사용합니다. 꺼짐은 dp4a 커널을 유지합니다. localai_ext_hc_pre가 꺼져 있으면 효과가 없습니다.",
+            "options_localai_ext_moe_fp4": "전문가가 NVFP4로 저장된 전문가 혼합 모델(Qwen4-35B-A3B의 공개 NVFP4 파일)의 프롬프트 읽기, 256토큰 이상의 프롬프트 배치에 적용: 한 레이어에서 선택된 전문가의 gate, up, down 곱을 하나의 연산이 FP4 텐서 코어에서 실행하며, 텐서 코어가 계산하는 동안 가중치를 공유 메모리로 불러오는 커널을 씁니다(NInfer에서 가져와 고침, Apache-2.0). 이전에는 정렬과 양자화를 각각 따로 하는 전문가 행렬 곱 세 개가 실행되었습니다. 활성값은 이전과 같은 규칙으로 양자화하지만 합을 다른 순서로 더하므로 출력이 달라집니다. Qwen4-35B-A3B에서 기본 출력 대비 평균 KL 발산은 4K 컨텍스트에서 0.072, 16K에서 0.061이고, 최상위 토큰은 위치의 89.4%와 90.4%에서 같습니다. 8비트 활성값을 쓰는 기준과 비교하면 기본 경로만큼 가깝습니다(둘 다 4K에서 0.05, 16K에서 0.05). 커널이 읽는 배치로 된 전문가 가중치의 두 번째 사본을 GPU에 둡니다. 레이어당 432 MiB, Qwen4-35B-A3B에서는 16.9 GiB입니다. DGX Spark(GB10)에서 4096토큰 프롬프트는 14.3%, 16,384토큰 프롬프트는 14.5% 더 짧은 시간에 읽혔으며, 모든 라운드에서 그랬습니다. 기본값은 꺼짐입니다. On은 이 사본이 여유 메모리의 절반 이하를 차지할 때 DGX Spark에서 사용하며, 다른 GPU는 기본 경로를 유지합니다.",
             "options_localai_ext_hc_post": "믹스가 localai_ext_hc_pre 연산으로 실행되는 Qwen4 모델(공개 NVFP4 파일)의 프롬프트 읽기: 각 블록 뒤의 잔차 스트림 업데이트를 모델 그래프 빌더가 만드는 하나의 연산으로 실행하며, 업스트림 커널이 스레드당 값 하나를 처리하는 곳에서 이 커널은 스레드당 값 네 개를 처리합니다. 업스트림 커널의 식을 그대로 계산하므로 출력은 비트 단위로 동일합니다. 자동은 Jetson Thor에서 사용하며, 그곳에서 4K와 16K 토큰 프롬프트를 3.6%와 3.3% 더 빠르게 읽었습니다. 켜면 localai_ext_hc_pre가 실행되는 모든 NVIDIA GPU에서 사용합니다. 끄면 업스트림 노드를 사용합니다.",
             "options_localai_mxfp4_gb10": "NemoChonk Nano 95B-A7B에서 단일 토큰의 전문가 투영 연산 시 합산 순서를 변경합니다. 기본적으로 꺼져 있습니다. 생성되는 텍스트가 달라질 수 있습니다.",
             "options_localai_result_batch": "한 번의 디코드 단계가 실행 중인 요청들을 위해 만든 토큰이 응답 스트림에 함께 전달됩니다. 단계마다 잠금 한 번과 깨우기 한 번이며, upstream은 요청마다 잠금을 잡고 대기 중인 모든 스트림을 깨웁니다. 토큰과 그 순서는 같습니다. 끄면 upstream처럼 토큰을 하나씩 바로 보냅니다.",
@@ -762,6 +764,7 @@
             "options_localai_prefill_fusion": "NVIDIA GPU에서 프롬프트를 조금 더 빠르게 처리할 수 있으며 출력은 같습니다. 자동은 DGX Spark와 Jetson Thor에서 이를 사용합니다.",
             "options_localai_ext_hc_pre": "분리된 믹스 가중치를 쓰는 Qwen4 프롬프트가 DGX Spark와 Jetson Thor에서 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_ext_hc_gate_mma": "Qwen4 프롬프트가 Jetson Thor에서 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
+            "options_localai_ext_moe_fp4": "NVFP4 전문가를 쓰는 모델의 프롬프트가 DGX Spark에서 더 빠르게 읽힙니다. 전문가 가중치의 두 번째 사본을 GPU 메모리에 둡니다. 결과가 약간 달라집니다. 기본값은 꺼짐이며 최대로 설정하면 켜집니다.",
             "options_localai_ext_hc_post": "Qwen4 프롬프트가 Jetson Thor에서 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_mxfp4_gb10": "기본적으로 꺼져 있습니다. 생성되는 텍스트가 달라질 수 있습니다.",
             "options_localai_result_batch": "여러 요청이 동시에 실행될 때 응답이 조금 더 빨리 옵니다. 결과는 바뀌지 않습니다.",
@@ -829,7 +832,7 @@
                 "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다."
             },
             "quality": {
-                "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다; 16비트 잔차 스트림은 그 정도 또는 그보다 작은 변화를 더합니다 (Qwen4-35B-A3B).",
+                "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다; 16비트 잔차 스트림은 그 정도 또는 그보다 작은 변화를 더합니다; DGX Spark의 NVFP4 전문가 커널은 더 큰 변화를 더합니다(기본 출력 대비 평균 KL 0.061~0.072) (Qwen4-35B-A3B).",
                 "replies": "마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다. 이득은 Jetson Thor와 GB10에서만 측정했습니다."
             },
             "qualityOf": {
