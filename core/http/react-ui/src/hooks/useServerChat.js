@@ -91,7 +91,9 @@ export function useServerChat({ seed = null } = {}) {
     setErrorText(message)
     if (!message) setFailure(null)
   }, [])
-  const [loading, setLoading] = useState(false)
+  // A chat opened from its address is being read from the first frame, so the
+  // page shows the thread's placeholder and not an empty chat.
+  const [loading, setLoading] = useState(() => Boolean(seed?.id))
   // The step limit the last turn of the open chat reached, from its paused
   // event. Zero when the page did not see the event (a reload): the footer
   // then says "at the step limit" without the number.
@@ -515,7 +517,7 @@ export function useServerChat({ seed = null } = {}) {
     if (seeded) {
       activeRef.current = seeded
       connect(seeded)
-      refreshChat(seeded)
+      refreshChat(seeded).then(() => { if (activeRef.current === seeded) setLoading(false) })
     }
     return () => {
       activeRef.current = null

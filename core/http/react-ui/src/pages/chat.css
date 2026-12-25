@@ -1464,6 +1464,14 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 }
 .cx-thread[hidden] { display: none; }
 
+/* The transcript of an existing chat while it is read: shapes where the
+   messages will be, so the thread does not go from empty to full. */
+.cx-skel { display: flex; flex-direction: column; gap: 16px; animation: ui-appear var(--dur-base) var(--ease-out) 200ms both; }
+.cx-skel__ask { align-self: flex-end; width: min(60%, 420px); height: 44px; border-radius: var(--r-lg); }
+.cx-skel__ask--short { width: min(35%, 240px); height: 36px; }
+.cx-skel__answer { display: block; max-width: 640px; }
+.cx-ttl__skel { display: block; width: min(220px, 40vw); height: calc(var(--fs-body) * 1.2 + 14px); border-radius: var(--dk-radius-1); } /* the height of the title button */
+
 
 /* Server chats: notices over the composer, the messages that wait for the
    model, notes in the thread and the inbox in the header. */
