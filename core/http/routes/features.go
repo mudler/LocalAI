@@ -10,7 +10,9 @@ import (
 // RegisterFeatureRoutes serves GET /api/features, the switches the UI reads.
 // Fine-tuning and quantization are add-ons, so they follow the add-on gate and
 // have no switch of their own. addon_navigation is the layout (new or legacy)
-// and is not a substitute for addons.
+// and is not a substitute for addons. worker_pool is --accept-workers on a
+// single machine (workers join with a join token, no PostgreSQL); it is false
+// in distributed mode, which has its own worker pages.
 func RegisterFeatureRoutes(router *echo.Echo, appConfig *config.ApplicationConfig, app *application.Application) {
 	router.GET("/api/features", func(c echo.Context) error {
 		addons := app.AddonsFeature(c.Request().Context())
@@ -41,6 +43,7 @@ func RegisterFeatureRoutes(router *echo.Echo, appConfig *config.ApplicationConfi
 			"quantization":      addons,
 			"model_exports":     addons && app.ModelExportsAllowed(c.Request().Context()),
 			"distributed":       appConfig.Distributed.Enabled,
+			"worker_pool":       appConfig.WorkerPoolEnabled(),
 			"p2p":               app.P2PEnabled(),
 			"backend_install":   !appConfig.DisableBackendInstall,
 			"localai_assistant": !appConfig.DisableChatsLocalAIAdmin && app.LocalAIAssistant() != nil,
