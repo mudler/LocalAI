@@ -448,27 +448,49 @@ var _ = Describe("DetectThinkingStartToken", func() {
 			Expect(token).To(BeEmpty())
 		})
 
-		It("should detect token even when far from end (Contains check)", func() {
+		It("should detect token at the end even after a long prefix", func() {
 			prefix := strings.Repeat("x", 150)
 			prompt := prefix + "<|START_THINKING|>"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Current implementation uses Contains, so it finds tokens anywhere
 			Expect(token).To(Equal("<|START_THINKING|>"))
 		})
 
-		It("should detect token even when followed by non-whitespace (Contains check)", func() {
+		It("should not detect token when followed by non-whitespace in rendered prompt", func() {
 			prompt := "Text <|START_THINKING|>more text"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Current implementation uses Contains, so it finds tokens anywhere
+			Expect(token).To(BeEmpty())
+		})
+
+		It("should ignore bare thinking token mentioned in a user message", func() {
+			prompt := "<|im_start|>user\nMy parser chokes on the <think> tag DeepSeek emits. How do I strip it?<|im_end|>\n<|im_start|>assistant\n"
+			token := DetectThinkingStartToken(prompt, nil)
+			Expect(token).To(BeEmpty())
+
+			ex := NewReasoningExtractor(token, Config{})
+			for _, chunk := range []string{"Use a ", "regex: ", "strings.Replace."} {
+				ex.ProcessToken(chunk)
+			}
+			Expect(ex.Reasoning()).To(BeEmpty())
+			Expect(ex.CleanedContent()).To(Equal("Use a regex: strings.Replace."))
+		})
+
+		It("should still detect mid-template tokens with DetectThinkingStartTokenInTemplate", func() {
+			template := "Text <|START_THINKING|>more text"
+			token := DetectThinkingStartTokenInTemplate(template, nil)
 			Expect(token).To(Equal("<|START_THINKING|>"))
 		})
 	})
 
 	Context("when multiple tokens are present", func() {
-		It("should return the first matching token (most specific)", func() {
+		It("should return the token at the end of a rendered prompt", func() {
 			prompt := "Text <|START_THINKING|> <thinking>"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Should return the first one found (order matters)
+			Expect(token).To(Equal("<thinking>"))
+		})
+
+		It("should return the first matching token (most specific) in an unrendered template", func() {
+			template := "Text <|START_THINKING|> <thinking>"
+			token := DetectThinkingStartTokenInTemplate(template, nil)
 			Expect(token).To(Equal("<|START_THINKING|>"))
 		})
 	})
@@ -1035,11 +1057,11 @@ var _ = Describe("Custom Thinking Start Tokens", func() {
 			Expect(token).To(Equal("<custom:think>"))
 		})
 
-		It("should detect multiple custom tokens (first match)", func() {
+		It("should detect multiple custom tokens by trailing suffix and template priority", func() {
 			prompt := "Prompt <token1> <token2>"
 			config := &Config{ThinkingStartTokens: []string{"<token1>", "<token2>"}}
-			token := DetectThinkingStartToken(prompt, config)
-			Expect(token).To(Equal("<token1>"))
+			Expect(DetectThinkingStartToken(prompt, config)).To(Equal("<token2>"))
+			Expect(DetectThinkingStartTokenInTemplate(prompt, config)).To(Equal("<token1>"))
 		})
 
 		It("should fall back to default tokens if custom tokens not found", func() {
