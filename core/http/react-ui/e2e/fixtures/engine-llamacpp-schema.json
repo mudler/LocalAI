@@ -2568,6 +2568,19 @@
       "hardware": "NVIDIA GB10 and Thor",
       "changes_output": true,
       "quality": "Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ."
+    },
+    {
+      "key": "localai_mtp_wide",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_wide",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Models with a multi-token prediction (MTP) head in Automatic drafting, one request at a time: a draft has up to 16 tokens instead of 6, and text that accepts few draft tokens gets drafts of two tokens instead of a rest of the drafter. The model verifies every draft token. Qwen4-35B-A3B on Jetson Thor replied 12.8% faster over ten prompts (lists 18.5%, code 17.7%, series 16.5%, JSON 13.8%, tables 2.2%, prose equal). On a DGX Spark a draft limit of 16 was not faster, and a model with a separate MTP draft file (NemoChonk) was slower with wide drafts, so Automatic turns this on only on Jetson Thor for an MTP head inside the model file. A draft length the model sets wins.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MTP_WIDE",
+      "hardware": "Every backend with native MTP"
     }
   ],
   "groups": [
@@ -3359,6 +3372,9 @@
         },
         {
           "key": "localai_kv_pad"
+        },
+        {
+          "key": "localai_mtp_wide"
         },
         {
           "key": "localai_mmq_few_dense"

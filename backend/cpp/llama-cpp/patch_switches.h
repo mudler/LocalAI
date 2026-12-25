@@ -76,6 +76,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD"               }, // patches/0310
     { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE"        }, // patches/0155
     { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT"        }, // patches/0156
+    { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE"             }, // patches/0311
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

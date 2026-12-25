@@ -474,24 +474,42 @@ inline int auto_mtp_pause_streams(const std::vector<drafter_kind> & drafters, bo
     return strix_vulkan && mtp ? strix_vulkan_mtp_max_streams : 0;
 }
 
-// The MTP ceiling of automatic mode, and the wider one that LLAMA_LOCALAI_MTP_CEILING can ask for.
-// Qwen4-35B-A3B NVFP4 on NVIDIA Thor, greedy, one stream, 3 alternated rounds, 16 against 6: list +34%,
-// series +18%, code +16%, JSON +14%, tables equal, prose 4% slower in every round. On lists and series a
-// draft of 6 is accepted in full (5.9 of 5.9), so 6 binds there; 32 was slower than 16 on every text.
-// On the GB10 (same model and prompts) 16 was equal overall (lists +14%, code -10%, tables -8%) and
-// 8 was 4% slower in every round, so the default stays 6. A discrete GPU is not measured.
-constexpr int mtp_ceiling     = 6;
-constexpr int mtp_ceiling_max = 32;
+// The MTP ceiling of automatic mode: 6, or 16 with LLAMA_LOCALAI_MTP_WIDE=1 (localai_mtp_wide), which also
+// gives the mode its floor arm of two tokens (draft_policy.h, patches/0311). Qwen4-35B-A3B NVFP4, greedy,
+// one stream, 3 alternated rounds, wide against 6 on NVIDIA Thor: all prompts +12.8%, lists +18.5%, code
+// +17.7%, series +16.5%, JSON +13.8%, tables +2.2% (all in every round), prose +2.1%. On lists and series
+// a draft of 6 is accepted in full, so 6 binds there. Without the floor arm a ceiling of 16 lost up to 6.5%
+// on prose; with a floor of one token prose was 2.1% slower in every round. GB10: a ceiling of 16 was equal
+// overall (lists +14%, code -10%, tables -8%) and 8 was 4% slower in every round, so wide is on by default
+// on Thor only. A discrete GPU is not measured. 32 was slower than 16 on Thor. NemoChonk Nano with its
+// separate MTP draft file on Thor: 16 with a floor of one token -8.5% and a ceiling of 16 alone -2.5%, every
+// round, so the default leaves such a load at 6 (grpc-server.cpp).
+constexpr int mtp_ceiling      = 6;
+constexpr int mtp_ceiling_wide = 16;
+constexpr int mtp_ceiling_max  = 32;
 
 // The value of LLAMA_LOCALAI_MTP_CEILING: a whole number from 1 to mtp_ceiling_max is the MTP ceiling of
-// automatic mode on any device; anything else, or no value, keeps mtp_ceiling. spec_n_max still wins.
-inline int parse_mtp_ceiling_env(const char * v) {
+// automatic mode on any device, with or without LLAMA_LOCALAI_MTP_WIDE; anything else, or no value, leaves
+// the ceiling to mtp_auto_ceiling. spec_n_max still wins.
+inline std::optional<int> parse_mtp_ceiling_env(const char * v) {
     if (v == nullptr || *v == '\0') {
-        return mtp_ceiling;
+        return std::nullopt;
     }
     char * end = nullptr;
     const long n = std::strtol(v, &end, 10);
-    return *end == '\0' && n >= 1 && n <= mtp_ceiling_max ? (int) n : mtp_ceiling;
+    if (*end != '\0' || n < 1 || n > mtp_ceiling_max) {
+        return std::nullopt;
+    }
+    return (int) n;
+}
+
+// LLAMA_LOCALAI_MTP_WIDE: only 1 turns it on (the value the option localai_mtp_wide and the Thor default write).
+inline bool parse_mtp_wide_env(const char * v) {
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
+inline int mtp_auto_ceiling(std::optional<int> ceiling_env, bool wide) {
+    return ceiling_env ? *ceiling_env : wide ? mtp_ceiling_wide : mtp_ceiling;
 }
 
 inline draft_ceiling auto_draft_ceiling(const std::vector<drafter_kind> & drafters, int mtp_n_max = mtp_ceiling) {

@@ -482,6 +482,57 @@ static void test_auto_wake_precedes_drafting() {
     EXPECT(ok, "a drafter wakes for 32 steps before it drafts");
 }
 
+static void test_auto_floor_arm() {
+    // text that accepts little: the ceiling and its half lose to plain decoding, a draft of 1 does not.
+    // The floor arm is chosen, so the drafter does not rest and needs no wake
+    const double e[4] = { 0.0, 0.2, 0.2, 0.65 };
+    const double t[4] = { 20.0, 65.0, 44.0, 27.0 };
+    mode_params mp = waking();
+    mp.floor_len = 1;
+    mode_controller mc(mp);
+    int rests = 0, floors = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const int a = mc.choose(1, 6, e);
+        if (i >= 2000) {
+            rests  += mc.resting() ? 1 : 0;
+            floors += a == mode_controller::floor_arm ? 1 : 0;
+        }
+        mc.observe(t[a], true, a ? e[a] : 0.0, a ? 1.0 * mode_controller::arm_len(a, 6, 1) : 0.0);
+    }
+    EXPECT(mc.chosen_arm(1) == mode_controller::floor_arm, "the floor arm wins on text that accepts little");
+    EXPECT(rests == 0 && floors > 1900, "the drafter does not rest under the floor arm");
+    EXPECT(mode_controller::arm_len(mode_controller::floor_arm, 6, 1) == 1 && mode_controller::arm_len(mode_controller::floor_arm, 6) == 0,
+           "the floor length");
+
+    // text that accepts whole drafts: the ceiling still wins with a floor arm
+    const double e2[4] = { 0.0, 5.8, 3.0, 1.0 };
+    mode_controller mc2(mp);
+    for (int i = 0; i < 4000; ++i) {
+        const int a = mc2.choose(1, 6, e2);
+        mc2.observe(t[a], true, a ? e2[a] : 0.0, a ? 1.0 * mode_controller::arm_len(a, 6, 1) : 0.0);
+    }
+    EXPECT(mc2.chosen_arm(1) == 1, "the ceiling wins on text that accepts whole drafts");
+
+    // no floor arm: switched off, a floor as long as the half arm, or a drafter that catches up
+    mode_params off = waking();
+    off.floor_len = 0;
+    mode_params half = waking();
+    half.floor_len = 3;
+    mode_params catches = mp;
+    catches.wake = 0;
+    EXPECT(!mode_controller(off).has_floor(6) && !mode_controller(half).has_floor(6) && !mode_controller(catches).has_floor(6),
+           "no floor arm");
+    EXPECT(mode_controller(half).has_floor(16) && mode_controller(mp).has_floor(6) && !mode_controller(mp).has_floor(3), "floor arm");
+    mode_controller mc3(off);
+    bool three = true;
+    for (int i = 0; i < 4000; ++i) {
+        const int a = mc3.choose(1, 6, e);
+        three = three && a < mode_controller::floor_arm;
+        mc3.observe(t[a], true, a ? e[a] : 0.0, a ? 1.0 * mode_controller::arm_len(a, 6) : 0.0);
+    }
+    EXPECT(three, "without the floor the arms are the three of before");
+}
+
 static void test_auto_follows_new_prompts() {
     // prose: drafts are mostly rejected and plain decoding wins; then code edits: almost every
     // drafted token is accepted. The samples of plain decoding notice it within a few hundred steps.
@@ -1017,6 +1068,7 @@ int main() {
     test_auto_paused_steps_not_counted();
     test_auto_refresh_ends_after_a_surprise();
     test_auto_paused_drafter_wakes();
+    test_auto_floor_arm();
     test_auto_new_request_drafts_at_once();
     test_auto_new_request_without_its_prompt();
     test_auto_new_request_of_a_drafter_that_catches_up();

@@ -404,6 +404,12 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0310-kv-pad-per-sequence.patch", Default: PatchOn, Hardware: "Every backend",
 		Doc: "With several parallel requests, the window that each step attends over is rounded up to a multiple of 256 cells, and the pool list of a Qwen4 indexer to 64 pools. Eight requests cross one of these roundings every 32 steps, and the server then builds the step again and runs it once without its captured graph: a step of +40 ms on a 55 ms step. The roundings now grow with the number of parallel requests (up to 2048 cells), so this happens about every 128 steps. The padded cells are masked, so the output is the same. One request keeps the upstream rounding. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; every other load keeps the upstream rounding until it is measured there. Off uses the upstream rounding.",
 	},
+	{
+		Row:    RowReplies,
+		Option: "localai_mtp_wide", Env: "LLAMA_LOCALAI_MTP_WIDE",
+		Patch: "0311-mtp-wide.patch", Default: PatchAuto, Hardware: "Every backend with native MTP",
+		Doc: "Models with a multi-token prediction (MTP) head in Automatic drafting, one request at a time: a draft has up to 16 tokens instead of 6, and text that accepts few draft tokens gets drafts of two tokens instead of a rest of the drafter. The model verifies every draft token. Qwen4-35B-A3B on Jetson Thor replied 12.8% faster over ten prompts (lists 18.5%, code 17.7%, series 16.5%, JSON 13.8%, tables 2.2%, prose equal). On a DGX Spark a draft limit of 16 was not faster, and a model with a separate MTP draft file (NemoChonk) was slower with wide drafts, so Automatic turns this on only on Jetson Thor for an MTP head inside the model file. A draft length the model sets wins.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

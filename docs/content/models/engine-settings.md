@@ -425,10 +425,13 @@ of requests, on any device. DFlash2 and the other
 drafters are not changed. Automatic is also what runs `LLAMA_LOCALAI_MTP_LOOKUP`,
 so the lookup is off with `LLAMA_LOCALAI_MTP_FIXED=1`.
 
-In Automatic, an MTP draft has at most 6 tokens. The environment variable
+In Automatic, an MTP draft has at most 6 tokens. On Jetson Thor, for a
+model with the MTP head in its own file, the limit is 16, and text that
+accepts few draft tokens gets drafts of two tokens (`localai_mtp_wide`, in
+the switch table below). A model with a separate MTP draft file keeps 6. Set `localai_mtp_wide:false`
+to get the limit of 6 there, or `localai_mtp_wide:true` to try the wide
+drafts on other hardware. The environment variable
 `LLAMA_LOCALAI_MTP_CEILING` of the backend sets another limit from 1 to 32.
-A limit of 16 was faster on lists, code and JSON and 4% slower on prose
-(Qwen4-35B-A3B on NVIDIA Thor, one request). The lookup follows this limit.
 A `spec_n_max` that the model sets still wins.
 
 After the model loads, the editor shows what llama.cpp reported, for example
@@ -495,7 +498,7 @@ the model is loaded, the line counts the steps that are on for its GPU.
 | Row | Switches (`localai_` options) |
 |---|---|
 | **Faster prompts** | `mmq_stream_k_order`, `fa_ncols2`, `mmq_fused_iq`, `gdn_mma`, `gdn_ninfer`, `int8_dense`, `int8_dense_wide`, `ext_hc_post`, `ext_rows16`, `mmq_group`, `ssm_conv_prefill`, `hc_norm`, `direct_pack`, `glue`, `softcap_relu_sqr` |
-| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `result_batch`, `yield_park`, `kpool_reuse`, `kv_pad`, `mmq_few_dense`, `mmq_few_short` |
+| **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `result_batch`, `yield_park`, `kpool_reuse`, `kv_pad`, `mtp_wide`, `mmq_few_dense`, `mmq_few_short` |
 | **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
 
 **Maximum** turns on `gdn_ninfer`, `int8_dense`, `int8_dense_wide` and `ext_rows16` for prompts, and
@@ -608,6 +611,7 @@ the settings the row changed, with **Undo**.
 | No wait for an idle helper thread between words | `localai_yield_park` | `LLAMA_LOCALAI_YIELD_PARK` | auto | GPU that shares memory with the CPU | A decode step runs while a helper thread answers metrics and slot queries. When the step ends and the helper holds no task, the server starts the next step without waking the helper and waiting for its answer. The queries are answered as before and the output is the same. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; off elsewhere, which keeps the upstream hand-over. |
 | No per-step work list for the whole context on Qwen4 models | `localai_kpool_reuse` | `LLAMA_LOCALAI_KPOOL_REUSE` | on | Every backend | Models with a pooled indexer (Qwen4): each decode step built its list of the pools to compute again in new vectors with one entry for every cell of the context, and cleared them. The server now keeps these vectors from one step to the next. The pools that a step computes are the same, so the output is the same. Off allocates and clears the vectors in every step, as before. |
 | Fewer slow steps with several parallel requests | `localai_kv_pad` | `LLAMA_LOCALAI_KV_PAD` | on | Every backend | With several parallel requests, the window that each step attends over is rounded up to a multiple of 256 cells, and the pool list of a Qwen4 indexer to 64 pools. Eight requests cross one of these roundings every 32 steps, and the server then builds the step again and runs it once without its captured graph: a step of +40 ms on a 55 ms step. The roundings now grow with the number of parallel requests (up to 2048 cells), so this happens about every 128 steps. The padded cells are masked, so the output is the same. One request keeps the upstream rounding. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; every other load keeps the upstream rounding until it is measured there. Off uses the upstream rounding. |
+| Longer MTP drafts on Jetson Thor | `localai_mtp_wide` | `LLAMA_LOCALAI_MTP_WIDE` | auto | Every backend with native MTP | Models with a multi-token prediction (MTP) head in Automatic drafting, one request at a time: a draft has up to 16 tokens instead of 6, and text that accepts few draft tokens gets drafts of two tokens instead of a rest of the drafter. The model verifies every draft token. Qwen4-35B-A3B on Jetson Thor replied 12.8% faster over ten prompts (lists 18.5%, code 17.7%, series 16.5%, JSON 13.8%, tables 2.2%, prose equal). On a DGX Spark a draft limit of 16 was not faster, and a model with a separate MTP draft file (NemoChonk) was slower with wide drafts, so Automatic turns this on only on Jetson Thor for an MTP head inside the model file. A draft length the model sets wins. |
 | Faster replies with several sequences on Jetson Thor | `localai_mmq_few_dense` | `LLAMA_LOCALAI_MMQ_FEW_DENSE` | on | NVIDIA Thor | Reply speed on Jetson Thor with 4 to 16 sequences or verify tokens in one step, for dense (not expert) weights stored as Q8_0 or Q6_K: the few-row matrix multiplication first prefetches the weight rows of its block into the cache in address order, which the upstream kernel does on DGX Spark (GB10) only. The sums and their order do not change, so the output is bit-identical. On Jetson Thor these matrix products ran 1% to 16% faster with 4 to 8 sequences. It runs for weights of 6 MiB or more: Q8_0 with up to 16 sequences, Q6_K with up to 8 sequences and rows of up to 4096 values; the other shapes measured slower or the same and keep the upstream code. Off runs the upstream kernel. Other GPUs, DGX Spark and the RTX 5090 included, are not changed. |
 | Faster short-row matrix products with several tokens on Jetson Thor | `localai_mmq_few_short` | `LLAMA_LOCALAI_MMQ_FEW_SHORT` | auto | NVIDIA GB10 and Thor | Reply and prompt speed with several tokens in one step (decoding sequences, the verify batch of a draft, a small prompt chunk), for dense (not expert) weights stored as Q8_0 or Q6_K whose rows are shorter than 2048 values, such as the output projection of an attention block with a narrow inner width or the down projection of a shared expert: these rows run on the few-row matrix multiplication, where the mat-vec kernel (up to 8 tokens) and the batch kernel (9 to 24 tokens) ran before. Jetson Thor: from 4 tokens, where these matrix products ran 17% to 560% faster and models decoded up to 1.9% faster with 4 to 16 sequences; Automatic runs it there. DGX Spark (GB10): from 9 tokens, where these matrix products ran 39% to 135% faster but models ran the same within the noise, so it runs there only when the option is on. The kernels round differently, so the last bits of the output can differ. Off runs the upstream kernels. Other GPUs, the RTX 5090 included, are not changed. Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ. |
 
@@ -715,6 +719,7 @@ options:
   - localai_yield_park:false
   - localai_kpool_reuse:false
   - localai_kv_pad:false
+  - localai_mtp_wide:false
   - localai_mmq_few_dense:false
   - localai_mmq_few_short:false
 ```

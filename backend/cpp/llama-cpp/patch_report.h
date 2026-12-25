@@ -24,6 +24,8 @@
 //   0253 kpool_reuse      every backend (it acts only on a model with a pooled indexer)
 //   0310 kv_pad           every backend (pads for several decoding sequences; grpc-server.cpp sets 0 for a load
 //                         that is not unified-memory)
+//   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,
+//                         which grpc-server.cpp sets on NVIDIA Thor for an MTP head in the model file
 //   0070, 0071 (Metal)    a Metal device
 //   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
 // A switch this file does not know, or a CUDA switch without the CUDA report
@@ -160,6 +162,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
         { "localai_kv_pad",              report_rule::every_backend  }, // 0310
+        { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
     };

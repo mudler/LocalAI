@@ -475,11 +475,15 @@ static void test_spec_mode() {
     EXPECT(auto_draft_ceiling({k::mtp}).n_max == 6 && auto_draft_ceiling({k::mtp}).p_min == 0.75f, "MTP ceiling");
     EXPECT(auto_draft_ceiling({k::mtp}, 16).n_max == 16 && auto_draft_ceiling({k::mtp}, 16).p_min == 0.75f, "wide MTP ceiling");
     EXPECT(auto_draft_ceiling({k::draft_model}, 4).n_max == 16, "the MTP ceiling does not touch a draft model");
-    EXPECT(parse_mtp_ceiling_env(nullptr) == 6 && parse_mtp_ceiling_env("") == 6, "no MTP ceiling value keeps 6");
+    EXPECT(!parse_mtp_ceiling_env(nullptr) && !parse_mtp_ceiling_env(""), "no MTP ceiling value");
     EXPECT(parse_mtp_ceiling_env("16") == 16 && parse_mtp_ceiling_env("1") == 1 && parse_mtp_ceiling_env("32") == 32,
            "MTP ceiling values");
-    EXPECT(parse_mtp_ceiling_env("0") == 6 && parse_mtp_ceiling_env("33") == 6 && parse_mtp_ceiling_env("16x") == 6 &&
-           parse_mtp_ceiling_env("wide") == 6, "MTP ceiling rejects other values");
+    EXPECT(!parse_mtp_ceiling_env("0") && !parse_mtp_ceiling_env("33") && !parse_mtp_ceiling_env("16x") &&
+           !parse_mtp_ceiling_env("wide"), "MTP ceiling rejects other values");
+    EXPECT(parse_mtp_wide_env("1") && !parse_mtp_wide_env("0") && !parse_mtp_wide_env(nullptr) && !parse_mtp_wide_env("") &&
+           !parse_mtp_wide_env("true") && !parse_mtp_wide_env("11"), "only 1 turns the wide MTP drafts on");
+    EXPECT(mtp_auto_ceiling(std::nullopt, false) == 6 && mtp_auto_ceiling(std::nullopt, true) == 16, "the ceiling follows wide");
+    EXPECT(mtp_auto_ceiling(8, true) == 8 && mtp_auto_ceiling(12, false) == 12, "a ceiling value wins over wide");
     EXPECT(auto_draft_ceiling({k::mtp}).max_streams == 0, "MTP is not paused: the policy guards many streams itself");
     EXPECT(auto_draft_ceiling({k::draft_model}).max_streams == 0, "a draft model is never paused by default");
     EXPECT(auto_keeps_mtp_pause({k::mtp}, true, 0.75f), "a model p_min above 0 keeps MTP at one stream");

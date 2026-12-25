@@ -1,0 +1,32 @@
+Upstream-PR: none (LocalAI drafting policy)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+server: a floor arm for automatic MTP drafting at one stream.
+Automatic mode chooses between plain decoding, drafts of the ceiling and
+drafts of half the ceiling. On text that accepts little, the two draft
+arms lose and plain decoding rests the drafter, which then needs 32 plain
+steps before it drafts again. LLAMA_LOCALAI_MTP_WIDE=1 adds a fourth arm
+(draft_policy.h, mode_params::floor_len): a draft of two tokens without
+the drafter's confidence cut. The LocalAI server raises the MTP ceiling
+of automatic mode from 6 to 16 with the same variable (serving_policy.h).
+Any other value, or no value, keeps the three arms and the ceiling of 6.
+A floor length that draft_policy.h reads from its own variable (1 to 3)
+is kept.
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1851,6 +1851,13 @@
+                     // sequences and processes a few batches before it drafts again
+                     draft_policy::mode_params mp;
+                     mp.wake = ctx_dft != nullptr && !spec_catch_up ? 32 : 0;
++                    // LocalAI: mtp_wide. LLAMA_LOCALAI_MTP_WIDE=1 gives automatic mode its floor arm at one stream:
++                    // a draft of two tokens without the confidence cut (draft_policy.h, mode_params::floor_len).
++                    // A floor length that the policy header already has (its own variable) is kept.
++                    if (const char * wide = std::getenv("LLAMA_LOCALAI_MTP_WIDE");
++                            wide != nullptr && wide[0] == '1' && wide[1] == '\0' && mp.floor_len == 0) {
++                        mp.floor_len = 2;
++                    }
+                     if (params_base.spec_auto_len > 0) {
+                         mp.multi_len = params_base.spec_auto_len; // the user's length, still only while it pays
+                     }

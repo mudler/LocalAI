@@ -2813,6 +2813,14 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         const bool mtp_only = !drafters.empty() && std::all_of(drafters.begin(), drafters.end(),
             [](serving_policy::drafter_kind k) { return k == serving_policy::drafter_kind::mtp; });
         const bool mtp_device = mtp_only && !mtp_fixed_env && request->ngpulayers() != 0 && (localai_on_gb10() || localai_on_thor());
+        // Wide MTP drafts (serving_policy.h mtp_auto_ceiling, patches/0311): a ceiling of 16 and the floor arm of
+        // automatic mode. Measured faster on NVIDIA Thor with the MTP head of the model file (Qwen4) and not on
+        // the GB10, so on for such a load on Thor. A separate MTP draft file (NemoChonk) was slower with wide drafts
+        // on Thor and keeps the ceiling of 6, as does every other load. localai_mtp_wide and a variable of the
+        // caller are kept.
+        if (mtp_only && request->draftmodel().empty() && request->ngpulayers() != 0 && localai_on_thor()) {
+            localai_default_env("LLAMA_LOCALAI_MTP_WIDE", "1");
+        }
         const auto mtp_policy = serving_policy::mtp_draft_default(mtp_fixed_env, mtp_device, drafters);
         const bool mtp_fixed = mtp_policy == serving_policy::mtp_draft::fixed;
         const bool device_fixed = serving_policy::device_fixed_draft(thor, draft_simple_only, drafters) || mtp_fixed;
@@ -2847,7 +2855,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         bool mtp_fixed_many = false;
         if (mode == serving_policy::spec_mode::automatic) {
             const auto c = serving_policy::auto_draft_ceiling(
-                drafters, serving_policy::parse_mtp_ceiling_env(std::getenv("LLAMA_LOCALAI_MTP_CEILING")));
+                drafters, serving_policy::mtp_auto_ceiling(
+                              serving_policy::parse_mtp_ceiling_env(std::getenv("LLAMA_LOCALAI_MTP_CEILING")),
+                              serving_policy::parse_mtp_wide_env(std::getenv("LLAMA_LOCALAI_MTP_WIDE"))));
             if (!spec_n_max_set && c.n_max > 0) {
                 params.speculative.draft.n_max = c.n_max;
                 ceiling = true;

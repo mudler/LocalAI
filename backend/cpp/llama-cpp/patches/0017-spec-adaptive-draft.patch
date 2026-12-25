@@ -346,7 +346,7 @@ index 149884591..906c0c702 100644
 +                        // LocalAI: spec_auto. Automatic's MTP p_min stops drafts early; with several streams that was
 +                        // slower than plain decoding (Qwen4-35B-A3B on Thor, 4 streams, drafts of 3), so it is off there
 +                        common_speculative_get_draft_params(spec.get(), slot.id).p_min =
-+                            params_base.spec_auto_p_min && spec_policy.many_streams() && slot.task->params.speculative.draft.p_min == params_base.speculative.draft.p_min ? 0.0f : -1.0f;
++                            params_base.spec_auto_p_min && spec_policy.uncut_step() && slot.task->params.speculative.draft.p_min == params_base.speculative.draft.p_min ? 0.0f : -1.0f;
  
                          drafting.push_back(&slot);
                      }
