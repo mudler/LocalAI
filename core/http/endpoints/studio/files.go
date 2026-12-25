@@ -171,12 +171,13 @@ var videoTypes = map[string]string{".mp4": "video/mp4", ".webm": "video/webm", "
 
 // GetFileContent downloads a file.
 // @Summary Download a file.
-// @Description Files are served as downloads. With inline=1 an image, PDF, plain text, audio or video is shown by the browser instead. Ranges are supported.
+// @Description Files are served as downloads. With inline=1 an image, PDF, plain text, audio or video is shown by the browser instead. Ranges are supported. The ETag names the content, so a client that sends it in If-None-Match gets 304 while the file is unchanged.
 // @Tags chats
 // @Param path query string true "file inside your home"
 // @Param inline query int false "1 to show a safe type in the browser"
 // @Produce application/octet-stream
 // @Success 200 {file} binary "The file"
+// @Success 304 "The content matches If-None-Match"
 // @Router /api/chats/files/content [get]
 func (h *Handlers) GetFileContent(c echo.Context) error {
 	fc, ok := h.files(c)
@@ -218,6 +219,14 @@ func (h *Handlers) GetFileContent(c echo.Context) error {
 	res.Header().Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": n.Name}))
 	res.Header().Set("X-Content-Type-Options", "nosniff")
 	res.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	// The browser may keep a copy, but asks before each use: the request passes
+	// the permission checks above, and ServeContent answers 304 when the copy
+	// still matches. The tag is the content hash, not the version: the same
+	// address is another file for another user, and versions would collide.
+	res.Header().Set("Cache-Control", "private, no-cache")
+	if n.Blob != "" {
+		res.Header().Set("ETag", `"`+n.Blob+`"`)
+	}
 	http.ServeContent(res, c.Request(), n.Name, time.Time{}, r)
 	return nil
 }
