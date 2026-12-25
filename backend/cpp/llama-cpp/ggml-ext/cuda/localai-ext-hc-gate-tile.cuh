@@ -13,7 +13,7 @@
 
 // The switch is localai_ext::hc_gate_tile_mode() (LLAMA_LOCALAI_EXT_HC_GATE_TILE, ../localai-ext/localai-ext-switches.h): 0 the
 // kernels of LLAMA_LOCALAI_EXT_HC_GATE_MMA, 1 the pipelined kernel on every NVIDIA GPU that has int8 tensor cores, unset
-// Automatic (Jetson Thor, batches of 256 tokens or more). The kernels give the same bits, so it changes the speed only.
+// Automatic (Jetson Thor and GB10, batches of 256 tokens or more). The kernels give the same bits, so it changes the speed only.
 
 // does the gate of a batch of n_tokens run in the pipelined kernel on this device (rows16: the streams are 16-bit rows)
 bool localai_ext_hc_gate_tile_use(int device, int64_t n_tokens, bool rows16);

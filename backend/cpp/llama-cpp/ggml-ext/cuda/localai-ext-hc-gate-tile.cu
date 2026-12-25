@@ -16,7 +16,7 @@
 // reads x from shared memory and the step does not wait on global memory. The weight rows come in 16-byte loads; the
 // scales of the weight blocks are laid out so that a thread reads those of its two rows in four float4 loads; the rows
 // of x are padded so that the four tokens a warp reads at once fall in other banks. Dynamic shared memory: 94,720 bytes
-// for F32 streams, 78,336 bytes for 16-bit streams (two blocks per SM on Jetson Thor).
+// for F32 streams, 78,336 bytes for 16-bit streams (two blocks per SM on Jetson Thor and GB10).
 
 #include "localai-ext-hc-gate-tile.cuh"
 #include "localai-ext-rows16.cuh"
@@ -261,8 +261,8 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_tile_kernel(
 #endif // defined(AMPERE_MMA_AVAILABLE) && defined(CP_ASYNC_AVAILABLE)
 }
 
-// Automatic: Jetson Thor, for batches of EXT_HCT_AUTO_MIN_T tokens or more (measured faster there at batches of 512 and 2048
-// tokens). GB10 and the discrete GPUs keep the other kernels until they are measured. 1: every NVIDIA GPU that has the int8
+// Automatic: Jetson Thor and GB10, for batches of EXT_HCT_AUTO_MIN_T tokens or more (measured faster on both at batches of 512
+// and 2048 tokens). The discrete GPUs keep the other kernels until they are measured. 1: every NVIDIA GPU that has the int8
 // tensor cores in the build and the shared memory for the kernel.
 static constexpr int64_t EXT_HCT_AUTO_MIN_T = 256;
 
@@ -275,7 +275,7 @@ bool localai_ext_hc_gate_tile_use(const int device, const int64_t n_tokens, cons
     if (ggml_cuda_info().devices[device].smpbo < need) {
         return false;
     }
-    return mode == 1 || (localai_ext_adapter::is_thor(device) && n_tokens >= EXT_HCT_AUTO_MIN_T);
+    return mode == 1 || (localai_ext_adapter::is_auto_device(device) && n_tokens >= EXT_HCT_AUTO_MIN_T);
 }
 
 template <typename X>
