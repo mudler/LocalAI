@@ -255,6 +255,14 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			return nil
 		}
 
+		// The request middleware only keeps string prompts: a token array
+		// ([1,2,3] or [[1,2],[3,4]]), an empty array or a missing prompt leave
+		// nothing to complete, and the loop below would answer 200 with no
+		// choices. Reject it like the OpenAI API does.
+		if len(config.PromptStrings) == 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "prompt is required: pass a string or an array of strings (token arrays are not supported)")
+		}
+
 		var result []schema.Choice
 
 		totalTokenUsage := backend.TokenUsage{}
