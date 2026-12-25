@@ -4,6 +4,7 @@ import i18n, { SUPPORTED_LANGUAGES, setAppName } from '../i18n'
 import { THEMES } from '../theme/palettes'
 import { DEFAULT_PALETTE } from '../utils/palette'
 import { brandAccentCss } from '../utils/brandAccent'
+import { readLastSeen, writeLastSeen } from '../utils/lastSeen'
 
 // Bundled defaults — used when the backend hasn't applied an override (or
 // when /api/branding is briefly unreachable on first load).
@@ -27,18 +28,30 @@ export const isDefaultBranding = (b) =>
 
 const BrandingContext = createContext(null)
 
+// The branding of the last visit, so the first frame has the instance's own
+// logo and name. Only the fields of DEFAULT_BRANDING, only strings.
+function lastBranding() {
+  const saved = readLastSeen('branding')
+  if (!saved) return DEFAULT_BRANDING
+  const out = { ...DEFAULT_BRANDING }
+  for (const k of Object.keys(DEFAULT_BRANDING)) {
+    if (typeof saved[k] === 'string' && (saved[k] || k === 'instanceTagline' || k === 'defaultLanguage' || k.startsWith('accent'))) out[k] = saved[k]
+  }
+  return out
+}
+
 // Reads /api/branding (public — works pre-auth so the login screen renders
 // the configured branding) and exposes the resolved values plus a refresh()
 // callback used by the Settings page after save/upload.
 export function BrandingProvider({ children }) {
-  const [branding, setBranding] = useState(DEFAULT_BRANDING)
+  const [branding, setBranding] = useState(lastBranding)
   const [loaded, setLoaded] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
       const data = await brandingApi.get()
       const serverDefaultLang = (data?.default_language || '').trim()
-      setBranding({
+      const fresh = {
         instanceName: data?.instance_name || DEFAULT_BRANDING.instanceName,
         instanceTagline: data?.instance_tagline || '',
         logoUrl: data?.logo_url || DEFAULT_BRANDING.logoUrl,
@@ -47,7 +60,10 @@ export function BrandingProvider({ children }) {
         defaultLanguage: serverDefaultLang,
         accentLight: data?.accent_light || '',
         accentDark: data?.accent_dark || '',
-      })
+      }
+      // The same answer keeps the same object: nothing draws again.
+      setBranding((old) => (JSON.stringify(old) === JSON.stringify(fresh) ? old : fresh))
+      writeLastSeen('branding', fresh)
 
       const hasExplicitChoice =
         Boolean(localStorage.getItem('localai-language')) ||

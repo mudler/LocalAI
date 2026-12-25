@@ -115,6 +115,13 @@ export function createWellKnownStore({ api, onOwnWrite = () => {} }) {
   }
 
   return {
+    // seed gives a document that is not loaded yet a last known copy to draw
+    // while the read is on its way. It does not notify and it never replaces
+    // a document that was read.
+    seed(name, file, doc) {
+      const e = entry(name, file)
+      if (!e.snap.loaded && !e.snap.doc && doc) e.snap = { ...e.snap, doc }
+    },
     snapshot: (name, file) => entry(name, file).snap,
     subscribe(name, file, fn) {
       const e = entry(name, file)

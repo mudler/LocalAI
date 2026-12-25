@@ -31,6 +31,9 @@
   padding: var(--sp-6) 0 var(--sp-6);
   text-align: center;
 }
+/* A brand or headline that the server changes after the first frame fades in
+   (components/FadeSwap.jsx); what the last visit left is drawn without it. */
+.fade-swap { animation: ui-appear var(--dur-base) var(--ease-out) both; }
 .home-brand { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); max-width: 100%; }
 .home-brand--persona { flex-direction: column; gap: var(--sp-2); }
 .home-brand__mark { display: block; flex: none; width: 40px; height: 40px; object-fit: contain; }

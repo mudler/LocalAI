@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useSyncExternalStore } from 'react'
+import { AuthContext } from '../context/authState'
+import { readLastSeen, writeLastSeen } from '../utils/lastSeen'
 import { apiUrl } from '../utils/basePath'
 import { createWellKnownApi, createWellKnownStore, wellKnownPath } from '../utils/wellKnown'
 import { useWorkspaceFeed, invalidate } from './workspaceFeed'
@@ -7,6 +9,11 @@ export const wellKnownApi = createWellKnownApi({ fetch: (...a) => window.fetch(.
 
 // One copy of each document for the tab, shared by every useWellKnown.
 export const wellKnownStore = createWellKnownStore({ api: wellKnownApi, onOwnWrite: (path) => invalidate(path) })
+
+// The files that draw the first frame of Home (the identity and the sections,
+// the setups). Their last known copy is kept per account, so the next visit
+// shows them at once and the read then confirms or changes them.
+const REMEMBERED = new Set(['persona', 'user', 'home', 'ui', 'setups'])
 
 const schemaCache = new Map()
 
@@ -32,6 +39,9 @@ export function loadSchema(name) {
 export function useWellKnown(name, { file, enabled = true } = {}) {
   const path = wellKnownPath(name, file)
   const on = enabled && !!path
+  const user = useContext(AuthContext)?.user
+  const scope = !file && REMEMBERED.has(name) ? `wk.${user?.id || 'anon'}.${name}` : ''
+  if (scope && on) wellKnownStore.seed(name, file, readLastSeen(scope))
   const subscribe = useCallback((fn) => wellKnownStore.subscribe(name, file, fn), [name, file])
   const getSnapshot = useCallback(() => wellKnownStore.snapshot(name, file), [name, file])
   const snap = useSyncExternalStore(subscribe, getSnapshot)
@@ -41,6 +51,9 @@ export function useWellKnown(name, { file, enabled = true } = {}) {
   }, [name, file, on])
 
   useEffect(() => { reload() }, [reload])
+  useEffect(() => {
+    if (scope && on && snap.loaded && !snap.error && snap.doc) writeLastSeen(scope, snap.doc)
+  }, [scope, on, snap.loaded, snap.error, snap.doc])
   useWorkspaceFeed(on ? [path] : [], () => { reload() })
 
   // version overrides the version every reader shows, for a save that answers

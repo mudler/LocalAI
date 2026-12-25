@@ -6,6 +6,8 @@ import { apiUrl } from '../utils/basePath'
 import { useAuth } from '../context/AuthContext'
 import { useBranding, DEFAULT_BRANDING } from '../contexts/BrandingContext'
 // eslint-disable-next-line no-unused-vars
+import FadeSwap from '../components/FadeSwap'
+// eslint-disable-next-line no-unused-vars
 import ConfirmDialog from '../components/ConfirmDialog'
 // eslint-disable-next-line no-unused-vars
 import HomeConnect, { connectBaseUrl, isConnectDismissed } from '../components/HomeConnect'
@@ -936,12 +938,12 @@ export default function Home() {
         <div className="home-col" ref={colRef}>
           <header className="home-header">
             {persona ? (ownAvatar && (
-              <div className="home-brand home-brand--persona">
+              <FadeSwap sig={`p|${identity.avatar || ''}|${identity.name || ''}`} className="home-brand home-brand--persona">
                 <AssistantAvatar avatar={identity.avatar} name={identity.name} size="md" testId="home-assistant-avatar" />
                 {identity.name && <span className="home-brand__name">{identity.name}</span>}
-              </div>
+              </FadeSwap>
             )) : (
-              <div className="home-brand" data-testid="home-brand">
+              <FadeSwap sig={`b|${branding.logoUrl}|${branding.logoHorizontalUrl}|${branding.instanceName}`} className="home-brand" data-testid="home-brand">
                 {horizontal ? (
                   <img className="home-brand__wide" width="240" height="64" src={apiUrl(branding.logoHorizontalUrl)} alt={branding.instanceName} />
                 ) : (
@@ -950,10 +952,10 @@ export default function Home() {
                     <span className="home-brand__name"><BrandName /></span>
                   </>
                 )}
-              </div>
+              </FadeSwap>
             )}
             <div className="home-header__line" data-persona={persona ? 'true' : undefined}>
-              <h1 className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</h1>
+              <FadeSwap as="h1" sig={identity.headline || ''} className="home-greeting" data-testid="home-headline">{identity.headline || t(`greeting.${greetingKey()}`)}</FadeSwap>
               <span className="home-date">{dateLabel}</span>
             </div>
           </header>
