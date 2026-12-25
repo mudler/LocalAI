@@ -3,6 +3,7 @@ package studio_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -448,5 +449,55 @@ var _ = Describe("triggertools: files a run cannot reach", func() {
 		res := c.call(r, chat, "update_trigger", `{"ref":"`+studio.TriggerRef(tr.ID)+`","writes":"state.json","prompt":"Read /workspace/chat/work/state.json."}`)
 		Expect(res.Err).To(BeNil(), "%+v", res)
 		Expect(res.Out).To(ContainSubstring("Warning"))
+	})
+})
+
+var _ = Describe("triggertools: the folder of a file trigger in a chat", func() {
+	// rig has a home with /Contracts and a chat without an agent.
+	rig := func() (*trigRig, *callScript, string) {
+		c := &callScript{}
+		r := newShared().rig(c.script, studio.TriggerOptions{})
+		ctx := context.Background()
+		fs := r.sh.files
+		Expect(fs.EnsureHome(ctx, alice)).To(Succeed())
+		dir, err := fs.Abs(alice, "/Contracts")
+		Expect(err).NotTo(HaveOccurred())
+		_, err = fs.Store().Mkdir(ctx, fs.Actor(alice), dir)
+		Expect(err).NotTo(HaveOccurred())
+		return r, c, create(r.svc, alice)
+	}
+	// The file tools tell the model that the files are under /workspace/home.
+	spellings := []string{"/workspace/home/Contracts", "workspace/home/Contracts/", "home/Contracts", "Contracts", "/Contracts"}
+
+	It("proposes a trigger on the folder that the file tools name", func() {
+		for _, p := range spellings {
+			r, c, chat := rig()
+			res := c.call(r, chat, "propose_trigger", fmt.Sprintf(`{"name":"In","prompt":"p","when":{"file_arrives_in":%q}}`, p))
+			Expect(res.Err).To(BeNil(), "%s: %+v", p, res)
+			props, err := r.host.Proposals(context.Background(), alice)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(props).To(HaveLen(1), p)
+			Expect(r.host.RelFolder(props[0])).To(Equal("/Contracts"), p)
+		}
+	})
+
+	It("changes a trigger to the folder that the file tools name", func() {
+		for _, p := range spellings {
+			r, c, chat := rig()
+			tr := r.schedule(studio.TriggerInput{Name: "Nightly", Prompt: "p"})
+			res := c.call(r, chat, "update_trigger", fmt.Sprintf(`{"ref":%q,"when":{"file_arrives_in":%q}}`, studio.TriggerRef(tr.ID), p))
+			Expect(res.Err).To(BeNil(), "%s: %+v", p, res)
+			got, err := r.host.ApplyChange(context.Background(), alice, lastCard(r, chat).ID)
+			Expect(err).NotTo(HaveOccurred(), p)
+			Expect(r.host.RelFolder(got)).To(Equal("/Contracts"), p)
+		}
+	})
+
+	It("refuses a path under /workspace that is not in the home", func() {
+		for _, p := range []string{"/workspace/nowhere", "/workspace/home/../x"} {
+			r, c, chat := rig()
+			res := c.call(r, chat, "propose_trigger", fmt.Sprintf(`{"name":"In","prompt":"p","when":{"file_arrives_in":%q}}`, p))
+			Expect(res.Err).NotTo(BeNil(), "%s: %+v", p, res)
+		}
 	})
 })

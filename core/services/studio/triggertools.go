@@ -365,17 +365,28 @@ func (h *Triggers) toolScope(ctx context.Context, a workspace.Actor, agentID str
 }
 
 // toolFolder turns the folder that a model names into a path of the owner's
-// home, as TriggerInput takes it. Without a scope it is a path of the home
-// already.
-func (h *Triggers) toolFolder(owner string, sc *folderScope, p string) (string, error) {
+// home, as TriggerInput takes it. The model was told the path forms of the
+// file tools (/workspace/home/x), so a chat without a scope maps them as its
+// file tools do.
+func (h *Triggers) toolFolder(ctx context.Context, a workspace.Actor, sc *folderScope, p string) (string, error) {
+	var abs string
 	if sc == nil {
-		return p, nil
+		x, err := h.svc.ChatAccess(ctx, a.Principal, a.ChatID)
+		if err != nil {
+			return "", err
+		}
+		t, err := x.Place().Resolve(p)
+		if err != nil {
+			return "", err
+		}
+		abs = t.Abs
+	} else {
+		var err error
+		if abs, err = sc.inFolder(p); err != nil {
+			return "", errOutsideFolder
+		}
 	}
-	abs, err := sc.inFolder(p)
-	if err != nil {
-		return "", errOutsideFolder
-	}
-	rel := h.svc.d.Files.Rel(owner, abs)
+	rel := h.svc.d.Files.Rel(a.Principal, abs)
 	if rel == "" {
 		return "", bad("a trigger can only watch a folder of your home")
 	}
@@ -651,7 +662,7 @@ func (h *Triggers) proposeTool(ctx context.Context, a workspace.Actor, c builtin
 		return "", toolErr(err)
 	}
 	if in.Kind == triggers.KindFile {
-		if in.Folder, err = h.toolFolder(a.Principal, sc, in.Folder); err != nil {
+		if in.Folder, err = h.toolFolder(ctx, a, sc, in.Folder); err != nil {
 			return "", toolErr(err)
 		}
 	}
@@ -872,7 +883,7 @@ func (h *Triggers) updateTool(ctx context.Context, a workspace.Actor, c builtins
 		case json.Unmarshal(args.When, &text) == nil && text != "":
 			p.Kind, p.Schedule = triggers.KindSchedule, text
 		case json.Unmarshal(args.When, &obj) == nil && obj.FileArrivesIn != "":
-			folder, err := h.toolFolder(a.Principal, sc, obj.FileArrivesIn)
+			folder, err := h.toolFolder(ctx, a, sc, obj.FileArrivesIn)
 			if err != nil {
 				return "", toolErr(err)
 			}
