@@ -1,6 +1,9 @@
 package schema
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type TranscriptionSegment struct {
 	Id      int                 `json:"id"`
@@ -47,6 +50,17 @@ type TranscriptionWordSeconds struct {
 	End     float64 `json:"end"`
 	Text    string  `json:"text"`
 	Speaker string  `json:"speaker,omitempty"`
+}
+
+// MarshalJSON also writes the word under "word", the key OpenAI uses for
+// verbose_json words and the one its SDKs read. "text" stays for existing
+// clients.
+func (w TranscriptionWordSeconds) MarshalJSON() ([]byte, error) {
+	type plain TranscriptionWordSeconds
+	return json.Marshal(struct {
+		plain
+		Word string `json:"word"`
+	}{plain(w), w.Text})
 }
 
 type TranscriptionResultSeconds struct {
