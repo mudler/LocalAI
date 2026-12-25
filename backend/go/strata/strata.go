@@ -320,6 +320,18 @@ func (s *Strata) freeLocked() {
 	}
 }
 
+// Locking tells the gRPC server whether to wrap every call in one process-wide
+// mutex. With batch slots the engine serves several conversations at once and
+// the backend serializes only what must be exclusive (BGEN admissions, the solo
+// GEN/GENI path, image and logprobs requests), so the lock would defeat the
+// slots. Without slots the single-request path keeps it.
+func (s *Strata) Locking() bool {
+	s.mu.RLock()
+	eng := s.eng
+	s.mu.RUnlock()
+	return eng == nil || eng.batch.Load() == 0
+}
+
 func (s *Strata) Free() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

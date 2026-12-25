@@ -212,7 +212,7 @@ The EXIF orientation of a JPEG is not applied. Video and audio are refused.
   has no `logprobs` either, and a request that asks for them fails.
 - A forced tool call together with thinking (see `tool_choice`).
 - A tool call cut off by the token limit is delivered as far as it was written, with incomplete arguments.
-- One engine and one request at a time. `--batch` and `--slots` are not used.
+- Only plain-text requests are multiplexed. Image (`GENI`) and `logprobs` requests run one at a time on the exclusive path, even when the engine reports batch slots.
 
 ## Protocol assumptions
 
@@ -223,7 +223,7 @@ signal; re-check on each bump.
 - Engine to client: `READY <ctx> [stop] [multi=N]` once after load. Then per request:
   `T <id>` per token, `LP <logprob> [id:logprob ...]` after each token when `logprobs=K` was sent,
   `DONE <produced> <prompt_tokens> <prompt_ms> <decode_ms> <finish> <accepted> <offered> <resumed> ...`,
-  or `ERR <message>`. Other lines (`INFO`, `PP`, ...) are skipped.
+  or `ERR <message>`. Other lines (`PP`, ...) are skipped, except `INFO batch_slots=N`, which the backend reads to enable batch concurrency (see below).
 - Client to engine: `GEN <max_new> [key=value ...] <id,id,...>`, or `GENI <max_new> [key=value ...] <embeddings file> <id,id,...>`
   for images. Ids are comma-separated. Sampling keys sit between `max_new` and the ids. Absent keys mean
   greedy decoding. The engine requires prompt + `max_new` + 8 to fit the context; the backend leaves that room.
@@ -231,7 +231,7 @@ signal; re-check on each bump.
   and the backend reads to it so the stream stays in step. `QUIT` leaves the serve loop.
 - The engine prints the end-of-turn token as an ordinary `T` line and finishes with `stop`.
   The backend drops ids in `eos_ids` from the output.
-- One request at a time. The engine's `--batch` mode is not used.
+- Concurrency: when the engine is started with `--batch N` (alias `--slots N`) it reports `INFO batch_slots=N`, and the backend multiplexes plain-text requests across those slots. Each request claims a slot (`BGEN <slot> <max_new> ...`), streams its tokens as `BT <slot> <id>` and ends with `BDONE <slot> <produced> <finish> <ms> ...`. A request is pinned to a slot by a hash of its first prompt tokens, so a conversation keeps its KV cache between turns. Cancelling one request sends `BSTOP <slot>` for that slot only, so the other in-flight conversations keep running, and the engine answers with `BDONE` (finish `cancel`). Without `--batch` (`batch_slots=0`), and for image and `logprobs` requests, every request runs on the exclusive one-at-a-time path (`GEN`/`GENI` + `STOP`), as before. Each slot keeps its own KV session and VRAM, so size `--batch` to the machine.
 
 Mapped sampling fields: `temperature`, `top_p`, `top_k` (capped at 64, an engine limit), `min_p`,
 `seed`, `penalty_repeat` (from `Penalty`), `penalty_freq`, `penalty_present`, `penalty_last_n`
@@ -248,7 +248,8 @@ Stop strings are matched in Go, then the engine is sent `STOP`.
 - `Free` sends `QUIT`, closes stdin, and kills the engine after 10 s.
 - A cancelled gRPC stream sends `STOP`, and sends it again every 1.5 s until the engine ends the
   request, because the engine can lose a `STOP` that arrives right after the request. If the engine
-  does not finish within `stop_timeout`, it is killed.
+  does not finish within `stop_timeout`, it is killed. On a batch slot the cancel sends `BSTOP <slot>`
+  instead of `STOP`, so only that conversation is stopped, and it is resent the same way.
 - A request that finds the engine dead (it crashed, or it was killed) starts it again from the
   load configuration, up to two attempts, and runs on the new engine. The request in which the
   engine died still fails, and the new engine starts with an empty conversation cache. If the
@@ -306,7 +307,10 @@ The tests run this test binary as a stub engine and as a stub image encoder (see
 and `features_test.go`). They cover the `READY` timeout, early exit, streaming, `STOP` on cancel, an
 engine that ignores `STOP`, a crash mid stream, `ERR` lines, stop strings, UTF-8 splits, reasoning and
 tool-call deltas (streaming and not), forced tool calls, logprobs, `GENI` with image rows, option
-mapping and the load checks. `TestHelperTokenizer` runs the real Python helper, with the real
+mapping and the load checks. The batch specs in `batch_test.go` run the stub engine in batch mode and
+cover slot discovery from `INFO batch_slots`, multiplexing more requests than there are slots,
+cancelling one slot without stopping the others, logprobs staying on the exclusive path, and a solo
+request serialised against a batch admission. `TestHelperTokenizer` runs the real Python helper, with the real
 Strata parser, and is skipped unless `STRATA_ROOT` and `STRATA_TEST_PACK` (a directory with `tokenizer/`)
 are set.
 
