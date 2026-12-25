@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -268,8 +269,20 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 	})
 
 	It("holds the worker that joins until the operator on this machine approves it", func() {
+		// servePort is the base port of the worker that runs now. Its file
+		// server listens one port below.
+		var servePort int
+		listens := func() bool {
+			conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", servePort-1), time.Second)
+			if err != nil {
+				return false
+			}
+			_ = conn.Close()
+			return true
+		}
 		startWorker := func() *stackProc {
 			GinkgoHelper()
+			servePort = workerBasePort()
 			return stack.start(name, wkDir, []string{"LOCALAI_HEARTBEAT_INTERVAL=3s"}, "worker",
 				"--register-to", fe.url(),
 				"--routes", "websocket",
@@ -278,7 +291,7 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 				"--backends-system-path", filepath.Join(wkDir, "nosys"),
 				"--models-path", filepath.Join(wkDir, "models"),
 				"--node-name", name,
-				"--serve-addr", fmt.Sprintf("127.0.0.1:%d", workerBasePort()),
+				"--serve-addr", fmt.Sprintf("127.0.0.1:%d", servePort),
 				"--log-level", "debug",
 			)
 		}
@@ -299,6 +312,9 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 		}, settle, poll).Should(Equal("pending"))
 		// A worker that waits takes no load: this machine still serves.
 		Expect(chat(localModel).code).To(Equal(http.StatusOK))
+		// It was not given the token of the data plane, so it serves nothing:
+		// its file server does not listen.
+		Consistently(listens, 3*time.Second, poll).Should(BeFalse(), "a worker that waits for approval listens")
 
 		// The worker keeps waiting when it stops and starts again: the
 		// approval is a record of its own, and a restart writes none. The
@@ -324,6 +340,7 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 			n := worker()
 			return n.ID + "/" + n.Status + "/" + n.Attached
 		}, 10*time.Second, poll).Should(Equal(nodeID+"/pending/"), "a restart of the worker changed its approval")
+		Expect(listens()).To(BeFalse(), "a worker that waits for approval listens")
 		Expect(chat(localModel).code).To(Equal(http.StatusOK))
 
 		// The approval is bound to this machine, as the join token is: not
@@ -357,6 +374,9 @@ var _ = Describe("A single-machine instance that accepts workers, with real proc
 			}
 			return ""
 		}, settle, poll).Should(Equal("healthy/tunnel"))
+		// The same worker process got the token after the approval, with no
+		// restart, and serves.
+		Expect(listens()).To(BeTrue())
 	})
 
 	It("serves a chat on the worker, with the model file sent through the tunnel", func() {
