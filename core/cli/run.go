@@ -295,6 +295,7 @@ type RunCMD struct {
 
 	// Distributed / Horizontal Scaling
 	Distributed                  bool   `env:"LOCALAI_DISTRIBUTED" default:"false" help:"Enable distributed mode (requires PostgreSQL; NATS is optional)" group:"distributed"`
+	AcceptWorkers                bool   `env:"LOCALAI_ACCEPT_WORKERS" default:"false" help:"Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. Not distributed mode (cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine" group:"distributed"`
 	LocalInference               string `env:"LOCALAI_LOCAL_INFERENCE" help:"Distributed mode: whether this frontend may run a model itself. disabled (the default): never, a request that no worker can serve gets 503. auto: workers first; this frontend loads a model only when no worker node is healthy and no scheduling rule governs the model, and only if the backend is installed on it. Can also be changed at runtime with the local_inference setting." group:"distributed"`
 	InstanceID                   string `env:"LOCALAI_INSTANCE_ID" help:"Unique instance ID for distributed mode (auto-generated UUID if empty)" group:"distributed"`
 	PeerAddress                  string `env:"LOCALAI_PEER_ADDRESS" help:"host:port at which the other frontends dial this one to reach a worker tunnel it holds (found from the route to the database if empty)" group:"distributed"`
@@ -785,6 +786,12 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if !r.DistributedPrefixCache {
 		opts = append(opts, config.DisablePrefixCache)
+	}
+	if r.AcceptWorkers {
+		if r.Distributed {
+			return config.ErrAcceptWorkersWithDistributed
+		}
+		opts = append(opts, config.WithAcceptWorkers)
 	}
 	if r.LocalInference != "" {
 		if err := config.ValidateLocalInference(r.LocalInference); err != nil {

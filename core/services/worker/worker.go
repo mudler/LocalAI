@@ -195,7 +195,18 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	}
 	nodeID := res.ID
 	xlog.Info("Registered with frontend", "nodeID", nodeID, "frontend", cfg.RegisterTo, "routes", routes)
-	cfg.dataToken = cmp.Or(regClient.WorkerToken(), workerctl.WorkerAuthToken(cfg.RegistrationToken))
+	// The data plane token guards the file server and the backends of this
+	// worker, and each of them reads it once, when it starts. A frontend gives
+	// it to an approved node only, so a node that waits for approval waits
+	// here: nothing of the worker listens before it has the token.
+	tokenCtx, stopTokenWait := signal.NotifyContext(shutdownCtx, os.Interrupt, syscall.SIGTERM)
+	cfg.dataToken, err = regClient.AwaitWorkerToken(tokenCtx, registerFor(regClient, registrationBody),
+		workerctl.WorkerAuthToken(cfg.RegistrationToken), workerregistry.WorkerTokenWait{})
+	stopTokenWait()
+	if err != nil {
+		xlog.Info("Stopped while the node waited for approval", "nodeID", nodeID)
+		return nil
+	}
 	if cfg.RegistrationAuthRequired() && cfg.dataToken == "" {
 		return fmt.Errorf("registration auth is required but the frontend gave this worker no data plane token: set a registration token on the frontend — refusing to start an unauthenticated file-transfer server")
 	}

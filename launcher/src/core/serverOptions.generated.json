@@ -1,5 +1,15 @@
 [
   {
+    "flag": "accept-workers",
+    "env": [
+      "LOCALAI_ACCEPT_WORKERS"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "distributed",
+    "help": "Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. Not distributed mode (cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine"
+  },
+  {
     "flag": "addon-host-blanket",
     "env": [
       "LOCALAI_ADDON_HOST_BLANKET"

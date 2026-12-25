@@ -323,7 +323,7 @@ var _ = Describe("The health monitor in a real cluster", func() {
 			Skip("testcontainers requires Docker, not available on macOS CI")
 		}
 		ctx := context.Background()
-		db := testutil.SetupTestDB()
+		db := testutil.SetupPostgresTestDB()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg, err := NewNodeRegistry(db)
 		Expect(err).ToNot(HaveOccurred())

@@ -163,6 +163,10 @@ jobs:
       # to it. This runs the PostgreSQL stores alone and fails on any skip.
       - name: Test the PostgreSQL stores (no skips)
         run: PATH="$PATH:$HOME/go/bin" make test-postgres
+      # The registry of a single-machine install that accepts workers is a
+      # SQLite file. This runs the registry specs on SQLite, with no container.
+      - name: Test the node registry on SQLite
+        run: PATH="$PATH:$HOME/go/bin" make test-registry-sqlite
       # tests/integration is outside the coverage roots because its store specs
       # need a live backend. test-stores builds and installs local-store before
       # running the complete suite, so new local-store specs are collected

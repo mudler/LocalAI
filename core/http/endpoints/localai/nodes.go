@@ -548,7 +548,14 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 				opts.joins.Refund(ctx, joinRow.ID)
 			}
 		}
-		if err := registry.Register(ctx, node, approve); err != nil {
+		// The approval of a node goes with its credential. A registration that
+		// presented it, or that came from the peer of the node, is the node
+		// that was approved. Any other one is a new holder of the name.
+		register := registry.RegisterNewHolder
+		if via == viaNodeCredential || via == viaPeer {
+			register = registry.Register
+		}
+		if err := register(ctx, node, approve); err != nil {
 			refund()
 			if errors.Is(err, nodes.ErrNodePinned) {
 				xlog.Warn("Refusing a registration under the name of a node that belongs to another worker", "name", req.Name, "p2p", viaP2P)
@@ -612,7 +619,8 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 			response["node_token"] = credential
 		}
 		if opts.workerToken != "" && !viaP2P {
-			response["worker_token"] = opts.workerToken
+			attachWorkerToken(response, node, opts.workerToken,
+				holdsRegistrationToken(via, existing, expectedToken))
 		}
 
 		// An earlier release gave every agent worker a user and an API key with
@@ -699,6 +707,8 @@ func checkJoinToken(c echo.Context, opts registerOptions, token string) (*cluste
 }
 
 // ApproveNodeEndpoint approves a pending node, setting its status to healthy.
+// On a worker pool with authentication off the route takes the local operator
+// check (see RegisterNodeAdminRoutes).
 func ApproveNodeEndpoint(registry *nodes.NodeRegistry, _ *gorm.DB, _ string, natsCfg natsauth.Config, _ ...RegisterOption) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()
@@ -816,6 +826,53 @@ func attachTunnelToken(ctx context.Context, response map[string]any, registry *n
 	}
 }
 
+// attachWorkerToken puts the data plane token in the answer to a registration.
+//
+// The token is one value for the whole deployment: it opens the backends and
+// the file server of every worker. So a node gets it when it is approved, and
+// a node that waits for approval does not. The worker asks again until it is
+// approved (worker_token_held tells it to), and starts no server before.
+//
+// A node that waits still gets a value under worker_token: random, made for
+// this answer and kept nowhere. A worker of an earlier version does not know
+// worker_token_held. It starts its servers once, with the token of its first
+// registration, and with no token it starts them open. With this value it
+// starts them closed to everyone, and it serves after an approval and a
+// restart.
+//
+// derivable is true for a node that holds the registration token of the
+// deployment. The data plane token is derived from it
+// (workerctl.WorkerAuthToken), so there is nothing to hold, and such a worker
+// keeps the answer it always got.
+func attachWorkerToken(response map[string]any, node *nodes.BackendNode, workerToken string, derivable bool) {
+	if node.AwaitsApproval() && !derivable {
+		response["worker_token"] = rand.Text()
+		response["worker_token_held"] = true
+		return
+	}
+	response["worker_token"] = workerToken
+}
+
+// holdsRegistrationToken reports that the caller of a registration holds the
+// registration token of the deployment: it presented it now, or it presents
+// the own credential of a node that joined with it and with no join token
+// since.
+func holdsRegistrationToken(via registerVia, existing *nodes.BackendNode, expectedToken string) bool {
+	if expectedToken == "" {
+		return false
+	}
+	switch via {
+	case viaSharedToken:
+		return true
+	case viaNodeCredential:
+		sum := sha256.Sum256([]byte(expectedToken))
+		want := hex.EncodeToString(sum[:])
+		return existing != nil && existing.JoinTokenID == "" &&
+			subtle.ConstantTimeCompare([]byte(existing.TokenHash), []byte(want)) == 1
+	}
+	return false
+}
+
 // tunnelEligible reports whether a node of this type holds a tunnel credential.
 // The minting and the clearing both use it, so they cannot disagree: if only one
 // were widened, a type would get a credential and never lose it, or lose it at
@@ -826,7 +883,7 @@ func tunnelEligible(nodeType string) bool {
 
 // attachNatsJWT adds a per-node NATS user JWT to a register/approve response when minting is enabled.
 func attachNatsJWT(response map[string]any, node *nodes.BackendNode, natsCfg natsauth.Config) {
-	if !natsCfg.CanMintWorkers() || node == nil || node.Status == nodes.StatusPending {
+	if !natsCfg.CanMintWorkers() || node.AwaitsApproval() {
 		return
 	}
 	jwt, seed, err := natsCfg.MintWorkerJWT(node.ID, node.NodeType)
@@ -911,7 +968,8 @@ func DeregisterNodeEndpoint(registry *nodes.NodeRegistry, unloader nodes.NodeCom
 }
 
 // DeactivateNodeEndpoint marks a node as offline without deleting it.
-// Used by workers on graceful shutdown to preserve approval status across restarts.
+// Used by workers on graceful shutdown: the row stays, and with it the approval
+// of the node. A node that waits for approval stays pending.
 func DeactivateNodeEndpoint(registry *nodes.NodeRegistry) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		ctx := c.Request().Context()

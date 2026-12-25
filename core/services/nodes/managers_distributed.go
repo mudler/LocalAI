@@ -214,7 +214,7 @@ func (d *DistributedBackendManager) enqueueAndDrainBackendOp(ctx context.Context
 	targets := make([]BackendNode, 0, len(allNodes))
 	for _, node := range allNodes {
 		// Pending nodes haven't been approved yet - no intent to apply.
-		if node.Status == StatusPending {
+		if node.AwaitsApproval() {
 			continue
 		}
 		// Backend lifecycle ops only make sense on backend-type workers.
@@ -469,7 +469,7 @@ func (d *DistributedBackendManager) ListBackends() (gallery.SystemBackends, erro
 	}
 
 	for _, node := range allNodes {
-		if node.Status == StatusPending || node.Status == StatusOffline || node.Status == StatusDraining {
+		if node.AwaitsApproval() || node.Status == StatusOffline || node.Status == StatusDraining {
 			continue
 		}
 		// Only backend workers subscribe to backend.list. Asking an agent

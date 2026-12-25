@@ -43,7 +43,7 @@ var _ = Describe("Presence", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)
 		Expect(reg.Register(ctx, "inst-a", "v1")).To(Succeed())

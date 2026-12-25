@@ -498,6 +498,21 @@ func New(opts ...config.AppOption) (*Application, error) {
 		}
 	}
 
+	// The worker pool of a single-machine instance (--accept-workers). Nil by
+	// default, and never built in distributed mode.
+	if distSvc == nil {
+		pool, err := initWorkerPool(options, application.ModelConfigLoader(),
+			&failoverPinnedResolver{base: application.ModelConfigLoader(), fm: application.failoverManager})
+		if err != nil {
+			return nil, fmt.Errorf("worker pool initialization failed: %w", err)
+		}
+		if pool != nil {
+			application.workers = pool
+			application.attachWorkerPool(pool)
+			pool.Start(options.Context)
+		}
+	}
+
 	// Storage reclaim deletes through the gallery service, whose model manager
 	// the distributed wiring above may have replaced.
 	application.startStorageReclaim()

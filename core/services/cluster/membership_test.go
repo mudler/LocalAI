@@ -29,7 +29,7 @@ var _ = Describe("Reaping dead replicas", func() {
 	}
 
 	BeforeEach(func() {
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		ctx = context.Background()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)
@@ -391,7 +391,7 @@ var _ = Describe("Claiming connections again after a sweep", func() {
 	)
 
 	BeforeEach(func() {
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		ctx = context.Background()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)
@@ -440,7 +440,7 @@ var _ = Describe("A database call of the membership loop that does not return", 
 	)
 
 	BeforeEach(func() {
-		db = testutil.SetupTestDB()
+		db = testutil.SetupPostgresTestDB()
 		ctx = context.Background()
 		Expect(cluster.Migrate(ctx, db)).To(Succeed())
 		reg = cluster.NewRegistry(db)

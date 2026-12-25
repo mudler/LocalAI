@@ -9,6 +9,8 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+
+	"github.com/mudler/LocalAI/pkg/dbdialect"
 )
 
 // Names of the settings that every replica shares through the database.
@@ -194,7 +196,7 @@ func (s *SettingsStore) Set(ctx context.Context, key, value, by string) error {
 	}
 	err := s.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "key"}},
-		DoUpdates: clause.Assignments(map[string]any{"value": value, "updated_by": by, "updated_at": gorm.Expr("now()")}),
+		DoUpdates: clause.Assignments(map[string]any{"value": value, "updated_by": by, "updated_at": dbNow(s.db)}),
 	}).Create(&Setting{Key: key, Value: value, UpdatedBy: by}).Error
 	if err != nil {
 		return fmt.Errorf("storing cluster setting %s: %w", key, err)
@@ -260,7 +262,7 @@ func (s *SettingsStore) Apply(ctx context.Context, changes []SettingChange, by s
 			}
 			err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "key"}},
-				DoUpdates: clause.Assignments(map[string]any{"value": ch.Value, "updated_by": by, "updated_at": gorm.Expr("now()")}),
+				DoUpdates: clause.Assignments(map[string]any{"value": ch.Value, "updated_by": by, "updated_at": dbNow(tx)}),
 			}).Create(&Setting{Key: ch.Key, Value: ch.Value, UpdatedBy: by}).Error
 			if err != nil {
 				return fmt.Errorf("storing cluster setting %s: %w", ch.Key, err)
@@ -282,4 +284,15 @@ func (s *SettingsStore) All(ctx context.Context) (map[string]string, error) {
 		out[r.Key] = r.Value
 	}
 	return out, nil
+}
+
+// dbNow is the time that stamps a setting. On PostgreSQL the database gives it,
+// because several frontends write the table and must agree on the order. A
+// SQLite file serves one process, so the clock of that process is the clock of
+// the database.
+func dbNow(db *gorm.DB) clause.Expr {
+	if dbdialect.IsPostgres(db) {
+		return gorm.Expr("now()")
+	}
+	return gorm.Expr("?", time.Now().UTC())
 }

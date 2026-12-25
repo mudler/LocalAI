@@ -40,7 +40,12 @@ type BackendNode struct {
 	Address           string `gorm:"size:255" json:"address"`                   // host:port for gRPC
 	HTTPAddress       string `gorm:"size:255" json:"http_address"`              // host:port for HTTP file transfer
 	Status            string `gorm:"size:32;default:registering" json:"status"` // registering, healthy, unhealthy, draining, pending
-	TokenHash         string `gorm:"size:64" json:"-"`                          // SHA-256 of registration token
+	// ApprovedAt is when the node was approved, by an admin or at its
+	// registration, and nil for a node that waits for approval. It is the only
+	// record of the approval: the status says whether the node is reachable.
+	// See approval.go.
+	ApprovedAt *time.Time `gorm:"index" json:"approved_at,omitempty"`
+	TokenHash  string     `gorm:"size:64" json:"-"` // SHA-256 of registration token
 	// TunnelTokenHash is the SHA-256 of the own credential of this node for the
 	// tunnel: the token that it presents at GET /api/cluster/connect. It is not
 	// the registration token. Registration mints a new random secret for each
@@ -806,7 +811,10 @@ func NewNodeRegistry(db *gorm.DB) (*NodeRegistry, error) {
 		if err := migrateLoadJobKey(db); err != nil {
 			return err
 		}
-		return dropRemovedNodeColumns(db)
+		if err := dropRemovedNodeColumns(db); err != nil {
+			return err
+		}
+		return backfillNodeApprovals(db)
 	}); err != nil {
 		return nil, fmt.Errorf("migrating node tables: %w", err)
 	}
@@ -922,9 +930,28 @@ func capAvailable(reported, ceilingBytes, totalBytes uint64) uint64 {
 // Register adds or updates a backend node.
 // If autoApprove is true, the node goes directly to "healthy" status.
 // If false, new nodes start in "pending" status and must be approved by an admin.
-// On re-registration (same name), previously approved nodes return to "healthy";
-// nodes that were never approved stay in "pending".
+// On re-registration (same name), a node that was approved returns to "healthy"
+// and a node that was not stays "pending", whatever its status was: the
+// approval is the approved_at column (see approval.go).
+//
+// Register is for a caller that showed that it is the node of that name: with
+// the own credential of the node, or from the peer that the node is pinned to.
+// Any other registration under an existing name is RegisterNewHolder.
 func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoApprove bool) error {
+	return r.register(ctx, node, autoApprove, true)
+}
+
+// RegisterNewHolder is Register for a caller that did not show that it is the
+// node that holds the name: it came with a join token, with the registration
+// token, or with nothing on a frontend with open registration. It takes the
+// row and its settings, as Register does, and it does not take the approval:
+// that was given to the node that held the credential. Unless autoApprove is
+// set, the node waits for approval as a new node does.
+func (r *NodeRegistry) RegisterNewHolder(ctx context.Context, node *BackendNode, autoApprove bool) error {
+	return r.register(ctx, node, autoApprove, false)
+}
+
+func (r *NodeRegistry) register(ctx context.Context, node *BackendNode, autoApprove, sameHolder bool) error {
 	node.Weight = NormalizeNodeWeight(node.Weight)
 	node.LastHeartbeat = time.Now()
 	node.ReclaimProtocolAt = nil
@@ -955,11 +982,20 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		if err := unpinSplitPeer(r.db.WithContext(ctx), existing.ID); err != nil {
 			return err
 		}
-		if autoApprove || existing.Status != StatusPending {
-			// Auto-approve enabled, or node was previously approved — restore healthy
+		// The approval is read from its own record. The status is not one: a
+		// node that waits for approval and stops is not thereby approved.
+		// An approval is for one holder of the credential and for one type of
+		// node: an agent worker is given other work than a backend worker.
+		node.ApprovedAt = nil
+		if sameHolder && nodeTypeOf(&existing) == nodeTypeOf(node) {
+			node.ApprovedAt = existing.ApprovedAt
+		}
+		if node.ApprovedAt == nil && autoApprove {
+			node.ApprovedAt = &node.LastHeartbeat
+		}
+		if node.ApprovedAt != nil {
 			node.Status = StatusHealthy
 		} else {
-			// Node was never approved — keep pending
 			node.Status = StatusPending
 		}
 		// Preserve admin overrides from re-registration. Without this,
@@ -999,6 +1035,18 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		node.AvailableVRAM = capAvailable(node.AvailableVRAM, node.VRAMBudgetBytes, node.TotalVRAM)
 		if err := updateDB.Updates(node).Error; err != nil {
 			return fmt.Errorf("updating node %s: %w", node.Name, err)
+		}
+		// Updates(struct) skips a nil, so an approval that is not kept is
+		// removed here.
+		if node.ApprovedAt == nil {
+			if err := r.db.WithContext(ctx).Model(&BackendNode{}).Where("id = ?", node.ID).
+				Update("approved_at", nil).Error; err != nil {
+				return fmt.Errorf("recording that node %s waits for approval: %w", node.Name, err)
+			}
+			if existing.ApprovedAt != nil {
+				xlog.Info("Node waits for approval again: it registered without the credential of the approved node, or as another type",
+					"name", node.Name, "id", node.ID, "sameHolder", sameHolder, "type", nodeTypeOf(node), "typeBefore", nodeTypeOf(&existing))
+			}
 		}
 		// The struct Updates above zero-skips fields, so a worker that dropped
 		// LOCALAI_VRAM_BUDGET (now reporting an empty budget / 0 ceiling) would
@@ -1099,8 +1147,10 @@ func (r *NodeRegistry) Register(ctx context.Context, node *BackendNode, autoAppr
 		if node.ID == "" {
 			node.ID = uuid.New().String()
 		}
+		node.ApprovedAt = nil
 		if autoApprove {
 			node.Status = StatusHealthy
+			node.ApprovedAt = &node.LastHeartbeat
 		} else {
 			node.Status = StatusPending
 		}
@@ -1135,11 +1185,12 @@ func (r *NodeRegistry) UpdateAuthRefs(ctx context.Context, nodeID, authUserID, a
 	}).Error
 }
 
-// ApproveNode sets a pending node's status to healthy.
+// ApproveNode records the approval of a node that waits for one, and sets its
+// status to healthy.
 func (r *NodeRegistry) ApproveNode(ctx context.Context, nodeID string) error {
 	result := r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ? AND status = ?", nodeID, StatusPending).
-		Update("status", StatusHealthy)
+		Where("id = ? AND approved_at IS NULL", nodeID).
+		Updates(map[string]any{"status": StatusHealthy, "approved_at": time.Now()})
 	if result.Error != nil {
 		return fmt.Errorf("approving node %s: %w", nodeID, result.Error)
 	}
@@ -1154,7 +1205,9 @@ func (r *NodeRegistry) ApproveNode(ctx context.Context, nodeID string) error {
 	return nil
 }
 
-// setStatus updates a node's status column in the database.
+// setStatus updates a node's status column in the database. It writes the
+// status of an approved node only: a node that waits for approval stays
+// pending, and the call returns ErrNodeNotApproved.
 func (r *NodeRegistry) setStatus(ctx context.Context, nodeID, status string) error {
 	updates := map[string]any{"status": status}
 	if status != StatusDraining {
@@ -1162,19 +1215,19 @@ func (r *NodeRegistry) setStatus(ctx context.Context, nodeID, status string) err
 		updates["drain_deadline"] = nil
 	}
 	result := r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ?", nodeID).Updates(updates)
+		Where("id = ? AND "+approvedClause, nodeID).Updates(updates)
 	if result.Error != nil {
 		return fmt.Errorf("setting node %s to %s: %w", nodeID, status, result.Error)
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("node %s not found", nodeID)
+		return r.unwritten(ctx, nodeID)
 	}
 	return nil
 }
 
 func transitionStatus(db *gorm.DB, nodeID, expectedStatus, nextStatus string) error {
 	result := db.Model(&BackendNode{}).
-		Where("id = ? AND status = ?", nodeID, expectedStatus).
+		Where("id = ? AND status = ? AND "+approvedClause, nodeID, expectedStatus).
 		Update("status", nextStatus)
 	if result.Error != nil {
 		return fmt.Errorf("transitioning node %s from %s to %s: %w", nodeID, expectedStatus, nextStatus, result.Error)
@@ -1194,10 +1247,11 @@ func transitionStatus(db *gorm.DB, nodeID, expectedStatus, nextStatus string) er
 }
 
 // MarkOffline sets a node to offline status and clears its model records.
-// Used on graceful shutdown — preserves the node row so re-registration
-// can restore the previous approval status.
+// Used on graceful shutdown: the node row stays, and with it the approval of
+// the node. A node that waits for approval stays pending when its worker
+// stops, so that it still waits when the worker comes back.
 func (r *NodeRegistry) MarkOffline(ctx context.Context, nodeID string) error {
-	if err := r.setStatus(ctx, nodeID, StatusOffline); err != nil {
+	if err := r.setStatus(ctx, nodeID, StatusOffline); err != nil && !errors.Is(err, ErrNodeNotApproved) {
 		return err
 	}
 	// An offline node comes back only when the health monitor sees a fresh
@@ -1665,7 +1719,7 @@ func (r *NodeRegistry) Heartbeat(ctx context.Context, nodeID string, update *Hea
 	// Only update all fields (including status promotion) for active nodes.
 	// Pending and offline nodes must go through approval or re-registration.
 	result := db.Model(&BackendNode{}).
-		Where("id = ? AND status NOT IN ?", nodeID, []string{StatusPending, StatusOffline}).
+		Where("id = ? AND status NOT IN ? AND "+approvedClause, nodeID, []string{StatusPending, StatusOffline}).
 		Updates(updates)
 	if result.Error != nil {
 		return fmt.Errorf("heartbeat for %s: %w", nodeID, result.Error)
@@ -1862,10 +1916,11 @@ func (r *NodeRegistry) GetByName(ctx context.Context, name string) (*BackendNode
 //
 // A draining node stays draining: the drain is an operator decision that a
 // transient route error must not undo, and the health monitor would otherwise
-// promote the node back to healthy on its next live beat.
+// promote the node back to healthy on its next live beat. A node that waits
+// for approval stays pending.
 func (r *NodeRegistry) MarkUnhealthy(ctx context.Context, nodeID string) error {
 	result := r.db.WithContext(ctx).Model(&BackendNode{}).
-		Where("id = ? AND status <> ?", nodeID, StatusDraining).
+		Where("id = ? AND status <> ? AND "+approvedClause, nodeID, StatusDraining).
 		Updates(map[string]any{"status": StatusUnhealthy, "drain_deadline": nil})
 	if result.Error != nil {
 		return fmt.Errorf("setting node %s to %s: %w", nodeID, StatusUnhealthy, result.Error)
@@ -1883,7 +1938,8 @@ func (r *NodeRegistry) MarkUnhealthy(ctx context.Context, nodeID string) error {
 	return nil
 }
 
-// MarkHealthy sets a node status to healthy.
+// MarkHealthy sets the status of an approved node to healthy. For a node that
+// waits for approval it returns ErrNodeNotApproved: ApproveNode is the way in.
 func (r *NodeRegistry) MarkHealthy(ctx context.Context, nodeID string) error {
 	return r.setStatus(ctx, nodeID, StatusHealthy)
 }

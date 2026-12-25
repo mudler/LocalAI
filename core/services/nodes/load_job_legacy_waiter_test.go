@@ -33,8 +33,8 @@ var _ = Describe("Waiting on a load job row with no generation", func() {
 		Expect(err).ToNot(HaveOccurred())
 		now := time.Now()
 		Expect(db.Exec(`INSERT INTO model_load_jobs (tracking_key, node_id, node_name, generation, state, owner_replica, last_progress, progress_at, created_at, updated_at, lease_until)
-			VALUES (?, ?, ?, '', 'loading', 'old-frontend', ?, ?, ?, ?, now() + interval '1 minute')`,
-			"model-x", node.ID, node.Name, now, now, now, now).Error).To(Succeed())
+			VALUES (?, ?, ?, '', 'loading', 'old-frontend', ?, ?, ?, ?, ?)`,
+			"model-x", node.ID, node.Name, now, now, now, now, testutil.DBTime(db, time.Minute)).Error).To(Succeed())
 
 		unloader := &fakeUnloader{installReply: &workerctl.BackendInstallReply{Success: true, Address: "127.0.0.1:9001"}}
 		backend := &stubBackend{healthResult: true, loadResult: &pb.Result{Success: true}}
