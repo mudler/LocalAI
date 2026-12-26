@@ -2293,5 +2293,5 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 .cx-incognito-note__title { font-weight: 600; color: var(--dk-accent-text); }
 
 /* The chat waits in the line of its agent. */
-.cx-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.cx-wait__place { color: var(--dk-muted); }
+.cx-queue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.cx-queue__place { color: var(--dk-muted); }

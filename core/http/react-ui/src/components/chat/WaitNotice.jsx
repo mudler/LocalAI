@@ -20,10 +20,10 @@ export default function WaitNotice({ wait, lang, onStop }) {
   const since = new Date(wait.since).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
   const key = wait.scope === 'server' ? 'wait.server' : 'wait.agent'
   return (
-    <div className="cx-notice cx-wait" role="status" data-testid="chat-wait" data-place={wait.place}>
+    <div className="cx-notice cx-queue" role="status" data-testid="chat-wait" data-place={wait.place}>
       <span>
         <Trans t={t} i18nKey={key} values={{ going: wait.going, limit: wait.limit }} components={{ b: <b /> }} />{' '}
-        <span className="cx-wait__place">{t(wait.place > 1 ? 'wait.place' : 'wait.next', { place: wait.place, since })}</span>
+        <span className="cx-queue__place">{t(wait.place > 1 ? 'wait.place' : 'wait.next', { place: wait.place, since })}</span>
       </span>
       <Button variant="ghost" size="sm" onClick={onStop} data-testid="chat-wait-stop">{t('wait.stop')}</Button>
     </div>
