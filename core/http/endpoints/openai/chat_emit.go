@@ -46,7 +46,9 @@ func streamUsageFromTokenUsage(usage backend.TokenUsage, extraUsage bool) schema
 
 // streamUsageTrailerJSON returns the bytes of the OpenAI-spec trailing usage
 // chunk emitted in streaming completions when the request opts in via
-// `stream_options.include_usage: true`. The shape is:
+// `stream_options.include_usage: true`. object is the object type of the
+// other chunks in the stream ("chat.completion.chunk" for chat,
+// "text_completion" for /v1/completions). The shape is:
 //
 //	{"id":"...","object":"chat.completion.chunk","created":N,
 //	 "model":"...","choices":[],"usage":{...}}
@@ -56,7 +58,7 @@ func streamUsageFromTokenUsage(usage backend.TokenUsage, extraUsage bool) schema
 // SDK and Continue's openai-adapter look for to recognise this as the usage
 // chunk rather than a content chunk. schema.OpenAIResponse has `omitempty`
 // on Choices, so we cannot reuse it for the trailer.
-func streamUsageTrailerJSON(id, model string, created int, usage schema.OpenAIUsage, serviceTier string) []byte {
+func streamUsageTrailerJSON(id, model, object string, created int, usage schema.OpenAIUsage, serviceTier string) []byte {
 	trailer := struct {
 		ID          string             `json:"id"`
 		Created     int                `json:"created"`
@@ -69,7 +71,7 @@ func streamUsageTrailerJSON(id, model string, created int, usage schema.OpenAIUs
 		ID:          id,
 		Created:     created,
 		Model:       model,
-		Object:      "chat.completion.chunk",
+		Object:      object,
 		Choices:     []schema.Choice{},
 		Usage:       usage,
 		ServiceTier: serviceTier,
