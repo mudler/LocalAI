@@ -1,6 +1,8 @@
 package openai
 
 import (
+	"time"
+
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
@@ -26,10 +28,13 @@ func ListModelsEndpoint(bcl *config.ModelConfigLoader, ml *model.ModelLoader, ap
 			return err
 		}
 
-		// Map from a slice of names to a slice of OpenAIModel response objects
+		// Map from a slice of names to a slice of OpenAIModel response objects.
+		// created and owned_by are required fields of the OpenAI model object,
+		// and strict clients fail to decode the list without them.
+		created := time.Now().Unix()
 		dataModels := []schema.OpenAIModel{}
 		for _, m := range modelNames {
-			dataModels = append(dataModels, schema.OpenAIModel{ID: m, Object: "model"})
+			dataModels = append(dataModels, schema.OpenAIModel{ID: m, Object: "model", Created: created, OwnedBy: "localai"})
 		}
 
 		return c.JSON(200, schema.ModelsDataResponse{
