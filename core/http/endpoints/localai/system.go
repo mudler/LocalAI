@@ -3,6 +3,7 @@ package localai
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/labstack/echo/v4"
@@ -29,14 +30,22 @@ type RemoteLoadedModelsFunc func(ctx context.Context) ([]nodes.NodeModel, error)
 // @Router /system [get]
 func SystemInformations(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, sampler *monitoring.LocalProcessSampler, remoteLoaded RemoteLoadedModelsFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		availableBackends := []string{}
 		loadedModels := ml.ListLoadedModels()
+		// A backend installed from the gallery can also be named in
+		// EXTERNAL_GRPC_BACKENDS (e.g. to point it at a remote host); it is
+		// still one backend.
+		backendSet := map[string]struct{}{}
 		for b := range appConfig.ExternalGRPCBackends {
-			availableBackends = append(availableBackends, b)
+			backendSet[b] = struct{}{}
 		}
 		for b := range ml.GetAllExternalBackends(nil) {
+			backendSet[b] = struct{}{}
+		}
+		availableBackends := make([]string, 0, len(backendSet))
+		for b := range backendSet {
 			availableBackends = append(availableBackends, b)
 		}
+		slices.Sort(availableBackends)
 
 		// In distributed mode the workers' registry rows carry the memory fit
 		// of each replica; a model held here has it on the loaded instance.
