@@ -525,11 +525,11 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await expect(stepsOn(page, 'larger_than_memory')).toHaveText('Automatic: 3 steps on for this hardware.')
   })
 
-  test('a card where a whole row changes nothing does not show it', async ({ page }) => {
+  test('a card keeps the prompts row for the longer prompt chunk, the one step that is not tied to a vendor', async ({ page }) => {
     await open(page, MODEL, { loaded: loadedModel(DISCRETE_DEFAULTS) })
     await ready(page)
     await expect(page.getByTestId('rt-detected')).toHaveText('Detected: AMD Radeon RX 7900 XTX, separate GPU memory (gfx1100)')
-    await expect(page.getByTestId('rt-speed-prompts')).toHaveCount(0)
+    await expect(page.getByTestId('rt-speed-prompts')).toHaveCount(1)
     await expect(page.getByTestId('rt-speed-replies-set')).toBeVisible()
     await openSwitches(page)
     // Every switch is still in the fold, with what Automatic does here.
