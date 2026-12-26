@@ -219,6 +219,11 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			}
 
 			stopReason := FinishReasonStop
+			if latestUsage != nil && reachedTokenBudget(latestUsage.CompletionTokens, config.Maxtokens) {
+				// Generation stopped because it hit the max_tokens ceiling
+				// rather than a natural stop — report "length" (issue #9716).
+				stopReason = FinishReasonLength
+			}
 			resp := &schema.OpenAIResponse{
 				ID:      id,
 				Created: created,
@@ -258,6 +263,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 		var result []schema.Choice
 
 		totalTokenUsage := backend.TokenUsage{}
+		hitTokenBudget := false
 
 		for _, i := range config.PromptStrings {
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *config, templates.PromptTemplateData{
@@ -286,8 +292,24 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			totalTokenUsage.TimingTokenGeneration += tokenUsage.TimingTokenGeneration
 			totalTokenUsage.TimingPromptProcessing += tokenUsage.TimingPromptProcessing
 
+			if reachedTokenBudget(tokenUsage.Completion, config.Maxtokens) {
+				hitTokenBudget = true
+			}
+
 			result = append(result, r...)
 		}
+
+		// If generation hit the max_tokens ceiling, report "length"
+		// instead of a natural "stop" (issue #9716). Mirrors the chat path.
+		if hitTokenBudget {
+			for i := range result {
+				if result[i].FinishReason != nil && *result[i].FinishReason == FinishReasonStop {
+					lengthReason := FinishReasonLength
+					result[i].FinishReason = &lengthReason
+				}
+			}
+		}
+
 		usage := streamUsageFromTokenUsage(totalTokenUsage, extraUsage)
 
 		resp := &schema.OpenAIResponse{
