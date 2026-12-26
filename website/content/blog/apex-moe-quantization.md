@@ -95,7 +95,7 @@ Running the accuracy evaluations at all required fixing llama.cpp's hybrid memor
 
 ## Running one
 
-The GGUFs are published in the [APEX collection on Hugging Face](https://huggingface.co/collections/mudler/apex-quants) and open in any current llama.cpp build. With LocalAI:
+The GGUFs are published in the APEX collection on Hugging Face and open in any current llama.cpp build. With LocalAI:
 
 ```bash
 local-ai run mudler/Qwen3.5-35B-A3B-APEX-GGUF@Qwen3.5-35B-A3B-APEX-Balanced.gguf
