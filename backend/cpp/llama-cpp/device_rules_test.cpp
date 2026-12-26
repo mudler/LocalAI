@@ -153,10 +153,26 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
     // the old load test also took a load of sm_121 GPUs without the integrated type; GB10 reports integrated=1
     // (cudaDeviceProp) like Thor, so the memory type alone gives the same answer on it. No discrete 12.1 card exists.
     static const char * no_arch = "memory type only: GB10 reports a GPU that shares the CPU memory, no discrete 12.1 card exists";
-    static const std::map<std::pair<std::string, std::string>, std::string> c = {
+    static std::map<std::pair<std::string, std::string>, std::string> c = {
         { { "localai_yield_park",      "discrete NVIDIA cc 12.1 (hypothetical)" }, no_arch },
         { { "localai_gpu_sample_temp", "discrete NVIDIA cc 12.1 (hypothetical)" }, no_arch },
     };
+    static bool filled = false;
+    if (!filled) {
+        filled = true;
+        // the per-device rules became "NVIDIA, shares the CPU memory, cc >= 11.0": the same devices that exist today,
+        // and these classes that do not exist yet
+        const char * later = "integrated NVIDIA at or above the measured 11.0: the generic rule admits it (no such device yet)";
+        const char * disc  = "a discrete card is outside the rule; no discrete card of this compute capability exists";
+        for (const char * o : { "localai_li_small_tile", "localai_hc_norm", "localai_gdn_heads", "localai_qkv_conv",
+                                "localai_gdn_close_split", "localai_prefill_fusion", "localai_softcap_relu_sqr",
+                                "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
+                                "localai_ext_rows16" }) {
+            c[{ o, "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
+            c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
+        }
+        c[{ "localai_prefill_fusion", "discrete NVIDIA cc 11.0 (hypothetical)" }] = disc;
+    }
     return c;
 }
 

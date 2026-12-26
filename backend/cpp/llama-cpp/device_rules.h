@@ -73,62 +73,64 @@ constexpr int nvidia_unified_measured_cc = 1100;
 // Each rule answers only "is this device one where the unset switch turns the patch on". The patch keeps its own
 // tests of what the kernel needs (shapes, shared memory, warp size, the other switches it depends on).
 
-// Today's rule of the measured unified-memory pair, kept to compare the generic rules against it in the test.
-inline bool legacy_thor_or_gb10(const props & d) {
-    return is_nvidia(d) && ((d.cc == 1100 && d.shares_cpu_memory) || d.cc == 1210);
+// The rule of the unified-memory defaults: an NVIDIA GPU that shares the memory of the CPU, at or above the measured
+// floor. It admits Jetson Thor and GB10, the devices of the measurements, and a later integrated NVIDIA GPU at or
+// above 11.0; it does not admit a discrete card or Jetson AGX Orin.
+inline bool nvidia_unified_measured(const props & d) {
+    return nvidia_unified_at_least(d, nvidia_unified_measured_cc);
 }
 
 // 0096 localai_li_small_tile (changes the output: keys in half precision for 2 to 7 tokens)
 inline bool auto_li_small_tile(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // 0097 and 0124 localai_hc_norm (bit-identical); AMD RDNA3.5 measured on Strix Halo
 inline bool auto_hc_norm(const props & d) {
-    return legacy_thor_or_gb10(d) || amd_rdna3_5(d);
+    return nvidia_unified_measured(d) || amd_rdna3_5(d);
 }
 // 0320 localai_gdn_heads (changes the output: BF16 tensor-core tiles); acts only where localai_gdn_ninfer runs
 inline bool auto_gdn_heads(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // 0322 localai_qkv_conv (bit-identical)
 inline bool auto_qkv_conv(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // 0327 localai_gdn_close_split (bit-identical); acts only where localai_glue runs
 inline bool auto_gdn_close_split(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // 0134 localai_prefill_fusion (the exact fusions marked for Automatic)
 inline bool auto_prefill_fusion(const props & d) {
-    return is_nvidia(d) && (d.cc == 1210 || d.cc == 1100);
+    return nvidia_unified_measured(d);
 }
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_hc_pre (bit-identical)
 inline bool auto_ext_hc_pre(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_hc_gate_tile (bit-identical; the kernel also needs int8 MMA, its shared memory and 256 tokens)
 inline bool auto_ext_hc_gate_tile(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_ffn_post (bit-identical)
 inline bool auto_ext_ffn_post(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_hc_few (bit-identical; the kernels also need a warp of 32)
 inline bool auto_ext_hc_few(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
 inline bool auto_ext_gdn(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
-    return legacy_thor_or_gb10(d);
+    return nvidia_unified_measured(d);
 }
 
 // ---- rules over all the devices of a load (grpc-server.cpp)

@@ -215,6 +215,21 @@ switches ask the rules: 0096, 0097 (through 0124), 0134, 0154, 0320, 0322,
 extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_tile`,
 `localai_ext_ffn_post`, `localai_ext_hc_few`, `localai_ext_gdn` and `localai_ext_rows16`.
 
+The per-device rule of these switches is "an NVIDIA GPU that shares memory
+with the CPU, compute capability 11.0 or newer" (`nvidia_unified_measured`).
+The floor is the lowest measured device: Jetson Thor (11.0); GB10 (12.1) is
+the other one. On the devices that exist today it gives the same answer as
+the old "Thor or GB10" test; a later integrated NVIDIA GPU at or above 11.0
+takes the defaults, a discrete card of any compute capability does not, and
+Jetson AGX Orin (8.7) does not (no end-to-end measurement there). 0124 adds
+AMD RDNA3.5 for `localai_hc_norm` (measured on Strix Halo). The load rule of
+`localai_yield_park`, `localai_gpu_sample_temp` and the other unified-memory
+defaults of `grpc-server.cpp` is "every GPU of the load shares memory with the
+CPU". It is unchanged, and it already covers Jetson AGX Orin, AMD APUs such as
+Strix Halo and integrated GPUs under Vulkan, where these defaults were not
+measured. Metal reports its device as a discrete GPU, so an Apple load is
+outside it.
+
 The model editor groups the switches into speed rows (`speedRows` in
 `patches.go`): each switch names its `Row`, whether it `ChangesOutput` and, if
 it does, a `Quality` line that quotes only figures recorded in this file. Off
