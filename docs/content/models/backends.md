@@ -14,6 +14,8 @@ A backend is the program that runs a model. LocalAI downloads the right one the 
 
 LocalAI ships **more than 80 backends** covering text generation, speech-to-text, text-to-speech, music and sound generation, image and video generation, vision and object detection, audio processing, reranking, fine-tuning, and more. Each one is published as an on-demand OCI image with the appropriate acceleration variants (CPU, CUDA 12/13, ROCm, Intel SYCL, Vulkan, Metal, Jetson L4T).
 
+On Windows only the backends with a native Windows build are available: `llama-cpp`, `localai-proxy`, and the Python backends that ship a Windows image (currently `faster-whisper`). See [Install on Windows](/docs/start/install/windows/).
+
 For the complete list of backends, the model families they support, and their acceleration targets, see the [Backend & Model Compatibility Table]({{%relref "/models/compatibility-table" %}}). The source of the list is the backend library, [`gallery/backends/index.yaml`](https://github.com/mudler/LocalAI/blob/master/gallery/backends/index.yaml). The default gallery that a server reads is generated from it (see [The backend library and the generated gallery](#the-backend-library-and-the-generated-gallery)). You can browse the same catalog in **Admin → Runtime → Backends**.
 
 ## oh-my-llama.cpp

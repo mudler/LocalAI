@@ -103,6 +103,61 @@ func resolveBinary(env, pkg, name string) string {
 	return out
 }
 
+// copyTree copies a directory tree from src to dst, creating dst.
+func copyTree(src, dst string) {
+	err := filepath.Walk(src, func(path string, info os.FileInfo, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dst, rel)
+		if info.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+	Expect(err).ToNot(HaveOccurred(), "copy %s -> %s", src, dst)
+}
+
+// setupPythonBackend lays out the smoke-test Python backend the way a
+// packaged Windows Python image is laid out (run.ps1/install.ps1 plus the
+// shared common tree and backend.proto) and runs install.ps1, which creates
+// the venv, installs the requirements and generates the gRPC stubs.
+func setupPythonBackend(root string) {
+	fixture := filepath.Join(root, "tests", "e2e", "windows", "testdata", "python-backend")
+	backendDir := filepath.Join(backendsPath, "python-backend")
+
+	Expect(os.MkdirAll(backendDir, 0o755)).To(Succeed())
+	copyTree(fixture, backendDir)
+	copyTree(filepath.Join(root, "backend", "python", "common"), filepath.Join(backendDir, "common"))
+	proto, err := os.ReadFile(filepath.Join(root, "backend", "backend.proto"))
+	Expect(err).ToNot(HaveOccurred())
+	Expect(os.WriteFile(filepath.Join(backendDir, "backend.proto"), proto, 0o644)).To(Succeed())
+
+	ctx, cancel := context.WithTimeout(context.Background(), buildTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+		"-File", filepath.Join(backendDir, "install.ps1"))
+	cmd.Dir = backendDir
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		Fail(fmt.Sprintf("python backend install.ps1 failed: %s\n%s", err, output))
+	}
+
+	modelCfg := "name: python-smoke\n" +
+		"backend: python-backend\n" +
+		"parameters:\n" +
+		"  model: python-smoke\n"
+	Expect(os.WriteFile(filepath.Join(modelsPath, "python-smoke.yaml"), []byte(modelCfg), 0o644)).To(Succeed())
+}
+
 // powershellInvoke runs a PowerShell snippet and returns its raw stdout.
 // Probes legitimately return non-zero exit codes (e.g. Get-Process for missing
 // ids), so the exit status is deliberately ignored and only stdout matters.
@@ -232,6 +287,10 @@ var _ = BeforeSuite(func() {
 		"  model: mock-model.bin\n"
 	Expect(os.WriteFile(filepath.Join(modelsPath, "mock-model.yaml"), []byte(modelCfg), 0644)).To(Succeed())
 
+	wd, err := os.Getwd()
+	Expect(err).ToNot(HaveOccurred())
+	setupPythonBackend(repoRoot(wd))
+
 	port, err := freeport.GetFreePort()
 	Expect(err).ToNot(HaveOccurred())
 	serverURL = fmt.Sprintf("http://127.0.0.1:%d/v1", port)
@@ -316,6 +375,25 @@ var _ = Describe("LocalAI Windows smoke", func() {
 		Expect(json.NewDecoder(resp.Body).Decode(&out)).To(Succeed(), dumpServerLog)
 		Expect(out.Choices).ToNot(BeEmpty(), dumpServerLog)
 		Expect(out.Choices[0].Message.Content).To(ContainSubstring("This is a mocked response."))
+	})
+
+	It("serves a chat completion through a Python backend installed with install.ps1 and launched via run.ps1", func() {
+		body := strings.NewReader(`{"model":"python-smoke","messages":[{"role":"user","content":"hello"}]}`)
+		resp, err := httpClient.Post(serverURL+"/chat/completions", "application/json", body)
+		Expect(err).ToNot(HaveOccurred(), dumpServerLog)
+		defer func() { _ = resp.Body.Close() }()
+		Expect(resp.StatusCode).To(Equal(http.StatusOK), dumpServerLog)
+
+		var out struct {
+			Choices []struct {
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+			} `json:"choices"`
+		}
+		Expect(json.NewDecoder(resp.Body).Decode(&out)).To(Succeed(), dumpServerLog)
+		Expect(out.Choices).ToNot(BeEmpty(), dumpServerLog)
+		Expect(out.Choices[0].Message.Content).To(ContainSubstring("This is a Python backend response."), dumpServerLog)
 	})
 
 	// Must run last: it hard-kills the server under test. ginkgo runs specs in
