@@ -1,0 +1,152 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the SwiGLU before a 1-bit or ternary matmul writes its activations.
+
+The gate and up matmuls of Q1_0, Q2_0 and PTQ1_0 weights are not fused with
+their GLU. In the prompt of a model without a rotation, such as Bonsai 8B, the
+GLU wrote F32 values that the next matmul read again to quantize them. This
+family of the framework of 0134 computes the GLU and writes the MMQ tiles in
+one kernel. The kernel repeats the arithmetic of the separate ones, so the
+result has the same bits.
+
+The idea is from the PrismML llama.cpp fork
+(https://github.com/PrismML-Eng/llama.cpp, MIT); the code is our own.
+
+Switch: LLAMA_LOCALAI_PREFILL_FUSION, as the other exact families; auto is on
+for the NVIDIA GB10 and Jetson Thor.
+
+diff --git a/ggml/src/ggml-cuda/localai-pf-fam-glu_q8.cu b/ggml/src/ggml-cuda/localai-pf-fam-glu_q8.cu
+new file mode 100644
+index 000000000..68b85a522
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-fam-glu_q8.cu
+@@ -0,0 +1,128 @@
++// LocalAI: 0339. The SwiGLU in front of a 1-bit or ternary matmul as a family of the prefill framework, see
++// localai-pf.cuh.
++//
++// The gate and up matmuls of these types are not fused with their GLU, so a prompt computes GLU -> MUL_MAT with the GLU
++// result written as F32 and read back by the quantizer of the matmul. Here one kernel computes the GLU and writes the
++// q8_1 MMQ tiles, and the matmul runs on them. The tiles live in the CUDA pool for the length of the matmul.
++//
++// The PrismML llama.cpp fork (MIT) has the same fusion. The arithmetic is that of the separate kernels here,
++// unary_gated_op_kernel and quantize_mmq_q8_1, so the result is bit-identical (PF_GLU_Q8_EXACT).
++
++#include "localai-pf.cuh"
++
++#include "common-launch.cuh"
++#include "mmq.cuh"
++
++static_assert(LOCALAI_PF_API == 1, "localai-pf-fam-glu_q8 is written for API 1 of localai-pf.cuh");
++
++static constexpr int PF_GLU_NT = 128; // threads per block, 4 values each: 512 values of one column
++
++__launch_bounds__(PF_GLU_NT)
++static __global__ void localai_pf_glu_q8(
++        const float4 * __restrict__ gate, const float4 * __restrict__ up, block_q8_1_mmq * __restrict__ y, const int64_t K, const int64_t ncols) {
++    const int64_t i0  = ((int64_t) PF_GLU_NT*blockIdx.y + threadIdx.x)*4;
++    const int64_t idx = (blockIdx.x*K + i0)/4;
++
++    ggml_cuda_pdl_lc();
++    ggml_cuda_pdl_sync();
++
++    const float4 g = gate[idx];
++    const float4 u = up[idx];
++    const float x0 = ggml_cuda_op_silu_single(g.x) * u.x;
++    const float x1 = ggml_cuda_op_silu_single(g.y) * u.y;
++    const float x2 = ggml_cuda_op_silu_single(g.z) * u.z;
++    const float x3 = ggml_cuda_op_silu_single(g.w) * u.w;
++
++    float amax = fabsf(x0);
++    amax = fmaxf(amax, fabsf(x1));
++    amax = fmaxf(amax, fabsf(x2));
++    amax = fmaxf(amax, fabsf(x3));
++#pragma unroll
++    for (int offset = 32/8; offset > 0; offset >>= 1) {
++        amax = fmaxf(amax, ggml_cuda_shfl_xor(amax, offset, WARP_SIZE));
++    }
++
++    const float d_inv = 127.0f / amax;
++    char4 q;
++    q.x = roundf(x0*d_inv);
++    q.y = roundf(x1*d_inv);
++    q.z = roundf(x2*d_inv);
++    q.w = roundf(x3*d_inv);
++
++    const int64_t ib  = (i0 / QK8_1_MMQ)*ncols + blockIdx.x;
++    const int     iqs = i0 % QK8_1_MMQ;
++    ((char4 *) y[ib].qs)[iqs/4] = q;
++    if (iqs % 32 == 0) {
++        y[ib].d4[iqs/32] = 1.0f / d_inv;
++    }
++}
++
++static bool pf_glu_f32(const ggml_tensor * t) {
++    return t->type == GGML_TYPE_F32 && ggml_is_contiguous(t) && (uintptr_t) t->data % sizeof(float4) == 0;
++}
++
++static bool pf_glu_match(const ggml_cgraph * cgraph, const int i, const int cc, localai_pf_plan * plan) {
++    if (!ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_GLU, GGML_OP_MUL_MAT }, { i + 1 })) {
++        return false;
++    }
++    const ggml_tensor * glu  = cgraph->nodes[i];
++    const ggml_tensor * mm   = cgraph->nodes[i + 1];
++    const ggml_tensor * gate = glu->src[0];
++    const ggml_tensor * up   = glu->src[1];
++    const ggml_type     type = mm->src[0]->type;
++    // the types whose gate and up matmuls leave the GLU to its own kernel; others were not measured
++    if ((type != GGML_TYPE_Q1_0 && type != GGML_TYPE_Q2_0 && type != GGML_TYPE_PTQ1_0) ||
++            localai_pf_mmq_ds_layout(type) != MMQ_Q8_1_DS_LAYOUT_D4) {
++        return false;
++    }
++    if (mm->src[1] != glu || mm->src[0] == glu || ggml_get_src_scale(mm, 0) != nullptr || mm->src[0]->ne[2] != 1 || mm->src[0]->ne[3] != 1 ||
++            glu->ne[0] % MATRIX_ROW_PADDING != 0 || !localai_pf_mmq_dense_reads_q8_1(mm, cc)) {
++        return false;
++    }
++    if (ggml_get_glu_op(glu) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(glu, 1) != 0 || up == nullptr ||
++            !ggml_are_same_shape(gate, glu) || !ggml_are_same_shape(up, glu) || !pf_glu_f32(gate) || !pf_glu_f32(up)) {
++        return false;
++    }
++    plan->nodes = 2;
++    return true;
++}
++
++static int pf_glu_launch(ggml_backend_cuda_context & ctx, ggml_cgraph * cgraph, const int i, const localai_pf_plan & plan, void * image) {
++    GGML_UNUSED(image);
++    const ggml_tensor * glu = cgraph->nodes[i];
++    ggml_tensor *       mm  = cgraph->nodes[i + 1];
++    const int64_t K     = glu->ne[0];
++    const int64_t ncols = glu->ne[1];
++
++    ggml_cuda_pool_alloc<char> tiles(ctx.pool(), localai_pf_mmq_q8_1_nbytes(K, ncols));
++
++    const ggml_cuda_kernel_launch_params params(dim3((unsigned) ncols, (unsigned) (K/(4*PF_GLU_NT)), 1), dim3(PF_GLU_NT, 1, 1), 0, ctx.stream());
++    ggml_cuda_kernel_launch(localai_pf_glu_q8, params, (const float4 *) glu->src[0]->data, (const float4 *) glu->src[1]->data,
++        (block_q8_1_mmq *) tiles.get(), K, ncols);
++    CUDA_CHECK(cudaGetLastError());
++
++    // the matmul takes the tiles of LocalAI 0125
++    ctx.glue_src1 = glu;
++    ctx.glue_q8   = tiles.get();
++    ggml_cuda_mul_mat_q(ctx, mm->src[0], glu, nullptr, mm, nullptr, nullptr, nullptr);
++    ctx.glue_src1 = nullptr;
++    ctx.glue_q8   = nullptr;
++    return plan.nodes - 1;
++}
++
++static bool pf_glu_device_ok(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
++}
++
++void localai_pf_family_glu_q8(void) {
++    localai_pf_family f = {};
++    f.name      = "glu_q8";
++    f.anchor    = GGML_OP_GLU;
++    f.holder    = GGML_OP_MUL_MAT; // no scheduler image: nothing is linked
++    f.cls       = LOCALAI_PF_EXACT;
++    f.sw        = { nullptr, nullptr, /*auto_on =*/ true };
++    f.device_ok = pf_glu_device_ok;
++    f.match     = pf_glu_match;
++    f.launch    = pf_glu_launch;
++    localai_pf_register(f);
++}

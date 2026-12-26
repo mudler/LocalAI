@@ -1,0 +1,640 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the Hadamard rotation writes the activations its matmuls read.
+
+The Bonsai 2 models rotate the input of each matmul: a multiplication by a sign
+vector, a Hadamard transform, then the quantization that each matmul does for
+itself. This family of the framework of 0134 runs them in one kernel, with the
+SwiGLU in front if there is one. It writes MMQ tiles for a prompt batch and the
+planar columns of 0328 for up to 8 tokens. The kernel repeats the arithmetic of
+the separate ones, so the result has the same bits.
+
+The framework gets what this needs: a family can start at a MUL or GLU node, an
+image can replace the F32 values of a tensor when all its readers take the
+image, and a captured CUDA graph sees when an image moves.
+
+The fusion and the kernel layout follow the PrismML llama.cpp fork
+(https://github.com/PrismML-Eng/llama.cpp, MIT); see THIRD_PARTY_NOTICES.md.
+
+Switch: LLAMA_LOCALAI_PREFILL_FUSION, as the other exact families; auto is on
+for the NVIDIA GB10 and Jetson Thor.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index e7bd2a780..88a422c17 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -2555,6 +2555,8 @@ static bool ggml_cuda_graph_update_required(ggml_backend_cuda_context * cuda_ctx
+         // [TAG_CONVERT_SCRATCH] the scratch is not a src of any node, but the captured kernels use its data
+         if (const ggml_tensor * scratch = ggml_cuda_convert_scratch(cgraph->nodes[i])) {
+             prop.extra_data = scratch->data;
++        } else {
++            prop.extra_data = localai_pf_linked_data(cgraph->nodes[i]); // LocalAI 0337: also the image of the prefill framework
+         }
+ 
+         for (int j = 0; j < GGML_MAX_SRC; ++j) {
+diff --git a/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu b/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu
+new file mode 100644
+index 000000000..93e444684
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu
+@@ -0,0 +1,332 @@
++// LocalAI: 0337. The Hadamard rotation of prefill as a family of the prefill framework, see localai-pf.cuh.
++//
++// A model with rotated weights computes [GLU ->] MUL (signs) -> RESHAPE -> MUL_MAT (Hadamard) before a quantized
++// matmul. When every reader of the result is a full-MMQ matmul, one kernel runs the chain and writes the q8_1 MMQ
++// tiles of the result, and no F32 value of the chain goes through memory. The same for a batch of up to 8 tokens, a decode
++// step for example, whose readers are PTQ1_0 mat-vecs: then the kernel writes the planar columns they read.
++//
++// The idea and the kernel layout are from fwht_quantize_mmq_d4_block (ggml/src/ggml-cuda/fwht.cu) and
++// ggml_cuda_try_glu_fwht_mmq of the PrismML llama.cpp fork (MIT). The arithmetic is that of the separate kernels here,
++// expression by expression: unary_gated_op_kernel, bin_bcast, fwht_cuda_block and quantize_mmq_q8_1 or
++// quantize_q8_1_ptq1_0_pt, so the result is bit-identical to the unfused path (PF_HADAMARD_Q8_EXACT).
++
++#include "localai-pf.cuh"
++
++#include "common-launch.cuh"
++#include "mmq.cuh"
++#include "mmvq.cuh"
++
++#include <algorithm>
++
++static_assert(LOCALAI_PF_API == 1, "localai-pf-fam-hadamard_q8 is written for API 1 of localai-pf.cuh");
++
++static constexpr int PF_HADAMARD_NT = 256; // threads per block, one row of N values per block, as fwht_cuda_block
++
++// Row r of the [N, nrows] view of the activation is part of column r*N/K of the [K, ncols] matmul input.
++template <int N, bool glu, bool planar>
++__launch_bounds__(PF_HADAMARD_NT, 1)
++static __global__ void localai_pf_hadamard_q8(
++        const float * x, const float * up, const float * signs, void * img, const int64_t K, const int64_t ncols, const float scale) {
++    constexpr int NT = PF_HADAMARD_NT;
++    constexpr int NE = N / NT;
++    static_assert(NE >= 1 && N % NT == 0, "bad block shape");
++
++    __shared__ float s[N];
++
++    const int64_t e0 = blockIdx.x * (int64_t) N;
++    const int64_t k0 = e0 % K;
++    const int64_t col = e0 / K;
++
++    x     += e0;
++    up    += glu ? e0 : 0;
++    signs += k0;
++
++    const int tid  = threadIdx.x;
++    const int lane = tid % WARP_SIZE;
++
++    ggml_cuda_pdl_lc();
++    ggml_cuda_pdl_sync();
++
++    float reg[NE];
++#pragma unroll
++    for (int i = 0; i < NE; ++i) {
++        const int e = i*NT + tid;
++        float v = x[e];
++        if (glu) {
++            v = ggml_cuda_op_silu_single(v) * up[e];
++        }
++        v *= signs[e];
++        reg[i] = v * scale;
++    }
++
++    // the stages of fwht_cuda_block: within a warp, across the warps of the block, within a thread
++#pragma unroll
++    for (int h = 1; h < WARP_SIZE; h *= 2) {
++#pragma unroll
++        for (int j = 0; j < NE; j++) {
++            const float val  = reg[j];
++            const float val2 = ggml_cuda_shfl_xor(val, h, WARP_SIZE);
++            reg[j] = (lane & h) == 0 ? val + val2 : val2 - val;
++        }
++    }
++#pragma unroll
++    for (int h = WARP_SIZE; h < NT; h *= 2) {
++#pragma unroll
++        for (int j = 0; j < NE; j++) {
++            s[j*NT + tid] = reg[j];
++        }
++        __syncthreads();
++#pragma unroll
++        for (int j = 0; j < NE; j++) {
++            const float val  = reg[j];
++            const float val2 = s[j*NT + (tid ^ h)];
++            reg[j] = (tid & h) == 0 ? val + val2 : val2 - val;
++        }
++        __syncthreads();
++    }
++#pragma unroll
++    for (int h = NT; h < N; h *= 2) {
++        const int step = h / NT;
++#pragma unroll
++        for (int j = 0; j < NE; j += 2*step) {
++#pragma unroll
++            for (int k = 0; k < step; k++) {
++                const float a = reg[j + k];
++                const float b = reg[j + k + step];
++                reg[j + k]        = a + b;
++                reg[j + k + step] = a - b;
++            }
++        }
++    }
++
++    // to 4 consecutive values per thread, the layout quantize_mmq_q8_1 works in
++#pragma unroll
++    for (int i = 0; i < NE; ++i) {
++        s[i*NT + tid] = reg[i];
++    }
++    __syncthreads();
++
++    for (int e = tid; e < N/4; e += NT) {
++        const float4 r = ((const float4 *) s)[e];
++        float amax = fabsf(r.x);
++        amax = fmaxf(amax, fabsf(r.y));
++        amax = fmaxf(amax, fabsf(r.z));
++        amax = fmaxf(amax, fabsf(r.w));
++#pragma unroll
++        for (int offset = 32/8; offset > 0; offset >>= 1) {
++            amax = fmaxf(amax, ggml_cuda_shfl_xor(amax, offset, WARP_SIZE));
++        }
++
++        const int64_t k = k0 + 4*e;
++
++        if constexpr (planar) { // quantize_q8_1_ptq1_0_pt
++            const float d = amax / 127.0f;
++            char4 q;
++            q.x = amax == 0.0f ? 0 : roundf(r.x / d);
++            q.y = amax == 0.0f ? 0 : roundf(r.y / d);
++            q.z = amax == 0.0f ? 0 : roundf(r.z / d);
++            q.w = amax == 0.0f ? 0 : roundf(r.w / d);
++            int isum = int(q.x) + int(q.y) + int(q.z) + int(q.w);
++#pragma unroll
++            for (int offset = 32/8; offset > 0; offset >>= 1) {
++                isum += ggml_cuda_shfl_xor(isum, offset, WARP_SIZE);
++            }
++
++            char *        ycol = (char *) img + col*(K * 9 / 8);
++            const int64_t nblk = K / QK_PTQ1_0;
++            const int64_t kb   = k / QK_PTQ1_0;
++            const int     i    = k % QK_PTQ1_0;
++            *(char4 *) (ycol + ((i / 16)*nblk + kb)*16 + i % 16) = q;
++            if (i % 32 == 0) {
++                ((half2 *) (ycol + 8*nblk*16))[kb*4 + i/32] = make_half2(__float2half(d), __short_as_half((short) isum));
++            }
++            continue;
++        }
++
++        const float d_inv = 127.0f / amax;
++        char4 q;
++        q.x = roundf(r.x*d_inv);
++        q.y = roundf(r.y*d_inv);
++        q.z = roundf(r.z*d_inv);
++        q.w = roundf(r.w*d_inv);
++        const float d = 1.0f / d_inv;
++
++        block_q8_1_mmq * tiles = (block_q8_1_mmq *) img;
++        const int64_t ib  = (k / QK8_1_MMQ)*ncols + col;
++        const int     iqs = k % QK8_1_MMQ;
++        ((char4 *) tiles[ib].qs)[iqs/4] = q;
++        if (iqs % 32 == 0) {
++            tiles[ib].d4[iqs/32] = d;
++        }
++    }
++}
++
++struct pf_hadamard_args {
++    const ggml_tensor * x     = nullptr; // the GLU gate, or the input of the MUL
++    const ggml_tensor * up    = nullptr; // the GLU up part, nullptr without a GLU
++    const ggml_tensor * signs = nullptr;
++    int                 n     = 0;       // width of the transform
++    int64_t             K     = 0;       // the matmul input is [K, ncols]
++    int64_t             ncols = 0;
++    bool                tiles  = true;   // every reader is a matmul that reads MMQ tiles at this batch size
++    bool                planar = true;   // every reader is a PTQ1_0 mat-vec that reads planar columns
++};
++
++static bool pf_hadamard_f32(const ggml_tensor * t) {
++    return t->type == GGML_TYPE_F32 && ggml_is_contiguous(t) && (uintptr_t) t->data % sizeof(float) == 0;
++}
++
++// the mat-vec at node j is fused with a GLU that the planar kernel does not take
++static bool pf_hadamard_other_glu(const ggml_cgraph * cgraph, const int j) {
++    for (int k = j + 1; k < std::min(j + 6, cgraph->n_nodes); ++k) {
++        if (cgraph->nodes[k]->op == GGML_OP_GLU) {
++            return ggml_get_glu_op(cgraph->nodes[k]) != GGML_GLU_OP_SWIGLU;
++        }
++    }
++    return false;
++}
++
++// Every use of the rotation at node i_mm, directly or through a reshape, is src1 of a ternary matmul. Only a.tiles and
++// a.planar depend on the batch size.
++static bool pf_hadamard_uses(const ggml_cgraph * cgraph, const int i_mm, const int cc, pf_hadamard_args & a, int & last) {
++    const ggml_tensor * mm = cgraph->nodes[i_mm];
++    const ggml_tensor * aliases[8] = { mm };
++    int n_aliases = 1;
++    int expected  = ggml_node_get_use_count(cgraph, i_mm);
++    int found     = 0;
++    for (int j = i_mm + 1; j < cgraph->n_nodes && found < expected; ++j) {
++        const ggml_tensor * t = cgraph->nodes[j];
++        for (int s = 0; s < GGML_MAX_SRC; ++s) {
++            const ggml_tensor * src = t->src[s];
++            if (src == nullptr || std::find(aliases, aliases + n_aliases, src) == aliases + n_aliases) {
++                continue;
++            }
++            found++;
++            if (t->op == GGML_OP_RESHAPE && t->view_src == mm && ggml_nelements(t) == ggml_nelements(mm) && ggml_is_contiguous(t)) {
++                if (n_aliases == 8 || (t->flags & GGML_TENSOR_FLAG_OUTPUT)) {
++                    return false;
++                }
++                aliases[n_aliases++] = t;
++                expected += ggml_node_get_use_count(cgraph, j);
++                continue;
++            }
++            const ggml_type type = t->src[0] ? t->src[0]->type : GGML_TYPE_COUNT;
++            if (t->op != GGML_OP_MUL_MAT || s != 1 || (type != GGML_TYPE_PTQ1_0 && type != GGML_TYPE_PQ2_0 && type != GGML_TYPE_Q2_0) ||
++                    localai_pf_mmq_ds_layout(type) != MMQ_Q8_1_DS_LAYOUT_D4 || src->ne[0] % MATRIX_ROW_PADDING != 0 ||
++                    t->src[0]->ne[2] != 1 || t->src[0]->ne[3] != 1 || src->ne[2] != 1 || src->ne[3] != 1 ||
++                    (a.K != 0 && (src->ne[0] != a.K || src->ne[1] != a.ncols))) {
++                return false;
++            }
++            a.tiles  = a.tiles && localai_pf_mmq_dense_reads_q8_1(t, cc);
++            a.planar = a.planar && localai_mmvq_ptq1_0_planar(t, cc) && !pf_hadamard_other_glu(cgraph, j);
++            a.K     = src->ne[0];
++            a.ncols = src->ne[1];
++            last    = std::max(last, localai_pf_reader_chain_end(cgraph, j));
++        }
++    }
++    return found > 0 && found == expected && a.K != 0;
++}
++
++// the chain at node i, with or without the GLU in front
++static bool pf_hadamard_chain(const ggml_cgraph * cgraph, const int i, const bool glu, const int cc, pf_hadamard_args & a, int & last) {
++    const int i_mul = glu ? i + 1 : i;
++    const int i_mm  = i_mul + 2;
++    if (glu ? !ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_GLU, GGML_OP_MUL, GGML_OP_RESHAPE, GGML_OP_MUL_MAT }, { i_mm })
++            : !ggml_can_fuse_subgraph(cgraph, i, { GGML_OP_MUL, GGML_OP_RESHAPE, GGML_OP_MUL_MAT }, { i_mm })) {
++        return false;
++    }
++    const ggml_tensor * mul     = cgraph->nodes[i_mul];
++    const ggml_tensor * reshape = cgraph->nodes[i_mul + 1];
++    const ggml_tensor * mm      = cgraph->nodes[i_mm];
++    if (ggml_get_op_params_i32(mm, 1) != GGML_HINT_SRC0_IS_HADAMARD || mm->src[1] != reshape || reshape->src[0] != mul ||
++            (mm->flags & GGML_TENSOR_FLAG_OUTPUT) || !pf_hadamard_f32(mm) || !pf_hadamard_f32(mul)) {
++        return false;
++    }
++    a.n     = (int) mm->src[0]->ne[0];
++    a.x     = mul->src[0];
++    a.signs = mul->src[1];
++    if ((a.n != 512 && a.n != 1024 && a.n != 2048 && a.n != 4096) || !pf_hadamard_f32(a.signs) || ggml_nrows(a.signs) != 1 ||
++            a.signs->ne[0] != a.x->ne[0]) {
++        return false;
++    }
++    if (glu) {
++        const ggml_tensor * g = cgraph->nodes[i];
++        a.x  = g->src[0];
++        a.up = g->src[1];
++        if (mul->src[0] != g || ggml_get_glu_op(g) != GGML_GLU_OP_SWIGLU || ggml_get_op_params_i32(g, 1) != 0 || a.up == nullptr ||
++                !pf_hadamard_f32(g) || !pf_hadamard_f32(a.up) || !ggml_are_same_shape(a.up, g) || !ggml_are_same_shape(a.x, g)) {
++            return false;
++        }
++    }
++    return pf_hadamard_f32(a.x) && ggml_nelements(a.x) == ggml_nelements(mm) && pf_hadamard_uses(cgraph, i_mm, cc, a, last) &&
++        a.K % a.n == 0 && a.signs->ne[0] == a.K;
++}
++
++template <bool glu>
++static bool pf_hadamard_match(const ggml_cgraph * cgraph, const int i, const int cc, localai_pf_plan * plan) {
++    pf_hadamard_args a;
++    int last = -1;
++    if (!pf_hadamard_chain(cgraph, i, glu, cc, a, last)) {
++        return false;
++    }
++    plan->nodes      = glu ? 4 : 3;
++    plan->image_src  = cgraph->nodes[i + plan->nodes - 1];
++    plan->image_only = true;
++    plan->reserve_only = !a.tiles && !a.planar;
++    plan->ne0        = a.K;
++    plan->format     = a.planar ? (int32_t) LOCALAI_PF_FMT_PTQ1_PT : localai_pf_fmt_mmq_q8_1(MMQ_Q8_1_DS_LAYOUT_D4);
++    plan->nbytes     = localai_pf_mmq_q8_1_nbytes(a.K, a.ncols); // both formats take 9 bytes for 8 values
++    plan->last       = last;
++    return true;
++}
++
++template <bool glu>
++static int pf_hadamard_launch(ggml_backend_cuda_context & ctx, ggml_cgraph * cgraph, const int i, const localai_pf_plan & plan, void * image) {
++    pf_hadamard_args a;
++    int last = -1;
++    if (image == nullptr || !pf_hadamard_chain(cgraph, i, glu, ggml_cuda_info().devices[ctx.device].cc, a, last)) {
++        return -1;
++    }
++    const ggml_cuda_kernel_launch_params params(dim3((unsigned) (a.K/a.n*a.ncols), 1, 1), dim3(PF_HADAMARD_NT, 1, 1), 0, ctx.stream());
++    const float scale = 1 / sqrtf(a.n);
++    const auto launch = [&](auto kernel) {
++        ggml_cuda_kernel_launch(kernel, params, (const float *) a.x->data, (const float *) (glu ? a.up->data : nullptr),
++            (const float *) a.signs->data, image, a.K, a.ncols, scale);
++    };
++    switch (a.n) {
++#define PF_HADAMARD_CASE(N) \
++        case N: a.planar ? launch(localai_pf_hadamard_q8<N, glu, true>) : launch(localai_pf_hadamard_q8<N, glu, false>); break;
++        PF_HADAMARD_CASE(512)
++        PF_HADAMARD_CASE(1024)
++        PF_HADAMARD_CASE(2048)
++        PF_HADAMARD_CASE(4096)
++#undef PF_HADAMARD_CASE
++        default: return -1;
++    }
++    CUDA_CHECK(cudaGetLastError());
++    return plan.nodes - 1;
++}
++
++static bool pf_hadamard_device_ok(const int cc) {
++    return GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
++}
++
++void localai_pf_family_hadamard_q8(void) {
++    localai_pf_family f = {};
++    f.cls       = LOCALAI_PF_EXACT;
++    f.sw        = { nullptr, nullptr, /*auto_on =*/ true };
++    f.holder    = GGML_OP_MUL_MAT;
++    f.device_ok = pf_hadamard_device_ok;
++
++    f.name      = "hadamard_q8";
++    f.anchor    = GGML_OP_MUL;
++    f.match     = pf_hadamard_match<false>;
++    f.launch    = pf_hadamard_launch<false>;
++    localai_pf_register(f);
++
++    f.name      = "glu_hadamard_q8";
++    f.anchor    = GGML_OP_GLU;
++    f.match     = pf_hadamard_match<true>;
++    f.launch    = pf_hadamard_launch<true>;
++    localai_pf_register(f);
++}
+diff --git a/ggml/src/ggml-cuda/localai-pf-image.cu b/ggml/src/ggml-cuda/localai-pf-image.cu
+index 6ff30f2d2..2ca351910 100644
+--- a/ggml/src/ggml-cuda/localai-pf-image.cu
++++ b/ggml/src/ggml-cuda/localai-pf-image.cu
+@@ -118,8 +118,9 @@ void localai_pf_image_pool_release_last(localai_pf_state * st) {
+     p.pool->free(p.ptr, p.size);
+ }
+ 
+-void localai_pf_image_written(localai_pf_state * st, const ggml_tensor * src, const void * data, const int32_t format, const int family) {
+-    st->written[src] = { data, format, ggml_nrows(src), src->ne[0], family };
++void localai_pf_image_written(localai_pf_state * st, const localai_pf_plan & plan, const void * data, const int family) {
++    const int64_t ne0 = plan.ne0 > 0 ? plan.ne0 : plan.image_src->ne[0];
++    st->written[plan.image_src] = { data, plan.format, ggml_nelements(plan.image_src)/ne0, ne0, family, plan.image_only };
+ }
+ 
+ void localai_pf_image_clear(localai_pf_state * st) {
+@@ -143,6 +144,7 @@ static const localai_pf_state::image * localai_pf_find(ggml_backend_cuda_context
+     const localai_pf_state::image & img = it->second;
+     if (img.format != format || src->data != src1->data || src->type != src1->type || img.ne0 != src1->ne[0] ||
+             ggml_nelements(src) != ggml_nelements(src1) || img.nrows != ggml_nrows(src1)) {
++        GGML_ASSERT(!img.only && "localai-pf: a matmul cannot read the only copy of its src1");
+         return nullptr;
+     }
+     return &img;
+diff --git a/ggml/src/ggml-cuda/localai-pf-registry.cu b/ggml/src/ggml-cuda/localai-pf-registry.cu
+index ab7fbc6d5..9a5c9f470 100644
+--- a/ggml/src/ggml-cuda/localai-pf-registry.cu
++++ b/ggml/src/ggml-cuda/localai-pf-registry.cu
+@@ -161,7 +161,16 @@ localai_pf_state * state_of(ggml_backend_cuda_context * ctx) {
+ constexpr int32_t PF_SCRATCH_MAGIC = 0x4c504631; // "LPF1"
+ enum { PF_PARAM_MAGIC = 0, PF_PARAM_FORMAT = 1, PF_PARAM_FAMILY = 2 };
+ 
+-// the image scratch graph_optimize linked to the anchor node, or nullptr
++// LocalAI 0337: the node of a run that holds the link to the image scratch
++ggml_op holder_op(const localai_pf_family & f) {
++    return f.holder == GGML_OP_NONE ? f.anchor : f.holder;
++}
++
++int holder_node(const localai_pf_family & f, const localai_pf_plan & plan, const int i) {
++    return f.holder == GGML_OP_NONE ? i : i + plan.nodes - 1;
++}
++
++// the image scratch graph_optimize linked to the holder node, or nullptr
+ ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
+     ggml_tensor * s = (ggml_tensor *) anchor->extra;
+     if (s == nullptr || s->op != GGML_OP_NONE || s->type != GGML_TYPE_I8 || s->extra != anchor ||
+@@ -175,8 +184,9 @@ ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
+ 
+ void localai_pf_register(const localai_pf_family & family) {
+     GGML_ASSERT(g_registering && "localai_pf_register: call it from a localai_pf_family_<name>() listed in localai-pf-families.inc");
+-    // MUL and GLU nodes carry upstream's convert scratch in extra; the framework links its scratch to the anchor's extra
+-    GGML_ASSERT(family.anchor != GGML_OP_MUL && family.anchor != GGML_OP_GLU && family.anchor != GGML_OP_NONE);
++    // MUL and GLU nodes carry upstream's convert scratch in extra; the framework links its scratch to the holder's extra
++    const ggml_op holder = holder_op(family);
++    GGML_ASSERT(holder != GGML_OP_MUL && holder != GGML_OP_GLU && holder != GGML_OP_NONE && family.anchor != GGML_OP_NONE);
+     GGML_ASSERT(family.match != nullptr && family.launch != nullptr && family.name != nullptr);
+     families().push_back(new family_entry(family));
+ }
+@@ -187,6 +197,11 @@ void localai_pf_register_provider(const localai_pf_provider & provider) {
+     providers().push_back(new provider_entry(provider));
+ }
+ 
++void * localai_pf_linked_data(const ggml_tensor * node) {
++    const ggml_tensor * s = linked_scratch(node);
++    return s != nullptr ? s->data : nullptr;
++}
++
+ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
+     localai_pf_state * st = state_of(ctx);
+     if (st == nullptr || ctx->curr_stream_no != 0) {
+@@ -199,14 +214,14 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
+             continue;
+         }
+         localai_pf_plan plan;
+-        if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2) {
++        if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2 || plan.reserve_only) {
+             continue;
+         }
+ 
+         void * image = nullptr;
+         bool   pooled = false;
+         if (plan.nbytes > 0) {
+-            if (const ggml_tensor * s = linked_scratch(node)) {
++            if (const ggml_tensor * s = linked_scratch(cgraph->nodes[holder_node(e.f, plan, i)])) {
+                 if (ggml_get_op_params_i32(s, PF_PARAM_FORMAT) == plan.format && ggml_nbytes(s) >= plan.nbytes) {
+                     image = s->data;
+                 }
+@@ -226,7 +241,7 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
+         }
+         GGML_ASSERT(n == plan.nodes - 1);
+         if (image != nullptr) {
+-            localai_pf_image_written(st, plan.image_src, image, plan.format, (int) k);
++            localai_pf_image_written(st, plan, image, (int) k);
+         }
+         e.fired.fetch_add(1, std::memory_order_relaxed);
+         if (trace_on()) {
+@@ -249,7 +264,7 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
+     for (int i = 0; i < cgraph->n_nodes; ++i) {
+         ggml_tensor * node = cgraph->nodes[i];
+         for (size_t k = 0; k < families().size(); ++k) {
+-            if (st->family_on[k] && families()[k]->f.anchor == node->op) {
++            if (st->family_on[k] && holder_op(families()[k]->f) == node->op) {
+                 node->extra = nullptr;
+                 break;
+             }
+@@ -270,14 +285,16 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
+             if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2) {
+                 continue;
+             }
+-            e.planned.fetch_add(1, std::memory_order_relaxed);
++            e.planned.fetch_add(plan.reserve_only ? 0 : 1, std::memory_order_relaxed);
+             if (plan.nbytes > 0 && plan.last > i && plan.last < cgraph->n_nodes) {
+                 ggml_tensor * s = params->add_scratch(params->user_data, plan.nbytes, node, cgraph->nodes[plan.last]);
+                 ggml_set_op_params_i32(s, PF_PARAM_MAGIC,  PF_SCRATCH_MAGIC);
+                 ggml_set_op_params_i32(s, PF_PARAM_FORMAT, plan.format);
+                 ggml_set_op_params_i32(s, PF_PARAM_FAMILY, (int32_t) k);
+-                s->extra    = node;
+-                node->extra = s;
++                ggml_tensor * holder = cgraph->nodes[holder_node(e.f, plan, i)];
++                s->extra      = holder;
++                holder->extra = s;
++                i += plan.nodes - 1; // LocalAI 0337: a family anchored inside the run must not take over the holder
+             }
+             break;
+         }
+diff --git a/ggml/src/ggml-cuda/localai-pf-state.cuh b/ggml/src/ggml-cuda/localai-pf-state.cuh
+index 59c82fb20..1143eeba5 100644
+--- a/ggml/src/ggml-cuda/localai-pf-state.cuh
++++ b/ggml/src/ggml-cuda/localai-pf-state.cuh
+@@ -23,6 +23,7 @@ struct localai_pf_state {
+         int64_t      nrows;
+         int64_t      ne0;
+         int          family;
++        bool         only; // LocalAI 0337: src has no F32 values, every reader must take the image
+     };
+     std::unordered_map<const ggml_tensor *, image> written;
+ 
+@@ -38,7 +39,7 @@ struct localai_pf_state {
+ // localai-pf-image.cu
+ void * localai_pf_image_pool_alloc(ggml_backend_cuda_context & ctx, localai_pf_state * st, size_t nbytes);
+ void   localai_pf_image_pool_release_last(localai_pf_state * st);
+-void   localai_pf_image_written(localai_pf_state * st, const ggml_tensor * src, const void * data, int32_t format, int family);
++void   localai_pf_image_written(localai_pf_state * st, const localai_pf_plan & plan, const void * data, int family);
+ void   localai_pf_image_clear(localai_pf_state * st);
+ 
+ // localai-pf-registry.cu
+diff --git a/ggml/src/ggml-cuda/localai-pf.cuh b/ggml/src/ggml-cuda/localai-pf.cuh
+index e8c503c04..1c7a5b036 100644
+--- a/ggml/src/ggml-cuda/localai-pf.cuh
++++ b/ggml/src/ggml-cuda/localai-pf.cuh
+@@ -59,6 +59,7 @@ enum localai_pf_format : int32_t {
+     LOCALAI_PF_FMT_MMQ_Q8_1  = 1 << 16,                   // + mmq_q8_1_ds_layout: block_q8_1_mmq tiles of 128 values
+     LOCALAI_PF_FMT_MMQ_NVFP4 = LOCALAI_PF_FMT_MMQ_Q8_1 + 16, // reserved: FP4 MMQ tiles and column scales
+     LOCALAI_PF_FMT_I8_ROW    = LOCALAI_PF_FMT_MMQ_Q8_1 + 32, // reserved: int8 rows with a float scale per row
++    LOCALAI_PF_FMT_PTQ1_PT   = LOCALAI_PF_FMT_MMQ_Q8_1 + 48, // LocalAI 0337: planar q8_1 columns of the PTQ1_0 mat-vec, mmvq-ptq1_0.cuh
+ };
+ 
+ static inline int32_t localai_pf_fmt_mmq_q8_1(const int ds_layout) {
+@@ -78,11 +79,21 @@ struct localai_pf_plan {
+     int32_t             format    = LOCALAI_PF_FMT_NONE;
+     size_t              nbytes    = 0;       // image size, 0: no image
+     int                 last      = -1;      // the last node that may read the image
++    // LocalAI 0337: the image replaces image_src, whose F32 values are not written. Only for a family that checked
++    // every use of image_src: a reader that misses the image aborts.
++    bool                image_only = false;
++    // The run does not fire at this batch size, but its scratch is reserved all the same: the graphs of a prompt and of a
++    // decode step then have the same topology, and the scheduler does not reserve again when they alternate.
++    bool                reserve_only = false;
++    int64_t             ne0        = 0;     // row length of the image when the readers reshape image_src, 0: its ne[0]
+ };
+ 
+ struct localai_pf_family {
+     const char *      name;     // lower case, [a-z0-9_]; the A/B variable is LLAMA_LOCALAI_PF_<NAME upper case>
+     ggml_op           anchor;   // op of the first node: the dispatcher calls match() only there
++    // LocalAI 0337: op of the last node of the run, which holds the link to the image scratch; GGML_OP_NONE: the first
++    // node holds it. Needed for the anchors MUL and GLU, whose extra belongs to upstream's convert scratch.
++    ggml_op           holder;
+     localai_pf_class  cls;
+     localai_pf_switch sw;
+     int               priority; // higher first, among the families of one anchor
+@@ -133,6 +144,9 @@ int localai_pf_reader_chain_end(const ggml_cgraph * cgraph, int j);
+ 
+ struct localai_pf_state;
+ 
++// LocalAI 0337: the data of the image scratch linked to a node, or nullptr: a property of a captured CUDA graph
++void * localai_pf_linked_data(const ggml_tensor * node);
++
+ // H1: returns the number of nodes after i that a family consumed, 0 if none fired
+ int  localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i);
+ // H2: images allowed: graph_optimize does not reorder the nodes onto concurrent streams
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index 2771befca..93f97ef95 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -10,6 +10,7 @@
+ #include "fusion.cuh"
+ #if !defined(GGML_USE_HIP)
+ #include "mmvq-ptq1_0.cuh"
++#include "localai-pf.cuh" // LocalAI: 0337
+ #endif // !defined(GGML_USE_HIP)
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
+@@ -1745,6 +1746,22 @@ bool ggml_cuda_mmvq_reads_planar(const ggml_type type, const int device) {
+ #endif // defined(GGML_USE_HIP)
+ }
+ 
++bool localai_mmvq_ptq1_0_planar(const ggml_tensor * mm, const int cc) {
++#if defined(GGML_USE_HIP)
++    GGML_UNUSED_VARS(mm, cc);
++    return false;
++#else
++    const ggml_tensor * src0 = mm->src[0];
++    const ggml_tensor * src1 = mm->src[1];
++    const int64_t ncols = src1->ne[1];
++    return mm->op == GGML_OP_MUL_MAT && src0->type == GGML_TYPE_PTQ1_0 && src1->type == GGML_TYPE_F32 && mm->type == GGML_TYPE_F32 &&
++        ggml_is_contiguous(src1) && src1->ne[2] == 1 && src1->ne[3] == 1 && src0->ne[2] == 1 && src0->ne[3] == 1 && src0->extra == nullptr &&
++        !(src0->buffer && ggml_backend_buffer_get_usage(src0->buffer) == GGML_BACKEND_BUFFER_USAGE_COMPUTE) &&
++        ncols <= PTQ1_0_PT_MAX_COLS && src0->ne[0] % MATRIX_ROW_PADDING == 0 && ggml_cuda_should_use_mmvq(src0->type, cc, ncols) &&
++        ptq1_0_pt_smem_bytes(src0->ne[0]/QK_PTQ1_0, ncols, src0->ne[1], ncols == 1) <= ggml_cuda_info().devices[ggml_cuda_get_device()].smpb;
++#endif // defined(GGML_USE_HIP)
++}
++
+ void ggml_cuda_mul_mat_vec_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+         const ggml_cuda_mm_fusion_args_host * fusion) {
+@@ -1865,17 +1882,24 @@ void ggml_cuda_mul_mat_vec_q(
+             (ne11 == 1 || (fusion_local.gate == nullptr && fusion_local.x_bias == nullptr && fusion_local.gate_bias == nullptr)) &&
+             ptq1_0_pt_smem_bytes(ne00 / QK_PTQ1_0, ne11, ne01, fusion_local.gate != nullptr) <=
+                 ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
+-        src1_q8_1.alloc(ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
+-        quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), localai_q1, ne10,
+-            src1->nb[1] / ts_src1, src1->nb[2] / ts_src1, src1->nb[3] / ts_src1, ne10_padded, ne11, ne12, ne13, stream);
++        // LocalAI 0337: the rotation in front may have written the planar columns
++        const void * y = localai_q1 ? nullptr : localai_pf_image_lookup(ctx, src1, LOCALAI_PF_FMT_PTQ1_PT);
++        if (y == nullptr) {
++            src1_q8_1.alloc(ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
++            quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), localai_q1, ne10,
++                src1->nb[1] / ts_src1, src1->nb[2] / ts_src1, src1->nb[3] / ts_src1, ne10_padded, ne11, ne12, ne13, stream);
++            y = src1_q8_1.get();
++        }
+ 
+         const auto pt = localai_q1 ? mul_mat_vec_ptq1_0_pt_switch<block_q1_0> : mul_mat_vec_ptq1_0_pt_switch<block_ptq1_0>;
+         const bool done = pt(
+-            src0->data, src1_q8_1.get(), fusion_local, static_cast<float *>(dst_d), ne00, ne01, ne11,
++            src0->data, y, fusion_local, static_cast<float *>(dst_d), ne00, ne01, ne11,
+             src0->nb[1] / ts_src0, ne10_padded / QK8_1, dst->nb[1] / ts_dst, 1, 1, stream);
+         GGML_ASSERT(done);
+         return;
+     }
++
++    GGML_ASSERT(ids || !localai_pf_image_lookup(ctx, src1, LOCALAI_PF_FMT_NONE)); // LocalAI 0337: src1 has F32 values
+ #endif // !defined(GGML_USE_HIP)
+ 
+     if (src1_q8_1_d == nullptr) {
+diff --git a/ggml/src/ggml-cuda/mmvq.cuh b/ggml/src/ggml-cuda/mmvq.cuh
+index 633c297fa..a30e382f1 100644
+--- a/ggml/src/ggml-cuda/mmvq.cuh
++++ b/ggml/src/ggml-cuda/mmvq.cuh
+@@ -12,6 +12,8 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
+ // LocalAI: whether plain matrix-vector products of this type run on the kernel of mmvq-ptq1_0.cuh, which reads
+ // planar-transposed activations and not block_q8_1
+ bool ggml_cuda_mmvq_reads_planar(ggml_type type, int device);
++// LocalAI 0337: ggml_cuda_mul_mat runs this PTQ1_0 MUL_MAT with the planar kernel, on its own or fused with a gate and SWIGLU
++bool localai_mmvq_ptq1_0_planar(const ggml_tensor * mm, int cc);
+ 
+ void ggml_cuda_mul_mat_vec_q(ggml_backend_cuda_context & ctx,
+     const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst, const ggml_cuda_mm_fusion_args_host * fusion = nullptr);

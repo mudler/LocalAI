@@ -1,0 +1,138 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: 1-bit and 2-bit prefill on the NVIDIA GB10 loads activations ahead.
+
+The weights of Q1_0 and Q2_0 are so small that mul_mat_q waits for the
+activations. On this GPU it now has a second activation tile, which cp.async
+fills while the first one is in use, and it hints the next 1-bit weights to the
+L2 cache. The result has the same bits.
+
+From the PrismML llama.cpp fork (https://github.com/PrismML-Eng/llama.cpp,
+MIT); see THIRD_PARTY_NOTICES.md.
+
+No switch: only the code compiled for sm_121 has the second tile.
+
+diff --git a/ggml/src/ggml-cuda/localai-mmq-async-y.cuh b/ggml/src/ggml-cuda/localai-mmq-async-y.cuh
+new file mode 100644
+index 000000000..4f8b35104
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmq-async-y.cuh
+@@ -0,0 +1,48 @@
++#pragma once
++
++// LocalAI: 0338. Double-buffered activations for the 1-bit and 2-bit matmuls of prefill on the NVIDIA GB10.
++//
++// From mul_mat_q_process_tile (ggml/src/ggml-cuda/mmq.cuh) of the PrismML llama.cpp fork (MIT). The weights of these types
++// are so small that the kernel waits for the activations: while it computes with one tile of them, cp.async brings the
++// next one, and the L2 cache gets a hint for the next 1-bit weights. The arithmetic does not change.
++
++#include "common.cuh"
++#include "cp-async.cuh"
++
++static constexpr __host__ __device__ bool localai_mmq_async_y_type(const ggml_type type) {
++    return type == GGML_TYPE_Q1_0 || type == GGML_TYPE_Q2_0;
++}
++
++// device code: only the code compiled for the GB10 has the second buffer; host: the room for it in shared memory
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ == GGML_CUDA_CC_GB10 && !defined(GGML_USE_HIP)
++#define LOCALAI_MMQ_ASYNC_Y(type) localai_mmq_async_y_type(type)
++#else
++#define LOCALAI_MMQ_ASYNC_Y(type) false
++#endif
++
++static inline bool localai_mmq_async_y(const ggml_type type, const int cc) {
++    return cc == GGML_CUDA_CC_GB10 && localai_mmq_async_y_type(type);
++}
++
++// starts the copy of nbytes of activations into shared memory, spread over nthreads threads
++static __device__ __forceinline__ void localai_mmq_async_y_load(int * dst, const int * src, const int nbytes, const int tid, const int nthreads) {
++    for (int b = 16*tid; b < nbytes; b += 16*nthreads) {
++        cp_async_cg_16<256>(ggml_cuda_cvta_generic_to_shared((char *) dst + b), (const char *) src + b);
++    }
++}
++
++// L2 hints for nblocks blocks of each of the I weight rows of the next step
++template <int I, int nblocks>
++static __device__ __forceinline__ void localai_mmq_hint_q1_0(const block_q1_0 * x, const int stride_row_x, const int i_max, const int tid, const int nthreads) {
++#if defined(__CUDA_ARCH__) && !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    constexpr int stride = 32;
++    constexpr int per_row = (nblocks*sizeof(block_q1_0) + stride - 1) / stride;
++    for (int l = tid; l < I*per_row; l += nthreads) {
++        const char * p = (const char *) (x + min(l / per_row, i_max)*stride_row_x) + (l % per_row)*stride;
++        asm volatile("prefetch.global.L2 [%0];" :: "l"(__cvta_generic_to_global(p)));
++    }
++#else
++    GGML_UNUSED_VARS(x, stride_row_x, i_max, tid, nthreads);
++    NO_DEVICE_CODE;
++#endif
++}
+diff --git a/ggml/src/ggml-cuda/mmq-config.cuh b/ggml/src/ggml-cuda/mmq-config.cuh
+index 88d9ab760..44a1d251d 100644
+--- a/ggml/src/ggml-cuda/mmq-config.cuh
++++ b/ggml/src/ggml-cuda/mmq-config.cuh
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "common-arch.cuh"
++#include "localai-mmq-async-y.cuh" // LocalAI: 0338
+ #include "common-context.cuh"
+ #include "mm.cuh"
+ #include "mmid.cuh"
+@@ -354,7 +355,8 @@ static size_t mmq_get_nbytes_shared(const ggml_cuda_mmq_config & config, const i
+     const size_t nbs_ids = config.J*sizeof(int);
+     const size_t nbs_x = ggml_cuda_mmq_get_nbytes_shared_x(config, cc);
+     const size_t nbs_y = config.J * (sizeof(block_q8_1_mmq));
+-    return nbs_ids + nbs_x + GGML_PAD(nbs_y, config.nthreads*sizeof(int));
++    const int y_buffers = localai_mmq_async_y(config.type, cc) ? 2 : 1; // LocalAI: 0338
++    return nbs_ids + nbs_x + y_buffers*GGML_PAD(nbs_y, config.nthreads*sizeof(int));
+ }
+ 
+ template <ggml_type type, ggml_prec prec_src1>
+diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
+index 189eea35e..e3b889b3e 100644
+--- a/ggml/src/ggml-cuda/mmq.cuh
++++ b/ggml/src/ggml-cuda/mmq.cuh
+@@ -551,7 +551,10 @@ static __device__ __forceinline__ void mul_mat_q_process_tile(
+ 
+     extern __shared__ int data_mul_mat_q[];
+     int * tile_y = data_mul_mat_q + J;
+-    int * tile_x = tile_y + GGML_PAD(J*MMQ_TILE_Y_K, nwarps*warp_size);
++    // LocalAI: a second activation tile, filled while the first one is in use (0338).
++    constexpr bool async_y       = LOCALAI_MMQ_ASYNC_Y(type);
++    constexpr int  tile_y_stride = GGML_PAD(J*MMQ_TILE_Y_K, nwarps*warp_size);
++    int * tile_x = tile_y + (async_y ? 2 : 1)*tile_y_stride;
+ 
+ #if defined(BLACKWELL_MMA_AVAILABLE)
+     // FP4 tile stores 8 blocks. src1 above Q4 uses the generic
+@@ -570,6 +573,30 @@ static __device__ __forceinline__ void mul_mat_q_process_tile(
+     constexpr int sz = sizeof(block_q8_1_mmq) / sizeof(int);
+ 
+     for (int kb0 = kb0_start; kb0 < kb0_stop; kb0 += blocks_per_iter) {
++        if constexpr (async_y) { // LocalAI: 0338
++            const int   tid = threadIdx.y*warp_size + threadIdx.x;
++            const int * by  = y + ncols_y * (kb0 * qk / ne_block) * sz;
++            localai_mmq_async_y_load(tile_y, by, J*MMQ_TILE_Y_K*sizeof(int), tid, nwarps*warp_size);
++            load_tiles(x, x_gate, tile_x, offset_x + kb0, tile_x_i_max, stride_row_x);
++            cp_async_wait_all();
++            __syncthreads();
++
++            localai_mmq_async_y_load(tile_y + tile_y_stride, by + ncols_y*sz, J*MMQ_TILE_Y_K*sizeof(int), tid, nwarps*warp_size);
++            if constexpr (type == GGML_TYPE_Q1_0 && J == 128) {
++                if (kb0 + blocks_per_iter < kb0_stop) {
++                    localai_mmq_hint_q1_0<I, blocks_per_iter>((const block_q1_0 *) x + offset_x + kb0 + blocks_per_iter,
++                        stride_row_x, tile_x_i_max, tid, nwarps*warp_size);
++                }
++            }
++            vec_dot(tile_x, tile_y, sum, 0);
++            cp_async_wait_all();
++            __syncthreads();
++
++            vec_dot(tile_x, tile_y + tile_y_stride, sum, MMQ_TILE_NE_K);
++            __syncthreads();
++            continue;
++        }
++
+         load_tiles(x, x_gate, tile_x, offset_x + kb0, tile_x_i_max, stride_row_x);
+         {
+             const int * by0 = y + ncols_y * (kb0 * qk / ne_block) * sz;

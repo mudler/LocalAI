@@ -54,7 +54,7 @@ echo "pf-check: 0134 changes $up lines of upstream files"
 [ "$up" -le 60 ] || fail "0134 changes $up lines of upstream files (limit 60)"
 
 # 3. Build.
-for d in "$HERE"/patches/tests/0134-*.diff; do
+for d in "$HERE"/patches/tests/{0134,0139,0337}-*.diff; do
     [ -e "$d" ] || continue
     patch -d "$T" -p1 -F0 --quiet < "$d" || fail "test diff $(basename "$d")"
 done

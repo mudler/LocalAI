@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 111 patches through `0335-metal-ternary-mv.patch` in filename order.
+applies all 115 patches through `0339-cuda-glu-q8.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -143,6 +143,10 @@ description. `patch` ignores all of it.
 | `0333-cuda-q1_0-mmvq.patch` | CUDA, matrix-vector products (up to 8 columns) of Q1_0 weights, one bit per weight: they run on the kernel of 0328. **Changes the last bits of the output**: the partial sums of a row are added in another order. It also makes a fused norm skip the q8_1 copy for matmuls that run on this kernel, PTQ1_0 included. Automatic when unset: on for integrated NVIDIA GPUs, off on discrete ones. `LLAMA_LOCALAI_Q1_MMVQ=1` (`localai_q1_mmvq:true`) turns it on for every NVIDIA GPU from Turing on, `LLAMA_LOCALAI_Q1_MMVQ=0` (`localai_q1_mmvq:false`) restores the upstream kernel. Rules below. |
 | `0334-cuda-ptq1_0-one-column.patch` | CUDA, the kernel of 0328 with one column (plain decoding): all loads of the weight blocks and activations of an item are issued before the arithmetic. No switch. Rules below. |
 | `0335-metal-ternary-mv.patch` | Metal. PTQ1_0 products (`MUL_MAT`; `MUL_MAT_ID` and `GET_ROWS` stay on the CPU), and a faster mat-vec kernel for Q2_0 with one row. With it 0331 keeps a PTQ1_0 file as it is on Apple GPUs. No switch. **Drop the PTQ1_0 part when the pin has Metal kernels for the type.** Rules below. |
+| `0336-cuda-ptq1_0-prefill.patch` | CUDA, prompt processing of PTQ1_0 weights: a matmul kernel for tiles of 128 columns. The output keeps every bit. Automatic when unset: on for the GB10 and Jetson Thor. `LLAMA_LOCALAI_PTQ1_J128=1` turns it on for every NVIDIA GPU with sm_90 or newer, `=0` turns it off (environment only). Rules below. |
+| `0337-cuda-hadamard-q8.patch` | CUDA, the Bonsai 2 models: the Hadamard rotation in front of the matmuls writes their quantized activations in one kernel, in the prompt and in decode. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_HADAMARD_Q8` for this family alone. Rules below. |
+| `0338-cuda-gb10-async-y.patch` | CUDA on the GB10 only: prompt processing of Q1_0 and Q2_0 weights loads the next activation tile while the first one is in use. The output keeps every bit. No switch. Rules below. |
+| `0339-cuda-glu-q8.patch` | CUDA, prompt processing with 1-bit and ternary weights in models without a rotation: the SwiGLU writes the quantized activations of the matmul that follows. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_GLU_Q8` for this family alone. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -9611,7 +9615,7 @@ Greedy, top-k 1, temperature 0.1 and top-p 0.01 give the same token as the host
 chain in every draw. A request with a penalty, a grammar or a logit bias takes
 the host chain (unit test `backend_sampling_test`).
 
-## Rules for 0328 to 0335 (the 1-bit and ternary Bonsai models)
+## Rules for 0328 to 0339 (the 1-bit and ternary Bonsai models)
 
 Status: carried. They replace what the PrismML llama.cpp fork was needed for: loading every weight type of the Bonsai
 files and running it at the speed of the fork. The fork's speculative decoding, KV cache and prefill options are not
@@ -9650,16 +9654,32 @@ The final series on Jetson Thor (GPU at 1386 MHz), prompt of 512 and decode of 1
 
 | Model | Fork | This series |
 |---|---|---|
-| Bonsai 2 2B, PQ2_0 | 5153.9, 205.4 | 5630.2, 269.1 |
-| Bonsai 2 2B, PTQ1_0 | 5237.0, 223.6 | 5828.3, 273.1 |
-| Bonsai 2 2B, Q2_0 | 5148.8, 202.1 | 5587.5, 270.3 |
-| Bonsai 2 9B, PQ2_0 | 1276.3, 69.3 | 1400.0, 100.6 |
-| Bonsai 2 9B, PTQ1_0 | 1275.4, 100.0 | 1402.3, 101.1 |
+| Bonsai 2 2B, PQ2_0 | 5182.6, 206.0 | 7160.9, 290.3 |
+| Bonsai 2 2B, PTQ1_0 | 5243.3, 223.1 | 7219.5, 291.0 |
+| Bonsai 2 2B, Q2_0 | 5098.1, 202.1 | 7141.1, 287.5 |
+| Bonsai 2 9B, PQ2_0 | 1276.1, 69.0 | 1809.4, 103.4 |
+| Bonsai 2 9B, PTQ1_0 | 1278.3, 101.2 | 1805.7, 103.2 |
+| Bonsai 2 9B, Q2_0 | 1268.4, 78.9 | 1809.4, 103.2 |
+| Bonsai 2 27B, PTQ1_0 | 395.0, 36.4 | 523.3, 35.7 |
+| Swift Bonsai 2, PQ2_0 (27B) | 391.3, 21.3 | 523.7, 35.6 |
+| Bonsai 2 27B abliterated, PQ2_0 | 392.2, 21.3 | 451.3, 20.3 |
+| Bonsai 2 27B CRACK, PQ2_0 | 392.0, 21.2 | 523.2, 35.7 |
+| Ternary Bonsai 2.5 27B, Q2_0 | 394.5, 25.2 | 524.8, 35.4 |
+| Bonsai 8B, Q1_0 | 1517.3, 109.6 | 1552.0, 150.7 |
+| Bonsai 27B, Q1_0 | 417.3, 35.2 | 455.4, 47.9 |
+| Ternary Bonsai 8B, PQ2_0 | 1476.6, 68.4 | 1815.4, 114.7 |
+| Ternary Bonsai 8B, Q2_0 | 1470.2, 80.0 | 1804.4, 112.7 |
+| Ternary Bonsai 8B, the first file | does not load | 1809.8, 114.1 |
+| Ternary Bonsai 27B, PQ2_0 | 405.8, 21.5 | 515.4, 36.0 |
+| Ternary Bonsai 27B, Q2_0 | 407.1, 25.7 | 515.2, 35.9 |
+| Ternary Bonsai 27B, the first file | does not load | 515.4, 36.1 |
 
-The 8B and 27B files were not measured with the final series yet.
+The two lowest ratios are decode of the 27B: 0.979 for PTQ1_0 and 0.957 for the abliterated
+PQ2_0 file. That file runs as Q2_0 on NVIDIA GPUs because its edit wrote the fourth 2-bit code in 400 of its 402 tensors, about one weight
+in a thousand, and PTQ1_0 has no digit for it.
 
-Output. Against the logits of the PrismML fork on the same text, Jetson Thor: mean KL 0.00015 on Bonsai 2 2B, 0.0004 on
-Bonsai 2 9B, 0.0001 on Bonsai 2 27B and 0.0002 on Bonsai 8B 1-bit; the same top token at 99.5%, 99.3%, 99.5% and 99.2%.
+Output. Against the logits of the PrismML fork on the same text, Jetson Thor: mean KL 0.00015 on Bonsai 2 2B, 0.0003 on
+Bonsai 2 9B, 0.0001 on every 27B file, 0.0002 on Bonsai 8B 1-bit and Ternary Bonsai 8B; the same top token at 99.2% or more.
 
 CPU (0329, 0330 and 0332). `llama-bench` without a GPU, prompt of 128 tokens and decode of 32 tokens in tok/s, fork to this series:
 
@@ -9670,8 +9690,96 @@ CPU (0329, 0330 and 0332). `llama-bench` without a GPU, prompt of 128 tokens and
 | Bonsai 2 2B, Q2_0 | 296.3 to 1515.8, 100.8 to 129.8 | 58.1 to 168.7, 25.4 to 31.5 |
 | Bonsai 8B, Q1_0 | 163.1 to 468.5, 72.0 to 69.4 | 23.3 to 29.2, 14.0 to 14.7 |
 
-AMD (Radeon 8060S, gfx1151, ROCm; the generic kernels, no patch of ours), prompt of 512 and decode of 64 tokens: 4376.1 to
-4597.0 and 224.1 to 217.9 for Bonsai 2 2B PQ2_0, 1371.8 to 1357.4 and 127.6 to 129.3 for Bonsai 8B Q1_0.
+Arm (Jetson Thor CPU, 8 threads), prompt of 128 and decode of 64 tokens: 196.4 to 208.0 and 74.4 to 76.8 for Bonsai 2 2B PQ2_0,
+62.5 to 205.0 and 21.2 to 76.5 for PTQ1_0, 45.7 to 204.4 and 29.5 to 76.7 for Q2_0; decode of 32 tokens for Bonsai 8B Q1_0:
+47.1 to 47.7 and 15.5 to 15.8.
+
+AMD (Radeon 8060S, gfx1151, ROCm; the generic kernels, no patch of ours), prompt of 512 and decode of 64 tokens: 4378.9 to
+4587.7 and 224.5 to 217.8 for Bonsai 2 2B PQ2_0, 3113.6 to 3195.7 and 238.1 to 241.9 for PTQ1_0, 4431.9 to 4712.1 and 217.9 to
+218.0 for Q2_0, 1372.7 to 1375.1 and 127.9 to 125.6 for Bonsai 8B Q1_0.
+
+Vulkan (Radeon 8060S, RADV of Mesa 25.2.8; the generic kernels, no patch of ours; 0331 keeps every ternary file as Q2_0). The GPU
+clock was not fixed. All files load and generate. Prompt of 512 and decode of 64 tokens in tok/s:
+
+| Model | Fork | This series |
+|---|---|---|
+| Bonsai 2 2B, PQ2_0 | 4274.2, 221.6 | 4637.9, 242.0 |
+| Bonsai 2 2B, PTQ1_0 | 3538.7, 241.0 | 4739.8, 242.8 |
+| Bonsai 2 2B, Q2_0 | 4289.0, 214.3 | 4727.4, 240.9 |
+| Bonsai 2 9B, PQ2_0 | 971.3, 69.6 | 1015.3, 72.7 |
+| Bonsai 2 9B, PTQ1_0 | 777.8, 78.0 | 996.7, 72.8 |
+| Bonsai 2 9B, Q2_0 | 970.3, 67.0 | 1012.8, 72.3 |
+| Bonsai 2 27B, PTQ1_0 | 232.3, 26.7 | 300.3, 25.2 |
+| Swift Bonsai 2, PQ2_0 (27B) | 298.9, 24.1 | 303.9, 25.2 |
+| Bonsai 2 27B abliterated, PQ2_0 | 298.9, 24.0 | 302.3, 25.3 |
+| Bonsai 2 27B CRACK, PQ2_0 | 297.6, 24.0 | 299.6, 25.2 |
+| Ternary Bonsai 2.5 27B, Q2_0 | 297.7, 23.2 | 296.9, 25.1 |
+| Bonsai 8B, Q1_0 | 1112.2, 112.9 | 1143.0, 121.2 |
+| Bonsai 27B, Q1_0 | 305.9, 31.9 | 308.1, 34.1 |
+| Ternary Bonsai 8B, PQ2_0 | 1090.1, 89.5 | 1093.4, 91.0 |
+| Ternary Bonsai 8B, Q2_0 | 1099.5, 85.5 | 1103.2, 90.6 |
+| Ternary Bonsai 8B, the first file | does not load | 1088.9, 90.9 |
+| Ternary Bonsai 27B, PQ2_0 | 312.6, 25.4 | 316.2, 25.9 |
+| Ternary Bonsai 27B, Q2_0 | 312.9, 24.6 | 310.4, 25.9 |
+| Ternary Bonsai 27B, the first file | does not load | 326.5, 26.0 |
+
+Decode of the two larger PTQ1_0 files is 0.93 (9B) and 0.94 (27B) of the fork, which has Vulkan kernels for PTQ1_0. The mean KL
+against the fork's Vulkan build is 0.0006 to 0.0012, with the same top token at 98.0% or more.
+
+0336 to 0339, the prompt path. The fork has a group of prompt kernels that it turns on for the NVIDIA GB10 and
+for most discrete GPUs. Without them the series reached only 81% of its prompt speed on Bonsai 2 27B and 87% on Bonsai 8B 1-bit there.
+These patches keep every bit of the output: the mean KL between the switches on and off is 0 on Bonsai 2 9B, for a
+prompt batch and one token at a time, and on Bonsai 8B Q1_0 and Ternary Bonsai 8B for a prompt batch.
+
+- 0336 is a matmul kernel for a tile of 128 columns of PTQ1_0. It applies to every PTQ1_0 matmul of a large prompt batch,
+  because these do not take part in the fused gate and up kernel.
+- 0337 is a family of the framework of 0134, `hadamard_q8`. A tensor that only the matmuls read is never written as F32. In
+  decode it writes the planar columns of the kernel of 0328, so a decode step also saves these launches. Without
+  space for the image the separate kernels run.
+- 0338 exists only in code compiled for sm_121. The object code of the Q1_0, Q2_0 and Q4_K matmuls for sm_80 and sm_120 is the
+  same with and without 0336 to 0338.
+- 0339 is a family of the framework of 0134, `glu_q8`, for the models without a rotation. It covers the SwiGLU and the matmul that
+  reads it, only for the weight types whose gate and up matmuls are not fused with the GLU.
+
+What each part gives, tokens per second for a prompt of 512 and 2048 tokens and for decode of 128:
+
+| Bonsai 2, PTQ1_0 | GB10, 27B | Jetson Thor, 9B |
+|---|---|---|
+| Fork, its defaults | 1225.0, 1233.4, 37.0 | 1274.9, 1278.8, 100.9 |
+| Fork, prompt kernels forced on | the default | 1557.1, 1564.2, 100.5 |
+| `LLAMA_LOCALAI_PREFILL_FUSION=0` | 1128.1, 1146.3, 34.8 | 1637.1, 1656.3, 101.5 |
+| `LLAMA_LOCALAI_PTQ1_J128=0` | 1169.6, 1176.5, 35.5 | 1527.3, 1527.7, 103.3 |
+| Both on | 1383.4, 1386.6, 35.5 | 1808.5, 1811.0, 103.8 |
+
+Both GPUs ran below their highest clock: the GB10 at 2190 MHz (a power cap), Jetson Thor at 1386 MHz.
+
+The final series on the GB10 (GPU at 2190 MHz, below its highest clock), prompt of 512, prompt of 2048 and decode of 128 tokens in
+tok/s. "Aborts" is an assertion of the fork's CUDA memory pool, with the fork's default switches:
+
+| Model | Fork | This series |
+|---|---|---|
+| Bonsai 2 2B, PQ2_0 | aborts | 14096.4, 14756.4, 358.7 |
+| Bonsai 2 2B, PTQ1_0 | 13251.0, 13744.6, 372.8 | 14557.7, 15228.4, 365.2 |
+| Bonsai 2 2B, Q2_0 | 10821.6, 11349.4, 289.4 | 14416.1, 14970.9, 362.7 |
+| Bonsai 2 9B, PQ2_0 | aborts | 4376.7, 4483.6, 105.9 |
+| Bonsai 2 9B, PTQ1_0 | 3493.7, 3574.1, 109.2 | 4369.8, 4498.3, 106.5 |
+| Bonsai 2 9B, Q2_0 | 2905.1, 2982.8, 88.6 | 4382.7, 4499.9, 106.4 |
+| Bonsai 2 27B, PTQ1_0 | 1226.8, 1231.5, 37.1 | 1383.5, 1391.6, 35.4 |
+| Swift Bonsai 2, PQ2_0 (27B) | aborts | 1385.9, 1387.0, 35.5 |
+| Bonsai 2 27B abliterated, PQ2_0 | aborts | 1221.1, 1220.7, 30.5 |
+| Bonsai 2 27B CRACK, PQ2_0 | aborts | 1389.4, 1381.0, 35.5 |
+| Ternary Bonsai 2.5 27B, Q2_0 | 981.1, 981.8, 29.4 | 1387.1, 1396.7, 35.1 |
+| Bonsai 8B, Q1_0 | 4291.1, 4380.2, 166.7 | 4211.1, 4339.4, 172.1 |
+| Bonsai 27B, Q1_0 | 1173.2, 1178.6, 51.9 | 1266.9, 1316.9, 50.6 |
+| Ternary Bonsai 8B, PQ2_0 | aborts | 4485.3, 4562.9, 120.2 |
+| Ternary Bonsai 8B, Q2_0 | 4014.8, 4028.7, 99.0 | 4428.9, 4560.5, 119.9 |
+| Ternary Bonsai 8B, the first file | does not load | 4502.6, 4574.3, 120.0 |
+| Ternary Bonsai 27B, PQ2_0 | aborts | 1360.1, 1402.5, 35.8 |
+| Ternary Bonsai 27B, Q2_0 | 1088.7, 1101.6, 30.3 | 1354.8, 1401.3, 35.8 |
+| Ternary Bonsai 27B, the first file | does not load | 1359.0, 1394.5, 35.9 |
+
+The lowest ratios are decode of Bonsai 2 27B PTQ1_0 (0.954) and the short prompt of Bonsai 8B Q1_0 (0.981). Without 0339 that
+prompt ran at 0.92 of the fork: 0339 adds 4.8% to it, and 2.6% on Jetson Thor.
 
 Metal (0335). One Apple M4, prompt of 512 and decode of 64 tokens in tok/s:
 
@@ -9682,13 +9790,21 @@ Metal (0335). One Apple M4, prompt of 512 and decode of 64 tokens in tok/s:
 | Bonsai 2 2B, Q2_0 | 1025.0, 116.4 | 1006.0, 117.0 | 1006.0, 124.6 |
 | Bonsai 2 9B, PQ2_0 | 220.2, 36.8 | | 217.6, 36.2 |
 | Bonsai 2 9B, PTQ1_0 | 189.9, 42.6 | | 187.8, 43.3 |
+| Bonsai 2 9B, Q2_0 | 220.3, 34.4 | | 217.5, 36.3 |
+| Ternary Bonsai 8B, PQ2_0 | 233.8, 42.7 | | 234.0, 42.1 |
+| Ternary Bonsai 8B, Q2_0 | 233.8, 39.8 | | 233.9, 42.1 |
 | Bonsai 8B, Q1_0 (no patch of ours) | 248.8, 66.8 | | 248.9, 69.8 |
 
 A PTQ1_0 file keeps its type because decode gains 18% for 13% of the prompt speed; the prompt then equals the fork's. The
 mean KL against the fork is zero on Metal, with the same top token everywhere. The 27B files were not run on Metal.
 
-Not measured: Vulkan, SYCL and discrete NVIDIA GPUs. On those Q2_0 and Q1_0 run on the kernels of the backend.
+Not measured: Vulkan and discrete NVIDIA GPUs. On those Q2_0 and Q1_0 run on the kernels of the backend. SYCL compiles with
+oneAPI 2025.3. No Intel GPU was at hand; on the OpenCL CPU device the small Q2_0 and Q1_0 matmuls pass, and larger ones stop
+in the CPU runtime, also for Q4_0, so no model ran there.
 
-Tests: apply `patches/tests/0328-ptq1_0-tests.diff` and `patches/tests/0331-ternary-tests.diff`. `test-backend-ops -o MUL_MAT`,
-`-o MUL_MAT_ID` and `-o GET_ROWS` with `LLAMA_LOCALAI_Q1_MMVQ` unset, `=0` and `=1`; `test-ptq1_0-element-map` checks the
+Tests: apply `patches/tests/0328-ptq1_0-tests.diff` and `patches/tests/0331-ternary-tests.diff`,
+`0336-ptq1_0-prefill-tests.diff` and `0337-prefill-families-tests.diff` (after the test diffs of 0134 and 0139). `-o PF_HADAMARD_Q8`,
+`-o PF_HADAMARD_Q8_EXACT`, `-o PF_GLU_Q8` and `-o PF_GLU_Q8_EXACT` with `LLAMA_LOCALAI_PREFILL_FUSION=0` and `=1`. `test-backend-ops -o MUL_MAT`,
+`-o MUL_MAT_ID` and `-o GET_ROWS` with `LLAMA_LOCALAI_Q1_MMVQ` unset, `=0` and `=1`. On Jetson Thor `-o MUL_MAT` stops at a BF16
+case with "misaligned address", with and without these patches, after every case of the types above has passed. `test-ptq1_0-element-map` checks the
 order of the digits, and `test-localai-ternary` the conversions and the repacked rows against the scalar code.

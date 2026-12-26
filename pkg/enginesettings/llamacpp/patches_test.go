@@ -54,6 +54,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_CKPT_FORK":                "backend-only A/B switch for checkpoint forks in the RAM prompt cache (0101 has no model option)",
 	"LLAMA_LOCALAI_FIT_STREAM":               "the instance default of the disk streaming mode; the model option fit_stream sets the field, which wins",
 	"LLAMA_LOCALAI_TERNARY_TYPE":             "picks the type that ternary weights are kept in (0331: auto, ptq1_0, pq2_0, q2_0 or file); it has more than two values and changes no weight, so it is for A/B tests only",
+	"LLAMA_LOCALAI_PTQ1_J128":                "0336: which of two kernels with the same output runs, for comparisons",
 	"LLAMA_LOCALAI_DFLASH_TAP":               "keeps the layer input for a Qwen4 DFlash2 drafter that has no target_feature_tap key (0136), for A/B tests and to go back",
 	"LLAMA_LOCALAI_MIXED_CPU_PIN":            "restores the upstream pin of the mixed-batch embedding path to the CPU (0137), for A/B tests and to go back",
 	"LLAMA_LOCALAI_RAM_MIB":                  "overrides the RAM budget of disk streaming, to test a model that does not fit",

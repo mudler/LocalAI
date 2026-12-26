@@ -72,8 +72,9 @@ A second set of files is derived from a later commit of the same project:
 - Project: PrismML fork of llama.cpp, https://github.com/PrismML-Eng/llama.cpp
 - Commit: `d9963a723f05424ff5608f6484d07d3b9f70c1c1`
 - Licence: MIT. The text is below.
-- Used by: patches `0332-cpu-pq2_0-q1_0-repack.patch`, `0334-cuda-ptq1_0-one-column.patch` and
-  `0335-metal-ternary-mv.patch`. Patch `0331-ternary-load.patch` reads the block layout of the type PQ2_0 (type id 142) that the fork defines; its code is our own.
+- Used by: patches `0332-cpu-pq2_0-q1_0-repack.patch`, `0334-cuda-ptq1_0-one-column.patch`,
+  `0335-metal-ternary-mv.patch`, `0336-cuda-ptq1_0-prefill.patch`, `0337-cuda-hadamard-q8.patch` and
+  `0338-cuda-gb10-async-y.patch`. Patch `0339-cuda-glu-q8.patch` has the idea of its fusion from the fork; its code is our own. Patch `0331-ternary-load.patch` reads the block layout of the type PQ2_0 (type id 142) that the fork defines; its code is our own.
 - Derived file: `ggml/src/ggml-cpu/localai-lowbit.cpp`. The NEON kernels of the repacked PQ2_0 rows and
   the vec_dot of PQ2_0 are adapted from the CPU backend of the fork. The AVX2 and AVX-512 kernels of
   the repacked rows are our own code.
@@ -81,11 +82,48 @@ A second set of files is derived from a later commit of the same project:
   PTQ1_0 follow the CUDA backend of the fork. The version for Q1_0 is our own code.
 - Derived files: `ggml/src/ggml-metal/kernels/localai_ternary_mv.metal`, and `dequantize_ptq1_0` in
   `ggml/src/ggml-metal/kernels/dequantize.h`. The kernels are adapted from the Metal backend of the fork.
+- Derived file: `ggml/src/ggml-cuda/localai-ptq1-j128.cuh`, from `ggml/src/ggml-cuda/mmq-pq2-j128.cuh` of the fork. The
+  fork adapted it from the cudafast engine, see the next section. The host code is our own.
+- Derived file: `ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu`. The fusion and the layout of the kernel follow
+  `ggml/src/ggml-cuda/fwht.cu` of the fork.
+- Derived file: `ggml/src/ggml-cuda/localai-mmq-async-y.cuh`, and the loop that uses it in `ggml/src/ggml-cuda/mmq.cuh`.
 
 ```
 MIT License
 
 Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## cudafast engine for Bonsai 2
+
+- Project: https://github.com/Layr-Labs/cudafast-bonsai2-9b-engine
+- Commit: `2c62b6cdd3ddabb4a418672e259c6be2baff20eb`
+- Licence: MIT. The text is below.
+- Used by: patch `0336-cuda-ptq1_0-prefill.patch`, through the PrismML fork above.
+- Derived file: `ggml/src/ggml-cuda/localai-ptq1-j128.cuh`.
+
+```
+MIT License
+
+Copyright (c) 2026 GumbiiDigital
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

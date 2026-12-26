@@ -1,0 +1,185 @@
+diff --git a/tests/test-backend-ops/localai-pf-tests.inc b/tests/test-backend-ops/localai-pf-tests.inc
+index 6d84cd756..006750f44 100644
+--- a/tests/test-backend-ops/localai-pf-tests.inc
++++ b/tests/test-backend-ops/localai-pf-tests.inc
+@@ -160,6 +160,148 @@ struct test_pf_shexp_tail : public test_case {
+     }
+ };
+ 
++// PF_HADAMARD_Q8: [GLU ->] MUL (signs) -> RESHAPE -> MUL_MAT (Hadamard) read by ternary matmuls, against the CPU.
++// PF_HADAMARD_Q8_EXACT: a second copy with a SCALE by 1 in front of the matmuls, where the family cannot fire; the matmul
++// results of both copies must match bit by bit.
++struct test_pf_hadamard_q8 : public test_case {
++    const int64_t   n; // width of the transform
++    const int64_t   K;
++    const int64_t   n_tokens;
++    const ggml_type type;
++    const bool      glu;
++    const bool      exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "PF_HADAMARD_Q8_EXACT" : "PF_HADAMARD_Q8";
++    }
++
++    std::string vars() override { return VARS_TO_STR5(n, K, n_tokens, type, glu); }
++
++    double max_nmse_err() override { return exact ? 0.0 : 1e-3; }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2; // a: the CUDA output, both copies
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_pf_hadamard_q8(int64_t n, int64_t K, int64_t n_tokens, ggml_type type, bool glu, bool exact)
++        : n(n), K(K), n_tokens(n_tokens), type(type), glu(glu), exact(exact) {}
++
++    ggml_tensor * block(ggml_context * ctx, ggml_tensor * x, ggml_tensor * up, ggml_tensor * signs, ggml_tensor * rot,
++            ggml_tensor * w1, ggml_tensor * w2, bool plain) {
++        ggml_tensor * cur = glu ? ggml_swiglu_split(ctx, x, up) : x;
++        cur = ggml_mul(ctx, cur, signs);
++        cur = ggml_mul_mat(ctx, rot, ggml_reshape_2d(ctx, cur, n, K/n*n_tokens));
++        ggml_mul_mat_set_hint(cur, GGML_HINT_SRC0_IS_HADAMARD);
++        cur = ggml_reshape_2d(ctx, cur, K, n_tokens);
++        if (plain) {
++            cur = ggml_scale(ctx, cur, 1.0f);
++        }
++        ggml_tensor * o1 = ggml_mul_mat(ctx, w1, cur);
++        ggml_tensor * o2 = ggml_mul_mat(ctx, w2, cur);
++        return ggml_concat(ctx, ggml_reshape_1d(ctx, o1, ggml_nelements(o1)), ggml_reshape_1d(ctx, o2, ggml_nelements(o2)), 0);
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const auto input = [&](ggml_type t, int64_t ne0, int64_t ne1, const char * name) {
++            ggml_tensor * r = ggml_new_tensor_2d(ctx, t, ne0, ne1);
++            ggml_set_name(r, name);
++            return r;
++        };
++        ggml_tensor * x     = input(GGML_TYPE_F32, K, n_tokens, "x");
++        ggml_tensor * up    = glu ? input(GGML_TYPE_F32, K, n_tokens, "up") : nullptr;
++        ggml_tensor * signs = input(GGML_TYPE_F32, K, 1, "signs");
++        ggml_tensor * rot   = input(GGML_TYPE_F32, n, n, "rot");
++        ggml_tensor * w1    = input(type, K, 256, "w1");
++        ggml_tensor * w2    = input(type, K, 300, "w2");
++        ggml_tensor * out = block(ctx, x, up, signs, rot, w1, w2, false);
++        if (exact) {
++            out = ggml_concat(ctx, out, block(ctx, x, up, signs, rot, w1, w2, true), 0);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++
++    void initialize_tensors(ggml_context * ctx) override {
++        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
++            const bool is_signs = strcmp(t->name, "signs") == 0;
++            if (!is_signs && strcmp(t->name, "rot") != 0) {
++                init_tensor_uniform(t);
++                continue;
++            }
++            std::vector<float> data(ggml_nelements(t));
++            for (int64_t i = 0; i < (int64_t) data.size(); i++) {
++                int64_t bits = is_signs ? i*2654435761 >> 13 & 1 : (i / n) & (i % n);
++                int     pop  = 0;
++                for (; bits; bits &= bits - 1) {
++                    pop++;
++                }
++                data[i] = (pop % 2 ? -1.0f : 1.0f) * (is_signs ? 1.0f : 1.0f/sqrtf((float) n));
++            }
++            ggml_backend_tensor_set(t, data.data(), 0, ggml_nbytes(t));
++        }
++    }
++};
++
++// PF_GLU_Q8: SWIGLU -> MUL_MAT with a 1-bit or ternary weight, against the CPU. PF_GLU_Q8_EXACT: a second copy with a
++// SCALE by 1 in between, where the family cannot fire; both results must match bit by bit.
++struct test_pf_glu_q8 : public test_case {
++    const int64_t   K;
++    const int64_t   n_tokens;
++    const ggml_type type;
++    const bool      exact;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return exact ? "PF_GLU_Q8_EXACT" : "PF_GLU_Q8";
++    }
++
++    std::string vars() override { return VARS_TO_STR3(K, n_tokens, type); }
++
++    double max_nmse_err() override { return exact ? 0.0 : 1e-3; }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        if (!exact) {
++            return test_case::err(a, b, n);
++        }
++        const size_t half = n / 2; // a: the CUDA output, both copies
++        size_t bad = 0;
++        for (size_t i = 0; i < half; i++) {
++            bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
++        }
++        return (double) bad / (double) half;
++    }
++
++    test_pf_glu_q8(int64_t K, int64_t n_tokens, ggml_type type, bool exact) : K(K), n_tokens(n_tokens), type(type), exact(exact) {}
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * gate = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, n_tokens);
++        ggml_tensor * up   = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, K, n_tokens);
++        ggml_tensor * w    = ggml_new_tensor_2d(ctx, type, K, 300);
++        ggml_set_name(gate, "gate");
++        ggml_set_name(up,   "up");
++        ggml_set_name(w,    "w");
++        ggml_tensor * out = ggml_mul_mat(ctx, w, ggml_swiglu_split(ctx, gate, up));
++        if (exact) {
++            out = ggml_concat(ctx, out, ggml_mul_mat(ctx, w, ggml_scale(ctx, ggml_swiglu_split(ctx, gate, up), 1.0f)), 2);
++        }
++        ggml_set_name(out, "out");
++        return out;
++    }
++};
++
+ static void localai_pf_add_test_cases(std::vector<std::unique_ptr<test_case>> & test_cases) {
+     for (bool exact : { false, true }) {
+         for (int64_t n_tokens : { 32, 257, 2048 }) {
+@@ -182,4 +324,31 @@ static void localai_pf_add_test_cases(std::vector<std::unique_ptr<test_case>> &
+         test_cases.emplace_back(new test_pf_shexp_tail(512, 100, exact));
+         test_cases.emplace_back(new test_pf_shexp_tail(2048, 8, exact)); // too few rows: upstream's path
+     }
++    for (bool exact : { false, true }) {
++        for (bool glu : { false, true }) {
++            for (int64_t n_tokens : { 64, 300, 512 }) {
++                test_cases.emplace_back(new test_pf_hadamard_q8(1024, 5120, n_tokens, GGML_TYPE_PTQ1_0, glu, exact));
++            }
++            for (int64_t n : { 512, 2048, 4096 }) {
++                test_cases.emplace_back(new test_pf_hadamard_q8(n, 4096, 128, GGML_TYPE_PTQ1_0, glu, exact));
++            }
++            test_cases.emplace_back(new test_pf_hadamard_q8(1024, 1024, 128, GGML_TYPE_PQ2_0, glu, exact));
++            test_cases.emplace_back(new test_pf_hadamard_q8(1024, 1024, 128, GGML_TYPE_Q2_0, glu, exact));
++            for (int64_t n_tokens : { 1, 2, 5, 8 }) { // mat-vecs
++                test_cases.emplace_back(new test_pf_hadamard_q8(1024, 5120, n_tokens, GGML_TYPE_PTQ1_0, glu, exact));
++                test_cases.emplace_back(new test_pf_hadamard_q8(512, 1024, n_tokens, GGML_TYPE_PTQ1_0, glu, exact));
++            }
++            test_cases.emplace_back(new test_pf_hadamard_q8(4096, 4096, 1, GGML_TYPE_PTQ1_0, glu, exact));
++            test_cases.emplace_back(new test_pf_hadamard_q8(1024, 1024, 1, GGML_TYPE_Q2_0, glu, exact)); // does not fire
++        }
++    }
++    for (bool exact : { false, true }) {
++        for (ggml_type type : { GGML_TYPE_Q1_0, GGML_TYPE_Q2_0, GGML_TYPE_PTQ1_0 }) {
++            for (int64_t n_tokens : { 32, 300, 512 }) {
++                test_cases.emplace_back(new test_pf_glu_q8(3072, n_tokens, type, exact));
++            }
++            test_cases.emplace_back(new test_pf_glu_q8(12288, 128, type, exact));
++            test_cases.emplace_back(new test_pf_glu_q8(1024, 4, type, exact)); // mat-vecs: does not fire
++        }
++    }
+ }
