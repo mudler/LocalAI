@@ -252,7 +252,8 @@
   "message": {
     "you": "You",
     "assistant": "Assistant",
-    "loopRun": "Loop run {{run}}"
+    "loopRun": "Loop run {{run}}",
+    "wake": "A wait ended"
   },
   "error": {
     "title": "The reply failed",

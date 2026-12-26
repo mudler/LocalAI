@@ -6,7 +6,7 @@ import { chatsApi } from '../../utils/api'
 import Icon from '../Icon'
 import { Button } from '../ui'
 import { SwitchHead, SwitchPopover, SwitchStatus } from './SwitchList'
-import { isWait, loopSummary } from '../../utils/chatLoops'
+import { isWait, loopSummary, waitName } from '../../utils/chatLoops'
 
 // The sub-agents a chat started: each is its own conversation that the server
 // keeps and runs, also in the background while the parent goes on. The list
@@ -168,7 +168,7 @@ export default function SubAgentsMenu({ chatId, tick = 0 }) {
                 <Icon name={isWait(r.loop) ? 'hourglass' : 'repeat'} className="cx-subagents__loop-icon" />
                 <span>
                   {isWait(r.loop)
-                    ? t('subAgents.waiting', { what: r.loop.watch.reason || r.loop.watch.condition })
+                    ? (r.loop.watch.reason ? t('subAgents.waiting', { what: r.loop.watch.reason }) : waitName(t, r.loop.watch))
                     : t('subAgents.looping')}
                   {' · '}{loopSummary(t, r.loop, Date.now(), false)}
                 </span>

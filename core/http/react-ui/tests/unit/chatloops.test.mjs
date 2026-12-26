@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  chipLoops, findLoop, intervalParts, looksLikeInterval, parseLoopCommand, pendingLoops, reportLine, shortId,
+  findLoop, intervalParts, looksLikeInterval, parseLoopCommand, pendingLoops, reportLine, shortId,
 } from '../../src/utils/chatLoops.js'
 
 test('an interval is digits with s, m or h', () => {
@@ -46,13 +46,11 @@ test('an interval is shown in its largest whole unit', () => {
   assert.deepEqual(intervalParts(45), { unit: 'seconds', count: 45 })
 })
 
-test('the chips show running loops first, a pending loop is a card', () => {
+test('a loop that waits for a yes is told apart', () => {
   const loops = [
     { id: 'e', state: 'ended' }, { id: 'p', state: 'pending' }, { id: 'a', state: 'active' }, { id: 'z', state: 'paused' },
   ]
-  assert.deepEqual(chipLoops(loops).map(l => l.id), ['a', 'z', 'e'])
   assert.deepEqual(pendingLoops(loops).map(l => l.id), ['p'])
-  assert.deepEqual(chipLoops(undefined), [])
 })
 
 test('/loop offers list and stop, and after stop the loops of the chat', async () => {

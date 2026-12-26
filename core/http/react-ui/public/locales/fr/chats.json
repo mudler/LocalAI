@@ -1061,7 +1061,6 @@
     }
   },
   "loops": {
-    "region": "Boucles de ce chat",
     "unit": {
       "seconds_one": "{{count}} seconde",
       "seconds_other": "{{count}} secondes",
@@ -1085,7 +1084,6 @@
       "cancel": "Annuler"
     },
     "chip": {
-      "name": "Boucle",
       "every": "toutes les {{every}}",
       "selfPaced": "au rythme du modèle",
       "run_one": "exécution {{count}}",
@@ -1126,12 +1124,8 @@
       "stopped_other": "{{count}} boucles arrêtées."
     },
     "wait": {
-      "name": "En attente de",
       "kind": "Attente",
-      "pending": "Attend votre accord",
       "paused": "Attente en pause",
-      "stop": "Arrêter l'attente",
-      "details": "Détails de l'attente",
       "watching": "Surveille {{source}}",
       "until": "Jusqu'à ce que {{condition}}",
       "notChecked": "Pas encore vérifié",
@@ -1191,24 +1185,10 @@
         "stopped": "arrêtée",
         "condition_not_met": "condition non remplie"
       },
-      "group": {
-        "collapse": "Masquer les attentes",
-        "deadline": "Prochaine échéance {{time}} ({{when}})",
-        "expand": "Afficher les attentes",
-        "lastCheck": "Dernière vérification {{ago}}",
-        "paused_one": "{{count}} en pause",
-        "paused_other": "{{count}} en pause",
-        "stopAll": "Tout arrêter",
-        "title_one": "{{count}} attente",
-        "title_other": "{{count}} attentes"
-      },
       "progress": "{{matched}} sur {{total}} terminés"
     },
     "job": {
       "stop": "Arrêter",
-      "details": "Détails du job",
-      "done_one": "{{count}} job terminé",
-      "done_other": "{{count}} jobs terminés",
       "runTime": "en cours depuis {{span}}",
       "ranFor": "a duré {{span}}",
       "lastOutput": "dernière sortie il y a {{ago}}",
@@ -1242,6 +1222,45 @@
         "agent_ended": "Terminé : son sous-agent a fini",
         "shutdown": "Terminé : le serveur s'est arrêté",
         "start_failed": "Impossible à démarrer"
+      }
+    },
+    "tray": {
+      "region": "Activité de ce chat",
+      "active": "En cours",
+      "done": "Terminé",
+      "count_one": "{{count}} tâche",
+      "count_other": "{{count}} tâches",
+      "attention_one": "{{count}} à regarder",
+      "attention_other": "{{count}} à regarder",
+      "next": "prochaine vérification {{when}}",
+      "soon": "la prochaine {{when}}",
+      "earlier_one": "{{count}} vérification précédente",
+      "earlier_other": "{{count}} vérifications précédentes",
+      "finished_one": "{{count}} terminée",
+      "finished_other": "{{count}} terminées",
+      "stopWaits": "Arrêter toutes les attentes",
+      "clear": "Tout effacer",
+      "data": "Données complètes",
+      "waitedFor": "En attente de : {{reason}}",
+      "again": "de nouveau en attente depuis {{time}}",
+      "name": {
+        "tool": "En attente d'un changement",
+        "url": "Surveille une page web",
+        "script": "En attente d'une commande",
+        "job": "En attente d'un job en arrière-plan",
+        "agent": "En attente d'un sous-agent"
+      },
+      "until": {
+        "change": "Jusqu'à ce que la sortie change",
+        "match": "Jusqu'à ce que la sortie corresponde à {{pattern}}",
+        "equals": "Jusqu'à ce que {{field}} soit {{value}}",
+        "exitZero": "Jusqu'à ce que la commande réussisse",
+        "jobExit": "Jusqu'à la fin du job",
+        "jobStall": "Jusqu'à ce que le job n'écrive rien pendant {{span}}",
+        "agentExit": "Jusqu'à ce que le sous-agent termine",
+        "agentStall": "Jusqu'à ce que le sous-agent n'avance plus pendant {{span}}",
+        "all": "Jusqu'à ce que {{field}} soit {{value}} pour chaque élément",
+        "allSelected": "Jusqu'à ce que {{field}} soit {{value}} pour chaque élément sélectionné"
       }
     }
   },

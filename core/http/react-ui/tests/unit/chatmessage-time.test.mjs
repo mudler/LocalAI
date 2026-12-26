@@ -17,7 +17,8 @@ const scope = {
   messageParts: m => ({ text: m.text || '', attachments: [] }), chatFileTarget: () => null,
   spaceSafeLinks: s => s, filesApi: {}, iconHtml: () => '', InvokedChip: leaf, MessageAttachments: leaf,
   ActivityGroup: leaf, ActivityProposals: leaf, StreamingActivity: leaf, Icon: leaf, SenderLine: leaf,
-  AddonSlot: leaf, AssistantAvatar: leaf, ReadAloudButton: leaf, Prose: leaf,
+  AddonSlot: leaf, AssistantAvatar: leaf, ReadAloudButton: leaf, Prose: leaf, WakeLine: leaf,
+  wakeOf: m => m.loop?.wait || null,
 }
 const compiled = ts.transpileModule(source.replace(/^import .*\n/gm, '').replace('export default memo(ChatMessage)', 'const ChatMessageView = ChatMessage').replace(/^export /gm, ''), {
   compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None }, fileName: 'ChatMessage.jsx',
@@ -44,4 +45,10 @@ test('a message without a usable time shows no time', () => {
     const html = render({ seq: 3, role: 'user', text: 'hi', at })
     assert.doesNotMatch(html, /message-time/, `at=${JSON.stringify(at)}`)
   }
+})
+
+test('the wake-up of a wait is not drawn as a line that a person typed', () => {
+  const html = render({ seq: 4, role: 'user', text: '[Wait ended', at: '2026-11-20T10:05:00Z', loop: { id: 'w1', run: 1, wait: { end: 'condition_met' } } })
+  assert.match(html, /cx-msg--wake/)
+  assert.doesNotMatch(html, /cx-msg--user|data-testid="message-actions"/)
 })

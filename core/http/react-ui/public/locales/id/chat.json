@@ -259,7 +259,8 @@
   "message": {
     "you": "Anda",
     "loopRun": "Perulangan, jalan ke-{{run}}",
-    "assistant": "Asisten"
+    "assistant": "Asisten",
+    "wake": "Penantian berakhir"
   },
   "tools": {
     "label": "Alat",

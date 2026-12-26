@@ -252,7 +252,8 @@
   "message": {
     "you": "Vous",
     "loopRun": "Boucle, exécution {{run}}",
-    "assistant": "Assistant"
+    "assistant": "Assistant",
+    "wake": "Une attente est terminée"
   },
   "tools": {
     "label": "Outils",

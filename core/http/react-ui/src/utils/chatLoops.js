@@ -75,16 +75,6 @@ export function reportLine(t, loop) {
   return t(`loops.report.${r.mode}`, { channel: r.channel_label || r.channel, connection: r.connection_name || r.connection })
 }
 
-// Loops the chip area shows, in order: active and paused first, then the ended
-// ones. A pending loop shows as its confirmation card instead.
-export function chipLoops(loops) {
-  const list = Array.isArray(loops) ? loops : []
-  return [
-    ...list.filter(l => l.state === 'active' || l.state === 'paused'),
-    ...list.filter(l => l.state === 'ended'),
-  ]
-}
-
 export function pendingLoops(loops) {
   return (Array.isArray(loops) ? loops : []).filter(l => l.state === 'pending')
 }
@@ -117,42 +107,86 @@ function ago(t, iso, now) {
   return t('loops.wait.ago', { span: spanText(t, now - at) })
 }
 
-function inSpan(t, iso, now) {
-  const at = Date.parse(iso)
+function inSpan(t, when, now) {
+  const at = typeof when === 'number' ? when : Date.parse(when)
   if (Number.isNaN(at)) return ''
   if (at - now < 1000) return t('loops.wait.now')
   return t('loops.wait.in', { span: spanText(t, at - now) })
 }
 
-function hhmm(iso) {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+// The time of day, kept on one line: "10:12 PM" must not break before "PM".
+export function hhmm(iso) {
+  const d = new Date(iso || NaN)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0')
 }
 
+// The kinds of source that have words of their own; the rest is a tool.
+function sourceKind(w) {
+  return ['url', 'script', 'job', 'agent'].includes(w.source_kind) ? w.source_kind : 'tool'
+}
+
+// What a wait is called: the line the model gave, or what kind of thing it
+// waits for. The name of a tool is a detail, so it is never here.
+export function waitName(t, w) {
+  return w.reason || t(`loops.tray.name.${sourceKind(w)}`)
+}
+
+// The condition in the language of the page. The server sends the mode and its
+// arguments; its own sentence is English and stands in only for a condition
+// this page does not know, or one an older server sent without its arguments.
+export function untilText(t, w) {
+  const key = {
+    change: 'change', match: w.pattern && 'match', json_equals: w.field && 'equals', exit_zero: 'exitZero',
+    all: w.field && w.values?.length > 0 && (w.selected ? 'allSelected' : 'all'),
+    exit: w.source_kind === 'agent' ? 'agentExit' : 'jobExit',
+    stall: w.idle_seconds > 0 && (w.source_kind === 'agent' ? 'agentStall' : 'jobStall'),
+  }[w.mode]
+  if (!key) return t('loops.wait.until', { condition: w.condition })
+  return t(`loops.tray.until.${key}`, { pattern: w.pattern, field: w.field, value: w.mode === 'all' ? w.values.join(' / ') : w.equals, span: spanText(t, (w.idle_seconds || 0) * 1000) })
+}
+
+// The first check of a wait for a change only reads what the later ones are
+// compared with, so it is never "no change".
+function outcomeText(t, w) {
+  if (!w.outcome) return ''
+  const first = w.outcome === 'unchanged' && w.mode === 'change' && w.checks === 1
+  return t(`loops.wait.outcome.${first ? 'baseline' : w.outcome}`)
+}
+
+function progressOf(w) {
+  return w.total > 0 ? { done: Math.min(w.matched || 0, w.total), total: w.total } : null
+}
+
+const FAILED_ENDS = ['source_failing', 'condition_not_met']
+
 // waitView describes a wait for the page:
-//   phase   waiting | waking | paused | ended | pending
-//   tone    run (mint), warn (amber), error (red), ok (green), idle (grey)
-//   icon    kit icon name; the title says the same in words
-//   title   the headline, with the reason the model gave in `reason`
-//   facts   [{ key, text }] lines, in order: source, until, checked, error, next, deadline
+//   phase     waiting | waking | paused | ended | pending
+//   tone      run (accent), warn (amber), error (red), ok (green), idle (grey)
+//   icon      kit icon name; `meta` says the same in words
+//   title     what it waits for, the same in every phase
+//   state     how it stands, in words; empty while it simply waits
+//   meta      the short line under the title
+//   progress  { done, total } when the server counts items, else null
+//   facts     [{ key, text }] lines, in order: source, until, checked, error, deadline
 export function waitView(t, loop, now = Date.now()) {
   const w = loop.watch
   const phase = w.phase || 'waiting'
-  const source = t(`loops.wait.sources.${['url', 'script', 'job', 'agent'].includes(w.source_kind) ? w.source_kind : 'tool'}`, { name: w.source })
+  const source = t('loops.wait.watching', { source: t(`loops.wait.sources.${sourceKind(w)}`, { name: w.source }) })
+  const every = loop.interval_seconds > 0 ? t('loops.chip.every', { every: loopEvery(t, loop.interval_seconds, true) }) : ''
   const facts = [
-    { key: 'source', text: t('loops.wait.watching', { source }) },
-    { key: 'until', text: t('loops.wait.until', { condition: w.condition }) },
+    { key: 'source', text: [source, every].filter(Boolean).join(' · ') },
+    { key: 'until', text: untilText(t, w) },
   ]
   const checks = w.checks || 0
+  const progress = progressOf(w)
+  const counted = progress ? t('loops.wait.progress', { matched: progress.done, total: progress.total }) : ''
   if (checks === 0) {
     facts.push({ key: 'checked', text: t('loops.wait.notChecked') })
   } else {
-    let outcome = w.outcome ? t(`loops.wait.outcome.${w.outcome}`) : ''
-    if (w.outcome === 'not_yet' && w.total > 0) outcome = t('loops.wait.progress', { matched: w.matched || 0, total: w.total })
     const head = w.last_check
       ? t('loops.wait.checkedAgo', { count: checks, ago: ago(t, w.last_check, now) })
       : t('loops.wait.checked', { count: checks })
-    facts.push({ key: 'checked', text: outcome ? `${head} · ${outcome}` : head })
+    facts.push({ key: 'checked', text: [head, counted || outcomeText(t, w)].filter(Boolean).join(' · ') })
   }
   const streak = (w.errors || 0) > 0 && phase !== 'ended'
   if (streak) {
@@ -161,88 +195,75 @@ export function waitView(t, loop, now = Date.now()) {
   } else if (phase === 'ended' && w.last_error && w.end !== 'condition_met') {
     facts.push({ key: 'error', text: t('loops.wait.lastError', { message: w.last_error }) })
   }
-  const live = phase === 'waiting' || phase === 'paused'
-  if (phase === 'waiting' && w.next_check) facts.push({ key: 'next', text: t('loops.wait.next', { when: inSpan(t, w.next_check, now) }) })
-  if (live && w.deadline) {
+  if ((phase === 'waiting' || phase === 'paused') && w.deadline) {
     facts.push({ key: 'deadline', text: t('loops.wait.deadline', { time: hhmm(w.deadline), when: inSpan(t, w.deadline, now) }) })
   }
 
-  let title; let tone; let icon
+  let tone; let icon; let state = ''; let meta
   if (phase === 'ended') {
     switch (w.end) {
-      case 'condition_met': title = t('loops.wait.end.met'); tone = 'ok'; icon = 'check-circle'; break
+      case 'condition_met': state = t('loops.wait.end.met'); tone = 'ok'; icon = 'check-circle'; break
       case 'source_failing':
         // A job that is gone is not a source that failed to answer.
-        title = w.source_kind === 'job' ? t('loops.wait.end.jobGone') : t('loops.wait.end.failing', { count: w.max_errors || w.errors })
+        state = w.source_kind === 'job' ? t('loops.wait.end.jobGone') : t('loops.wait.end.failing', { count: w.max_errors || w.errors })
         tone = 'error'; icon = 'close-circle'; break
-      case 'timed_out': title = t('loops.wait.end.timedOut'); tone = 'warn'; icon = 'warning'; break
-      case 'condition_not_met': title = t('loops.wait.end.notMet'); tone = 'warn'; icon = 'warning'; break
-      default: title = t('loops.wait.end.stopped'); tone = 'idle'; icon = 'stop'
+      case 'timed_out': state = t('loops.wait.end.timedOut'); tone = 'warn'; icon = 'warning'; break
+      case 'condition_not_met': state = t('loops.wait.end.notMet'); tone = 'error'; icon = 'warning'; break
+      default: state = t('loops.wait.end.stopped'); tone = 'idle'; icon = 'stop'
     }
+    meta = [state, hhmm(w.last_check)]
   } else if (phase === 'waking') {
     const key = { condition_met: 'met', source_failing: 'failing', timed_out: 'timedOut', condition_not_met: 'notMet' }[w.end] || 'met'
-    title = t(`loops.wait.waking.${key}`)
-    tone = key === 'met' ? 'ok' : (key === 'failing' ? 'error' : 'warn')
+    state = t(`loops.wait.waking.${key}`)
+    tone = key === 'met' ? 'ok' : (key === 'timedOut' ? 'warn' : 'error')
     icon = 'clock'
+    meta = [state]
   } else if (phase === 'paused') {
-    title = t('loops.wait.paused'); tone = 'warn'; icon = 'pause'
-  } else if (phase === 'pending') {
-    title = t('loops.wait.pending'); tone = 'warn'; icon = 'hourglass'
+    state = t('loops.wait.paused'); tone = 'warn'; icon = 'pause'
+    meta = [state, counted]
   } else {
-    title = t('loops.wait.name'); tone = streak ? 'warn' : 'run'; icon = 'hourglass'
+    // A wait that the model armed again after a failure stays marked: until a
+    // check of the source works, or, when an item failed, until it ends.
+    const last = (w.earlier || []).at(-1)
+    const retried = !!last && FAILED_ENDS.includes(last.end) && (last.end === 'condition_not_met' || checks === 0 || w.outcome === 'error')
+    tone = retried ? 'error' : (streak ? 'warn' : 'run')
+    icon = retried || streak ? 'warning' : 'hourglass'
+    if (retried) state = [t(`loops.wait.endShort.${last.end}`), t('loops.tray.again', { time: hhmm(last.at) })].join(' · ')
+    else if (streak) state = t('loops.wait.errorStreak', { count: w.errors, max: w.max_errors })
+    meta = [
+      state,
+      counted || (state ? '' : (checks === 0 ? t('loops.wait.notChecked') : t('loops.wait.checked', { count: checks }))),
+      !retried && w.next_check ? t('loops.tray.next', { when: inSpan(t, w.next_check, now) }) : '',
+    ]
   }
-  // Only a wait that goes on starts its title with the reason it waits.
-  const reason = phase === 'waiting' || phase === 'paused' || phase === 'pending' ? (w.reason || '') : ''
-  return { phase, tone, icon, title, reason, facts, end: w.end || '' }
+  return { phase, tone, icon, title: waitName(t, w), state, meta: meta.filter(Boolean).join(' · '), progress, facts, end: w.end || '' }
 }
 
-// From this many waits that still wait, the page folds them into one chip.
-export const WAIT_GROUP_MIN = 3
-
-// A wait that still waits: it checks, or it is paused. One that woke the model
-// or ended has a result of its own to show, so it never hides in a group.
-export function isLiveWait(loop) {
-  if (!isWait(loop)) return false
-  const phase = loop.watch.phase || 'waiting'
-  return loop.state !== 'ended' && (phase === 'waiting' || phase === 'paused')
-}
-
-// barItems turns the chips of a chat into what the bar draws, in order:
-//   { kind: 'loop' | 'wait', loop }       one chip
-//   { kind: 'group', waits: [loop, ...] } the live waits, when there are
-//                                          WAIT_GROUP_MIN or more of them; the
-//                                          group sits where the first one was
-export function barItems(loops, min = WAIT_GROUP_MIN) {
-  const chips = chipLoops(loops)
-  const live = chips.filter(isLiveWait)
-  const fold = live.length >= min
-  const items = []
-  for (const l of chips) {
-    if (fold && isLiveWait(l)) {
-      if (!items.some(i => i.kind === 'group')) items.push({ kind: 'group', waits: live })
-    } else {
-      items.push({ kind: isWait(l) ? 'wait' : 'loop', loop: l })
-    }
-  }
-  return items
-}
-
-// groupView is the line of a folded group: how many wait and the soonest time
-// that matters: the nearest deadline, else the latest check.
-//   { count, paused, facts: [{ key, text }] }
-export function groupView(t, waits, now = Date.now()) {
-  const list = Array.isArray(waits) ? waits : []
-  const time = iso => { const n = Date.parse(iso); return Number.isNaN(n) ? null : n }
+// loopView describes a loop that is not a wait, with the same fields. A loop
+// has no condition: its title is what it repeats.
+export function loopView(t, loop) {
+  const every = loop.interval_seconds > 0 ? t('loops.chip.every', { every: loopEvery(t, loop.interval_seconds, true) }) : t('loops.chip.selfPaced')
+  const runs = loop.runs > 0 ? t('loops.chip.run', { count: loop.runs }) : ''
   const facts = []
-  const deadlines = list.map(l => l.watch.deadline).filter(d => time(d) !== null).sort((a, b) => time(a) - time(b))
-  const checks = list.map(l => l.watch.last_check).filter(d => time(d) !== null).sort((a, b) => time(b) - time(a))
-  const paused = list.filter(l => (l.watch.phase || 'waiting') === 'paused').length
-  if (paused > 0) facts.push({ key: 'paused', text: t('loops.wait.group.paused', { count: paused }) })
-  if (deadlines.length > 0) {
-    facts.push({ key: 'deadline', text: t('loops.wait.group.deadline', { time: hhmm(deadlines[0]), when: inSpan(t, deadlines[0], now) }) })
+  const report = reportLine(t, loop)
+  let tone = 'run'; let icon = 'repeat'; let state = ''; let meta
+  if (loop.state === 'ended') {
+    tone = 'idle'; state = loop.reason || t('loops.chip.ended')
+    meta = [state]
+  } else if (loop.state === 'paused') {
+    // Failed runs in a row paused it; without any, the person did.
+    tone = loop.failures > 0 ? 'error' : 'warn'
+    icon = loop.failures > 0 ? 'warning' : 'pause'
+    state = loop.reason || t('loops.chip.paused')
+    meta = [every, state]
+  } else {
+    meta = [every, runs, loop.running ? t('loops.chip.running') : (loop.next ? t('loops.chip.next', { time: hhmm(loop.next) }) : '')]
+    if (loop.reason) facts.push({ key: 'why', text: loop.reason })
+    else if (loop.wait) facts.push({ key: 'why', text: t('loops.chip.wait', { wait: loop.wait }) })
   }
-  if (checks.length > 0) facts.push({ key: 'checked', text: t('loops.wait.group.lastCheck', { ago: ago(t, checks[0], now) }) })
-  return { count: list.length, paused, facts }
+  if (loop.state !== 'active') facts.push({ key: 'pace', text: [every, runs].filter(Boolean).join(' · ') })
+  if (report) facts.push({ key: 'report', text: report })
+  return { tone, icon, title: loop.prompt, state, meta: meta.filter(Boolean).join(' · '), progress: null, facts }
 }
 
 // A short line for a list: a looping sub-agent's row, the answer to /loop list.
@@ -281,6 +302,7 @@ function jobAge(iso, now) {
 //   icon    kit icon name
 //   title   the label the model gave, or the id
 //   status  one phrase for the state, in words, never colour alone
+//   meta    the short line under the title: the state and the time
 //   facts   [{ key, text }]: where, run time, last output or size
 //   live    true while the process may still run (it can be stopped)
 export function jobView(t, job, now = Date.now()) {
@@ -324,13 +346,137 @@ export function jobView(t, job, now = Date.now()) {
     if (!Number.isNaN(ended)) facts.push({ key: 'ended', text: t('loops.job.endedAgo', { ago: spanText(t, now - ended) }) })
   }
   if (job.agent) facts.push({ key: 'agent', text: t('loops.job.byAgent') })
-  return { kind, tone, icon, title, status, facts, live }
+  const time = facts.find(f => f.key === 'time')?.text || ''
+  // "running 4 min" says the state too.
+  const meta = kind === 'running' && time ? time : [status, kind === 'ending' ? '' : time].filter(Boolean).join(' · ')
+  return { kind, tone, icon, title, status, state: kind === 'running' ? '' : status, meta, progress: null, facts, live }
 }
 
-// The jobs the bar shows: running ones in their own cards, the finished ones
-// together, newest first. The server already sorts them this way.
+// The jobs that still run, apart from the finished ones, newest first. The
+// server already sorts them this way.
 export function splitJobs(jobs) {
   const list = Array.isArray(jobs) ? jobs : []
   const live = list.filter(j => ['starting', 'running', 'ending'].includes(j.state))
   return { live, done: list.filter(j => !live.includes(j)) }
+}
+
+// --- The tray -----------------------------------------------------------------
+// One card above the message box holds everything that goes on by itself: a row
+// for each wait, loop and job, and one line of history.
+
+// Failures first, then what needs a look, then what runs, then what is over.
+const TONE_ORDER = { error: 0, warn: 1, ok: 2, run: 2, idle: 3 }
+
+// trayView sorts what a chat has into the rows and the history of the tray.
+//   pending    loops that wait for a yes, with their own buttons
+//   rows       [{ key, kind: wait | loop | job, item, view, live }]
+//   live       how many rows go on
+//   attention  how many rows failed or wait for the person
+//   next       when the next check or run is due, in ms, or null
+//   waits      the waits that Stop all ends
+//   history    [{ key, at, title, text, tone, icon, item }], newest first; item
+//              is set on an ended wait or loop, which can be cleared
+//   checks     how many checks the earlier rounds made
+//   finished   how many ended waits, loops and jobs the history holds
+//
+// A failure keeps its row until the person puts it away. Of the other ended
+// ones only the last has a row, and only when nothing goes on any more.
+// `seen` holds the ids of failed jobs that the person put away: the server
+// keeps a job for a while and has no way to remove it.
+export function trayView(t, loops, jobs, now = Date.now(), seen = new Set()) {
+  const list = Array.isArray(loops) ? loops : []
+  const rowOf = l => ({ key: l.id, kind: isWait(l) ? 'wait' : 'loop', item: l, live: l.state !== 'ended', view: isWait(l) ? waitView(t, l, now) : loopView(t, l) })
+  const all = list.filter(l => l.state !== 'pending').map(rowOf)
+  const split = splitJobs(jobs)
+  const jobRow = (j, live) => ({ key: j.id, kind: 'job', item: j, live, view: jobView(t, j, now) })
+  const pending = pendingLoops(list)
+
+  const rows = [...all.filter(r => r.live), ...split.live.map(j => jobRow(j, true))]
+  const live = rows.length + pending.length
+  const past = []
+  for (const r of [...all.filter(r => !r.live), ...split.done.map(j => jobRow(j, false))]) {
+    const failed = r.view.tone === 'error' || (r.kind === 'wait' && r.view.tone === 'warn')
+    ;(failed && !seen.has(r.key) ? rows : past).push(r)
+  }
+  if (rows.length === 0 && pending.length === 0) {
+    const last = past.filter(r => r.kind !== 'job').sort((a, b) => endedAt(b) - endedAt(a))[0]
+    if (last) { rows.push(last); past.splice(past.indexOf(last), 1) }
+  }
+  rows.sort((a, b) => TONE_ORDER[a.view.tone] - TONE_ORDER[b.view.tone]) // a stable sort
+
+  const history = past.map(r => ({
+    key: r.key, at: endedAt(r), title: r.view.title, tone: r.view.tone, icon: r.view.icon, item: r.kind === 'job' ? null : r.item,
+    text: r.kind === 'job' ? [r.view.status, r.view.facts.find(f => f.key === 'time')?.text].filter(Boolean).join(' · ') : r.view.state,
+  }))
+  let checks = 0
+  for (const r of all) {
+    if (r.kind !== 'wait') continue
+    const w = r.item.watch
+    checks += w.earlier_checks || 0
+    ;(w.earlier || []).forEach((e, i) => history.push({
+      key: `${r.key}:${i}`, at: Date.parse(e.at) || 0, title: r.view.title, ...roundLook(e.end), item: null,
+      text: [t('loops.wait.checked', { count: e.checks }), t(`loops.wait.endShort.${e.end || 'stopped'}`)].join(' · '),
+    }))
+  }
+  history.sort((a, b) => b.at - a.at)
+
+  const due = rows.filter(r => r.live).map(r => Date.parse(r.kind === 'wait' ? r.item.watch.next_check : r.item.next)).filter(n => !Number.isNaN(n))
+  return {
+    pending, rows, live, history, checks, finished: past.length,
+    attention: pending.length + rows.filter(r => r.view.tone === 'error' || (!r.live && r.view.tone === 'warn')).length,
+    next: due.length > 0 ? Math.min(...due) : null,
+    waits: rows.filter(r => r.live && r.kind === 'wait').map(r => r.item),
+  }
+}
+
+function endedAt(r) {
+  const at = { wait: r.item.watch?.last_check, loop: r.item.last_run, job: r.item.ended }[r.kind]
+  return Date.parse(at || r.item.created) || 0
+}
+
+function roundLook(end) {
+  if (end === 'condition_met') return { tone: 'ok', icon: 'check-circle' }
+  if (FAILED_ENDS.includes(end)) return { tone: 'error', icon: 'warning' }
+  return { tone: 'warn', icon: 'clock' }
+}
+
+// The line under the head of the tray: how much goes on, what to look at, and,
+// while the tray is closed, when the next check or run is due.
+export function trayNote(t, v, open, now = Date.now()) {
+  return [
+    v.live > 0 ? t('loops.tray.count', { count: v.live }) : '',
+    v.attention > 0 ? t('loops.tray.attention', { count: v.attention }) : '',
+    !open && v.next !== null ? t('loops.tray.soon', { when: inSpan(t, v.next, now) }) : '',
+  ].filter(Boolean).join(' · ')
+}
+
+// The one line of the history: "6 earlier checks · 2 finished".
+export function historyNote(t, v) {
+  return [
+    v.checks > 0 ? t('loops.tray.earlier', { count: v.checks }) : '',
+    v.finished > 0 ? t('loops.tray.finished', { count: v.finished }) : '',
+  ].filter(Boolean).join(' · ')
+}
+
+// --- The wake-up of a wait in the transcript -----------------------------------
+
+// wakeOf says how the wait ended that sent a message: { end, checks, reason },
+// or null for any other message. A line stored before the server marked wake-ups
+// has only its text, whose first line is one of a few sentences of the server.
+export function wakeOf(msg) {
+  if (!msg?.loop) return null
+  if (msg.loop.wait) return { end: msg.loop.wait.end || '', checks: msg.loop.wait.checks || 0, reason: msg.loop.wait.reason || '' }
+  const line = String(msg.text || '').split('\n', 1)[0]
+  if (!line.startsWith('[Wait ended')) return null
+  const checks = Number(/after (\d+) checks/.exec(line)?.[1] || 0)
+  let end = 'condition_met'
+  if (line.includes('it ran out')) end = 'timed_out'
+  else if (/\bNOT\b/.test(line)) end = 'source_failing'
+  return { end, checks, reason: '' }
+}
+
+// The look and the words of a wake-up, on one line.
+export function wakeView(t, wake, at) {
+  const { tone, icon } = wake.end === 'timed_out' ? { tone: 'warn', icon: 'clock' } : roundLook(wake.end)
+  return { tone, icon, time: at ? hhmm(at) : '', text: [t(`loops.wait.endShort.${wake.end || 'stopped'}`), wake.reason].filter(Boolean).join(' · ') }
 }

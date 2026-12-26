@@ -1061,7 +1061,6 @@
     }
   },
   "loops": {
-    "region": "이 채팅의 반복",
     "unit": {
       "seconds_one": "{{count}}초",
       "seconds_other": "{{count}}초",
@@ -1085,7 +1084,6 @@
       "cancel": "취소"
     },
     "chip": {
-      "name": "반복",
       "every": "{{every}}마다",
       "selfPaced": "모델이 시점 결정",
       "run_one": "{{count}}번째 실행",
@@ -1126,12 +1124,8 @@
       "stopped_other": "반복 {{count}}개를 멈췄습니다."
     },
     "wait": {
-      "name": "대기 중",
       "kind": "대기",
-      "pending": "확인을 기다리는 중",
       "paused": "대기 일시 중지됨",
-      "stop": "대기 중지",
-      "details": "대기 세부 정보",
       "watching": "{{source}} 감시 중",
       "until": "{{condition}}까지",
       "notChecked": "아직 확인하지 않음",
@@ -1191,24 +1185,10 @@
         "stopped": "중지됨",
         "condition_not_met": "조건 미충족"
       },
-      "group": {
-        "collapse": "대기 목록 숨기기",
-        "deadline": "가장 가까운 기한 {{time}} ({{when}})",
-        "expand": "대기 목록 보기",
-        "lastCheck": "마지막 확인 {{ago}}",
-        "paused_one": "{{count}}개 일시중지",
-        "paused_other": "{{count}}개 일시중지",
-        "stopAll": "모두 중지",
-        "title_one": "대기 {{count}}개",
-        "title_other": "대기 {{count}}개"
-      },
       "progress": "{{total}}개 중 {{matched}}개 완료"
     },
     "job": {
       "stop": "중지",
-      "details": "작업 세부 정보",
-      "done_one": "종료된 작업 {{count}}개",
-      "done_other": "종료된 작업 {{count}}개",
       "runTime": "{{span}} 동안 실행 중",
       "ranFor": "{{span}} 동안 실행됨",
       "lastOutput": "마지막 출력 {{ago}} 전",
@@ -1242,6 +1222,45 @@
         "agent_ended": "종료됨: 하위 에이전트가 끝남",
         "shutdown": "종료됨: 서버가 중지됨",
         "start_failed": "시작할 수 없음"
+      }
+    },
+    "tray": {
+      "region": "이 채팅의 활동",
+      "active": "진행 중",
+      "done": "완료",
+      "count_one": "작업 {{count}}개",
+      "count_other": "작업 {{count}}개",
+      "attention_one": "확인 필요 {{count}}개",
+      "attention_other": "확인 필요 {{count}}개",
+      "next": "다음 확인: {{when}}",
+      "soon": "다음: {{when}}",
+      "earlier_one": "이전 확인 {{count}}회",
+      "earlier_other": "이전 확인 {{count}}회",
+      "finished_one": "끝난 작업 {{count}}개",
+      "finished_other": "끝난 작업 {{count}}개",
+      "stopWaits": "대기 모두 중지",
+      "clear": "모두 지우기",
+      "data": "전체 데이터",
+      "waitedFor": "기다린 이유: {{reason}}",
+      "again": "{{time}}부터 다시 대기 중",
+      "name": {
+        "tool": "변경을 기다리는 중",
+        "url": "웹 페이지를 지켜보는 중",
+        "script": "명령을 기다리는 중",
+        "job": "백그라운드 작업을 기다리는 중",
+        "agent": "하위 에이전트를 기다리는 중"
+      },
+      "until": {
+        "change": "출력이 바뀔 때까지",
+        "match": "출력이 {{pattern}}와(과) 일치할 때까지",
+        "equals": "{{field}} 값이 {{value}}이(가) 될 때까지",
+        "exitZero": "명령이 성공할 때까지",
+        "jobExit": "작업이 끝날 때까지",
+        "jobStall": "작업이 {{span}} 동안 아무것도 출력하지 않을 때까지",
+        "agentExit": "하위 에이전트가 끝날 때까지",
+        "agentStall": "하위 에이전트가 {{span}} 동안 진전이 없을 때까지",
+        "all": "모든 항목의 {{field}} 값이 {{value}}이(가) 될 때까지",
+        "allSelected": "선택한 모든 항목의 {{field}} 값이 {{value}}이(가) 될 때까지"
       }
     }
   },

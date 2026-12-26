@@ -1061,7 +1061,6 @@
     }
   },
   "loops": {
-    "region": "Schleifen dieses Chats",
     "unit": {
       "seconds_one": "{{count}} Sekunde",
       "seconds_other": "{{count}} Sekunden",
@@ -1085,7 +1084,6 @@
       "cancel": "Abbrechen"
     },
     "chip": {
-      "name": "Schleife",
       "every": "alle {{every}}",
       "selfPaced": "vom Modell getaktet",
       "run_one": "Lauf {{count}}",
@@ -1126,12 +1124,8 @@
       "stopped_other": "{{count}} Schleifen gestoppt."
     },
     "wait": {
-      "name": "Wartet auf",
       "kind": "Warten",
-      "pending": "Wartet auf dein Ja",
       "paused": "Warten pausiert",
-      "stop": "Warten beenden",
-      "details": "Details des Wartens",
       "watching": "Überwacht {{source}}",
       "until": "Bis {{condition}}",
       "notChecked": "Noch nicht geprüft",
@@ -1191,24 +1185,10 @@
         "stopped": "beendet",
         "condition_not_met": "Bedingung nicht erfüllt"
       },
-      "group": {
-        "collapse": "Wartevorgänge ausblenden",
-        "deadline": "Nächste Frist {{time}} ({{when}})",
-        "expand": "Wartevorgänge anzeigen",
-        "lastCheck": "Zuletzt geprüft {{ago}}",
-        "paused_one": "{{count}} pausiert",
-        "paused_other": "{{count}} pausiert",
-        "stopAll": "Alle beenden",
-        "title_one": "{{count}} Wartevorgang",
-        "title_other": "{{count}} Wartevorgänge"
-      },
       "progress": "{{matched}} von {{total}} fertig"
     },
     "job": {
       "stop": "Stoppen",
-      "details": "Details zum Job",
-      "done_one": "{{count}} beendeter Job",
-      "done_other": "{{count}} beendete Jobs",
       "runTime": "läuft seit {{span}}",
       "ranFor": "lief {{span}}",
       "lastOutput": "letzte Ausgabe vor {{ago}}",
@@ -1242,6 +1222,45 @@
         "agent_ended": "Beendet: sein Sub-Agent ist fertig",
         "shutdown": "Beendet: der Server wurde gestoppt",
         "start_failed": "Konnte nicht starten"
+      }
+    },
+    "tray": {
+      "region": "Aktivität in diesem Chat",
+      "active": "Läuft",
+      "done": "Fertig",
+      "count_one": "{{count}} Aufgabe",
+      "count_other": "{{count}} Aufgaben",
+      "attention_one": "{{count}} zu prüfen",
+      "attention_other": "{{count}} zu prüfen",
+      "next": "nächste Prüfung {{when}}",
+      "soon": "weiter {{when}}",
+      "earlier_one": "{{count}} frühere Prüfung",
+      "earlier_other": "{{count}} frühere Prüfungen",
+      "finished_one": "{{count}} beendet",
+      "finished_other": "{{count}} beendet",
+      "stopWaits": "Alle Wartevorgänge beenden",
+      "clear": "Alle entfernen",
+      "data": "Vollständige Daten",
+      "waitedFor": "Gewartet auf: {{reason}}",
+      "again": "wartet erneut seit {{time}}",
+      "name": {
+        "tool": "Wartet auf eine Änderung",
+        "url": "Beobachtet eine Webseite",
+        "script": "Wartet auf einen Befehl",
+        "job": "Wartet auf einen Hintergrundjob",
+        "agent": "Wartet auf einen Sub-Agenten"
+      },
+      "until": {
+        "change": "Bis sich die Ausgabe ändert",
+        "match": "Bis die Ausgabe auf {{pattern}} passt",
+        "equals": "Bis {{field}} gleich {{value}} ist",
+        "exitZero": "Bis der Befehl erfolgreich ist",
+        "jobExit": "Bis der Job endet",
+        "jobStall": "Bis der Job {{span}} lang nichts schreibt",
+        "agentExit": "Bis der Sub-Agent fertig ist",
+        "agentStall": "Bis der Sub-Agent {{span}} lang nicht vorankommt",
+        "all": "Bis {{field}} bei jedem Element gleich {{value}} ist",
+        "allSelected": "Bis {{field}} bei jedem ausgewählten Element gleich {{value}} ist"
       }
     }
   },

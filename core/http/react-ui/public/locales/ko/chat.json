@@ -259,7 +259,8 @@
   "message": {
     "you": "You",
     "loopRun": "반복 {{run}}번째 실행",
-    "assistant": "어시스턴트"
+    "assistant": "어시스턴트",
+    "wake": "대기가 끝남"
   },
   "tools": {
     "label": "도구",

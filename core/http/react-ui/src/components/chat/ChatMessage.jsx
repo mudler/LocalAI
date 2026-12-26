@@ -12,11 +12,14 @@ import { useUpdates } from '../../contexts/UpdatesContext'
 import { updateForBackend } from '../../utils/updates'
 // eslint-disable-next-line no-unused-vars
 import { InvokedChip } from './CommandCards'
+// eslint-disable-next-line no-unused-vars -- used in JSX
+import WakeLine from './WakeLine'
 // eslint-disable-next-line no-unused-vars
 import MessageAttachments from './Attachments'
 // eslint-disable-next-line no-unused-vars
 import { ActivityGroup, ActivityProposals, StreamingFlow } from './ActivityFold'
 import { liveSteps } from '../../utils/chatLive'
+import { wakeOf } from '../../utils/chatLoops'
 import Icon from '../Icon'
 // eslint-disable-next-line no-unused-vars
 import { SenderLine } from './ConnectorChat'
@@ -163,6 +166,8 @@ function ChatMessage({
   // old message holds in its text: the files show as chips.
   const { text, attachments } = useMemo(() => messageParts(msg), [msg])
   const index = msg.seq
+  // A wait woke the model with this message: nobody typed it.
+  const wake = isUser ? wakeOf(msg) : null
   // A message that was not sent leaves by folding its height and the gap and
   // margin it takes to nothing while it fades, so what is above it moves gradually and
   // the thread does not jump when the row goes.
@@ -203,7 +208,7 @@ function ChatMessage({
     } else if (e.key === 'c') {
       e.preventDefault()
       actions.copy(text)
-    } else if (e.key === 'e' && isUser && !busy) {
+    } else if (e.key === 'e' && isUser && !wake && !busy) {
       e.preventDefault()
       setDraft(text)
     } else if (e.key === 'b' && !busy && !actions.forkBlocked) {
@@ -217,7 +222,7 @@ function ChatMessage({
 
   return (
     <article
-      className={`cx-msg cx-msg--${isUser ? 'user' : 'model'}`}
+      className={`cx-msg cx-msg--${wake ? 'wake' : (isUser ? 'user' : 'model')}`}
       ref={rowRef}
       data-testid="chat-message"
       data-role={msg.role}
@@ -229,7 +234,7 @@ function ChatMessage({
       data-failed={msg.failed || undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      aria-label={isUser ? t('message.you') : (identity?.name || model || t('message.assistant'))}
+      aria-label={wake ? t('message.wake') : isUser ? t('message.you') : (identity?.name || model || t('message.assistant'))}
     >
       {isAssistant && <Who model={model} warm={warm} identity={identity} at={msg.at} />}
       {activityItems && <ActivityGroup items={activityItems} id={`cx-act-${index}`} withProposals={false} failedHint={msg.failedCalls} />}
@@ -256,6 +261,8 @@ function ChatMessage({
             <button type="button" className="cx-btn" onClick={() => setDraft(null)}>{t('actions.editCancel')}</button>
           </span>
         </div>
+      ) : wake ? (
+        <WakeLine wake={wake} text={text} at={msg.at} id={`cx-wake-${index}`} />
       ) : isUser ? (
         <>
           {msg.sender && <SenderLine sender={msg.sender} at={msg.at} />}
@@ -279,7 +286,7 @@ function ChatMessage({
 
       {(proposalItems ?? activityItems) && <ActivityProposals items={proposalItems ?? activityItems} proposalTick={proposalTick} />}
 
-      <div className="cx-acts" data-testid="message-actions">
+      {!wake && <div className="cx-acts" data-testid="message-actions">
         <button type="button" className="cx-icobtn" onClick={() => actions.copy(text)} title={t('actions.copy')} aria-label={t('actions.copy')}>
           <Icon name="copy" />
         </button>
@@ -300,7 +307,7 @@ function ChatMessage({
           </button>
         )}
         {conversationId && <AddonSlot slot="chat.message.actions" context={{ conversationId, messageId: String(index), role: msg.role }} />}
-      </div>
+      </div>}
     </article>
   )
 }

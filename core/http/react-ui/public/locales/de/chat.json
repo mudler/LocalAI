@@ -259,7 +259,8 @@
   "message": {
     "you": "You",
     "loopRun": "Schleife, Lauf {{run}}",
-    "assistant": "Assistent"
+    "assistant": "Assistent",
+    "wake": "Ein Wartevorgang ist beendet"
   },
   "tools": {
     "label": "Werkzeuge",

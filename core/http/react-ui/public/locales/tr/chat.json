@@ -252,7 +252,8 @@
   "message": {
     "you": "Sen",
     "assistant": "Asistan",
-    "loopRun": "Döngü çalıştırması {{run}}"
+    "loopRun": "Döngü çalıştırması {{run}}",
+    "wake": "Bir bekleme bitti"
   },
   "error": {
     "title": "Yanıt başarısız oldu",

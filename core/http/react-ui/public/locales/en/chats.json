@@ -1413,7 +1413,6 @@
     }
   },
   "loops": {
-    "region": "Loops of this chat",
     "unit": {
       "seconds_one": "{{count}} second",
       "seconds_other": "{{count}} seconds",
@@ -1437,7 +1436,6 @@
       "cancel": "Cancel"
     },
     "chip": {
-      "name": "Loop",
       "every": "every {{every}}",
       "selfPaced": "self-paced",
       "run_one": "run {{count}}",
@@ -1478,12 +1476,8 @@
       "stopped_other": "Stopped {{count}} loops."
     },
     "wait": {
-      "name": "Waiting for",
       "kind": "Wait",
-      "pending": "Waiting for your yes",
       "paused": "Wait paused",
-      "stop": "Stop wait",
-      "details": "Details of the wait",
       "watching": "Watching {{source}}",
       "until": "Until {{condition}}",
       "notChecked": "Not checked yet",
@@ -1543,24 +1537,10 @@
         "stopped": "stopped",
         "condition_not_met": "condition not met"
       },
-      "group": {
-        "collapse": "Hide the waits",
-        "deadline": "Nearest deadline {{time}} ({{when}})",
-        "expand": "Show the waits",
-        "lastCheck": "Last check {{ago}}",
-        "paused_one": "{{count}} paused",
-        "paused_other": "{{count}} paused",
-        "stopAll": "Stop all",
-        "title_one": "{{count}} waiting",
-        "title_other": "{{count}} waiting"
-      },
       "progress": "{{matched}} of {{total}} done"
     },
     "job": {
       "stop": "Stop",
-      "details": "Job details",
-      "done_one": "{{count}} finished job",
-      "done_other": "{{count}} finished jobs",
       "runTime": "running {{span}}",
       "ranFor": "ran for {{span}}",
       "lastOutput": "last output {{ago}} ago",
@@ -1594,6 +1574,45 @@
         "agent_ended": "Ended: its sub-agent finished",
         "shutdown": "Ended: the server stopped",
         "start_failed": "Could not start"
+      }
+    },
+    "tray": {
+      "region": "Activity in this chat",
+      "active": "In progress",
+      "done": "Finished",
+      "count_one": "{{count}} task",
+      "count_other": "{{count}} tasks",
+      "attention_one": "{{count}} to look at",
+      "attention_other": "{{count}} to look at",
+      "next": "next check {{when}}",
+      "soon": "next {{when}}",
+      "earlier_one": "{{count}} earlier check",
+      "earlier_other": "{{count}} earlier checks",
+      "finished_one": "{{count}} finished",
+      "finished_other": "{{count}} finished",
+      "stopWaits": "Stop all waits",
+      "clear": "Clear all",
+      "data": "Full data",
+      "waitedFor": "Waited for: {{reason}}",
+      "again": "waiting again since {{time}}",
+      "name": {
+        "tool": "Waiting for a change",
+        "url": "Watching a web page",
+        "script": "Waiting for a command",
+        "job": "Waiting for a background job",
+        "agent": "Waiting for a sub-agent"
+      },
+      "until": {
+        "change": "Until the output changes",
+        "match": "Until the output matches {{pattern}}",
+        "equals": "Until {{field}} is {{value}}",
+        "exitZero": "Until the command succeeds",
+        "jobExit": "Until the job ends",
+        "jobStall": "Until the job writes nothing for {{span}}",
+        "agentExit": "Until the sub-agent finishes",
+        "agentStall": "Until the sub-agent makes no progress for {{span}}",
+        "all": "Until {{field}} is {{value}} for every item",
+        "allSelected": "Until {{field}} is {{value}} for every selected item"
       }
     }
   },

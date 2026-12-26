@@ -1413,7 +1413,6 @@
     }
   },
   "loops": {
-    "region": "Bu sohbetin döngüleri",
     "unit": {
       "seconds_one": "{{count}} saniye",
       "seconds_other": "{{count}} saniye",
@@ -1437,7 +1436,6 @@
       "cancel": "İptal"
     },
     "chip": {
-      "name": "Döngü",
       "every": "her {{every}}",
       "selfPaced": "kendi hızında",
       "run_one": "{{count}}. çalıştırma",
@@ -1478,12 +1476,8 @@
       "stopped_other": "{{count}} döngü durduruldu."
     },
     "wait": {
-      "name": "Bekleniyor",
       "kind": "Bekleme",
-      "pending": "Onayını bekliyor",
       "paused": "Bekleme duraklatıldı",
-      "stop": "Beklemeyi durdur",
-      "details": "Bekleme ayrıntıları",
       "watching": "İzleniyor: {{source}}",
       "until": "Şu olana kadar: {{condition}}",
       "notChecked": "Henüz kontrol edilmedi",
@@ -1543,24 +1537,10 @@
         "stopped": "durduruldu",
         "condition_not_met": "koşul sağlanmadı"
       },
-      "group": {
-        "collapse": "Beklemeleri gizle",
-        "deadline": "En yakın son tarih: {{time}} ({{when}})",
-        "expand": "Beklemeleri göster",
-        "lastCheck": "Son kontrol: {{ago}}",
-        "paused_one": "{{count}} duraklatıldı",
-        "paused_other": "{{count}} duraklatıldı",
-        "stopAll": "Tümünü durdur",
-        "title_one": "{{count}} bekliyor",
-        "title_other": "{{count}} bekliyor"
-      },
       "progress": "{{total}} öğeden {{matched}} tamamlandı"
     },
     "job": {
       "stop": "Durdur",
-      "details": "İş ayrıntıları",
-      "done_one": "{{count}} biten iş",
-      "done_other": "{{count}} biten iş",
       "runTime": "{{span}} süredir çalışıyor",
       "ranFor": "{{span}} çalıştı",
       "lastOutput": "son çıktı {{ago}}",
@@ -1594,6 +1574,45 @@
         "agent_ended": "Bitti: alt ajanı tamamlandı",
         "shutdown": "Bitti: sunucu durdu",
         "start_failed": "Başlatılamadı"
+      }
+    },
+    "tray": {
+      "region": "Bu sohbetteki etkinlik",
+      "active": "Sürüyor",
+      "done": "Bitti",
+      "count_one": "{{count}} görev",
+      "count_other": "{{count}} görev",
+      "attention_one": "{{count}} bakılacak",
+      "attention_other": "{{count}} bakılacak",
+      "next": "sonraki kontrol: {{when}}",
+      "soon": "sıradaki: {{when}}",
+      "earlier_one": "{{count}} önceki kontrol",
+      "earlier_other": "{{count}} önceki kontrol",
+      "finished_one": "{{count}} bitti",
+      "finished_other": "{{count}} bitti",
+      "stopWaits": "Tüm beklemeleri durdur",
+      "clear": "Tümünü temizle",
+      "data": "Tüm veriler",
+      "waitedFor": "Beklenen: {{reason}}",
+      "again": "{{time}} saatinden beri yeniden bekliyor",
+      "name": {
+        "tool": "Bir değişiklik bekleniyor",
+        "url": "Bir web sayfası izleniyor",
+        "script": "Bir komut bekleniyor",
+        "job": "Bir arka plan işi bekleniyor",
+        "agent": "Bir alt ajan bekleniyor"
+      },
+      "until": {
+        "change": "Çıktı değişene kadar",
+        "match": "Çıktı {{pattern}} ile eşleşene kadar",
+        "equals": "{{field}} alanı {{value}} olana kadar",
+        "exitZero": "Komut başarılı olana kadar",
+        "jobExit": "İş bitene kadar",
+        "jobStall": "İş {{span}} boyunca hiçbir şey yazmayana kadar",
+        "agentExit": "Alt ajan bitirene kadar",
+        "agentStall": "Alt ajan {{span}} boyunca ilerlemeyene kadar",
+        "all": "Her öğede {{field}} alanı {{value}} olana kadar",
+        "allSelected": "Seçilen her öğede {{field}} alanı {{value}} olana kadar"
       }
     }
   },

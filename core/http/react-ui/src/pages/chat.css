@@ -1578,98 +1578,109 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 .cx-pending__text { min-width: 0; overflow: hidden; color: var(--dk-text); text-overflow: ellipsis; white-space: nowrap; }
 .cx-pending__edit { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--color-border-divider); border-radius: var(--r-sm); background: var(--color-bg-primary); color: var(--dk-text); font: inherit; }
 .cx-pending__acts { display: flex; flex: none; gap: 10px; }
-/* The loops of a chat, over the message box: a card for the first loop,
-   which waits for a yes, and one line for each other loop. Mint marks a loop
-   that runs, amber one that waits for the person or paused itself. */
-.cx-loops { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0 0 var(--sp-2); }
-.cx-loop-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2) var(--sp-3);
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-md);
-  box-shadow: inset 0 0 0 1px var(--dk-warn);
-  background: var(--dk-warn-wash);
+/* The tray over the message box: one card for what goes on by itself in the
+   chat, with a row for each wait, loop and job. A line is one hit area: the
+   toggle covers it and the actions sit on top. The tone only backs the icon and
+   the words up. */
+.cx-tray {
+  container-type: inline-size;
+  margin: 0 0 var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--dk-radius-2);
+  box-shadow: inset 0 0 0 1px var(--dk-edge);
+  background: var(--dk-card);
+  color: var(--dk-text);
   font-size: var(--fs-small);
+  text-align: left;
 }
-.cx-loop-confirm__icon { flex: none; color: var(--dk-warn-text); }
-.cx-loop-confirm__text { display: flex; flex: 1 1 220px; flex-direction: column; min-width: 0; color: var(--dk-text); }
-.cx-loop-confirm__prompt { overflow: hidden; color: var(--dk-muted); text-overflow: ellipsis; white-space: nowrap; }
-.cx-loop-confirm__acts { display: flex; flex: none; gap: var(--sp-2); }
-.cx-loop {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-1) var(--sp-3);
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--r-md);
-  box-shadow: inset 0 0 0 1px var(--color-border-divider);
-  background: var(--color-bg-secondary);
-  font-size: var(--fs-small);
+.cx-tray[data-quiet] { background: none; box-shadow: none; }
+.cx-tray__line { position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 52px; padding: var(--sp-2) 14px; }
+.cx-tray__line--head { min-height: 38px; gap: var(--sp-2); }
+.cx-tray__line--history { min-height: 34px; padding-block: var(--sp-1); }
+.cx-tray__toggle {
+  display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-3); min-width: 0;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.cx-loop__main { display: flex; flex: 1 1 auto; align-items: center; gap: var(--sp-2); min-width: 0; }
-.cx-loop__icon { flex: none; color: var(--dk-ok); }
-.cx-loop--paused .cx-loop__icon { color: var(--dk-warn-text); }
-.cx-loop--ended .cx-loop__icon { color: var(--dk-muted); }
-.cx-loop__name { flex: none; color: var(--dk-text); font-weight: 600; }
-.cx-loop__meta { min-width: 0; overflow: hidden; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.cx-loop__why { flex: 1 1 100%; order: 3; color: var(--dk-muted); }
-/* Where the loop tells the person how it ended: always on its own line, so a
-   loop that reports to a messaging app is never silent about it. */
-.cx-loop__report { flex: 1 1 100%; order: 4; display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--dk-muted); }
-.cx-loop__acts { display: flex; flex: none; gap: var(--sp-3); }
-/* A wait: a loop whose check is code. Same card as a loop chip, but it says
-   what it waits for, how the checks go and, when it ends, how. The tone only
-   backs the words and the icon up: mint while it waits, amber for a stalled
-   check, a pause or a timeout, red for a failing source, green when done. */
-.cx-wait {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--r-md);
-  box-shadow: inset 0 0 0 1px var(--color-border-divider);
-  background: var(--color-bg-secondary);
-  font-size: var(--fs-small);
+.cx-tray__toggle::after { content: ''; position: absolute; inset: 0; }
+.cx-tray__toggle:focus-visible { outline: none; }
+.cx-tray__toggle:focus-visible::after { outline: 2px solid var(--dk-accent); outline-offset: -3px; border-radius: var(--dk-radius-2); }
+.cx-tray__line:hover { background: var(--dk-hover); }
+.cx-tray__line--ask:hover { background: none; }
+.cx-tray__line--head .cx-tray__toggle { flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.cx-tray__line--history .cx-tray__toggle { color: var(--dk-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.cx-tray__line > .cx-link, .cx-tray__line > .cx-tray__acts, .cx-tray__ask { position: relative; z-index: 1; }
+.cx-tray .cx-link { flex: none; white-space: nowrap; }
+.cx-tray__note, .cx-tray__meta { color: var(--dk-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.cx-tray[data-tone="error"] .cx-tray__note { color: var(--dk-error-text); }
+.cx-tray__rows, .cx-tray__past, .cx-tray__facts { margin: 0; padding: 0; list-style: none; }
+/* Many rows scroll inside the card, so the message box stays in reach. */
+.cx-tray__open { max-height: min(46vh, 420px); overflow-y: auto; overscroll-behavior: contain; }
+.cx-tray__row, .cx-tray__open .cx-tray__history { border-top: 1px solid var(--dk-edge); }
+.cx-tray__row[data-tone="error"] { background: var(--dk-error-wash); }
+.cx-tray__icon { flex: none; width: 16px; height: 16px; color: var(--dk-muted); }
+[data-tone="run"] > .cx-tray__line .cx-tray__icon { color: var(--dk-accent-text); }
+[data-tone="ok"] > .cx-tray__line .cx-tray__icon, .cx-tray__past [data-tone="ok"] .cx-tray__icon { color: var(--dk-ok-text); }
+[data-tone="warn"] > .cx-tray__line .cx-tray__icon, .cx-tray__past [data-tone="warn"] .cx-tray__icon { color: var(--dk-warn-text); }
+[data-tone="error"] > .cx-tray__line .cx-tray__icon, .cx-tray__past [data-tone="error"] .cx-tray__icon { color: var(--dk-error-text); }
+.cx-tray__text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.cx-tray__title { display: -webkit-box; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cx-tray__row[data-open] .cx-tray__title { display: block; }
+.cx-tray__meta { display: block; overflow-wrap: anywhere; }
+.cx-tray__meta::first-letter { text-transform: uppercase; }
+.cx-tray__line--ask .cx-tray__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-tray__row[data-tone="warn"]:not([data-testid="loop-confirm"]) .cx-tray__meta { color: var(--dk-warn-text); }
+.cx-tray__row[data-tone="error"] .cx-tray__meta { color: var(--dk-error-text); }
+.cx-tray__acts { display: flex; flex: none; gap: var(--sp-3); }
+.cx-tray__ask { display: flex; flex: none; gap: var(--sp-2); }
+.cx-tray__chev { flex: none; width: 14px; height: 14px; color: var(--dk-muted); pointer-events: none; transition: transform var(--dk-dur-2) var(--dk-ease-out); }
+[data-open] > .cx-tray__line .cx-tray__chev, .cx-wake[data-open] .cx-tray__chev { transform: rotate(90deg); }
+.cx-tray__pieces { display: flex; flex: none; gap: 3px; }
+.cx-tray__pieces i { width: 14px; height: 5px; border-radius: var(--r-xs); background: var(--dk-edge); }
+.cx-tray__pieces i[data-on] { background: var(--dk-ok); }
+.cx-tray__pieces i[data-bad] { background: var(--dk-error); }
+.cx-tray__bar { flex: none; width: 72px; height: 5px; overflow: hidden; border-radius: var(--r-xs); background: var(--dk-edge); }
+.cx-tray__bar rect { fill: var(--dk-ok); }
+/* The details start under the title: the padding, the icon and the gap. */
+.cx-tray__body { padding: 0 14px 10px calc(14px + 16px + var(--sp-3)); }
+.cx-tray__facts { display: flex; flex-direction: column; gap: 2px; color: var(--color-text-secondary); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cx-tray__facts [data-fact="error"] { color: var(--dk-error-text); }
+.cx-tray__facts code { color: var(--dk-muted); font-family: var(--font-mono); font-size: inherit; }
+.cx-tray__body .cx-tray__acts { margin-top: var(--sp-2); }
+.cx-tray__past { display: flex; flex-direction: column; gap: var(--sp-2); padding: 2px 14px 10px calc(14px + 14px + var(--sp-3)); }
+.cx-tray__past li { display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-meta); }
+.cx-tray__past .cx-tray__icon { width: 14px; height: 14px; margin-top: 2px; }
+.cx-tray__past .cx-tray__title { font-weight: 500; -webkit-line-clamp: 1; }
+@container (max-width: 460px) {
+  .cx-tray__open { max-height: 36vh; }
+  .cx-tray__line { flex-wrap: wrap; row-gap: var(--sp-1); }
+  .cx-tray__line .cx-tray__toggle { flex: 1 1 0; }
+  .cx-tray__pieces, .cx-tray__bar { order: 5; width: calc(100% - 28px); margin-left: 28px; }
+  .cx-tray__pieces i { flex: 0 1 28px; }
+  .cx-tray__line--ask .cx-tray__text { flex: 1 1 0; }
+  .cx-tray__ask { width: 100%; padding-left: 28px; }
+  .cx-tray__acts .cx-link { min-height: 32px; }
 }
-.cx-wait--warn { box-shadow: inset 0 0 0 1px var(--dk-warn); background: var(--dk-warn-wash); }
-.cx-wait--error { box-shadow: inset 0 0 0 1px var(--dk-error); background: var(--dk-error-wash); }
-.cx-wait--ok { box-shadow: inset 0 0 0 1px var(--dk-ok); background: var(--dk-ok-wash); }
-.cx-wait__head { display: flex; align-items: flex-start; gap: var(--sp-2); min-width: 0; }
-.cx-wait__icon { flex: none; margin-top: 2px; color: var(--dk-ok-text); }
-.cx-wait--warn .cx-wait__icon { color: var(--dk-warn-text); }
-.cx-wait--error .cx-wait__icon { color: var(--dk-error-text); }
-.cx-wait--idle .cx-wait__icon { color: var(--dk-muted); }
-.cx-wait__title { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 0 var(--sp-2); min-width: 0; color: var(--dk-text); overflow-wrap: anywhere; }
-.cx-wait__reason { color: var(--dk-text); }
-.cx-wait__acts { display: flex; flex: none; gap: var(--sp-3); }
-.cx-wait__facts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); margin: 0; padding: 0 0 0 calc(1em + var(--sp-2)); list-style: none; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.cx-wait__fact { min-width: 0; overflow-wrap: anywhere; }
-.cx-wait__fact--error { flex: 1 1 100%; color: var(--dk-error-text); }
-/* A background job: the card of a wait, with its id in the code font. */
-.cx-job__id code { font-family: var(--font-mono); font-size: inherit; color: var(--dk-muted); }
-@media (max-width: 640px) {
-  .cx-wait__facts { flex-direction: column; }
-  /* A job has short facts: they wrap in rows, so four jobs do not fill a phone. */
-  .cx-job .cx-wait__facts { flex-direction: row; column-gap: var(--sp-3); }
+@media (prefers-reduced-motion: reduce) { .cx-tray__chev { transition: none; } }
+/* The message with which a wait wakes the model: a quiet line, not a bubble. */
+.cx-msg--wake { align-items: stretch; }
+.cx-wake { max-width: var(--cx-prose-width, 720px); color: var(--dk-muted); font-size: var(--fs-small); }
+.cx-wake__toggle {
+  display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-height: 28px;
+  padding: 0; border: 0; border-radius: var(--r-xs); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-/* Three or more waits that still wait fold into one chip that opens to the
-   cards. The head is a wait card with a toggle and Stop all side by side. */
-.cx-wait-group { display: flex; flex-direction: column; gap: var(--sp-1); }
-.cx-wait-group__head { flex-direction: row; align-items: center; gap: var(--sp-3); }
-.cx-wait-group__toggle {
-  display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); min-width: 0;
-  padding: 0; border: 0; background: none; color: var(--dk-text); font: inherit; text-align: left; cursor: pointer;
-}
-.cx-wait-group__toggle .cx-wait__icon { margin-top: 0; }
-.cx-wait-group__facts { flex: 1 1 auto; padding: 0; }
-.cx-wait-group__head .cx-link { flex: none; white-space: nowrap; }
-.cx-wait-group__chev { flex: none; margin-left: auto; color: var(--dk-muted); transition: transform var(--dur-fast, 120ms) ease; }
-.cx-wait-group[data-open] .cx-wait-group__chev { transform: rotate(90deg); }
-.cx-wait-group__body { display: flex; flex-direction: column; gap: var(--sp-1); padding-left: var(--sp-3); }
-@media (max-width: 640px) {
-  .cx-wait-group__facts { flex-direction: column; }
+.cx-wake__toggle:hover { color: var(--dk-text); }
+.cx-wake__icon { flex: none; width: 15px; height: 15px; }
+.cx-wake[data-tone="ok"] .cx-wake__icon { color: var(--dk-ok-text); }
+.cx-wake[data-tone="warn"] .cx-wake__icon { color: var(--dk-warn-text); }
+.cx-wake[data-tone="error"] .cx-wake__toggle { color: var(--dk-error-text); }
+.cx-wake__time { flex: none; font-variant-numeric: tabular-nums; }
+.cx-wake__text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-wake__text::first-letter { text-transform: uppercase; }
+.cx-wake__body { margin: 2px 0 0 7px; padding: 2px 0 2px var(--sp-4); border-left: 2px solid var(--dk-edge); color: var(--dk-text); }
+.cx-wake__body p { margin: 0 0 var(--sp-1); overflow-wrap: anywhere; }
+.cx-wake__data {
+  max-height: 280px; margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); overflow: auto; border-radius: var(--r-md); background: var(--dk-card); box-shadow: inset 0 0 0 1px var(--dk-edge);
+  color: var(--color-text-secondary); font-family: var(--font-mono); font-size: var(--fs-meta); overflow-wrap: anywhere; white-space: pre-wrap;
 }
 /* The answer to /loop list. */
 .cx-loop-list {

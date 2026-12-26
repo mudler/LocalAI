@@ -37,7 +37,7 @@ stop it. Type `/loop` in the message box, or use the API.
   retry later, it calls `start_loop` with the prompt of each run, how long to
   wait before the first run (`first_run_after`, such as `2m`) and a short
   reason. The loop starts at once and does not ask you first. You see it as a
-  line above the message box with the reason, and you can pause or stop it.
+  row above the message box with the reason, and you can pause or stop it.
   The limits below apply: the minimum wait, the loops per chat and per user,
   and the run limit. The tool is offered in your chats, in chats of a saved
   agent (whatever tools the agent allows), in sub-agent chats, and in chats
@@ -85,7 +85,7 @@ stop it. Type `/loop` in the message box, or use the API.
   messages (not a service that agents use only as a tool), the owner lets it
   write in channels, and the channel is approved. The checks run again at each
   delivery, so a connection that you switch off later receives nothing. The loop
-  shows the destination and the mode in its line above the message box and in
+  shows the destination and the mode in the details of its row above the message box and in
   `/loop list`, and the API gives them in the `report` field of the loop. If a
   delivery fails, the server logs it and the loop goes on. The tool
   `send_message` is separate: a call to it does not depend on `report`.
@@ -124,6 +124,13 @@ stop it. Type `/loop` in the message box, or use the API.
   API gives it `kind: "wait"`), counts against the same limits, and you stop it
   like a loop. A sub-agent that arms a wait stays running until it ends, as with
   a loop.
+- **A wait that goes on.** When the model arms the same wait again in the turn
+  that the wait woke, the wait goes on as one wait: it keeps its ID, and its
+  earlier checks become its history. It is the same wait when the source and the
+  condition are the same; the reason, the interval and the timeout can change. A
+  wait with another source or condition is a wait of its own. The API gives the
+  last 20 rounds in `earlier` and the number of their checks in
+  `earlier_checks`.
 - **Waits for a whole list.** With `until: "all"`, one wait covers several
   downloads or jobs that one tool, URL or script lists as JSON. It takes:
   - `items`: the path of the list in the output, with dots for depth. Empty when
@@ -242,15 +249,23 @@ stop it. Type `/loop` in the message box, or use the API.
   would: the transcript shows the words and the skill's chip. Other slash
   commands cannot repeat. A skill that is gone or switched off at a run makes
   that run fail.
-- **The first time in a chat** a card asks *Run this every 5 minutes until you
+- **The first time in a chat** a row above the message box asks *Run this every 5 minutes until you
   stop it?* with **Start** and **Cancel**, because every run costs tokens.
-  The card stays with the chat, so it is still there after a reload. Once you
+  The row stays with the chat, so it is still there after a reload. Once you
   start one loop in a chat, later loops there start at once.
-- **What you see.** Each loop shows as a line above the message box, such as
-  *Loop · every 5 min · run 4*, with **Pause** and **Stop**. A message that a
-  loop sent has a small *Loop run 4* label, so you can tell it from one you
-  typed. A loop that ended by itself stays as a line with the reason until
-  you dismiss it.
+- **What you see.** One card above the message box, **In progress**, has a row
+  for each loop, wait and background job of the chat. A row shows the reason or
+  the prompt, and how it stands, such as *1 of 3 done · next check in 4 min* or
+  *Every 5 min · run 4*, with **Pause**, **Resume** and **Stop**. Open a row to
+  see the source, the condition, the checks and the time limit; on a phone, the
+  actions are there too. A failure moves to the top and opens the card.
+  **Stop all waits** ends the waits and leaves the loops alone. What is over
+  folds into one line, such as *3 earlier checks · 2 finished*, that opens to a
+  list where you can dismiss it.
+- **Messages that you did not type.** A message that a loop sent has a small
+  *Loop run 4* label. The wake-up of a wait is one line with the time, how the
+  wait ended and what it waited for; it opens to the number of checks and to the
+  full text that the model got.
 - **Busy chats.** A run starts only when the chat is idle. When you or
   another run keeps the chat busy at the due time, that run is skipped, and
   the loop waits for its next interval instead of piling runs up. A
@@ -297,7 +312,8 @@ A loop's `state` is `pending` (waits for your yes), `active`, `paused` or
 next, and `wait` what the model of a self-paced loop waits for.
 `GET /api/chats/{id}` carries the same list as `loops`, a `loops` event tells
 every open tab that the list changed, and a user line that a loop sent carries
-`loop: {id, run}` in the transcript.
+`loop: {id, run}` in the transcript. The wake-up of a wait also has
+`loop.wait: {end, checks, reason}`.
 
 ### Loop or trigger?
 

@@ -1414,7 +1414,6 @@
     }
   },
   "loops": {
-    "region": "এই চ্যাটের লুপসমূহ",
     "unit": {
       "seconds_one": "{{count}} সেকেন্ড",
       "seconds_other": "{{count}} সেকেন্ড",
@@ -1438,7 +1437,6 @@
       "cancel": "বাতিল করুন"
     },
     "chip": {
-      "name": "লুপ",
       "every": "প্রতিটি {{every}}",
       "selfPaced": "নিজ গতিতে",
       "run_one": "চালু {{count}}",
@@ -1475,12 +1473,8 @@
       "stopped_other": "{{count}} লুপগুলি বন্ধ করা হয়েছে।"
     },
     "wait": {
-      "name": "অপেক্ষা করছে",
       "kind": "অপেক্ষা করো",
-      "pending": "তোমার 'হ্যাঁ'র অপেক্ষায়",
       "paused": "অপেক্ষা বিরতিতে",
-      "stop": "থামো অপেক্ষা করো",
-      "details": "অপেক্ষার বিবরণ",
       "watching": "{{source}} দেখা হচ্ছে",
       "until": "যতক্ষণ না {{condition}}",
       "notChecked": "এখনও পরীক্ষা করা হয়নি",
@@ -1540,24 +1534,10 @@
         "stopped": "থামল",
         "condition_not_met": "শর্ত পূরণ হয়নি"
       },
-      "group": {
-        "collapse": "লোকসানগুলো লুকিয়ে রাখো",
-        "deadline": "নিকটতম সময়সীমা {{time}} ({{when}})",
-        "expand": "অপেক্ষার সময়গুলো দেখান",
-        "lastCheck": "শেষ পরীক্ষা {{ago}}",
-        "paused_one": "{{count}} বিরাম",
-        "paused_other": "{{count}} বিরাম",
-        "stopAll": "সব বন্ধ করুন",
-        "title_one": "{{count}} অপেক্ষমাণ",
-        "title_other": "{{count}} অপেক্ষমাণ"
-      },
       "progress": "{{total}}টির মধ্যে {{matched}}টি সম্পন্ন"
     },
     "job": {
       "stop": "থামো",
-      "details": "চাকরির বিবরণ",
-      "done_one": "{{count}} কাজ শেষ",
-      "done_other": "{{count}} শেষ করা কাজগুলো",
       "runTime": "চলমান {{span}}",
       "ranFor": "{{span}}-এর জন্য দৌড়েছিল",
       "lastOutput": "শেষ আউটপুট {{ago}} আগে",
@@ -1596,6 +1576,45 @@
     "report": {
       "on_done": "শেষ হলে জানায়: {{channel}} · {{connection}}",
       "on_problem": "সমস্যা হলে জানায়: {{channel}} · {{connection}}"
+    },
+    "tray": {
+      "region": "এই চ্যাটের কার্যকলাপ",
+      "active": "চলছে",
+      "done": "শেষ",
+      "count_one": "{{count}}টি কাজ",
+      "count_other": "{{count}}টি কাজ",
+      "attention_one": "{{count}}টি দেখা দরকার",
+      "attention_other": "{{count}}টি দেখা দরকার",
+      "next": "পরের যাচাই {{when}}",
+      "soon": "পরেরটি {{when}}",
+      "earlier_one": "আগের {{count}}টি যাচাই",
+      "earlier_other": "আগের {{count}}টি যাচাই",
+      "finished_one": "{{count}}টি শেষ হয়েছে",
+      "finished_other": "{{count}}টি শেষ হয়েছে",
+      "stopWaits": "সব অপেক্ষা বন্ধ করুন",
+      "clear": "সব মুছুন",
+      "data": "সম্পূর্ণ ডেটা",
+      "waitedFor": "যার অপেক্ষা ছিল: {{reason}}",
+      "again": "{{time}} থেকে আবার অপেক্ষা করছে",
+      "name": {
+        "tool": "পরিবর্তনের অপেক্ষায়",
+        "url": "একটি ওয়েব পেজ দেখছে",
+        "script": "একটি কমান্ডের অপেক্ষায়",
+        "job": "একটি ব্যাকগ্রাউন্ড জবের অপেক্ষায়",
+        "agent": "একটি সাব-এজেন্টের অপেক্ষায়"
+      },
+      "until": {
+        "change": "আউটপুট না বদলানো পর্যন্ত",
+        "match": "আউটপুট {{pattern}}-এর সঙ্গে না মেলা পর্যন্ত",
+        "equals": "{{field}} {{value}} না হওয়া পর্যন্ত",
+        "exitZero": "কমান্ড সফল না হওয়া পর্যন্ত",
+        "jobExit": "জব শেষ না হওয়া পর্যন্ত",
+        "jobStall": "জব {{span}} ধরে কিছু না লেখা পর্যন্ত",
+        "agentExit": "সাব-এজেন্ট শেষ না করা পর্যন্ত",
+        "agentStall": "সাব-এজেন্ট {{span}} ধরে না এগোনো পর্যন্ত",
+        "all": "প্রতিটি আইটেমে {{field}} {{value}} না হওয়া পর্যন্ত",
+        "allSelected": "নির্বাচিত প্রতিটি আইটেমে {{field}} {{value}} না হওয়া পর্যন্ত"
+      }
     }
   },
   "changes": {

@@ -1413,7 +1413,6 @@
     }
   },
   "loops": {
-    "region": "此聊天的循环",
     "unit": {
       "seconds_one": "{{count}} 秒",
       "seconds_other": "{{count}} 秒",
@@ -1437,7 +1436,6 @@
       "cancel": "取消"
     },
     "chip": {
-      "name": "循环",
       "every": "每 {{every}}",
       "selfPaced": "由模型决定节奏",
       "run_one": "第 {{count}} 次",
@@ -1478,12 +1476,8 @@
       "stopped_other": "已停止 {{count}} 个循环。"
     },
     "wait": {
-      "name": "正在等待",
       "kind": "等待",
-      "pending": "等待你确认",
       "paused": "等待已暂停",
-      "stop": "停止等待",
-      "details": "等待详情",
       "watching": "正在监视 {{source}}",
       "until": "直到 {{condition}}",
       "notChecked": "尚未检查",
@@ -1543,24 +1537,10 @@
         "stopped": "已停止",
         "condition_not_met": "条件未满足"
       },
-      "group": {
-        "collapse": "隐藏等待",
-        "deadline": "最近的截止时间 {{time}}（{{when}}）",
-        "expand": "显示等待",
-        "lastCheck": "上次检查 {{ago}}",
-        "paused_one": "{{count}} 个已暂停",
-        "paused_other": "{{count}} 个已暂停",
-        "stopAll": "全部停止",
-        "title_one": "{{count}} 个等待",
-        "title_other": "{{count}} 个等待"
-      },
       "progress": "已完成 {{matched}}/{{total}}"
     },
     "job": {
       "stop": "停止",
-      "details": "作业详情",
-      "done_one": "{{count}} 个已结束的作业",
-      "done_other": "{{count}} 个已结束的作业",
       "runTime": "已运行 {{span}}",
       "ranFor": "运行了 {{span}}",
       "lastOutput": "{{ago}}前最后输出",
@@ -1594,6 +1574,45 @@
         "agent_ended": "已结束：其子代理已完成",
         "shutdown": "已结束：服务器已停止",
         "start_failed": "无法启动"
+      }
+    },
+    "tray": {
+      "region": "此聊天中的活动",
+      "active": "进行中",
+      "done": "已完成",
+      "count_one": "{{count}} 个任务",
+      "count_other": "{{count}} 个任务",
+      "attention_one": "{{count}} 个需要查看",
+      "attention_other": "{{count}} 个需要查看",
+      "next": "下次检查：{{when}}",
+      "soon": "下一次：{{when}}",
+      "earlier_one": "之前检查了 {{count}} 次",
+      "earlier_other": "之前检查了 {{count}} 次",
+      "finished_one": "{{count}} 个已结束",
+      "finished_other": "{{count}} 个已结束",
+      "stopWaits": "停止所有等待",
+      "clear": "全部清除",
+      "data": "完整数据",
+      "waitedFor": "等待内容：{{reason}}",
+      "again": "从 {{time}} 起重新等待",
+      "name": {
+        "tool": "正在等待变化",
+        "url": "正在关注网页",
+        "script": "正在等待命令",
+        "job": "正在等待后台作业",
+        "agent": "正在等待子智能体"
+      },
+      "until": {
+        "change": "直到输出发生变化",
+        "match": "直到输出匹配 {{pattern}}",
+        "equals": "直到 {{field}} 为 {{value}}",
+        "exitZero": "直到命令成功",
+        "jobExit": "直到作业结束",
+        "jobStall": "直到作业在 {{span}} 内没有输出",
+        "agentExit": "直到子智能体完成",
+        "agentStall": "直到子智能体在 {{span}} 内没有进展",
+        "all": "直到每一项的 {{field}} 都为 {{value}}",
+        "allSelected": "直到所选每一项的 {{field}} 都为 {{value}}"
       }
     }
   },

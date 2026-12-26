@@ -87,8 +87,9 @@ test('a wait on a job names the job, and a job gone with its node is not a faili
   const wait = (watch) => ({ id: 'w1', state: 'active', kind: 'wait', created: at(-600), watch: { phase: 'waiting', source_kind: 'job', source: 'job-ab12cd "build"', mode: 'exit', condition: 'the job exits', checks: 1, deadline: at(3000), errors: 0, max_errors: 3, ...watch } })
   const w = waitView(t, wait({}), NOW)
   assert.equal(w.facts[0].text, 'Watching job-ab12cd "build"')
+  assert.equal(w.title, 'Waiting for a background job')
   const gone = waitView(t, { ...wait({ phase: 'ended', end: 'source_failing', errors: 3 }), state: 'ended' }, NOW)
-  assert.equal(gone.title, 'Stopped: the job is gone with its node')
+  assert.equal(gone.state, 'Stopped: the job is gone with its node')
   assert.equal(gone.tone, 'error')
 })
 

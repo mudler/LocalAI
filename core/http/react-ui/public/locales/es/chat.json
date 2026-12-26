@@ -259,7 +259,8 @@
   "message": {
     "you": "You",
     "loopRun": "Bucle, ejecución {{run}}",
-    "assistant": "Asistente"
+    "assistant": "Asistente",
+    "wake": "Una espera ha terminado"
   },
   "tools": {
     "label": "Herramientas",

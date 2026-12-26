@@ -1061,7 +1061,6 @@
     }
   },
   "loops": {
-    "region": "Loops deste chat",
     "unit": {
       "seconds_one": "{{count}} segundo",
       "seconds_other": "{{count}} segundos",
@@ -1085,7 +1084,6 @@
       "cancel": "Cancelar"
     },
     "chip": {
-      "name": "Loop",
       "every": "a cada {{every}}",
       "selfPaced": "no ritmo do modelo",
       "run_one": "execução {{count}}",
@@ -1126,12 +1124,8 @@
       "stopped_other": "{{count}} loops parados."
     },
     "wait": {
-      "name": "Aguardando",
       "kind": "Espera",
-      "pending": "Aguarda o seu sim",
       "paused": "Espera pausada",
-      "stop": "Parar espera",
-      "details": "Detalhes da espera",
       "watching": "Vigia {{source}}",
       "until": "Até {{condition}}",
       "notChecked": "Ainda não verificado",
@@ -1191,24 +1185,10 @@
         "stopped": "parada",
         "condition_not_met": "condição não atendida"
       },
-      "group": {
-        "collapse": "Ocultar as esperas",
-        "deadline": "Próximo prazo {{time}} ({{when}})",
-        "expand": "Mostrar as esperas",
-        "lastCheck": "Última verificação {{ago}}",
-        "paused_one": "{{count}} em pausa",
-        "paused_other": "{{count}} em pausa",
-        "stopAll": "Parar todas",
-        "title_one": "{{count}} espera",
-        "title_other": "{{count}} esperas"
-      },
       "progress": "{{matched}} de {{total}} concluídos"
     },
     "job": {
       "stop": "Parar",
-      "details": "Detalhes do job",
-      "done_one": "{{count}} job encerrado",
-      "done_other": "{{count}} jobs encerrados",
       "runTime": "em execução há {{span}}",
       "ranFor": "durou {{span}}",
       "lastOutput": "última saída há {{ago}}",
@@ -1242,6 +1222,45 @@
         "agent_ended": "Encerrado: o subagente dele terminou",
         "shutdown": "Encerrado: o servidor parou",
         "start_failed": "Não foi possível iniciar"
+      }
+    },
+    "tray": {
+      "region": "Atividade neste chat",
+      "active": "Em andamento",
+      "done": "Concluído",
+      "count_one": "{{count}} tarefa",
+      "count_other": "{{count}} tarefas",
+      "attention_one": "{{count}} para ver",
+      "attention_other": "{{count}} para ver",
+      "next": "próxima verificação {{when}}",
+      "soon": "a próxima {{when}}",
+      "earlier_one": "{{count}} verificação anterior",
+      "earlier_other": "{{count}} verificações anteriores",
+      "finished_one": "{{count}} concluída",
+      "finished_other": "{{count}} concluídas",
+      "stopWaits": "Parar todas as esperas",
+      "clear": "Limpar tudo",
+      "data": "Dados completos",
+      "waitedFor": "Esperava: {{reason}}",
+      "again": "esperando de novo desde {{time}}",
+      "name": {
+        "tool": "Esperando uma mudança",
+        "url": "Observando uma página web",
+        "script": "Esperando um comando",
+        "job": "Esperando um job em segundo plano",
+        "agent": "Esperando um subagente"
+      },
+      "until": {
+        "change": "Até a saída mudar",
+        "match": "Até a saída corresponder a {{pattern}}",
+        "equals": "Até {{field}} ser {{value}}",
+        "exitZero": "Até o comando dar certo",
+        "jobExit": "Até o job terminar",
+        "jobStall": "Até o job não escrever nada por {{span}}",
+        "agentExit": "Até o subagente terminar",
+        "agentStall": "Até o subagente ficar {{span}} sem avançar",
+        "all": "Até {{field}} ser {{value}} em todos os itens",
+        "allSelected": "Até {{field}} ser {{value}} em todos os itens selecionados"
       }
     }
   },
