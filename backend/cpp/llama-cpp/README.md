@@ -1,4 +1,10 @@
-# oh-my-llama.cpp
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="logo/oh-my-llama-cpp-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="logo/oh-my-llama-cpp-light.svg">
+    <img alt="oh-my-llama.cpp" src="logo/oh-my-llama-cpp-light.svg" width="480">
+  </picture>
+</h1>
 
 oh-my-llama.cpp is the llama.cpp backend of [LocalAI](https://github.com/mudler/LocalAI). It is [llama.cpp](https://github.com/ggml-org/llama.cpp) with a set of patches that make it faster and better at serving models. Its backend id stays `llama-cpp`.
 
