@@ -556,6 +556,9 @@ func messageList(principal string, entries []session.Entry) schema.ChatsMessageL
 		}
 		if e.Loop != nil {
 			m.Loop = &schema.ChatsLoopMark{ID: e.Loop.ID, Run: e.Loop.Run}
+			if w := e.Loop.Wait; w != nil {
+				m.Loop.Wait = &schema.ChatsWaitMark{End: w.End, Checks: w.Checks, Reason: w.Reason}
+			}
 		}
 		if e.Card != nil {
 			m.App = appJSON(e.Card.App, true)

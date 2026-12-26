@@ -391,6 +391,19 @@ type LoopMark struct {
 	Run int    `json:"run"`
 	// SelfPaced is true when the model decides when the loop runs again.
 	SelfPaced bool `json:"self_paced,omitempty"`
+	// Wait is set on the message that ends a wait. A line stored before it
+	// existed has none. It is for display: the model never reads it.
+	Wait *WaitMark `json:"wait,omitempty"`
+}
+
+// WaitMark says how the wait ended that sent a user message.
+type WaitMark struct {
+	// End is how it ended: one of the End constants of package loops.
+	End string `json:"end"`
+	// Checks is how many checks the wait made.
+	Checks int `json:"checks"`
+	// Reason is the line the model gave for the wait.
+	Reason string `json:"reason,omitempty"`
 }
 
 // Invocation is the command a user message carried.

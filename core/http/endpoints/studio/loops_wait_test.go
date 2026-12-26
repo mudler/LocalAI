@@ -2,12 +2,15 @@ package studio
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
+	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/studio/loops"
+	"github.com/mudler/LocalAI/core/services/studio/session"
 )
 
 var _ = Describe("a wait in the loops list", func() {
@@ -47,6 +50,9 @@ var _ = Describe("a wait in the loops list", func() {
 		Expect(out.Watch.Matched).To(Equal(1))
 		Expect(out.Watch.Total).To(Equal(3))
 		Expect(out.Watch.Condition).To(Equal(`every selected item of downloads has status "completed"`))
+		Expect(out.Watch.Field).To(Equal("status"))
+		Expect(out.Watch.Values).To(Equal([]string{"completed"}))
+		Expect(out.Watch.Selected).To(BeTrue())
 		raw, err := json.Marshal(out)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(raw)).NotTo(ContainSubstring("private-id"))
@@ -154,6 +160,35 @@ var _ = Describe("a wait in the loops list", func() {
 		Expect(loopJSON(l).Watch.Condition).To(Equal(`the output matches "done"`))
 		l.Watch.Mode, l.Watch.Field, l.Watch.Equals = loops.UntilJSONEquals, "status", "ok"
 		Expect(loopJSON(l).Watch.Condition).To(Equal(`the field status equals "ok"`))
+	})
+
+	It("gives the arguments of the condition apart, for a client that words it in another language", func() {
+		l := base()
+		l.Watch.Mode, l.Watch.Pattern = loops.UntilMatch, strings.Repeat("x", 200)
+		Expect([]rune(loopJSON(l).Watch.Pattern)).To(HaveLen(80))
+		l.Watch.Mode, l.Watch.Field, l.Watch.Equals = loops.UntilJSONEquals, "status", "ok"
+		out := loopJSON(l).Watch
+		Expect([]string{out.Pattern, out.Field, out.Equals}).To(Equal([]string{"", "status", "ok"}))
+		l.Watch.Mode, l.Watch.Idle = loops.UntilStall, 10*time.Minute
+		Expect(loopJSON(l).Watch.IdleSeconds).To(Equal(int64(600)))
+	})
+
+	It("gives the earlier rounds of a wait that was armed again", func() {
+		l := base()
+		l.Watch.Earlier = []loops.Round{{At: now, Checks: 3, End: loops.EndMet}}
+		l.Watch.EarlierChecks = 7
+		out := loopJSON(l).Watch
+		Expect(out.EarlierChecks).To(Equal(7))
+		Expect(out.Earlier).To(Equal([]schema.ChatsWaitRound{{At: now, Checks: 3, End: "condition_met"}}))
+	})
+
+	It("marks the message of a wake-up, and not one that an older version stored", func() {
+		list := messageList("alice", []session.Entry{
+			{Seq: 1, Role: "user", Text: "wake", Loop: &session.LoopMark{ID: "w1", Run: 1, Wait: &session.WaitMark{End: loops.EndMet, Checks: 2, Reason: "the download"}}},
+			{Seq: 2, Role: "user", Text: "wake", Loop: &session.LoopMark{ID: "w1", Run: 1}},
+		})
+		Expect(list.Messages[0].Loop.Wait).To(Equal(&schema.ChatsWaitMark{End: "condition_met", Checks: 2, Reason: "the download"}))
+		Expect(list.Messages[1].Loop.Wait).To(BeNil())
 	})
 
 	It("leaves a plain loop without a watch", func() {

@@ -687,11 +687,18 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 	w.Deadline = now.Add(timeout)
 	w.Note = loops.Cut(args.Reason)
 
-	// The same wait twice is one wait: answer as for a start, and say so.
-	if old, err := h.sameWait(ctx, a, w); err != nil {
+	// The same wait twice is one wait: answer as for a start, and say so. The
+	// same wait armed by the run that it woke goes on as the same loop.
+	old, woke, err := h.sameWait(ctx, a, w)
+	if err != nil {
 		return "", fmt.Errorf("no wait was started: %w", err)
-	} else if old != nil {
-		return h.waitStarted(old.Watch, old.Interval, old.Watch.Deadline.Sub(old.Created), args.Every, lim,
+	}
+	if old != nil {
+		armed := old.Watch.Armed
+		if armed.IsZero() {
+			armed = old.Created
+		}
+		return h.waitStarted(old.Watch, old.Interval, old.Watch.Deadline.Sub(armed), args.Every, lim,
 			" This wait already exists, so no second one was made. It wakes you once."), nil
 	}
 
@@ -703,7 +710,7 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 		}
 	}
 
-	_, err := h.begin(ctx, a.Principal, a.ChatID, LoopInput{Prompt: "Wait for " + loops.Cut(w.Describe())}, &modelStart{wait: every, reason: w.Note, watch: w})
+	_, err = h.begin(ctx, a.Principal, a.ChatID, LoopInput{Prompt: "Wait for " + loops.Cut(w.Describe())}, &modelStart{wait: every, reason: w.Note, watch: w, again: woke})
 	switch {
 	case errors.Is(err, loops.ErrTooManyInChat):
 		return "", fmt.Errorf("no wait was started: this chat has %d loops and waits, the most it may have. Tell the person; they can stop one", lim.PerChat)
@@ -760,37 +767,56 @@ func (h *Loops) waitStarted(w *loops.Watch, every, timeout time.Duration, asked 
 	return out + note
 }
 
-// sameWait returns the wait of the chat, if any, that checks the same
-// source for the same condition and has not ended its checks. Arming it twice
-// would show the person one card per copy and wake the model once per copy, so
-// wait_for answers with the wait that exists. A
-// wait that already has its wake-up is not counted: the model that it woke may
-// arm the next one.
-func (h *Loops) sameWait(ctx context.Context, a workspace.Actor, w *loops.Watch) (*loops.Loop, error) {
+// sameWait looks in the chat for a wait that checks the same source for the
+// same condition as w.
+//
+// live is one that has not ended its checks. Arming it twice would show the
+// person one row per copy and wake the model once per copy, so wait_for
+// answers with the wait that exists.
+//
+// woke is the id of one whose wake-up runs now: the chat runs one turn at a
+// time, so that turn is the one that calls wait_for. The model may arm the wait
+// again, and it stays one row for the person.
+func (h *Loops) sameWait(ctx context.Context, a workspace.Actor, w *loops.Watch) (live *loops.Loop, woke string, err error) {
 	list, err := h.o.Store.ListChat(ctx, principal(a.Principal), a.ChatID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	for _, l := range list {
+		if l.Watch == nil || !l.State.Live() || !sameTask(l.Watch, w) {
+			continue
+		}
+		if l.Watch.Wake == "" {
+			return &l, "", nil
+		}
+		if answersWake(l) {
+			woke = l.ID
+		}
+	}
+	return nil, woke, nil
+}
+
+// sameTask says whether two waits check the same source for the same
+// condition. How often, how long and why do not count.
+func sameTask(o, w *loops.Watch) bool {
 	same := func(x, y json.RawMessage) bool {
+		// No arguments and an empty object are the same call.
+		if len(x) == 0 {
+			x = json.RawMessage("{}")
+		}
+		if len(y) == 0 {
+			y = json.RawMessage("{}")
+		}
 		var xv, yv any
 		if json.Unmarshal(x, &xv) != nil || json.Unmarshal(y, &yv) != nil {
 			return string(x) == string(y)
 		}
 		return reflect.DeepEqual(xv, yv)
 	}
-	for _, l := range list {
-		o := l.Watch
-		if o == nil || !l.State.Live() || o.Wake != "" {
-			continue
-		}
-		if o.Tool == w.Tool && o.URL == w.URL && o.Script == w.Script && o.Job == w.Job && o.Idle == w.Idle && o.Mode == w.Mode && o.Pattern == w.Pattern &&
-			o.Field == w.Field && o.Equals == w.Equals && same(o.Args, w.Args) &&
-			o.Items == w.Items && maps.EqualFunc(o.Where, w.Where, slices.Equal) &&
-			slices.Equal(o.Values, w.Values) && slices.Equal(o.WakeOn, w.WakeOn) {
-			return &l, nil
-		}
-	}
-	return nil, nil
+	return o.Tool == w.Tool && o.URL == w.URL && o.Script == w.Script && o.Job == w.Job && o.Idle == w.Idle && o.Mode == w.Mode && o.Pattern == w.Pattern &&
+		o.Field == w.Field && o.Equals == w.Equals && same(o.Args, w.Args) &&
+		o.Items == w.Items && maps.EqualFunc(o.Where, w.Where, slices.Equal) &&
+		slices.Equal(o.Values, w.Values) && slices.Equal(o.WakeOn, w.WakeOn)
 }
 
 // --- The checks of the loop host --------------------------------------------
@@ -820,7 +846,7 @@ func (h *Loops) checkWatch(ctx context.Context, l loops.Loop, lim LoopLimits) {
 	// Claim the check: the next one is an interval from now, whatever this
 	// one takes, and a second leader does not repeat it.
 	claimed, err := h.o.Store.Update(ctx, l.ID, func(c *loops.Loop) error {
-		if c.State != loops.StateActive || c.Running || c.Watch == nil || c.Watch.Wake != "" || c.Next.IsZero() || now.Before(c.Next) {
+		if c.State != loops.StateActive || (c.Running && !checksInRun(*c)) || c.Watch == nil || c.Watch.Wake != "" || c.Next.IsZero() || now.Before(c.Next) {
 			return errLoopSkip
 		}
 		c.Next, c.Updated = now.Add(c.Interval), now

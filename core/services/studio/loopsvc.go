@@ -266,6 +266,9 @@ type modelStart struct {
 	// watch makes the loop a wait: wait is then its check interval, and the
 	// first check is due at once.
 	watch *loops.Watch
+	// again is the id of the wait whose wake-up runs now, when watch arms the
+	// same wait again: it goes on as that loop. Empty: a new loop.
+	again string
 	// report is where the loop tells the person how it ended; nil: nowhere.
 	report *loops.Report
 }
@@ -325,6 +328,7 @@ func (h *Loops) begin(ctx context.Context, user, conv string, in LoopInput, by *
 		}
 		l.State, l.Next, l.Scheduled, l.Wait = loops.StateActive, now.Add(by.wait), true, loops.Cut(by.reason)
 		if by.watch != nil {
+			by.watch.Armed = now
 			l.Interval, l.Next, l.Watch = by.wait, now, by.watch
 			if l.Wait == "" {
 				l.Wait = loops.Cut("Waiting for " + by.watch.Describe())
@@ -333,13 +337,59 @@ func (h *Loops) begin(ctx context.Context, user, conv string, in LoopInput, by *
 	case ok:
 		l.State, l.Next = loops.StateActive, now
 	}
-	if err := h.o.Store.Add(ctx, l, loops.Limits{PerChat: lim.PerChat, PerUser: lim.PerUser}); err != nil {
-		return loops.Loop{}, err
+	again := false
+	if by != nil && by.again != "" {
+		if again, err = h.rearm(ctx, by.again, &l); err != nil {
+			return loops.Loop{}, err
+		}
+	}
+	if !again {
+		if err := h.o.Store.Add(ctx, l, loops.Limits{PerChat: lim.PerChat, PerUser: lim.PerUser}); err != nil {
+			return loops.Loop{}, err
+		}
 	}
 	h.publish(p, conv)
 	h.Notify()
 	return l, nil
 }
+
+// rearm makes l, a wait that the model arms in the run that the wait id woke,
+// the next round of that wait: one loop, with the history of its checks. The
+// run goes on, and finish decides which round stays. ok is false when the wait
+// is gone or is no longer in its wake-up; l is then unchanged.
+func (h *Loops) rearm(ctx context.Context, id string, l *loops.Loop) (ok bool, err error) {
+	next, err := h.o.Store.Update(ctx, id, func(c *loops.Loop) error {
+		if !answersWake(*c) || !sameTask(c.Watch, l.Watch) {
+			return errLoopSkip
+		}
+		w := l.Watch.Clone()
+		w.Follow(c.Watch)
+		n := *l
+		n.ID, n.Created, n.Watch = c.ID, c.Created, w
+		// Runs starts again: the run limit is for one wait, not for all rounds.
+		n.Running, n.LastRun, n.Failures = c.Running, c.LastRun, c.Failures
+		*c = n
+		return nil
+	})
+	if errors.Is(err, errLoopSkip) || errors.Is(err, loops.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	*l = next
+	return true, nil
+}
+
+// answersWake says whether the run of l that goes on is the wake-up of a wait
+// that was not armed again yet.
+func answersWake(l loops.Loop) bool {
+	return l.Watch != nil && l.Watch.Wake != "" && l.Running && l.State == loops.StateActive
+}
+
+// checksInRun says whether l is a wait that its own wake-up armed again. Its
+// checks go on while that run ends, as those of a new wait do.
+func checksInRun(l loops.Loop) bool { return l.Watch != nil && l.Watch.Prior != nil }
 
 // loopSkill splits a loop prompt that invokes a skill ("/name words") into
 // the name and the words. ok is false for plain text.
@@ -362,6 +412,9 @@ func (h *Loops) message(ctx context.Context, rec session.ChatRecord, l loops.Loo
 	}
 	if l.Watch != nil && l.Watch.Wake != "" {
 		msg.Text = l.Watch.Wake
+		if msg.Loop != nil {
+			msg.Loop.Wait = &session.WaitMark{End: l.Watch.End, Checks: l.Watch.Checks, Reason: l.Watch.Note}
+		}
 		return msg, nil
 	}
 	name, words, ok := loopSkill(l.Prompt)
@@ -498,6 +551,9 @@ func (h *Loops) Pass(ctx context.Context) error {
 		switch {
 		case l.Running:
 			h.reconcile(ctx, l, lim)
+			if checksInRun(l) && l.Watch.Wake == "" && l.State == loops.StateActive && !l.Next.IsZero() && !now.Before(l.Next) {
+				checks = append(checks, l)
+			}
 		case l.State == loops.StateActive && !l.Next.IsZero() && !now.Before(l.Next):
 			if l.Watch != nil && l.Watch.Wake == "" {
 				checks = append(checks, l) // a check is code, not a run
@@ -905,6 +961,16 @@ func (h *Loops) finish(id string, failed bool, why string) {
 		} else {
 			c.Failures = 0
 		}
+		rearmed := checksInRun(*c)
+		if rearmed {
+			w := c.Watch.Clone()
+			if failed {
+				// The model did not finish what it was woken for: ask again.
+				w = w.Prior.Clone()
+			}
+			w.Prior = nil
+			c.Watch = w
+		}
 		switch {
 		case c.State == loops.StateEnded:
 			// loop_done during the run
@@ -924,6 +990,8 @@ func (h *Loops) finish(id string, failed bool, why string) {
 		case c.Watch != nil && failed:
 			// The wake-up run failed: ask again, the wake-up text is kept.
 			c.Next = now.Add(lim.MinInterval)
+		case rearmed:
+			// The wait goes on: rearm and its checks set Next.
 		case c.Watch != nil:
 			c.State, c.Next = loops.StateEnded, time.Time{}
 			c.Reason = loops.Cut("Done: the wait ended (" + c.Watch.Why + ") and the model was woken.")

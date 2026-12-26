@@ -68,7 +68,23 @@ func waitJSON(l loops.Loop) *schema.ChatsWait {
 	w := l.Watch
 	out := &schema.ChatsWait{Reason: w.Note, Mode: w.Mode, Condition: waitCondition(w), Checks: w.Checks,
 		LastCheck: utcPtr(w.LastCheck), Outcome: w.Outcome, LastError: redactURLs(w.LastErr),
-		Deadline: w.Deadline.UTC(), Errors: w.Errors, MaxErrors: w.MaxErrors, Matched: w.Matched, Total: w.Total}
+		Deadline: w.Deadline.UTC(), Errors: w.Errors, MaxErrors: w.MaxErrors, EarlierChecks: w.EarlierChecks,
+		Matched: w.Matched, Total: w.Total}
+	switch w.Mode {
+	case loops.UntilMatch:
+		out.Pattern = shortArg(w.Pattern)
+	case loops.UntilJSONEquals:
+		out.Field, out.Equals = shortArg(w.Field), shortArg(w.Equals)
+	case loops.UntilAll:
+		// Where stays out: its values can be names that other readers of the
+		// chat should not see.
+		out.Field, out.Values, out.Selected = shortArg(w.Field), shortArgs(w.Values), len(w.Where) > 0
+	case loops.UntilStall:
+		out.IdleSeconds = int64(w.Idle.Seconds())
+	}
+	for _, r := range w.Earlier {
+		out.Earlier = append(out.Earlier, schema.ChatsWaitRound{At: r.At.UTC(), Checks: r.Checks, End: r.End})
+	}
 	switch {
 	case w.Script != "":
 		// The command is not shown: this list reaches people who may not
@@ -109,15 +125,26 @@ func waitJSON(l loops.Loop) *schema.ChatsWait {
 	return out
 }
 
-// waitCondition says what a wait waits for, in words. The pattern and the
-// value are cut so a long one does not fill the line.
-func waitCondition(w *loops.Watch) string {
-	short := func(s string) string {
-		if r := []rune(s); len(r) > 80 {
-			return string(r[:79]) + "…"
-		}
-		return s
+// shortArg cuts the pattern or the value of a condition, so that a long one
+// does not fill the line.
+func shortArg(s string) string {
+	if r := []rune(s); len(r) > 80 {
+		return string(r[:79]) + "…"
 	}
+	return s
+}
+
+// shortArgs cuts a list of values: a condition names a few of them.
+func shortArgs(list []string) []string {
+	out := make([]string, 0, min(len(list), 8))
+	for _, s := range list[:min(len(list), 8)] {
+		out = append(out, shortArg(s))
+	}
+	return out
+}
+
+// waitCondition says what a wait waits for, in English words.
+func waitCondition(w *loops.Watch) string {
 	if w.Agent {
 		if w.Mode == loops.UntilStall {
 			return fmt.Sprintf("the sub-agent makes no progress for %s", loops.ShortDuration(w.Idle))
@@ -132,11 +159,11 @@ func waitCondition(w *loops.Watch) string {
 	case loops.UntilStall:
 		return fmt.Sprintf("the job writes no output for %s", loops.ShortDuration(w.Idle))
 	case loops.UntilMatch:
-		return fmt.Sprintf("the output matches %q", short(w.Pattern))
+		return fmt.Sprintf("the output matches %q", shortArg(w.Pattern))
 	case loops.UntilJSONEquals:
-		return fmt.Sprintf("the field %s equals %q", short(w.Field), short(w.Equals))
+		return fmt.Sprintf("the field %s equals %q", shortArg(w.Field), shortArg(w.Equals))
 	case loops.UntilAll:
-		return short(w.Condition())
+		return shortArg(w.Condition())
 	}
 	return "the output changes"
 }

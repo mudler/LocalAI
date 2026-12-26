@@ -714,9 +714,19 @@ type ChatsWait struct {
 	SourceKind string `json:"source_kind"`
 	Source     string `json:"source"`
 	// Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in
-	// words.
-	Mode      string `json:"mode"`
-	Condition string `json:"condition"`
+	// words, in English. A client that writes the condition in another
+	// language takes Mode and its arguments: Pattern (match), Field and Equals
+	// (json_equals), Field and Values (all: one of the values matches; Selected
+	// when the wait counts only some items of the list) and IdleSeconds
+	// (stall). A long argument is cut.
+	Mode        string   `json:"mode"`
+	Condition   string   `json:"condition"`
+	Pattern     string   `json:"pattern,omitempty"`
+	Field       string   `json:"field,omitempty"`
+	Equals      string   `json:"equals,omitempty"`
+	Values      []string `json:"values,omitempty"`
+	Selected    bool     `json:"selected,omitempty"`
+	IdleSeconds int64    `json:"idle_seconds,omitempty"`
 	// Checks is how many checks were made. LastCheck is when the last one
 	// ended and Outcome what it found: baseline (the first check of a change
 	// wait), unchanged, changed, not_yet (mode all) or error. LastError
@@ -740,6 +750,19 @@ type ChatsWait struct {
 	// End says how the wait ended: condition_met, condition_not_met (mode all),
 	// source_failing, timed_out or
 	// stopped. It is set when Phase is waking or ended, and absent before.
+	End string `json:"end,omitempty"`
+	// Earlier are the times this wait ended before and the model armed it
+	// again, oldest first; only the last ones are kept. EarlierChecks counts
+	// the checks of all of them. Checks counts those since the last one.
+	Earlier       []ChatsWaitRound `json:"earlier,omitempty"`
+	EarlierChecks int              `json:"earlier_checks,omitempty"`
+}
+
+// ChatsWaitRound is one time that a wait ended before the model armed it again.
+type ChatsWaitRound struct {
+	At     time.Time `json:"at"`
+	Checks int       `json:"checks"`
+	// End says how it ended, as in ChatsWait.
 	End string `json:"end,omitempty"`
 }
 
@@ -769,6 +792,18 @@ type ChatsLoopList struct {
 type ChatsLoopMark struct {
 	ID  string `json:"id"`
 	Run int    `json:"run"`
+	// Wait is set when the line is the wake-up of a wait. A line stored by an
+	// older version has none.
+	Wait *ChatsWaitMark `json:"wait,omitempty"`
+}
+
+// ChatsWaitMark says how the wait ended that sent a user line.
+type ChatsWaitMark struct {
+	// End says how it ended, as in ChatsWait. Checks is how many checks it
+	// made, and Reason the line the model gave for the wait.
+	End    string `json:"end"`
+	Checks int    `json:"checks"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // ChatsHostConsent is a command that waits for the person's answer.

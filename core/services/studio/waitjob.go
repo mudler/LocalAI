@@ -310,7 +310,7 @@ func (h *Loops) JobEnded(ctx context.Context, owner, chat, job string) {
 			continue
 		}
 		_, err := h.o.Store.Update(ctx, l.ID, func(c *loops.Loop) error {
-			if c.State != loops.StateActive || c.Running || c.Watch == nil || c.Watch.Wake != "" || c.Next.IsZero() {
+			if c.State != loops.StateActive || (c.Running && !checksInRun(*c)) || c.Watch == nil || c.Watch.Wake != "" || c.Next.IsZero() {
 				return errLoopSkip
 			}
 			now := h.o.Clock().UTC()

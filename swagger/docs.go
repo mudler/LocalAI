@@ -34280,6 +34280,31 @@ const docTemplate = `{
                 }
             }
         },
+        "enginesettings.Behavior": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "long_context": {
+                    "description": "LongContext, when above 0, also writes the context size: the model's\ntrained context, at most this many tokens. A client that does not know\nthe trained context leaves the context alone.",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "picks": {
+                    "description": "Picks maps a set to the id of one of its profiles: BatchSet for the\ndefault set, a profile set name (ProfileSetConcurrency,\nProfileSetPromptCache), or SpeedSetPrefix and a row id to a level of\nthat row. A set it does not name is left as it is.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "enginesettings.BuildResult": {
             "type": "object",
             "properties": {
@@ -34891,7 +34916,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the\nsize of the prompt cache, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -34908,6 +34933,10 @@ const docTemplate = `{
         "enginesettings.PresetMemory": {
             "type": "object",
             "properties": {
+                "min_host_memory": {
+                    "description": "MinHostMemory is the system memory, in bytes, a value in host RAM (a\ncache) asks for, whatever the device. A client warns below it and still\noffers the profile: the machine it reads may not be the one that runs\nthe model. 0: any.",
+                    "type": "integer"
+                },
                 "min_memory": {
                     "description": "MinMemory is the smallest device memory, in bytes, the profile is\noffered for. 0: any.",
                     "type": "integer"
@@ -34937,6 +34966,13 @@ const docTemplate = `{
             "properties": {
                 "backends": {
                     "$ref": "#/definitions/enginesettings.BackendMatch"
+                },
+                "behaviors": {
+                    "description": "Behaviors are the behavior profiles of the quick setup. Absent without\nany.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.Behavior"
+                    }
                 },
                 "binary": {
                     "type": "string"
@@ -50757,6 +50793,14 @@ const docTemplate = `{
                 },
                 "run": {
                     "type": "integer"
+                },
+                "wait": {
+                    "description": "Wait is set when the line is the wake-up of a wait. A line stored by an\nolder version has none.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.ChatsWaitMark"
+                        }
+                    ]
                 }
             }
         },
@@ -54700,12 +54744,31 @@ const docTemplate = `{
                     "description": "Deadline is when the wait times out.",
                     "type": "string"
                 },
+                "earlier": {
+                    "description": "Earlier are the times this wait ended before and the model armed it\nagain, oldest first; only the last ones are kept. EarlierChecks counts\nthe checks of all of them. Checks counts those since the last one.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.ChatsWaitRound"
+                    }
+                },
+                "earlier_checks": {
+                    "type": "integer"
+                },
                 "end": {
                     "description": "End says how the wait ended: condition_met, condition_not_met (mode all),\nsource_failing, timed_out or\nstopped. It is set when Phase is waking or ended, and absent before.",
                     "type": "string"
                 },
+                "equals": {
+                    "type": "string"
+                },
                 "errors": {
                     "description": "Errors is the number of failed checks in a row; MaxErrors ends the wait.",
+                    "type": "integer"
+                },
+                "field": {
+                    "type": "string"
+                },
+                "idle_seconds": {
                     "type": "integer"
                 },
                 "last_check": {
@@ -54722,7 +54785,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "mode": {
-                    "description": "Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in\nwords.",
+                    "description": "Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in\nwords, in English. A client that writes the condition in another\nlanguage takes Mode and its arguments: Pattern (match), Field and Equals\n(json_equals), Field and Values (all: one of the values matches; Selected\nwhen the wait counts only some items of the list) and IdleSeconds\n(stall). A long argument is cut.",
                     "type": "string"
                 },
                 "next_check": {
@@ -54730,6 +54793,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "outcome": {
+                    "type": "string"
+                },
+                "pattern": {
                     "type": "string"
                 },
                 "phase": {
@@ -54740,6 +54806,9 @@ const docTemplate = `{
                     "description": "Reason is the line the model gave for the wait.",
                     "type": "string"
                 },
+                "selected": {
+                    "type": "boolean"
+                },
                 "source": {
                     "type": "string"
                 },
@@ -54749,6 +54818,42 @@ const docTemplate = `{
                 },
                 "total": {
                     "type": "integer"
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "schema.ChatsWaitMark": {
+            "type": "object",
+            "properties": {
+                "checks": {
+                    "type": "integer"
+                },
+                "end": {
+                    "description": "End says how it ended, as in ChatsWait. Checks is how many checks it\nmade, and Reason the line the model gave for the wait.",
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsWaitRound": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "checks": {
+                    "type": "integer"
+                },
+                "end": {
+                    "description": "End says how it ended, as in ChatsWait.",
+                    "type": "string"
                 }
             }
         },
@@ -56444,6 +56549,14 @@ const docTemplate = `{
                         }
                     ]
                 },
+                "prompt_cache": {
+                    "description": "PromptCache is the RAM prompt cache of this load. Absent when the\ncache is off, or the backend does not report it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EnginePromptCache"
+                        }
+                    ]
+                },
                 "switches": {
                     "description": "Switches lists the patch switches the backend could answer for. A\nswitch that is missing is unknown (an older backend, or a llama.cpp\ntree without the patch report).",
                     "type": "array",
@@ -56515,6 +56628,23 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "schema.EnginePromptCache": {
+            "type": "object",
+            "properties": {
+                "queue_mib": {
+                    "description": "QueueMiB is the size limit of the states waiting for the disk tier,\nin MiB. 0 without the disk tier.",
+                    "type": "integer"
+                },
+                "ram_mib": {
+                    "description": "RAMMiB is the size limit of the RAM prompt cache, in MiB.",
+                    "type": "integer"
+                },
+                "set_by": {
+                    "description": "SetBy is \"auto\" (the model file sets no cache_ram: the backend sized\nit from the free memory after the load) or \"model\" (cache_ram or\n--cache-ram).",
+                    "type": "string"
                 }
             }
         },

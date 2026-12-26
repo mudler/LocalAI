@@ -268,7 +268,19 @@ const (
 	MaxWatchOutput = 8000
 	// MaxScriptBytes bounds the command of a wait on a script.
 	MaxScriptBytes = 8000
+	// MaxRounds is the number of earlier rounds that a wait keeps.
+	MaxRounds = 20
 )
+
+// Round is one time that a wait ended and woke the model, which then armed the
+// same wait again.
+type Round struct {
+	// At is when the round ended, Checks how many checks it made and End how it
+	// ended (one of the End constants).
+	At     time.Time `json:"at"`
+	Checks int       `json:"checks"`
+	End    string    `json:"end,omitempty"`
+}
 
 // Watch is the state of a wait: what it checks, the condition, and what the
 // checks found so far. It is kept in the store so that the next leader of a
@@ -371,6 +383,30 @@ type Watch struct {
 	// the short reason shown to the person. Both are set when the wait ends.
 	Wake string `json:"wake,omitempty"`
 	Why  string `json:"why,omitempty"`
+	// Armed is when the wait was armed. It is empty on a wait stored before the
+	// field existed, which was armed when its loop was created.
+	Armed time.Time `json:"armed,omitzero"`
+	// Earlier are the last MaxRounds rounds of this wait, oldest first, and
+	// EarlierChecks counts the checks of all of them, also those not kept.
+	Earlier       []Round `json:"earlier,omitempty"`
+	EarlierChecks int     `json:"earlier_checks,omitempty"`
+	// Prior is the watch that woke the run that goes on, when that run armed
+	// the same wait again. It is dropped when the run ends well. When the run
+	// fails it takes its place back, so that the model is asked again.
+	Prior *Watch `json:"prior,omitempty"`
+}
+
+// Follow makes w the next round of prior: w keeps the history of prior and
+// gets what prior itself found as its last entry.
+func (w *Watch) Follow(prior *Watch) {
+	p := prior.Clone()
+	p.Prior = nil
+	w.Prior = p
+	w.EarlierChecks = p.EarlierChecks + p.Checks
+	w.Earlier = append(slices.Clone(p.Earlier), Round{At: p.LastCheck, Checks: p.Checks, End: p.End})
+	if n := len(w.Earlier) - MaxRounds; n > 0 {
+		w.Earlier = w.Earlier[n:]
+	}
 }
 
 // Clone returns a copy that is safe to change.
@@ -387,6 +423,7 @@ func (w *Watch) Clone() *Watch {
 		}
 	}
 	c.Values, c.WakeOn, c.Seen = slices.Clone(w.Values), slices.Clone(w.WakeOn), slices.Clone(w.Seen)
+	c.Earlier = slices.Clone(w.Earlier)
 	return &c
 }
 

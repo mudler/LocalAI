@@ -3362,6 +3362,30 @@ definitions:
           type: string
         type: array
     type: object
+  enginesettings.Behavior:
+    properties:
+      description:
+        type: string
+      id:
+        type: string
+      long_context:
+        description: |-
+          LongContext, when above 0, also writes the context size: the model's
+          trained context, at most this many tokens. A client that does not know
+          the trained context leaves the context alone.
+        type: integer
+      name:
+        type: string
+      picks:
+        additionalProperties:
+          type: string
+        description: |-
+          Picks maps a set to the id of one of its profiles: BatchSet for the
+          default set, a profile set name (ProfileSetConcurrency,
+          ProfileSetPromptCache), or SpeedSetPrefix and a row id to a level of
+          that row. A set it does not name is left as it is.
+        type: object
+    type: object
   enginesettings.BuildResult:
     properties:
       command:
@@ -3884,7 +3908,8 @@ definitions:
       set:
         description: |-
           Set groups the profiles into independent choices. Empty is the default
-          set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+          set; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the
+          size of the prompt cache, ProfileSetDrafting the
           drafting mode and ProfileSetPlacement where the model is placed. A
           switch within a set only unsets the keys of that set's profiles.
           Profiles only.
@@ -3901,6 +3926,13 @@ definitions:
     type: object
   enginesettings.PresetMemory:
     properties:
+      min_host_memory:
+        description: |-
+          MinHostMemory is the system memory, in bytes, a value in host RAM (a
+          cache) asks for, whatever the device. A client warns below it and still
+          offers the profile: the machine it reads may not be the one that runs
+          the model. 0: any.
+        type: integer
       min_memory:
         description: |-
           MinMemory is the smallest device memory, in bytes, the profile is
@@ -3931,6 +3963,13 @@ definitions:
     properties:
       backends:
         $ref: '#/definitions/enginesettings.BackendMatch'
+      behaviors:
+        description: |-
+          Behaviors are the behavior profiles of the quick setup. Absent without
+          any.
+        items:
+          $ref: '#/definitions/enginesettings.Behavior'
+        type: array
       binary:
         type: string
       capabilities:
@@ -16327,6 +16366,12 @@ definitions:
         type: string
       run:
         type: integer
+      wait:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsWaitMark'
+        description: |-
+          Wait is set when the line is the wake-up of a wait. A line stored by an
+          older version has none.
     type: object
   schema.ChatsLoopReport:
     properties:
@@ -19392,15 +19437,31 @@ definitions:
       deadline:
         description: Deadline is when the wait times out.
         type: string
+      earlier:
+        description: |-
+          Earlier are the times this wait ended before and the model armed it
+          again, oldest first; only the last ones are kept. EarlierChecks counts
+          the checks of all of them. Checks counts those since the last one.
+        items:
+          $ref: '#/definitions/schema.ChatsWaitRound'
+        type: array
+      earlier_checks:
+        type: integer
       end:
         description: |-
           End says how the wait ended: condition_met, condition_not_met (mode all),
           source_failing, timed_out or
           stopped. It is set when Phase is waking or ended, and absent before.
         type: string
+      equals:
+        type: string
       errors:
         description: Errors is the number of failed checks in a row; MaxErrors ends
           the wait.
+        type: integer
+      field:
+        type: string
+      idle_seconds:
         type: integer
       last_check:
         type: string
@@ -19416,13 +19477,19 @@ definitions:
       mode:
         description: |-
           Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in
-          words.
+          words, in English. A client that writes the condition in another
+          language takes Mode and its arguments: Pattern (match), Field and Equals
+          (json_equals), Field and Values (all: one of the values matches; Selected
+          when the wait counts only some items of the list) and IdleSeconds
+          (stall). A long argument is cut.
         type: string
       next_check:
         description: NextCheck is when the next check is due; absent unless Phase
           is waiting.
         type: string
       outcome:
+        type: string
+      pattern:
         type: string
       phase:
         description: |-
@@ -19433,6 +19500,8 @@ definitions:
       reason:
         description: Reason is the line the model gave for the wait.
         type: string
+      selected:
+        type: boolean
       source:
         type: string
       source_kind:
@@ -19444,6 +19513,32 @@ definitions:
         type: string
       total:
         type: integer
+      values:
+        items:
+          type: string
+        type: array
+    type: object
+  schema.ChatsWaitMark:
+    properties:
+      checks:
+        type: integer
+      end:
+        description: |-
+          End says how it ended, as in ChatsWait. Checks is how many checks it
+          made, and Reason the line the model gave for the wait.
+        type: string
+      reason:
+        type: string
+    type: object
+  schema.ChatsWaitRound:
+    properties:
+      at:
+        type: string
+      checks:
+        type: integer
+      end:
+        description: End says how it ended, as in ChatsWait.
+        type: string
     type: object
   schema.ChatsWatchEventType:
     properties:
@@ -20657,6 +20752,12 @@ definitions:
         description: |-
           Drafting is the speculative decoding decision of this load. Absent
           when the model has no drafter, or the backend does not report it.
+      prompt_cache:
+        allOf:
+        - $ref: '#/definitions/schema.EnginePromptCache'
+        description: |-
+          PromptCache is the RAM prompt cache of this load. Absent when the
+          cache is off, or the backend does not report it.
       switches:
         description: |-
           Switches lists the patch switches the backend could answer for. A
@@ -20732,6 +20833,23 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  schema.EnginePromptCache:
+    properties:
+      queue_mib:
+        description: |-
+          QueueMiB is the size limit of the states waiting for the disk tier,
+          in MiB. 0 without the disk tier.
+        type: integer
+      ram_mib:
+        description: RAMMiB is the size limit of the RAM prompt cache, in MiB.
+        type: integer
+      set_by:
+        description: |-
+          SetBy is "auto" (the model file sets no cache_ram: the backend sized
+          it from the free memory after the load) or "model" (cache_ram or
+          --cache-ram).
+        type: string
     type: object
   schema.EngineSwitch:
     properties:
