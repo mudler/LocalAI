@@ -104,10 +104,15 @@ localai_ext_hooks() {
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.' \
-        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); // LocalAI ext:'
+        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few", localai_ext_cuda_hc_few_switch_state(id)); // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            bool first = true;' \
         '            localai_report_switch(out, first, "localai_ext_hc_gate_tile", localai_ext_cuda_hc_gate_tile_switch_state(id)); // LocalAI ext: hc gate tile'
+    # H11: few-row MMQ reads the q8_1 image that localai.hc.few wrote (the adapter sets the glue fields of the context around
+    # the call, with a src1 that is no graph tensor), in place of quantising its src1. Q8_0 only.
+    hook ggml/src/ggml-cuda/mmq-few.cu before \
+        '        src1_q.alloc(int64_t(ne12)*ne13*nunits*ncg*MMQ_FEW_Q8_1_INT4);' \
+        '        if (ctx.glue_q8 != nullptr && ctx.glue_src1 == src1 && src0->type == GGML_TYPE_Q8_0 && x_scale_d == nullptr) { launch_mul_mat_q_few_switch_ncg<GGML_TYPE_Q8_0>(src0, src1, dst, (const int4 *) ctx.glue_q8, nullptr, x_scale_d, nullptr, 0, ncg, stream); return; } // LocalAI ext: the image of localai.hc.few'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -136,6 +141,7 @@ localai_ext_test_hooks() {
 # the files of the extension and where prepare.sh puts them, relative to the llama.cpp tree: "<source in ggml-ext/> <destination>"
 LOCALAI_EXT_FILES='
 cuda/localai-ext-hc.cu ggml/src/ggml-cuda/localai-ext-hc.cu
+cuda/localai-ext-hc-few.cu ggml/src/ggml-cuda/localai-ext-hc-few.cu
 cuda/localai-ext-hc-gate-tile.cu ggml/src/ggml-cuda/localai-ext-hc-gate-tile.cu
 cuda/localai-ext-hc-gate-tile.cuh ggml/src/ggml-cuda/localai-ext-hc-gate-tile.cuh
 cuda/localai-ext-rows16.cu ggml/src/ggml-cuda/localai-ext-rows16.cu
@@ -147,6 +153,7 @@ core/localai-ext-moe-layout.h ggml/src/localai-ext/localai-ext-moe-layout.h
 core/localai-ext-ffn-post.h ggml/src/localai-ext/localai-ext-ffn-post.h
 cuda/localai-ext-ffn-post.cu ggml/src/ggml-cuda/localai-ext-ffn-post.cu
 core/localai-ext-moe-few.h ggml/src/localai-ext/localai-ext-moe-few.h
+core/localai-ext-hc-few.h ggml/src/localai-ext/localai-ext-hc-few.h
 cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
 builder/localai-ext-ffn-post.cpp src/models/localai-ext-ffn-post.cpp
 builder/localai-ext-moe.cpp src/models/localai-ext-moe.cpp

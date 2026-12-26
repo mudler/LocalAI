@@ -23,6 +23,7 @@
 #include "quantize.cuh"
 #include "fwht.cuh"
 #include "mm.cuh"
+#include "mm-small-k.cuh"
 #include "mma.cuh"
 #include "mmq-few.cuh"
 #include "mmvf.cuh"
@@ -166,6 +167,125 @@ static inline void quantize_image(ggml_backend_cuda_context & ctx, const float *
         const int64_t ne0, const int64_t n_cols) {
     quantize_mmq_q8_1_cuda(x, GGML_TYPE_F32, nullptr, q8, weight_type, ne0, ne0, ne0*n_cols, ne0*n_cols,
             GGML_PAD(ne0, MATRIX_ROW_PADDING), n_cols, 1, 1, ctx.stream());
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// ---- localai.hc.few: the matmul of a decode or verify step (1 to 16 columns), as ggml_cuda_mul_mat (mm.cu) picks it
+
+enum class mm_path { other, mmvq, mmq_few, mmq };
+
+// The kernel ggml_cuda_mul_mat runs for MUL_MAT(w, F32 [w->ne[0], n_cols]) with F32 out, for a plain weight (no scale, no
+// precision hint, no hadamard hint): the same chain of questions in the same order. "other" for every path the adapter
+// does not run (cuBLAS, the float kernels, the small-K kernel).
+static inline mm_path mul_mat_path(const ggml_tensor * w, const int64_t n_cols, const int device) {
+    if (!ggml_is_quantized(w->type) || w->ne[2] != 1 || w->ne[3] != 1 || w->extra != nullptr || w->nb[0] != ggml_type_size(w->type)) {
+        return mm_path::other;
+    }
+    ggml_tensor src1, dst;
+    fake_tensor(src1, GGML_TYPE_F32, w->ne[0], n_cols, nullptr);
+    fake_tensor(dst,  GGML_TYPE_F32, w->ne[1], n_cols, nullptr);
+    dst.op     = GGML_OP_MUL_MAT;
+    dst.src[0] = const_cast<ggml_tensor *>(w);
+    dst.src[1] = &src1;
+
+    const int cc        = cc_of(device);
+    const int warp_size = warp_size_of(device);
+    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || ggml_cuda_op_mul_mat_use_fwht(&dst) || ggml_cuda_should_use_mm_small_k(w, &src1, &dst)) {
+        return mm_path::other;
+    }
+    const bool few = ggml_cuda_should_use_mmq_few(w, &src1, nullptr, &dst, cc);
+    if (!few && ggml_cuda_should_use_mmvf(w, src1.type, dst.type, cc, warp_size, n_cols, false)) {
+        return mm_path::other;
+    }
+    if (ggml_cuda_should_use_mmf(w->type, cc, warp_size, w->ne, w->nb, n_cols, false)) {
+        return mm_path::other;
+    }
+    if (!few && ggml_cuda_should_use_mmvq(w->type, cc, n_cols)) {
+        return mm_path::mmvq;
+    }
+    if (few) {
+        return mm_path::mmq_few;
+    }
+    if (ggml_cuda_should_use_mmq(w->type, cc, n_cols, 0) &&
+            ggml_cuda_mmq_get_prec_src1(w->type, ggml_prec_get_src(&dst, 1), cc) != GGML_PREC_Q4) {
+        return mm_path::mmq;
+    }
+    return mm_path::other;
+}
+
+// bytes of the q8_1 image of an F32 [ne0, n_cols] activation for the matmul of path mmvq or mmq_few
+static inline size_t mul_mat_image_bytes(const mm_path path, const ggml_type weight_type, const int64_t ne0, const int64_t n_cols) {
+    GGML_UNUSED(weight_type);
+    if (path == mm_path::mmvq) {
+        return (size_t) n_cols*GGML_PAD(ne0, MATRIX_ROW_PADDING)/QK8_1*sizeof(block_q8_1);
+    }
+    GGML_ASSERT(path == mm_path::mmq_few && ne0 % QK_K == 0);
+    return (size_t) (ne0/QK_K)*((n_cols + MMQ_FEW_NCOLS - 1)/MMQ_FEW_NCOLS)*MMQ_FEW_Q8_1_INT4*sizeof(int4);
+}
+
+// that image, written by the quantiser the matmul itself would run (quantize.cu)
+static inline void mul_mat_image_quantize(ggml_backend_cuda_context & ctx, const mm_path path, const ggml_type weight_type,
+        const float * x, void * q8, const int64_t ne0, const int64_t n_cols) {
+    if (path == mm_path::mmvq) {
+        quantize_row_q8_1_cuda(x, GGML_TYPE_F32, q8, ne0, ne0, ne0*n_cols, ne0*n_cols, GGML_PAD(ne0, MATRIX_ROW_PADDING), n_cols, 1, 1, ctx.stream());
+    } else {
+        GGML_ASSERT(path == mm_path::mmq_few && weight_type == GGML_TYPE_Q8_0);
+        quantize_mmq_few_q8_1_cuda(x, GGML_TYPE_F32, q8, MMQ_Q8_1_DS_LAYOUT_D4, false, ne0, ne0, ne0*n_cols, ne0*n_cols, n_cols, 1, 1, ctx.stream());
+    }
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// dst [w->ne[1], n_cols] = MUL_MAT(w, x) with the kernel of path, where q8 is the image of x: the upstream matmul entry
+// point itself, told that its src1 is quantised already, so the result has the same bits. The mat-vec reads the image
+// through the convert scratch of its src1 ([TAG_CONVERT_SCRATCH], the way a fused RMS_NORM -> MUL hands it its rows):
+// src1 here is a MUL with a scratch that holds the image. Few-row MMQ reads it through the glue fields of the context
+// (patches/0125), which a hook line in ggml_cuda_mul_mat_q_few honours for Q8_0 (hooks.sh, H11). x is the real F32 data:
+// a path that does not take the image (a second stream) quantises it and gets the same values.
+static inline void mul_mat_image_run(ggml_backend_cuda_context & ctx, const mm_path path, const ggml_tensor * w, const float * x,
+        const void * q8, const int64_t ne10, const int64_t n_cols, float * dst) {
+    ggml_tensor src1, out, scratch;
+    fake_tensor(src1, GGML_TYPE_F32, ne10, n_cols, const_cast<float *>(x));
+    fake_tensor(out,  GGML_TYPE_F32, w->ne[1], n_cols, dst);
+    out.op     = GGML_OP_MUL_MAT;
+    out.src[0] = const_cast<ggml_tensor *>(w);
+    out.src[1] = &src1;
+    if (path == mm_path::mmvq) {
+        fake_tensor(scratch, GGML_TYPE_I8, 1, 1, const_cast<void *>(q8));
+        scratch.op    = GGML_OP_NONE;
+        scratch.extra = &src1;
+        ggml_set_op_params_i32(&scratch, GGML_CUDA_CONVERT_PARAM_NROWS, (int32_t) n_cols);
+        ggml_set_op_params_i32(&scratch, GGML_CUDA_CONVERT_PARAM_TYPE,  (int32_t) GGML_TYPE_Q8_1);
+        src1.op    = GGML_OP_MUL;
+        src1.extra = &scratch;
+        ggml_cuda_mul_mat_vec_q(ctx, w, &src1, nullptr, &out);
+    } else {
+        GGML_ASSERT(path == mm_path::mmq_few && w->type == GGML_TYPE_Q8_0);
+        const void *        keep_q8   = ctx.glue_q8;
+        const ggml_tensor * keep_src1 = ctx.glue_src1;
+        ctx.glue_q8   = q8;
+        ctx.glue_src1 = &src1;
+        ggml_cuda_mul_mat_q_few(ctx, w, &src1, nullptr, &out);
+        ctx.glue_q8   = keep_q8;
+        ctx.glue_src1 = keep_src1;
+    }
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// dst = MUL_MAT(w, x) for an F32 x of n_cols columns with the kernel ggml_cuda_mul_mat picks (path mmvq, mmq_few or mmq)
+static inline void mul_mat_plain(ggml_backend_cuda_context & ctx, const ggml_tensor * w, const float * x,
+        const int64_t ne10, const int64_t n_cols, float * dst) {
+    ggml_tensor src1, out;
+    fake_tensor(src1, GGML_TYPE_F32, ne10, n_cols, const_cast<float *>(x));
+    fake_tensor(out,  GGML_TYPE_F32, w->ne[1], n_cols, dst);
+    out.op     = GGML_OP_MUL_MAT;
+    out.src[0] = const_cast<ggml_tensor *>(w);
+    out.src[1] = &src1;
+    switch (mul_mat_path(w, n_cols, ctx.device)) {
+        case mm_path::mmvq:    ggml_cuda_mul_mat_vec_q(ctx, w, &src1, nullptr, &out); break;
+        case mm_path::mmq_few: ggml_cuda_mul_mat_q_few(ctx, w, &src1, nullptr, &out); break;
+        case mm_path::mmq:     ggml_cuda_mul_mat_q(ctx, w, &src1, nullptr, &out);     break;
+        default: GGML_ABORT("localai ext: mul_mat_plain has no path for this weight");
+    }
     CUDA_CHECK(cudaGetLastError());
 }
 

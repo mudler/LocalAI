@@ -933,6 +933,7 @@ bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
         return localai_ext_cuda_moe_fp4_allowed(device, op);
     }
     if (strcmp(id, LOCALAI_EXT_OP_MOE_FEW) == 0) { return localai_ext_cuda_moe_few_allowed(device, op); } // localai-ext-moe-few.cu
+    if (strcmp(id, LOCALAI_EXT_OP_HC_FEW) == 0) { return localai_ext_cuda_hc_few_allowed(device, op); } // localai-ext-hc-few.cu
     if (strcmp(id, LOCALAI_EXT_OP_MOE_SUM) == 0 || strcmp(id, LOCALAI_EXT_OP_FFN_POST) == 0) { return localai_ext_cuda_ffn_post_allowed(device, op); } // localai-ext-ffn-post.cu
     // localai.hc.pre and the ops of the 16-bit rows (localai.hc.post, localai.sm.read, localai.sm.write):
     // localai-ext-hc.cu checks the device and gives the row ops to localai-ext-rows16.cu

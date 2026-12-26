@@ -62,3 +62,7 @@ A second set of files is derived from a later commit of the same project:
   as a source of the idea only (release v0.11.0, its few-token expert path): one kernel that reads the
   rows of an expert once for all the tokens of a short step that use it, with the conversion of the
   activations in it. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.hc.few` (`LLAMA_LOCALAI_EXT_HC_FEW`, `ggml-ext/`),
+  as a source of the idea only (release v0.11.0, its fused hyper-connection path): one quantised image
+  of the input for every projection that reads it, and the gate and the stream mix in the epilogue of
+  the gate product. No Basalt code is copied.

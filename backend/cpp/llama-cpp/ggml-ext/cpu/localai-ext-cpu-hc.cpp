@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Author: Ettore Di Giacinto <mudler@localai.io>
 //
-// CPU reference of localai.hc.pre: plain loops over the tokens, in F32 with F64 sums. The streams x are F32, or 16-bit
+// CPU reference of localai.hc.pre and localai.hc.few (the same mix): plain loops over the tokens, in F32 with F64 sums. The streams x are F32, or 16-bit
 // rows for variant 1 (each value is converted to F32 as it is read). It defines what the op means (the
 // test cases compare the CUDA kernels with it) and lets a graph that holds the node run on the CPU backend. The
 // model builder never emits the node for a layer on the CPU, where the upstream nodes are faster.
@@ -140,4 +140,5 @@ static void localai_ext_cpu_hc_pre(const ggml_compute_params * params, ggml_tens
 
 // the entry of this file in the table of internal ops of the CPU backend (localai-ext-cpu-table.cpp)
 #define LOCALAI_EXT_CPU_OP_ENTRIES_HC \
-    { LOCALAI_EXT_OP_HC_PRE, localai_ext_cpu_hc_pre },
+    { LOCALAI_EXT_OP_HC_PRE, localai_ext_cpu_hc_pre }, \
+    { LOCALAI_EXT_OP_HC_FEW, localai_ext_cpu_hc_pre },

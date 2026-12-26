@@ -170,6 +170,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_ffn_post",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_moe_fp4",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_moe_few",         report_rule::cuda           }, // ggml-ext
+        { "localai_ext_hc_few",          report_rule::cuda           }, // ggml-ext
         { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
         { "localai_ext_rows16",          report_rule::cuda           }, // ggml-ext
         { "localai_nvfp4_mmvq_geom",     report_rule::cuda           }, // 0149
