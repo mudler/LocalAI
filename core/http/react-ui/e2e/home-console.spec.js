@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome, mockUser, noWellKnown, LOADED } from './home-fixtures.js'
+import { mockHome, mockUser, noWellKnown, showMachine, LOADED } from './home-fixtures.js'
 import { mockRecommended } from './recommended-fixtures.js'
 import { installStudioAddons } from './studio-addon.js'
 import { app, mockAddons, stubAddonRoutes } from './addons-fixtures.js'
@@ -273,6 +273,8 @@ test.describe('Home model chip', () => {
 })
 
 test.describe('Home machine widget', () => {
+  test.beforeEach(async ({ page }) => { await showMachine(page) })
+
   test('reads memory use in one line over the loaded models', async ({ page }) => {
     await mockHome(page)
     await ready(page)

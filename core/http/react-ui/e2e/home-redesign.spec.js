@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome } from './home-fixtures.js'
+import { mockHome, showMachine } from './home-fixtures.js'
 
 test.describe('Home console', () => {
   test('renders the greeting header in the sans display font', async ({ page }) => {
@@ -38,6 +38,7 @@ test.describe('Home console', () => {
   test('on a phone the machine widget keeps its sentence whole and wraps the figures below it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await mockHome(page)
+    await showMachine(page)
     await page.goto('/app')
     const head = page.locator('.home-strip__head')
     await expect(head).toBeVisible({ timeout: 15_000 })
@@ -57,6 +58,7 @@ test.describe('Home console', () => {
 
   test('the machine widget lists the loaded models, labelled Active models', async ({ page }) => {
     await mockHome(page)
+    await showMachine(page)
     await page.goto('/app')
     await expect(page.getByRole('list', { name: /active models/i })).toBeVisible({ timeout: 15_000 })
   })

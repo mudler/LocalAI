@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome } from './home-fixtures.js'
+import { mockHome, showMachine } from './home-fixtures.js'
 
 // Home's resident models (inside the memory strip) and the app footer.
 
@@ -17,6 +17,8 @@ async function openStrip(page) {
 }
 
 test.describe('Home resident models', () => {
+  test.beforeEach(async ({ page }) => { await showMachine(page) })
+
   test('resident models read as rows, not status chips', async ({ page }) => {
     await mockLoaded(page)
     await page.goto('/app')

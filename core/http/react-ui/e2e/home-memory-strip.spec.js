@@ -1,5 +1,5 @@
 import { test, expect } from './coverage-fixtures.js'
-import { mockHome, mockUser, noWellKnown } from './home-fixtures.js'
+import { mockHome, mockUser, noWellKnown, showMachine } from './home-fixtures.js'
 
 // The rows of the Home memory strip: a model opens its logs and has a menu of
 // actions, and in a cluster a node opens its page.
@@ -18,7 +18,8 @@ const NODES = [
 
 async function openStrip(page, options) {
   await mockHome(page, { loaded: LOADED, ...options })
-  await noWellKnown(page, 'home', 'ui')
+  await noWellKnown(page, 'ui')
+  await showMachine(page)
   await page.goto('/app')
   const head = page.locator('.home-strip__head')
   await expect(head).toBeVisible({ timeout: 15_000 })

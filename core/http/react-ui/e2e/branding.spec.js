@@ -178,6 +178,13 @@ test.describe('Branding: an add-on layer', () => {
 })
 
 test.describe('Branding: the product name in sentences', () => {
+  // The examples on Home show to a user with no chats who has not made
+  // LocalAI theirs yet. The specs share one server user, so both are stubbed.
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/api\/chats(\?.*)?$/, route => route.fulfill({ json: { conversations: [], persistent: true, files: true } }))
+    await noWellKnown(page, 'persona', 'user', 'shortcuts', 'home', 'ui')
+  })
+
   test('Home says the custom name', async ({ page }) => {
     await brand(page, LAYER)
     await mockHome(page)
