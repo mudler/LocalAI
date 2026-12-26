@@ -802,6 +802,9 @@
       "review": "নোড ধরে পর্যালোচনা"
     }
   },
+  "lent": {
+    "by": "Lent by {{name}}"
+  },
   "localMachine": {
     "name": "এই মেশিন",
     "running_one": "এখন {{count}}টি মডেল চালাচ্ছে।",

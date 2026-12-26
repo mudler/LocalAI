@@ -1,0 +1,11 @@
+/* Agents of paired instances: the share dialog and the remote chat. */
+.ag-peer-share { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ag-peer-share__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.ag-peer-share__item { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.rc-chat { display: flex; flex-direction: column; gap: var(--sp-3); }
+.rc-chat__log { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 240px; }
+.rc-msg { padding: var(--sp-3); border-radius: var(--radius-md); border: 1px solid var(--color-border-subtle); background: var(--color-bg-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rc-msg[data-role="user"] { background: var(--color-bg-tertiary); }
+.rc-msg[data-error="true"] { color: var(--color-error); }
+.rc-chat__form { display: flex; gap: var(--sp-2); align-items: flex-end; }
+.rc-chat__input { flex: 1; min-width: 0; resize: vertical; }

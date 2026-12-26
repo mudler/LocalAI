@@ -2248,5 +2248,36 @@
     "noTrigger": "Falha ao corresponder aos gatilhos",
     "triggeredBy": "Gatilho acionado por {{name}}",
     "failedBy": "Falhou por {{name}}"
+  },
+  "remote": {
+    "section": "Agentes de instâncias pareadas",
+    "badge": "Compartilhado por {{instance}}",
+    "badgeHint": "Este agente roda em outra instância, com seu próprio modelo e instruções.",
+    "title": "Agente remoto",
+    "subtitle": "Um agente compartilhado por uma instância pareada",
+    "supporting": "Roda em {{instance}}, com seu próprio modelo e instruções. Seus arquivos não são compartilhados com ele.",
+    "back": "Agentes",
+    "gone": "Este agente não está mais compartilhado com você.",
+    "empty": "Envie uma mensagem para começar. A conversa não é salva nesta instância.",
+    "placeholder": "Mensagem para o agente",
+    "send": "Enviar",
+    "failed": "O agente não respondeu: {{message}}"
+  },
+  "peerShare": {
+    "action": "Compartilhar com pares pareados",
+    "title": "Compartilhar {{name}} com pares pareados",
+    "description": "Instâncias pareadas podem listar este agente e conversar com ele. Ele roda aqui, com seu próprio modelo e instruções, e os arquivos delas nunca são enviados a ele.",
+    "done": "Concluído",
+    "shareAll": "Compartilhar com todos os pares pareados",
+    "shareSome": "Compartilhar com os pares escolhidos",
+    "withAll": "Compartilhado com todos os pares pareados",
+    "withSome": "Compartilhado com {{peers}}",
+    "stop": "Parar de compartilhar",
+    "pick": "Ou escolha os pares para compartilhar:",
+    "noPeers": "Nenhum par pareado ainda.",
+    "shared": "{{name}} está compartilhado.",
+    "unshared": "{{name}} não está mais compartilhado.",
+    "failed": "O compartilhamento não foi alterado: {{message}}",
+    "loadFailed": "Não foi possível ler os compartilhamentos: {{message}}"
   }
 }

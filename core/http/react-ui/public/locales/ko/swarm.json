@@ -813,5 +813,8 @@
     "replicaN": "복제본 {{n}}",
     "allMerged": "모두 병합",
     "mergedTitle": "모든 복제본을 교차 배치한 타임라인으로 나란히 비교"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

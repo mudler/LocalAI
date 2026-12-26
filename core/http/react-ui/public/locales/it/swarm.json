@@ -813,5 +813,8 @@
     "replicaN": "Replica {{n}}",
     "allMerged": "Tutti uniti",
     "mergedTitle": "Cronologia combinata di tutte le repliche per confrontarne le attività"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

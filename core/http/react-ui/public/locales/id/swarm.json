@@ -813,5 +813,8 @@
     "replicaN": "Replika {{n}}",
     "allMerged": "Semua digabung",
     "mergedTitle": "Timeline berselang-seling dari setiap replika, untuk membandingkannya secara berdampingan"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

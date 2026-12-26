@@ -69,6 +69,7 @@ const Agents = page('agents', () => import('./pages/Agents'))
 const Projects = page('projects', () => import('./pages/Projects'))
 const ProjectPage = page('projects', () => import('./pages/ProjectPage'))
 const SharedProjectPage = page('projects', () => import('./pages/SharedProjectPage'))
+const RemoteAgentChat = page(null, () => import('./pages/RemoteAgentChat'))
 const AgentCreate = page(null, () => import('./pages/AgentCreate'))
 const AgentPage = page(null, () => import('./pages/AgentPage'))
 const Skills = page('skills', () => import('./pages/Skills'))
@@ -100,6 +101,7 @@ const P2P = page('p2p', () => import('./pages/P2P'))
 const P2PSettings = page('p2p', () => import('./pages/P2PSettings'))
 const Federation = page('p2p', () => import('./pages/Federation'))
 const P2PGroups = page('p2p', () => import('./pages/P2PGroups'))
+const Sharing = page('p2p', () => import('./pages/Sharing'))
 const Collections = page('collections', () => import('./pages/Collections'))
 const ModelEditor = page(null, () => import('./pages/ModelEditor'))
 // Rendered by Models, through its <Outlet/>: the list stays mounted behind it.
@@ -294,6 +296,7 @@ const appChildren = [
   { path: 'projects/:id', element: <Feature feature="chats"><ProjectPage /></Feature> },
   { path: 'agents', element: <Feature feature="agents"><Agents /></Feature> },
   { path: 'agents/new', element: <Feature feature="agents"><AgentCreate /></Feature> },
+  { path: 'agents/remote/:peer/:share', element: <Feature feature="p2p_pair"><RemoteAgentChat /></Feature> },
   { path: 'agents/:id/edit', element: <Feature feature="agents"><AgentCreate /></Feature> },
   { path: 'agents/:id', element: <Feature feature="agents"><AgentPage /></Feature> },
   { path: 'agents/:id/*', element: <AgentRedirect /> },
@@ -362,6 +365,7 @@ const appChildren = [
       { path: 'p2p/settings', element: <Admin><P2PSettings /></Admin> },
       { path: 'p2p/federation', element: <Admin><Federation /></Admin> },
       { path: 'p2p/groups', element: <Admin><P2PGroups /></Admin> },
+      { path: 'p2p/sharing', element: <Admin><Sharing /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
       { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },

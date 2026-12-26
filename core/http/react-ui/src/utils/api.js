@@ -1140,6 +1140,37 @@ export const p2pNetApi = {
   setUserPairing: (patch) => fetchJSON(API_CONFIG.endpoints.p2pUserPairing, { method: 'PUT', body: JSON.stringify(patch) }),
 }
 
+// The sharing center: what this instance shares with its paired peers (folders,
+// collections, agents, lent workers) and what they share with it. The owner side
+// lists, creates, changes and revokes shares; the client side reads the catalogs
+// of the peers, mounts folders and collections in Files (read them with
+// ?remote=<peer>:<share>), and borrows lent workers.
+export const p2pSharesApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.p2pShares),
+  create: (body) => postJSON(API_CONFIG.endpoints.p2pShares, body),
+  update: (id, patch) => fetchJSON(API_CONFIG.endpoints.p2pShare(id), { method: 'PATCH', body: JSON.stringify(patch) }),
+  revoke: (id) => fetchJSON(API_CONFIG.endpoints.p2pShare(id), { method: 'DELETE' }),
+  resources: (kind) => fetchJSON(`${API_CONFIG.endpoints.p2pSharesResources}?kind=${encodeURIComponent(kind)}`),
+  sharedWithMe: () => fetchJSON(API_CONFIG.endpoints.p2pSharedWithMe, { cache: 'no-store' }),
+  mount: (peer, share) => postJSON(API_CONFIG.endpoints.p2pSharesMounts, { peer, share }),
+  unmount: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pSharesMount(peer, share), { method: 'DELETE' }),
+  clearCache: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pSharesCache(peer, share), { method: 'DELETE' }),
+  leases: () => fetchJSON(API_CONFIG.endpoints.p2pLeases),
+  decideLease: (id, decision, caps) => postJSON(API_CONFIG.endpoints.p2pLease(id), { decision, ...(caps ? { caps } : {}) }),
+  borrow: (peer, share) => postJSON(API_CONFIG.endpoints.p2pBorrow, { peer, share }),
+  unborrow: (peer, share) => fetchJSON(API_CONFIG.endpoints.p2pUnborrow(peer, share), { method: 'DELETE' }),
+}
+
+// Agents shared over P2P. The shares are the owner's admin side; the remote
+// agents are what paired peers share with this instance (feature p2p_pair).
+// A chat with one goes through the local proxy (utils/remoteAgents.js).
+export const p2pAgentsApi = {
+  shares: () => fetchJSON(API_CONFIG.endpoints.p2pAgentShares),
+  share: (body) => postJSON(API_CONFIG.endpoints.p2pAgentShares, body),
+  unshare: (id) => fetchJSON(API_CONFIG.endpoints.p2pAgentShare(id), { method: 'DELETE' }),
+  remote: () => fetchJSON(API_CONFIG.endpoints.p2pRemoteAgents),
+}
+
 // A signed-in user's own devices (feature p2p_pair). A device paired from
 // here signs in as the user. 409 needs_account without a user account, 429
 // limit_reached at a limit, 400 for a life over the cap.

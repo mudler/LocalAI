@@ -802,6 +802,9 @@
       "review": "Düğüm başına gözden geçir"
     }
   },
+  "lent": {
+    "by": "Lent by {{name}}"
+  },
   "localMachine": {
     "name": "Bu makine",
     "running_one": "şu anda {{count}} model çalıştırıyor.",

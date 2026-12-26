@@ -802,6 +802,9 @@
       "review": "Review per node"
     }
   },
+  "lent": {
+    "by": "Lent by {{name}}"
+  },
   "localMachine": {
     "name": "This machine",
     "running_one": "runs {{count}} model now.",

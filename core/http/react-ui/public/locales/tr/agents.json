@@ -2248,5 +2248,36 @@
     "paused": "{{name}} duraklatıldı",
     "resumed": "{{name}} sürdürülüyor",
     "failed": "Aracı değiştirilemedi: {{message}}"
+  },
+  "remote": {
+    "section": "Eşleşmiş örneklerin ajanları",
+    "badge": "{{instance}} paylaştı",
+    "badgeHint": "Bu ajan başka bir örnekte, kendi modeli ve talimatlarıyla çalışır.",
+    "title": "Uzak ajan",
+    "subtitle": "Eşleşmiş bir örneğin paylaştığı ajan",
+    "supporting": "{{instance}} üzerinde, kendi modeli ve talimatlarıyla çalışır. Dosyalarınız onunla paylaşılmaz.",
+    "back": "Ajanlar",
+    "gone": "Bu ajan artık sizinle paylaşılmıyor.",
+    "empty": "Başlamak için bir mesaj gönderin. Sohbet bu örnekte kaydedilmez.",
+    "placeholder": "Ajana mesaj",
+    "send": "Gönder",
+    "failed": "Ajan yanıt vermedi: {{message}}"
+  },
+  "peerShare": {
+    "action": "Eşleşmiş eşlerle paylaş",
+    "title": "{{name}} ajanını eşleşmiş eşlerle paylaş",
+    "description": "Eşleşmiş örnekler bu ajanı listeleyebilir ve onunla sohbet edebilir. Burada, kendi modeli ve talimatlarıyla çalışır; onların dosyaları ona asla gönderilmez.",
+    "done": "Tamam",
+    "shareAll": "Tüm eşleşmiş eşlerle paylaş",
+    "shareSome": "Seçilen eşlerle paylaş",
+    "withAll": "Tüm eşleşmiş eşlerle paylaşıldı",
+    "withSome": "{{peers}} ile paylaşıldı",
+    "stop": "Paylaşmayı durdur",
+    "pick": "Veya paylaşılacak eşleri seçin:",
+    "noPeers": "Henüz eşleşmiş eş yok.",
+    "shared": "{{name}} paylaşıldı.",
+    "unshared": "{{name}} artık paylaşılmıyor.",
+    "failed": "Paylaşım değiştirilmedi: {{message}}",
+    "loadFailed": "Paylaşımlar okunamadı: {{message}}"
   }
 }

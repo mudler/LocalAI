@@ -813,5 +813,8 @@
     "replicaN": "Replica {{n}}",
     "allMerged": "Tout fusionner",
     "mergedTitle": "Une chronologie entrelacée de chaque réplique, pour les comparer côte à côte"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

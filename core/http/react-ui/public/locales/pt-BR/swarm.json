@@ -813,5 +813,8 @@
     "replicaN": "Réplica {{n}}",
     "allMerged": "Todos mesclados",
     "mergedTitle": "Uma linha do tempo intercalada de todas as réplicas, para compará-las lado a lado"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

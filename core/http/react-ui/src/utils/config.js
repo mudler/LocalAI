@@ -89,6 +89,10 @@ export const API_CONFIG = {
     p2pInvites: '/api/p2p/invites',
     p2pInvite: (id) => `/api/p2p/invites/${encodeURIComponent(id)}`,
     p2pDevices: '/api/p2p/devices',
+    // Agents shared over P2P: the owner's shares (admin) and the agents of peers
+    p2pAgentShares: '/api/p2p/agent-shares',
+    p2pAgentShare: (id) => `/api/p2p/agent-shares/${encodeURIComponent(id)}`,
+    p2pRemoteAgents: '/api/p2p/remote-agents',
     p2pDevice: (id) => `/api/p2p/devices/${encodeURIComponent(id)}`,
     // A user's own devices (feature p2p_pair) and the admin policy of them
     p2pMe: '/api/p2p/me',
@@ -104,6 +108,19 @@ export const API_CONFIG = {
     p2pRelayLimits: (id) => `/api/p2p/relays/${encodeURIComponent(id)}/limits`,
     p2pRelayClaim: (id) => `/api/p2p/relays/${encodeURIComponent(id)}/claim`,
     p2pIdentityRegenerate: '/api/p2p/identity/regenerate',
+    // Read-only folder shares between paired instances: what this instance
+    // offers, and what paired instances offer it ("Shared with you")
+    p2pShares: '/api/p2p/shares',
+    p2pShare: (id) => `/api/p2p/shares/${encodeURIComponent(id)}`,
+    p2pSharesResources: '/api/p2p/shares/resources',
+    p2pSharedWithMe: '/api/p2p/shared-with-me',
+    p2pBorrow: '/api/p2p/shared-with-me/borrow',
+    p2pUnborrow: (peer, share) => `/api/p2p/shared-with-me/borrow/${encodeURIComponent(peer)}/${encodeURIComponent(share)}`,
+    p2pLeases: '/api/p2p/leases',
+    p2pLease: (id) => `/api/p2p/leases/${encodeURIComponent(id)}`,
+    p2pSharesCache: (peer, share) => `/api/p2p/shares/remote/mounts/${encodeURIComponent(peer)}/${encodeURIComponent(share)}/cache`,
+    p2pSharesMounts: '/api/p2p/shares/remote/mounts',
+    p2pSharesMount: (peer, share) => `/api/p2p/shares/remote/mounts/${encodeURIComponent(peer)}/${encodeURIComponent(share)}`,
     // Federation: groups of instances behind one model name
     p2pGroups: '/api/p2p/groups',
     p2pGroup: (id) => `/api/p2p/groups/${encodeURIComponent(id)}`,

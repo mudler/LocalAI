@@ -802,6 +802,9 @@
       "review": "按节点查看"
     }
   },
+  "lent": {
+    "by": "Lent by {{name}}"
+  },
   "localMachine": {
     "name": "本机",
     "running_one": "当前运行 {{count}} 个模型。",

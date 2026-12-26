@@ -20,6 +20,9 @@ const (
 	// They are accepted once a Resolver is registered for them.
 	KindFolder Kind = "folder"
 	KindAgent  Kind = "agent"
+	// KindCollection and KindWorker are the other kinds of the sharing center.
+	KindCollection Kind = "collection"
+	KindWorker     Kind = "worker"
 )
 
 // Limits.

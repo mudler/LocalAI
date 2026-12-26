@@ -813,5 +813,8 @@
     "replicaN": "Replika {{n}}",
     "allMerged": "Alle zusammengeführt",
     "mergedTitle": "Eine verschachtelte Zeitleiste aller Replikate, um sie nebeneinander zu vergleichen"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }
