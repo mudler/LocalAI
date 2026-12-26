@@ -248,6 +248,14 @@ func Registry() []Importer {
 }
 
 func hasYAMLExtension(uri string) bool {
+	// A URL can carry a query string or fragment after the file name, as in
+	// the ".../resolve/main/model.yaml?download=true" links Hugging Face
+	// hands out, so only the path counts for a URL.
+	if downloader.URI(uri).LooksLikeURL() {
+		if i := strings.IndexAny(uri, "?#"); i >= 0 {
+			uri = uri[:i]
+		}
+	}
 	return strings.HasSuffix(uri, ".yaml") || strings.HasSuffix(uri, ".yml")
 }
 
