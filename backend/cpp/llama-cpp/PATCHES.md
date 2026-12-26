@@ -222,7 +222,18 @@ the other one. On the devices that exist today it gives the same answer as
 the old "Thor or GB10" test; a later integrated NVIDIA GPU at or above 11.0
 takes the defaults, a discrete card of any compute capability does not, and
 Jetson AGX Orin (8.7) does not (no end-to-end measurement there). 0124 adds
-AMD RDNA3.5 for `localai_hc_norm` (measured on Strix Halo). The load rule of
+AMD RDNA3.5 for `localai_hc_norm` (measured on Strix Halo).
+
+Seven bit-identical switches have a lower floor, compute capability 8.0 with
+shared memory (`nvidia_unified_op_tested`): `localai_qkv_conv`,
+`localai_prefill_fusion`, `localai_softcap_relu_sqr`, `localai_ext_hc_pre`,
+`localai_ext_hc_gate_tile`, `localai_ext_ffn_post` and `localai_ext_hc_few`.
+Their op tests pass on Jetson AGX Orin with the switch forced on and off (an
+sm_87 build of `test-backend-ops` with the CUDA toolkit of the board). Orin has
+no end-to-end speed run of them, so an Orin user gets them on by default with
+no speed measurement; the output does not change. `localai_hc_norm` and
+`localai_gdn_close_split` stay at 11.0: their op tests abort in
+`cublasCreate` on that board, with the switch on and off. The load rule of
 `localai_yield_park`, `localai_gpu_sample_temp` and the other unified-memory
 defaults of `grpc-server.cpp` is "every GPU of the load shares memory with the
 CPU". It is unchanged, and it already covers Jetson AGX Orin, AMD APUs such as

@@ -80,6 +80,15 @@ inline bool nvidia_unified_measured(const props & d) {
     return nvidia_unified_at_least(d, nvidia_unified_measured_cc);
 }
 
+// The floor of the bit-identical switches whose op tests (test-backend-ops, the switch forced on and off) pass on
+// Jetson AGX Orin (8.7): an NVIDIA GPU that shares the memory of the CPU at compute capability 8.0 or newer. Orin has
+// no end-to-end speed measurement; the output is the same, so the risk is speed only.
+constexpr int nvidia_unified_op_tested_cc = 800;
+
+inline bool nvidia_unified_op_tested(const props & d) {
+    return nvidia_unified_at_least(d, nvidia_unified_op_tested_cc);
+}
+
 // 0096 localai_li_small_tile (changes the output: keys in half precision for 2 to 7 tokens)
 inline bool auto_li_small_tile(const props & d) {
     return nvidia_unified_measured(d);
@@ -94,7 +103,7 @@ inline bool auto_gdn_heads(const props & d) {
 }
 // 0322 localai_qkv_conv (bit-identical)
 inline bool auto_qkv_conv(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // 0327 localai_gdn_close_split (bit-identical); acts only where localai_glue runs
 inline bool auto_gdn_close_split(const props & d) {
@@ -102,27 +111,27 @@ inline bool auto_gdn_close_split(const props & d) {
 }
 // 0134 localai_prefill_fusion (the exact fusions marked for Automatic)
 inline bool auto_prefill_fusion(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // extension localai_ext_hc_pre (bit-identical)
 inline bool auto_ext_hc_pre(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // extension localai_ext_hc_gate_tile (bit-identical; the kernel also needs int8 MMA, its shared memory and 256 tokens)
 inline bool auto_ext_hc_gate_tile(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // extension localai_ext_ffn_post (bit-identical)
 inline bool auto_ext_ffn_post(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // extension localai_ext_hc_few (bit-identical; the kernels also need a warp of 32)
 inline bool auto_ext_hc_few(const props & d) {
-    return nvidia_unified_measured(d);
+    return nvidia_unified_op_tested(d); // Orin: op tests only
 }
 // extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
 inline bool auto_ext_gdn(const props & d) {

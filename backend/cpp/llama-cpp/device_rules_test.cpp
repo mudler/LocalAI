@@ -181,6 +181,12 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }
         c[{ "localai_prefill_fusion", "discrete NVIDIA cc 11.0 (hypothetical)" }] = disc;
+        // the bit-identical switches whose op tests pass on Jetson AGX Orin: floor 8.0 with shared memory
+        const char * orin = "bit-identical, checked on Orin by op tests, no end-to-end speed measurement";
+        for (const char * o : { "localai_qkv_conv", "localai_prefill_fusion", "localai_softcap_relu_sqr", "localai_ext_hc_pre",
+                                "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few" }) {
+            c[{ o, "Jetson AGX Orin (cc 8.7, integrated)" }] = orin;
+        }
         // The Maximum level turns a switch on only where its Maximum effect was measured (Jetson Thor and GB10, and a
         // later integrated NVIDIA part at or above 11.0 by the same rule). Everywhere else it leaves the switch to
         // Automatic. On the RTX 5090 Maximum with MTP was 17% slower than stock MTP and int8_dense moved the output
