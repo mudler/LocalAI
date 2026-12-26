@@ -35,10 +35,98 @@ static ggml_tensor * localai_ext_moe_refuse(const char * why, int il) {
     return nullptr;
 }
 
+// localai.moe.few (LLAMA_LOCALAI_EXT_MOE_FEW): a step of 1 to 8 tokens (LOCALAI_EXT_MOE_FEW_MAX_BUILD_TOKENS). The same
+// order as above: the switch, the layout, the batch, the weights, the device. It refuses silently: most graphs of a
+// prompt are larger than the node takes. It runs before the checks of localai.moe.fp4, whose switch it does not need.
+static ggml_tensor * localai_ext_build_moe_few(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il) {
+    if (localai_ext::moe_few_mode() == 0 || il < 0 || g.model.no_alloc() || !plain) {
+        return nullptr;
+    }
+    if (x == nullptr || ids == nullptr || weights == nullptr || w_gate == nullptr || w_up == nullptr || w_down == nullptr) {
+        return nullptr;
+    }
+    if (w_gate->type != GGML_TYPE_NVFP4 || w_up->type != GGML_TYPE_NVFP4 || w_down->type != GGML_TYPE_NVFP4 ||
+            w_gate->ne[2] != n_expert || ids->ne[0] != n_expert_used) {
+        return nullptr;
+    }
+    const int64_t n_tokens = ids->ne[1];
+    if (n_tokens < 1 || n_tokens > LOCALAI_EXT_MOE_FEW_MAX_BUILD_TOKENS || n_expert_used > LOCALAI_EXT_MOE_FEW_MAX_K) {
+        return nullptr;
+    }
+    if (x->type != GGML_TYPE_F32 || !ggml_is_contiguous(x) || !ggml_is_contiguous(weights)) {
+        return nullptr;
+    }
+    // the node has the bits of the upstream Q8_1 mat-vec: no adapter, no Hadamard fold, no precision hint for the activations,
+    // no rescale of the activations of the down product (the architectures of llm_arch_mmid_down_bf16)
+    if (g.hdmd != nullptr || (g.loras != nullptr && !g.loras->empty()) || llm_arch_mmid_down_bf16(g.model.arch)) {
+        return nullptr;
+    }
+    ggml_tensor * scales[3] = { nullptr, nullptr, nullptr };
+    int n_scales = 0;
+    {
+        int i = 0;
+        for (ggml_tensor * w : { w_gate, w_up, w_down }) {
+            const auto src1 = g.prec_policy.prec_src1.find(w);
+            if (src1 != g.prec_policy.prec_src1.end() && src1->second != GGML_PREC_UNDEFINED) {
+                return nullptr;
+            }
+            scales[i] = g.get_weight_scale(w);
+            n_scales += scales[i] != nullptr;
+            i++;
+        }
+    }
+    if (n_scales != 0 && n_scales != 3) {
+        return nullptr;
+    }
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return nullptr;
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_moe_allowed_fn allowed = reg ? (localai_ext_moe_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return nullptr;
+    }
+    for (ggml_tensor * w : { w_gate, w_up, w_down, scales[0], scales[1], scales[2] }) {
+        if (w != nullptr && (w->buffer == nullptr || !ggml_backend_dev_supports_buft(dev, ggml_backend_buffer_get_type(w->buffer)))) {
+            return nullptr;
+        }
+    }
+    const int flags = localai_ext::moe_few_mode() == 1 ? LOCALAI_EXT_MOE_FEW_FORCE : 0;
+    // a prototype node in a scratch context, no data: may the backend run it on this device
+    {
+        ggml_init_params ip = {};
+        ip.mem_size   = 2*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return nullptr;
+        }
+        const bool ok = allowed(dev, localai_ext_moe_few_new(sctx, x, ids, weights, w_gate, w_up, w_down, scales[0], scales[1], scales[2], flags));
+        ggml_free(sctx);
+        if (!ok) {
+            return nullptr;
+        }
+    }
+    ggml_tensor * out = localai_ext_moe_few_new(g.ctx0, x, ids, weights, w_gate, w_up, w_down, scales[0], scales[1], scales[2], flags);
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.moe.few used (%d tokens in the first step, %d experts, top %d)\n", __func__, (int) n_tokens, (int) n_expert, (int) n_expert_used);
+    }
+    if (localai_ext::trace()) {
+        fprintf(stderr, "localai-ext: moe.few in layer %d, %d tokens\n", il, (int) n_tokens);
+    }
+    return out;
+}
+
 ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
         ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il) {
     // 1. the switch: LLAMA_LOCALAI_EXT_MOE_FP4 (unset or 0 off, 1 on where it was measured, 2 on for every device that
     //    has the kernel)
+    if (ggml_tensor * few = localai_ext_build_moe_few(g, x, ids, weights, w_gate, w_up, w_down, n_expert, n_expert_used, plain, il)) {
+        return few;
+    }
     const int mode = localai_ext::moe_fp4_mode();
     if (mode == 0 || il < 0) {
         return nullptr;

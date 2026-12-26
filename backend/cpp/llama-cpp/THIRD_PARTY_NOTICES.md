@@ -58,3 +58,7 @@ A second set of files is derived from a later commit of the same project:
 - Also used by: the ggml extension operation `localai.ffn.post` (`LLAMA_LOCALAI_EXT_FFN_POST`, `ggml-ext/`),
   as a source of the idea only: the weighted sum of the routed experts folded into the next read of
   the residual streams. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.moe.few` (`LLAMA_LOCALAI_EXT_MOE_FEW`, `ggml-ext/`),
+  as a source of the idea only (release v0.11.0, its few-token expert path): one kernel that reads the
+  rows of an expert once for all the tokens of a short step that use it, with the conversion of the
+  activations in it. No Basalt code is copied.

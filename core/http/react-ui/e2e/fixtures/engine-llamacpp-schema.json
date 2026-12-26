@@ -2544,6 +2544,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_ext_moe_few",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_moe_few",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Reply speed of mixture-of-experts models whose experts are stored as NVFP4 (the public NVFP4 file of Qwen4-35B-A3B), for steps of 1 to 8 tokens (one token of a reply, or the check of up to 7 drafted tokens): the routed experts of a layer run as one operation of three kernels where the upstream graph runs five, and the weights of an expert are read and decoded once for all the tokens of the step that use it. Each value keeps the sums of the upstream kernels in their order, so the output is bit-identical (same logits and same greedy text on Jetson Thor and DGX Spark). Auto runs it on Jetson Thor, where a step was 7% faster with 1 token, 2% with 2, 5% with 4 and 15% with 8 tokens. Steps of 9 tokens or more keep the upstream kernels. On runs it on every NVIDIA GPU. Off runs the upstream kernels. DGX Spark and the RTX 5090 keep the upstream kernels unless the option is on.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_MOE_FEW",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_mxfp4_gb10",
       "target": "option",
       "path": "options",
@@ -3528,6 +3541,9 @@
         },
         {
           "key": "localai_nvfp4_mmvq_geom"
+        },
+        {
+          "key": "localai_ext_moe_few"
         },
         {
           "key": "localai_result_batch"

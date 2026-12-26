@@ -28,6 +28,7 @@
 #include "mmvf.cuh"
 #include "mmvq.cuh"
 #include "unary.cuh"
+#include "vecdotq.cuh"
 
 #include "../localai-ext/localai-ext.h"
 
@@ -41,6 +42,9 @@ static_assert(sizeof(block_q8_1_mmq) == 144, "block_q8_1_mmq changed: the image 
 static_assert(offsetof(block_q8_1_mmq, qs) == 16, "block_q8_1_mmq changed: the image writers of the extension must follow");
 static_assert(QK8_1_MMQ == 128, "QK8_1_MMQ changed: the image writers of the extension must follow");
 static_assert(MATRIX_ROW_PADDING == 512, "MATRIX_ROW_PADDING changed: the shapes the extension accepts must follow");
+// localai.moe.few calls vec_dot_nvfp4_q8_1 with the lane order of the one-warp mat-vec (two lanes per block of 64 values)
+static_assert(QK_NVFP4 == 64 && QI_NVFP4 == 8 && VDR_NVFP4_Q8_1_MMVQ == 4 && sizeof(block_nvfp4) == 36, "NVFP4 changed: localai.moe.few must follow");
+static_assert(QK8_1 == 32 && sizeof(block_q8_1) == 36, "block_q8_1 changed: localai.moe.few must follow");
 static_assert(sizeof(block_q8_0) == 34, "block_q8_0 changed: the gate kernel reads Q8_0 rows directly");
 
 namespace localai_ext_adapter {
