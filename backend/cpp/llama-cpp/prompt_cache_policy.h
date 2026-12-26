@@ -178,7 +178,7 @@ inline uint64_t queue_limit(uint64_t cache_ram_bytes) {
     return std::max(queue_floor, q);
 }
 
-// patches/0328: the RAM limit in bytes after a resize to mib, or 0 when the
+// patches/0340: the RAM limit in bytes after a resize to mib, or 0 when the
 // cache stays as it is: there is no cache, it has no limit (0), or mib is not
 // a size.
 inline uint64_t resized_limit(bool has_cache, uint64_t limit_bytes, int64_t mib) {
@@ -188,7 +188,7 @@ inline uint64_t resized_limit(bool has_cache, uint64_t limit_bytes, int64_t mib)
     return (uint64_t) mib << 20;
 }
 
-// patches/0328: the write queue limit after the RAM cache is resized to
+// patches/0340: the write queue limit after the RAM cache is resized to
 // cache_bytes. Synchronous writes (a queue limit of 0) stay synchronous.
 inline uint64_t resized_queue_limit(uint64_t current, uint64_t cache_bytes) {
     if (current == 0 || cache_bytes == 0) {

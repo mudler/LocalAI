@@ -304,7 +304,7 @@ static void test_memory_kind() {
            "no weights on a device (n_gpu_layers -1 placed none, or 0): system");
 }
 
-// patches/0328: the resize and the write queue that follows it.
+// patches/0340: the resize and the write queue that follows it.
 static void test_resize() {
     EXPECT(resized_limit(true, 8192 * MiB, 6912) == 6912 * MiB, "a cache with a limit takes the new size");
     EXPECT(resized_limit(false, 0, 6912) == 0, "no cache (a decision model): no resize");
