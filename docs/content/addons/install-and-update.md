@@ -1276,6 +1276,12 @@ The LocalAI Assistant and `local-ai mcp-server` expose this check as the read-on
 `list_backend_library_updates` tool. Taking an update stays a confirmed
 `install_library_backend` call.
 
+To browse a custom backend library after refreshing it, open **Backends**,
+choose **Catalog**, and select the library under **Filters**. The list shows
+builds for the host platform. Choose **Install** to install a build from that
+library. To search across the gallery and your custom libraries together,
+clear the library filter and enter a search term.
+
 A library install touches only the node that serves the request. In a distributed
 deployment the backend is installed on that node only; the per-node routes of the backend
 gallery are unchanged.
