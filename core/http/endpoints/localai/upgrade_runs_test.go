@@ -249,6 +249,26 @@ var _ = Describe("Upgrade run routes", func() {
 		Expect(rec.Code).To(Equal(http.StatusNoContent))
 	})
 
+	It("lists a dismissed run only with dismissed=1", func() {
+		run := start(upgraderun.StartItem{Kind: upgraderun.KindGallery, Name: "kokoro"})
+		finish(run.ID)
+		Expect(doJSON(e, http.MethodDelete, "/api/updates/runs/"+run.ID, nil).Code).To(Equal(http.StatusNoContent))
+
+		list := func(query string) []upgraderun.Run {
+			rec := doJSON(e, http.MethodGet, "/api/updates/runs"+query, nil)
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			var out UpgradeRunList
+			Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+			return out.Runs
+		}
+		Expect(list("")).To(BeEmpty())
+		Expect(list("?dismissed=0")).To(BeEmpty())
+		all := list("?dismissed=1&limit=200")
+		Expect(all).To(HaveLen(1))
+		Expect(all[0].ID).To(Equal(run.ID))
+		Expect(all[0].Dismissed).To(BeTrue())
+	})
+
 	It("refuses a retry of a run whose items all updated with 409 nothing_to_retry", func() {
 		run := start(upgraderun.StartItem{Kind: upgraderun.KindGallery, Name: "kokoro"})
 		Eventually(func() string { return h.Starter.Job("gallery:kokoro") }, 5*time.Second).ShouldNot(BeEmpty())

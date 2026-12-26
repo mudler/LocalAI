@@ -596,7 +596,7 @@
       "timeout": "Réessayez, ou utilisez un modèle plus petit ou plus rapide.",
       "cancelled": "Réessayez quand vous voulez.",
       "model_backend_outdated": "Demandez à un administrateur de mettre à jour le backend, puis réessayez.",
-      "model_backend_outdated_admin": "Mettez à jour le backend depuis la page Mises à jour, puis réessayez."
+      "model_backend_outdated_admin": "Mettez à jour le backend depuis la page Modifications, puis réessayez."
     },
     "openBackends": "Ouvrir Backends",
     "titleInterrupted": "La réponse a été interrompue",
@@ -611,7 +611,7 @@
     "updateBackendBusy": "Mise à jour en cours...",
     "updateBackendStarted": "La mise à jour de {{backend}} a commencé. Réessayez quand elle est terminée.",
     "updateBackendFailed": "La mise à jour n'a pas pu démarrer.",
-    "openUpdates": "Ouvrir Mises à jour"
+    "openUpdates": "Ouvrir Modifications"
   },
   "allChats": {
     "search": "Rechercher dans toutes les discussions",

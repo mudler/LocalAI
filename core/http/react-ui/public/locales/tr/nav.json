@@ -59,7 +59,6 @@
     "system": "Sistem",
     "settings": "Ayarlar",
     "api": "API",
-    "activity": "Etkinlik",
     "overview": "Genel Bakış",
     "thisMachine": "Bu makine",
     "failover": "Yük devretme",
@@ -77,7 +76,8 @@
     "pages": "Sayfalar",
     "allChats": "Tüm sohbetler",
     "inbox": "Bildirimler",
-    "apiKeys": "API anahtarları"
+    "apiKeys": "API anahtarları",
+    "changes": "Değişiklikler"
   },
   "footer": {
     "github": "GitHub",
@@ -112,8 +112,7 @@
       "addons": "Eklentileri kur, aç ve etkinleştir.",
       "triggers": "Bir sohbeti kendiliğinden, bir zamanlamayla veya bir dosya geldiğinde başlat."
     },
-    "operateSupporting": "Bu sunucuda neyin çalıştığı, nasıl kullanıldığı ve nasıl kurulduğu.",
-    "updates": "Güncellemeler"
+    "operateSupporting": "Bu sunucuda neyin çalıştığı, nasıl kullanıldığı ve nasıl kurulduğu."
   },
   "pinnedPages": "Sabitlenmiş sayfalar",
   "new": "Yeni",
@@ -151,10 +150,9 @@
       "crumbs": "Gezinti yolu"
     },
     "groups": {
-      "machine": "Bu makine",
       "cluster": "Küme",
-      "runtime": "Modeller ve çalışma zamanı",
-      "access": "Erişim"
+      "access": "Erişim",
+      "server": "Sunucu"
     },
     "palette": {
       "label": "Yönetimde ara",

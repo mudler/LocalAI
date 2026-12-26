@@ -1,5 +1,5 @@
-/* The Administration overview: the "Needs you" card and the three summary
-   cards. Cards are the kit's surface: an edge, no shadow, no coloured rail. */
+/* The Administration overview: "Needs you", "Happening now", the three summary
+   cards and the recent changes. Cards are the kit's surface: an edge, no shadow, no coloured rail. */
 
 .ov-page { display: flex; flex-direction: column; gap: var(--sp-5); }
 .ov-first { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
@@ -39,16 +39,43 @@
 .ov-stat[data-tone="warn"] dd strong { color: var(--dk-warn-text); }
 
 .ov-meters { margin: 0; padding: 0 var(--sp-5) var(--sp-4); list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
-.ov-meter { display: grid; grid-template-columns: minmax(0, 9ch) minmax(0, 1fr) 4ch; align-items: center; gap: var(--sp-3); font-size: var(--fs-meta); }
+.ov-meter { display: grid; grid-template-columns: minmax(0, 9ch) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: var(--fs-meta); }
 .ov-meter__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-meter__fig { text-align: right; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+.ov-meter__fig { min-width: 4ch; text-align: right; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
 .ov-foot { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--dk-edge); color: var(--dk-muted); font-size: var(--fs-small); }
 
 .ov-bars { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin: 0 var(--sp-5) var(--sp-4); }
 .ov-bars__bar { flex: 1; min-width: 2px; height: var(--ov-h); background: var(--dk-accent); opacity: 0.6; }
 .ov-bars__bar[data-error="true"] { background: var(--dk-error-text); opacity: 1; }
 
+.ov-foot__text { flex: 1; min-width: 0; }
+.ov-foot .lai-icon { flex: none; }
+
+/* The names of the loaded models with a figure at the end. */
+.ov-list { margin: 0; padding: 0 var(--sp-5) var(--sp-4); list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-meta); color: var(--dk-muted); }
+.ov-list li { display: flex; justify-content: space-between; gap: var(--sp-3); }
+.ov-list__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dk-text); }
+.ov-list__name + span { flex: none; }
+
+/* What runs now: the shared list, inside the card's own edges. */
+.ov-card > .uc-list { border-width: 1px 0 0; border-radius: 0; }
+
+.ov-recent { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--dk-edge); font-size: var(--fs-small); }
+.ov-recent li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 16ch; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5); }
+.ov-recent li + li { border-top: 1px solid var(--dk-edge); }
+.ov-recent__what { overflow-wrap: anywhere; }
+.ov-recent__what small { margin-inline-start: var(--sp-2); font-size: var(--fs-meta); color: var(--dk-muted); }
+.ov-recent .cg-who { color: var(--dk-muted); }
+.ov-recent time { grid-column: 4; text-align: end; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+.ov-recent__icon { width: 16px; height: 16px; color: var(--dk-muted); }
+.ov-recent__icon[data-tone="ok"] { color: var(--dk-ok-text); }
+.ov-recent__icon[data-tone="warn"] { color: var(--dk-warn-text); }
+.ov-recent__icon[data-tone="error"] { color: var(--dk-error-text); }
+
 @media (max-width: 639px) {
+  .ov-recent li { grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .ov-recent .cg-who { grid-row: 2; grid-column: 2; }
+  .ov-recent time { grid-row: 2; grid-column: 3; }
   .ov-row { flex-wrap: wrap; }
   .ov-row__acts { width: 100%; }
 }

@@ -250,7 +250,7 @@
     "stagingFailedTitle": "No se pudo preparar {{name}}",
     "stagingFailedBody": "El modelo no se pudo enviar a un nodo. No se ha cambiado nada más.",
     "stagingFailedBodyNode": "El modelo no se pudo enviar a {{node}}. No se ha cambiado nada más.",
-    "openActivity": "Abrir Actividad",
+    "openActivity": "Abrir Cambios",
     "details": "Detalles",
     "addonsOffTitle": "Los complementos están desactivados en este servidor",
     "addonsOffAdmin": "{{name}} es un complemento. Inicia {{appName}} con los complementos activados y después instálalo desde Complementos.",

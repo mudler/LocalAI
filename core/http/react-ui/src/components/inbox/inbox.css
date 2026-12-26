@@ -356,7 +356,7 @@
 
 /* An update run: the warn tile of a summary that needs attention, the bar of
    the live item, the words that say where the row leads, and the way to the
-   Updates page in the footer. */
+   Changes page in the footer. */
 .nx-tile--warn { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
 .nx-item__bar { margin: var(--sp-1) 0; }
 .nx-item__run { font-weight: var(--font-weight-semibold); color: var(--dk-text); }

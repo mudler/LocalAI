@@ -319,7 +319,7 @@
     "stagingFailedTitle": "无法暂存 {{name}}",
     "stagingFailedBody": "无法将模型发送到节点。其他内容未更改。",
     "stagingFailedBodyNode": "无法将模型发送到 {{node}}。其他内容未更改。",
-    "openActivity": "打开活动",
+    "openActivity": "打开变更",
     "details": "详情",
     "addonsOffTitle": "此服务器已关闭附加组件",
     "addonsOffAdmin": "{{name}} 是附加组件。请在启动 {{appName}} 时启用附加组件，再从「附加组件」中安装。",

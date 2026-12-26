@@ -6,14 +6,14 @@ import { upgradeFailureWords } from './updateReview'
 import { describeOutcome } from './errors'
 
 // The phases of an install that /api/operations reports, worded as the
-// operation cards of the Activity page word them.
+// operation cards of the Changes page word them.
 const PHASES = new Set(['resolving', 'downloading', 'verifying', 'committing', 'persisting'])
 
 // What an add-on operation says now, for a row, a banner and a dialog: waiting
 // for a slot, running with its progress, canceling, or the result of one that
 // failed. `op` is an entry of the upgrade store with what /api/operations says
 // about its job laid over it; `note` is a finished operation that was canceled.
-// The words are the ones the Updates and Activity pages use for the same state.
+// The words are the ones the Changes page uses for the same state.
 // Cancel is the existing cancel of the operation, offered while it waits and
 // while it can still stop.
 export default function AddonOpStatus({ op, note = null, name, version = '', onCancel, onDismiss, onDismissNote }) {

@@ -47,10 +47,11 @@ export function runProgressOf(n) {
 // Whether an item is the live or the ended item of an update run.
 export const runItemKind = (n) => (n?.code === RUN_LIVE ? 'live' : n?.code === RUN_END ? 'end' : '')
 
-// The page of a run: the Updates page with the run named in the address.
+// The page of a run: Changes with the run named in the address, which opens it
+// where it is (Running while it runs, else History).
 function runTarget(n) {
   const id = n?.params && (typeof n.params.run === 'string' || Number.isInteger(n.params.run)) ? String(n.params.run) : ''
-  return id ? `/app/updates?run=${encodeURIComponent(id)}` : '/app/updates'
+  return id ? `/app/changes?run=${encodeURIComponent(id)}` : '/app/changes'
 }
 
 // The tone of the leading tile: error for a failure, ok for a run that
@@ -258,7 +259,7 @@ function runText(t, n, p) {
   }
   const updated = nonNeg(p.updated)
   const attention = runAttention(p)
-  // A cancelled run says so, in the words of the Updates page.
+  // A cancelled run says so, in the words of the Changes page.
   const cancelled = p.state === 'cancelled'
   let title
   if (cancelled) {

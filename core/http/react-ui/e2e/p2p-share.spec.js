@@ -73,12 +73,12 @@ test.describe('P2P devices and invites', () => {
     await expect(page.getByTestId('p2p-device-d-2')).toContainText('Revoked')
   })
 
-  test('sits under Cluster as Sharing when P2P is on, on a single server too', async ({ page }) => {
+  test('sits in the group of the server as Sharing when P2P is on', async ({ page }) => {
     await page.route('**/api/features', route => route.fulfill({ json: { distributed: false, worker_pool: false, p2p: true } }))
     await openP2P(page)
-    await expect(adminGroup(page, 'cluster').locator('a[data-admin-item="/app/p2p"]')).toHaveAttribute('aria-current', 'page')
-    await expect(adminGroup(page, 'cluster').locator('a[data-admin-item="/app/p2p"]')).toContainText('Sharing')
-    await expect(adminGroup(page, 'machine').locator('a[data-admin-item="/app/nodes"]')).toBeVisible()
+    await expect(adminGroup(page, 'server').locator('a[data-admin-item="/app/p2p"]')).toHaveAttribute('aria-current', 'page')
+    await expect(adminGroup(page, 'server').locator('a[data-admin-item="/app/p2p"]')).toContainText('Sharing')
+    await expect(adminGroup(page, 'server').locator('a[data-admin-item="/app/nodes"]')).toBeVisible()
     await expect(page.getByTestId('p2p-tabs').getByRole('link', { name: 'Devices and invites' })).toHaveAttribute('aria-current', 'page')
   })
 

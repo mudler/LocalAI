@@ -40,7 +40,7 @@ import StreamingMarkdown from './StreamingMarkdown'
 // resume; the person can stop it or give up and retry.
 // The update of the backend that was too old for the model. It shows for an
 // administrator when the server knows a newer build of that backend; it starts
-// the same upgrade as the Updates page and leaves the retry to the person, since
+// the same upgrade as the Changes page and leaves the retry to the person, since
 // the upgrade runs for a while and the Operate badge follows it.
 function OutdatedBackendAction({ backend }) {
   const { t } = useTranslation('chat')
@@ -63,7 +63,7 @@ function OutdatedBackendAction({ backend }) {
       <button type="button" className="cx-btn cx-btn--primary" onClick={start} disabled={phase === 'busy' || phase === 'started'} data-testid="chat-error-update-backend">
         {phase === 'busy' || phase === 'started' ? t('error.updateBackendBusy') : t('error.updateBackend', { backend: row.name })}
       </button>
-      <Link to="/app/updates?filter=ready" className="cx-btn" data-testid="chat-error-updates">{t('error.openUpdates')}</Link>
+      <Link to="/app/changes?tab=available&filter=ready" className="cx-btn" data-testid="chat-error-updates">{t('error.openUpdates')}</Link>
       {phase === 'started' && <span className="text-note" role="status" data-testid="chat-error-update-started">{t('error.updateBackendStarted', { backend: row.name })}</span>}
       {phase === 'failed' && <span className="text-note" role="alert" data-testid="chat-error-update-failed">{t('error.updateBackendFailed')}</span>}
     </>

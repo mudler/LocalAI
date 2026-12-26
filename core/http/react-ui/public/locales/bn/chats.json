@@ -500,7 +500,7 @@
     "ops": {
       "needsAttention": "মনোযোগ প্রয়োজন",
       "inProgress": "প্রগতিতে",
-      "seeAll": "সমস্ত কার্যকলাপ দেখুন",
+      "seeAll": "সব পরিবর্তন দেখুন",
       "waiting": "অপেক্ষা",
       "node": "নোড {{current}}, {{total}}-এর",
       "emptyTitle": "কিছুই চলছে না",
@@ -531,7 +531,7 @@
     "runStarted": "{{when}} শুরু হয়েছে",
     "viewProgress": "অগ্রগতি দেখুন",
     "seeRun": "রানটি দেখুন",
-    "openUpdates": "আপডেট খুলুন",
+    "openUpdates": "পরিবর্তন খুলুন",
     "updatesPending_one": "{{count}}টি আপডেট উপলব্ধ",
     "updatesPending_other": "{{count}}টি আপডেট উপলব্ধ",
     "updatesNone": "সবকিছুই হালনাগাদ",

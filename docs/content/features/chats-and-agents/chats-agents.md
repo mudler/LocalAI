@@ -1327,7 +1327,7 @@ browser push still work, and an item that points into a chat stays in the list,
 says **Chats are off** and opens nothing. Each item has a kind
 (`run_ended`, `run_failed` or `needs_attention`), a status (`ok` or `failed`),
 a source (`trigger`, `connector`, `system` or `addon`; empty on items stored before
-sources existed), a short title and text, and a link to what it is about (a chat, the Updates page or the Models page).
+sources existed), a short title and text, and a link to what it is about (a chat, the Changes page or the Models page).
 A chat that a run started is unread until you open it: opening the chat marks
 its notifications read.
 
@@ -1340,7 +1340,7 @@ of the screen on a phone). An administrator always sees the entry. Anyone else
 sees it once they have items. Nobody sees it when the server has no notification
 center (its store could not start). The `chats` feature does not matter: a
 person whose `chats` feature is off keeps their inbox. A change that waits for you is listed in the
-panel but is not in the count. An administrator also sees an **Activity** tab in the panel, with installs, updates and removals (see [Activity]({{% relref "/administration/activity" %}})); operations are never in the count. In the panel:
+panel but is not in the count. An administrator also sees an **Activity** tab in the panel, with installs, updates and removals (see [Changes]({{% relref "/administration/activity" %}})); operations are never in the count. In the panel:
 
 - **All**, **Unread** and **Failed** filter the list. **Failed** shows every
   failed run and every trigger or connector that was switched off.

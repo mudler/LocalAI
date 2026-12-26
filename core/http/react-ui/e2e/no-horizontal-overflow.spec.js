@@ -159,7 +159,7 @@ const PAGES = [
   },
   {
     // Long names, a long failure and a failed source: the rows wrap, the page does not widen.
-    name: 'updates', url: '/app/updates', ready: '[data-testid=updates-page]',
+    name: 'updates', url: '/app/changes', ready: '[data-testid=updates-page]',
     setup: async (page) => {
       await mockOperate(page)
       await mockUpdates(page, {

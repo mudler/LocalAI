@@ -49,12 +49,12 @@ test('worker pool: the address of a command is read from the environment form, a
   for (const url of ['http://192.168.1.10:8080', 'https://ai.example.com', 'http://127.0.0.1.example.com', '', 'not a url']) assert.equal(isLoopbackUrl(url), false, url)
 })
 
-test('worker pool: the Workers entry shows in the machine group only once the server says the pool is on', async () => {
+test('worker pool: the Workers entry shows in the server group only once the server says the pool is on', async () => {
   const { operateHub, resolveTabs, visibleItems } = await import('../../src/components/hub/hubConfig.js')
   const auth = features => ({ isAdmin: true, authEnabled: false, hasFeature: () => true, features })
   const labels = features => {
     const { tabs } = resolveTabs(operateHub, auth(features), '/app/nodes')
-    return tabs.filter(tab => tab.id === 'machine').flatMap(tab => visibleItems(tab, auth(features)).filter(item => item.path === '/app/nodes').map(item => item.labelKey))
+    return tabs.filter(tab => tab.id === 'server').flatMap(tab => visibleItems(tab, auth(features)).filter(item => item.path === '/app/nodes').map(item => item.labelKey))
   }
   assert.deepEqual(labels({ distributed: false, worker_pool: false }), ['items.thisMachine'])
   assert.deepEqual(labels({ distributed: false, worker_pool: true }), ['items.nodes'])

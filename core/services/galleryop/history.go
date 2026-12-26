@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultHistorySize bounds the in-memory record of finished operations. The
-// Activity page is a "what just happened" view, not an audit log: 50 entries
+// Changes page is a "what just happened" view, not an audit log: 50 entries
 // covers a full onboarding session and costs a few kilobytes. Durable history
 // belongs in distributed.GalleryStore, which already persists terminal status.
 const DefaultHistorySize = 50
@@ -59,7 +59,7 @@ func IsBackendOpType(opType string) bool { return strings.HasPrefix(opType, "bac
 func IsUpgradeOpType(opType string) bool { return strings.HasSuffix(opType, "_upgrade") }
 
 // recordFromStore maps a persisted gallery operation onto the record shape the
-// Activity page consumes, so the store-backed and ring-backed reads of the same
+// Changes page consumes, so the store-backed and ring-backed reads of the same
 // operation are indistinguishable to the page.
 func recordFromStore(op distributed.GalleryOperationRecord) OpRecord {
 	// UpsertCacheKey lands when the request is admitted, which is after the row

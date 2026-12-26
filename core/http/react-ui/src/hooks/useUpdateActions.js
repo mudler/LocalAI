@@ -5,7 +5,7 @@ import { addonUpgrades } from '../utils/addonUpgrades'
 import { useOperations } from './useOperations'
 import { useAddonUpgrade } from '../components/addons/useAddonUpgrade'
 
-// What the Updates page does to a row outside an update run: cancel an
+// What the Changes page does to a row outside an update run: cancel an
 // operation it did not start (another tab, an automatic pass), check an add-on
 // for a build it can pin, and the review of a held add-on upgrade. Every
 // update itself goes through an update run (hooks/useUpgradeRun), which the

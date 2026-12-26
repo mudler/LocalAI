@@ -250,7 +250,7 @@
     "stagingFailedTitle": "Impossibile preparare {{name}}",
     "stagingFailedBody": "Impossibile inviare il modello a un nodo. Non sono state apportate altre modifiche.",
     "stagingFailedBodyNode": "Impossibile inviare il modello a {{node}}. Non sono state apportate altre modifiche.",
-    "openActivity": "Apri Attività",
+    "openActivity": "Apri Modifiche",
     "details": "Dettagli",
     "addonsOffTitle": "Gli add-on sono disattivati su questo server",
     "addonsOffAdmin": "{{name}} è un add-on. Avvia {{appName}} con gli add-on attivi, poi installalo da Add-on.",

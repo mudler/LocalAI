@@ -16,7 +16,7 @@ test('an update is a row state and a line above the list, not a banner or a rail
   const updates = page.getByTestId('backends-updates')
   await expect(updates).toContainText('1 update available')
   await expect(updates.getByRole('link', { name: 'Review' })).toBeVisible()
-  await expect(adminItem(page, '/app/updates').getByTestId('admin-signal-updates')).toContainText('1')
+  await expect(adminItem(page, '/app/changes').getByTestId('admin-signal-updates')).toContainText('1')
 
   // Nothing here is a filled card with an edge.
   await expect(page.locator('.bk-notice')).toHaveCount(0)

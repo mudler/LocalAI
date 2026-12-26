@@ -1136,7 +1136,7 @@ export default function Home() {
               <Callout
                 tone="error" role="alert" testId="home-staging-error" className="home-staging"
                 title={t('notice.stagingFailedTitle', { name: failedOp.name || failedOp.id })}
-                actions={<Button size="sm" onClick={() => navigate('/app/activity')}>{t('notice.openActivity')}</Button>}
+                actions={<Button size="sm" onClick={() => navigate('/app/changes?tab=history')}>{t('notice.openActivity')}</Button>}
               >
                 {failedOp.nodeName ? t('notice.stagingFailedBodyNode', { node: failedOp.nodeName }) : t('notice.stagingFailedBody')}
                 <details className="home-staging__details">

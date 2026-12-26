@@ -1,0 +1,113 @@
+{
+  "title": "Modifications",
+  "supporting": "Ce qui peut être mis à jour, ce qui est en cours et ce qui a changé sur ce serveur.",
+  "tabs": {
+    "label": "Vues des modifications",
+    "available": "Disponibles",
+    "running": "En cours",
+    "history": "Historique"
+  },
+  "section": {
+    "backend": "Backends",
+    "model": "Modèles",
+    "addon": "Modules"
+  },
+  "auto": {
+    "backendOn": "Installe seul les nouveaux backends",
+    "backendOff": "Vous lancez chaque mise à jour de backend",
+    "addonOn": "Installe seul les nouvelles versions des modules",
+    "addonOff": "Vous lancez chaque mise à jour de module",
+    "model": "Les modèles ne se mettent jamais à jour seuls",
+    "locked": "défini par le déploiement",
+    "failed": "Impossible de modifier les mises à jour automatiques : {{message}}"
+  },
+  "available": {
+    "runActive_one": "Une mise à jour de {{count}} élément est en cours. Les nouvelles pourront démarrer ensuite.",
+    "runActive_other": "Une mise à jour de {{count}} éléments est en cours. Les nouvelles pourront démarrer ensuite.",
+    "seeRun": "La voir",
+    "updating": "En cours de mise à jour : {{names}}"
+  },
+  "running": {
+    "emptyTitle": "Rien en cours",
+    "emptyBody": "Les mises à jour, installations et suppressions apparaissent ici tant qu’elles sont en cours.",
+    "seeAvailable": "Voir les mises à jour disponibles",
+    "note": "Fermer cette page n’arrête pas le travail. Une modification terminée passe dans l’Historique.",
+    "error": "Impossible de lire ce qui est en cours.",
+    "now": "maintenant {{names}}"
+  },
+  "items": {
+    "show": "Afficher les éléments",
+    "hide": "Masquer les éléments"
+  },
+  "ended": "La mise à jour est terminée.",
+  "seeHistory": "Voir dans l’Historique",
+  "history": {
+    "week": "7 derniers jours :",
+    "total_one": "{{count}} modification",
+    "total_other": "{{count}} modifications",
+    "onlyProblems": "Problèmes uniquement",
+    "kindLabel": "Filtrer par type",
+    "whoLabel": "Filtrer par auteur",
+    "took": "durée {{duration}}",
+    "resolved": "Une modification ultérieure a remplacé celle-ci.",
+    "emptyTitle": "Aucune modification pour l’instant",
+    "emptyBody": "Les mises à jour, installations et suppressions apparaissent ici une fois terminées.",
+    "none": "Aucune modification ne correspond à ces filtres.",
+    "clear": "Effacer les filtres",
+    "error": "Impossible de lire l’historique.",
+    "missingRuns": "Les mises à jour manquent dans cette liste.",
+    "missingRecords": "Les installations et suppressions manquent dans cette liste.",
+    "limitRuns": "Les mises à jour sont conservées 30 jours, les 200 plus récentes.",
+    "limitRecords": "Installations et suppressions : les 50 dernières seulement, sans auteur ni version.",
+    "limitMemory": "Elles sont perdues au redémarrage de {{appName}}.",
+    "whoNote": "Le serveur n’enregistre pas qui a installé ou supprimé quelque chose ; ce filtre ne liste donc que les mises à jour.",
+    "runGone": "Cette mise à jour n’est plus dans l’historique."
+  },
+  "kind": {
+    "all": "Tout"
+  },
+  "kindTag": {
+    "backend": "Backend",
+    "model": "Modèle",
+    "addon": "Module"
+  },
+  "who": {
+    "anyone": "Tout le monde",
+    "person": "Personnes",
+    "auto": "Automatique"
+  },
+  "entry": {
+    "updates_one": "{{count}} mise à jour",
+    "updates_other": "{{count}} mises à jour",
+    "update": {
+      "done": "{{name}} mis à jour",
+      "failed": "{{name}} n’a pas été mis à jour",
+      "rolled_back": "{{name}} est revenu à la version précédente",
+      "unconfirmed": "Mise à jour de {{name}} non confirmée",
+      "skipped": "Mise à jour de {{name}} ignorée",
+      "cancelled": "Mise à jour de {{name}} annulée"
+    },
+    "install": {
+      "done": "{{name}} installé",
+      "failed": "{{name}} n’a pas été installé",
+      "cancelled": "Installation de {{name}} annulée"
+    },
+    "remove": {
+      "done": "{{name}} supprimé",
+      "failed": "{{name}} n’a pas été supprimé",
+      "cancelled": "Suppression de {{name}} annulée"
+    }
+  },
+  "outcome": {
+    "done": "Terminé",
+    "allDone": "Tout est terminé"
+  },
+  "count": {
+    "done": "{{count}} réussies",
+    "rolled_back": "{{count}} annulées par retour arrière",
+    "failed": "{{count}} en échec",
+    "unconfirmed": "{{count}} non confirmées",
+    "skipped": "{{count}} ignorées",
+    "cancelled": "{{count}} annulées"
+  }
+}

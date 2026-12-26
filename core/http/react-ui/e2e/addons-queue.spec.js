@@ -239,9 +239,9 @@ test.describe('Add-on install queue', () => {
     await expect(refused).toHaveCount(0)
   })
 
-  test('the global activity list words an add-on install and reviews it on the Add-ons page', async ({ page }) => {
+  test('the History of Changes words an add-on install and reviews it on the Add-ons page', async ({ page }) => {
     await open(page, { operations: [row('alpha', { phase: 'failed', error: 'the add-on needs your approval again: more' })] })
-    await page.goto('/app/activity')
+    await page.goto('/app/changes?tab=history')
     const card0 = page.getByTestId('operation-card')
     await expect(card0).toContainText('add-on')
     await expect(card0).toContainText('Needs your review')

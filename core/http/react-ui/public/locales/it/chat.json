@@ -603,7 +603,7 @@
       "timeout": "Riprova, oppure usa un modello più piccolo o più veloce.",
       "cancelled": "Riprova quando vuoi.",
       "model_backend_outdated": "Chiedi a un amministratore di aggiornare il backend, poi riprova.",
-      "model_backend_outdated_admin": "Aggiorna il backend dalla pagina Aggiornamenti, poi riprova."
+      "model_backend_outdated_admin": "Aggiorna il backend dalla pagina Modifiche, poi riprova."
     },
     "openBackends": "Apri Backend",
     "titleInterrupted": "La risposta è stata interrotta",
@@ -618,7 +618,7 @@
     "updateBackendBusy": "Aggiornamento in corso...",
     "updateBackendStarted": "L'aggiornamento di {{backend}} è iniziato. Riprova quando è finito.",
     "updateBackendFailed": "Non è stato possibile avviare l'aggiornamento.",
-    "openUpdates": "Apri Aggiornamenti"
+    "openUpdates": "Apri Modifiche"
   },
   "allChats": {
     "search": "Cerca in tutte le chat",

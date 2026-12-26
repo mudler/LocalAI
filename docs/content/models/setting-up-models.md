@@ -29,8 +29,8 @@ GPU recommendations require a memory estimate within 95% of the detected model m
 3. Browse or search the available models
 4. Click "Install" on any model you want
 5. Wait for installation to complete. Progress appears in the strip at the top
-   of the app, and **Admin → Activity** shows every install in flight, plus
-   what failed and what finished (see [Activity]({{% relref "/administration/activity" %}}))
+   of the app, and **Admin → Changes** shows every install in flight, plus
+   what failed and what finished (see [Changes]({{% relref "/administration/activity" %}}))
 
 For more details, refer to the [Gallery Documentation]({{% relref "/models" %}}).
 
@@ -182,7 +182,7 @@ has finished, so a failed download never leaves a config pointing at
 files that do not exist. A configuration that only references files
 already on disk is written immediately, as before.
 
-The import is listed in **Activity** while it runs. The files are downloaded
+The import is listed in **Admin → Changes** while it runs. The files are downloaded
 one after the other, and for a configuration with several `download_files`
 entries the job says which file it is on, for example `File 2 of 3:
 model.gguf`. `GET /api/operations` gives the same as `fileName`, `fileIndex`
@@ -585,7 +585,7 @@ that no configuration references are not included.
 ### Update a Model
 
 LocalAI checks every six hours whether the gallery entry of an installed model
-changed, and tells you on the **Updates** page and in the notification center.
+changed, and tells you on the **Changes** page and in the notification center.
 It never upgrades a model by itself. See [Model Updates]({{% relref "/models/model-updates" %}})
 for the states, the upgrade steps and the rollback.
 
@@ -637,7 +637,7 @@ Check the [Compatibility Table]({{% relref "/models/compatibility-table" %}}) to
 
 ## Scanning GGUF files for malware
 
-Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line, and the same finding as a warning on the install in the web UI Activity page); it never removes a file or fails an install. You can also scan files by hand:
+Downloaded GGUF files are scanned automatically with a built-in, pure-Go static scanner. The scan **only warns** (a `GGUF scan flagged...` log line, and the same finding as a warning on the install in the web UI, in the History of the Changes page); it never removes a file or fails an install. You can also scan files by hand:
 
 ```bash
 local-ai models scan ./models/my-model.gguf [--json]

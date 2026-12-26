@@ -65,7 +65,7 @@ var _ = Describe("OpCache terminal recording (internal)", func() {
 		// hydrateFromStore and applyStart write status directly, so an op
 		// recovered from PostgreSQL or replicated from a peer has no stamp. A
 		// zero StartedAt would render as a two-millennia duration on the
-		// Activity page, so the record reports a zero-length op instead.
+		// Changes page, so the record reports a zero-length op instead.
 		cache.applyStart(OpCacheEvent{CacheKey: "vllm", JobID: "job-hydrated", IsBackend: true})
 		svc.UpdateStatus("job-hydrated", &OpStatus{Processed: true, Progress: 100, Message: "completed"})
 
@@ -161,7 +161,7 @@ var _ = Describe("OpCache terminal recording (internal)", func() {
 	It("keeps the finish-time fallback when the start stamp reads as zero", func() {
 		// A concurrent recordTerminal for the same job deletes the stamp, and a
 		// missing key reads back as the zero time. Letting that zero win over the
-		// fallback serialises StartedAt as year one, which the Activity page
+		// fallback serialises StartedAt as year one, which the Changes page
 		// renders as a two-millennia run.
 		cache.SetBackend("bark-cpp", "job-zero")
 		cache.started.Set("job-zero", time.Time{})

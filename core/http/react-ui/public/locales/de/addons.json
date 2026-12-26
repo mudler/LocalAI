@@ -825,11 +825,11 @@
     },
     "waitingService": "Der Add-on-Dienst startet. LocalAI fragt in {{seconds}} s erneut nach der Aktualisierung.",
     "checkAgain": "Jetzt prüfen",
-    "open": "Aktualisierungen öffnen",
+    "open": "Änderungen öffnen",
     "cancelledNote": "Das Update von {{name}} wurde abgebrochen. Version {{version}} läuft weiter.",
     "cancelling": "Wird abgebrochen…",
-    "openCount_one": "Aktualisierungen öffnen, {{count}} verfügbar",
-    "openCount_other": "Aktualisierungen öffnen, {{count}} verfügbar",
+    "openCount_one": "Änderungen öffnen, {{count}} Updates verfügbar",
+    "openCount_other": "Änderungen öffnen, {{count}} Updates verfügbar",
     "checkNowShort": "Jetzt prüfen"
   },
   "install": {

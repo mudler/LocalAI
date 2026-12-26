@@ -317,7 +317,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 					opData["needsApproval"] = true
 				}
 				// A backend upgrade that put the previous build back, with
-				// its code: the Updates page says "Rolled back", as the row
+				// its code: the Changes page says "Rolled back", as the row
 				// of the run that ran it does.
 				if status.RolledBack {
 					opData["rolledBack"] = true

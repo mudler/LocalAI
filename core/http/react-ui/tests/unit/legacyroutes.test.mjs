@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bareChatsRedirect, chatsRedirect, MIGRATION_ROUTES } from '../../src/utils/legacyRoutes.js'
+import { bareChatsRedirect, changesRedirect, chatsRedirect, MIGRATION_ROUTES } from '../../src/utils/legacyRoutes.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const router = readFileSync(join(here, '../../src/router.jsx'), 'utf8')
@@ -64,4 +64,12 @@ test('/app/chats as an address opens Home with its query; a hand-off with state 
   }
   // A transcript and the other chats pages are not touched.
   for (const p of ['/app/chats/c1', '/app/chats/all', '/app/chats/connectors']) assert.equal(bareChatsRedirect(p), '', p)
+})
+
+test('changesRedirect keeps the filter, the run and the hash of Updates and Activity', () => {
+  assert.equal(changesRedirect('/app/updates'), '/app/changes')
+  assert.equal(changesRedirect('/app/updates', '?filter=ready'), '/app/changes?filter=ready')
+  assert.equal(changesRedirect('/app/updates', '?run=r1', '#x'), '/app/changes?run=r1#x')
+  assert.equal(changesRedirect('/app/activity'), '/app/changes?tab=running')
+  assert.equal(changesRedirect('/app/activity', '?tab=history'), '/app/changes?tab=history')
 })

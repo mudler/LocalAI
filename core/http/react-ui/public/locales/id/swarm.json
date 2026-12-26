@@ -608,8 +608,8 @@
     "named_other": "Perbarui {{backend}} pada {{count}} node",
     "many_one": "Perbarui backend pada {{count}} node",
     "many_other": "Perbarui backend pada {{count}} node",
-    "started_one": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
-    "started_other": "Memperbarui backend pada {{count}} node. Progres ada di Aktivitas.",
+    "started_one": "Memperbarui backend pada {{count}} node. Progres ada di Perubahan.",
+    "started_other": "Memperbarui backend pada {{count}} node. Progres ada di Perubahan.",
     "partial": "{{failed}} dari {{total}} pembaruan tidak dapat dimulai."
   },
   "map": {

@@ -57,7 +57,7 @@ function Body({ updates, onPlan }) {
 
   const crumbs = (
     <nav className="nu-crumbs" aria-label={t('node.breadcrumb')}>
-      <Link to="/app/updates">{t('title')}</Link>
+      <Link to="/app/changes">{t('title')}</Link>
       <span aria-hidden="true">/</span>
       <span aria-current="page">{name}</span>
     </nav>
@@ -81,7 +81,7 @@ function Body({ updates, onPlan }) {
         <EmptyState
           title={t('node.noneTitle', { name })}
           body={t('node.noneBody')}
-          actions={<Button to="/app/updates">{t('node.back')}</Button>}
+          actions={<Button to="/app/changes">{t('node.back')}</Button>}
         />
       </div>
     )

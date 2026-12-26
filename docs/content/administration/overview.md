@@ -27,13 +27,18 @@ row has the button that deals with it:
   cluster tries the failed worker again when it needs one more copy.
   The row gives the same likely reason as the log page
 - an operation that failed, with **Retry** and **Dismiss**
+- an update run in which an update did not finish, with **Review**, which opens
+  the run in the History of Changes, and **Dismiss**
+- an add-on update that asks for new access, with **Review**
 - sign-ups waiting for approval (with sign-in on), with **Approve** (or
   **Approve all** for several) and **Review**
-- backends and add-ons with an update available, with **Review**, which opens
-  the Updates page and starts nothing
+
+Updates that can start are not a problem, so they are not here (see
+[Happening now](#happening-now)).
 
 **Retry** installs the failed model or backend again, after moving the failure
-into the Activity record, and **Dismiss** moves it there without retrying.
+into the [History]({{% relref "/administration/activity#history" %}}) of
+Changes, and **Dismiss** moves it there without retrying.
 A failed load leaves the list when the model loads, or when you dismiss it.
 **Dismiss** hides it for every administrator until the model fails again.
 **Approve** activates the people who signed up, with the same call the Users
@@ -44,21 +49,34 @@ stop reading it.
 The count on the **Overview** item of the sidebar is the number of rows in this
 card.
 
+## Happening now
+
+The running update run and the other operations, with their progress, **Cancel**,
+and **Pause** for a single install. **See running** opens the
+[Running tab]({{% relref "/administration/activity#running" %}}) of Changes.
+Below is one quiet line for the updates that can start: which ones install
+automatically and which ones wait for you. **See updates** opens Changes and
+starts nothing.
+
 ## The cards
 
-Under **Needs you** are up to three cards. A card whose data the server does not
-report is left out.
+Then come up to three cards. A part whose data could not be read says so.
 
+- **Models** shows how many models are loaded and installed, and names the
+  loaded ones.
 - **Cluster** (distributed mode) shows how many workers are online, how many
-  models are loaded, how many requests are in flight, and a memory meter for
-  each worker, with the free space of the models disk. On a single install the
-  card is **This machine**: the models loaded, how full GPU memory is (system
-  memory on a host without a GPU), and the free space of the models disk.
+  requests are in flight, and a memory meter for each worker, with the free
+  space of the models disk. On a single install the card is **This machine**:
+  the GPU memory, the system memory and the free space of the models disk.
 - **Traffic** shows the requests, the share that failed and the p95 latency of
   the last 24 hours, counted server-side by `GET /api/traces/summary`, with a
   bar for each time bucket. It links to **Usage**.
-- **Access** (with sign-in on) shows how many people there are, how many wait
-  for approval and how many are administrators. It links to **Users**.
+
+## Recent changes
+
+The last five changes, with who made them and the outcome when the server knows
+it. **All changes** opens the
+[History]({{% relref "/administration/activity#history" %}}).
 
 The traffic figures come from one call:
 
@@ -85,8 +103,7 @@ does not fetch the whole trace list to count it. An installation that has
 recorded nothing says so rather than showing zeroes dressed as telemetry.
 
 The page polls every 15 seconds while it is open, and asks for nothing on other
-pages. It does not report models that failed to load, because LocalAI records no
-load failures to read.
+pages.
 
 ## This machine
 
@@ -135,12 +152,12 @@ machine.
 
 **Add a machine** reveals the command to start LocalAI in distributed mode, and
 a link to the steps for adding a worker. Once distributed mode is on, the same
-route becomes the Workers page and the **This machine** group gives way to the
-**Cluster** group.
+route becomes the Workers page and the **Server** group of the sidebar is named
+**Cluster**.
 
 Models and backends no longer live under a nested Host page. Use **Models →
 Installed** for model runtime and configuration actions, and **Admin →
-Runtime → Backends** (Installed view) for installed backend actions. The overview links into
+Backends** (Installed view) for installed backend actions. The overview links into
 those pages rather than duplicating their inventories.
 
 Old `/app/manage` bookmarks remain supported. They redirect with replace
@@ -154,15 +171,15 @@ link at the top leads back, and the pages of the Admin section are listed in
 groups. There is no tab bar over the pages. The group that holds the page you
 are on is always open, and a breadcrumb above the page title says where you are.
 
-- **Overview**: this page.
-- **This machine** (single install): **This machine**, and **Sharing** while
-  P2P is off.
-- **Cluster** (with distributed mode on, or with P2P on): **Workers**,
-  **Placement** and **Sharing**. **Placement** is one page with two views,
-  **Rules** and **Failover**. An old `/app/failover` address opens the Failover
-  view on a cluster. On a single install Failover stays a page of its own.
-- **Models and runtime**: **Backends**, **Activity**, **Logs**, **Updates** and,
-  on a single install, **Failover**.
+- **Overview** (this page) and **Changes** (updates, running operations and
+  history, see [Changes]({{% relref "/administration/activity" %}})), without a
+  heading. **Notifications** opens the notification panel.
+- **Server** (single install): **This machine**, **Backends**, **Failover**,
+  **Logs** and **Sharing**.
+- **Cluster** (the same group with distributed mode on): **Workers**,
+  **Placement**, **Backends**, **Logs** and **Sharing**. **Placement** is one
+  page with two views, **Rules** and **Failover**. An old `/app/failover`
+  address opens the Failover view on a cluster.
 - **Traffic** (folded until one of its pages is open): **Overview**, **Usage**,
   **Models**, **GPU and host**, **Traces**, **Middleware** and **Prometheus**.
 - **Access**: **Users** and **API keys** (with authentication on) and **Chats of
@@ -171,8 +188,7 @@ are on is always open, and a breadcrumb above the page title says where you are.
 
 Every page keeps its own URL, and a page such as a worker's detail keeps its
 item highlighted. A few items carry a live value: the number of things that need
-you on **Overview**, pending backend updates on **Updates**, running operations
-on **Activity**, workers on **Workers**, running models on **This machine**,
+you on **Overview**, the updates that need a person on **Changes**, workers on **Workers**, running models on **This machine**,
 sign-ups waiting for approval on **Users**, and failed requests on the folded
 **Traffic** group. On a tablet the sidebar is an icon rail, and on a phone it
 is the menu drawer.

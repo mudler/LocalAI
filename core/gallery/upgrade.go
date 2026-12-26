@@ -487,7 +487,7 @@ func settleUpgrade(ctx context.Context, systemState *system.SystemState, modelLo
 	check := newUpgradeStartCheck(modelLoader, backendName)
 	if err := check(ctx, filepath.Join(backendPath, runFile)); err != nil {
 		// The code says that the new build did not start; the readers word
-		// the code (the Updates page, the inbox), so the text is the bare
+		// the code (the Changes page, the inbox), so the text is the bare
 		// cause and no reader says it twice.
 		return rollback(UpgradeFailureStart, err)
 	}

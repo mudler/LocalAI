@@ -450,8 +450,8 @@ func (h addonInstance) JobStatus(id string) (hostops.JobStatus, bool) {
 // backendSwitchLocked reports whether the deployment decides the backend
 // switch: a value from the environment or a flag wins over the settings file
 // at every start, and without runtime settings there is nothing to change.
-func (h addonInstance) backendSwitchLocked() bool {
-	c, start := h.a.applicationConfig, h.a.startupConfig
+func (a *Application) backendSwitchLocked() bool {
+	c, start := a.applicationConfig, a.startupConfig
 	return c.DisableRuntimeSettings || c.DynamicConfigsDir == "" || start != nil && start.AutoUpgradeBackends
 }
 
@@ -463,7 +463,7 @@ func (h addonInstance) UpdateSettings(ctx context.Context) (hostops.UpdateSettin
 	}
 	return hostops.UpdateSettings{
 		AutoUpgradeBackends: h.a.applicationConfig.AutoUpgradeBackends, AutoUpgradeAddons: addons,
-		AutoUpgradeBackendsLocked: h.backendSwitchLocked(),
+		AutoUpgradeBackendsLocked: h.a.backendSwitchLocked(),
 	}, nil
 }
 
@@ -472,7 +472,7 @@ func (h addonInstance) UpdateSettings(ctx context.Context) (hostops.UpdateSettin
 // leaves both as they were.
 func (h addonInstance) SetUpdateSettings(ctx context.Context, p hostops.UpdateSettingsPatch) (hostops.UpdateSettings, error) {
 	none := hostops.UpdateSettings{}
-	if p.AutoUpgradeBackends != nil && h.backendSwitchLocked() {
+	if p.AutoUpgradeBackends != nil && h.a.backendSwitchLocked() {
 		return none, hostops.Refuse("autoUpgradeBackends is set by the deployment")
 	}
 	c := h.a.applicationConfig

@@ -1,6 +1,5 @@
 {
   "title": "Atualizações",
-  "supporting": "Backends, backends de biblioteca, add-ons e modelos da galeria que têm uma versão mais nova.",
   "loading": "Carregando atualizações",
   "adminOnly": {
     "title": "As atualizações são para administradores",
@@ -52,13 +51,6 @@
     "failed": "a verificação falhou: {{error}}",
     "addonsUnreadable": "não foi possível ler os add-ons"
   },
-  "auto": {
-    "backends": "Atualizar backends automaticamente:",
-    "addons": "Atualizar add-ons automaticamente:",
-    "on": "ativado",
-    "off": "desativado",
-    "settings": "Configurações"
-  },
   "disabled": {
     "title": "As atualizações de backends estão desativadas neste servidor.",
     "body": "Os backends abaixo estão listados, mas nada pode atualizá-los aqui. A configuração do servidor desativou a instalação de backends."
@@ -79,19 +71,14 @@
     "all": "Todas",
     "ready": "Prontas",
     "needs-you": "Precisam de você",
-    "updating": "Em andamento",
     "current": "Atualizadas",
     "none": "Nada corresponde a este filtro."
   },
   "group": {
-    "needs": "Precisam de você",
-    "updating": "Em andamento",
-    "ready": "Prontas para atualizar",
     "current_one": "{{count}} atualizada",
     "current_other": "{{count}} atualizadas",
     "show": "Mostrar",
-    "hide": "Ocultar",
-    "other": "Outros modelos"
+    "hide": "Ocultar"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Atualizações",
       "current": "Em dia",
-      "open": "Abrir Atualizações",
+      "open": "Abrir Alterações",
       "holdHint": "Não oferecer atualizações para este modelo até você desligar isto."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Ver a rodada"
   },
   "run": {
-    "group": "Esta rodada de atualizações",
     "title_one": "Atualizando {{count}} item",
     "title_other": "Atualizando {{count}} itens",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} precisam de atenção"
     },
     "started": "Iniciada {{when}}",
-    "finished": "Concluída {{when}}",
     "result": {
       "attention_one": "{{updated}} atualizados, {{count}} precisa de atenção",
       "attention_other": "{{updated}} atualizados, {{count}} precisam de atenção",
       "done_one": "{{count}} atualizado",
       "done_other": "{{count}} atualizados",
       "cancelled_one": "Rodada cancelada, {{count}} atualizado",
-      "cancelled_other": "Rodada cancelada, {{count}} atualizados",
-      "clean": "Nada ficou atualizado pela metade",
-      "unknown_one": "{{count}} resultado ainda não foi confirmado",
-      "unknown_other": "{{count}} resultados ainda não foram confirmados"
+      "cancelled_other": "Rodada cancelada, {{count}} atualizados"
     },
     "progress": "Progresso da rodada de atualizações",
     "cancelRemaining": "Cancelar as restantes",
     "retryFailed": "Tentar de novo as que falharam",
-    "dismiss": "Dispensar",
     "actionFailed": "A solicitação falhou: {{message}}",
     "phase": {
       "queued": "Na fila",
@@ -532,7 +513,6 @@
       "none": "O servidor não deu mais detalhes."
     },
     "busy": "Há uma rodada de atualizações em andamento.",
-    "unavailable": "As rodadas de atualizações não estão disponíveis neste servidor.",
-    "auto": "Atualização automática"
+    "unavailable": "As rodadas de atualizações não estão disponíveis neste servidor."
   }
 }

@@ -283,7 +283,7 @@
     "stagingFailedTitle": "{{name}} n'a pas pu être mis en place",
     "stagingFailedBody": "Le modèle n'a pas pu être envoyé à un nœud. Rien d'autre n'a été modifié.",
     "stagingFailedBodyNode": "Le modèle n'a pas pu être envoyé à {{node}}. Rien d'autre n'a été modifié.",
-    "openActivity": "Ouvrir l'activité",
+    "openActivity": "Ouvrir Modifications",
     "details": "Détails",
     "addonsOffTitle": "Les modules complémentaires sont désactivés sur ce serveur",
     "addonsOffAdmin": "{{name}} est un module complémentaire. Démarrez {{appName}} avec les modules complémentaires activés, puis installez-le depuis Modules complémentaires.",

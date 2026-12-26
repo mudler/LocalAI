@@ -1,6 +1,5 @@
 {
   "title": "Aggiornamenti",
-  "supporting": "Backend, backend di libreria, add-on e modelli della galleria che hanno una versione più recente.",
   "loading": "Caricamento degli aggiornamenti",
   "adminOnly": {
     "title": "Gli aggiornamenti sono per gli amministratori",
@@ -52,13 +51,6 @@
     "failed": "controllo fallito: {{error}}",
     "addonsUnreadable": "non è stato possibile leggere gli add-on"
   },
-  "auto": {
-    "backends": "Aggiorna i backend automaticamente:",
-    "addons": "Aggiorna gli add-on automaticamente:",
-    "on": "attivo",
-    "off": "disattivato",
-    "settings": "Impostazioni"
-  },
   "disabled": {
     "title": "Gli aggiornamenti dei backend sono disattivati su questo server.",
     "body": "I backend qui sotto sono elencati, ma qui nulla può aggiornarli. La configurazione del server ha disattivato l'installazione dei backend."
@@ -79,19 +71,14 @@
     "all": "Tutti",
     "ready": "Pronti",
     "needs-you": "Richiedono te",
-    "updating": "In corso",
     "current": "Aggiornati",
     "none": "Nulla corrisponde a questo filtro."
   },
   "group": {
-    "needs": "Richiedono te",
-    "updating": "In corso",
-    "ready": "Pronti da aggiornare",
     "current_one": "{{count}} aggiornato",
     "current_other": "{{count}} aggiornati",
     "show": "Mostra",
-    "hide": "Nascondi",
-    "other": "Altri modelli"
+    "hide": "Nascondi"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Aggiornamenti",
       "current": "Aggiornato",
-      "open": "Apri Aggiornamenti",
+      "open": "Apri Modifiche",
       "holdHint": "Non proporre aggiornamenti per questo modello finché non disattivi questa opzione."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Mostra la serie"
   },
   "run": {
-    "group": "Questa serie di aggiornamenti",
     "title_one": "Aggiornamento di {{count}} elemento",
     "title_other": "Aggiornamento di {{count}} elementi",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} richiedono attenzione"
     },
     "started": "Avviata {{when}}",
-    "finished": "Terminata {{when}}",
     "result": {
       "attention_one": "{{updated}} aggiornati, {{count}} richiede attenzione",
       "attention_other": "{{updated}} aggiornati, {{count}} richiedono attenzione",
       "done_one": "{{count}} aggiornato",
       "done_other": "{{count}} aggiornati",
       "cancelled_one": "Serie annullata, {{count}} aggiornato",
-      "cancelled_other": "Serie annullata, {{count}} aggiornati",
-      "clean": "Niente è rimasto aggiornato a metà",
-      "unknown_one": "{{count}} risultato non è ancora confermato",
-      "unknown_other": "{{count}} risultati non sono ancora confermati"
+      "cancelled_other": "Serie annullata, {{count}} aggiornati"
     },
     "progress": "Avanzamento della serie di aggiornamenti",
     "cancelRemaining": "Annulla i rimanenti",
     "retryFailed": "Riprova i non riusciti",
-    "dismiss": "Chiudi",
     "actionFailed": "La richiesta non è riuscita: {{message}}",
     "phase": {
       "queued": "In coda",
@@ -532,7 +513,6 @@
       "none": "Il server non ha fornito altri dettagli."
     },
     "busy": "È in corso una serie di aggiornamenti.",
-    "unavailable": "Le serie di aggiornamenti non sono disponibili su questo server.",
-    "auto": "Aggiornamento automatico"
+    "unavailable": "Le serie di aggiornamenti non sono disponibili su questo server."
   }
 }

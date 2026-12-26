@@ -250,7 +250,7 @@
     "stagingFailedTitle": "{{name}} konnte nicht vorbereitet werden",
     "stagingFailedBody": "Das Modell konnte nicht an einen Knoten gesendet werden. Nichts anderes wurde geändert.",
     "stagingFailedBodyNode": "Das Modell konnte nicht an {{node}} gesendet werden. Nichts anderes wurde geändert.",
-    "openActivity": "Aktivität öffnen",
+    "openActivity": "Änderungen öffnen",
     "details": "Details",
     "addonsOffTitle": "Add-ons sind auf diesem Server deaktiviert",
     "addonsOffAdmin": "{{name}} ist ein Add-on. Starten Sie {{appName}} mit aktivierten Add-ons und installieren Sie es dann unter Add-ons.",

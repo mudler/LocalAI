@@ -1,7 +1,7 @@
 // What the Activity tab of the notification inbox says about long-running
 // operations, as pure functions so the unit tests can check them without a
 // browser. The words come from two language files: `operate` (the verbs, the
-// phases and the add-on stages, shared with the Activity page so the two never
+// phases and the add-on stages, shared with the Changes page so the two never
 // word one operation differently) and `chats` (the few strings that exist only
 // in the inbox). `t` is a translator that can reach both.
 import { formatBytes } from './format.js'
@@ -176,7 +176,7 @@ export function canCancel(op, cancelling = false) {
 // The finished operations "Recent" lists: the ones that completed, newest
 // first, within the last day, at most `max`. A cancelled operation is not a
 // result and a failed one that was dismissed was already read, so neither is
-// listed (the Activity page keeps both in its record). Add-on records have no
+// listed (the Changes page keeps both in its record). Add-on records have no
 // outcome of their own in this list beyond completed.
 export function recentRecords(history, { now = Date.now(), max = RECENT_MAX, maxAgeMs = RECENT_MAX_AGE_MS } = {}) {
   const seen = new Set()

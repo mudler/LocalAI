@@ -250,7 +250,7 @@
     "stagingFailedTitle": "{{name}} tidak dapat disiapkan",
     "stagingFailedBody": "Model tidak dapat dikirim ke node. Tidak ada yang lain berubah.",
     "stagingFailedBodyNode": "Model tidak dapat dikirim ke {{node}}. Tidak ada yang lain berubah.",
-    "openActivity": "Buka Aktivitas",
+    "openActivity": "Buka Perubahan",
     "details": "Detail",
     "addonsOffTitle": "Add-on nonaktif di server ini",
     "addonsOffAdmin": "{{name}} adalah add-on. Mulai {{appName}} dengan add-on aktif, lalu pasang dari Add-on.",

@@ -3,13 +3,12 @@ import { mockOperate } from './operate-fixtures.js'
 import { ADMIN, sessionFor, stubAddonRoutes } from './addons-fixtures.js'
 import { addonRecord, mockUpdateRuns, mockUpdates, runItem, runOf, snapshotOf, updateAvailable } from './updates-fixtures.js'
 
-// Add-on upgrades go on the shared operation queue. The Updates page starts
+// Add-on upgrades go on the shared operation queue. The Changes page starts
 // them as an update run that the server owns, so the browser never posts an
 // add-on upgrade itself; an upgrade the server lists (another tab, an earlier
-// run) is a row that says it waits and can be cancelled by its job. The API is
+// run) is in the Running tab and can be cancelled by its job. The API is
 // stubbed; the page, the upgrade store and the rules are the real ones.
 
-const rowOf = (page, name) => page.locator(`[data-testid="update-row"][data-name="${name}"]`)
 const IDS = ['notes', 'tables', 'mail']
 const TITLES = { notes: 'Notes sync', tables: 'Tables', mail: 'Mail connector' }
 
@@ -59,7 +58,7 @@ test.describe('Updates: add-on upgrades on the shared queue', () => {
   test('Update ready starts one run with every add-on and never posts an add-on upgrade from the browser', async ({ page }) => {
     const { posts } = await setup(page)
     const runs = await mockUpdateRuns(page, { startReply: () => runOf(IDS.map(id => runItem(`addon:${id}`, 'queued', { queued_reason: 'one_addon_at_a_time' }))) })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     const button = page.getByTestId('updates-update-ready')
     await expect(button).toContainText('Update 3 ready')
     await button.click()
@@ -68,19 +67,18 @@ test.describe('Updates: add-on upgrades on the shared queue', () => {
     expect(runs.starts[0].items.map(i => i.name).sort()).toEqual(['mail', 'notes', 'tables'])
     // Leaving the page does not stop the run: it is the server's.
     await page.getByRole('link', { name: 'Back to LocalAI' }).click()
-    await expect(page).not.toHaveURL(/\/app\/updates/)
+    await expect(page).not.toHaveURL(/\/app\/changes/)
     expect(posts).toEqual([])
   })
 
   test('a queued add-on upgrade that only the server lists shows, and Cancel calls the cancel route of its job', async ({ page }) => {
     const { state, cancels } = await setup(page)
     state.operations = [serverRow('notes')]
-    await page.goto('/app/updates')
-    const row = rowOf(page, 'Notes sync')
-    await expect(row).toContainText('Queued, waiting for a free slot')
-    await expect(row.getByRole('progressbar')).toHaveAttribute('data-queued', '')
-    await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0')
-    await row.getByRole('button', { name: /^Cancel/ }).click()
+    await page.goto('/app/changes?tab=running')
+    const row = page.locator('.operation-card').filter({ hasText: 'notes' })
+    await expect(row).toContainText('Queued')
+    await row.locator('.operation-card__cancel').click()
+    await page.getByTestId('activity-undo-toast').getByRole('button', { name: 'Cancel now' }).click()
     await expect.poll(() => cancels).toEqual(['job-notes'])
   })
 

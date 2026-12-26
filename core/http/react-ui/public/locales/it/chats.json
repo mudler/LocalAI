@@ -935,7 +935,7 @@
     "ops": {
       "needsAttention": "Richiede attenzione",
       "inProgress": "In corso",
-      "seeAll": "Vedi tutte le attività",
+      "seeAll": "Vedi tutte le modifiche",
       "waiting": "In attesa",
       "node": "Nodo {{current}} di {{total}}",
       "emptyTitle": "Niente in corso",
@@ -966,7 +966,7 @@
     "runStarted": "Avviata {{when}}",
     "viewProgress": "Vedi l’avanzamento",
     "seeRun": "Vedi la serie",
-    "openUpdates": "Apri Aggiornamenti",
+    "openUpdates": "Apri Modifiche",
     "updatesPending_one": "{{count}} aggiornamento disponibile",
     "updatesPending_other": "{{count}} aggiornamenti disponibili",
     "updatesNone": "Tutto è aggiornato",

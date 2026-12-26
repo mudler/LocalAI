@@ -71,12 +71,12 @@ test.describe('Notification center with the chats off', () => {
     await expect(panelOf(page)).toBeVisible()
   })
 
-  test('the digest still opens the Updates page', async ({ page }) => {
+  test('the digest still opens the Changes page', async ({ page }) => {
     await stubInbox(page, rows())
     await chatsOff(page)
     await open(page)
     await itemOf(page, 3).getByTestId('inbox-open').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
+    await expect(page).toHaveURL(/\/app\/changes\?filter=ready/)
   })
 
   test('an empty inbox does not talk about triggers and connectors', async ({ page }) => {

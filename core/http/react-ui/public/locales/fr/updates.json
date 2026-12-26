@@ -1,6 +1,5 @@
 {
   "title": "Mises à jour",
-  "supporting": "Les backends, backends de bibliothèque, add-ons et modèles de la galerie qui ont une version plus récente.",
   "loading": "Chargement des mises à jour",
   "adminOnly": {
     "title": "Les mises à jour sont réservées aux administrateurs",
@@ -52,13 +51,6 @@
     "failed": "échec de la vérification : {{error}}",
     "addonsUnreadable": "les add-ons n'ont pas pu être lus"
   },
-  "auto": {
-    "backends": "Mettre à jour les backends automatiquement :",
-    "addons": "Mettre à jour les add-ons automatiquement :",
-    "on": "activé",
-    "off": "désactivé",
-    "settings": "Réglages"
-  },
   "disabled": {
     "title": "Les mises à jour de backends sont désactivées sur ce serveur.",
     "body": "Les backends ci-dessous sont listés, mais rien ne peut les mettre à jour ici. La configuration du serveur a désactivé l'installation de backends."
@@ -79,19 +71,14 @@
     "all": "Toutes",
     "ready": "Prêtes",
     "needs-you": "À traiter",
-    "updating": "En cours",
     "current": "À jour",
     "none": "Rien ne correspond à ce filtre."
   },
   "group": {
-    "needs": "À traiter",
-    "updating": "En cours",
-    "ready": "Prêtes à mettre à jour",
     "current_one": "{{count}} à jour",
     "current_other": "{{count}} à jour",
     "show": "Afficher",
-    "hide": "Masquer",
-    "other": "Autres modèles"
+    "hide": "Masquer"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Mises à jour",
       "current": "À jour",
-      "open": "Ouvrir les mises à jour",
+      "open": "Ouvrir Modifications",
       "holdHint": "Ne proposer aucune mise à jour pour ce modèle tant que cette option est activée."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Voir la série"
   },
   "run": {
-    "group": "Cette série de mises à jour",
     "title_one": "Mise à jour de {{count}} élément",
     "title_other": "Mise à jour de {{count}} éléments",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} demandent votre attention"
     },
     "started": "Lancée {{when}}",
-    "finished": "Terminée {{when}}",
     "result": {
       "attention_one": "{{updated}} mis à jour, {{count}} demande votre attention",
       "attention_other": "{{updated}} mis à jour, {{count}} demandent votre attention",
       "done_one": "{{count}} mis à jour",
       "done_other": "{{count}} mis à jour",
       "cancelled_one": "Série annulée, {{count}} mis à jour",
-      "cancelled_other": "Série annulée, {{count}} mis à jour",
-      "clean": "Rien n’est resté à moitié mis à jour",
-      "unknown_one": "{{count}} résultat n’est pas encore confirmé",
-      "unknown_other": "{{count}} résultats ne sont pas encore confirmés"
+      "cancelled_other": "Série annulée, {{count}} mis à jour"
     },
     "progress": "Progression de la série de mises à jour",
     "cancelRemaining": "Annuler le reste",
     "retryFailed": "Relancer les échecs",
-    "dismiss": "Masquer",
     "actionFailed": "La demande a échoué : {{message}}",
     "phase": {
       "queued": "En file d’attente",
@@ -532,7 +513,6 @@
       "none": "Le serveur n’a pas donné plus de détails."
     },
     "busy": "Une série de mises à jour est en cours.",
-    "unavailable": "Les séries de mises à jour ne sont pas disponibles sur ce serveur.",
-    "auto": "Mise à jour automatique"
+    "unavailable": "Les séries de mises à jour ne sont pas disponibles sur ce serveur."
   }
 }

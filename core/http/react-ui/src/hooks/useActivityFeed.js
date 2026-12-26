@@ -11,14 +11,14 @@ import { useOperations } from './useOperations'
 // The operations of the instance as one list: what /api/operations reports,
 // plus the add-on upgrades this browser started and follows (see
 // addonUpgrades). They behave like server operations: progress, cancel, retry
-// and dismiss. The Activity page and the Activity tab of the notification
-// inbox both read it, so they always agree.
+// and dismiss. The Changes page, the Overview and the Activity tab of the
+// notification inbox all read it, so they always agree.
 export function useActivityFeed() {
   const { t } = useTranslation('operate')
   const { t: ta } = useTranslation('addons')
   const {
     operations: serverOperations, history: serverHistory, fetchHistory,
-    clearHistory: clearServerHistory, cancelOperation: cancelServerOperation, pauseOperation,
+    historyError, historyLoaded, cancelOperation: cancelServerOperation, pauseOperation,
   } = useOperations()
   const upgrades = useAddonUpgrades()
 
@@ -41,9 +41,8 @@ export function useActivityFeed() {
   const cancelOperation = useCallback((jobID) => (
     addonUpgrades.cancel(jobID, (id) => operationsApi.cancel(id)) || cancelServerOperation(jobID)
   ), [cancelServerOperation])
-  const clearHistory = useCallback(() => { addonUpgrades.clearRecords(); return clearServerHistory() }, [clearServerHistory])
 
-  return { operations, history, fetchHistory, cancelOperation, pauseOperation, clearHistory }
+  return { operations, history, fetchHistory, historyError, historyLoaded, cancelOperation, pauseOperation }
 }
 
 // What the entry of the inbox needs to draw its ring, with no language file:

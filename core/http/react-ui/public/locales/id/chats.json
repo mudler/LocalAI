@@ -935,7 +935,7 @@
     "ops": {
       "needsAttention": "Perlu perhatian",
       "inProgress": "Sedang berjalan",
-      "seeAll": "Lihat semua aktivitas",
+      "seeAll": "Lihat semua perubahan",
       "waiting": "Menunggu",
       "node": "Node {{current}} dari {{total}}",
       "emptyTitle": "Tidak ada yang berjalan",
@@ -966,7 +966,7 @@
     "runStarted": "Dimulai {{when}}",
     "viewProgress": "Lihat kemajuan",
     "seeRun": "Lihat rangkaian",
-    "openUpdates": "Buka Pembaruan",
+    "openUpdates": "Buka Perubahan",
     "updatesPending_one": "{{count}} pembaruan tersedia",
     "updatesPending_other": "{{count}} pembaruan tersedia",
     "updatesNone": "Semuanya sudah terbaru",

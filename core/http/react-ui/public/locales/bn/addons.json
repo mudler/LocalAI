@@ -825,11 +825,11 @@
     },
     "waitingService": "অ্যাড-অন সেবা শুরু হচ্ছে। LocalAI আবার {{seconds}}s-এ আপডেট সম্পর্কে জিজ্ঞাসা করে।",
     "checkAgain": "এখনই পরীক্ষা করুন",
-    "open": "আপডেটসমূহ দেখুন",
+    "open": "পরিবর্তন খুলুন",
     "cancelledNote": "{{name}}-এর আপডেট বাতিল করা হয়েছে। সংস্করণ {{version}} চলতে থাকবে।",
     "cancelling": "বাতিল করা হচ্ছে…",
-    "openCount_one": "আপডেটসমূহ দেখুন, {{count}}টি উপলব্ধ",
-    "openCount_other": "আপডেটসমূহ দেখুন, {{count}}টি উপলব্ধ",
+    "openCount_one": "পরিবর্তন খুলুন, {{count}}টি আপডেট উপলব্ধ",
+    "openCount_other": "পরিবর্তন খুলুন, {{count}}টি আপডেট উপলব্ধ",
     "checkNowShort": "এখনই যাচাই করুন"
   },
   "install": {

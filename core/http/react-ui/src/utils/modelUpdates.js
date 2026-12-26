@@ -1,10 +1,10 @@
-// The rules of the model rows of the Updates page, as pure functions so the
+// The rules of the model rows of the Changes page, as pure functions so the
 // node unit tests drive them without a browser.
 //
 // The read model is GET /api/models/updates: one item per model installed from
 // a gallery, with the state the server computed (up-to-date, update-available,
 // edited, unknown, gone, held, failed) and the journal of the last or running
-// upgrade. This module turns an item into a row of the Updates page:
+// upgrade. This module turns an item into a row of the Changes page:
 //
 //   { id, kind: 'model', name, from, to, state, needsPerson, ... }
 //
@@ -89,7 +89,7 @@ export function valueText(v) {
   try { return JSON.stringify(v) } catch { return String(v) }
 }
 
-// One row of the Updates page from one item. `operations` is the live list of
+// One row of the Changes page from one item. `operations` is the live list of
 // /api/operations: an upgrade the list shows is running, whatever the journal
 // read a moment ago says.
 export function modelRow(it, operations = []) {

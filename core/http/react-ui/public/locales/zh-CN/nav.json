@@ -59,7 +59,6 @@
     "system": "系统",
     "settings": "设置",
     "api": "API",
-    "activity": "活动",
     "overview": "概览",
     "thisMachine": "本机",
     "failover": "故障转移",
@@ -77,7 +76,8 @@
     "pages": "页面",
     "allChats": "全部对话",
     "inbox": "通知",
-    "apiKeys": "API 密钥"
+    "apiKeys": "API 密钥",
+    "changes": "变更"
   },
   "footer": {
     "github": "GitHub",
@@ -112,8 +112,7 @@
       "addons": "安装附加组件并打开它们提供的应用。",
       "triggers": "按计划或在文件到达时自动开始对话。"
     },
-    "operateSupporting": "此服务器上运行的内容、使用情况和配置。",
-    "updates": "更新"
+    "operateSupporting": "此服务器上运行的内容、使用情况和配置。"
   },
   "pinnedPages": "已固定的页面",
   "new": "新",
@@ -151,10 +150,9 @@
       "crumbs": "面包屑导航"
     },
     "groups": {
-      "machine": "本机",
       "cluster": "集群",
-      "runtime": "模型与运行时",
-      "access": "访问"
+      "access": "访问",
+      "server": "服务器"
     },
     "palette": {
       "label": "搜索管理页面",

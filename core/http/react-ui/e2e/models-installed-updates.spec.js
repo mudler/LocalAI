@@ -58,7 +58,7 @@ test.describe('Installed models: updates', () => {
     await expect(card).toHaveAttribute('data-state', 'ready')
   })
 
-  test('Upgrade in the inspector opens the same confirmation as the Updates page', async ({ page }) => {
+  test('Upgrade in the inspector opens the same confirmation as the Changes page', async ({ page }) => {
     await open(page, [modelItem('kokoro-82m', 'update-available', {
       changedFiles: [{ path: 'kokoro.onnx', role: 'weights', change: 'changed', checksum: true }],
     })])

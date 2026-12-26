@@ -12,12 +12,12 @@ the server or the loss of one frontend in a cluster does not lose the run.
 
 This page describes how a run works. For the updates themselves, see
 [Model Updates]({{% relref "/models/model-updates" %}}),
-[Backends]({{% relref "/models/backends#the-updates-page" %}}) and
+[Backends]({{% relref "/models/backends#the-changes-page" %}}) and
 [Install and update add-ons]({{% relref "/addons/install-and-update" %}}).
 
 ## Items
 
-Each item has a key `<kind>:<name>`, the same id the Updates page uses:
+Each item has a key `<kind>:<name>`, the same id the Changes page uses:
 
 | Kind | Example | What it updates |
 |------|---------|-----------------|
@@ -139,7 +139,7 @@ progress, also in the `unconfirmed` phase after a restart. An `unconfirmed`
 item without `verifying` is settled: no check could answer.
 
 The `error` and `message` of an item, and the `message` of each node, are
-cleaned where they enter the run, so the REST routes, the Updates page, the
+cleaned where they enter the run, so the REST routes, the Changes page, the
 inbox, the history and the assistant all get the same text: one line of at
 most 512 characters, with no control characters or markup, each absolute or
 home-directory path cut to its file name, and the user and password of a URL,
@@ -156,7 +156,7 @@ a new build that did not start and was replaced by the previous one ends the
 item `rolled_back` with the key `start`. The error of such an item is the
 cause alone (for example "the backend process exited before it answered a
 health check (exit code 3): ..."): the key already says that the new build did
-not start, and the Updates page and the inbox put that sentence before the
+not start, and the Changes page and the inbox put that sentence before the
 cause. An operation whose worker reply never
 came ends the item `unconfirmed`, and a fresh check decides as above. In a
 cluster, `nodes` lists the result of each node: `id`, `name`, `phase`
@@ -185,7 +185,7 @@ it does not know becomes `unknown`.
   digests pinned, and not through the automatic upgrade.
 - A failed add-on upgrade belongs to the installation it tried to replace.
   Removing, reinstalling or successfully upgrading that add-on clears the
-  old failure from **Updates** and from retries, even for a reinstall of the
+  old failure from the Changes page and from retries, even for a reinstall of the
   same version. Starting or enabling it leaves the failure in place.
   Other failures in the run stay visible. Notifications keep their original
   outcome.
@@ -303,7 +303,7 @@ runs the run writes it, so a cluster writes one item for each run.
   on every change, so it never grows into a list. It never notifies (no
   browser push, no connectors), not even when it is created. It writes at most
   once every 1.5 seconds for each run; the last change of a burst is always
-  written. It links to the run (`/app/updates?run=<id>`).
+  written. It links to the run (`/app/changes?run=<id>`).
 - **When the run ended: the end item** (code `updates.run.end`, key
   `updates.run.end.<id>`). It is written once, when the run ends, and notifies
   once (browser push and connectors). Then the live item is removed, so the
@@ -315,7 +315,7 @@ runs the run writes it, so a cluster writes one item for each run.
 An item needs attention when it `failed`, `rolled_back`, stayed
 `unconfirmed`, or was `skipped` with an error key (for example `held`,
 `edited_keys` or `not_human_surface`). A `cancelled` item does not: a person
-asked for it. The result at the top of the Updates page counts the same items.
+asked for it. The result at the top of the Changes page counts the same items.
 
 The operations of the items do not write their own "installed", "upgraded" or
 "failed" items: the item of the run replaces them. This holds for every kind,
@@ -327,7 +327,7 @@ The live item has these params: `run`, `progress` (0 to 100 for the whole run),
 `queued`.
 
 ```json
-{"code": "updates.run", "key": "updates.run.2f0c6a52", "link": "/app/updates?run=2f0c6a52",
+{"code": "updates.run", "key": "updates.run.2f0c6a52", "link": "/app/changes?run=2f0c6a52",
  "params": {"run": "2f0c6a52", "progress": 40, "done": 1, "total": 3, "source": "manual",
             "updated": 1, "running": 1, "queued": 1}}
 ```
@@ -341,7 +341,7 @@ When `failed` is more than zero it also has `first_name`, `first_from`,
 no version), and `first_key` is the error key of that item.
 
 ```json
-{"code": "updates.run.end", "key": "updates.run.end.2f0c6a52", "link": "/app/updates?run=2f0c6a52",
+{"code": "updates.run.end", "key": "updates.run.end.2f0c6a52", "link": "/app/changes?run=2f0c6a52",
  "params": {"run": "2f0c6a52", "total": 3, "updated": 2, "failed": 1, "source": "auto",
             "first_name": "kokoro", "first_from": "v1.2.0", "first_error": "the download failed"}}
 ```
@@ -350,7 +350,7 @@ no version), and `first_key` is the error key of that item.
 
 The automatic update of backends (setting **Update backends automatically**)
 and of add-ons (**Update add-ons automatically**) starts a run with the source
-`auto`. The run shows in the Updates page and in `/api/operations` like a run
+`auto`. The run shows on the Changes page and in `/api/operations` like a run
 that a person started, and has the notifications above. Both settings are off
 by default.
 
@@ -381,7 +381,7 @@ by default.
   tried again. The hold ends when the gallery lists another release. A run
   that a person starts is never held back: start the item from its row to try
   the release again. When every item of a pass is held back, no run starts and
-  nothing is written. The Updates page shows a held-back backend as
+  nothing is written. The Changes page shows a held-back backend as
   "Held back: this release did not start", and `GET /api/backends/updates`
   marks it with `heldBack: true`.
 - **One run at a time.** When a run is already running, the pass does not
@@ -489,7 +489,7 @@ All routes need an administrator. Their definitions are in the API reference
 |-------|--------|
 | `POST /api/updates/runs/preview` | `200`, the plan |
 | `POST /api/updates/runs` | `202`, the run |
-| `GET /api/updates/runs` | `200`, `{"runs": [...]}`, the running run first, then the newest. `?active=1` lists only the running run; `?limit=` caps the list (default 20). Dismissed runs are left out. |
+| `GET /api/updates/runs` | `200`, `{"runs": [...]}`, the running run first, then the newest. `?active=1` lists only the running run; `?limit=` caps the list (default 20, at most 200). Dismissed runs are left out; `?dismissed=1` lists them too, which is what the History tab of the Changes page reads. |
 | `GET /api/updates/runs/{id}` | `200`, the run |
 | `POST /api/updates/runs/{id}/cancel` | `200`, the run |
 | `POST /api/updates/runs/{id}/items/{key}/cancel` | `200`, the run. Encode the key: `library:main%2Fwhisper`. |

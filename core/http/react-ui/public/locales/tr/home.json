@@ -319,7 +319,7 @@
     "stagingFailedTitle": "{{name}} hazırlanamadı",
     "stagingFailedBody": "Model bir düğüme gönderilemedi. Başka hiçbir şey değiştirilmedi.",
     "stagingFailedBodyNode": "Model {{node}} düğümüne gönderilemedi. Başka hiçbir şey değiştirilmedi.",
-    "openActivity": "Etkinliği aç",
+    "openActivity": "Değişiklikler’i aç",
     "details": "Ayrıntılar",
     "addonsOffTitle": "Bu sunucuda eklentiler kapalı",
     "addonsOffAdmin": "{{name}} bir eklenti. {{appName}}'yi eklentiler açık olarak başlat, sonra Eklentiler'den kur.",

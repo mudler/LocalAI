@@ -22,7 +22,8 @@
 //   labelKey      `nav` i18n key of the item label
 //   adminOnly, authOnly, feature, onlyFeature, requiresCollections, unlessFeature  gating
 //                 (unlessFeature takes one flag or a list: the item hides
-//                 while any of them is not answered false)
+//                 while any of them is not answered false; onlyFeature shows
+//                 the item once one of its flags is on)
 //   match         extra path prefixes that belong to the tab (sub-pages)
 //   showWhen      tab only: `/api/features` flag that must be on, or a list
 //                 of flags of which one must be on
@@ -33,7 +34,7 @@
 //                 OperateSummaryContext), each drawn as a neutral count
 //                 (kind `count`) or an attention badge (kind `attention`,
 //                 or `error` for failures); kind `update` is the accent count
-//                 of the Updates tab, red when an update failed
+//                 of the updates, red when an update failed
 
 import { FEATURE_ADDONS } from '../../utils/capabilities.js'
 
@@ -77,7 +78,8 @@ export const legacyAddonsHub = {
 //   signal        a value of the Operate summary (see OperateSummaryContext)
 //                 drawn at the end of the item: kind `attention`, `count`,
 //                 `error` or `update`
-// Group fields: `labelKey` (none: the group has no heading), `folded` (closed
+// Group fields: `labelKey` (none: the group has no heading), `labelWhen`
+// ({ feature, labelKey }: another heading while the flag is on), `folded` (closed
 // until one of its pages is open), `signal` (drawn on a folded group).
 export const operateHub = {
   id: 'operate',
@@ -87,57 +89,41 @@ export const operateHub = {
   groups: [
     {
       id: 'landing',
-      items: [{ path: '/app/operate', labelKey: 'admin.nav.overview', icon: 'gauge', adminOnly: true, exact: true, signal: { key: 'attention', kind: 'attention' } }],
-    },
-    {
-      // A single install: the Nodes route under the name it has there, where it
-      // shows this host and what is loaded on it. With distributed mode on the
-      // Cluster group takes over the same route.
-      id: 'machine',
-      labelKey: 'admin.groups.machine',
       items: [
-        { path: '/app/nodes', labelKey: 'items.thisMachine', icon: 'monitor', adminOnly: true, unlessFeature: ['distributed', 'worker_pool'], signal: { key: 'running', kind: 'count' } },
-        // An instance that accepts workers (--accept-workers) keeps the group
-        // and shows the same route as its roster of workers.
-        { path: '/app/nodes', labelKey: 'items.nodes', icon: 'server', adminOnly: true, onlyFeature: 'worker_pool', signal: { key: 'nodes', kind: 'count' } },
-        // With P2P off on a single server its pages sit here, where the
-        // administrator switches it on. With P2P on, or in distributed mode,
-        // they are in the Cluster group.
-        { path: '/app/p2p', labelKey: 'items.p2p', icon: 'share', adminOnly: true, unlessFeature: ['distributed', 'p2p'] },
+        { path: '/app/operate', labelKey: 'admin.nav.overview', icon: 'gauge', adminOnly: true, exact: true, signal: { key: 'attention', kind: 'attention' } },
+        // What can be updated, what runs and what changed. The number is what
+        // needs a person among the updates (utils/updates badgeOf), from the
+        // shell-level UpdatesProvider. The per-node page of a backend update
+        // keeps its address.
+        { path: '/app/changes', labelKey: 'items.changes', icon: 'history', adminOnly: true, match: ['/app/updates'], signal: { key: 'updates', kind: 'update' } },
       ],
-      match: ['/app/node-backend-logs'],
+      match: ['/app/updates', '/app/activity'],
     },
     {
-      id: 'cluster',
-      labelKey: 'admin.groups.cluster',
-      // A cluster, or P2P on (a single server too: its paired devices, remotes
-      // and relays are a cluster of their own).
-      showWhen: ['distributed', 'p2p'],
-      revealOnRoute: true,
+      // What LocalAI runs on and with. One group on every install: on a cluster
+      // it is named Cluster and lists the workers and their placement in the
+      // place of this machine.
+      id: 'server',
+      labelKey: 'admin.groups.server',
+      labelWhen: { feature: 'distributed', labelKey: 'admin.groups.cluster' },
       items: [
-        { path: '/app/nodes', labelKey: 'items.nodes', icon: 'server', adminOnly: true, feature: 'distributed', signal: { key: 'nodes', kind: 'count' } },
+        // A single install: the Nodes route under the name it has there, where
+        // it shows this host and what is loaded on it.
+        { path: '/app/nodes', labelKey: 'items.thisMachine', icon: 'monitor', adminOnly: true, unlessFeature: ['distributed', 'worker_pool'], signal: { key: 'running', kind: 'count' } },
+        // A cluster, and an instance that accepts workers (--accept-workers):
+        // the same route as the roster of workers.
+        { path: '/app/nodes', labelKey: 'items.nodes', icon: 'server', adminOnly: true, onlyFeature: ['distributed', 'worker_pool'], signal: { key: 'nodes', kind: 'count' } },
         // Placement holds the rules and the failover chains as two views of one
         // page; the old failover address leads to the second view.
-        { path: '/app/scheduling', labelKey: 'items.scheduling', icon: 'route', adminOnly: true, feature: 'distributed', match: ['/app/failover'] },
-        { path: '/app/p2p', labelKey: 'items.p2p', icon: 'share', adminOnly: true },
-      ],
-      match: ['/app/node-backend-logs'],
-    },
-    {
-      id: 'runtime',
-      labelKey: 'admin.groups.runtime',
-      items: [
+        { path: '/app/scheduling', labelKey: 'items.scheduling', icon: 'route', adminOnly: true, onlyFeature: 'distributed', match: ['/app/failover'] },
         { path: '/app/backends', labelKey: 'items.backends', icon: 'boxes', adminOnly: true },
-        { path: '/app/activity', labelKey: 'items.activity', icon: 'chart-line', adminOnly: true, signal: { key: 'activity', kind: 'count' } },
-        { path: '/app/backend-logs', labelKey: 'items.logs', icon: 'terminal', adminOnly: true },
         // Failover is a Placement view on a cluster. A single install keeps it
         // here, where its model failover chains still apply.
         { path: '/app/failover', labelKey: 'items.failover', icon: 'shuffle', adminOnly: true, unlessFeature: 'distributed' },
-        // What is out of date and what is changing: gallery and library
-        // backends and add-ons. The number is what needs a person
-        // (utils/updates badgeOf), from the shell-level UpdatesProvider.
-        { path: '/app/updates', labelKey: 'hub.updates', icon: 'arrow-up', adminOnly: true, signal: { key: 'updates', kind: 'update' } },
+        { path: '/app/backend-logs', labelKey: 'items.logs', icon: 'terminal', adminOnly: true },
+        { path: '/app/p2p', labelKey: 'items.p2p', icon: 'share', adminOnly: true },
       ],
+      match: ['/app/node-backend-logs'],
     },
     {
       id: 'traffic',
@@ -193,7 +179,7 @@ export function isHubItemVisible(item, { isAdmin, authEnabled, hasFeature, featu
   if (item.feature && features[item.feature] === false) return false
   if (item.feature && !hasFeature(item.feature)) return false
   // Shown only once /api/features says the switch is on.
-  if (item.onlyFeature && features[item.onlyFeature] !== true) return false
+  if (item.onlyFeature && !flags(item.onlyFeature).some(f => features[f] === true)) return false
   // Hidden until /api/features has answered: showing it and then swapping it
   // for the cluster tab would move the bar under the user's pointer.
   if (item.unlessFeature && flags(item.unlessFeature).some(f => features[f] !== false)) return false
@@ -287,7 +273,8 @@ export function itemActive(item, pathname, search = '', siblings = []) {
 export function resolveGroups(hub, auth, location) {
   const { pathname, search = '' } = location
   const { tabs } = resolveTabs(hub, auth, pathname)
-  const groups = tabs.map(group => {
+  const groups = tabs.map(tab => {
+    const group = tab.labelWhen && auth.features[tab.labelWhen.feature] === true ? { ...tab, labelKey: tab.labelWhen.labelKey } : tab
     const items = visibleItems(group, auth)
     // A hidden gated item that the viewer stands on (a revealed group) still
     // draws, so the page does not lose its own entry.

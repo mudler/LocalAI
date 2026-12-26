@@ -1,5 +1,5 @@
 {
-  "note": "One snapshot, the rows the Updates page builds from it, and the count of the badge. The Go test checks Pending, the node test checks badgeOf. Both must give the same number.",
+  "note": "One snapshot, the rows the Changes page builds from it, and the count of the badge. The Go test checks Pending, the node test checks badgeOf. Both must give the same number.",
   "cases": [
     {
       "name": "two items, automatic update off",

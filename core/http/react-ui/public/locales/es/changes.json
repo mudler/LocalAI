@@ -1,0 +1,113 @@
+{
+  "title": "Cambios",
+  "supporting": "Qué se puede actualizar, qué está en curso y qué cambió en este servidor.",
+  "tabs": {
+    "label": "Vistas de los cambios",
+    "available": "Disponibles",
+    "running": "En curso",
+    "history": "Historial"
+  },
+  "section": {
+    "backend": "Backends",
+    "model": "Modelos",
+    "addon": "Complementos"
+  },
+  "auto": {
+    "backendOn": "Instala los backends nuevos por sí solo",
+    "backendOff": "Usted inicia cada actualización de backend",
+    "addonOn": "Instala las versiones nuevas de los complementos por sí solo",
+    "addonOff": "Usted inicia cada actualización de complemento",
+    "model": "Los modelos nunca se actualizan solos",
+    "locked": "definido por el despliegue",
+    "failed": "No se pudieron cambiar las actualizaciones automáticas: {{message}}"
+  },
+  "available": {
+    "runActive_one": "Hay una actualización de {{count}} elemento en curso. Las nuevas pueden empezar cuando termine.",
+    "runActive_other": "Hay una actualización de {{count}} elementos en curso. Las nuevas pueden empezar cuando termine.",
+    "seeRun": "Verla",
+    "updating": "Actualizándose ahora: {{names}}"
+  },
+  "running": {
+    "emptyTitle": "No hay nada en curso",
+    "emptyBody": "Las actualizaciones, instalaciones y eliminaciones aparecen aquí mientras están en curso.",
+    "seeAvailable": "Ver las actualizaciones disponibles",
+    "note": "Cerrar esta página no detiene el trabajo. Un cambio terminado pasa al Historial.",
+    "error": "No se pudo leer lo que está en curso.",
+    "now": "ahora {{names}}"
+  },
+  "items": {
+    "show": "Mostrar los elementos",
+    "hide": "Ocultar los elementos"
+  },
+  "ended": "La actualización terminó.",
+  "seeHistory": "Ver en el Historial",
+  "history": {
+    "week": "Últimos 7 días:",
+    "total_one": "{{count}} cambio",
+    "total_other": "{{count}} cambios",
+    "onlyProblems": "Solo problemas",
+    "kindLabel": "Filtrar por tipo",
+    "whoLabel": "Filtrar por autor",
+    "took": "duró {{duration}}",
+    "resolved": "Un cambio posterior reemplazó este.",
+    "emptyTitle": "Aún no hay cambios",
+    "emptyBody": "Las actualizaciones, instalaciones y eliminaciones aparecen aquí cuando terminan.",
+    "none": "Ningún cambio coincide con estos filtros.",
+    "clear": "Quitar los filtros",
+    "error": "No se pudo leer el historial.",
+    "missingRuns": "Faltan las actualizaciones en esta lista.",
+    "missingRecords": "Faltan las instalaciones y eliminaciones en esta lista.",
+    "limitRuns": "Las actualizaciones se conservan 30 días, las 200 más recientes.",
+    "limitRecords": "Instalaciones y eliminaciones: solo las últimas 50, sin autor ni versión.",
+    "limitMemory": "Se pierden cuando {{appName}} se reinicia.",
+    "whoNote": "El servidor no registra quién instaló o eliminó algo, así que este filtro solo muestra las actualizaciones.",
+    "runGone": "Esa actualización ya no está en el historial."
+  },
+  "kind": {
+    "all": "Todo"
+  },
+  "kindTag": {
+    "backend": "Backend",
+    "model": "Modelo",
+    "addon": "Complemento"
+  },
+  "who": {
+    "anyone": "Cualquiera",
+    "person": "Personas",
+    "auto": "Automático"
+  },
+  "entry": {
+    "updates_one": "{{count}} actualización",
+    "updates_other": "{{count}} actualizaciones",
+    "update": {
+      "done": "{{name}} actualizado",
+      "failed": "{{name}} no se actualizó",
+      "rolled_back": "{{name}} volvió a la versión anterior",
+      "unconfirmed": "Actualización de {{name}} sin confirmar",
+      "skipped": "Actualización de {{name}} omitida",
+      "cancelled": "Actualización de {{name}} cancelada"
+    },
+    "install": {
+      "done": "{{name}} instalado",
+      "failed": "{{name}} no se instaló",
+      "cancelled": "Instalación de {{name}} cancelada"
+    },
+    "remove": {
+      "done": "{{name}} eliminado",
+      "failed": "{{name}} no se eliminó",
+      "cancelled": "Eliminación de {{name}} cancelada"
+    }
+  },
+  "outcome": {
+    "done": "Hecho",
+    "allDone": "Todo hecho"
+  },
+  "count": {
+    "done": "{{count}} hechos",
+    "rolled_back": "{{count}} revertidos",
+    "failed": "{{count}} con error",
+    "unconfirmed": "{{count}} sin confirmar",
+    "skipped": "{{count}} omitidos",
+    "cancelled": "{{count}} cancelados"
+  }
+}

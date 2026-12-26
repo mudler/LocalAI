@@ -83,17 +83,15 @@ const ChatConversion = page('chats', () => import('./pages/ChatConversion'))
 const Proposals = page('chats', () => import('./pages/Proposals'))
 const Models = page('models', () => import('./pages/Models'))
 const ManageRedirect = page('manage', () => import('./pages/ManageRedirect'))
-// Referenced only from JSX below — same blind spot as Activity further down.
+// Referenced only from JSX below — same blind spot as Changes further down.
 // eslint-disable-next-line no-unused-vars
 const AdminOverview = page('operate', () => import('./pages/AdminOverview'))
 const Backends = page('backends', () => import('./pages/Backends'))
-const Updates = page('updates', () => import('./pages/Updates'))
 const UpdateBackend = page('update-backend', () => import('./pages/UpdateBackend'))
-// Only referenced from JSX below, which eslint cannot see without
-// eslint-plugin-react. Suppressed here rather than left to widen the file's
-// warning count; the surrounding page consts predate the lint baseline.
+// Referenced only from JSX below, which eslint cannot see without
+// eslint-plugin-react.
 // eslint-disable-next-line no-unused-vars
-const Activity = page('activity', () => import('./pages/Activity'))
+const Changes = page('changes', () => import('./pages/Changes'))
 const Settings = page('settings', () => import('./pages/Settings'))
 const Traces = page('traces', () => import('./pages/Traces'))
 const P2P = page('p2p', () => import('./pages/P2P'))
@@ -167,7 +165,7 @@ import AdminLayout from './components/admin/AdminLayout'
 import { AddonRegistryProvider } from './addons/registry'
 import { useAuth } from './context/AuthContext'
 import { NavigationProvider, useNavigation } from './context/NavigationContext'
-import { bareChatsRedirect, chatsRedirect } from './utils/legacyRoutes'
+import { bareChatsRedirect, changesRedirect, chatsRedirect } from './utils/legacyRoutes'
 import { legacyAddonsHub } from './components/hub/hubConfig'
 import { useHubAuth } from './components/hub/useHubAuth'
 
@@ -177,6 +175,13 @@ import { useHubAuth } from './components/hub/useHubAuth'
 function ChatsRedirect() {
   const { pathname, search, hash } = useLocation()
   return <Navigate to={chatsRedirect(pathname, search, hash)} replace />
+}
+
+// Updates and Activity are the tabs of Changes now. The filter and the run of an
+// old address are kept, so a stored notification opens what it is about.
+function ChangesRedirect() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={changesRedirect(pathname, search, hash)} replace />
 }
 
 // /app/chats/<id> is a transcript. /app/chats with no id is the empty chat
@@ -346,8 +351,10 @@ const appChildren = [
     children: [
       { path: 'operate', element: <Admin><AdminOverview /></Admin> },
       { path: 'backends', element: <Admin><Backends /></Admin> },
-      { path: 'activity', element: <Admin><Activity /></Admin> },
-      { path: 'updates', element: <Admin><Updates /></Admin> },
+      { path: 'changes', element: <Admin><Changes /></Admin> },
+      // The two pages that Changes replaced: stored notifications link to them.
+      { path: 'activity', element: <Admin><ChangesRedirect /></Admin> },
+      { path: 'updates', element: <Admin><ChangesRedirect /></Admin> },
       { path: 'updates/backend/:name', element: <Admin><UpdateBackend /></Admin> },
       { path: 'settings', element: <Admin><Settings /></Admin> },
       { path: 'traffic', element: <Admin><TrafficOverview /></Admin> },

@@ -59,7 +59,7 @@ test.describe('Failover overview', () => {
     })
   })
 
-  test('admin reaches Failover from the Models and runtime group', async ({ page }) => {
+  test('admin reaches Failover from the Server group', async ({ page }) => {
     await mockAuth(page)
     await mockFailover(page, [CHAIN_A])
     await page.goto('/app/backends')
@@ -155,7 +155,7 @@ test.describe('Failover on a cluster', () => {
     page.on('pageerror', (err) => { throw new Error(`uncaught page error: ${err.message}`) })
   })
 
-  test('is the Failover view of Placement, and no longer a Models and runtime page', async ({ page }) => {
+  test('is the Failover view of Placement, and no longer a page of the Server group', async ({ page }) => {
     await mockSwarm(page, { chains: [CHAIN_A] })
     await page.goto('/app/failover')
     await expect(page).toHaveURL(/\/app\/scheduling\/failover$/)

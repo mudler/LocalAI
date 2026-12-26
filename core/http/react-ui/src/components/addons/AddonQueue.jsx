@@ -16,7 +16,7 @@ function refusalWords(error, t) {
 }
 
 // The installs that run in the background: one row per add-on, the same row as
-// the model and backend installs of the Activity page. A refusal of the owner
+// the model and backend installs of the Changes page. A refusal of the owner
 // has no job, so it is a note here until the person closes it.
 export default function AddonQueue({ queue }) {
   const { t } = useTranslation('addons')

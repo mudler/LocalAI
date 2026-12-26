@@ -140,12 +140,7 @@
 .op-usage__meter.dk-meter { width: 64px; height: 6px; }
 .op-usage__none { color: var(--dk-muted); font-size: var(--dk-text-12); }
 
-/* ---- Activity ------------------------------------------------------------ */
-
-.activity-section { display: flex; flex-direction: column; gap: var(--dk-space-2); }
-.activity-section__title { margin: 0; display: flex; align-items: baseline; gap: var(--dk-space-2); font-size: var(--dk-text-17); font-weight: var(--dk-weight-bold); }
-.activity-section__count { font-size: var(--dk-text-12); font-variant-numeric: tabular-nums; color: var(--dk-muted); }
-.activity-note { margin: 0; font-size: var(--dk-text-12); color: var(--dk-muted); }
+/* ---- One operation ------------------------------------------------------- */
 
 .operation-card { border-bottom: 1px solid var(--dk-edge); }
 .operation-card__main { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--dk-space-3); padding: var(--dk-space-3) var(--dk-space-2); }
@@ -195,17 +190,6 @@
 .operation-card .operation-node-bar-container { flex-basis: 100%; height: 4px; border-radius: var(--dk-radius-pill); background: var(--dk-inset); overflow: hidden; }
 .operation-card .operation-node-bar { height: 100%; transform: translateX(calc(var(--op-w, 0%) - 100%)); border-radius: inherit; background: var(--dk-accent); transition: transform var(--dur-slow) var(--ease-out); }
 
-.activity-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; align-items: center; gap: var(--dk-space-3); padding: var(--dk-space-3) var(--dk-space-2); border-bottom: 1px solid var(--dk-edge); }
-.activity-row__icon { font-size: 18px; color: var(--dk-muted); }
-.activity-row__icon--completed { color: var(--dk-ok-text); }
-.activity-row__icon--failed { color: var(--dk-error-text); }
-.activity-row__icon--cancelled { color: var(--dk-warn-text); }
-.activity-row__name { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--dk-font-mono); font-size: var(--dk-text-13); font-weight: var(--dk-weight-semibold); overflow-wrap: anywhere; }
-.activity-row__name small { font-family: var(--dk-font-body); font-weight: 400; font-size: var(--dk-text-12); color: var(--dk-muted); overflow-wrap: anywhere; }
-.activity-row__name small.activity-row__warn { color: var(--dk-warn-text); }
-.activity-row__when { font-size: var(--dk-text-12); font-variant-numeric: tabular-nums; color: var(--dk-muted); }
-.activity-row__acts { display: flex; align-items: center; gap: var(--dk-space-3); justify-content: flex-end; }
-.activity-row__action { font-size: var(--dk-text-12); white-space: nowrap; }
 
 /* ---- Runtime: Backends --------------------------------------------------- */
 
@@ -378,8 +362,6 @@
   .operation-card__actions { grid-column: 2; justify-content: flex-start; flex-wrap: wrap; }
   .operation-card__nodes-toggle { margin-left: var(--dk-space-2); }
   .operation-card .operation-nodes-list { padding-left: var(--dk-space-2); }
-  .activity-row { grid-template-columns: 20px minmax(0, 1fr) auto; }
-  .activity-row__acts { grid-column: 2 / -1; justify-content: flex-start; flex-wrap: wrap; }
   /* Two lines: the views and More, then search and Filters. */
   .bk-views { order: 1; }
   .bk-more { order: 2; }

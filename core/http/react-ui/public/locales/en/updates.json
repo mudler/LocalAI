@@ -1,6 +1,5 @@
 {
   "title": "Updates",
-  "supporting": "Backends, library backends, add-ons and gallery models that have a newer version.",
   "loading": "Loading updates",
   "adminOnly": {
     "title": "Updates are for administrators",
@@ -52,13 +51,6 @@
     "failed": "check failed: {{error}}",
     "addonsUnreadable": "the add-ons could not be read"
   },
-  "auto": {
-    "backends": "Update backends automatically:",
-    "addons": "Update add-ons automatically:",
-    "on": "on",
-    "off": "off",
-    "settings": "Settings"
-  },
   "disabled": {
     "title": "Backend updates are turned off on this server.",
     "body": "The backends below are listed, but nothing can update them here. The server configuration turned backend installs off."
@@ -79,19 +71,14 @@
     "all": "All",
     "ready": "Ready",
     "needs-you": "Needs you",
-    "updating": "Updating",
     "current": "Up to date",
     "none": "Nothing matches this filter."
   },
   "group": {
-    "needs": "Needs you",
-    "updating": "Updating",
-    "ready": "Ready to update",
     "current_one": "{{count}} up to date",
     "current_other": "{{count}} up to date",
     "show": "Show",
-    "hide": "Hide",
-    "other": "Other models"
+    "hide": "Hide"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Updates",
       "current": "Up to date",
-      "open": "Open Updates",
+      "open": "Open Changes",
       "holdHint": "Offer no update for this model until you turn this off."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Show the run"
   },
   "run": {
-    "group": "This update run",
     "title_one": "Updating {{count}} item",
     "title_other": "Updating {{count}} items",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} need attention"
     },
     "started": "Started {{when}}",
-    "finished": "Finished {{when}}",
     "result": {
       "attention_one": "{{updated}} updated, {{count}} needs attention",
       "attention_other": "{{updated}} updated, {{count}} need attention",
       "done_one": "{{count}} updated",
       "done_other": "{{count}} updated",
       "cancelled_one": "Update run cancelled, {{count}} updated",
-      "cancelled_other": "Update run cancelled, {{count}} updated",
-      "clean": "Nothing was left half-updated",
-      "unknown_one": "{{count}} result is not confirmed yet",
-      "unknown_other": "{{count}} results are not confirmed yet"
+      "cancelled_other": "Update run cancelled, {{count}} updated"
     },
     "progress": "Progress of the update run",
     "cancelRemaining": "Cancel remaining",
     "retryFailed": "Retry failed",
-    "dismiss": "Dismiss",
     "actionFailed": "The request failed: {{message}}",
     "phase": {
       "queued": "Queued",
@@ -532,7 +513,6 @@
       "none": "The server gave no more details."
     },
     "busy": "An update run is in progress.",
-    "unavailable": "Update runs are not available on this server.",
-    "auto": "Automatic update"
+    "unavailable": "Update runs are not available on this server."
   }
 }

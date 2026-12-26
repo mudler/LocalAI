@@ -7,6 +7,7 @@ import { preloadRoute } from '../../router'
 import { useBranding } from '../../contexts/BrandingContext'
 import { useOperateSummary } from '../../contexts/OperateSummaryContext'
 import { operateHub, resolveGroups } from '../hub/hubConfig'
+import { NavInboxEntry } from '../inbox/InboxTriggers'
 import { openAdminPalette } from './adminEvents'
 import { isApplePlatform } from './paletteModel'
 import './admin.css'
@@ -163,6 +164,9 @@ export default function AdminSidebar({ auth, collapsed, onClose, closeBtnRef, co
           </div>
         )}
       </nav>
+
+      {/* Notifications: pinned above the footer, as in the main sidebar. */}
+      <NavInboxEntry collapsed={collapsed} onOpen={onClose} />
     </>
   )
 }

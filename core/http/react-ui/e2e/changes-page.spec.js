@@ -1,5 +1,12 @@
 import { test, expect } from './coverage-fixtures.js'
 
+// Single operations on the Changes page: the Running tab while they run, the
+// History tab when they failed or ended. The runs are in updates-run.spec.js.
+
+const RUNNING = '/app/changes?tab=running'
+const HISTORY = '/app/changes?tab=history'
+const entry = (page, name) => page.getByTestId('change-entry').filter({ hasText: name })
+
 const stub = (page, { operations = [], history = [] } = {}) => Promise.all([
   page.route('**/api/operations', (route) => route.fulfill({
     contentType: 'application/json',
@@ -9,6 +16,7 @@ const stub = (page, { operations = [], history = [] } = {}) => Promise.all([
     contentType: 'application/json',
     body: JSON.stringify({ operations: history }),
   })),
+  page.route(/\/api\/updates\/runs(\?.*)?$/, (route) => route.fulfill({ json: { runs: [] } })),
 ])
 
 test('lists live operations and cancels one from a labelled button', async ({ page }) => {
@@ -33,7 +41,7 @@ test('lists live operations and cancels one from a labelled button', async ({ pa
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
 
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
 
   const card = page.locator('.operation-card').filter({ hasText: 'gemma-3-27b-it' })
   await expect(card).toBeVisible()
@@ -68,7 +76,7 @@ test('undoing a cancel keeps the download running and never calls the server', a
     calls.push(new URL(route.request().url()).pathname)
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
 
   const card = page.locator('.operation-card').filter({ hasText: 'gemma-3-27b-it' })
   await card.locator('.operation-card__cancel').click()
@@ -89,7 +97,7 @@ test('closing the undo toast cancels at once', async ({ page }) => {
     calls.push('cancel')
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   await page.locator('.operation-card__cancel').click()
   await page.getByTestId('activity-undo-toast').getByRole('button', { name: 'Cancel now' }).click()
   await expect.poll(() => calls).toEqual(['cancel'])
@@ -102,7 +110,7 @@ test('cancelling a second download ends the first one\'s window', async ({ page 
     calls.push(new URL(route.request().url()).pathname)
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   await page.locator('.operation-card').filter({ hasText: 'alpha' }).locator('.operation-card__cancel').click()
   await page.locator('.operation-card').filter({ hasText: 'beta' }).locator('.operation-card__cancel').click()
   // One toast at a time, and the first cancel went through.
@@ -118,7 +126,7 @@ test('leaving the page runs a cancel that was still waiting', async ({ page }) =
     calls.push('cancel')
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   await page.locator('.operation-card__cancel').click()
   await expect(page.getByTestId('activity-undo-toast')).toBeVisible()
   await page.getByRole('link', { name: 'Backends', exact: true }).first().click()
@@ -129,7 +137,7 @@ test('a download shows its progress, its size and the time left', async ({ page 
   await stub(page, {
     operations: [download('gemma-3-27b-it', { progress: 38, currentBytes: 1.4 * 1024 ** 3, totalBytes: 3.8 * 1024 ** 3 })],
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   const card = page.locator('.operation-card').filter({ hasText: 'gemma-3-27b-it' })
   await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '38')
   await expect(card).toContainText('1.4 GB / 3.8 GB')
@@ -151,11 +159,12 @@ test('a cancelled install can be started again from the record', async ({ page }
     calls.push(new URL(route.request().url()).pathname)
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
   // A cancelled removal is not an install, so it offers nothing to start.
-  await expect(page.locator('.activity-row__resume')).toHaveCount(1)
-  await page.locator('.activity-row').filter({ hasText: 'whisper-large-v3' }).locator('.activity-row__resume').click()
+  await expect(page.getByTestId('change-retry')).toHaveCount(1)
+  await entry(page, 'whisper-large-v3').getByRole('button', { name: 'Start again: whisper-large-v3' }).click()
   await expect.poll(() => calls).toEqual(['/api/models/install/whisper-large-v3'])
+  await expect(page).toHaveURL(/tab=running/)
 })
 
 test('shows a GGUF scan warning on a running install and in the record', async ({ page }) => {
@@ -167,22 +176,27 @@ test('shows a GGUF scan warning on a running install and in the record', async (
       outcome: 'completed', warnings: [line], startedAt: '2026-07-28T13:40:00Z', finishedAt: '2026-07-28T13:41:00Z',
     }],
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   await expect(page.getByTestId('operation-warning')).toContainText('SUSPICIOUS')
-  await expect(page.getByTestId('activity-row-warning')).toContainText('The file was kept')
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('change-warning')).toContainText('The file was kept')
 })
 
-test('the empty state names the next step', async ({ page }) => {
+test('nothing running and nothing changed: each tab says so and names the next step', async ({ page }) => {
   await stub(page)
-  await page.goto('/app/activity')
-  await expect(page.locator('.ui-empty')).toContainText('No operations since startup')
-  await expect(page.locator('.ui-empty').getByRole('link', { name: 'Browse models' })).toHaveAttribute('href', '/app/models')
+  await page.goto(RUNNING)
+  await expect(page.getByTestId('running-empty')).toContainText('Nothing is running')
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('history-empty')).toContainText('No changes yet')
+  await expect(page.getByTestId('history-empty').getByRole('link', { name: 'Browse models' })).toHaveAttribute('href', '/app/models')
+  // What the server keeps is said, on a single server also that a restart loses it.
+  await expect(page.getByTestId('history-limits')).toContainText('the last 50 only, without who did them or the version. They are lost when')
 })
 
 test('fits a phone, with the actions under the name', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await stub(page, { operations: [download('gemma-3-27b-it')] })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
   const card = page.locator('.operation-card').filter({ hasText: 'gemma-3-27b-it' })
   await expect(card.locator('.operation-card__cancel')).toBeVisible()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -215,7 +229,7 @@ test('pauses a model download without invoking destructive cancel', async ({ pag
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
 
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
 
   const card = page.locator('.operation-card').filter({ hasText: 'gemma-3-27b-it' })
   await card.locator('.operation-card__pause').click()
@@ -250,15 +264,15 @@ test('separates an unacknowledged failure from the record', async ({ page }) => 
     }],
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
   // Live and unacknowledged: a card that needs a decision.
   await expect(page.locator('.operation-card--error')).toContainText('sherpa-onnx')
-  // Dismissed earlier: a row in the record.
-  await expect(page.locator('.activity-row')).toContainText('bark-cpp')
+  // Dismissed earlier: an entry of its day.
+  await expect(entry(page, 'bark-cpp')).toContainText('checksum mismatch')
 })
 
-test('a failure never appears in both In progress and Needs attention', async ({ page }) => {
+test('a failure waits in History and is not listed as running', async ({ page }) => {
   // Section membership has to be unambiguous: the same job showing twice makes
   // the two failure paths (retry / dismiss) impossible to reason about.
   await stub(page, {
@@ -289,10 +303,14 @@ test('a failure never appears in both In progress and Needs attention', async ({
     ],
   })
 
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
 
-  await expect(page.locator('.operation-card')).toHaveCount(2)
-  await expect(page.locator('.operation-card').filter({ hasText: 'sherpa-onnx' })).toHaveCount(1)
+  await expect(page.locator('.operation-card')).toHaveCount(1)
+  await expect(page.locator('.operation-card')).toContainText('model-a')
+  await expect(page.getByTestId('changes-tab-history')).toContainText('1')
+  await page.getByTestId('changes-tab-history').click()
+  await expect(page.getByTestId('history-waiting').locator('.operation-card')).toHaveCount(1)
+  await expect(page.getByTestId('history-waiting')).toContainText('sherpa-onnx')
 })
 
 test('retrying a failed backend install dismisses it before reinstalling', async ({ page }) => {
@@ -325,7 +343,7 @@ test('retrying a failed backend install dismisses it before reinstalling', async
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
   await page.locator('.operation-card__retry').click()
 
@@ -367,7 +385,7 @@ test('retry dismisses the job it was pressed on, not another sharing its id', as
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
   // Nothing on screen tells the two cards apart, which is the point: they
   // share a name and an id, and only the jobID behind each one differs. The
@@ -409,7 +427,7 @@ test('the dismiss control also acts on the job it belongs to', async ({ page }) 
     return route.fulfill({ contentType: 'application/json', body: '{}' })
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
   await expect(page.locator('.operation-card')).toHaveCount(2)
   await page.locator('.operation-card').nth(1).locator('.operation-card__hide').click()
@@ -433,38 +451,17 @@ test('a filter matching nothing does not claim the instance is empty', async ({ 
     })),
   })
 
-  await page.goto('/app/activity')
-  await expect(page.locator('.activity-row')).toHaveCount(3)
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('change-entry')).toHaveCount(3)
 
-  await page.locator('.ui-seg__item', { hasText: 'Backends' }).click()
+  await page.getByTestId('history-kind-backend').click()
 
-  await expect(page.locator('.ui-empty--no-results')).toBeVisible()
-  await expect(page.locator('.ui-empty')).not.toContainText('No operations since startup')
+  await expect(page).toHaveURL(/kind=backend/)
+  await expect(page.getByTestId('history-none')).toBeVisible()
+  await expect(page.getByTestId('history-empty')).toHaveCount(0)
   // And the way back out is on screen.
-  await page.locator('.ui-empty--no-results button').click()
-  await expect(page.locator('.activity-row')).toHaveCount(3)
-})
-
-test('the summary drops a zero count instead of reporting it', async ({ page }) => {
-  await stub(page, {
-    operations: [{
-      id: 'model-a',
-      name: 'model-a',
-      jobID: 'job-a',
-      progress: 40,
-      taskType: 'installation',
-      isBackend: false,
-      isQueued: false,
-      isDeletion: false,
-      cancellable: true,
-    }],
-  })
-
-  await page.goto('/app/activity')
-
-  const supporting = page.locator('.page-header__supporting')
-  await expect(supporting).toHaveText('1 operation running.')
-  await expect(supporting).not.toContainText('0')
+  await page.getByTestId('history-none').getByRole('button').click()
+  await expect(page.getByTestId('change-entry')).toHaveCount(3)
 })
 
 test('a cancelled deletion reports the cancellation, not a removal', async ({ page }) => {
@@ -481,10 +478,10 @@ test('a cancelled deletion reports the cancellation, not a removal', async ({ pa
     }],
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
-  await expect(page.locator('.activity-row')).toContainText('cancelled')
-  await expect(page.locator('.activity-row')).not.toContainText('removed')
+  await expect(page.getByTestId('change-entry')).toContainText('Removal of model-a cancelled')
+  await expect(page.getByTestId('change-entry')).not.toContainText('Removed')
 })
 
 test('an implausible or zero duration never reaches the row', async ({ page }) => {
@@ -515,16 +512,17 @@ test('an implausible or zero duration never reaches the row', async ({ page }) =
     ],
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
-  const zeroSpan = page.locator('.activity-row').filter({ hasText: 'zero-span' })
-  await expect(zeroSpan).toContainText('installed in < 1s')
+  const zeroSpan = entry(page, 'zero-span')
+  await expect(zeroSpan).toContainText('Installed zero-span')
+  await expect(zeroSpan).not.toContainText('took')
 
   // A zero-value Go stamp is not a duration. The row says what happened and
   // stops, rather than stating a span of millennia as fact.
-  const zeroStamp = page.locator('.activity-row').filter({ hasText: 'zero-stamp' })
-  await expect(zeroStamp).toContainText('installed')
-  await expect(zeroStamp).not.toContainText('installed in')
+  const zeroStamp = entry(page, 'zero-stamp')
+  await expect(zeroStamp).toContainText('Installed zero-stamp')
+  await expect(zeroStamp).not.toContainText('took')
 })
 
 test('a failed removal offers no retry, because retry only means install', async ({ page }) => {
@@ -544,7 +542,7 @@ test('a failed removal offers no retry, because retry only means install', async
     }],
   })
 
-  await page.goto('/app/activity')
+  await page.goto(HISTORY)
 
   await expect(page.locator('.operation-card--error')).toBeVisible()
   await expect(page.locator('.operation-card__retry')).toHaveCount(0)
@@ -578,22 +576,13 @@ test('filters the record down to backends', async ({ page }) => {
     ],
   })
 
-  await page.goto('/app/activity')
-  await expect(page.locator('.activity-row')).toHaveCount(2)
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('change-entry')).toHaveCount(2)
 
-  await page.locator('.ui-seg__item', { hasText: 'Backends' }).click()
+  await page.getByTestId('history-kind-backend').click()
 
-  await expect(page.locator('.activity-row')).toHaveCount(1)
-  await expect(page.locator('.activity-row')).toContainText('bark-cpp')
-})
-
-test('shows the empty state when nothing has run', async ({ page }) => {
-  await stub(page)
-
-  await page.goto('/app/activity')
-
-  await expect(page.locator('.page-title')).toBeVisible()
-  await expect(page.locator('.ui-empty')).toBeVisible()
+  await expect(page.getByTestId('change-entry')).toHaveCount(1)
+  await expect(page.getByTestId('change-entry')).toContainText('bark-cpp')
 })
 
 test('says which file of a model with several files is downloading, without the server path', async ({ page }) => {
@@ -614,9 +603,43 @@ test('says which file of a model with several files is downloading, without the 
       fileCount: 3,
     }],
   })
-  await page.goto('/app/activity')
+  await page.goto(RUNNING)
 
   const card = page.locator('.operation-card').filter({ hasText: 'my-import' })
   await expect(card.getByTestId('operation-file')).toHaveText('File 2 of 3: b.gguf')
   await expect(card).not.toContainText('/models/')
+})
+
+test('Only problems leaves the failures, in the address, and a source that cannot be read says what is missing', async ({ page }) => {
+  await stub(page, {
+    history: [
+      { id: 'good', name: 'good', jobID: 'g', isBackend: true, taskType: 'installation', outcome: 'completed', finishedAt: '2026-07-28T13:41:00Z' },
+      { id: 'bad', name: 'bad', jobID: 'b', isBackend: true, taskType: 'installation', outcome: 'failed', error: 'checksum mismatch', finishedAt: '2026-07-28T13:42:00Z' },
+    ],
+  })
+  await page.route(/\/api\/updates\/runs(\?.*)?$/, (route) => route.fulfill({ status: 500, json: { error: 'boom' } }))
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('change-entry')).toHaveCount(2)
+  await expect(page.getByTestId('history-partial')).toContainText('Update runs are missing from this list.')
+  await page.getByTestId('history-problems').click()
+  await expect(page).toHaveURL(/problems=1/)
+  await expect(page.getByTestId('change-entry')).toHaveCount(1)
+  await expect(entry(page, 'bad')).toBeVisible()
+  // Who installed something is not recorded: the filter says why nothing is left.
+  await page.getByTestId('history-who-person').click()
+  await expect(page.getByTestId('history-none')).toBeVisible()
+  await expect(page.getByTestId('changes-history')).toContainText('The server does not record who installed or removed something')
+})
+
+test('the addresses of the old pages keep the filter, the run and the tab', async ({ page }) => {
+  await stub(page)
+  for (const [from, to] of [
+    ['/app/activity', /\/app\/changes\?tab=running$/],
+    ['/app/updates', /\/app\/changes$/],
+    ['/app/updates?filter=needs-you', /\/app\/changes\?filter=needs-you$/],
+    ['/app/updates?run=r1', /\/app\/changes\?run=r1&tab=history$/],
+  ]) {
+    await page.goto(from)
+    await expect(page).toHaveURL(to)
+  }
 })

@@ -20913,7 +20913,7 @@ const docTemplate = `{
         },
         "/api/models/updates": {
             "get": {
-                "description": "Every model installed from a gallery, with its state: up-to-date, update-available, edited (the update would overwrite keys a person changed; editedKeys lists them), unknown (reason says why), gone (no gallery lists the entry), held (the owner holds this version) or failed (the last upgrade was rolled back; upgrade has the error). needsPerson marks what the Updates page counts: models never update automatically. What the galleries offer is as of the last check; the hold flag, an edit and an upgrade show at once. Every frontend of a cluster gives the same answer.",
+                "description": "Every model installed from a gallery, with its state: up-to-date, update-available, edited (the update would overwrite keys a person changed; editedKeys lists them), unknown (reason says why), gone (no gallery lists the entry), held (the owner holds this version) or failed (the last upgrade was rolled back; upgrade has the error). needsPerson marks what the Changes page counts: models never update automatically. What the galleries offer is as of the last check; the hold flag, an edit and an upgrade show at once. Every frontend of a cluster gives the same answer.",
                 "tags": [
                     "models"
                 ],
@@ -26908,7 +26908,7 @@ const docTemplate = `{
         },
         "/api/updates/runs": {
             "get": {
-                "description": "The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out. Administrators only.",
+                "description": "The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out unless dismissed=1. Administrators only.",
                 "produces": [
                     "application/json"
                 ],
@@ -26927,6 +26927,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "Most runs to return (default 20)",
                         "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "1 lists dismissed runs too",
+                        "name": "dismissed",
                         "in": "query"
                     }
                 ],
@@ -32814,6 +32820,10 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "backends": {
+                    "type": "boolean"
+                },
+                "locked": {
+                    "description": "Locked is true when the deployment decides the switch, so a change of\nthe settings would not hold: a page shows the value and no control.",
                     "type": "boolean"
                 }
             }

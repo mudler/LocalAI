@@ -76,9 +76,7 @@ function useDetail(row) {
 // One thing that can be updated. The same markup for a backend, a library
 // backend and an add-on: the kind only changes the tag, the origin and the
 // words under the name. The row is one list item with one chip and at most one
-// button to act on it; Update opens the review of that row. The first column
-// stays empty so the rows line up with the items of an update run. A backend
-// on several nodes adds a link to its per-node page, where each node can be
+// button to act on it; Update opens the review of that row. A backend on several nodes adds a link to its per-node page, where each node can be
 // updated on its own.
 export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, onCheck, checking = false, locked = false, lockedReason = '', model = null }) {
   const { t } = useTranslation('updates')
@@ -106,7 +104,6 @@ export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, 
       data-state={row.state}
       data-name={row.name}
     >
-      <span className="uc-row__check" />
       <span className="uc-row__tile" data-tone={tone}><Icon name={icon} /></span>
       <div className="uc-row__main">
         <div className="uc-row__name">

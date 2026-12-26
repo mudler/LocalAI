@@ -18,7 +18,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
-// The Activity page reads finished operations from /api/operations/history.
+// The Changes page reads finished operations from /api/operations/history.
 // The live /api/operations payload must stay exactly as it was: it is polled
 // once a second by every open tab.
 var _ = Describe("/api/operations/history", func() {

@@ -17,40 +17,35 @@ const view = (features, pathname, search = '', extra) => {
   }
 }
 
-test('a cluster: Workers, Placement and Sharing under Cluster, no This machine group', () => {
-  const v = view({ distributed: true, p2p: false, chats: true }, '/app/operate')
-  assert.ok(v.ids.includes('cluster'))
-  assert.deepEqual(v.items.cluster, ['/app/nodes', '/app/scheduling', '/app/p2p'])
-  assert.ok(!v.ids.includes('machine'))
-  // Failover is a Placement view on a cluster, not a Models and runtime page.
-  assert.ok(!v.items.runtime.includes('/app/failover'))
+const label = (features) => hub.resolveGroups(hub.operateHub, auth(features), { pathname: '/app/operate', search: '' }).groups.find(e => e.group.id === 'server')?.group.labelKey
+
+test('Overview and Changes come first, and Updates and Activity are not items any more', () => {
+  const v = view({ distributed: false }, '/app/changes', '?tab=history')
+  assert.equal(v.ids[0], 'landing')
+  assert.deepEqual(v.items.landing, ['/app/operate', '/app/changes'])
+  assert.equal(v.current, 'landing:/app/changes')
+  assert.ok(!Object.values(v.items).flat().some(path => ['/app/updates', '/app/activity'].includes(path)))
 })
 
-test('a single server: This machine, and Failover among the runtime pages', () => {
-  const v = view({ distributed: false, worker_pool: false, p2p: false, chats: true }, '/app/nodes')
-  assert.ok(!v.ids.includes('cluster'))
-  assert.deepEqual(v.items.machine, ['/app/nodes', '/app/p2p'])
-  assert.ok(v.items.runtime.includes('/app/failover'))
-  assert.equal(v.current, 'machine:/app/nodes')
+test('one group for the machine and what runs on it: named Server, or Cluster with Workers and Placement', () => {
+  const single = view({ distributed: false, worker_pool: false, chats: true }, '/app/nodes')
+  assert.deepEqual(single.items.server, ['/app/nodes', '/app/backends', '/app/failover', '/app/backend-logs', '/app/p2p'])
+  assert.equal(single.current, 'server:/app/nodes')
+  assert.equal(label({ distributed: false }), 'admin.groups.server')
+  const cluster = view({ distributed: true, chats: true }, '/app/nodes')
+  assert.deepEqual(cluster.items.server, ['/app/nodes', '/app/scheduling', '/app/backends', '/app/backend-logs', '/app/p2p'])
+  assert.equal(label({ distributed: true }), 'admin.groups.cluster')
+  for (const id of ['machine', 'cluster', 'runtime']) assert.ok(!single.ids.includes(id) && !cluster.ids.includes(id), id)
 })
 
-test('a worker pool keeps the machine group and its roster of workers on the same route', () => {
-  const v = view({ distributed: false, worker_pool: true, p2p: false, chats: true }, '/app/nodes/add')
-  assert.ok(!v.ids.includes('cluster'))
-  assert.deepEqual(v.items.machine, ['/app/nodes', '/app/p2p'])
-  assert.equal(v.current, 'machine:/app/nodes')
+test('a worker pool keeps its roster of workers on the same route', () => {
+  assert.equal(view({ distributed: false, worker_pool: true }, '/app/nodes/add').current, 'server:/app/nodes')
 })
 
-test('before /api/features answers the cluster group is not drawn', () => {
-  const v = view({}, '/app/operate')
-  assert.ok(!v.ids.includes('cluster'))
-  assert.ok(!v.ids.includes('machine') || v.items.machine.length === 0)
-})
-
-test('the failover address is the Placement item on a cluster and a runtime page otherwise', () => {
-  assert.equal(view({ distributed: true }, '/app/failover').current, 'cluster:/app/scheduling')
-  assert.equal(view({ distributed: true }, '/app/scheduling/failover').current, 'cluster:/app/scheduling')
-  assert.equal(view({ distributed: false }, '/app/failover').current, 'runtime:/app/failover')
+test('the failover address is the Placement item on a cluster and a page of its own otherwise', () => {
+  assert.equal(view({ distributed: true }, '/app/failover').current, 'server:/app/scheduling')
+  assert.equal(view({ distributed: true }, '/app/scheduling/failover').current, 'server:/app/scheduling')
+  assert.equal(view({ distributed: false }, '/app/failover').current, 'server:/app/failover')
 })
 
 test('Traffic is folded and holds its seven pages; its group is the owner on one of them', () => {
@@ -85,7 +80,7 @@ test('gates: no sign-in hides Users and API keys, a server without chats hides C
 })
 
 test('every route of Administration is owned by the hub', () => {
-  for (const path of ['/app/operate', '/app/backends', '/app/activity', '/app/updates', '/app/updates/backend/x', '/app/settings', '/app/node-backend-logs/a/b', '/app/nodes/add', '/app/nodes/w1', '/app/backend-logs/m', '/app/scheduling/failover']) {
+  for (const path of ['/app/operate', '/app/backends', '/app/changes', '/app/updates/backend/x', '/app/settings', '/app/node-backend-logs/a/b', '/app/nodes/add', '/app/nodes/w1', '/app/backend-logs/m', '/app/scheduling/failover']) {
     assert.equal(hub.hubOwnsPath(hub.operateHub, path), true, path)
   }
   assert.equal(hub.hubOwnsPath(hub.operateHub, '/app/models'), false)
@@ -93,7 +88,7 @@ test('every route of Administration is owned by the hub', () => {
 })
 
 test('palette: pages first, every word must match, a title that starts with the query ranks first', () => {
-  const t = key => ({ 'sections.operate': 'Administration', 'admin.groups.cluster': 'Cluster', 'admin.groups.access': 'Access', 'admin.groups.runtime': 'Models and runtime', 'items.users': 'Users', 'items.nodes': 'Workers', 'items.activity': 'Activity', 'items.scheduling': 'Placement', 'items.p2p': 'Sharing' }[key] || key)
+  const t = key => ({ 'sections.operate': 'Administration', 'admin.groups.cluster': 'Cluster', 'admin.groups.access': 'Access', 'items.users': 'Users', 'items.nodes': 'Workers', 'items.changes': 'Changes', 'items.scheduling': 'Placement', 'items.p2p': 'Sharing' }[key] || key)
   const v = hub.resolveGroups(hub.operateHub, auth({ distributed: true, chats: true }), { pathname: '/app/operate', search: '' })
   const pages = palette.pageEntries(v.groups, t)
   const people = palette.personEntries([{ id: '1', name: 'Chen Wei', email: 'chen@example.com' }, { id: '2', email: 'dana@example.com' }], 'Administration / Access')

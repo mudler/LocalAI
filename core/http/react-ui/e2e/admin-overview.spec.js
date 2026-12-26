@@ -1,9 +1,10 @@
 import { test, expect } from './coverage-fixtures.js'
-import { FAILED_OP, NODES, TRACES_ERRORS, UPGRADE_LLAMA, CATALOG, gpuHost, mockOperate } from './operate-fixtures.js'
+import { FAILED_OP, NODES, RUNNING_OP, TRACES_ERRORS, CATALOG, gpuHost, mockOperate } from './operate-fixtures.js'
+import { addonRecord, heldGrant, mockUpdateRuns, mockUpdates, runItem, runOf, snapshotOf, updateAvailable } from './updates-fixtures.js'
 
 // The Administration overview: "Needs you" first, each row with the one click
-// that deals with it, then the cluster (or this machine), traffic and access
-// cards. Every number comes from calls the page already made.
+// that deals with it, what runs now, then the models, the cluster (or this
+// machine) and the traffic, and the last changes. Every number comes from calls the page already made.
 
 const ITEM = '[data-testid="operate-attention-item"]'
 const headline = page => page.getByTestId('operate-headline')
@@ -30,6 +31,8 @@ async function withUsers(page, users) {
   return state
 }
 
+const FAILED_RUN = () => runOf([runItem('gallery:whisper', 'failed', { error_key: 'download', error: 'timeout' }), runItem('gallery:piper', 'updated')])
+
 test.describe('Overview: the sentence and Needs you', () => {
   test('a quiet single node says so, names its scope and shows no row', async ({ page }) => {
     await mockOperate(page)
@@ -50,25 +53,29 @@ test.describe('Overview: the sentence and Needs you', () => {
     await expect(headline(page)).toContainText('Cluster, 4 nodes')
     await expect(headline(page)).toContainText('1 thing needs you.')
     const item = page.locator(ITEM)
-    await expect(item).toContainText('n3 is not answering')
+    await expect(item).toContainText('gpu-box-3 is not answering')
     await item.getByRole('link', { name: 'Open worker' }).click()
     await expect(page).toHaveURL(/\/app\/nodes\/n3$/)
   })
 
-  test('rows come in the order workers, operations, sign-ups, updates', async ({ page }) => {
+  test('rows come in the order workers, operations, runs, held updates, sign-ups', async ({ page }) => {
     await mockOperate(page, {
       distributed: true,
       nodes: NODES.map(n => (n.id === 'n3' ? { ...n, status: 'unhealthy', healthy: false } : n)),
-      operations: [FAILED_OP],
-      upgrades: UPGRADE_LLAMA,
     })
+    await mockUpdates(page, {
+      snapshot: snapshotOf([]), operations: [FAILED_OP],
+      addons: [addonRecord('tables', 'Tables', updateAvailable('2.4.0'), { version: '2.3.0' })],
+      grants: { revision: 1, addons: [heldGrant('tables', 'Tables', '2.4.0')] },
+    })
+    await mockUpdateRuns(page, { active: [FAILED_RUN()] })
     await withUsers(page, [ADMIN, ...PENDING])
     await page.goto('/app/operate')
     const kinds = page.locator(ITEM)
-    await expect(kinds).toHaveCount(4)
+    await expect(kinds).toHaveCount(5)
     const order = await kinds.evaluateAll(els => els.map(el => el.getAttribute('data-kind')))
-    expect(order).toEqual(['node-unhealthy', 'operation-failed', 'signups-waiting', 'backend-update'])
-    await expect(page.getByTestId('operate-needs-count')).toHaveText('4')
+    expect(order).toEqual(['node-unhealthy', 'operation-failed', 'run-attention', 'update-held', 'signups-waiting'])
+    await expect(page.getByTestId('operate-needs-count')).toHaveText('5')
   })
 
   test('Retry installs the failed model again, after moving the failure to the record', async ({ page }) => {
@@ -93,14 +100,38 @@ test.describe('Overview: the sentence and Needs you', () => {
     await expect.poll(() => calls).toEqual(['dismiss'])
   })
 
-  test('the update row opens the Updates page and starts nothing', async ({ page }) => {
-    await mockOperate(page, { upgrades: UPGRADE_LLAMA })
-    const calls = []
-    await page.route('**/api/backends/upgrade/llama-cpp', route => { calls.push(route.request().method()); return route.fulfill({ json: { status: 'ok' } }) })
+  test('an update that asks for new access is one row that opens its review', async ({ page }) => {
+    await mockOperate(page)
+    await mockUpdates(page, {
+      addons: [addonRecord('tables', 'Tables', updateAvailable('2.4.0'), { version: '2.3.0' })],
+      grants: { revision: 1, addons: [heldGrant('tables', 'Tables', '2.4.0')] },
+    })
     await page.goto('/app/operate')
+    await expect(page.locator(ITEM)).toContainText('asks for new access')
     await page.locator(ITEM).getByRole('link', { name: 'Review' }).click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
-    expect(calls).toEqual([])
+    await expect(page).toHaveURL(/\/app\/changes\?tab=available&filter=needs-you/)
+    await expect(page.locator('[data-testid="update-row"][data-name="Tables"]')).toBeVisible()
+  })
+
+  test('a run that ended with a failure is one row, told once, and Dismiss takes its failed job along', async ({ page }) => {
+    await mockOperate(page)
+    const state = await mockUpdates(page, { snapshot: snapshotOf([]) })
+    state.operations = [{ ...FAILED_OP, id: 'whisper', name: 'whisper', jobID: 'job-whisper', isBackend: true }]
+    const runs = await mockUpdateRuns(page, { active: [FAILED_RUN()], polls: [FAILED_RUN()] })
+    const jobs = []
+    await page.route('**/api/operations/*/dismiss', route => { jobs.push(route.request().url()); state.operations = []; return route.fulfill({ json: {} }) })
+    await page.goto('/app/operate')
+    const item = page.locator(ITEM)
+    await expect(item).toHaveCount(1)
+    await expect(item).toContainText('1 update did not finish')
+    await expect(item).toContainText('whisper')
+    await expect(item.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/app/changes?tab=history&run=run-1')
+    await item.getByRole('button', { name: 'Dismiss' }).click()
+    await expect.poll(() => runs.dismissed).toEqual(['run-1'])
+    await expect.poll(() => jobs.length).toBe(1)
+    await expect(item).toHaveCount(0)
+    // The history keeps it.
+    await expect(page.getByTestId('overview-recent-item')).toContainText('2 updates')
   })
 
   test('sign-ups waiting for approval are one row, approved with one click', async ({ page }) => {
@@ -129,11 +160,10 @@ test.describe('Overview: the sentence and Needs you', () => {
     await expect(row).toBeVisible()
   })
 
-  test('without sign-in there is no sign-up row and no Access card', async ({ page }) => {
+  test('without sign-in there is no sign-up row', async ({ page }) => {
     await mockOperate(page)
     await page.goto('/app/operate')
     await expect(page.locator(ITEM, { hasText: 'sign-up' })).toHaveCount(0)
-    await expect(page.getByTestId('overview-access')).toHaveCount(0)
   })
 
   test('a first run offers a backend and the model list instead of a report', async ({ page }) => {
@@ -167,13 +197,13 @@ test.describe('Overview: the cards', () => {
     await expect(card.getByRole('link', { name: 'Open workers' })).toHaveAttribute('href', '/app/nodes')
   })
 
-  test('a single node card is This machine, with the memory and the disk', async ({ page }) => {
+  test('a single node card is This machine, with GPU, RAM and the disk', async ({ page }) => {
     await mockOperate(page)
     await page.goto('/app/operate')
     const card = page.getByTestId('overview-cluster')
     await expect(card.getByRole('heading', { name: 'This machine' })).toBeVisible()
-    await expect(card).toContainText('Loaded')
-    await expect(card).toContainText('75%')
+    await expect(card).toContainText('18.0 GB / 24.0 GB')
+    await expect(card).toContainText('31.0 GB / 64.0 GB')
     await expect(card).toContainText('588 GB free of 1000 GB')
     await expect(card.getByRole('link', { name: 'Open This machine' })).toHaveAttribute('href', '/app/nodes')
   })
@@ -198,16 +228,43 @@ test.describe('Overview: the cards', () => {
     await expect(page.getByTestId('overview-traffic')).toContainText('No requests recorded in the last 24 hours.')
   })
 
-  test('the access card counts people, waiting sign-ups and admins when sign-in is on', async ({ page }) => {
-    await mockOperate(page)
-    await withUsers(page, [ADMIN, { id: 'u', name: 'Ben', email: 'b@example.com', role: 'user', status: 'active' }, ...PENDING])
+  test('Happening now shows a running install with Pause and Cancel, and links to Running', async ({ page }) => {
+    await mockOperate(page, { operations: [RUNNING_OP] })
     await page.goto('/app/operate')
-    const card = page.getByTestId('overview-access')
-    await expect(card).toContainText('Users')
-    await expect(card.locator('.ov-stat', { hasText: 'Users' })).toContainText('4')
-    await expect(card.locator('.ov-stat', { hasText: 'Waiting' })).toContainText('2')
-    await expect(card.locator('.ov-stat', { hasText: 'Admins' })).toContainText('1')
-    await expect(card.getByRole('link', { name: 'Open users' })).toHaveAttribute('href', '/app/users')
+    await expect(headline(page)).toContainText('1 change running.')
+    const card = page.getByTestId('overview-now')
+    await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '38')
+    await expect(card.locator('.operation-card__cancel')).toBeVisible()
+    await expect(card.getByRole('link', { name: 'See running' })).toHaveAttribute('href', '/app/changes?tab=running')
+  })
+
+  test('the models card names what is loaded, with its memory on a single server', async ({ page }) => {
+    await mockOperate(page)
+    await page.goto('/app/operate')
+    const card = page.getByTestId('overview-models')
+    await expect(card.locator('.ov-stat', { hasText: 'Loaded' })).toContainText('3')
+    await expect(card).toContainText('qwen3-8b-instruct')
+    await expect(card).toContainText('RAM')
+  })
+
+  test('the recent changes are the last five, with a link to all', async ({ page }) => {
+    await mockOperate(page)
+    await page.route('**/api/operations/history', route => route.fulfill({ json: { operations: Array.from({ length: 7 }, (_, i) => ({
+      id: `m${i}`, name: `m${i}`, jobID: `j${i}`, isBackend: false, taskType: 'installation', outcome: 'completed', finishedAt: `2026-07-28T13:4${i}:00Z`,
+    })) } }))
+    await page.goto('/app/operate')
+    const rows = page.getByTestId('overview-recent-item')
+    await expect(rows).toHaveCount(5)
+    await expect(rows.first()).toContainText('Installed m6')
+    await expect(page.getByTestId('overview-recent').getByRole('link', { name: 'All changes' })).toHaveAttribute('href', '/app/changes?tab=history')
+  })
+
+  test('a history that cannot be read says so and never says that nothing changed', async ({ page }) => {
+    await mockOperate(page)
+    await page.route('**/api/operations/history', route => route.fulfill({ status: 500, json: { error: 'boom' } }))
+    await page.goto('/app/operate')
+    await expect(page.getByTestId('overview-recent-error')).toBeVisible()
+    await expect(page.getByTestId('overview-recent-none')).toHaveCount(0)
   })
 
   test('the page asks nothing away from Administration', async ({ page }) => {
@@ -236,7 +293,7 @@ test.describe('Overview: dark theme and phone', () => {
     test.use({ viewport: { width: 390, height: 844 } })
 
     test('a row stacks its buttons under the words and nothing scrolls sideways', async ({ page }) => {
-      await mockOperate(page, { operations: [FAILED_OP], upgrades: UPGRADE_LLAMA })
+      await mockOperate(page, { operations: [FAILED_OP, RUNNING_OP] })
       await page.goto('/app/operate')
       await expect(page.locator(ITEM).first()).toBeVisible()
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

@@ -250,7 +250,7 @@
     "stagingFailedTitle": "{{name}}을(를) 스테이징할 수 없습니다",
     "stagingFailedBody": "모델을 노드로 보낼 수 없습니다. 다른 것은 변경되지 않았습니다.",
     "stagingFailedBodyNode": "모델을 {{node}}(으)로 보낼 수 없습니다. 다른 것은 변경되지 않았습니다.",
-    "openActivity": "활동 보기",
+    "openActivity": "변경 사항 열기",
     "details": "세부 정보",
     "addonsOffTitle": "이 서버에서 추가 기능 꺼짐",
     "addonsOffAdmin": "{{name}}은(는) 추가 기능입니다. 추가 기능이 켜진 상태로 {{appName}}을(를) 시작oen 다음 추가 기능에서 설치하십시오.",

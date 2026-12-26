@@ -66,7 +66,7 @@ test.describe('Command palette', () => {
     expect(await options.count()).toBeGreaterThan(8)
     await dialog.getByRole('combobox').fill('backend')
     await expect(options.first()).toContainText('Backends')
-    await expect(options.first()).toContainText('Administration / Models and runtime')
+    await expect(options.first()).toContainText('Administration / Server')
     await dialog.getByRole('combobox').fill('zzzzzz')
     await expect(dialog.getByRole('status')).toContainText('Nothing matches')
     await expect(options).toHaveCount(0)

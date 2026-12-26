@@ -1,4 +1,4 @@
-// Fixtures for the Updates page and the badges: the backend read model of
+// Fixtures for the Changes page and the badges: the backend read model of
 // GET /api/backends/updates, the add-on records and host-access overview, and
 // one function that routes every call the page makes. Plain data, no Playwright
 // import, so a script that is not a test can use it too.
@@ -83,7 +83,7 @@ const POLICY = {
   chats_tool_providers: {}, auto_upgrade_addons: false, connector_files_ceiling_bytes: 0, sandbox_profiles: { default: '', access: {}, memory_mib: 0, disk_mib: 0, pin_previous: [] },
 }
 
-// Routes the calls of the Updates page and the shell provider. Install it after
+// Routes the calls of the Changes page and the shell provider. Install it after
 // mockOperate (later routes win) and read the mutable state it returns:
 //
 //   snapshot      the read model GET answers; a spec replaces it between steps
@@ -299,8 +299,9 @@ export function runOf(items, extra = {}) {
 //
 //   preview(items)  the answer of POST /preview for the requested { kind, name } list
 //                   (default: one startable item each, models not selected)
-//   active          the runs GET lists: not dismissed, the running one first (as
-//                   the server lists them); with ?active=1 only the running ones
+//   active          the runs GET lists, the running one first (as the server lists
+//                   them); with ?active=1 only the running ones, and a dismissed one
+//                   (dismissed: true, as DELETE leaves it) only with ?dismissed=1
 //   polls           the answers of GET /runs/:id in order; the last one repeats
 //   startReply(body, state) the answer of POST /runs: a run, or { status, json } to refuse
 //   previews, starts, cancels, itemCancels, retries, dismissed: what the page sent
@@ -350,7 +351,8 @@ export async function mockUpdateRuns(page, options = {}) {
     }
     const url = new URL(req.url())
     const onlyRunning = url.searchParams.get('active') === '1' || url.searchParams.get('active') === 'true'
-    const runs = onlyRunning ? state.active.filter(r => r.state === 'running') : state.active
+    const listed = url.searchParams.get('dismissed') === '1' ? state.active : state.active.filter(r => !r.dismissed)
+    const runs = onlyRunning ? listed.filter(r => r.state === 'running') : listed
     const limit = Number(url.searchParams.get('limit')) || 0
     state.lists = (state.lists || 0) + 1
     return route.fulfill({ json: { runs: limit > 0 ? runs.slice(0, limit) : runs } })
@@ -361,7 +363,7 @@ export async function mockUpdateRuns(page, options = {}) {
     if (id === 'preview') return route.fallback()
     if (req.method() === 'DELETE') {
       state.dismissed.push(id)
-      state.active = state.active.filter(r => r.id !== id)
+      state.active = state.active.map(r => (r.id === id ? { ...r, dismissed: true } : r))
       return route.fulfill({ status: 204, body: '' })
     }
     const run = current()

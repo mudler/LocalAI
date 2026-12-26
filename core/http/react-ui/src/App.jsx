@@ -138,7 +138,7 @@ export default function App() {
   const themeToggleLabel = theme === 'dark' ? t('switchToLightMode') : t('switchToDarkMode')
 
   // Updates sits above the inbox: the panel's footer shows the number of
-  // updates and the way to the Updates page.
+  // updates and the way to the Changes page.
   return (
     <ViewAsProvider>
     <LanPairingProvider key={user?.id} adminId={authEnabled && isAdmin && user?.id}>

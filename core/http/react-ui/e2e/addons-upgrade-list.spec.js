@@ -95,15 +95,15 @@ test.describe('Add-ons: upgrade from the list', () => {
   })
 })
 
-test.describe('Add-ons: the Apps page leaves the bulk update to the Updates page', () => {
-  test('an administrator sees a link to the Updates page, and no bulk button or check of its own', async ({ page }) => {
+test.describe('Add-ons: the Apps page leaves the bulk update to the Changes page', () => {
+  test('an administrator sees a link to the Changes page, and no bulk button or check of its own', async ({ page }) => {
     await signIn(page, ADMIN)
     const state = await mockAddons(page, { apps: [pending('notes', 'Notes'), pending('wiki', 'Wiki')], installed: [rec('notes', 'Notes', avail()), rec('wiki', 'Wiki', avail())] })
     await page.goto('/app/addons')
     await expect(page.getByTestId('bulk-upgrade-open')).toHaveCount(0)
     await expect(page.getByTestId('addons-check-all')).toHaveCount(0)
     await page.getByTestId('addons-open-updates').click()
-    await expect(page).toHaveURL(/\/app\/updates$/)
+    await expect(page).toHaveURL(/\/app\/changes$/)
     expect(state.log.upgrade).toHaveLength(0)
     expect(state.log.check).toHaveLength(0)
   })

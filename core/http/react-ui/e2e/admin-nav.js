@@ -11,7 +11,7 @@ export const adminItem = (page, path, query) => page.locator(
 // The item that is the current page.
 export const adminCurrent = (page) => page.locator(`${ADMIN_NAV} a[aria-current="page"]`)
 
-// The group of the sidebar: landing, machine, cluster, runtime, traffic, access, settings.
+// The group of the sidebar: landing, server, traffic, access, settings.
 export const adminGroup = (page, id) => page.locator(`${ADMIN_NAV} [data-group="${id}"]`)
 
 // Open the folded Traffic group when it is closed, so its pages can be clicked.

@@ -72,7 +72,7 @@ const itemOf = (page, node) => page.locator(`[data-testid="node-update-item"][da
 test.describe('Updates: the nodes of a backend', () => {
   test('the Nodes action shows on a backend that several nodes report and opens the per-node page', async ({ page }) => {
     await setup(page)
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     const row = page.locator('[data-testid="update-row"][data-name="llama-cpp"]')
     await expect(row).toBeVisible()
     const nodes = row.getByRole('link', { name: 'Show the nodes of llama-cpp' })
@@ -80,8 +80,8 @@ test.describe('Updates: the nodes of a backend', () => {
     await nodes.click()
     await expect(page).toHaveURL(/\/app\/updates\/backend\/llama-cpp$/)
     await expect(page.getByRole('heading', { level: 1, name: 'llama-cpp' })).toBeVisible()
-    // The Updates item stays the current one.
-    await expect(page.locator('[data-admin-item="/app/updates"]')).toHaveAttribute('aria-current', 'page')
+    // The Changes item stays the current one.
+    await expect(page.locator('[data-admin-item="/app/changes"]')).toHaveAttribute('aria-current', 'page')
   })
 
   test('a single node has no Nodes action and its Update opens the review, not the node dialog', async ({ page }) => {
@@ -89,7 +89,7 @@ test.describe('Updates: the nodes of a backend', () => {
     await mockUpdateRuns(page)
     const direct = []
     await page.route('**/api/backends/upgrade/*', (route) => { direct.push(route.request().url()); return route.fulfill({ json: { jobID: 'j', uuid: 'j' } }) })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     const row = page.locator('[data-testid="update-row"][data-name="llama-cpp"]')
     await expect(row).toBeVisible()
     await expect(row.getByTestId('update-row-nodes')).toHaveCount(0)
@@ -123,8 +123,8 @@ test.describe('Updates: the nodes of a backend', () => {
     await expect(rows.nth(2)).toContainText('None recorded')
     await expect(page.getByTestId('update-nodes')).toHaveText('Update 2 nodes')
     // The breadcrumb leads back.
-    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Updates' }).click()
-    await expect(page).toHaveURL(/\/app\/updates$/)
+    await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Changes' }).click()
+    await expect(page).toHaveURL(/\/app\/changes$/)
   })
 
   test('a node that differs from the cluster is said to differ, never to be behind', async ({ page }) => {
@@ -152,7 +152,7 @@ test.describe('Updates: the nodes of a backend', () => {
     await page.goto('/app/updates/backend/llama-cpp')
     await expect(page.getByText('llama-cpp has no node to update')).toBeVisible()
     await page.getByRole('link', { name: 'Back to Updates' }).click()
-    await expect(page).toHaveURL(/\/app\/updates$/)
+    await expect(page).toHaveURL(/\/app\/changes$/)
   })
 })
 
@@ -344,7 +344,7 @@ test.describe('Updates: nodes, access and layout', () => {
   })
 })
 
-test.describe('Updates: a cluster backend on the Updates page goes through the review', () => {
+test.describe('Updates: a cluster backend on the Changes page goes through the review', () => {
   const STOPS = [{ code: 'stops_models', params: { count: 2, nodes: 2 } }]
   const planWithNodes = (items) => items.map(i => previewItem(`${i.kind}:${i.name}`, 'v0.9.4', 'v0.9.7', { risk: i.name === 'llama-cpp' ? STOPS : [] }))
 
@@ -353,7 +353,7 @@ test.describe('Updates: a cluster backend on the Updates page goes through the r
     const runs = await mockUpdateRuns(page, { preview: planWithNodes })
     const direct = []
     await page.route('**/api/backends/upgrade/*', (route) => { direct.push(1); return route.fulfill({ json: { jobID: 'x' } }) })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await page.getByRole('button', { name: 'Update llama-cpp' }).click()
     await expect(page.getByTestId('update-review').getByRole('heading', { name: 'Update llama-cpp?' })).toBeVisible()
     await expect(page.getByTestId('update-review-note')).toContainText('Stops 2 loaded models on 2 nodes while it switches')
@@ -369,7 +369,7 @@ test.describe('Updates: a cluster backend on the Updates page goes through the r
       addons: [addonRecord('notes', 'Notes sync', updateAvailable('0.8.2'), { version: '0.8.1' })],
     })
     const runs = await mockUpdateRuns(page, { preview: planWithNodes })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     const button = page.getByTestId('updates-update-ready')
     await expect(button).toContainText('Update 3 ready')
     await button.click()
@@ -388,7 +388,7 @@ test.describe('Updates: a cluster backend on the Updates page goes through the r
     const runs = await mockUpdateRuns(page, { preview: planWithNodes })
     const direct = []
     await page.route('**/api/backends/upgrade/*', (route) => { direct.push(1); return route.fulfill({ json: { jobID: 'x' } }) })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await page.getByRole('button', { name: 'Retry llama-cpp' }).click()
     await expect(page.getByTestId('update-review')).toBeVisible()
     expect(runs.previews[0].items).toEqual([{ kind: 'gallery', name: 'llama-cpp' }])
@@ -400,7 +400,7 @@ test.describe('Updates: a cluster backend on the Updates page goes through the r
     await page.setViewportSize({ width: 390, height: 844 })
     const state = await setup(page)
     await mockUpdateRuns(page, { preview: planWithNodes })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await page.getByTestId('updates-sticky').getByTestId('updates-update-ready').click()
     const box = await page.getByTestId('update-review').boundingBox()
     expect(box.x).toBeGreaterThanOrEqual(0)

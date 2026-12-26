@@ -105,7 +105,7 @@ export function useAddonUpgrade(api, { onChanged } = {}) {
   }, [opOf])
 
   // Cancels the operation on the server by its job, through the cancel route
-  // the Activity page uses; the store reads how the owner ended it.
+  // the Changes page uses; the store reads how the owner ended it.
   const cancel = useCallback((op) => addonUpgrades.cancel(op.jobID, (jobId) => operationsApi.cancel(jobId)), [])
   const dismiss = useCallback((op) => addonUpgrades.dismiss(op.jobID), [])
 

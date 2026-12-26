@@ -825,11 +825,11 @@
     },
     "waitingService": "Il servizio dei componenti aggiuntivi si sta avviando. LocalAI chiede di nuovo dell'aggiornamento tra {{seconds}} s.",
     "checkAgain": "Controlla ora",
-    "open": "Apri Aggiornamenti",
+    "open": "Apri Modifiche",
     "cancelledNote": "L’aggiornamento di {{name}} è stato annullato. La versione {{version}} continua a funzionare.",
     "cancelling": "Annullamento…",
-    "openCount_one": "Apri Aggiornamenti, {{count}} disponibile",
-    "openCount_other": "Apri Aggiornamenti, {{count}} disponibili",
+    "openCount_one": "Apri Modifiche, {{count}} aggiornamento disponibile",
+    "openCount_other": "Apri Modifiche, {{count}} aggiornamenti disponibili",
     "checkNowShort": "Controlla ora"
   },
   "install": {

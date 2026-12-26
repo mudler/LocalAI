@@ -1,0 +1,113 @@
+{
+  "title": "Änderungen",
+  "supporting": "Was aktualisiert werden kann, was gerade läuft und was sich auf diesem Server geändert hat.",
+  "tabs": {
+    "label": "Ansichten der Änderungen",
+    "available": "Verfügbar",
+    "running": "Läuft",
+    "history": "Verlauf"
+  },
+  "section": {
+    "backend": "Backends",
+    "model": "Modelle",
+    "addon": "Add-ons"
+  },
+  "auto": {
+    "backendOn": "Installiert neue Backends von selbst",
+    "backendOff": "Sie starten jedes Backend-Update",
+    "addonOn": "Installiert neue Add-on-Versionen von selbst",
+    "addonOff": "Sie starten jedes Add-on-Update",
+    "model": "Modelle aktualisieren sich nie von selbst",
+    "locked": "vom Deployment festgelegt",
+    "failed": "Automatische Updates konnten nicht geändert werden: {{message}}"
+  },
+  "available": {
+    "runActive_one": "Ein Update von {{count}} Element läuft. Neue Updates können danach starten.",
+    "runActive_other": "Ein Update von {{count}} Elementen läuft. Neue Updates können danach starten.",
+    "seeRun": "Ansehen",
+    "updating": "Wird gerade aktualisiert: {{names}}"
+  },
+  "running": {
+    "emptyTitle": "Es läuft nichts",
+    "emptyBody": "Updates, Installationen und Entfernungen stehen hier, solange sie laufen.",
+    "seeAvailable": "Verfügbare Updates ansehen",
+    "note": "Das Schließen dieser Seite stoppt die Arbeit nicht. Eine fertige Änderung wandert in den Verlauf.",
+    "error": "Laufende Vorgänge konnten nicht gelesen werden.",
+    "now": "jetzt {{names}}"
+  },
+  "items": {
+    "show": "Elemente anzeigen",
+    "hide": "Elemente ausblenden"
+  },
+  "ended": "Der Update-Lauf ist beendet.",
+  "seeHistory": "Im Verlauf ansehen",
+  "history": {
+    "week": "Letzte 7 Tage:",
+    "total_one": "{{count}} Änderung",
+    "total_other": "{{count}} Änderungen",
+    "onlyProblems": "Nur Probleme",
+    "kindLabel": "Nach Art filtern",
+    "whoLabel": "Nach Urheber filtern",
+    "took": "Dauer {{duration}}",
+    "resolved": "Eine spätere Änderung hat dies ersetzt.",
+    "emptyTitle": "Noch keine Änderungen",
+    "emptyBody": "Updates, Installationen und Entfernungen stehen hier, sobald sie beendet sind.",
+    "none": "Keine Änderung passt zu diesen Filtern.",
+    "clear": "Filter zurücksetzen",
+    "error": "Der Verlauf konnte nicht gelesen werden.",
+    "missingRuns": "Update-Läufe fehlen in dieser Liste.",
+    "missingRecords": "Installationen und Entfernungen fehlen in dieser Liste.",
+    "limitRuns": "Update-Läufe werden 30 Tage aufbewahrt, höchstens die neuesten 200.",
+    "limitRecords": "Installationen und Entfernungen: nur die letzten 50, ohne Urheber und Version.",
+    "limitMemory": "Sie gehen verloren, wenn {{appName}} neu startet.",
+    "whoNote": "Der Server speichert nicht, wer etwas installiert oder entfernt hat. Dieser Filter zeigt daher nur Update-Läufe.",
+    "runGone": "Dieser Update-Lauf ist nicht mehr im Verlauf."
+  },
+  "kind": {
+    "all": "Alle"
+  },
+  "kindTag": {
+    "backend": "Backend",
+    "model": "Modell",
+    "addon": "Add-on"
+  },
+  "who": {
+    "anyone": "Alle",
+    "person": "Personen",
+    "auto": "Automatisch"
+  },
+  "entry": {
+    "updates_one": "{{count}} Update",
+    "updates_other": "{{count}} Updates",
+    "update": {
+      "done": "{{name}} aktualisiert",
+      "failed": "{{name}} wurde nicht aktualisiert",
+      "rolled_back": "{{name}} wurde zurückgesetzt",
+      "unconfirmed": "Update von {{name}} nicht bestätigt",
+      "skipped": "Update von {{name}} übersprungen",
+      "cancelled": "Update von {{name}} abgebrochen"
+    },
+    "install": {
+      "done": "{{name}} installiert",
+      "failed": "{{name}} wurde nicht installiert",
+      "cancelled": "Installation von {{name}} abgebrochen"
+    },
+    "remove": {
+      "done": "{{name}} entfernt",
+      "failed": "{{name}} wurde nicht entfernt",
+      "cancelled": "Entfernen von {{name}} abgebrochen"
+    }
+  },
+  "outcome": {
+    "done": "Fertig",
+    "allDone": "Alles fertig"
+  },
+  "count": {
+    "done": "{{count}} fertig",
+    "rolled_back": "{{count}} zurückgesetzt",
+    "failed": "{{count}} fehlgeschlagen",
+    "unconfirmed": "{{count}} nicht bestätigt",
+    "skipped": "{{count}} übersprungen",
+    "cancelled": "{{count}} abgebrochen"
+  }
+}

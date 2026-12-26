@@ -825,11 +825,11 @@
     },
     "waitingService": "The add-on service is starting. LocalAI asks about the update again in {{seconds}} s.",
     "checkAgain": "Check now",
-    "open": "Open Updates",
+    "open": "Open Changes",
     "cancelledNote": "The update of {{name}} was canceled. Version {{version}} keeps running.",
     "cancelling": "Canceling…",
-    "openCount_one": "Open Updates, {{count}} available",
-    "openCount_other": "Open Updates, {{count}} available",
+    "openCount_one": "Open Changes, {{count}} update available",
+    "openCount_other": "Open Changes, {{count}} updates available",
     "checkNowShort": "Check now"
   },
   "install": {

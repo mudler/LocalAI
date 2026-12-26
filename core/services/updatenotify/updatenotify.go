@@ -46,13 +46,13 @@ const (
 	keyOp          = "updates.op."
 )
 
-// Links of the items: the Updates page on the list that shows what the item is
+// Links of the items: the Changes page on the list that shows what the item is
 // about. The ready filter lists what the digest counts; needs-you lists the
 // failed and held ones.
 const (
-	LinkReady    = "/app/updates?filter=ready"
-	LinkNeedsYou = "/app/updates?filter=needs-you"
-	LinkPage     = "/app/updates"
+	LinkReady    = "/app/changes?tab=available&filter=ready"
+	LinkNeedsYou = "/app/changes?tab=available&filter=needs-you"
+	LinkPage     = "/app/changes"
 	LinkModels   = "/app/models"
 	LinkAddons   = "/app/addons"
 	LinkPlugins  = "/app/addons?tab=plugins"

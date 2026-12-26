@@ -1,11 +1,13 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react'
-import { adminUsersApi, backendsApi, loadOutcomesApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi } from '../utils/api'
+import { adminUsersApi, backendsApi, loadOutcomesApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi, updateRunsApi } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
 import { useOperations } from '../hooks/useOperations'
 import { useUpdates } from './UpdatesContext'
 import { useDistributedMode } from '../hooks/useDistributedMode'
-import { galleryUpdateMap, needsPersonRows } from '../utils/updates'
+import { galleryUpdateMap } from '../utils/updates'
+import { runsUnavailable } from '../utils/upgradeRun'
+import { inRun, outsideRun, runJobs, runsNeedingYou } from '../utils/changes'
 import { appendSample, capacityOf } from '../utils/operateStatus'
 import { failedLoads } from '../utils/logModels'
 
@@ -44,7 +46,12 @@ async function settle(source, promise, fallback, errors) {
 
 // The sources of "Needs you". When one of them is unread, the list is not
 // known to be complete.
-const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users', 'loads']
+const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users', 'loads', 'runs']
+
+// The newest runs, for what needs a person and for the recent changes.
+const RUNS = 20
+// A server that keeps no update runs has none to miss.
+const readRuns = () => updateRunsApi.list(RUNS, { dismissed: true }).catch((err) => { if (runsUnavailable(err)) return { runs: [] }; throw err })
 
 export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_MS, enabled = true }) {
   const [nodes, setNodes] = useState([])
@@ -55,8 +62,12 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   const [running, setRunning] = useState(null)
   // The sign-ups that wait for an administrator, when sign-in is on.
   const [pendingUsers, setPendingUsers] = useState([])
-  // How many people there are and how many administer, for the Overview.
-  const [userCounts, setUserCounts] = useState(null)
+  // The name of each person by id, for the changes a person made.
+  const [userNames, setUserNames] = useState(() => new Map())
+  // The newest update runs, dismissed ones too.
+  const [runs, setRuns] = useState([])
+  // The models each worker of a cluster has loaded; null until read.
+  const [replicas, setReplicas] = useState(null)
   // The models whose last load failed, with how many workers run them.
   const [loads, setLoads] = useState([])
   const { authEnabled, isAdmin } = useAuth()
@@ -96,7 +107,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       unknown = Boolean(answer.error)
       if (unknown) failed.nodes = answer.error.message
     }
-    const [n, r, tr, bi, mi, sys, us, outcomes] = await Promise.all([
+    const [n, r, tr, bi, mi, sys, us, outcomes, ru, reps] = await Promise.all([
       cluster ? settle('nodes', nodesApi.list(), [], failed) : Promise.resolve([]),
       settle('resources', resourcesApi.get(), null, failed),
       settle('traces', tracesApi.summary(), null, failed),
@@ -107,18 +118,17 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
       authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
       settle('loads', loadOutcomesApi.list(), [], failed),
+      settle('runs', readRuns(), { runs: [] }, failed),
+      cluster ? settle('replicas', nodesApi.allModels(), null, failed) : Promise.resolve(null),
     ])
-    // The replicas only say on how many workers a failing model runs. So they
-    // are read only when a load failed, and their error is not one.
-    let failing = failedLoads(outcomes)
-    if (cluster && failing.length > 0) {
-      const replicas = await settle('replicas', nodesApi.allModels(), [], {})
-      failing = failedLoads(outcomes, Array.isArray(replicas) ? replicas : [])
-    }
-    setLoads(failing)
+    const replicaList = Array.isArray(reps) ? reps : null
+    setReplicas(replicaList)
+    // The replicas also say on how many workers a failing model runs.
+    setLoads(failedLoads(outcomes, replicaList || []))
+    setRuns(Array.isArray(ru?.runs) ? ru.runs : [])
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
-    setUserCounts(Array.isArray(us) || us?.users ? { total: userList.length, admins: userList.filter(u => u.role === 'admin').length } : null)
+    setUserNames(new Map(userList.map(u => [u.id, u.name || u.email])))
     setNodes(Array.isArray(n) ? n : (n?.nodes || []))
     setResources(r)
     setResourcesLoaded(true)
@@ -149,24 +159,29 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   )
 
   const value = useMemo(() => {
-    // Backends and add-ons, the rows the Updates tab counts: this item's number
-    // and the names under it are the same set the Updates page lists.
-    const upgradeList = needsPersonRows(updateRows)
-    const failedOps = operations.filter(op => op.error)
+    // An update that waits for an answer. One that is only ready to start is
+    // not a problem: "Happening now" says it in one line.
+    const held = (updateRows || []).filter(row => row.state === 'held')
+    // Only the newest run that nobody dismissed: an older one is history.
+    const troubled = runsNeedingYou(runs)[0] || null
+    // The failed job of an item is told by its run, also while the run goes on.
+    const runOf = runJobs(troubled ? [troubled.run] : [])
+    const failedOps = outsideRun(operations.filter(op => op.error && !inRun(op, runOf)), runs.find(r => r.state === 'running'))
     const unhealthyNodes = nodes.filter(n => nodeUnhealthy(n))
 
     // Only things a person would act on. An operation in flight is not a
     // problem, so a running install belongs in the rail's activity count and
     // not in here.
     const attention = [
-      ...(upgradeList.length > 0 ? [{
-        id: 'updates',
-        kind: 'backend-update',
-        count: upgradeList.length,
-        names: upgradeList.map(u => u.name),
-        // Only what is ready can be picked in the update-ready list; the rest
-        // is under Needs you.
-        ready: upgradeList.some(u => u.state === 'ready'),
+      ...held.map(row => ({ id: `held:${row.id}`, kind: 'update-held', name: row.name, version: row.to })),
+      ...(troubled ? [{
+        id: `run:${troubled.run.id}`,
+        kind: 'run-attention',
+        runId: troubled.run.id,
+        count: troubled.items.length,
+        names: troubled.items.map(i => i.title || i.name),
+        // Its failed jobs, dismissed with it.
+        jobs: operations.filter(op => op.error && inRun(op, runOf)).map(op => op.jobID),
       }] : []),
       ...failedOps.map(op => ({
         id: `op:${op.id || op.uid || op.name}`,
@@ -184,7 +199,8 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       ...unhealthyNodes.map(n => ({
         id: `node:${n.id || n.name}`,
         kind: 'node-unhealthy',
-        name: n.id || n.name,
+        node: n.id || n.name,
+        name: n.name || n.id,
         detail: n.status,
       })),
     ]
@@ -216,7 +232,9 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       distributed: distributedLoading || modeUnknown ? null : distributed,
       attention,
       pendingUsers,
-      userCounts,
+      userNames,
+      runs,
+      replicas,
       signals: {
         attention: attention.length || null,
         updates: updates && updates.badge && updates.badge.count ? updates.badge.count : null,
@@ -230,7 +248,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         pendingUsers: pendingUsers.length || null,
       },
     }
-  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userCounts, loads])
+  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userNames, runs, replicas, loads])
 
   return (
     <OperateSummaryContext.Provider value={value}>

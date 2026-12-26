@@ -16,7 +16,7 @@ export function isRetryable(op) {
 }
 
 // What a failed operation offers: install again, or let it go. Shared by the
-// Activity page and the Status page's "Needs you" row, so both do the same
+// Changes page and the Status page's "Needs you" row, so both do the same
 // thing with the same calls.
 export function useOperationActions(addToast) {
   const { captureSessionAuthority } = useAuth()

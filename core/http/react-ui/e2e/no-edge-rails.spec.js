@@ -11,7 +11,7 @@ import { installStudioAddons } from './studio-addon.js'
 const ROUTES = [
   '/app', '/app/chats/all', '/app/models', '/app/models?view=installed', '/app/addons/studio/studio',
   '/app/addons/talk/talk', '/app/agents', '/app/skills', '/app/collections', '/app/triggers',
-  '/app/backends', '/app/activity', '/app/operate', '/app/mcp-connectors', '/app/settings',
+  '/app/backends', '/app/changes', '/app/operate', '/app/mcp-connectors', '/app/settings',
   '/app/traces', '/app/usage', '/app/nodes', '/app/p2p',
   '/app/account',
 ]

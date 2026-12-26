@@ -603,7 +603,7 @@
       "timeout": "Versuche es erneut oder nutze ein kleineres oder schnelleres Modell.",
       "cancelled": "Versuche es erneut, wenn du bereit bist.",
       "model_backend_outdated": "Bitte einen Administrator, das Backend zu aktualisieren, und versuche es dann erneut.",
-      "model_backend_outdated_admin": "Aktualisiere das Backend auf der Seite Updates und versuche es dann erneut."
+      "model_backend_outdated_admin": "Aktualisiere das Backend auf der Seite Änderungen und versuche es dann erneut."
     },
     "openBackends": "Backends öffnen",
     "titleInterrupted": "Die Antwort wurde unterbrochen",
@@ -618,7 +618,7 @@
     "updateBackendBusy": "Wird aktualisiert...",
     "updateBackendStarted": "Die Aktualisierung von {{backend}} hat begonnen. Versuche es erneut, wenn sie fertig ist.",
     "updateBackendFailed": "Die Aktualisierung konnte nicht gestartet werden.",
-    "openUpdates": "Updates öffnen"
+    "openUpdates": "Änderungen öffnen"
   },
   "allChats": {
     "search": "Alle Chats durchsuchen",

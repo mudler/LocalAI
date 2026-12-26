@@ -35,7 +35,7 @@ function formatEta(seconds) {
 // verified package asked for more host access than the administrator reviewed:
 // the card then says "needs your review" and offers Review instead of Retry.
 export default function OperationCard({ operation, onCancel, onPause, onDismiss, onRetry, onReview, cancelling = false }) {
-  // updates: the queued text is the one the Updates page shows for a queued row.
+  // updates: the queued text is the one the Changes page shows for a queued row.
   const { t } = useTranslation(['operate', 'updates'])
   const nodes = Array.isArray(operation.nodes) ? operation.nodes : []
   // Holds only what the user chose. The default has to stay a live
@@ -103,7 +103,7 @@ export default function OperationCard({ operation, onCancel, onPause, onDismiss,
   // stopped where it broke and a queued one has not moved, so neither has a
   // bar worth drawing.
   const showProgress = !failed && !operation.isQueued && operation.progress > 0
-  // A queued one draws an empty bar, as the Updates page does: it is in line,
+  // A queued one draws an empty bar, as the Changes page does: it is in line,
   // and only a running operation shows progress.
   const queued = !failed && Boolean(operation.isQueued)
   // A cancel waiting in its undo window takes the buttons away: pressing Cancel

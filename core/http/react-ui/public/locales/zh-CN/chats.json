@@ -500,7 +500,7 @@
     "ops": {
       "needsAttention": "需要处理",
       "inProgress": "进行中",
-      "seeAll": "查看全部活动",
+      "seeAll": "查看全部变更",
       "waiting": "等待中",
       "node": "第 {{current}} 个节点，共 {{total}} 个",
       "emptyTitle": "没有进行中的操作",
@@ -531,7 +531,7 @@
     "runStarted": "开始于{{when}}",
     "viewProgress": "查看进度",
     "seeRun": "查看本次更新",
-    "openUpdates": "打开更新",
+    "openUpdates": "打开变更",
     "updatesPending_one": "有 {{count}} 项可用更新",
     "updatesPending_other": "有 {{count}} 项可用更新",
     "updatesNone": "全部已是最新",

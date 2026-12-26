@@ -1,5 +1,5 @@
 // The add-on upgrades this browser started, kept outside any page so a running
-// upgrade survives a change of route and shows up in the Activity page.
+// upgrade survives a change of route and shows up in the Changes page.
 //
 // The add-on owner keeps its own operation journal; the page only follows it.
 // This store does not decide anything: it submits the administrator's upgrade
@@ -399,10 +399,6 @@ export function createUpgradeStore({ now = Date.now, waits, sleep, book = create
       const op = snapshot.live.find(o => o.jobID === jobID)
       if (!op || op.state !== 'failed') return
       settle(jobID, { ...op, outcome: 'failed', state: undefined })
-    },
-
-    clearRecords() {
-      emit({ ...snapshot, records: [] })
     },
 
     forAddon(addonId) {

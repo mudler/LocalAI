@@ -19,7 +19,7 @@ import (
 // The automatic update passes (backends and library backends in the update
 // check, add-ons in the add-on pass) start an upgrade run with the source
 // "auto" instead of installing inside the pass, so the work shows in the
-// Updates page, in Operations and in the inbox like any other run. See
+// Changes page, in Operations and in the inbox like any other run. See
 // docs/content/models/upgrade-runs.md.
 //
 // Only one run runs at a time in a cluster. A pass that finds one running does

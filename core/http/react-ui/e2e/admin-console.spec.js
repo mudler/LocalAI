@@ -6,10 +6,10 @@ test.describe('Admin console', () => {
     await page.goto('/app/backends')
     const nav = page.locator(ADMIN_NAV)
     await expect(nav).toBeVisible()
-    // The pages of the single-node case; the Cluster group only appears with
-    // distributed mode (or P2P) on. The item of the current page carries
+    // The pages of the single-node case; the group of the
+    // server is named Cluster with distributed mode on. The item of the current page carries
     // aria-current.
-    for (const name of ['Overview', 'This machine', 'Backends', 'Activity', 'Updates', 'Settings']) {
+    for (const name of ['Overview', 'This machine', 'Backends', 'Changes', 'Settings']) {
       await expect(nav.getByRole('link', { name })).toBeVisible()
     }
     await expect(nav.getByRole('button', { name: /Traffic/ })).toBeVisible()

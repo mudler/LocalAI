@@ -825,11 +825,11 @@
     },
     "waitingService": "애드온 서비스가 시작되는 중입니다. LocalAI가 {{seconds}}초 후 업데이트 상태를 다시 확인합니다.",
     "checkAgain": "지금 확인",
-    "open": "업데이트 열기",
+    "open": "변경 사항 열기",
     "cancelledNote": "{{name}} 업데이트가 취소되었습니다. 버전 {{version}}은(는) 계속 실행됩니다.",
     "cancelling": "취소하는 중…",
-    "openCount_one": "업데이트 열기, {{count}}개 있음",
-    "openCount_other": "업데이트 열기, {{count}}개 있음",
+    "openCount_one": "변경 사항 열기, 업데이트 {{count}}개 있음",
+    "openCount_other": "변경 사항 열기, 업데이트 {{count}}개 있음",
     "checkNowShort": "지금 확인"
   },
   "install": {

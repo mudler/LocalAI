@@ -825,11 +825,11 @@
     },
     "waitingService": "插件服务正在启动。LocalAI 将在 {{seconds}} 秒后再次查询更新状态。",
     "checkAgain": "立即检查",
-    "open": "打开更新",
+    "open": "打开变更",
     "cancelledNote": "{{name}} 的更新已取消。版本 {{version}} 继续运行。",
     "cancelling": "正在取消…",
-    "openCount_one": "打开更新，{{count}} 个可用",
-    "openCount_other": "打开更新，{{count}} 个可用",
+    "openCount_one": "打开变更，{{count}} 个更新可用",
+    "openCount_other": "打开变更，{{count}} 个更新可用",
     "checkNowShort": "立即检查"
   },
   "install": {

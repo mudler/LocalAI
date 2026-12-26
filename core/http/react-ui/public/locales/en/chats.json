@@ -500,7 +500,7 @@
     "ops": {
       "needsAttention": "Needs attention",
       "inProgress": "In progress",
-      "seeAll": "See all activity",
+      "seeAll": "See all changes",
       "waiting": "Waiting",
       "node": "Node {{current}} of {{total}}",
       "emptyTitle": "Nothing running",
@@ -531,7 +531,7 @@
     "runStarted": "Started {{when}}",
     "viewProgress": "View progress",
     "seeRun": "See the run",
-    "openUpdates": "Open Updates",
+    "openUpdates": "Open Changes",
     "updatesPending_one": "{{count}} update available",
     "updatesPending_other": "{{count}} updates available",
     "updatesNone": "Everything is up to date",

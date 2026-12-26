@@ -319,7 +319,7 @@
     "stagingFailedTitle": "{{name}} could not be staged",
     "stagingFailedBody": "The model could not be sent to a node. Nothing else was changed.",
     "stagingFailedBodyNode": "The model could not be sent to {{node}}. Nothing else was changed.",
-    "openActivity": "Open Activity",
+    "openActivity": "Open Changes",
     "details": "Details",
     "addonsOffTitle": "Add-ons are off on this server",
     "addonsOffAdmin": "{{name}} is an add-on. Start {{appName}} with add-ons on, then install it from Add-ons.",

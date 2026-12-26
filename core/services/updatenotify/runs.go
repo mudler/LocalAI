@@ -27,7 +27,7 @@ const (
 	keyRunEnd = "updates.run.end."
 )
 
-// RunLink is the link of the items of a run: the Updates page on that run.
+// RunLink is the link of the items of a run: the Changes page on that run.
 func RunLink(runID string) string { return LinkPage + "?run=" + url.QueryEscape(runID) }
 
 // DefaultRunInterval is the shortest time between two writes of the live row
@@ -211,7 +211,7 @@ func countRun(run upgraderun.Run) runCounts {
 // needsAttention reports whether an item ended in a way a person should look
 // at: it failed, was put back, could not be confirmed, or was skipped for a
 // reason (held, edited keys, an add-on that needs the browser). A cancelled
-// item is what a person asked for. The Updates page counts the same items
+// item is what a person asked for. The Changes page counts the same items
 // (countsAsAttention in utils/upgradeRun.js).
 func needsAttention(it upgraderun.Item) bool {
 	switch it.Phase {
@@ -312,7 +312,7 @@ func (e *Emitter) runEnd(ctx context.Context, run upgraderun.Run) error {
 	verb := "finished"
 	if run.State == upgraderun.RunCancelled {
 		verb = "cancelled"
-		// The UI says "Update run cancelled: 1 updated", as the Updates page
+		// The UI says "Update run cancelled: 1 updated", as the Changes page
 		// does, and not only the count.
 		cancelled := 0
 		for _, it := range run.Items {

@@ -1,4 +1,4 @@
-// The rules of the Updates page and of the badges, as pure functions so the
+// The rules of the Changes page and of the badges, as pure functions so the
 // node unit tests drive them without a browser.
 //
 // A row is one thing that can be updated: a gallery backend, a library backend,

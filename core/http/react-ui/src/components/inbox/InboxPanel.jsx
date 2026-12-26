@@ -85,13 +85,13 @@ function PushSwitch({ t }) {
   )
 }
 
-// The way to the Updates page, for an administrator, with the number of
+// The way to the Changes page, for an administrator, with the number of
 // updates there: the same count as the page's own sentence.
 function UpdatesJump({ updates, t, onGo }) {
   const pending = (updates.rows || []).filter(isPending).length
   return (
     <div className="nx-jump" data-testid="inbox-open-updates">
-      <Button variant="ghost" size="sm" iconEnd="arrow-right" to="/app/updates" onClick={onGo} data-testid="inbox-open-updates-link">{t('inbox.openUpdates')}</Button>
+      <Button variant="ghost" size="sm" iconEnd="arrow-right" to="/app/changes" onClick={onGo} data-testid="inbox-open-updates-link">{t('inbox.openUpdates')}</Button>
       <span className="nx-foot__note" data-testid="inbox-updates-count">
         {pending > 0 ? t('inbox.updatesPending', { count: pending }) : t('inbox.updatesNone')}
       </span>

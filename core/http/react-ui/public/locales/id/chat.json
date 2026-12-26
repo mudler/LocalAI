@@ -603,7 +603,7 @@
       "timeout": "Coba lagi, atau gunakan model yang lebih kecil atau lebih cepat.",
       "cancelled": "Coba lagi saat Anda siap.",
       "model_backend_outdated": "Minta administrator memperbarui backend, lalu coba lagi.",
-      "model_backend_outdated_admin": "Perbarui backend dari halaman Pembaruan, lalu coba lagi."
+      "model_backend_outdated_admin": "Perbarui backend dari halaman Perubahan, lalu coba lagi."
     },
     "openBackends": "Buka Backend",
     "titleInterrupted": "Balasan terputus",
@@ -618,7 +618,7 @@
     "updateBackendBusy": "Memperbarui...",
     "updateBackendStarted": "Pembaruan {{backend}} telah dimulai. Coba lagi setelah selesai.",
     "updateBackendFailed": "Pembaruan tidak dapat dimulai.",
-    "openUpdates": "Buka Pembaruan"
+    "openUpdates": "Buka Perubahan"
   },
   "allChats": {
     "search": "Cari di semua percakapan",

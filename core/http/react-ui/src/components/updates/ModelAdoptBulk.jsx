@@ -6,7 +6,7 @@ import Icon from '../Icon'
 import { canAdopt } from '../../utils/modelUpdates'
 import './model-updates.css'
 
-// The bulk side of adopting, on the Updates page: "Adopt all" and "Dismiss
+// The bulk side of adopting, on the Changes page: "Adopt all" and "Dismiss
 // all" for the models that record no gallery origin, the summary of the last
 // "Adopt all" (adopted, needs input, failed) with a retry for what is left, and
 // the list of the models that were dismissed, with Restore. `model` is the

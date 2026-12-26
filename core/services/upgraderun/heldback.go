@@ -102,7 +102,7 @@ func dropHeldBack(items []Item, held HeldBack) ([]Item, []string) {
 }
 
 // MarkHeldBack sets HeldBack on the items of the backend read model whose
-// target is held back, so the Updates page can say why the automatic update
+// target is held back, so the Changes page can say why the automatic update
 // does not take them.
 func MarkHeldBack(snap *backendupdates.Snapshot, held HeldBack) {
 	if snap == nil || len(held) == 0 {

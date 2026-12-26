@@ -241,8 +241,8 @@
     "named_other": "在 {{count}} 个节点上更新 {{backend}}",
     "many_one": "在 {{count}} 个节点上更新后端",
     "many_other": "在 {{count}} 个节点上更新后端",
-    "started_one": "正在 {{count}} 个节点上更新后端，可在「活动」中查看进度。",
-    "started_other": "正在 {{count}} 个节点上更新后端，可在「活动」中查看进度。",
+    "started_one": "正在 {{count}} 个节点上更新后端，可在「变更」中查看进度。",
+    "started_other": "正在 {{count}} 个节点上更新后端，可在「变更」中查看进度。",
     "partial": "{{total}} 个更新中有 {{failed}} 个无法启动。"
   },
   "map": {

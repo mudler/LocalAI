@@ -45,7 +45,7 @@ test.describe('Administration sidebar: the swap', () => {
 
   test('there is no tab bar and no second row on any Administration page', async ({ page }) => {
     await quiet(page)
-    for (const path of ['/app/operate', '/app/activity', '/app/traffic/models']) {
+    for (const path of ['/app/operate', '/app/changes', '/app/traffic/models']) {
       await page.goto(path)
       await expect(page.locator(NAV)).toBeVisible()
       await expect(page.locator('.dk-hubtabs')).toHaveCount(0)
@@ -66,10 +66,12 @@ test.describe('Administration sidebar: the current item', () => {
     ['/app/operate', '/app/operate'],
     ['/app/nodes', '/app/nodes'],
     ['/app/backends', '/app/backends'],
-    ['/app/activity', '/app/activity'],
+    ['/app/changes?tab=history', '/app/changes'],
+    ['/app/activity', '/app/changes'],
     ['/app/backend-logs/some-model', '/app/backend-logs'],
     ['/app/failover', '/app/failover'],
-    ['/app/updates', '/app/updates'],
+    ['/app/updates', '/app/changes'],
+    ['/app/updates/backend/x', '/app/changes'],
     ['/app/traffic', '/app/traffic'],
     ['/app/usage', '/app/usage'],
     ['/app/traffic/models', '/app/traffic/models'],
@@ -91,59 +93,56 @@ test.describe('Administration sidebar: the current item', () => {
   }
 
   for (const path of ['/app/nodes', '/app/nodes/n1', '/app/nodes/add', '/app/scheduling', '/app/scheduling/failover', '/app/failover', '/app/p2p', '/app/p2p/settings']) {
-    test(`on a cluster ${path} is in the Cluster group`, async ({ page }) => {
+    test(`on a cluster ${path} is in the group named Cluster`, async ({ page }) => {
       await mockFeatures(page, { distributed: true, agents: true, mcp: true })
       await quiet(page)
       await page.goto(path)
-      await expect(page.locator(`${NAV} [data-group="cluster"]`)).toBeVisible()
-      await expect(page.locator(`${NAV} [data-group="machine"]`)).toHaveCount(0)
-      await expect(page.locator(`${NAV} [data-group="cluster"] a[aria-current="page"]`)).toHaveCount(1)
+      await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Cluster')
+      await expect(page.locator(`${NAV} [data-group="server"] a[aria-current="page"]`)).toHaveCount(1)
     })
   }
 
   test('the second Administration page of a group is reached with one click', async ({ page }) => {
     await mockFeatures(page, { distributed: false })
     await quiet(page)
-    await page.goto('/app/activity')
+    await page.goto('/app/changes')
     await item(page, '/app/backends').click()
     await expect(page).toHaveURL(/\/app\/backends$/)
     await expect(item(page, '/app/backends')).toHaveAttribute('aria-current', 'page')
-    await expect(item(page, '/app/activity')).not.toHaveAttribute('aria-current', 'page')
+    await expect(item(page, '/app/changes')).not.toHaveAttribute('aria-current', 'page')
   })
 })
 
 test.describe('Administration sidebar: groups and gating', () => {
   const groups = (page) => page.locator(`${NAV} [data-group]`)
 
-  test('a single node: This machine, no Cluster group, Failover with the runtime pages', async ({ page }) => {
+  test('a single server: one Server group with This machine, Backends, Failover, Logs and Sharing', async ({ page }) => {
     await mockFeatures(page, { distributed: false, p2p: false })
     await quiet(page)
     await page.goto('/app/operate')
-    await expect(page.locator(`${NAV} [data-group="machine"]`)).toBeVisible()
-    await expect(page.locator(`${NAV} [data-group="cluster"]`)).toHaveCount(0)
     await expect(item(page, '/app/nodes')).toContainText('This machine')
-    await expect(page.locator(`${NAV} [data-group="runtime"] a[data-admin-item="/app/failover"]`)).toBeVisible()
+    await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Server')
+    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/backends', '/app/failover', '/app/backend-logs', '/app/p2p'])
   })
 
-  test('a cluster: Workers, Placement and Sharing; Failover is a Placement view', async ({ page }) => {
+  test('a cluster: the group is Cluster with Workers and Placement; Failover is a Placement view', async ({ page }) => {
     await mockFeatures(page, { distributed: true })
     await quiet(page)
     await page.goto('/app/operate')
     await expect(item(page, '/app/scheduling')).toBeVisible()
-    expect(await paths(page, 'cluster')).toEqual(['/app/nodes', '/app/scheduling', '/app/p2p'])
+    await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Cluster')
+    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/scheduling', '/app/backends', '/app/backend-logs', '/app/p2p'])
     await expect(item(page, '/app/nodes')).toContainText('Workers')
     await expect(item(page, '/app/scheduling')).toContainText('Placement')
     await expect(item(page, '/app/p2p')).toContainText('Sharing')
-    await expect(page.locator(`${NAV} [data-group="machine"]`)).toHaveCount(0)
-    await expect(page.locator(`${NAV} [data-group="runtime"] a[data-admin-item="/app/failover"]`)).toHaveCount(0)
   })
 
-  test('a single node with P2P on shows Sharing under Cluster and keeps This machine', async ({ page }) => {
+  test('a single node with P2P on keeps the Server group and This machine', async ({ page }) => {
     await mockFeatures(page, { distributed: false, p2p: true })
     await quiet(page)
     await page.goto('/app/operate')
     await expect(item(page, '/app/p2p')).toBeVisible()
-    expect(await paths(page, 'cluster')).toEqual(['/app/p2p'])
+    await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Server')
     await expect(item(page, '/app/nodes')).toContainText('This machine')
   })
 
@@ -154,7 +153,7 @@ test.describe('Administration sidebar: groups and gating', () => {
     await page.goto('/app/operate')
     await expect(page.locator(`${NAV} [data-group="settings"]`)).toBeVisible()
     const ids = await groups(page).evaluateAll(els => els.map(el => el.getAttribute('data-group')).filter(Boolean))
-    expect(ids).toEqual(['landing', 'cluster', 'runtime', 'traffic', 'access', 'settings'])
+    expect(ids).toEqual(['landing', 'server', 'traffic', 'access', 'settings'])
     expect(await paths(page, 'access')).toEqual(['/app/users', '/app/api-keys', '/app/chats-admin'])
     await expect(page.getByRole('link', { name: 'API reference' })).toHaveAttribute('href', /swagger/)
   })
@@ -201,9 +200,19 @@ test.describe('Administration sidebar: groups and gating', () => {
 
   test('another group is open whatever the folded state of Traffic', async ({ page }) => {
     await quiet(page)
-    await page.goto('/app/activity')
-    await expect(page.locator(`${NAV} [data-group="runtime"]`).getByRole('link', { name: 'Backends' })).toBeVisible()
+    await page.goto('/app/changes')
+    await expect(page.locator(`${NAV} [data-group="server"]`).getByRole('link', { name: 'Backends' })).toBeVisible()
     await expect(page.locator(`${NAV} [data-group="traffic"]`).getByRole('button', { name: /Traffic/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+test.describe('Administration sidebar: notifications', () => {
+  test('Notifications opens its panel from the Administration sidebar', async ({ page }) => {
+    await quiet(page)
+    await page.goto('/app/operate')
+    await page.locator('#app-sidebar').getByTestId('nav-inbox').click()
+    await expect(page.getByRole('dialog', { name: /Notifications|Activity/ })).toBeVisible()
+    await expect(page).toHaveURL(/\/app\/operate$/)
   })
 })
 
@@ -267,7 +276,7 @@ test.describe('Administration: breadcrumb', () => {
     await quiet(page)
     await page.goto('/app/backends')
     const crumbs = page.getByTestId('admin-crumbs')
-    await expect(crumbs).toHaveText(/Administration\s*\/?\s*Models and runtime\s*\/?\s*Backends/)
+    await expect(crumbs).toHaveText(/Administration\s*\/?\s*Server\s*\/?\s*Backends/)
     await expect(crumbs.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/app/operate')
     await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Backends')
   })
@@ -288,7 +297,7 @@ test.describe('Administration sidebar: phone and tablet', () => {
       await expect(page.locator('#app-sidebar')).not.toHaveClass(/\bopen\b/)
     })
 
-    for (const path of ['/app/operate', '/app/activity', '/app/settings', '/app/traffic']) {
+    for (const path of ['/app/operate', '/app/changes', '/app/changes?tab=history', '/app/settings', '/app/traffic']) {
       test(`${path} has no horizontal scroll`, async ({ page }) => {
         await quiet(page)
         await page.goto(path)
