@@ -22,6 +22,9 @@ const MOCK_BACKENDS = [
   { name: 'diffusers', modality: 'image', auto_detect: true, installed: true },
 ]
 
+// The list shows llama-cpp with the name of the backend next to its id.
+const LLAMA = 'oh-my-llama.cpp (llama-cpp)'
+
 async function mockBackends(page) {
   await page.route('**/backends/known', (route) => {
     route.fulfill({
@@ -84,7 +87,7 @@ test.describe('Import form UX — Batch D (progressive disclosure)', () => {
 
   test('D1 — selecting llama-cpp shows Quantizations + MMProj, hides Model Type', async ({ page }) => {
     await openOptions(page)
-    await selectBackend(page, 'llama-cpp')
+    await selectBackend(page, LLAMA)
     await expect(quantizationsInput(page)).toBeVisible()
     await expect(mmprojInput(page)).toBeVisible()
     // Model Type is scoped to transformers / sentencetransformers / rerankers
@@ -135,7 +138,7 @@ test.describe('Import form UX — Batch D (progressive disclosure)', () => {
     await expect(quantizationsInput(page)).toHaveCount(0)
 
     // Switch back to llama-cpp — the field should re-appear with the value.
-    await selectBackend(page, 'llama-cpp')
+    await selectBackend(page, LLAMA)
     await expect(quantizationsInput(page)).toBeVisible()
     await expect(quantizationsInput(page)).toHaveValue('q5_k_m')
   })

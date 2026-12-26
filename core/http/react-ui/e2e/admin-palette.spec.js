@@ -160,7 +160,7 @@ test.describe('Command palette', () => {
 
   test('the pages it lists follow the gates of the sidebar', async ({ page }) => {
     await quiet(page)
-    await page.route('**/api/features', route => route.fulfill({ json: { distributed: false } }))
+    await page.route('**/api/features', route => route.fulfill({ json: { distributed: false, worker_pool: false } }))
     await ready(page)
     await page.keyboard.press('Control+k')
     const dialog = page.locator(PALETTE)

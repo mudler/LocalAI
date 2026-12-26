@@ -13,7 +13,8 @@ const current = (page) => page.locator(`${NAV} a[aria-current="page"]`)
 const paths = (page, id) => page.locator(`${NAV} [data-group="${id}"] a[data-admin-item]`).evaluateAll(els => els.map(el => el.getAttribute('data-admin-item') + (el.getAttribute('href').includes('?') ? `?${el.getAttribute('href').split('?')[1]}` : '')))
 
 async function mockFeatures(page, features) {
-  await page.route('**/api/features', route => route.fulfill({ json: features }))
+  // The server always reports worker_pool.
+  await page.route('**/api/features', route => route.fulfill({ json: { worker_pool: false, ...features } }))
 }
 
 async function mockAuth(page, user, authEnabled = true) {

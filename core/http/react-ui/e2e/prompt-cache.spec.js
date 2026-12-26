@@ -11,6 +11,8 @@ function statusFixture(state = 'on', { canReclaim = true } = {}) {
   return {
     enabled: true,
     shared: false,
+    // The switches of the automatic reclaim, which the server always reports.
+    reclaim: { on: true, dry_run: false },
     nodes: [{
       node: 'local',
       can_reclaim: canReclaim,

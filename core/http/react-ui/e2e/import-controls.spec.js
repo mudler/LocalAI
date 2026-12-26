@@ -99,7 +99,7 @@ test('explicit backend reaches preview and POST; automatic omits the preference'
   await page.getByTestId('import-options-toggle').click()
   const select = page.getByTestId('import-options-panel').locator('button[aria-haspopup="listbox"]')
   await select.click()
-  await page.getByRole('option', { name: /^llama-cpp/ }).click()
+  await page.getByRole('option', { name: /\(llama-cpp\)/ }).click()
   await expect(page.getByTestId('import-preview-code')).toContainText('backend: llama-cpp')
   await page.getByTestId('import-submit').click()
   await expect.poll(() => posts.length).toBe(1)
