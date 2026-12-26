@@ -1108,7 +1108,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             continue;
         }
         const char * env = std::getenv(sw->env);
-        if (const auto v = llama_grpc::patch_switch_value(on, env)) {
+        if (const auto v = llama_grpc::patch_switch_value(on, env, sw->off)) {
             patch_switch_origin[sw->option] = "model";
 #ifdef _WIN32
             // MinGW and MSVC have no setenv. _putenv_s changes the C runtime

@@ -26,6 +26,9 @@
 //                         that is not unified-memory)
 //   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,
 //                         which grpc-server.cpp sets on NVIDIA Thor for an MTP head in the model file
+//   draft_policy.h, draft_vocab_policy.h (mtp_one_stream, mtp_vocab_paired)
+//                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a GB10
+//                         load with an MTP head in the model file (mtp_one_stream false writes 2)
 //   0070, 0071 (Metal)    a Metal device
 //   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
 // A switch this file does not know, or a CUDA switch without the CUDA report
@@ -176,6 +179,8 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
         { "localai_kv_pad",              report_rule::every_backend  }, // 0310
         { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
+        { "localai_mtp_one_stream",      report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a GB10 MTP load)
+        { "localai_mtp_vocab_paired",    report_rule::every_backend_opt_in }, // draft_vocab_policy.h
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
         { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked or the moe.fp4 rule (report_mark_on)

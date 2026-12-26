@@ -18,6 +18,9 @@ type PatchSwitch struct {
 	Option string
 	// Env is the variable the patch reads.
 	Env string
+	// OffValue is what the option "false" writes to Env, when it is not "0".
+	// The option "true" always writes "1".
+	OffValue string
 	// Patch is the file name in backend/cpp/llama-cpp/patches.
 	Patch string
 	// Default is what the patch does when the variable is unset.
@@ -447,6 +450,18 @@ var PatchSwitches = []PatchSwitch{
 		Option: "localai_mtp_wide", Env: "LLAMA_LOCALAI_MTP_WIDE",
 		Patch: "0311-mtp-wide.patch", Default: PatchAuto, Hardware: "Every backend with native MTP",
 		Doc: "Models with a multi-token prediction (MTP) head in Automatic drafting, one request at a time: a draft has up to 16 tokens instead of 6, and text that accepts few draft tokens gets drafts of two tokens instead of a rest of the drafter. The model verifies every draft token. Qwen4-35B-A3B on Jetson Thor replied 12.8% faster over ten prompts (lists 18.5%, code 17.7%, series 16.5%, JSON 13.8%, tables 2.2%, prose equal). On a DGX Spark a draft limit of 16 was not faster, and a model with a separate MTP draft file (NemoChonk) was slower with wide drafts, so Automatic turns this on only on Jetson Thor for an MTP head inside the model file. A draft length the model sets wins.",
+	},
+	{
+		Row:    RowReplies,
+		Option: "localai_mtp_one_stream", Env: "LLAMA_LOCALAI_SPEC_MULTI_STREAMS", OffValue: "2",
+		Patch: "draft_policy.h", Default: PatchAuto, Hardware: "DGX Spark (GB10), a model with its MTP head inside the file",
+		Doc: "A model with a multi-token prediction (MTP) head inside its file, one request at a time: the drafter drafts a fixed 3 tokens at every step and does not rest, as it already does for several requests, where before it timed three drafting arms and rested between them. The model verifies every draft token. Qwen4-35B-A3B NVFP4 on a DGX Spark, one request: documents 22%, conversation 42%, structured text 11% and prose 8% faster, and the speed varies 0.5% from round to round instead of up to 25%. With 4 and 8 requests the speed is between 3% lower and 7% higher. Automatic turns it on only on a GB10 for a model with its MTP head inside the file and no draft length set; other GPUs, Jetson Thor and block drafters keep their defaults. false goes back to the earlier behaviour (the variable is then 2).",
+	},
+	{
+		Row:    RowReplies,
+		Option: "localai_mtp_vocab_paired", Env: "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",
+		Patch: "draft_vocab_policy.h", Default: PatchAuto, Hardware: "DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file",
+		Doc: "The guard of the draft vocabulary of an MTP head decides between the short list of tokens (1.0 ms per drafted token) and the full head (2.7 ms). With paired probes it tries both heads on the same replies, in turns of 4 steps, so the choice no longer depends on which text came first; the full head must be 10% faster to win. The model verifies every draft token. With the one-stream drafts on a DGX Spark, one request, it is part of the gain of localai_mtp_one_stream (paired probes alone: +9% to +18% on three kinds of text). Automatic turns it on on a GB10 and, with localai_mtp_wide, on Jetson Thor. false keeps the windows that compare the heads one after the other.",
 	},
 	{
 		Row: RowPrompts, ChangesOutput: true, Maximum: true,

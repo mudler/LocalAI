@@ -91,6 +91,8 @@ int main() {
         { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE",             "0311" },
         { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK",         "grpc-server" },
         { "localai_gpu_sample_temp",      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP",      "grpc-server" },
+        { "localai_mtp_one_stream",       "LLAMA_LOCALAI_SPEC_MULTI_STREAMS",   "draft_policy.h" },
+        { "localai_mtp_vocab_paired",     "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",    "draft_vocab_policy.h" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);
@@ -111,6 +113,15 @@ int main() {
     check(!patch_switch_value(false, "1").has_value(), "environment kept over off");
     check(!patch_switch_value(true, "0").has_value(), "environment kept over on");
     check(!patch_switch_value(true, "").has_value(), "empty environment value kept");
+
+    // A switch whose false is not 0: the option writes its own value, and
+    // every other switch keeps 0.
+    check(std::strcmp(find_patch_switch("localai_mtp_one_stream")->off, "2") == 0, "one stream: false writes 2");
+    check(std::strcmp(find_patch_switch("localai_mtp_vocab_paired")->off, "0") == 0, "paired probes: false writes 0");
+    check(std::strcmp(find_patch_switch("localai_mtp_wide")->off, "0") == 0, "an ordinary switch writes 0");
+    check(patch_switch_value(false, nullptr, "2") == std::optional<std::string>("2"), "off writes the off value");
+    check(patch_switch_value(true, nullptr, "2") == std::optional<std::string>("1"), "on writes 1 whatever the off value");
+    check(!patch_switch_value(false, "1", "2").has_value(), "environment kept over an off value");
 
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

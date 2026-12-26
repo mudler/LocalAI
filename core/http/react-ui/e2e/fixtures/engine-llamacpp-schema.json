@@ -2665,6 +2665,32 @@
       "hardware": "Every backend with native MTP"
     },
     {
+      "key": "localai_mtp_one_stream",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_one_stream",
+      "type": "bool",
+      "default": "auto",
+      "doc": "A model with a multi-token prediction (MTP) head inside its file, one request at a time: the drafter drafts a fixed 3 tokens at every step and does not rest, as it already does for several requests, where before it timed three drafting arms and rested between them. The model verifies every draft token. Qwen4-35B-A3B NVFP4 on a DGX Spark, one request: documents 22%, conversation 42%, structured text 11% and prose 8% faster, and the speed varies 0.5% from round to round instead of up to 25%. With 4 and 8 requests the speed is between 3% lower and 7% higher. Automatic turns it on only on a GB10 for a model with its MTP head inside the file and no draft length set; other GPUs, Jetson Thor and block drafters keep their defaults. false goes back to the earlier behaviour (the variable is then 2).",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SPEC_MULTI_STREAMS",
+      "hardware": "DGX Spark (GB10), a model with its MTP head inside the file"
+    },
+    {
+      "key": "localai_mtp_vocab_paired",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_vocab_paired",
+      "type": "bool",
+      "default": "auto",
+      "doc": "The guard of the draft vocabulary of an MTP head decides between the short list of tokens (1.0 ms per drafted token) and the full head (2.7 ms). With paired probes it tries both heads on the same replies, in turns of 4 steps, so the choice no longer depends on which text came first; the full head must be 10% faster to win. The model verifies every draft token. With the one-stream drafts on a DGX Spark, one request, it is part of the gain of localai_mtp_one_stream (paired probes alone: +9% to +18% on three kinds of text). Automatic turns it on on a GB10 and, with localai_mtp_wide, on Jetson Thor. false keeps the windows that compare the heads one after the other.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",
+      "hardware": "DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file"
+    },
+    {
       "key": "localai_prompt_chunk",
       "target": "option",
       "path": "options",
@@ -3525,6 +3551,12 @@
           "key": "localai_mmq_few_short",
           "changes_output": true,
           "quality": "Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ."
+        },
+        {
+          "key": "localai_mtp_one_stream"
+        },
+        {
+          "key": "localai_mtp_vocab_paired"
         },
         {
           "key": "localai_gpu_sample_temp",

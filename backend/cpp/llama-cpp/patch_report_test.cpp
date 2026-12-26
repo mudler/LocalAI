@@ -225,6 +225,18 @@ int main() {
         EXPECT(none.empty());
     }
 
+    // One stream with an MTP head: off unless the variable is "1" (the server writes it on a GB10 load, 2 goes back).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1"}, {"LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1"}}));
+        EXPECT(state_of(on, "localai_mtp_one_stream") == "on");
+        EXPECT(state_of(on, "localai_mtp_vocab_paired") == "on");
+        const auto old = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "2"}, {"LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "0"}}));
+        EXPECT(state_of(old, "localai_mtp_one_stream") == "off");
+        EXPECT(state_of(old, "localai_mtp_vocab_paired") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_mtp_one_stream") == "off");
+    }
+
     // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
     {
         const auto gb10 = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
