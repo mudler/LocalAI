@@ -392,7 +392,8 @@
             "drafting": "초안 생성",
             "placement": "배치",
             "behavior": "동작",
-            "promptCache": "프롬프트 캐시"
+            "promptCache": "프롬프트 캐시",
+            "hostWarn": "시스템 메모리 {{need}}가 필요합니다. 이 머신에는 {{have}}가 있습니다"
         },
         "profiles": {
             "balanced": {
@@ -709,6 +710,7 @@
             "detectedDevice": "이 서버의 {{kind}}: {{device}}, {{size}}",
             "chosen": "{{kind}}, 직접 선택함",
             "unknown": "메모리 유형이 감지되지 않아 {{kind}} 규칙을 사용합니다",
+            "cluster": "모델은 워커에서 실행되므로 이 서버의 메모리는 확인하지 않습니다: {{kind}} 규칙을 사용합니다",
             "useValue": "{{value}} 사용",
             "kinds": {
                 "unified": {

@@ -47,9 +47,10 @@ type PresetMemory struct {
 	// MinMemory is the smallest device memory, in bytes, the profile is
 	// offered for. 0: any.
 	MinMemory uint64 `json:"min_memory,omitempty"`
-	// MinHostMemory is the smallest system memory, in bytes, the profile is
-	// offered for, for a value that lives in host RAM whatever the device
-	// (a cache on a discrete GPU). 0: any.
+	// MinHostMemory is the system memory, in bytes, a value in host RAM (a
+	// cache) asks for, whatever the device. A client warns below it and still
+	// offers the profile: the machine it reads may not be the one that runs
+	// the model. 0: any.
 	MinHostMemory uint64 `json:"min_host_memory,omitempty"`
 	// Unsupported: the profile is not offered for this kind; Note says why.
 	Unsupported bool `json:"unsupported,omitempty"`

@@ -428,7 +428,8 @@
             "drafting": "Draf",
             "placement": "Penempatan",
             "behavior": "Perilaku",
-            "promptCache": "Cache prompt"
+            "promptCache": "Cache prompt",
+            "hostWarn": "Meminta {{need}} memori sistem; mesin ini punya {{have}}"
         },
         "profiles": {
             "balanced": {
@@ -745,6 +746,7 @@
             "detectedDevice": "{{kind}} di server ini: {{device}}, {{size}}",
             "chosen": "{{kind}}, pilihan Anda",
             "unknown": "Jenis memori tidak terdeteksi: memakai aturan {{kind}}",
+            "cluster": "Model berjalan di worker, jadi memori server ini tidak diperiksa: memakai aturan {{kind}}",
             "useValue": "Pakai {{value}}",
             "kinds": {
                 "unified": {

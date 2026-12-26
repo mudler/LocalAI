@@ -392,7 +392,8 @@
             "drafting": "Brouillon",
             "placement": "Placement",
             "behavior": "Comportement",
-            "promptCache": "Cache de prompts"
+            "promptCache": "Cache de prompts",
+            "hostWarn": "Demande {{need}} de mémoire système ; cette machine a {{have}}"
         },
         "profiles": {
             "balanced": {
@@ -709,6 +710,7 @@
             "detectedDevice": "{{kind}} sur ce serveur : {{device}}, {{size}}",
             "chosen": "{{kind}}, choisi par vous",
             "unknown": "Type de mémoire non détecté : les règles {{kind}} s'appliquent",
+            "cluster": "Les modèles tournent sur les workers, la mémoire de ce serveur n'est donc pas vérifiée : règles {{kind}} utilisées",
             "useValue": "Utiliser {{value}}",
             "kinds": {
                 "unified": {

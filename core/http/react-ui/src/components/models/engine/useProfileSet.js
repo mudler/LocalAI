@@ -66,10 +66,14 @@ export function useProfileSet({
     if (fit.state === 'small') return { kind: 'off', words: t('engineSettings.quick.needs', { size: formatBytes(fit.need) }) }
     if (fit.state === 'nofit') return { kind: 'off', words: t('engineSettings.quick.noFit', { size: formatBytes(fit.need), limit: formatBytes(fit.limit) }) }
     // While a new estimate loads, the last answers stay, so the figures do not blink.
-    if (noMemory || row.id === held) return null
-    if (!memoryFor && (!hasEstimate || estimates.status === 'error')) return null
-    const change = memoryFor ? memoryFor(row.profile) : memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
-    return memoryWords(t, change)
+    if (noMemory || (row.id === held && !fit.warn)) return null
+    const words = !memoryFor && (!hasEstimate || estimates.status === 'error')
+      ? null
+      : memoryWords(t, memoryFor ? memoryFor(row.profile) : memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`]))
+    if (!fit.warn) return words
+    // Below its host RAM floor a profile stays selectable, with a warning.
+    const warn = t('engineSettings.quick.hostWarn', { need: formatBytes(fit.warn.need), have: formatBytes(fit.warn.have) })
+    return { ...(words || { kind: 'warn', words: '', full: '' }), warn }
   }
 
   return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind, showNote }

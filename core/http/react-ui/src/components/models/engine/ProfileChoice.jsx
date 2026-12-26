@@ -12,6 +12,8 @@ export default function ProfileChoice({ t, testId, title, state, line = null, hi
   const memories = Object.fromEntries(rows.map(r => [r.id, memoryOf(r)]))
   const chosen = rows.find(r => r.id === current)
   const off = rows.filter(r => memories[r.id]?.kind === 'off')
+  // Selectable options with a warning (a host RAM floor above this machine).
+  const warned = rows.filter(r => memories[r.id]?.warn)
   const chosenProfile = rows.find(r => r.id === current)?.profile
   const noted = current !== CUSTOM_PROFILE && (!showNote || (chosenProfile && showNote(chosenProfile)))
   const note = noted ? t(`engineSettings.profiles.${current}.note`, { defaultValue: '' }) : ''
@@ -26,7 +28,7 @@ export default function ProfileChoice({ t, testId, title, state, line = null, hi
           value={current}
           options={choice.map(r => {
             const mem = memories[r.id]
-            const delta = mem && mem.kind !== 'off'
+            const delta = mem && (mem.kind === 'more' || mem.kind === 'less')
               ? (
                 <span className={`rt-quick__delta rt-quick__delta--${mem.kind}`} title={mem.full} data-testid={`${testId}-mem-${r.id}`}>
                   <span aria-hidden="true">{mem.words}</span>
@@ -46,6 +48,12 @@ export default function ProfileChoice({ t, testId, title, state, line = null, hi
           <p className="text-meta rt-quick__off" key={r.id}>
             <span className="rt-quick__off-name">{r.name}</span>
             <span data-testid={`${testId}-mem-${r.id}`}>{memories[r.id].words}</span>
+          </p>
+        ))}
+        {warned.map(r => (
+          <p className="text-meta rt-quick__off" key={`w-${r.id}`}>
+            <span className="rt-quick__off-name">{r.name}</span>
+            <span data-testid={`${testId}-warn-${r.id}`}>{memories[r.id].warn}</span>
           </p>
         ))}
         {note && <Callout tone="info" testId={`${testId}-note`}>{note}</Callout>}

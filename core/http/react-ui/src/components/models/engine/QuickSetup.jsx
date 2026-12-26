@@ -311,6 +311,8 @@ function MemoryLine({ t, schema, host, kind, source, override, onOverride }) {
       : t('engineSettings.memory.detected', { kind: kindLabel(kind), size: host.total ? formatBytes(host.total) : '?' })
   } else if (source === 'override') {
     line = t('engineSettings.memory.chosen', { kind: kindLabel(kind) })
+  } else if (host?.cluster) {
+    line = t('engineSettings.memory.cluster', { kind: kindLabel(kind) })
   } else {
     line = t('engineSettings.memory.unknown', { kind: kindLabel(kind) })
   }

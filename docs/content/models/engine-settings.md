@@ -268,9 +268,11 @@ If the engine schema fails to load, the standard fields remain available.
   LocalAI reads the type from the GPU it detects: the name (GB10, Thor, Orin,
   Radeon 8060S, an Intel iGPU and so on), the driver (an AMD APU whose GTT
   pool is much larger than its memory carve-out), or an L4T install. A discrete
-  GPU wins over an integrated one. In distributed mode the type is the one of
-  the server you are connected to, not of the worker nodes, so pick the type of
-  the nodes in the list. When nothing is detected, the discrete rules apply.
+  GPU wins over an integrated one. In distributed mode the models run on the
+  worker nodes, so the editor reads nothing of the server you are connected
+  to: no type, no memory size and no system memory. The discrete rules apply
+  and no size is checked; pick the type of the nodes in the list. When nothing
+  is detected, the discrete rules apply too.
 
   | Setup | Unified memory | Discrete GPU | No GPU |
   |---|---|---|---|
@@ -285,7 +287,11 @@ If the engine schema fails to load, the standard fields remain available.
   | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
 | **Prompt cache: Off** | `cache_ram:0`: no prompt cache, and no disk tier. | Same. | Same. |
 | **Prompt cache: Automatic** | Removes `cache_ram`: the backend sizes the cache from the free memory after the load, at most 8192 MiB (see [Server-side prompt cache]({{%relref "/models/capabilities/text/text-generation#server-side-prompt-cache-repeated-system-prompts" %}})). | Same. | Same. |
-| **Prompt cache: Large** | `cache_ram:16384`, with a disk write queue of 8 GiB. From 64 GB. | Same, in system memory: from 64 GB of system memory, whatever the GPU memory. | As unified memory. From 64 GB. |
+| **Prompt cache: Large** | `cache_ram:16384`, with a disk write queue of 8 GiB. Asks for 64 GB of system memory. | Same, in system memory, whatever the GPU memory. | As unified memory. |
+
+  With less system memory than 64 GB, **Large** stays selectable and says how
+  much it asks for and how much this machine has; in distributed mode it says
+  nothing, since the cache is on a worker.
 
   The stream setups do not write `cache_ram`: the **Prompt cache** choice owns
   it. A file saved with the `cache_ram:4096` that the stream setups wrote
@@ -863,7 +869,7 @@ operations as the `parse_engine_command` and `preview_engine_command` tools.
 | Route | Purpose |
 |---|---|
 | `GET /api/engines` | The registered engines: id, name, binary, the backend names each serves, and the capabilities. With `?backend=<name>`, only the engine that serves that backend. An empty name is a model with no backend. |
-| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: promptCache` for a prompt cache setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind, with `min_memory` for the device memory and `min_host_memory` for the system memory a profile needs), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), `behaviors` (each with `picks`, a set to one of its profiles, `batch` for the batch set and `speed:<row>` for a speed row level, and `long_context`), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
+| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: promptCache` for a prompt cache setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind, with `min_memory` for the device memory a profile needs, a floor the editor enforces, and `min_host_memory` for the system memory it asks for, a warning the editor shows), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), `behaviors` (each with `picks`, a set to one of its profiles, `batch` for the batch set and `speed:<row>` for a speed row level, and `long_context`), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
 | `POST /api/engines/{engine}/parse-command` | Needs `command-line`. Body `{"command": "..."}`. Returns `fields`, `options`, `unmapped` and `warnings`, plus `placements` for an engine with `tensor-placement`. |
 | `POST /api/engines/{engine}/command-preview` | Needs `command-line`. Body `{"config": {...}}` with model YAML keys. Returns `{"command": "...", "warnings": []}`. |
 | `POST /api/engines/{engine}/placement` | Needs `tensor-placement`. Body `{"placement": {...}, "layers": "0-6,18-23"}` returns the `options` entry. Body `{"option": "-ot:..."}` returns its structured form, or `raw: true`. |

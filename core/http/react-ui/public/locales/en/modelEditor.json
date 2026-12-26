@@ -428,7 +428,8 @@
             "drafting": "Drafting",
             "placement": "Placement",
             "behavior": "Behavior",
-            "promptCache": "Prompt cache"
+            "promptCache": "Prompt cache",
+            "hostWarn": "Asks for {{need}} of system memory; this machine has {{have}}"
         },
         "profiles": {
             "balanced": {
@@ -745,6 +746,7 @@
             "detectedDevice": "{{kind}} on this server: {{device}}, {{size}}",
             "chosen": "{{kind}}, chosen by you",
             "unknown": "Memory type not detected: using the {{kind}} rules",
+            "cluster": "The models run on the workers, so this server's memory is not checked: using the {{kind}} rules",
             "useValue": "Use {{value}}",
             "kinds": {
                 "unified": {

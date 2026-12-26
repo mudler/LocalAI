@@ -428,7 +428,8 @@
       "drafting": "খসড়া",
       "placement": "স্থাপন",
       "behavior": "আচরণ",
-      "promptCache": "প্রম্পট ক্যাশ"
+      "promptCache": "প্রম্পট ক্যাশ",
+      "hostWarn": "{{need}} সিস্টেম মেমরি চায়; এই মেশিনে আছে {{have}}"
     },
     "profiles": {
       "balanced": {
@@ -745,6 +746,7 @@
       "detectedDevice": "এই সার্ভারে {{kind}}: {{device}}, {{size}}",
       "chosen": "{{kind}}, আপনি বেছে নিয়েছেন",
       "unknown": "মেমরির ধরন শনাক্ত হয়নি: {{kind}}-এর নিয়ম ব্যবহার হচ্ছে",
+      "cluster": "মডেলগুলো ওয়ার্কারে চলে, তাই এই সার্ভারের মেমরি যাচাই করা হয় না: {{kind}} নিয়ম ব্যবহার হচ্ছে",
       "useValue": "{{value}} ব্যবহার করুন",
       "kinds": {
         "unified": {

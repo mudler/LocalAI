@@ -4,7 +4,7 @@ import {
   BATCH_SET, CONCURRENCY_SET, CUSTOM_PROFILE, PROMPT_CACHE_SET, normalizeSchema, readProfile, resolveProfile, withProfile,
 } from '../../src/utils/engineSettings.js'
 import { behaviorContext, behaviorReady, behaviorSteps, heldBehavior, withBehavior } from '../../src/utils/behaviors.js'
-import { addChanges, profileFit, promptCacheBytes, promptCacheChange } from '../../src/utils/runtimeMemory.js'
+import { addChanges, hostMemoryFrom, memoryKind, profileFit, promptCacheBytes, promptCacheChange } from '../../src/utils/runtimeMemory.js'
 import { autoPromptCacheMiB, readEngineDefaults } from '../../src/utils/engineDefaults.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
@@ -176,13 +176,32 @@ test('behaviors: the tight settings of a pick are used when its set says so', ()
 
 })
 
-test('prompt cache set: Large needs 64 GiB of system memory on a discrete GPU too', () => {
+test('prompt cache set: below 64 GiB of system memory Large is a warning, not a lock', () => {
   const large = cache('promptCacheLarge')
   const GB = 1e9
-  // A 24 GB card on a 32 GiB host: the VRAM is not where the cache goes.
-  assert.deepEqual(profileFit(large, 'discrete', 24 * GB, 1, {}, 32 * GIB), { state: 'small', tight: false, need: 64 * GIB })
-  assert.equal(profileFit(large, 'discrete', 24 * GB, 1, {}, 128 * GIB).state, 'ok', 'a 128 GiB host')
-  assert.equal(profileFit(large, 'discrete', 24 * GB, 1, {}, 0).state, 'ok', 'unknown host memory: not refused')
-  assert.equal(profileFit(large, 'unified', 32 * GIB, 1, {}).state, 'small', 'unified: the device memory is the system memory')
-  assert.equal(profileFit(cache('promptCacheAuto'), 'discrete', 24 * GB, 1, {}, 8 * GIB).state, 'ok', 'Automatic has no floor')
+  // A 24 GB card on a 32 GiB host: Large stays offered, with the numbers.
+  assert.deepEqual(profileFit(large, 'discrete', 24 * GB, 1, {}, 32 * GIB), { state: 'ok', tight: false, warn: { need: 64 * GIB, have: 32 * GIB } })
+  // Unified memory with 32 GiB: the same warning, not "needs 64 GB".
+  assert.deepEqual(profileFit(large, 'unified', 32 * GIB, 1, {}, 32 * GIB), { state: 'ok', tight: false, warn: { need: 64 * GIB, have: 32 * GIB } })
+  assert.deepEqual(profileFit(large, 'system', 16 * GIB, 1, {}, 16 * GIB).state, 'ok')
+  assert.deepEqual(profileFit(large, 'discrete', 24 * GB, 1, {}, 128 * GIB), { state: 'ok', tight: false }, 'a 128 GiB host: no warning')
+  assert.deepEqual(profileFit(large, 'unified', 0, 1, {}, 0), { state: 'ok', tight: false }, 'unknown memory (a cluster): no warning')
+  assert.equal(profileFit(cache('promptCacheAuto'), 'discrete', 24 * GB, 1, {}, 8 * GIB).warn, undefined, 'Automatic has no floor')
+  // A device floor still locks: 32+ streams on a discrete card under its floor.
+  const s32 = schema.concurrency.find(p => p.id === 'streams32')
+  assert.equal(profileFit(s32, 'discrete', 4 * GIB, 1, {}, 128 * GIB).state, 'small')
+})
+
+test('host memory: a cluster reads nothing of the server that answers', () => {
+  const single = { memory: { kind: 'unified', device: 'GPU', total: 32 * GIB }, ram: { total: 32 * GIB } }
+  assert.deepEqual(hostMemoryFrom(single), { kind: 'unified', device: 'GPU', total: 32 * GIB, ram: 32 * GIB, cluster: false })
+  // The frontend of a cluster: 32 GiB of its own, the workers have more.
+  const cluster = { ...single, cluster: { enabled: true, node_count: 3, total_memory: 96 * GIB, is_gpu: true } }
+  const m = hostMemoryFrom(cluster)
+  assert.deepEqual(m, { kind: '', device: '', total: 0, ram: 0, cluster: true })
+  // So the kind is the schema's fallback, no device floor, no host RAM warning.
+  assert.equal(memoryKind(schema, m, '').source, 'fallback')
+  assert.deepEqual(profileFit(cache('promptCacheLarge'), memoryKind(schema, m, '').kind, m.total, 1, {}, m.ram), { state: 'ok', tight: false })
+  assert.equal(hostMemoryFrom({ ram: { total: 1 } }), null, 'no memory kind: nothing')
+  assert.equal(hostMemoryFrom({ ...single, cluster: { enabled: false } }).cluster, false)
 })

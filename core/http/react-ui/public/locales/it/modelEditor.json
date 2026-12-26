@@ -392,7 +392,8 @@
             "drafting": "Bozze",
             "placement": "Posizionamento",
             "behavior": "Comportamento",
-            "promptCache": "Cache dei prompt"
+            "promptCache": "Cache dei prompt",
+            "hostWarn": "Chiede {{need}} di memoria di sistema; questa macchina ne ha {{have}}"
         },
         "profiles": {
             "balanced": {
@@ -709,6 +710,7 @@
             "detectedDevice": "{{kind}} su questo server: {{device}}, {{size}}",
             "chosen": "{{kind}}, scelto da te",
             "unknown": "Tipo di memoria non rilevato: si usano le regole per {{kind}}",
+            "cluster": "I modelli girano sui worker, quindi la memoria di questo server non viene controllata: si usano le regole {{kind}}",
             "useValue": "Usa {{value}}",
             "kinds": {
                 "unified": {

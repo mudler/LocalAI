@@ -107,6 +107,21 @@ export function memoryKind(schema, host, override) {
   return { kind: schema?.memory?.fallback || 'discrete', source: 'fallback' }
 }
 
+/**
+ * The memory the quick setup sizes against, from GET /api/resources:
+ * { kind, device, total, ram, cluster }, or null when it has no memory kind.
+ * total is the device memory of the kind (the VRAM on a discrete GPU), ram
+ * the system memory. Both describe the server that answers, so in a cluster,
+ * where the models run on the workers, nothing of it is used: no kind, no
+ * sizes, and cluster is true. The cluster block names the largest model
+ * budget of a worker, not its kind or its system memory.
+ */
+export function hostMemoryFrom(resources) {
+  if (!resources?.memory?.kind) return null
+  if (resources.cluster?.enabled) return { kind: '', device: '', total: 0, ram: 0, cluster: true }
+  return { ...resources.memory, ram: Number(resources.ram?.total) || 0, cluster: false }
+}
+
 /** The whole estimate of an answer (weights and runtime), or null. */
 export function totalBytes(answer) {
   const n = Number(answer?.vram_bytes)
@@ -133,8 +148,23 @@ export function profileFit(profile, kind, memory, fraction, answers = {}, hostMe
   const m = profile?.memory?.[kind]
   if (m?.unsupported) return { state: 'unsupported', tight: false }
   if (memory > 0 && m?.minMemory > memory) return { state: 'small', tight: false, need: m.minMemory }
-  // A value in host RAM (a cache on a discrete GPU) needs the system memory.
-  if (hostMemory > 0 && m?.minHostMemory > hostMemory) return { state: 'small', tight: false, need: m.minHostMemory }
+  const fit = deviceFit(m, memory, fraction, answers)
+  // A value in host RAM (a cache) asks for system memory: below it the
+  // profile is still offered, with a warning (hostWarn).
+  const warn = hostWarn(m, hostMemory)
+  return warn && fit.state === 'ok' ? { ...fit, warn } : fit
+}
+
+/**
+ * The warning of a profile whose host RAM floor (minHostMemory) is above the
+ * system memory: { need, have } in bytes, or null. hostMemory 0 (not known,
+ * or a cluster whose workers the page cannot read) warns about nothing.
+ */
+export function hostWarn(m, hostMemory) {
+  return hostMemory > 0 && m?.minHostMemory > hostMemory ? { need: m.minHostMemory, have: hostMemory } : null
+}
+
+function deviceFit(m, memory, fraction, answers) {
   const limit = memory > 0 ? memory * (fraction || 1) : 0
   if (!limit) return { state: 'ok', tight: false }
   const now = totalBytes(answers.now)

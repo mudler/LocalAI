@@ -570,7 +570,8 @@
             "drafting": "Taslak",
             "placement": "Yerleşim",
             "behavior": "Davranış",
-            "promptCache": "İstem önbelleği"
+            "promptCache": "İstem önbelleği",
+            "hostWarn": "{{need}} sistem belleği ister; bu makinede {{have}} var"
         },
         "profiles": {
             "balanced": {
@@ -745,6 +746,7 @@
             "detectedDevice": "Bu sunucuda {{kind}}: {{device}}, {{size}}",
             "chosen": "{{kind}}, sizin seçiminiz",
             "unknown": "Bellek türü algılanmadı: {{kind}} kuralları kullanılıyor",
+            "cluster": "Modeller worker'larda çalışır, bu yüzden bu sunucunun belleği denetlenmez: {{kind}} kuralları kullanılıyor",
             "useValue": "{{value}} kullan",
             "kinds": {
                 "unified": {

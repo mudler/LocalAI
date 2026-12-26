@@ -428,7 +428,8 @@
       "drafting": "草稿",
       "placement": "放置",
       "behavior": "行为",
-      "promptCache": "提示缓存"
+      "promptCache": "提示缓存",
+      "hostWarn": "需要 {{need}} 系统内存；本机有 {{have}}"
     },
     "profiles": {
       "balanced": {
@@ -745,6 +746,7 @@
       "detectedDevice": "此服务器上的{{kind}}：{{device}}，{{size}}",
       "chosen": "{{kind}}，由你选择",
       "unknown": "未检测到内存类型：使用{{kind}}的规则",
+      "cluster": "模型在工作节点上运行，因此不检查此服务器的内存：使用 {{kind}} 规则",
       "useValue": "使用{{value}}",
       "kinds": {
         "unified": {

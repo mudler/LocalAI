@@ -226,8 +226,8 @@ var profiles = []es.Preset{
 		BestFor:     "Many long chats, or agents that come back to earlier conversations.",
 		Settings:    map[string]any{"cache_ram": largePromptCacheMiB},
 		Memory: map[es.MemoryKind]es.PresetMemory{
-			es.MemoryUnified: {MinMemory: minLargeCache},
-			es.MemorySystem:  {MinMemory: minLargeCache},
+			es.MemoryUnified: {MinHostMemory: minLargeCache},
+			es.MemorySystem:  {MinHostMemory: minLargeCache},
 			es.MemoryDiscrete: {
 				MinHostMemory: minLargeCache,
 				Note:          "The prompt cache is in system memory, not on the GPU.",

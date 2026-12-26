@@ -392,7 +392,8 @@
             "drafting": "Entwürfe",
             "placement": "Platzierung",
             "behavior": "Verhalten",
-            "promptCache": "Prompt-Cache"
+            "promptCache": "Prompt-Cache",
+            "hostWarn": "Braucht {{need}} Systemspeicher; dieser Rechner hat {{have}}"
         },
         "profiles": {
             "balanced": {
@@ -709,6 +710,7 @@
             "detectedDevice": "{{kind}} auf diesem Server: {{device}}, {{size}}",
             "chosen": "{{kind}}, von dir gewählt",
             "unknown": "Speichertyp nicht erkannt: Es gelten die Regeln für {{kind}}",
+            "cluster": "Die Modelle laufen auf den Workern, der Speicher dieses Servers wird nicht geprüft: es gelten die Regeln für {{kind}}",
             "useValue": "{{value}} verwenden",
             "kinds": {
                 "unified": {

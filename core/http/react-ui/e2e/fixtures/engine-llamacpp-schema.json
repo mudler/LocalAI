@@ -3179,10 +3179,10 @@
           "note": "The prompt cache is in system memory, not on the GPU."
         },
         "system": {
-          "min_memory": 68719476736
+          "min_host_memory": 68719476736
         },
         "unified": {
-          "min_memory": 68719476736
+          "min_host_memory": 68719476736
         }
       }
     },
