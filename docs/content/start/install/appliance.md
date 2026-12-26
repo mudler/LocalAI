@@ -20,7 +20,13 @@ off. The ISO has no GPU drivers yet.
 |---|---|
 | A release | `kairos-hadron-<Hadron version>-core-amd64-generic-<LocalAI version>.iso` and its `.sha256`, assets of the [release](https://github.com/mudler/LocalAI/releases) |
 | The latest master | The **appliance ISO** workflow run of the master commit, in the Actions tab. The ISO is in the run's artifact `local-ai-appliance-<version>-amd64.iso` (you must be signed in to GitHub to download it) |
-| A pull request | The **appliance ISO** run of the pull request, if it changes the appliance |
+| A pull request | The **appliance ISO** run of the pull request, if it changes the appliance. A pull request from a fork builds the LocalAI extension but no ISO, because its workflow cannot publish the extension (see below) |
+
+The ISOs from a release and from CI do not contain LocalAI. LocalAI is built
+into a separate file, the extension, which CI publishes to
+`ghcr.io/mudler/localai-appliance-extension`. Each ISO names the extension by
+its digest (`oci://ghcr.io/mudler/localai-appliance-extension@sha256:<digest>`),
+so an ISO always installs the LocalAI it was built with.
 
 Check the download, with the ISO and its `.sha256` file in the same folder:
 
@@ -43,8 +49,8 @@ LocalAI does not run on the live system of the ISO, only on the installed one.
 LocalAI is not part of the operating system image. It is a separate file, a
 [system extension](#the-system), and the installer puts it on the disk. An ISO
 you build yourself (see [Build the ISO](#build-the-iso)) carries the extension.
-The ISOs from a release or from CI download it from `ghcr.io` during the
-install, so the machine needs internet access. If the download fails, the
+The ISOs from a release or from CI download it from
+`ghcr.io/mudler/localai-appliance-extension` during the install, so the machine needs internet access. If the download fails, the
 install stops with `could not install the declared extensions` and tries again.
 The disk does not boot until an install has finished. Running
 `kairos-agent sysext install <the reference in /etc/kairos/90_local-ai.yaml>` on
