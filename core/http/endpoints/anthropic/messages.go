@@ -401,6 +401,10 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 	// Reasoning streams as a thinking block only when the client opted in.
 	thinkingEnabled := input.Thinking != nil && input.Thinking.Type == "enabled"
 
+	// The blocks of every MCP round belong to the same message, so they are
+	// numbered by one blockStream across rounds.
+	blocks := &blockStream{send: func(event schema.AnthropicStreamEvent) { sendAnthropicSSE(c, event) }}
+
 	for mcpIteration := 0; mcpIteration <= mcpMaxIterations; mcpIteration++ {
 		// Re-template on MCP iterations
 		if mcpIteration > 0 {
@@ -419,7 +423,6 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 		inToolCall := false
 		toolCallsEmitted := 0
 
-		blocks := &blockStream{send: func(event schema.AnthropicStreamEvent) { sendAnthropicSSE(c, event) }}
 		if !thinkingEnabled {
 			blocks.openText()
 		}
