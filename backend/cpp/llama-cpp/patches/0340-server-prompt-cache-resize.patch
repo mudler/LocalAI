@@ -6,15 +6,17 @@ When a model file sets no cache_ram, LocalAI's backend sizes the RAM prompt
 cache from the free host memory after the model is loaded
 (prompt_cache_policy::auto_cache_ram_mib). The cache is created inside
 load_model(), so the size is set afterwards: set_prompt_cache_limit() changes
-the size limit of the RAM cache and of params_base.cache_ram_mib, and the write
-queue of the disk tier follows it (prompt_cache_policy::queue_limit). It is
-called once, after the load and before the first request.
+the size limit of the RAM cache and of params_base.cache_ram_mib (the cap of the
+paged serving stash too), and the write queue of the disk tier follows it
+(prompt_cache_policy::resized_queue_limit). The size limit of the disk tier
+(prompt_cache_disk_max_size_mib) does not change. It is called once, after the
+load and before the first request.
 
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
 index fdc934a3c..8425bdd23 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1298,6 +1298,26 @@ public:
+@@ -1298,6 +1298,28 @@ public:
          flush_prompt_cache(deadline_us);
      }
  
@@ -25,15 +27,17 @@ index fdc934a3c..8425bdd23 100644
 +
 +    // LocalAI: the size limit of the RAM prompt cache, set once after the load and before the first
 +    // request when the model file sets none (prompt_cache_policy::auto_cache_ram_mib). The write queue of
-+    // the disk tier follows it. False when the cache is off or has no limit.
++    // the disk tier follows it; the size limit of the disk tier does not. False when the cache is off or
++    // has no limit (prompt_cache_policy::resized_limit).
 +    bool set_prompt_cache_limit(int32_t mib) {
-+        if (!prompt_cache || prompt_cache->limit_size == 0 || mib <= 0) {
++        const uint64_t limit = prompt_cache_policy::resized_limit(prompt_cache != nullptr, prompt_cache ? prompt_cache->limit_size : 0, mib);
++        if (limit == 0) {
 +            return false;
 +        }
-+        prompt_cache->limit_size  = 1024ull*1024ull*mib;
++        prompt_cache->limit_size  = limit;
 +        params_base.cache_ram_mib = mib;
 +        if (prompt_cache->disk) {
-+            prompt_cache->disk->set_queue_limit(prompt_cache_policy::queue_limit(prompt_cache->limit_size));
++            prompt_cache->disk->set_queue_limit(limit);
 +        }
 +        return true;
 +    }
@@ -45,16 +49,17 @@ diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched
 index 2796dbaec..22fc96169 100644
 --- a/tools/server/server-slot-sched.cpp
 +++ b/tools/server/server-slot-sched.cpp
-@@ -239,6 +239,15 @@ server_prompt_cache_disk::~server_prompt_cache_disk() {
+@@ -239,6 +239,16 @@ server_prompt_cache_disk::~server_prompt_cache_disk() {
      save_speed();
  }
  
-+void server_prompt_cache_disk::set_queue_limit(uint64_t bytes) {
++void server_prompt_cache_disk::set_queue_limit(uint64_t cache_bytes) {
 +    // enqueue() reads the limit under q_mtx
 +    std::lock_guard<std::mutex> lk(q_mtx);
-+    if (opts.queue_limit > 0 && bytes > 0) {
-+        opts.queue_limit = bytes;
-+        SRV_INF("disk prompt cache: write queue = %.3f MiB\n", bytes / (1024.0 * 1024.0));
++    const uint64_t limit = prompt_cache_policy::resized_queue_limit(opts.queue_limit, cache_bytes);
++    if (limit != opts.queue_limit) {
++        opts.queue_limit = limit;
++        SRV_INF("disk prompt cache: write queue = %.3f MiB\n", limit / (1024.0 * 1024.0));
 +    }
 +}
 +
@@ -69,9 +74,9 @@ index 60306aea7..f058e6123 100644
      // call after min_tokens and lora are set
      void configure(const server_prompt_cache_disk_opts & opts);
  
-+    // LocalAI: a new size limit of the write queue, when the RAM cache is resized after the load;
-+    // nothing when the writes are synchronous (queue limit 0)
-+    void set_queue_limit(uint64_t bytes);
++    // LocalAI: the write queue of a RAM cache resized to cache_bytes after the load
++    // (prompt_cache_policy::resized_queue_limit); nothing when the writes are synchronous (queue limit 0)
++    void set_queue_limit(uint64_t cache_bytes);
 +
      // the files as of the last operation, another server can change them at any time
      const std::list<server_prompt_cache_disk_entry> & get_entries() const { return entries; }

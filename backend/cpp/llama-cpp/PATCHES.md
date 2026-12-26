@@ -147,7 +147,7 @@ description. `patch` ignores all of it.
 | `0337-cuda-hadamard-q8.patch` | CUDA, the Bonsai 2 models: the Hadamard rotation in front of the matmuls writes their quantized activations in one kernel, in the prompt and in decode. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_HADAMARD_Q8` for this family alone. Rules below. |
 | `0338-cuda-gb10-async-y.patch` | CUDA on the GB10 only: prompt processing of Q1_0 and Q2_0 weights loads the next activation tile while the first one is in use. The output keeps every bit. No switch. Rules below. |
 | `0339-cuda-glu-q8.patch` | CUDA, prompt processing with 1-bit and ternary weights in models without a rotation: the SwiGLU writes the quantized activations of the matmul that follows. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_GLU_Q8` for this family alone. Rules below. |
-| `0340-server-prompt-cache-resize.patch` | `tools/server/`. `set_prompt_cache_limit()` sets the size limit of the RAM prompt cache after `load_model()` and resizes the write queue of the disk tier with it (`set_queue_limit()`, `prompt_cache_policy::queue_limit`); `has_prompt_cache()` says whether the cache is on. `grpc-server.cpp` calls it once after the load when the model file sets no `cache_ram` and no `--cache-ram`, with the size from `prompt_cache_policy::auto_cache_ram_mib` (free host memory after the load and the memory kind). `LOCALAI_HAS_PROMPT_CACHE_RESIZE` (a `prepare.sh` probe) keeps forks without it on llama.cpp's 8192 MiB. See "Disk prompt cache" below. |
+| `0340-server-prompt-cache-resize.patch` | `tools/server/`. `set_prompt_cache_limit()` sets the size limit of the RAM prompt cache after `load_model()` and resizes the write queue of the disk tier with it (`set_queue_limit()`, `prompt_cache_policy::resized_limit` and `resized_queue_limit`); the size limit of the disk tier (`prompt_cache_disk_max_size_mib`) does not change. `has_prompt_cache()` says whether the cache is on. `grpc-server.cpp` calls it once after the load when the model file sets no `cache_ram` and no `--cache-ram`, with the size from `prompt_cache_policy::plan_cache_ram` (free host memory after the load, the memory kind and, with paged serving, the floor of the RAM stash). `LOCALAI_HAS_PROMPT_CACHE_RESIZE` (a `prepare.sh` probe) keeps forks without it on llama.cpp's 8192 MiB. See "Disk prompt cache" below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -5020,11 +5020,18 @@ limit. It was a quarter between 256 MiB and 2 GiB: a state larger than the
 queue is always dropped, and one state of a 40k-token chat of a hybrid 35B
 model with a q8_0 KV cache is 1.25 GiB, so with `cache_ram:4096` every such
 save was dropped. A model file without `cache_ram` gets the RAM cache of
-`auto_cache_ram_mib`: the free host memory after the load (MemAvailable,
-limited by the cgroup), less max(4 GiB, an eighth of the memory), a quarter of
-that (a third on a discrete GPU) for the cache and its queue together, between
-256 MiB and 8192 MiB. Unknown free memory keeps 8192 MiB. The load reports the
-size in `engine_defaults.prompt_cache`.
+`auto_cache_ram_mib`: the free host memory after the load
+(`free_after_load`: MemAvailable less the host weights of a mapped, not locked
+load, since the kernel counts them as page cache, and limited by every cgroup
+v2 level of the process), less max(4 GiB, an eighth of the memory), a quarter
+of that (a third on a discrete GPU) for the cache and its queue together,
+between 256 MiB and 8192 MiB. The memory kind comes from where the weights are
+(`memory_kind_of`), not from `n_gpu_layers`. With paged serving the size is at
+least the KV cache of the contexts, at most 8192 MiB (`stash_floor_mib`): the
+RAM stash of preempted slots that cannot be read again is capped by
+`cache_ram` (`serving_policy::stash_fits`). Unknown free memory keeps 8192
+MiB. The load reports the size in `engine_defaults.prompt_cache`. The disk
+tier keeps its own size limit; only its write queue follows the RAM cache.
 
 | Hook | Anchor (grep) | What it does |
 |---|---|---|

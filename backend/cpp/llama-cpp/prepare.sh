@@ -511,6 +511,14 @@ if grep -q "llama_model_n_devices" llama.cpp/src/llama-ext.h 2>/dev/null; then
 else
     HAS_MODEL_DEVICES=0
 fi
+# The memory each buffer type of a context holds (src/llama-ext.h:
+# llama_get_memory_breakdown): the automatic prompt cache size takes the
+# mapped weights and the KV cache of paged serving from it.
+if grep -q "llama_get_memory_breakdown" llama.cpp/src/llama-ext.h 2>/dev/null; then
+    HAS_MEMORY_BREAKDOWN=1
+else
+    HAS_MEMORY_BREAKDOWN=0
+fi
 HAS_SHORT_MTP=0
 if grep -q "bool    short_mtp " llama.cpp/common/common.h; then HAS_SHORT_MTP=1; fi
 HAS_MTP_FIT=0
@@ -568,6 +576,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_MOE_CACHE_HOST ${HAS_MOE_CACHE_HOST}
 #define LOCALAI_HAS_NO_HOST ${HAS_NO_HOST}
 #define LOCALAI_HAS_MODEL_DEVICES ${HAS_MODEL_DEVICES}
+#define LOCALAI_HAS_MEMORY_BREAKDOWN ${HAS_MEMORY_BREAKDOWN}
 EOF
 
 set +e

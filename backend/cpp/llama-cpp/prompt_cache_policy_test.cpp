@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "prompt_cache_policy.h"
+#include "serving_policy.h" // stash_fits: the RAM stash of paged serving is capped by cache_ram
 
 #include <cstdio>
 #include <map>
@@ -168,35 +169,153 @@ static void test_auto_cache_ram() {
     EXPECT(!auto_cache_ram(true, false), "cache_ram in the model file wins");
     EXPECT(!auto_cache_ram(false, true), "--cache-ram in the flags wins");
 
-    EXPECT(auto_cache_ram_mib(0, 128 * GiB, host_memory::unified) == default_cache_ram_mib,
-           "unknown free memory: llama.cpp's default");
+    EXPECT(auto_cache_ram_mib(0, 128 * GiB, host_memory::unified) == 8192, "unknown free memory: llama.cpp's default");
 
-    // A 128 GB unified machine with 70 GiB free after a 35B model: reserve 16 GiB,
-    // a quarter of the rest for the cache and its queue.
-    const long unified = auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::unified);
-    EXPECT(unified == (long) ((((70 - 16) * GiB) / 4 / 2) >> 20), "unified: a quarter of the spare memory, halved for the queue");
-    EXPECT(unified > 4096, "more than the old 4096 MiB stream bound when the memory is there");
+    // Worked by hand. 128 GiB unified, 70 GiB free: reserve 16 GiB (an eighth),
+    // 54 GiB spare, a quarter is 13.5 GiB, half of it for the cache: 6912 MiB.
+    EXPECT(auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::unified) == 6912, "unified, 70 of 128 GiB free: 6912 MiB");
+    EXPECT(auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::system) == 6912, "system memory: the same quarter");
+    // 64 GiB, 40 GiB free: reserve 8 GiB, 32 GiB spare. Discrete: a third, halved, 5461 MiB;
+    // system: a quarter, halved, 4096 MiB.
+    EXPECT(auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::discrete) == 5461, "discrete, 40 of 64 GiB free: 5461 MiB");
+    EXPECT(auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::system) == 4096, "system, 40 of 64 GiB free: 4096 MiB");
+    // 32 GiB, 20 GiB free: reserve 4 GiB (the floor of the reserve), 16 GiB spare, 2048 MiB.
+    EXPECT(auto_cache_ram_mib(20 * GiB, 32 * GiB, host_memory::unified) == 2048, "small host: the 4 GiB reserve floor");
+    EXPECT(auto_cache_ram_mib(100 * GiB, 128 * GiB, host_memory::discrete) == 8192, "plenty of host RAM: capped at 8192 MiB");
+    EXPECT(auto_cache_ram_mib(512 * GiB, 512 * GiB, host_memory::unified) == 8192, "never above 8192 MiB");
+    EXPECT(auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system) == 256, "below the reserve: the 256 MiB floor");
+    EXPECT(auto_cache_ram_mib(5 * GiB, 16 * GiB, host_memory::system) == 256, "just above the reserve: the floor");
+    EXPECT(auto_cache_ram_mib(1, 16 * GiB, host_memory::system) == 256, "known, and no room at all: the floor");
 
-    // The same free memory on a discrete GPU: a third.
-    const long discrete = auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::discrete);
-    EXPECT(discrete == default_cache_ram_mib, "discrete with plenty of host RAM: capped at the default");
-    EXPECT(auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::discrete) > auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::system),
-           "a discrete GPU takes a larger share of host RAM than a CPU load");
-
-    EXPECT(auto_cache_ram_mib(512 * GiB, 512 * GiB, host_memory::unified) == default_cache_ram_mib, "never above the default");
-    EXPECT(auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system) == auto_cache_ram_min_mib, "tight memory: the floor");
-    EXPECT(auto_cache_ram_mib(5 * GiB, 16 * GiB, host_memory::system) == auto_cache_ram_min_mib, "just above the reserve: the floor");
-
-    // Whatever the reading, the cache and its queue stay inside the free memory
-    // above the reserve, or at the floor.
+    // Whatever the reading, the cache and its queue stay below the free memory less the smallest
+    // reserve (4 GiB), or the cache is at the floor.
     for (uint64_t avail = 1 * GiB; avail <= 256 * GiB; avail += 3 * GiB) {
         for (auto kind : { host_memory::unified, host_memory::discrete, host_memory::system }) {
             const uint64_t c = (uint64_t) auto_cache_ram_mib(avail, 256 * GiB, kind) * MiB;
-            const uint64_t reserve = auto_reserve(256 * GiB);
-            const uint64_t spare = avail > reserve ? avail - reserve : 0;
-            EXPECT(c == auto_cache_ram_min_mib * MiB || c + queue_limit(c) <= spare, "cache and queue fit the spare memory");
+            EXPECT(c == 256 * MiB || (avail > 4 * GiB && c + queue_limit(c) <= avail - 4 * GiB), "cache and queue fit the free memory");
+            EXPECT(c <= 8192 * MiB, "at most 8192 MiB");
         }
     }
+}
+
+// Paged serving keeps preempted slots that cannot be read again in a RAM stash capped by cache_ram
+// (serving_policy::stash_fits). The automatic size must leave it room for the KV cache of the
+// contexts, up to the 8192 MiB cap it had before.
+static void test_paged_stash_floor() {
+    EXPECT(stash_floor_mib(0) == 0, "no paged serving: no floor");
+    EXPECT(stash_floor_mib(1) == 1, "a byte needs a MiB");
+    EXPECT(stash_floor_mib(6 * GiB + 1) == 6145, "rounded up to whole MiB");
+    EXPECT(stash_floor_mib(20 * GiB) == 8192, "at most the default the stash had before");
+
+    // Little free memory: on its own the size is the 256 MiB floor, which would refuse every stash.
+    const uint64_t kv = 6 * GiB;
+    EXPECT(!serving_policy::stash_fits(0, kv, auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system)),
+           "without the floor a 6 GiB KV cache does not fit the stash");
+    const long floored = auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system, kv);
+    EXPECT(floored == 6144, "the floor is the KV cache");
+    EXPECT(serving_policy::stash_fits(0, kv, floored), "with the floor the whole KV cache fits the stash");
+    EXPECT(serving_policy::stash_fits(kv / 2, kv / 2, floored), "two halves fit together");
+    EXPECT(auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::unified, 2 * GiB) == 6912, "a floor below the size changes nothing");
+
+    // Over 8 GiB of KV cache the stash keeps the 8192 MiB cap llama.cpp's default gave it.
+    const long big = auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system, 20 * GiB);
+    EXPECT(big == 8192, "a 20 GiB KV cache: the stash keeps 8192 MiB");
+    for (uint64_t need = 64 * MiB; need <= 32 * GiB; need += 448 * MiB) {
+        for (uint64_t avail : { (uint64_t) 0, (uint64_t) 1, 2 * GiB, 8 * GiB, 64 * GiB }) {
+            const long mib = auto_cache_ram_mib(avail, 64 * GiB, host_memory::unified, need);
+            EXPECT(serving_policy::stash_fits(0, std::min<uint64_t>(need, 8192 * MiB), mib),
+                   "the stash takes the KV cache up to 8192 MiB, whatever the free memory");
+        }
+    }
+}
+
+// size_prompt_cache: what a load decides from its options and its memory.
+static void test_plan_cache_ram() {
+    cache_ram_input in;
+    in.avail = 70 * GiB;
+    in.total = 128 * GiB;
+    in.kind  = host_memory::unified;
+
+    in.cache_ram_mib = 8192;
+    auto p = plan_cache_ram(in);
+    EXPECT(p.resize && p.report && p.mib == 6912 && p.set_by == "auto", "nothing set: sized, reported as auto");
+
+    in.option_set = true;
+    in.cache_ram_mib = 4096;
+    p = plan_cache_ram(in);
+    EXPECT(!p.resize && p.report && p.mib == 4096 && p.set_by == "model", "cache_ram in the file: kept, reported as model");
+
+    in.option_set = false;
+    in.flag_set = true;
+    in.cache_ram_mib = 2048;
+    p = plan_cache_ram(in);
+    EXPECT(!p.resize && p.mib == 2048 && p.set_by == "model", "--cache-ram: kept");
+
+    in.flag_set = false;
+    in.cache_ram_mib = 0;
+    p = plan_cache_ram(in);
+    EXPECT(!p.resize && !p.report, "cache_ram 0: off, nothing to report, never turned on");
+    in.cache_ram_mib = -1;
+    p = plan_cache_ram(in);
+    EXPECT(!p.resize && !p.report, "no limit: left alone");
+
+    in.cache_ram_mib = 8192;
+    in.avail = 3 * GiB;
+    in.total = 16 * GiB;
+    in.kind = host_memory::system;
+    in.stash_need = 5 * GiB;
+    p = plan_cache_ram(in);
+    EXPECT(p.resize && p.mib == 5120, "paged serving: the stash floor holds on a small host");
+}
+
+// The free memory: MemAvailable counts a mapped model as free; the cgroups cap it.
+static void test_free_after_load() {
+    EXPECT(free_after_load(0, 10 * GiB, {}) == 0, "no MemAvailable: not known");
+    EXPECT(free_after_load(60 * GiB, 0, {}) == 60 * GiB, "a model read into memory is already used");
+    EXPECT(free_after_load(60 * GiB, 20 * GiB, {}) == 40 * GiB, "the mapped weights are taken off");
+    EXPECT(free_after_load(10 * GiB, 20 * GiB, {}) == 1, "a mapping larger than the free memory: known, no room");
+    EXPECT(free_after_load(60 * GiB, 20 * GiB, { { 32 * GiB, 30 * GiB } }) == 2 * GiB, "a cgroup with 2 GiB of room caps it");
+    EXPECT(free_after_load(60 * GiB, 0, { { 0, 5 * GiB } }) == 60 * GiB, "a level without a limit does nothing");
+    EXPECT(free_after_load(60 * GiB, 0, { { 48 * GiB, 8 * GiB }, { 16 * GiB, 12 * GiB } }) == 4 * GiB,
+           "the tightest level of the hierarchy wins");
+    EXPECT(free_after_load(60 * GiB, 0, { { 8 * GiB, 9 * GiB } }) == 1, "a cgroup over its limit: known, no room");
+
+    EXPECT(host_total(128 * GiB, {}) == 128 * GiB, "MemTotal");
+    EXPECT(host_total(128 * GiB, { { 0, 0 }, { 32 * GiB, 0 }, { 64 * GiB, 0 } }) == 32 * GiB, "the smallest cgroup limit");
+    EXPECT(host_total(0, { { 32 * GiB, 0 } }) == 32 * GiB, "no MemTotal: the limit");
+
+    EXPECT(cgroup_v2_path("0::/system.slice/localai.service\n") == "/system.slice/localai.service", "the v2 line");
+    EXPECT(cgroup_v2_path("12:memory:/docker/abc\n0::/\n") == "/", "v1 lines first");
+    EXPECT(cgroup_v2_path("12:memory:/docker/abc\n") == "", "cgroup v1 only: none");
+    EXPECT(cgroup_v2_path("0::/a/b\r\n") == "/a/b", "a carriage return is not part of the path");
+    const auto dirs = cgroup_dirs("/sys/fs/cgroup", "/system.slice/localai.service");
+    EXPECT(dirs.size() == 3 && dirs[0] == "/sys/fs/cgroup/system.slice/localai.service" &&
+           dirs[1] == "/sys/fs/cgroup/system.slice" && dirs[2] == "/sys/fs/cgroup", "own level, the parents, the root");
+    EXPECT(cgroup_dirs("/sys/fs/cgroup", "/").size() == 1, "a cgroup namespace: the root of the mount");
+    EXPECT(cgroup_dirs("/sys/fs/cgroup", "").size() == 1, "no path: the root of the mount");
+    EXPECT(cgroup_dirs("/sys/fs/cgroup", "/../etc").size() == 1, "a path that leaves the mount is not followed");
+}
+
+static void test_memory_kind() {
+    EXPECT(memory_kind_of(true, 0) == host_memory::unified, "a unified GPU");
+    EXPECT(memory_kind_of(true, 10 * GiB) == host_memory::unified, "a unified GPU with weights on it");
+    EXPECT(memory_kind_of(false, 10 * GiB) == host_memory::discrete, "weights in device memory: discrete");
+    EXPECT(memory_kind_of(false, 0) == host_memory::system,
+           "no weights on a device (n_gpu_layers -1 placed none, or 0): system");
+}
+
+// patches/0328: the resize and the write queue that follows it.
+static void test_resize() {
+    EXPECT(resized_limit(true, 8192 * MiB, 6912) == 6912 * MiB, "a cache with a limit takes the new size");
+    EXPECT(resized_limit(false, 0, 6912) == 0, "no cache (a decision model): no resize");
+    EXPECT(resized_limit(true, 0, 6912) == 0, "a cache without a limit stays without one");
+    EXPECT(resized_limit(true, 8192 * MiB, 0) == 0, "0 is no size: the cache is not turned off");
+    EXPECT(resized_limit(true, 8192 * MiB, -1) == 0, "-1 is no size");
+
+    EXPECT(resized_queue_limit(0, 6912 * MiB) == 0, "synchronous writes stay synchronous");
+    EXPECT(resized_queue_limit(4 * GiB, 6912 * MiB) == 3456 * MiB, "the queue follows the new size: half of 6912 MiB");
+    EXPECT(resized_queue_limit(4 * GiB, 2 * GiB) == 2 * GiB, "a 2 GiB cache: the whole cache");
+    EXPECT(resized_queue_limit(4 * GiB, 0) == 4 * GiB, "no size: unchanged");
 }
 
 // The watermarks use a fake filesystem: free and total bytes as numbers.
@@ -407,6 +526,11 @@ int main() {
     test_retention();
     test_watermarks();
     test_auto_cache_ram();
+    test_paged_stash_floor();
+    test_plan_cache_ram();
+    test_free_after_load();
+    test_memory_kind();
+    test_resize();
     test_reuse();
     test_block_chain();
     test_resolve();

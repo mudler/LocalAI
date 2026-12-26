@@ -209,7 +209,7 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(serving_policy_test PRIVATE cxx_std_17)
     add_test(NAME serving_policy_test COMMAND serving_policy_test)
 
-    add_executable(prompt_cache_policy_test prompt_cache_policy_test.cpp prompt_cache_policy.h)
+    add_executable(prompt_cache_policy_test prompt_cache_policy_test.cpp prompt_cache_policy.h serving_policy.h)
     target_include_directories(prompt_cache_policy_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(prompt_cache_policy_test PRIVATE cxx_std_17)
     add_test(NAME prompt_cache_policy_test COMMAND prompt_cache_policy_test)

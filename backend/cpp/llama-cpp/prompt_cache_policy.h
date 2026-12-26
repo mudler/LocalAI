@@ -156,14 +156,16 @@ inline long queue_drops(const std::vector<uint64_t> & queued, uint64_t incoming,
     return quota_evictions(queued, incoming, limit);
 }
 
-// Size limit of the write queue: half of the RAM cache, but the whole cache up
-// to 3 GiB, and at least 256 MiB. The queue holds states that left the RAM
-// cache and wait for the disk, so it adds to cache_ram. A state is never
-// larger than the RAM cache, so up to a 3 GiB cache the queue takes any state,
-// and from a 2.5 GiB cache up a state of 1.25 GiB (a 40k-token chat of a
-// hybrid 35B model with a q8_0 KV cache) fits twice. A state larger than the
-// queue is always dropped, so a fixed ceiling would drop every long chat of a
-// large cache. 0 (no RAM limit) gets 4 GiB.
+// Size limit of the write queue: at least half of the RAM cache. Up to a 3
+// GiB cache it is the whole cache, above that half of it, and never less than
+// 256 MiB. The queue holds states that left the RAM cache and wait for the
+// disk, so it adds to cache_ram. A state is never larger than the RAM cache,
+// so up to a 3 GiB cache the queue takes any state, and from a 2.5 GiB cache
+// up a state of 1.25 GiB (a 40k-token chat of a hybrid 35B model with a q8_0
+// KV cache) fits twice. A state larger than the queue is always dropped, so a
+// fixed ceiling would drop every long chat of a large cache. 0 (no RAM limit)
+// gets 4 GiB. The disk tier keeps its own size limit
+// (prompt_cache_disk_max_size_mib): only the queue follows the RAM cache.
 constexpr uint64_t queue_floor      = 256ull << 20;
 constexpr uint64_t queue_whole_max  = 3ull << 30;
 constexpr uint64_t queue_no_limit   = 4ull << 30;
@@ -176,12 +178,42 @@ inline uint64_t queue_limit(uint64_t cache_ram_bytes) {
     return std::max(queue_floor, q);
 }
 
+// patches/0328: the RAM limit in bytes after a resize to mib, or 0 when the
+// cache stays as it is: there is no cache, it has no limit (0), or mib is not
+// a size.
+inline uint64_t resized_limit(bool has_cache, uint64_t limit_bytes, int64_t mib) {
+    if (!has_cache || limit_bytes == 0 || mib <= 0) {
+        return 0;
+    }
+    return (uint64_t) mib << 20;
+}
+
+// patches/0328: the write queue limit after the RAM cache is resized to
+// cache_bytes. Synchronous writes (a queue limit of 0) stay synchronous.
+inline uint64_t resized_queue_limit(uint64_t current, uint64_t cache_bytes) {
+    if (current == 0 || cache_bytes == 0) {
+        return current;
+    }
+    return queue_limit(cache_bytes);
+}
+
 // The memory a load runs on, for the size of the RAM prompt cache.
 enum class host_memory {
     unified,  // the GPU shares the system memory (GB10, Jetson, Apple, APUs)
     discrete, // a GPU with its own memory: the prompt cache is in host RAM, the model is not
     system,   // no GPU: the model and the caches share the system memory
 };
+
+// The memory kind of a load: unified when the GPUs share the system memory,
+// discrete when some of the weights are in device memory, system when all of
+// them are in host memory (no GPU, or no layer offloaded, whatever
+// n_gpu_layers asked for).
+inline host_memory memory_kind_of(bool unified_gpu, uint64_t device_model_bytes) {
+    if (unified_gpu) {
+        return host_memory::unified;
+    }
+    return device_model_bytes > 0 ? host_memory::discrete : host_memory::system;
+}
 
 // llama.cpp's default cache_ram, in MiB. Automatic never asks for more, so
 // the fit estimates made before the load (which assume it) stay safe.
@@ -194,16 +226,32 @@ inline uint64_t auto_reserve(uint64_t total_bytes) {
     return std::max<uint64_t>(4ull << 30, total_bytes / 8);
 }
 
+// The smallest RAM cache, in MiB, that keeps the RAM stash of paged serving
+// as large as it can need: the stash holds the state of preempted slots that
+// cannot be read again (serving_policy::stash_fits, capped by cache_ram), and
+// those states together are never larger than the KV cache and recurrent
+// state of the contexts (stash_need_bytes). At most default_cache_ram_mib,
+// the stash cap the load had before the automatic size. 0 without paged
+// serving.
+inline long stash_floor_mib(uint64_t stash_need_bytes) {
+    if (stash_need_bytes == 0) {
+        return 0;
+    }
+    const uint64_t mib = (stash_need_bytes + (1ull << 20) - 1) >> 20;
+    return (long) std::min<uint64_t>(mib, (uint64_t) default_cache_ram_mib);
+}
+
 // The RAM prompt cache size, in MiB, of a model file that sets no cache_ram.
-// avail_bytes is the free host memory after the model is loaded (on unified
-// memory after the device buffers too), 0 when it is not known; total_bytes
-// is the host memory. The cache and its write queue (as large again at most,
-// queue_limit) together take a share of the memory above the reserve: a
-// quarter on unified memory and without a GPU, where the same pool holds the
-// model and any other model loaded later, a third on a discrete GPU. Between
-// auto_cache_ram_min_mib and default_cache_ram_mib; unknown free memory keeps
+// avail_bytes is the free host memory after the model is loaded
+// (free_after_load), 0 when it is not known; total_bytes is the host memory.
+// The cache and its write queue (at most as large again, queue_limit)
+// together take a share of the memory above the reserve: a quarter on
+// unified memory and without a GPU, where the same pool holds the model and
+// any other model loaded later, a third on a discrete GPU. Between
+// auto_cache_ram_min_mib and default_cache_ram_mib, and never below the
+// stash floor of paged serving (stash_floor_mib); unknown free memory keeps
 // the default.
-inline long auto_cache_ram_mib(uint64_t avail_bytes, uint64_t total_bytes, host_memory kind) {
+inline long auto_cache_ram_mib(uint64_t avail_bytes, uint64_t total_bytes, host_memory kind, uint64_t stash_need_bytes = 0) {
     if (avail_bytes == 0) {
         return default_cache_ram_mib;
     }
@@ -211,13 +259,129 @@ inline long auto_cache_ram_mib(uint64_t avail_bytes, uint64_t total_bytes, host_
     const uint64_t spare   = avail_bytes > reserve ? avail_bytes - reserve : 0;
     const uint64_t share   = kind == host_memory::discrete ? spare / 3 : spare / 4;
     const long     mib     = (long) ((share / 2) >> 20);
-    return std::min(default_cache_ram_mib, std::max(auto_cache_ram_min_mib, mib));
+    const long     sized   = std::min(default_cache_ram_mib, std::max(auto_cache_ram_min_mib, mib));
+    return std::max(sized, stash_floor_mib(stash_need_bytes));
 }
 
 // Whether the backend sizes the RAM prompt cache itself: only when the model
 // file says nothing about it (no cache_ram option, no --cache-ram flag).
 inline bool auto_cache_ram(bool option_set, bool flag_set) {
     return !option_set && !flag_set;
+}
+
+// One cgroup v2 level the backend runs under: memory.max (0 = no limit) and
+// memory.current, in bytes.
+struct cgroup_level {
+    uint64_t max     = 0;
+    uint64_t current = 0;
+};
+
+// The free host memory after the load, in bytes, 0 when it is not known (no
+// MemAvailable: macOS, Windows). MemAvailable counts the page cache as free,
+// and with mmap the weights in host memory are page cache: mapped_bytes, the
+// host weights of a mapped, not locked load, are taken off, since the model
+// reads them on every token. Each cgroup level with a limit caps the result
+// at its limit less its use (its use counts the page cache of the mapped
+// file, so nothing is taken off twice). A known reading with no room is 1,
+// not 0.
+inline uint64_t free_after_load(uint64_t mem_available, uint64_t mapped_bytes, const std::vector<cgroup_level> & levels) {
+    if (mem_available == 0) {
+        return 0;
+    }
+    uint64_t out = mem_available > mapped_bytes ? mem_available - mapped_bytes : 0;
+    for (const auto & l : levels) {
+        if (l.max == 0) {
+            continue;
+        }
+        out = std::min(out, l.max > l.current ? l.max - l.current : 0);
+    }
+    return std::max<uint64_t>(out, 1);
+}
+
+// The host memory, in bytes: MemTotal, or the smallest cgroup limit above it.
+inline uint64_t host_total(uint64_t mem_total, const std::vector<cgroup_level> & levels) {
+    uint64_t out = mem_total;
+    for (const auto & l : levels) {
+        if (l.max > 0 && (out == 0 || l.max < out)) {
+            out = l.max;
+        }
+    }
+    return out;
+}
+
+// The cgroup v2 path of this process from /proc/self/cgroup (the "0::" line),
+// "" when there is none (cgroup v1, not Linux).
+inline std::string cgroup_v2_path(const std::string & proc_self_cgroup) {
+    size_t p = 0;
+    while (p < proc_self_cgroup.size()) {
+        size_t e = proc_self_cgroup.find('\n', p);
+        if (e == std::string::npos) {
+            e = proc_self_cgroup.size();
+        }
+        if (proc_self_cgroup.compare(p, 3, "0::") == 0) {
+            std::string path = proc_self_cgroup.substr(p + 3, e - p - 3);
+            while (!path.empty() && (path.back() == '\r' || path.back() == ' ')) {
+                path.pop_back();
+            }
+            return path;
+        }
+        p = e + 1;
+    }
+    return "";
+}
+
+// The cgroup directories whose memory limit applies to a process in path,
+// from its own up to the root of the mount: every ancestor's limit caps it
+// too. A path outside the mount (a cgroup namespace shows "/") gives the
+// mount root alone.
+inline std::vector<std::string> cgroup_dirs(const std::string & mount, const std::string & path) {
+    std::vector<std::string> out;
+    std::string p = path;
+    while (!p.empty() && p != "/" && p.find("..") == std::string::npos) {
+        out.push_back(mount + p);
+        const size_t s = p.find_last_of('/');
+        p = s == std::string::npos || s == 0 ? std::string() : p.substr(0, s);
+    }
+    out.push_back(mount);
+    return out;
+}
+
+// What the load gives the size of the RAM prompt cache.
+struct cache_ram_input {
+    long        cache_ram_mib = 0;     // after the options: -1 no limit, 0 off
+    bool        option_set    = false; // cache_ram in the model file
+    bool        flag_set      = false; // --cache-ram among the flags
+    uint64_t    avail         = 0;     // free_after_load
+    uint64_t    total         = 0;     // host_total
+    host_memory kind          = host_memory::system;
+    uint64_t    stash_need    = 0;     // KV cache of the contexts with paged serving, else 0
+};
+
+// The size decision of a load. resize: the backend sets mib itself. report:
+// engine_defaults carries the size (not for a cache that is off or has no
+// limit). set_by: "auto" or "model".
+struct cache_ram_plan {
+    bool        resize = false;
+    bool        report = false;
+    long        mib    = 0;
+    std::string set_by;
+};
+
+inline cache_ram_plan plan_cache_ram(const cache_ram_input & in) {
+    cache_ram_plan p;
+    if (in.cache_ram_mib <= 0) {
+        return p;
+    }
+    p.report = true;
+    if (!auto_cache_ram(in.option_set, in.flag_set)) {
+        p.mib    = in.cache_ram_mib;
+        p.set_by = "model";
+        return p;
+    }
+    p.resize = true;
+    p.mib    = auto_cache_ram_mib(in.avail, in.total, in.kind, in.stash_need);
+    p.set_by = "auto";
+    return p;
 }
 
 inline std::string to_hex(const uint8_t * data, size_t n) {
