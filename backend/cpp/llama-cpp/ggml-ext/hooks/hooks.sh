@@ -104,7 +104,7 @@ localai_ext_hooks() {
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.' \
-        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few", localai_ext_cuda_hc_few_switch_state(id)); // LocalAI ext:'
+        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few", localai_ext_cuda_hc_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_pair", localai_ext_cuda_hc_few_pair_switch_state(id)); // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            bool first = true;' \
         '            localai_report_switch(out, first, "localai_ext_hc_gate_tile", localai_ext_cuda_hc_gate_tile_switch_state(id)); // LocalAI ext: hc gate tile'
@@ -154,6 +154,7 @@ core/localai-ext-ffn-post.h ggml/src/localai-ext/localai-ext-ffn-post.h
 cuda/localai-ext-ffn-post.cu ggml/src/ggml-cuda/localai-ext-ffn-post.cu
 core/localai-ext-moe-few.h ggml/src/localai-ext/localai-ext-moe-few.h
 core/localai-ext-hc-few.h ggml/src/localai-ext/localai-ext-hc-few.h
+core/localai-ext-hc-few-pair.h ggml/src/localai-ext/localai-ext-hc-few-pair.h
 cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
 builder/localai-ext-ffn-post.cpp src/models/localai-ext-ffn-post.cpp
 builder/localai-ext-moe.cpp src/models/localai-ext-moe.cpp

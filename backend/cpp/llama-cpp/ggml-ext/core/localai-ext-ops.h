@@ -238,3 +238,4 @@ static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_ten
 #include "localai-ext-ffn-post.h" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-moe-few.h"  // localai.moe.few
 #include "localai-ext-hc-few.h"   // localai.hc.few
+#include "localai-ext-hc-few-pair.h" // the pair of localai.hc.few

@@ -170,7 +170,7 @@ static_assert(EXT_HCF_TI*WARP_SIZE == EXT_HCF_K, "the prologue of the gate kerne
 template <int ncols>
 static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc_few_gate(
         const float * raw_lo, const float * raw_inj, float * inject, const char * wu, const int64_t wu_nb1,
-        const float * xn, float * mixed, const int n_embd, const float scale, const float bias) {
+        const float * xn, float * mixed, const int n_embd, const int ld_lo, const int ld_inj, const float scale, const float bias) {
     ggml_cuda_pdl_lc();
     constexpr int hc   = EXT_HCF_HC;
     const int     lane = threadIdx.x % WARP_SIZE;
@@ -193,7 +193,7 @@ static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc
 #pragma unroll
     for (int t = 0; t < ncols; ++t) {
         const int   k  = threadIdx.x; // value of the low-rank row, warp = q8_1 block
-        const float v  = scale * raw_lo[t*EXT_HCF_K + k] + bias;
+        const float v  = scale * raw_lo[t*ld_lo + k] + bias;
         const float xi = ggml_cuda_op_silu_single(v);
 
         const float  amax = warp_reduce_max<QK8_1>(fabsf(xi));
@@ -210,7 +210,7 @@ static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc
 
     // the SCALE of the inject rows
     if (blockIdx.x == 0 && threadIdx.x < hc*ncols) {
-        inject[threadIdx.x] = scale * raw_inj[threadIdx.x] + bias;
+        inject[threadIdx.x] = scale * raw_inj[(threadIdx.x/hc)*ld_inj + threadIdx.x%hc] + bias;
     }
 
     __syncthreads();
@@ -250,7 +250,7 @@ static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc
 // localai-ext-hc.cu, the expressions of scale.cu and unary.cu) and the SCALE of the inject rows.
 static __global__ void localai_ext_hc_few_lo(
         const float * raw_lo, float * lo, const float * raw_inj, float * inject, const int n_lo, const int hc, const int T,
-        const float scale, const float bias) {
+        const int ld_lo, const int ld_inj, const float scale, const float bias) {
     ggml_cuda_pdl_lc();
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= (n_lo + hc)*T) {
@@ -258,11 +258,11 @@ static __global__ void localai_ext_hc_few_lo(
     }
     ggml_cuda_pdl_sync();
     if (i < n_lo*T) {
-        const float v = scale * raw_lo[i] + bias;
+        const float v = scale * raw_lo[(i/n_lo)*ld_lo + i%n_lo] + bias;
         lo[i] = ggml_cuda_op_silu_single(v);
     } else {
         const int j = i - n_lo*T;
-        inject[j] = scale * raw_inj[j] + bias;
+        inject[j] = scale * raw_inj[(j/hc)*ld_inj + j%hc] + bias;
     }
 }
 
@@ -374,6 +374,15 @@ static bool localai_ext_hc_few_check(const ggml_tensor * op, const int device) {
 
 static std::atomic<int64_t> localai_ext_hc_few_fired{0};
 
+// The devices where the pair (the down and inject rows in one few-row MMQ launch, patch 0341) runs with its switch
+// unset: NVIDIA GB10 only. On Jetson Thor a step of 4 tokens was 0.9% slower on the mean (PATCHES.md), so it stays off
+// there. LLAMA_LOCALAI_EXT_HC_FEW_PAIR=1 runs it on every NVIDIA GPU that runs the node, 0 keeps two launches.
+static bool localai_ext_hc_few_pair_on(const int device) {
+    const int mode = localai_ext::hc_few_pair_mode();
+    return mode == 1 || (mode == -1 && device >= 0 && device < ggml_cuda_info().device_count &&
+                         ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10);
+}
+
 static int localai_ext_hc_few_device(const ggml_tensor * op) {
     // the device of the node is the one of its weights; a weight in no buffer yet (test-backend-ops asks before it
     // allocates) has no device but the current one
@@ -387,10 +396,10 @@ bool localai_ext_cuda_hc_few_supported(const ggml_tensor * op) {
 
 template <int ncols>
 static void localai_ext_hc_few_gate_launch(const float * raw_lo, const float * raw_inj, float * inject, const ggml_tensor * wu,
-        const float * xn, float * mixed, const int n_embd, const float scale, cudaStream_t stream) {
+        const float * xn, float * mixed, const int n_embd, const int ld_lo, const int ld_inj, const float scale, cudaStream_t stream) {
     const ggml_cuda_kernel_launch_params lp(dim3((unsigned) (n_embd/EXT_HCF_TI), 1, 1), dim3(EXT_HCF_TI*WARP_SIZE, 1, 1), 0, stream);
     ggml_cuda_kernel_launch(localai_ext_hc_few_gate<ncols>, lp, raw_lo, raw_inj, inject, (const char *) wu->data, (int64_t) wu->nb[1],
-        xn, mixed, n_embd, scale, 0.0f);
+        xn, mixed, n_embd, ld_lo, ld_inj, scale, 0.0f);
 }
 
 void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
@@ -416,8 +425,9 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
     const auto path = localai_ext_adapter::mul_mat_path(wd, T, ctx.device);
     const bool gate = localai_ext_hc_few_gate_is_kernel(wu, n_lo, hc, n_embd, T, ctx.device);
     if (localai_ext::trace()) {
-        fprintf(stderr, "localai-ext: hc.few fired T=%d n_embd=%d hc=%d n_lo=%d down=%s gate=%s\n", T, n_embd, hc, n_lo,
-            path == localai_ext_adapter::mm_path::mmvq ? "mmvq" : "mmq_few", gate ? "kernel" : "matmul");
+        fprintf(stderr, "localai-ext: hc.few fired T=%d n_embd=%d hc=%d n_lo=%d down=%s gate=%s pair=%d\n", T, n_embd, hc, n_lo,
+            path == localai_ext_adapter::mm_path::mmvq ? "mmvq" : "mmq_few", gate ? "kernel" : "matmul",
+            path != localai_ext_adapter::mm_path::mmvq && localai_ext_hc_few_pair_on(ctx.device) ? 1 : 0);
     }
     localai_ext_hc_few_fired.fetch_add(1);
 
@@ -429,7 +439,7 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
     const size_t q8_bytes = localai_ext_adapter::mul_mat_image_bytes(path, wd->type, K, T);
     const size_t o_q8  = align((size_t) K*T*sizeof(float));
     const size_t o_lo  = o_q8 + align(q8_bytes);
-    const size_t o_inj = o_lo + align((size_t) n_lo*T*sizeof(float));
+    const size_t o_inj = o_lo + align((size_t) (n_lo + hc)*T*sizeof(float)); // room for the rows of the pair
     const size_t size  = o_inj + align((size_t) hc*T*sizeof(float));
     ggml_cuda_pool_alloc<char> buf(ctx.pool(), size);
     float * xn      = (float *) buf.get();
@@ -445,21 +455,31 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
         localai_ext_adapter::mul_mat_image_quantize(ctx, path, wd->type, xn, q8, K, T);
     }
 
-    // 3. the down and the inject rows
-    localai_ext_adapter::mul_mat_image_run(ctx, path, wd, xn, q8, K, T, raw_lo);
-    localai_ext_adapter::mul_mat_image_run(ctx, path, wi, xn, q8, K, T, raw_inj);
+    // 3. the down and the inject rows: with the pair (patch 0341, few-row MMQ) one launch writes both, the down rows and
+    // then the inject rows of each token; else one launch each
+    int ld_lo  = n_lo;
+    int ld_inj = hc;
+    if (!mmvq && localai_ext_hc_few_pair_on(ctx.device) &&
+            localai_ext_adapter::mul_mat_pair_run(ctx, wd, wi, xn, q8, K, T, raw_lo)) {
+        ld_lo   = n_lo + hc;
+        ld_inj  = n_lo + hc;
+        raw_inj = raw_lo + n_lo;
+    } else {
+        localai_ext_adapter::mul_mat_image_run(ctx, path, wd, xn, q8, K, T, raw_lo);
+        localai_ext_adapter::mul_mat_image_run(ctx, path, wi, xn, q8, K, T, raw_inj);
+    }
 
     // 4. the gate and the mean of the streams
     if (gate) {
         switch (T) {
-            case 1: localai_ext_hc_few_gate_launch<1>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 2: localai_ext_hc_few_gate_launch<2>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 3: localai_ext_hc_few_gate_launch<3>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 4: localai_ext_hc_few_gate_launch<4>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 5: localai_ext_hc_few_gate_launch<5>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 6: localai_ext_hc_few_gate_launch<6>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 7: localai_ext_hc_few_gate_launch<7>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
-            case 8: localai_ext_hc_few_gate_launch<8>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, p.scale, stream); break;
+            case 1: localai_ext_hc_few_gate_launch<1>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 2: localai_ext_hc_few_gate_launch<2>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 3: localai_ext_hc_few_gate_launch<3>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 4: localai_ext_hc_few_gate_launch<4>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 5: localai_ext_hc_few_gate_launch<5>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 6: localai_ext_hc_few_gate_launch<6>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 7: localai_ext_hc_few_gate_launch<7>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
+            case 8: localai_ext_hc_few_gate_launch<8>(raw_lo, raw_inj, inject, wu, xn, mixed, n_embd, ld_lo, ld_inj, p.scale, stream); break;
             default: GGML_ABORT("localai.hc.few: the gate kernel takes up to 8 tokens");
         }
         CUDA_CHECK(cudaGetLastError());
@@ -471,7 +491,7 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
     {
         const int n = (n_lo + hc)*T;
         ggml_cuda_kernel_launch(localai_ext_hc_few_lo, ggml_cuda_kernel_launch_params((unsigned) ((n + 255)/256), 256, 0, stream),
-            (const float *) raw_lo, lo.get(), (const float *) raw_inj, inject, n_lo, hc, T, p.scale, 0.0f);
+            (const float *) raw_lo, lo.get(), (const float *) raw_inj, inject, n_lo, hc, T, ld_lo, ld_inj, p.scale, 0.0f);
         CUDA_CHECK(cudaGetLastError());
     }
     localai_ext_adapter::mul_mat_plain(ctx, wu, lo.get(), n_lo, T, g.get());
@@ -510,6 +530,13 @@ const char * localai_ext_cuda_hc_few_switch_state(const int device) {
     return localai_ext_hc_few_device_ok(device, false) ? "on" : "off";
 }
 
+const char * localai_ext_cuda_hc_few_pair_switch_state(const int device) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+        return "not_used";
+    }
+    return localai_ext_hc_few_pair_on(device) ? "on" : "off";
+}
+
 #else // HIP and MUSA: the op is not available, the model builder emits the upstream graph
 
 bool localai_ext_cuda_hc_few_supported(const ggml_tensor * op) {
@@ -530,6 +557,11 @@ bool localai_ext_cuda_hc_few_allowed(const int device, const ggml_tensor * op) {
 }
 
 const char * localai_ext_cuda_hc_few_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const char * localai_ext_cuda_hc_few_pair_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
 }

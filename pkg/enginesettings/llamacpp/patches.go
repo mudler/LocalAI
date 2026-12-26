@@ -415,6 +415,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Reply speed of models whose weights are stored as Q1_0, one bit per weight (the 1-bit Bonsai models), with up to 8 tokens in one step: the matrix-vector products run on the kernel of the packed ternary type PTQ1_0, which reads each block of activations once for several rows. The integer sums are the same, but the partial sums of a row are added in another order, so the last bits of the output differ. Auto runs it on NVIDIA GPUs with unified memory (Jetson, DGX Spark). On runs it on every NVIDIA GPU from Turing on. Off runs the upstream kernel. Discrete GPUs keep the upstream kernel unless the option is on, because none was measured.",
 	},
 	{
+		Row:    RowReplies,
+		Option: "localai_ext_hc_few_pair", Env: "LLAMA_LOCALAI_EXT_HC_FEW_PAIR",
+		Patch: "ggml-ext/core/localai-ext-hc-few-pair.h", Default: PatchAuto, Hardware: "NVIDIA GB10",
+		Doc: "Reply speed of Qwen4 models with localai_ext_hc_few, for steps of 3 tokens or more on DGX Spark (the check of drafted tokens): the down and inject matmuls of the hyper-connection mix run as one launch on the same quantised input, where they ran as two, so the small inject matmul runs on SMs the down matmul leaves idle. Each row keeps the sums of its own matmul kernel, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) only, where a step of 4, 8 and 16 tokens was 1.6%, 1.7% and 1.5% faster, in every prompt. Steps of 1 and 2 tokens do not change. On Jetson Thor it stays off: a step of 4 tokens was 0.9% slower on the mean (one prompt 8.6% slower), while 8, 9 and 16 tokens were 1.1%, 1.8% and 0.6% faster. On runs it on every NVIDIA GPU. Off keeps two launches. The RTX 5090 keeps two launches unless the option is on.",
+	},
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,

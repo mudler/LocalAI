@@ -1,0 +1,161 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: two Q8_0 matrices with the same rows in one few-row MMQ launch.
+
+A short decoding step of Qwen4 reads one input with two small matrices: the
+down projection of the hyper-connection mix (256 rows) and its inject
+projection (4 rows). Few-row MMQ launches them one by one. The inject launch is
+one block that reads 35 KB in about 6 microseconds, 80 times a step, while the
+down launch leaves most SMs of the GPU idle.
+
+ggml_cuda_mul_mat_q_few_pair launches both on one q8_1 image: the blocks past
+the rows of the first matrix read the second one, and the rows of both go to
+one dst. The kernel gets the pointer of the second matrix and the row where it
+starts; a block has the rows of one matrix only. The tile of a row does not
+depend on the number of rows in the launch, so each row has the bits of the
+launch of its own matrix. With a null second matrix the kernel is unchanged.
+
+Only the ggml extension calls it (localai.hc.few, switch
+LLAMA_LOCALAI_EXT_HC_FEW_PAIR); the patch adds no switch and changes nothing
+by itself. HIP (the WMMA path) and MUSA return false, so the caller keeps two
+launches.
+
+diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
+index cddf1c1..2b959cd 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cu
++++ b/ggml/src/ggml-cuda/mmq-few.cu
+@@ -744,7 +744,8 @@ static __global__ void mul_mat_q_few(
+         const int nunits, const int nrows_x, const int ncols_dst, const int64_t stride_row_x, const int stride_col_dst,
+         const int channel_ratio, const int64_t stride_channel_x, const int stride_channel_dst,
+         const int sample_ratio, const int64_t stride_sample_x, const int stride_sample_dst, const bool x_is_constant, const int * pairs,
+-        const ggml_type type_dst, const int localai_flags) { // LocalAI: flags of localai-mmq-few-dense.cuh (0155)
++        const ggml_type type_dst, const int localai_flags, // LocalAI: flags of localai-mmq-few-dense.cuh (0155)
++        const char * x2, const int row_split) { // LocalAI: the second matrix of a pair (0341)
+ #if defined(CP_ASYNC_AVAILABLE)
+     constexpr int nwarps    = MMQ_FEW_NWARPS;
+     constexpr int warp_size = ggml_cuda_get_physical_warp_size();
+@@ -795,6 +796,11 @@ static __global__ void mul_mat_q_few(
+     } else {
+         x   += int64_t(sample_dst/sample_ratio)*stride_sample_x + int64_t(channel_dst/channel_ratio)*stride_channel_x;
+         offset_dst = int64_t(sample_dst)*stride_sample_dst + int64_t(channel_dst)*stride_channel_dst;
++        // LocalAI (0341): a pair is two matrices with the same rows in one launch, the rows from row_split on are the
++        // rows of x2. A block has the rows of one matrix only (row_split is a multiple of the rows of a block).
++        if (x2 != nullptr && row0_blk >= row_split) {
++            x = x2 - int64_t(row_split)*stride_row_x;
++        }
+     }
+     const int4 * GGML_CUDA_RESTRICT y = y_ptr + (int64_t(sample_dst)*nchannels + channel_dst)*nunits*ncg*y_int4;
+ 
+@@ -978,7 +984,7 @@ static __global__ void mul_mat_q_few(
+ #else
+     GGML_UNUSED_VARS(x, y_ptr, y_scale, x_scale, dst, nunits, nrows_x, ncols_dst, stride_row_x, stride_col_dst,
+         channel_ratio, stride_channel_x, stride_channel_dst,
+-        sample_ratio, stride_sample_x, stride_sample_dst, x_is_constant, pairs, type_dst, localai_flags); // LocalAI
++        sample_ratio, stride_sample_x, stride_sample_dst, x_is_constant, pairs, type_dst, localai_flags, x2, row_split); // LocalAI
+     NO_DEVICE_CODE;
+ #endif // defined(CP_ASYNC_AVAILABLE)
+ }
+@@ -1338,10 +1344,13 @@ static bool mmq_few_is_constant(const ggml_tensor * src0) {
+ }
+ 
+ // MUL_MAT_ID: grid y is the pairs, the kernel takes the expert from the pair and does not use the channel and sample ratios.
++// LocalAI (0341): x2 != nullptr launches a pair, src0 and then the rows of x2, nrows_pair rows in all, into the rows of dst.
+ template <ggml_type type, int ncg, int nmt, bool has_ids = false, bool fp4 = false>
+ static void launch_mul_mat_q_few(const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst,
+-        const int4 * src1_q, const float * y_scale, const float * x_scale, cudaStream_t stream, const int * pairs = nullptr, const int npairs_max = 0) {
++        const int4 * src1_q, const float * y_scale, const float * x_scale, cudaStream_t stream, const int * pairs = nullptr, const int npairs_max = 0,
++        const char * x2 = nullptr, const int64_t nrows_pair = 0) { // LocalAI (0341)
+     GGML_TENSOR_BINARY_OP_LOCALS;
++    const int64_t nrows_all = x2 != nullptr ? nrows_pair : ne01; // LocalAI (0341)
+ 
+     const int nunits = ne00 / QK_K;
+     GGML_ASSERT(nunits % mmq_few_nunits_stage(type, ncg, nmt, fp4) == 0);
+@@ -1353,17 +1362,18 @@ static void launch_mul_mat_q_few(const ggml_tensor * src0, const ggml_tensor * s
+     const bool x_is_constant = mmq_few_is_constant(src0);
+ 
+     const int  nrows_blk = (mmq_few_ksplit(has_ids, nunits) ? 1 : MMQ_FEW_NWARPS)*nmt*MMQ_FEW_NROWS;
+-    const dim3 block_nums((ne01 + nrows_blk - 1) / nrows_blk, has_ids ? npairs_max : ne12, ne13);
++    const dim3 block_nums((nrows_all + nrows_blk - 1) / nrows_blk, has_ids ? npairs_max : ne12, ne13); // LocalAI (0341): nrows_all
+     const dim3 block_dims(warp_size, MMQ_FEW_NWARPS, 1);
+     const ggml_cuda_kernel_launch_params params(block_nums, block_dims, nbytes_shared, stream);
+     const size_t ts_dst = ggml_type_size(dst->type);
+     ggml_cuda_kernel_launch(mul_mat_q_few<type, ncg, nmt, has_ids, fp4>, params,
+         (const char *) src0->data, src1_q, y_scale, x_scale, dst->data,
+-        nunits, (int) ne01, (int) ne1, (int64_t) nb01, (int) (nb1/ts_dst),
++        nunits, (int) nrows_all, (int) ne1, (int64_t) nb01, (int) (nb1/ts_dst), // LocalAI (0341): nrows_all
+         (int) (ne12/ne02), (int64_t) nb02, (int) (nb2/ts_dst),
+         (int) (ne13/ne03), (int64_t) nb03, (int) (nb3/ts_dst), x_is_constant, pairs, dst->type,
+         localai_mmq_few_dense_flags(type, has_ids, ggml_cuda_info().devices[ggml_cuda_get_device()].cc, ne00, ne01, ncg, // LocalAI: (0155)
+-            mmq_few_ksplit(has_ids, nunits))); // LocalAI
++            mmq_few_ksplit(has_ids, nunits)), // LocalAI
++        x2, (int) ne01); // LocalAI (0341)
+ }
+ 
+ static int mmq_few_ncg(const int64_t ncols) {
+@@ -1770,6 +1780,41 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+     return ggml_cuda_is_aligned(src0, x_alignment) && ggml_cuda_is_aligned(src1, 16);
+ }
+ 
++// LocalAI (0341): two Q8_0 matrices with the same rows (same ne00 and nb01, one channel) on one q8_1 image of few-row
++// MMQ, in one launch. The rows of src0a and then the rows of src0b go to the rows of dst, the column stride of dst
++// counts both. Each row has the arithmetic of the launch of its own matrix: the tile of a row does not depend on
++// the number of rows (nmt is 1 below 2*nsm*MMQ_FEW_NROWS rows, the dense flags only prefetch). Returns false, with
++// nothing launched, when the pair does not fit; the caller then launches the matrices one by one.
++bool ggml_cuda_mul_mat_q_few_pair(ggml_backend_cuda_context & ctx, const ggml_tensor * src0a, const ggml_tensor * src0b,
++        const ggml_tensor * src1, const int4 * src1_q, ggml_tensor * dst) {
++    const int64_t ne00 = src0a->ne[0];
++    const int     cc   = ggml_cuda_info().devices[ctx.device].cc;
++    if (mmq_few_use_wmma(cc) || src0a->type != GGML_TYPE_Q8_0 || src0b->type != GGML_TYPE_Q8_0 || src0b->ne[0] != ne00 ||
++            src0a->nb[1] != src0b->nb[1] || src0a->ne[2] != 1 || src0a->ne[3] != 1 || src0b->ne[2] != 1 || src0b->ne[3] != 1 ||
++            src1->ne[2] != 1 || src1->ne[3] != 1 || dst->type != GGML_TYPE_F32 || dst->ne[0] != src0a->ne[1] + src0b->ne[1] ||
++            ne00 % QK_K != 0 || src1->ne[1] > MMQ_FEW_MAX_NCG*MMQ_FEW_NCOLS || !ggml_cuda_is_aligned(src0a, 16) || !ggml_cuda_is_aligned(src0b, 16)) {
++        return false;
++    }
++    const int nunits    = int(ne00 / QK_K);
++    const int ncg       = mmq_few_ncg(src1->ne[1]);
++    const int nrows_blk = (mmq_few_ksplit(false, nunits) ? 1 : MMQ_FEW_NWARPS)*MMQ_FEW_NROWS;
++    if (nunits % mmq_few_nunits_stage(GGML_TYPE_Q8_0, ncg, 1, false) != 0 || src0a->ne[1] % nrows_blk != 0 ||
++            mmq_few_nmt(GGML_TYPE_Q8_0, ncg, src0a->ne[1], false) != 1 || mmq_few_nmt(GGML_TYPE_Q8_0, ncg, src0b->ne[1], false) != 1 ||
++            mmq_few_nmt(GGML_TYPE_Q8_0, ncg, dst->ne[0], false) != 1) {
++        return false;
++    }
++    const char * x2   = (const char *) src0b->data;
++    const int64_t nr  = dst->ne[0];
++    cudaStream_t stream = ctx.stream();
++    switch (ncg) {
++        case 1: launch_mul_mat_q_few<GGML_TYPE_Q8_0, 1, 1, false, false>(src0a, src1, dst, src1_q, nullptr, nullptr, stream, nullptr, 0, x2, nr); break;
++        case 2: launch_mul_mat_q_few<GGML_TYPE_Q8_0, 2, 1, false, false>(src0a, src1, dst, src1_q, nullptr, nullptr, stream, nullptr, 0, x2, nr); break;
++        case 3: launch_mul_mat_q_few<GGML_TYPE_Q8_0, 3, 1, false, false>(src0a, src1, dst, src1_q, nullptr, nullptr, stream, nullptr, 0, x2, nr); break;
++        default: return false;
++    }
++    return true;
++}
++
+ #else // !defined(GGML_USE_MUSA)
+ 
+ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+@@ -1783,4 +1828,10 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+     return false;
+ }
+ 
++bool ggml_cuda_mul_mat_q_few_pair(ggml_backend_cuda_context & ctx, const ggml_tensor * src0a, const ggml_tensor * src0b, // LocalAI (0341)
++        const ggml_tensor * src1, const int4 * src1_q, ggml_tensor * dst) {
++    GGML_UNUSED_VARS(ctx, src0a, src0b, src1, src1_q, dst);
++    return false;
++}
++
+ #endif // !defined(GGML_USE_MUSA)
+diff --git a/ggml/src/ggml-cuda/mmq-few.cuh b/ggml/src/ggml-cuda/mmq-few.cuh
+index c8c9a9a..e247000 100644
+--- a/ggml/src/ggml-cuda/mmq-few.cuh
++++ b/ggml/src/ggml-cuda/mmq-few.cuh
+@@ -10,3 +10,8 @@ bool ggml_cuda_should_use_mmq_few(const ggml_tensor * src0, const ggml_tensor *
+ // fusion: only the scalar weight scale of an NVFP4 or F8_E4M3 src0 (x_scale) and the requested src1 precision of the MUL_MAT, applied in the write-back.
+ void ggml_cuda_mul_mat_q_few(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+         const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
++
++// LocalAI (0341): src0a and src0b, two Q8_0 matrices with the same rows, on the q8_1 image src1_q of src1 in one launch;
++// dst holds the rows of both. false: nothing launched.
++bool ggml_cuda_mul_mat_q_few_pair(ggml_backend_cuda_context & ctx, const ggml_tensor * src0a, const ggml_tensor * src0b,
++        const ggml_tensor * src1, const int4 * src1_q, ggml_tensor * dst);

@@ -271,6 +271,21 @@ static inline void mul_mat_image_run(ggml_backend_cuda_context & ctx, const mm_p
     CUDA_CHECK(cudaGetLastError());
 }
 
+// dst = MUL_MAT(wa, x) and then MUL_MAT(wb, x), the rows of both for each column (column stride wa->ne[1] + wb->ne[1]),
+// in one few-row MMQ launch on q8, the image mul_mat_image_quantize wrote (patch 0341). Each row has the bits of
+// mul_mat_image_run of its own weight. Returns false, with nothing launched, when the pair does not fit.
+static inline bool mul_mat_pair_run(ggml_backend_cuda_context & ctx, const ggml_tensor * wa, const ggml_tensor * wb, const float * x,
+        const void * q8, const int64_t ne10, const int64_t n_cols, float * dst) {
+    ggml_tensor src1, out;
+    fake_tensor(src1, GGML_TYPE_F32, ne10, n_cols, const_cast<float *>(x));
+    fake_tensor(out,  GGML_TYPE_F32, wa->ne[1] + wb->ne[1], n_cols, dst);
+    if (!ggml_cuda_mul_mat_q_few_pair(ctx, wa, wb, &src1, (const int4 *) q8, &out)) {
+        return false;
+    }
+    CUDA_CHECK(cudaGetLastError());
+    return true;
+}
+
 // dst = MUL_MAT(w, x) for an F32 x of n_cols columns with the kernel ggml_cuda_mul_mat picks (path mmvq, mmq_few or mmq)
 static inline void mul_mat_plain(ggml_backend_cuda_context & ctx, const ggml_tensor * w, const float * x,
         const int64_t ne10, const int64_t n_cols, float * dst) {

@@ -52,6 +52,7 @@ bool localai_ext_cuda_hc_few_supported(const ggml_tensor * op);
 void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 bool localai_ext_cuda_hc_few_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_hc_few_switch_state(int device);
+const char * localai_ext_cuda_hc_few_pair_switch_state(int device); // the pair of localai.hc.few (patch 0341)
 
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
