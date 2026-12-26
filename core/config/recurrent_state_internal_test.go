@@ -105,6 +105,13 @@ var _ = Describe("The context checkpoint budget", func() {
 		Expect(checkpointBudget([]string{"cache_ram:2048"}, 128*gib)).To(Equal(2 * gib))
 	})
 
+	It("takes the 8 GiB ceiling of the automatic prompt cache when cache_ram is unset", func() {
+		// The backend sizes the cache after the load; the checkpoints are set
+		// before it, so a large host gets the ceiling, not a guess of the size.
+		Expect(checkpointBudget([]string{"parallel:8", "paged_kv:true"}, 128*gib)).To(Equal(8 * gib))
+		Expect(checkpointBudget([]string{"cache_ram:16384"}, 128*gib)).To(Equal(16 * gib))
+	})
+
 	It("appends n_ctx_checkpoints only when the default does not fit", func() {
 		Expect(EnsureCheckpointOption([]string{"parallel:8"}, 150*mib, 8, 128*gib)).
 			To(Equal([]string{"parallel:8", "n_ctx_checkpoints:6"}))

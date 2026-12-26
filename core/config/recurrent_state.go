@@ -99,7 +99,8 @@ const (
 	// paged serving's slot count when parallel is not set (the backend's
 	// serving_policy::paged_default_parallel)
 	backendDefaultParallel = 8
-	// llama.cpp's default cache_ram, in MiB
+	// llama.cpp's default cache_ram, in MiB, and the ceiling of the size the
+	// backend picks for a model without cache_ram
 	defaultCacheRAMMiB = 8192
 	// LocalAI's default n_ctx_checkpoints, and the floor of the budget below
 	maxCtxCheckpoints = 32
@@ -120,8 +121,10 @@ func CheckpointsForBudget(budget, state uint64, slots int) int {
 }
 
 // checkpointBudget is the host memory the checkpoints of one model may use:
-// the RAM prompt cache size (cache_ram, 8 GiB by default) or a quarter of the
-// host memory, whichever is smaller. hostRAM 0 (unknown) leaves cache_ram.
+// the RAM prompt cache size (cache_ram) or a quarter of the host memory,
+// whichever is smaller. hostRAM 0 (unknown) leaves cache_ram. Without
+// cache_ram the backend sizes the prompt cache after the load, at most
+// 8 GiB; the checkpoints are decided before it, so they take that ceiling.
 func checkpointBudget(opts []string, hostRAM uint64) uint64 {
 	mib := uint64(defaultCacheRAMMiB)
 	if v, ok := backendOptionValue(opts, "cache_ram", "cache_ram_mib"); ok {

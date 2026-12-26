@@ -13,7 +13,8 @@ import es "github.com/mudler/LocalAI/pkg/enginesettings"
 //     the KV cache and the weights already share the system memory, so a
 //     slot costs no scarce VRAM. What it does cost is host memory: the
 //     backend sizes the prompt cache (cache_ram) from the free memory after
-//     the load, and the context checkpoints follow it. The load mode stays on
+//     the load. The context checkpoints are set before the load, from
+//     cache_ram or its 8 GiB ceiling (core/config CheckpointsForBudget). The load mode stays on
 //     llama.cpp's auto, which skips mmap on
 //     CUDA, ROCm and Vulkan integrated GPUs (a mapped model would sit in
 //     memory twice while it is copied to the GPU buffers).
@@ -40,7 +41,9 @@ const gib = uint64(1) << 30
 // hardware defaults bound them from the model's recurrent state, the slots
 // and cache_ram (n_ctx_checkpoints = the smaller of cache_ram and a quarter
 // of the host memory, divided by slots times state, between 4 and 32), which
-// a fixed count per slot would override.
+// a fixed count per slot would override. Without cache_ram the budget is
+// 8 GiB, the ceiling of the automatic size: the checkpoints are decided
+// before the load and do not follow the size the backend picks after it.
 
 // largePromptCacheMiB is the RAM prompt cache of the Large choice: twice the
 // most the backend picks by itself, about 12 long chats of a 35B hybrid model
