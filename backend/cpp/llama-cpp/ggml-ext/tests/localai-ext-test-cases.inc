@@ -10,6 +10,8 @@
 //                          fusion patches (0097, 0116, 0117) leave it alone.
 //                          Run it with LLAMA_LOCALAI_EXT_HC_GATE_MMA=0 and =1: the two integer gate kernels must both
 //                          give the bits of the upstream nodes.
+//   LOCALAI_HC_FEW, LOCALAI_HC_FEW_EXACT  localai.hc.few, the same mix for 1 to 16 tokens: the same two checks. The
+//                          EXACT case is the gate of the switch: 0 values may differ, at every width.
 //   LOCALAI_HC_PRE_ROWS16  variant 1 of the op (the streams are 16-bit rows) against the CPU reference (NMSE)
 //   LOCALAI_HC_POST        localai.hc.post against the CPU reference, F32 and 16-bit rows on each side
 //   LOCALAI_HC_POST_EXACT  the F32 form of localai.hc.post and DSV4_HC_POST with its sigmoid in one graph: the same bits
@@ -37,9 +39,13 @@ struct test_localai_hc_pre : public test_case {
     const bool      split;
     const bool      exact;
     const bool      rows16; // the streams are 16-bit rows (variant 1)
+    const bool      few;    // localai.hc.few, the node of a decode or verify step
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
+        if (few) {
+            return exact ? "LOCALAI_HC_FEW_EXACT" : "LOCALAI_HC_FEW";
+        }
         return exact ? "LOCALAI_HC_PRE_EXACT" : rows16 ? "LOCALAI_HC_PRE_ROWS16" : "LOCALAI_HC_PRE";
     }
 
@@ -72,9 +78,9 @@ struct test_localai_hc_pre : public test_case {
 
     test_localai_hc_pre(int64_t n_embd = 2048, int64_t n_hc = 4, int64_t n_lo = 256, int64_t n_tokens = 64,
             ggml_type type_down = GGML_TYPE_Q8_0, ggml_type type_inject = GGML_TYPE_Q8_0, ggml_type type_up = GGML_TYPE_Q8_0,
-            bool split = false, bool exact = false, bool rows16 = false)
+            bool split = false, bool exact = false, bool rows16 = false, bool few = false)
         : n_embd(n_embd), n_hc(n_hc), n_lo(n_lo), n_tokens(n_tokens), type_down(type_down), type_inject(type_inject),
-          type_up(type_up), split(split), exact(exact), rows16(rows16) {}
+          type_up(type_up), split(split), exact(exact), rows16(rows16), few(few) {}
 
     // weights that keep the gate in the range of the sigmoid, so that an error in it shows in the output
     void initialize_tensors(ggml_context * ctx) override {
@@ -138,7 +144,8 @@ struct test_localai_hc_pre : public test_case {
         ggml_tensor * w_up = ggml_new_tensor_2d(ctx, type_up, n_lo, n_embd*n_hc);
         ggml_set_name(w_up, "w_up");
 
-        ggml_tensor * node = localai_ext_hc_pre_new(ctx, x, w_norm, w_down, w_up, w_inject, 1e-6f, LOCALAI_EXT_HC_PRE_FORCE);
+        ggml_tensor * node = few ? localai_ext_hc_few_new(ctx, x, w_norm, w_down, w_up, w_inject, 1e-6f, LOCALAI_EXT_HC_PRE_FORCE)
+                                 : localai_ext_hc_pre_new(ctx, x, w_norm, w_down, w_up, w_inject, 1e-6f, LOCALAI_EXT_HC_PRE_FORCE);
         ggml_set_name(node, "localai_hc_pre");
 
         ggml_tensor * out = node;
@@ -784,6 +791,9 @@ static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & 
     for (bool rows16 : { false, true }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 2048, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, rows16));
     }
+    for (int64_t n_tokens : { 1, 4, 8, 16 }) {
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, false, true));
+    }
     test_cases.emplace_back(new test_localai_hc_post(2048, 4, 2048, GGML_TYPE_F32, GGML_TYPE_F32, 2));
     test_cases.emplace_back(new test_localai_hc_post(2048, 4, 2048, GGML_TYPE_F32, GGML_TYPE_F32, 0));
     test_cases.emplace_back(new test_localai_hc_post(2048, 4, 2048, GGML_TYPE_F32, LOCALAI_EXT_ROW16_TYPE, 0));
@@ -833,6 +843,22 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
         test_cases.emplace_back(new test_localai_sm(write, 3, 3072, 32, GGML_TYPE_F32, LOCALAI_EXT_ROW16_TYPE, 0));
         test_cases.emplace_back(new test_localai_sm(write, 3, 3072, 2048, LOCALAI_EXT_ROW16_TYPE, LOCALAI_EXT_ROW16_TYPE, 0));
         test_cases.emplace_back(new test_localai_sm(write, 3, 1024, 257, GGML_TYPE_F32, GGML_TYPE_F32, 1));
+    }
+
+    // localai.hc.few: every width of a decode or verify step (the mat-vec and few-row MMQ paths of each matmul, the gate
+    // kernel up to 8 tokens and the upstream matmul of hc_up above), then other shapes and types (the upstream gate path)
+    for (int64_t n_tokens = 1; n_tokens <= 16; n_tokens++) {
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, true, false, true));
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, false, true));
+    }
+    for (int64_t n_tokens : { 1, 4, 9 }) {
+        for (int64_t n_embd : { 512, 1024, 4096 }) {
+            test_cases.emplace_back(new test_localai_hc_pre(n_embd, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, true, false, true));
+        }
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 2, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, true, false, true));
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 512, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, true, false, true));
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q5_K, true, true, false, true));
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q6_K, true, true, false, true));
     }
 
     // the model: 2048 wide, 4 streams, 256 low-rank rows, Q8_0 weights; merged and split layouts

@@ -29,9 +29,106 @@ static bool localai_ext_refuse(const char * why, int il) {
     return false;
 }
 
+// localai.hc.few: the same mix for a decode or verify step of 1 to 16 tokens, split layout only (the public NVFP4 file of
+// Qwen4-35B-A3B). The same preconditions in the same order, with its own switch.
+static bool localai_ext_few_refuse(const char * why, int il) {
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.hc.few not used: %s (layer %d)\n", __func__, why, il);
+    } else if (localai_ext::trace()) {
+        LLAMA_LOG_INFO("%s: localai.hc.few not used in layer %d: %s\n", __func__, il, why);
+    }
+    return false;
+}
+
+static bool localai_ext_build_hc_few(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
+        ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject,
+        float eps, int il, ggml_tensor ** mixed, ggml_tensor ** inject) {
+    // 1. the switch: LLAMA_LOCALAI_EXT_HC_FEW (0 off, 1 on for every NVIDIA GPU, unset Automatic)
+    const int mode = localai_ext::hc_few_mode();
+    if (mode == 0 || il < 0) {
+        return false;
+    }
+
+    // 2. the layout: split only (a merged hc_down_inject tensor keeps the upstream nodes)
+    if (w_down_inject != nullptr || w_down == nullptr || w_up == nullptr || w_inject == nullptr || x == nullptr || w_norm == nullptr) {
+        return false;
+    }
+
+    // 3. the batch: 1 to 16 tokens, F32 streams (the 16-bit rows of LLAMA_LOCALAI_EXT_ROWS16 are prompt batches only)
+    if (x->ne[3] != 1 || x->ne[2] < 1 || x->ne[2] > LOCALAI_EXT_HC_FEW_MAX_TOKENS || x->type != GGML_TYPE_F32) {
+        return false;
+    }
+    if (!g.cparams.fused_dsv4_hc_pre) {
+        return localai_ext_few_refuse("the fused hyper-connection op is off in this context", il);
+    }
+
+    // 4. plain weights
+    if (g.hdmd != nullptr || (g.loras != nullptr && !g.loras->empty())) {
+        return localai_ext_few_refuse("an adapter or a Hadamard fold is active", il);
+    }
+    for (ggml_tensor * w : { w_down, w_up, w_inject }) {
+        if (g.get_weight_scale(w) != nullptr || g.get_input_scale(w) != nullptr || w->type == GGML_TYPE_NVFP4 ||
+                g.prec_policy.prec_acc.count(w) != 0 || g.prec_policy.prec_src1.count(w) != 0) {
+            return localai_ext_few_refuse("a weight has a scale or a precision hint", il);
+        }
+    }
+
+    // 5. the device of the layer, through the backend
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return localai_ext_few_refuse("the layer runs on the CPU", il);
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_allowed_fn allowed = reg ? (localai_ext_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return localai_ext_few_refuse("the backend does not provide the op", il);
+    }
+    for (ggml_tensor * w : { w_down, w_up, w_inject, w_norm }) {
+        if (w->buffer == nullptr || !ggml_backend_dev_supports_buft(dev, ggml_backend_buffer_get_type(w->buffer))) {
+            return localai_ext_few_refuse("a weight is not in a buffer of the device of the layer", il);
+        }
+    }
+
+    const int flags = mode == 1 ? LOCALAI_EXT_HC_PRE_FORCE : 0;
+    {
+        ggml_init_params ip = {};
+        ip.mem_size   = 8*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return false;
+        }
+        ggml_tensor * proto = localai_ext_hc_few_new(sctx, x, w_norm, w_down, w_up, w_inject, eps, flags);
+        const bool ok = allowed(dev, proto);
+        ggml_free(sctx);
+        if (!ok) {
+            return localai_ext_few_refuse("the device does not take these shapes and types, or it is not one where the switch is on", il);
+        }
+    }
+
+    ggml_tensor * out = localai_ext_hc_few_new(g.ctx0, x, w_norm, w_down, w_up, w_inject, eps, flags);
+    g.cb(out, "norm", il); // the first op of the layer, as the upstream norm: the callback keeps it on the device of the layer
+    *mixed  = localai_ext_hc_pre_mixed(g.ctx0, out, x);
+    *inject = localai_ext_hc_pre_inject(g.ctx0, out, x);
+    g.cb(*mixed,  "hc_mixed",  il);
+    g.cb(*inject, "hc_inject", il);
+
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.hc.few used (%d tokens in the first batch)\n", __func__, (int) x->ne[2]);
+    }
+    return true;
+}
+
 bool localai_ext_build_hc_pre(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
         ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject,
         float eps, int il, ggml_tensor ** mixed, ggml_tensor ** inject) {
+    // 0. a decode or verify step: the few-row node of the same mix (localai.hc.few)
+    if (x != nullptr && x->ne[3] == 1 && x->ne[2] < 32) {
+        return localai_ext_build_hc_few(g, x, w_norm, w_down, w_up, w_inject, w_down_inject, eps, il, mixed, inject);
+    }
+
     // 1. the switch: LLAMA_LOCALAI_EXT_HC_PRE (0 off, 1 on for every device, unset Automatic) and the development
     // selector LLAMA_LOCALAI_EXT_IMPL=hc.pre:old|new
     const int mode = localai_ext::hc_pre_mode();

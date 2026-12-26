@@ -95,7 +95,10 @@ static inline const char * localai_ext_op_id(const ggml_tensor * t) {
 // The result is one packed F32 buffer: mixed [n_embd, T], then inject [hc, T] (rule P of the design: both
 // views are contiguous, so the consumers that read them are the upstream ones). w_inject is null for the
 // merged layout.
-static inline ggml_tensor * localai_ext_hc_pre_new(ggml_context * ctx, ggml_tensor * x, ggml_tensor * w_norm,
+//
+// localai.hc.few (localai-ext-hc-few.h) is the same mix for a decode or verify step of 1 to 16 tokens: the same sources,
+// parameters and packed result, other kernels, and the same CPU reference.
+static inline ggml_tensor * localai_ext_hc_mix_new(ggml_context * ctx, const char * op_id, ggml_tensor * x, ggml_tensor * w_norm,
         ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, float eps, int flags) {
     const int64_t n_embd = x->ne[0];
     const int64_t hc     = x->ne[1];
@@ -103,7 +106,7 @@ static inline ggml_tensor * localai_ext_hc_pre_new(ggml_context * ctx, ggml_tens
 
     ggml_tensor * args[5] = { x, w_norm, w_down, w_up, w_inject };
     ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_F32, (n_embd + hc)*T, 1, 1, 1, args, w_inject ? 5 : 4,
-            nullptr, 1, (void *) LOCALAI_EXT_OP_HC_PRE);
+            nullptr, 1, (void *) op_id);
 
     localai_ext_params p = {};
     p.version = LOCALAI_EXT_PARAMS_VERSION;
@@ -116,7 +119,12 @@ static inline ggml_tensor * localai_ext_hc_pre_new(ggml_context * ctx, ggml_tens
     return out;
 }
 
-// the two outputs of localai.hc.pre as contiguous views of the packed result
+static inline ggml_tensor * localai_ext_hc_pre_new(ggml_context * ctx, ggml_tensor * x, ggml_tensor * w_norm,
+        ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, float eps, int flags) {
+    return localai_ext_hc_mix_new(ctx, LOCALAI_EXT_OP_HC_PRE, x, w_norm, w_down, w_up, w_inject, eps, flags);
+}
+
+// the two outputs of localai.hc.pre and localai.hc.few as contiguous views of the packed result
 static inline ggml_tensor * localai_ext_hc_pre_mixed(ggml_context * ctx, ggml_tensor * out, const ggml_tensor * x) {
     const int64_t n_embd = x->ne[0];
     const int64_t T      = x->ne[2];
@@ -229,3 +237,4 @@ static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_ten
 
 #include "localai-ext-ffn-post.h" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-moe-few.h"  // localai.moe.few
+#include "localai-ext-hc-few.h"   // localai.hc.few
