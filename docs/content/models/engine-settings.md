@@ -410,7 +410,9 @@ at 1, 2 and 4 requests and about as fast at 8. The editor then shows
 Choose a length in the editor, or set `spec_mode`, to change it.
 
 On the NVIDIA GB10 (the DGX Spark family) and NVIDIA Thor, the default for a
-model whose only drafter is its own MTP head is Automatic with one request, and
+model whose only drafter is its own MTP head is Automatic with one request (on
+the GB10, fixed drafts there too when the head is inside the model file: see
+below), and
 2 fixed draft tokens (with `spec_p_min` 0) from two requests at the same time.
 With Qwen4-35B-A3B on the GB10, this default was 3% to 9% faster than Automatic
 with 2 requests and 1% to 5% faster with 4 (about 3% of noise per measurement),
@@ -421,7 +423,17 @@ drafter needs 32 plain steps before it drafts again. A model that sets `spec_mod
 `spec_n_max` that the model sets is the length from two requests. The environment
 variable `LLAMA_LOCALAI_MTP_FIXED` of the backend changes the rule: `0` keeps
 Automatic everywhere, `1` makes Fixed with 2 draft tokens apply at every number
-of requests, on any device. DFlash2 and the other
+of requests, on any device.
+
+On the GB10, a model whose MTP head is inside the model file also drafts 3
+fixed tokens with 1 request (with `spec_p_min` 0, no rests of the drafter), and
+the draft vocabulary guard compares the shortlist and the full vocabulary on the
+same replies. With Qwen4-35B-A3B NVFP4 this was 8% to 42% faster with 1 request
+(documents 22%, conversation 42%, structured text 11%, prose 8%), between 3%
+slower and 7% faster at 4 and 8 requests, and steadier from one run to the next. The backend
+environment variables `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2` and
+`LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0` give back the earlier behavior. A
+`spec_n_max` that the model sets keeps the earlier behavior too. DFlash2 and the other
 drafters are not changed. Automatic is also what runs `LLAMA_LOCALAI_MTP_LOOKUP`,
 so the lookup is off with `LLAMA_LOCALAI_MTP_FIXED=1`.
 

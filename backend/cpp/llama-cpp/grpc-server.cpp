@@ -2971,6 +2971,16 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     setenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3", 1);
 #endif
                 }
+                // GB10, an MTP head inside the model file: one stream takes the same fixed drafts of 3 (no
+                // arms, no rests of the drafter, no confidence cut), and the draft vocabulary guard compares
+                // the shortlist and the full head in paired probes on the same replies (draft_vocab_policy.h).
+                // Qwen4-35B-A3B NVFP4, one stream: the arms rested the drafter on 15% to 36% of the steps and
+                // the window guard kept the full head (2.7 ms a drafted token against 1.0) on about half the
+                // replies. LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2 and LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0 go back.
+                if (!spec_n_max_set && localai_on_gb10() && request->draftmodel().empty()) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1");
+                    localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
+                }
             }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY

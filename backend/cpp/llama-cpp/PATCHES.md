@@ -1286,7 +1286,21 @@ llama.cpp with a draft length of 2 or 3: with length 2 everywhere LocalAI was 7.
 below at 4 and 1.7% below at 8; with length 3 up to four streams it is 0.8% above at 2, 1.5% below at 4 and at
 stock at 8 (length 4: 5% above at 4 streams in one round, below at 2 and 8). Length 3 at 8 streams gives
 234.7 against 230.0 tok/s but the p99 gap of a message rises from 99 to 113 ms, so 8 streams keep 2. On Thor
-length 3 was below length 2 at 2 and 8 streams, so Thor keeps 2. DFlash2 and the
+length 3 was below length 2 at 2 and 8 streams, so Thor keeps 2. On the GB10, for an MTP head inside the model
+file and no `spec_n_max`, one stream also takes this path: `grpc-server.cpp` sets
+`LLAMA_LOCALAI_SPEC_MULTI_STREAMS=1` (`mode_params::multi_streams`, default 2), so one stream drafts a fixed 3
+tokens at every step with p_min 0, with no arms and no rests of the drafter, and it sets
+`LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1`, so the draft vocabulary guard compares the shortlist and the full head in
+paired probes instead of alternating windows. With the arms the drafter rested on 19% to 36% of the steps at one
+stream, drafts cut by p_min were already paid for, and the window guard kept the full head (2.7 ms a drafted
+token against 1.0 ms with the shortlist) on about half of the steps. Measured on the GB10 (SM clock capped near
+2,190 MHz; Qwen4-35B-A3B NVFP4, greedy, the real server, 3 rounds, 192-token replies, steady tok/s per stream)
+against the earlier default: one stream 22% faster on documents, 42% on conversation, 11% on structured text and
+8% on prose; 4 streams 1.5% to 7.4% faster and prose 2.8% slower (not in every round); 8 streams -1.3% to +5.6%.
+One-stream speeds also vary less between rounds (within 0.5% against up to 25%). Each part alone gave less:
+paired probes only +9% to +18% at one stream on three kinds, one-stream fixed drafts only +0.5% to +37%.
+`LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2` and `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0` give back the earlier default.
+Discrete GPUs and Thor do not change. DFlash2 and the
 other block drafters, draft models and n-gram keep their defaults, and so does MTP
 chained with another drafter. No patch changes: the files are `serving_policy.h`,
 `draft_policy.h` and `grpc-server.cpp`. Measured with the shipped default on

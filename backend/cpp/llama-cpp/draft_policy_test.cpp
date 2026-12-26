@@ -1013,6 +1013,32 @@ static void test_multi_fixed_few_streams_length() {
     EXPECT(off.max_len == 2, "no few-streams length: one length at every number of streams");
 }
 
+static void test_multi_fixed_from_one_stream() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 2;
+    mp.multi_fixed = true;
+    mp.multi_few_len = 3;
+    mp.multi_streams = 1; // LLAMA_LOCALAI_SPEC_MULTI_STREAMS=1, the GB10 MTP default
+    multi_sim one;
+    one.n = 1;
+    one.acc = 0.8; // drafts that lose: the fixed path drafts anyway, no arms, no rests
+    policy pol(params(), true, mp);
+    run_multi(pol, one, 500);
+    EXPECT(one.draft_steps >= one.steps - mp.wake - 1, "one stream drafts at every step");
+    EXPECT(one.max_len == 3, "one stream drafts the few-streams length");
+    EXPECT(!one.idle_seen, "the drafter never rests");
+    EXPECT(!pol.mode().settled(1), "the arms of one stream are not used");
+    multi_sim four;
+    four.n = 4;
+    policy p4(params(), true, mp);
+    run_multi(p4, four, 300);
+    EXPECT(four.max_len == 3, "four streams keep the few-streams length");
+    setenv("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1", 1);
+    EXPECT(mode_params().multi_streams == 1, "the variable sets the first stream count of the path");
+    unsetenv("LLAMA_LOCALAI_SPEC_MULTI_STREAMS");
+    EXPECT(mode_params().multi_streams == 2, "two streams when unset");
+}
+
 static void test_short_mtp_group() {
     short_mtp_group group;
     std::vector<slot_in> in;
@@ -1095,6 +1121,7 @@ int main() {
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();
+    test_multi_fixed_from_one_stream();
     test_multi_takes_the_users_length();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
