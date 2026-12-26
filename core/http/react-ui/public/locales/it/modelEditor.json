@@ -546,7 +546,7 @@
         "behavior": {
             "customText": "Una tua combinazione delle scelte qui sotto.",
             "refused": "Non disponibile qui: una delle sue scelte non lo è",
-            "needsContext": "In attesa del contesto di addestramento del modello"
+            "contextUnknown": "Il contesto di addestramento del modello non è noto, quindi la dimensione del contesto resta invariata"
         },
         "choiceHints": {
             "backend_sampling": {

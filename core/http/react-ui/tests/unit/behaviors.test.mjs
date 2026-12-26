@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   BATCH_SET, CONCURRENCY_SET, CUSTOM_PROFILE, PROMPT_CACHE_SET, normalizeSchema, readProfile, resolveProfile, withProfile,
 } from '../../src/utils/engineSettings.js'
-import { behaviorContext, behaviorReady, behaviorSteps, heldBehavior, withBehavior } from '../../src/utils/behaviors.js'
+import { behaviorContext, behaviorSteps, contextKnown, heldBehavior, withBehavior } from '../../src/utils/behaviors.js'
 import { addChanges, hostMemoryFrom, memoryKind, profileFit, promptCacheBytes, promptCacheChange } from '../../src/utils/runtimeMemory.js'
 import { autoPromptCacheMiB, readEngineDefaults } from '../../src/utils/engineDefaults.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
@@ -118,21 +118,27 @@ test('behaviors: each one writes the values its choices stand for', () => {
   assert.deepEqual(sorted(withBehavior(schema, many, behavior('balanced'), opts)), [])
 })
 
-test('behaviors: a behavior with a context is not held, nor offered, before the trained context is known', () => {
+test('behaviors: without the trained context a behavior keeps the context size and is read from its picks', () => {
+  // The server could not read the model file (a model on a worker or a
+  // share): the estimate gives no trained context.
   const unknown = { ...opts, modelMax: 0 }
-  // The values Long contexts writes once the context is known, read before it is.
+  const picked = withBehavior(schema, {}, behavior('longContexts'), unknown)
+  assert.equal(picked.context_size, undefined, 'no cap is written: the backend keeps the window of the model')
+  assert.deepEqual(optionsWith(picked, 'cache_ram'), optionsWith(withBehavior(schema, {}, behavior('longContexts'), opts), 'cache_ram'), 'its picks are written')
+  assert.equal(heldBehavior(schema, picked, unknown)?.id, 'longContexts', 'its picks alone make it current')
+  // A context set by hand stays.
+  assert.equal(withBehavior(schema, { context_size: 16384 }, behavior('longContexts'), unknown).context_size, 16384)
+  assert.equal(heldBehavior(schema, { ...picked, context_size: 16384 }, unknown)?.id, 'longContexts')
+
+  // With the trained context known, the cap is written and decides.
   const long = withBehavior(schema, {}, behavior('longContexts'), opts)
+  assert.equal(long.context_size, 131072)
   assert.equal(heldBehavior(schema, long, opts)?.id, 'longContexts')
-  assert.equal(heldBehavior(schema, long, unknown), null, 'not held while the context is not known')
-  // Its picks without the context are not Long contexts either.
-  const picksOnly = { ...long }
-  delete picksOnly.context_size
-  assert.equal(heldBehavior(schema, picksOnly, opts), null)
-  assert.equal(heldBehavior(schema, picksOnly, unknown), null)
-  assert.equal(behaviorReady(behavior('longContexts'), 0), false)
-  assert.equal(behaviorReady(behavior('longContexts'), 4096), true)
-  assert.equal(behaviorReady(behavior('manyChats'), 0), true, 'a behavior without a context does not wait')
-  assert.equal(heldBehavior(schema, {}, unknown)?.id, 'balanced')
+  assert.equal(heldBehavior(schema, picked, opts), null, 'its picks without the cap are not Long contexts once the cap is known')
+  assert.equal(contextKnown(behavior('longContexts'), 0), false)
+  assert.equal(contextKnown(behavior('longContexts'), 4096), true)
+  assert.equal(contextKnown(behavior('manyChats'), 0), true, 'a behavior without a context needs no trained context')
+  assert.equal(heldBehavior(schema, {}, unknown)?.id, 'balanced', 'Long contexts does not shadow Balanced')
 })
 
 test('behaviors: switching removes only what the previous behavior wrote', () => {

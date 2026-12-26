@@ -546,7 +546,7 @@
         "behavior": {
             "customText": "Eine eigene Kombination der Auswahl unten.",
             "refused": "Hier nicht verfügbar: eine der Auswahlen ist es nicht",
-            "needsContext": "Wartet auf den trainierten Kontext des Modells"
+            "contextUnknown": "Der trainierte Kontext des Modells ist nicht bekannt, daher bleibt die Kontextgröße unverändert"
         },
         "choiceHints": {
             "backend_sampling": {

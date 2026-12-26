@@ -582,7 +582,7 @@
         "behavior": {
             "customText": "Kombinasi pilihan Anda sendiri di bawah.",
             "refused": "Tidak tersedia di sini: salah satu pilihannya tidak tersedia",
-            "needsContext": "Menunggu konteks latih model"
+            "contextUnknown": "Konteks latih model tidak diketahui, jadi ukuran konteks tetap seperti sekarang"
         },
         "choiceHints": {
             "backend_sampling": {

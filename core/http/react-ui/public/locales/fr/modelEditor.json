@@ -546,7 +546,7 @@
         "behavior": {
             "customText": "Votre propre combinaison des choix ci-dessous.",
             "refused": "Non proposé ici : l'un de ses choix ne l'est pas",
-            "needsContext": "En attente du contexte d'entraînement du modèle"
+            "contextUnknown": "Le contexte d'entraînement du modèle n'est pas connu, la taille du contexte reste donc inchangée"
         },
         "choiceHints": {
             "backend_sampling": {

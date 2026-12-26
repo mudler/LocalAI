@@ -16,6 +16,8 @@ const GIB = 1024 * 1024 * 1024
 
 const server = await jsxServer()
 const { useBehaviorSet } = await server.ssrLoadModule('/src/components/models/engine/useBehaviorSet.js')
+const { useProfileSet } = await server.ssrLoadModule('/src/components/models/engine/useProfileSet.js')
+const { hostMemoryFrom } = await server.ssrLoadModule('/src/utils/runtimeMemory.js')
 test.afterEach(closeAll)
 test.after(() => server.close())
 
@@ -41,11 +43,21 @@ test('behavior set: the file decides the current choice, Custom otherwise', asyn
   assert.equal(s.rows[0].name, 'engineSettings.behaviors.balanced.name')
 })
 
-test('behavior set: a behavior waits for the trained context, and one whose choice is refused is refused', async () => {
-  const waiting = await stateOf({ values: {}, opts: { ...opts, modelMax: 0 } })
-  assert.equal(waiting.fits.longContexts.state, 'pending')
-  assert.deepEqual(waiting.memoryOf(waiting.rows.find(r => r.id === 'longContexts')), { kind: 'off', words: 'engineSettings.behavior.needsContext' })
-  assert.equal(waiting.fits.manyChats.state, 'ok')
+test('behavior set: an unknown trained context never locks a behavior, and one whose choice is refused is refused', async () => {
+  const unknown = await stateOf({ values: {}, opts: { ...opts, modelMax: 0 } })
+  assert.equal(unknown.fits.longContexts.state, 'ok', 'Long contexts stays selectable')
+  const note = unknown.memoryOf(unknown.rows.find(r => r.id === 'longContexts'))
+  assert.notEqual(note.kind, 'off')
+  assert.equal(note.warn, 'engineSettings.behavior.contextUnknown', 'the row says the context size stays as it is')
+  assert.equal(unknown.memoryOf(unknown.rows.find(r => r.id === 'manyChats')).warn, undefined, 'no note on a behavior without a context')
+  assert.equal(unknown.fits.manyChats.state, 'ok')
+  // The current Long contexts keeps its note.
+  const held = await stateOf({ values: withBehavior(schema, {}, behavior('longContexts'), { ...opts, modelMax: 0 }), opts: { ...opts, modelMax: 0 } })
+  assert.equal(held.current, 'longContexts')
+  assert.equal(held.memoryOf(held.rows.find(r => r.id === 'longContexts')).warn, 'engineSettings.behavior.contextUnknown')
+  // Known: no note.
+  const known = await stateOf({ values: {}, opts })
+  assert.equal(known.memoryOf(known.rows.find(r => r.id === 'longContexts')).warn, undefined)
 
   const small = { state: 'small', tight: false, need: 64 * GIB }
   const refused = await stateOf({ values: {}, opts, sets: { [PROMPT_CACHE_SET]: { fits: { promptCacheLarge: small, promptCacheAuto: { state: 'ok' } } } } })
@@ -72,6 +84,37 @@ test('behavior set: the memory figure adds the prompt cache to the estimate', as
   assert.equal(both.memoryOf(both.rows.find(r => r.id === CUSTOM_PROFILE)), null)
 })
 
+test('behavior set: in a cluster, with no trained context, Long contexts and Many chats can be picked', async () => {
+  // What /api/resources gives on a distributed frontend: its own small
+  // memory and RAM, and the cluster block with no worker RAM. The estimate
+  // cannot read the model file there, so it gives no trained context.
+  const host = hostMemoryFrom({
+    memory: { kind: 'unified', total: 16 * GIB }, ram: { total: 16 * GIB },
+    cluster: { enabled: true, total_memory: 96 * GIB, is_gpu: true, node_count: 2 },
+  })
+  assert.equal(host.cluster, true)
+  const picks = []
+  let out = null
+  const Probe = () => {
+    const base = { t, schema, values: {}, kind: 'unified', estimates: noEstimates, hasEstimate: false, onPick: () => {}, readOnly: false }
+    const batch = useProfileSet({ ...base, set: '', profiles: schema.profiles })
+    const conc = useProfileSet({ ...base, set: 'concurrency', profiles: schema.concurrency, memory: host.total })
+    const cache = useProfileSet({ ...base, set: PROMPT_CACHE_SET, profiles: schema.promptCache, memory: host.total, hostMemory: Number(host.ram) || 0 })
+    out = useBehaviorSet({
+      t, schema, values: {}, estimates: noEstimates, hasEstimate: false, readOnly: false,
+      sets: { batch, concurrency: conc, [PROMPT_CACHE_SET]: cache }, opts: { ...opts, modelMax: 0 }, onPick: (p) => picks.push(p),
+    })
+    return null
+  }
+  await mount(h(Probe))
+  for (const id of ['longContexts', 'manyChats']) {
+    assert.equal(out.fits[id].state, 'ok', `${id} is not locked`)
+    assert.notEqual(out.memoryOf(out.rows.find(r => r.id === id))?.kind, 'off')
+    out.pick(id)
+  }
+  assert.deepEqual(picks.map(p => p.behavior.id), ['longContexts', 'manyChats'])
+})
+
 test('behavior set: a pick sends the behavior with its options, and nothing when refused, current or read-only', async () => {
   const picks = []
   const s = await stateOf({ values: {}, opts, onPick: (p) => picks.push(p) })
@@ -81,10 +124,12 @@ test('behavior set: a pick sends the behavior with its options, and nothing when
   assert.equal(picks[0].opts, opts)
   s.pick('balanced')
   assert.equal(picks.length, 1, 'the current behavior: nothing')
-  const waiting = await stateOf({ values: {}, opts: { ...opts, modelMax: 0 }, onPick: (p) => picks.push(p) })
-  waiting.pick('longContexts')
-  assert.equal(picks.length, 1, 'a waiting behavior: nothing')
+  const unknown = await stateOf({ values: {}, opts: { ...opts, modelMax: 0 }, onPick: (p) => picks.push(p) })
+  unknown.pick('longContexts')
+  assert.equal(picks.length, 2, 'an unknown trained context does not stop the pick')
+  assert.equal(picks[1].behavior.id, 'longContexts')
+  assert.equal(picks[1].opts.modelMax, 0)
   const ro = await stateOf({ values: {}, opts, readOnly: true, onPick: (p) => picks.push(p) })
   ro.pick('manyChats')
-  assert.equal(picks.length, 1, 'read-only: nothing')
+  assert.equal(picks.length, 2, 'read-only: nothing')
 })

@@ -724,7 +724,7 @@
         "behavior": {
             "customText": "Aşağıdaki seçeneklerin kendi karışımınız.",
             "refused": "Burada sunulmuyor: seçeneklerinden biri sunulmuyor",
-            "needsContext": "Modelin eğitim bağlamı bekleniyor"
+            "contextUnknown": "Modelin eğitim bağlamı bilinmiyor, bu yüzden bağlam boyutu olduğu gibi kalır"
         },
         "choiceHints": {
             "backend_sampling": {

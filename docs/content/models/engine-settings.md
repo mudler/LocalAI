@@ -536,9 +536,17 @@ prompt cache. A behavior is refused when one of its choices is (for example
 apply to the model is skipped. When the file holds every choice of a behavior,
 the choice shows that behavior; otherwise it shows **Custom**, which changes
 nothing. A behavior without a context size removes a context size that
-**Long contexts** wrote. Until the first memory estimate gives the trained
-context of the model, **Long contexts** waits: it cannot be picked, and a file
-with its values does not show it.
+**Long contexts** wrote.
+
+**Long contexts** reads the trained context of the model from the memory
+estimate. The estimate gives it only when the server that serves the page can
+read the model file. In a cluster where the model file is only on a worker,
+the estimate does not give it. Then **Long contexts** can still be picked: it
+writes its choices, does not change the context size, and its row says so. The
+backend then uses the context size of the file, or its own default when the
+file has none. Set a larger context size by hand if you need it. While the
+trained context is not known, a file with the choices of **Long contexts**
+shows **Long contexts**, whatever its context size.
 
 ### Speed rows
 

@@ -582,7 +582,7 @@
         "behavior": {
             "customText": "Your own mix of the choices below.",
             "refused": "Not offered: one of its choices is not offered here",
-            "needsContext": "Waiting for the model's trained context"
+            "contextUnknown": "The trained context of the model is not known, so the context size stays as it is"
         },
         "choiceHints": {
             "backend_sampling": {
