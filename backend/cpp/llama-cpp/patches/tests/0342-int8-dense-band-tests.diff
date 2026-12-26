@@ -1,0 +1,104 @@
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index a6a44b0..08fefdb 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,6 +1,9 @@
+ add_executable(test-int8-dense EXCLUDE_FROM_ALL test-int8-dense.cpp)
+ target_link_libraries(test-int8-dense PRIVATE ggml)
+ 
++add_executable(test-int8-dense-band EXCLUDE_FROM_ALL test-int8-dense-band.cpp)
++target_link_libraries(test-int8-dense-band PRIVATE ggml)
++
+ add_executable(test-moe-groups EXCLUDE_FROM_ALL test-moe-groups.cpp)
+ target_link_libraries(test-moe-groups PRIVATE ggml)
+ 
+diff --git a/tests/test-int8-dense-band.cpp b/tests/test-int8-dense-band.cpp
+new file mode 100644
+index 0000000..f3dc7af
+--- /dev/null
++++ b/tests/test-int8-dense-band.cpp
+@@ -0,0 +1,84 @@
++// LocalAI 0342: the token bands of the int8 dense GEMM. For each case it prints a hash of the output and the median time of
++// the matmul (int8 quantiser of the activation included). Run it once with LLAMA_LOCALAI_INT8_DENSE_BAND=0 and once with =1
++// (and LLAMA_LOCALAI_INT8_DENSE_BAND_KB for small bands): the hashes must be equal, the bands change only the block order.
++//   test-int8-dense-band [reps] [T...]   default 10 repetitions, T = 2048 4096 8192 16384
++// Needs LLAMA_LOCALAI_INT8_DENSE=1 and LLAMA_LOCALAI_INT8_DENSE_WIDE=1 on a GPU where those are not automatic.
++#include "ggml.h"
++#include "ggml-alloc.h"
++#include "ggml-backend.h"
++
++#include <algorithm>
++#include <chrono>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <random>
++#include <vector>
++
++struct band_case { const char * name; int k, n; };
++
++int main(int argc, char ** argv) {
++    const int reps = argc > 1 ? std::max(1, atoi(argv[1])) : 10;
++    std::vector<int> ts;
++    for (int i = 2; i < argc; ++i) { ts.push_back(atoi(argv[i])); }
++    if (ts.empty()) { ts = { 2048, 4096, 8192, 16384 }; }
++    ggml_backend_t backend = ggml_backend_init_by_name("CUDA0", nullptr);
++    if (!backend) {
++        printf("no CUDA backend, skipped\n");
++        return 0;
++    }
++    // the dense projections of Qwen4-35B-A3B (width 2048) that take the int8 GEMM
++    const band_case cases[] = {
++        { "blk.20.attn_qkv.weight",       2048, 8192 },
++        { "blk.20.attn_gate.weight",      2048, 4096 },
++        { "blk.20.ssm_out.weight",        4096, 2048 },
++        { "blk.23.attn_q.weight",         2048, 8192 },
++        { "blk.23.attn_output.weight",    4096, 2048 },
++        { "blk.23.attn_k.weight",         2048, 512  },
++        { "blk.20.ffn_down_shexp.weight", 512,  2048 },
++    };
++    for (const auto & c : cases) {
++        for (const int t : ts) {
++            ggml_init_params ip = { ggml_tensor_overhead() * 16 + ggml_graph_overhead(), nullptr, true };
++            ggml_context * ctx = ggml_init(ip);
++            ggml_tensor * w = ggml_new_tensor_2d(ctx, GGML_TYPE_Q8_0, c.k, c.n);
++            ggml_set_name(w, c.name);
++            ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, c.k, t);
++            ggml_tensor * y = ggml_mul_mat(ctx, w, x);
++            ggml_cgraph * gf = ggml_new_graph(ctx);
++            ggml_build_forward_expand(gf, y);
++            ggml_backend_buffer_t buf = ggml_backend_alloc_ctx_tensors(ctx, backend);
++            std::mt19937 rng(1234 + c.k + c.n);
++            std::normal_distribution<float> nd(0.f, 1.f);
++            std::vector<float> wf((size_t) c.k * c.n), xf((size_t) c.k * t);
++            for (auto & v : wf) { v = nd(rng) * 0.02f; }
++            for (auto & v : xf) { v = nd(rng); }
++            ggml_quantize_init(GGML_TYPE_Q8_0);
++            std::vector<uint8_t> wq(ggml_row_size(GGML_TYPE_Q8_0, c.k) * c.n);
++            ggml_quantize_chunk(GGML_TYPE_Q8_0, wf.data(), wq.data(), 0, c.n, c.k, nullptr);
++            ggml_backend_tensor_set(w, wq.data(), 0, wq.size());
++            ggml_backend_tensor_set(x, xf.data(), 0, xf.size() * sizeof(float));
++            ggml_backend_graph_compute(backend, gf); // first use builds the int8 rows
++            ggml_backend_synchronize(backend);
++            std::vector<double> ms;
++            for (int r = 0; r < reps; ++r) {
++                const auto t0 = std::chrono::steady_clock::now();
++                ggml_backend_graph_compute(backend, gf);
++                ggml_backend_synchronize(backend);
++                ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
++            }
++            std::sort(ms.begin(), ms.end());
++            std::vector<float> out((size_t) c.n * t);
++            ggml_backend_tensor_get(y, out.data(), 0, out.size() * sizeof(float));
++            uint64_t h = 1469598103934665603ull; // FNV-1a over the bytes of the output
++            const uint8_t * p = (const uint8_t *) out.data();
++            for (size_t i = 0; i < out.size() * sizeof(float); ++i) { h = (h ^ p[i]) * 1099511628211ull; }
++            printf("case %-30s K=%-5d N=%-5d T=%-6d hash=%016llx median_ms=%.4f min_ms=%.4f us_per_token=%.4f\n", c.name, c.k, c.n, t,
++                (unsigned long long) h, ms[ms.size() / 2], ms[0], 1000.0 * ms[ms.size() / 2] / t);
++            ggml_backend_buffer_free(buf);
++            ggml_free(ctx);
++        }
++    }
++    ggml_backend_free(backend);
++    return 0;
++}

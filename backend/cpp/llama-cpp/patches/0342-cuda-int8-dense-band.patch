@@ -1,0 +1,173 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: token bands in the int8 dense GEMM, so wide prompt batches keep the
+activation in L2.
+
+The grid of the int8 GEMM of 0122 runs all token tiles of one weight tile one
+after the other. So each weight tile reads the whole int8 image of the
+activation (T x K bytes) again, N / 128 times per matmul. While the image stays
+in the L2 cache these reads hit L2. When it is larger, every weight tile reads it
+from memory again. On GB10 a batch of 8192 tokens made the GEMM 1.6 times (K
+2048) to 2.8 times (K 4096) slower per token than a batch of 4096 tokens.
+
+With bands, the grid takes the tokens in bands. The image of a band takes at most
+a third of the L2 cache of the device, and each band walks every weight tile
+before the next band starts. The L2 size is read from the device at run time.
+The bands start when the whole image is larger than 0.55 of L2. Below that the
+grid keeps the order of 0122: the image stays in L2 next to the weight tiles,
+and two bands would read every weight tile twice (on GB10 images of 0.34 to
+0.50 of L2 at K 2048 ran 4 to 15% slower in bands, 0.58 and more 21 to 50%
+faster). Every block computes the same tile with
+the same int32 sums and scales, so the output is bit-identical.
+
+Switch: LLAMA_LOCALAI_INT8_DENSE_BAND, read once. Unset or 1 = on for every
+NVIDIA GPU where the int8 GEMM runs. 0 = off. A batch of 2048 tokens does not
+reach the start size on the measured devices. LLAMA_LOCALAI_INT8_DENSE_BAND_KB
+sets the image size of one band in KiB, and the start size with it (tests).
+The patch report of 0090 gets a row localai_int8_dense_band. The test
+test-int8-dense-band prints an output hash and the time of each case.
+
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+index 747d200..50e03ba 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -5,6 +5,7 @@
+ 
+ #include "common.cuh"
+ 
++#include <algorithm>
+ #include <cstdlib>
+ 
+ #define LOCALAI_INT8_DENSE_CC_THOR        1100
+@@ -100,3 +101,77 @@ static bool localai_int8_dense_warp_quant_enabled() {
+     }();
+     return on;
+ }
++
++// LocalAI 0342: token bands of the int8 GEMM. The grid runs the token tiles of one weight tile one after the other, so each
++// weight tile reads the whole int8 image of the activation (T x K bytes) again. While that image stays in L2 the reads hit
++// L2; once it is larger (8192 tokens of K 2048 on GB10) every weight tile reads it from memory again, and the GEMM slows
++// down per token by 1.6 to 2.8 times. With bands, a band of tokens whose image takes at most a third of the L2 cache walks
++// every weight tile before the next band starts. Every block computes the same tile with the same sums: bit-identical.
++// LLAMA_LOCALAI_INT8_DENSE_BAND, read once: 0 = off (one band, the order of 0122); unset or 1 = on for every NVIDIA GPU where
++// the int8 GEMM runs. It is on by default everywhere because it is bit-identical and only acts when the image is larger than
++// 0.55 of the L2 cache of the device, which the default batch of 2048 tokens never reaches on GB10, Thor or a discrete card.
++// LLAMA_LOCALAI_INT8_DENSE_BAND_KB sets the image size of one band in KiB instead of a third of L2, and the bands then start
++// above that size (tests).
++static int localai_int8_dense_band_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_BAND");
++        return env == nullptr ? -1 : (atoi(env) != 0 ? 1 : 0);
++    }();
++    return mode;
++}
++
++static bool localai_int8_dense_band_enabled(const int cc) {
++    return localai_int8_dense_band_mode() != 0 && GGML_CUDA_CC_IS_NVIDIA(cc);
++}
++
++// the image size of one band in bytes for a device: a third of its L2 cache, read from the device once. *start is the image
++// size from which the bands run: 0.55 of L2. Below it the stock order keeps the image in L2 next to the weight tiles, and two
++// bands would read every weight tile twice: on GB10 images of 0.34 to 0.50 of L2 at K 2048 ran 4 to 15% slower in bands, images
++// of 0.58 of L2 and more 21 to 50% faster.
++static int64_t localai_int8_dense_band_bytes(const int device, int64_t * start) {
++    static const int64_t force = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_BAND_KB");
++        return env == nullptr ? (int64_t) 0 : (int64_t) atoll(env) * 1024;
++    }();
++    if (force > 0) {
++        *start = force;
++        return force;
++    }
++    *start = 0;
++    static int64_t l2[GGML_CUDA_MAX_DEVICES] = {};
++    if (device < 0 || device >= GGML_CUDA_MAX_DEVICES) {
++        return 0;
++    }
++    if (l2[device] == 0) {
++        int v = 0;
++        if (cudaDeviceGetAttribute(&v, cudaDevAttrL2CacheSize, device) != cudaSuccess || v <= 0) {
++            cudaGetLastError();
++            v = -1;
++        }
++        l2[device] = v; // -1: unknown, no bands
++    }
++    if (l2[device] <= 0) {
++        return 0;
++    }
++    *start = l2[device] * 11 / 20;
++    return l2[device] / 3;
++}
++
++// token tiles per band for a GEMM of K columns over Tpad tokens in tiles of bn: the fewest bands of equal size whose image
++// fits in localai_int8_dense_band_bytes. Tpad / bn (one band: the order of 0122) when bands are off, when L2 is unknown or
++// when the whole image is not larger than the start size.
++static int localai_int8_dense_band_tiles(const int device, const int cc, const int64_t K, const int64_t Tpad, const int bn) {
++    const int nT = (int) (Tpad / bn);
++    if (!localai_int8_dense_band_enabled(cc)) {
++        return nT;
++    }
++    int64_t start = 0;
++    const int64_t bytes = localai_int8_dense_band_bytes(device, &start);
++    if (bytes <= 0 || Tpad * K <= start) {
++        return nT;
++    }
++    // bands of equal size (within one tile), so that no short band is left at the end
++    const int64_t most  = std::max<int64_t>(1, bytes / (K * bn));
++    const int64_t count = (nT + most - 1) / most;
++    return (int) ((nT + count - 1) / count);
++}
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index c6630c4..00bbefb 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -48,11 +48,15 @@ __device__ __forceinline__ void li8d_mma_s8(int* c,const uint32_t* a,uint32_t b0
+ 
+ template<int BN, int STAGES>
+ __global__ __launch_bounds__(256) void li8d_gemm(const int8_t* __restrict__ W,const float* __restrict__ ws,
+-    const int8_t* __restrict__ X,const float* __restrict__ xs,float* __restrict__ Y,int N,int K,int T,int Tvalid){
++    const int8_t* __restrict__ X,const float* __restrict__ xs,float* __restrict__ Y,int N,int K,int T,int Tvalid,int band){
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+   constexpr int BM=128, BK=64, WN=BN/4, NI=WN/8;
+   extern __shared__ __align__(128) uint8_t sm[];
+-  const int nT=T/BN; const int tn=blockIdx.x/nT, tt=blockIdx.x%nT;   // token tile fastest: weight tile read once
++  const int nT=T/BN; int tn, tt;   // token tile fastest: weight tile read once
++  if(band>=nT){ tn=blockIdx.x/nT; tt=blockIdx.x%nT; }
++  else{ // LocalAI 0342: token bands of `band` tiles; a band walks every weight tile before the next band starts
++    const int per=(N/BM)*band, b=blockIdx.x/per, r=blockIdx.x-b*per, t_base=b*band, bw=min(band,nT-t_base);
++    tn=r/bw; tt=t_base+r%bw; }
+   const int n0=tn*BM, t0=tt*BN;
+   const int tid=threadIdx.x, lane=tid&31, warp=tid>>5, wm=warp&1, wn=warp>>1;
+   const int8_t* Wg=W+(size_t)n0*K; const int8_t* Xg=X+(size_t)t0*K;
+@@ -390,12 +394,12 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+         constexpr size_t sh = STAGES * (128 * 64 + 128 * 64);
+         static bool set128 = false;
+         if (!set128) { CUDA_CHECK(cudaFuncSetAttribute(li8d_gemm<128, STAGES>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sh)); set128 = true; }
+-        li8d_gemm<128, STAGES><<<(N / 128) * (Tpad / 128), 256, sh, st>>>(w.q, w.s, xq_ptr, xs_ptr, (float *) dst->data, (int) N, (int) K, (int) Tpad, (int) T);
++        li8d_gemm<128, STAGES><<<(N / 128) * (Tpad / 128), 256, sh, st>>>(w.q, w.s, xq_ptr, xs_ptr, (float *) dst->data, (int) N, (int) K, (int) Tpad, (int) T, localai_int8_dense_band_tiles(ctx.device, cc, K, Tpad, 128));
+     } else {
+         constexpr size_t sh = STAGES * (128 * 64 + 64 * 64);
+         static bool set64 = false;
+         if (!set64) { CUDA_CHECK(cudaFuncSetAttribute(li8d_gemm<64, STAGES>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sh)); set64 = true; }
+-        li8d_gemm<64, STAGES><<<(N / 128) * (Tpad / 64), 256, sh, st>>>(w.q, w.s, xq_ptr, xs_ptr, (float *) dst->data, (int) N, (int) K, (int) Tpad, (int) T);
++        li8d_gemm<64, STAGES><<<(N / 128) * (Tpad / 64), 256, sh, st>>>(w.q, w.s, xq_ptr, xs_ptr, (float *) dst->data, (int) N, (int) K, (int) Tpad, (int) T, localai_int8_dense_band_tiles(ctx.device, cc, K, Tpad, 64));
+     }
+     CUDA_CHECK(cudaGetLastError());
+     return true;
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index a7a9026..72bc398 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -185,6 +185,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_int8_dense_wide",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_int8_dense_wide_enabled(cc) ? "on" : "off");
+ 
++            // 0342: token bands of the int8 GEMM; on wherever the int8 GEMM of 0122 runs, unless set to 0.
++            localai_report_switch(out, first, "localai_int8_dense_band",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used"
++                : localai_int8_dense_band_enabled(cc) && localai_int8_dense_enabled(cc) ? "on" : "off");
++
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+                 std::string detail;

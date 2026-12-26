@@ -2516,6 +2516,19 @@
       "quality": "Mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.4% and 93.4%; a change of the batch size alone gives 0.040 and 0.053 on the same text (Qwen4-35B-A3B)."
     },
     {
+      "key": "localai_int8_dense_band",
+      "target": "option",
+      "path": "options",
+      "option": "localai_int8_dense_band",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt batches wider than the default where the int8 matrix multiplication of localai_int8_dense runs: the tokens are taken in bands whose int8 image fits in a third of the L2 cache of the GPU, read from the device, so that each weight tile reads the activation from L2 and not from memory. Wider prompt batches (for example -ub 8192) no longer lose speed: on DGX Spark (GB10, Qwen4-35B-A3B, public NVFP4 file, one slot) a 16K-token prompt read with -ub 8192 took 3344.5 ms instead of 3559.5 ms (6.0% faster) and with -ub 16384 3507.7 ms instead of 4045.5 ms (13.3% faster). At the default batch of 2048 tokens the image fits in L2 and nothing changes. Every tile is computed with the same sums, so the output is bit-identical. Auto runs it on every NVIDIA GPU where the int8 path runs; Off keeps the upstream order of the tiles.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_INT8_DENSE_BAND",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_ext_rows16",
       "target": "option",
       "path": "options",
@@ -3492,6 +3505,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.039 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.4% and 93.4%; a change of the batch size alone gives 0.040 and 0.053 on the same text (Qwen4-35B-A3B).",
           "maximum": true
+        },
+        {
+          "key": "localai_int8_dense_band"
         },
         {
           "key": "localai_ext_rows16",

@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 117 patches through `0341-cuda-mmq-few-pair.patch` in filename order.
+applies all 118 patches through `0342-cuda-int8-dense-band.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -150,6 +150,7 @@ description. `patch` ignores all of it.
 | `0339-cuda-glu-q8.patch` | CUDA, prompt processing with 1-bit and ternary weights in models without a rotation: the SwiGLU writes the quantized activations of the matmul that follows. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_GLU_Q8` for this family alone. Rules below. |
 | `0340-server-prompt-cache-resize.patch` | `tools/server/`. `set_prompt_cache_limit()` sets the size limit of the RAM prompt cache after `load_model()` and resizes the write queue of the disk tier with it (`set_queue_limit()`, `prompt_cache_policy::resized_limit` and `resized_queue_limit`); the size limit of the disk tier (`prompt_cache_disk_max_size_mib`) does not change. `has_prompt_cache()` says whether the cache is on. `grpc-server.cpp` calls it once after the load when the model file sets no `cache_ram` and no `--cache-ram`, with the size from `prompt_cache_policy::plan_cache_ram` (free host memory after the load, the memory kind and, with paged serving, the floor of the RAM stash). `LOCALAI_HAS_PROMPT_CACHE_RESIZE` (a `prepare.sh` probe) keeps forks without it on llama.cpp's 8192 MiB. See "Disk prompt cache" below. |
 | `0341-cuda-mmq-few-pair.patch` | CUDA, few-row MMQ: `ggml_cuda_mul_mat_q_few_pair`, two Q8_0 matrices with the same rows (the down and inject projections of the hyper-connection mix of Qwen4) in one launch on one q8_1 image. The blocks past the rows of the first matrix read the second one; each row has the bits of the launch of its own matrix. Only the ggml extension calls it (`localai.hc.few`, switch `localai_ext_hc_few_pair`); the patch has no switch and changes nothing by itself. HIP and MUSA return false. Rules in the section of `localai.hc.few`. |
+| `0342-cuda-int8-dense-band.patch` | CUDA, the int8 GEMM of 0122, prompt batches whose int8 image of the activation (tokens x K bytes) is larger than 0.55 of the L2 cache of the device: the grid takes the tokens in bands that fit in a third of L2, and each band walks every weight tile before the next band starts, so the activation is read from L2 and not again from memory for every weight tile. The L2 size is read from the device at run time. Below that size the grid keeps the order of 0122. The output is bit-identical. Automatic when unset: on for every NVIDIA GPU where 0122 runs. `LLAMA_LOCALAI_INT8_DENSE_BAND=1` (`localai_int8_dense_band:true`) turns it on, `LLAMA_LOCALAI_INT8_DENSE_BAND=0` (`localai_int8_dense_band:false`) turns it off. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -172,7 +173,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post`, `localai_ext_moe_few` (on for Jetson Thor), `localai_ext_hc_few` (on for GB10 and Jetson Thor), `localai_ext_hc_few_pair` (on for GB10 only) and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). 0333 is automatic when unset (on for integrated NVIDIA GPUs from Turing on). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post`, `localai_ext_moe_few` (on for Jetson Thor), `localai_ext_hc_few` (on for GB10 and Jetson Thor), `localai_ext_hc_few_pair` (on for GB10 only) and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0342 is automatic when unset (on for every NVIDIA GPU) and acts only where 0122 runs and the image of a batch is larger than 0.55 of L2. 0146 is automatic when unset (on for GB10 and Jetson Thor). 0333 is automatic when unset (on for integrated NVIDIA GPUs from Turing on). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -3673,6 +3674,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0320 `localai_gdn_heads` | `not_used` where `localai_gdn_ninfer_hw_ok(id)` is false (the hardware of 0128), then `localai_gdn_heads_enabled(id)`, which asks `localai_gdn_ninfer_enabled(id)` too |
 | 0322 `localai_qkv_conv` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::enabled(id)` |
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
+| 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
@@ -9584,6 +9586,111 @@ the int8 path takes the second. `test_gdn_close_split` builds the graph in the n
 separate `attn_gate` and compares two copies of it bit for bit, the second with a reader of the norm that blocks the move;
 7 cases: Q8_0, Q6_K and Q5_K weights, 8 to 32 heads, two sequences, tails, and a batch too short for the int8 path.
 `LLAMA_LOCALAI_GLUE_TRACE=1` prints `gdn_close int8` for each close that feeds the int8 GEMM.
+
+## Rules for 0342 (token bands of the int8 dense GEMM)
+
+Status: carried, editor switch `localai_int8_dense_band` in the row "Faster prompts"; it does not take part in Maximum.
+Unset (Automatic) and set to 1: on for every NVIDIA GPU where the int8 GEMM of 0122 runs. Set to 0: off, the grid keeps
+the order of 0122. The output is bit-identical. `LLAMA_LOCALAI_INT8_DENSE_BAND_KB` sets the image size of one band in KiB
+instead of a third of L2, and the bands then start above that size (tests).
+
+Why. The grid of `li8d_gemm` (0122, with the 64-token tile of 0147) runs the token tiles of one weight tile one after the
+other, so each weight tile of 128 rows reads the whole int8 image of the activation (tokens x K bytes) again. While the
+image stays in the L2 cache these reads hit L2. When it does not, every weight tile reads it from memory again. On GB10
+(24 MiB of L2) the image of a batch of 8192 tokens is 16 MiB at K 2048 and 32 MiB at K 4096, and the GEMM of the
+attention projections of Qwen4-35B-A3B (public NVFP4 file, int8 path from block 8 on) became 1.6 to 2.8 times slower per
+token than at a batch of 4096 tokens. In an nsys trace of a 16K-token prompt, ms per call, `-ub 4096` / `-ub 8192`: attn_qkv
+1.16 / 3.93, attn_gate 0.61 / 2.03, ssm_out 0.59 / 3.15, attn_output 0.54 / 3.01. The quantizers and the projections with
+a small N (attn_k, attn_v) do not change. It is a cache effect of the block order, not a threshold of the kernel.
+
+What it does. `localai_int8_dense_band_tiles()` (`localai-int8-dense-policy.cuh`) reads `cudaDevAttrL2CacheSize` once
+per device and takes a third of it as the budget of one band. When the image of the batch is larger than 0.55 of L2, the
+token tiles are split into the fewest bands of equal size whose image fits in the budget, and the block index is
+remapped: a band walks every weight tile, then the next band starts. A band of one third leaves room in L2 for the weight
+tiles and the output. When the image is not larger than 0.55 of L2, when L2 is not known or when the switch is 0, there is
+one band: the order of 0122. Only the order of the blocks changes; every block computes the same tile with the same int32
+sums and scales.
+
+Why 0.55 of L2. Below it the stock order still keeps the image in L2 next to the weight tiles, and two bands read every
+weight tile twice. GB10, `test-int8-dense-band`, best of a process, median of 3 processes, ms, bands off / on (bands of a
+third of L2), the image as a share of L2:
+
+| Case | Tokens | Image / L2 | Off | On |
+|---|---:|---:|---|---|
+| attn_qkv (N 8192, K 2048) | 4100 | 0.34 | 1.367 | 1.475, 7.9% slower |
+| attn_qkv | 4608 | 0.38 | 1.458 | 1.544, 5.9% slower |
+| attn_qkv | 5120 | 0.42 | 1.640 | 1.700, 3.7% slower |
+| attn_qkv | 6144 | 0.50 | 2.218 | 2.500, 12.7% slower |
+| attn_qkv | 7168 | 0.58 | 3.230 | 2.276, 29.5% faster |
+| attn_qkv | 8192 | 0.67 | 3.584 | 2.653, 26.0% faster |
+| attn_q (N 8192, K 2048) | 6144 | 0.50 | 2.186 | 2.504, 14.5% slower |
+| attn_q | 7168 | 0.58 | 3.145 | 2.279, 27.6% faster |
+| attn_gate (N 4096, K 2048) | 6144 | 0.50 | 1.244 | 1.404, 12.9% slower |
+| attn_gate | 7168 | 0.58 | 1.709 | 1.348, 21.1% faster |
+| ssm_out (N 2048, K 4096) | 4100 | 0.68 | 0.976 | 0.958, 1.8% faster |
+| ssm_out | 5120 | 0.83 | 1.641 | 1.177, 28.3% faster |
+| attn_output (N 2048, K 4096) | 4352 | 0.71 | 1.074 | 1.009, 6.1% faster |
+| attn_output | 6144 | 1.00 | 2.609 | 1.423, 45.4% faster |
+
+Every K 2048 case from 0.34 to 0.50 of L2 is slower in bands (3.7% to 14.5%), every case from 0.58 on is faster.
+
+Output. Bit-identical. `test-int8-dense-band` prints an FNV hash of the output of 7 shapes of Qwen4-35B-A3B at 2048 to
+16384 tokens: the hash is the same with the switch off, on, and with bands of 3000 to 16384 KiB (Jetson Thor).
+`test-int8-dense` passes with `LLAMA_LOCALAI_INT8_DENSE_BAND_KB=64` (many small bands) and with the switch off. On the
+model, the hash of 32 greedy tokens with the top-5 logprobs at 4K and 16K is the same with the switch off and on, at
+`-ub 2048`, 4096, 8192 and 16384 (GB10) and at `-ub 8192` (Jetson Thor).
+
+Speed. GB10 (DGX Spark), Qwen4-35B-A3B (public NVFP4 file), `localai_ext_moe_fp4` on, one slot, `-fa on`, the other
+switches at their defaults, capped clocks (2190 MHz under load). Prompt processing in ms, median of 6 runs (2 rounds of 3,
+the arms alternated), min-max in brackets:
+
+| `-ub` | Prompt tokens | 0342 off | 0342 on |
+|---:|---:|---|---|
+| 4096 | 4096 | 841.4 (810.7-853.5) | 840.8 (805.3-1101.2), same |
+| 4096 | 16384 | 3282.2 (3246.4-3297.2) | 3255.3 (3225.9-3288.0), 0.8% faster (noise level) |
+| 8192 | 4096 | 834.6 (830.4-850.5) | 843.4 (833.5-878.2), 1.1% slower (noise level, a 4K prompt is one batch with no bands) |
+| 8192 | 16384 | 3559.5 (3493.2-3596.0) | 3344.5 (3241.6-3351.5), 6.0% faster |
+| 16384 | 4096 | 836.5 (826.3-1110.3) | 840.8 (834.5-879.0), same |
+| 16384 | 16384 | 4045.5 (3980.3-4061.6) | 3507.7 (3428.1-3601.8), 13.3% faster |
+
+With bands of 16 MiB (`LLAMA_LOCALAI_INT8_DENSE_BAND_KB=16384`, two thirds of L2) the 16K prompt at `-ub 8192` took
+3446.2 ms, 3.2% faster than off: a third of L2 is the better budget. A third round at `-ub 8192` (3 runs per arm) gave
+3565.3 / 3334.1 ms for the 16K prompt, 6.5% faster. In the trace at `-ub 8192` the GEMM per call drops to
+the cost per token of `-ub 4096`: attn_qkv 2.34 ms, attn_gate 1.20, ssm_out 1.21, attn_output 1.17; all int8 GEMMs of the
+16K prompt take 319.6 ms instead of 584.6 ms (339.0 ms at `-ub 4096`). Wider prompt batches no longer lose speed in the
+int8 GEMM; with 0342 on, a 16K prompt at `-ub 8192` is still 2.7% slower than at `-ub 4096`, because other kernels grow
+with the batch (the shared expert leaves the int8 path at 8192 tokens, the MMQ of blocks 0 to 7, the indexer and top-k).
+
+At the default batch of 2048 tokens no image is larger than 8 MiB, and the bands start above 13.2 MiB on GB10, so they never run there;
+the same holds for Jetson Thor (32 MiB of L2) and for discrete cards with more L2. Default width, `-ub 2048`, 8 slots,
+the same model on GB10, off / on, median of 9 runs (3 rounds of 3): 220.0 / 218.6 ms at 512 tokens, 1027.1 / 1030.6 ms at
+4K, 4056.4 / 4061.3 ms at 16K. This is an A/A measure, because the bands do not run: the spread is noise.
+
+Kernel time, Jetson Thor, `test-int8-dense-band`, Q8_0 weights, best of a process, median of 3 processes, ms, off / on:
+attn_qkv (N 8192, K 2048) 16.061 / 10.013 at 16384 tokens and 5.540 / 5.043 at 8192; ssm_out (N 2048, K 4096) 8.145 / 6.139
+at 16384 and 4.158 / 3.341 at 8192; attn_output 8.101 / 6.045 and 3.955 / 3.202. At 2048 and 4096 tokens the shapes are within
+the noise of the timer.
+GB10, the same test and method: attn_qkv 10.561 / 5.306 at 16384 tokens and 2.911 / 2.646 at 8192; attn_gate 7.399 / 3.091
+and 2.331 / 1.555; attn_q 13.990 / 5.316 and 4.160 / 2.663; ssm_out 7.282 / 3.647 and 3.744 / 1.874; attn_output 7.720 / 3.706
+and 3.729 / 1.869. At 2048 and 4096 tokens the cases are within 4% either way (attn_k at 2048 tokens, 0.111 / 0.102 ms, within 9%), as
+are the arms that run the same launch.
+
+The prompt times and the GB10 kernel times above were measured with the bands starting at a third of L2. The start of 0.55
+of L2 gives the same launches at these batch sizes (every image is either 8 MiB or less, or 16 MiB or more); it only
+changes batches with images between 8 and 13.2 MiB on GB10, the slower cases of the table above. On Jetson Thor (32 MiB of
+L2) the start is 17.6 MiB, so a batch of 8192 tokens at K 2048 (16 MiB) keeps the order of 0122 there.
+
+Discrete GPUs. The bands are on by default there too, because they are bit-identical and only act on an image larger
+than 0.55 of L2: on an RTX 5090 (96 MiB of L2) that is more than about 27000 tokens of K 2048 or 13500 tokens of K 4096, so
+the default batch never reaches it. A discrete card was not measured; a check of `-ub 2048` and `-ub 8192` against
+`LLAMA_LOCALAI_INT8_DENSE_BAND=0` is planned after landing.
+
+Follow-ups (not in this patch): the same band order for the MMQ of blocks 0 to 7, which shows the same growth (attn_output
+1.05 to 3.16 ms per call from `-ub 4096` to 8192), and keeping the gate and up projections of the shared expert on the int8
+path at 8192 tokens.
+
+Tests: apply `patches/tests/0342-int8-dense-band-tests.diff` and run `test-int8-dense-band [reps] [tokens...]` with
+`LLAMA_LOCALAI_INT8_DENSE_BAND=0` and unset: the hashes must be the same. `LLAMA_LOCALAI_INT8_DENSE_BAND_KB` forces small bands.
 
 ## Rules for the temperature chain (`localai_gpu_sample_temp`, `backend_sampling.h`)
 

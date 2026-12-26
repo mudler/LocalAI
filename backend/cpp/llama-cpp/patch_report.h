@@ -174,6 +174,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_hc_few",          report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_few_pair",     report_rule::cuda           }, // ggml-ext, patch 0341
         { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
+        { "localai_int8_dense_band",     report_rule::cuda           }, // 0342
         { "localai_ext_rows16",          report_rule::cuda           }, // ggml-ext
         { "localai_nvfp4_mmvq_geom",     report_rule::cuda           }, // 0149
         { "localai_mxfp4_gb10",          report_rule::cuda           }, // 0150
