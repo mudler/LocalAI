@@ -22,6 +22,8 @@ The llama.cpp backend of LocalAI is named **oh-my-llama.cpp**: upstream llama.cp
 
 You can write `oh-my-llama.cpp` or `oh-my-llama-cpp`, in any case, where a backend name is expected, for example `backend: oh-my-llama.cpp` in a model configuration or `local-ai backends install oh-my-llama.cpp`. LocalAI reads both as `llama-cpp`. Hardware builds keep their names, such as `cuda12-llama-cpp`. A release without these names does not accept them: use `llama-cpp` in a file that such a release also reads.
 
+To learn what the patches change and why they exist, read the [oh-my-llama.cpp README](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/README.md).
+
 ## Managing Backends in the UI
 
 Manage backends in **Admin → Runtime → Backends**. It is one list with two views, **Installed** and
