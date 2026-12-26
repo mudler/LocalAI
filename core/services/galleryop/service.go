@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -426,11 +427,25 @@ func (g *GalleryService) GetStatus(s string) *OpStatus {
 	return g.statuses[s]
 }
 
+// GetAllStatus returns a snapshot of every operation status. Callers encode it
+// after the lock is released while workers keep writing progress, so neither
+// the map nor the statuses it holds may be the live ones.
 func (g *GalleryService) GetAllStatus() map[string]*OpStatus {
 	g.Lock()
 	defer g.Unlock()
 
-	return g.statuses
+	all := make(map[string]*OpStatus, len(g.statuses))
+	for id, s := range g.statuses {
+		if s == nil {
+			all[id] = nil
+			continue
+		}
+		c := *s
+		c.Nodes = slices.Clone(s.Nodes)
+		c.Warnings = slices.Clone(s.Warnings)
+		all[id] = &c
+	}
+	return all
 }
 
 // HasUnfinished reports whether an operation that is queued or running names,
