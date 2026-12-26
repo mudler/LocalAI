@@ -181,6 +181,7 @@ llama-cpp-cpu-all: llama.cpp
 ifneq ($(strip $(CPU_VARIANTS_DIR)),)
 	test "$$(cat $(CPU_VARIANTS_DIR)/LLAMA_VERSION)" = "$(LLAMA_VERSION)" || { echo "CPU variants in $(CPU_VARIANTS_DIR) were built for another llama.cpp commit than $(LLAMA_VERSION)" >&2; exit 1; }
 	$(MAKE) SHARED_LIBS=ON EXTRA_CMAKE_ARGS="-DGGML_BACKEND_DL=ON -DGGML_CPU=OFF $(CPU_ALL_RPC_CMAKE_ARGS)" TARGET="--target grpc-server --target ggml $(CPU_ALL_RPC_TARGET)" VARIANT="llama-cpp-cpu-all-build" build-llama-cpp-grpc-server
+	test "$$(cat $(CPU_VARIANTS_DIR)/CPU_SOURCE_HASH)" = "$$(sh cpu-source-hash.sh $(CURRENT_MAKEFILE_DIR)/../llama-cpp-cpu-all-build/llama.cpp)" || { echo "CPU variants in $(CPU_VARIANTS_DIR) were built from other ggml sources than this tree" >&2; exit 1; }
 else
 	$(MAKE) SHARED_LIBS=ON EXTRA_CMAKE_ARGS="-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON $(CPU_ALL_RPC_CMAKE_ARGS)" TARGET="--target grpc-server --target ggml $(CPU_ALL_RPC_TARGET)" VARIANT="llama-cpp-cpu-all-build" build-llama-cpp-grpc-server
 endif

@@ -26,14 +26,15 @@ ARG APT_PORTS_MIRROR=""
 # or not, the same variants. The GPU stages build with -DGGML_CPU=OFF and
 # take these libraries from here.
 #
-# The stage depends only on the two bind-mounted files, so its layer is reused
-# until the llama.cpp pin or the script changes, not on every LocalAI source
-# change. It uses an Ubuntu 22.04 base on purpose: the package runs on the
+# The variants carry the same patches as the GPU tree. cpu-variants-source makes
+# the patched sources and keeps only the ggml files of the CPU backend, so the
+# compiled layer is reused until one of those files changes, not on every patch
+# of a GPU backend. The Makefile checks that both trees match. The stage uses an Ubuntu 22.04 base on purpose: the package runs on the
 # glibc bundled from the GPU builder, and a variant built against an older
 # glibc runs on any newer one, not the other way round. arm64 needs gcc-14 for
 # the armv9.2 SME variants, which Ubuntu 22.04 only has in the toolchain PPA.
 # ============================================================================
-FROM ${CPU_VARIANTS_BASE_IMAGE} AS cpu-variants
+FROM ${CPU_VARIANTS_BASE_IMAGE} AS cpu-variants-toolchain
 ARG TARGETARCH
 ARG APT_MIRROR
 ARG APT_PORTS_MIRROR
@@ -46,10 +47,21 @@ RUN --mount=type=bind,source=.docker/apt-mirror.sh,target=/usr/local/sbin/apt-mi
     sh /usr/local/sbin/cpu-variants-toolchain.sh
 
 ENV CC=/usr/local/bin/gcc CXX=/usr/local/bin/g++
+
+FROM cpu-variants-toolchain AS cpu-variants-source
 RUN --mount=type=bind,source=.docker/llama-cpp-cpu-variants.sh,target=/usr/local/sbin/cpu-variants.sh \
-    --mount=type=bind,source=backend/cpp/llama-cpp/Makefile,target=/usr/local/share/llama-cpp.Makefile \
+    --mount=type=bind,source=backend/cpp/llama-cpp/Makefile,target=/llama-cpp/Makefile \
+    --mount=type=bind,source=backend/cpp/llama-cpp/patches,target=/llama-cpp/patches \
+    --mount=type=bind,source=backend/cpp/llama-cpp/ggml-ext,target=/llama-cpp/ggml-ext \
+    --mount=type=bind,source=backend/cpp/llama-cpp/cpu-source-hash.sh,target=/llama-cpp/cpu-source-hash.sh \
+    bash /usr/local/sbin/cpu-variants.sh source /llama-cpp /tree
+
+FROM cpu-variants-toolchain AS cpu-variants
+ARG TARGETARCH
+COPY --from=cpu-variants-source /tree/ /tree/
+RUN --mount=type=bind,source=.docker/llama-cpp-cpu-variants.sh,target=/usr/local/sbin/cpu-variants.sh \
     --mount=type=cache,target=/root/.ccache,id=llama-cpp-cpu-variants-${TARGETARCH},sharing=locked \
-    bash /usr/local/sbin/cpu-variants.sh /usr/local/share/llama-cpp.Makefile /out
+    bash /usr/local/sbin/cpu-variants.sh build /tree /out
 
 
 

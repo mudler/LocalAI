@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 sh "$here/apt-mirror" || true
 sh "$here/apt-mirror" apt-get update -qq
 sh "$here/apt-mirror" apt-get install -y --no-install-recommends \
-  ca-certificates curl gpg git cmake make ccache binutils
+  ca-certificates curl gpg git patch cmake make ccache binutils
 
 if [ "${TARGETARCH}" = "arm64" ]; then
   gcc_version=14
