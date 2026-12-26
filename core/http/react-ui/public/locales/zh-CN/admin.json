@@ -897,6 +897,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "磁盘提示词缓存",
+        "state": {
+          "on": "开启",
+          "paused_low_disk": "已暂停：磁盘空间不足",
+          "disabled_disk_full": "已关闭：磁盘几乎已满",
+          "unknown": "尚未读取磁盘",
+          "off": "在此节点上已关闭",
+          "noReport": "无报告"
+        },
+        "unreported": "此节点未报告其磁盘提示词缓存。旧版本的工作节点没有该功能。",
+        "free": "在此节点上释放 {{size}} 以重新启用磁盘提示词缓存",
+        "cause": {
+          "off": "LocalAI 未释放空间：自动回收已关闭。",
+          "dry_run": "LocalAI 未释放空间：自动回收仅记录日志（演练）。",
+          "no_report": "尚未报告任何回收运行。",
+          "failed": "LocalAI 无法删除部分自身文件。节点日志中有原因。",
+          "nothing": "LocalAI 无法释放空间：没有找到可以删除的自身文件。",
+          "not_enough": "LocalAI 已释放 {{size}} 自身文件，但仍然不够。"
+        },
+        "byHandModels": "请在存放模型的磁盘上手动删除：非 LocalAI 创建的文件，以及不再使用的已安装模型。LocalAI 从不删除已安装的模型。",
+        "byHandCache": "请在存放缓存的磁盘上手动删除：非 LocalAI 创建的文件。LocalAI 从不删除已安装的模型。",
+        "nextCheck": "现在可用空间已足够。缓存将在 5 分钟内的下一次检查时重新启用。",
+        "freeSpace": "可用空间：{{free}}，共 {{total}}",
+        "mark": {
+          "node": "下限：{{size}}（为此节点设置）",
+          "cluster": "下限：{{size}}（集群设置）",
+          "automatic": "下限：{{size}}（自动）"
+        },
+        "short": "还差：{{size}}",
+        "entries": "缓存的提示词：{{count}} 条，{{size}}",
+        "scope": "节点会自行删除缓存的提示词、下载残留、旧的后端构建和未使用的模型副本。此服务器无法预览或启动该操作。下方的预览仅涵盖模型副本和输出文件。",
+        "lowFree": {
+          "label": "此节点的可用空间下限（MiB）",
+          "desc": "可用空间低于此值时缓存暂停。留空则使用集群设置。已加载的模型在重新加载后才使用新值。",
+          "automatic": "自动",
+          "invalid": "请输入不小于 1 的 MiB 整数。"
+        },
+        "waiting": "节点尚未应用此下限。",
+        "useCluster": "使用集群值",
+        "saved": "已保存 {{name}} 的下限。"
       }
     }
   }

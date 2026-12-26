@@ -1766,7 +1766,7 @@ func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetN
 		}
 		err = c.do(ctx, http.MethodDelete, path, nil, &out)
 	} else {
-		err = c.do(ctx, http.MethodPut, path, map[string]any{"models": req.Models, "staging": req.Staging}, &out)
+		err = c.do(ctx, http.MethodPut, path, map[string]any{"models": req.Models, "staging": req.Staging, "prompt_cache": req.PromptCache}, &out)
 	}
 	if err != nil {
 		return nil, err

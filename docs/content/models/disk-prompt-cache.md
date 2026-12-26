@@ -166,12 +166,32 @@ Only a copy that is provably re-fetchable is deleted. A worker deletes a file on
 
 If the models directory of a worker is the source of the models (a `hostPath` that is the frontend directory, a shared mount, or the same path on one machine), step 3 fails and the models there are treated as installed: nothing is deleted. Specs in `core/services/diskreclaim` cover a separate directory, the same directory, a shared mount through a link, shared-models mode, files the worker did not receive, and a file the frontend cannot send again.
 
+## What to do when the cache is paused or off
+
+A paused or disabled cache works again when the free space reaches the low mark. The check runs every 5 minutes. The alert and the banner say how much to free to get there, for example **Free 1.4 GiB on worker-1**, and why LocalAI did not free it:
+
+| Cause | What it means |
+|---|---|
+| Automatic reclaim is off | `prompt_cache_disk_reclaim` is `false`. |
+| Only logs (dry run) | `prompt_cache_disk_reclaim_dry_run` is `true`. |
+| No reclaim run is reported yet | The node did not report a run. |
+| Could not delete some of its files | See the log of the node. |
+| Found nothing of its own that it may delete | No download leftovers, cached prompts, old backend builds or unused staged copies are left. |
+| Freed some, which was not enough | The reclaim deleted what it may delete, and the disk is still under the low mark. |
+
+Then do one of these:
+
+- Delete files that you do not need on the disk that holds the models (or the cache, when it is on another disk). LocalAI never deletes an installed model, so remove the models that you do not use.
+- Lower the low mark: `prompt_cache_disk_low_free_mib` for the whole server or cluster, or the low mark of one node (see [Low mark of one node](#low-mark-of-one-node)).
+
+**Clear** does not help here. A paused cache has already deleted its own entries to make room.
+
 ## Free space now
 
-Settings > Models in memory shows a banner while the cache is paused or off. It gives the numbers, the state of the reclaim switches, and these buttons:
+Settings > Models in memory shows a banner while the cache is paused or off. It gives the action, the cause, the numbers, the state of the reclaim switches, and these buttons:
 
 - **Free space now** runs the reclaimer once. It first runs a dry run and lists what it would delete, and deletes only after you confirm. It is for administrators. It is there only for the node of the server in single mode, and only while the reclaim is on.
-- **Open the node page** in a cluster. Each worker runs its own reclaimer, and a frontend cannot start it, so the banner links to the page of the node and says so.
+- **Open the Storage tab** in a cluster. It opens the Storage tab of the node page. Each worker runs its own reclaimer, and a frontend cannot preview or start it.
 - **Turn automatic reclaim on**, only while `prompt_cache_disk_reclaim` is off. The reclaim is on by default, so the button is otherwise not shown.
 - **Edit reclaim settings** opens the section with the low mark and the reclaim switches.
 
@@ -179,7 +199,7 @@ The inbox item of an [alert](#alerts) has the same buttons.
 
 ## Alerts
 
-When a node changes to paused or off, or comes back, the administrators get one inbox item. The change must last 10 minutes before it is told, so a disk that flips around the mark does not fill the inbox. The item names the node, the free space and the mark, what the reclaim freed, and whether the automatic reclaim is on, off or in dry run. It carries the buttons of [Free space now](#free-space-now). In a cluster every frontend sees the same change and writes it once.
+When a node changes to paused or off, or comes back, the administrators get one inbox item. The change must last 10 minutes before it is told, so a disk that flips around the mark does not fill the inbox. The title of the item says how much to free and on which node. The text gives the free space, the mark and the cause (see [What to do](#what-to-do-when-the-cache-is-paused-or-off)). An item about a worker opens the Storage tab of that node. It carries the buttons of [Free space now](#free-space-now). In a cluster every frontend sees the same change and writes it once.
 
 ## Retention
 
@@ -295,6 +315,21 @@ The automatic per-user quota is a share of the cap of each worker: the frontends
 
 `LOCALAI_PROMPT_CACHE_DISK=false` on a worker turns the tier off on that worker only. It can only turn the tier off: the cluster setting cannot turn it on against it.
 
+### Low mark of one node
+
+`prompt_cache_disk_low_free_mib` is one value for the whole cluster. A small machine and a large server can need different values. To set the low mark of one node, open the node page, then **Storage** > **Disk prompt cache**. The same tab shows the state of the cache, the free space, the mark in force and how much is missing.
+
+The value is stored in the cluster with the other overrides of the node. It reaches the worker with the settings, without a restart. A worker of an older version applies it too. A model that is already loaded uses the new mark after it loads again, because its backend process gets the value when it starts.
+
+The API is `PUT /api/nodes/{id}/reclaim/settings`:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $API_KEY" \
+  -d '{"prompt_cache": {"low_free_mib": 20480}}' http://localhost:8080/api/nodes/$NODE/reclaim/settings
+```
+
+`{"prompt_cache": {"low_free_mib": null}}`, or `DELETE .../reclaim/settings?category=prompt_cache`, returns the node to the cluster value. `GET /api/nodes/{id}/reclaim` returns the state in `prompt_cache`: `{reported, error, enabled, off_reason, bytes, files, status, low_free_override_mib, cluster_low_free_mib, reclaim_on, reclaim_dry_run}`. The LocalAI Assistant does the same with `node_storage_status` and `set_node_storage_limits`.
+
 ### Clears and offline workers
 
 A clear (all, one model, **Clear my cached prompts**, the deletion of a user or a device) is written to the purge log first, then sent to every worker that is online. The clear succeeds once it is in the log. A worker that is offline, or that does not answer, applies the clears it missed when it is back: one frontend at a time checks every 30 seconds which workers are behind and sends them what they missed, oldest first.
@@ -340,7 +375,7 @@ One GPU host with a local NVMe disk, llama.cpp, an 8B dense model at 4-bit and a
 
 | Method and path | Who | Body | Answer |
 |---|---|---|---|
-| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `status.since` is when the state last changed, `status.reclaimed` what the last reclaim freed, and `can_reclaim` says that an administrator can run the reclaim from here. `error` is set for a node that gave no usage. |
+| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `status.since` is when the state last changed, `status.reclaimed` what the last reclaim freed (`files`, `bytes`, `dry_run`, `failed`, and `short` when the disk was still under the low mark), and `can_reclaim` says that an administrator can run the reclaim from here. `error` is set for a node that gave no usage. |
 | `POST /api/prompt-cache/clear` | Administrator | `{"model": "<name>"}`, or empty for all | `{files, bytes}` |
 | `POST /api/prompt-cache/reclaim` | Administrator | `{"dry_run": true}`. A dry run is the default | The report of one reclaim run: `{dry_run, free_before, free_after, low, target, freed, met, tiers, items: [{tier, id, size, last_used, reason, deleted, error}]}`. `409` when the reclaim is switched off or already running. `501` in distributed mode and when the cache is off |
 | `DELETE /api/prompt-cache/mine` | Any user | | `{files, bytes}` |

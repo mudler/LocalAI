@@ -1021,6 +1021,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Cache de prompts em disco",
+        "state": {
+          "on": "Ativo",
+          "paused_low_disk": "Pausado: pouco disco",
+          "disabled_disk_full": "Desligado: disco quase cheio",
+          "unknown": "Disco ainda não lido",
+          "off": "Desligado neste nó",
+          "noReport": "Sem informação"
+        },
+        "unreported": "Este nó não informou seu cache de prompts em disco. Um worker de versão anterior não tem um.",
+        "free": "Libere {{size}} neste nó para reativar o cache de prompts em disco",
+        "cause": {
+          "off": "O LocalAI não liberou o espaço: a recuperação automática está desligada.",
+          "dry_run": "O LocalAI não liberou o espaço: a recuperação automática só registra (simulação).",
+          "no_report": "Nenhuma recuperação foi informada ainda.",
+          "failed": "O LocalAI não conseguiu apagar alguns de seus arquivos. O log do nó diz o motivo.",
+          "nothing": "O LocalAI não conseguiu liberar o espaço: não encontrou nada próprio que possa apagar.",
+          "not_enough": "O LocalAI liberou {{size}} dos próprios arquivos, mas não foi suficiente."
+        },
+        "byHandModels": "Remova manualmente, no disco que contém os modelos: arquivos que o LocalAI não criou e modelos instalados que você não usa mais. O LocalAI nunca apaga um modelo instalado.",
+        "byHandCache": "Remova manualmente, no disco que contém o cache: arquivos que o LocalAI não criou. O LocalAI nunca apaga um modelo instalado.",
+        "nextCheck": "Já há espaço suficiente. O cache volta na próxima verificação, em até 5 minutos.",
+        "freeSpace": "Espaço livre: {{free}} de {{total}}",
+        "mark": {
+          "node": "Limite mínimo: {{size}} (definido para este nó)",
+          "cluster": "Limite mínimo: {{size}} (configuração do cluster)",
+          "automatic": "Limite mínimo: {{size}} (automático)"
+        },
+        "short": "Faltam: {{size}}",
+        "entries": "Prompts em cache: {{count}}, {{size}}",
+        "scope": "O nó apaga sozinho seus prompts em cache, restos de downloads, builds antigos de backends e cópias de modelos sem uso. Este servidor não pode pré-visualizar nem iniciar essa execução. A prévia abaixo cobre apenas cópias de modelos e arquivos de saída.",
+        "lowFree": {
+          "label": "Limite mínimo de espaço livre deste nó (MiB)",
+          "desc": "O cache pausa abaixo deste espaço livre. Vazio usa a configuração do cluster. Um modelo já carregado usa o novo limite no próximo carregamento.",
+          "automatic": "automático",
+          "invalid": "Informe um número inteiro de MiB, 1 ou mais."
+        },
+        "waiting": "O nó ainda não aplicou este limite.",
+        "useCluster": "Usar o valor do cluster",
+        "saved": "Limite mínimo de {{name}} salvo."
       }
     }
   },

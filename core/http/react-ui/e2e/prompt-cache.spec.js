@@ -95,11 +95,11 @@ test.describe('Disk prompt cache', () => {
     await page.goto('/app/settings?group=memory')
     const banner = page.getByTestId('prompt-cache-banner')
     await expect(banner).toBeVisible()
-    await expect(banner).toContainText('The disk prompt cache is paused')
+    await expect(banner).toContainText('Free 26 GB on this server: disk prompt cache paused')
     const numbers = banner.getByTestId('prompt-cache-banner-numbers')
     await expect(numbers).toContainText('Free: 4 GB of 200 GB')
     await expect(numbers).toContainText('Low mark: 30 GB (critical: 10 GB), short by 26 GB')
-    await expect(numbers).toContainText('The last reclaim freed 1 GB in 2 files.')
+    await expect(banner.getByTestId('prompt-cache-banner-cause')).toHaveText('LocalAI freed 1 GB of its own files, which was not enough.')
     // The switches and the link to the section that holds them.
     await expect(banner.getByTestId('prompt-cache-banner-switches')).toContainText('Automatic reclaim is on.')
     await expect(banner.getByTestId('prompt-cache-edit-settings')).toHaveAttribute('href', /group=memory#settings-field-prompt_cache_disk_reclaim/)
@@ -124,12 +124,18 @@ test.describe('Disk prompt cache', () => {
     await mockPromptCache(page, 'disabled_disk_full', { canReclaim: false })
     await page.goto('/app/settings?group=memory')
     const banner = page.getByTestId('prompt-cache-banner')
-    await expect(banner).toContainText('The disk prompt cache is off')
+    await expect(banner).toContainText('disk prompt cache off')
     await expect(banner.getByTestId('prompt-cache-free-space')).toHaveCount(0)
     // A node runs its own reclaimer: the banner says so and links to its page
     // when the server gave the node id.
     await expect(banner).toContainText('this server cannot start it')
     await expect(banner.getByTestId('prompt-cache-edit-settings')).toBeVisible()
+  })
+
+  test('the link to the reclaim settings opens the disclosure that holds the field', async ({ page }) => {
+    await mockPromptCache(page, 'paused_low_disk')
+    await page.goto('/app/settings?group=memory#settings-field-prompt_cache_disk_reclaim')
+    await expect(page.locator('#settings-field-prompt_cache_disk_reclaim')).toBeInViewport()
   })
 
   test('a running cache has no banner', async ({ page }) => {

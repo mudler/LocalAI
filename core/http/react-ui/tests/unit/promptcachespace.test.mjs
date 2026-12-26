@@ -10,7 +10,6 @@ import {
   promptCacheMessage,
   promptCacheNeedsSpace,
   promptCacheNumbers,
-  promptCacheReclaimedLine,
   reclaimErrorMessage,
   reclaimPlanLines,
   reclaimPlanOutcome,
@@ -53,14 +52,6 @@ test('the message of a paused cache names the free space and the mark', () => {
   assert.match(m, /40 GB free/)
   assert.match(m, /under the low mark of 50 GB/)
   assert.equal(promptCacheMessage({ state: 'on' }), null)
-})
-
-test('the last reclaim is told in one sentence', () => {
-  assert.equal(promptCacheReclaimedLine(paused), null)
-  assert.equal(promptCacheReclaimedLine({ reclaimed: { files: 3, bytes: 2 * GiB } }), 'The last reclaim freed 2 GB in 3 files.')
-  assert.equal(promptCacheReclaimedLine({ reclaimed: { files: 1, bytes: GiB } }), 'The last reclaim freed 1 GB in 1 file.')
-  assert.match(promptCacheReclaimedLine({ reclaimed: { files: 0, bytes: 0 } }), /nothing of its own/)
-  assert.match(promptCacheReclaimedLine({ reclaimed: { files: 2, bytes: 5, dry_run: true } }), /dry run/)
 })
 
 test('a dry run is listed by tier, in the order the reclaimer runs the tiers', () => {

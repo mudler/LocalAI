@@ -897,6 +897,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Diskteki istem önbelleği",
+        "state": {
+          "on": "Açık",
+          "paused_low_disk": "Duraklatıldı: disk az",
+          "disabled_disk_full": "Kapalı: disk neredeyse dolu",
+          "unknown": "Disk henüz okunmadı",
+          "off": "Bu düğümde kapalı",
+          "noReport": "Rapor yok"
+        },
+        "unreported": "Bu düğüm diskteki istem önbelleğini bildirmedi. Eski sürümdeki bir worker’da bu özellik yoktur.",
+        "free": "Diskteki istem önbelleğini yeniden başlatmak için bu düğümde {{size}} boşaltın",
+        "cause": {
+          "off": "LocalAI alan açmadı: otomatik geri kazanım kapalı.",
+          "dry_run": "LocalAI alan açmadı: otomatik geri kazanım yalnızca günlüğe yazıyor (deneme).",
+          "no_report": "Henüz bir geri kazanım çalışması bildirilmedi.",
+          "failed": "LocalAI kendi dosyalarından bazılarını silemedi. Nedeni düğümün günlüğünde yazıyor.",
+          "nothing": "LocalAI alan açamadı: silebileceği kendi dosyası bulunamadı.",
+          "not_enough": "LocalAI kendi dosyalarından {{size}} sildi, ancak yetmedi."
+        },
+        "byHandModels": "Modellerin bulunduğu diskte elle silin: LocalAI’nin oluşturmadığı dosyalar ve artık kullanmadığınız kurulu modeller. LocalAI kurulu bir modeli asla silmez.",
+        "byHandCache": "Önbelleğin bulunduğu diskte elle silin: LocalAI’nin oluşturmadığı dosyalar. LocalAI kurulu bir modeli asla silmez.",
+        "nextCheck": "Artık yeterli alan var. Önbellek 5 dakika içindeki sonraki denetimde yeniden başlar.",
+        "freeSpace": "Boş alan: {{free}} / {{total}}",
+        "mark": {
+          "node": "Alt sınır: {{size}} (bu düğüm için ayarlı)",
+          "cluster": "Alt sınır: {{size}} (küme ayarı)",
+          "automatic": "Alt sınır: {{size}} (otomatik)"
+        },
+        "short": "Eksik: {{size}}",
+        "entries": "Önbellekteki istemler: {{count}}, {{size}}",
+        "scope": "Düğüm önbellekteki istemleri, indirme artıklarını, eski arka uç derlemelerini ve kullanılmayan model kopyalarını kendisi siler. Bu sunucu o çalışmayı önizleyemez veya başlatamaz. Aşağıdaki önizleme yalnızca model kopyalarını ve çıktı dosyalarını kapsar.",
+        "lowFree": {
+          "label": "Bu düğümün boş alan alt sınırı (MiB)",
+          "desc": "Boş alan bunun altına inince önbellek duraklar. Boş bırakılırsa küme ayarı kullanılır. Yüklü bir model yeni sınırı yeniden yüklendikten sonra kullanır.",
+          "automatic": "otomatik",
+          "invalid": "1 veya daha büyük bir MiB tam sayısı girin."
+        },
+        "waiting": "Düğüm bu sınırı henüz uygulamadı.",
+        "useCluster": "Küme değerini kullan",
+        "saved": "{{name}} için alt sınır kaydedildi."
       }
     }
   }

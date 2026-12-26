@@ -892,6 +892,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Cache de prompts sur disque",
+        "state": {
+          "on": "Actif",
+          "paused_low_disk": "En pause : peu d’espace",
+          "disabled_disk_full": "Désactivé : disque presque plein",
+          "unknown": "Disque pas encore lu",
+          "off": "Désactivé sur ce nœud",
+          "noReport": "Aucun rapport"
+        },
+        "unreported": "Ce nœud n’a pas signalé son cache de prompts sur disque. Un worker d’une version plus ancienne n’en a pas.",
+        "free": "Libérez {{size}} sur ce nœud pour relancer le cache de prompts sur disque",
+        "cause": {
+          "off": "LocalAI n’a pas libéré l’espace : la récupération automatique est désactivée.",
+          "dry_run": "LocalAI n’a pas libéré l’espace : la récupération automatique se contente de journaliser (simulation).",
+          "no_report": "Aucune récupération n’a encore été signalée.",
+          "failed": "LocalAI n’a pas pu supprimer certains de ses fichiers. Le journal du nœud en donne la raison.",
+          "nothing": "LocalAI n’a pas pu libérer l’espace : il n’a rien trouvé à lui qu’il puisse supprimer.",
+          "not_enough": "LocalAI a libéré {{size}} de ses fichiers, mais cela n’a pas suffi."
+        },
+        "byHandModels": "À supprimer à la main, sur le disque des modèles : les fichiers que LocalAI n’a pas créés et les modèles installés que vous n’utilisez plus. LocalAI ne supprime jamais un modèle installé.",
+        "byHandCache": "À supprimer à la main, sur le disque du cache : les fichiers que LocalAI n’a pas créés. LocalAI ne supprime jamais un modèle installé.",
+        "nextCheck": "L’espace libre est maintenant suffisant. Le cache redémarre à la prochaine vérification, dans les 5 minutes.",
+        "freeSpace": "Espace libre : {{free}} sur {{total}}",
+        "mark": {
+          "node": "Seuil bas : {{size}} (défini pour ce nœud)",
+          "cluster": "Seuil bas : {{size}} (réglage du cluster)",
+          "automatic": "Seuil bas : {{size}} (automatique)"
+        },
+        "short": "Il manque : {{size}}",
+        "entries": "Prompts en cache : {{count}}, {{size}}",
+        "scope": "Le nœud supprime lui-même ses prompts en cache, les restes de téléchargements, les anciennes versions de backends et les copies de modèles inutilisées. Ce serveur ne peut ni prévisualiser ni lancer cette opération. L’aperçu ci-dessous ne concerne que les copies de modèles et les fichiers de sortie.",
+        "lowFree": {
+          "label": "Seuil bas d’espace libre de ce nœud (MiB)",
+          "desc": "Le cache se met en pause sous cet espace libre. Vide : le réglage du cluster s’applique. Un modèle déjà chargé utilise le nouveau seuil après son prochain chargement.",
+          "automatic": "automatique",
+          "invalid": "Saisissez un nombre entier de MiB, 1 ou plus."
+        },
+        "waiting": "Le nœud n’a pas encore appliqué ce seuil.",
+        "useCluster": "Utiliser la valeur du cluster",
+        "saved": "Seuil bas de {{name}} enregistré."
       }
     }
   },

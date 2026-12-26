@@ -1021,6 +1021,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Caché de prompts en disco",
+        "state": {
+          "on": "Activa",
+          "paused_low_disk": "En pausa: poco disco",
+          "disabled_disk_full": "Apagada: disco casi lleno",
+          "unknown": "Disco aún sin leer",
+          "off": "Apagada en este nodo",
+          "noReport": "Sin informe"
+        },
+        "unreported": "Este nodo no informó de su caché de prompts en disco. Un worker de una versión anterior no la tiene.",
+        "free": "Libera {{size}} en este nodo para reactivar la caché de prompts en disco",
+        "cause": {
+          "off": "LocalAI no liberó el espacio: la recuperación automática está apagada.",
+          "dry_run": "LocalAI no liberó el espacio: la recuperación automática solo registra (simulación).",
+          "no_report": "Aún no se ha informado de ninguna recuperación.",
+          "failed": "LocalAI no pudo borrar algunos de sus archivos. El registro del nodo explica por qué.",
+          "nothing": "LocalAI no pudo liberar el espacio: no encontró nada propio que pueda borrar.",
+          "not_enough": "LocalAI liberó {{size}} de sus archivos, pero no fue suficiente."
+        },
+        "byHandModels": "Elimina a mano, en el disco que contiene los modelos: archivos que LocalAI no creó y modelos instalados que ya no uses. LocalAI nunca borra un modelo instalado.",
+        "byHandCache": "Elimina a mano, en el disco que contiene la caché: archivos que LocalAI no creó. LocalAI nunca borra un modelo instalado.",
+        "nextCheck": "Ya hay espacio suficiente. La caché se reactiva en la próxima comprobación, en menos de 5 minutos.",
+        "freeSpace": "Espacio libre: {{free}} de {{total}}",
+        "mark": {
+          "node": "Umbral mínimo: {{size}} (fijado para este nodo)",
+          "cluster": "Umbral mínimo: {{size}} (ajuste del clúster)",
+          "automatic": "Umbral mínimo: {{size}} (automático)"
+        },
+        "short": "Faltan: {{size}}",
+        "entries": "Prompts en caché: {{count}}, {{size}}",
+        "scope": "El nodo borra por sí mismo sus prompts en caché, restos de descargas, builds antiguas de backends y copias de modelos sin usar. Este servidor no puede previsualizar ni iniciar esa ejecución. La vista previa de abajo solo cubre copias de modelos y archivos de salida.",
+        "lowFree": {
+          "label": "Umbral mínimo de espacio libre de este nodo (MiB)",
+          "desc": "La caché se pausa por debajo de este espacio libre. Vacío usa el ajuste del clúster. Un modelo ya cargado usa el nuevo umbral al volver a cargarse.",
+          "automatic": "automático",
+          "invalid": "Introduce un número entero de MiB, 1 o más."
+        },
+        "waiting": "El nodo aún no ha aplicado este umbral.",
+        "useCluster": "Usar el valor del clúster",
+        "saved": "Umbral mínimo de {{name}} guardado."
       }
     }
   },

@@ -20,7 +20,7 @@ import (
 // one.
 type NodeStorage interface {
 	Status(ctx context.Context, nodeID string) (*nodes.NodeStorageView, error)
-	SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch) (*nodes.NodeStorageView, error)
+	SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch, cache *workerctl.PromptCacheOverridePatch) (*nodes.NodeStorageView, error)
 	ClearSettings(ctx context.Context, nodeID, category string) (*nodes.NodeStorageView, error)
 	Run(ctx context.Context, nodeID, category string, dryRun bool) (*nodes.NodeStorageRunView, error)
 }
@@ -40,6 +40,9 @@ func WithNodeStorage(s NodeStorage) RegisterOption {
 type NodeStorageSettingsRequest struct {
 	Models  *workerctl.ReclaimLimitsPatch `json:"models,omitempty"`
 	Staging *workerctl.ReclaimLimitsPatch `json:"staging,omitempty"`
+	// PromptCache sets the low free space mark of the disk prompt cache of
+	// this node: low_free_mib, or null for the cluster setting.
+	PromptCache *workerctl.PromptCacheOverridePatch `json:"prompt_cache,omitempty"`
 }
 
 // decodeStrict reads one JSON object and nothing else.
@@ -137,7 +140,7 @@ func SetNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFunc 
 		if err := decodeStrict(c.Request().Body, &req); err != nil {
 			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "invalid body: "+err.Error()))
 		}
-		view, err := s.SetSettings(c.Request().Context(), c.Param("id"), req.Models, req.Staging)
+		view, err := s.SetSettings(c.Request().Context(), c.Param("id"), req.Models, req.Staging, req.PromptCache)
 		if err != nil {
 			return nodeStorageFailure(c, "", err)
 		}
@@ -151,7 +154,7 @@ func SetNodeStorageSettingsEndpoint(options ...RegisterOption) echo.HandlerFunc 
 // @Tags storage
 // @Produce json
 // @Param id path string true "Node ID"
-// @Param category query string false "models or staging; empty clears both"
+// @Param category query string false "models, staging or prompt_cache; empty clears all"
 // @Success 200 {object} nodes.NodeStorageView
 // @Failure 400 {object} map[string]any
 // @Failure 404 {object} map[string]any

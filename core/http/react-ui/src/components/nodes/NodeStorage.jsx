@@ -19,6 +19,7 @@ import {
 import ReclaimDialog from '../settings/ReclaimDialog'
 import BlockedText from '../settings/BlockedText'
 import { Bar, Facts, RecentDeletions } from '../settings/storageParts'
+import NodePromptCache from './NodePromptCache'
 import '../../pages/settings.css'
 import './nodeStorage.css'
 
@@ -376,6 +377,7 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
       })
     }
   }
+  const onSaveLowMark = (patch) => change('prompt_cache', () => nodesApi.setStorage(node.id, { prompt_cache: patch }), t('storage.node.cache.saved', { name: node.name }))
   const onUseWorkerAll = (category) => change(category, () => nodesApi.clearStorage(node.id, category), t('storage.node.workerValues'))
 
   const onPreview = (category) => {
@@ -447,6 +449,9 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
         <Callout tone="warn" testId="node-storage-stale" actions={<Button size="sm" icon="refresh" onClick={load}>{t('storage.retry')}</Button>}>
           <strong>{t(loadTitle(error))}</strong> {t('storage.node.stale')}
         </Callout>
+      )}
+      {view.prompt_cache && (
+        <NodePromptCache cache={view.prompt_cache} saving={Boolean(saving.prompt_cache)} error={failed.prompt_cache} onSave={onSaveLowMark} />
       )}
       {body}
       {dialog && (

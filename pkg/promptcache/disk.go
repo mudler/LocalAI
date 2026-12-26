@@ -158,6 +158,21 @@ type Reclaimed struct {
 	Bytes int64 `json:"bytes"`
 	// DryRun is true when nothing was deleted.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Failed counts the files and tiers the run could not delete or list.
+	Failed int `json:"failed,omitempty"`
+	// Short is true when the disk was still under the low mark after the run.
+	Short bool `json:"short,omitempty"`
+}
+
+// ShortBytes is how much must be freed for a paused or disabled cache to work
+// again: both come back when the free space reaches the low mark (nextState).
+// 0 in any other state, and when the free space is already there and the next
+// sweep will see it.
+func (s Status) ShortBytes() uint64 {
+	if (s.State != StatePaused && s.State != StateDisabled) || s.FreeBytes >= s.LowWatermarkBytes {
+		return 0
+	}
+	return s.LowWatermarkBytes - s.FreeBytes
 }
 
 // Janitor sweeps one root and remembers the disk state between sweeps, for
@@ -192,10 +207,16 @@ func (j *Janitor) now() time.Time {
 	return time.Now()
 }
 
-// NoteReclaim records the outcome of a reclaim run for the status.
+// NoteReclaim records the outcome of a reclaim run for the status. A run that
+// finds nothing more, after a run that deleted files and was not enough, keeps
+// the count of those files: the sweep repeats every few minutes, and the
+// status must not forget what was already tried.
 func (j *Janitor) NoteReclaim(r Reclaimed) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if p := j.reclaimed; p != nil && p.Short && !p.DryRun && !r.DryRun && r.Files == 0 {
+		r.Files, r.Bytes = p.Files, p.Bytes
+	}
 	j.reclaimed = &r
 	j.last.Reclaimed = &r
 }
@@ -323,6 +344,12 @@ func (j *Janitor) Sweep(ctx context.Context, p Policy) (Status, error) {
 	st.Since, st.Reclaimed = j.since, j.reclaimed
 	if st.State == StateOn {
 		st.PreviousBadSeconds = j.prevBad
+		// The disk recovered: the next low period starts with a clean count.
+		if st.Reclaimed != nil && st.Reclaimed.Short {
+			r := *st.Reclaimed
+			r.Short = false
+			j.reclaimed, st.Reclaimed = &r, &r
+		}
 	}
 	j.last = st
 	j.mu.Unlock()

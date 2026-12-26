@@ -115,8 +115,10 @@ The override is stored with the node in the cluster database, so every frontend 
 |---|---|
 | `GET /api/nodes/{id}/reclaim` | The settings in force and the source of each (`default`, `flag`, `override`), availability, disk usage, staged models with size, last use and why each is kept, and recent deletions |
 | `PUT /api/nodes/{id}/reclaim/settings` | Changes the override. The fields in the body are merged into it |
-| `DELETE /api/nodes/{id}/reclaim/settings` | Clears the override. `?category=models` or `staging` clears one |
+| `DELETE /api/nodes/{id}/reclaim/settings` | Clears the override. `?category=models`, `staging` or `prompt_cache` clears one |
 | `POST /api/nodes/{id}/reclaim/run` | Previews or runs a reclaim of one category. `dry_run` defaults to `true` |
+
+The same routes hold the [low mark of the disk prompt cache of one node]({{%relref "/models/disk-prompt-cache#low-mark-of-one-node" %}}), in `prompt_cache`.
 
 ```bash
 # Keep the staged models of this worker under 200 GB.

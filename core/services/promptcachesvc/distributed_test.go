@@ -25,6 +25,7 @@ import (
 // frontends, so a request reaches the worker as the control verb would.
 type fleet struct {
 	mu      sync.Mutex
+	lowFree map[string]int
 	workers map[string]*fleetWorker
 	order   []string
 	sent    map[string]int
@@ -116,7 +117,7 @@ func (f *fleet) peers(context.Context) ([]promptcachesvc.Peer, error) {
 	var out []promptcachesvc.Peer
 	for _, id := range f.order {
 		w := f.workers[id]
-		out = append(out, promptcachesvc.Peer{ID: id, Name: "node-" + id, Incarnation: w.incarnation, Online: w.online})
+		out = append(out, promptcachesvc.Peer{ID: id, Name: "node-" + id, Incarnation: w.incarnation, Online: w.online, LowFreeMiB: f.lowFree[id]})
 	}
 	return out, nil
 }
@@ -187,6 +188,23 @@ var _ = Describe("the disk tier of a distributed cluster", func() {
 		sent := workers.sentTo("1")
 		Expect(a.Tick(ctx)).To(Succeed())
 		Expect(workers.sentTo("1")).To(Equal(sent), "a worker that is up to date is not asked again")
+	})
+
+	It("sends one worker its own low mark, and the cluster value again once it is removed", func() {
+		w1, w2 := workers.start("1"), workers.start("2")
+		settings.LowFreeMiB = 4096
+		workers.lowFree = map[string]int{"1": 1024}
+		Expect(a.Tick(ctx)).To(Succeed())
+		Expect(w1.half.Settings().LowFreeMiB).To(Equal(1024))
+		Expect(w2.half.Settings().LowFreeMiB).To(Equal(4096))
+
+		sent := workers.sentTo("1")
+		Expect(b.Tick(ctx)).To(Succeed())
+		Expect(workers.sentTo("1")).To(Equal(sent), "a worker with its own mark is up to date too")
+
+		workers.lowFree = nil
+		Expect(b.Tick(ctx)).To(Succeed())
+		Expect(w1.half.Settings().LowFreeMiB).To(Equal(4096))
 	})
 
 	It("sends the settings again to a worker that restarted", func() {
