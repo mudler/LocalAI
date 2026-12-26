@@ -110,6 +110,8 @@ test('home background: the Appearance editor picks a gradient and a picture, kee
   await sheet.getByTestId('wk-bg-apply').click()
   await expect(field.getByTestId('wk-bg-name')).toHaveText('sky.png')
   // The card preview draws the same layers as Home, so it must be laid out on this page too.
+  // The new picture fades in over the old one, which is then removed.
+  await expect(field.getByTestId('wk-bg-preview').locator('.bg-layer__art')).toHaveCount(1)
   await expect(field.getByTestId('wk-bg-preview').locator('.bg-layer__art')).toHaveCSS('position', 'absolute')
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.homeBackground?.image).toBe('Pictures/sky.png')

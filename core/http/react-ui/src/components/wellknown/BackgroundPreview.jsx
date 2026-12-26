@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { filesApi } from '../../utils/api'
 import { pageBackgroundStyle } from '../../utils/wellKnown'
@@ -43,15 +43,20 @@ export default function BackgroundPreview({ value, bgKey, sourceKey, poster, siz
   // Layout effect: the old layer is in place before the new one paints, so
   // there is no frame with the bare canvas between the two.
   useLayoutEffect(() => {
-    let timer
     if (!first.current && last.current.key !== sourceKey && !reduced) {
       setPrev({ style: last.current.style, poster: last.current.poster })
-      timer = setTimeout(() => setPrev(null), FADE_MS + 30)
     }
     first.current = false
     last.current = { key: sourceKey, style, poster }
-    return () => clearTimeout(timer)
   }, [sourceKey, style, poster, reduced])
+
+  // Its own effect: a change of the same source (a slider, a late poster)
+  // during the fade must not cancel the removal of the old layer.
+  useEffect(() => {
+    if (!prev) return undefined
+    const timer = setTimeout(() => setPrev(null), FADE_MS + 30)
+    return () => clearTimeout(timer)
+  }, [prev])
 
   return (
     <div className={`bgx-mini bgx-mini--${size}`} role="img" aria-label={t('wellKnown.bg.sheet.previewLabel')} data-testid={testId} data-none={!style.art && !style.theme ? 'true' : undefined} data-source={sourceKey}>

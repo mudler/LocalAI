@@ -163,6 +163,8 @@ test('chat background: the Appearance editor has a second section that picks a p
   await expect(sheet.getByTestId('wk-chatBackground-overlay')).toHaveValue('0.8')
   await sheet.getByTestId('wk-chatBackground-fit-contain').click()
   await sheet.getByTestId('wk-chatBackground-apply').click()
+  // The new picture fades in over the old one, which is then removed.
+  await expect(field.getByTestId('wk-chatBackground-preview').locator('.bg-layer__art')).toHaveCount(1)
   await expect(field.getByTestId('wk-chatBackground-preview').locator('.bg-layer__art')).toHaveCSS('position', 'absolute')
   await card.getByTestId('wk-save-ui').click()
   await expect.poll(async () => (await read(request, 'ui')).data.chatBackground?.image).toBe('Pictures/sky.png')
