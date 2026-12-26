@@ -381,7 +381,195 @@ struct test_localai_moe_fp4 : public test_case {
     }
 };
 
+// localai.moe.few: mode 0 against the CPU reference, mode 1 with the upstream nodes in one graph (the bits,
+// LOCALAI_MOE_FEW_EXACT), mode 2 a step of T tokens against T steps of one token in one graph (the bits of a token do
+// not depend on the step, LOCALAI_MOE_FEW_ROWS)
+struct test_localai_moe_few : public test_case {
+    const int64_t n_embd;
+    const int64_t n_ff;
+    const int64_t n_expert;
+    const int64_t top_k;
+    const int64_t n_tokens;
+    const int     mode;
+    const bool    skip;     // some ids are negative
+    const bool    scales;   // the weights have a scale per expert
+    const bool    spread;   // each token takes top_k random experts of all of them (otherwise the first top_k, shuffled)
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return mode == 0 ? "LOCALAI_MOE_FEW" : mode == 1 ? "LOCALAI_MOE_FEW_EXACT" : "LOCALAI_MOE_FEW_ROWS";
+    }
+
+    std::string vars() override {
+        return VARS_TO_STR5(n_embd, n_ff, n_expert, top_k, n_tokens) + ",skip=" + std::to_string(skip) +
+            ",scales=" + std::to_string(scales) + ",spread=" + std::to_string(spread);
+    }
+
+    double max_nmse_err(ggml_backend_t backend) override {
+        GGML_UNUSED(backend);
+        return mode == 0 ? 1e-4 : 0.0;
+    }
+
+    bool run_whole_graph() override { return true; }
+    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; }
+
+    double err(const float * a, const float * b, size_t n) override {
+        if (mode == 0) {
+            return test_case::err(a, b, n);
+        }
+        const size_t half = n / 2;
+        size_t bad = 0, shown = 0;
+        for (size_t i = 0; i < half; i++) {
+            if (memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i]) {
+                if (shown++ < 4) {
+                    printf("[%s] value %zu (token %zu): %.9g against %.9g\n", mode == 1 ? "LOCALAI_MOE_FEW_EXACT" : "LOCALAI_MOE_FEW_ROWS",
+                        i, i / (size_t) n_embd, (double) a[i], (double) a[half + i]);
+                }
+                bad++;
+            }
+        }
+        if (bad != 0) {
+            printf("[%s T=%lld] %zu of %zu values differ ", mode == 1 ? "LOCALAI_MOE_FEW_EXACT" : "LOCALAI_MOE_FEW_ROWS", (long long) n_tokens, bad, half);
+        }
+        return (double) bad / (double) half;
+    }
+
+    test_localai_moe_few(int64_t n_embd, int64_t n_ff, int64_t n_expert, int64_t top_k, int64_t n_tokens, int mode,
+            bool skip = false, bool scales = true, bool spread = true)
+        : n_embd(n_embd), n_ff(n_ff), n_expert(n_expert), top_k(top_k), n_tokens(n_tokens), mode(mode), skip(skip), scales(scales),
+          spread(spread) {}
+
+    void initialize_tensors(ggml_context * ctx) override {
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+            const std::string name = ggml_get_name(t);
+            if (t->type == GGML_TYPE_I32) {
+                continue;
+            }
+            if (name == "s_gate" || name == "s_up" || name == "s_down") {
+                init_tensor_uniform(t, 0.5f, 1.5f);
+            } else if (name == "weights") {
+                init_tensor_uniform(t, 0.05f, 0.25f);
+            } else if (name == "w_gate" || name == "w_up") {
+                init_tensor_uniform(t, -0.06f, 0.06f);
+            } else {
+                init_tensor_uniform(t);
+            }
+        }
+        init_mul_mat_id_ids(ctx, (int) n_expert, skip);
+        if (!spread) {
+            return;
+        }
+        std::mt19937 rng(1234);
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+            if (t->type != GGML_TYPE_I32 || t->view_src != nullptr) {
+                continue;
+            }
+            std::vector<int32_t> data(ggml_nelements(t));
+            std::vector<int32_t> all(n_expert);
+            for (int64_t tok = 0; tok < t->ne[1]; tok++) {
+                for (int64_t e = 0; e < n_expert; e++) {
+                    all[e] = (int32_t) e;
+                }
+                std::shuffle(all.begin(), all.end(), rng);
+                for (int64_t i = 0; i < t->ne[0]; i++) {
+                    // a few slots of a few tokens skip their expert
+                    data[tok*t->ne[0] + i] = skip && (tok + i) % 5 == 3 ? -1 : all[i];
+                }
+            }
+            ggml_backend_tensor_set(t, data.data(), 0, ggml_nbytes(t));
+        }
+    }
+
+    // the nodes of build_moe_ffn from the expert input to the sum
+    ggml_tensor * upstream(ggml_context * ctx, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights, ggml_tensor * w_gate,
+            ggml_tensor * w_up, ggml_tensor * w_down, ggml_tensor * s_gate, ggml_tensor * s_up, ggml_tensor * s_down) {
+        ggml_tensor * cur = ggml_reshape_3d(ctx, x, n_embd, 1, n_tokens);
+        ggml_tensor * up = ggml_mul_mat_id_ext(ctx, w_up, cur, ids, s_up, nullptr);
+        ggml_prec_set_acc(up, GGML_PREC_BF16);
+        ggml_tensor * gate = ggml_mul_mat_id_ext(ctx, w_gate, cur, ids, s_gate, nullptr);
+        ggml_prec_set_acc(gate, GGML_PREC_BF16);
+        ggml_tensor * h = ggml_swiglu_split(ctx, gate, up);
+        ggml_tensor * experts = ggml_mul_mat_id_ext(ctx, w_down, h, ids, s_down, nullptr);
+        ggml_prec_set_acc(experts, GGML_PREC_BF16);
+        experts = ggml_mul(ctx, experts, weights);
+        ggml_tensor * out = nullptr;
+        for (int64_t i = 0; i < top_k; i++) {
+            ggml_tensor * e = ggml_view_2d(ctx, experts, n_embd, n_tokens, experts->nb[2], i*experts->nb[1]);
+            out = out == nullptr ? e : ggml_add(ctx, out, e);
+        }
+        return top_k == 1 ? ggml_cont(ctx, out) : out;
+    }
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * x = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_embd, n_tokens);
+        ggml_set_name(x, "x");
+        ggml_tensor * ids = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, top_k, n_tokens);
+        ggml_set_name(ids, "ids");
+        ggml_tensor * weights = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 1, top_k, n_tokens);
+        ggml_set_name(weights, "weights");
+        ggml_tensor * w_gate = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, n_embd, n_ff, n_expert);
+        ggml_set_name(w_gate, "w_gate");
+        ggml_tensor * w_up = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, n_embd, n_ff, n_expert);
+        ggml_set_name(w_up, "w_up");
+        ggml_tensor * w_down = ggml_new_tensor_3d(ctx, GGML_TYPE_NVFP4, n_ff, n_embd, n_expert);
+        ggml_set_name(w_down, "w_down");
+        ggml_tensor * s_gate = nullptr, * s_up = nullptr, * s_down = nullptr;
+        if (scales) {
+            s_gate = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, n_expert);
+            ggml_set_name(s_gate, "s_gate");
+            s_up = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, n_expert);
+            ggml_set_name(s_up, "s_up");
+            s_down = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, n_expert);
+            ggml_set_name(s_down, "s_down");
+        }
+
+        ggml_tensor * node = localai_ext_moe_few_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down, LOCALAI_EXT_MOE_FEW_FORCE);
+        ggml_set_name(node, "localai_moe_few");
+
+        auto flat = [&](ggml_tensor * t) {
+            return ggml_reshape_1d(ctx, ggml_cont(ctx, t), ggml_nelements(t));
+        };
+        ggml_tensor * out = node;
+        if (mode == 1) {
+            out = ggml_concat(ctx, flat(node), flat(upstream(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down)), 0);
+        } else if (mode == 2) {
+            ggml_tensor * rows = nullptr;
+            for (int64_t t = 0; t < n_tokens; t++) {
+                ggml_tensor * xt = ggml_view_2d(ctx, x, n_embd, 1, x->nb[1], t*x->nb[1]);
+                ggml_tensor * it = ggml_view_2d(ctx, ids, top_k, 1, ids->nb[1], t*ids->nb[1]);
+                ggml_tensor * wt = ggml_view_3d(ctx, weights, 1, top_k, 1, weights->nb[1], weights->nb[2], t*weights->nb[2]);
+                ggml_tensor * one = localai_ext_moe_few_new(ctx, xt, it, wt, w_gate, w_up, w_down, s_gate, s_up, s_down, LOCALAI_EXT_MOE_FEW_FORCE);
+                rows = rows == nullptr ? one : ggml_concat(ctx, rows, one, 1); // [n_embd, t + 1]: few tensors, the test context holds 128
+            }
+            out = ggml_concat(ctx, flat(node), flat(rows), 0);
+        }
+        ggml_set_name(out, "out");
+        return out;
+    }
+};
+
 static void localai_ext_register_moe_tests(std::vector<std::unique_ptr<test_case>> & test_cases) {
+    // localai.moe.few: the shapes of Qwen4-35B-A3B (2048 wide, 512 rows per expert, 256 experts, top 8) for the steps of
+    // decoding and of a verification, shared experts (spread=0: every token takes the experts 0 to 7), skipped slots,
+    // no scales, other shapes (a down row longer than 8 blocks: a warp per row)
+    for (int64_t n_tokens : { 1, 2, 3, 4, 8, 13, 16 }) {
+        test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, n_tokens, 0));
+        test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, n_tokens, 2));
+    }
+    for (int64_t n_tokens : { 1, 2, 4, 8 }) {
+        test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, n_tokens, 1));
+        test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, n_tokens, 1, false, true, false));
+    }
+    test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, 1, 1, true));
+    test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, 4, 1, true));
+    test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, 3, 0, false, false)); // no scales: upstream NVFP4 needs them, so only the CPU reference compares
+    test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, 16, 2, false, true, false));
+    test_cases.emplace_back(new test_localai_moe_few(2048, 512, 256, 8, 16, 2, true));
+    test_cases.emplace_back(new test_localai_moe_few(1024, 1536, 64, 4, 1, 1));
+    test_cases.emplace_back(new test_localai_moe_few(1024, 1536, 64, 4, 6, 0));
+    test_cases.emplace_back(new test_localai_moe_few(512, 256, 32, 2, 5, 2));
+    test_cases.emplace_back(new test_localai_moe_few(512, 256, 32, 2, 1, 1));
+
     // the shapes of Qwen4-35B-A3B: 2048 wide, 512 rows per expert, 256 experts, top 8
     for (int64_t n_tokens : { 1, 33, 130, 300 }) {
         test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 256, 8, n_tokens, 0));

@@ -130,6 +130,7 @@ description. `patch` ignores all of it.
 | `0322-cuda-qkv-conv-in-place.patch` | CUDA, the short convolution of a recurrent layer whose input is a `CONCAT` of two or three projections (NemoChonk Nano: q, k and v), prompt batches of 64 tokens or more: a new kernel reads each projection where it is and does the conv state window, the store of the last columns, the convolution and the SiLU, with the arithmetic of `ssm_conv_state_f32`, so the output is bit-identical. `graph_optimize` moves the `CONCAT` nodes in front of the conv state and keeps the projections allocated until the SiLU. Automatic when unset: on for Jetson Thor and GB10 and off on every other GPU, the RTX 5090 included. `LLAMA_LOCALAI_QKV_CONV=1` (`localai_qkv_conv:true`) runs it on every CUDA GPU, `LLAMA_LOCALAI_QKV_CONV=0` (`localai_qkv_conv:false`) keeps the `CONCAT` copy. `LLAMA_LOCALAI_QKV_CONV_TRACE` is for debugging. Rules below. |
 | `ggml-ext/core/localai-ext-switches.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch) and its first operation `localai.hc.pre`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) models whose hyper-connection mix has split `hc_*_down` and `hc_*_inject` tensors (the public NVFP4 file). The model builder emits one node for the norm, the down and inject matmuls, the silu, the gate and the stream mix, in place of the upstream nodes. Output equal to the upstream nodes on GB10 and Jetson Thor (the arithmetic of 0097 and 0117 and the matmul of the MMQ path). Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_PRE=0` (`localai_ext_hc_pre:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_PRE=1` (`localai_ext_hc_pre:true`) runs it on every NVIDIA GPU. Files with the merged `hc_*_down_inject` tensor keep 0097, 0116 and 0117 unless `LLAMA_LOCALAI_EXT_IMPL=hc.pre:new` asks for the new node. A second switch selects the kernel of the gate inside the node: the integer dot products run on the int8 tensor cores (MMA) in place of dp4a, with the same int32 block sums in the same order, so the output has the same bits. Automatic when unset: on for Jetson Thor, for batches of 1,024 tokens or more; GB10 keeps dp4a, which measured faster there. `LLAMA_LOCALAI_EXT_HC_GATE_MMA=0` (`localai_ext_hc_gate_mma:false`) keeps the dp4a kernel, `LLAMA_LOCALAI_EXT_HC_GATE_MMA=1` (`localai_ext_hc_gate_mma:true`) runs the tensor-core kernel for every batch on every NVIDIA GPU from Ampere on where the node runs. A third switch is the second operation, `localai.hc.post`: the update of the hyper-connection streams after a block (`DSV4_HC_POST` with its sigmoid) as one node whose kernel handles four values per thread, with the expression of the upstream kernel, so the output has the same bits. Automatic when unset: on for Jetson Thor. `LLAMA_LOCALAI_EXT_HC_POST=0` (`localai_ext_hc_post:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_POST=1` (`localai_ext_hc_post:true`) runs it on every NVIDIA GPU where `localai.hc.pre` runs. A fourth switch changes the numerical output: the residual streams of a prompt batch stay in half precision (16 bits) between the operations of the extension that write and read them (`localai.hc.post` and `localai.hc.pre` for qwen4exp, `localai.sm.read` and `localai.sm.write` for nemochonk). Automatic when unset: on for Jetson Thor and NVIDIA GB10, where the change of the output is measured at the level of the changes already accepted. `LLAMA_LOCALAI_EXT_ROWS16=0` (`localai_ext_rows16:false`) keeps the F32 streams and the bits of the upstream graph, `LLAMA_LOCALAI_EXT_ROWS16=1` (`localai_ext_rows16:true`) is the same as unset; other GPUs keep the F32 streams. The Maximum level of the prompts row lists it. A fifth switch selects the third operation, `localai.moe.fp4`: the expert feed-forward of a prompt batch (256 tokens or more) of a model whose expert weights are NVFP4, as one node on the FP4 tensor cores (compute capability 12.0 and 12.1), in place of the upstream `MUL_MAT_ID` chain. It is a numerics variant: the activations are quantised to NVFP4 by the rule of the upstream path and the sums are made in another order, so the output changes (figures in the rules). It keeps a second copy of the expert weights on the device. Off when unset. `LLAMA_LOCALAI_EXT_MOE_FP4=1` (`localai_ext_moe_fp4:true`) runs it on NVIDIA GB10 when that copy needs at most half of the free memory; `LLAMA_LOCALAI_EXT_MOE_FP4=0` (`localai_ext_moe_fp4:false`) builds the upstream nodes. A sixth switch selects a third kernel for the gate of `localai.hc.pre`: the same int8 tensor-core product and mix as the kernel of `localai_ext_hc_gate_mma`, pipelined (the inputs of the next 32 tokens are copied into shared memory while the tensor cores work on the current ones), with the same int32 block sums and float expressions in the same order, so the output has the same bits. Automatic when unset: on for Jetson Thor and NVIDIA GB10, for batches of 256 tokens or more. `LLAMA_LOCALAI_EXT_HC_GATE_TILE=0` (`localai_ext_hc_gate_tile:false`) keeps the kernel that `localai_ext_hc_gate_mma` chooses, `LLAMA_LOCALAI_EXT_HC_GATE_TILE=1` (`localai_ext_hc_gate_tile:true`) runs it for every batch on every NVIDIA GPU from Ampere on that has the shared memory for it, where the node runs. Rules below. |
 | `ggml-ext/core/localai-ext-ffn-post.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operations `localai.ffn.post` and `localai.moe.sum`, CUDA, prompt processing (32 tokens or more) of qwen4exp (Qwen4) layers where `localai.hc.post` runs. `build_moe_ffn` returns one `localai.moe.sum` node for the weighted sum of the routed experts, and `build_hc_combine` of the feed-forward block emits one `localai.ffn.post` node for that sum (or the output of `localai.moe.fp4`), the shared-expert tail and the stream update, so the sum and the output of the block are not written and read again. It computes the expressions of the upstream kernels in their order, so the output has the same bits. Automatic when unset: on for Jetson Thor and NVIDIA GB10. `LLAMA_LOCALAI_EXT_FFN_POST=0` (`localai_ext_ffn_post:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_FFN_POST=1` (`localai_ext_ffn_post:true`) runs it on every NVIDIA GPU where `localai.hc.post` runs. Rules below. |
+| `ggml-ext/core/localai-ext-moe-few.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operation `localai.moe.few`, CUDA, steps of 1 to 8 tokens (a decoding step, or the verification of up to 7 drafted tokens) of mixture-of-experts layers whose gate, up and down experts are NVFP4 with their scales (the public NVFP4 file of Qwen4-35B-A3B). `build_moe_ffn` emits one node for the routed experts in place of the five upstream kernels (the input to Q8_1, the gate/up/SwiGLU mat-vec, the hidden values to Q8_1, the down mat-vec, the weighted sum): three kernels, where a CUDA block reads and decodes the rows of an expert once for all the tokens of the step that use it. It computes the expressions of the upstream mat-vec kernels in their order, so the output has the same bits, and a token has the same bits in a step of 1 token and in a verification step. Automatic when unset: on for Jetson Thor (NVIDIA GB10 was not faster). `LLAMA_LOCALAI_EXT_MOE_FEW=0` (`localai_ext_moe_few:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_MOE_FEW=1` (`localai_ext_moe_few:true`) runs it on every NVIDIA GPU. Rules below. |
 | `0325-gguf-split-readers.patch` | `common/`, all backends and all hosts. Every reader of tensor headers opens all shards of a split GGUF (`gguf_shards.h`): the expert facts of the MoE streaming fit (0083), the resident expert check (0110) and the MTP head detection of a draft model. `params.model.get_paths()` lists only the first shard of a model that is loaded by its name. Unit test `gguf_shards_check`. |
 | `0326-moe-fit-tiers-placement.patch` | `common/`, all backends. When the MoE cache that the fit reserved itself (not the user) and the host tier do not fit next to the experts on the GPU, the streaming fit (0083) fits the placement again with the shortfall added to the margin. The rule is `tiers_over` in `moe_stream_policy.h` (unit tested). A cache size set by the user is not changed. |
 | `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
@@ -155,7 +156,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post`, `localai_ext_moe_few` (on for Jetson Thor) and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -6885,10 +6886,10 @@ first reason only).
 | H2 | `LOCALAI_EXT_CPU_OP_ENTRIES` in `ggml-cpu/ops.cpp` | The CPU table gets the reference. |
 | H3 | `localai_ext_build_hc_pre` in `build_hc_mix` (`models/qwen4exp.cpp`) | The builder asks for the node. |
 | H4 | `localai_ext_build_hc_post`, `localai_ext_rows_f32` (`models/qwen4exp.cpp`), `localai_ext_build_sm_read` and `localai_ext_build_sm_write` (`models/nemochonk.cpp`) | The 16-bit rows: the stream ops and a cast in front of every upstream reader of the residual. |
-| H5 | `ggml_backend_localai_ext_allowed` and `localai_ext_cuda_buffer_device` in `ggml-cuda.cu`; `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_post`, `localai_ext_rows16`, `localai_ext_moe_fp4` and `localai_ext_ffn_post` (one hook line), and `localai_ext_hc_gate_tile` (a second hook line, after `bool first = true;`) in `localai-patch-report.cu` | The answer of the backend (the device of the node is the device of its weight buffer, in the scheduler's `supports_op` as in the builder's question), and the row of the patch report. |
+| H5 | `ggml_backend_localai_ext_allowed` and `localai_ext_cuda_buffer_device` in `ggml-cuda.cu`; `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_post`, `localai_ext_rows16`, `localai_ext_moe_fp4`, `localai_ext_ffn_post` and `localai_ext_moe_few` (one hook line), and `localai_ext_hc_gate_tile` (a second hook line, after `bool first = true;`) in `localai-patch-report.cu` | The answer of the backend (the device of the node is the device of its weight buffer, in the scheduler's `supports_op` as in the builder's question), and the row of the patch report. |
 | H6 | `localai_ext_register_tests` in `tests/test-backend-ops.cpp`, `localai_ext_register_perf` in `tests/test-backend-ops/other.cpp`, `localai_ext_register_perf_tests` in `tests/test-backend-ops/fusion.cpp` | The test cases and the perf cases (test builds only). |
 | H7 | `localai_ext_cuda_forget` in the buffer free of `ggml-cuda.cu`, next to the line of 0122 | The weight planes of `localai.moe.fp4` are freed with the buffer of the weights. |
-| H8 | `localai_ext_build_moe_fp4` in `build_moe_ffn` (`llama-graph.cpp`) | The builder asks for the node `localai.moe.fp4`, before the expert weights enter the upstream chain. |
+| H8 | `localai_ext_build_moe_fp4` in `build_moe_ffn` (`llama-graph.cpp`) | The builder asks for the node `localai.moe.few` (steps of 1 to 8 tokens) and then for `localai.moe.fp4`, before the expert weights enter the upstream chain. |
 | H9 | `localai_ext_build_moe_sum` in `build_moe_ffn` (`llama-graph.cpp`), after the `MUL` by the routing weights | The builder asks for `localai.moe.sum` before the views and adds of the weighted sum enter the graph. |
 | H10 | `localai_ext_build_ffn_post` in `build_hc_combine` (`models/qwen4exp.cpp`), before H4 | The builder asks for `localai.ffn.post` for the update after the feed-forward block. |
 
@@ -7632,6 +7633,102 @@ device, measure it and add it to `localai_ext_ffn_post_auto_device`.
 Not done: the shared expert is still its own matmul chain (Q8_0 weights in the public file), and the weights of
 the routed experts are still read once per ubatch and layer; the expert phase of a 16K prompt is mostly that
 weight traffic.
+
+## Rules for `localai.moe.few` (the routed experts of a short step, `localai_ext_moe_few`)
+
+Scope: `ggml-ext/core/localai-ext-moe-few.h` (the name, the flags, the switch, the constructor),
+`ggml-ext/cuda/localai-ext-moe-few.cu` (the kernels), the CPU reference `ggml-ext/cpu/localai-ext-cpu-moe-few.cpp`,
+the builder `localai_ext_build_moe_few` in `ggml-ext/builder/localai-ext-moe.cpp` (called first in hook H8), the test
+cases in `ggml-ext/tests/localai-ext-test-cases.inc` and one entry in the report line of hook H5. No patch of the
+series changes.
+
+Idea: one kernel that reads the rows of an expert once for all the tokens of a short step that use it, with the
+conversion of the activations in it, comes from Basalt (MIT, https://github.com/jesdga95/basalt, v0.11.0, its
+few-token expert path). An idea only, no code of it. Basalt uses 16-bit activations and tensor cores; this node keeps
+the Q8_1 activations and the integer dot products of the upstream mat-vec, so it keeps the bits.
+
+What it replaces. For a step of 1 to 8 tokens of a layer whose routed experts are NVFP4 with their scales (the public
+NVFP4 file of Qwen4-35B-A3B), the upstream CUDA graph of the experts is five kernels: the input to Q8_1, the
+gate/up/SwiGLU mat-vec (`mul_mat_vec_q` with the fused gate for one token, `mul_mat_vec_q_moe` for 2 to 8 tokens),
+the hidden values to Q8_1, the down mat-vec with the scale, and the weighted sum (`moe_weighted_reduction`). The node
+is three kernels:
+
+1. a prologue: the input of every token to Q8_1, and in its first block the list of the distinct experts of the step
+   and of the slots of each (shared-memory atomics; the order does not change a value);
+2. gate_up: a CUDA block takes 8 hidden rows of one distinct expert; each lane decodes its NVFP4 weights once (the
+   table lookups and the scales of `vec_dot_nvfp4_q8_1`) and computes the row for every slot of that expert with only
+   the integer dot products; the last block of a group of 32 rows converts the hidden values of each slot to Q8_1;
+3. down: a half warp per row of the result (a hidden row of 512 values is 8 NVFP4 blocks); for each distinct expert
+   it decodes the weights once and computes the products of its slots, then adds the products of a token in slot
+   order with the router weights.
+
+The kernels are launched with programmatic dependent launch; down reads the list of the experts and starts the L2
+reads of its weight rows before it waits for gate_up (gate_up triggers the launch of down only after its own wait for
+the prologue, so the list is complete).
+
+Exactness: EXACT. Each value has the expressions of the upstream kernels for one token in their order: the lane
+order of the one-warp mat-vec (0149, which has the bits of the upstream geometry for rows of up to 2,048 values), the
+sum of each loop trip of `vec_dot_nvfp4_q8_1` from zero and the butterfly of `warp_reduce_sum`, the epilogue of the
+mat-vec (scale, a zero bias, SiLU of the gate), `quantize_q8_1` for both conversions, and the expressions of
+`moe_weighted_reduction`. A half warp of the down kernel holds what lanes 0 to 15 of the upstream warp hold; the upper
+lanes hold `+0.0f`, so the first step of the butterfly is `x + 0.0f`. For 2 to 8 tokens `mul_mat_vec_q_moe` has the
+same lane order, so the node has the bits of the upstream graph there too, and a token has the same bits in a step of
+1 token and in a verification step. From 9 tokens the upstream graph takes MMQ, which adds in another order; the node
+would change those bits and was not faster there (Jetson Thor, 16 tokens: 0.9% faster), so the builder keeps the
+upstream nodes from 9 tokens on (`LOCALAI_EXT_MOE_FEW_MAX_BUILD_TOKENS`). Tests: `LOCALAI_MOE_FEW_EXACT` puts the node
+and the upstream nodes in one graph (1, 2, 4 and 8 tokens, shared and spread experts, skipped slots, three shapes) and
+requires the same bits; `LOCALAI_MOE_FEW_ROWS` requires that a step of T tokens (2 to 16) has the bits of T steps of
+one token; `LOCALAI_MOE_FEW` compares the node with the CPU reference. All pass on Jetson Thor (sm_110a) and NVIDIA
+GB10 (sm_121a). On the model, the hash of the logits of the one-token reference and the greedy tokens are the same with
+the switch at `0` and at `1`, and the mean KL and the top token of each verification row are the same, on both devices.
+
+The builder keeps the upstream nodes for: a layer that is not plain (bias, merged gate_up, clamp, expert norm, MoE
+cache), an activation that is not SwiGLU, weights that are not NVFP4, partial scales, more than 15 experts per token
+(the bound of the upstream fusion of the weighted sum), rows longer than 2,048 values or not a multiple of 64, an
+adapter, a Hadamard fold, a precision hint for the activations, an architecture whose down product rescales its
+activations (`llm_arch_mmid_down_bf16`), a CPU layer and a device that refuses the node. The node is generic in the
+model family through its parameters (the activation, the shapes); a family with another activation adds it to the
+parameters and to the kernels.
+
+Switch: `LLAMA_LOCALAI_EXT_MOE_FEW`, `localai_ext_moe_few`. Unset: on for Jetson Thor
+(`localai_ext_moe_few_auto_device`). `1`: every NVIDIA GPU. `0`: the upstream nodes.
+
+Measured. Qwen4-35B-A3B NVFP4, a harness that decodes a prompt and then runs verification steps of W tokens (the
+greedy continuation, 4 prompts, 48 steps per W and prompt on Jetson Thor in 2 rounds, 128 steps in 3 rounds on NVIDIA
+GB10), median time of a step, switch `0` against `1`. The 16-token column is a control: both arms run the upstream
+nodes there, so its difference is the noise of the run.
+
+| device, run | 1 token | 2 tokens | 4 tokens | 8 tokens | 16 tokens (control) |
+|---|---|---|---|---|---|
+| Jetson Thor, run 1 | 20.38 to 19.06 ms (6.9% faster) | 23.30 to 22.93 ms (1.6%) | 35.96 to 34.36 ms (4.7%) | 49.26 to 42.66 ms (15.5%) | before the 8-token cap |
+| Jetson Thor, run 2 (programmatic launch) | 21.32 to 18.67 ms (14.2%) | 25.27 to 22.40 ms (12.8%) | 37.18 to 33.77 ms (10.1%) | 50.85 to 42.49 ms (19.7%) | 61.44 to 59.15 ms (3.9%) |
+| NVIDIA GB10 (programmatic launch) | 16.63 to 16.45 ms (1.1%) | 19.77 to 19.66 ms (0.5%) | 23.88 to 23.88 ms (0.0%) | 29.92 to 29.57 ms (1.2%) | 39.37 to 39.13 ms (0.6%) |
+
+On Jetson Thor the step is faster with every token count in both runs; run 2 has a slow control, so its gains are
+about 4 points too high, and run 1 (without the programmatic launch, which made the node about 1% to 2% faster again)
+is the lower bound. On NVIDIA GB10 (SM clock at its cap of about 2,190 MHz) the gains are inside the noise of the
+control, so the switch stays off there when unset. The text is the same with the switch at `0` and at `1` on both
+devices (hash of the one-token logits, greedy tokens, mean KL and top token of every verification row).
+
+Kernel time of the routed experts per layer and step on Jetson Thor (CUDA graphs traced per node, run 1), upstream
+gate/up + down against the node's gate_up + down (the conversions to Q8_1 and the weighted sum are not counted):
+
+| tokens | upstream | node | byte floor (distinct experts x 1.77 MB at 273 GB/s) |
+|---|---|---|---|
+| 1 | 58.3 + 79.3 = 137.6 us | 57.0 + 46.2 = 103.2 us | 8 experts, 52 us |
+| 2 | 101.6 + 87.1 = 188.7 us | 98.0 + 79.7 = 177.7 us | 12.6 experts, 82 us |
+| 4 | 160.5 + 171.4 = 331.9 us | 153.5 + 128.3 = 281.8 us | 19.7 experts, 128 us |
+| 8 | 285.6 + 342.1 = 627.7 us | 257.8 + 206.7 = 464.5 us | 30.4 experts, 197 us |
+
+Kernels per decoded token: 2,333 to 2,253 (two fewer per MoE layer); per verification step of 2 to 8 tokens: 2,454
+to 2,374.
+
+Discrete GPUs (RTX 5090, RTX PRO 6000 and others): not measured. With the switch unset the node is off there, so the
+upstream graph is kept. To add a device, measure it and add it to `localai_ext_moe_few_auto_device`.
+
+Not done: on Jetson Thor the node is at about twice the byte floor at 1 token. On NVIDIA GB10 both kernels of the
+node take about the time of the upstream ones (gate/up 48.4 against 49.7 us at 1 token, down 29.8 against 30.4 us),
+gate/up at about 80% and down at about 65% of a 245 GB/s read of the distinct experts, so the node is not faster there.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 
