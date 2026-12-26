@@ -401,7 +401,7 @@ void localai_ext_cuda_sm_write(ggml_backend_cuda_context & ctx, ggml_tensor * ds
 // - localai.hc.post with F32 rows (same bits, so speed only): Jetson Thor. On GB10 it measured no gain, so there the
 //   node runs only together with the 16-bit rows.
 static bool localai_ext_rows16_auto_device(const int device) {
-    return localai_ext_adapter::is_auto_device(device);
+    return localai_dev::auto_ext_rows16(localai_dev_props(device));
 }
 
 static bool localai_ext_hc_post_auto_device(const int device) {

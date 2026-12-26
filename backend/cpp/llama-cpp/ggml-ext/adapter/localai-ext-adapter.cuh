@@ -36,6 +36,7 @@
 #include "localai-ssm-conv-policy.cuh"
 
 #include "../localai-ext/localai-ext.h"
+#include "localai-device-props.cuh" // the rules of the automatic defaults (backend/cpp/llama-cpp/device_rules.h)
 
 #include <cstddef>
 
@@ -67,14 +68,11 @@ static inline bool is_nvidia(const int device) {
     return GGML_CUDA_CC_IS_NVIDIA(cc_of(device));
 }
 
-// the devices where an op that measured faster runs when the switch is unset: DGX Spark (compute capability 12.1)
-// and Jetson Thor (11.0 with memory shared with the CPU)
+// Jetson Thor (11.0 with memory shared with the CPU): the device of the switches that measured faster there and not on
+// GB10 (hc_gate_mma, hc_post, moe_few). The switches measured on both ask their rule in device_rules.h instead.
 static inline bool is_thor(const int device) {
     const auto & info = ggml_cuda_info().devices[device];
     return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
-}
-static inline bool is_auto_device(const int device) {
-    return is_thor(device) || ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10;
 }
 
 // does the build have code with the int8 tensor-core instruction (mma m16n8k32, Ampere and newer) for this device

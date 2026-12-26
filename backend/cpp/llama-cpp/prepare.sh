@@ -76,6 +76,13 @@ cp -r hostprof.h llama.cpp/src/
 ## finds it through the include path of common); grpc-server.cpp parses the
 ## option with it.
 cp -r draft_vocab_policy.h llama.cpp/common/
+## Device rules of the automatic switch defaults (device_rules.h): the CUDA and HIP
+## patches and the ggml extension include the rules and the device properties of
+## ggml-cuda (device_props_cuda.cuh) from ggml/src/ggml-cuda/; grpc-server.cpp
+## includes the rules for the load-wide defaults. The test is device_rules_test.
+cp device_rules.h llama.cpp/ggml/src/ggml-cuda/localai-device-rules.h
+cp device_props_cuda.cuh llama.cpp/ggml/src/ggml-cuda/localai-device-props.cuh
+cp device_rules.h device_rules_test.cpp llama.cpp/tools/grpc-server/
 
 ## MoE streaming engine (patches/0082 and later). The read planning and the
 ## fit_stream policy are header-only and unit tested here (moe_stream_io_test.cpp,

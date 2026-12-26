@@ -275,7 +275,7 @@ bool localai_ext_hc_gate_tile_use(const int device, const int64_t n_tokens, cons
     if (ggml_cuda_info().devices[device].smpbo < need) {
         return false;
     }
-    return mode == 1 || (localai_ext_adapter::is_auto_device(device) && n_tokens >= EXT_HCT_AUTO_MIN_T);
+    return mode == 1 || (localai_dev::auto_ext_hc_gate_tile(localai_dev_props(device)) && n_tokens >= EXT_HCT_AUTO_MIN_T);
 }
 
 template <typename X>

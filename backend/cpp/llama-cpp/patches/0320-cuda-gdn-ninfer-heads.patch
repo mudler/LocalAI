@@ -39,7 +39,7 @@ index 021a490..d20a20a 100644
          return gdn_path::ar;
 diff --git a/ggml/src/ggml-cuda/localai-gdn-heads.cuh b/ggml/src/ggml-cuda/localai-gdn-heads.cuh
 new file mode 100644
-index 0000000..9a0821a
+index 0000000..5cbedad
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-heads.cuh
 @@ -0,0 +1,69 @@
@@ -48,6 +48,7 @@ index 0000000..9a0821a
 +#include "common.cuh"
 +#include "gated-delta-net-mma.cuh"
 +#include "localai-gdn-ninfer.cuh"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
 +
 +#include <climits>
 +#include <cstdint>
@@ -74,15 +75,14 @@ index 0000000..9a0821a
 +    return mode;
 +}
 +
-+// Cards where the automatic choice turns it on: Jetson Thor (integrated SM110) and GB10 (SM121), where it was measured.
-+// Discrete cards were not measured: there it needs LLAMA_LOCALAI_GDN_HEADS=1.
++// The devices where the automatic choice turns it on: the rule auto_gdn_heads of device_rules.h, over the device
++// properties. A device outside the rule needs LLAMA_LOCALAI_GDN_HEADS=1.
 +static inline bool localai_gdn_heads_auto_device(int device) {
 +#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
 +    GGML_UNUSED(device);
 +    return false;
 +#else
-+    const auto & info = ggml_cuda_info().devices[device];
-+    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++    return localai_dev::auto_gdn_heads(localai_dev_props(device));
 +#endif
 +}
 +
@@ -113,7 +113,7 @@ index 0000000..9a0821a
 +    return (p & 15) == 0 && ((a.sq1 | a.sq2 | a.sq3 | a.sv1 | a.sv2 | a.sv3) & 3) == 0;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 0dd8359..49d5208 100644
+index 67695f3..c69d050 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -9,6 +9,7 @@

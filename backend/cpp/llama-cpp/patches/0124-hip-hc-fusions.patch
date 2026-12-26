@@ -126,10 +126,10 @@ index 4f38ee2d0..e4578fcac 100644
      }
  
 diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cuh b/ggml/src/ggml-cuda/localai-hc-norm.cuh
-index 92d8b794e..7e92b09c7 100644
+index 92d8b794e..be79aa625 100644
 --- a/ggml/src/ggml-cuda/localai-hc-norm.cuh
 +++ b/ggml/src/ggml-cuda/localai-hc-norm.cuh
-@@ -18,20 +18,28 @@
+@@ -18,28 +18,35 @@
  // the norm output has no other user, the matmul would run the MMQ path unfused and x stays alive until the
  // DSV4_HC_PRE (alloc dep, see ggml_cuda_hc_norm_alloc_deps).
  //
@@ -140,6 +140,7 @@ index 92d8b794e..7e92b09c7 100644
  
  #include "common.cuh"
  #include "ggml-backend-impl.h"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
  
  #include <cstdlib>
  
@@ -160,17 +161,18 @@ index 92d8b794e..7e92b09c7 100644
      if (mode >= 0) {
          return mode == 1;
      }
-@@ -39,7 +47,8 @@ static inline bool localai_hc_norm_enabled(const int device) {
-     const auto & info = ggml_cuda_info().devices[device];
-     const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
-     // DGX Spark: compute capability 12.1 is not that of a discrete card (the Blackwell desktop cards are 12.0)
+-    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU
+-    const auto & info = ggml_cuda_info().devices[device];
+-    const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+-    // DGX Spark: compute capability 12.1 is not that of a discrete card (the Blackwell desktop cards are 12.0)
 -    return thor || info.cc == GGML_CUDA_CC_GB10;
-+    // AMD RDNA3.5 (Strix Halo, gfx1151): the 0097 and 0116 fusions read prompts 3% to 16% faster, the 0117 gate stays off there
-+    return thor || info.cc == GGML_CUDA_CC_GB10 || GGML_CUDA_CC_IS_RDNA3_5(info.cc);
++    // the devices where it was measured, as a rule over the device properties (device_rules.h). On AMD RDNA3.5 (Strix
++    // Halo, gfx1151) the 0097 and 0116 fusions read prompts 3% to 16% faster; the 0117 gate stays off there
++    return localai_dev::auto_hc_norm(localai_dev_props(device));
  }
  
  // LocalAI 0116: the hc_post in front of the norm of the next mix. LLAMA_LOCALAI_HC_POST, read once: unset = the policy of
-@@ -59,7 +68,12 @@ static inline bool localai_hc_gate_enabled(const int device) {
+@@ -59,7 +66,12 @@ static inline bool localai_hc_gate_enabled(const int device) {
          const char * env = getenv("LLAMA_LOCALAI_HC_GATE");
          return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
      }();
@@ -185,7 +187,7 @@ index 92d8b794e..7e92b09c7 100644
  
  // the MUL_MAT node of the gate: quantise its input into a buffer of the context and write no gate
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 301a371c1..3761f0cd8 100644
+index 07cb464e1..5b1221836 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -185,7 +185,7 @@ const char * ggml_backend_cuda_localai_patch_report(void) {

@@ -81,7 +81,8 @@ static inline int hc_post_mode() {
 }
 // The switch of the 16-bit rows (the residual streams between the extension ops of a prompt batch):
 // LLAMA_LOCALAI_EXT_ROWS16, 0 off (F32 rows, the bits of the upstream graph), unset or 1 on for the devices where the
-// change of the output is measured (Jetson Thor; see PATCHES.md for the numbers that allow the default), 2 on for every
+// change of the output is measured (the rule auto_ext_rows16 of device_rules.h: Jetson Thor and GB10; see PATCHES.md
+// for the numbers that allow the default), 2 on for every
 // NVIDIA GPU (for a measurement on another GPU; no model option writes 2). The model option localai_ext_rows16 writes
 // 0 or 1. For qwen4exp the rows are written by localai.hc.post, so the switch does nothing there when
 // LLAMA_LOCALAI_EXT_HC_POST is 0. Returns 0, 1 or 2. Read once.

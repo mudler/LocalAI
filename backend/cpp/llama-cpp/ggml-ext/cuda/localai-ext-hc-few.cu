@@ -506,7 +506,7 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
 // The devices where the switch, unset, turns the node on: the ones where it was measured faster (PATCHES.md). A
 // discrete GPU is not in the list: there the node runs only with LLAMA_LOCALAI_EXT_HC_FEW=1.
 static bool localai_ext_hc_few_auto_device(const int device) {
-    return localai_ext_adapter::is_auto_device(device);
+    return localai_dev::auto_ext_hc_few(localai_dev_props(device));
 }
 
 static bool localai_ext_hc_few_device_ok(const int device, const bool force) {

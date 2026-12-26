@@ -12,10 +12,10 @@ Switch: LLAMA_LOCALAI_QKV_CONV (auto, 1, 0); auto is on for Jetson Thor and GB10
 discrete cards included, keep the upstream path unless the switch is 1.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 4f78c2b..616dbfa 100644
+index 29de0cc..0cebe7c 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2003,6 +2003,8 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
+@@ -2001,6 +2001,8 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
      }
  }
  
@@ -24,7 +24,7 @@ index 4f78c2b..616dbfa 100644
  // MUL -> ADD -> SIGMOID -> SCALE of the hyper-connection pre/post weights (deepseek4, glm5-next)
  static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
      const ggml_op ops[4] = { GGML_OP_MUL, GGML_OP_ADD, GGML_OP_UNARY, GGML_OP_SCALE };
-@@ -2138,6 +2140,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2136,6 +2138,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
      }
  
      if (node->op == GGML_OP_CONCAT) {
@@ -34,7 +34,7 @@ index 4f78c2b..616dbfa 100644
          if (int n = ggml_cuda_try_fuse_ssm_conv_state(cuda_ctx, cgraph, i)) {
              return n;
          }
-@@ -2752,6 +2757,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+@@ -2750,6 +2755,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
      ggml_cuda_set_device(cuda_ctx->device);
      for (int i = 0; i < cgraph->n_nodes; ++i) {
          ggml_cuda_gather_ssm_conv_state(cgraph, i, params);
@@ -43,7 +43,7 @@ index 4f78c2b..616dbfa 100644
          ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
      }
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 49d5208..7d51e72 100644
+index c69d050..fb3ecc6 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -10,6 +10,7 @@
@@ -67,16 +67,17 @@ index 49d5208..7d51e72 100644
                  localai_li_small_tile_enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
 new file mode 100644
-index 0000000..45ac0ca
+index 0000000..44a66a1
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,49 @@
 +#pragma once
 +
 +// LocalAI: 0322. The switch of the in-place convolution of a concatenated input (see localai-qkv-conv.cuh).
 +// LLAMA_LOCALAI_QKV_CONV: auto (default), 1 or on, 0 or off. Unset, it runs on Jetson Thor and GB10, where it was measured.
 +
 +#include "common.cuh"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
 +
 +#include <cstdlib>
 +#include <cstring>
@@ -97,13 +98,13 @@ index 0000000..45ac0ca
 +    return m;
 +}
 +
++// the devices where it was measured: the rule auto_qkv_conv of device_rules.h, over the device properties
 +static inline bool auto_device(int device) {
 +#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
 +    GGML_UNUSED(device);
 +    return false;
 +#else
-+    const auto & info = ggml_cuda_info().devices[device];
-+    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++    return localai_dev::auto_qkv_conv(localai_dev_props(device));
 +#endif
 +}
 +

@@ -645,7 +645,7 @@ bool localai_ext_cuda_hc_pre_allowed(const int device, const ggml_tensor * op) {
     if (p.variant == 1 && !localai_ext_rows16_device_ok(device)) {
         return false; // 16-bit rows in: only where the switch of the rows is on for the device
     }
-    return (p.flags & LOCALAI_EXT_HC_PRE_FORCE) != 0 || localai_ext_adapter::is_auto_device(device);
+    return (p.flags & LOCALAI_EXT_HC_PRE_FORCE) != 0 || localai_dev::auto_ext_hc_pre(localai_dev_props(device));
 }
 
 const char * localai_ext_cuda_switch_state(const int device) {
@@ -656,7 +656,7 @@ const char * localai_ext_cuda_switch_state(const int device) {
     if (mode == 0) {
         return "off";
     }
-    return mode == 1 || localai_ext_adapter::is_auto_device(device) ? "on" : "off";
+    return mode == 1 || localai_dev::auto_ext_hc_pre(localai_dev_props(device)) ? "on" : "off";
 }
 
 const char * localai_ext_cuda_gate_mma_switch_state(const int device) {

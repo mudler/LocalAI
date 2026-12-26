@@ -19,13 +19,14 @@ Unset, it runs on GB10 and Jetson Thor only; =1 runs it on every NVIDIA GPU, =0 
 LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE=1 prints one line per fused node.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 315f9c328..4f78c2b98 100644
+index 315f9c328..29de0cceb 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -1083,6 +1083,23 @@ static bool ggml_cuda_match_moe_weighted_reduction(
+@@ -1083,6 +1083,21 @@ static bool ggml_cuda_match_moe_weighted_reduction(
  }
  
  
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
 +// LocalAI 0154: LLAMA_LOCALAI_SOFTCAP_RELU_SQR, read once. Unset = on for NVIDIA GB10 (compute capability 12.1) and
 +// Jetson Thor (11.0, a GPU that shares the memory of the CPU), 0 = the two older fusions, 1 = on for every NVIDIA GPU.
 +static bool localai_softcap_relu_sqr_enabled() {
@@ -36,17 +37,14 @@ index 315f9c328..4f78c2b98 100644
 +    if (mode >= 0) {
 +        return mode == 1;
 +    }
-+    const auto & info = ggml_cuda_info().devices[ggml_cuda_get_device()];
-+    if (info.cc == GGML_CUDA_CC_GB10) {
-+        return true;
-+    }
-+    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
++    // the devices where it was measured, as a rule over the device properties (device_rules.h)
++    return localai_dev::auto_softcap_relu_sqr(localai_dev_props(ggml_cuda_get_device()));
 +}
 +
  static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
                                 int                                       node_idx,
                                 std::initializer_list<enum ggml_op>       ops,
-@@ -1423,6 +1440,34 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
+@@ -1423,6 +1438,34 @@ static bool ggml_cuda_can_fuse(const struct ggml_cgraph *                cgraph,
          return true;
      }
  
@@ -81,7 +79,7 @@ index 315f9c328..4f78c2b98 100644
      if (ops.size() == 3 && ops.begin()[0] == GGML_OP_SCALE && ops.begin()[1] == GGML_OP_UNARY && ops.begin()[2] == GGML_OP_SCALE
       && unary_ops.size() == 1 && unary_ops.begin()[0] == GGML_UNARY_OP_TANH) {
          const ggml_tensor *scale  = cgraph->nodes[node_idx];
-@@ -2675,6 +2720,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2675,6 +2718,13 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
          return 2;
      }
  

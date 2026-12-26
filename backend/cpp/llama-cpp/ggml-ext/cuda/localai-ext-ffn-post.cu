@@ -286,7 +286,7 @@ void localai_ext_cuda_ffn_post(ggml_backend_cuda_context & ctx, ggml_tensor * ds
 // (PATCHES.md). A discrete GPU is not in the list. The node replaces a localai.hc.post node, which these devices use
 // by default; elsewhere it needs that node too.
 static bool localai_ext_ffn_post_auto_device(const int device) {
-    return localai_ext_adapter::is_auto_device(device);
+    return localai_dev::auto_ext_ffn_post(localai_dev_props(device));
 }
 
 static bool localai_ext_ffn_post_device_ok(const int device) {

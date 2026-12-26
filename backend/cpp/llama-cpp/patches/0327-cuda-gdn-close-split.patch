@@ -26,10 +26,10 @@ and MUSA compile it out. The patch report of 0090 gets a row
 localai_gdn_close_split. test-backend-ops gets GDN_CLOSE_SPLIT.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 616dbfa3c..5573fd23f 100644
+index 0cebe7c5e..c1be0b1b7 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2004,6 +2004,7 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
+@@ -2002,6 +2002,7 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
  }
  
  #include "localai-qkv-conv.cuh" // LocalAI: 0322
@@ -37,7 +37,7 @@ index 616dbfa3c..5573fd23f 100644
  
  // MUL -> ADD -> SIGMOID -> SCALE of the hyper-connection pre/post weights (deepseek4, glm5-next)
  static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
-@@ -2760,6 +2761,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+@@ -2758,6 +2759,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
          localai_qkv_conv::gather(cgraph, i, params); // LocalAI: 0322
          ggml_cuda_gather_gdn_prologue(cgraph, i, params);
          ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
@@ -285,10 +285,10 @@ index 000000000..8f310b232
 +} // namespace localai_gdn_close_order
 diff --git a/ggml/src/ggml-cuda/localai-gdn-close-split.cuh b/ggml/src/ggml-cuda/localai-gdn-close-split.cuh
 new file mode 100644
-index 000000000..3c78090a9
+index 000000000..aea5a6436
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-close-split.cuh
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,44 @@
 +#pragma once
 +
 +// LocalAI 0327: the closing norm of a GDN layer when its output gate is a matmul of its own.
@@ -309,6 +309,7 @@ index 000000000..3c78090a9
 +
 +#include "common.cuh"
 +#include "ggml-backend-impl.h"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
 +
 +#include <cstdlib>
 +
@@ -329,8 +330,8 @@ index 000000000..3c78090a9
 +    if (mode >= 0) {
 +        return mode == 1;
 +    }
-+    // Jetson Thor (11.0, a GPU that shares the CPU memory) and GB10 (12.1), where it was measured
-+    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
++    // the devices where it was measured, as a rule over the device properties (device_rules.h)
++    return localai_dev::auto_gdn_close_split(localai_dev_props(device));
 +}
 diff --git a/ggml/src/ggml-cuda/localai-glue.cu b/ggml/src/ggml-cuda/localai-glue.cu
 index bf4a88fe4..e05fd466b 100644

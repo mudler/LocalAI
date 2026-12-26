@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: MIT
+// Author: Ettore Di Giacinto <mudler@localai.io>
+
+#pragma once
+
+// The automatic defaults of LocalAI's llama.cpp speed switches, as rules over the properties of a device.
+//
+// A switch that is unset (no model option, no variable) runs its patch only where the patch was measured faster
+// and, when it changes the output, where the change was measured at the accepted level. That decision is written
+// here once, as a rule over what a device is (vendor, compute capability, memory shared with the CPU, SM count, L2
+// size, warp size, the tensor-core instructions of the build) and not as a list of card names. The CUDA and HIP
+// patches ask the rule through device_props_cuda.cuh, which fills these properties from ggml-cuda; grpc-server.cpp
+// asks the rules of a whole load with the ggml device types.
+//
+// device_rules_test.cpp holds the table of device classes (GB10, Jetson Thor, Jetson Orin, A100, H100, RTX 4090,
+// RTX 5090, RTX PRO 6000, Strix Halo, CPU, Apple) with the state of each rule before and after a change. Every
+// difference needs a reason in that table, or the test fails. Change a rule only with a measurement in PATCHES.md
+// on the device class it admits.
+//
+// Header only, standard library only, no CUDA: the unit test builds without a GPU.
+
+#include <cstddef>
+#include <vector>
+
+namespace localai_dev {
+
+enum class vendor { none, nvidia, amd, moore_threads, other };
+
+// What the rules may ask about one device.
+struct props {
+    vendor v = vendor::none;
+    // NVIDIA: 100 * major + 10 * minor, as ggml-cuda writes it (12.1 = 1210, 11.0 = 1100, 8.7 = 870).
+    // AMD: the gfx number (gfx1151 = 0x1151). 0 when unknown.
+    int cc = 0;
+    // The GPU uses the memory of the CPU: ggml device type IGPU (cudaDeviceProp::integrated). Jetson boards, GB10,
+    // AMD APUs. A discrete card with its own memory behind PCIe is false.
+    bool shares_cpu_memory = false;
+    int    sm_count   = 0; // streaming multiprocessors (NVIDIA) or compute units (AMD)
+    size_t l2_bytes   = 0; // 0 when unknown
+    int    warp_size  = 0; // 32 on NVIDIA and RDNA, 64 on CDNA and GCN
+    size_t total_vram = 0;
+    // the build has device code with the int8 tensor-core instruction (mma m16n8k32, NVIDIA Ampere and newer)
+    bool int8_mma = false;
+    // the build has device code with the FP4 tensor-core instruction (NVIDIA Blackwell 12.x)
+    bool fp4_mma = false;
+};
+
+// ---- the property tests the rules are written with
+
+inline bool is_nvidia(const props & d) {
+    return d.v == vendor::nvidia;
+}
+
+// An NVIDIA GPU that shares the memory of the CPU, at or above a compute-capability floor.
+inline bool nvidia_unified_at_least(const props & d, const int cc_floor) {
+    return is_nvidia(d) && d.shares_cpu_memory && d.cc >= cc_floor;
+}
+
+// AMD RDNA3.5 (gfx1150 to gfx116f: the Ryzen AI and Strix Halo APUs).
+inline bool amd_rdna3_5(const props & d) {
+    return d.v == vendor::amd && d.cc >= 0x1150 && d.cc < 0x1170;
+}
+
+// ---- the measured floors
+
+// The integrated NVIDIA devices with measurements of the unified-memory defaults: Jetson Thor (11.0) and GB10 (12.1).
+// Below the floor (Jetson AGX Orin, 8.7) nothing is measured end to end; a rule that admits it must say so in the
+// table of device_rules_test.cpp and in PATCHES.md.
+constexpr int nvidia_unified_measured_cc = 1100;
+
+// ---- the rules of the switches (the Automatic state of each one on a device)
+//
+// Each rule answers only "is this device one where the unset switch turns the patch on". The patch keeps its own
+// tests of what the kernel needs (shapes, shared memory, warp size, the other switches it depends on).
+
+// Today's rule of the measured unified-memory pair, kept to compare the generic rules against it in the test.
+inline bool legacy_thor_or_gb10(const props & d) {
+    return is_nvidia(d) && ((d.cc == 1100 && d.shares_cpu_memory) || d.cc == 1210);
+}
+
+// 0096 localai_li_small_tile (changes the output: keys in half precision for 2 to 7 tokens)
+inline bool auto_li_small_tile(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// 0097 and 0124 localai_hc_norm (bit-identical); AMD RDNA3.5 measured on Strix Halo
+inline bool auto_hc_norm(const props & d) {
+    return legacy_thor_or_gb10(d) || amd_rdna3_5(d);
+}
+// 0320 localai_gdn_heads (changes the output: BF16 tensor-core tiles); acts only where localai_gdn_ninfer runs
+inline bool auto_gdn_heads(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// 0322 localai_qkv_conv (bit-identical)
+inline bool auto_qkv_conv(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// 0327 localai_gdn_close_split (bit-identical); acts only where localai_glue runs
+inline bool auto_gdn_close_split(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// 0134 localai_prefill_fusion (the exact fusions marked for Automatic)
+inline bool auto_prefill_fusion(const props & d) {
+    return is_nvidia(d) && (d.cc == 1210 || d.cc == 1100);
+}
+// 0154 localai_softcap_relu_sqr (bit-identical)
+inline bool auto_softcap_relu_sqr(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_hc_pre (bit-identical)
+inline bool auto_ext_hc_pre(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_hc_gate_tile (bit-identical; the kernel also needs int8 MMA, its shared memory and 256 tokens)
+inline bool auto_ext_hc_gate_tile(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_ffn_post (bit-identical)
+inline bool auto_ext_ffn_post(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_hc_few (bit-identical; the kernels also need a warp of 32)
+inline bool auto_ext_hc_few(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
+inline bool auto_ext_gdn(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+// extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
+inline bool auto_ext_rows16(const props & d) {
+    return legacy_thor_or_gb10(d);
+}
+
+// ---- rules over all the devices of a load (grpc-server.cpp)
+
+// Every GPU of the load shares the memory of the CPU, and there is at least one. gpus holds the GPU devices only
+// (ggml device type GPU or IGPU). Discrete and mixed loads are false, a CPU load is false.
+inline bool load_shares_cpu_memory(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!d.shares_cpu_memory) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 0251 localai_yield_park (same output): on for a load whose GPUs share the memory of the CPU
+inline bool auto_yield_park(const std::vector<props> & gpus) {
+    return load_shares_cpu_memory(gpus);
+}
+// localai_gpu_sample_temp (backend_sampling.h; the seeded token can differ): the same load rule, and no drafting,
+// which backend_sampling.h tests
+inline bool auto_gpu_sample_temp(const std::vector<props> & gpus) {
+    return load_shares_cpu_memory(gpus);
+}
+
+} // namespace localai_dev

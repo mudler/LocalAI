@@ -257,6 +257,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(load_progress_test PRIVATE cxx_std_17)
     add_test(NAME load_progress_test COMMAND load_progress_test)
 
+    # Device rules of the automatic switch defaults and the table of device classes (standard library only).
+    add_executable(device_rules_test device_rules_test.cpp device_rules.h)
+    target_include_directories(device_rules_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(device_rules_test PRIVATE cxx_std_17)
+    add_test(NAME device_rules_test COMMAND device_rules_test)
+
     # Prompt chunk of the Maximum level of faster prompts (standard library only).
     add_executable(prompt_chunk_test prompt_chunk_test.cpp prompt_chunk.h)
     target_include_directories(prompt_chunk_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

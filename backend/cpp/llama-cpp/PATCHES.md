@@ -193,6 +193,28 @@ or not used on this hardware, and who set it. A new switch needs a rule in
 switch a line in `localai-patch-report.cu` of 0090 that asks the patch's own
 code.
 
+Device rules of Automatic (`device_rules.h`, no patch). Where a switch is
+Automatic, the decision "is this a device where it was measured" is a rule
+over the properties of the device: vendor, compute capability, memory shared
+with the CPU (ggml device type IGPU), SM count, L2 size, warp size and the
+int8 and FP4 tensor-core instructions of the build. It is not a list of card
+names. `prepare.sh` copies the header and the CUDA side that fills the
+properties from ggml-cuda (`device_props_cuda.cuh`) into
+`ggml/src/ggml-cuda/`; the CUDA and HIP patches and the ggml extension call
+`localai_dev::auto_<switch>(localai_dev_props(device))`, and `grpc-server.cpp`
+calls the load rules (`load_shares_cpu_memory`, `auto_yield_park`,
+`auto_gpu_sample_temp`) with the ggml device types. `device_rules_test`
+holds a table of device classes (GB10, Jetson Thor, Jetson AGX Orin, A100,
+H100, RTX 4090, RTX 5090, RTX PRO 6000, Strix Halo, an RDNA3 card, CPU, Apple
+and some classes that do not exist yet) with the state of each rule before and
+after a change. A difference without a written reason fails the test, and so
+does any change on the devices a switch was measured on. Change a rule only
+with a measurement in this file on the class of device it admits. These
+switches ask the rules: 0096, 0097 (through 0124), 0134, 0154, 0320, 0322,
+0327, 0251 (`localai_yield_park`), `localai_gpu_sample_temp` and the
+extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_tile`,
+`localai_ext_ffn_post`, `localai_ext_hc_few`, `localai_ext_gdn` and `localai_ext_rows16`.
+
 The model editor groups the switches into speed rows (`speedRows` in
 `patches.go`): each switch names its `Row`, whether it `ChangesOutput` and, if
 it does, a `Quality` line that quotes only figures recorded in this file. Off

@@ -161,10 +161,10 @@ index 62eb61cb6..5ba1433c4 100644
          constexpr int K_VECS_PER_BLOCK = K_VECS_PER_WARP * WARPS_PER_BLOCK;
 diff --git a/ggml/src/ggml-cuda/localai-li-small-tile.cuh b/ggml/src/ggml-cuda/localai-li-small-tile.cuh
 new file mode 100644
-index 000000000..ce1ab8e42
+index 000000000..ac98c911d
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-li-small-tile.cuh
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,25 @@
 +#pragma once
 +
 +// LocalAI: backport of ggml-org/llama.cpp#33993, the tile kernel of the 4-head lightning indexer for 2 to 7
@@ -174,6 +174,7 @@ index 000000000..ce1ab8e42
 +// kernels, 1 = on for every GPU.
 +
 +#include "common.cuh"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
 +
 +#include <cstdlib>
 +
@@ -186,13 +187,8 @@ index 000000000..ce1ab8e42
 +    if (mode >= 0) {
 +        return mode == 1;
 +    }
-+    // Jetson Thor: compute capability 11.0 and a GPU that shares the memory of the CPU, so a discrete card of the
-+    // same compute capability does not match. (devices[].integrated is forced to false upstream, type is not.)
-+    const auto & info = ggml_cuda_info().devices[device];
-+    const bool thor = info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
-+    // DGX Spark: the GB10 test of 0010, 0012 and 0016. Compute capability 12.1 is not that of a discrete card
-+    // (the Blackwell desktop and workstation cards are 12.0).
-+    return thor || info.cc == GGML_CUDA_CC_GB10;
++    // the devices where it was measured, as a rule over the device properties (device_rules.h)
++    return localai_dev::auto_li_small_tile(localai_dev_props(device));
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
 index 52bcad723..70599480f 100644

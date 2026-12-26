@@ -180,16 +180,16 @@ void localai_ext_cuda_gdn(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     }
 }
 
-// The devices where the switch, unset, turns the node on: the ones where it was measured faster (PATCHES.md), and there
-// only while the kernels it stands for are the ones the upstream nodes run (0109 and 0128 on), so the bits are the same. A
-// discrete GPU is not in the list: there the node runs only with LLAMA_LOCALAI_EXT_GDN=1.
+// The devices where the switch, unset, turns the node on: the rule auto_ext_gdn of device_rules.h (measured faster there,
+// PATCHES.md), and there only while the kernels it stands for are the ones the upstream nodes run (0109 and 0128 on), so
+// the bits are the same. Elsewhere the node runs only with LLAMA_LOCALAI_EXT_GDN=1.
 static bool localai_ext_gdn_auto_device(const int device) {
     static const bool fusion = getenv("GGML_CUDA_DISABLE_FUSION") == nullptr; // the convolution of 0109 is a fusion
     if (!fusion) {
         return false;
     }
     const int mma = localai_gdn_mma_mode();
-    return localai_ext_adapter::is_auto_device(device) && localai_gdn_ninfer_enabled(device) && mma != 0 && mma != 2 &&
+    return localai_dev::auto_ext_gdn(localai_dev_props(device)) && localai_gdn_ninfer_enabled(device) && mma != 0 && mma != 2 &&
            localai_ssm_conv::enabled(device);
 }
 

@@ -100,6 +100,7 @@
 #include "option_parse.h"
 #include "patch_switches.h"
 #include "patch_report.h"
+#include "device_rules.h"
 #include "prefill_recipes.h"
 #include "passthrough_options.h"
 #include "cached_tokens.h"
@@ -248,6 +249,7 @@ static bool                    loop_exited = false;
 static llama_grpc::backend_sampling_mode backend_sampling_option = llama_grpc::backend_sampling_mode::off;
 static bool backend_sampling_option_set = false;
 static bool localai_gpu_unified_memory(); // defined below, with the other hardware tests
+static const std::vector<localai_dev::props> & localai_load_gpus(); // the same
 // The option is unset: the default policy is automatic, for greedy requests only.
 static bool backend_sampling_implicit = false;
 static llama_grpc::backend_sampling_model backend_sampling_auto_model;
@@ -310,7 +312,8 @@ static void configure_backend_sampling(const common_params & params) {
     // Unset, it follows the greedy default (unified-memory GPUs, no drafting); "1"
     // asks for it on any GPU, "0" keeps every temperature request on the CPU.
     const bool temperature_default = llama_grpc::backend_sampling_temperature_switch(
-        llama_grpc::backend_sampling_temperature_env(), greedy_default);
+        llama_grpc::backend_sampling_temperature_env(),
+        localai_dev::auto_gpu_sample_temp(localai_load_gpus()) && llama_grpc::backend_sampling_default_allowed(speculative));
     backend_sampling_auto_model.temperature_chain = temperature_default;
     if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
@@ -978,26 +981,33 @@ static bool localai_on_gb10() {
     return gb10;
 }
 
-// Whether the GPUs of this load share the memory of the CPU: the NVIDIA GB10, or only integrated GPU
-// devices (Thor and the other Jetson boards). False for a discrete card (RTX, A100, H100) and for a CPU load.
-static bool localai_gpu_unified_memory() {
-    static const bool unified = [] {
-        if (localai_on_gb10()) {
-            return true;
-        }
+// The GPU devices of this process for the load rules of device_rules.h: one entry for each ggml device of type
+// GPU or IGPU, with the one property those rules ask (memory shared with the CPU: type IGPU).
+static const std::vector<localai_dev::props> & localai_load_gpus() {
+    static const std::vector<localai_dev::props> gpus = [] {
         if (!ggml_backend_reg_count()) {
             ggml_backend_load_all();
         }
-        bool igpu = false;
+        std::vector<localai_dev::props> out;
         for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
             const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
-            if (type == GGML_BACKEND_DEVICE_TYPE_GPU) {
-                return false;
+            if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+                localai_dev::props p;
+                p.v = localai_dev::vendor::other;
+                p.shares_cpu_memory = type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+                out.push_back(p);
             }
-            igpu = igpu || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
         }
-        return igpu;
+        return out;
     }();
+    return gpus;
+}
+
+// Whether the GPUs of this load share the memory of the CPU (device_rules.h): every GPU device is integrated
+// (ggml device type IGPU: GB10, the Jetson boards, AMD and Intel APUs). False for a discrete card, for a load
+// with a discrete card and for a CPU load. Metal reports type GPU, so an Apple load is false.
+static bool localai_gpu_unified_memory() {
+    static const bool unified = localai_dev::load_shares_cpu_memory(localai_load_gpus());
     return unified;
 }
 
@@ -1271,7 +1281,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // 0251 (no wait for an idle queue worker between two decode steps) is off in the library. It was
     // measured faster on unified-memory GPUs (GB10, Thor), so it is on there. localai_yield_park and a
     // variable of the caller are kept; every other load keeps the upstream hand-over until it is measured.
-    if (localai_gpu_unified_memory()) {
+    if (localai_dev::auto_yield_park(localai_load_gpus())) {
         localai_default_env("LLAMA_LOCALAI_YIELD_PARK", "1");
     }
 
