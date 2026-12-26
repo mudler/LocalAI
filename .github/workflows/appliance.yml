@@ -3,7 +3,8 @@ name: 'appliance ISO'
 # LocalAI started at boot (appliance/Dockerfile,
 # docs/content/start/install/appliance.md).
 #
-#   pull request   the ISO is an artifact of the run, to try the change
+#   pull request   the ISO is an artifact of the run, to try the change (a
+#                  pull request from a fork or Dependabot builds no ISO)
 #   push to master the same, to try the latest master
 #   release        release.yaml calls this workflow after goreleaser, and the
 #                  ISO and its checksum are attached to the release
@@ -14,8 +15,9 @@ name: 'appliance ISO'
 # reference, and the installer downloads the extension from there.
 #
 # The workflow token of a pull request from a fork or opened by Dependabot is
-# read-only and cannot push packages. For such a run, and for a run with `embed_extension`, the extension is an
-# artifact of the run and no ISO is built.
+# read-only and cannot push packages. For such a run, and for a run with
+# `embed_extension`, the extension is an artifact of the run and no ISO is
+# built.
 #
 # The ISO is built by Kairos's reusable factory workflow, the one Kairos builds
 # its own images with, on GitHub-hosted runners. It is a standard-boot image
@@ -125,9 +127,9 @@ jobs:
   # Packs the binary into the system extension. The extension is pushed to
   # ghcr.io, and the ISO gets its digest-pinned reference. A pull request from
   # a fork or opened by Dependabot has a read-only token and cannot push, so
-  # there (and when
-  # embed_extension is set, and on a manual run of another branch than master)
-  # the extension is kept as an artifact of the run and no ISO is built.
+  # there (and when embed_extension is set, and on a manual run of another
+  # branch than master) the extension is kept as an artifact of the run and no
+  # ISO is built.
   extension:
     needs: binary
     runs-on: ubuntu-latest
@@ -218,7 +220,9 @@ jobs:
       # Run from the directory of the file so that the layer title is the bare
       # file name. An ISO built with an empty or malformed reference would
       # have no LocalAI and still pass the image check, so the reference is
-      # checked before it is published as an output.
+      # checked before it is published as an output. The installer pulls
+      # without credentials, so the pushed digest must also be fetchable
+      # after a logout.
       - name: Push the extension
         id: push
         if: steps.mode.outputs.embed != 'true'
@@ -234,6 +238,9 @@ jobs:
           ref="oci://$REPOSITORY@$digest"
           [[ "$ref" =~ ^oci://ghcr\.io/mudler/localai-appliance-extension@sha256:[0-9a-f]{64}$ ]] ||
             { echo "::error::unexpected extension reference: $ref"; exit 1; }
+          oras logout ghcr.io
+          oras manifest fetch "$REPOSITORY@$digest" >/dev/null ||
+            { echo "::error::the installer pulls the extension anonymously, so the package ghcr.io/mudler/localai-appliance-extension must be public. An org admin changes that once in the package settings."; exit 1; }
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "The extension is \`$ref\` (tags: $TAGS)." >> "$GITHUB_STEP_SUMMARY"
 

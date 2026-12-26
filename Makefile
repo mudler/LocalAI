@@ -1442,6 +1442,7 @@ appliance-image: ## Build the appliance OS image, without LocalAI (APPLIANCE_EXT
 # LocalAI extension (--extension), which the installer puts on the installed
 # system; APPLIANCE_DIR is mounted read-only for that file.
 appliance: appliance-image appliance-extension ## Build the appliance ISO, with the LocalAI extension on it, into build/appliance/
+	@$(if $(APPLIANCE_EXTENSION_REF),$(error APPLIANCE_EXTENSION_REF is set, which would declare the extension twice: this target puts it on the ISO. Use `make appliance-image` for a build that fetches it by reference))true
 	@set -e; name=local-ai-appliance-iso-$$$$; \
 	trap 'docker rm -f "$$name" >/dev/null 2>&1 || true' EXIT; \
 	cc=""; if [ -n "$(APPLIANCE_CLOUD_CONFIG)" ]; then \

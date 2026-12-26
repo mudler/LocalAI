@@ -8,8 +8,8 @@ keywords: ["appliance", "iso", "kairos", "hadron", "bare metal", "install"]
 The appliance turns a whole machine into a LocalAI server. It is an ISO of
 [Kairos](https://kairos.io), an immutable Linux system, on its
 [Hadron](https://github.com/kairos-io/hadron) base, with LocalAI added as a
-system extension and started at every boot. Install it on a computer you dedicate to LocalAI: the
-installer erases the disk you choose.
+system extension and started at every boot. Install it on a computer you
+dedicate to LocalAI: the installer erases the disk you choose.
 
 The appliance is for x86-64 (amd64) computers. It boots with Secure Boot turned
 off. The ISO has no GPU drivers yet.
@@ -50,8 +50,9 @@ LocalAI is not part of the operating system image. It is a separate file, a
 [system extension](#the-system), and the installer puts it on the disk. An ISO
 you build yourself (see [Build the ISO](#build-the-iso)) carries the extension.
 The ISOs from a release or from CI download it from
-`ghcr.io/mudler/localai-appliance-extension` during the install, so the machine needs internet access. If the download fails, the
-install stops with `could not install the declared extensions` and tries again.
+`ghcr.io/mudler/localai-appliance-extension` during the install, so the
+machine needs internet access. If the download fails, the install stops with
+`could not install the declared extensions` and tries again.
 The disk does not boot until an install has finished. Running
 `kairos-agent sysext install <the reference in /etc/kairos/90_local-ai.yaml>` on
 the live system prints the reason, for example `DENIED: requested access to the
@@ -130,11 +131,11 @@ make appliance
 ```
 
 The ISO lands in `build/appliance/`, with the LocalAI extension on it. The
-target first builds LocalAI from your checkout with goreleaser and `.goreleaser.yaml`, as the release and the
-appliance workflow do (`make appliance-binary`). The binary is static, because
-Hadron is a musl system with no glibc. If goreleaser is not installed, the
-Makefile downloads it. To skip that build, pass a static binary, for example a
-release one:
+target first builds LocalAI from your checkout with goreleaser and
+`.goreleaser.yaml`, as the release and the appliance workflow do
+(`make appliance-binary`). The binary is static, because Hadron is a musl
+system with no glibc. If goreleaser is not installed, the Makefile downloads
+it. To skip that build, pass a static binary, for example a release one:
 
 ```bash
 curl -fL -o local-ai-linux-amd64 \
@@ -149,7 +150,7 @@ make appliance APPLIANCE_BINARY=$PWD/local-ai-linux-amd64
 | `APPLIANCE_VERSION` | `git describe --tags --match 'v*'` | The version the built binary reports |
 | `APPLIANCE_CLOUD_CONFIG` | empty | A cloud-config to bake into the ISO, such as the [unattended install](#unattended-install) |
 | `APPLIANCE_DIR` | `build/appliance` | Where the ISO is written |
-| `APPLIANCE_EXTENSION_REF` | empty | An `oci://<registry path>@sha256:<digest>` reference for the installer to download the extension from. Use it with `make appliance-image` and an ISO built without `--extension` |
+| `APPLIANCE_EXTENSION_REF` | empty | An `oci://<registry path>@sha256:<digest>` reference for the installer to download the extension from. Set it only for `make appliance-image`, which then builds an OS image for an ISO made without `--extension`. `make appliance` stops when it is set, because that ISO already carries the extension |
 | `APPLIANCE_IMAGE` | `local-ai-appliance` | The name of the OS image in your Docker |
 | `APPLIANCE_EXTENSION_IMAGE` | `local-ai-appliance-extension` | The name of the LocalAI extension image in your Docker |
 | `AURORABOOT_IMAGE` | `quay.io/kairos/auroraboot:v4.9.3` | The [AuroraBoot](https://kairos.io/docs/reference/auroraboot/) image that makes the ISO and the extension |

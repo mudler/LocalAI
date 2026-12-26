@@ -23,7 +23,7 @@ unit=$sysd/local-ai.service
 [ -L "$sysd/multi-user.target.wants/local-ai.service" ] ||
   fail "local-ai.service is not enabled (multi-user.target.wants link)"
 # The extension is merged after the boot was planned, so only Upholds= starts
-# the service at the first boot.
+# the service at boot.
 grep -qx 'Upholds=local-ai.service' "$sysd"/multi-user.target.d/*.conf 2>/dev/null ||
   fail "multi-user.target does not have Upholds=local-ai.service"
 
