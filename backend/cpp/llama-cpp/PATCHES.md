@@ -230,6 +230,13 @@ Strix Halo and integrated GPUs under Vulkan, where these defaults were not
 measured. Metal reports its device as a discrete GPU, so an Apple load is
 outside it.
 
+Some rules still name one device, because the two measured devices with
+shared memory disagree and no property separates them yet: 0025
+(`localai_small_k_inclusive`, faster on Thor, slower on GB10) and the
+mat-vec geometry of `localai_mmvq_geom` (the same). Their hardware text says
+"Automatic: Jetson Thor only". `localai_split_gate` (0024) has no effect at
+this pin; its text no longer claims an Automatic rule.
+
 The model editor groups the switches into speed rows (`speedRows` in
 `patches.go`): each switch names its `Row`, whether it `ChangesOutput` and, if
 it does, a `Quality` line that quotes only figures recorded in this file. Off
@@ -9655,7 +9662,9 @@ Speed, GB10 (DGX Spark), same model and harness, with the same capped clocks (21
 
 Every round was faster in both steps. On GB10 too the logits hash of the first 16 tokens at 4K and at 16K is the same with the switch on and off.
 
-Tests: apply `patches/tests/0322-0324-gdn-glue-tests.diff` and run `test-backend-ops` (the fusion cases) with
+Tests: the file `patches/tests/0322-0324-gdn-glue-tests.diff` is not in the
+tree at this pin, so `test_qkv_conv` cannot be run from here; it is open
+work. Once it is back: apply `patches/tests/0322-0324-gdn-glue-tests.diff` and run `test-backend-ops` (the fusion cases) with
 `LLAMA_LOCALAI_QKV_CONV=0`, unset and `=1`. `test_qkv_conv` adds 5 cases: two and three projections, tails, two and
 three sequences, and a batch too short to fuse. `LLAMA_LOCALAI_QKV_CONV_TRACE` prints the runs.
 
