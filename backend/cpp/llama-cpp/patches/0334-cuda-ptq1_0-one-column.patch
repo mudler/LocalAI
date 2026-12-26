@@ -1,0 +1,198 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: one-column PTQ1_0 and Q1_0 products load their weights up front.
+
+In plain decoding the kernel of 0328 has one activation column. It loaded a
+weight word, decoded it, then loaded the next one. This version issues all
+loads of the 4 weight blocks and of the activations of an item first, so they
+are in flight together. The digit decode of PTQ1_0 also needs no masks.
+Products with 2 to 8 columns keep the kernel of 0328.
+
+The loads and the decode follow the PTQ1_0 kernel of the PrismML llama.cpp
+fork (https://github.com/PrismML-Eng/llama.cpp, MIT); see
+THIRD_PARTY_NOTICES.md.
+
+No switch: the integer sums are the same and only this kernel uses it.
+
+diff --git a/ggml/src/ggml-cuda/localai-ptq1_0-col.cuh b/ggml/src/ggml-cuda/localai-ptq1_0-col.cuh
+new file mode 100644
+index 000000000..342af5665
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-ptq1_0-col.cuh
+@@ -0,0 +1,137 @@
++#pragma once
++
++// LocalAI: the dot product of one activation column for the mat-vec kernel in mmvq-ptq1_0.cuh.
++//
++// The kernel spends its time waiting for weights when it has one column. These versions issue all loads of the weight
++// blocks and of the activations first and then only compute, so the loads of one item are in flight together.
++// The loads and the digit decode without masks follow the PTQ1_0 kernel of the PrismML llama.cpp fork
++// (https://github.com/PrismML-Eng/llama.cpp, MIT).
++//
++// Included by mmvq-ptq1_0.cuh, which describes the activation layout.
++
++#include "common.cuh"
++#include "vecdotq.cuh"
++
++// the 32 words of the activations of block kbx, then the scale and sum of each of its 4 sub-blocks
++static __device__ __forceinline__ void localai_ptq1_0_col_load_y(const char * ycol, const int kbx, const int nblk, int (&u)[36]) {
++#pragma unroll
++    for (int p = 0; p < 9; ++p) {
++        const int4 v = *((const int4 *) ycol + p*nblk + kbx);
++        u[4*p + 0] = v.x;
++        u[4*p + 1] = v.y;
++        u[4*p + 2] = v.z;
++        u[4*p + 3] = v.w;
++    }
++}
++
++// The five base-3 digits of each byte of packed; digits[t] holds digit t of the four bytes.
++// byte*3^(t+1)/256 is the number that the first t + 1 digits form (at most 242), and digit t = that - 3*(the one before).
++// Per byte lane this is an exact subtraction without a borrow, so all four lanes go through one 32-bit operation.
++static __device__ __forceinline__ void localai_ptq1_0_col_digits(const uint32_t packed, uint32_t (&digits)[5]) {
++    constexpr uint32_t pow3[5] = { 3, 9, 27, 81, 243 };
++    const uint32_t vlo = __byte_perm(packed, 0, 0x4140);
++    const uint32_t vhi = __byte_perm(packed, 0, 0x4342);
++    uint32_t prev = 0;
++#pragma unroll
++    for (int t = 0; t < 5; ++t) {
++        const uint32_t cur = __byte_perm(vlo * pow3[t], vhi * pow3[t], 0x7531);
++        digits[t] = cur - 3*prev;
++        prev      = cur;
++    }
++}
++
++template <int nrows>
++static __device__ __forceinline__ void localai_ptq1_0_col_dot(
++        const block_ptq1_0 * const (&bq)[nrows], const char * ycol, const int kbx, const int nblk, float (&result)[nrows]) {
++    static_assert(sizeof(block_ptq1_0) == 7*sizeof(uint32_t), "qs[24], qh[2], d");
++    uint32_t w[nrows][7];
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++        for (int k = 0; k < 7; ++k) {
++            w[i][k] = ((const uint32_t *) bq[i])[k];
++        }
++    }
++    int u[36];
++    localai_ptq1_0_col_load_y(ycol, kbx, nblk, u);
++
++    int sumi[nrows][4];
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++        for (int k = 0; k < 4; ++k) {
++            sumi[i][k] = 0;
++        }
++    }
++    // qs: element of word g, digit t, byte 0
++#pragma unroll
++    for (int g = 0; g < 6; ++g) {
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            uint32_t digits[5];
++            localai_ptq1_0_col_digits(w[i][g], digits);
++#pragma unroll
++            for (int t = 0; t < 5; ++t) {
++                const int e = g < 4 ? 16*t + 4*g : 80 + 8*t + 4*(g - 4);
++                sumi[i][e / 32] = ggml_cuda_dp4a((int) digits[t], u[e / 4], sumi[i][e / 32]);
++            }
++        }
++    }
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++        // qh: elements 120 .. 127, two interleaved bytes of four digits
++        uint32_t v = __byte_perm(w[i][6], 0, 0x4140);
++#pragma unroll
++        for (int t = 0; t < 2; ++t) {
++            const uint32_t w0 = v * 3;
++            v                 = w0 & 0x00FF00FF;
++            const uint32_t w1 = v * 3;
++            v                 = w1 & 0x00FF00FF;
++            sumi[i][3] = ggml_cuda_dp4a((int) __byte_perm(w0, w1, 0x7531), u[30 + t], sumi[i][3]);
++        }
++        float acc = 0.0f;
++#pragma unroll
++        for (int k = 0; k < 4; ++k) {
++            const half2 ds = *reinterpret_cast<const half2 *>(&u[32 + k]);
++            acc = __fmaf_rn(__low2float(ds), (float) (sumi[i][k] - (int) __half_as_short(__high2half(ds))), acc);
++        }
++        result[i] = __fmul_rn(__half2float(__ushort_as_half((unsigned short) (w[i][6] >> 16))), acc);
++    }
++}
++
++template <int nrows>
++static __device__ __forceinline__ void localai_ptq1_0_col_dot(
++        const block_q1_0 * const (&bq)[nrows], const char * ycol, const int kbx, const int nblk, float (&result)[nrows]) {
++    uint32_t w[nrows][4];
++    float    d[nrows];
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++        d[i] = (float) bq[i]->d;
++#pragma unroll
++        for (int k = 0; k < 4; ++k) {
++            w[i][k] = get_int_b2(bq[i]->qs, k);
++        }
++        result[i] = 0.0f;
++    }
++    int u[36];
++    localai_ptq1_0_col_load_y(ycol, kbx, nblk, u);
++#pragma unroll
++    for (int k = 0; k < 4; ++k) {
++        const half2 ds   = *reinterpret_cast<const half2 *>(&u[32 + k]);
++        const float d8   = __low2float(ds);
++        const int   isum = __half_as_short(__high2half(ds));
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            int s = 0;
++#pragma unroll
++            for (int b = 0; b < 8; ++b) {
++                s = ggml_cuda_dp4a((w[i][k] >> b) & 0x01010101, u[8*k + b], s);
++            }
++            result[i] = __fmaf_rn(d8, (float) (2*s - isum), result[i]);
++        }
++    }
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++        result[i] *= d[i];
++    }
++}
+diff --git a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+index b73fa0f4a..e95dd3ce1 100644
+--- a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
++++ b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+@@ -22,6 +22,7 @@
+ #pragma once
+ 
+ #include "common.cuh"
++#include "localai-ptq1_0-col.cuh" // LocalAI: one activation column
+ #include "localai-q1-mmvq.cuh" // LocalAI
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
+@@ -387,7 +388,11 @@ static __global__ void mul_mat_vec_ptq1_0_pt(
+             bq[i] = (const BLOCK *) vx + (int64_t) (row0 + r)*stride_row_x + kbx;
+         }
+         float dots[ncols][ROWS];
+-        ptq1_0_pt_block_dot<ncols, ROWS>(bq, ycol, kbx, nblk, dots);
++        if constexpr (ncols == 1) { // LocalAI
++            localai_ptq1_0_col_dot(bq, ycol[0], kbx, nblk, dots[0]);
++        } else {
++            ptq1_0_pt_block_dot<ncols, ROWS>(bq, ycol, kbx, nblk, dots);
++        }
+ #pragma unroll
+         for (int j = 0; j < ncols; ++j) {
+ #pragma unroll
+@@ -403,7 +408,11 @@ static __global__ void mul_mat_vec_ptq1_0_pt(
+                 r = r < n_rows_cta ? r : n_rows_cta - 1;
+                 bg[i] = (const BLOCK *) fusion.gate + (int64_t) (row0 + r)*stride_row_x + kbx;
+             }
+-            ptq1_0_pt_block_dot<ncols, ROWS>(bg, ycol, kbx, nblk, dots);
++            if constexpr (ncols == 1) { // LocalAI
++                localai_ptq1_0_col_dot(bg, ycol[0], kbx, nblk, dots[0]);
++            } else {
++                ptq1_0_pt_block_dot<ncols, ROWS>(bg, ycol, kbx, nblk, dots);
++            }
+ #pragma unroll
+             for (int j = 0; j < ncols; ++j) {
+ #pragma unroll

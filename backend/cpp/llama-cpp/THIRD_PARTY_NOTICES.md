@@ -66,3 +66,42 @@ A second set of files is derived from a later commit of the same project:
   as a source of the idea only (release v0.11.0, its fused hyper-connection path): one quantised image
   of the input for every projection that reads it, and the gate and the stream mix in the epilogue of
   the gate product. No Basalt code is copied.
+
+## PrismML llama.cpp fork
+
+- Project: PrismML fork of llama.cpp, https://github.com/PrismML-Eng/llama.cpp
+- Commit: `d9963a723f05424ff5608f6484d07d3b9f70c1c1`
+- Licence: MIT. The text is below.
+- Used by: patches `0332-cpu-pq2_0-q1_0-repack.patch`, `0334-cuda-ptq1_0-one-column.patch` and
+  `0335-metal-ternary-mv.patch`. Patch `0331-ternary-load.patch` reads the block layout of the type PQ2_0 (type id 142) that the fork defines; its code is our own.
+- Derived file: `ggml/src/ggml-cpu/localai-lowbit.cpp`. The NEON kernels of the repacked PQ2_0 rows and
+  the vec_dot of PQ2_0 are adapted from the CPU backend of the fork. The AVX2 and AVX-512 kernels of
+  the repacked rows are our own code.
+- Derived file: `ggml/src/ggml-cuda/localai-ptq1_0-col.cuh`. The order of the loads and the digit decode of
+  PTQ1_0 follow the CUDA backend of the fork. The version for Q1_0 is our own code.
+- Derived files: `ggml/src/ggml-metal/kernels/localai_ternary_mv.metal`, and `dequantize_ptq1_0` in
+  `ggml/src/ggml-metal/kernels/dequantize.h`. The kernels are adapted from the Metal backend of the fork.
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

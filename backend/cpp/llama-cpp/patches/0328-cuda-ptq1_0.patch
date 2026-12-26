@@ -1,0 +1,1496 @@
+Upstream-Author: bri-prism <288398250+bri-prism@users.noreply.github.com> (@bri-prism), Cary Palmer <24235924+professorpalmer@users.noreply.github.com> (@professorpalmer)
+Upstream-PR: https://github.com/ggml-org/llama.cpp/pull/29676
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (rebased onto our MMQ, MMVQ and PDL patches; tests in patches/tests)
+
+CUDA: PTQ1_0, the packed base-3 ternary type (128 weights in 28 bytes) of the Bonsai models.
+
+The pin runs PTQ1_0 on the CPU only. This adds GET_ROWS, the conversion to
+F32 and F16, MMQ (the tiles are unpacked to int8 when they are loaded) and a
+mat-vec kernel of its own for up to 8 columns. That kernel reads activations
+in a planar order, so one thread decodes a weight block once for all rows
+and columns it works on. HIP and MUSA keep the generic kernels.
+
+No switch: without it a PTQ1_0 matrix runs on the CPU.
+
+diff --git a/ggml/src/ggml-cuda/convert.cu b/ggml/src/ggml-cuda/convert.cu
+index e45631bcb..345500761 100644
+--- a/ggml/src/ggml-cuda/convert.cu
++++ b/ggml/src/ggml-cuda/convert.cu
+@@ -153,6 +153,87 @@ static __global__ void dequantize_block_q4_1(const void * __restrict__ vx, dst_t
+     }
+ }
+ 
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++template <typename dst_t>
++static __device__
++__forceinline__ void dequantize_ptq1_0_qs4(uint32_t packed, float d, dst_t * __restrict__ y, int base, int stride) {
++    uint32_t v_lo = __byte_perm(packed, 0, 0x4140);
++    uint32_t v_hi = __byte_perm(packed, 0, 0x4342);
++
++#    pragma unroll
++    for (int t = 0; t < 5; ++t) {
++        const uint32_t w_lo = v_lo * 3;
++        const uint32_t w_hi = v_hi * 3;
++        v_lo                = w_lo & 0x00FF00FF;
++        v_hi                = w_hi & 0x00FF00FF;
++
++        const uint32_t q = __vsub4(__byte_perm(w_lo, w_hi, 0x7531), 0x01010101);
++#    pragma unroll
++        for (int b = 0; b < 4; ++b) {
++            const int trit           = (int8_t) (q >> (8 * b));
++            y[base + t * stride + b] = ggml_cuda_cast<dst_t>(d * trit);
++        }
++    }
++}
++
++template <typename dst_t>
++static __global__ void dequantize_block_ptq1_0(const block_ptq1_0 * __restrict__ x,
++                                               dst_t * __restrict__ y,
++                                               int64_t nb) {
++    constexpr int    threads_per_quant_block     = 8;
++    constexpr int    quant_blocks_per_cuda_block = CUDA_DEQUANTIZE_BLOCK_SIZE / threads_per_quant_block;
++    // The shared transpose keeps packed-byte ownership while making the CTA stores contiguous.
++    __shared__ dst_t dequantized[quant_blocks_per_cuda_block * QK_PTQ1_0];
++
++    const int64_t ib0   = int64_t(blockIdx.x) * quant_blocks_per_cuda_block;
++    const int64_t ib    = ib0 + threadIdx.x / threads_per_quant_block;
++    const int     lane  = threadIdx.x % threads_per_quant_block;
++    const bool    valid = ib < nb;
++
++    const block_ptq1_0 * bq = valid ? x + ib : x;
++    float                d  = valid && lane == 7 ? (float) bq->d : 0.0f;
++    d                       = __shfl_sync(__activemask(), d, 7, threads_per_quant_block);
++
++    dst_t * out = dequantized + (threadIdx.x / threads_per_quant_block) * QK_PTQ1_0;
++    if (valid && lane < 4) {
++        const uint32_t packed = ((const uint32_t *) bq->qs)[lane];
++        dequantize_ptq1_0_qs4(packed, d, out, 4 * lane, 16);
++    } else if (valid && lane < 6) {
++        const int      g      = lane - 4;
++        const uint32_t packed = ((const uint32_t *) (bq->qs + 16))[g];
++        dequantize_ptq1_0_qs4(packed, d, out, 80 + 4 * g, 8);
++    } else if (valid && lane == 6) {
++        uint32_t v = (uint32_t) bq->qh[0] | ((uint32_t) bq->qh[1] << 16);
++#    pragma unroll
++        for (int t = 0; t < 4; ++t) {
++            const uint32_t w     = v * 3;
++            v                    = w & 0x00FF00FF;
++            out[120 + 2 * t + 0] = ggml_cuda_cast<dst_t>(d * ((int) ((w >> 8) & 0xFF) - 1));
++            out[120 + 2 * t + 1] = ggml_cuda_cast<dst_t>(d * ((int) ((w >> 24) & 0xFF) - 1));
++        }
++    }
++
++    __syncthreads();
++    const int nblocks   = nb - ib0 < quant_blocks_per_cuda_block ? nb - ib0 : quant_blocks_per_cuda_block;
++    const int nelements = nblocks * QK_PTQ1_0;
++    for (int i = threadIdx.x; i < nelements; i += CUDA_DEQUANTIZE_BLOCK_SIZE) {
++        y[ib0 * QK_PTQ1_0 + i] = dequantized[i];
++    }
++}
++
++template <typename dst_t>
++static void dequantize_row_ptq1_0_cuda(const void * __restrict__ vx,
++                                       dst_t * __restrict__ y,
++                                       const int64_t k,
++                                       cudaStream_t  stream) {
++    GGML_ASSERT(k % QK_PTQ1_0 == 0);
++    constexpr int quant_blocks_per_cuda_block = CUDA_DEQUANTIZE_BLOCK_SIZE / 8;
++    const int64_t nb                          = k / QK_PTQ1_0;
++    const int     num_blocks                  = (nb + quant_blocks_per_cuda_block - 1) / quant_blocks_per_cuda_block;
++    dequantize_block_ptq1_0<<<num_blocks, CUDA_DEQUANTIZE_BLOCK_SIZE, 0, stream>>>((const block_ptq1_0 *) vx, y, nb);
++}
++#endif // !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++
+ //================================== k-quants
+ 
+ template<typename dst_t>
+@@ -581,6 +662,12 @@ to_bf16_cuda_t ggml_get_to_bf16_cuda(ggml_type type) {
+             return dequantize_block_cont_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cont_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++            return dequantize_row_ptq1_0_cuda;
++#else
++            return dequantize_block_cont_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
++#endif // !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cont_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+@@ -644,6 +731,12 @@ to_fp16_cuda_t ggml_get_to_fp16_cuda(ggml_type type) {
+             return dequantize_block_cont_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cont_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++            return dequantize_row_ptq1_0_cuda;
++#else
++            return dequantize_block_cont_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
++#endif // !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cont_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+@@ -710,6 +803,12 @@ to_fp32_cuda_t ggml_get_to_fp32_cuda(ggml_type type) {
+             return dequantize_block_cont_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cont_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++            return dequantize_row_ptq1_0_cuda;
++#else
++            return dequantize_block_cont_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
++#endif // !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cont_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+@@ -785,6 +884,8 @@ to_fp16_nc_cuda_t ggml_get_to_fp16_nc_cuda(ggml_type type) {
+             return dequantize_block_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++            return dequantize_block_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+@@ -816,6 +917,8 @@ to_bf16_nc_cuda_t ggml_get_to_bf16_nc_cuda(ggml_type type) {
+             return dequantize_block_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++            return dequantize_block_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+@@ -847,6 +950,8 @@ to_fp32_nc_cuda_t ggml_get_to_fp32_nc_cuda(ggml_type type) {
+             return dequantize_block_cuda<QK1_0, QR1_0, dequantize_q1_0>;
+         case GGML_TYPE_Q2_0:
+             return dequantize_block_cuda<QK2_0, QR2_0, dequantize_q2_0>;
++        case GGML_TYPE_PTQ1_0:
++            return dequantize_block_cuda<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>;
+         case GGML_TYPE_TQ1_0:
+             return dequantize_block_cuda<QK_K, QR_TQ1_0, dequantize_tq1_0>;
+         case GGML_TYPE_TQ2_0:
+diff --git a/ggml/src/ggml-cuda/dequantize.cuh b/ggml/src/ggml-cuda/dequantize.cuh
+index fcdda852a..0801f4c5d 100644
+--- a/ggml/src/ggml-cuda/dequantize.cuh
++++ b/ggml/src/ggml-cuda/dequantize.cuh
+@@ -3,6 +3,7 @@
+ #include "common.cuh"
+ #include "common-float.cuh"
+ #include "convert.cuh"
++#include "ptq1_0.cuh"
+ 
+ typedef void (*dequantize_kernel_t)(const void * vx, const int64_t ib, const int iqs, float2 & v);
+ 
+@@ -51,6 +52,15 @@ static __device__ __forceinline__ void dequantize_q2_0(const void * vx, const in
+     v.y = (c1 - 1) * d;
+ }
+ 
++static __device__ __forceinline__ void dequantize_ptq1_0(const void * vx, const int64_t ib, const int iqs, float2 & v){
++    const block_ptq1_0 * x = (const block_ptq1_0 *) vx;
++
++    const float d = x[ib].d;
++
++    v.x = ptq1_0_trit(&x[ib], iqs + 0) * d;
++    v.y = ptq1_0_trit(&x[ib], iqs + 1) * d;
++}
++
+ static __device__ __forceinline__ int tq1_0_symbol(const block_tq1_0 * x, const int e) {
+     constexpr int pow3[5] = {1, 3, 9, 27, 81};
+     int b;
+diff --git a/ggml/src/ggml-cuda/getrows.cu b/ggml/src/ggml-cuda/getrows.cu
+index 9a7d7a99d..3b2866814 100644
+--- a/ggml/src/ggml-cuda/getrows.cu
++++ b/ggml/src/ggml-cuda/getrows.cu
+@@ -327,6 +327,10 @@ static void ggml_cuda_get_rows_switch_src0_type(
+             get_rows_cuda_q<QK1_0, QR1_0, dequantize_q1_0>(src0_d, src1_d, dst_d,
+                 ne00, nb01, nb02, nb03, ne10, ne11, ne12, nb10, nb11, nb12, nb1, nb2, nb3, stream);
+             break;
++        case GGML_TYPE_PTQ1_0:
++            get_rows_cuda_q<QK_PTQ1_0, QR_PTQ1_0, dequantize_ptq1_0>(src0_d, src1_d, dst_d,
++                ne00, nb01, nb02, nb03, ne10, ne11, ne12, nb10, nb11, nb12, nb1, nb2, nb3, stream);
++            break;
+         case GGML_TYPE_Q2_0:
+             get_rows_cuda_q<QK2_0, QR2_0, dequantize_q2_0>(src0_d, src1_d, dst_d,
+                 ne00, nb01, nb02, nb03, ne10, ne11, ne12, nb10, nb11, nb12, nb1, nb2, nb3, stream);
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index d13442bca..f94e5557f 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -3696,6 +3696,7 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
+                     case GGML_TYPE_F16:
+                     case GGML_TYPE_Q1_0:
+                     case GGML_TYPE_Q2_0:
++                    case GGML_TYPE_PTQ1_0:
+                     case GGML_TYPE_TQ1_0:
+                     case GGML_TYPE_TQ2_0:
+                     case GGML_TYPE_Q4_0:
+@@ -3738,6 +3739,7 @@ static bool ggml_backend_cuda_device_supports_op(ggml_backend_dev_t dev, const g
+                     case GGML_TYPE_I32:
+                     case GGML_TYPE_Q1_0:
+                     case GGML_TYPE_Q2_0:
++                    case GGML_TYPE_PTQ1_0:
+                     case GGML_TYPE_Q4_0:
+                     case GGML_TYPE_Q4_1:
+                     case GGML_TYPE_Q5_0:
+diff --git a/ggml/src/ggml-cuda/mmq-config-ampere.cuh b/ggml/src/ggml-cuda/mmq-config-ampere.cuh
+index d64d5e34a..15a4c9377 100644
+--- a/ggml/src/ggml-cuda/mmq-config-ampere.cuh
++++ b/ggml/src/ggml-cuda/mmq-config-ampere.cuh
+@@ -33,6 +33,23 @@ static constexpr __host__ __device__ ggml_cuda_mmq_config ggml_cuda_mmq_get_conf
+     CASE(GGML_TYPE_Q2_0, 256, 1, 128, 112, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
+     CASE(GGML_TYPE_Q2_0, 256, 1, 128, 128, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
+ 
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,   8, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  16, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  32, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  64, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128, 128, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,   8, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  16, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  24, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  32, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  40, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  48, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  64, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  80, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128,  96, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128, 112, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++    CASE(GGML_TYPE_PTQ1_0, 256, 1, 128, 128, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, false);
++
+     CASE(GGML_TYPE_TQ1_0, 256, 1, 128,   8, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
+     CASE(GGML_TYPE_TQ1_0, 256, 1, 128,  16, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
+     CASE(GGML_TYPE_TQ1_0, 256, 1, 128,  32, GGML_CUDA_MMQ_SRAM_LAYOUT_Q8_0, MMQ_ITER_K, true, true);
+diff --git a/ggml/src/ggml-cuda/mmq-config.cuh b/ggml/src/ggml-cuda/mmq-config.cuh
+index c4eb3ef55..88d9ab760 100644
+--- a/ggml/src/ggml-cuda/mmq-config.cuh
++++ b/ggml/src/ggml-cuda/mmq-config.cuh
+@@ -369,6 +369,9 @@ void mul_mat_q_case(ggml_backend_cuda_context & ctx, const mmq_args & args, cuda
+ 
+ extern DECL_MMQ_CASE(GGML_TYPE_Q1_0);
+ extern DECL_MMQ_CASE(GGML_TYPE_Q2_0);
++#if !defined(GGML_USE_HIP)
++extern DECL_MMQ_CASE(GGML_TYPE_PTQ1_0);
++#endif // !defined(GGML_USE_HIP)
+ extern DECL_MMQ_CASE(GGML_TYPE_TQ1_0);
+ extern DECL_MMQ_CASE(GGML_TYPE_TQ2_0);
+ extern DECL_MMQ_CASE(GGML_TYPE_Q4_0);
+diff --git a/ggml/src/ggml-cuda/mmq-load-tiles.cuh b/ggml/src/ggml-cuda/mmq-load-tiles.cuh
+index 70d843bc6..d5bf6a864 100644
+--- a/ggml/src/ggml-cuda/mmq-load-tiles.cuh
++++ b/ggml/src/ggml-cuda/mmq-load-tiles.cuh
+@@ -4,6 +4,7 @@
+ #include "common-reduce.cuh"
+ 
+ #include "mmq-config.cuh"
++#include "ptq1_0.cuh"
+ #include "vecdotq.cuh"
+ 
+ // Fused gate/up/GLU: the weight tile alternates chunks of this many up and gate rows, so rows r and r + 8 of an MMA tile (same thread) pair up.
+@@ -227,6 +228,89 @@ template <ggml_type type, int J, bool fallback> static __device__ __forceinline_
+     }
+ }
+ 
++#if !defined(GGML_USE_HIP)
++template <ggml_type type, int J, bool fallback>
++static __device__ __forceinline__ void ggml_cuda_mmq_load_tiles_ptq1_0(const char * __restrict__ x,
++                                                                       const char * __restrict__ x_gate,
++                                                                       int * __restrict__ x_tile,
++                                                                       const int kbx0,
++                                                                       const int i_max,
++                                                                       const int stride) {
++    GGML_UNUSED(x_gate);
++    constexpr int warp_size   = ggml_cuda_get_physical_warp_size();
++    constexpr int nwarps      = ggml_cuda_mmq_get_nthreads(type, J, fallback, GGML_PREC_Q8) / warp_size;
++    constexpr int I           = ggml_cuda_mmq_get_I(type, J, fallback, GGML_PREC_Q8);
++    constexpr int sram_stride = ggml_cuda_mmq_get_sram_stride(type, J, fallback, GGML_PREC_Q8);
++
++    int *   x_qs = (int *) x_tile;
++    float * x_df = (float *) (x_qs + 2 * MMQ_TILE_NE_K);
++
++    constexpr int blocks_per_iter   = MMQ_ITER_K / QK_PTQ1_0;
++    constexpr int threads_per_block = 8;
++    constexpr int threads_per_row   = blocks_per_iter * threads_per_block;
++    constexpr int nrows             = warp_size / threads_per_row;
++
++    const int txi  = threadIdx.x % threads_per_row;
++    const int kbx  = txi / threads_per_block;
++    const int lane = txi % threads_per_block;
++
++#    pragma unroll
++    for (int i0 = 0; i0 < I; i0 += nrows * nwarps) {
++        int i = i0 + threadIdx.y * nrows + threadIdx.x / threads_per_row;
++        if (fallback) {
++            i = min(i, i_max);
++        }
++
++        const block_ptq1_0 * bxi = (const block_ptq1_0 *) x + kbx0 + i * stride + kbx;
++        int * row = x_qs + i * sram_stride + kbx * (QK_PTQ1_0 / 4);
++
++        // Branch-free unpack: all 8 lanes run the same 5-iteration trit loop on their own 32-bit word. Only smem store offsets differ, so the warp does not diverge.
++        const uint32_t packed = get_int_b4(bxi->qs, lane < 7 ? lane : 6);
++        uint32_t       v_lo   = __byte_perm(packed, 0, 0x4140);   // bytes 0,1 as 16-bit lanes
++        uint32_t       v_hi   = __byte_perm(packed, 0, 0x4342);   // bytes 2,3
++        const bool     full_lane = lane < 6;
++        v_hi = full_lane ? v_hi : v_lo;                           // lane 6: both halves walk qh0/qh1
++        const int  dst_base   = lane < 4 ? lane : 16 + lane;      // lanes 4,5 -> 20,21
++        const int  dst_stride = lane < 4 ? 4 : 2;
++        int q[5];
++#    pragma unroll
++        for (int t = 0; t < 5; ++t) {
++            const uint32_t w_lo = v_lo * 3;
++            const uint32_t w_hi = v_hi * 3;
++            v_lo = w_lo & 0x00FF00FF;
++            v_hi = w_hi & 0x00FF00FF;
++            q[t] = ptq1_0_trits_to_signed(__byte_perm(w_lo, w_hi, 0x7531));
++            if (full_lane) {
++                row[dst_base + t * dst_stride] = q[t];
++            }
++        }
++        if (lane == 6) {
++            // q[t] = {qh0.t, qh1.t, qh0.t, qh1.t}; the old layout is {qh0.t, qh1.t, qh0.t+1, qh1.t+1}.
++            row[30] = __byte_perm(q[0], q[1], 0x5410);
++            row[31] = __byte_perm(q[2], q[3], 0x5410);
++        }
++    }
++
++    constexpr int scale_entries_per_block = QK_PTQ1_0 / QK8_1;
++    constexpr int scale_entries_per_row   = blocks_per_iter * scale_entries_per_block;
++    constexpr int rows_per_warp           = warp_size / scale_entries_per_row;
++    const int     ksx                     = threadIdx.x % scale_entries_per_row;
++    const int     scale_block             = ksx / scale_entries_per_block;
++
++#    pragma unroll
++    for (int i0 = 0; i0 < I; i0 += nwarps * rows_per_warp) {
++        int i = i0 + threadIdx.y * rows_per_warp + threadIdx.x / scale_entries_per_row;
++        if (fallback) {
++            i = min(i, i_max);
++        }
++
++        const block_ptq1_0 * bxi = (const block_ptq1_0 *) x + kbx0 + i * stride + scale_block;
++
++        x_df[i * sram_stride + ksx] = bxi->d;
++    }
++}
++#endif // !defined(GGML_USE_HIP)
++
+ template <ggml_type type, int J, bool fallback> static __device__ __forceinline__ void ggml_cuda_mmq_load_tiles_q4_0(
+         const char * __restrict__ x, const char * __restrict__ x_gate, int * __restrict__ x_tile, const int kbx0, const int i_max, const int stride) {
+     GGML_UNUSED(x_gate);
+diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
+index ed5aee059..2529aabf7 100644
+--- a/ggml/src/ggml-cuda/mmq.cu
++++ b/ggml/src/ggml-cuda/mmq.cu
+@@ -20,6 +20,11 @@ static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, con
+         case GGML_TYPE_Q2_0:
+             mul_mat_q_case<GGML_TYPE_Q2_0, GGML_PREC_Q8>(ctx, args, stream);
+             break;
++#if !defined(GGML_USE_HIP)
++        case GGML_TYPE_PTQ1_0:
++            mul_mat_q_case<GGML_TYPE_PTQ1_0, GGML_PREC_Q8>(ctx, args, stream);
++            break;
++#endif // !defined(GGML_USE_HIP)
+         case GGML_TYPE_Q4_0:
+             mul_mat_q_case<GGML_TYPE_Q4_0, GGML_PREC_Q8>(ctx, args, stream);
+             break;
+@@ -609,6 +614,11 @@ bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t
+     bool mmq_supported;
+ 
+     switch (type) {
++#if !defined(GGML_USE_HIP)
++        case GGML_TYPE_PTQ1_0:
++            mmq_supported = turing_mma_available(cc);
++            break;
++#endif // !defined(GGML_USE_HIP)
+         case GGML_TYPE_Q1_0:
+         case GGML_TYPE_Q2_0:
+         case GGML_TYPE_Q4_0:
+diff --git a/ggml/src/ggml-cuda/mmq.cuh b/ggml/src/ggml-cuda/mmq.cuh
+index 27ac60d10..d064e72bc 100644
+--- a/ggml/src/ggml-cuda/mmq.cuh
++++ b/ggml/src/ggml-cuda/mmq.cuh
+@@ -327,6 +327,13 @@ static constexpr __device__ ggml_cuda_mmq_util_funcs ggml_cuda_mmq_get_util_func
+                 -1,
+                 ggml_cuda_mmq_load_tiles_q2_0<type, J, fallback>,
+                 ggml_cuda_mmq_vec_dot_q8_0_q8_1_mma<type, J, fallback, MMQ_Q8_1_DS_LAYOUT_D4>);
++#if !defined(GGML_USE_HIP)
++        case GGML_TYPE_PTQ1_0:
++            return ggml_cuda_mmq_util_funcs(
++                -1,
++                ggml_cuda_mmq_load_tiles_ptq1_0<type, J, fallback>,
++                ggml_cuda_mmq_vec_dot_q8_0_q8_1_mma<type, J, fallback, MMQ_Q8_1_DS_LAYOUT_D4>);
++#endif // !defined(GGML_USE_HIP)
+         case GGML_TYPE_Q4_0:
+             return ggml_cuda_mmq_util_funcs(
+                 -1,
+diff --git a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+new file mode 100644
+index 000000000..6c66df4e4
+--- /dev/null
++++ b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+@@ -0,0 +1,486 @@
++// PTQ1_0 mat-vec inner loop on a planar-transposed Q8_1 activation layout.
++//
++// Why: the stock mmvq path hands each thread one 128-weight PTQ1_0 block and
++// walks the activations as 32 scattered 4-byte loads per column out of
++// 36-byte block_q8_1 structs. The weight decode is shared across columns but
++// the activation traffic is not, so every extra column costs a full pass
++// (measured 2.2x at 2 columns, 3.3x at 3 on an RTX 3060). Here the activations
++// are stored so that the 128 quants a thread needs are 8 aligned 16-byte
++// pieces, one per plane, and the 4 (d, s) scales are one more 16-byte piece.
++// Adjacent threads read adjacent 16-byte pieces of the same plane, so a warp
++// load touches 4 cache lines instead of 32, and a thread reuses each piece
++// for every row it owns.
++//
++// PT layout, per activation column (all sizes for the padded row length):
++//   plane t (t = 0..7):   nblk * 16 bytes, byte b of block kb is the quant of
++//                         element kb*128 + t*16 + b
++//   plane 8:              nblk * 16 bytes, block kb holds 4 half2 (d, s), one
++//                         per 32-element sub-block
++// Column stride is 9 * nblk * 16 = padded_row * 9/8 bytes, exactly the
++// block_q8_1 stride (padded_row/32 blocks of 36 bytes), so every stride the
++// mmvq launcher computes in block_q8_1 units stays valid.
++#pragma once
++
++#include "common.cuh"
++#include "unary.cuh"
++#include "vecdotq.cuh"
++
++#define PTQ1_0_PT_PLANES 9
++
++// dedicated 2D kernel geometry, see mul_mat_vec_ptq1_0_pt below
++#define PTQ1_0_PT_THREADS      128
++#define PTQ1_0_PT_MAX_ROWS     16
++#define PTQ1_0_PT_MAX_COLS     8    // equals MMVQ_MAX_BATCH_SIZE, checked in mmvq.cu
++#define PTQ1_0_PT_SMEM_FLOATS  4096 // 16 KiB target when choosing rows per CTA; the launch may request more for one item
++
++// rows of the weight matrix one thread handles per K block: more rows reuse
++// each activation piece more often, fewer rows keep the register count down
++static constexpr __host__ __device__ int ptq1_0_pt_rows_per_block(const int ncols_dst) {
++    return ncols_dst == 1 ? 1 : 2;
++}
++
++// number of 128-element blocks in a row padded to MATRIX_ROW_PADDING
++static __host__ __device__ __forceinline__ int ptq1_0_pt_nblk(const int ncols_x) {
++    return ((ncols_x + MATRIX_ROW_PADDING - 1) / MATRIX_ROW_PADDING) * (MATRIX_ROW_PADDING / QK_PTQ1_0);
++}
++
++static __device__ __forceinline__ int int4_at(const int4 & v, const int k) {
++    switch (k & 3) {
++        case 0:  return v.x;
++        case 1:  return v.y;
++        case 2:  return v.z;
++        default: return v.w;
++    }
++}
++
++// one base-3 digit step on four bytes held as two 16-bit-lane words:
++// returns the raw digits (0, 1, 2) as four unsigned bytes, advances the remainders.
++// The digit bias is not applied here: the dot product uses the digits as-is with dp4a and subtracts
++// the exact integer activation sum of the 32-block once (see ptq1_0_pt_block_dot), which is the same integer as the biased sum, two ALU ops per 4 weights cheaper.
++static __device__ __forceinline__ uint32_t ptq1_0_trit_step(uint32_t & vlo, uint32_t & vhi) {
++    const uint32_t wlo = vlo * 3;
++    const uint32_t whi = vhi * 3;
++    vlo = wlo & 0x00FF00FF;
++    vhi = whi & 0x00FF00FF;
++    return __byte_perm(wlo, whi, 0x7531);
++}
++
++// Dot products of nrows PTQ1_0 blocks with the same block index of ncols
++// activation columns. bq[i] points at the weight block of row i, ycol[j] at
++// the PT column base of column j, kbx is the block index along K.
++//
++// The integer sum of each 32-element sub-block k is folded into the fp32
++// accumulator as soon as the sub-block is complete, in the order k = 0..3,
++// which is the expression acc = sum_k d8_k * sumi_k of the block_q8_1 kernel.
++// sumi_k is accumulated from the raw digits {0,1,2} and corrected by the exact
++// integer activation sum stored in the layout: sum((q-1)*a) = sum(q*a) - sum(a),
++// exact in int32, so the result is bit-identical to the biased-weight form.
++template <int ncols, int nrows>
++static __device__ __forceinline__ void ptq1_0_pt_block_dot(
++        const block_ptq1_0 * const (&bq)[nrows],
++        const char * const (&ycol)[ncols],
++        const int kbx, const int nblk,
++        float (&result)[ncols][nrows]) {
++    int4 dsraw[ncols];
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++        dsraw[j] = *((const int4 *) ycol[j] + 8*nblk + kbx);
++    }
++
++    int   sumi[ncols][nrows];
++    float acc[ncols][nrows];
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            sumi[j][i] = 0;
++            acc[j][i]  = 0.0f;
++        }
++    }
++
++    auto fold = [&](const int k) {
++#pragma unroll
++        for (int j = 0; j < ncols; ++j) {
++            const half2 ds   = ((const half2 *) &dsraw[j])[k];
++            const float d8   = __low2float(ds);
++            const int   isum = __half_as_short(__high2half(ds)); // exact sum of the 32 quantized activations
++#pragma unroll
++            for (int i = 0; i < nrows; ++i) {
++                acc[j][i] = __fmaf_rn(d8, (float) (sumi[j][i] - isum), acc[j][i]); // one FFMA in every instantiation
++                sumi[j][i] = 0;
++            }
++        }
++    };
++
++    // qs[0..15]: four groups of four bytes, five trits each: element 16*t + 4*g + b,
++    // plane t holds words 4*t .. 4*t+3
++    uint32_t vlo[nrows][4];
++    uint32_t vhi[nrows][4];
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++        for (int g = 0; g < 4; ++g) {
++            const uint32_t packed = get_int_b4(bq[i]->qs, g);
++            vlo[i][g] = __byte_perm(packed, 0, 0x4140);
++            vhi[i][g] = __byte_perm(packed, 0, 0x4342);
++        }
++    }
++#pragma unroll
++    for (int t = 0; t < 5; ++t) {
++        int4 u[ncols];
++#pragma unroll
++        for (int j = 0; j < ncols; ++j) {
++            u[j] = *((const int4 *) ycol[j] + t*nblk + kbx);
++        }
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++            for (int g = 0; g < 4; ++g) {
++                const uint32_t q = ptq1_0_trit_step(vlo[i][g], vhi[i][g]);
++#pragma unroll
++                for (int j = 0; j < ncols; ++j) {
++                    sumi[j][i] = ggml_cuda_dp4a(q, int4_at(u[j], g), sumi[j][i]);
++                }
++            }
++        }
++        if (t == 1) {
++            fold(0); // elements 0..31 done
++        }
++        if (t == 3) {
++            fold(1); // elements 32..63 done
++        }
++    }
++
++    // qs[16..23]: two groups of four bytes, five trits each: element 80 + 8*t + 4*g + b,
++    // words 20..29 live in planes 5, 6 and the lower half of 7
++    uint32_t vlo2[nrows][2];
++    uint32_t vhi2[nrows][2];
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++        for (int g = 0; g < 2; ++g) {
++            const uint32_t packed = get_int_b4(bq[i]->qs + 16, g);
++            vlo2[i][g] = __byte_perm(packed, 0, 0x4140);
++            vhi2[i][g] = __byte_perm(packed, 0, 0x4342);
++        }
++    }
++    int4 u2[ncols];
++#pragma unroll
++    for (int t = 0; t < 5; ++t) {
++        if (t % 2 == 0) {
++#pragma unroll
++            for (int j = 0; j < ncols; ++j) {
++                u2[j] = *((const int4 *) ycol[j] + (5 + t/2)*nblk + kbx);
++            }
++        }
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++#pragma unroll
++            for (int g = 0; g < 2; ++g) {
++                const uint32_t q = ptq1_0_trit_step(vlo2[i][g], vhi2[i][g]);
++                const int w = 20 + 2*t + g; // word index within the 128-element block
++#pragma unroll
++                for (int j = 0; j < ncols; ++j) {
++                    sumi[j][i] = ggml_cuda_dp4a(q, int4_at(u2[j], w & 3), sumi[j][i]);
++                }
++            }
++        }
++        if (t == 1) {
++            fold(2); // elements 64..95 done (words 16..23)
++        }
++    }
++
++    // qh: two bytes, four trits each, interleaved: element 120 + 2*t + h -> words 30, 31,
++    // the upper half of plane 7 that u2 still holds
++#pragma unroll
++    for (int i = 0; i < nrows; ++i) {
++        uint32_t v = (uint32_t) bq[i]->qh[0] | ((uint32_t) bq[i]->qh[1] << 16);
++#pragma unroll
++        for (int t = 0; t < 4; t += 2) {
++            const uint32_t w0 = v * 3;
++            v                 = w0 & 0x00FF00FF;
++            const uint32_t w1 = v * 3;
++            v                 = w1 & 0x00FF00FF;
++            const uint32_t q = __byte_perm(w0, w1, 0x7531);
++#pragma unroll
++            for (int j = 0; j < ncols; ++j) {
++                sumi[j][i] = ggml_cuda_dp4a(q, int4_at(u2[j], 2 + t/2), sumi[j][i]);
++            }
++        }
++    }
++    fold(3); // elements 96..127 done
++
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            result[j][i] = __fmul_rn((float) bq[i]->d, acc[j][i]);
++        }
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Dedicated PTQ1_0 mat-vec for plain 2D MUL_MAT (no batch dims, no expert ids).
++//
++// The generic mmvq kernel gives every thread of a 128-thread block one
++// 128-weight K block of the same row, so a K = 5120 projection (40 blocks per
++// row) keeps 40 of 128 threads busy and K = 17408 (136 blocks) keeps 53%. Here
++// the work items are (row group, K block) pairs of `rows_per_cta` rows
++// flattened into one index space, with rows_per_cta chosen on the host so that
++// the items fill whole 128-thread iterations where possible. A thread handles
++// ROWS adjacent rows per item so that each activation piece it loads serves
++// ROWS rows. Each thread writes one fp32 partial per (row, column, K block) to
++// shared memory, then one thread per (row, column) sums them in an order that
++// depends only on K.
++// ---------------------------------------------------------------------------
++
++// rows_per_cta: fill whole 128-thread iterations where possible, within the shared memory budget
++static __host__ int ptq1_0_pt_rows_per_cta(const int blocks_per_row, const int ncols_dst, const int nrows_x, const int rows_per_item) {
++    int rmax = PTQ1_0_PT_SMEM_FLOATS / (ncols_dst * (blocks_per_row + 1));
++    rmax = rmax < rows_per_item ? rows_per_item : (rmax > PTQ1_0_PT_MAX_ROWS ? PTQ1_0_PT_MAX_ROWS : rmax);
++    rmax -= rmax % rows_per_item;
++    int best = rows_per_item;
++    double best_util = 0.0;
++    for (int r = rows_per_item; r <= rmax; r += rows_per_item) {
++        const int items = (r / rows_per_item) * blocks_per_row;
++        const int iters = (items + PTQ1_0_PT_THREADS - 1) / PTQ1_0_PT_THREADS;
++        const double util = (double) items / (double) (iters * PTQ1_0_PT_THREADS);
++        if (util > best_util + 1e-9) {
++            best_util = util;
++            best = r;
++        }
++        if (util > 0.999) {
++            break;
++        }
++    }
++    GGML_UNUSED(nrows_x);
++    return best;
++}
++
++#ifndef PTQ1_0_PT_MINB_34
++#define PTQ1_0_PT_MINB_34 3
++#endif
++#ifndef PTQ1_0_PT_ROWS_34
++#define PTQ1_0_PT_ROWS_34 4
++#endif
++
++// Same row-per-item rule the launcher instantiates. 4 up to 4 columns, 2 beyond (8 spills).
++static constexpr __host__ __device__ int ptq1_0_pt_rows_per_item(const int ncols_dst) {
++    return ncols_dst <= 2 ? 4 : (ncols_dst <= 4 ? PTQ1_0_PT_ROWS_34 : 2);
++}
++
++// Bytes the launch requests: one fp32 partial per (column, row, K block + 1 pad) for the CTA,
++// twice that with gate fusion. The +1 is the odd stride the epilogue uses to avoid bank conflicts.
++// Guard and launcher both call this so a shape that would exceed smpb falls back to the generic kernel.
++static __host__ size_t ptq1_0_pt_smem_bytes(const int blocks_per_row, const int ncols_dst, const int nrows_x, const bool has_gate) {
++    const int rows_per_cta = ptq1_0_pt_rows_per_cta(blocks_per_row, ncols_dst, nrows_x, ptq1_0_pt_rows_per_item(ncols_dst));
++    return (size_t) ncols_dst * rows_per_cta * (blocks_per_row + 1) * sizeof(float) * (has_gate ? 2 : 1);
++}
++
++// Min blocks per SM for __launch_bounds__. The gate doubles the live accumulators, so the gated 2-4 column
++// instances need a lower count than the ungated ones or they spill (sm_86, 4 columns: 600+ bytes, 4x slower).
++// 1 column keeps 4: a lower count only raises its register use.
++static constexpr int ptq1_0_pt_min_blocks(const int ncols, const bool has_gate) {
++    return ncols == 1 ? 4 :
++           ncols == 2 ? (has_gate ? 3 : 4) :
++           ncols <= 4 ? (has_gate ? 2 : PTQ1_0_PT_MINB_34) : 2;
++}
++
++template <int ncols, int ROWS, bool has_fusion, bool has_gate>
++__launch_bounds__(PTQ1_0_PT_THREADS, ptq1_0_pt_min_blocks(ncols, has_gate))
++static __global__ void mul_mat_vec_ptq1_0_pt(
++        const void * vx_, const void * vy_, const ggml_cuda_mm_fusion_args_device fusion,
++        float * dst_,
++        const int ncols_x, const int nrows_x, const int stride_row_x, const int stride_col_y, const int stride_col_dst,
++        const int rows_per_cta, const uint3 bpr_fd, const uint3 rpc_fd) {
++    // GGML_CUDA_RESTRICT stays off the formal parameters: cudafe's host stub drops __restrict
++    // from the explicit specialization and MSVC/GCC then reject it (C2912 / "does not match
++    // any template declaration") when compiling sm_90/sm_120. Same pattern as mul_mat_vec_q.
++    const void * GGML_CUDA_RESTRICT vx = vx_;
++    const void * GGML_CUDA_RESTRICT vy = vy_;
++    float      * GGML_CUDA_RESTRICT dst = dst_;
++    // launched through ggml_cuda_kernel_launch, which opts into PDL on Hopper and newer: wait for the kernel
++    // that wrote vy (the q8_1 activation quantization) before reading it
++    ggml_cuda_pdl_sync();
++    extern __shared__ float partials[];        // [ncols][rows_per_cta][bprp], then partials_gate
++    const int bpr  = ncols_x / QK_PTQ1_0;      // K blocks per row
++    const int bprp = bpr + 1;                  // partials row stride: odd, so the per-pair epilogue reads are bank-conflict-free
++    [[maybe_unused]] float * partials_gate = partials + ncols*rows_per_cta*bprp;
++
++    const int nblk = ptq1_0_pt_nblk(ncols_x);  // plane stride of the PT layout
++    const int row0 = rows_per_cta * blockIdx.x;
++    const int tid  = threadIdx.x;
++
++    // rows this CTA really owns (the last CTA may be short); clamped item rows read the last real row
++    const int n_rows_cta = min(rows_per_cta, nrows_x - row0);
++
++    const char * ycol[ncols];
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++        ycol[j] = (const char *) ((const block_q8_1 *) vy + j*stride_col_y);
++    }
++
++    const int n_items = (rows_per_cta / ROWS) * bpr;
++    for (int idx = tid; idx < n_items; idx += PTQ1_0_PT_THREADS) {
++        const int rg  = fastdiv((uint32_t) idx, bpr_fd); // row group within the CTA
++        const int kbx = idx - rg*bpr;
++
++        const block_ptq1_0 * bq[ROWS];
++#pragma unroll
++        for (int i = 0; i < ROWS; ++i) {
++            int r = rg*ROWS + i;
++            r = r < n_rows_cta ? r : n_rows_cta - 1; // clamp the tail, that result is not written
++            bq[i] = (const block_ptq1_0 *) vx + (int64_t) (row0 + r)*stride_row_x + kbx;
++        }
++        float dots[ncols][ROWS];
++        ptq1_0_pt_block_dot<ncols, ROWS>(bq, ycol, kbx, nblk, dots);
++#pragma unroll
++        for (int j = 0; j < ncols; ++j) {
++#pragma unroll
++            for (int i = 0; i < ROWS; ++i) {
++                partials[(j*rows_per_cta + rg*ROWS + i)*bprp + kbx] = dots[j][i];
++            }
++        }
++        if constexpr (has_gate) {
++            const block_ptq1_0 * bg[ROWS];
++#pragma unroll
++            for (int i = 0; i < ROWS; ++i) {
++                int r = rg*ROWS + i;
++                r = r < n_rows_cta ? r : n_rows_cta - 1;
++                bg[i] = (const block_ptq1_0 *) fusion.gate + (int64_t) (row0 + r)*stride_row_x + kbx;
++            }
++            ptq1_0_pt_block_dot<ncols, ROWS>(bg, ycol, kbx, nblk, dots);
++#pragma unroll
++            for (int j = 0; j < ncols; ++j) {
++#pragma unroll
++                for (int i = 0; i < ROWS; ++i) {
++                    partials_gate[(j*rows_per_cta + rg*ROWS + i)*bprp + kbx] = dots[j][i];
++                }
++            }
++        }
++    }
++
++    __syncthreads();
++
++    // One thread per (row, column): four interleaved accumulators (k mod 4), then (s0+s1)+(s2+s3).
++    // The order depends only on K, not on the column count.
++    for (int p = tid; p < rows_per_cta*ncols; p += PTQ1_0_PT_THREADS) {
++        const int j   = fastdiv((uint32_t) p, rpc_fd); // column
++        const int r   = p - j*rows_per_cta;             // row within the CTA
++        const int row = row0 + r;
++        const float * src = partials + (j*rows_per_cta + r)*bprp;
++
++        float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
++        [[maybe_unused]] float g0 = 0.0f, g1 = 0.0f, g2 = 0.0f, g3 = 0.0f;
++        int kbx = 0;
++        for (; kbx + 4 <= bpr; kbx += 4) {
++            s0 += src[kbx + 0]; s1 += src[kbx + 1]; s2 += src[kbx + 2]; s3 += src[kbx + 3];
++            if constexpr (has_gate) {
++                const float * sg = partials_gate + (j*rows_per_cta + r)*bprp;
++                g0 += sg[kbx + 0]; g1 += sg[kbx + 1]; g2 += sg[kbx + 2]; g3 += sg[kbx + 3];
++            }
++        }
++        for (; kbx < bpr; ++kbx) {
++            s0 += src[kbx];
++            if constexpr (has_gate) {
++                g0 += partials_gate[(j*rows_per_cta + r)*bprp + kbx];
++            }
++        }
++        const float sum = (s0 + s1) + (s2 + s3);
++        [[maybe_unused]] const float sum_gate = (g0 + g1) + (g2 + g3);
++
++        if (row < nrows_x) {
++            float result = sum;
++            if constexpr (has_fusion) {
++                if (fusion.x_bias) {
++                    result += ((const float *) fusion.x_bias)[j*stride_col_dst + row];
++                }
++                if constexpr (has_gate) {
++                    float gate_value = sum_gate;
++                    if (fusion.gate_bias) {
++                        gate_value += ((const float *) fusion.gate_bias)[j*stride_col_dst + row];
++                    }
++                    switch (fusion.glu_op) {
++                        case GGML_GLU_OP_SWIGLU:
++                            result *= ggml_cuda_op_silu_single(gate_value);
++                            break;
++                        case GGML_GLU_OP_GEGLU:
++                            result *= ggml_cuda_op_gelu_single(gate_value);
++                            break;
++                        case GGML_GLU_OP_SWIGLU_OAI:
++                            result = ggml_cuda_op_swiglu_oai_single(gate_value, result);
++                            break;
++                        default:
++                            result = result * gate_value;
++                            break;
++                    }
++                }
++            }
++            dst[j*stride_col_dst + row] = result;
++        }
++    }
++}
++
++template <int ncols>
++static void mul_mat_vec_ptq1_0_pt_launch(
++        const void * vx, const void * vy, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
++        const int ncols_x, const int nrows_x, const int stride_row_x, const int stride_col_y, const int stride_col_dst,
++        cudaStream_t stream) {
++    constexpr int ROWS = ptq1_0_pt_rows_per_item(ncols);
++    const int bpr = ncols_x / QK_PTQ1_0;
++    const bool has_fusion = fusion.gate != nullptr || fusion.x_bias != nullptr || fusion.gate_bias != nullptr;
++    const bool has_gate   = fusion.gate != nullptr;
++
++    const int rows_per_cta = ptq1_0_pt_rows_per_cta(bpr, ncols, nrows_x, ROWS);
++    const uint3 bpr_fd = init_fastdiv_values((uint32_t) bpr);
++    const uint3 rpc_fd = init_fastdiv_values((uint32_t) rows_per_cta);
++    const dim3 block_nums((nrows_x + rows_per_cta - 1) / rows_per_cta, 1, 1);
++    const dim3 block_dims(PTQ1_0_PT_THREADS, 1, 1);
++
++    const size_t smem = ptq1_0_pt_smem_bytes(bpr, ncols, nrows_x, has_gate);
++    const ggml_cuda_kernel_launch_params lp = ggml_cuda_kernel_launch_params(block_nums, block_dims, smem, stream);
++
++#define PTQ1_0_PT_LAUNCH(FUS, GATE)                                                                                      \
++    ggml_cuda_kernel_launch(mul_mat_vec_ptq1_0_pt<ncols, ROWS, FUS, GATE>, lp,                                           \
++        vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, rows_per_cta, bpr_fd, rpc_fd)
++
++    if (has_fusion) {
++        GGML_ASSERT(ncols == 1 && "fusion only supported for ncols_dst=1");
++        if (has_gate) {
++            PTQ1_0_PT_LAUNCH(true, true);
++        } else {
++            PTQ1_0_PT_LAUNCH(true, false);
++        }
++        return;
++    }
++    PTQ1_0_PT_LAUNCH(false, false);
++#undef PTQ1_0_PT_LAUNCH
++}
++
++// true when the dedicated kernel handles this call (plain 2D, K a multiple of 128, up to 8 columns)
++static bool mul_mat_vec_ptq1_0_pt_switch(
++        const void * vx, const void * vy, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
++        const int ncols_x, const int nrows_x, const int ncols_dst,
++        const int stride_row_x, const int stride_col_y, const int stride_col_dst,
++        const int nchannels_dst, const int nsamples_dst, cudaStream_t stream) {
++    if (nchannels_dst != 1 || nsamples_dst != 1 || ncols_x % QK_PTQ1_0 != 0 ||
++        ncols_dst < 1 || ncols_dst > PTQ1_0_PT_MAX_COLS) {
++        return false;
++    }
++    const size_t smem = ptq1_0_pt_smem_bytes(ncols_x / QK_PTQ1_0, ncols_dst, nrows_x, fusion.gate != nullptr);
++    if (smem > ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
++        return false;
++    }
++    switch (ncols_dst) {
++        case 1: mul_mat_vec_ptq1_0_pt_launch<1>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 2: mul_mat_vec_ptq1_0_pt_launch<2>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 3: mul_mat_vec_ptq1_0_pt_launch<3>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 4: mul_mat_vec_ptq1_0_pt_launch<4>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 5: mul_mat_vec_ptq1_0_pt_launch<5>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 6: mul_mat_vec_ptq1_0_pt_launch<6>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 7: mul_mat_vec_ptq1_0_pt_launch<7>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 8: mul_mat_vec_ptq1_0_pt_launch<8>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        default: return false;
++    }
++    return true;
++}
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index 831844ffb..d870bea08 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -8,6 +8,9 @@
+ #include "convert.cuh"
+ #include "quantize.cuh"
+ #include "fusion.cuh"
++#if !defined(GGML_USE_HIP)
++#include "mmvq-ptq1_0.cuh"
++#endif // !defined(GGML_USE_HIP)
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
+ #include "localai-mmvq-small-k-limit.cuh" // LocalAI: inclusive small-k limit (0025)
+@@ -50,6 +53,7 @@ static constexpr __device__ vec_dot_q_cuda_t get_vec_dot_q_cuda(ggml_type type)
+     switch (type) {
+         case GGML_TYPE_Q1_0:    return vec_dot_q1_0_q8_1;
+         case GGML_TYPE_Q2_0:    return vec_dot_q2_0_q8_1;
++        case GGML_TYPE_PTQ1_0:  return vec_dot_ptq1_0_q8_1;
+         case GGML_TYPE_TQ1_0:   return vec_dot_tq1_0_q8_1;
+         case GGML_TYPE_TQ2_0:   return vec_dot_tq2_0_q8_1;
+         case GGML_TYPE_Q4_0:    return vec_dot_q4_0_q8_1;
+@@ -81,6 +85,7 @@ static constexpr __host__ __device__ int get_vdr_mmvq(ggml_type type) {
+     switch (type) {
+         case GGML_TYPE_Q1_0:    return VDR_Q1_0_Q8_1_MMVQ;
+         case GGML_TYPE_Q2_0:    return VDR_Q2_0_Q8_1_MMVQ;
++        case GGML_TYPE_PTQ1_0:  return VDR_PTQ1_0_Q8_1_MMVQ;
+         case GGML_TYPE_TQ1_0:   return VDR_TQ1_0_Q8_1_MMVQ;
+         case GGML_TYPE_TQ2_0:   return VDR_TQ2_0_Q8_1_MMVQ;
+         case GGML_TYPE_Q4_0:    return VDR_Q4_0_Q8_1_MMVQ;
+@@ -357,6 +362,12 @@ bool ggml_cuda_should_use_mmvq(enum ggml_type type, int cc, int64_t ne11) {
+     if (!ggml_is_quantized(type)) {
+         return false;
+     }
++#if !defined(GGML_USE_HIP)
++    // PTQ1_0 has an MMQ path only with Turing+ MMA, which is faster from 8 columns up.
++    if (type == GGML_TYPE_PTQ1_0 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING) {
++        return ne11 <= 7;
++    }
++#endif // !defined(GGML_USE_HIP)
+     // k-quants cost more to decode and mvq redoes that per column, so MMQ wins sooner.
+     // Only list quant-types MMQ supports, others would fall back to cuBLAS.
+     if (GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_ADA_LOVELACE) {
+@@ -963,16 +974,43 @@ static __global__ void mul_mat_vec_q(
+         }
+ #endif
+ 
+-#pragma unroll
+-        for (int j = 0; j < ncols_dst; ++j) {
++#if !defined(GGML_USE_HIP)
++        // PTQ1_0 decodes each weight block once for all columns instead of once per column.
++        if constexpr (type == GGML_TYPE_PTQ1_0 && ncols_dst > 1 && ncols_dst <= 3) {
+ #pragma unroll
+             for (int i = 0; i < rows_per_cuda_block; ++i) {
+-                tmp[j][i] += vec_dot_q_cuda(
+-                    vx, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                float dots[ncols_dst];
++                vec_dot_ptq1_0_q8_1_multi<ncols_dst>(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs,
++                                                     stride_col_y, dots);
++#pragma unroll
++                for (int j = 0; j < ncols_dst; ++j) {
++                    tmp[j][i] += dots[j];
++                }
+                 if constexpr (has_fusion && !small_k) {
+                     if (use_gate) {
+-                        tmp_gate[j][i] += vec_dot_q_cuda(
+-                            vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                        vec_dot_ptq1_0_q8_1_multi<ncols_dst>(vgate, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs,
++                                                             stride_col_y, dots);
++#pragma unroll
++                        for (int j = 0; j < ncols_dst; ++j) {
++                            tmp_gate[j][i] += dots[j];
++                        }
++                    }
++                }
++            }
++        } else
++#endif // !defined(GGML_USE_HIP)
++        {
++#pragma unroll
++            for (int j = 0; j < ncols_dst; ++j) {
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++                    tmp[j][i] += vec_dot_q_cuda(
++                        vx, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                    if constexpr (has_fusion && !small_k) {
++                        if (use_gate) {
++                            tmp_gate[j][i] += vec_dot_q_cuda(
++                                vgate, &y[j*stride_col_y + kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                        }
+                     }
+                 }
+             }
+@@ -1555,6 +1593,12 @@ static void mul_mat_vec_q_switch_type(
+                  nchannels_x, nchannels_y, nchannels_dst, stride_channel_x, stride_channel_y, stride_channel_dst,
+                  nsamples_x, nsamples_dst, stride_sample_x, stride_sample_y, stride_sample_dst, ids_stride, stream);
+             break;
++        case GGML_TYPE_PTQ1_0:
++            mul_mat_vec_q_switch_ncols_dst<GGML_TYPE_PTQ1_0>
++                (vx, vy, ids, fusion, dst, type_dst, ncols_x, nrows_x, ncols_dst, nrows_dst, stride_row_x, stride_col_y, stride_col_dst,
++                 nchannels_x, nchannels_y, nchannels_dst, stride_channel_x, stride_channel_y, stride_channel_dst,
++                 nsamples_x, nsamples_dst, stride_sample_x, stride_sample_y, stride_sample_dst, ids_stride, stream);
++            break;
+         case GGML_TYPE_Q2_0:
+             mul_mat_vec_q_switch_ncols_dst<GGML_TYPE_Q2_0>
+                 (vx, vy, ids, fusion, dst, type_dst, ncols_x, nrows_x, ncols_dst, nrows_dst, stride_row_x, stride_col_y, stride_col_dst,
+@@ -1800,6 +1844,30 @@ void ggml_cuda_mul_mat_vec_q(
+     // [TAG_CONVERT_SCRATCH] the producer of src1 may have written the q8_1 rows already
+     const void * src1_q8_1_d = ggml_cuda_convert_lookup(ctx, src1, GGML_TYPE_Q8_1);
+     ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool());
++#if !defined(GGML_USE_HIP)
++    // PTQ1_0, plain 2D, up to 8 columns: dedicated kernel that decodes each weight block once for all columns
++    // and reads planar-transposed activations (mmvq-ptq1_0.cuh). Only the fusions it implements.
++    if (src0->type == GGML_TYPE_PTQ1_0 && dst->type == GGML_TYPE_F32 && !ids && ne12 == 1 && ne13 == 1 &&
++            ne11 >= 1 && ne11 <= PTQ1_0_PT_MAX_COLS && ne00 % QK_PTQ1_0 == 0 &&
++            fusion_local.x_scale == nullptr && fusion_local.gate_scale == nullptr &&
++            fusion_local.shared_up == nullptr && fusion_local.shared_gate == nullptr && fusion_local.shared_dst == nullptr &&
++            (fusion_local.gate == nullptr || fusion_local.glu_op == GGML_GLU_OP_SWIGLU || fusion_local.glu_op == GGML_GLU_OP_GEGLU) &&
++            (ne11 == 1 || (fusion_local.gate == nullptr && fusion_local.x_bias == nullptr && fusion_local.gate_bias == nullptr)) &&
++            ptq1_0_pt_smem_bytes(ne00 / QK_PTQ1_0, ne11, ne01, fusion_local.gate != nullptr) <=
++                ggml_cuda_info().devices[ggml_cuda_get_device()].smpb &&
++            src1_q8_1_d == nullptr) {
++        src1_q8_1.alloc(ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
++        quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), ne10,
++            src1->nb[1] / ts_src1, src1->nb[2] / ts_src1, src1->nb[3] / ts_src1, ne10_padded, ne11, ne12, ne13, stream);
++
++        const bool done = mul_mat_vec_ptq1_0_pt_switch(
++            src0->data, src1_q8_1.get(), fusion_local, static_cast<float *>(dst_d), ne00, ne01, ne11,
++            src0->nb[1] / ts_src0, ne10_padded / QK8_1, dst->nb[1] / ts_dst, 1, 1, stream);
++        GGML_ASSERT(done);
++        return;
++    }
++#endif // !defined(GGML_USE_HIP)
++
+     if (src1_q8_1_d == nullptr) {
+         src1_q8_1.alloc(ne13*ne12 * ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
+         const int64_t s11 = src1->nb[1] / ts_src1;
+diff --git a/ggml/src/ggml-cuda/ptq1_0.cuh b/ggml/src/ggml-cuda/ptq1_0.cuh
+new file mode 100644
+index 000000000..a9200c3ff
+--- /dev/null
++++ b/ggml/src/ggml-cuda/ptq1_0.cuh
+@@ -0,0 +1,40 @@
++#pragma once
++
++#include "common.cuh"
++
++// PTQ1_0 packs trits base-3, five per byte, so element order is not positional. It
++// follows the CPU codec exactly: a 16-byte chunk of qs, then an 8-byte chunk, then qh
++// at four trits per byte. Trits come out by the base-3 remainder recurrence
++// t = (v*3)>>8 with v = (v*3)&0xFF, two integer ops per step and no table.
++static __device__ __forceinline__ int ptq1_0_trit(const block_ptq1_0 * x, const int e) {
++    uint8_t b;
++    int n;
++    if (e < 80) {                       // qs[0..15], chunk of 16
++        b = x->qs[e & 15];              n = e >> 4;
++    } else if (e < 120) {               // qs[16..23], chunk of 8
++        const int t = e - 80;
++        b = x->qs[16 + (t & 7)];        n = t >> 3;
++    } else {                            // qh[0..1], four trits per byte
++        const int t = e - 120;
++        b = x->qh[t & 1];               n = t >> 1;
++    }
++
++    uint32_t v = b;
++#pragma unroll
++    for (int i = 0; i < 4; ++i) {
++        if (i < n) {
++            v = (v * 3) & 0xFF;
++        }
++    }
++    return (int) ((v * 3) >> 8) - 1;
++}
++
++// Maps four packed trit digits {0,1,2} to signed bytes {-1,0,1}.
++static __device__ __forceinline__ int ptq1_0_trits_to_signed(const uint32_t q) {
++#if defined(GGML_USE_MUSA)
++    // Setting each byte's top bit first keeps the subtraction from borrowing across bytes.
++    return (int) (((q | 0x80808080u) - 0x01010101u) ^ 0x80808080u);
++#else
++    return __vsub4(q, 0x01010101);
++#endif // defined(GGML_USE_MUSA)
++}
+diff --git a/ggml/src/ggml-cuda/quantize-types.cuh b/ggml/src/ggml-cuda/quantize-types.cuh
+index 7894f6b49..03dffcabf 100644
+--- a/ggml/src/ggml-cuda/quantize-types.cuh
++++ b/ggml/src/ggml-cuda/quantize-types.cuh
+@@ -28,6 +28,14 @@ struct ggml_cuda_type_traits<GGML_TYPE_Q2_0> {
+     static constexpr int bs = sizeof(block_q2_0);
+ };
+ 
++template<>
++struct ggml_cuda_type_traits<GGML_TYPE_PTQ1_0> {
++    static constexpr int qk = QK_PTQ1_0;
++    static constexpr int qr = QR_PTQ1_0;
++    static constexpr int qi = QI_PTQ1_0;
++    static constexpr int bs = sizeof(block_ptq1_0);
++};
++
+ template<>
+ struct ggml_cuda_type_traits<GGML_TYPE_TQ1_0> {
+     static constexpr int qk = QK_K;
+diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
+index d00f12c0e..401f27a63 100644
+--- a/ggml/src/ggml-cuda/quantize.cu
++++ b/ggml/src/ggml-cuda/quantize.cu
+@@ -8,6 +8,7 @@
+ #include "quantize.cuh"
+ #include "convert.cuh"
+ #include <cstdint>
++#include <type_traits>
+ 
+ // HIP char4 can contain unsigned plain char. Q8_1 codes must be signed.
+ struct alignas(4) mmq_i8x4 { int8_t x, y, z, w; };
+@@ -18,6 +19,9 @@ mmq_q8_1_ds_layout mmq_get_q8_1_ds_layout(const ggml_type type_x, const int cc)
+     switch (type_x) {
+         case GGML_TYPE_Q1_0:
+         case GGML_TYPE_Q2_0:
++#if !defined(GGML_USE_HIP)
++        case GGML_TYPE_PTQ1_0:
++#endif // !defined(GGML_USE_HIP)
+         case GGML_TYPE_TQ1_0:
+         case GGML_TYPE_TQ2_0:
+             return MMQ_Q8_1_DS_LAYOUT_D4;
+@@ -210,6 +214,59 @@ static __global__ void quantize_q8_1(
+     y[ib].ds = make_half2(d, d * sum);
+ }
+ 
++#if !defined(GGML_USE_HIP)
++// Planar-transposed q8_1 activations for the PTQ1_0 mat-vec (see mmvq-ptq1_0.cuh). Same per-32 quantization
++// and the same bytes per column as block_q8_1 (ne0*9/8), so the mmvq strides in block_q8_1 units stay valid.
++// Per column: 8 planes of nblk*16 int8 values, value e of 128-block kb at ((e/16)*nblk + kb)*16 + e%16,
++// then nblk*4 half2 {d, isum} where isum is the exact integer sum of the 32 quantized values, stored as
++// raw int16 bits.
++template <typename src_t>
++__launch_bounds__(CUDA_QUANTIZE_BLOCK_SIZE, 1)
++static __global__ void quantize_q8_1_ptq1_0_pt(
++        const src_t * x_ptr, void * vy_ptr,
++        const int64_t ne00, const int64_t s01, const int64_t s02, const int64_t s03,
++        const int64_t ne0, const uint32_t ne1, const uint3 ne2) {
++    ggml_cuda_pdl_lc();
++    const src_t * GGML_CUDA_RESTRICT x  = x_ptr;
++    void        * GGML_CUDA_RESTRICT vy = vy_ptr;
++    const int64_t i0 = (int64_t)blockDim.x*blockIdx.x + threadIdx.x;
++
++    if (i0 >= ne0) {
++        return;
++    }
++
++    const int64_t i3 = fastdiv(blockIdx.z, ne2);
++    const int64_t i2 = blockIdx.z - i3*ne2.z;
++    const int64_t i1 = blockIdx.y;
++
++    ggml_cuda_pdl_sync();
++    const float xi = i0 < ne00 ? ggml_cuda_cast<float>(x[i3*s03 + i2*s02 + i1*s01 + i0]) : 0.0f;
++    float amax = fabsf(xi);
++
++    amax = warp_reduce_max<QK8_1>(amax);
++
++    const float  d = amax / 127.0f;
++    const int8_t q = amax == 0.0f ? 0 : roundf(xi / d);
++
++    const int isum = warp_reduce_sum<QK8_1, true>((int) q);
++
++    const int64_t row_cont = (i3*ne2.z + i2) * ne1 + i1;
++    char * ycol = (char *) vy + row_cont * (ne0 * 9 / 8);
++    const int64_t nblk = ne0 / QK_PTQ1_0;
++    const int64_t kb   = i0 / QK_PTQ1_0;
++    const int     e    = i0 % QK_PTQ1_0;
++    ycol[((e / 16)*nblk + kb) * 16 + (e % 16)] = q;
++
++    if (i0 % QK8_1 > 0) {
++        return;
++    }
++
++    // |isum| <= 32*127 fits int16; the raw bits go in the half slot (read back with __half_as_short).
++    half2 * ds = (half2 *) (ycol + 8*nblk*16) + kb*4 + e / QK8_1;
++    *ds = make_half2(__float2half(d), __short_as_half((short) isum));
++}
++#endif // !defined(GGML_USE_HIP)
++
+ __device__ __forceinline__ uint8_t compute_e8m0_scale(float amax) {
+     if (!(amax > 0.0f)) {
+         return 0;
+@@ -730,6 +787,26 @@ void quantize_row_q8_1_cuda(
+     });
+ }
+ 
++#if !defined(GGML_USE_HIP)
++void quantize_row_q8_1_ptq1_0_pt_cuda(
++        const void * x, const ggml_type type_src1, void * vy,
++        const int64_t ne00, const int64_t s01, const int64_t s02, const int64_t s03,
++        const int64_t ne0, const int64_t ne1, const int64_t ne2, const int64_t ne3, cudaStream_t stream) {
++    GGML_ASSERT(ne0 % QK_PTQ1_0 == 0);
++
++    const uint3 ne2_fastdiv = init_fastdiv_values(ne2);
++
++    const int64_t block_num_x = (ne0 + CUDA_QUANTIZE_BLOCK_SIZE - 1) / CUDA_QUANTIZE_BLOCK_SIZE;
++    const dim3 num_blocks(block_num_x, ne1, ne2*ne3);
++    const dim3 block_size(CUDA_QUANTIZE_BLOCK_SIZE, 1, 1);
++    const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(num_blocks, block_size, 0, stream);
++    quantize_launch_typed(x, type_src1, [&](auto * x_t) {
++        using src_t = std::remove_cv_t<std::remove_pointer_t<decltype(x_t)>>;
++        ggml_cuda_kernel_launch(quantize_q8_1_ptq1_0_pt<src_t>, launch_params, x_t, vy, ne00, s01, s02, s03, ne0, ne1, ne2_fastdiv);
++    });
++}
++#endif // !defined(GGML_USE_HIP)
++
+ template <typename src_t>
+ static void quantize_mmq_q8_1_cuda(
+         const src_t * x, const int32_t * ids, void * vy, const ggml_type type_src0,
+diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
+index 0d9bf2648..3c109b158 100644
+--- a/ggml/src/ggml-cuda/quantize.cuh
++++ b/ggml/src/ggml-cuda/quantize.cuh
+@@ -21,6 +21,14 @@ void quantize_row_q8_1_cuda(
+         int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
+         int64_t ne0, int64_t ne1, int64_t ne2, int64_t ne3, cudaStream_t stream);
+ 
++#if !defined(GGML_USE_HIP)
++// Planar-transposed q8_1 layout for the PTQ1_0 mat-vec, see quantize.cu and mmvq-ptq1_0.cuh.
++void quantize_row_q8_1_ptq1_0_pt_cuda(
++        const void * x, ggml_type type_src1, void * vy,
++        int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
++        int64_t ne0, int64_t ne1, int64_t ne2, int64_t ne3, cudaStream_t stream);
++#endif // !defined(GGML_USE_HIP)
++
+ void quantize_mmq_q8_1_cuda(
+         const void * x, ggml_type type_src1, const int32_t * ids, void * vy,
+         ggml_type type_src0, int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
+diff --git a/ggml/src/ggml-cuda/template-instances/generate_cu_files.py b/ggml/src/ggml-cuda/template-instances/generate_cu_files.py
+index a2c1bafaa..a7c2b77bb 100755
+--- a/ggml/src/ggml-cuda/template-instances/generate_cu_files.py
++++ b/ggml/src/ggml-cuda/template-instances/generate_cu_files.py
+@@ -42,6 +42,7 @@ SOURCE_FATTN_MMA_CASE = "DECL_FATTN_MMA_F16_CASE({head_size_kq}, {head_size_v},
+ TYPES_MMQ = [
+     "GGML_TYPE_Q1_0",
+     "GGML_TYPE_Q2_0",
++    "GGML_TYPE_PTQ1_0",
+     "GGML_TYPE_TQ1_0", "GGML_TYPE_TQ2_0",
+     "GGML_TYPE_Q4_0", "GGML_TYPE_Q4_1", "GGML_TYPE_Q5_0", "GGML_TYPE_Q5_1", "GGML_TYPE_Q8_0",
+     "GGML_TYPE_Q2_K", "GGML_TYPE_Q3_K", "GGML_TYPE_Q4_K", "GGML_TYPE_Q5_K", "GGML_TYPE_Q6_K",
+@@ -56,6 +57,17 @@ SOURCE_MMQ = """// This file has been autogenerated by generate_cu_files.py, do
+ DECL_MMQ_CASE({type});
+ """
+ 
++SOURCE_MMQ_CUDA_ONLY = """// This file has been autogenerated by generate_cu_files.py, do not edit manually.
++
++#include "../mmq.cuh"
++
++#if !defined(GGML_USE_HIP)
++DECL_MMQ_CASE({type});
++#endif // !defined(GGML_USE_HIP)
++"""
++
++TYPES_MMQ_CUDA_ONLY = ["GGML_TYPE_PTQ1_0"]
++
+ TYPES_MMQ_W4A4 = ["GGML_TYPE_MXFP4", "GGML_TYPE_NVFP4"]
+ 
+ SOURCE_MMQ_W4A4 = """
+@@ -120,7 +132,7 @@ for type_k in TYPES_KV_MMA:
+ 
+ for type in TYPES_MMQ:
+     with open(f"mmq-instance-{get_short_name(type)}.cu", "w") as f:
+-        f.write(SOURCE_MMQ.format(type=type))
++        f.write((SOURCE_MMQ_CUDA_ONLY if type in TYPES_MMQ_CUDA_ONLY else SOURCE_MMQ).format(type=type))
+         if type in TYPES_MMQ_W4A4:
+             f.write(SOURCE_MMQ_W4A4.format(type=type))
+ 
+diff --git a/ggml/src/ggml-cuda/template-instances/mmq-instance-ptq1_0.cu b/ggml/src/ggml-cuda/template-instances/mmq-instance-ptq1_0.cu
+new file mode 100644
+index 000000000..f36bc438c
+--- /dev/null
++++ b/ggml/src/ggml-cuda/template-instances/mmq-instance-ptq1_0.cu
+@@ -0,0 +1,7 @@
++// This file has been autogenerated by generate_cu_files.py, do not edit manually.
++
++#include "../mmq.cuh"
++
++#if !defined(GGML_USE_HIP)
++DECL_MMQ_CASE(GGML_TYPE_PTQ1_0);
++#endif // !defined(GGML_USE_HIP)
+diff --git a/ggml/src/ggml-cuda/vecdotq.cuh b/ggml/src/ggml-cuda/vecdotq.cuh
+index d0f68edbe..b6c711205 100644
+--- a/ggml/src/ggml-cuda/vecdotq.cuh
++++ b/ggml/src/ggml-cuda/vecdotq.cuh
+@@ -2,6 +2,7 @@
+ 
+ #include "common-float.cuh"
+ #include "common-math.cuh"
++#include "ptq1_0.cuh"
+ 
+ #include <cstdint>
+ 
+@@ -113,6 +114,7 @@ static __device__ __forceinline__ uint32_t unpack_ksigns(const uint8_t v) {
+ #define VDR_Q2_0_Q8_1_MMVQ 1  // Process one 32-element chunk at a time for parallelism
+ #define VDR_Q2_0_Q8_1_MMQ  2  // Q2_0 group 64: 128 bits (4 ints) per block, 2 32-element chunks
+ 
++#define VDR_PTQ1_0_Q8_1_MMVQ 4 // whole 128 block per call: keeps the byte walk uniform across lanes
+ #define VDR_TQ1_0_Q8_1_MMVQ 1
+ #define VDR_TQ1_0_Q8_1_MMQ  8
+ 
+@@ -842,6 +844,176 @@ static __device__ __forceinline__ int ggml_cuda_tq_load_u32(
+     return ggml_cuda_tq_funnelshift_r(p0, p1, odd);
+ }
+ 
++#if !defined(GGML_USE_HIP)
++template <int ncols_dst>
++static __device__ __forceinline__ void vec_dot_ptq1_0_q8_1_multi(const void * __restrict__ vbq,
++                                                                 const block_q8_1 * __restrict__ bq8_1,
++                                                                 const int &    kbx,
++                                                                 const int &    iqs,
++                                                                 const uint32_t stride_col_y,
++                                                                 float *        result) {
++    const block_ptq1_0 * bq                 = (const block_ptq1_0 *) vbq + kbx;
++    int                  sumi[ncols_dst][4] = {};
++
++    // Widen four bytes to 16-bit lanes so multiply-by-three cannot carry between bytes.
++#    pragma unroll
++    for (int g = 0; g < 4; ++g) {
++        const uint32_t packed = get_int_b4(bq->qs, g);
++        uint32_t       v_lo   = __byte_perm(packed, 0, 0x4140);
++        uint32_t       v_hi   = __byte_perm(packed, 0, 0x4342);
++
++#    pragma unroll
++        for (int t = 0; t < 5; ++t) {
++            const uint32_t w_lo = v_lo * 3;
++            const uint32_t w_hi = v_hi * 3;
++            v_lo                = w_lo & 0x00FF00FF;
++            v_hi                = w_hi & 0x00FF00FF;
++
++            const int q = ptq1_0_trits_to_signed(__byte_perm(w_lo, w_hi, 0x7531));
++            const int e = t * 16 + 4 * g;
++#    pragma unroll
++            for (int j = 0; j < ncols_dst; ++j) {
++                const int u     = get_int_b4(bq8_1[j * stride_col_y + iqs + (e >> 5)].qs, (e & 31) >> 2);
++                sumi[j][e >> 5] = ggml_cuda_dp4a(q, u, sumi[j][e >> 5]);
++            }
++        }
++    }
++
++#    pragma unroll
++    for (int g = 0; g < 2; ++g) {
++        const uint32_t packed = get_int_b4(bq->qs + 16, g);
++        uint32_t       v_lo   = __byte_perm(packed, 0, 0x4140);
++        uint32_t       v_hi   = __byte_perm(packed, 0, 0x4342);
++
++#    pragma unroll
++        for (int t = 0; t < 5; ++t) {
++            const uint32_t w_lo = v_lo * 3;
++            const uint32_t w_hi = v_hi * 3;
++            v_lo                = w_lo & 0x00FF00FF;
++            v_hi                = w_hi & 0x00FF00FF;
++
++            const int q = ptq1_0_trits_to_signed(__byte_perm(w_lo, w_hi, 0x7531));
++            const int e = 80 + t * 8 + 4 * g;
++#    pragma unroll
++            for (int j = 0; j < ncols_dst; ++j) {
++                const int u     = get_int_b4(bq8_1[j * stride_col_y + iqs + (e >> 5)].qs, (e & 31) >> 2);
++                sumi[j][e >> 5] = ggml_cuda_dp4a(q, u, sumi[j][e >> 5]);
++            }
++        }
++    }
++
++    uint32_t v = (uint32_t) bq->qh[0] | ((uint32_t) bq->qh[1] << 16);
++#    pragma unroll
++    for (int t = 0; t < 4; t += 2) {
++        const uint32_t w0 = v * 3;
++        v                 = w0 & 0x00FF00FF;
++        const uint32_t w1 = v * 3;
++        v                 = w1 & 0x00FF00FF;
++
++        const int q = ptq1_0_trits_to_signed(__byte_perm(w0, w1, 0x7531));
++#    pragma unroll
++        for (int j = 0; j < ncols_dst; ++j) {
++            const int u = get_int_b4(bq8_1[j * stride_col_y + iqs + 3].qs, 6 + t / 2);
++            sumi[j][3]  = ggml_cuda_dp4a(q, u, sumi[j][3]);
++        }
++    }
++
++    const float d = (float) bq->d;
++#    pragma unroll
++    for (int j = 0; j < ncols_dst; ++j) {
++        float acc = 0.0f;
++#    pragma unroll
++        for (int k = 0; k < 4; ++k) {
++            acc += __low2float(bq8_1[j * stride_col_y + iqs + k].ds) * (float) sumi[j][k];
++        }
++        result[j] = d * acc;
++    }
++}
++#endif // !defined(GGML_USE_HIP)
++
++// PTQ1_0 x Q8_1. One call consumes the full 128-weight block.
++static __device__ __forceinline__ float vec_dot_ptq1_0_q8_1(const void * __restrict__ vbq,
++                                                            const block_q8_1 * __restrict__ bq8_1,
++                                                            const int & kbx,
++                                                            const int & iqs) {
++#if defined(GGML_USE_HIP)
++    const block_ptq1_0 * bq      = (const block_ptq1_0 *) vbq + kbx;
++    int                  sumi[4] = { 0, 0, 0, 0 };
++    int                  sumu[4] = { 0, 0, 0, 0 };
++
++    // Four packed bytes advance in the low bytes of 16-bit lanes, so one 32-bit multiply steps four trit streams at once (3*255 < 2^16, no cross-lane carry).
++    // Digits come out as {0,1,2}; the -1 folds into the activation sums, which a per-byte subtract cannot do borrow-free.
++    // __builtin_amdgcn_perm picks sel bit2=0 from the SECOND arg, opposite of CUDA __byte_perm, so the operands are swapped vs _multi.
++    const uint32_t * qs32 = (const uint32_t *) bq->qs;
++
++#    pragma unroll
++    for (int w = 0; w < 4; ++w) {
++        const uint32_t packed = qs32[w];
++        uint32_t v_lo = __builtin_amdgcn_perm(0, packed, 0x0C010C00); // [b0,0,b1,0]
++        uint32_t v_hi = __builtin_amdgcn_perm(0, packed, 0x0C030C02); // [b2,0,b3,0]
++
++#    pragma unroll
++        for (int t = 0; t < 5; ++t) {
++            const uint32_t w_lo = v_lo * 3u;
++            const uint32_t w_hi = v_hi * 3u;
++            v_lo = w_lo & 0x00FF00FFu;
++            v_hi = w_hi & 0x00FF00FFu;
++            const int e = t * 16 + 4 * w;
++            const int u = get_int_b4(bq8_1[iqs + (e >> 5)].qs, (e & 31) >> 2);
++            const int q = (int) __builtin_amdgcn_perm(w_hi, w_lo, 0x07050301);
++            sumi[e >> 5] += ggml_cuda_dp4a(q, u, 0);
++            sumu[e >> 5] += ggml_cuda_dp4a(0x01010101, u, 0);
++        }
++    }
++
++#    pragma unroll
++    for (int w = 0; w < 2; ++w) {
++        const uint32_t packed = qs32[4 + w];
++        uint32_t v_lo = __builtin_amdgcn_perm(0, packed, 0x0C010C00);
++        uint32_t v_hi = __builtin_amdgcn_perm(0, packed, 0x0C030C02);
++
++#    pragma unroll
++        for (int t = 0; t < 5; ++t) {
++            const uint32_t w_lo = v_lo * 3u;
++            const uint32_t w_hi = v_hi * 3u;
++            v_lo = w_lo & 0x00FF00FFu;
++            v_hi = w_hi & 0x00FF00FFu;
++            const int e = 80 + t * 8 + 4 * w;
++            const int u = get_int_b4(bq8_1[iqs + (e >> 5)].qs, (e & 31) >> 2);
++            const int q = (int) __builtin_amdgcn_perm(w_hi, w_lo, 0x07050301);
++            sumi[e >> 5] += ggml_cuda_dp4a(q, u, 0);
++            sumu[e >> 5] += ggml_cuda_dp4a(0x01010101, u, 0);
++        }
++    }
++
++#    pragma unroll
++    for (int h = 0; h < 2; ++h) {
++        uint32_t v = bq->qh[h];
++#    pragma unroll
++        for (int t = 0; t < 4; ++t) {
++            const uint32_t w = v * 3;
++            const int      q = (int) (w >> 8);
++            v                = w & 0xFF;
++            const int e      = 120 + t * 2 + h;
++            const int a      = (int) bq8_1[iqs + (e >> 5)].qs[e & 31];
++            sumi[e >> 5] += q * a;
++            sumu[e >> 5] += a;
++        }
++    }
++
++    float acc = 0.0f;
++#    pragma unroll
++    for (int k = 0; k < 4; ++k) {
++        acc += __low2float(bq8_1[iqs + k].ds) * (float) (sumi[k] - sumu[k]);
++    }
++    return (float) bq->d * acc;
++#else
++    float result;
++    vec_dot_ptq1_0_q8_1_multi<1>(vbq, bq8_1, kbx, iqs, 0, &result);
++    return result;
++#endif // defined(GGML_USE_HIP)
++}
++
+ static __device__ __forceinline__ float vec_dot_tq1_0_q8_1(
+     const void * __restrict__ vbq, const block_q8_1 * GGML_CUDA_RESTRICT bq8_1, const int & kbx, const int & iqs) {
+ 

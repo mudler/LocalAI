@@ -408,6 +408,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Reply speed of Qwen4 models whose hyper-connection mix stores its down and inject weights as two tensors (the layout of the public NVFP4 file), for steps of 1 to 16 tokens (one token of a reply, or the check of up to 15 drafted tokens): the norm, the down and inject matmuls, the gate and the stream mix run as one operation of four to six kernels where the upstream graph runs eleven, the normalised stream is quantised once for both matmuls, and up to 8 tokens the gate and the mix run in one kernel. Each value keeps the sums of the upstream kernels in their order, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor, where a step was 3% faster with 1 token, 4% with 2, 3% with 4 and 2% with 8 tokens on DGX Spark, and 2% to 11% faster on Thor; steps of 9 to 16 tokens were as fast as before. On runs it on every NVIDIA GPU. Off runs the upstream kernels. The RTX 5090 keeps the upstream kernels unless the option is on.",
 	},
 	{
+		Row: RowReplies, ChangesOutput: true,
+		Quality: "Mean KL 0.0002 against the kernels of the PrismML llama.cpp fork, the same top token at 99.2% (Bonsai 8B 1-bit, Jetson Thor).",
+		Option:  "localai_q1_mmvq", Env: "LLAMA_LOCALAI_Q1_MMVQ",
+		Patch: "0333-cuda-q1_0-mmvq.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Reply speed of models whose weights are stored as Q1_0, one bit per weight (the 1-bit Bonsai models), with up to 8 tokens in one step: the matrix-vector products run on the kernel of the packed ternary type PTQ1_0, which reads each block of activations once for several rows. The integer sums are the same, but the partial sums of a row are added in another order, so the last bits of the output differ. Auto runs it on NVIDIA GPUs with unified memory (Jetson, DGX Spark). On runs it on every NVIDIA GPU from Turing on. Off runs the upstream kernel. Discrete GPUs keep the upstream kernel unless the option is on, because none was measured.",
+	},
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,

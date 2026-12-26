@@ -1,0 +1,120 @@
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 3c61e1c06..e7c40bb90 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -414,6 +414,7 @@ if (NOT GGML_BACKEND_DL AND GGML_CPU)
+     # these tests use the backends directly and cannot be built with dynamic loading
+     llama_build_and_test(test-barrier.cpp  LABEL "main behavior"  LINK ggml)
+     llama_build_and_test(test-quantize-fns.cpp  LABEL "main behavior"  LINK ggml)
++    llama_build_and_test(test-ptq1_0-element-map.cpp  LABEL "main behavior"  LINK ggml)
+     llama_build_and_test(test-quantize-perf.cpp  LABEL "main behavior backend"  LINK ggml)
+     llama_build_and_test(test-rope.cpp  LABEL "main behavior backend"  LINK ggml)
+     llama_build_and_test(test-col2im-1d.cpp  LABEL "main behavior backend"  LINK ggml)
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+index 46c18afc7..5eaa12f55 100644
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -4718,6 +4718,21 @@ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases)
+         }
+     }
+ 
++    // PTQ1_0 dedicated mat-vec: gate fusion with SWIGLU/GEGLU (and SWIGLU_CLAMP, which falls back), with and
++    // without biases, single and multi-token, plus the expert path.
++    for (ggml_glu_op glu_op : {GGML_GLU_OP_SWIGLU, GGML_GLU_OP_GEGLU, GGML_GLU_OP_SWIGLU_CLAMP}) {
++        for (bool with_bias : {false, true}) {
++            for (int64_t m_batch : {1, 2, 4}) {
++                test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_PTQ1_0, glu_op, m_batch, 300, 640,
++                    false, 1, 1, false, with_bias, true, false, {1, 1}));
++            }
++        }
++        test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_PTQ1_0, glu_op, 1, 32, 256,
++            true, 16, 8, false, false, true, false));
++    }
++    test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_PTQ1_0, GGML_GLU_OP_SWIGLU, 1, 300, 640,
++        false, 1, 1, false, true, false, false, {1, 1}));
++
+     for (bool b : {false, true}) {
+         test_cases.emplace_back(new test_mul_mat_fusion(GGML_TYPE_IQ2_S, GGML_GLU_OP_SWIGLU_CLAMP, 1, 32, 256,
+             true, 16, 8, b, false, true, false));
+diff --git a/tests/test-backend-ops/gemm.cpp b/tests/test-backend-ops/gemm.cpp
+index 86e54f78f..7bb967f31 100644
+--- a/tests/test-backend-ops/gemm.cpp
++++ b/tests/test-backend-ops/gemm.cpp
+@@ -1309,6 +1309,20 @@ void add_eval_cases_gemm(std::vector<std::unique_ptr<test_case>> & test_cases) {
+             }
+         }
+     }
++    // PTQ1_0 dedicated mat-vec (CUDA): 1-8 columns, K below and above the 512 row padding, a partial last
++    // row group, BF16 activations, and MUL_MAT_ID, which must keep the generic path. At least 5 rows: the CPU reference rounds
++    // the activations to int8, which is too coarse for a single product close to zero.
++    for (int64_t k : {128, 640, 2560}) {
++        for (int64_t m : {5, 17, 300}) {
++            for (int64_t n = 1; n <= 8; ++n) {
++                test_cases.emplace_back(new test_mul_mat(GGML_TYPE_PTQ1_0, GGML_TYPE_F32, m, n, k, {1, 1}, {1, 1}));
++            }
++        }
++    }
++    for (int64_t n : {1, 4}) {
++        test_cases.emplace_back(new test_mul_mat(GGML_TYPE_PTQ1_0, GGML_TYPE_BF16, 300, n, 640, {1, 1}, {1, 1}));
++    }
++    test_cases.emplace_back(new test_mul_mat_id(GGML_TYPE_PTQ1_0, GGML_TYPE_F32, 4, 2, false, 16, 4, 256));
+     // permuted and broadcast src0/src1 for the 2 byte aligned types
+     test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q6_K,  GGML_TYPE_F32, 64, 13, 2304, {2, 3}, {1, 1}, {0, 2, 1, 3}));
+     test_cases.emplace_back(new test_mul_mat(GGML_TYPE_Q6_K,  GGML_TYPE_F32, 63,  5, 2304, {3, 2}, {2, 2}));
+diff --git a/tests/test-ptq1_0-element-map.cpp b/tests/test-ptq1_0-element-map.cpp
+new file mode 100644
+index 000000000..45892b1df
+--- /dev/null
++++ b/tests/test-ptq1_0-element-map.cpp
+@@ -0,0 +1,51 @@
++// Verifies that the element order of the CUDA PTQ1_0 accessor (ptq1_0_trit in
++// ggml-cuda/ptq1_0.cuh) matches the CPU codec. The accessor is pure integer logic, so
++// it is checked on the host; keep the copy below in sync with ptq1_0.cuh.
++#include "ggml.h"
++
++#include <cstdio>
++#include <cstdint>
++#include <cstring>
++#include <cmath>
++
++#define QK_PTQ1_0 128
++struct block_ptq1_0 { uint8_t qs[24]; uint8_t qh[2]; uint16_t d; };
++
++// --- copy of ptq1_0_trit from ggml-cuda/ptq1_0.cuh ---
++static int ptq1_0_trit(const block_ptq1_0 * x, const int e) {
++    uint8_t b; int n;
++    if (e < 80)       { b = x->qs[e & 15];              n = e >> 4; }
++    else if (e < 120) { const int t = e - 80; b = x->qs[16 + (t & 7)]; n = t >> 3; }
++    else              { const int t = e - 120; b = x->qh[t & 1];       n = t >> 1; }
++    uint32_t v = b;
++    for (int i = 0; i < 4; ++i) if (i < n) v = (v * 3) & 0xFF;
++    return (int)((v * 3) >> 8) - 1;
++}
++
++int main(void) {
++    const auto * traits = ggml_get_type_traits(GGML_TYPE_PTQ1_0);
++    if (traits->blck_size != QK_PTQ1_0 || traits->type_size != sizeof(block_ptq1_0)) {
++        return 1;
++    }
++    unsigned seed = 12345;
++    long bad = 0, total = 0;
++    for (int trial = 0; trial < 20000; ++trial) {
++        block_ptq1_0 blk;
++        for (int i = 0; i < 24; ++i) { seed = seed*1103515245u+12345u; blk.qs[i] = (seed>>16)&0xFF; }
++        for (int i = 0; i <  2; ++i) { seed = seed*1103515245u+12345u; blk.qh[i] = (seed>>16)&0xFF; }
++        blk.d = 0x3c00; // fp16 1.0: compare integer accessor to the actual CPU dequantizer.
++        float ref[QK_PTQ1_0];
++        traits->to_float(&blk, ref, QK_PTQ1_0);
++        for (int e = 0; e < QK_PTQ1_0; ++e) {
++            ++total;
++            if (ptq1_0_trit(&blk, e) != ref[e]) {
++                if (bad < 5) printf("  MISMATCH blk%d e=%d accessor=%d cpu=%g\n", trial, e, ptq1_0_trit(&blk,e), ref[e]);
++                ++bad;
++            }
++        }
++    }
++    printf("  checked %ld element positions across 20000 random blocks\n", total);
++    printf("  mismatches: %ld\n", bad);
++    printf("  %s\n", bad==0 ? "Host accessor replica matches production CPU codec; device execution not tested" : "MAPPING BUG");
++    return bad != 0;
++}

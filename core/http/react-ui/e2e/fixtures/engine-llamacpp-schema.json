@@ -2570,6 +2570,21 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_q1_mmvq",
+      "target": "option",
+      "path": "options",
+      "option": "localai_q1_mmvq",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Reply speed of models whose weights are stored as Q1_0, one bit per weight (the 1-bit Bonsai models), with up to 8 tokens in one step: the matrix-vector products run on the kernel of the packed ternary type PTQ1_0, which reads each block of activations once for several rows. The integer sums are the same, but the partial sums of a row are added in another order, so the last bits of the output differ. Auto runs it on NVIDIA GPUs with unified memory (Jetson, DGX Spark). On runs it on every NVIDIA GPU from Turing on. Off runs the upstream kernel. Discrete GPUs keep the upstream kernel unless the option is on, because none was measured.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_Q1_MMVQ",
+      "hardware": "NVIDIA CUDA",
+      "changes_output": true,
+      "quality": "Mean KL 0.0002 against the kernels of the PrismML llama.cpp fork, the same top token at 99.2% (Bonsai 8B 1-bit, Jetson Thor)."
+    },
+    {
       "key": "localai_mxfp4_gb10",
       "target": "option",
       "path": "options",
@@ -3560,6 +3575,11 @@
         },
         {
           "key": "localai_ext_hc_few"
+        },
+        {
+          "key": "localai_q1_mmvq",
+          "changes_output": true,
+          "quality": "Mean KL 0.0002 against the kernels of the PrismML llama.cpp fork, the same top token at 99.2% (Bonsai 8B 1-bit, Jetson Thor)."
         },
         {
           "key": "localai_result_batch"

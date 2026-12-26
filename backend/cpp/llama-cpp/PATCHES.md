@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 102 patches through `0326-moe-fit-tiers-placement.patch` in filename order.
+applies all 111 patches through `0335-metal-ternary-mv.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -135,6 +135,14 @@ description. `patch` ignores all of it.
 | `0325-gguf-split-readers.patch` | `common/`, all backends and all hosts. Every reader of tensor headers opens all shards of a split GGUF (`gguf_shards.h`): the expert facts of the MoE streaming fit (0083), the resident expert check (0110) and the MTP head detection of a draft model. `params.model.get_paths()` lists only the first shard of a model that is loaded by its name. Unit test `gguf_shards_check`. |
 | `0326-moe-fit-tiers-placement.patch` | `common/`, all backends. When the MoE cache that the fit reserved itself (not the user) and the host tier do not fit next to the experts on the GPU, the streaming fit (0083) fits the placement again with the shortfall added to the margin. The rule is `tiers_over` in `moe_stream_policy.h` (unit tested). A cache size set by the user is not changed. |
 | `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
+| `0328-cuda-ptq1_0.patch` | Carry of ggml-org/llama.cpp#29676: PTQ1_0, the packed base-3 ternary type of the Bonsai models (128 weights in 28 bytes), on CUDA: `GET_ROWS`, the conversion to F32 and F16, MMQ, and a mat-vec kernel of its own for up to 8 columns. Without it a PTQ1_0 matrix runs on the CPU. HIP and MUSA keep the generic kernels. No switch. **Drop it when the pin contains #29676**; 0333 and 0334 then need a rebase. Rules below. |
+| `0329-x86-ptq1_0-vec-dot.patch` | Carry of ggml-org/llama.cpp#35395: the CPU dot product of PTQ1_0 on x86. **Drop it when the pin contains #35395.** |
+| `0330-arm-ptq1_0-vec-dot.patch` | Carry of ggml-org/llama.cpp#35410: the CPU dot product of PTQ1_0 on Arm. **Drop it when the pin contains #35410.** |
+| `0331-ternary-load.patch` | All backends. Reads the type PQ2_0 (id 142) of the PrismML files, also from the first ternary files that store it under the id of Q2_0, and keeps ternary weights in the type the devices of the load run best: PTQ1_0 on integrated NVIDIA GPUs, Q2_0 on other GPUs, PQ2_0 when no GPU takes part. The conversion does not change a value. `LLAMA_LOCALAI_TERNARY_TYPE` (environment only: `auto`, `ptq1_0`, `pq2_0`, `q2_0`, `file`) picks the type. Files without a ternary tensor load as before. Rules below. |
+| `0332-cpu-pq2_0-q1_0-repack.patch` | CPU. A dot product for PQ2_0 and repacked rows on AVX2, AVX-512 VNNI and NEON; the same repacked rows for Q1_0 on x86. No switch: `--no-repack` turns repacked rows off. Rules below. |
+| `0333-cuda-q1_0-mmvq.patch` | CUDA, matrix-vector products (up to 8 columns) of Q1_0 weights, one bit per weight: they run on the kernel of 0328. **Changes the last bits of the output**: the partial sums of a row are added in another order. It also makes a fused norm skip the q8_1 copy for matmuls that run on this kernel, PTQ1_0 included. Automatic when unset: on for integrated NVIDIA GPUs, off on discrete ones. `LLAMA_LOCALAI_Q1_MMVQ=1` (`localai_q1_mmvq:true`) turns it on for every NVIDIA GPU from Turing on, `LLAMA_LOCALAI_Q1_MMVQ=0` (`localai_q1_mmvq:false`) restores the upstream kernel. Rules below. |
+| `0334-cuda-ptq1_0-one-column.patch` | CUDA, the kernel of 0328 with one column (plain decoding): all loads of the weight blocks and activations of an item are issued before the arithmetic. No switch. Rules below. |
+| `0335-metal-ternary-mv.patch` | Metal. PTQ1_0 products (`MUL_MAT`; `MUL_MAT_ID` and `GET_ROWS` stay on the CPU), and a faster mat-vec kernel for Q2_0 with one row. With it 0331 keeps a PTQ1_0 file as it is on Apple GPUs. No switch. **Drop the PTQ1_0 part when the pin has Metal kernels for the type.** Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -157,7 +165,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post`, `localai_ext_moe_few` (on for Jetson Thor), `localai_ext_hc_few` (on for GB10 and Jetson Thor) and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post`, `localai_ext_moe_few` (on for Jetson Thor), `localai_ext_hc_few` (on for GB10 and Jetson Thor) and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). 0333 is automatic when unset (on for integrated NVIDIA GPUs from Turing on). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -3658,6 +3666,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0320 `localai_gdn_heads` | `not_used` where `localai_gdn_ninfer_hw_ok(id)` is false (the hardware of 0128), then `localai_gdn_heads_enabled(id)`, which asks `localai_gdn_ninfer_enabled(id)` too |
 | 0322 `localai_qkv_conv` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::enabled(id)` |
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
+| 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
 | 0040, 0041 | their enable functions and `GGML_CUDA_CC_IS_RDNA3_5(cc)`, the test of their hooks in `mmq.cu` and `fattn.cu` |
@@ -9601,3 +9610,85 @@ for the 8 tokens with 5 or more draws. With min-p 0.5 alone, same token in 8 of
 Greedy, top-k 1, temperature 0.1 and top-p 0.01 give the same token as the host
 chain in every draw. A request with a penalty, a grammar or a logit bias takes
 the host chain (unit test `backend_sampling_test`).
+
+## Rules for 0328 to 0335 (the 1-bit and ternary Bonsai models)
+
+Status: carried. They replace what the PrismML llama.cpp fork was needed for: loading every weight type of the Bonsai
+files and running it at the speed of the fork. The fork's speculative decoding, KV cache and prefill options are not
+carried. One editor switch, `localai_q1_mmvq` (0333), in the row "Faster replies"; it does not take part in Maximum.
+
+The types. Three types hold ternary weights and one holds 1-bit weights:
+
+| Type | Block | Where it comes from |
+|---|---|---|
+| Q2_0 | 64 weights, 18 bytes: a scale and 2-bit codes | upstream |
+| PQ2_0 (id 142) | 128 weights, 34 bytes: a scale and 2-bit codes | the PrismML fork; not in upstream |
+| PTQ1_0 (id 143) | 128 weights, 28 bytes: base-3 digits, five per byte, and a scale | upstream; CUDA kernels with 0328, Metal kernels with 0335 |
+| Q1_0 | 128 weights, 18 bytes: a scale and one bit per weight | upstream |
+
+0331, the load plan. A tensor is converted only when its scales and codes fit the other type, so no value changes. The
+plan looks at the devices of the load and at `n_gpu_layers`, not at every GPU of the machine: with
+`n_gpu_layers` 0 the weights stay in PQ2_0, which 0332 repacks for the CPU. A converted file is read without mmap. The first
+ternary files (Ternary Bonsai 8B and 27B) store PQ2_0 blocks under the id of Q2_0. `gguf_init` recognizes them by their
+tensor offsets, which fit only the size of PQ2_0. The fork itself rejects these files. Upstream may give id 142 to
+another type: check it at every bump.
+
+0333 and 0334, the CUDA kernel. With one column the kernel issues the loads of 4 weight blocks and of the activations first
+and computes after that (0334). It does not prefetch weight rows before the PDL wait, as 0014 does for the generic
+kernel, because that made these models slower. On Jetson Thor, decode of 128 tokens in tok/s:
+
+| Model | PrismML fork | With the prefetch of 0014 | Without it | Without it, loads up front (0334) |
+|---|---|---|---|---|
+| Bonsai 2 9B, PTQ1_0 | 99.6 to 101.7 | 94.9 | 98.8 | 101.3 |
+| Bonsai 2 27B, PTQ1_0 | 36.3 to 36.4 | 32.1 | 34.1 | 34.7 to 34.9 |
+| Bonsai 8B, Q1_0 | 108.5 to 109.6 | 97.2 | 102.5 | 103.2 |
+
+These figures are from development builds, before the last fix of 0333: a fused norm also wrote a q8_1 copy of its output,
+and a matmul that found the copy ran on the generic kernel. The figures of the final series are in the next table.
+
+The final series on Jetson Thor (GPU at 1386 MHz), prompt of 512 and decode of 128 tokens in tok/s:
+
+| Model | Fork | This series |
+|---|---|---|
+| Bonsai 2 2B, PQ2_0 | 5153.9, 205.4 | 5630.2, 269.1 |
+| Bonsai 2 2B, PTQ1_0 | 5237.0, 223.6 | 5828.3, 273.1 |
+| Bonsai 2 2B, Q2_0 | 5148.8, 202.1 | 5587.5, 270.3 |
+| Bonsai 2 9B, PQ2_0 | 1276.3, 69.3 | 1400.0, 100.6 |
+| Bonsai 2 9B, PTQ1_0 | 1275.4, 100.0 | 1402.3, 101.1 |
+
+The 8B and 27B files were not measured with the final series yet.
+
+Output. Against the logits of the PrismML fork on the same text, Jetson Thor: mean KL 0.00015 on Bonsai 2 2B, 0.0004 on
+Bonsai 2 9B, 0.0001 on Bonsai 2 27B and 0.0002 on Bonsai 8B 1-bit; the same top token at 99.5%, 99.3%, 99.5% and 99.2%.
+
+CPU (0329, 0330 and 0332). `llama-bench` without a GPU, prompt of 128 tokens and decode of 32 tokens in tok/s, fork to this series:
+
+| Model | AVX-512 VNNI, 16 threads (Ryzen AI MAX+ 395) | AVX2, 8 threads (Ryzen 7 7735U) |
+|---|---|---|
+| Bonsai 2 2B, PQ2_0 | 779.9 to 1527.5, 114.7 to 131.2 | 104.8 to 176.9, 27.6 to 29.7 |
+| Bonsai 2 2B, PTQ1_0 | 284.8 to 1495.1, 108.3 to 130.1 | 41.3 to 148.5, 20.6 to 29.5 |
+| Bonsai 2 2B, Q2_0 | 296.3 to 1515.8, 100.8 to 129.8 | 58.1 to 168.7, 25.4 to 31.5 |
+| Bonsai 8B, Q1_0 | 163.1 to 468.5, 72.0 to 69.4 | 23.3 to 29.2, 14.0 to 14.7 |
+
+AMD (Radeon 8060S, gfx1151, ROCm; the generic kernels, no patch of ours), prompt of 512 and decode of 64 tokens: 4376.1 to
+4597.0 and 224.1 to 217.9 for Bonsai 2 2B PQ2_0, 1371.8 to 1357.4 and 127.6 to 129.3 for Bonsai 8B Q1_0.
+
+Metal (0335). One Apple M4, prompt of 512 and decode of 64 tokens in tok/s:
+
+| Model | Fork | Before 0335 | With 0335 |
+|---|---|---|---|
+| Bonsai 2 2B, PQ2_0 | 1025.7, 126.8 | 1006.3, 119.1 | 1006.2, 124.9 |
+| Bonsai 2 2B, PTQ1_0 | 893.4, 140.3 | 1005.5, 119.3 | 879.0, 141.4 |
+| Bonsai 2 2B, Q2_0 | 1025.0, 116.4 | 1006.0, 117.0 | 1006.0, 124.6 |
+| Bonsai 2 9B, PQ2_0 | 220.2, 36.8 | | 217.6, 36.2 |
+| Bonsai 2 9B, PTQ1_0 | 189.9, 42.6 | | 187.8, 43.3 |
+| Bonsai 8B, Q1_0 (no patch of ours) | 248.8, 66.8 | | 248.9, 69.8 |
+
+A PTQ1_0 file keeps its type because decode gains 18% for 13% of the prompt speed; the prompt then equals the fork's. The
+mean KL against the fork is zero on Metal, with the same top token everywhere. The 27B files were not run on Metal.
+
+Not measured: Vulkan, SYCL and discrete NVIDIA GPUs. On those Q2_0 and Q1_0 run on the kernels of the backend.
+
+Tests: apply `patches/tests/0328-ptq1_0-tests.diff` and `patches/tests/0331-ternary-tests.diff`. `test-backend-ops -o MUL_MAT`,
+`-o MUL_MAT_ID` and `-o GET_ROWS` with `LLAMA_LOCALAI_Q1_MMVQ` unset, `=0` and `=1`; `test-ptq1_0-element-map` checks the
+order of the digits, and `test-localai-ternary` the conversions and the repacked rows against the scalar code.

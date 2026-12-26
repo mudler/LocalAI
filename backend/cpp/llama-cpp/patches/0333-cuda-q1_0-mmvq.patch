@@ -1,0 +1,415 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: Q1_0 (1-bit) matrix-vector products on the kernel of 0328.
+
+The mat-vec kernel of PTQ1_0 gives a thread several rows of one 128-weight
+block, so a row group shares one read of the activations. This makes the
+kernel a template on the block type and adds the dot product of Q1_0. The
+quantizer stores activation 8b + j of every 32 at word j, byte b, so bit j of
+four weight bytes lines up with one word and a dp4a replaces the expansion of
+the signs to bytes. For up to 8 columns of a dense matmul.
+
+The q8_1 copy that a fused norm writes for its matmuls is skipped for the types
+that run on this kernel. They read another activation layout, so with the copy
+present they fell back to the generic kernel. This also applies to PTQ1_0.
+
+Changes output: the partial sums of a row are added in another order, so the
+last bits differ.
+
+Switch: LLAMA_LOCALAI_Q1_MMVQ (auto, 1, 0); auto is on for integrated NVIDIA
+GPUs. Discrete GPUs keep the upstream kernel because none was measured. HIP
+compiles it out, MUSA never selects it.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 5573fd23f..5a8954393 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2934,7 +2934,7 @@ static int ggml_cuda_convert_chain_end(const ggml_cgraph * cgraph, int j) {
+     return end;
+ }
+ 
+-void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params) {
++void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params, const int device) {
+     static const bool enabled = [] {
+         const char * env = getenv("GGML_CUDA_CONVERT_SCRATCH");
+         return env == nullptr || atoi(env) != 0;
+@@ -2978,6 +2978,9 @@ void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_opti
+         if (!ggml_is_quantized(src0->type) || !ggml_is_contiguous(src1)) {
+             continue;
+         }
++        if (node->op == GGML_OP_MUL_MAT && ggml_cuda_mmvq_reads_planar(src0->type, device)) {
++            continue; // LocalAI: it reads the activations in another layout and writes them itself
++        }
+         auto it = producers.find(ggml_cuda_convert_producer(src1));
+         if (it != producers.end() && j > it->second.norm + 1 && it->first->ne[0] == src1->ne[0]) {
+             it->second.last = std::max(it->second.last, ggml_cuda_convert_chain_end(cgraph, j));
+diff --git a/ggml/src/ggml-cuda/fusion.cuh b/ggml/src/ggml-cuda/fusion.cuh
+index 5756178d4..cb688e789 100644
+--- a/ggml/src/ggml-cuda/fusion.cuh
++++ b/ggml/src/ggml-cuda/fusion.cuh
+@@ -33,7 +33,7 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params);
+ 
+ // [TAG_CONVERT_SCRATCH] reserve the converted copy of producer outputs read by quantized matmuls (called from graph_optimize)
+-void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params);
++void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_optimize_params * params, int device); // LocalAI: device
+ 
+ // [TAG_CONVERT_SCRATCH] the rows of src1 as type, written by its producer in this evaluation, or nullptr
+ const void * ggml_cuda_convert_lookup(const ggml_backend_cuda_context & ctx, const ggml_tensor * src1, ggml_type type);
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index f94e5557f..e7bd2a780 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -3042,7 +3042,7 @@ static void ggml_backend_cuda_graph_optimize(ggml_backend_t backend, ggml_cgraph
+ 
+         // the concurrent-stream reordering can move the matmuls past the end of the scratch lifetime
+         if (!enable_graph_optimization) {
+-            ggml_cuda_convert_add_scratch(cgraph, params);
++            ggml_cuda_convert_add_scratch(cgraph, params, cuda_ctx->device); // LocalAI: device
+         }
+     }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index e55c7f72b..a7a90268d 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -14,6 +14,7 @@
+ #include "localai-hc-norm.cuh"           // 0097
+ #include "localai-glue.cuh"             // 0125
+ #include "localai-gdn-close-split.cuh"  // 0327
++#include "localai-q1-mmvq.cuh"         // 0333
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
+@@ -237,6 +238,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_gdn_close_split",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_gdn_close_split_enabled(id) && localai_gdn_close_enabled(id) ? "on" : "off");
+ 
++            // 0333: Q1_0 (1-bit) mat-vec on the kernel of PTQ1_0; integrated NVIDIA GPUs.
++            localai_report_switch(out, first, "localai_q1_mmvq",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_q1_mmvq_enabled(id) ? "on" : "off");
++
+             // 0092: NVIDIA with MMA (Turing and newer), the same test as the fused write-back; on unless switched off.
+             {
+                 const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
+diff --git a/ggml/src/ggml-cuda/localai-q1-mmvq.cuh b/ggml/src/ggml-cuda/localai-q1-mmvq.cuh
+new file mode 100644
+index 000000000..cb397ad9e
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-q1-mmvq.cuh
+@@ -0,0 +1,28 @@
++#pragma once
++
++// LocalAI: whether the matrix-vector products of Q1_0 (1-bit) weights run on the kernel of PTQ1_0 (mmvq-ptq1_0.cuh).
++//
++// Switch: LLAMA_LOCALAI_Q1_MMVQ, read once. 0 = off (upstream kernel), 1 = on for every NVIDIA GPU, unset = on for
++// integrated NVIDIA GPUs from Turing on. Discrete GPUs keep the upstream kernel because none was measured.
++
++#include "common-arch.cuh"
++#include "common-context.cuh"
++
++#include <cstdlib>
++
++static inline bool localai_q1_mmvq_enabled(const int device) {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_Q1_MMVQ");
++        return env && *env ? atoi(env) : -1;
++    }();
++#if defined(GGML_USE_HIP)
++    GGML_UNUSED(device);
++    return false;
++#else
++    const auto & dev = ggml_cuda_info().devices[device];
++    if (mode == 0 || !GGML_CUDA_CC_IS_NVIDIA(dev.cc)) {
++        return false;
++    }
++    return mode > 0 || (dev.type == GGML_BACKEND_DEVICE_TYPE_IGPU && dev.cc >= GGML_CUDA_CC_TURING);
++#endif // defined(GGML_USE_HIP)
++}
+diff --git a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+index 6c66df4e4..b73fa0f4a 100644
+--- a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
++++ b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
+@@ -22,6 +22,7 @@
+ #pragma once
+ 
+ #include "common.cuh"
++#include "localai-q1-mmvq.cuh" // LocalAI
+ #include "unary.cuh"
+ #include "vecdotq.cuh"
+ 
+@@ -219,6 +220,59 @@ static __device__ __forceinline__ void ptq1_0_pt_block_dot(
+     }
+ }
+ 
++// LocalAI: the same dot product for Q1_0. The quantizer stores the 32 activations of sub-block k in planes 2k and 2k + 1
++// so that word j holds the elements j, 8 + j, 16 + j and 24 + j: bit j of the four weight bytes of the sub-block.
++// sum((2b - 1)*a) = 2*sum(b*a) - sum(a), exact in int32.
++template <int ncols, int nrows>
++static __device__ __forceinline__ void ptq1_0_pt_block_dot(
++        const block_q1_0 * const (&bq)[nrows],
++        const char * const (&ycol)[ncols],
++        const int kbx, const int nblk,
++        float (&result)[ncols][nrows]) {
++    int4 dsraw[ncols];
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++        dsraw[j] = *((const int4 *) ycol[j] + 8*nblk + kbx);
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            result[j][i] = 0.0f;
++        }
++    }
++#pragma unroll
++    for (int k = 0; k < 4; ++k) {
++        uint32_t w[nrows];
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            w[i] = get_int_b2(bq[i]->qs, k);
++        }
++#pragma unroll
++        for (int j = 0; j < ncols; ++j) {
++            const int4  u0   = *((const int4 *) ycol[j] + (2*k + 0)*nblk + kbx);
++            const int4  u1   = *((const int4 *) ycol[j] + (2*k + 1)*nblk + kbx);
++            const half2 ds   = ((const half2 *) &dsraw[j])[k];
++            const float d8   = __low2float(ds);
++            const int   isum = __half_as_short(__high2half(ds));
++#pragma unroll
++            for (int i = 0; i < nrows; ++i) {
++                int s = 0;
++#pragma unroll
++                for (int b = 0; b < 4; ++b) {
++                    s = ggml_cuda_dp4a((w[i] >> b) & 0x01010101, int4_at(u0, b), s);
++                    s = ggml_cuda_dp4a((w[i] >> (b + 4)) & 0x01010101, int4_at(u1, b), s);
++                }
++                result[j][i] = __fmaf_rn(d8, (float) (2*s - isum), result[j][i]);
++            }
++        }
++    }
++#pragma unroll
++    for (int j = 0; j < ncols; ++j) {
++#pragma unroll
++        for (int i = 0; i < nrows; ++i) {
++            result[j][i] *= (float) bq[i]->d;
++        }
++    }
++}
++
+ // ---------------------------------------------------------------------------
+ // Dedicated PTQ1_0 mat-vec for plain 2D MUL_MAT (no batch dims, no expert ids).
+ //
+@@ -286,7 +340,7 @@ static constexpr int ptq1_0_pt_min_blocks(const int ncols, const bool has_gate)
+            ncols <= 4 ? (has_gate ? 2 : PTQ1_0_PT_MINB_34) : 2;
+ }
+ 
+-template <int ncols, int ROWS, bool has_fusion, bool has_gate>
++template <typename BLOCK, int ncols, int ROWS, bool has_fusion, bool has_gate> // LocalAI: BLOCK, for Q1_0
+ __launch_bounds__(PTQ1_0_PT_THREADS, ptq1_0_pt_min_blocks(ncols, has_gate))
+ static __global__ void mul_mat_vec_ptq1_0_pt(
+         const void * vx_, const void * vy_, const ggml_cuda_mm_fusion_args_device fusion,
+@@ -325,12 +379,12 @@ static __global__ void mul_mat_vec_ptq1_0_pt(
+         const int rg  = fastdiv((uint32_t) idx, bpr_fd); // row group within the CTA
+         const int kbx = idx - rg*bpr;
+ 
+-        const block_ptq1_0 * bq[ROWS];
++        const BLOCK * bq[ROWS];
+ #pragma unroll
+         for (int i = 0; i < ROWS; ++i) {
+             int r = rg*ROWS + i;
+             r = r < n_rows_cta ? r : n_rows_cta - 1; // clamp the tail, that result is not written
+-            bq[i] = (const block_ptq1_0 *) vx + (int64_t) (row0 + r)*stride_row_x + kbx;
++            bq[i] = (const BLOCK *) vx + (int64_t) (row0 + r)*stride_row_x + kbx;
+         }
+         float dots[ncols][ROWS];
+         ptq1_0_pt_block_dot<ncols, ROWS>(bq, ycol, kbx, nblk, dots);
+@@ -342,12 +396,12 @@ static __global__ void mul_mat_vec_ptq1_0_pt(
+             }
+         }
+         if constexpr (has_gate) {
+-            const block_ptq1_0 * bg[ROWS];
++            const BLOCK * bg[ROWS];
+ #pragma unroll
+             for (int i = 0; i < ROWS; ++i) {
+                 int r = rg*ROWS + i;
+                 r = r < n_rows_cta ? r : n_rows_cta - 1;
+-                bg[i] = (const block_ptq1_0 *) fusion.gate + (int64_t) (row0 + r)*stride_row_x + kbx;
++                bg[i] = (const BLOCK *) fusion.gate + (int64_t) (row0 + r)*stride_row_x + kbx;
+             }
+             ptq1_0_pt_block_dot<ncols, ROWS>(bg, ycol, kbx, nblk, dots);
+ #pragma unroll
+@@ -421,7 +475,7 @@ static __global__ void mul_mat_vec_ptq1_0_pt(
+     }
+ }
+ 
+-template <int ncols>
++template <typename BLOCK, int ncols>
+ static void mul_mat_vec_ptq1_0_pt_launch(
+         const void * vx, const void * vy, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
+         const int ncols_x, const int nrows_x, const int stride_row_x, const int stride_col_y, const int stride_col_dst,
+@@ -441,7 +495,7 @@ static void mul_mat_vec_ptq1_0_pt_launch(
+     const ggml_cuda_kernel_launch_params lp = ggml_cuda_kernel_launch_params(block_nums, block_dims, smem, stream);
+ 
+ #define PTQ1_0_PT_LAUNCH(FUS, GATE)                                                                                      \
+-    ggml_cuda_kernel_launch(mul_mat_vec_ptq1_0_pt<ncols, ROWS, FUS, GATE>, lp,                                           \
++    ggml_cuda_kernel_launch(mul_mat_vec_ptq1_0_pt<BLOCK, ncols, ROWS, FUS, GATE>, lp,                                           \
+         vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, rows_per_cta, bpr_fd, rpc_fd)
+ 
+     if (has_fusion) {
+@@ -458,6 +512,7 @@ static void mul_mat_vec_ptq1_0_pt_launch(
+ }
+ 
+ // true when the dedicated kernel handles this call (plain 2D, K a multiple of 128, up to 8 columns)
++template <typename BLOCK>
+ static bool mul_mat_vec_ptq1_0_pt_switch(
+         const void * vx, const void * vy, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
+         const int ncols_x, const int nrows_x, const int ncols_dst,
+@@ -472,14 +527,14 @@ static bool mul_mat_vec_ptq1_0_pt_switch(
+         return false;
+     }
+     switch (ncols_dst) {
+-        case 1: mul_mat_vec_ptq1_0_pt_launch<1>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 2: mul_mat_vec_ptq1_0_pt_launch<2>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 3: mul_mat_vec_ptq1_0_pt_launch<3>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 4: mul_mat_vec_ptq1_0_pt_launch<4>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 5: mul_mat_vec_ptq1_0_pt_launch<5>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 6: mul_mat_vec_ptq1_0_pt_launch<6>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 7: mul_mat_vec_ptq1_0_pt_launch<7>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+-        case 8: mul_mat_vec_ptq1_0_pt_launch<8>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 1: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 1>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 2: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 2>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 3: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 3>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 4: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 4>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 5: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 5>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 6: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 6>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 7: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 7>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
++        case 8: mul_mat_vec_ptq1_0_pt_launch<BLOCK, 8>(vx, vy, fusion, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stream); break;
+         default: return false;
+     }
+     return true;
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index d870bea08..2771befca 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1736,6 +1736,15 @@ static void mul_mat_vec_q_switch_type(
+     }
+ }
+ 
++bool ggml_cuda_mmvq_reads_planar(const ggml_type type, const int device) {
++#if defined(GGML_USE_HIP)
++    GGML_UNUSED_VARS(type, device);
++    return false;
++#else
++    return type == GGML_TYPE_PTQ1_0 || (type == GGML_TYPE_Q1_0 && localai_q1_mmvq_enabled(device));
++#endif // defined(GGML_USE_HIP)
++}
++
+ void ggml_cuda_mul_mat_vec_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+         const ggml_cuda_mm_fusion_args_host * fusion) {
+@@ -1847,20 +1856,21 @@ void ggml_cuda_mul_mat_vec_q(
+ #if !defined(GGML_USE_HIP)
+     // PTQ1_0, plain 2D, up to 8 columns: dedicated kernel that decodes each weight block once for all columns
+     // and reads planar-transposed activations (mmvq-ptq1_0.cuh). Only the fusions it implements.
+-    if (src0->type == GGML_TYPE_PTQ1_0 && dst->type == GGML_TYPE_F32 && !ids && ne12 == 1 && ne13 == 1 &&
++    const bool localai_q1 = src0->type == GGML_TYPE_Q1_0; // LocalAI
++    if (ggml_cuda_mmvq_reads_planar(src0->type, ggml_cuda_get_device()) && dst->type == GGML_TYPE_F32 && !ids && ne12 == 1 && ne13 == 1 &&
+             ne11 >= 1 && ne11 <= PTQ1_0_PT_MAX_COLS && ne00 % QK_PTQ1_0 == 0 &&
+             fusion_local.x_scale == nullptr && fusion_local.gate_scale == nullptr &&
+             fusion_local.shared_up == nullptr && fusion_local.shared_gate == nullptr && fusion_local.shared_dst == nullptr &&
+             (fusion_local.gate == nullptr || fusion_local.glu_op == GGML_GLU_OP_SWIGLU || fusion_local.glu_op == GGML_GLU_OP_GEGLU) &&
+             (ne11 == 1 || (fusion_local.gate == nullptr && fusion_local.x_bias == nullptr && fusion_local.gate_bias == nullptr)) &&
+             ptq1_0_pt_smem_bytes(ne00 / QK_PTQ1_0, ne11, ne01, fusion_local.gate != nullptr) <=
+-                ggml_cuda_info().devices[ggml_cuda_get_device()].smpb &&
+-            src1_q8_1_d == nullptr) {
++                ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
+         src1_q8_1.alloc(ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
+-        quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), ne10,
++        quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), localai_q1, ne10,
+             src1->nb[1] / ts_src1, src1->nb[2] / ts_src1, src1->nb[3] / ts_src1, ne10_padded, ne11, ne12, ne13, stream);
+ 
+-        const bool done = mul_mat_vec_ptq1_0_pt_switch(
++        const auto pt = localai_q1 ? mul_mat_vec_ptq1_0_pt_switch<block_q1_0> : mul_mat_vec_ptq1_0_pt_switch<block_ptq1_0>;
++        const bool done = pt(
+             src0->data, src1_q8_1.get(), fusion_local, static_cast<float *>(dst_d), ne00, ne01, ne11,
+             src0->nb[1] / ts_src0, ne10_padded / QK8_1, dst->nb[1] / ts_dst, 1, 1, stream);
+         GGML_ASSERT(done);
+diff --git a/ggml/src/ggml-cuda/mmvq.cuh b/ggml/src/ggml-cuda/mmvq.cuh
+index 0fbe23d3d..633c297fa 100644
+--- a/ggml/src/ggml-cuda/mmvq.cuh
++++ b/ggml/src/ggml-cuda/mmvq.cuh
+@@ -9,6 +9,10 @@ bool ggml_cuda_should_use_mmvq(enum ggml_type type, int cc, int64_t ne11);
+ // based on the quantization type and GPU architecture (compute capability).
+ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
+ 
++// LocalAI: whether plain matrix-vector products of this type run on the kernel of mmvq-ptq1_0.cuh, which reads
++// planar-transposed activations and not block_q8_1
++bool ggml_cuda_mmvq_reads_planar(ggml_type type, int device);
++
+ void ggml_cuda_mul_mat_vec_q(ggml_backend_cuda_context & ctx,
+     const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst, const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
+ 
+diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
+index 401f27a63..9e41b387a 100644
+--- a/ggml/src/ggml-cuda/quantize.cu
++++ b/ggml/src/ggml-cuda/quantize.cu
+@@ -220,7 +220,8 @@ static __global__ void quantize_q8_1(
+ // Per column: 8 planes of nblk*16 int8 values, value e of 128-block kb at ((e/16)*nblk + kb)*16 + e%16,
+ // then nblk*4 half2 {d, isum} where isum is the exact integer sum of the 32 quantized values, stored as
+ // raw int16 bits.
+-template <typename src_t>
++// bitserial (LocalAI, for Q1_0): the element at position 4*j + b of a group of 32 is 8*b + j.
++template <typename src_t, bool bitserial>
+ __launch_bounds__(CUDA_QUANTIZE_BLOCK_SIZE, 1)
+ static __global__ void quantize_q8_1_ptq1_0_pt(
+         const src_t * x_ptr, void * vy_ptr,
+@@ -254,7 +255,8 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
+     char * ycol = (char *) vy + row_cont * (ne0 * 9 / 8);
+     const int64_t nblk = ne0 / QK_PTQ1_0;
+     const int64_t kb   = i0 / QK_PTQ1_0;
+-    const int     e    = i0 % QK_PTQ1_0;
++    const int     e0   = i0 % QK_PTQ1_0;
++    const int     e    = bitserial ? e0 - e0 % 32 + 4*(e0 % 8) + e0 % 32 / 8 : e0;
+     ycol[((e / 16)*nblk + kb) * 16 + (e % 16)] = q;
+ 
+     if (i0 % QK8_1 > 0) {
+@@ -262,7 +264,7 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
+     }
+ 
+     // |isum| <= 32*127 fits int16; the raw bits go in the half slot (read back with __half_as_short).
+-    half2 * ds = (half2 *) (ycol + 8*nblk*16) + kb*4 + e / QK8_1;
++    half2 * ds = (half2 *) (ycol + 8*nblk*16) + kb*4 + e0 / QK8_1;
+     *ds = make_half2(__float2half(d), __short_as_half((short) isum));
+ }
+ #endif // !defined(GGML_USE_HIP)
+@@ -789,7 +791,7 @@ void quantize_row_q8_1_cuda(
+ 
+ #if !defined(GGML_USE_HIP)
+ void quantize_row_q8_1_ptq1_0_pt_cuda(
+-        const void * x, const ggml_type type_src1, void * vy,
++        const void * x, const ggml_type type_src1, void * vy, const bool bitserial,
+         const int64_t ne00, const int64_t s01, const int64_t s02, const int64_t s03,
+         const int64_t ne0, const int64_t ne1, const int64_t ne2, const int64_t ne3, cudaStream_t stream) {
+     GGML_ASSERT(ne0 % QK_PTQ1_0 == 0);
+@@ -802,7 +804,7 @@ void quantize_row_q8_1_ptq1_0_pt_cuda(
+     const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(num_blocks, block_size, 0, stream);
+     quantize_launch_typed(x, type_src1, [&](auto * x_t) {
+         using src_t = std::remove_cv_t<std::remove_pointer_t<decltype(x_t)>>;
+-        ggml_cuda_kernel_launch(quantize_q8_1_ptq1_0_pt<src_t>, launch_params, x_t, vy, ne00, s01, s02, s03, ne0, ne1, ne2_fastdiv);
++        ggml_cuda_kernel_launch(bitserial ? quantize_q8_1_ptq1_0_pt<src_t, true> : quantize_q8_1_ptq1_0_pt<src_t, false>, launch_params, x_t, vy, ne00, s01, s02, s03, ne0, ne1, ne2_fastdiv);
+     });
+ }
+ #endif // !defined(GGML_USE_HIP)
+diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
+index 3c109b158..301e3c929 100644
+--- a/ggml/src/ggml-cuda/quantize.cuh
++++ b/ggml/src/ggml-cuda/quantize.cuh
+@@ -24,7 +24,7 @@ void quantize_row_q8_1_cuda(
+ #if !defined(GGML_USE_HIP)
+ // Planar-transposed q8_1 layout for the PTQ1_0 mat-vec, see quantize.cu and mmvq-ptq1_0.cuh.
+ void quantize_row_q8_1_ptq1_0_pt_cuda(
+-        const void * x, ggml_type type_src1, void * vy,
++        const void * x, ggml_type type_src1, void * vy, bool bitserial,
+         int64_t ne00, int64_t s01, int64_t s02, int64_t s03,
+         int64_t ne0, int64_t ne1, int64_t ne2, int64_t ne3, cudaStream_t stream);
+ #endif // !defined(GGML_USE_HIP)
