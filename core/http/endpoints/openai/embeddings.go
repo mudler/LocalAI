@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"time"
@@ -69,6 +70,16 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 		// model so the client gets a 400, not a load-time failure.
 		if err := config.ValidatePooling(modelConfig.Pooling, modelConfig.PoolingHalfLifeTokens); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
+
+		// The OpenAI API takes "float" (the default) or "base64" and answers
+		// 400 for anything else. Falling back to float arrays for an unknown
+		// value hands a client that asked for base64 (misspelt or cased
+		// differently) a JSON array it then tries to decode as a string.
+		switch input.EncodingFormat {
+		case "", "float", "base64":
+		default:
+			return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("encoding_format %q is not supported: use \"float\" or \"base64\"", input.EncodingFormat))
 		}
 
 		if len(input.Messages) > 0 {
