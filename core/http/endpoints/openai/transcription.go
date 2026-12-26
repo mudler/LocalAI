@@ -84,6 +84,11 @@ func TranscriptEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		diarize := c.FormValue("diarize") != "false"
 		prompt := c.FormValue("prompt")
 		responseFormat := schema.TranscriptionResponseFormatType(c.FormValue("response_format"))
+		// OpenAI and the docs call the plain-text format "text"; "txt" is
+		// still accepted for existing clients.
+		if responseFormat == "text" {
+			responseFormat = schema.TranscriptionResponseFormatText
+		}
 
 		// OpenAI accepts `temperature` as a string in multipart form. Tolerate
 		// missing/invalid values rather than failing the whole request.
