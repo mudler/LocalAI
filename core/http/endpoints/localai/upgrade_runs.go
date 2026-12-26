@@ -222,13 +222,20 @@ func StartUpgradeRunEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 	}
 }
 
+// queryFlag reads a query parameter that is on with 1 or true.
+func queryFlag(c echo.Context, name string) bool {
+	v := c.QueryParam(name)
+	return v == "1" || v == "true"
+}
+
 // ListUpgradeRunsEndpoint lists the runs.
 // @Summary List upgrade runs
-// @Description The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out. Administrators only.
+// @Description The running run first, then the newest. active=1 lists only the running run. Dismissed runs are left out unless dismissed=1. Administrators only.
 // @Tags updates
 // @Produce json
 // @Param active query string false "1 lists only the running run"
 // @Param limit query int false "Most runs to return (default 20)"
+// @Param dismissed query string false "1 lists dismissed runs too"
 // @Success 200 {object} UpgradeRunList "Runs"
 // @Failure 503 {object} UpgradeRunError "Upgrade runs are not available"
 // @Router /api/updates/runs [get]
@@ -246,12 +253,12 @@ func ListUpgradeRunsEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 			}
 			limit = min(n, 200)
 		}
-		active := c.QueryParam("active") == "1" || c.QueryParam("active") == "true"
+		active := queryFlag(c, "active")
 		ctx := c.Request().Context()
 		if !active {
 			ctx = upgraderun.WithActor(ctx, d.principal(c))
 		}
-		runs, err := svc.List(ctx, upgraderun.ListOptions{Limit: limit})
+		runs, err := svc.List(ctx, upgraderun.ListOptions{Limit: limit, WithDismissed: queryFlag(c, "dismissed")})
 		if err != nil {
 			return runRefusal(c, err)
 		}
@@ -389,7 +396,7 @@ func RetryUpgradeRunEndpoint(d UpgradeRunDeps) echo.HandlerFunc {
 		if !old.Active() && retryNeedsHuman(old) {
 			if _, human, ok := addonendpoints.DecodeRunActor(actor); !ok || !human {
 				return c.JSON(http.StatusConflict, UpgradeRunError{Code: addonendpoints.RunErrNotHumanSurface,
-					Message: "retrying add-on upgrades needs your own browser session; retry from the Updates page"})
+					Message: "retrying add-on upgrades needs your own browser session; retry from the Changes page"})
 			}
 		}
 		run, err := svc.Retry(c.Request().Context(), actor, id)

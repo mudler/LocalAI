@@ -299,6 +299,8 @@ serves the request and contacts no registry. It has:
   while a source is `failed` or `never`.
 - `autoUpdate.backends`: the value of **Update backends automatically**
   (`auto_upgrade_backends`). It covers gallery and library backends.
+  `autoUpdate.locked` is `true` when the deployment turns it on, so a change of
+  the setting does not last.
 - `checkedAt`: the latest check of any source.
 
 `POST /backends/updates/check` (alias `POST /api/backends/updates/check`) checks

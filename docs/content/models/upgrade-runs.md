@@ -489,7 +489,7 @@ All routes need an administrator. Their definitions are in the API reference
 |-------|--------|
 | `POST /api/updates/runs/preview` | `200`, the plan |
 | `POST /api/updates/runs` | `202`, the run |
-| `GET /api/updates/runs` | `200`, `{"runs": [...]}`, the running run first, then the newest. `?active=1` lists only the running run; `?limit=` caps the list (default 20). Dismissed runs are left out. |
+| `GET /api/updates/runs` | `200`, `{"runs": [...]}`, the running run first, then the newest. `?active=1` lists only the running run; `?limit=` caps the list (default 20, at most 200). Dismissed runs are left out; `?dismissed=1` lists them too, which is what the History tab of the Changes page reads. |
 | `GET /api/updates/runs/{id}` | `200`, the run |
 | `POST /api/updates/runs/{id}/cancel` | `200`, the run |
 | `POST /api/updates/runs/{id}/items/{key}/cancel` | `200`, the run. Encode the key: `library:main%2Fwhisper`. |

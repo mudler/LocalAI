@@ -69,6 +69,13 @@ var _ = Describe("Build", func() {
 		Expect(snap.AutoUpdate.Backends).To(BeTrue())
 	})
 
+	It("says when the deployment decides the automatic update", func() {
+		Expect(Build(Input{AutoBackends: true, AutoLocked: true}).AutoUpdate).To(Equal(AutoUpdate{Backends: true, Locked: true}))
+		raw, err := json.Marshal(Build(Input{}).AutoUpdate)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).To(Equal(`{"backends":false}`))
+	})
+
 	It("encodes no items as an empty array and no check time as absent", func() {
 		raw, err := json.Marshal(Build(Input{}))
 		Expect(err).NotTo(HaveOccurred())
@@ -128,7 +135,7 @@ var _ = Describe("PendingUpdates", func() {
 		} `json:"cases"`
 	}
 
-	It("counts what the badge of the Updates page counts", func() {
+	It("counts what the badge of the Changes page counts", func() {
 		raw, err := os.ReadFile("testdata/badge-parity.json")
 		Expect(err).NotTo(HaveOccurred())
 		var p parity

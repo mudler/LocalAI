@@ -99,6 +99,9 @@ type UpgradeChecker struct {
 	// loadedModelsFn lists the models loaded on the nodes, to name the models
 	// an update would stop. nil in standalone mode.
 	loadedModelsFn func(ctx context.Context) ([]backendupdates.LoadedModel, error)
+	// autoLockedFn tells whether the deployment decides the automatic update
+	// switch. Nil means it does not.
+	autoLockedFn func() bool
 
 	// flight coalesces concurrent CheckNow calls into one check.
 	flight singleflight.Group
@@ -389,6 +392,10 @@ func (uc *UpgradeChecker) SetLibraryRefresh(fn func(ctx context.Context) error) 
 	uc.libraryRefreshFn = fn
 }
 
+// SetAutoLocked sets the call that tells whether the deployment decides the
+// automatic update switch.
+func (uc *UpgradeChecker) SetAutoLocked(fn func() bool) { uc.autoLockedFn = fn }
+
 // SetLoadedModels sets the call that lists the models loaded on the nodes.
 func (uc *UpgradeChecker) SetLoadedModels(fn func(ctx context.Context) ([]backendupdates.LoadedModel, error)) {
 	uc.loadedModelsFn = fn
@@ -429,6 +436,7 @@ func (uc *UpgradeChecker) snapshotWith(ctx context.Context, throttled, withModel
 			CheckedAt: uc.libCheckedAt, LastSuccess: uc.libLastSuccess, Err: uc.libErr,
 		},
 		AutoBackends:     uc.appConfig != nil && uc.appConfig.AutoUpgradeBackends,
+		AutoLocked:       uc.autoLockedFn != nil && uc.autoLockedFn(),
 		InstallsDisabled: uc.appConfig != nil && uc.appConfig.DisableBackendInstall,
 		Throttled:        throttled,
 	}
@@ -455,7 +463,7 @@ func (uc *UpgradeChecker) snapshotWith(ctx context.Context, throttled, withModel
 	}
 	snap := backendupdates.Build(in)
 	// The automatic update leaves out a release that did not start before;
-	// the Updates page says so on its row.
+	// the Changes page says so on its row.
 	if in.AutoBackends && len(snap.Items) > 0 {
 		upgraderun.MarkHeldBack(&snap, uc.autoRuns.heldBack(ctx))
 	}

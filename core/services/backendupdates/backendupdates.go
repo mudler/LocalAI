@@ -75,6 +75,9 @@ type Source struct {
 // auto_upgrade_backends; it covers gallery and library backends alike.
 type AutoUpdate struct {
 	Backends bool `json:"backends"`
+	// Locked is true when the deployment decides the switch, so a change of
+	// the settings would not hold: a page shows the value and no control.
+	Locked bool `json:"locked,omitempty"`
 }
 
 // Item is one backend that has an update.
@@ -146,6 +149,8 @@ type Input struct {
 	Library       []backendlib.Update
 	LibraryStatus SourceStatus
 	AutoBackends  bool
+	// AutoLocked: the deployment decides the switch.
+	AutoLocked bool
 	// InstallsDisabled mirrors the server setting.
 	InstallsDisabled bool
 	Loaded           []LoadedModel
@@ -177,7 +182,7 @@ func Build(in Input) Snapshot {
 			KindGallery: in.GalleryStatus.source(),
 			KindLibrary: in.LibraryStatus.source(),
 		},
-		AutoUpdate:       AutoUpdate{Backends: in.AutoBackends},
+		AutoUpdate:       AutoUpdate{Backends: in.AutoBackends, Locked: in.AutoLocked},
 		InstallsDisabled: in.InstallsDisabled,
 		Throttled:        in.Throttled,
 		Items:            []Item{},
@@ -263,7 +268,7 @@ func uniqueSorted(in []string) []string {
 }
 
 // PendingUpdates is the list of updates that need a person, with the same rule as the
-// badge of the Updates page (badgeOf in utils/updates.js): every listed item
+// badge of the Changes page (badgeOf in utils/updates.js): every listed item
 // counts, unless the automatic update will apply it, or this server refuses
 // installs so nobody can act on it. The ids name an item and the version or
 // digest it would move to, so a newer release of the same backend is a new id.

@@ -585,6 +585,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 		})
 		uc.SetLibraryRefresh(application.refreshBackendLibraries)
 		uc.SetLoadedModels(application.loadedModels)
+		uc.SetAutoLocked(application.backendSwitchLocked)
 		// A request that proves a backend is older than the server marks it
 		// stale; refresh the upgrade cache so /backends/upgrades shows it.
 		gallery.SetStaleBackendNotifier(uc.TriggerCheck)

@@ -2119,6 +2119,11 @@ definitions:
     properties:
       backends:
         type: boolean
+      locked:
+        description: |-
+          Locked is true when the deployment decides the switch, so a change of
+          the settings would not hold: a page shows the value and no control.
+        type: boolean
     type: object
   backendupdates.Item:
     properties:
@@ -41091,7 +41096,7 @@ paths:
         update-available, edited (the update would overwrite keys a person changed;
         editedKeys lists them), unknown (reason says why), gone (no gallery lists
         the entry), held (the owner holds this version) or failed (the last upgrade
-        was rolled back; upgrade has the error). needsPerson marks what the Updates
+        was rolled back; upgrade has the error). needsPerson marks what the Changes
         page counts: models never update automatically. What the galleries offer is
         as of the last check; the hold flag, an edit and an upgrade show at once.
         Every frontend of a cluster gives the same answer.'
@@ -45210,7 +45215,8 @@ paths:
   /api/updates/runs:
     get:
       description: The running run first, then the newest. active=1 lists only the
-        running run. Dismissed runs are left out. Administrators only.
+        running run. Dismissed runs are left out unless dismissed=1. Administrators
+        only.
       parameters:
       - description: 1 lists only the running run
         in: query
@@ -45220,6 +45226,10 @@ paths:
         in: query
         name: limit
         type: integer
+      - description: 1 lists dismissed runs too
+        in: query
+        name: dismissed
+        type: string
       produces:
       - application/json
       responses:
