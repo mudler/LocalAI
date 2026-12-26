@@ -20,7 +20,7 @@ off. The ISO has no GPU drivers yet.
 |---|---|
 | A release | `kairos-hadron-<Hadron version>-core-amd64-generic-<LocalAI version>.iso` and its `.sha256`, assets of the [release](https://github.com/mudler/LocalAI/releases) |
 | The latest master | The **appliance ISO** workflow run of the master commit, in the Actions tab. The ISO is in the run's artifact `local-ai-appliance-<version>-amd64.iso` (you must be signed in to GitHub to download it) |
-| A pull request | The **appliance ISO** run of the pull request, if it changes the appliance. A pull request from a fork builds the LocalAI extension but no ISO, because its workflow cannot publish the extension (see below) |
+| A pull request | The **appliance ISO** run of the pull request, if it changes the appliance. A pull request from a fork or opened by Dependabot builds the LocalAI extension but no ISO, because its workflow cannot publish the extension (see below) |
 
 The ISOs from a release and from CI do not contain LocalAI. LocalAI is built
 into a separate file, the extension, which CI publishes to

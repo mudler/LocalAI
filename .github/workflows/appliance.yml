@@ -13,8 +13,8 @@ name: 'appliance ISO'
 # ghcr.io/mudler/localai-appliance-extension. The ISO carries the digest-pinned
 # reference, and the installer downloads the extension from there.
 #
-# The workflow token of a pull request from a fork cannot push packages. For
-# such a run, and for a run with `embed_extension`, the extension is an
+# The workflow token of a pull request from a fork or opened by Dependabot is
+# read-only and cannot push packages. For such a run, and for a run with `embed_extension`, the extension is an
 # artifact of the run and no ISO is built.
 #
 # The ISO is built by Kairos's reusable factory workflow, the one Kairos builds
@@ -124,7 +124,8 @@ jobs:
 
   # Packs the binary into the system extension. The extension is pushed to
   # ghcr.io, and the ISO gets its digest-pinned reference. A pull request from
-  # a fork has a read-only token and cannot push, so there (and when
+  # a fork or opened by Dependabot has a read-only token and cannot push, so
+  # there (and when
   # embed_extension is set, and on a manual run of another branch than master)
   # the extension is kept as an artifact of the run and no ISO is built.
   extension:
@@ -156,6 +157,7 @@ jobs:
           EMBED_INPUT: ${{ inputs.embed_extension }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -166,7 +168,7 @@ jobs:
           elif [ "$RELEASE" = true ] && [ "$REF_TYPE" = tag ]; then
             tags="$REF_NAME"
           elif [ "$EVENT" = pull_request ]; then
-            if [ "$HEAD_REPO" != "$REPO" ]; then embed=true; else tags="pr-$PR_NUMBER"; fi
+            if [ "$HEAD_REPO" != "$REPO" ] || [ "$PR_AUTHOR" = 'dependabot[bot]' ]; then embed=true; else tags="pr-$PR_NUMBER"; fi
           elif [ "$REF" = refs/heads/master ]; then
             tags="master,master-${SHA:0:7}"
           else
@@ -193,7 +195,7 @@ jobs:
           cp build/appliance/local-ai.sysext.raw "$RUNNER_TEMP/extension/"
           {
             echo "The extension was not pushed to ghcr.io and no ISO was built for this run."
-            echo "A pull request from a fork cannot push packages, and the ISO factory cannot yet carry an extension on the ISO itself."
+            echo "The token of a pull request from a fork or opened by Dependabot cannot push packages, and the ISO factory cannot yet carry an extension on the ISO itself."
             echo "The extension is the artifact \`appliance-localai-extension\` of this run."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
