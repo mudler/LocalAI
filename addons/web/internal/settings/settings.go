@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 
 // Package settings keeps the administrator's choices of the Web add-on: the
-// order in which the search providers are tried, their keys, the Google
-// search engine ID and the SearXNG address.
+// order in which the search providers are tried, their keys, engine options
+// and the SearXNG address.
 //
 // The file is settings.json in the add-on's data folder, mode 0600, written
 // atomically. A key is a secret: it is written there and handed to its
@@ -35,6 +35,8 @@ type Settings struct {
 	Keys map[string]string `json:"keys,omitempty"`
 	// GoogleEngine is the Programmable Search Engine ID (cx).
 	GoogleEngine string `json:"googleEngine,omitempty"`
+	// SerpAPIEngine is the SerpApi engine name; blank uses Google.
+	SerpAPIEngine string `json:"serpapiEngine,omitempty"`
 	// SearXNGURL is the address of a SearXNG instance.
 	SearXNGURL string `json:"searxngUrl,omitempty"`
 }
@@ -42,26 +44,25 @@ type Settings struct {
 // Defaults are the settings before any choice: every provider in the default
 // order, so only the keyless entry is ready. Keenable, which is ready without
 // a key, stays out of the default order until an administrator adds it, so
-// the default search does not change. Sofya stays out too: an administrator
-// adds it with its key.
+// the default search does not change. Sofya and SerpApi stay out too: an
+// administrator adds them with their keys.
 func Defaults() Settings {
-	return Settings{Order: slices.DeleteFunc(slices.Clone(providers.Names), func(n string) bool { return n == providers.Keenable || n == providers.Sofya })}
+	return Settings{Order: slices.DeleteFunc(slices.Clone(providers.Names), func(n string) bool {
+		return n == providers.Keenable || n == providers.Sofya || n == providers.SerpAPI
+	})}
 }
 
 func (s Settings) clone() Settings {
-	out := Settings{Order: slices.Clone(s.Order), GoogleEngine: s.GoogleEngine, SearXNGURL: s.SearXNGURL}
-	if len(s.Keys) > 0 {
-		out.Keys = make(map[string]string, len(s.Keys))
-		maps.Copy(out.Keys, s.Keys)
-	}
-	return out
+	s.Order = slices.Clone(s.Order)
+	s.Keys = maps.Clone(s.Keys)
+	return s
 }
 
 // Ready reports whether a provider has what it needs, and if not, what is
 // missing.
 func (s Settings) Ready(name string) (bool, string) {
 	switch name {
-	case providers.Brave, providers.Tavily, providers.Sofya:
+	case providers.Brave, providers.Tavily, providers.Sofya, providers.SerpAPI:
 		if s.Keys[name] == "" {
 			return false, "no key"
 		}
@@ -93,9 +94,10 @@ type Change struct {
 	// Keys sets the key of each named provider. An empty value keeps the key.
 	Keys map[string]string `json:"keys,omitempty"`
 	// Clear removes the keys of the named providers.
-	Clear        []string `json:"clear,omitempty"`
-	GoogleEngine *string  `json:"googleEngine,omitempty"`
-	SearXNGURL   *string  `json:"searxngUrl,omitempty"`
+	Clear         []string `json:"clear,omitempty"`
+	GoogleEngine  *string  `json:"googleEngine,omitempty"`
+	SerpAPIEngine *string  `json:"serpapiEngine,omitempty"`
+	SearXNGURL    *string  `json:"searxngUrl,omitempty"`
 }
 
 // ErrInvalid wraps every refusal of a Change. The message never holds a key.
@@ -152,6 +154,13 @@ func apply(s Settings, c Change) (Settings, error) {
 		}
 		out.GoogleEngine = v
 	}
+	if c.SerpAPIEngine != nil {
+		v := strings.TrimSpace(*c.SerpAPIEngine)
+		if !providers.ValidSerpAPIEngine(v) {
+			return s, fmt.Errorf("%w: the SerpApi engine name must be at most 128 letters, digits, dashes or underscores", ErrInvalid)
+		}
+		out.SerpAPIEngine = v
+	}
 	if c.SearXNGURL != nil {
 		v := strings.TrimSpace(*c.SearXNGURL)
 		if v != "" {
@@ -195,7 +204,7 @@ func Open(dir string) (*Store, error) {
 		}
 		// Check the file with the rules of a change, so a hand-edited file
 		// cannot hold what the page could not save.
-		got, err := apply(Defaults(), Change{Order: orNil(f.Order), Keys: f.Keys, GoogleEngine: &f.GoogleEngine, SearXNGURL: &f.SearXNGURL})
+		got, err := apply(Defaults(), Change{Order: orNil(f.Order), Keys: f.Keys, GoogleEngine: &f.GoogleEngine, SerpAPIEngine: &f.SerpAPIEngine, SearXNGURL: &f.SearXNGURL})
 		if err != nil {
 			s.note = "The saved settings are not valid, so the defaults apply."
 			break
@@ -257,18 +266,19 @@ type ProviderView struct {
 
 // View is what the Settings page reads. It holds no key.
 type View struct {
-	Order        []string       `json:"order"`
-	Providers    []ProviderView `json:"providers"`
-	GoogleEngine string         `json:"googleEngine"`
-	SearXNGURL   string         `json:"searxngUrl"`
-	Note         string         `json:"note,omitempty"`
+	Order         []string       `json:"order"`
+	Providers     []ProviderView `json:"providers"`
+	GoogleEngine  string         `json:"googleEngine"`
+	SerpAPIEngine string         `json:"serpapiEngine"`
+	SearXNGURL    string         `json:"searxngUrl"`
+	Note          string         `json:"note,omitempty"`
 }
 
 // View returns the settings without the keys.
 func (s *Store) View() View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{Order: slices.Clone(s.set.Order), GoogleEngine: s.set.GoogleEngine, SearXNGURL: s.set.SearXNGURL, Note: s.note}
+	v := View{Order: slices.Clone(s.set.Order), GoogleEngine: s.set.GoogleEngine, SerpAPIEngine: s.set.SerpAPIEngine, SearXNGURL: s.set.SearXNGURL, Note: s.note}
 	for _, n := range providers.Names {
 		ready, missing := s.set.Ready(n)
 		v.Providers = append(v.Providers, ProviderView{Name: n, Keyed: providers.Keyed(n), KeySet: s.set.Keys[n] != "", Ready: ready, Missing: missing})

@@ -297,8 +297,8 @@ The Web add-on serves the chat tools `web_search` and `web_fetch` in place of th
 ones. Its tools `search` and `fetch` declare `"shadows": "web_search"` and
 `"shadows": "web_fetch"`, so a chat with the add-on on and running sees one `web_search` and
 one `web_fetch`, served by the add-on. It adds two things the built-in tools do not have:
-search providers that need a key (Brave Search, Tavily, Google Programmable Search), tried in
-an order the administrator chooses, and the text of PDF files. Both tools run the code of the
+additional search providers, tried in an order the administrator chooses, and the text of
+PDF files. Both tools run the code of the
 built-in tools for the rest: the same SSRF guard, limits and untrusted-content label. See
 [Web search and web pages]({{%relref "/features/chats-and-agents/web#the-web-add-on" %}}) for what it does in a
 chat and how to set it up.
@@ -315,9 +315,9 @@ reads the add-on's schema.
 
 The keys are kept in `settings.json` in the add-on's data folder (mode 0600). They are never
 returned by a tool, written to a log or put in a model's prompt or a tool result: the
-Settings tab shows only whether a key is set. A key reaches its provider in a request header
-(`X-Subscription-Token`, `Authorization` or `X-Goog-Api-Key`), never in a URL, and the clients
-of the keyed providers follow no redirect, so a key is never sent to another host.
+Settings tab shows only whether a key is set. A key reaches its provider in a request header,
+except for SerpApi, which requires an `api_key` query parameter over HTTPS. The clients of the
+keyed providers follow no redirects, so a key is never sent to another host.
 
 The add-on runs on the add-on owner, like every add-on. Its settings, its search cache and
 its rate limits live in that one process, so they are the same for every frontend of a

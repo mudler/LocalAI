@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -226,6 +228,142 @@ var _ = Describe("Sofya", func() {
 	)
 })
 
+var _ = Describe("SerpApi", func() {
+	const serpKey = "test-key+serp&api/0123"
+	assertNoKey := func(err error) {
+		GinkgoHelper()
+		for e := err; e != nil; e = errors.Unwrap(e) {
+			text := fmt.Sprintf("%+v", e)
+			Expect(text).NotTo(ContainSubstring(serpKey))
+			Expect(text).NotTo(ContainSubstring(url.QueryEscape(serpKey)))
+			Expect(text).NotTo(ContainSubstring("api_key="))
+		}
+	}
+
+	It("sends a GET with the default engine and filters, then cleans and limits organic results", func() {
+		srv, got := fake(200, `{"organic_results":[
+			{"title":"bad link","link":"javascript:alert(1)"},
+			{"title":"<b>LocalAI</b> &amp; friends","link":"https://localai.io/","snippet":"Run\nmodels."},
+			{"title":"duplicate","link":"https://localai.io/"},
+			{"title":"Second","link":"https://example.org/"}]}`)
+		p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "")
+		Expect(err).NotTo(HaveOccurred())
+		query := q
+		query.MaxResults = 1
+		res, err := p.Search(context.Background(), query)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{{Title: "LocalAI & friends", URL: "https://localai.io/", Snippet: "Run models."}}))
+		Expect(got.method).To(Equal(http.MethodGet))
+		Expect(got.path).To(Equal("/search"))
+		Expect(got.query).To(Equal(map[string][]string{
+			"api_key": {serpKey}, "source": {"localai"}, "engine": {"google"},
+			"q": {"local ai site:github.com"}, "safe": {"active"}, "tbs": {"qdr:w"},
+		}))
+	})
+
+	It("uses a configured Search Index engine and its count parameter", func() {
+		srv, got := fake(200, `{"organic_results":[{"title":"LocalAI","link":"https://localai.io/"}]}`)
+		p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "search_index")
+		Expect(err).NotTo(HaveOccurred())
+		res, err := p.Search(context.Background(), q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{{Title: "LocalAI", URL: "https://localai.io/"}}))
+		Expect(got.query["engine"]).To(Equal([]string{"search_index"}))
+		Expect(got.query["num"]).To(Equal([]string{"3"}))
+		Expect(got.query).NotTo(HaveKey("tbs"))
+	})
+
+	It("reads article links from both grouped and ungrouped Google News results", func() {
+		srv, got := fake(200, `{"news_results":[
+			{"stories":[{"title":"One","link":"https://example.org/one"}]},
+			{"title":"Two","link":"https://example.org/two"}]}`)
+		p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "google_news")
+		Expect(err).NotTo(HaveOccurred())
+		res, err := p.Search(context.Background(), q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{{Title: "One", URL: "https://example.org/one"}, {Title: "Two", URL: "https://example.org/two"}}))
+		Expect(got.query["engine"]).To(Equal([]string{"google_news"}))
+		Expect(got.query["q"]).To(Equal([]string{"local ai site:github.com when:7d"}))
+		Expect(got.query).NotTo(HaveKey("num"))
+		Expect(got.query).NotTo(HaveKey("tbs"))
+	})
+
+	DescribeTable("accepts valid responses with no results",
+		func(body string) {
+			srv, _ := fake(200, body)
+			p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "")
+			Expect(err).NotTo(HaveOccurred())
+			res, err := p.Search(context.Background(), q)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res).To(BeEmpty())
+		},
+		Entry("a successful search with an error field", `{"search_metadata":{"status":"Success"},"error":"Google hasn't returned any results for this query."}`),
+		Entry("an explicit empty array", `{"organic_results":[]}`),
+	)
+
+	It("allows another engine name but does not silently accept an unrelated result format", func() {
+		srv, got := fake(200, `{"search_metadata":{"status":"Success"},"images_results":[{"title":"LocalAI logo"}]}`)
+		p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "google_images")
+		Expect(err).NotTo(HaveOccurred())
+		_, err = p.Search(context.Background(), q)
+		Expect(errors.Is(err, search.ErrProvider)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("did not return organic or news results"))
+		Expect(got.query["engine"]).To(Equal([]string{"google_images"}))
+	})
+
+	DescribeTable("reports provider errors without retaining a credential-bearing message",
+		func(status int, metadata, want string) {
+			body := `{"search_metadata":{"status":"` + metadata + `"},"error":"private upstream detail: ` + serpKey + ` / ` + url.QueryEscape(serpKey) + `"}`
+			srv, _ := fake(status, body)
+			p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "")
+			Expect(err).NotTo(HaveOccurred())
+			_, err = p.Search(context.Background(), q)
+			Expect(errors.Is(err, search.ErrProvider)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring(want))
+			Expect(err.Error()).NotTo(ContainSubstring("private upstream detail"))
+			assertNoKey(err)
+		},
+		Entry("refused credentials", 401, "Error", "refused the key (401)"),
+		Entry("rate limit", 429, "Error", "reached its limit (429)"),
+		Entry("an application error in a 200 response", 200, "Error", "could not complete the search"),
+		Entry("an application error without metadata status", 200, "", "could not complete the search"),
+	)
+
+	It("discards the credential-bearing transport error", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		srv.Close()
+		p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "")
+		Expect(err).NotTo(HaveOccurred())
+		_, err = p.Search(context.Background(), q)
+		Expect(errors.Is(err, search.ErrProvider)).To(BeTrue())
+		Expect(err.Error()).To(ContainSubstring("could not be reached"))
+		var upstream *url.Error
+		Expect(errors.As(err, &upstream)).To(BeFalse())
+		assertNoKey(err)
+	})
+
+	DescribeTable("returns a safe timeout while waiting for the provider",
+		func(flushHeaders bool) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if flushHeaders {
+					w.(http.Flusher).Flush()
+				}
+				<-r.Context().Done()
+			}))
+			DeferCleanup(srv.Close)
+			p, err := providers.NewSerpAPI(srv.URL+"/search", serpKey, "")
+			Expect(err).NotTo(HaveOccurred())
+			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+			defer cancel()
+			_, err = p.Search(ctx, q)
+			Expect(err).To(MatchError(search.ErrTimeout))
+			assertNoKey(err)
+		},
+		Entry("before headers", false),
+		Entry("during the body", true),
+	)
+})
+
 var _ = Describe("the keyed providers", func() {
 	build := map[string]func(endpoint string) (search.Provider, error){
 		"brave":  func(e string) (search.Provider, error) { return providers.NewBrave(e, key) },
@@ -234,7 +372,8 @@ var _ = Describe("the keyed providers", func() {
 		"keenable": func(e string) (search.Provider, error) {
 			return providers.NewKeenable(e, key)
 		},
-		"sofya": func(e string) (search.Provider, error) { return providers.NewSofya(e, key) },
+		"sofya":   func(e string) (search.Provider, error) { return providers.NewSofya(e, key) },
+		"serpapi": func(e string) (search.Provider, error) { return providers.NewSerpAPI(e, key, "") },
 	}
 
 	It("refuse a missing or malformed key", func() {
@@ -246,6 +385,8 @@ var _ = Describe("the keyed providers", func() {
 			_, err = providers.NewGoogle(providers.GoogleEndpoint, k, "cx1")
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 			_, err = providers.NewSofya(providers.SofyaEndpoint, k)
+			Expect(err).To(MatchError(providers.ErrNoKey), k)
+			_, err = providers.NewSerpAPI(providers.SerpAPIEndpoint, k, "")
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 		}
 	})
@@ -278,12 +419,13 @@ var _ = Describe("the keyed providers", func() {
 		}
 	})
 
-	It("follow no redirect, so the key header goes to no other host", func() {
+	It("follow no redirect, so the key goes to no other host", func() {
 		hit := false
 		other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
 		DeferCleanup(other.Close)
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+			// A redirect can also reflect the credential from the original URL.
+			http.Redirect(w, r, other.URL+r.URL.RequestURI(), http.StatusTemporaryRedirect)
 		}))
 		DeferCleanup(srv.Close)
 		for name, mk := range build {
