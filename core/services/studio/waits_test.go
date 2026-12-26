@@ -147,6 +147,7 @@ var _ = Describe("wait_for", func() {
 		Expect(got.Watch.Checks).To(Equal(1))
 		Expect(got.Watch.BaseOut).To(Equal("10%"))
 		Expect(got.Reason).To(ContainSubstring("baseline"))
+		Expect(got.Watch.Outcome).To(Equal(loops.OutcomeBaseline), "the first check is not reported as unchanged")
 		Expect(r.runs(chat)).To(Equal(0))
 		Expect(r.h.Sent(chat)).To(HaveLen(1), "the model was called by a check")
 	})

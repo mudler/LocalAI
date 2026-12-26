@@ -1494,7 +1494,9 @@
       "outcome": {
         "unchanged": "无变化",
         "changed": "已变化",
-        "error": "失败"
+        "error": "失败",
+        "baseline": "已记录基线",
+        "not_yet": "尚未满足"
       },
       "ago": "{{span}}前",
       "justNow": "刚刚",
@@ -1518,12 +1520,14 @@
         "failing_other": "已停止：数据源连续失败 {{count}} 次",
         "timedOut": "已超时，条件未满足",
         "stopped": "等待已停止",
-        "jobGone": "已中止：作业随其节点一起消失"
+        "jobGone": "已中止：作业随其节点一起消失",
+        "notMet": "已结束：条件未满足"
       },
       "waking": {
         "met": "条件已满足。正在询问模型下一步做什么。",
         "failing": "数据源失败。正在询问模型下一步做什么。",
-        "timedOut": "已超时，条件未满足。正在询问模型下一步做什么。"
+        "timedOut": "已超时，条件未满足。正在询问模型下一步做什么。",
+        "notMet": "条件未满足。正在询问模型下一步做什么。"
       },
       "phase": {
         "waiting": "等待中",
@@ -1536,7 +1540,8 @@
         "condition_met": "条件已满足",
         "source_failing": "数据源失败",
         "timed_out": "已超时",
-        "stopped": "已停止"
+        "stopped": "已停止",
+        "condition_not_met": "条件未满足"
       },
       "group": {
         "collapse": "隐藏等待",
@@ -1548,7 +1553,8 @@
         "stopAll": "全部停止",
         "title_one": "{{count}} 个等待",
         "title_other": "{{count}} 个等待"
-      }
+      },
+      "progress": "已完成 {{matched}}/{{total}}"
     },
     "job": {
       "stop": "停止",

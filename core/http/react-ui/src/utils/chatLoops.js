@@ -147,7 +147,8 @@ export function waitView(t, loop, now = Date.now()) {
   if (checks === 0) {
     facts.push({ key: 'checked', text: t('loops.wait.notChecked') })
   } else {
-    const outcome = w.outcome ? t(`loops.wait.outcome.${w.outcome}`) : ''
+    let outcome = w.outcome ? t(`loops.wait.outcome.${w.outcome}`) : ''
+    if (w.outcome === 'not_yet' && w.total > 0) outcome = t('loops.wait.progress', { matched: w.matched || 0, total: w.total })
     const head = w.last_check
       ? t('loops.wait.checkedAgo', { count: checks, ago: ago(t, w.last_check, now) })
       : t('loops.wait.checked', { count: checks })
@@ -175,10 +176,11 @@ export function waitView(t, loop, now = Date.now()) {
         title = w.source_kind === 'job' ? t('loops.wait.end.jobGone') : t('loops.wait.end.failing', { count: w.max_errors || w.errors })
         tone = 'error'; icon = 'close-circle'; break
       case 'timed_out': title = t('loops.wait.end.timedOut'); tone = 'warn'; icon = 'warning'; break
+      case 'condition_not_met': title = t('loops.wait.end.notMet'); tone = 'warn'; icon = 'warning'; break
       default: title = t('loops.wait.end.stopped'); tone = 'idle'; icon = 'stop'
     }
   } else if (phase === 'waking') {
-    const key = { condition_met: 'met', source_failing: 'failing', timed_out: 'timedOut' }[w.end] || 'met'
+    const key = { condition_met: 'met', source_failing: 'failing', timed_out: 'timedOut', condition_not_met: 'notMet' }[w.end] || 'met'
     title = t(`loops.wait.waking.${key}`)
     tone = key === 'met' ? 'ok' : (key === 'failing' ? 'error' : 'warn')
     icon = 'clock'

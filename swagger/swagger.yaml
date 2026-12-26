@@ -19377,7 +19377,8 @@ definitions:
       checks:
         description: |-
           Checks is how many checks were made. LastCheck is when the last one
-          ended and Outcome what it found: unchanged, changed or error. LastError
+          ended and Outcome what it found: baseline (the first check of a change
+          wait), unchanged, changed, not_yet (mode all) or error. LastError
           is a short message with the URLs cut to host and path; it is set while
           the source fails.
         type: integer
@@ -19388,7 +19389,8 @@ definitions:
         type: string
       end:
         description: |-
-          End says how the wait ended: condition_met, source_failing, timed_out or
+          End says how the wait ended: condition_met, condition_not_met (mode all),
+          source_failing, timed_out or
           stopped. It is set when Phase is waking or ended, and absent before.
         type: string
       errors:
@@ -19399,11 +19401,16 @@ definitions:
         type: string
       last_error:
         type: string
+      matched:
+        description: |-
+          Matched and Total are the counts of the last check of a wait with mode
+          all: how many of the selected items match. Both are zero in other modes.
+        type: integer
       max_errors:
         type: integer
       mode:
         description: |-
-          Mode is change, match, json_equals, exit_zero, exit or stall; Condition says it in
+          Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in
           words.
         type: string
       next_check:
@@ -19430,6 +19437,8 @@ definitions:
           script", the id and label of the job, or the id of the background
           sub-agent: the text of a command is never in this object.
         type: string
+      total:
+        type: integer
     type: object
   schema.ChatsWatchEventType:
     properties:

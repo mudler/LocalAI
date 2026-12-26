@@ -1095,6 +1095,8 @@ github.com/mudler/memory v0.0.0-20260406210934-424c1ecf2cf8 h1:Ry8RiWy8fZ6Ff4E7d
 github.com/mudler/memory v0.0.0-20260406210934-424c1ecf2cf8/go.mod h1:EA8Ashhd56o32qN7ouPKFSRUs/Z+LrRCF4v6R2Oarm8=
 github.com/mudler/nib v0.16.2 h1:72eE9N2jKFiazqmCCAtgFyS/bZCjpRLEEFjUA/FOKM8=
 github.com/mudler/nib v0.16.2/go.mod h1:nogZ+Pm33S6ttlUz9pVMTTNRN4cJrshOnvK0snQs4u8=
+github.com/mudler/nib v0.16.3-0.20261226212500-7e558af842ad h1:inJIDBhjVJmhpBJYp63YKLCLlOksVA46fw77DZnTkWk=
+github.com/mudler/nib v0.16.3-0.20261226212500-7e558af842ad/go.mod h1:nogZ+Pm33S6ttlUz9pVMTTNRN4cJrshOnvK0snQs4u8=
 github.com/mudler/xlog v0.0.6 h1:3nBV4THK8kY0Y8FDXXvWAnuAJoOyO7EAXteJeAoHUC0=
 github.com/mudler/xlog v0.0.6/go.mod h1:3pO/Dsp3ViWl1QLyNtK7VQDJqMlntVu+rm5lP5PkX1g=
 github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 h1:ZK8zHtRHOkbHy6Mmr5D264iyp3TiX5OmNcI5cIARiQI=

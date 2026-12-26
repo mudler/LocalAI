@@ -1142,7 +1142,9 @@
       "outcome": {
         "unchanged": "keine Änderung",
         "changed": "geändert",
-        "error": "fehlgeschlagen"
+        "error": "fehlgeschlagen",
+        "baseline": "Ausgangswert erfasst",
+        "not_yet": "noch nicht"
       },
       "ago": "vor {{span}}",
       "justNow": "gerade eben",
@@ -1166,12 +1168,14 @@
         "failing_other": "Beendet: Die Quelle ist {{count}} Mal in Folge ausgefallen",
         "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt",
         "stopped": "Warten beendet",
-        "jobGone": "Beendet: der Job ist mit seinem Knoten verschwunden"
+        "jobGone": "Beendet: der Job ist mit seinem Knoten verschwunden",
+        "notMet": "Beendet: Die Bedingung wurde nicht erfüllt"
       },
       "waking": {
         "met": "Die Bedingung ist erfüllt. Das Modell wird gefragt, was zu tun ist.",
         "failing": "Die Quelle ist ausgefallen. Das Modell wird gefragt, was zu tun ist.",
-        "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist."
+        "timedOut": "Zeit abgelaufen, die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist.",
+        "notMet": "Die Bedingung wurde nicht erfüllt. Das Modell wird gefragt, was zu tun ist."
       },
       "phase": {
         "waiting": "wartet",
@@ -1184,7 +1188,8 @@
         "condition_met": "Bedingung erfüllt",
         "source_failing": "Quelle ausgefallen",
         "timed_out": "Zeit abgelaufen",
-        "stopped": "beendet"
+        "stopped": "beendet",
+        "condition_not_met": "Bedingung nicht erfüllt"
       },
       "group": {
         "collapse": "Wartevorgänge ausblenden",
@@ -1196,7 +1201,8 @@
         "stopAll": "Alle beenden",
         "title_one": "{{count}} Wartevorgang",
         "title_other": "{{count}} Wartevorgänge"
-      }
+      },
+      "progress": "{{matched}} von {{total}} fertig"
     },
     "job": {
       "stop": "Stoppen",

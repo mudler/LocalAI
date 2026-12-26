@@ -1142,7 +1142,9 @@
       "outcome": {
         "unchanged": "aucun changement",
         "changed": "changé",
-        "error": "échec"
+        "error": "échec",
+        "baseline": "référence enregistrée",
+        "not_yet": "pas encore"
       },
       "ago": "il y a {{span}}",
       "justNow": "à l'instant",
@@ -1166,12 +1168,14 @@
         "failing_other": "Arrêtée : la source a échoué {{count}} fois de suite",
         "timedOut": "Délai dépassé, la condition n'a pas été remplie",
         "stopped": "Attente arrêtée",
-        "jobGone": "Arrêtée : le job a disparu avec son nœud"
+        "jobGone": "Arrêtée : le job a disparu avec son nœud",
+        "notMet": "Terminée : la condition n'a pas été remplie"
       },
       "waking": {
         "met": "La condition est remplie. Le modèle est sollicité pour la suite.",
         "failing": "La source a échoué. Le modèle est sollicité pour la suite.",
-        "timedOut": "Délai dépassé, la condition n'a pas été remplie. Le modèle est sollicité pour la suite."
+        "timedOut": "Délai dépassé, la condition n'a pas été remplie. Le modèle est sollicité pour la suite.",
+        "notMet": "La condition n'a pas été remplie. Demande au modèle quoi faire."
       },
       "phase": {
         "waiting": "en attente",
@@ -1184,7 +1188,8 @@
         "condition_met": "condition remplie",
         "source_failing": "source en échec",
         "timed_out": "délai dépassé",
-        "stopped": "arrêtée"
+        "stopped": "arrêtée",
+        "condition_not_met": "condition non remplie"
       },
       "group": {
         "collapse": "Masquer les attentes",
@@ -1196,7 +1201,8 @@
         "stopAll": "Tout arrêter",
         "title_one": "{{count}} attente",
         "title_other": "{{count}} attentes"
-      }
+      },
+      "progress": "{{matched}} sur {{total}} terminés"
     },
     "job": {
       "stop": "Arrêter",

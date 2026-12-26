@@ -1142,7 +1142,9 @@
       "outcome": {
         "unchanged": "tidak ada perubahan",
         "changed": "berubah",
-        "error": "gagal"
+        "error": "gagal",
+        "baseline": "acuan dicatat",
+        "not_yet": "belum"
       },
       "ago": "{{span}} lalu",
       "justNow": "baru saja",
@@ -1166,12 +1168,14 @@
         "failing_other": "Dihentikan: sumber gagal {{count}} kali berturut-turut",
         "timedOut": "Waktu habis, kondisi tidak terpenuhi",
         "stopped": "Tunggu dihentikan",
-        "jobGone": "Dihentikan: job hilang bersama node-nya"
+        "jobGone": "Dihentikan: job hilang bersama node-nya",
+        "notMet": "Berakhir: kondisi tidak terpenuhi"
       },
       "waking": {
         "met": "Kondisi terpenuhi. Menanyakan ke model apa yang harus dilakukan.",
         "failing": "Sumber gagal. Menanyakan ke model apa yang harus dilakukan.",
-        "timedOut": "Waktu habis, kondisi tidak terpenuhi. Menanyakan ke model apa yang harus dilakukan."
+        "timedOut": "Waktu habis, kondisi tidak terpenuhi. Menanyakan ke model apa yang harus dilakukan.",
+        "notMet": "Kondisi tidak terpenuhi. Menanyakan model apa yang harus dilakukan."
       },
       "phase": {
         "waiting": "menunggu",
@@ -1184,7 +1188,8 @@
         "condition_met": "kondisi terpenuhi",
         "source_failing": "sumber gagal",
         "timed_out": "waktu habis",
-        "stopped": "dihentikan"
+        "stopped": "dihentikan",
+        "condition_not_met": "kondisi tidak terpenuhi"
       },
       "group": {
         "collapse": "Sembunyikan penantian",
@@ -1196,7 +1201,8 @@
         "stopAll": "Hentikan semua",
         "title_one": "{{count}} penantian",
         "title_other": "{{count}} penantian"
-      }
+      },
+      "progress": "{{matched}} dari {{total}} selesai"
     },
     "job": {
       "stop": "Hentikan",

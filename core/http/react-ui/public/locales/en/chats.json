@@ -1494,7 +1494,9 @@
       "outcome": {
         "unchanged": "no change",
         "changed": "changed",
-        "error": "failed"
+        "error": "failed",
+        "baseline": "baseline recorded",
+        "not_yet": "not yet"
       },
       "ago": "{{span}} ago",
       "justNow": "just now",
@@ -1518,12 +1520,14 @@
         "failing_other": "Stopped: the source failed {{count}} times in a row",
         "timedOut": "Timed out, the condition was not met",
         "stopped": "Wait stopped",
-        "jobGone": "Stopped: the job is gone with its node"
+        "jobGone": "Stopped: the job is gone with its node",
+        "notMet": "Ended: the condition was not met"
       },
       "waking": {
         "met": "The condition was met. Asking the model what to do.",
         "failing": "The source failed. Asking the model what to do.",
-        "timedOut": "Timed out, the condition was not met. Asking the model what to do."
+        "timedOut": "Timed out, the condition was not met. Asking the model what to do.",
+        "notMet": "The condition was not met. Asking the model what to do."
       },
       "phase": {
         "waiting": "waiting",
@@ -1536,7 +1540,8 @@
         "condition_met": "condition met",
         "source_failing": "source failed",
         "timed_out": "timed out",
-        "stopped": "stopped"
+        "stopped": "stopped",
+        "condition_not_met": "condition not met"
       },
       "group": {
         "collapse": "Hide the waits",
@@ -1548,7 +1553,8 @@
         "stopAll": "Stop all",
         "title_one": "{{count}} waiting",
         "title_other": "{{count}} waiting"
-      }
+      },
+      "progress": "{{matched}} of {{total}} done"
     },
     "job": {
       "stop": "Stop",

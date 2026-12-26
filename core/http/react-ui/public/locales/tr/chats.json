@@ -1494,7 +1494,9 @@
       "outcome": {
         "unchanged": "değişiklik yok",
         "changed": "değişti",
-        "error": "başarısız"
+        "error": "başarısız",
+        "baseline": "başlangıç kaydedildi",
+        "not_yet": "henüz değil"
       },
       "ago": "{{span}} önce",
       "justNow": "az önce",
@@ -1518,12 +1520,14 @@
         "failing_other": "Durduruldu: kaynak üst üste {{count}} kez başarısız oldu",
         "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı",
         "stopped": "Bekleme durduruldu",
-        "jobGone": "Durduruldu: iş, düğümüyle birlikte kayboldu"
+        "jobGone": "Durduruldu: iş, düğümüyle birlikte kayboldu",
+        "notMet": "Sona erdi: koşul sağlanmadı"
       },
       "waking": {
         "met": "Koşul sağlandı. Modele ne yapılacağı soruluyor.",
         "failing": "Kaynak başarısız oldu. Modele ne yapılacağı soruluyor.",
-        "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı. Modele ne yapılacağı soruluyor."
+        "timedOut": "Zaman aşımına uğradı, koşul sağlanmadı. Modele ne yapılacağı soruluyor.",
+        "notMet": "Koşul sağlanmadı. Modele ne yapılacağı soruluyor."
       },
       "phase": {
         "waiting": "bekliyor",
@@ -1536,7 +1540,8 @@
         "condition_met": "koşul sağlandı",
         "source_failing": "kaynak başarısız oldu",
         "timed_out": "zaman aşımı",
-        "stopped": "durduruldu"
+        "stopped": "durduruldu",
+        "condition_not_met": "koşul sağlanmadı"
       },
       "group": {
         "collapse": "Beklemeleri gizle",
@@ -1548,7 +1553,8 @@
         "stopAll": "Tümünü durdur",
         "title_one": "{{count}} bekliyor",
         "title_other": "{{count}} bekliyor"
-      }
+      },
+      "progress": "{{total}} öğeden {{matched}} tamamlandı"
     },
     "job": {
       "stop": "Durdur",

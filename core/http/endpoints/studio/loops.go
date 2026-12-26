@@ -68,7 +68,7 @@ func waitJSON(l loops.Loop) *schema.ChatsWait {
 	w := l.Watch
 	out := &schema.ChatsWait{Reason: w.Note, Mode: w.Mode, Condition: waitCondition(w), Checks: w.Checks,
 		LastCheck: utcPtr(w.LastCheck), Outcome: w.Outcome, LastError: redactURLs(w.LastErr),
-		Deadline: w.Deadline.UTC(), Errors: w.Errors, MaxErrors: w.MaxErrors}
+		Deadline: w.Deadline.UTC(), Errors: w.Errors, MaxErrors: w.MaxErrors, Matched: w.Matched, Total: w.Total}
 	switch {
 	case w.Script != "":
 		// The command is not shown: this list reaches people who may not
@@ -135,6 +135,8 @@ func waitCondition(w *loops.Watch) string {
 		return fmt.Sprintf("the output matches %q", short(w.Pattern))
 	case loops.UntilJSONEquals:
 		return fmt.Sprintf("the field %s equals %q", short(w.Field), short(w.Equals))
+	case loops.UntilAll:
+		return short(w.Condition())
 	}
 	return "the output changes"
 }

@@ -1142,7 +1142,9 @@
       "outcome": {
         "unchanged": "sin cambios",
         "changed": "cambió",
-        "error": "falló"
+        "error": "falló",
+        "baseline": "referencia registrada",
+        "not_yet": "todavía no"
       },
       "ago": "hace {{span}}",
       "justNow": "ahora mismo",
@@ -1166,12 +1168,14 @@
         "failing_other": "Detenida: la fuente falló {{count}} veces seguidas",
         "timedOut": "Tiempo agotado, la condición no se cumplió",
         "stopped": "Espera detenida",
-        "jobGone": "Detenida: el trabajo desapareció con su nodo"
+        "jobGone": "Detenida: el trabajo desapareció con su nodo",
+        "notMet": "Finalizada: la condición no se cumplió"
       },
       "waking": {
         "met": "Se cumplió la condición. Preguntando al modelo qué hacer.",
         "failing": "La fuente falló. Preguntando al modelo qué hacer.",
-        "timedOut": "Tiempo agotado, la condición no se cumplió. Preguntando al modelo qué hacer."
+        "timedOut": "Tiempo agotado, la condición no se cumplió. Preguntando al modelo qué hacer.",
+        "notMet": "La condición no se cumplió. Preguntando al modelo qué hacer."
       },
       "phase": {
         "waiting": "esperando",
@@ -1184,7 +1188,8 @@
         "condition_met": "condición cumplida",
         "source_failing": "la fuente falló",
         "timed_out": "tiempo agotado",
-        "stopped": "detenida"
+        "stopped": "detenida",
+        "condition_not_met": "condición no cumplida"
       },
       "group": {
         "collapse": "Ocultar las esperas",
@@ -1196,7 +1201,8 @@
         "stopAll": "Detener todas",
         "title_one": "{{count}} espera",
         "title_other": "{{count}} esperas"
-      }
+      },
+      "progress": "{{matched}} de {{total}} completados"
     },
     "job": {
       "stop": "Detener",

@@ -109,7 +109,10 @@ stop it. Type `/loop` in the message box, or use the API.
   (see below), or a `job`, a background job of the same chat (see "Waits on a
   job"). The condition is `change` (the output differs from the first
   check), `match` (a regular expression), `json_equals` (a JSON field equals a
-  value) or, for a script only, `exit_zero` (the command exits with status 0).
+  value), `all` (every item of a list matches; see "Waits for a whole list") or,
+  for a script only, `exit_zero` (the command exits with status 0). `change`
+  fires on any difference, including progress counters, speeds and timestamps,
+  so it is wrong for watching progress.
   For a job only, `exit` and `stall` apply. The first check sets a baseline and
   never wakes the model (a job has no baseline); an error
   is not a change. The model wakes when the condition holds, when the source
@@ -121,6 +124,23 @@ stop it. Type `/loop` in the message box, or use the API.
   API gives it `kind: "wait"`), counts against the same limits, and you stop it
   like a loop. A sub-agent that arms a wait stays running until it ends, as with
   a loop.
+- **Waits for a whole list.** With `until: "all"`, one wait covers several
+  downloads or jobs that one tool, URL or script lists as JSON. It takes:
+  - `items`: the path of the list in the output, with dots for depth. Empty when
+    the output itself is the list.
+  - `where` (optional): item field to a value or a list of values. It selects the
+    items that count.
+  - `field` and `equals`: the field of each item and the value, or list of
+    values, that match.
+  - `wake_on` (optional): values of `field` that end the wait at once.
+
+  The condition holds when every selected item matches and every value listed in
+  `where` is in the list. The wait also ends early, and the wake-up says that the
+  condition was *not* met, when an item reaches a `wake_on` value, when a value
+  of `where` that was in the list disappears, or when all the selected items
+  disappear. An empty list that never had an item is not a failure, and output
+  that is not JSON is a failed check. The API gives the counts of the last check
+  in `matched` and `total`, and the interface shows them.
 - **Waits on a script.** With `script`, the server runs the command for each
   check and the model is not called. The command runs where the chat's `bash`
   runs: in the Sandbox add-on when one serves the chat, otherwise in the

@@ -49,7 +49,7 @@ require (
 	github.com/mudler/cogito v0.11.1-0.20261203232543-0abd53bf6c4d
 	github.com/mudler/go-processmanager v0.2.0
 	github.com/mudler/memory v0.0.0-20260406210934-424c1ecf2cf8
-	github.com/mudler/nib v0.16.2
+	github.com/mudler/nib v0.16.3-0.20261226212500-7e558af842ad
 	github.com/mudler/xlog v0.0.6
 	github.com/nats-io/jwt/v2 v2.7.4
 	github.com/nats-io/nats.go v1.56.0

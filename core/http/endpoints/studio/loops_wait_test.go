@@ -37,6 +37,21 @@ var _ = Describe("a wait in the loops list", func() {
 		Expect(out.Watch.Outcome).To(Equal("unchanged"))
 	})
 
+	It("gives the counts of an until=all wait and does not name the selected values", func() {
+		l := base()
+		l.Watch.Mode, l.Watch.Items, l.Watch.Field = loops.UntilAll, "downloads", "status"
+		l.Watch.Values = []string{"completed"}
+		l.Watch.Where = map[string][]string{"id": {"private-id"}}
+		l.Watch.Matched, l.Watch.Total, l.Watch.Outcome = 1, 3, loops.OutcomeNotYet
+		out := loopJSON(l)
+		Expect(out.Watch.Matched).To(Equal(1))
+		Expect(out.Watch.Total).To(Equal(3))
+		Expect(out.Watch.Condition).To(Equal(`every selected item of downloads has status "completed"`))
+		raw, err := json.Marshal(out)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(raw)).NotTo(ContainSubstring("private-id"))
+	})
+
 	It("shows a URL as host and path, without scheme, user, query or fragment", func() {
 		l := base()
 		l.Watch.Tool = ""

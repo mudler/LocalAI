@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -213,6 +215,9 @@ const (
 	UntilMatch = "match"
 	// UntilJSONEquals waits for the JSON field Field of the output to equal Equals.
 	UntilJSONEquals = "json_equals"
+	// UntilAll waits for every selected item of a list in the JSON output to
+	// have Field equal to one of Values.
+	UntilAll = "all"
 	// UntilExitZero waits for the script to exit with status 0. It needs a
 	// script.
 	UntilExitZero = "exit_zero"
@@ -229,6 +234,11 @@ const (
 	OutcomeUnchanged = "unchanged"
 	OutcomeChanged   = "changed"
 	OutcomeError     = "error"
+	// OutcomeBaseline is the first check of a change wait: there is nothing
+	// yet to compare it with.
+	OutcomeBaseline = "baseline"
+	// OutcomeNotYet is a check of an UntilAll wait that did not end it.
+	OutcomeNotYet = "not_yet"
 )
 
 // How a wait ended.
@@ -239,6 +249,9 @@ const (
 	EndSourceFailing = "source_failing"
 	// EndTimedOut means the deadline or the most checks came first.
 	EndTimedOut = "timed_out"
+	// EndNotMet means an UntilAll wait ended early with its condition not met:
+	// an item reached a value of WakeOn, or an item that was there is gone.
+	EndNotMet = "condition_not_met"
 	// EndStopped is how a wait that ended without any of these reads.
 	EndStopped = "stopped"
 )
@@ -302,12 +315,30 @@ type Watch struct {
 	Agent    bool      `json:"agent,omitempty"`
 	AgentSeq int64     `json:"agent_seq,omitempty"`
 	SeenAt   time.Time `json:"seen_at,omitzero"`
-	// Mode is UntilChange, UntilMatch or UntilJSONEquals; Pattern, Field and
+	// Mode is UntilChange, UntilMatch, UntilJSONEquals or UntilAll; Pattern, Field and
 	// Equals are its arguments.
 	Mode    string `json:"mode"`
 	Pattern string `json:"pattern,omitempty"`
 	Field   string `json:"field,omitempty"`
 	Equals  string `json:"equals,omitempty"`
+	// Items, Where, Values and WakeOn are the other arguments of UntilAll:
+	// the path of the list in the output (empty for the output itself), the
+	// item fields and values that select the items, the values of Field that
+	// match, and those that end the wait at once.
+	Items  string              `json:"items,omitempty"`
+	Where  map[string][]string `json:"where,omitempty"`
+	Values []string            `json:"values,omitempty"`
+	WakeOn []string            `json:"wake_on,omitempty"`
+	// Matched and Total are the counts of the last check of UntilAll. Total
+	// includes the values of Where that no item has.
+	Matched int `json:"matched,omitempty"`
+	Total   int `json:"total,omitempty"`
+	// ListSeen is set once a check of UntilAll has read the list, Selected once
+	// it selected an item. Seen are the values of Where found in the list so
+	// far, as field=value.
+	ListSeen bool     `json:"list_seen,omitempty"`
+	Selected bool     `json:"selected,omitempty"`
+	Seen     []string `json:"seen,omitempty"`
 	// Deadline ends the wait; MaxErrors failed checks in a row end it too.
 	Deadline  time.Time `json:"deadline"`
 	MaxErrors int       `json:"max_errors"`
@@ -349,6 +380,13 @@ func (w *Watch) Clone() *Watch {
 	}
 	c := *w
 	c.Args = append(json.RawMessage(nil), w.Args...)
+	if w.Where != nil {
+		c.Where = make(map[string][]string, len(w.Where))
+		for k, v := range w.Where {
+			c.Where[k] = slices.Clone(v)
+		}
+	}
+	c.Values, c.WakeOn, c.Seen = slices.Clone(w.Values), slices.Clone(w.WakeOn), slices.Clone(w.Seen)
 	return &c
 }
 
@@ -386,8 +424,37 @@ func (w *Watch) Describe() string {
 		return fmt.Sprintf("%s to match %q", src, w.Pattern)
 	case UntilJSONEquals:
 		return fmt.Sprintf("the field %s of %s to equal %q", w.Field, src, w.Equals)
+	case UntilAll:
+		return fmt.Sprintf("%s in %s to have %s %s", w.listName(), src, w.Field, orList(w.Values))
 	}
 	return "the output of " + src + " to change"
+}
+
+// listName names the items that an UntilAll wait counts. The values of Where
+// are not named: the line goes to lists that other people read.
+func (w *Watch) listName() string {
+	s := "every item"
+	if len(w.Where) > 0 {
+		s = "every selected item"
+	}
+	if w.Items != "" {
+		s += " of " + w.Items
+	}
+	return s
+}
+
+// Condition says what an UntilAll wait waits for, without its source.
+func (w *Watch) Condition() string {
+	return fmt.Sprintf("%s has %s %s", w.listName(), w.Field, orList(w.Values))
+}
+
+// orList writes the values that match: "done", or "done" or "seeding".
+func orList(values []string) string {
+	q := make([]string, len(values))
+	for i, v := range values {
+		q[i] = strconv.Quote(v)
+	}
+	return Cut(strings.Join(q, " or "))
 }
 
 // SelfPaced reports whether the model decides when the loop runs again.

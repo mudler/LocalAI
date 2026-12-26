@@ -713,12 +713,13 @@ type ChatsWait struct {
 	// sub-agent: the text of a command is never in this object.
 	SourceKind string `json:"source_kind"`
 	Source     string `json:"source"`
-	// Mode is change, match, json_equals, exit_zero, exit or stall; Condition says it in
+	// Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in
 	// words.
 	Mode      string `json:"mode"`
 	Condition string `json:"condition"`
 	// Checks is how many checks were made. LastCheck is when the last one
-	// ended and Outcome what it found: unchanged, changed or error. LastError
+	// ended and Outcome what it found: baseline (the first check of a change
+	// wait), unchanged, changed, not_yet (mode all) or error. LastError
 	// is a short message with the URLs cut to host and path; it is set while
 	// the source fails.
 	Checks    int        `json:"checks"`
@@ -732,7 +733,12 @@ type ChatsWait struct {
 	// Errors is the number of failed checks in a row; MaxErrors ends the wait.
 	Errors    int `json:"errors"`
 	MaxErrors int `json:"max_errors"`
-	// End says how the wait ended: condition_met, source_failing, timed_out or
+	// Matched and Total are the counts of the last check of a wait with mode
+	// all: how many of the selected items match. Both are zero in other modes.
+	Matched int `json:"matched"`
+	Total   int `json:"total"`
+	// End says how the wait ended: condition_met, condition_not_met (mode all),
+	// source_failing, timed_out or
 	// stopped. It is set when Phase is waking or ended, and absent before.
 	End string `json:"end,omitempty"`
 }

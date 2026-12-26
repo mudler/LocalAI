@@ -226,3 +226,17 @@ test('the group line counts the waits and names the nearest deadline and the lat
   const p = groupView(t, [...many(2), wait({ phase: 'paused' }, { id: 'p', state: 'paused' })], NOW)
   assert.equal(p.facts[0].text, '1 paused')
 })
+
+test('a wait for a whole list shows how many items match', () => {
+  const v = waitView(t, wait({ mode: 'all', condition: 'every item has status "completed"', outcome: 'not_yet', matched: 1, total: 3 }), NOW)
+  assert.equal(text(v, 'checked'), 'Checked 4 times, last 20 s ago · 1 of 3 done')
+})
+
+test('a wait that ended early says that the condition was not met, never that it was', () => {
+  const ended = waitView(t, wait({ phase: 'ended', end: 'condition_not_met', next_check: undefined }, { state: 'ended' }), NOW)
+  assert.equal(ended.title, 'Ended: the condition was not met')
+  assert.equal(ended.tone, 'warn')
+  const waking = waitView(t, wait({ phase: 'waking', end: 'condition_not_met', next_check: undefined }), NOW)
+  assert.equal(waking.title, 'The condition was not met. Asking the model what to do.')
+  assert.equal(waking.tone, 'warn')
+})

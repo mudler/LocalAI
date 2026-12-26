@@ -54677,7 +54677,7 @@
             "type": "object",
             "properties": {
                 "checks": {
-                    "description": "Checks is how many checks were made. LastCheck is when the last one\nended and Outcome what it found: unchanged, changed or error. LastError\nis a short message with the URLs cut to host and path; it is set while\nthe source fails.",
+                    "description": "Checks is how many checks were made. LastCheck is when the last one\nended and Outcome what it found: baseline (the first check of a change\nwait), unchanged, changed, not_yet (mode all) or error. LastError\nis a short message with the URLs cut to host and path; it is set while\nthe source fails.",
                     "type": "integer"
                 },
                 "condition": {
@@ -54688,7 +54688,7 @@
                     "type": "string"
                 },
                 "end": {
-                    "description": "End says how the wait ended: condition_met, source_failing, timed_out or\nstopped. It is set when Phase is waking or ended, and absent before.",
+                    "description": "End says how the wait ended: condition_met, condition_not_met (mode all),\nsource_failing, timed_out or\nstopped. It is set when Phase is waking or ended, and absent before.",
                     "type": "string"
                 },
                 "errors": {
@@ -54701,11 +54701,15 @@
                 "last_error": {
                     "type": "string"
                 },
+                "matched": {
+                    "description": "Matched and Total are the counts of the last check of a wait with mode\nall: how many of the selected items match. Both are zero in other modes.",
+                    "type": "integer"
+                },
                 "max_errors": {
                     "type": "integer"
                 },
                 "mode": {
-                    "description": "Mode is change, match, json_equals, exit_zero, exit or stall; Condition says it in\nwords.",
+                    "description": "Mode is change, match, json_equals, all, exit_zero, exit or stall; Condition says it in\nwords.",
                     "type": "string"
                 },
                 "next_check": {
@@ -54729,6 +54733,9 @@
                 "source_kind": {
                     "description": "SourceKind is \"tool\", \"url\", \"script\", \"job\" or \"agent\". Source is the\nname of the tool, the host and path of the URL without the query, \"a\nscript\", the id and label of the job, or the id of the background\nsub-agent: the text of a command is never in this object.",
                     "type": "string"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },

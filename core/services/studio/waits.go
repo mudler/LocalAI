@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,7 +45,7 @@ const waitForName = "wait_for"
 const waitForDescription = "Wait for something to happen without spending a model call on each check: the server checks for you and wakes you once. " +
 	"Use it when you tell the person that you will wait until a download or a job is done, or until a page or a tool's output changes. " +
 	"The source is one of: tool (a read-only tool of this chat, for example one that lists downloads, with fixed arguments), url (a page, read like web_fetch), script (a shell command that the server runs for each check, in the same place as bash and with no model call; it changes no file, and a command that exits with a non-zero status is a result, not a failure) or job (the id of a background job of this chat that job start returned). " +
-	"until is change (the output differs from the first check; the default), match (the output matches the regular expression pattern, tested on the whole output; for a job, the output it wrote since the last check; \".*\" can run across the entries of a list, so for JSON output use json_equals or a pattern bound to one entry), json_equals (the JSON field of the output equals the value), exit_zero (a script exits with status 0), exit (a job has ended; the default for a job) or stall (a job still runs but wrote no output for idle seconds). " +
+	"until is change (the output differs from the first check in ANY way, including progress counters, speeds and timestamps, so it is wrong for watching progress; the default), all (every selected item of a list in the JSON output has field equal to one of equals; use it for several downloads or jobs at once; items names the list, where selects the items, and wake_on names values that wake you at once), match (the output matches the regular expression pattern, tested on the whole output; for a job, the output it wrote since the last check; \".*\" can run across the entries of a list, so for JSON output use json_equals or a pattern bound to one entry), json_equals (the JSON field of the output equals the value), exit_zero (a script exits with status 0), exit (a job has ended; the default for a job) or stall (a job still runs but wrote no output for idle seconds). " +
 	"You are woken when the condition holds, when the source fails max_errors checks in a row, or when timeout passes; the wake-up text says plainly when the condition was NOT met. " +
 	"then is what to do when you are woken. The person sees the wait and can stop it."
 
@@ -53,11 +55,14 @@ const waitForSchema = `{"type":"object","properties":{` +
 	`"url":{"type":"string","description":"An http or https address to poll instead of a tool."},` +
 	`"script":{"type":"string","maxLength":8000,"description":"A shell command to run for each check instead of a tool or a URL. It runs where bash runs, changes no file, and its output and exit status are the observation. In the person's ask mode they allow this command once, when you arm the wait."},` +
 	`"job":{"type":"string","description":"The id of a background job of this chat, instead of a tool, a URL or a script."},` +
-	`"until":{"type":"string","enum":["change","match","json_equals","exit_zero","exit","stall"],"description":"change (default), match, json_equals, exit_zero (a script exits with status 0), exit (a job ended; the default for a job) or stall (a job wrote no output for idle seconds)."},` +
+	`"until":{"type":"string","enum":["change","match","json_equals","all","exit_zero","exit","stall"],"description":"change (default; fires on ANY difference, progress counters included), all (every selected item of a list matches; for several downloads or jobs), match, json_equals, exit_zero (a script exits with status 0), exit (a job ended; the default for a job) or stall (a job wrote no output for idle seconds)."},` +
 	`"idle":{"type":"integer","minimum":60,"maximum":3600,"description":"For stall: seconds without output from the job before you are woken. Default 600."},` +
 	`"pattern":{"type":"string","description":"For match: a regular expression tested on the whole output. .* can cross entries of a list; for JSON use json_equals."},` +
-	`"field":{"type":"string","description":"For json_equals: the field of the JSON output, with dots for depth and numbers for list items, such as items.0.status."},` +
-	`"equals":{"description":"For json_equals: the value the field must equal, such as \"done\"."},` +
+	`"field":{"type":"string","description":"For json_equals: the field of the JSON output, with dots for depth and numbers for list items, such as items.0.status. For all: the field of each item."},` +
+	`"equals":{"description":"For json_equals: the value the field must equal, such as \"done\". For all: a value or a list of values."},` +
+	`"items":{"type":"string","description":"For all: the field of the JSON output that holds the list. Empty when the output is the list."},` +
+	`"where":{"type":"object","description":"For all: item field to a value or a list of values, selecting the items that count."},` +
+	`"wake_on":{"description":"For all: a value or a list of values of field that wake you at once."},` +
 	`"every":{"type":"string","description":"How often to check, such as 1m or 5m. At least the minimum the server allows."},` +
 	`"timeout":{"type":"string","description":"How long to wait at most, such as 30m or 6h. Default 1h, at most 24h."},` +
 	`"max_errors":{"type":"integer","minimum":1,"maximum":10,"description":"How many failed checks in a row wake you. Default 3."},` +
@@ -237,7 +242,7 @@ func (h *Loops) probe(ctx context.Context, l loops.Loop) watch.Result {
 		return watch.Result{Err: errors.New("a check of a script went through the wrong path")}
 	}
 	if w.URL != "" {
-		out, err = h.svc.pollURL(ctx, l.Owner, l.ChatID, w.URL, w.Mode == loops.UntilJSONEquals)
+		out, err = h.svc.pollURL(ctx, l.Owner, l.ChatID, w.URL, w.Mode == loops.UntilJSONEquals || w.Mode == loops.UntilAll)
 	} else {
 		var t session.Tool
 		if l.SetBy != nil {
@@ -281,42 +286,62 @@ func absentf(format string, a ...any) error {
 // jsonField reads the field at path (dots for depth, numbers for list items)
 // from a JSON text and returns it as text.
 func jsonField(text, path string) (string, error) {
+	v, err := decodeJSON(text)
+	if err != nil {
+		return "", err
+	}
+	if v, err = walkJSON(v, path); err != nil {
+		return "", err
+	}
+	return jsonText(v), nil
+}
+
+func decodeJSON(text string) (any, error) {
 	var v any
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	if err := dec.Decode(&v); err != nil {
-		return "", fmt.Errorf("the output is not JSON: %w", err)
+		return nil, fmt.Errorf("the output is not JSON: %w", err)
 	}
+	return v, nil
+}
+
+func walkJSON(v any, path string) (any, error) {
 	for _, part := range strings.Split(path, ".") {
 		switch c := v.(type) {
 		case map[string]any:
 			next, ok := c[part]
 			if !ok {
-				return "", absentf("the output has no field %q", path)
+				return nil, absentf("the output has no field %q", path)
 			}
 			v = next
 		case []any:
 			i, err := strconv.Atoi(part)
 			if err != nil || i < 0 || i >= len(c) {
-				return "", absentf("the output has no item %q in %q", part, path)
+				return nil, absentf("the output has no item %q in %q", part, path)
 			}
 			v = c[i]
 		default:
-			return "", absentf("the output has no field %q", path)
+			return nil, absentf("the output has no field %q", path)
 		}
 	}
+	return v, nil
+}
+
+// jsonText is a decoded JSON value as the text that a wait compares.
+func jsonText(v any) string {
 	switch c := v.(type) {
 	case string:
-		return c, nil
+		return c
 	case json.Number:
-		return c.String(), nil
+		return c.String()
 	case bool:
-		return strconv.FormatBool(c), nil
+		return strconv.FormatBool(c)
 	case nil:
-		return "null", nil
+		return "null"
 	}
 	raw, _ := json.Marshal(v)
-	return string(raw), nil
+	return string(raw)
 }
 
 // step feeds one check to the state of a wait. It changes w, which the caller
@@ -337,6 +362,10 @@ func settle(w *loops.Watch, res watch.Result, v watch.Verdict, why string, now t
 		w.Outcome = loops.OutcomeError
 	case v.Done && v.Reason.Satisfied():
 		w.Outcome = loops.OutcomeChanged
+	case w.Mode == loops.UntilAll:
+		w.Outcome = loops.OutcomeNotYet
+	case why == whyBaseline && !v.Done:
+		w.Outcome = loops.OutcomeBaseline
 	default:
 		w.Outcome = loops.OutcomeUnchanged
 	}
@@ -346,12 +375,18 @@ func settle(w *loops.Watch, res watch.Result, v watch.Verdict, why string, now t
 			w.End = loops.EndMet
 		case v.Reason == watch.ReasonSourceFailing:
 			w.End = loops.EndSourceFailing
+		case v.Reason == reasonNotMet:
+			w.End = loops.EndNotMet
 		default:
 			w.End = loops.EndTimedOut
 		}
 	}
 	return v, why
 }
+
+// whyBaseline is the why of the first check of a change wait, which only
+// records what the later checks compare with.
+const whyBaseline = "baseline"
 
 // judge counts one check and says whether it ends the wait.
 //
@@ -363,6 +398,19 @@ func judge(w *loops.Watch, res watch.Result, now time.Time) (watch.Verdict, stri
 	// notYet is a field that is absent and has never been seen: not a failure
 	// and not a match, the wait keeps polling.
 	notYet := false
+	var all allCheck
+	baseline := ""
+	if res.Err == nil && w.Mode == loops.UntilAll {
+		var err error
+		var absent *fieldAbsentError
+		switch all, err = checkAll(w, res.Output); {
+		case err == nil:
+		case errors.As(err, &absent), w.Script != "" && res.ExitCode != 0:
+			notYet = true
+		default:
+			res.Err = err
+		}
+	}
 	if res.Err == nil && w.Mode == loops.UntilJSONEquals {
 		// Output that is not JSON is a failed check. So is a field that was
 		// read before and is now gone (the source changed shape). A field that
@@ -408,12 +456,26 @@ func judge(w *loops.Watch, res watch.Result, now time.Time) (watch.Verdict, stri
 						Detail: fmt.Sprintf("the output matched %q: %s", w.Pattern, watch.Cap(res.Output[loc[0]:loc[1]], 300))}, "matched"
 				}
 			}
+		case loops.UntilAll:
+			if notYet {
+				break
+			}
+			if all.stop() {
+				return watch.Verdict{Done: true, Reason: reasonNotMet, Detail: all.detail(w)}, "the condition cannot be read as met"
+			}
+			if all.met(w) {
+				return watch.Verdict{Done: true, Reason: watch.ReasonChanged,
+					Detail: fmt.Sprintf("all %d selected items match", w.Total)}, "all items match"
+			}
 		case loops.UntilJSONEquals:
 			if !notYet && got == w.Equals {
 				return watch.Verdict{Done: true, Reason: watch.ReasonChanged,
 					Detail: fmt.Sprintf("the field %s equals %q", w.Field, got)}, "the field has the value"
 			}
 		default:
+			if w.BaseHash == "" {
+				baseline = whyBaseline
+			}
 			// The hash is that of the whole output; the text kept is cut.
 			kept := res
 			kept.Output = watch.Cap(res.Output, loops.MaxWatchOutput)
@@ -433,10 +495,12 @@ func judge(w *loops.Watch, res watch.Result, now time.Time) (watch.Verdict, stri
 		d += " without the condition being met"
 		if w.LastErr != "" {
 			d += "; last error: " + w.LastErr
+		} else if w.Mode == loops.UntilAll && w.ListSeen {
+			d += "; " + all.summary(w)
 		} else if res.Output != "" {
 			d += "; last output: " + watch.Cap(strings.Join(strings.Fields(res.Output), " "), 200)
 		}
-		if w.Mode == loops.UntilJSONEquals && !w.FieldSeen {
+		if (w.Mode == loops.UntilJSONEquals || w.Mode == loops.UntilAll) && !w.FieldSeen {
 			d += fmt.Sprintf("; the field %s was never present", w.Field)
 		}
 		if w.Script != "" && res.Err == nil {
@@ -444,7 +508,7 @@ func judge(w *loops.Watch, res watch.Result, now time.Time) (watch.Verdict, stri
 		}
 		return watch.Verdict{Done: true, Reason: watch.ReasonTimedOut, Detail: d}, "timed out"
 	}
-	return watch.Verdict{}, ""
+	return watch.Verdict{}, baseline
 }
 
 // wakeText is the message of the run that ends a wait. It says plainly when
@@ -459,6 +523,8 @@ func wakeText(w *loops.Watch, v watch.Verdict, checks int) string {
 	switch {
 	case v.Reason.Satisfied():
 		fmt.Fprintf(&b, "[Wait ended: the condition was met (%s), after %d checks.]\n", v.Reason, checks)
+	case v.Reason == reasonNotMet:
+		fmt.Fprintf(&b, "[Wait ended early: the condition was NOT met, after %d checks.]\n", checks)
 	case v.Reason == watch.ReasonSourceFailing:
 		fmt.Fprintf(&b, "[Wait ended: the source failed. The condition was NOT met, and you do not know whether it holds.]\n")
 	default:
@@ -489,6 +555,9 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 		Pattern   string          `json:"pattern"`
 		Field     string          `json:"field"`
 		Equals    json.RawMessage `json:"equals"`
+		Items     string          `json:"items"`
+		Where     json.RawMessage `json:"where"`
+		WakeOn    json.RawMessage `json:"wake_on"`
 		Every     string          `json:"every"`
 		Timeout   string          `json:"timeout"`
 		MaxErrors int             `json:"max_errors"`
@@ -553,6 +622,9 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 	case w.Mode == loops.UntilExit || w.Mode == loops.UntilStall:
 		return "", fmt.Errorf("until %s needs a job", w.Mode)
 	}
+	if w.Mode != loops.UntilAll && (strings.TrimSpace(args.Items) != "" || !emptyRaw(args.Where) || !emptyRaw(args.WakeOn)) {
+		return "", errors.New("items, where and wake_on are only for until all")
+	}
 	switch w.Mode {
 	case loops.UntilExit, loops.UntilStall:
 		// A job only; armJob has checked it.
@@ -576,8 +648,18 @@ func (h *Loops) startWait(ctx context.Context, a workspace.Actor, raw json.RawMe
 		} else {
 			w.Equals = strings.TrimSpace(string(args.Equals))
 		}
+	case loops.UntilAll:
+		var where map[string]json.RawMessage
+		if !emptyRaw(args.Where) {
+			if err := json.Unmarshal(args.Where, &where); err != nil {
+				return "", errors.New("where must be an object of item field to a value or a list of values")
+			}
+		}
+		if err := armAll(w, args.Items, where, args.Equals, args.WakeOn); err != nil {
+			return "", err
+		}
 	default:
-		return "", fmt.Errorf("until must be change, match, json_equals, exit_zero, exit or stall, not %q", w.Mode)
+		return "", fmt.Errorf("until must be change, match, json_equals, all, exit_zero, exit or stall, not %q", w.Mode)
 	}
 	every := lim.MinInterval
 	if s := strings.TrimSpace(args.Every); s != "" {
@@ -650,12 +732,19 @@ func (h *Loops) waitStarted(w *loops.Watch, every, timeout time.Duration, asked 
 	if w.Job != "" {
 		return h.jobWaitStarted(w, every, timeout, asked, lim, note)
 	}
-	out := fmt.Sprintf("The wait is armed for %s. The server checks every %s, for at most %s, and the first check sets the baseline. "+
+	first := ""
+	if w.Mode == loops.UntilChange {
+		first = ", and the first check sets the baseline"
+	}
+	out := fmt.Sprintf("The wait is armed for %s. The server checks every %s, for at most %s%s. "+
 		"You are woken once: when the condition holds, when the source fails %d checks in a row, or at the timeout, and the wake-up says so when the condition was not met. "+
 		"Tell the person in one short sentence what you wait for; they can stop the wait.",
-		w.Describe(), loops.ShortDuration(every), loops.ShortDuration(timeout), w.MaxErrors)
+		w.Describe(), loops.ShortDuration(every), loops.ShortDuration(timeout), first, w.MaxErrors)
 	if d, err := time.ParseDuration(strings.TrimSpace(asked)); err == nil && d != every {
 		out += fmt.Sprintf(" The interval was set to %s: it must be from %s to 24h.", loops.ShortDuration(every), loops.ShortDuration(lim.MinInterval))
+	}
+	if w.Mode == loops.UntilAll {
+		out += " You are also woken at once, with the condition not met, when a selected item reaches a value of wake_on or an item that was in the list is gone."
 	}
 	if w.Mode == loops.UntilMatch {
 		out += " The pattern is tested on the whole output, and .* can run across the entries of a list. For JSON output, json_equals on one field is safer. " +
@@ -695,7 +784,9 @@ func (h *Loops) sameWait(ctx context.Context, a workspace.Actor, w *loops.Watch)
 			continue
 		}
 		if o.Tool == w.Tool && o.URL == w.URL && o.Script == w.Script && o.Job == w.Job && o.Idle == w.Idle && o.Mode == w.Mode && o.Pattern == w.Pattern &&
-			o.Field == w.Field && o.Equals == w.Equals && same(o.Args, w.Args) {
+			o.Field == w.Field && o.Equals == w.Equals && same(o.Args, w.Args) &&
+			o.Items == w.Items && maps.EqualFunc(o.Where, w.Where, slices.Equal) &&
+			slices.Equal(o.Values, w.Values) && slices.Equal(o.WakeOn, w.WakeOn) {
 			return &l, nil
 		}
 	}
@@ -812,6 +903,8 @@ func progressLine(w *loops.Watch, at time.Time) string {
 	switch {
 	case w.Errors > 0:
 		s += fmt.Sprintf(" The last %d failed: %s", w.Errors, w.LastErr)
+	case w.Mode == loops.UntilAll:
+		s += fmt.Sprintf(" %d of %d items match.", w.Matched, w.Total)
 	case w.Checks == 1 && w.Mode == loops.UntilChange:
 		s += " The first output is the baseline."
 	case w.Script != "":

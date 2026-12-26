@@ -1142,7 +1142,9 @@
       "outcome": {
         "unchanged": "nessun cambiamento",
         "changed": "cambiato",
-        "error": "fallito"
+        "error": "fallito",
+        "baseline": "riferimento registrato",
+        "not_yet": "non ancora"
       },
       "ago": "{{span}} fa",
       "justNow": "proprio ora",
@@ -1166,12 +1168,14 @@
         "failing_other": "Fermata: la fonte è fallita {{count}} volte di fila",
         "timedOut": "Tempo scaduto, la condizione non è stata soddisfatta",
         "stopped": "Attesa fermata",
-        "jobGone": "Interrotta: il job è sparito con il suo nodo"
+        "jobGone": "Interrotta: il job è sparito con il suo nodo",
+        "notMet": "Terminata: la condizione non è stata soddisfatta"
       },
       "waking": {
         "met": "La condizione è soddisfatta. Chiedo al modello cosa fare.",
         "failing": "La fonte è fallita. Chiedo al modello cosa fare.",
-        "timedOut": "Tempo scaduto, la condizione non è stata soddisfatta. Chiedo al modello cosa fare."
+        "timedOut": "Tempo scaduto, la condizione non è stata soddisfatta. Chiedo al modello cosa fare.",
+        "notMet": "La condizione non è stata soddisfatta. Chiedo al modello cosa fare."
       },
       "phase": {
         "waiting": "in attesa",
@@ -1184,7 +1188,8 @@
         "condition_met": "condizione soddisfatta",
         "source_failing": "fonte fallita",
         "timed_out": "tempo scaduto",
-        "stopped": "fermata"
+        "stopped": "fermata",
+        "condition_not_met": "condizione non soddisfatta"
       },
       "group": {
         "collapse": "Nascondi le attese",
@@ -1196,7 +1201,8 @@
         "stopAll": "Ferma tutte",
         "title_one": "{{count}} attesa",
         "title_other": "{{count}} attese"
-      }
+      },
+      "progress": "{{matched}} di {{total}} completati"
     },
     "job": {
       "stop": "Ferma",

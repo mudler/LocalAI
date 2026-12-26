@@ -384,6 +384,8 @@ var _ = Describe("the nib harness", func() {
 	for _, tc := range []struct{ name, args, want string }{
 		{"wait_for", `{"tool":"list_downloads","until":"json_equals","field":"a.b","equals":"done","then":"tell me","interval_seconds":30,"timeout_seconds":600}`,
 			`"field":"a.b"`},
+		{"wait_for", `{"tool":"list_downloads","until":"all","items":"downloads","where":{"id":["a","b"]},"field":"status","equals":["completed"],"wake_on":["failed"],"then":"tell me"}`,
+			`"wake_on":["failed"],"where":{"id":["a","b"]}`},
 		{"wait_for", `{"url":"https://example.org/x","then":"tell me"}`, `"url":"https://example.org/x"`},
 		{"wait_for", `{"script":"test -f /tmp/ready","until":"exit_zero","then":"tell me"}`, `"script":"test -f /tmp/ready"`},
 		{"wait_agents", `{"ids":["a"],"mode":"any_failed_or_all","timeout_seconds":20}`, `"timeout":"20s"`},

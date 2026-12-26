@@ -62,6 +62,8 @@ func (w hostWaits) wire(ctx context.Context, cb *chat.Callbacks) {
 		// The host reads its background jobs itself, through the registry of the
 		// node that runs them; nib never does for a host wait.
 		cb.HostWaitJobs = true
+		// The host evaluates until=all over the list that a source returns.
+		cb.HostWaitAll = true
 		cb.OnWaitFor = func(req chat.WaitRequest) string { return runHost(ctx, *t, waitArgs(req)) }
 	}
 	if t := w.waitAgents; t != nil {
@@ -101,6 +103,13 @@ func waitArgs(r chat.WaitRequest) map[string]any {
 	set("until", r.Until)
 	set("pattern", r.Pattern)
 	set("field", r.Field)
+	set("items", r.Items)
+	if len(r.Where) > 0 {
+		m["where"] = r.Where
+	}
+	if r.WakeOn != nil {
+		m["wake_on"] = r.WakeOn
+	}
 	set("reason", r.Reason)
 	if len(r.Arguments) > 0 {
 		m["arguments"] = r.Arguments
