@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 117 patches through `0341-cuda-mmq-few-pair.patch` in filename order.
+applies all 118 patches through `0342-nemochonk-sparse-fa.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -150,6 +150,7 @@ description. `patch` ignores all of it.
 | `0339-cuda-glu-q8.patch` | CUDA, prompt processing with 1-bit and ternary weights in models without a rotation: the SwiGLU writes the quantized activations of the matmul that follows. A family of the framework of 0134; the output keeps every bit. `LLAMA_LOCALAI_PREFILL_FUSION` (auto: GB10 and Jetson Thor), `LLAMA_LOCALAI_PF_GLU_Q8` for this family alone. Rules below. |
 | `0340-server-prompt-cache-resize.patch` | `tools/server/`. `set_prompt_cache_limit()` sets the size limit of the RAM prompt cache after `load_model()` and resizes the write queue of the disk tier with it (`set_queue_limit()`, `prompt_cache_policy::resized_limit` and `resized_queue_limit`); the size limit of the disk tier (`prompt_cache_disk_max_size_mib`) does not change. `has_prompt_cache()` says whether the cache is on. `grpc-server.cpp` calls it once after the load when the model file sets no `cache_ram` and no `--cache-ram`, with the size from `prompt_cache_policy::plan_cache_ram` (free host memory after the load, the memory kind and, with paged serving, the floor of the RAM stash). `LOCALAI_HAS_PROMPT_CACHE_RESIZE` (a `prepare.sh` probe) keeps forks without it on llama.cpp's 8192 MiB. See "Disk prompt cache" below. |
 | `0341-cuda-mmq-few-pair.patch` | CUDA, few-row MMQ: `ggml_cuda_mul_mat_q_few_pair`, two Q8_0 matrices with the same rows (the down and inject projections of the hyper-connection mix of Qwen4) in one launch on one q8_1 image. The blocks past the rows of the first matrix read the second one; each row has the bits of the launch of its own matrix. Only the ggml extension calls it (`localai.hc.few`, switch `localai_ext_hc_few_pair`); the patch has no switch and changes nothing by itself. HIP and MUSA return false. Rules in the section of `localai.hc.few`. |
+| `0342-nemochonk-sparse-fa.patch` | Pass the 2048-entry NemoChonk indexer bound to Flash Attention. The backend chooses the kernel. See the checks below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -9855,3 +9856,58 @@ Tests: apply `patches/tests/0328-ptq1_0-tests.diff` and `patches/tests/0331-tern
 `-o MUL_MAT_ID` and `-o GET_ROWS` with `LLAMA_LOCALAI_Q1_MMVQ` unset, `=0` and `=1`. On Jetson Thor `-o MUL_MAT` stops at a BF16
 case with "misaligned address", with and without these patches, after every case of the types above has passed. `test-ptq1_0-element-map` checks the
 order of the digits, and `test-localai-ternary` the conversions and the repacked rows against the scalar code.
+
+## Rules for 0342 (NemoChonk indexed Flash Attention)
+
+The indexer masks every position outside a query's top-k list. The original
+causal mask can remove more positions. This makes 2048 an upper bound on
+finite entries per query for the tested indexer. Keep the hint at zero for
+training, gathered KV rows, other indexer widths, missing indices, other
+architectures and disabled Flash Attention. Drop the patch when the pin
+passes the bound itself. Recheck both fused and unfused mask construction
+if either changes.
+
+After `prepare.sh`, run from this directory:
+
+```sh
+c++ -std=c++17 -Illama.cpp/src -Illama.cpp/include -Illama.cpp/ggml/include \
+    patches/tests/0342-nemochonk-sparse-fa.cpp -o ./nemochonk-bound
+./nemochonk-bound
+grep -A2 "const int64_t n_kv_max = llama_nemochonk_kv_bound(" llama.cpp/src/llama-graph.cpp |
+    grep -F "build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, n_kv_max,"
+```
+
+On CUDA, run `test-backend-ops test -b CUDA0 -o FLASH_ATTN_EXT -p 'n_kv_max=2048'`
+from the pin's test build. Check that sparse cases run and pass the backend's
+numerical comparison. Sparse reductions can change floating-point results.
+
+### Reproduce the progressive decode measurement
+
+Use two otherwise identical builds of the pinned llama-server, before and
+after 0342. Start a fresh dedicated server for each run. The benchmark owns
+slot 0 and a full sweep can take an hour. Use the same NemoChonk Nano
+95B-A7B APEX-I-Quality GGUF and Preview MTP sidecar for both builds.
+
+```sh
+GGML_CUDA_GRAPH_CHUNK_SIZE=512 LLAMA_LOCALAI_MMVQ_GEOM=0 \
+LLAMA_LOCALAI_MMQ_FEW_START=1 LLAMA_LOCALAI_MXFP4_GB10=0 \
+"$SERVER" -m "$MODEL" --host 127.0.0.1 --port 18081 -ngl 999 -fa on -lm mmap \
+    -c 1048576 -b 512 -ub 512 -np 1 -t 20 --fit off --no-context-shift \
+    --cache-ram 0 --timeout 21600 --spec-type draft-mtp --spec-draft-model "$MTP" \
+    --spec-draft-ngl 999 --spec-draft-n-max 1 --spec-draft-vocab 32768 \
+    --no-spec-auto --verbosity 4
+```
+
+Run `python3 bench/nemochonk.py run > before.json` in another terminal.
+Repeat with the patched server and `after.json`, then run
+`python3 bench/nemochonk.py compare before.json after.json`. The columns
+give prompt depth, baseline and patched decode tokens/s and relative change.
+Each step includes the previous response. The comparison stops on a change
+in prompt hash, cached length or generated IDs. Both runs must propose drafts at every depth.
+
+In one historical GB10 sweep per build, decode at 1,048,064 prompt tokens
+went from 14.35 to 24.66 tokens/s with 38 of 88 drafts accepted in both.
+At 4096 tokens it went from 41.00 to 39.93. All 11 sets of 128 generated
+IDs matched. Draft counts or acceptances differed at five depths.
+These are single observations with MTP enabled. Repeat in alternating
+order to estimate variability.
