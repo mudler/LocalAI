@@ -7,8 +7,8 @@ keywords: ["appliance", "iso", "kairos", "hadron", "bare metal", "install"]
 
 The appliance turns a whole machine into a LocalAI server. It is an ISO of
 [Kairos](https://kairos.io), an immutable Linux system, on its
-[Hadron](https://github.com/kairos-io/hadron) base, with LocalAI installed and
-started at every boot. Install it on a computer you dedicate to LocalAI: the
+[Hadron](https://github.com/kairos-io/hadron) base, with LocalAI added as a
+system extension and started at every boot. Install it on a computer you dedicate to LocalAI: the
 installer erases the disk you choose.
 
 The appliance is for x86-64 (amd64) computers. It boots with Secure Boot turned
@@ -39,6 +39,17 @@ sha256sum --check kairos-hadron-*.iso.sha256
 3. When the install ends, remove the stick and boot from the disk.
 
 LocalAI does not run on the live system of the ISO, only on the installed one.
+
+LocalAI is not part of the operating system image. It is a separate file, a
+[system extension](#the-system), and the installer puts it on the disk. An ISO
+you build yourself (see [Build the ISO](#build-the-iso)) carries the extension.
+The ISOs from a release or from CI download it from `ghcr.io` during the
+install, so the machine needs internet access. If the download fails, the
+install stops with `could not install the declared extensions` and tries again.
+The disk does not boot until an install has finished. Running
+`kairos-agent sysext install <the reference in /etc/kairos/90_local-ai.yaml>` on
+the live system prints the reason, for example `DENIED: requested access to the
+resource is denied` when the reference does not exist.
 
 ### Unattended install
 
@@ -77,15 +88,28 @@ registration or to add GitHub or OIDC sign-in.
 
 | What | Where |
 |---|---|
-| LocalAI | `/usr/bin/local-ai`, run by `local-ai.service` as the user `localai` (in the `video` and `render` groups) |
+| LocalAI | A system extension, `/var/lib/kairos/extensions/local-ai.sysext.raw`, merged into `/usr` at boot. It provides `/usr/bin/local-ai` and `local-ai.service`, which runs as the user `localai` (in the `video` and `render` groups) |
 | Models, backends, chats, settings | `/var/lib/local-ai`, kept across reboots |
 | Logs | `journalctl -u local-ai.service` |
 | Settings | Environment of `local-ai.service`. Add your own with `sudo systemctl edit local-ai.service`, for example `Environment=LOCALAI_THREADS=8` |
 | Hostname | `local-ai-` and the first 4 characters of `/etc/machine-id`, unless your cloud-config sets one |
 
-The rest of the system is read-only and comes from the image. To get a newer
-LocalAI, install the newer ISO. Upgrading an installed appliance in place is not
-supported yet.
+The rest of the system is read-only and comes from the image.
+
+A [system extension](https://www.freedesktop.org/software/systemd/man/latest/systemd-sysext.html)
+is a file that systemd merges into `/usr` at boot. `systemd-sysext list` shows
+the installed ones. You can add your own, for example `htop`, by listing it
+under `install.extensions` in the cloud-config of the install, which installs it
+next to LocalAI.
+
+An upgrade of the operating system with `kairos-agent upgrade` keeps LocalAI and
+its data. To get a newer LocalAI, install the newer ISO.
+
+**A state reset removes LocalAI.** The reset (the `state reset` entry of the
+boot menu) wipes the partition that holds the extension, so the machine boots
+with the operating system alone and no LocalAI, until
+[kairos-io/kairos#6417](https://github.com/kairos-io/kairos/issues/6417) is
+fixed. Install the ISO again to get it back.
 
 Audio conversion needs `ffmpeg`, which the appliance does not have yet, so
 non-WAV audio uploads fail.
@@ -99,8 +123,8 @@ factory workflow. To build it on your machine you need Docker with buildx:
 make appliance
 ```
 
-The ISO lands in `build/appliance/`. The target first builds LocalAI from your
-checkout with goreleaser and `.goreleaser.yaml`, as the release and the
+The ISO lands in `build/appliance/`, with the LocalAI extension on it. The
+target first builds LocalAI from your checkout with goreleaser and `.goreleaser.yaml`, as the release and the
 appliance workflow do (`make appliance-binary`). The binary is static, because
 Hadron is a musl system with no glibc. If goreleaser is not installed, the
 Makefile downloads it. To skip that build, pass a static binary, for example a
@@ -119,13 +143,16 @@ make appliance APPLIANCE_BINARY=$PWD/local-ai-linux-amd64
 | `APPLIANCE_VERSION` | `git describe --tags --match 'v*'` | The version the built binary reports |
 | `APPLIANCE_CLOUD_CONFIG` | empty | A cloud-config to bake into the ISO, such as the [unattended install](#unattended-install) |
 | `APPLIANCE_DIR` | `build/appliance` | Where the ISO is written |
+| `APPLIANCE_EXTENSION_REF` | empty | An `oci://<registry path>@sha256:<digest>` reference for the installer to download the extension from. Use it with `make appliance-image` and an ISO built without `--extension` |
 | `APPLIANCE_IMAGE` | `local-ai-appliance` | The name of the OS image in your Docker |
 | `APPLIANCE_EXTENSION_IMAGE` | `local-ai-appliance-extension` | The name of the LocalAI extension image in your Docker |
 | `AURORABOOT_IMAGE` | `quay.io/kairos/auroraboot:v4.9.3` | The [AuroraBoot](https://kairos.io/docs/reference/auroraboot/) image that makes the ISO and the extension |
 
-`make appliance-image` builds only the OS image. Its build ends with
-`appliance/check-image.sh`, which fails the build if LocalAI, its service or its
-persistent storage is missing.
+`make appliance-image` builds only the OS image, which has no LocalAI. Its build
+ends with `appliance/check-image.sh`, which fails the build if LocalAI is in the
+image, if the install configuration `/etc/kairos/90_local-ai.yaml` is wrong
+(the download of the extension must pin a digest and its failure must stop the
+install), or if the persistent storage is missing.
 
 LocalAI is a [systemd system extension](https://www.freedesktop.org/software/systemd/man/latest/systemd-sysext.html),
 a separate file that systemd merges into `/usr` of the OS at boot. It holds

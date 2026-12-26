@@ -1410,6 +1410,9 @@ AURORABOOT_IMAGE?=quay.io/kairos/auroraboot:v4.9.3
 # A static local-ai binary to put in the appliance. Empty: appliance-binary
 # builds one from this checkout.
 APPLIANCE_BINARY?=
+# An oci://<registry path>@sha256:<digest> reference to the LocalAI extension
+# for the installer to fetch. Empty: the ISO carries the extension.
+APPLIANCE_EXTENSION_REF?=
 # The version the binary reports. CI passes the tag for a release.
 APPLIANCE_VERSION?=$(shell git describe --tags --match 'v*' --always)
 # A cloud-config to bake into the ISO, for example an unattended install.
@@ -1429,31 +1432,25 @@ appliance-binary: ## Build the static linux/amd64 local-ai for the appliance int
 	path=$$(jq -r '.[] | select(.type == "Binary" and .extra.ID == "local-ai" and .goos == "linux" and .goarch == "amd64") | .path' release/artifacts.json); \
 	cp "$$path" $(APPLIANCE_DIR)/binary/local-ai
 
-appliance-image: ## Build the appliance OS image (APPLIANCE_BINARY=<static local-ai> skips the LocalAI build)
-	@set -e; \
-	if [ -n "$(APPLIANCE_BINARY)" ]; then \
-		mkdir -p $(APPLIANCE_DIR)/binary; \
-		if [ "$(abspath $(APPLIANCE_BINARY))" != "$(abspath $(APPLIANCE_DIR)/binary/local-ai)" ]; then \
-			cp "$(APPLIANCE_BINARY)" $(APPLIANCE_DIR)/binary/local-ai; \
-		fi; \
-	else \
-		$(MAKE) appliance-binary; \
-	fi; \
-	file $(APPLIANCE_DIR)/binary/local-ai | grep -q 'statically linked' || \
-		{ echo "local-ai is not statically linked, and Hadron has no glibc"; exit 1; }; \
+appliance-image: ## Build the appliance OS image, without LocalAI (APPLIANCE_EXTENSION_REF=oci://...@sha256:... makes the installer fetch the extension)
 	docker buildx build --load -t $(APPLIANCE_IMAGE) \
-		--build-context localai-binary=$(APPLIANCE_DIR)/binary -f appliance/Dockerfile .
+		$(if $(APPLIANCE_EXTENSION_REF),--build-arg LOCALAI_EXTENSION=$(APPLIANCE_EXTENSION_REF)) \
+		-f appliance/Dockerfile .
 
 # AuroraBoot runs as root and writes the ISO inside its own container;
-# docker cp copies it out owned by the user who runs make.
-appliance: appliance-image ## Build the appliance ISO into build/appliance/
+# docker cp copies it out owned by the user who runs make. The ISO carries the
+# LocalAI extension (--extension), which the installer puts on the installed
+# system; APPLIANCE_DIR is mounted read-only for that file.
+appliance: appliance-image appliance-extension ## Build the appliance ISO, with the LocalAI extension on it, into build/appliance/
 	@set -e; name=local-ai-appliance-iso-$$$$; \
 	trap 'docker rm -f "$$name" >/dev/null 2>&1 || true' EXIT; \
 	cc=""; if [ -n "$(APPLIANCE_CLOUD_CONFIG)" ]; then \
 		cc="-v $(abspath $(APPLIANCE_CLOUD_CONFIG)):/cloud-config.yaml:ro"; fi; \
 	docker run --name "$$name" -v /var/run/docker.sock:/var/run/docker.sock $$cc \
+		-v $(abspath $(APPLIANCE_DIR)):/work:ro \
 		$(AURORABOOT_IMAGE) build-iso --output /output/ \
-		$${cc:+--cloud-config /cloud-config.yaml} docker:$(APPLIANCE_IMAGE); \
+		$${cc:+--cloud-config /cloud-config.yaml} \
+		--extension file:///work/local-ai.sysext.raw docker:$(APPLIANCE_IMAGE); \
 	docker cp "$$name:/output/." $(APPLIANCE_DIR)/; \
 	ls -l $(APPLIANCE_DIR)/*.iso
 
