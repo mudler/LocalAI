@@ -24,10 +24,12 @@ updates:
       # Check for updates to GitHub Actions every weekday
       interval: "weekly"
   - package-ecosystem: "docker"
-    # The root Dockerfile, and the Kairos and Hadron images of the appliance.
+    # The root Dockerfile, and the Kairos and Hadron images of the appliance and
+    # the image of its LocalAI extension.
     directories:
       - "/"
       - "/appliance"
+      - "/appliance/extension"
     schedule:
       # Check for updates to GitHub Actions every weekday
       interval: "weekly"

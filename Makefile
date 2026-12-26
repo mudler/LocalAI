@@ -1404,8 +1404,9 @@ docker-cuda12:
 ## Appliance: an ISO of Kairos on Hadron with LocalAI started at boot
 ## (appliance/Dockerfile, docs/content/start/install/appliance.md).
 APPLIANCE_IMAGE?=local-ai-appliance
+APPLIANCE_EXTENSION_IMAGE?=local-ai-appliance-extension
 APPLIANCE_DIR?=build/appliance
-AURORABOOT_IMAGE?=quay.io/kairos/auroraboot:latest
+AURORABOOT_IMAGE?=quay.io/kairos/auroraboot:v4.9.3
 # A static local-ai binary to put in the appliance. Empty: appliance-binary
 # builds one from this checkout.
 APPLIANCE_BINARY?=
@@ -1455,6 +1456,33 @@ appliance: appliance-image ## Build the appliance ISO into build/appliance/
 		$${cc:+--cloud-config /cloud-config.yaml} docker:$(APPLIANCE_IMAGE); \
 	docker cp "$$name:/output/." $(APPLIANCE_DIR)/; \
 	ls -l $(APPLIANCE_DIR)/*.iso
+
+# AuroraBoot reads the local image through the docker socket and writes the
+# extension inside its own container (--output must be a directory that exists
+# there); docker cp copies it out owned by the user who runs make.
+# --service-reload makes the extension ask systemd to reload the manager after
+# the merge, which starts local-ai.service (see
+# appliance/extension/rootfs/usr/lib/systemd/system/multi-user.target.d).
+appliance-extension: ## Build the LocalAI system extension into build/appliance/local-ai.sysext.raw
+	@set -e; \
+	if [ -n "$(APPLIANCE_BINARY)" ]; then \
+		mkdir -p $(APPLIANCE_DIR)/binary; \
+		if [ "$(abspath $(APPLIANCE_BINARY))" != "$(abspath $(APPLIANCE_DIR)/binary/local-ai)" ]; then \
+			cp "$(APPLIANCE_BINARY)" $(APPLIANCE_DIR)/binary/local-ai; \
+		fi; \
+	else \
+		$(MAKE) appliance-binary; \
+	fi; \
+	file $(APPLIANCE_DIR)/binary/local-ai | grep -q 'statically linked' || \
+		{ echo "local-ai is not statically linked, and Hadron has no glibc"; exit 1; }; \
+	docker buildx build --load -t $(APPLIANCE_EXTENSION_IMAGE) \
+		--build-context localai-binary=$(APPLIANCE_DIR)/binary -f appliance/extension/Dockerfile appliance/extension; \
+	name=local-ai-appliance-sysext-$$$$; \
+	trap 'docker rm -f "$$name" >/dev/null 2>&1 || true' EXIT; \
+	docker run --name "$$name" -v /var/run/docker.sock:/var/run/docker.sock \
+		$(AURORABOOT_IMAGE) sysext --service-reload --output /tmp local-ai $(APPLIANCE_EXTENSION_IMAGE); \
+	docker cp "$$name:/tmp/local-ai.sysext.raw" $(APPLIANCE_DIR)/local-ai.sysext.raw; \
+	ls -l $(APPLIANCE_DIR)/local-ai.sysext.raw
 
 docker-image-intel:
 	docker build \

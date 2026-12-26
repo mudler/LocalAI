@@ -120,8 +120,17 @@ make appliance APPLIANCE_BINARY=$PWD/local-ai-linux-amd64
 | `APPLIANCE_CLOUD_CONFIG` | empty | A cloud-config to bake into the ISO, such as the [unattended install](#unattended-install) |
 | `APPLIANCE_DIR` | `build/appliance` | Where the ISO is written |
 | `APPLIANCE_IMAGE` | `local-ai-appliance` | The name of the OS image in your Docker |
-| `AURORABOOT_IMAGE` | `quay.io/kairos/auroraboot:latest` | The [AuroraBoot](https://kairos.io/docs/reference/auroraboot/) image that makes the ISO |
+| `APPLIANCE_EXTENSION_IMAGE` | `local-ai-appliance-extension` | The name of the LocalAI extension image in your Docker |
+| `AURORABOOT_IMAGE` | `quay.io/kairos/auroraboot:v4.9.3` | The [AuroraBoot](https://kairos.io/docs/reference/auroraboot/) image that makes the ISO and the extension |
 
 `make appliance-image` builds only the OS image. Its build ends with
 `appliance/check-image.sh`, which fails the build if LocalAI, its service or its
 persistent storage is missing.
+
+LocalAI is a [systemd system extension](https://www.freedesktop.org/software/systemd/man/latest/systemd-sysext.html),
+a separate file that systemd merges into `/usr` of the OS at boot. It holds
+`/usr/bin/local-ai`, `local-ai.service` and the `localai` user. `make
+appliance-extension` builds it into `build/appliance/local-ai.sysext.raw`, using
+the same `APPLIANCE_BINARY` as the other targets. The build runs
+`appliance/extension/check-extension.sh`, which fails if the binary, the
+service or the user is missing.
