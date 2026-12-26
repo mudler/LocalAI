@@ -30,6 +30,8 @@ var _ = Describe("backend: oh-my-llama.cpp", func() {
 		},
 		Entry("dotted", "oh-my-llama.cpp"),
 		Entry("hyphenated", "Oh-My-Llama-CPP"),
+		Entry("the removed bonsai backend", "bonsai"),
+		Entry("a hardware build of the removed bonsai backend", "cuda13-bonsai"),
 	)
 
 	It("is canonical for a config that did not come from YAML", func() {

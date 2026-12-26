@@ -21,7 +21,7 @@ var _ = Describe("Direct model URLs for single-file backends", func() {
 		Entry("pinned llama-cpp variant", "cuda12-llama-cpp", true),
 		Entry("llama-cpp development channel", "llama-cpp-development", true),
 		Entry("ik-llama-cpp fork", "ik-llama-cpp", true),
-		Entry("pinned bonsai fork", "cuda13-bonsai", true),
+		Entry("pinned ik-llama-cpp fork", "cpu-ik-llama-cpp", true),
 		Entry("whisper", "whisper", true),
 		Entry("pinned whisper variant", "vulkan-whisper", true),
 		Entry("stablediffusion-ggml", "stablediffusion-ggml", true),

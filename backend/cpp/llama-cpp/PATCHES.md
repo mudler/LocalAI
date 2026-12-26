@@ -4998,7 +4998,7 @@ Open, if someone asks again:
   `n_batch` steps. A model that sets `prefill_budget` keeps its value in both
   modes. `prefill_long` (1024) matters only while a budget is on.
 - `grpc-server.cpp` checks `LOCALAI_HAS_SERVING_POLICY` (a `prepare.sh` probe
-  for `paged_serving` in `common.h`). Forks that drop `patches/` (such as bonsai)
+  for `paged_serving` in `common.h`). Forks that drop `patches/`
   still build and run without paged serving. They warn
   only when a model sets `paged_kv:true` or `prefill_budget`.
 
@@ -6937,7 +6937,7 @@ its anchor, and that the lines of `build_hc_mix` the node reproduces are unchang
 fail with the file and the anchor when a pin bump moves one. `ggml-ext/hooks/test-hooks.sh TREE` is the negative
 test (a moved anchor, a missing hook line and a changed arithmetic line must fail). `prepare.sh` runs
 `apply-hooks.sh` and `check-hooks.sh` for every build that has the patch series, and logs the skip for a build
-without it (the bonsai fork tree).
+without it (a fork tree).
 
 Upstream invariants it relies on. Check them after a bump (`check-hooks.sh` tests the
 symbols and the arithmetic lines of 1 and 3):

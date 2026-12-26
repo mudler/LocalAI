@@ -259,10 +259,10 @@ func resolvePreferredBackend(preferences json.RawMessage) json.RawMessage {
 		return preferences
 	}
 	backend, ok := m["backend"].(string)
-	if !ok || model.ResolveBrandName(backend) == backend {
+	if !ok || model.ResolveModelBackend(backend) == backend {
 		return preferences
 	}
-	m["backend"] = model.ResolveBrandName(backend)
+	m["backend"] = model.ResolveModelBackend(backend)
 	out, err := json.Marshal(m)
 	if err != nil {
 		return preferences

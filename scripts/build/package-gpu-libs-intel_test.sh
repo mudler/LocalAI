@@ -60,7 +60,7 @@ echo 'int first_fn(void); int main(void){return first_fn();}' > "$WORK/main1.c"
 gcc -o "$PKG/llama-cpp-grpc" "$WORK/main1.c" \
     -L"$ONEAPI" -l:libfakeoneapifirst.so.2 -Wl,-rpath,"$ONEAPI"
 echo 'int second_fn(void); int main(void){return second_fn();}' > "$WORK/main2.c"
-gcc -o "$PKG/bonsai-grpc" "$WORK/main2.c" \
+gcc -o "$PKG/ik-llama-cpp-grpc" "$WORK/main2.c" \
     -L"$ONEAPI" -l:libfakeoneapisecond.so.2 -Wl,-rpath,"$ONEAPI"
 
 # The real directory also holds the script that starts the backend. Looking at a

@@ -247,7 +247,7 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 		}
 
 		if backend, ok := bodyMap["backend"].(string); ok {
-			bodyMap["backend"] = model.ResolveBrandName(backend)
+			bodyMap["backend"] = model.ResolveModelBackend(backend)
 		}
 
 		var yamlData []byte

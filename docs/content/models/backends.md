@@ -24,6 +24,29 @@ You can write `oh-my-llama.cpp` or `oh-my-llama-cpp`, in any case, where a backe
 
 To learn what the patches change and why they exist, read the [oh-my-llama.cpp README](https://github.com/mudler/LocalAI/blob/master/backend/cpp/llama-cpp/README.md).
 
+## Removed backends
+
+| Backend | Use instead |
+|---|---|
+| `bonsai` | `llama-cpp` |
+
+`llama-cpp` loads all the 1-bit and ternary formats that the `bonsai` backend loaded. A model configuration with `backend: bonsai` keeps working: LocalAI reads the name as `llama-cpp`, also for the development and hardware builds such as `cuda13-bonsai`. An install of `bonsai` installs `llama-cpp`.
+
+If you used the `bonsai` backend:
+
+1. Install or update `llama-cpp`. An older build does not load the `PQ2_0` and `PTQ1_0` files:
+
+   ```bash
+   local-ai backends install llama-cpp
+   local-ai backends upgrade llama-cpp
+   ```
+
+2. Delete the old backend. LocalAI does not use it and does not delete it for you:
+
+   ```bash
+   local-ai backends uninstall bonsai
+   ```
+
 ## Managing Backends in the UI
 
 Manage backends in **Admin → Runtime → Backends**. It is one list with two views, **Installed** and

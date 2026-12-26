@@ -531,7 +531,7 @@ func mergeOpenAIRequestAndModelConfig(config *config.ModelConfig, input *schema.
 	}
 
 	if input.Backend != "" {
-		config.Backend = model.ResolveBrandName(input.Backend)
+		config.Backend = model.ResolveModelBackend(input.Backend)
 	}
 
 	if input.ClipSkip != 0 {

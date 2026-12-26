@@ -108,7 +108,7 @@ download_files:
 
 #### Direct URLs and single-file backends
 
-Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `bonsai`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
+Backends that open one local file named by `model` cannot use a plain `http://` or `https://` URL there. These are llama.cpp and its builds and forks (`ik-llama-cpp`, `ds4`), `whisper`, `stablediffusion-ggml`, and the other native backends that load a GGUF, ONNX or ggml file, such as `piper`, `silero-vad`, `parakeet-cpp` and the `*-tts-cpp` backends. LocalAI does not download such a URL, so the config is refused when it is loaded, with an error that shows the form to use:
 
 ```yaml
 # Refused: backend llama-cpp loads a local file

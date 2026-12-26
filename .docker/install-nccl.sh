@@ -9,8 +9,7 @@
 #
 # This is a separate script, not a section of install-base-deps.sh, on purpose:
 #   - the other builders that share install-base-deps.sh (ik-llama-cpp,
-#     bonsai, ...) would find NCCL too and each grow by the size of
-#     the library;
+#     ...) would find NCCL too and each grow by the size of the library;
 #   - the prebuilt CI bases (base-grpc-*) do not have to be rebuilt.
 # Both builder stages of backend/Dockerfile.llama-cpp run it before the source
 # copy, so BuildKit caches the layer.

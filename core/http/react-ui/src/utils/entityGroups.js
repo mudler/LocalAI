@@ -42,7 +42,7 @@ const GROUPS = [
     icon: 'brain',
     tags: ['llm', 'text-to-text', 'text-generation', 'chat', 'completion', 'coding',
       'reasoning', 'thinking', 'agent', 'tool-use', 'embeddings', 'rerank'],
-    backends: ['llama', 'vllm', 'sglang', 'ds4', 'bonsai', 'transformers', 'exllama',
+    backends: ['llama', 'vllm', 'sglang', 'ds4', 'transformers', 'exllama',
       'mlx', 'rerankers', 'bert'],
   },
   { id: 'other', labelKey: 'groups.other', icon: 'cube', tags: [], backends: [] },

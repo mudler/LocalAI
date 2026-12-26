@@ -71,7 +71,7 @@ unexpected error.
 
 `prepare.sh` applies the extension when the build has a patch series (a `patches` directory with
 patches) and stops, loudly, when a hook site is missing. A build without the series is a fork tree
-(the bonsai build removes the `patches` directory): it has none of the hook sites, and the skip is logged.
+without the `patches` directory: it has none of the hook sites, and the skip is logged.
 
 Run `check-hooks.sh` and `test-hooks.sh TREE` (the negative test: it moves an anchor, removes a hook line and
 changes an arithmetic line in a scratch copy and expects failures) next to `checkseries.sh` before any push

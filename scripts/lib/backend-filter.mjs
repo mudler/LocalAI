@@ -72,13 +72,8 @@ export function getAllBackendPaths(index) {
 }
 
 
-export function backendChanged(backend, pathPrefix, changedFiles) {
-  if (changedFiles.some(file => file.startsWith(pathPrefix))) return true;
-
-  // Fork backends reuse backend/cpp/llama-cpp sources via thin wrappers;
-  // changes to either directory must retrigger their pipelines.
-  return backend === "bonsai" &&
-    changedFiles.some(file => file.startsWith("backend/cpp/llama-cpp/"));
+export function backendChanged(pathPrefix, changedFiles) {
+  return changedFiles.some(file => file.startsWith(pathPrefix));
 }
 
 // Darwin entries carry `lang` only for runner/toolchain selection; an entry
@@ -572,7 +567,7 @@ export function filterMatrix({
 
   const filtered = includes.filter(item => {
     const backendPath = inferBackendPath(item, index);
-    if (backendChanged(item.backend, backendPath, changedFiles)) return true;
+    if (backendChanged(backendPath, changedFiles)) return true;
     if (dockerfileChanged(item, changedFiles)) return true;
     if (matrixDiffUnavailable) return true;
     if (changedLinuxKeys && changedLinuxKeys.has(matrixEntryKey(item))) return true;
@@ -600,7 +595,7 @@ export function filterMatrix({
   for (const item of filteredDarwin) changedBackends.add(item.backend);
   for (const item of filteredWindows) changedBackends.add(item.backend);
   for (const [backend, pathPrefix] of getAllBackendPaths(index)) {
-    if (backendChanged(backend, pathPrefix, changedFiles)) changedBackends.add(backend);
+    if (backendChanged(pathPrefix, changedFiles)) changedBackends.add(backend);
   }
 
   // The CPU gRPC recipes are test inputs, not backend image inputs.

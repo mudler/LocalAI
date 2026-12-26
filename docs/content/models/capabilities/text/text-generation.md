@@ -938,6 +938,10 @@ The backend loads GGUF files with 1-bit weights (`Q1_0`) and ternary weights (`Q
 
 To choose the layout, set the `LLAMA_LOCALAI_TERNARY_TYPE` environment variable of the backend to `ptq1_0`, `pq2_0` (CPU only) or `q2_0`. Set it to `file` to keep the layout of the file. The default is `auto`.
 
+On Intel GPUs (SYCL), the support for these types is compiled but not tested on hardware. If a model fails there, use the Vulkan build.
+
+The separate `bonsai` backend is removed. See [Removed backends]({{%relref "/models/backends#removed-backends" %}}).
+
 ##### Paged serving
 
 With `parallel` above 1, the slots of a model share one KV cache (`kv_unified`, on by default). Without scheduling, when more requests arrive than that cache holds, the server runs out of cells mid-generation and fails every running request with "Context size has been exceeded". Paged serving, on by default, schedules the shared cache as a pool instead:
@@ -982,7 +986,7 @@ Notes:
 - Embedding and rerank models run with paged serving too: their requests need no output reserve, and admission only waits when the pool is full.
 - `parallel` is the limit of requests in flight, waiting or running. Each slot can use the whole pool unless `kv_unified_per_slot` caps it.
 - The backend logs every admission wait (`waits = N`), every preemption (`preemptions = N`), how long a preempted request waited (`resuming after waiting`), and every last-resort abort (`aborts = N`).
-- Builds of the forks that do not carry LocalAI's llama.cpp patches (for example bonsai) run without paged serving; they warn only when a model sets `paged_kv:true` or `prefill_budget`.
+- Builds of the forks that do not carry LocalAI's llama.cpp patches run without paged serving; they warn only when a model sets `paged_kv:true` or `prefill_budget`.
 
 ##### Server-side prompt cache (repeated system prompts)
 

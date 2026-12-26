@@ -41,7 +41,7 @@ var Aliases = map[string]string{
 }
 
 func CanonicalBackend(name string) string {
-	b := strings.ToLower(name)
+	b := strings.ToLower(ResolveModelBackend(name))
 	if real, ok := Aliases[b]; ok {
 		return real
 	}

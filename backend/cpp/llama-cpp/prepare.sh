@@ -38,9 +38,9 @@ fi
 ## after the patches because its hooks sit next to lines the series adds.
 ## A build that carries the series (a patches directory with patches) gets the
 ## extension or stops here, loudly: a missing hook site or a moved anchor is an
-## error, never a silent skip. A build without the series is a fork tree, such
-## as the bonsai build, which removes the patches directory: it has none of the
-## hook sites, and the skip is logged. See ggml-ext/README.md.
+## error, never a silent skip. A build without the series is a fork tree
+## without the patches directory: it has none of the hook sites, and the skip is
+## logged. See ggml-ext/README.md.
 if [ -d "ggml-ext" ]; then
     if ls patches/*.patch > /dev/null 2>&1; then
         echo "Applying the LocalAI ggml extension"
@@ -99,8 +99,8 @@ cp -r engram_placement.h llama.cpp/common/
 ## INTERFACE so it travels to whoever links the static library.
 ##
 ## Guarded on the marker so a second prepare.sh over the same checkout is a no-op, and on
-## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport (such as
-## bonsai) are left alone.
+## GGML_RPC_RDMA_APPLE so forks that branched before the Apple RDMA transport are
+## left alone.
 RPC_CMAKE=llama.cpp/ggml/src/ggml-rpc/CMakeLists.txt
 if [ -f "$RPC_CMAKE" ] && grep -q "GGML_RPC_RDMA_APPLE" "$RPC_CMAKE" && ! grep -q "LOCALAI_RDMA_IFACE" "$RPC_CMAKE"; then
     echo "==> ggml-rpc carries the Apple RDMA transport, re-declaring its weak librdma link as INTERFACE"
@@ -241,8 +241,7 @@ cp -rfv llama.cpp/vendor/cpp-httplib/httplib.h llama.cpp/tools/grpc-server/
 
 ## Fork-skew probe. Upstream folded common_params::use_mmap / use_mlock /
 ## use_direct_io into a single `load_mode` enum (ggml-org/llama.cpp#20834).
-## bonsai compiles the same grpc-server.cpp against a fork
-## that branched before that change, so the field set is decided from the
+## A fork that branched before that change may compile the same grpc-server.cpp, so the field set is decided from the
 ## checkout in front of us rather than from a per-fork build flag: the flavor
 ## targets disagree on whether they forward CMAKE_ARGS or EXTRA_CMAKE_ARGS, and
 ## probing heals itself the moment a fork rebases past the refactor.

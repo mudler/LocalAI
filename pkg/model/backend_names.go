@@ -24,6 +24,38 @@ func ResolveBrandName(name string) string {
 	return name
 }
 
+// retiredBackends maps the names of removed backends to the backend that runs
+// their models now. It has one entry per name the backend library had: the
+// backend, its development channel and the hardware builds.
+var retiredBackends = func() map[string]string {
+	names := map[string]string{}
+	// Bonsai, a llama.cpp fork for 1-bit and ternary weights.
+	for _, hardware := range []string{
+		"", "cpu-", "cuda12-", "cuda13-", "rocm-", "vulkan-",
+		"intel-sycl-f16-", "intel-sycl-f32-",
+		"nvidia-l4t-arm64-", "cuda13-nvidia-l4t-arm64-",
+	} {
+		names[hardware+"bonsai"] = LLamaCPP
+		names[hardware+"bonsai-development"] = LLamaCPP
+	}
+	return names
+}()
+
+// ResolveModelBackend turns the backend name of a model config or of an install
+// request into the backend id. It resolves the brand names, and the name of a
+// removed backend becomes the backend that replaced it, so old configs keep
+// working. Do not use it to delete, upgrade or list an installed backend: the
+// removed backend can still be on disk, and only ResolveBrandName keeps its
+// name.
+func ResolveModelBackend(name string) string {
+	name = ResolveBrandName(name)
+	at := strings.LastIndex(name, "@") + 1
+	if successor, ok := retiredBackends[strings.ToLower(name[at:])]; ok {
+		return name[:at] + successor
+	}
+	return name
+}
+
 // BackendDisplayName is the name shown to people next to a backend id, empty
 // for a backend that is shown by its id alone.
 func BackendDisplayName(id string) string {

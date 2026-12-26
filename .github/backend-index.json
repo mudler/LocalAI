@@ -13,10 +13,6 @@
       "path": "backend/go/avatarforcing-cpp/",
       "os": ["linux"]
     },
-    "bonsai": {
-      "path": "backend/cpp/bonsai/",
-      "os": ["linux"]
-    },
     "ced": {
       "path": "backend/go/ced/",
       "os": ["linux", "darwin"]

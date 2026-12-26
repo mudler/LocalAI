@@ -83,12 +83,6 @@ const includes = [
     "base-image": "ubuntu:24.04",
   },
   {
-    backend: "bonsai",
-    dockerfile: "./backend/Dockerfile.bonsai",
-    "tag-suffix": "-bonsai",
-    "base-image": "ubuntu:24.04",
-  },
-  {
     backend: "audio-cpp",
     dockerfile: "./backend/Dockerfile.audio-cpp",
     "tag-suffix": "-cpu-audio-cpp",
@@ -194,9 +188,9 @@ test("a change to the NCCL scripts rebuilds the llama-cpp images and nothing els
       "build-type": "cublas",
     },
     {
-      backend: "bonsai",
-      dockerfile: "./backend/Dockerfile.bonsai",
-      "tag-suffix": "-gpu-nvidia-cuda-12-bonsai",
+      backend: "ik-llama-cpp",
+      dockerfile: "./backend/Dockerfile.ik-llama-cpp",
+      "tag-suffix": "-gpu-nvidia-cuda-12-ik-llama-cpp",
       "build-type": "cublas",
     },
   ];
@@ -319,12 +313,6 @@ test("tests for the packaging scripts do not rebuild anything", () => {
   assert.deepEqual(filteredDarwin, []);
 });
 
-test("bonsai still retriggers on llama-cpp source changes", () => {
-  const { filtered } = run(["backend/cpp/llama-cpp/grpc-server.cpp"]);
-
-  assert.deepEqual(names(filtered), ["bonsai", "llama-cpp"]);
-});
-
 // ---------------------------------------------------------------------------
 // audio-cpp: a C++ backend whose Dockerfile suffix is its only Linux marker
 // ---------------------------------------------------------------------------
@@ -386,7 +374,7 @@ test("llama-cpp source changes trigger the Windows build", () => {
     "backend/cpp/llama-cpp/grpc-server.cpp",
   ]);
 
-  assert.deepEqual(names(filtered), ["bonsai", "llama-cpp"]);
+  assert.deepEqual(names(filtered), ["llama-cpp"]);
   assert.deepEqual(names(filteredDarwin), ["llama-cpp"]);
   assert.deepEqual(names(filteredWindows), ["llama-cpp"]);
   assert.ok(changedBackends.has("llama-cpp"));
