@@ -867,3 +867,25 @@ var _ = Describe("grpcModelOpts gpu_layers", func() {
 		Expect(string(src)).To(ContainSubstring(fmt.Sprintf("kUnsetGPULayers = %d;", config.DefaultNGPULayers)))
 	})
 })
+
+var _ = Describe("gRPCPredictOpts repeat_last_n", func() {
+	It("sends repeat_last_n=64 with penalties when repeat_last_n is omitted", func() {
+		cfg := config.ModelConfig{}
+		cfg.FrequencyPenalty = 2
+		cfg.PresencePenalty = -2
+		cfg.SetDefaults()
+		opts := gRPCPredictOpts(cfg, "/tmp/models")
+		Expect(opts.Repeat).To(Equal(int32(64)))
+		Expect(opts.FrequencyPenalty).To(Equal(float32(2)))
+		Expect(opts.PresencePenalty).To(Equal(float32(-2)))
+	})
+
+	It("preserves explicit positive and negative repeat_last_n values", func() {
+		for _, n := range []int{256, -1} {
+			cfg := config.ModelConfig{}
+			cfg.RepeatLastN = n
+			cfg.SetDefaults()
+			Expect(gRPCPredictOpts(cfg, "/tmp/models").Repeat).To(Equal(int32(n)))
+		}
+	})
+})
