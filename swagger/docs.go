@@ -58607,10 +58607,16 @@ const docTemplate = `{
         "schema.OpenAIModel": {
             "type": "object",
             "properties": {
+                "created": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "string"
                 },
                 "object": {
+                    "type": "string"
+                },
+                "owned_by": {
                     "type": "string"
                 }
             }

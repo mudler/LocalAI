@@ -166,8 +166,10 @@ type InputAudio struct {
 }
 
 type OpenAIModel struct {
-	ID     string `json:"id"`
-	Object string `json:"object"`
+	ID      string `json:"id"`
+	Object  string `json:"object"`
+	Created int64  `json:"created"`
+	OwnedBy string `json:"owned_by"`
 }
 
 type ImageGenerationResponseFormat string
