@@ -1190,7 +1190,7 @@ export default function Home() {
               <Suspense fallback={null}>
                 <HomeExamples
                   enabled={examplesOn}
-                  forced
+                  forced={sections.source.examples === 'explicit'}
                   name={userFile.doc?.data?.name || user?.name || ''}
                   onPick={pickExample}
                   addToast={addToast}
