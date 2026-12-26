@@ -1669,7 +1669,7 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 
 	session.TranscriptionOnly = true
 
-	if trUpd != nil && trUpd.Model != "" && trUpd.Model != trCur.Model {
+	if trUpd != nil && trUpd.Model != "" && (trCur == nil || trUpd.Model != trCur.Model) {
 		cfg, err := loadSessionConfig(cl, appConfig, fm, trUpd.Model)
 		if err != nil {
 			return err
@@ -1695,6 +1695,13 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 	}
 
 	if trUpd != nil {
+		// A session can start without an input transcription config (a
+		// sound-detection-only pipeline, or an any-to-any one that does not
+		// transcribe its input); create it instead of dereferencing nil.
+		if trCur == nil {
+			trCur = &types.AudioTranscription{}
+			session.InputAudioTranscription = trCur
+		}
 		trCur.Language = trUpd.Language
 		trCur.Prompt = trUpd.Prompt
 	}
