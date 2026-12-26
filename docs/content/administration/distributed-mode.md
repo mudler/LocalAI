@@ -1550,6 +1550,8 @@ The [disk prompt cache]({{%relref "/models/disk-prompt-cache#distributed-mode" %
 
 Table `prompt_cache_node_sync` records, for each worker, the last clear it applied, the settings it runs and its process. One frontend at a time (advisory lock) checks every 30 seconds, and at once after a change of the settings, which workers are behind, and sends them what they miss. A worker that restarted gets the settings again. A clear of everything or of one model deletes only entries last used before the clear was asked for, so a clear sent twice or late deletes nothing newer. A worker older than the verbs is listed as not answering, and keeps its cache until the time to live.
 
+One setting can differ per worker: the low free space mark. Set it in the **Storage** tab of the page of the worker. The frontends send it to that worker in place of the cluster value. See [Low mark of one node]({{%relref "/models/disk-prompt-cache#low-mark-of-one-node" %}}).
+
 ### Per-node memory limits
 
 Five of the cluster memory settings can differ per worker: **models kept loaded** (`max_active_backends`), the **GPU memory budget** (`vram_budget`), the **memory threshold** (`memory_reclaimer_threshold`), **model swap** (`model_swap`) and **eviction for memory** (`distributed_memory_eviction`, see [Eviction for memory](#eviction-for-memory)). For each node the value in force comes from, highest first:
