@@ -35,7 +35,7 @@ export default function SkillsMenu({ skills, replaced = [], onSet, error, plugin
   // A skill the host grants has no switch and is not in the panel's total.
   const { on } = skillCounts(skills.filter((s) => !s.locked))
   return (
-    <SwitchPopover icon="book" label={t('skills.label')} title={t('skills.title')} count={on} testId={testId}>
+    <SwitchPopover className="skills-menu" icon="book" label={t('skills.label')} title={t('skills.title')} count={on} testId={testId}>
       <SkillsPanel skills={skills} replaced={replaced} onSet={onSet} error={error || plugins?.error} plugins={plugins} testId={testId} />
     </SwitchPopover>
   )
