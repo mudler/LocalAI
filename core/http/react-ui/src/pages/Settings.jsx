@@ -209,8 +209,13 @@ export default function Settings() {
     return () => { liveRef.current = false }
   }, [loadSettings, fetchResources])
 
-  // A link followed while the page is open changes the group too.
+  // A link followed while the page is open changes the group too. The first
+  // visit is left to the initial state: reading the URL again there would undo
+  // the fallback above for a group this server does not have.
+  const seenVisit = useRef(location.key)
   useEffect(() => {
+    if (seenVisit.current === location.key) return
+    seenVisit.current = location.key
     const asked = new URLSearchParams(location.search).get('group')
     if (asked === ADDONS_GROUP || asked === CLUSTER_GROUP || GROUPS.some(g => g.id === asked)) setGroup(asked)
   }, [location.key, location.search])

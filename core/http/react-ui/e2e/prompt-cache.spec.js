@@ -11,6 +11,7 @@ function statusFixture(state = 'on', { canReclaim = true } = {}) {
   return {
     enabled: true,
     shared: false,
+    reclaim: { on: true },
     nodes: [{
       node: 'local',
       can_reclaim: canReclaim,
