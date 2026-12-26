@@ -139,6 +139,16 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 			ended := make(chan error)
 			go func() {
+				if input.Echo {
+					// echo: the prompt comes first, as its own chunk.
+					responses <- schema.OpenAIResponse{
+						ID:      id,
+						Created: created,
+						Model:   input.Model,
+						Choices: []schema.Choice{{Index: 0, Text: config.PromptStrings[0]}},
+						Object:  "text_completion",
+					}
+				}
 				ended <- process(id, predInput, input, config, ml, responses, extraUsage)
 			}()
 
@@ -260,6 +270,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 		totalTokenUsage := backend.TokenUsage{}
 
 		for _, i := range config.PromptStrings {
+			prompt := i
 			templatedInput, err := evaluator.EvaluateTemplateForPrompt(templates.CompletionPromptTemplate, *config, templates.PromptTemplateData{
 				SystemPrompt:    config.RenderedSystemPrompt(time.Now()),
 				Input:           i,
@@ -274,6 +285,9 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			r, tokenUsage, _, err := ComputeChoices(
 				input, i, config, cl, appConfig, ml, func(s string, c *[]schema.Choice) {
 					stopReason := FinishReasonStop
+					if input.Echo {
+						s = prompt + s
+					}
 					*c = append(*c, schema.Choice{Text: s, FinishReason: &stopReason, Index: len(result) + len(*c)})
 				}, nil)
 			if err != nil {
