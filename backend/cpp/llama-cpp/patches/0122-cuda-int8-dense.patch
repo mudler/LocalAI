@@ -27,7 +27,7 @@ model option localai_int8_dense sets the switch, and the patch report of 0090 sa
 on, off or not used per device. See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index 2206b1667..bb0b73a74 100644
+index 53f05fc79..206f50f13 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
 @@ -35,6 +35,7 @@
@@ -38,7 +38,7 @@ index 2206b1667..bb0b73a74 100644
  #include "ggml-cuda/mmvf.cuh"
  #include "ggml-cuda/norm.cuh"
  #include "ggml-cuda/opt-step-adamw.cuh"
-@@ -1152,6 +1153,7 @@ struct ggml_backend_cuda_buffer_context {
+@@ -1159,6 +1160,7 @@ struct ggml_backend_cuda_buffer_context {
  
  static void ggml_backend_cuda_buffer_free_buffer(ggml_backend_buffer_t buffer) {
      ggml_backend_cuda_buffer_context * ctx = (ggml_backend_cuda_buffer_context *)buffer->context;
@@ -48,10 +48,10 @@ index 2206b1667..bb0b73a74 100644
  
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 new file mode 100644
-index 000000000..f85245e18
+index 000000000..acfe413fa
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,39 @@
 +#pragma once
 +
 +// LocalAI: the switch of the int8 dense projections (0122), apart from the kernels so that the patch report
@@ -63,7 +63,6 @@ index 000000000..f85245e18
 +
 +#define LOCALAI_INT8_DENSE_CC_THOR        1100
 +#define LOCALAI_INT8_DENSE_CC_GB10        1210
-+#define LOCALAI_INT8_DENSE_CC_SM120       1200 // RTX 5090 (discrete Blackwell), measured
 +#define LOCALAI_INT8_DENSE_FIRST_LAYER    8
 +#define LOCALAI_INT8_DENSE_BUDGET         (3ull << 30)
 +
@@ -80,7 +79,9 @@ index 000000000..f85245e18
 +    if (mode >= 0) {
 +        return mode == 1 && GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_AMPERE;
 +    }
-+    return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10 || cc == LOCALAI_INT8_DENSE_CC_SM120;
++    // Not on the RTX 5090 (compute capability 12.0): the output moved by a mean KL of 0.062 (4K) and 0.058 (16K)
++    // against stock, past the accepted floor, with no speed on top of 0128. The switch still turns it on there.
++    return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10;
 +}
 +
 +static int localai_int8_dense_first_layer() {
@@ -380,7 +381,7 @@ index 000000000..0dca76543
 +
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index a18e30d24..301a371c1 100644
+index fe33d52a3..07cb464e1 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -13,6 +13,7 @@
@@ -403,7 +404,7 @@ index a18e30d24..301a371c1 100644
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
-index 2a50529aa..8221824ef 100644
+index a6ce2b793..bd1dc3f8e 100644
 --- a/ggml/src/ggml-cuda/mm.cu
 +++ b/ggml/src/ggml-cuda/mm.cu
 @@ -2,6 +2,7 @@
@@ -414,7 +415,7 @@ index 2a50529aa..8221824ef 100644
  #include "convert.cuh"
  #include "fp8.cuh"
  #include "fusion.cuh"
-@@ -450,6 +451,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+@@ -451,6 +452,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
          return false;
      }
  

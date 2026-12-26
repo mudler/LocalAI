@@ -192,7 +192,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         // Automatic. On the RTX 5090 Maximum with MTP was 17% slower than stock MTP and int8_dense moved the output
         // past the accepted KL.
         const char * unmeasured = "no Maximum measurement on this class: Maximum leaves the switch to Automatic";
-        const char * rtx5090    = "measured on the RTX 5090: Maximum with MTP 17% slower than stock MTP, int8_dense past the accepted KL";
+        const char * rtx5090    = "RTX 5090, 3 rounds: Maximum with MTP 17% below stock MTP (mmvq_geom + int8_dense_wide), int8_dense and gdn_ninfer past the KL floor, the rest one round only";
         for (const max_rule & m : max_rules()) {
             const std::string o = std::string("max:") + m.option;
             for (const device_class & dc : classes()) {

@@ -1202,10 +1202,10 @@ index 000000000..7bb09cc06
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 new file mode 100644
-index 000000000..915a9ee7b
+index 000000000..3e290ea9e
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,91 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -1232,15 +1232,16 @@ index 000000000..915a9ee7b
 +}
 +
 +// Cards where the automatic choice turns the kernels on: Jetson Thor (integrated SM110, prompts 4% to 5%
-+// faster), GB10 (SM121, 1.7% to 1.9% faster in every round; kept on by decision of 2026-12-16) and the
-+// RTX 5090 (SM120, 2% to 6% faster in every round).
++// faster) and GB10 (SM121, 1.7% to 1.9% faster in every round; kept on by decision of 2026-12-16). Not the
++// RTX 5090 (SM120): the first token came 15% (4K) and 7% (16K) sooner, but the output moved by a mean KL of
++// 0.068 and 0.060 against stock, past the accepted floor. The switch still turns it on there.
 +static inline bool localai_gdn_ninfer_auto_device(int device) {
 +#if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
 +    GGML_UNUSED(device);
 +    return false;
 +#else
 +    const auto & info = ggml_cuda_info().devices[device];
-+    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10 || info.cc == GGML_CUDA_CC_BLACKWELL;
++    return (info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU) || info.cc == GGML_CUDA_CC_GB10;
 +#endif
 +}
 +

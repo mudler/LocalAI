@@ -187,8 +187,10 @@ struct max_rule {
 
 inline const std::vector<max_rule> & max_rules() {
     // The Maximum rows were measured on Jetson Thor and GB10 (PATCHES.md, the speed rows and the rules of each
-    // patch). Nothing else is admitted yet: the RTX 5090 measurement found Maximum with MTP 17% slower than stock
-    // MTP (mmvq_geom with int8_dense_wide), and int8_dense out of the accepted KL.
+    // patch). Nothing else is admitted yet. On the RTX 5090 (cc 12.0, 3 alternated rounds): mmvq_geom loses 3% decode
+    // alone and 14% with int8_dense_wide under MTP, so both stay out; int8_dense and gdn_ninfer move the output past
+    // the accepted KL; li_small_tile, moe_groups, prompt_chunk and gdn_heads have one round only; ext_moe_fp4 and
+    // ext_rows16 do not run on 12.0. Admit a discrete class here only with a measurement of more than one round.
     static const std::vector<max_rule> rules = {
         { "localai_int8_dense",      speed_row::prompts, nvidia_unified_measured, "0122 rules, Thor and GB10" },
         { "localai_gdn_ninfer",      speed_row::prompts, nvidia_unified_measured, "0128 rules, Thor and GB10" },
