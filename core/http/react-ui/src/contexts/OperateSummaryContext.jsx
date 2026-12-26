@@ -96,7 +96,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       unknown = Boolean(answer.error)
       if (unknown) failed.nodes = answer.error.message
     }
-    const [n, r, tr, bi, mi, sys, us, outcomes, replicas] = await Promise.all([
+    const [n, r, tr, bi, mi, sys, us, outcomes] = await Promise.all([
       cluster ? settle('nodes', nodesApi.list(), [], failed) : Promise.resolve([]),
       settle('resources', resourcesApi.get(), null, failed),
       settle('traces', tracesApi.summary(), null, failed),
@@ -107,10 +107,15 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
       authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
       settle('loads', loadOutcomesApi.list(), [], failed),
-      // Only says on how many workers a failing model runs, so its error is not one.
-      cluster ? settle('replicas', nodesApi.allModels(), [], {}) : Promise.resolve([]),
     ])
-    setLoads(failedLoads(outcomes, Array.isArray(replicas) ? replicas : []))
+    // The replicas only say on how many workers a failing model runs. So they
+    // are read only when a load failed, and their error is not one.
+    let failing = failedLoads(outcomes)
+    if (cluster && failing.length > 0) {
+      const replicas = await settle('replicas', nodesApi.allModels(), [], {})
+      failing = failedLoads(outcomes, Array.isArray(replicas) ? replicas : [])
+    }
+    setLoads(failing)
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
     setUserCounts(Array.isArray(us) || us?.users ? { total: userList.length, admins: userList.filter(u => u.role === 'admin').length } : null)

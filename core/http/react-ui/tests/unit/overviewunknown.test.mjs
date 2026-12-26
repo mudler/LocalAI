@@ -185,9 +185,23 @@ test('overview: a failed load needs a person until it is dismissed', async () =>
   assert.match(item.textContent, /needs\.loadFailing/)
   assert.match(item.textContent, /logs\.cause\.badFile/, 'the reason of the log page')
   assert.doesNotMatch(item.textContent, /rpc error/)
+  assert.doesNotMatch(item.textContent, /logs\.failure\.retry/, 'another worker would answer the load')
   await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
   assert.deepEqual(sent, [['qwen3', 'n1', '2026-10-08T14:31:53.123456789Z']], 'the time goes back as it came')
   assert.equal(page.find('operate-attention-item'), null)
+  await page.unmount()
+})
+
+test('overview: the replicas are read only when a load failed', async () => {
+  let reads = 0
+  const replicas = async () => { reads++; return [] }
+  const loaded = { model: 'x', node_id: 'n1', status: 'loaded', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53Z' }
+  const page = await mount({ replicas, loads: give([loaded]) })
+  assert.equal(reads, 0)
+  globalThis.fake.loads = give([{ ...loaded, status: 'failed', error: 'it broke' }])
+  await page.refresh()
+  assert.equal(reads, 1)
+  assert.ok(page.find('operate-attention-item'))
   await page.unmount()
 })
 

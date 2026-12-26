@@ -58,7 +58,7 @@ test.describe('Backend Logs', () => {
     await openLogs(page)
     await expect(page.locator('.lx-row__time').first()).toBeVisible()
     await page.getByRole('button', { name: 'View' }).click()
-    await page.getByRole('switch', { name: 'Times' }).click()
+    await page.getByRole('switch', { name: 'Times', exact: true }).click()
     await expect(page.locator('.lx-row__time')).toHaveCount(0)
   })
 
