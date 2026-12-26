@@ -77,6 +77,8 @@ func ContentTypeFromExtension(path string) string {
 		return "audio/flac"
 	case "mp3":
 		return "audio/mpeg"
+	case "aac":
+		return "audio/aac"
 	case "wav":
 		return "audio/wav"
 	case "ogg":
