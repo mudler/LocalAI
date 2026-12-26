@@ -1,6 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import { FEATURES, mockAccess, usersFixture } from './access-fixtures.js'
 import { adminItem } from './admin-nav.js'
+import { noWellKnown } from './home-fixtures.js'
 
 const row = (page, email) => page.locator(`tr[data-user="${email}"]`)
 const writes = (state, method, tail) => state.writes.filter(w => w.method === method && w.path.endsWith(tail))
@@ -548,6 +549,8 @@ for (const theme of ['light', 'dark']) {
       test.use({ viewport })
       test('both menus open inside the sheet and nothing overflows', async ({ page }) => {
         await page.addInitScript((value) => { try { localStorage.setItem('localai-theme', value) } catch { /* private window */ } }, theme)
+        // See the list specs below: ui.json is shared by every spec.
+        await noWellKnown(page, 'ui')
         const { sheet, addons, models } = await openAccess(page, 'sam')
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
         for (const [block, name] of [[addons, 'Add add-on'], [models, 'Add model']]) {
@@ -922,6 +925,9 @@ for (const theme of ['light', 'dark']) {
       test.beforeEach(async ({ page }) => {
         await page.addInitScript((value) => { try { localStorage.setItem('localai-theme', value) } catch { /* private window */ } }, theme)
         await mockAccess(page)
+        // A theme in ui.json wins over the browser copy, and other specs write
+        // that file for the user all workers share.
+        await noWellKnown(page, 'ui')
       })
 
       test('the list and the invite sheet do not scroll sideways', async ({ page }) => {
