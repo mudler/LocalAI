@@ -312,7 +312,8 @@ you leave out uses the default:
 - `recent`: the chats to jump back into. `layout` is `strip` (a row of cards),
   `list` or `split`. Default: shown, as a strip.
 - `machine`: the machine overview. Default: off, except for administrators on a
-  distributed server. Only administrators see it.
+  distributed server. Only administrators see it. When it is off, `/stop` on Home
+  still shows it until you leave the page, so you can stop a loaded model.
 - `shortcuts`: the shortcut chips under the composer. Default: on.
 - `pageArea`: the page area. Default: on. When an administrator turns the page
   area off for everyone, that wins.

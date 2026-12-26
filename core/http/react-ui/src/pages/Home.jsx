@@ -335,6 +335,16 @@ export default function Home() {
   const { depart, stage, begin: beginSend, fail: failSend, handOff } = useComposerDeparture(composeRef)
   const pickerRef = useRef(null)
   const stripRef = useRef(null)
+  // /stop asks for the machine overview when the section is off. It shows for
+  // this visit only; home.json is not changed.
+  const [machineAsked, setMachineAsked] = useState(false)
+  const [stopAsked, setStopAsked] = useState(0)
+  // Scroll to the strip and focus Stop all once /stop has it on the page.
+  useEffect(() => {
+    if (!stopAsked) return
+    stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
+    stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
+  }, [stopAsked])
   const location = useLocation()
   // The Rename action of the toast lands on Home with the sheet open.
   useEffect(() => {
@@ -813,8 +823,8 @@ export default function Home() {
       case 'installed': navigate('/app/models?view=installed'); break
       case 'import': navigate('/app/import-model'); break
       case 'stop':
-        stripRef.current?.scrollIntoView?.({ block: 'nearest', behavior: scrollBehavior() })
-        stripRef.current?.querySelector('[data-stop]')?.focus({ preventScroll: true })
+        setMachineAsked(true)
+        setStopAsked(n => n + 1)
         break
       case 'agents': navigate('/app/agents'); break
       case 'mcp': navigate('/app/mcp-connectors'); break
@@ -903,6 +913,7 @@ export default function Home() {
   const persona = ownAvatar || identity.headline
   const horizontal = branding.logoHorizontalUrl !== DEFAULT_BRANDING.logoHorizontalUrl
   const machineShown = !firstRun && !!loadedModels && (!modelsFailed || configuredModels !== null)
+  const machineOn = sections.machine || (machineAsked && isAdmin)
   const machineSkeleton = modelsLoading && isAdmin && sections.machine
   const resumeShown = sections.recent.shown && (!firstRun || conversations.length > 0)
   const asStrip = recentLayout === 'strip' && !firstRun && conversations.length > 0
@@ -1151,7 +1162,7 @@ export default function Home() {
             <div ref={setBarSlot} className="home-gridarea__bar" />
             <div className="home-bento" data-layout={recentLayout}>
               {!firstRun && resumeList}
-              {((sections.machine && (machineShown || machineSkeleton)) || firstRun) && (
+              {((machineOn && (machineShown || machineSkeleton)) || firstRun) && (
                 <div ref={stripRef} className="home-bento__machine" data-flip="machine">
                   {machineSkeleton ? (
                     <div className="home-strip home-strip--skeleton" aria-hidden="true" data-testid="home-strip-skeleton">
