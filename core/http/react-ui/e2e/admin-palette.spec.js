@@ -110,9 +110,9 @@ test.describe('Command palette', () => {
     await page.mouse.click(5, 5)
     await expect(page.locator(PALETTE)).toHaveCount(0)
     await page.keyboard.press('Control+k')
-    await page.locator(PALETTE).getByRole('combobox').fill('activity')
+    await page.locator(PALETTE).getByRole('combobox').fill('changes')
     await page.locator(PALETTE).getByRole('option').first().click()
-    await expect(page).toHaveURL(/\/app\/activity$/)
+    await expect(page).toHaveURL(/\/app\/changes$/)
   })
 
   test('it finds a person, and the Users page opens on that search', async ({ page }) => {

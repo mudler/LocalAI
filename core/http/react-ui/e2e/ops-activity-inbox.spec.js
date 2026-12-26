@@ -238,7 +238,7 @@ test.describe('Operations in the inbox: the Activity tab', () => {
     await stubOps(page, busy())
     await openPanel(page)
     await panelOf(page).getByTestId('inbox-see-all').click()
-    await expect(page).toHaveURL(/\/app\/activity$/)
+    await expect(page).toHaveURL(/\/app\/changes\?tab=running$/)
     await expect(panelOf(page)).toBeHidden()
     await expect(page.locator('.operation-card').first()).toBeVisible()
   })
