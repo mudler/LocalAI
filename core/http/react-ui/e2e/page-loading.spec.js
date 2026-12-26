@@ -22,7 +22,8 @@ test('a slow page ripples from the viewport centre until its data arrives', asyn
       return { x: box.x, y: box.y, width: box.width - usable, height: box.height }
     }).toEqual({ x: 0, y: 0, width: 0, height: viewport.height })
     const diameter = await ripple.evaluate(el => parseFloat(getComputedStyle(el, '::before').width))
-    expect(diameter).toBeCloseTo(Math.hypot(viewport.width, viewport.height), 0)
+    const width = await page.evaluate(() => document.body.clientWidth)
+    expect(diameter).toBeCloseTo(Math.hypot(width, viewport.height), 0)
   }
   const waves = await ripple.evaluate(el => ['::before', '::after'].map(part => {
     const style = getComputedStyle(el, part)

@@ -114,7 +114,7 @@ export const THOR_DEFAULTS = {
     ...integrated,
     ...switches('off', 'mtp_one_stream', 'mtp_vocab_paired', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'prompt_chunk'),
     sw('gpu_sample_temp', 'on'),
-    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
+    ...switches('on', 'ext_hc_gate_tile', 'mtp_wide', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
     ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'mxfp4_gb10'),
   ],
 }
