@@ -115,7 +115,7 @@ using dev_rule  = std::function<bool(const props &)>;
 using load_rule = std::function<bool(const std::vector<props> &)>;
 
 struct rule {
-    const char * option;
+    std::string  option;
     load_rule    before;
     load_rule    after;
 };
@@ -127,7 +127,7 @@ load_rule per_device(dev_rule r) {
 }
 
 const std::vector<rule> & rules() {
-    static const std::vector<rule> r = {
+    static std::vector<rule> r = {
         { "localai_li_small_tile",     per_device(old_thor_or_gb10), per_device(auto_li_small_tile) },
         { "localai_hc_norm",           per_device([](const props & d) { return old_thor_or_gb10(d) || amd_rdna3_5(d); }), per_device(auto_hc_norm) },
         { "localai_gdn_heads",         per_device(old_thor_or_gb10), per_device(auto_gdn_heads) },
@@ -144,6 +144,15 @@ const std::vector<rule> & rules() {
         { "localai_yield_park",        old_unified_load, auto_yield_park },
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
     };
+    static bool filled = false;
+    if (!filled) {
+        filled = true;
+        // The Maximum level (max:<switch>): before, it wrote the switch true for every load; now max_rules() decides.
+        for (const max_rule & m : max_rules()) {
+            r.push_back({ std::string("max:") + m.option, [](const std::vector<props> & gpus) { return !gpus.empty(); },
+                [m](const std::vector<props> & gpus) { return max_admits(m, gpus); } });
+        }
+    }
     return r;
 }
 
@@ -172,6 +181,24 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }
         c[{ "localai_prefill_fusion", "discrete NVIDIA cc 11.0 (hypothetical)" }] = disc;
+        // The Maximum level turns a switch on only where its Maximum effect was measured (Jetson Thor and GB10, and a
+        // later integrated NVIDIA part at or above 11.0 by the same rule). Everywhere else it leaves the switch to
+        // Automatic. On the RTX 5090 Maximum with MTP was 17% slower than stock MTP and int8_dense moved the output
+        // past the accepted KL.
+        const char * unmeasured = "no Maximum measurement on this class: Maximum leaves the switch to Automatic";
+        const char * rtx5090    = "measured on the RTX 5090: Maximum with MTP 17% slower than stock MTP, int8_dense past the accepted KL";
+        for (const max_rule & m : max_rules()) {
+            const std::string o = std::string("max:") + m.option;
+            for (const device_class & dc : classes()) {
+                // admitted: the measured devices and a later integrated NVIDIA part; a CPU load gets nothing either way
+                // (Maximum wrote the switch before, but no CUDA switch acts there)
+                if (dc.gpus.empty() || std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
+                    std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0) {
+                    continue;
+                }
+                c[{ o, dc.name }] = std::strncmp(dc.name, "RTX 5090", 8) == 0 ? rtx5090 : unmeasured;
+            }
+        }
     }
     return c;
 }
@@ -188,18 +215,18 @@ int main(int argc, char ** argv) {
             const bool a = r.after(dc.gpus);
             const auto it = changes().find({ r.option, dc.name });
             if (print) {
-                std::printf("%-26s | %-48s | %-3s | %-3s%s%s\n", r.option, dc.name, b ? "on" : "off", a ? "on" : "off",
+                std::printf("%-30s | %-48s | %-3s | %-3s%s%s\n", r.option.c_str(), dc.name, b ? "on" : "off", a ? "on" : "off",
                     it != changes().end() ? " | " : "", it != changes().end() ? it->second.c_str() : "");
             }
             if (a != b) {
                 diffs++;
                 if (it == changes().end()) {
-                    std::fprintf(stderr, "FAIL: %s on %s: was %s, now %s, and no reason is written in changes()\n", r.option,
+                    std::fprintf(stderr, "FAIL: %s on %s: was %s, now %s, and no reason is written in changes()\n", r.option.c_str(),
                         dc.name, b ? "on" : "off", a ? "on" : "off");
                     failures++;
                 }
             } else if (it != changes().end()) {
-                std::fprintf(stderr, "FAIL: %s on %s: a reason is written but the state did not change\n", r.option, dc.name);
+                std::fprintf(stderr, "FAIL: %s on %s: a reason is written but the state did not change\n", r.option.c_str(), dc.name);
                 failures++;
             }
         }
@@ -219,10 +246,12 @@ int main(int argc, char ** argv) {
     // The measured devices keep their state, whatever the rules become.
     for (const rule & r : rules()) {
         for (const device_class & dc : classes()) {
+            // the Maximum rows were measured on GB10 and Jetson Thor only
+            const bool max_row  = r.option.compare(0, 4, "max:") == 0;
             const bool measured = std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
-                                  std::strncmp(dc.name, "Strix Halo", 10) == 0;
+                                  (!max_row && std::strncmp(dc.name, "Strix Halo", 10) == 0);
             if (measured && r.before(dc.gpus) != r.after(dc.gpus)) {
-                std::fprintf(stderr, "FAIL: %s changed on %s, a device it was measured on\n", r.option, dc.name);
+                std::fprintf(stderr, "FAIL: %s changed on %s, a device it was measured on\n", r.option.c_str(), dc.name);
                 failures++;
             }
         }

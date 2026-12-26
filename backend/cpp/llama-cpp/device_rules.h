@@ -159,4 +159,53 @@ inline bool auto_gpu_sample_temp(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
 
+// ---- the Maximum level of a speed row
+//
+// The model editor's Maximum level writes one option per row (localai_maximum_prompts, localai_maximum_replies)
+// and leaves the switches of the row unset. grpc-server.cpp then turns on each switch of that row whose class
+// admits every GPU of the load, unless the model or the environment set the switch. A switch gets nothing from
+// Maximum on a class where its Maximum effect was not measured. Add a class here only with a measurement, and
+// give its source.
+
+enum class speed_row { prompts, replies };
+
+struct max_rule {
+    const char * option;               // the switch (patch_switches.h)
+    speed_row    row;
+    bool (*admits)(const props &);     // the device class where Maximum turns it on
+    const char * measured;             // where that class was measured
+};
+
+inline const std::vector<max_rule> & max_rules() {
+    // The Maximum rows were measured on Jetson Thor and GB10 (PATCHES.md, the speed rows and the rules of each
+    // patch). Nothing else is admitted yet: the RTX 5090 measurement found Maximum with MTP 17% slower than stock
+    // MTP (mmvq_geom with int8_dense_wide), and int8_dense out of the accepted KL.
+    static const std::vector<max_rule> rules = {
+        { "localai_int8_dense",      speed_row::prompts, nvidia_unified_measured, "0122 rules, Thor and GB10" },
+        { "localai_gdn_ninfer",      speed_row::prompts, nvidia_unified_measured, "0128 rules, Thor and GB10" },
+        { "localai_gdn_heads",       speed_row::prompts, nvidia_unified_measured, "0320 rules, Thor and GB10" },
+        { "localai_ext_moe_fp4",     speed_row::prompts, nvidia_unified_measured, "localai.moe.fp4 rules, GB10; the node declines without FP4" },
+        { "localai_int8_dense_wide", speed_row::prompts, nvidia_unified_measured, "0146 rules, Thor and GB10" },
+        { "localai_ext_rows16",      speed_row::prompts, nvidia_unified_measured, "rows16 rules, Thor and GB10" },
+        { "localai_prompt_chunk",    speed_row::prompts, nvidia_unified_measured, "prompt chunk rules, GB10 and Thor" },
+        { "localai_mmvq_geom",       speed_row::replies, nvidia_unified_measured, "0026 rules, Thor; GB10 kept on for Maximum as before" },
+        { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },
+        { "localai_moe_groups",      speed_row::replies, nvidia_unified_measured, "0121 rules, Thor; GB10 kept on for Maximum as before" },
+    };
+    return rules;
+}
+
+// Whether Maximum turns the switch on for this load: at least one GPU, and the class admits every one.
+inline bool max_admits(const max_rule & r, const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!r.admits(d)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace localai_dev

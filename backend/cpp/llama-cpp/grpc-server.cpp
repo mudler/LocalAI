@@ -982,7 +982,10 @@ static bool localai_on_gb10() {
 }
 
 // The GPU devices of this process for the load rules of device_rules.h: one entry for each ggml device of type
-// GPU or IGPU, with the one property those rules ask (memory shared with the CPU: type IGPU).
+// GPU or IGPU, with memory shared with the CPU (type IGPU). When the CUDA or HIP patch report (patches/0090) lists
+// as many devices as there are GPUs, each entry also gets the vendor and the compute capability of its "arch"
+// ("sm_121" = NVIDIA 1210, "gfx1151" = AMD 0x1151). Otherwise the vendor stays "other" and a rule that asks for one
+// does not admit the load.
 static const std::vector<localai_dev::props> & localai_load_gpus() {
     static const std::vector<localai_dev::props> gpus = [] {
         if (!ggml_backend_reg_count()) {
@@ -997,6 +1000,30 @@ static const std::vector<localai_dev::props> & localai_load_gpus() {
                 p.shares_cpu_memory = type == GGML_BACKEND_DEVICE_TYPE_IGPU;
                 out.push_back(p);
             }
+        }
+        for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+            using report_fn = const char * (*)(void);
+            auto fn = (report_fn) ggml_backend_reg_get_proc_address(ggml_backend_reg_get(i), "ggml_backend_localai_patch_report");
+            if (fn == nullptr || fn() == nullptr) {
+                continue;
+            }
+            const nlohmann::json r = nlohmann::json::parse(fn(), nullptr, false);
+            if (r.is_discarded() || !r.contains("devices") || !r["devices"].is_array() || r["devices"].size() != out.size()) {
+                break;
+            }
+            for (size_t k = 0; k < out.size(); k++) {
+                const auto & d = r["devices"][k];
+                const std::string arch = d.is_object() ? d.value("arch", std::string()) : std::string();
+                if (arch.rfind("sm_", 0) == 0 && arch.size() > 4) {
+                    const int n = std::atoi(arch.c_str() + 3); // 121 = 12.1, 87 = 8.7
+                    out[k].v  = localai_dev::vendor::nvidia;
+                    out[k].cc = n * 10;
+                } else if (arch.rfind("gfx", 0) == 0) {
+                    out[k].v  = localai_dev::vendor::amd;
+                    out[k].cc = (int) std::strtol(arch.c_str() + 3, nullptr, 16);
+                }
+            }
+            break;
         }
         return out;
     }();
@@ -1261,6 +1288,42 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #endif
         } else {
             SRV_INF("%s: %s is set in the environment (%s), keeping it\n", sw->option, sw->env, env);
+        }
+    }
+
+    // The Maximum level of a speed row of the model editor (localai_maximum_prompts, localai_maximum_replies): turn on
+    // each switch of the row whose Maximum class (device_rules.h) admits every GPU of this load. A switch the model
+    // or the environment set keeps that value.
+    for (int i = 0; i < request->options_size(); i++) {
+        const std::string & opt = request->options(i);
+        const auto colon = opt.find(':');
+        const std::string name = opt.substr(0, colon);
+        localai_dev::speed_row row;
+        if (name == "localai_maximum_prompts") {
+            row = localai_dev::speed_row::prompts;
+        } else if (name == "localai_maximum_replies") {
+            row = localai_dev::speed_row::replies;
+        } else {
+            continue;
+        }
+        const auto on = llama_grpc::parse_switch(colon == std::string::npos ? "true" : opt.substr(colon + 1));
+        if (!on || !*on) {
+            continue;
+        }
+        for (const auto & m : localai_dev::max_rules()) {
+            const auto * sw = llama_grpc::find_patch_switch(m.option);
+            if (m.row != row || sw == nullptr || patch_switch_origin.count(sw->option) || std::getenv(sw->env) != nullptr) {
+                continue;
+            }
+            if (!localai_dev::max_admits(m, localai_load_gpus())) {
+                continue;
+            }
+            patch_switch_origin[sw->option] = "maximum";
+#ifdef _WIN32
+            _putenv_s(sw->env, "1");
+#else
+            setenv(sw->env, "1", 1);
+#endif
         }
     }
 
