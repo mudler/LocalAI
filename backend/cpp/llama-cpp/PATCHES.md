@@ -7716,9 +7716,9 @@ gate/up + down against the node's gate_up + down (the conversions to Q8_1 and th
 | tokens | upstream | node | byte floor (distinct experts x 1.77 MB at 273 GB/s) |
 |---|---|---|---|
 | 1 | 58.3 + 79.3 = 137.6 us | 57.0 + 46.2 = 103.2 us | 8 experts, 52 us |
-| 2 | 87.1 + 101.6 = 188.7 us | 98.0 + 79.7 = 177.7 us | 12.6 experts, 82 us |
-| 4 | 171.4 + 160.5 = 331.9 us | 153.5 + 128.3 = 281.8 us | 19.7 experts, 128 us |
-| 8 | 342.1 + 285.6 = 627.7 us | 257.8 + 206.7 = 464.5 us | 30.4 experts, 197 us |
+| 2 | 101.6 + 87.1 = 188.7 us | 98.0 + 79.7 = 177.7 us | 12.6 experts, 82 us |
+| 4 | 160.5 + 171.4 = 331.9 us | 153.5 + 128.3 = 281.8 us | 19.7 experts, 128 us |
+| 8 | 285.6 + 342.1 = 627.7 us | 257.8 + 206.7 = 464.5 us | 30.4 experts, 197 us |
 
 Kernels per decoded token: 2,333 to 2,253 (two fewer per MoE layer); per verification step of 2 to 8 tokens: 2,454
 to 2,374.
@@ -7726,9 +7726,9 @@ to 2,374.
 Discrete GPUs (RTX 5090, RTX PRO 6000 and others): not measured. With the switch unset the node is off there, so the
 upstream graph is kept. To add a device, measure it and add it to `localai_ext_moe_few_auto_device`.
 
-Not done: the gate_up kernel is slower than the upstream mat-vec at 2 tokens (on GB10 also at 4), and at 1 token
-the node is at about twice the byte floor on Jetson Thor. On NVIDIA GB10 the node is not faster; the next step there is
-the gate_up kernel (more rows in flight per expert).
+Not done: on Jetson Thor the node is at about twice the byte floor at 1 token. On NVIDIA GB10 both kernels of the
+node take about the time of the upstream ones (gate/up 48.4 against 49.7 us at 1 token, down 29.8 against 30.4 us),
+gate/up at about 80% and down at about 65% of a 245 GB/s read of the distinct experts, so the node is not faster there.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 
