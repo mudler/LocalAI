@@ -24,6 +24,7 @@ import (
 // Compaction's summary_model is deliberately left cold: it is only invoked off
 // the response path, so it can stay lazy.
 func PreloadModelByName(ctx context.Context, cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig *config.ApplicationConfig, chains *failover.Manager, name string) ([]string, error) {
+	ctx = model.WithExplicitLoad(ctx)
 	cfg, err := cl.LoadModelConfigFileByNameDefaultOptions(name, appConfig)
 	if err != nil {
 		return nil, err

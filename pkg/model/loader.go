@@ -316,6 +316,21 @@ func (ml *ModelLoader) SetLoadFailureCooldown(base, max time.Duration) {
 	}
 }
 
+type explicitLoadKey struct{}
+
+// WithExplicitLoad marks a load that an administrator or the server itself asked
+// for by name. It ignores the cooldown after a failure: the cooldown holds back
+// clients that keep polling a broken model, and a person who repaired the model
+// must not have to wait for it.
+func WithExplicitLoad(ctx context.Context) context.Context {
+	return context.WithValue(ctx, explicitLoadKey{}, true)
+}
+
+func isExplicitLoad(ctx context.Context) bool {
+	explicit, _ := ctx.Value(explicitLoadKey{}).(bool)
+	return explicit
+}
+
 // cooldownRemaining returns how long the modelID's load cooldown still has to
 // run, or 0 if there is none. Callers must hold ml.mu.
 func (ml *ModelLoader) cooldownRemaining(modelID string) (time.Duration, bool, string) {
@@ -852,7 +867,7 @@ func (ml *ModelLoader) loadModel(ctx context.Context, modelID, modelName, modelF
 	// polling a broken model from spawning (and leaking) a new backend process
 	// on every request. The coalesced follower-retry below passes
 	// checkCooldown=false so an in-flight burst still gets its one retry.
-	if checkCooldown {
+	if checkCooldown && !isExplicitLoad(ctx) {
 		if retryAfter, backendMissing, outdated := ml.cooldownRemaining(modelID); retryAfter > 0 {
 			ml.mu.Unlock()
 			xlog.Debug("Model load in cooldown after a recent failure", "modelID", modelID, "retryAfter", retryAfter)

@@ -161,6 +161,24 @@ var _ = Describe("Local fallback on a distributed frontend", func() {
 		Expect(localLoads.Load()).To(BeEquivalentTo(1), "the second request must not start a backend")
 	})
 
+	It("lets an explicit load through the failure cooldown", func() {
+		ml.SetLoadFailureCooldown(time.Minute, time.Minute)
+		runs := 0
+		failing := func(string, string, string) (*Model, error) {
+			runs++
+			return nil, errors.New("boom")
+		}
+		_, err := ml.LoadModel("m", "m", failing)
+		Expect(err).To(HaveOccurred())
+
+		_, err = ml.loadModelWithFileContext(WithExplicitLoad(context.Background()), "m", "m", "m", failing, false)
+
+		var cooldown *ModelLoadCooldownError
+		Expect(err).To(HaveOccurred())
+		Expect(errors.As(err, &cooldown)).To(BeFalse(), "got %v", err)
+		Expect(runs).To(Equal(2))
+	})
+
 	Context("with a model limit of one and a local model loaded", func() {
 		var (
 			evic *storeEvicter
