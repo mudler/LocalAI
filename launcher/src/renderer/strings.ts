@@ -470,6 +470,8 @@ export const S = {
     'prompt-cache-path': { label: 'Cache folder', help: 'Use a local disk.', defaultText: 'inside the data folder' },
     'prompt-cache-disk-low-free-mi-b': { label: 'Shrink when free disk is under', help: '0 is automatic.', unit: 'MiB' },
     'prompt-cache-disk-critical-free-mi-b': { label: 'Stop when free disk is under', help: '0 is automatic.', unit: 'MiB' },
+    'prompt-cache-disk-reclaim': { label: 'Free space before pausing', help: 'When the disk is low, deletes download leftovers, cached prompts and old engine builds. Never your installed models.' },
+    'prompt-cache-disk-reclaim-dry-run': { label: 'Only log what it would delete', help: 'The automatic cleanup deletes nothing.' },
     'chats-host-exec': { label: 'Commands on this computer', help: 'Who may let chats run commands here, without a sandbox.', defaultText: 'automatic', options: { '': 'Automatic', off: 'Never', ask: 'Ask', on: 'Always' } },
     'disable-chats': { label: 'Chats', help: 'Includes saved agents, triggers and agent jobs.' },
     'disable-triggers': { label: 'Triggers', help: 'Start agents from a schedule or an event.' },
