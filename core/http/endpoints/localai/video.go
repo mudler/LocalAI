@@ -333,6 +333,13 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		}
 		defer refs.cleanup()
 
+		// cfg_scale is optional: without it the model uses the cfg_scale its
+		// config sets, as /3d/generations does. Only stablediffusion-ggml read
+		// the load-time value back; diffusers fell back to a fixed 4.0.
+		if input.CFGScale == 0 && config.CFGScale > 0 {
+			input.CFGScale = config.CFGScale
+		}
+
 		xlog.Debug("Parameter Config", "config", config)
 
 		switch config.Backend {
