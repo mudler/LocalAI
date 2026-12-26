@@ -3357,6 +3357,30 @@ definitions:
           type: string
         type: array
     type: object
+  enginesettings.Behavior:
+    properties:
+      description:
+        type: string
+      id:
+        type: string
+      long_context:
+        description: |-
+          LongContext, when above 0, also writes the context size: the model's
+          trained context, at most this many tokens. A client that does not know
+          the trained context leaves the context alone.
+        type: integer
+      name:
+        type: string
+      picks:
+        additionalProperties:
+          type: string
+        description: |-
+          Picks maps a set to the id of one of its profiles: BatchSet for the
+          default set, a profile set name (ProfileSetConcurrency,
+          ProfileSetPromptCache), or SpeedSetPrefix and a row id to a level of
+          that row. A set it does not name is left as it is.
+        type: object
+    type: object
   enginesettings.BuildResult:
     properties:
       command:
@@ -3368,14 +3392,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -3879,7 +3903,8 @@ definitions:
       set:
         description: |-
           Set groups the profiles into independent choices. Empty is the default
-          set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+          set; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the
+          size of the prompt cache, ProfileSetDrafting the
           drafting mode and ProfileSetPlacement where the model is placed. A
           switch within a set only unsets the keys of that set's profiles.
           Profiles only.
@@ -3896,6 +3921,12 @@ definitions:
     type: object
   enginesettings.PresetMemory:
     properties:
+      min_host_memory:
+        description: |-
+          MinHostMemory is the smallest system memory, in bytes, the profile is
+          offered for, for a value that lives in host RAM whatever the device
+          (a cache on a discrete GPU). 0: any.
+        type: integer
       min_memory:
         description: |-
           MinMemory is the smallest device memory, in bytes, the profile is
@@ -3926,6 +3957,13 @@ definitions:
     properties:
       backends:
         $ref: '#/definitions/enginesettings.BackendMatch'
+      behaviors:
+        description: |-
+          Behaviors are the behavior profiles of the quick setup. Absent without
+          any.
+        items:
+          $ref: '#/definitions/enginesettings.Behavior'
+        type: array
       binary:
         type: string
       capabilities:
@@ -20643,6 +20681,12 @@ definitions:
         description: |-
           Drafting is the speculative decoding decision of this load. Absent
           when the model has no drafter, or the backend does not report it.
+      prompt_cache:
+        allOf:
+        - $ref: '#/definitions/schema.EnginePromptCache'
+        description: |-
+          PromptCache is the RAM prompt cache of this load. Absent when the
+          cache is off, or the backend does not report it.
       switches:
         description: |-
           Switches lists the patch switches the backend could answer for. A
@@ -20718,6 +20762,23 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  schema.EnginePromptCache:
+    properties:
+      queue_mib:
+        description: |-
+          QueueMiB is the size limit of the states waiting for the disk tier,
+          in MiB. 0 without the disk tier.
+        type: integer
+      ram_mib:
+        description: RAMMiB is the size limit of the RAM prompt cache, in MiB.
+        type: integer
+      set_by:
+        description: |-
+          SetBy is "auto" (the model file sets no cache_ram: the backend sized
+          it from the free memory after the load) or "model" (cache_ram or
+          --cache-ram).
+        type: string
     type: object
   schema.EngineSwitch:
     properties:
