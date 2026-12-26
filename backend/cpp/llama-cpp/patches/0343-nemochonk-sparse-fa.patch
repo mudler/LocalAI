@@ -1,0 +1,33 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+NemoChonk: pass the indexer's per-query bound to Flash Attention.
+The existing backend decides whether sparse execution pays off. Limit
+this to the tested 2048-entry indexer and leave gathered KV alone.
+
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -39,6 +39,13 @@
+ class llama_memory_hybrid_context;
+ class llama_memory_hybrid_iswa_context;
+
++// build_top_k_mask leaves at most one top-k list visible per query.
++inline int64_t llama_nemochonk_kv_bound(llm_arch arch, bool flash_attn, bool training,
++        const ggml_tensor * kv_rows, const ggml_tensor * top_k) {
++    return arch == LLM_ARCH_NEMOCHONK && flash_attn && !training && !kv_rows &&
++        top_k && top_k->ne[0] == 2048 ? top_k->ne[0] : 0;
++}
++
+ // certain models (typically multi-modal) can produce different types of graphs
+ enum llm_graph_type {
+     LLM_GRAPH_TYPE_DEFAULT,
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -3795,5 +3795,7 @@
+     auto * kq_mask = mask ? mask : inp->self_attn_mask.raw;
+
+-    ggml_tensor * cur = build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, 0, kq_scale, il,
++    const int64_t n_kv_max = llama_nemochonk_kv_bound(
++            model.arch, cparams.flash_attn, cparams.training, kv_rows, top_k);
++    ggml_tensor * cur = build_attn_mha(q, k, v, kq_mask, kv_rows, kq_b, nullptr, sinks, v_mla, n_kv_max, kq_scale, il,
+             mctx_cur->get_k_scale(il), mctx_cur->get_v_scale(il));
+     cb(cur, "kqv_out", il);
