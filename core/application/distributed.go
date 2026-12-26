@@ -614,6 +614,10 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 	if pinned != nil {
 		pinnedResolver = pinned
 	}
+	var modelsPath string
+	if cfg.SystemState != nil {
+		modelsPath = cfg.SystemState.Model.ModelsPath
+	}
 	modelCleanup := nodes.NewModelCleanupService(registry, remoteUnloader)
 	router := nodes.NewSmartRouter(registry, nodes.SmartRouterOptions{
 		Unloader:         remoteUnloader,
@@ -630,6 +634,7 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		PrefixConfig:     prefixCfg,
 		Pressure:         pressure,
 		SharedModels:     cfg.Distributed.SharedModels,
+		ModelsPath:       modelsPath,
 		// Object storage means a worker reads the model files from it, so staging
 		// sends no file bytes over the route to the worker.
 		StagingThroughStore: cfg.Distributed.StorageURL != "",

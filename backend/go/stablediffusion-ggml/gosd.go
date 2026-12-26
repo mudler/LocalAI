@@ -337,6 +337,28 @@ func CString(name string) *byte {
 	return &b[0]
 }
 
+// resolveOptionPath resolves a relative or absolute auxiliary model path option
+// against modelPath, keeping the result confined within modelPath.
+func resolveOptionPath(val, modelPath string) (string, bool) {
+	if val == "" {
+		return "", false
+	}
+	if filepath.IsAbs(val) {
+		if modelPath == "" {
+			return "", false
+		}
+		cleaned := filepath.Clean(val)
+		if err := utils.VerifyResolvedPath(cleaned, modelPath); err != nil {
+			return "", false
+		}
+		return cleaned, true
+	}
+	if err := utils.VerifyPath(val, modelPath); err != nil {
+		return "", false
+	}
+	return filepath.Join(modelPath, val), true
+}
+
 func (sd *SDGGML) Load(opts *pb.ModelOptions) error {
 	sd.upscaleMu.Lock()
 	defer sd.upscaleMu.Unlock()
@@ -371,12 +393,11 @@ func (sd *SDGGML) Load(opts *pb.ModelOptions) error {
 			continue
 		}
 
-		// If it's an option path, we resolve absolute path from the model path
-		if strings.Contains(op, ":") && (strings.Contains(op, "path") || strings.Contains(op, "tokenizer")) {
-			data := strings.Split(op, ":")
-			if err := utils.VerifyPath(data[1], opts.ModelPath); err == nil {
-				data[1] = filepath.Join(opts.ModelPath, data[1])
-				oo = append(oo, strings.Join(data, ":"))
+		// If it's an option path, resolve it against the model path while
+		// preserving absolute paths already inside opts.ModelPath.
+		if key, val, ok := strings.Cut(op, ":"); ok && (strings.Contains(key, "path") || strings.Contains(key, "tokenizer")) {
+			if resolved, ok := resolveOptionPath(val, opts.ModelPath); ok {
+				oo = append(oo, key+":"+resolved)
 			}
 		} else {
 			oo = append(oo, op)

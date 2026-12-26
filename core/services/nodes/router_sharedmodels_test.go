@@ -55,6 +55,50 @@ var _ = Describe("stageModelFiles shared-models mode", func() {
 		Expect(stager.ensureCalls).To(BeEmpty())
 		// The worker loads directly from the shared volume, so the path is unchanged.
 		Expect(staged.ModelFile).To(Equal(gguf))
+		// ModelPath is populated from the shared models root so backends can resolve
+		// relative auxiliary option paths (clip_l_path, t5xxl_path, vae_path, etc.).
+		Expect(staged.ModelPath).To(Equal(filepath.Join(tmp, "models")))
+	})
+
+	It("populates ModelPath from configured ModelsPath in shared-models mode even without ModelFile", func() {
+		sharedRoot := filepath.Join(tmp, "models")
+		router := &SmartRouter{
+			stagingTracker: NewStagingTracker(),
+			sharedModels:   true,
+			modelsPath:     sharedRoot,
+		}
+
+		opts := &pb.ModelOptions{
+			Model: "flux-1-dev",
+			Options: []string{
+				"clip_l_path:stablediffusion/flux/clip_l.safetensors",
+				"t5xxl_path:stablediffusion/flux/t5xxl.safetensors",
+				"vae_path:stablediffusion/flux/ae.safetensors",
+			},
+		}
+
+		staged, err := router.stageModelFiles(context.Background(), node, opts, modelID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(staged.ModelPath).To(Equal(sharedRoot))
+		Expect(staged.Options).To(Equal(opts.Options))
+	})
+
+	It("preserves an explicitly set ModelPath in shared-models mode", func() {
+		router := &SmartRouter{
+			stagingTracker: NewStagingTracker(),
+			sharedModels:   true,
+			modelsPath:     filepath.Join(tmp, "models"),
+		}
+
+		opts := &pb.ModelOptions{
+			Model:     "llama-cpp/models/ornith.gguf",
+			ModelFile: gguf,
+			ModelPath: "/custom/models",
+		}
+
+		staged, err := router.stageModelFiles(context.Background(), node, opts, modelID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(staged.ModelPath).To(Equal("/custom/models"))
 	})
 
 	It("stages files (existing behavior) when shared-models is disabled", func() {
