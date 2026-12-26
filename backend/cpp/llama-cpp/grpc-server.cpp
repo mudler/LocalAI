@@ -304,10 +304,17 @@ static void configure_backend_sampling(const common_params & params) {
     for (const auto t : params.speculative.types) {
         speculative = speculative || t != COMMON_SPECULATIVE_TYPE_NONE;
     }
-    if (backend_sampling_implicit && !params.sampling.backend_sampling && localai_gpu_unified_memory() &&
-            llama_grpc::backend_sampling_default_allowed(speculative)) {
+    const bool greedy_default = localai_gpu_unified_memory() && llama_grpc::backend_sampling_default_allowed(speculative);
+    // localai_gpu_sample_temp: a plain temperature chain on the backend too.
+    // Unset, it follows the greedy default (unified-memory GPUs, no drafting); "1"
+    // asks for it on any GPU, "0" keeps every temperature request on the CPU.
+    const bool temperature_default = llama_grpc::backend_sampling_temperature_switch(
+        llama_grpc::backend_sampling_temperature_env(), greedy_default);
+    backend_sampling_auto_model.temperature_chain = temperature_default;
+    if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;
+        backend_sampling_auto_model.greedy_requests = greedy_default;
     }
     if (backend_sampling_option == llama_grpc::backend_sampling_mode::on) {
         LOG_INF("backend_sampling: on\n");
@@ -337,11 +344,12 @@ static void configure_backend_sampling(const common_params & params) {
     }
     backend_sampling_auto_model.gpu_offload  = has_gpu && params.n_gpu_layers != 0;
     backend_sampling_auto_model.tensor_split = params.split_mode == LLAMA_SPLIT_MODE_TENSOR;
-    LOG_INF("backend_sampling: %s (GPU offload: %s, tensor split: %s, min slots: %d, greedy up to %d slots)\n",
-            backend_sampling_auto_model.greedy_only ? "greedy requests" : "auto",
+    LOG_INF("backend_sampling: %s (GPU offload: %s, tensor split: %s, min slots: %d, greedy up to %d slots%s)\n",
+            backend_sampling_auto_model.greedy_only ? (backend_sampling_auto_model.greedy_requests ? "greedy requests" : "temperature requests") : "auto",
             backend_sampling_auto_model.gpu_offload ? "yes" : "no",
             backend_sampling_auto_model.tensor_split ? "yes" : "no",
-            backend_sampling_auto_model.min_slots, backend_sampling_auto_model.greedy_max_slots);
+            backend_sampling_auto_model.min_slots, backend_sampling_auto_model.greedy_max_slots,
+            backend_sampling_auto_model.temperature_chain ? ", temperature chains too" : "");
 }
 
 // apply_backend_sampling sets the backend_sampling flag of one task under
@@ -376,6 +384,9 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     chain.greedy_pick = !s.samplers.empty() &&
         ((s.samplers.back() == COMMON_SAMPLER_TYPE_TEMPERATURE && s.temp == 0.0f && s.dynatemp_range == 0.0f) ||
          (s.samplers.back() == COMMON_SAMPLER_TYPE_TOP_K && s.top_k == 1));
+    // A draw from the distribution: not greedy, a fixed temperature above 0, and
+    // temperature is one of the samplers (common_sampler_init adds dist otherwise).
+    chain.temperature_pick = !chain.greedy_pick && s.temp > 0.0f && s.dynatemp_range == 0.0f && !s.samplers.empty();
     chain.penalties     = s.penalty_last_n != 0 && (s.penalty_repeat != 1.0f || s.penalty_freq != 0.0f || s.penalty_present != 0.0f);
     chain.dry           = s.dry_multiplier != 0.0f;
     chain.xtc           = s.xtc_probability > 0.0f;
@@ -393,11 +404,12 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     }
     chain.probabilities = s.n_probs > 0;
     req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
+    req.temperature_chain = llama_grpc::backend_sampling_temperature_chain(chain);
     if (std::getenv("LLAMA_LOCALAI_HOSTPROF")) {
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 3) {
-            fprintf(stderr, "bs-decision: greedy_pick=%d pen=%d dry=%d xtc=%d typ=%d nsig=%d miro=%d adp=%d bias=%d(n=%zu) probs=%d gram=%d rb=%d preprobs=%d greedy_chain=%d active=%d temp=%g top_k=%d\n",
-                    chain.greedy_pick, chain.penalties, chain.dry, chain.xtc, chain.typical, chain.top_n_sigma, chain.mirostat,
+            fprintf(stderr, "bs-decision: temp_chain=%d greedy_pick=%d pen=%d dry=%d xtc=%d typ=%d nsig=%d miro=%d adp=%d bias=%d(n=%zu) probs=%d gram=%d rb=%d preprobs=%d greedy_chain=%d active=%d temp=%g top_k=%d\n",
+                    req.temperature_chain, chain.greedy_pick, chain.penalties, chain.dry, chain.xtc, chain.typical, chain.top_n_sigma, chain.mirostat,
                     chain.adaptive_p, chain.logit_bias, s.logit_bias.size(), chain.probabilities, req.grammar, req.reasoning_budget,
                     req.pre_sampling_probs, req.greedy_chain, completions_in_flight.load(), (double) s.temp, (int) s.top_k);
         }

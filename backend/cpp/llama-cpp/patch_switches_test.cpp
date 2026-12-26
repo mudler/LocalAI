@@ -90,6 +90,7 @@ int main() {
         { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT",        "0156" },
         { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE",             "0311" },
         { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK",         "grpc-server" },
+        { "localai_gpu_sample_temp",      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP",      "grpc-server" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

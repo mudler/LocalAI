@@ -119,7 +119,7 @@ inline bool report_env_asked(const env_lookup & env, const char * var) {
 
 // Where a switch's patch can run. Every switch of patch_switches.h needs a
 // rule here; patch_report_test checks it.
-enum class report_rule { unknown, cuda, integrated_gpu, every_backend, every_backend_opt_in, metal, any_gpu, opt_in_gpu };
+enum class report_rule { unknown, cuda, integrated_gpu, every_backend, every_backend_opt_in, metal, any_gpu, opt_in_gpu, auto_integrated_gpu };
 
 inline report_rule report_rule_of(const std::string & option) {
     static const std::map<std::string, report_rule> rules = {
@@ -179,6 +179,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
         { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked or the moe.fp4 rule (report_mark_on)
+        { "localai_gpu_sample_temp",     report_rule::auto_integrated_gpu }, // grpc-server.cpp, backend_sampling.h
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;
@@ -306,6 +307,10 @@ inline nlohmann::json build_engine_defaults(const std::vector<report_device> & d
             case report_rule::opt_in_gpu:
                 // Off unless the variable asks for it: "1", or a chunk size.
                 state = !any_gpu ? "not_used" : report_env_asked(env, s.env) ? "on" : "off";
+                break;
+            case report_rule::auto_integrated_gpu:
+                // On a GPU that shares memory unless the variable says "0"; on a discrete GPU only when it asks for it.
+                state = !any_gpu ? "not_used" : report_env_off(env, s.env) ? "off" : (igpu || report_env_asked(env, s.env)) ? "on" : "off";
                 break;
         }
 

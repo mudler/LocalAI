@@ -136,5 +136,59 @@ int main() {
         check(!backend_sampling_greedy_chain(c), "a sampler that can change the pick keeps the host path");
     }
 
+    // The plain temperature chain (localai_gpu_sample_temp).
+    {
+        backend_sampling_chain t;
+        check(!backend_sampling_temperature_chain(t), "no temperature pick, no temperature chain");
+        t.temperature_pick = true;
+        check(backend_sampling_temperature_chain(t), "temperature pick and a plain chain");
+        for (bool backend_sampling_chain::* field : {&backend_sampling_chain::penalties, &backend_sampling_chain::dry,
+                 &backend_sampling_chain::xtc, &backend_sampling_chain::typical, &backend_sampling_chain::top_n_sigma,
+                 &backend_sampling_chain::mirostat, &backend_sampling_chain::adaptive_p, &backend_sampling_chain::logit_bias,
+                 &backend_sampling_chain::probabilities}) {
+            backend_sampling_chain c = t;
+            c.*field = true;
+            check(!backend_sampling_temperature_chain(c), "a sampler the backend does not run keeps the host path");
+        }
+        backend_sampling_chain g = t;
+        g.greedy_pick = true;
+        check(!backend_sampling_temperature_chain(g), "a greedy pick is no temperature chain");
+
+        backend_sampling_request sampled;
+        sampled.temperature_chain = true;
+        backend_sampling_model off = gpu;
+        off.greedy_only = true;
+        check(!use_backend_sampling(off, sampled, 1), "temperature chain, switch off: host path");
+        backend_sampling_model on = off;
+        on.temperature_chain = true;
+        check(on.temperature_max_slots == 8, "default temperature limit is eight requests");
+        check(use_backend_sampling(on, sampled, 1), "temperature chain alone");
+        check(use_backend_sampling(on, sampled, 8), "temperature chain at the limit");
+        check(!use_backend_sampling(on, sampled, 9), "temperature chain above the limit");
+        check(!use_backend_sampling(on, sampled, 0), "temperature chain, no request running");
+        backend_sampling_request sampled_grammar = sampled;
+        sampled_grammar.grammar = true;
+        check(!use_backend_sampling(on, sampled_grammar, 1), "temperature chain with a grammar");
+        backend_sampling_request sampled_probs = sampled;
+        sampled_probs.pre_sampling_probs = true;
+        check(!use_backend_sampling(on, sampled_probs, 1), "temperature chain with pre-sampling logprobs");
+        check(!use_backend_sampling(cpu, sampled, 1), "temperature chain on a CPU-only model");
+        // With the switch alone (no greedy default) a greedy request keeps the host path.
+        backend_sampling_model tonly = on;
+        tonly.greedy_requests = false;
+        check(!use_backend_sampling(tonly, greedy, 1), "greedy request when only the temperature switch applies");
+        check(use_backend_sampling(tonly, sampled, 1), "temperature request when only the temperature switch applies");
+        on.temperature_max_slots = 2;
+        check(use_backend_sampling(on, sampled, 2), "temperature limit 2, two requests");
+        check(!use_backend_sampling(on, sampled, 3), "temperature limit 2, three requests");
+    }
+    check(backend_sampling_temperature_switch(nullptr, true), "unset: the hardware default (on)");
+    check(!backend_sampling_temperature_switch(nullptr, false), "unset: the hardware default (off)");
+    check(backend_sampling_temperature_switch("", true), "empty: the hardware default");
+    check(backend_sampling_temperature_switch("1", false), "1 turns it on everywhere");
+    check(backend_sampling_temperature_switch("true", false), "true turns it on");
+    check(!backend_sampling_temperature_switch("0", true), "0 turns it off");
+    check(!backend_sampling_temperature_switch("False", true), "False turns it off");
+
     return failures == 0 ? 0 : 1;
 }

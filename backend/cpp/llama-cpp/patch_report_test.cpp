@@ -225,6 +225,20 @@ int main() {
         EXPECT(none.empty());
     }
 
+    // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
+    {
+        const auto gb10 = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(gb10, "localai_gpu_sample_temp") == "on");
+        const auto gb10_off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_TEMP", "0"}}));
+        EXPECT(state_of(gb10_off, "localai_gpu_sample_temp") == "off");
+        const auto card = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, nullptr, {}, env_of({}));
+        EXPECT(state_of(card, "localai_gpu_sample_temp") == "off");
+        const auto card_on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, nullptr, {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_TEMP", "1"}}));
+        EXPECT(state_of(card_on, "localai_gpu_sample_temp") == "on");
+        const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({}));
+        EXPECT(state_of(cpu, "localai_gpu_sample_temp") == "not_used");
+    }
+
     // Metal: shared memory, the Metal patches on, the CUDA ones not used.
     {
         const auto r = build_engine_defaults({{"MTL0", "Metal", "Apple M4 Max", false}}, nullptr, {}, env_of({}));

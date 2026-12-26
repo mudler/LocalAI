@@ -2678,6 +2678,21 @@
       "hardware": "GPU",
       "changes_output": true,
       "quality": "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the 4096 chunk gives 0.042 and 0.060, the same top token at 93.2% and 93.1%; with localai_ext_moe_fp4 on, the 4096 chunk against the 2048 chunk gives 0.071 and 0.062, the same top token at 89.3% and 89.9%."
+    },
+    {
+      "key": "localai_gpu_sample_temp",
+      "target": "option",
+      "path": "options",
+      "option": "localai_gpu_sample_temp",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Replies with a temperature above 0 and the usual filters (top-k, top-p, min-p): the GPU picks the token, so a step no longer copies the logits of the whole vocabulary to the CPU and samples there. On Jetson Thor that CPU work cost 0.7 ms per step for one request and 2.9 ms for four; the GPU does it in under 0.1 ms. Reply speed at temperature 1.0 was 3 percent faster with one request and 7 percent faster with four, the same as at temperature 0. A request with a penalty, a grammar, a logit bias, XTC, typical-p, Mirostat, DRY, top-n-sigma or token probabilities keeps the CPU path, as do more than 8 requests at once and a model that drafts (MTP or a draft model). The seeded token can differ from the CPU token in a few draws, because the GPU adds in another order; the distribution is the same. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; off elsewhere.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GPU_SAMPLE_TEMP",
+      "hardware": "GPU that shares memory with the CPU",
+      "changes_output": true,
+      "quality": "With the same seed, the GPU gives the CPU token in 100 percent of 1000 draws with top-k 40 and top-p 0.95, and in 93 percent of 200 draws without top-k. With min-p alone the token for a seed differs, because the candidates are in another order, but the token histograms agree with the CPU (chi-square 2.0 on 2 degrees of freedom). Qwen4-35B-A3B on Jetson Thor."
     }
   ],
   "groups": [
@@ -3510,6 +3525,11 @@
           "key": "localai_mmq_few_short",
           "changes_output": true,
           "quality": "Not bit-identical: against the default kernels the largest relative difference of a matrix product was 2.9e-04 with 4 to 8 columns and 3.1e-07 with 9 to 24 columns; a greedy reply can differ."
+        },
+        {
+          "key": "localai_gpu_sample_temp",
+          "changes_output": true,
+          "quality": "With the same seed, the GPU gives the CPU token in 100 percent of 1000 draws with top-k 40 and top-p 0.95, and in 93 percent of 200 draws without top-k. With min-p alone the token for a seed differs, because the candidates are in another order, but the token histograms agree with the CPU (chi-square 2.0 on 2 degrees of freedom). Qwen4-35B-A3B on Jetson Thor."
         }
       ],
       "quality": "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only."

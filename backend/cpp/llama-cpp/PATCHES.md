@@ -136,6 +136,7 @@ description. `patch` ignores all of it.
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
+| `backend_sampling.h` | The backend (`grpc-server.cpp`, no patch), replies with a temperature above 0: the token of a plain chain (temperature, top-k, top-p, min-p, a seeded draw) is picked on the GPU by the backend sampler of upstream llama.cpp, so the step does not copy the logits row to the host and does not sample there. **Changes the output** in rare seeded draws (the GPU adds in another order; the distribution is the same). Auto: on when the GPU shares its memory with the CPU and the model does not draft, off elsewhere; `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=0` (`localai_gpu_sample_temp:false`) turns it off and `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=1` (`localai_gpu_sample_temp:true`) turns it on for every GPU. A request with a penalty, DRY, XTC, typical-p, Mirostat, top-n-sigma, adaptive-p, a logit bias, token probabilities or a grammar keeps the host chain, as do more than 8 requests at once. The rules and the figures are in "Rules for the temperature chain". |
 
 ## Runtime switches
 
@@ -9341,3 +9342,80 @@ the int8 path takes the second. `test_gdn_close_split` builds the graph in the n
 separate `attn_gate` and compares two copies of it bit for bit, the second with a reader of the norm that blocks the move;
 7 cases: Q8_0, Q6_K and Q5_K weights, 8 to 32 heads, two sequences, tails, and a batch too short for the int8 path.
 `LLAMA_LOCALAI_GLUE_TRACE=1` prints `gdn_close int8` for each close that feeds the int8 GEMM.
+
+## Rules for the temperature chain (`localai_gpu_sample_temp`, `backend_sampling.h`)
+
+The backend sampler of upstream llama.cpp runs the chain of a request on the GPU
+(`backend_sampling:on`). Before this switch LocalAI used it only for greedy
+requests. A request with a temperature above 0 paid, on every step, a copy of
+the logits row to the host and a sampler chain there. With four requests the
+host work was 2.9 ms of a 36 ms step on Jetson Thor (one request: 0.7 ms of
+20 ms); the device chain costs 0.01 to 0.03 ms. The switch lets the plain chain
+use the device. It needs no patch of llama.cpp.
+
+- A request takes the device chain when its sampler chain is temperature, top-k,
+  top-p and min-p with a draw from what is left, a fixed temperature above 0
+  (no dynamic temperature), and it has no penalty, DRY, XTC, typical-p, Mirostat,
+  top-n-sigma, adaptive-p, logit bias, grammar, reasoning budget or token
+  probabilities. Anything else keeps the host chain. At most 8 requests may run
+  at once (`greedy_max_slots` applies to the greedy chain, `temperature_max_slots`
+  to this one); above that the host chain runs, as for a greedy request.
+- Auto: on for a GPU that shares memory with the CPU (GB10, Thor) when the
+  model does not draft; off for other GPUs and for a model that drafts (the
+  greedy default has the same limit, see `backend_sampling_default_allowed`).
+  `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=0` (`localai_gpu_sample_temp:false`) turns it
+  off; `=1` (`localai_gpu_sample_temp:true`) turns it on for every GPU and for a
+  model that drafts. An explicit `backend_sampling:on` or `off` of the model
+  wins over the switch.
+- It changes the output only in the seeded draw: the host and the device draw
+  from the same random sequence, but the device adds the probabilities in
+  another order, and with min-p alone it keeps the candidates in vocabulary
+  order. The distribution is the same (see the check below). The Quality note of
+  the switch says so; the Maximum level does not turn it on, because Auto
+  already does where it was measured.
+- A chain without top-k and with top-p makes the device sort the whole
+  vocabulary on every token. It was still faster than the host (below), so it
+  runs on the device too.
+- Not measured: a model that is not Qwen4 or NemoChonk, a discrete GPU (it stays
+  off, as for stock llama.cpp, unless the switch is set), more than 8 requests
+  at once, the fork builds (they use the same code).
+
+Measured on Jetson Thor (Qwen4-35B-A3B NVFP4, 384 new tokens per request, one
+request and four requests in parallel, 16 requests per cell, runs interleaved,
+fresh server for every run). Speed is decode tokens per second per request.
+
+| Chain | Host chain | Greedy on the device only (before) | With the switch |
+|---|---|---|---|
+| 1 request, temperature 0 | 47.50 | 48.80 | 48.92 |
+| 1 request, T 1.0, top-k 40, top-p 0.95 | 47.35 | 47.42 | 48.75 |
+| 1 request, T 1.0, top-p 0.95, no top-k | 37.66 | 37.64 | 41.45 (1 round of 8) |
+| 4 requests, temperature 0 | 26.63 | 28.64 | 28.64 |
+| 4 requests, T 1.0, top-k 40, top-p 0.95 | 26.49 | 26.46 | 28.38 |
+| 4 requests, T 1.0, top-p 0.95, no top-k | 17.29 | 17.24 | 20.22 (1 round of 8) |
+
+- The gap between temperature 1.0 and temperature 0 with the greedy-only
+  default was 2.9 percent (one request) and 7.6 percent (four requests) slower;
+  with the switch it is 0.4 and 0.7 percent slower, within the noise. Against
+  the host chain the T 1.0 chain is 3 percent faster (one request) and 7 percent
+  faster (four requests). On GB10 the same: one request 61.22 against 59.65
+  (2.6 percent faster), four requests 36.62 against 34.26 (6.9 percent faster).
+- Without top-k the chain is still 15 percent (one request) and 29 percent (four
+  requests) slower than temperature 0, because of the full-vocabulary sort of
+  top-p on the device; it was 23 and 40 percent slower on the host.
+- With MTP drafting (forced with the switch set to 1, Thor, 24 requests per
+  cell, 3 rounds, no crash or abort): T 1.0 with one request 68.15 against 66.27
+  on the host chain (2.8 percent faster), with four requests 34.19 against 31.69
+  (7.9 percent faster). The gap between T 1.0 and T 0 with drafting is mostly the
+  lower draft acceptance at T 1.0 (the host chain: 10 percent slower), so the
+  switch closes part of it. It stays off by default for a model that drafts
+  until the greedy default for drafting models is settled.
+
+Quality check (Thor, 1000 seeds, first token of a fixed prompt, host chain
+against the device chain): with top-k 40 and top-p 0.95 the same seed gave the
+same token in 1000 of 1000 draws and the histograms are identical (20 distinct
+tokens). Without top-k, same token in 186 of 200 draws, histograms identical
+for the 8 tokens with 5 or more draws. With min-p 0.5 alone, same token in 8 of
+200 draws but the histograms agree (chi-square 2.0 on 2 degrees of freedom).
+Greedy, top-k 1, temperature 0.1 and top-p 0.01 give the same token as the host
+chain in every draw. A request with a penalty, a grammar or a logit bias takes
+the host chain (unit test `backend_sampling_test`).

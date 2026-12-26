@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 #include <optional>
 #include <string>
@@ -24,6 +25,12 @@ enum class backend_sampling_mode {
 // greedy request, and only while few requests run. Greedy decoding gives the
 // same token on the backend as on the CPU, so this default changes no output.
 // off is the way to switch it off.
+//
+// The switch localai_gpu_sample_temp adds the
+// plain temperature chain to that default: temperature, top-k, top-p, min-p
+// and a seeded draw. The backend draws the same random number as the CPU
+// chain, but it sums the probabilities in another order, so for a given seed
+// the token can differ in rare cases; the distribution is the same.
 
 // parse_backend_sampling_mode reads on/off/auto. true/false, 1/0, yes/no and
 // enabled/disabled are on and off. An unknown value returns nullopt.
@@ -55,12 +62,18 @@ constexpr int backend_sampling_default_min_slots = 16;
 // the limit covers the 1 to 8 slots that a plain decode step batches.
 constexpr int backend_sampling_default_greedy_max_slots = 8;
 
+// The default of the limit for a plain temperature chain. The same reasoning
+// as for the greedy limit: the gain is the logits copy and the host sampling
+// of each slot, and both grow with the number of slots a step batches.
+constexpr int backend_sampling_default_temperature_max_slots = 8;
+
 // The chain of a request is greedy when the last sampler picks the maximum
 // (temperature 0, or top-k 1) and no probabilities are asked for.
 // backend_sampling_chain is the part of a request's sampling settings the
 // decision needs. A field is true when the setting is active.
 struct backend_sampling_chain {
     bool greedy_pick      = false; // the chain ends in a greedy pick
+    bool temperature_pick = false; // the chain ends in a draw from the distribution (temperature above 0)
     bool penalties        = false; // repeat, frequency or presence penalty
     bool dry              = false; // DRY repetition penalty
     bool xtc              = false; // XTC sampler
@@ -91,6 +104,23 @@ inline bool backend_sampling_default_allowed(bool speculative) {
     return !speculative;
 }
 
+// The variable of the switch, read once per call. The model option
+// localai_gpu_sample_temp writes it before the model loads.
+inline const char * backend_sampling_temperature_env() { return std::getenv("LLAMA_LOCALAI_GPU_SAMPLE_TEMP"); }
+
+// backend_sampling_temperature_switch decides the switch from the value of that
+// variable (backend_sampling_temperature_env). Unset or empty
+// gives automatic_default (the hardware default). 0, false, off, no and disabled
+// give false; any other value gives true.
+inline bool backend_sampling_temperature_switch(const char * env, bool automatic_default) {
+    if (env == nullptr || *env == '\0') {
+        return automatic_default;
+    }
+    std::string v(env);
+    std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return !(v == "0" || v == "false" || v == "off" || v == "no" || v == "disabled");
+}
+
 // backend_sampling_typical_active is true when a typical-p value filters tokens.
 // PredictOptions.TypicalP is a bare proto float, so a caller that names no value
 // sends 0 rather than 1 (off). 0 is treated as unset, the same as 1.
@@ -108,6 +138,17 @@ inline bool backend_sampling_greedy_chain(const backend_sampling_chain & c) {
            !c.mirostat && !c.adaptive_p && !c.logit_bias && !c.probabilities;
 }
 
+// backend_sampling_temperature_chain is true when the chain of the request is
+// the plain temperature chain: the filters of a plain chain (top-k, top-p,
+// min-p), the temperature and a draw from what is left. Every sampler the
+// backend cannot run, or that needs state the backend does not keep, keeps the
+// host path, as for a greedy request. A grammar is left out by the request
+// check of use_backend_sampling, not here.
+inline bool backend_sampling_temperature_chain(const backend_sampling_chain & c) {
+    return c.temperature_pick && !c.greedy_pick && !c.penalties && !c.dry && !c.xtc && !c.typical && !c.top_n_sigma &&
+           !c.mirostat && !c.adaptive_p && !c.logit_bias && !c.probabilities;
+}
+
 // backend_sampling_model is what backend_sampling:auto knows about the loaded
 // model.
 struct backend_sampling_model {
@@ -120,6 +161,14 @@ struct backend_sampling_model {
     // Set when the option is unset. Only a greedy request with a plain chain
     // is sampled on the backend, whatever the number of requests.
     bool greedy_only = false;
+    // False when the option is unset and the greedy default does not apply
+    // (a discrete card, a model that drafts) but the temperature switch does:
+    // a greedy request keeps the host path then.
+    bool greedy_requests = true;
+    // localai_gpu_sample_temp: a request with a plain temperature chain
+    // is sampled on the backend as well, up to temperature_max_slots requests.
+    bool temperature_chain = false;
+    int  temperature_max_slots = backend_sampling_default_temperature_max_slots;
 };
 
 // backend_sampling_request is what backend_sampling:auto knows about a request.
@@ -131,6 +180,7 @@ struct backend_sampling_request {
     bool reasoning_budget = false; // a reasoning budget sampler
     bool pre_sampling_probs = false; // logprobs taken before sampling
     bool greedy_chain       = false; // backend_sampling_greedy_chain() of the request
+    bool temperature_chain  = false; // backend_sampling_temperature_chain() of the request
 };
 
 // use_backend_sampling is the decision of backend_sampling:auto for one
@@ -147,7 +197,10 @@ inline bool use_backend_sampling(const backend_sampling_model & model,
             request.pre_sampling_probs || active_slots < 1) {
         return false;
     }
-    if (request.greedy_chain && active_slots <= model.greedy_max_slots) {
+    if (request.greedy_chain && model.greedy_requests && active_slots <= model.greedy_max_slots) {
+        return true;
+    }
+    if (request.temperature_chain && model.temperature_chain && active_slots <= model.temperature_max_slots) {
         return true;
     }
     return !model.greedy_only && active_slots >= std::max(1, model.min_slots);
