@@ -222,10 +222,13 @@ If the engine schema fails to load, the standard fields remain available.
   **1M**) or type a number of tokens in the box. **Default** removes
   `context_size` from the file, so LocalAI chooses the size.
 
-- **Quick setup.** Choices at the top of the section: the **Placement**
+- **Quick setup.** Choices at the top of the section: the **Behavior**
+  (Balanced, Speedy, Long contexts, Many chats or **Custom**, see
+  [Behavior](#behavior)), the **Placement**
   (**Auto (recommended)** or **Custom**), the **Batch** (Balanced, Long prompts
   or **Custom**), the **Concurrency** (Default, 2, 4, 8, 16, 32+ streams or
-  **Custom**) and the **Speed** rows (see [Speed rows](#speed-rows)), with the
+  **Custom**), the **Prompt cache** (Off, Automatic, Large or **Custom**) and
+  the **Speed** rows (see [Speed rows](#speed-rows)), with the
   **Drafting** (Off, Automatic, Chat, Code or MTP, see
   [Drafting setups](#drafting-setups)) under **Faster replies**. The chosen setup has one line that says what it is for.
   **Custom** under **Concurrency** shows a box for the number of slots: a whole
@@ -255,10 +258,10 @@ If the engine schema fails to load, the standard fields remain available.
   - **Unified memory**: the GPU shares the system memory. DGX Spark (GB10),
     Jetson and Thor, Apple silicon, AMD APUs such as Strix Halo, and Intel
     integrated GPUs. More slots fit. The prompt cache and the context
-    checkpoints use the same memory as the model, so they are kept small.
+    checkpoints use the same memory as the model.
   - **Discrete GPU**: the GPU has its own memory. The slots are capped by the
     VRAM estimate, 32 streams use an 8-bit KV cache, and the prompt cache stays
-    in system memory at its default size.
+    in system memory.
   - **No GPU**: the model runs on the CPU. The caches are kept small, and
     32 streams are not offered.
 
@@ -275,11 +278,21 @@ If the engine schema fails to load, the standard fields remain available.
   | **Balanced** | Removes `parameters.batch` and `ubatch`. | Same. | Same. |
   | **Long prompts** | `parameters.batch: 2048`, `ubatch:2048`. | `parameters.batch: 2048`, `ubatch:1024` (the compute buffer must fit one card). | `parameters.batch: 2048`, `ubatch:512`. |
   | **Default** | Removes `parallel`, `paged_kv`, `paged_preempt`, and what a stream setup wrote. | Same. | Same. |
-  | **2 streams** | `parallel:2`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:2`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
-  | **4 streams** | `parallel:4`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:4`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
-  | **8 streams** | `parallel:8`, `paged_kv:true`, `paged_preempt:true`, `cache_ram:4096`. From 16 GB. | `parallel:8`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
-  | **16 streams** | 8 streams with `parallel:16`, `backend_sampling:on`, `spec_type:none` and no draft model. From 16 GB. | Same, without the cache bounds. From 8 GB. | As unified memory, without GPU sampling. From 16 GB. |
-  | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, the cache bounds, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
+  | **2 streams** | `parallel:2`, `paged_kv:true`, `paged_preempt:true`. From 16 GB. | `parallel:2`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
+  | **4 streams** | `parallel:4`, `paged_kv:true`, `paged_preempt:true`. From 16 GB. | `parallel:4`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
+  | **8 streams** | `parallel:8`, `paged_kv:true`, `paged_preempt:true`. From 16 GB. | `parallel:8`, `paged_kv:true`, `paged_preempt:true`. From 8 GB. | As unified memory. From 16 GB. |
+  | **16 streams** | 8 streams with `parallel:16`, `backend_sampling:on`, `spec_type:none` and no draft model. From 16 GB. | Same. From 8 GB. | As unified memory, without GPU sampling. From 16 GB. |
+  | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
+| **Prompt cache: Off** | `cache_ram:0`: no prompt cache, and no disk tier. | Same. | Same. |
+| **Prompt cache: Automatic** | Removes `cache_ram`: the backend sizes the cache from the free memory after the load, at most 8192 MiB (see [Server-side prompt cache]({{%relref "/models/capabilities/text/text-generation#server-side-prompt-cache-repeated-system-prompts" %}})). | Same. | Same. |
+| **Prompt cache: Large** | `cache_ram:16384`, with a disk write queue of 8 GiB. From 64 GB. | Same, in system memory. | As unified memory. From 64 GB. |
+
+  The stream setups do not write `cache_ram`: the **Prompt cache** choice owns
+  it. A file saved with the `cache_ram:4096` that the stream setups wrote
+  before shows its stream setup and **Custom** for the prompt cache; pick
+  **Automatic** to remove it. The memory figure of a prompt cache choice is the
+  change of the cache size. The size of **Automatic** is the one the loaded
+  model reports, so before the model is loaded **Automatic** shows no figure.
 
   A stream setup is also refused when its estimate needs more than 90% of the
   memory and more than the current values. The slots share one KV cache, so
@@ -494,6 +507,30 @@ suit one kind of use. The choice shows the setup the file holds, and
 
 A setup removes the settings that the previous drafting setup wrote and the
 new one does not list, as the other Quick setup choices do.
+
+### Behavior
+
+The **Behavior** choice is the first of the Quick setup. A behavior picks one
+choice in several of the sets below, so you choose by what you want instead of
+by setting. It has no values of its own: picking it writes the same settings as
+picking each of its choices, and the sets below then show them.
+
+| Behavior | Batch | Concurrency | Prompt cache | Faster prompts, Faster replies | Context size |
+|---|---|---|---|---|---|
+| **Balanced** | Balanced | Default | Automatic | Automatic | not changed |
+| **Speedy** | Balanced | Default | Automatic | Maximum | not changed |
+| **Long contexts** | Long prompts | Default | Large | Automatic | the model's trained context, at most 128K tokens |
+| **Many chats** | Balanced | 8 streams | Large | Automatic | not changed |
+
+Each behavior shows how much more or less memory it needs than the current
+values, the estimate of the batch, slots and context plus the change of the
+prompt cache. A behavior is refused when one of its choices is (for example
+**Many chats** on a GPU too small for 8 streams). A speed row that does not
+apply to the model is skipped. When the file holds every choice of a behavior,
+the choice shows that behavior; otherwise it shows **Custom**, which changes
+nothing. A behavior without a context size removes a context size that
+**Long contexts** wrote. **Long contexts** writes no context size while the
+trained context of the model is not known.
 
 ### Speed rows
 
@@ -819,7 +856,7 @@ operations as the `parse_engine_command` and `preview_engine_command` tools.
 | Route | Purpose |
 |---|---|
 | `GET /api/engines` | The registered engines: id, name, binary, the backend names each serves, and the capabilities. With `?backend=<name>`, only the engine that serves that backend. An empty name is a model with no backend. |
-| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
+| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: promptCache` for a prompt cache setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), `behaviors` (each with `picks`, a set to one of its profiles, `batch` for the batch set and `speed:<row>` for a speed row level, and `long_context`), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
 | `POST /api/engines/{engine}/parse-command` | Needs `command-line`. Body `{"command": "..."}`. Returns `fields`, `options`, `unmapped` and `warnings`, plus `placements` for an engine with `tensor-placement`. |
 | `POST /api/engines/{engine}/command-preview` | Needs `command-line`. Body `{"config": {...}}` with model YAML keys. Returns `{"command": "...", "warnings": []}`. |
 | `POST /api/engines/{engine}/placement` | Needs `tensor-placement`. Body `{"placement": {...}, "layers": "0-6,18-23"}` returns the `options` entry. Body `{"option": "-ot:..."}` returns its structured form, or `raw: true`. |

@@ -6,6 +6,7 @@ import Icon from '../../Icon'
 import { engineSettingsApi } from '../../../utils/api'
 import { useStoredChoice } from '../../../hooks/useStoredChoice'
 import { applyDraftProfile } from '../../../utils/drafting'
+import { applyBehavior } from '../../../utils/behaviors'
 import {
   CAPABILITY_COMMAND_LINE, MODEL_FILE_KEY, PATCHES_GROUP, applyParsed, applyPreset, applyProfile, describeChanges, diffPaths,
   groupItems, hasCapability, ownedOptionNames, rawOptionFor, readCombined, splitEntry, undoChanges,
@@ -142,6 +143,10 @@ export default function EngineRuntimeSection({ engine, state, contextAnnotation,
       }
     }
     const { draft } = commit(d => {
+      if (preset.behavior) {
+        applyBehavior(schema, d, preset.behavior, preset.opts)
+        return
+      }
       if (preset.draftMode) {
         setDraftPending(applyDraftProfile(schema, d, preset, { facts: preset.facts, pending: draftPending }))
         return
@@ -150,7 +155,7 @@ export default function EngineRuntimeSection({ engine, state, contextAnnotation,
       else applyPreset(schema, d, preset, entry)
     })
     const changes = describeChanges(schema, values, draft)
-    const ns = preset.profile ? 'profiles' : 'presets'
+    const ns = preset.behavior ? 'behaviors' : preset.profile ? 'profiles' : 'presets'
     const name = preset.speed
       ? t('engineSettings.speed.applied', { row: t(`engineSettings.speed.rows.${preset.speed.row}`), level: t(`engineSettings.speed.levels.${preset.speed.level}`) })
       : t(`engineSettings.${ns}.${preset.id}.name`, { defaultValue: preset.name })

@@ -11,6 +11,8 @@
 //               p_min_set_by (auto | model | default),
 //               max_streams (absent without paged serving), max_streams_set_by
 //               (auto | model | default)
+//   prompt_cache  the RAM prompt cache of the load: ram_mib, queue_mib,
+//               set_by (auto | model); absent when the cache is off
 //
 // A missing object (older backend, other engine, model not loaded) or a switch
 // missing from the list is unknown, and the editor shows the schema's words.
@@ -52,7 +54,16 @@ function readDrafting(raw) {
   }
 }
 
-/** The report of one loaded model: { devices, switches: Map, drafting }, or null. */
+const CACHE_SOURCES = ['auto', 'model']
+
+function readPromptCache(raw) {
+  const ram = Number(raw?.ram_mib)
+  if (!Number.isInteger(ram) || ram <= 0 || !CACHE_SOURCES.includes(raw.set_by)) return null
+  const queue = Number(raw.queue_mib)
+  return { ramMiB: ram, queueMiB: Number.isInteger(queue) && queue >= 0 ? queue : 0, setBy: raw.set_by }
+}
+
+/** The report of one loaded model: { devices, switches: Map, drafting, promptCache }, or null. */
 export function readEngineDefaults(entry) {
   const raw = entry?.[DEFAULTS_FIELD]
   if (!raw || typeof raw !== 'object') return null
@@ -72,13 +83,19 @@ export function readEngineDefaults(entry) {
     switches.set(option, { state: s.state, setBy: s.set_by, types: detail.types ?? [], reason: detail.reason ?? '' })
   }
   const drafting = readDrafting(raw.drafting)
-  return devices.length || switches.size || drafting ? { devices, switches, drafting } : null
+  const promptCache = readPromptCache(raw.prompt_cache)
+  return devices.length || switches.size || drafting || promptCache ? { devices, switches, drafting, promptCache } : null
 }
 
 /** The report of a model in the loaded_models list of GET /system, or null. */
 export function engineDefaultsOf(loadedModels, model) {
   if (!model || !Array.isArray(loadedModels)) return null
   return readEngineDefaults(loadedModels.find(m => m?.id === model))
+}
+
+/** The size in MiB the backend picked for a prompt cache left on Automatic, or null when unknown. */
+export function autoPromptCacheMiB(report) {
+  return report?.promptCache?.setBy === 'auto' ? report.promptCache.ramMiB : null
 }
 
 /** Whether any detected device is a GPU, so the words can say "this GPU". */

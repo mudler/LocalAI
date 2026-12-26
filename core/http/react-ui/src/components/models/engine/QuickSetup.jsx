@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // eslint-disable-next-line no-unused-vars
 import { Button, Callout } from '../../ui'
 import {
-  CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, readCombined, readSlots, resolveProfile, slotsProfile, withProfile,
+  BATCH_SET, CONCURRENCY_SET, CUSTOM_PROFILE, DRAFTING_SET, MEMORY_KINDS, PLACEMENT_SET, PROMPT_CACHE_SET,
+  readCombined, readSlots, resolveProfile, slotsProfile, withProfile,
 } from '../../../utils/engineSettings'
 import { modeOffered, modelFacts, shownDraftMode } from '../../../utils/drafting'
-import { estimateBody, memoryChange, memoryKind, memoryNow, tokensPerStream } from '../../../utils/runtimeMemory'
+import { estimateBody, memoryChange, memoryKind, memoryNow, promptCacheChange, tokensPerStream } from '../../../utils/runtimeMemory'
+import { withBehavior } from '../../../utils/behaviors'
+import { autoPromptCacheMiB } from '../../../utils/engineDefaults'
 import { formatBytes } from '../../../utils/format'
 import Icon from '../../Icon'
 import { useRuntimeEstimates } from '../../../hooks/useRuntimeEstimates'
@@ -19,6 +22,7 @@ import ProfileChoice from './ProfileChoice'
 // eslint-disable-next-line no-unused-vars
 import CustomSlots from './CustomSlots'
 import { NOW, useProfileSet } from './useProfileSet'
+import { behaviorKey, useBehaviorSet } from './useBehaviorSet'
 // eslint-disable-next-line no-unused-vars
 import SpeedRow from './SpeedRow'
 // eslint-disable-next-line no-unused-vars
@@ -27,8 +31,10 @@ import AdvancedSwitches from './AdvancedSwitches'
 const KIND_KEY = 'localai.runtime.memoryKind'
 
 // Quick setup: the exclusive profiles of the engine as choices: the
+// behavior (a bundle of one choice of several sets, utils/behaviors.js), the
 // placement (Auto, the recommended default, or Custom), the batch (Balanced,
-// Long prompts), the concurrency (Default, 8, 16, 32+ streams), then the
+// Long prompts), the concurrency (Default, 8, 16, 32+ streams), the prompt
+// cache (Off, Automatic, Large), then the
 // speed rows (faster prompts, faster replies with the drafting choice under
 // it, larger than memory), each Off, Automatic or Maximum, plus Custom for
 // the fields below. The single speed switches are one fold at the end. Each
@@ -61,8 +67,20 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
   // The slot count typed in the Custom choice and not written yet.
   const [draftSlots, setDraftSlots] = useState(null)
 
+  // What the loaded model says each speed step does on its hardware, and the
+  // prompt cache size Automatic picked there.
+  const { status: loadStatus, defaults: report, fit } = useLoadedModel(model)
+  const speedRows = (schema.speedRows || []).filter(r => rowApplies(schema, values, r, report, fit))
+  const autoMiB = autoPromptCacheMiB(report)
+  // The trained context of the model, from the last estimate, for the
+  // behavior that writes a long context.
+  const [modelMax, setModelMax] = useState(0)
+  const rowIds = speedRows.map(r => r.id).join(',')
+  const behaviorOpts = useMemo(() => ({ kind, rows: rowIds ? rowIds.split(',') : [], modelMax }), [kind, rowIds, modelMax])
+
   const bodies = useMemo(() => {
     const out = { [NOW]: estimateBody(schema, model, values) }
+    for (const b of schema.behaviors || []) out[behaviorKey(b.id)] = estimateBody(schema, model, withBehavior(schema, values, b, behaviorOpts))
     const typed = draftSlots ? slotsProfile(schema, draftSlots) : null
     if (typed) out['c:custom'] = estimateBody(schema, model, withProfile(schema, values, resolveProfile(typed, kind)))
     for (const p of schema.profiles) out[`b:${p.id}`] = estimateBody(schema, model, withProfile(schema, values, resolveProfile(p, kind)))
@@ -72,9 +90,11 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
       if (tight.tight) out[`t:${p.id}`] = estimateBody(schema, model, withProfile(schema, values, tight))
     }
     return out
-  }, [schema, model, values, kind, draftSlots])
+  }, [schema, model, values, kind, draftSlots, behaviorOpts])
   const estimates = useRuntimeEstimates(bodies)
   const now = estimates.answers[NOW]
+  const trained = Number(now?.model_max_context) || 0
+  useEffect(() => { if (trained > 0) setModelMax(trained) }, [trained])
   const nowWords = memoryNow(now)
   const hasEstimate = Boolean(bodies[NOW])
 
@@ -97,6 +117,16 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
     memory, fraction, onPick, readOnly, customInChoice: schema.concurrency.length > 0 && Boolean(slotsProfile(schema, 1)),
     customWords: t('engineSettings.quick.slots.text'),
   })
+  const cache = useProfileSet({
+    t, set: PROMPT_CACHE_SET, schema, values, kind, profiles: schema.promptCache || [], estimates, hasEstimate,
+    memory, fraction, onPick, readOnly, customInChoice: true,
+    memoryFor: (p) => promptCacheChange(schema, values, withProfile(schema, values, resolveProfile(p, kind)), autoMiB),
+  })
+  const behavior = useBehaviorSet({
+    t, schema, values, sets: { [BATCH_SET]: batch, [CONCURRENCY_SET]: conc, [PROMPT_CACHE_SET]: cache },
+    opts: { ...behaviorOpts, tight: (set, id) => set === CONCURRENCY_SET && Boolean(conc.fits[id]?.tight) },
+    onPick, readOnly, estimates, hasEstimate, autoMiB,
+  })
   const typedChange = draftSlots ? memoryChange(now, estimates.answers['c:custom']) : null
   const typedWords = typedChange && typedChange.kind !== 'same'
     ? t(`engineSettings.quick.${typedChange.kind}`, { size: typedChange.text })
@@ -116,9 +146,6 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
     // "Pick the draft model" only while the mode waits for its file.
     showNote: (p) => draftPending === p.draftMode,
   })
-  // What the loaded model says each speed step does on its hardware.
-  const { status: loadStatus, defaults: report, fit } = useLoadedModel(model)
-  const speedRows = (schema.speedRows || []).filter(r => rowApplies(schema, values, r, report, fit))
   const plain = plainUpstreamPreset(schema)
   const context = now?.runtime?.context_length
   const kindInfo = schema.memory?.kinds.find(x => x.kind === kind)
@@ -134,6 +161,9 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
       </div>
 
       {lead}
+      {schema.behaviors?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-behavior" title={t('engineSettings.quick.behavior')} state={behavior} />
+      )}
       {schema.placementProfiles?.length > 0 && (
         <ProfileChoice t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
       )}
@@ -149,6 +179,9 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
             />
           )}
         />
+      )}
+      {schema.promptCache?.length > 0 && (
+        <ProfileChoice t={t} testId="rt-cache" title={t('engineSettings.quick.promptCache')} state={cache} />
       )}
 
       {schema.speedRows?.length > 0 && (
@@ -226,6 +259,9 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
               {t(`engineSettings.memory.kinds.${kind}.doc`, { defaultValue: kindInfo.doc || '' })}
             </p>
           )}
+          {schema.behaviors?.length > 0 && (
+            <ProfileTable t={t} testId="rt-behavior" title={t('engineSettings.quick.behavior')} state={behavior} />
+          )}
           {schema.placementProfiles?.length > 0 && (
             <ProfileTable t={t} testId="rt-place" title={t('engineSettings.quick.placement')} state={placement} />
           )}
@@ -235,6 +271,9 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
               <ProfileTable t={t} testId="rt-conc" title={t('engineSettings.quick.concurrency')} state={conc} context={context} />
               <p className="text-meta rt-quick__kind-doc" data-testid="rt-conc-shared">{t('engineSettings.quick.shared')}</p>
             </>
+          )}
+          {schema.promptCache?.length > 0 && (
+            <ProfileTable t={t} testId="rt-cache" title={t('engineSettings.quick.promptCache')} state={cache} />
           )}
           {schema.draftProfiles?.length > 0 && (
             <ProfileTable t={t} testId="rt-drafting" title={t('engineSettings.quick.drafting')} state={drafting} />

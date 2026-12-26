@@ -154,3 +154,52 @@ export function tokensPerStream(context, streams) {
   if (!streams || !Number.isFinite(c) || c <= 0) return null
   return Math.floor(c / streams)
 }
+
+// --- the prompt cache ------------------------------------------------------
+
+const MIB = 1024 * 1024
+
+/**
+ * The RAM prompt cache a value map asks for, in bytes: cache_ram in MiB, 0
+ * when it is off, the size the loaded model picked (autoMiB) when it is
+ * unset, and null when that is not known or there is no limit (-1).
+ */
+export function promptCacheBytes(schema, values, autoMiB = null) {
+  const item = schema?.items?.find(i => i.name === 'cache_ram')
+  if (!item) return null
+  const v = readItem(values, item)
+  if (v === undefined) return autoMiB > 0 ? autoMiB * MIB : null
+  const n = Number(v)
+  if (!Number.isFinite(n) || n < 0) return null
+  return n * MIB
+}
+
+/**
+ * The change of the prompt cache from one value map to another, in the form
+ * of memoryChange, or null when a size is not known. The same setting on both
+ * sides is no change, even when its size is not known.
+ */
+export function promptCacheChange(schema, from, to, autoMiB = null) {
+  const item = schema?.items?.find(i => i.name === 'cache_ram')
+  if (!item) return null
+  if (String(readItem(from, item)) === String(readItem(to, item))) return { kind: 'same', bytes: 0, text: '', approximate: false }
+  const a = promptCacheBytes(schema, from, autoMiB)
+  const b = promptCacheBytes(schema, to, autoMiB)
+  if (a === null || b === null) return null
+  return changeOf(b - a, false)
+}
+
+function changeOf(diff, approximate) {
+  if (Math.abs(diff) < SAME_BYTES) return { kind: 'same', bytes: 0, text: '', approximate }
+  return { kind: diff > 0 ? 'more' : 'less', bytes: diff, text: formatBytes(Math.abs(diff)), approximate }
+}
+
+/**
+ * The sum of memory changes (the estimate and the prompt cache), or null
+ * when none is known. A part that is not known is left out.
+ */
+export function addChanges(...changes) {
+  const known = changes.filter(Boolean)
+  if (!known.length) return null
+  return changeOf(known.reduce((sum, c) => sum + c.bytes, 0), known.some(c => c.approximate))
+}

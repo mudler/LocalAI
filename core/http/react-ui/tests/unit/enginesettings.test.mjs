@@ -519,12 +519,13 @@ test('engine settings: concurrency profiles are a set of their own, with values 
   const tier = (id, kind, tight = false) => resolveProfile(schema.concurrency.find(p => p.id === id), kind, tight)
   const set = { set: CONCURRENCY_SET }
   assert.equal(readProfile(schema, {}, { ...set, kind: 'discrete' }), 'concurrencyDefault')
-  // 8 streams: the same on a discrete GPU, plus the host cache bounds on unified memory.
+  // 8 streams: the same on a discrete GPU and on unified memory; the prompt
+  // cache is a set of its own.
   const d8 = withProfile(schema, { options: ['use_jinja:true'] }, tier('streams8', 'discrete'))
   assert.deepEqual([...d8.options].sort(), ['paged_kv:true', 'paged_preempt:true', 'parallel:8', 'use_jinja:true'])
   assert.equal(readProfile(schema, d8, { ...set, kind: 'discrete' }), 'streams8')
   const u8 = withProfile(schema, {}, tier('streams8', 'unified'))
-  assert.ok(u8.options.includes('cache_ram:4096'))
+  assert.deepEqual([...u8.options].sort(), ['paged_kv:true', 'paged_preempt:true', 'parallel:8'])
   assert.ok(!u8.options.some(o => o.startsWith('n_ctx_checkpoints')))
   assert.equal(readProfile(schema, u8, { ...set, kind: 'unified' }), 'streams8')
   // The batch choice does not see the concurrency settings.

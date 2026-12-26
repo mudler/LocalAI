@@ -252,9 +252,8 @@ test('custom slots: N resolves to the largest built-in choice at or below it, wi
   assert.ok(fifty.options.includes('parallel:50'))
   // One slot: Default's unset values and parallel:1.
   assert.deepEqual(written(1).options, ['parallel:1'])
-  // The values of the kind: unified memory bounds the prompt cache.
-  assert.ok(written(3, 'unified').options.includes('cache_ram:4096'))
-  assert.ok(!written(3, 'discrete').options.includes('cache_ram:4096'))
+  // The prompt cache is a set of its own: no stream count writes it.
+  for (const kind of ['unified', 'discrete']) assert.ok(!written(3, kind).options.some(o => o.startsWith('cache_ram')), kind)
 })
 
 test('custom slots: a number that matches a built-in choice reads as that choice, any other as Custom with the number', () => {

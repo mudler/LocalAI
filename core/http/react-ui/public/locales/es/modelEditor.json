@@ -388,7 +388,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Borrador",
-            "placement": "Ubicación"
+            "placement": "Ubicación",
+            "behavior": "Comportamiento",
+            "promptCache": "Caché de prompts"
         },
         "profiles": {
             "balanced": {
@@ -494,7 +496,53 @@
                 "text": "llama.cpp ajusta el modelo a la memoria libre al cargarlo: cuántas capas van a la GPU y qué expertos MoE quedan en la memoria del sistema.",
                 "bestFor": "La mayoría de los modelos. Cámbialo solo para ubicar el modelo a mano.",
                 "line": "llama.cpp ubica el modelo según la memoria libre al cargarlo."
+            },
+            "promptCacheOff": {
+                "name": "Desactivada",
+                "short": "Desactivada",
+                "text": "Sin caché de prompts: cada solicitud vuelve a leer todo su prompt y el nivel de disco está desactivado.",
+                "bestFor": "Prompts únicos que nunca se repiten, o muy poca memoria.",
+                "line": "Sin caché de prompts. Cada prompt se vuelve a leer."
+            },
+            "promptCacheAuto": {
+                "name": "Automática",
+                "short": "Automática",
+                "text": "El backend dimensiona la caché de prompts según la memoria libre tras cargar el modelo, como máximo 8 GiB.",
+                "bestFor": "La mayoría de los usos.",
+                "line": "Según la memoria libre al cargar el modelo."
+            },
+            "promptCacheLarge": {
+                "name": "Grande",
+                "short": "Grande",
+                "text": "Una caché de prompts de 16 GiB y una cola de escritura de la mitad: más chats vuelven sin releer su prompt y los chats largos llegan al disco.",
+                "bestFor": "Muchos chats largos, o agentes que vuelven a conversaciones anteriores.",
+                "line": "16 GiB: más chats siguen en caché. Usa más memoria.",
+                "memory": {
+                    "discrete": "La caché de prompts está en la memoria del sistema, no en la GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Equilibrado",
+                "text": "Todo en Automático: LocalAI y llama.cpp eligen los valores para tu hardware."
+            },
+            "speedy": {
+                "name": "Rápido",
+                "text": "Prompts y respuestas más rápidos con el contexto normal: los pasos de velocidad en Máximo, que pueden cambiar un poco la salida."
+            },
+            "longContexts": {
+                "name": "Contextos largos",
+                "text": "El contexto completo del modelo (como máximo 128K tokens), el lote de prompts largos y una caché de prompts grande."
+            },
+            "manyChats": {
+                "name": "Muchos chats",
+                "text": "8 flujos y una caché de prompts grande: varias personas o herramientas a la vez, y sus chats siguen en caché."
+            }
+        },
+        "behavior": {
+            "customText": "Tu propia combinación de las opciones de abajo.",
+            "refused": "No disponible aquí: una de sus opciones no lo está"
         },
         "choiceHints": {
             "backend_sampling": {

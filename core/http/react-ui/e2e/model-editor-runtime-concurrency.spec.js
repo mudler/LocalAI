@@ -110,7 +110,7 @@ test.describe('Runtime tuning: concurrency', () => {
     await expect(tier(page, 'streams16')).toBeEnabled()
   })
 
-  test('unified memory: f16 at 32 streams and the host caches bounded', async ({ page }) => {
+  test('unified memory: f16 at 32 streams, the prompt cache left to its own set', async ({ page }) => {
     const state = await open(page, { host: HOSTS.unified })
     await expect(page.getByTestId('rt-memory-line')).toHaveText('Unified memory on this server: NVIDIA GB10, 128 GB')
     await tier(page, 'streams32').click()
@@ -118,7 +118,8 @@ test.describe('Runtime tuning: concurrency', () => {
     await expect(page.getByTestId('rt-conc-kind-streams32')).toHaveCount(0)
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
-    expect(lastPatch(state).options).toEqual(expect.arrayContaining(['parallel:32', 'cache_ram:4096', 'backend_sampling:on']))
+    expect(lastPatch(state).options).toEqual(expect.arrayContaining(['parallel:32', 'backend_sampling:on']))
+    expect(lastPatch(state).options.some(o => o.startsWith('cache_ram:'))).toBe(false)
   })
 
   test('unified memory that f16 would overflow gets the 8-bit cache', async ({ page }) => {

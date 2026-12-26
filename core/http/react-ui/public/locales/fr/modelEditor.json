@@ -388,7 +388,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Brouillon",
-            "placement": "Placement"
+            "placement": "Placement",
+            "behavior": "Comportement",
+            "promptCache": "Cache de prompts"
         },
         "profiles": {
             "balanced": {
@@ -494,7 +496,53 @@
                 "text": "llama.cpp ajuste le modèle à la mémoire libre au chargement : combien de couches vont sur le GPU, et quels experts MoE restent en mémoire système.",
                 "bestFor": "La plupart des modèles. Changez-le seulement pour placer le modèle à la main.",
                 "line": "llama.cpp place le modèle selon la mémoire libre au chargement."
+            },
+            "promptCacheOff": {
+                "name": "Désactivé",
+                "short": "Désactivé",
+                "text": "Pas de cache de prompts : chaque requête relit tout son prompt et le niveau disque est désactivé.",
+                "bestFor": "Prompts uniques qui ne se répètent jamais, ou très peu de mémoire.",
+                "line": "Pas de cache de prompts. Chaque prompt est relu."
+            },
+            "promptCacheAuto": {
+                "name": "Automatique",
+                "short": "Automatique",
+                "text": "Le backend dimensionne le cache de prompts selon la mémoire libre après le chargement du modèle, au plus 8 Gio.",
+                "bestFor": "La plupart des usages.",
+                "line": "Selon la mémoire libre au chargement du modèle."
+            },
+            "promptCacheLarge": {
+                "name": "Grand",
+                "short": "Grand",
+                "text": "Un cache de prompts de 16 Gio et une file d'écriture de la moitié : plus de discussions reviennent sans relire leur prompt, et les longues discussions atteignent le disque.",
+                "bestFor": "Beaucoup de longues discussions, ou des agents qui reviennent à des conversations antérieures.",
+                "line": "16 Gio : plus de discussions restent en cache. Utilise plus de mémoire.",
+                "memory": {
+                    "discrete": "Le cache de prompts est dans la mémoire système, pas sur le GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Équilibré",
+                "text": "Tout en Automatique : LocalAI et llama.cpp choisissent les valeurs pour votre matériel."
+            },
+            "speedy": {
+                "name": "Rapide",
+                "text": "Prompts et réponses plus rapides au contexte normal : les étapes de vitesse sur Maximum, ce qui peut modifier légèrement la sortie."
+            },
+            "longContexts": {
+                "name": "Contextes longs",
+                "text": "Le contexte complet du modèle (au plus 128K tokens), le lot pour prompts longs et un grand cache de prompts."
+            },
+            "manyChats": {
+                "name": "Nombreuses discussions",
+                "text": "8 flux et un grand cache de prompts : plusieurs personnes ou outils à la fois, et leurs discussions restent en cache."
+            }
+        },
+        "behavior": {
+            "customText": "Votre propre combinaison des choix ci-dessous.",
+            "refused": "Non proposé ici : l'un de ses choix ne l'est pas"
         },
         "choiceHints": {
             "backend_sampling": {

@@ -388,7 +388,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Bozze",
-            "placement": "Posizionamento"
+            "placement": "Posizionamento",
+            "behavior": "Comportamento",
+            "promptCache": "Cache dei prompt"
         },
         "profiles": {
             "balanced": {
@@ -494,7 +496,53 @@
                 "text": "llama.cpp adatta il modello alla memoria libera quando lo carica: quanti layer vanno sulla GPU e quali esperti MoE restano nella memoria di sistema.",
                 "bestFor": "La maggior parte dei modelli. Cambialo solo per posizionare il modello a mano.",
                 "line": "llama.cpp posiziona il modello nella memoria libera quando lo carica."
+            },
+            "promptCacheOff": {
+                "name": "Disattivata",
+                "short": "Disattivata",
+                "text": "Nessuna cache dei prompt: ogni richiesta rilegge tutto il prompt e il livello su disco è spento.",
+                "bestFor": "Prompt singoli che non si ripetono mai, o pochissima memoria.",
+                "line": "Nessuna cache dei prompt. Ogni prompt viene riletto."
+            },
+            "promptCacheAuto": {
+                "name": "Automatica",
+                "short": "Automatica",
+                "text": "Il backend dimensiona la cache dei prompt in base alla memoria libera dopo il caricamento del modello, al massimo 8 GiB.",
+                "bestFor": "La maggior parte degli usi.",
+                "line": "In base alla memoria libera al caricamento del modello."
+            },
+            "promptCacheLarge": {
+                "name": "Grande",
+                "short": "Grande",
+                "text": "Una cache dei prompt di 16 GiB e una coda di scrittura della metà: più chat tornano senza rileggere il prompt e le chat lunghe arrivano su disco.",
+                "bestFor": "Molte chat lunghe, o agenti che tornano a conversazioni precedenti.",
+                "line": "16 GiB: più chat restano in cache. Usa più memoria.",
+                "memory": {
+                    "discrete": "La cache dei prompt è nella memoria di sistema, non sulla GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Bilanciato",
+                "text": "Tutto su Automatico: LocalAI e llama.cpp scelgono i valori per il tuo hardware."
+            },
+            "speedy": {
+                "name": "Veloce",
+                "text": "Prompt e risposte più veloci con il contesto normale: i passi di velocità su Massimo, che possono cambiare di poco l'output."
+            },
+            "longContexts": {
+                "name": "Contesti lunghi",
+                "text": "Il contesto completo del modello (al massimo 128K token), il batch per prompt lunghi e una cache dei prompt grande."
+            },
+            "manyChats": {
+                "name": "Molte chat",
+                "text": "8 flussi e una cache dei prompt grande: più persone o strumenti insieme, e le loro chat restano in cache."
+            }
+        },
+        "behavior": {
+            "customText": "Una tua combinazione delle scelte qui sotto.",
+            "refused": "Non disponibile qui: una delle sue scelte non lo è"
         },
         "choiceHints": {
             "backend_sampling": {

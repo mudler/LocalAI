@@ -424,7 +424,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Draf",
-            "placement": "Penempatan"
+            "placement": "Penempatan",
+            "behavior": "Perilaku",
+            "promptCache": "Cache prompt"
         },
         "profiles": {
             "balanced": {
@@ -530,7 +532,53 @@
                 "text": "llama.cpp menyesuaikan model dengan memori bebas saat memuat: berapa layer ke GPU, dan expert MoE mana yang tetap di memori sistem.",
                 "bestFor": "Sebagian besar model. Ubah hanya untuk menempatkan model secara manual.",
                 "line": "llama.cpp menempatkan model sesuai memori bebas saat memuat."
+            },
+            "promptCacheOff": {
+                "name": "Mati",
+                "short": "Mati",
+                "text": "Tanpa cache prompt: setiap permintaan membaca ulang seluruh prompt, dan tingkat disk mati.",
+                "bestFor": "Prompt sekali pakai yang tidak pernah berulang, atau memori sangat sedikit.",
+                "line": "Tanpa cache prompt. Setiap prompt dibaca ulang."
+            },
+            "promptCacheAuto": {
+                "name": "Otomatis",
+                "short": "Otomatis",
+                "text": "Backend menentukan ukuran cache prompt dari memori bebas setelah model dimuat, paling banyak 8 GiB.",
+                "bestFor": "Sebagian besar penggunaan.",
+                "line": "Dari memori bebas saat model dimuat."
+            },
+            "promptCacheLarge": {
+                "name": "Besar",
+                "short": "Besar",
+                "text": "Cache prompt 16 GiB dan antrean tulis setengahnya: lebih banyak obrolan kembali tanpa membaca ulang prompt, dan obrolan panjang sampai ke disk.",
+                "bestFor": "Banyak obrolan panjang, atau agen yang kembali ke percakapan sebelumnya.",
+                "line": "16 GiB: lebih banyak obrolan tetap di cache. Memakai lebih banyak memori.",
+                "memory": {
+                    "discrete": "Cache prompt ada di memori sistem, bukan di GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Seimbang",
+                "text": "Semua pada Otomatis: LocalAI dan llama.cpp memilih nilai untuk perangkat keras Anda."
+            },
+            "speedy": {
+                "name": "Cepat",
+                "text": "Prompt dan balasan lebih cepat pada konteks normal: langkah kecepatan pada Maksimum, yang dapat sedikit mengubah keluaran."
+            },
+            "longContexts": {
+                "name": "Konteks panjang",
+                "text": "Konteks penuh model (paling banyak 128K token), batch prompt panjang, dan cache prompt besar."
+            },
+            "manyChats": {
+                "name": "Banyak obrolan",
+                "text": "8 aliran dan cache prompt besar: beberapa orang atau alat sekaligus, dan obrolan mereka tetap di cache."
+            }
+        },
+        "behavior": {
+            "customText": "Kombinasi pilihan Anda sendiri di bawah.",
+            "refused": "Tidak tersedia di sini: salah satu pilihannya tidak tersedia"
         },
         "choiceHints": {
             "backend_sampling": {

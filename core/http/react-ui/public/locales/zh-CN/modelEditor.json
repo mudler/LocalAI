@@ -424,7 +424,9 @@
       "moreShort": "+{{size}}",
       "lessShort": "−{{size}}",
       "drafting": "草稿",
-      "placement": "放置"
+      "placement": "放置",
+      "behavior": "行为",
+      "promptCache": "提示缓存"
     },
     "profiles": {
       "balanced": {
@@ -530,7 +532,53 @@
         "text": "llama.cpp 在加载时让模型适应空闲内存：决定多少层放到 GPU 上，以及哪些 MoE 专家留在系统内存中。",
         "bestFor": "大多数模型。只有需要手动放置模型时才更改。",
         "line": "llama.cpp 在加载时按空闲内存放置模型。"
+      },
+      "promptCacheOff": {
+        "name": "关闭",
+        "short": "关闭",
+        "text": "没有提示缓存：每个请求都重新读取整个提示，磁盘层也关闭。",
+        "bestFor": "从不重复的一次性提示，或内存非常少。",
+        "line": "没有提示缓存。每个提示都重新读取。"
+      },
+      "promptCacheAuto": {
+        "name": "自动",
+        "short": "自动",
+        "text": "后端在模型加载后按剩余内存确定提示缓存大小，最多 8 GiB。",
+        "bestFor": "大多数用途。",
+        "line": "在模型加载时按剩余内存确定。"
+      },
+      "promptCacheLarge": {
+        "name": "大",
+        "short": "大",
+        "text": "16 GiB 的提示缓存和一半大小的写入队列：更多会话无需重新读取提示即可继续，长会话也能写入磁盘。",
+        "bestFor": "大量长会话，或会回到之前对话的智能体。",
+        "line": "16 GiB：更多会话保留在缓存中。占用更多内存。",
+        "memory": {
+          "discrete": "提示缓存位于系统内存中，而不是 GPU 上。"
+        }
       }
+    },
+    "behaviors": {
+      "balanced": {
+        "name": "均衡",
+        "text": "全部为自动：LocalAI 和 llama.cpp 为你的硬件选择数值。"
+      },
+      "speedy": {
+        "name": "快速",
+        "text": "在正常上下文下更快的提示和回复：速度步骤设为最大，可能会略微改变输出。"
+      },
+      "longContexts": {
+        "name": "长上下文",
+        "text": "模型的完整上下文（最多 128K 个 token）、长提示批次和大提示缓存。"
+      },
+      "manyChats": {
+        "name": "多会话",
+        "text": "8 个流和大提示缓存：多人或多个工具同时使用，会话保留在缓存中。"
+      }
+    },
+    "behavior": {
+      "customText": "自行组合下面的选项。",
+      "refused": "此处不可用：其中一个选项不可用"
     },
     "choiceHints": {
       "backend_sampling": {

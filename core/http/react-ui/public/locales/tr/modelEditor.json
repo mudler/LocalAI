@@ -566,7 +566,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Taslak",
-            "placement": "Yerleşim"
+            "placement": "Yerleşim",
+            "behavior": "Davranış",
+            "promptCache": "İstem önbelleği"
         },
         "profiles": {
             "balanced": {
@@ -672,7 +674,53 @@
                 "text": "llama.cpp modeli yüklerken boş belleğe sığdırır: kaç katmanın GPU'ya gideceğine ve hangi MoE uzmanlarının sistem belleğinde kalacağına karar verir.",
                 "bestFor": "Çoğu model. Yalnızca modeli elle yerleştirmek için değiştirin.",
                 "line": "llama.cpp modeli yüklerken boş belleğe göre yerleştirir."
+            },
+            "promptCacheOff": {
+                "name": "Kapalı",
+                "short": "Kapalı",
+                "text": "İstem önbelleği yok: her istek istemin tamamını yeniden okur ve disk katmanı kapalıdır.",
+                "bestFor": "Hiç tekrarlanmayan tek seferlik istemler veya çok az bellek.",
+                "line": "İstem önbelleği yok. Her istem yeniden okunur."
+            },
+            "promptCacheAuto": {
+                "name": "Otomatik",
+                "short": "Otomatik",
+                "text": "Arka uç, model yüklendikten sonra boş belleğe göre istem önbelleğini boyutlandırır, en fazla 8 GiB.",
+                "bestFor": "Çoğu kullanım.",
+                "line": "Model yüklenirken boş belleğe göre."
+            },
+            "promptCacheLarge": {
+                "name": "Büyük",
+                "short": "Büyük",
+                "text": "16 GiB istem önbelleği ve yarısı kadar yazma kuyruğu: daha çok sohbet istemi yeniden okumadan döner ve uzun sohbetler diske ulaşır.",
+                "bestFor": "Çok sayıda uzun sohbet veya önceki konuşmalara dönen ajanlar.",
+                "line": "16 GiB: daha çok sohbet önbellekte kalır. Daha çok bellek kullanır.",
+                "memory": {
+                    "discrete": "İstem önbelleği GPU'da değil, sistem belleğindedir."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Dengeli",
+                "text": "Her şey Otomatik: LocalAI ve llama.cpp donanımınız için değerleri seçer."
+            },
+            "speedy": {
+                "name": "Hızlı",
+                "text": "Normal bağlamda daha hızlı istemler ve yanıtlar: hız adımları Maksimum'da, bu çıktıyı biraz değiştirebilir."
+            },
+            "longContexts": {
+                "name": "Uzun bağlamlar",
+                "text": "Modelin tam bağlamı (en fazla 128K token), uzun istem toplu işi ve büyük bir istem önbelleği."
+            },
+            "manyChats": {
+                "name": "Çok sohbet",
+                "text": "8 akış ve büyük bir istem önbelleği: aynı anda birkaç kişi veya araç, sohbetleri önbellekte kalır."
+            }
+        },
+        "behavior": {
+            "customText": "Aşağıdaki seçeneklerin kendi karışımınız.",
+            "refused": "Burada sunulmuyor: seçeneklerinden biri sunulmuyor"
         },
         "choiceHints": {
             "backend_sampling": {

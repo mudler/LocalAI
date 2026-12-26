@@ -560,8 +560,8 @@
       ],
       "type": "int",
       "min": -1,
-      "default": "8192",
-      "doc": "System memory in MiB for the prompt cache that keeps the KV cache of earlier prompts. 0 turns it off, -1 sets no limit.",
+      "default": "automatic, at most 8192",
+      "doc": "System memory in MiB for the prompt cache that keeps the KV cache of earlier prompts. 0 turns it off, -1 sets no limit. Unset, the backend sizes it from the free memory after the model is loaded, at most 8192.",
       "group": "memory"
     },
     {
@@ -2986,15 +2986,9 @@
           "min_memory": 8589934592
         },
         "system": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         },
         "unified": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         }
       }
@@ -3017,15 +3011,9 @@
           "min_memory": 8589934592
         },
         "system": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         },
         "unified": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         }
       }
@@ -3048,15 +3036,9 @@
           "min_memory": 8589934592
         },
         "system": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         },
         "unified": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         }
       }
@@ -3083,16 +3065,12 @@
         },
         "system": {
           "settings": {
-            "backend_sampling": null,
-            "cache_ram": 4096
+            "backend_sampling": null
           },
           "min_memory": 17179869184,
           "note": "No GPU: tokens are sampled on the CPU."
         },
         "unified": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "min_memory": 17179869184
         }
       }
@@ -3128,15 +3106,56 @@
           "note": "Not offered without a GPU: a CPU shared by 32 streams makes each one too slow."
         },
         "unified": {
-          "settings": {
-            "cache_ram": 4096
-          },
           "tight": {
             "cache_type_k": "q8_0",
             "cache_type_v": "q8_0",
             "flash_attention": "on"
           },
           "min_memory": 17179869184
+        }
+      }
+    },
+    {
+      "id": "promptCacheOff",
+      "name": "Off",
+      "description": "No prompt cache: every request reads its whole prompt again, and the disk tier is off.",
+      "settings": {
+        "cache_ram": 0
+      },
+      "profile": true,
+      "set": "promptCache",
+      "best_for": "One-shot prompts that never repeat, or very little memory."
+    },
+    {
+      "id": "promptCacheAuto",
+      "name": "Automatic",
+      "description": "The backend sizes the prompt cache from the free memory after the model is loaded, at most 8 GiB.",
+      "settings": {
+        "cache_ram": null
+      },
+      "profile": true,
+      "set": "promptCache",
+      "best_for": "Most uses."
+    },
+    {
+      "id": "promptCacheLarge",
+      "name": "Large",
+      "description": "A 16 GiB prompt cache and a write queue of half that: more chats come back without reading their prompt again, and long chats reach the disk.",
+      "settings": {
+        "cache_ram": 16384
+      },
+      "profile": true,
+      "set": "promptCache",
+      "best_for": "Many long chats, or agents that come back to earlier conversations.",
+      "memory": {
+        "discrete": {
+          "note": "The prompt cache is in system memory, not on the GPU."
+        },
+        "system": {
+          "min_memory": 68719476736
+        },
+        "unified": {
+          "min_memory": 68719476736
         }
       }
     },
@@ -3636,6 +3655,57 @@
         }
       ],
       "needs": "disk"
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "description": "Everything on Automatic: LocalAI and llama.cpp pick the values for the hardware.",
+      "picks": {
+        "batch": "balanced",
+        "concurrency": "concurrencyDefault",
+        "promptCache": "promptCacheAuto",
+        "speed:prompts": "auto",
+        "speed:replies": "auto"
+      }
+    },
+    {
+      "id": "speedy",
+      "name": "Speedy",
+      "description": "Faster prompts and replies at the normal context: the speed steps on Maximum, which can change the output slightly.",
+      "picks": {
+        "batch": "balanced",
+        "concurrency": "concurrencyDefault",
+        "promptCache": "promptCacheAuto",
+        "speed:prompts": "max",
+        "speed:replies": "max"
+      }
+    },
+    {
+      "id": "longContexts",
+      "name": "Long contexts",
+      "description": "The model's full context (at most 128K tokens), the long-prompt batch and a large prompt cache.",
+      "picks": {
+        "batch": "longPrompts",
+        "concurrency": "concurrencyDefault",
+        "promptCache": "promptCacheLarge",
+        "speed:prompts": "auto",
+        "speed:replies": "auto"
+      },
+      "long_context": 131072
+    },
+    {
+      "id": "manyChats",
+      "name": "Many chats",
+      "description": "8 streams and a large prompt cache: several people or tools at once, and their chats stay cached.",
+      "picks": {
+        "batch": "balanced",
+        "concurrency": "streams8",
+        "promptCache": "promptCacheLarge",
+        "speed:prompts": "auto",
+        "speed:replies": "auto"
+      }
     }
   ]
 }

@@ -388,7 +388,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Entwürfe",
-            "placement": "Platzierung"
+            "placement": "Platzierung",
+            "behavior": "Verhalten",
+            "promptCache": "Prompt-Cache"
         },
         "profiles": {
             "balanced": {
@@ -494,7 +496,53 @@
                 "text": "llama.cpp passt das Modell beim Laden an den freien Speicher an: wie viele Schichten auf die GPU kommen und welche MoE-Experten im Systemspeicher bleiben.",
                 "bestFor": "Die meisten Modelle. Ändere es nur, um das Modell von Hand zu platzieren.",
                 "line": "llama.cpp platziert das Modell beim Laden passend zum freien Speicher."
+            },
+            "promptCacheOff": {
+                "name": "Aus",
+                "short": "Aus",
+                "text": "Kein Prompt-Cache: jede Anfrage liest ihren ganzen Prompt neu, und die Festplattenstufe ist aus.",
+                "bestFor": "Einmalige Prompts, die sich nie wiederholen, oder sehr wenig Speicher.",
+                "line": "Kein Prompt-Cache. Jeder Prompt wird neu gelesen."
+            },
+            "promptCacheAuto": {
+                "name": "Automatisch",
+                "short": "Automatisch",
+                "text": "Das Backend bemisst den Prompt-Cache nach dem Laden des Modells am freien Speicher, höchstens 8 GiB.",
+                "bestFor": "Die meisten Fälle.",
+                "line": "Nach dem freien Speicher beim Laden bemessen."
+            },
+            "promptCacheLarge": {
+                "name": "Groß",
+                "short": "Groß",
+                "text": "Ein Prompt-Cache von 16 GiB und eine Schreibwarteschlange der halben Größe: mehr Chats kommen zurück, ohne ihren Prompt neu zu lesen, und lange Chats erreichen die Festplatte.",
+                "bestFor": "Viele lange Chats oder Agenten, die zu früheren Gesprächen zurückkehren.",
+                "line": "16 GiB: mehr Chats bleiben im Cache. Braucht mehr Speicher.",
+                "memory": {
+                    "discrete": "Der Prompt-Cache liegt im Systemspeicher, nicht auf der GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Ausgewogen",
+                "text": "Alles auf Automatisch: LocalAI und llama.cpp wählen die Werte für Ihre Hardware."
+            },
+            "speedy": {
+                "name": "Schnell",
+                "text": "Schnellere Prompts und Antworten beim normalen Kontext: die Geschwindigkeitsschritte auf Maximum, was die Ausgabe leicht ändern kann."
+            },
+            "longContexts": {
+                "name": "Lange Kontexte",
+                "text": "Der volle Kontext des Modells (höchstens 128K Tokens), der Batch für lange Prompts und ein großer Prompt-Cache."
+            },
+            "manyChats": {
+                "name": "Viele Chats",
+                "text": "8 Streams und ein großer Prompt-Cache: mehrere Personen oder Tools gleichzeitig, und ihre Chats bleiben im Cache."
+            }
+        },
+        "behavior": {
+            "customText": "Eine eigene Kombination der Auswahl unten.",
+            "refused": "Hier nicht verfügbar: eine der Auswahlen ist es nicht"
         },
         "choiceHints": {
             "backend_sampling": {

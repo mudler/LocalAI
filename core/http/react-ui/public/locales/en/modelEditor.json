@@ -424,7 +424,9 @@
             "moreShort": "+{{size}}",
             "lessShort": "−{{size}}",
             "drafting": "Drafting",
-            "placement": "Placement"
+            "placement": "Placement",
+            "behavior": "Behavior",
+            "promptCache": "Prompt cache"
         },
         "profiles": {
             "balanced": {
@@ -530,7 +532,53 @@
                 "text": "llama.cpp fits the model to the free memory when it loads: how many layers go to the GPU, and which MoE experts stay in system memory.",
                 "bestFor": "Most models. Override it only to place the model by hand.",
                 "line": "llama.cpp places the model to fit the free memory when it loads."
+            },
+            "promptCacheOff": {
+                "name": "Off",
+                "short": "Off",
+                "text": "No prompt cache: every request reads its whole prompt again, and the disk tier is off.",
+                "bestFor": "One-shot prompts that never repeat, or very little memory.",
+                "line": "No prompt cache. Every prompt is read again."
+            },
+            "promptCacheAuto": {
+                "name": "Automatic",
+                "short": "Automatic",
+                "text": "The backend sizes the prompt cache from the free memory after the model is loaded, at most 8 GiB.",
+                "bestFor": "Most uses.",
+                "line": "Sized from the free memory when the model loads."
+            },
+            "promptCacheLarge": {
+                "name": "Large",
+                "short": "Large",
+                "text": "A 16 GiB prompt cache and a write queue of half that: more chats come back without reading their prompt again, and long chats reach the disk.",
+                "bestFor": "Many long chats, or agents that come back to earlier conversations.",
+                "line": "16 GiB: more chats stay cached. Uses more memory.",
+                "memory": {
+                    "discrete": "The prompt cache is in system memory, not on the GPU."
+                }
             }
+        },
+        "behaviors": {
+            "balanced": {
+                "name": "Balanced",
+                "text": "Everything on Automatic: LocalAI and llama.cpp pick the values for your hardware."
+            },
+            "speedy": {
+                "name": "Speedy",
+                "text": "Faster prompts and replies at the normal context: the speed steps on Maximum, which can change the output slightly."
+            },
+            "longContexts": {
+                "name": "Long contexts",
+                "text": "The model's full context (at most 128K tokens), the long-prompt batch and a large prompt cache."
+            },
+            "manyChats": {
+                "name": "Many chats",
+                "text": "8 streams and a large prompt cache: several people or tools at once, and their chats stay cached."
+            }
+        },
+        "behavior": {
+            "customText": "Your own mix of the choices below.",
+            "refused": "Not offered: one of its choices is not offered here"
         },
         "choiceHints": {
             "backend_sampling": {

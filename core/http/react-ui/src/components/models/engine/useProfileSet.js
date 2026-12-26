@@ -11,9 +11,11 @@ export const NOW = '__now'
 //
 // noMemory: the set changes no memory figure, so no estimate is shown. mode
 // is the drafting mode the values show, for profiles that pick one.
+// memoryFor: (profile) => change in the form of memoryChange, or null, for a
+// set whose memory is not in the estimate (the prompt cache).
 export function useProfileSet({
   t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
-  customInChoice = false, customWords = '', memory = 0, fraction = 1, noMemory = false, mode, showNote = null,
+  customInChoice = false, customWords = '', memory = 0, fraction = 1, noMemory = false, mode, showNote = null, memoryFor = null,
 }) {
   const [customPicked, setCustomPicked] = useState(false)
   const held = readProfile(schema, values, { set, kind, mode })
@@ -62,15 +64,21 @@ export function useProfileSet({
     if (fit.state === 'small') return { kind: 'off', words: t('engineSettings.quick.needs', { size: formatBytes(fit.need) }) }
     if (fit.state === 'nofit') return { kind: 'off', words: t('engineSettings.quick.noFit', { size: formatBytes(fit.need), limit: formatBytes(fit.limit) }) }
     // While a new estimate loads, the last answers stay, so the figures do not blink.
-    if (noMemory || !hasEstimate || row.id === held || estimates.status === 'error') return null
-    const change = memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
-    if (!change || change.kind === 'same') return null
-    return {
-      kind: change.kind,
-      words: t(`engineSettings.quick.${change.kind}Short`, { size: change.text }),
-      full: t(`engineSettings.quick.${change.kind}`, { size: change.text }),
-    }
+    if (noMemory || row.id === held) return null
+    if (!memoryFor && (!hasEstimate || estimates.status === 'error')) return null
+    const change = memoryFor ? memoryFor(row.profile) : memoryChange(now, estimates.answers[`${fit.tight ? 't' : pre}:${row.id}`])
+    return memoryWords(t, change)
   }
 
   return { rows, current, fits, pick, memoryOf, readOnly, customInChoice, kind, showNote }
+}
+
+// A memory change in the words of a choice, or null for no change.
+export function memoryWords(t, change) {
+  if (!change || change.kind === 'same') return null
+  return {
+    kind: change.kind,
+    words: t(`engineSettings.quick.${change.kind}Short`, { size: change.text }),
+    full: t(`engineSettings.quick.${change.kind}`, { size: change.text }),
+  }
 }

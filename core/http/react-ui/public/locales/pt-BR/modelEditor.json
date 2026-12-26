@@ -424,7 +424,9 @@
       "moreShort": "+{{size}}",
       "lessShort": "−{{size}}",
       "drafting": "Rascunho",
-      "placement": "Posicionamento"
+      "placement": "Posicionamento",
+      "behavior": "Comportamento",
+      "promptCache": "Cache de prompts"
     },
     "profiles": {
       "balanced": {
@@ -530,7 +532,53 @@
         "text": "O llama.cpp ajusta o modelo à memória livre ao carregar: quantas camadas vão para a GPU e quais especialistas MoE ficam na memória do sistema.",
         "bestFor": "A maioria dos modelos. Mude só para posicionar o modelo à mão.",
         "line": "O llama.cpp posiciona o modelo conforme a memória livre ao carregar."
+      },
+      "promptCacheOff": {
+        "name": "Desligado",
+        "short": "Desligado",
+        "text": "Sem cache de prompts: cada requisição lê todo o prompt de novo e o nível em disco fica desligado.",
+        "bestFor": "Prompts únicos que nunca se repetem, ou pouquíssima memória.",
+        "line": "Sem cache de prompts. Cada prompt é lido de novo."
+      },
+      "promptCacheAuto": {
+        "name": "Automático",
+        "short": "Automático",
+        "text": "O backend dimensiona o cache de prompts pela memória livre depois de carregar o modelo, no máximo 8 GiB.",
+        "bestFor": "A maioria dos usos.",
+        "line": "Pela memória livre ao carregar o modelo."
+      },
+      "promptCacheLarge": {
+        "name": "Grande",
+        "short": "Grande",
+        "text": "Um cache de prompts de 16 GiB e uma fila de gravação da metade: mais chats voltam sem ler o prompt de novo e chats longos chegam ao disco.",
+        "bestFor": "Muitos chats longos, ou agentes que voltam a conversas anteriores.",
+        "line": "16 GiB: mais chats ficam em cache. Usa mais memória.",
+        "memory": {
+          "discrete": "O cache de prompts fica na memória do sistema, não na GPU."
+        }
       }
+    },
+    "behaviors": {
+      "balanced": {
+        "name": "Equilibrado",
+        "text": "Tudo em Automático: o LocalAI e o llama.cpp escolhem os valores para o seu hardware."
+      },
+      "speedy": {
+        "name": "Rápido",
+        "text": "Prompts e respostas mais rápidos com o contexto normal: as etapas de velocidade em Máximo, o que pode mudar um pouco a saída."
+      },
+      "longContexts": {
+        "name": "Contextos longos",
+        "text": "O contexto completo do modelo (no máximo 128K tokens), o lote de prompts longos e um cache de prompts grande."
+      },
+      "manyChats": {
+        "name": "Muitos chats",
+        "text": "8 fluxos e um cache de prompts grande: várias pessoas ou ferramentas ao mesmo tempo, e os chats ficam em cache."
+      }
+    },
+    "behavior": {
+      "customText": "Sua própria combinação das opções abaixo.",
+      "refused": "Não oferecido aqui: uma das suas opções não é"
     },
     "choiceHints": {
       "backend_sampling": {
