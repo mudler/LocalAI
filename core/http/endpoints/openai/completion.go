@@ -246,7 +246,7 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			// Trailing usage chunk per OpenAI spec: emit only when the caller
 			// opted in via stream_options.include_usage.
 			if input.StreamOptions != nil && input.StreamOptions.IncludeUsage && latestUsage != nil {
-				trailer := streamUsageTrailerJSON(id, input.Model, created, *latestUsage, priority.Of(input.Context).ServiceTier())
+				trailer := streamUsageTrailerJSON(id, input.Model, "text_completion", created, *latestUsage, priority.Of(input.Context).ServiceTier())
 				_, _ = fmt.Fprintf(c.Response().Writer, "data: %s\n\n", trailer)
 			}
 
