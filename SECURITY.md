@@ -43,7 +43,7 @@ We encourage the responsible disclosure of any security vulnerabilities. If you 
 
 ## Use of Third-Party Platforms
 
-As a Free and Open Source Software (FOSS) organization, we do not offer monetary bounties. However, researchers who wish to report vulnerabilities can also do so via [Huntr](https://huntr.dev/bounties), a platform that recognizes contributions to open source security.
+As a Free and Open Source Software (FOSS) organization, we do not offer monetary bounties. However, researchers who wish to report vulnerabilities can also do so via [Huntr](https://huntr.com/), a platform that recognizes contributions to open source security.
 
 ## Contact
 
