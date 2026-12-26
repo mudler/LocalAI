@@ -693,3 +693,91 @@ var _ = Describe("MiniMax-H3 video conditioning", func() {
 		Entry("start image and reference audio", &pb.GenerateVideoRequest{StartImage: "s.png"}, videoReferences{audios: []string{"a.wav"}}),
 	)
 })
+
+var _ = Describe("Load auxiliary option path resolution", func() {
+	cStringValue := func(ptr uintptr) string {
+		if ptr == 0 {
+			return ""
+		}
+		var out []byte
+		for i := uintptr(0); ; i++ {
+			b := *(*byte)(unsafe.Pointer(ptr + i))
+			if b == 0 {
+				return string(out)
+			}
+			out = append(out, b)
+		}
+	}
+
+	captureLoadOptions := func(modelPath string, options []string) []string {
+		fake := &fakeSDLib{}
+		fake.install()
+		var got []string
+		LoadModel = func(_ string, _ string, opts []uintptr, _ int32, _ int) int {
+			for _, p := range opts {
+				got = append(got, cStringValue(p))
+			}
+			return 0
+		}
+		sd := &SDGGML{}
+		Expect(sd.Load(&pb.ModelOptions{
+			ModelPath: modelPath,
+			ModelFile: filepath.Join(modelPath, "stablediffusion/flux/flux1-dev.gguf"),
+			Options:   options,
+		})).To(Succeed())
+		return got
+	}
+
+	It("resolves relative auxiliary model paths against ModelPath", func() {
+		root := GinkgoT().TempDir()
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:stablediffusion/flux/clip_l.safetensors",
+			"t5xxl_path:stablediffusion/flux/t5xxl.safetensors",
+			"vae_path:stablediffusion/flux/ae.safetensors",
+		})
+		Expect(got).To(Equal([]string{
+			"sampler:euler",
+			"clip_l_path:" + filepath.Join(root, "stablediffusion/flux/clip_l.safetensors"),
+			"t5xxl_path:" + filepath.Join(root, "stablediffusion/flux/t5xxl.safetensors"),
+			"vae_path:" + filepath.Join(root, "stablediffusion/flux/ae.safetensors"),
+		}))
+	})
+
+	It("preserves absolute auxiliary paths already inside ModelPath without double-prefixing or dropping", func() {
+		root := GinkgoT().TempDir()
+		clip := filepath.Join(root, "stablediffusion/flux/clip_l.safetensors")
+		t5 := filepath.Join(root, "stablediffusion/flux/t5xxl.safetensors")
+		vae := filepath.Join(root, "stablediffusion/flux/ae.safetensors")
+
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:" + clip,
+			"t5xxl_path:" + t5,
+			"vae_path:" + vae,
+		})
+		Expect(got).To(Equal([]string{
+			"sampler:euler",
+			"clip_l_path:" + clip,
+			"t5xxl_path:" + t5,
+			"vae_path:" + vae,
+		}))
+	})
+
+	It("rejects traversal and absolute paths outside ModelPath", func() {
+		root := GinkgoT().TempDir()
+		outside := GinkgoT().TempDir()
+		got := captureLoadOptions(root, []string{
+			"sampler:euler",
+			"clip_l_path:../../etc/passwd",
+			"t5xxl_path:" + filepath.Join(outside, "t5xxl.safetensors"),
+			"vae_path:" + filepath.Join(root, "..", "escape.safetensors"),
+		})
+		Expect(got).To(Equal([]string{"sampler:euler"}))
+	})
+
+	It("rejects absolute auxiliary paths when ModelPath is empty", func() {
+		_, ok := resolveOptionPath("/models/stablediffusion/flux/clip_l.safetensors", "")
+		Expect(ok).To(BeFalse())
+	})
+})

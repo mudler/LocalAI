@@ -97,6 +97,11 @@ type SmartRouterOptions struct {
 	// the absolute model paths untouched so the worker loads them directly from
 	// the shared volume (#10556). See config.DistributedConfig.SharedModels.
 	SharedModels bool
+	// ModelsPath is the frontend's models directory. In shared-models mode,
+	// every node mounts the same directory at this path, so stageModelFiles
+	// populates opts.ModelPath with it when unset so backends can resolve
+	// relative auxiliary model paths (clip_l_path, t5xxl_path, vae_path, ...).
+	ModelsPath string
 	// StagingThroughStore says the model files go through an object store (S3)
 	// that each worker reads itself, so staging sends no file bytes over the route
 	// to the worker. The router then may place a model that needs staging on a
@@ -250,6 +255,8 @@ type SmartRouter struct {
 	// sharedModels skips file staging when all nodes mount the same models
 	// directory at the same path (see SmartRouterOptions.SharedModels).
 	sharedModels bool
+	// modelsPath is the frontend's models directory (see SmartRouterOptions.ModelsPath).
+	modelsPath string
 	// stagingThroughStore is true when the model files go through an object
 	// store that the worker reads itself, so that no file bytes cross the route to
 	// the worker (see SmartRouterOptions.StagingThroughStore).
@@ -346,6 +353,7 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		prefixConfig:        opts.PrefixConfig,
 		pressure:            opts.Pressure,
 		sharedModels:        opts.SharedModels,
+		modelsPath:          opts.ModelsPath,
 		stagingThroughStore: opts.StagingThroughStore,
 		diskHeadroomEnabled: diskHeadroom,
 		modelLoadCeiling:    ceiling,
@@ -583,7 +591,7 @@ func (r *SmartRouter) scheduleAndLoadPhases(ctx context.Context, backendType, tr
 
 	// Pre-stage model files via FileStager before loading
 	loadOpts := modelOpts
-	if r.fileStager != nil && modelOpts != nil {
+	if modelOpts != nil && (r.fileStager != nil || r.sharedModels) {
 		staged, err := r.stageModelFiles(ctx, node, modelOpts, trackingKey)
 		if err != nil {
 			return nil, fmt.Errorf("staging model files for node %s: %w", node.Name, err)
@@ -2284,11 +2292,19 @@ func (r *SmartRouter) stageModelFiles(ctx context.Context, node *BackendNode, op
 	// same path, so the frontend's absolute model paths are already valid on the
 	// worker. Staging would only re-upload files that already exist on the shared
 	// volume (under a tracking-key subdir the probe never reuses), re-downloading
-	// the model on every load (#10556). Return the clone untouched: no upload, no
-	// path rewrite, no staging tracker.
+	// the model on every load (#10556). Populate ModelPath when unset so backends
+	// that resolve relative auxiliary option paths (clip_l_path, t5xxl_path,
+	// vae_path, etc.) resolve them against the shared models root instead of CWD.
 	if r.sharedModels {
+		if opts.ModelPath == "" {
+			if r.modelsPath != "" {
+				opts.ModelPath = r.modelsPath
+			} else if root := ModelsRootForModelFile(opts.ModelFile, opts.Model); root != "" && root != "." {
+				opts.ModelPath = root
+			}
+		}
 		xlog.Info("Skipping model file staging: shared-models mode is on (LOCALAI_DISTRIBUTED_SHARED_MODELS); worker loads directly from the shared volume",
-			"node", node.Name, "modelFile", opts.ModelFile, "trackingKey", trackingKey)
+			"node", node.Name, "modelFile", opts.ModelFile, "modelPath", opts.ModelPath, "trackingKey", trackingKey)
 		return opts, nil
 	}
 
