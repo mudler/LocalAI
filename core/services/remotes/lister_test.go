@@ -71,6 +71,38 @@ var _ = Describe("LocalAI lister", func() {
 		}
 	})
 
+	It("keeps advertised context sizes from the listing and capabilities", func() {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v1/models":
+				writeJSON(w, map[string]any{"data": []map[string]any{
+					{"id": "qwen", "context_length": 262144},
+					{"id": "caps-only"},
+					{"id": "none"},
+					{"id": "zero", "context_size": 0},
+					{"id": "negative", "context_length": -1},
+				}})
+			case "/v1/models/capabilities":
+				writeJSON(w, map[string]any{"data": []map[string]any{
+					{"id": "qwen", "capabilities": []string{"chat"}, "context_size": 131072},
+					{"id": "caps-only", "capabilities": []string{"chat"}, "context_length": 65536},
+				}})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+		models, step, _ := list(remotes.KindLocalAI, srv.URL, "")
+		Expect(step).To(BeEmpty())
+		Expect(models).To(Equal([]remotes.UpstreamModel{
+			{ID: "caps-only", Usecases: []string{"chat"}, ContextSize: 65536},
+			{ID: "negative", Usecases: []string{"chat"}},
+			{ID: "none", Usecases: []string{"chat"}},
+			{ID: "qwen", Usecases: []string{"chat"}, ContextSize: 131072},
+			{ID: "zero", Usecases: []string{"chat"}},
+		}))
+	})
+
 	for _, status := range []int{http.StatusNotFound, http.StatusForbidden, http.StatusInternalServerError} {
 		It(fmt.Sprintf("falls back to chat when capabilities answers %d", status), func() {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -112,7 +144,7 @@ var _ = Describe("OpenAI lister", func() {
 				return
 			}
 			writeJSON(w, map[string]any{"data": []map[string]any{
-				{"id": "gpt-4o"}, {"id": "text-embedding-3-small"}, {"id": "whisper-1"}, {"id": "dall-e-3"},
+				{"id": "gpt-4o", "context_length": 262144}, {"id": "text-embedding-3-small"}, {"id": "whisper-1"}, {"id": "dall-e-3"},
 				{"id": "gpt-4o-mini-tts"}, {"id": "omni-moderation-latest"}, {"id": "gpt-4o-realtime-preview"}, {"id": "gpt-image-1"}, {"id": "o3"},
 			}})
 		}))
@@ -121,6 +153,8 @@ var _ = Describe("OpenAI lister", func() {
 		Expect(step).To(BeEmpty())
 		Expect(ids(models)).To(Equal([]string{"gpt-4o", "o3"}))
 		Expect(models[0].Usecases).To(BeEmpty())
+		Expect(models[0].ContextSize).To(Equal(262144))
+		Expect(models[1].ContextSize).To(BeZero())
 		Expect(auth).To(Equal("Bearer sk-test-key"))
 	})
 	It("accepts a pasted chat endpoint as the address", func() {

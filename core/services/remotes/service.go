@@ -456,7 +456,17 @@ func (s *service) adopt(ctx context.Context, id string, models []UpstreamModel) 
 		adopted[o.UpstreamID] = true
 	}
 	batch := map[string]bool{}
-	for _, m := range models {
+	listed := make(map[string]UpstreamModel, len(rec.New))
+	for _, n := range rec.New {
+		listed[n.ID] = n
+	}
+	for _, raw := range models {
+		m := raw
+		if m.ContextSize <= 0 {
+			if n, ok := listed[m.ID]; ok {
+				m.ContextSize = n.ContextSize
+			}
+		}
 		if m.ID == "" || batch[m.ID] {
 			if m.ID != "" {
 				res.Skipped = append(res.Skipped, Skip{ID: m.ID, Reason: "listed twice"})
@@ -559,15 +569,18 @@ func (s *service) Refresh(ctx context.Context, id string) (Remote, error) {
 	var (
 		models  []UpstreamModel
 		listErr error
+		t       target
+		haveT   bool
 	)
 	key, kerr := s.openKey(ctx, rec)
 	if kerr != nil {
 		listErr = upstreamErr(StepAuth, "The stored key cannot be opened. Enter the key again.")
 	} else if terr := s.tunnelReady(rec); terr != nil {
 		listErr = terr
-	} else if t, perr := recordTarget(rec, key); perr != nil {
+	} else if tt, perr := recordTarget(rec, key); perr != nil {
 		listErr = perr
 	} else {
+		t, haveT = tt, true
 		var total int
 		models, total, listErr = s.fetch.list(ctx, t)
 		if total > len(models) {
@@ -607,7 +620,45 @@ func (s *service) Refresh(ctx context.Context, id string) (Remote, error) {
 	if err != nil {
 		return Remote{}, err
 	}
+	var ue *upstreamError
+	if haveT && (listErr == nil || (errors.As(listErr, &ue) && ue.Step == StepNoModels)) {
+		s.syncEntryMetadata(ctx, out, t, models)
+	}
 	return s.viewOf(out), nil
+}
+
+// syncEntryMetadata refreshes the generated entries that the service still
+// owns. An entry with another hash was edited by a person and is left alone,
+// so an explicit context_size override wins over the upstream value.
+func (s *service) syncEntryMetadata(ctx context.Context, rec record, t target, models []UpstreamModel) {
+	listed := make(map[string]UpstreamModel, len(models))
+	for _, m := range models {
+		if _, ok := listed[m.ID]; !ok {
+			listed[m.ID] = m
+		}
+	}
+	for _, o := range rec.Owned {
+		m, ok := listed[o.UpstreamID]
+		if !ok || !s.unedited(ctx, o) {
+			// Missing, edited by a person, or no longer listed: leave it alone.
+			continue
+		}
+		body, err := buildEntry(t, o.Name, rec.ID, m)
+		if err != nil {
+			continue
+		}
+		v, err := s.o.Admin.GetConfig(ctx, o.Name)
+		if err != nil || string(body) == v.YAML {
+			continue
+		}
+		res, err := s.o.Admin.EditYAML(ctx, o.Name, body)
+		if err != nil {
+			xlog.Warn("remotes: could not update discovered metadata on an entry", "remote", rec.ID, "model", o.Name, "error", err)
+			continue
+		}
+		s.broadcast(o.Name, "install", res.ConfigRevision)
+		s.rehash(ctx, rec.ID, o.Name)
+	}
 }
 
 // --- Update ---------------------------------------------------------------

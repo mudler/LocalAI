@@ -84,10 +84,11 @@ type entryFile struct {
 	Name          string     `yaml:"name"`
 	Backend       string     `yaml:"backend"`
 	KnownUsecases []string   `yaml:"known_usecases,omitempty"`
+	ContextSize   *int       `yaml:"context_size,omitempty"`
 	Proxy         entryProxy `yaml:"proxy"`
 }
 
-const entryHeader = "# Created from a remote. You can edit it: a refresh never rewrites this file.\n"
+const entryHeader = "# Created from a remote. You can edit it: a refresh updates discovered settings only while it is unedited.\n"
 
 // buildEntry returns the YAML of an entry. The file holds the remote id
 // and no key. The cloud kinds are chat only and use the passthrough mode of
@@ -100,6 +101,10 @@ func buildEntry(t target, name, remoteID string, m UpstreamModel) ([]byte, error
 			UpstreamModel: m.ID, // always set: an empty value would send the config name
 			Remote:        remoteID,
 		},
+	}
+	if m.ContextSize > 0 {
+		size := m.ContextSize
+		f.ContextSize = &size
 	}
 	switch t.kind {
 	case KindLocalAI:
