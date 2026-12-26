@@ -35134,6 +35134,10 @@
                         "type": "string"
                     }
                 },
+                "max_key": {
+                    "description": "MaxKey is the key of the bool flag the max level writes true. It is\nset exactly when the row has a max level. A client draws the flag only\nas the max level of the row, never as a field of its own.",
+                    "type": "string"
+                },
                 "needs": {
                     "description": "Needs says what a model must have for the row to be offered. Empty:\nevery model. NeedsDisk: a model that runs partly from disk or has a MoE\ncache.",
                     "type": "string"
@@ -35163,7 +35167,7 @@
                     "type": "string"
                 },
                 "maximum": {
-                    "description": "Maximum is true when the max level writes true for the switch.",
+                    "description": "Maximum is true when the max level of the row can turn the switch on.\nThe backend turns it on only on the devices where it was measured.",
                     "type": "boolean"
                 },
                 "quality": {
@@ -56754,7 +56758,7 @@
                     "type": "string"
                 },
                 "set_by": {
-                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option) or\n\"environment\" (the variable was set when the backend started).",
+                    "description": "SetBy is \"default\" (nothing set), \"model\" (the model option),\n\"maximum\" (the Maximum level of its speed row turned it on for this\ndevice) or \"environment\" (the variable was set when the backend\nstarted).",
                     "type": "string"
                 },
                 "state": {

@@ -15,6 +15,8 @@ const disk = row('larger_than_memory')
 const profile = (r, level) => r.profiles.find(p => p.level === level)
 const optionsOf = (r) => r.switches.map(s => s.option)
 const off = (r) => r.switches.map(s => `${s.option}:false`)
+// The older form of Maximum: every Maximum switch of the row true.
+const legacyMax = (r) => r.switches.filter(s => s.maximum).map(s => `${s.option}:true`)
 
 test('speed rows: the schema gives the rows in order, each with its levels and a profile per level', () => {
   assert.deepEqual(schema.speedRows.map(r => r.id), ['prompts', 'replies', 'larger_than_memory'])
@@ -34,16 +36,29 @@ test('speed rows: the schema gives the rows in order, each with its levels and a
   assert.ok(ids.every(id => schema.items.some(i => i.id === id)))
 })
 
-test('speed rows: Off writes every switch of the row false, Automatic writes none, Maximum only the switches that take part', () => {
+test('speed rows: Off writes every switch of the row false, Automatic writes none, Maximum only the option of the row', () => {
+  assert.equal(prompts.maxItem, 'options.localai_maximum_prompts')
+  assert.equal(replies.maxItem, 'options.localai_maximum_replies')
+  assert.equal(disk.maxItem, '')
   for (const r of schema.speedRows) {
-    assert.ok(Object.values(profile(r, 'off').settings).every(v => v === false), r.id)
+    const offs = profile(r, 'off').settings
+    assert.ok(r.switches.every(s => offs[s.id] === false), r.id)
     assert.ok(Object.values(profile(r, 'auto').settings).every(v => v === null), r.id)
+    assert.deepEqual(Object.keys(profile(r, 'auto').settings).sort(), [...r.switches.map(s => s.id), ...(r.maxItem ? [r.maxItem] : [])].sort(), r.id)
+    if (!r.maxItem) continue
+    // Off and Automatic unset the option of Maximum.
+    assert.equal(offs[r.maxItem], null, r.id)
+    // Maximum: the option true, every switch unset. The backend picks the steps for the device.
+    const max = profile(r, 'max').settings
+    assert.equal(max[r.maxItem], true, r.id)
+    assert.ok(r.switches.every(s => max[s.id] === null), r.id)
+    // The older form reads as Maximum: the Maximum switches true, the others and the option unset.
+    const legacy = profile(r, 'max').legacy
+    assert.equal(legacy[r.maxItem], null, r.id)
+    assert.ok(r.switches.every(s => legacy[s.id] === (s.maximum ? true : null)), r.id)
   }
-  const max = profile(prompts, 'max').settings
   const taking = prompts.switches.filter(s => s.maximum).map(s => s.id).sort()
   assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_heads', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
-  assert.deepEqual(Object.entries(max).filter(([, v]) => v === true).map(([k]) => k).sort(), taking)
-  assert.ok(Object.entries(max).filter(([, v]) => v !== true).every(([, v]) => v === null))
   // Only a switch that changes the output takes part in Maximum.
   assert.ok(schema.speedRows.flatMap(r => r.switches).filter(s => s.maximum).every(s => s.changesOutput && s.quality))
   assert.deepEqual(replies.switches.filter(s => s.maximum).map(s => s.option).sort(), ['localai_li_small_tile', 'localai_mmvq_geom', 'localai_moe_groups'])
@@ -57,8 +72,19 @@ test('speed rows: a level is read back from the options, and a mix reads Custom'
   // Every switch of the row off: Off, in any spelling that reads false.
   assert.equal(level({ options: ['keep:1', ...off(prompts)] }), 'off')
   assert.equal(level({ options: optionsOf(prompts).map(o => `${o}:off`) }), 'off')
-  // The Maximum switches on and the rest unset: Maximum.
+  // The option of Maximum on and every switch unset: Maximum.
+  assert.equal(level({ options: ['localai_maximum_prompts:true'] }), 'max')
+  assert.equal(level({ options: ['localai_maximum_replies:true'] }, replies), 'max')
+  assert.equal(level({ options: ['localai_maximum_replies:true'] }), 'auto')
+  // A switch set beside it, or the option false: Custom.
+  assert.equal(level({ options: ['localai_maximum_prompts:true', 'localai_int8_dense:false'] }), CUSTOM_PROFILE)
+  assert.equal(level({ options: ['localai_maximum_prompts:false'] }), CUSTOM_PROFILE)
+  // The older form, the Maximum switches on and the rest unset, still reads as Maximum.
   assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_gdn_heads:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true', 'localai_ext_moe_fp4:true'] }), 'max')
+  assert.equal(level({ options: legacyMax(replies) }, replies), 'max')
+  // Not with the option of Maximum set as well, nor with another switch of the row set.
+  assert.equal(level({ options: [...legacyMax(prompts), 'localai_maximum_prompts:true'] }), CUSTOM_PROFILE)
+  assert.equal(level({ options: [...legacyMax(prompts), 'localai_glue:false'] }), CUSTOM_PROFILE)
   // Some switches, or other values: Custom.
   assert.equal(level({ options: ['localai_int8_dense:true'] }), CUSTOM_PROFILE)
   assert.equal(level({ options: ['localai_glue:false'] }), CUSTOM_PROFILE)
@@ -87,11 +113,17 @@ test('speed rows: picking a level writes or removes only the switches of its row
   const back = pick(offed, prompts, 'auto')
   assert.deepEqual(back.options, ['keep:1', 'localai_metal_fa_gqa:false'])
 
-  // Maximum writes the true switches; leaving it removes them.
+  // Maximum writes the option of the row and no switch; leaving it removes the option.
   const max = pick(back, prompts, 'max')
-  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_heads:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_metal_fa_gqa:false', 'localai_prompt_chunk:true'])
+  assert.deepEqual([...max.options].sort(), ['keep:1', 'localai_maximum_prompts:true', 'localai_metal_fa_gqa:false'])
   assert.equal(rowLevel(schema, max, prompts), 'max')
-  assert.deepEqual(pick(max, prompts, 'off').options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false', 'localai_int8_dense_band:false'])
+  assert.equal(rowLevel(schema, max, replies), 'auto')
+  const maxOff = pick(max, prompts, 'off')
+  assert.deepEqual(maxOff.options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false', 'localai_int8_dense_band:false'])
+  assert.ok(!maxOff.options.some(e => e.startsWith('localai_maximum')))
+  assert.deepEqual(pick(max, prompts, 'auto').options, ['keep:1', 'localai_metal_fa_gqa:false'])
+  // From Off, Maximum removes the false switches.
+  assert.deepEqual([...pick(offed, prompts, 'max').options].sort(), ['keep:1', 'localai_maximum_prompts:true', 'localai_metal_fa_gqa:false'])
 
   // A level of one row keeps the other row as it is.
   const both = pick(offed, replies, 'off')
@@ -112,9 +144,27 @@ test('speed rows: picking a level writes or removes only the switches of its row
   assert.equal(describeChanges(schema, base, offed).length, prompts.switches.length)
 })
 
+test('speed rows: a file in the older form of Maximum keeps its values until another level is picked', () => {
+  const pick = (values, r, level) => withProfile(schema, values, resolveProfile(profile(r, level), undefined))
+  const old = { options: ['keep:1', ...legacyMax(prompts), ...legacyMax(replies)] }
+  assert.equal(rowLevel(schema, old, prompts), 'max')
+  assert.equal(rowLevel(schema, old, replies), 'max')
+  // Nothing is rewritten while the level stays: the file has no change to list.
+  assert.equal(describeChanges(schema, old, old).length, 0)
+  // Off and Automatic write the new form of the row, and leave the other row in the older form.
+  const offed = pick(old, prompts, 'off')
+  assert.deepEqual([...offed.options].sort(), ['keep:1', ...off(prompts), ...legacyMax(replies)].sort())
+  assert.equal(rowLevel(schema, offed, replies), 'max')
+  assert.deepEqual(pick(old, prompts, 'auto').options, ['keep:1', ...legacyMax(replies)])
+  // Picking Maximum again from Automatic writes the option, not the switches.
+  assert.deepEqual(pick(pick(old, prompts, 'auto'), prompts, 'max').options.filter(e => !legacyMax(replies).includes(e)), ['keep:1', 'localai_maximum_prompts:true'])
+})
+
 test('speed rows: a saved file keeps its meaning, as the old patch profiles wrote it', () => {
-  const all = schema.items.filter(i => i.group === 'localai_patches')
+  const all = schema.items.filter(i => i.group === 'localai_patches' && !i.maxOfRow)
   assert.equal(all.length, 65)
+  // The two options of Maximum are in the group too, each marked with its row.
+  assert.deepEqual(schema.items.filter(i => i.maxOfRow).map(i => [i.option, i.maxOfRow]), [['localai_maximum_prompts', 'prompts'], ['localai_maximum_replies', 'replies']])
   // Upstream llama.cpp wrote every switch false: every row reads Off, and the hardware-only ones are in the Advanced fold.
   const upstream = { options: all.map(i => `${i.option}:false`) }
   for (const r of schema.speedRows) assert.equal(rowLevel(schema, upstream, r), 'off', r.id)
@@ -154,6 +204,8 @@ test('speed rows: the line under a level says what it does on the loaded hardwar
   assert.deepEqual(rowLine(schema, {}, prompts, 'auto', null), { key: 'autoUnknown', params: { count: prompts.switches.length } })
   assert.deepEqual(rowLine(schema, {}, prompts, 'off', null), { key: 'off', params: {} })
   assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 7 } })
+  // A report that does not know the row keeps the line of the schema.
+  assert.deepEqual(rowLine(schema, {}, prompts, 'max', readEngineDefaults({ id: 'm', engine_defaults: { devices: [], switches: [sw('localai_moe_stream', 'on')] } })), { key: 'max', params: { count: 7 } })
   // With a report the line counts the steps that are on, and says when some change the output.
   const line = rowLine(schema, {}, prompts, 'auto', GB10)
   assert.equal(line.params.count, 3)
@@ -169,6 +221,31 @@ test('speed rows: the line under a level says what it does on the loaded hardwar
   assert.equal(setSwitches(schema, values, replies), 0)
 })
 
+test('speed rows: on Maximum the line counts the Maximum steps that apply on this device', () => {
+  const maxOf = (r) => r.switches.filter(s => s.maximum).map(s => s.option)
+  const report = (rows) => readEngineDefaults({
+    id: 'm',
+    engine_defaults: {
+      devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
+      switches: [...prompts.switches, ...replies.switches].map(s => rows(s)),
+    },
+  })
+  const values = { options: ['localai_maximum_prompts:true', 'localai_maximum_replies:true'] }
+  // Thor or GB10: the backend turned every Maximum step on and says so.
+  const measured = report(s => (s.maximum ? sw(s.option, 'on', 'maximum') : sw(s.option, 'off')))
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', measured), { key: 'maxApplies', params: { count: 7, total: 7 } })
+  assert.deepEqual(rowLine(schema, values, replies, 'max', measured), { key: 'maxApplies', params: { count: 3, total: 3 } })
+  // A device of no measured class: Maximum turns nothing on. A step that Automatic turns on does not count.
+  const other = report(s => sw(s.option, s.option === 'localai_int8_dense' ? 'on' : 'off'))
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', other), { key: 'maxApplies', params: { count: 0, total: 7 } })
+  // A step that the hardware does not use does not count either.
+  const some = report(s => (s.option === 'localai_ext_moe_fp4' ? sw(s.option, 'not_used') : s.maximum ? sw(s.option, 'on', 'maximum') : sw(s.option, 'off')))
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', some), { key: 'maxApplies', params: { count: 6, total: 7 } })
+  // The older form forces each step on through the model: those count too.
+  const forced = report(s => (maxOf(prompts).includes(s.option) && s.option !== 'localai_prompt_chunk' ? sw(s.option, 'on', 'model') : sw(s.option, 'off')))
+  assert.deepEqual(rowLine(schema, { options: legacyMax(prompts) }, prompts, 'max', forced), { key: 'maxApplies', params: { count: 6, total: 7 } })
+})
+
 test('speed rows: a row is drawn only where it applies to the model', () => {
   // Before a model is loaded: the two speed rows, and the disk row only when a switch of it is set.
   assert.equal(rowApplies(schema, {}, prompts, null), true)
@@ -179,6 +256,8 @@ test('speed rows: a row is drawn only where it applies to the model', () => {
   assert.equal(rowApplies(schema, {}, prompts, GB10), true)
   assert.equal(rowApplies(schema, {}, replies, GB10), false)
   assert.equal(rowApplies(schema, { options: ['localai_pdl_stage:false'] }, replies, GB10), true)
+  // So does the option of Maximum of the row.
+  assert.equal(rowApplies(schema, { options: ['localai_maximum_replies:true'] }, replies, GB10), true)
   // The streaming steps are on for any GPU, so the disk row follows the memory fit of the loaded model.
   const streaming = readEngineDefaults({ id: 'm', engine_defaults: { devices: [], switches: [sw('localai_moe_stream', 'on'), sw('localai_moe_prefetch', 'off')] } })
   assert.equal(rowApplies(schema, {}, disk, streaming), false)
@@ -193,6 +272,8 @@ test('speed rows: the Advanced fold lists every switch once, grouped by row, the
   const groups = advancedGroups(schema)
   assert.deepEqual(groups.map(g => g.row), ['prompts', 'replies', 'larger_than_memory', null])
   assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 65)
+  // The options of Maximum are no single switches: only the level of their row writes them.
+  assert.ok(!groups.flatMap(g => g.items).some(i => i.maxOfRow))
   assert.deepEqual(groups[3].items.map(i => i.option).sort(), [
     'localai_drop_page_cache', 'localai_metal_fa_gqa', 'localai_metal_moe_fewrow', 'localai_mxfp4_gb10', 'localai_rdna35_fa_wmma_nogqa', 'localai_rdna35_q6k_mmq',
   ])

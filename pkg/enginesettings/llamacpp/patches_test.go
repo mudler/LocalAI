@@ -525,6 +525,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			Expect(back.Rows[0]).To(HaveKeyWithValue("id", "prompts"))
 			Expect(back.Rows[0]["levels"]).To(Equal([]any{"off", "auto", "max"}))
 			Expect(back.Rows[0]["quality"]).To(ContainSubstring("Output differs slightly"))
+			Expect(back.Rows[0]).To(HaveKeyWithValue("max_key", "localai_maximum_prompts"))
+			Expect(back.Rows[2]).ToNot(HaveKey("max_key"))
 		})
 
 		It("is no profile of the patches any more", func() {
@@ -532,6 +534,83 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				Expect(p.ID).ToNot(HavePrefix("patches"))
 				Expect(p.Settings).ToNot(HaveKey("localai_pdl_stage"), p.ID)
 			}
+		})
+
+		It("names the option of each Maximum level, which is a LocalAI-only bool and no switch", func() {
+			Expect(rows["prompts"].MaxKey).To(Equal("localai_maximum_prompts"))
+			Expect(rows["replies"].MaxKey).To(Equal("localai_maximum_replies"))
+			Expect(rows["larger_than_memory"].MaxKey).To(BeEmpty())
+			byKey := map[string]es.Flag{}
+			for _, f := range engine.Schema().Flags {
+				byKey[f.Key] = f
+			}
+			for _, id := range []string{"prompts", "replies"} {
+				f, ok := byKey[rows[id].MaxKey]
+				Expect(ok).To(BeTrue(), id)
+				Expect(f.Target).To(Equal(es.TargetOption))
+				Expect(f.Path).To(Equal("options"))
+				Expect(f.Option).To(Equal(rows[id].MaxKey))
+				Expect(f.Type).To(Equal(es.TypeBool))
+				Expect(f.LocalAIOnly).To(BeTrue())
+				Expect(f.CLI).To(BeEmpty())
+				Expect(f.Env).To(BeEmpty(), "the backend reads the option itself; it sets the variables of the switches")
+				Expect(f.Doc).To(ContainSubstring("only on devices where they were measured"))
+				Expect(rowOf).ToNot(HaveKey(f.Key))
+				for _, s := range lc.PatchSwitches {
+					Expect(s.Option).ToNot(Equal(f.Key))
+				}
+			}
+		})
+
+		It("says in the Maximum line where Maximum applies", func() {
+			for _, id := range []string{"prompts", "replies"} {
+				Expect(rows[id].Quality).To(HavePrefix("Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today."), id)
+			}
+		})
+
+		It("reads the Maximum options in the backend, with a device rule for every Maximum switch of the row", func() {
+			src := readBackendFile("grpc-server.cpp")
+			Expect(src).To(ContainSubstring(`name == "localai_maximum_prompts"`))
+			Expect(src).To(ContainSubstring(`name == "localai_maximum_replies"`))
+			rules := map[string][]string{}
+			for _, m := range regexp.MustCompile(`\{ "(localai_[a-z0-9_]+)",\s+speed_row::([a-z]+),`).FindAllStringSubmatch(readBackendFile("device_rules.h"), -1) {
+				rules[m[2]] = append(rules[m[2]], m[1])
+			}
+			for _, id := range []string{"prompts", "replies"} {
+				var want []string
+				for _, s := range rows[id].Switches {
+					if s.Maximum {
+						want = append(want, s.Key)
+					}
+				}
+				Expect(rules[id]).To(ConsistOf(want), "max_rules() in device_rules.h and the Maximum switches of the %s row differ", id)
+			}
+		})
+
+		It("refuses a max key that is missing, unknown, not a bool, a switch or on a row with no maximum", func() {
+			e := lc.Engine()
+			e.SpeedRows[0].MaxKey = ""
+			Expect(e.Validate()).To(MatchError(ContainSubstring("speed row prompts has a maximum level exactly when it has a max key")))
+
+			e = lc.Engine()
+			e.SpeedRows[0].MaxKey = "no_such_key"
+			Expect(e.Validate()).To(MatchError(ContainSubstring("unknown max key no_such_key")))
+
+			e = lc.Engine()
+			e.SpeedRows[0].MaxKey = "context_size"
+			Expect(e.Validate()).To(MatchError(ContainSubstring("the max key context_size is not a bool")))
+
+			e = lc.Engine()
+			e.SpeedRows[0].MaxKey = "localai_pdl_stage"
+			Expect(e.Validate()).To(MatchError(ContainSubstring("the max key localai_pdl_stage of the speed row prompts is a switch of the speed row replies")))
+
+			e = lc.Engine()
+			e.SpeedRows[1].MaxKey = "localai_maximum_prompts"
+			Expect(e.Validate()).To(MatchError(ContainSubstring("localai_maximum_prompts is the max key of the speed rows prompts and replies")))
+
+			e = lc.Engine()
+			e.SpeedRows[2].MaxKey = "localai_maximum_replies"
+			Expect(e.Validate()).To(MatchError(ContainSubstring("speed row larger_than_memory has a maximum level exactly when it has a max key")))
 		})
 
 		It("refuses a row that names an unknown key, repeats a switch or misses its quality line", func() {

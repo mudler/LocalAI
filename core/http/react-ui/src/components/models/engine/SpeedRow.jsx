@@ -13,7 +13,9 @@ const NO_ESTIMATES = { answers: {}, status: 'idle' }
  * steps that change the output slightly, Maximum. Steps set one by one read
  * as Custom, which changes nothing until a level is picked. The line under
  * the choice says what the level does on this hardware: from the loaded
- * model's report, or from the schema before one is loaded.
+ * model's report, or from the schema before one is loaded. Maximum turns its
+ * steps on only on the devices where they were measured, so with a report it
+ * says how many of them apply here.
  *
  *   schema    the normalized schema
  *   row       one of schema.speedRows
@@ -35,10 +37,14 @@ export default function SpeedRow({ schema, row, values, report, onPick, readOnly
   const level = rowLevel(schema, values, row)
   const shown = state.current === CUSTOM_PROFILE ? CUSTOM_PROFILE : level
   const { key, params } = rowLine(schema, values, row, shown, report)
-  const quality = key === 'max' ? t(`engineSettings.speed.quality.${row.id}`, { defaultValue: row.quality }) : ''
+  // The measured line: alone before a model is loaded, after the count of the
+  // steps on for this device once its report knows the row.
+  const quality = key === 'max' || (key === 'maxApplies' && params.count > 0)
+    ? t(`engineSettings.speed.quality.${row.id}`, { defaultValue: row.quality })
+    : ''
   const line = key === 'max'
     ? quality
-    : t(`engineSettings.speed.line.${key}`, { ...params, level: word('auto') })
+    : [t(`engineSettings.speed.line.${key}`, { ...params, level: word(key === 'maxApplies' ? 'max' : 'auto') }), quality].filter(Boolean).join(' ')
 
   return (
     <div className={nested ? 'rt-speed rt-speed--nested' : 'rt-speed'} data-testid={`rt-speed-${row.id}`}>

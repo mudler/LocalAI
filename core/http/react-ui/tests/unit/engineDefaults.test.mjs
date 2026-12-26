@@ -14,6 +14,7 @@ const GB10 = {
     sw('c', 'not_used'),
     sw('d', 'off', 'model'),
     sw('e', 'off', 'environment'),
+    sw('g', 'on', 'maximum'),
   ],
 }
 const items = ['a', 'localai_moe_group_small', 'c', 'd', 'e', 'f'].map(option => ({ option }))
@@ -22,7 +23,7 @@ test('engine defaults: the report is the engine_defaults field of the loaded mod
   assert.equal(DEFAULTS_FIELD, 'engine_defaults')
   const report = readEngineDefaults(entry(GB10))
   assert.deepEqual(report.devices, [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }])
-  assert.equal(report.switches.size, 5)
+  assert.equal(report.switches.size, 6)
   assert.equal(hasGpuDevice(report), true)
 })
 
@@ -33,6 +34,8 @@ test('engine defaults: what each switch says', () => {
   assert.deepEqual(switchReport(report, 'c'), { kind: 'unused' })
   assert.deepEqual(switchReport(report, 'd'), { kind: 'model' })
   assert.deepEqual(switchReport(report, 'e'), { kind: 'environment', state: 'off' })
+  // The Maximum level of its row turned it on for this device.
+  assert.deepEqual(switchReport(report, 'g'), { kind: 'maximum', state: 'on' })
   assert.equal(switchReport(report, 'f'), null)
   assert.equal(switchReport(null, 'a'), null)
 })

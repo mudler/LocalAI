@@ -105,12 +105,16 @@ test('behaviors: each one writes the values its choices stand for', () => {
   assert.equal(withBehavior(schema, {}, behavior('longContexts'), { ...opts, modelMax: 32768 }).context_size, 32768, 'a shorter trained context')
   assert.deepEqual(sorted(withBehavior(schema, {}, behavior('longContexts'), { ...opts, kind: 'discrete' })), ['cache_ram:16384', 'ubatch:1024'],
     'the discrete micro-batch')
-  // Speedy: every switch of the two speed rows that Maximum turns on, from the raw schema.
-  const maxSwitches = SCHEMA.speed_rows.filter(r => ['prompts', 'replies'].includes(r.id))
-    .flatMap(r => r.switches.filter(sw => sw.maximum).map(sw => `${sw.key}:true`)).sort()
-  assert.ok(maxSwitches.length > 0)
+  // Speedy: the option of Maximum of the two speed rows, from the raw schema; the
+  // backend turns the steps on where they were measured.
+  const maxOptions = SCHEMA.speed_rows.filter(r => ['prompts', 'replies'].includes(r.id)).map(r => `${r.max_key}:true`).sort()
+  assert.deepEqual(maxOptions, ['localai_maximum_prompts:true', 'localai_maximum_replies:true'])
   const speedy = withBehavior(schema, {}, behavior('speedy'), opts)
-  assert.deepEqual(sorted(speedy), maxSwitches)
+  assert.deepEqual(sorted(speedy), maxOptions)
+  // A file in the older form of Maximum (every Maximum switch true) still reads as Speedy.
+  const oldSpeedy = { options: SCHEMA.speed_rows.filter(r => ['prompts', 'replies'].includes(r.id))
+    .flatMap(r => r.switches.filter(sw => sw.maximum).map(sw => `${sw.key}:true`)) }
+  assert.equal(heldBehavior(schema, oldSpeedy, opts)?.id, 'speedy')
   assert.equal(speedy.context_size, undefined, 'the normal context')
   // Balanced writes nothing on an empty file.
   assert.deepEqual(withBehavior(schema, {}, behavior('balanced'), opts), {})

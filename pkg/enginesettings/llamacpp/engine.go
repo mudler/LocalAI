@@ -345,7 +345,7 @@ func Engine() *es.Engine {
 		// The speculative group is the Drafting section, drawn open with its
 		// rarely used flags folded inside it.
 		Collapsed: []es.Group{GroupAdvanced},
-		Flags:     append(append([]es.Flag{}, flags...), patchFlags()...),
+		Flags:     append(append(append([]es.Flag{}, flags...), patchFlags()...), maximumFlags()...),
 		Combined:  []es.Combined{loadMode, backendSampling},
 		Presets:   allPresets(),
 		// The MoE placement section of the editor writes these.

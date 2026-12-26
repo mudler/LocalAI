@@ -35,6 +35,7 @@ function automaticLabel(t, patch) {
   const r = patch.report
   if (!r) return null
   if (r.kind === 'unused') return t(`engineSettings.patches.auto.${r.reason === 'mmap' ? 'unusedMmap' : 'unused'}`)
+  if (r.kind === 'maximum') return t(`engineSettings.patches.auto.maximum${r.state === 'on' ? 'On' : 'Off'}`)
   if (r.kind !== 'auto') return t('engineSettings.patches.auto.plain')
   if (r.state === 'on' && r.types.length) {
     // Weight type names are codes: a comma list reads the same in every language and stays short.

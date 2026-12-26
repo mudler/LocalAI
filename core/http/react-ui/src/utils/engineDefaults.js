@@ -5,7 +5,9 @@
 //   devices[]   name, backend (CUDA, ROCm, Metal, Vulkan, CPU), memory
 //               (shared | separate), generation (may be empty)
 //   switches[]  option, state (on | off | not_used), set_by (default | model |
-//               environment), detail (depends on the option, see DETAILS)
+//               maximum | environment), detail (depends on the option, see
+//               DETAILS); maximum: the Maximum level of its speed row turned
+//               it on for this device
 //   drafting    only with a drafter: mode (auto | adaptive | fixed | off),
 //               set_by (default | model | flag), types[], n_max, p_min,
 //               p_min_set_by (auto | model | default),
@@ -19,7 +21,7 @@
 export const DEFAULTS_FIELD = 'engine_defaults'
 
 const STATES = ['on', 'off', 'not_used']
-const SOURCES = ['default', 'model', 'environment']
+const SOURCES = ['default', 'model', 'maximum', 'environment']
 const MEMORY = ['shared', 'separate']
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
@@ -107,6 +109,8 @@ export function hasGpuDevice(report) {
  * What the report says about one switch, or null when it says nothing:
  *   { kind: 'unused', reason? }         nothing here for the patch to change
  *   { kind: 'environment', state }      fixed by a server variable
+ *   { kind: 'maximum', state }          the Maximum level of its row turned
+ *                                       it on for this device
  *   { kind: 'auto', state, types }      what Automatic does on this hardware
  *   { kind: 'model' }                   the model set it, so what Automatic
  *                                       would do was not reported
@@ -117,6 +121,7 @@ export function switchReport(report, option) {
   if (s.state === 'not_used') return s.reason ? { kind: 'unused', reason: s.reason } : { kind: 'unused' }
   if (s.setBy === 'environment') return { kind: 'environment', state: s.state }
   if (s.setBy === 'model') return { kind: 'model' }
+  if (s.setBy === 'maximum') return { kind: 'maximum', state: s.state }
   return { kind: 'auto', state: s.state, types: s.types }
 }
 

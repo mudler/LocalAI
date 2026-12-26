@@ -267,6 +267,12 @@ const openSwitches = async (page) => {
 }
 const level = (page, row, id) => page.getByTestId(`rt-speed-${row}-${id}`)
 const rowOptions = (rowId) => SCHEMA.speed_rows.find(r => r.id === rowId).switches.map(s => s.key)
+const maxOptions = (rowId) => SCHEMA.speed_rows.find(r => r.id === rowId).switches.filter(s => s.maximum).map(s => s.key)
+// A report in which the Maximum level of the rows turned their steps on (Jetson Thor, GB10).
+const withMaximum = (defaults, rows) => ({
+  ...defaults,
+  switches: defaults.switches.map(s => (rows.some(r => maxOptions(r).includes(s.option)) ? { ...s, state: 'on', set_by: 'maximum' } : s)),
+})
 const MEMORY_FIT = { status: 'unchanged', auto_layers: false, gpu_layers: 20, total_layers: 40, expert_host_layers: 0, fit_stream: 'auto', streaming: true, moe_cache_mib: 2048 }
 
 test.describe('Runtime tuning: speed rows', () => {
@@ -314,18 +320,36 @@ test.describe('Runtime tuning: speed rows', () => {
     expect(lastPatch(state).options).toEqual(['keep_me:true'])
   })
 
-  test('Maximum writes only the steps that take part and shows the measured line', async ({ page }) => {
+  test('Maximum writes the option of its row, no switch, and shows the measured line', async ({ page }) => {
     const state = await open(page)
     await ready(page)
     await level(page, 'prompts', 'max').click()
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('Maximum turns its steps on only on the devices where they were measured')
     await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('Output differs slightly: mean KL 0.006 to 0.014')
     await level(page, 'replies', 'max').click()
     await expect(page.getByTestId('rt-speed-replies-line')).toContainText('Output can differ in the last bits')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
-    expect([...lastPatch(state).options].sort()).toEqual([
-      'keep_me:true', 'localai_ext_moe_fp4:true', 'localai_ext_rows16:true', 'localai_gdn_heads:true', 'localai_gdn_ninfer:true', 'localai_int8_dense:true', 'localai_int8_dense_wide:true', 'localai_li_small_tile:true', 'localai_mmvq_geom:true', 'localai_moe_groups:true', 'localai_prompt_chunk:true',
-    ])
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'localai_maximum_prompts:true', 'localai_maximum_replies:true'])
+    // The options of Maximum are never fields of their own.
+    await openSwitches(page)
+    await expect(field(page, 'options-localai_maximum_prompts-field')).toHaveCount(0)
+    await expect(field(page, 'options-localai_maximum_replies-field')).toHaveCount(0)
+  })
+
+  test('a file in the older form of Maximum reads as Maximum and keeps its values until another level is picked', async ({ page }) => {
+    const legacy = maxOptions('prompts').map(o => `  - ${o}:true\n`).join('')
+    const state = await open(page, MODEL, { configs: { [MODEL]: `${CONFIGS[MODEL]}${legacy}` } })
+    await ready(page)
+    await expect(level(page, 'prompts', 'max')).toHaveAttribute('aria-checked', 'true')
+    await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
+    await expect(save(page)).toBeDisabled()
+    // Another level writes the new form.
+    await level(page, 'prompts', 'auto').click()
+    await level(page, 'prompts', 'max').click()
+    await save(page).click()
+    await expect.poll(() => state.patches.length).toBe(1)
+    expect([...lastPatch(state).options].sort()).toEqual(['keep_me:true', 'localai_maximum_prompts:true'])
   })
 
   test('the plain upstream link sets every row to Off, and is off once they are', async ({ page }) => {
@@ -503,7 +527,9 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
   const stepsOn = (page, row) => page.getByTestId(`rt-speed-${row}-line`)
 
   test('each detected GPU reports every patch switch exactly once', () => {
-    const options = SCHEMA.flags.filter(flag => flag.group === 'localai_patches').map(flag => flag.option).sort()
+    // The options of Maximum are no switches: the report lists the switches they turn on.
+    const maxKeys = SCHEMA.speed_rows.map(r => r.max_key).filter(Boolean)
+    const options = SCHEMA.flags.filter(flag => flag.group === 'localai_patches' && !maxKeys.includes(flag.key)).map(flag => flag.option).sort()
     for (const report of [GB10_DEFAULTS, DISCRETE_DEFAULTS, NVIDIA_DEFAULTS, THOR_DEFAULTS]) {
       expect(report.switches.map(s => s.option).sort(), report.devices[0].name).toEqual(options)
     }
@@ -521,6 +547,28 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     // Some of the steps that are on change the output slightly, and the line says so.
     await expect(stepsOn(page, 'prompts')).toContainText('Some change the output slightly.')
     await expect(page.getByTestId('rt-speed-larger_than_memory')).toHaveCount(0)
+  })
+
+  test('on Maximum the line says how many of its steps apply on the loaded device', async ({ page }) => {
+    const config = `${CONFIGS[MODEL]}  - localai_maximum_prompts:true\n  - localai_maximum_replies:true\n`
+    await open(page, MODEL, { configs: { [MODEL]: config }, loaded: loadedModel(withMaximum(GB10_DEFAULTS, ['prompts', 'replies'])) })
+    await ready(page)
+    await expect(level(page, 'prompts', 'max')).toHaveAttribute('aria-checked', 'true')
+    const all = (row) => maxOptions(row).length
+    await expect(stepsOn(page, 'prompts')).toContainText(`Maximum: ${all('prompts')} of ${all('prompts')} steps apply on this device.`)
+    await expect(stepsOn(page, 'prompts')).toContainText('Output differs slightly')
+    await expect(stepsOn(page, 'replies')).toContainText(`Maximum: ${all('replies')} of ${all('replies')} steps apply on this device.`)
+    // A switch the Maximum level turned on says so in the fold.
+    await openSwitches(page)
+    await expect(label(page, 'int8_dense')).toHaveText('Maximum: on for this hardware')
+  })
+
+  test('on Maximum a device of no measured class gets none of its steps', async ({ page }) => {
+    const config = `${CONFIGS[MODEL]}  - localai_maximum_prompts:true\n`
+    await open(page, MODEL, { configs: { [MODEL]: config }, loaded: loadedModel(DISCRETE_DEFAULTS) })
+    await ready(page)
+    await expect(level(page, 'prompts', 'max')).toHaveAttribute('aria-checked', 'true')
+    await expect(stepsOn(page, 'prompts')).toHaveText(`Maximum: 0 of ${maxOptions('prompts').length} steps apply on this device.`)
   })
 
   test('a model that streams from disk gets the larger than memory row', async ({ page }) => {

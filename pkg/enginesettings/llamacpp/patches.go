@@ -42,9 +42,10 @@ type PatchSwitch struct {
 	// exactly when ChangesOutput is true, and only with numbers the patch
 	// notes record.
 	Quality string
-	// Maximum is true when the Maximum level of the row turns the switch on
-	// on every device it supports, where Automatic leaves it to the
-	// hardware. Only for a switch that ChangesOutput.
+	// Maximum is true when the Maximum level of the row can turn the switch
+	// on, where Automatic leaves it to the hardware. The backend turns it on
+	// only on the device class where its Maximum effect was measured
+	// (device_rules.h). Only for a switch that ChangesOutput.
 	Maximum bool
 }
 
@@ -534,10 +535,35 @@ func patchFlags() []es.Flag {
 }
 
 // maximumQuality is the measured line each row shows for its Maximum level:
-// the figures of its Maximum switches, as the patch notes record them.
+// where Maximum applies, then the figures of its Maximum switches, as the
+// patch notes record them.
 var maximumQuality = map[string]string{
-	RowPrompts: "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
-	RowReplies: "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only.",
+	RowPrompts: "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
+	RowReplies: "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output can differ in the last bits, and a greedy reply can differ.",
+}
+
+// maximumOptions are the options of the Maximum level of each row. The
+// backend (grpc-server.cpp) reads one and turns on the Maximum switches of
+// the row that the model and the environment leave unset, on the devices
+// that device_rules.h admits for each of them.
+var maximumOptions = map[string]string{
+	RowPrompts: "localai_maximum_prompts",
+	RowReplies: "localai_maximum_replies",
+}
+
+// maximumFlags are the table entries of the Maximum levels. The editor draws
+// each one only as the Maximum level of its row (es.SpeedRow.MaxKey).
+func maximumFlags() []es.Flag {
+	rows := []struct{ id, name string }{{RowPrompts, "faster prompts"}, {RowReplies, "faster replies"}}
+	out := make([]es.Flag, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, es.Flag{
+			Key: maximumOptions[r.id], Target: es.TargetOption, Path: "options", Option: maximumOptions[r.id],
+			Type: es.TypeBool, Default: "off", Group: GroupPatches, LocalAIOnly: true,
+			Doc: "The Maximum level of the " + r.name + " row: turns its Maximum steps on, only on devices where they were measured (Jetson Thor and GB10 today). A step that the model or the environment sets keeps that value.",
+		})
+	}
+	return out
 }
 
 // speedRows builds the speed rows from the switch table, in the order of the
@@ -557,6 +583,7 @@ func speedRows() []es.SpeedRow {
 		}
 		if row.Quality != "" {
 			row.Levels = append(row.Levels, es.LevelMax)
+			row.MaxKey = maximumOptions[id]
 		}
 		if id == RowLargerThanMemory {
 			row.Needs = es.NeedsDisk

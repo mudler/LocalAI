@@ -308,8 +308,10 @@ type EngineSwitch struct {
 	// upstream code: switched off, or its automatic choice is off for this
 	// GPU) or "not_used" (the hardware has nothing the patch changes).
 	State string `json:"state"`
-	// SetBy is "default" (nothing set), "model" (the model option) or
-	// "environment" (the variable was set when the backend started).
+	// SetBy is "default" (nothing set), "model" (the model option),
+	// "maximum" (the Maximum level of its speed row turned it on for this
+	// device) or "environment" (the variable was set when the backend
+	// started).
 	SetBy string `json:"set_by"`
 	// Detail lists the weight types the patch is limited to on this GPU,
 	// comma separated, when it is (localai_moe_group_small on Automatic).

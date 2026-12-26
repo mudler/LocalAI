@@ -176,6 +176,8 @@
             "options_localai_expert_pf": "Schnelleres Decodieren von Mixture-of-Experts-Modellen mit Experten-Vorauslesen",
             "options_localai_moe_groups": "Schnelleres Decodieren von Mixture-of-Experts-Modellen mit vielen Streams",
             "options_localai_int8_dense": "Schnelleres Lesen langer Prompts mit int8-Tensor-Kernen",
+            "options_localai_maximum_prompts": "Stufe Maximum für schnellere Prompts",
+            "options_localai_maximum_replies": "Stufe Maximum für schnellere Antworten",
             "options_localai_glue": "Schnellere Prompt-Verarbeitung von Qwen4-Modellen",
             "options_localai_gdn_ninfer": "Schnellere Prompts für Gated-Delta-Net-Modelle",
             "options_localai_gdn_heads": "Schnellere Prompts für Gated-Delta-Net-Modelle mit anderen Kopfzahlen",
@@ -848,7 +850,7 @@
             "options_localai_ext_hc_pre": "Qwen4-Prompts mit getrennten Mix-Gewichten werden schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies auf NVIDIA-GPUs verwendet, die ihren Speicher mit der CPU teilen (gemessen auf DGX Spark und Jetson Thor).",
             "options_localai_ext_hc_gate_mma": "Qwen4-Prompts werden auf Jetson Thor etwas schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies nur dort verwendet.",
             "options_localai_ext_hc_gate_tile": "Qwen4-Prompts werden etwas schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies auf NVIDIA-GPUs verwendet, die ihren Speicher mit der CPU teilen (gemessen auf DGX Spark und Jetson Thor).",
-            "options_localai_ext_moe_fp4": "Prompts von Modellen mit NVFP4-Experten werden auf DGX Spark schneller gelesen. Dafür liegt eine zweite Kopie der Expertengewichte im GPU-Speicher. Das Ergebnis weicht leicht ab. Standardmäßig aus; Maximum schaltet sie ein.",
+            "options_localai_ext_moe_fp4": "Prompts von Modellen mit NVFP4-Experten werden auf DGX Spark schneller gelesen. Dafür liegt eine zweite Kopie der Expertengewichte im GPU-Speicher. Das Ergebnis weicht leicht ab. Standardmäßig aus; Maximum schaltet sie nur auf DGX Spark und Jetson Thor ein.",
             "options_localai_ext_hc_post": "Qwen4-Prompts werden auf Jetson Thor etwas schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies nur dort verwendet.",
             "options_localai_ext_ffn_post": "Qwen4-Prompts werden etwas schneller gelesen. Das Ergebnis ändert sich nicht. Automatisch wird dies auf NVIDIA-GPUs verwendet, die ihren Speicher mit der CPU teilen (gemessen auf DGX Spark und Jetson Thor).",
             "options_localai_mxfp4_gb10": "Ein experimenteller MXFP4-Decodierkernel, gemessen auf DGX Spark. Standardmäßig deaktiviert. Der erzeugte Text kann sich ändern.",
@@ -868,7 +870,7 @@
             "options_localai_softcap_relu_sqr": "Prompts von Nemotron- und NemoChonk-Modellen werden etwas schneller gelesen, mit derselben Ausgabe. Automatisch wird dies auf NVIDIA-GPUs verwendet, die ihren Speicher mit der CPU teilen (gemessen auf DGX Spark und Jetson Thor).",
             "options_localai_mmq_few_dense": "Antworten sind auf Jetson Thor schneller, wenn mehrere Anfragen oder Draft-Tokens in einem Schritt laufen. Das Ergebnis ändert sich nicht.",
             "options_localai_mmq_few_short": "Schritte mit mehreren Tokens (parallele Anfragen, Draft-Prüfungen, kurze Prompts) sind auf Jetson Thor schneller. Auf DGX Spark läuft sie nur, wenn sie eingeschaltet wird. Die letzten Bits des Ergebnisses können sich unterscheiden.",
-            "options_localai_prompt_chunk": "Lange Prompts werden schneller gelesen. Die Ausgabe ändert sich leicht und der Compute-Puffer wird größer. Automatisch nutzt sie auf DGX Spark mit einem parallelen Slot, wenn die NVFP4-Expertenoperation läuft; Maximum schaltet sie ein.",
+            "options_localai_prompt_chunk": "Lange Prompts werden schneller gelesen. Die Ausgabe ändert sich leicht und der Compute-Puffer wird größer. Automatisch nutzt sie auf DGX Spark mit einem parallelen Slot, wenn die NVFP4-Expertenoperation läuft; Maximum schaltet sie nur auf DGX Spark und Jetson Thor ein.",
             "options_localai_gpu_sample_temp": "Antworten mit einer Temperatur über 0 wählen das nächste Wort auf der GPU. Gleiche Geschwindigkeit wie bei Temperatur 0. Standardmäßig an, wenn die GPU ihren Speicher mit der CPU teilt (gemessen auf DGX Spark und Jetson Thor).",
             "options_localai_ngram_auto": "Antworten, die Text aus dem Prompt wiederholen, etwa Code-Änderungen und Zitate, kommen schneller; andere Antworten werden nicht langsamer.",
             "options_fit_stream": "Was geschieht, wenn das Modell nicht in den Systemspeicher passt. Automatisch liest die Experten nur dann von der SSD, wenn das Modell nicht in den Speicher passt. An liest sie immer von der SSD. Aus lädt ein solches Modell nicht und meldet einen klaren Fehler, statt von der SSD zu lesen. Der Standard der ganzen Instanz ist die Umgebungsvariable LOCALAI_FIT_STREAM; diese Einstellung hat Vorrang. Das Streaming liest nur von der SSD und schreibt nie darauf."
@@ -892,7 +894,9 @@
                 "offHardware": "Automatisch: aus für diese Hardware",
                 "onHardware": "Automatisch: an für diese Hardware",
                 "offGpu": "Automatisch: aus für diese GPU",
-                "onGpu": "Automatisch: an für diese GPU"
+                "onGpu": "Automatisch: an für diese GPU",
+                "maximumOn": "Maximum: an für diese Hardware",
+                "maximumOff": "Maximum: aus für diese Hardware"
             },
             "notLoaded": "Laden Sie das Modell, um zu sehen, was für diese GPU gilt.",
             "memory": {
@@ -922,11 +926,12 @@
                 "autoChanges": "Automatisch: {{count}} Schritte sind für diese Hardware an. Einige verändern die Ausgabe leicht.",
                 "autoNone": "Automatisch: Kein Schritt passt zu dieser Hardware.",
                 "autoUnknown": "Automatisch: bis zu {{count}} Schritte, je auf der Hardware, auf der sie schneller gemessen wurden.",
-                "custom": "Eigene: {{count}} Schritte sind einzeln unter Erweitert gesetzt. Wählen Sie eine Stufe, um sie zu ersetzen."
+                "custom": "Eigene: {{count}} Schritte sind einzeln unter Erweitert gesetzt. Wählen Sie eine Stufe, um sie zu ersetzen.",
+                "maxApplies": "Maximum: {{count}} von {{total}} Schritten gelten auf diesem Gerät."
             },
             "quality": {
-                "prompts": "Die Ausgabe weicht leicht ab: mittlere KL 0,006 bis 0,014 gegenüber dem exakten Pfad, gleiches Top-Token an 96 % bis 98 % der Positionen; die breitere int8-Matrixmultiplikation fügt eine Änderung in der Größe einer anderen Batchgröße hinzu; die 16-Bit-Residual-Streams fügen eine Änderung dieser Größe oder weniger hinzu; der NVFP4-Experten-Kernel auf DGX Spark fügt eine größere hinzu, mittlere KL 0,061 bis 0,072 gegenüber der Standardausgabe (Qwen4-35B-A3B).",
-                "replies": "Die Ausgabe kann in den letzten Bits abweichen, und eine Greedy-Antwort kann sich unterscheiden; der Gewinn ist nur auf Jetson Thor und GB10 gemessen."
+                "prompts": "Maximum schaltet seine Schritte nur auf den Geräten ein, auf denen sie gemessen wurden: derzeit Jetson Thor und GB10. Die Ausgabe weicht leicht ab: mittlere KL 0,006 bis 0,014 gegenüber dem exakten Pfad, gleiches Top-Token an 96 % bis 98 % der Positionen; die breitere int8-Matrixmultiplikation fügt eine Änderung in der Größe einer anderen Batchgröße hinzu; die 16-Bit-Residual-Streams fügen eine Änderung dieser Größe oder weniger hinzu; der NVFP4-Experten-Kernel auf DGX Spark fügt eine größere hinzu, mittlere KL 0,061 bis 0,072 gegenüber der Standardausgabe (Qwen4-35B-A3B).",
+                "replies": "Maximum schaltet seine Schritte nur auf den Geräten ein, auf denen sie gemessen wurden: derzeit Jetson Thor und GB10. Die Ausgabe kann in den letzten Bits abweichen, und eine Greedy-Antwort kann sich unterscheiden."
             },
             "qualityOf": {
                 "localai_mmq_stream_k_order": "Kacheln werden in anderer Reihenfolge summiert, daher unterscheiden sich die letzten Stellen; in einem Qwen4-Test auf einer RTX 5090 stimmten nur 2 von 18 Greedy-Antworten überein.",

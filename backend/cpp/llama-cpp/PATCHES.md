@@ -240,10 +240,20 @@ this pin; its text no longer claims an Automatic rule.
 The model editor groups the switches into speed rows (`speedRows` in
 `patches.go`): each switch names its `Row`, whether it `ChangesOutput` and, if
 it does, a `Quality` line that quotes only figures recorded in this file. Off
-writes every switch of a row as `false`, Automatic writes nothing, and Maximum
-turns on the output-changing switches marked `Maximum`. A new switch needs a
-row (or an entry in the test's advanced-only list), an exactness and, when it
-changes output, a quality line.
+writes every switch of a row as `false`, and Automatic writes nothing. Maximum
+writes one option for the row, `localai_maximum_prompts` or
+`localai_maximum_replies`, and leaves the switches unset. grpc-server.cpp reads
+that option. For each switch of the row in `max_rules()` of `device_rules.h`
+that the model and the environment do not set, it sets the variable to 1 only
+when the device class of the rule admits every GPU of the load. The patch
+report gives such a switch the origin `maximum`. Today every class is "NVIDIA,
+shares the CPU memory, compute capability 11.0 or newer", so Jetson Thor and
+GB10 get the Maximum switches, and other devices get nothing from Maximum. Add a
+class to `max_rules()` only with a measurement, and give its source. A switch
+marked `Maximum` in `patches.go` needs a rule in `max_rules()` for the same
+row; `patches_test.go` checks this. A new switch needs a row (or an entry in the
+test's advanced-only list), an exactness and, when it changes output, a quality
+line.
 
 ## Upstream speed backports (0010, 0012)
 

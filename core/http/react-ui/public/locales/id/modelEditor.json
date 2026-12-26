@@ -212,6 +212,8 @@
             "options_localai_expert_pf": "Decoding model mixture-of-experts lebih cepat dengan pembacaan awal pakar",
             "options_localai_moe_groups": "Decoding model mixture-of-experts dengan banyak aliran lebih cepat",
             "options_localai_int8_dense": "Pembacaan prompt panjang lebih cepat dengan tensor core int8",
+            "options_localai_maximum_prompts": "Tingkat Maksimum untuk prompt lebih cepat",
+            "options_localai_maximum_replies": "Tingkat Maksimum untuk balasan lebih cepat",
             "options_localai_glue": "Pemrosesan prompt model Qwen4 lebih cepat",
             "options_localai_gdn_ninfer": "Prompt lebih cepat untuk model gated delta net",
             "options_localai_gdn_heads": "Prompt lebih cepat untuk model gated delta net dengan jumlah head lain",
@@ -884,7 +886,7 @@
             "options_localai_ext_hc_pre": "Prompt Qwen4 dengan bobot campuran terpisah terbaca lebih cepat. Hasilnya tidak berubah. Otomatis memakainya pada GPU NVIDIA yang berbagi memori dengan CPU (diukur di DGX Spark dan Jetson Thor).",
             "options_localai_ext_hc_gate_mma": "Prompt Qwen4 terbaca sedikit lebih cepat di Jetson Thor. Hasilnya tidak berubah. Otomatis hanya memakainya di sana.",
             "options_localai_ext_hc_gate_tile": "Prompt Qwen4 dibaca sedikit lebih cepat. Hasilnya tidak berubah. Otomatis memakainya pada GPU NVIDIA yang berbagi memori dengan CPU (diukur di DGX Spark dan Jetson Thor).",
-            "options_localai_ext_moe_fp4": "Prompt model dengan pakar NVFP4 terbaca lebih cepat di DGX Spark. Salinan kedua bobot pakar disimpan di memori GPU. Hasilnya sedikit berbeda. Mati secara bawaan; Maksimum menyalakannya.",
+            "options_localai_ext_moe_fp4": "Prompt model dengan pakar NVFP4 terbaca lebih cepat di DGX Spark. Salinan kedua bobot pakar disimpan di memori GPU. Hasilnya sedikit berbeda. Mati secara bawaan; Maksimum menyalakannya hanya di DGX Spark dan Jetson Thor.",
             "options_localai_ext_hc_post": "Prompt Qwen4 terbaca sedikit lebih cepat di Jetson Thor. Hasilnya tidak berubah. Otomatis hanya memakainya di sana.",
             "options_localai_ext_ffn_post": "Prompt Qwen4 terbaca sedikit lebih cepat. Hasilnya tidak berubah. Otomatis memakainya pada GPU NVIDIA yang berbagi memori dengan CPU (diukur di DGX Spark dan Jetson Thor).",
             "options_localai_mxfp4_gb10": "Kernel decoding MXFP4 eksperimental, diukur di DGX Spark. Secara default nonaktif. Teks yang dihasilkan dapat berubah.",
@@ -904,7 +906,7 @@
             "options_localai_softcap_relu_sqr": "Prompt model Nemotron dan NemoChonk terbaca sedikit lebih cepat, dengan keluaran yang sama. Otomatis memakainya pada GPU NVIDIA yang berbagi memori dengan CPU (diukur di DGX Spark dan Jetson Thor).",
             "options_localai_mmq_few_dense": "Balasan lebih cepat di Jetson Thor saat beberapa permintaan atau token draf berjalan dalam satu langkah. Hasilnya tidak berubah.",
             "options_localai_mmq_few_short": "Langkah dengan beberapa token (permintaan paralel, pemeriksaan draf, prompt pendek) lebih cepat di Jetson Thor. Di DGX Spark ia hanya berjalan jika diaktifkan. Bit terakhir hasilnya dapat berbeda.",
-            "options_localai_prompt_chunk": "Prompt panjang dibaca lebih cepat. Keluaran berubah sedikit dan buffer komputasi lebih besar. Otomatis memakainya di DGX Spark dengan satu slot paralel saat operasi ahli NVFP4 berjalan; Maksimum menyalakannya.",
+            "options_localai_prompt_chunk": "Prompt panjang dibaca lebih cepat. Keluaran berubah sedikit dan buffer komputasi lebih besar. Otomatis memakainya di DGX Spark dengan satu slot paralel saat operasi ahli NVFP4 berjalan; Maksimum menyalakannya hanya di DGX Spark dan Jetson Thor.",
             "options_localai_gpu_sample_temp": "Balasan dengan temperatur di atas 0 memilih kata berikutnya di GPU. Kecepatan sama seperti temperatur 0. Aktif secara bawaan bila GPU berbagi memori dengan CPU (diukur di DGX Spark dan Jetson Thor).",
             "options_localai_ngram_auto": "Jawaban yang mengulang teks dari prompt, seperti suntingan kode dan kutipan, datang lebih cepat; jawaban lain tidak melambat.",
             "options_fit_stream": "Apa yang dilakukan saat model tidak muat di memori sistem. Otomatis membaca expert dari SSD hanya saat model tidak muat di memori. Aktif selalu membacanya dari SSD. Nonaktif menolak memuat model seperti itu, dengan galat yang jelas, alih-alih membaca dari SSD. Nilai bawaan seluruh instans adalah variabel lingkungan LOCALAI_FIT_STREAM, dan pengaturan ini lebih diutamakan. Streaming hanya membaca dari SSD dan tidak pernah menulis."
@@ -928,7 +930,9 @@
               "offHardware": "Otomatis: nonaktif untuk perangkat keras ini",
               "onHardware": "Otomatis: aktif untuk perangkat keras ini",
               "offGpu": "Otomatis: nonaktif untuk GPU ini",
-              "onGpu": "Otomatis: aktif untuk GPU ini"
+              "onGpu": "Otomatis: aktif untuk GPU ini",
+              "maximumOn": "Maksimum: aktif untuk perangkat keras ini",
+              "maximumOff": "Maksimum: nonaktif untuk perangkat keras ini"
             },
             "notLoaded": "Muat model untuk melihat apa yang berlaku bagi GPU ini.",
             "memory": {
@@ -958,11 +962,12 @@
                     "autoChanges": "Otomatis: {{count}} langkah aktif untuk perangkat keras ini. Beberapa mengubah keluaran sedikit.",
                     "autoNone": "Otomatis: tidak ada langkah yang berlaku untuk perangkat keras ini.",
                     "autoUnknown": "Otomatis: hingga {{count}} langkah, masing-masing pada perangkat keras tempat langkah itu terukur lebih cepat.",
-                    "custom": "Kustom: {{count}} langkah diatur satu per satu di Lanjutan. Pilih satu tingkat untuk menggantinya."
+                    "custom": "Kustom: {{count}} langkah diatur satu per satu di Lanjutan. Pilih satu tingkat untuk menggantinya.",
+                    "maxApplies": "Maksimum: {{count}} dari {{total}} langkah berlaku di perangkat ini."
                 },
                 "quality": {
-                    "prompts": "Keluaran sedikit berbeda: KL rata-rata 0,006 sampai 0,014 terhadap jalur eksak, token teratas sama di 96% sampai 98% posisi; perkalian matriks int8 yang lebih luas menambah perubahan sebesar perubahan ukuran batch; aliran residual 16-bit menambah perubahan sebesar itu atau kurang; kernel pakar NVFP4 di DGX Spark menambah perubahan yang lebih besar, KL rata-rata 0,061 sampai 0,072 terhadap keluaran bawaan (Qwen4-35B-A3B).",
-                    "replies": "Keluaran bisa berbeda di bit terakhir, dan balasan greedy bisa berbeda; peningkatannya hanya terukur di Jetson Thor dan GB10."
+                    "prompts": "Maksimum menyalakan langkahnya hanya di perangkat tempat langkah itu diukur: saat ini Jetson Thor dan GB10. Keluaran sedikit berbeda: KL rata-rata 0,006 sampai 0,014 terhadap jalur eksak, token teratas sama di 96% sampai 98% posisi; perkalian matriks int8 yang lebih luas menambah perubahan sebesar perubahan ukuran batch; aliran residual 16-bit menambah perubahan sebesar itu atau kurang; kernel pakar NVFP4 di DGX Spark menambah perubahan yang lebih besar, KL rata-rata 0,061 sampai 0,072 terhadap keluaran bawaan (Qwen4-35B-A3B).",
+                    "replies": "Maksimum menyalakan langkahnya hanya di perangkat tempat langkah itu diukur: saat ini Jetson Thor dan GB10. Keluaran bisa berbeda di bit terakhir, dan balasan greedy bisa berbeda."
                 },
                 "qualityOf": {
                     "localai_mmq_stream_k_order": "Tile dijumlahkan dalam urutan lain, jadi digit terakhir berbeda; dalam satu uji Qwen4 di RTX 5090 hanya 2 dari 18 balasan greedy yang sama.",

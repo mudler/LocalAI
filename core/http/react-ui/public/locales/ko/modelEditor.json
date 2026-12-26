@@ -176,6 +176,8 @@
             "options_localai_expert_pf": "전문가 선읽기로 전문가 혼합 모델 더 빠르게 디코딩",
             "options_localai_moe_groups": "다중 스트림 전문가 혼합 모델 디코딩 가속",
             "options_localai_int8_dense": "int8 텐서 코어로 긴 프롬프트를 더 빠르게 읽기",
+            "options_localai_maximum_prompts": "더 빠른 프롬프트의 최대 수준",
+            "options_localai_maximum_replies": "더 빠른 응답의 최대 수준",
             "options_localai_glue": "Qwen4 모델의 프롬프트 처리 가속",
             "options_localai_gdn_ninfer": "게이트 델타 넷 모델의 프롬프트 가속",
             "options_localai_gdn_heads": "헤드 수가 다른 게이트 델타 넷 모델의 프롬프트 가속",
@@ -848,7 +850,7 @@
             "options_localai_ext_hc_pre": "분리된 믹스 가중치를 쓰는 Qwen4 프롬프트가 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 CPU와 메모리를 공유하는 NVIDIA GPU에서 이를 사용합니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_ext_hc_gate_mma": "Qwen4 프롬프트가 Jetson Thor에서 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_ext_hc_gate_tile": "Qwen4 프롬프트가 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 CPU와 메모리를 공유하는 NVIDIA GPU에서 이를 사용합니다 (DGX Spark와 Jetson Thor에서 측정).",
-            "options_localai_ext_moe_fp4": "NVFP4 전문가를 쓰는 모델의 프롬프트가 DGX Spark에서 더 빠르게 읽힙니다. 전문가 가중치의 두 번째 사본을 GPU 메모리에 둡니다. 결과가 약간 달라집니다. 기본값은 꺼짐이며 최대로 설정하면 켜집니다.",
+            "options_localai_ext_moe_fp4": "NVFP4 전문가를 쓰는 모델의 프롬프트가 DGX Spark에서 더 빠르게 읽힙니다. 전문가 가중치의 두 번째 사본을 GPU 메모리에 둡니다. 결과가 약간 달라집니다. 기본값은 꺼짐이며 최대로 설정하면 DGX Spark와 Jetson Thor에서만 켜집니다.",
             "options_localai_ext_hc_post": "Qwen4 프롬프트가 Jetson Thor에서 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_ext_ffn_post": "Qwen4 프롬프트가 조금 더 빠르게 읽힙니다. 결과는 바뀌지 않습니다. 자동은 CPU와 메모리를 공유하는 NVIDIA GPU에서 이를 사용합니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_mxfp4_gb10": "DGX Spark에서 측정한 실험적 MXFP4 디코딩 커널입니다. 기본적으로 꺼져 있습니다. 생성되는 텍스트가 달라질 수 있습니다.",
@@ -868,7 +870,7 @@
             "options_localai_softcap_relu_sqr": "Nemotron 및 NemoChonk 모델의 프롬프트가 조금 더 빠르게 읽히며 출력은 같습니다. 자동은 CPU와 메모리를 공유하는 NVIDIA GPU에서 이를 사용합니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_mmq_few_dense": "여러 요청이나 초안 토큰이 한 단계에서 실행될 때 Jetson Thor에서 응답이 더 빠릅니다. 결과는 바뀌지 않습니다.",
             "options_localai_mmq_few_short": "토큰이 여러 개인 단계(병렬 요청, 초안 검사, 짧은 프롬프트)가 Jetson Thor에서 더 빠릅니다. DGX Spark에서는 켰을 때만 실행됩니다. 결과의 마지막 비트가 다를 수 있습니다.",
-            "options_localai_prompt_chunk": "긴 프롬프트를 더 빨리 읽습니다. 출력이 약간 달라지고 계산 버퍼가 커집니다. NVFP4 전문가 연산이 실행되면 자동이 병렬 슬롯 하나로 DGX Spark에서 사용하며, 최대가 켭니다.",
+            "options_localai_prompt_chunk": "긴 프롬프트를 더 빨리 읽습니다. 출력이 약간 달라지고 계산 버퍼가 커집니다. NVFP4 전문가 연산이 실행되면 자동이 병렬 슬롯 하나로 DGX Spark에서 사용하며, 최대는 DGX Spark와 Jetson Thor에서만 켭니다.",
             "options_localai_gpu_sample_temp": "온도가 0보다 큰 응답은 다음 단어를 GPU에서 고릅니다. 온도 0과 같은 속도입니다. GPU가 CPU와 메모리를 공유하면 기본으로 켜집니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_ngram_auto": "코드 수정이나 인용처럼 프롬프트의 텍스트를 반복하는 답변은 더 빨리 나오고, 다른 답변은 느려지지 않습니다.",
             "options_fit_stream": "모델이 시스템 메모리에 들어가지 않을 때의 동작입니다. 자동은 모델이 메모리에 들어가지 않을 때만 SSD에서 전문가를 읽습니다. 켜기는 항상 SSD에서 읽습니다. 끄기는 SSD에서 읽는 대신 그런 모델의 로드를 명확한 오류와 함께 거부합니다. 인스턴스 전체의 기본값은 환경 변수 LOCALAI_FIT_STREAM이며, 이 설정이 우선합니다. 스트리밍은 SSD에서 읽기만 하고 쓰지는 않습니다."
@@ -892,7 +894,9 @@
                 "offHardware": "자동: 이 하드웨어에서 꺼짐",
                 "onHardware": "자동: 이 하드웨어에서 켜짐",
                 "offGpu": "자동: 이 GPU에서 꺼짐",
-                "onGpu": "자동: 이 GPU에서 켜짐"
+                "onGpu": "자동: 이 GPU에서 켜짐",
+                "maximumOn": "최대: 이 하드웨어에서 켜짐",
+                "maximumOff": "최대: 이 하드웨어에서 꺼짐"
             },
             "notLoaded": "이 GPU에 무엇이 적용되는지 보려면 모델을 로드하세요.",
             "memory": {
@@ -922,11 +926,12 @@
                 "autoChanges": "자동: 이 하드웨어에서 {{count}}개 단계가 켜져 있습니다. 일부는 출력을 약간 바꿉니다.",
                 "autoNone": "자동: 이 하드웨어에 적용되는 단계가 없습니다.",
                 "autoUnknown": "자동: 최대 {{count}}개 단계이며, 각각 더 빠르게 측정된 하드웨어에서만 켜집니다.",
-                "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다."
+                "custom": "직접 설정: {{count}}개 단계가 고급에서 하나씩 설정되어 있습니다. 수준을 고르면 대체됩니다.",
+                "maxApplies": "최대: 이 장치에서 {{total}}개 단계 중 {{count}}개가 적용됩니다."
             },
             "quality": {
-                "prompts": "출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다; 16비트 잔차 스트림은 그 정도 또는 그보다 작은 변화를 더합니다; DGX Spark의 NVFP4 전문가 커널은 더 큰 변화를 더합니다(기본 출력 대비 평균 KL 0.061~0.072) (Qwen4-35B-A3B).",
-                "replies": "마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다. 이득은 Jetson Thor와 GB10에서만 측정했습니다."
+                "prompts": "최대는 측정된 장치에서만 단계를 켭니다. 현재는 Jetson Thor와 GB10입니다. 출력이 약간 다릅니다. 정확한 경로 대비 평균 KL 0.006~0.014, 위치의 96%~98%에서 최상위 토큰이 같습니다; 더 넓은 int8 행렬 곱셈은 배치 크기를 바꾼 것만큼의 변화를 더합니다; 16비트 잔차 스트림은 그 정도 또는 그보다 작은 변화를 더합니다; DGX Spark의 NVFP4 전문가 커널은 더 큰 변화를 더합니다(기본 출력 대비 평균 KL 0.061~0.072) (Qwen4-35B-A3B).",
+                "replies": "최대는 측정된 장치에서만 단계를 켭니다. 현재는 Jetson Thor와 GB10입니다. 마지막 비트에서 출력이 다를 수 있고 그리디 응답이 달라질 수 있습니다."
             },
             "qualityOf": {
                 "localai_mmq_stream_k_order": "타일을 다른 순서로 더해 마지막 자릿수가 다릅니다. RTX 5090의 Qwen4 테스트 하나에서 그리디 응답 18개 중 2개만 일치했습니다.",

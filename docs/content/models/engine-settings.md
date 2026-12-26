@@ -553,12 +553,33 @@ shows **Long contexts**, whatever its context size.
 The **Speed** block of the Quick setup has one row for each outcome. A row has
 three levels: **Off** writes every switch of the row as `false`, so the row runs
 the upstream llama.cpp code. **Automatic** writes nothing: each switch does what
-its own default says for the hardware. **Maximum**, on **Faster prompts** and
-**Faster replies** only, also turns on the steps that change the output slightly
-where they are measured to help, and shows one line with the measured
-difference. A row whose switches are set in another mix reads **Custom**, and
-picking a level replaces them. Each row shows one line of what is active. When
-the model is loaded, the line counts the steps that are on for its GPU.
+its own default says for the hardware. **Maximum** is on **Faster prompts** and
+**Faster replies** only. It writes one option for the row,
+`localai_maximum_prompts:true` or `localai_maximum_replies:true`, and leaves the
+switches of the row unset. A row whose switches are set in another mix reads
+**Custom**, and picking a level replaces them. Each row shows one line of what
+is active. When the model is loaded, the line counts the steps that are on for
+its GPU.
+
+When the model loads, the backend reads the option of Maximum and turns on the
+Maximum steps of the row. These steps change the output slightly. The backend
+turns on a step only when every GPU of the load is in the device class where
+that step was measured. Today that class is NVIDIA GPUs that share memory with
+the CPU, at compute capability 11.0 or newer: Jetson Thor and DGX Spark (GB10).
+On other devices Maximum turns nothing on, and the row works as on
+**Automatic**. A step that the model file or an `LLAMA_LOCALAI_*` variable sets
+keeps that value. The load report gives a step that Maximum turned on the
+origin `maximum`.
+
+Maximum shows one line with the measured difference. When the model is loaded,
+the line also says how many of the Maximum steps apply on its device, for
+example "Maximum: 7 of 7 steps apply on this device." On a device of no
+measured class it says 0.
+
+Older model files wrote Maximum as each Maximum switch set to `true`. Such a
+file still reads **Maximum**, and it keeps its values until you pick another
+level. These values turn the steps on for every device. Picking a level writes
+the new form.
 
 | Row | Switches (`localai_` options) |
 |---|---|
@@ -567,8 +588,10 @@ the model is loaded, the line counts the steps that are on for its GPU.
 | **Faster replies** | `mmq_few_start`, `moe_group_small`, `mmvq_geom`, `li_small_tile`, `moe_groups`, `fa_q4_0_rows`, `pdl_stage`, `fast_sample`, `graph_arenas`, `split_gate`, `small_k_inclusive`, `ngram_auto`, `mtp_lookup`, `expert_pf`, `nvfp4_mmvq_geom`, `ext_moe_few`, `ext_hc_few`, `ext_hc_few_pair`, `result_batch`, `yield_park`, `kpool_reuse`, `kv_pad`, `mtp_wide`, `mmq_few_dense`, `mmq_few_short`, `mtp_one_stream`, `mtp_vocab_paired`, `gpu_sample_temp` |
 | **Larger than memory** (only for a model that streams from disk) | `moe_stream`, `moe_prefetch`, `moe_cache_preload` |
 
-**Maximum** turns on `gdn_ninfer`, `gdn_heads`, `int8_dense`, `int8_dense_wide`, `ext_rows16`, `prompt_chunk` and `ext_moe_fp4` for prompts, and
-`mmvq_geom`, `li_small_tile` and `moe_groups` for replies. The switches for one
+**Maximum** can turn on `gdn_ninfer`, `gdn_heads`, `int8_dense`, `int8_dense_wide`, `ext_rows16`, `prompt_chunk` and `ext_moe_fp4` for prompts, and
+`mmvq_geom`, `li_small_tile` and `moe_groups` for replies, on the devices where
+they were measured. The options of Maximum are not switches: the editor shows
+them only as the Maximum level of their row. The switches for one
 kind of hardware (`mxfp4_gb10`, `drop_page_cache` and the RDNA3.5 and Metal ones) are only in
 the Advanced fold. **Use plain upstream llama.cpp** sets every row to Off. The
 fold **Advanced: individual switches** lists every switch, grouped by row, each
@@ -596,6 +619,7 @@ hardware:
 | **Automatic: not used here** | This hardware has nothing that the patch changes. |
 | **Automatic: not used with mmap** | The model file is memory-mapped (`mmap`), so there is no extra copy to free. The switch frees memory only when the model is read into memory. |
 | **Automatic** | The model set the switch when it loaded, so the load did not report what Automatic does. |
+| **Maximum: on for this hardware** | No switch is set, and the Maximum level of its row turned the patch on for this device. |
 
 The words come from `loaded_models[].engine_defaults` in
 [`GET /system`]({{%relref "/reference/system-info" %}}). When the model is not

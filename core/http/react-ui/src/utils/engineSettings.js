@@ -299,9 +299,17 @@ const SPEED_LEVELS = ['off', 'auto', 'max']
 // The speed rows of the schema (speed_rows), each with a profile per level.
 // A level is a profile of its own set, so a row reads and writes like the
 // other rows of the quick setup:
-//   off   every switch of the row false
-//   auto  every switch unset: each does what its own default says
-//   max   the switches that take part in it true, the others unset
+//   off   the row's Maximum option (max_key) unset, every switch false
+//   auto  the Maximum option and every switch unset: each switch does what
+//         its own default says
+//   max   the Maximum option true and every switch unset: the backend turns
+//         on the switches that take part in it, only on the devices where
+//         they were measured
+// The Maximum option is drawn only as the max level of its row (maxOfRow),
+// never as a field. Older files wrote the max level as every Maximum switch
+// true; the max profile reads that form too (legacy), so such a file shows
+// Maximum and keeps its values until another level is picked. A server
+// without max_key gets that older form as its max level.
 // The switches carry what the server says about them: whether they change
 // the output and the measured line. An item gets the same, for the list of
 // single switches.
@@ -320,12 +328,23 @@ function normalizeSpeedRows(raw, byName) {
     })
     if (!switches.length) continue
     const levels = SPEED_LEVELS.filter(l => (Array.isArray(r.levels) ? r.levels : ['off', 'auto']).includes(l))
-    const settings = (level) => Object.fromEntries(switches.map(s => [s.id, level === 'off' ? false : level === 'max' && s.maximum ? true : null]))
+    const maxItem = levels.includes('max') && r.max_key ? byName.get(r.max_key) : undefined
+    if (maxItem) maxItem.maxOfRow = String(r.id)
+    const old = Object.fromEntries(switches.map(s => [s.id, s.maximum ? true : null]))
+    const settings = (level) => {
+      if (level === 'max' && !maxItem) return old
+      const out = Object.fromEntries(switches.map(s => [s.id, level === 'off' ? false : null]))
+      if (maxItem) out[maxItem.id] = level === 'max' ? true : null
+      return out
+    }
+    const legacy = maxItem ? { ...old, [maxItem.id]: null } : null
     const set = speedSet(r.id)
     rows.push({
       id: String(r.id), set, levels, switches, quality: r.quality ? String(r.quality) : '', needs: r.needs ? String(r.needs) : '',
+      maxItem: maxItem ? maxItem.id : '',
       profiles: levels.map(level => ({
         id: level, level, row: String(r.id), name: level, description: '', settings: settings(level),
+        ...(level === 'max' && legacy ? { legacy } : {}),
         profile: true, set, streams: 0, bestFor: '', draftMode: '', clears: [], memory: {}, placement: undefined,
       })),
     })
@@ -492,7 +511,7 @@ export function groupItems(schema) {
       out.push({ id: g, items: draftingMoreItems(schema), combined: [], placement: false, drafting: true })
       continue
     }
-    const items = schema.items.filter(i => i.group === g && !isComposite(i) && !i.drafting)
+    const items = schema.items.filter(i => i.group === g && !isComposite(i) && !i.drafting && !i.maxOfRow)
     const combined = schema.combined.filter(c => c.group === g)
     if (items.length || combined.length) out.push({ id: g, items, combined, placement: false, collapsed: Boolean(schema.collapsed?.has(g)) })
   }
@@ -838,6 +857,9 @@ export function heldProfile(schema, values, { set = '', kind, mode } = {}) {
     if (holds(schema, values, plain.settings)) return plain
     const tight = resolveProfile(p, kind, true)
     if (tight.tight && holds(schema, values, tight.settings)) return tight
+    // The older form of the profile: it reads as the profile, with the
+    // settings it holds, so a pick of another profile replaces them.
+    if (p.legacy && holds(schema, values, p.legacy)) return { ...plain, settings: p.legacy, legacy: true }
   }
   return null
 }

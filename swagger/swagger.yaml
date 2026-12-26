@@ -4043,6 +4043,12 @@ definitions:
         items:
           type: string
         type: array
+      max_key:
+        description: |-
+          MaxKey is the key of the bool flag the max level writes true. It is
+          set exactly when the row has a max level. A client draws the flag only
+          as the max level of the row, never as a field of its own.
+        type: string
       needs:
         description: |-
           Needs says what a model must have for the row to be offered. Empty:
@@ -4072,7 +4078,9 @@ definitions:
         description: Key is the key of the flag the switch writes.
         type: string
       maximum:
-        description: Maximum is true when the max level writes true for the switch.
+        description: |-
+          Maximum is true when the max level of the row can turn the switch on.
+          The backend turns it on only on the devices where it was measured.
         type: boolean
       quality:
         description: |-
@@ -20894,8 +20902,10 @@ definitions:
         type: string
       set_by:
         description: |-
-          SetBy is "default" (nothing set), "model" (the model option) or
-          "environment" (the variable was set when the backend started).
+          SetBy is "default" (nothing set), "model" (the model option),
+          "maximum" (the Maximum level of its speed row turned it on for this
+          device) or "environment" (the variable was set when the backend
+          started).
         type: string
       state:
         description: |-

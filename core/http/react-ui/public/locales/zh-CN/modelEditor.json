@@ -212,6 +212,8 @@
             "options_localai_expert_pf": "通过专家预读更快地解码混合专家模型",
             "options_localai_moe_groups": "加快混合专家模型的多流解码",
             "options_localai_int8_dense": "借助 int8 张量核心更快地读取长提示",
+            "options_localai_maximum_prompts": "更快提示的最大级别",
+            "options_localai_maximum_replies": "更快回复的最大级别",
             "options_localai_glue": "加快 Qwen4 模型的提示处理",
             "options_localai_gdn_ninfer": "加快门控 delta net 模型的提示处理",
             "options_localai_gdn_heads": "加快头数不同的门控 delta net 模型的提示处理",
@@ -884,7 +886,7 @@
             "options_localai_ext_hc_pre": "混合权重分开存放的 Qwen4 提示词读取更快,结果不变。自动模式在与 CPU 共享内存的 NVIDIA GPU 上使用（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_ext_hc_gate_mma": "Qwen4 提示词在 Jetson Thor 上读取略快,结果不变。自动模式只在该设备上使用。",
             "options_localai_ext_hc_gate_tile": "Qwen4 提示词读取略快，结果不变。自动模式在与 CPU 共享内存的 NVIDIA GPU 上使用（已在 DGX Spark 和 Jetson Thor 上测量）。",
-            "options_localai_ext_moe_fp4": "使用 NVFP4 专家的模型的提示词在 DGX Spark 上读取更快。会在 GPU 内存中保留一份专家权重的副本,结果略有不同。默认关闭；选择“最大”时开启。",
+            "options_localai_ext_moe_fp4": "使用 NVFP4 专家的模型的提示词在 DGX Spark 上读取更快。会在 GPU 内存中保留一份专家权重的副本,结果略有不同。默认关闭；选择“最大”时只在 DGX Spark 和 Jetson Thor 上开启。",
             "options_localai_ext_hc_post": "Qwen4 提示词在 Jetson Thor 上读取略快，结果不变。自动模式只在该设备上使用。",
             "options_localai_ext_ffn_post": "Qwen4 提示词读取略快，结果不变。自动模式在与 CPU 共享内存的 NVIDIA GPU 上使用（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_mxfp4_gb10": "一个实验性的 MXFP4 解码内核，已在 DGX Spark 上测量。默认关闭。生成的文本可能会发生变化。",
@@ -904,7 +906,7 @@
             "options_localai_softcap_relu_sqr": "Nemotron 和 NemoChonk 模型的提示词读取略快,输出相同。自动模式在与 CPU 共享内存的 NVIDIA GPU 上使用（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_mmq_few_dense": "多个请求或草稿 token 在一步中运行时，Jetson Thor 上的回复更快。结果不变。",
             "options_localai_mmq_few_short": "含多个 token 的步骤（并行请求、草稿检查、短提示词）在 Jetson Thor 上更快。在 DGX Spark 上仅在开启时运行。结果的最后几位可能不同。",
-            "options_localai_prompt_chunk": "长提示读取更快。输出略有变化,计算缓冲区更大。NVFP4 专家运算运行时,自动模式在只有一个并行槽位的 DGX Spark 上使用它;最大档会开启它。",
+            "options_localai_prompt_chunk": "长提示读取更快。输出略有变化,计算缓冲区更大。NVFP4 专家运算运行时,自动模式在只有一个并行槽位的 DGX Spark 上使用它;最大档只在 DGX Spark 和 Jetson Thor 上开启它。",
             "options_localai_gpu_sample_temp": "温度大于 0 的回复在 GPU 上选出下一个词。速度与温度 0 相同。当 GPU 与 CPU 共享内存时默认开启（已在 DGX Spark 和 Jetson Thor 上测量）。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
@@ -928,7 +930,9 @@
         "offHardware": "自动：此硬件上关闭",
         "onHardware": "自动：此硬件上开启",
         "offGpu": "自动：此 GPU 上关闭",
-        "onGpu": "自动：此 GPU 上开启"
+        "onGpu": "自动：此 GPU 上开启",
+        "maximumOn": "最大：此硬件上开启",
+        "maximumOff": "最大：此硬件上关闭"
       },
       "notLoaded": "加载模型后可查看哪些适用于此 GPU。",
       "memory": {
@@ -958,11 +962,12 @@
           "autoChanges": "自动：此硬件上有 {{count}} 步已开启。其中一些会略微改变输出。",
           "autoNone": "自动：没有适用于此硬件的步骤。",
           "autoUnknown": "自动：最多 {{count}} 步，每一步只在测得更快的硬件上开启。",
-          "custom": "自定义：有 {{count}} 步在“高级”中逐项设置。选择一个级别可替换它们。"
+          "custom": "自定义：有 {{count}} 步在“高级”中逐项设置。选择一个级别可替换它们。",
+          "maxApplies": "最大：此设备上 {{total}} 步中有 {{count}} 步适用。"
         },
         "quality": {
-          "prompts": "输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同；更宽的 int8 矩阵乘法带来的变化与改变批大小相当；16 位残差流带来的变化与此相当或更小；DGX Spark 上的 NVFP4 专家内核带来更大的变化，相对默认输出的平均 KL 为 0.061 到 0.072（Qwen4-35B-A3B）。",
-          "replies": "输出的最后几位可能不同，贪心回复也可能不同；该提速只在 Jetson Thor 和 GB10 上测过。"
+          "prompts": "“最大”只在测过的设备上开启其步骤：目前为 Jetson Thor 和 GB10。输出略有不同：相对精确路径的平均 KL 为 0.006 到 0.014，96% 到 98% 的位置上首选词元相同；更宽的 int8 矩阵乘法带来的变化与改变批大小相当；16 位残差流带来的变化与此相当或更小；DGX Spark 上的 NVFP4 专家内核带来更大的变化，相对默认输出的平均 KL 为 0.061 到 0.072（Qwen4-35B-A3B）。",
+          "replies": "“最大”只在测过的设备上开启其步骤：目前为 Jetson Thor 和 GB10。输出的最后几位可能不同，贪心回复也可能不同。"
         },
         "qualityOf": {
           "localai_mmq_stream_k_order": "图块以另一种顺序求和，所以最后几位数字不同；在 RTX 5090 上的一次 Qwen4 测试中，18 条贪心回复只有 2 条一致。",

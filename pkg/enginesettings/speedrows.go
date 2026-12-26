@@ -14,8 +14,9 @@ const (
 	// LevelAuto writes nothing: each switch does what its own default says on
 	// the hardware it runs on.
 	LevelAuto = "auto"
-	// LevelMax additionally turns on the switches that have Maximum set, on
-	// every device they support.
+	// LevelMax writes the row's MaxKey and leaves the switches unset. The
+	// backend then turns on the switches that have Maximum set, but only on
+	// the devices where their Maximum effect was measured.
 	LevelMax = "max"
 )
 
@@ -34,6 +35,10 @@ type SpeedRow struct {
 	// Quality is the measured line a client shows for the max level. It is
 	// set exactly when a switch of the row has Maximum.
 	Quality string `json:"quality,omitempty"`
+	// MaxKey is the key of the bool flag the max level writes true. It is
+	// set exactly when the row has a max level. A client draws the flag only
+	// as the max level of the row, never as a field of its own.
+	MaxKey string `json:"max_key,omitempty"`
 	// Needs says what a model must have for the row to be offered. Empty:
 	// every model. NeedsDisk: a model that runs partly from disk or has a MoE
 	// cache.
@@ -55,13 +60,15 @@ type SpeedSwitch struct {
 	// Quality is the measured line about the change. It is set exactly when
 	// ChangesOutput is true.
 	Quality string `json:"quality,omitempty"`
-	// Maximum is true when the max level writes true for the switch.
+	// Maximum is true when the max level of the row can turn the switch on.
+	// The backend turns it on only on the devices where it was measured.
 	Maximum bool `json:"maximum,omitempty"`
 }
 
 // validateSpeedRows checks the rows against the flag table.
 func (e *Engine) validateSpeedRows(keys map[string]bool) error {
 	seen := map[string]string{}
+	maxKeys := map[string]string{}
 	var errs []error
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	for _, r := range e.SpeedRows {
@@ -93,12 +100,33 @@ func (e *Engine) validateSpeedRows(keys map[string]bool) error {
 		if hasMax != (r.Quality != "") {
 			bad("engine %s: speed row %s has a maximum level exactly when it has a quality line", e.ID, r.ID)
 		}
+		if hasMax != (r.MaxKey != "") {
+			bad("engine %s: speed row %s has a maximum level exactly when it has a max key", e.ID, r.ID)
+		}
+		if r.MaxKey != "" {
+			switch {
+			case !keys[r.MaxKey]:
+				bad("engine %s: speed row %s names the unknown max key %s", e.ID, r.ID, r.MaxKey)
+			case e.flag(r.MaxKey).Type != TypeBool:
+				bad("engine %s: speed row %s: the max key %s is not a bool", e.ID, r.ID, r.MaxKey)
+			}
+			if other, ok := maxKeys[r.MaxKey]; ok {
+				bad("engine %s: %s is the max key of the speed rows %s and %s", e.ID, r.MaxKey, other, r.ID)
+			}
+			maxKeys[r.MaxKey] = r.ID
+		}
 		want := []string{LevelOff, LevelAuto}
 		if hasMax {
 			want = append(want, LevelMax)
 		}
 		if fmt.Sprint(r.Levels) != fmt.Sprint(want) {
 			bad("engine %s: speed row %s has the levels %v, want %v", e.ID, r.ID, r.Levels, want)
+		}
+	}
+	// After the loop, so a max key that is a switch of a later row is found too.
+	for _, r := range e.SpeedRows {
+		if other, ok := seen[r.MaxKey]; ok && r.MaxKey != "" {
+			bad("engine %s: the max key %s of the speed row %s is a switch of the speed row %s", e.ID, r.MaxKey, r.ID, other)
 		}
 	}
 	return errors.Join(errs...)

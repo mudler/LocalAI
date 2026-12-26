@@ -212,6 +212,8 @@
             "options_localai_expert_pf": "Faster decoding of mixture-of-experts models with expert read-ahead",
             "options_localai_moe_groups": "Faster many-stream decoding of mixture-of-experts models",
             "options_localai_int8_dense": "Faster reading of long prompts with int8 tensor cores",
+            "options_localai_maximum_prompts": "Maximum level of faster prompts",
+            "options_localai_maximum_replies": "Maximum level of faster replies",
             "options_localai_glue": "Faster prompt processing of Qwen4 models",
             "options_localai_gdn_ninfer": "Faster prompts for gated delta net models",
             "options_localai_gdn_heads": "Faster prompts for gated delta net models with other head counts",
@@ -884,7 +886,7 @@
             "options_localai_ext_hc_pre": "Qwen4 prompts with split mix weights are read faster. The result does not change. Automatic uses this on NVIDIA GPUs that share memory with the CPU (measured on DGX Spark and Jetson Thor).",
             "options_localai_ext_hc_gate_mma": "Qwen4 prompts are read a little faster on Jetson Thor. The result does not change. Automatic uses this only there.",
             "options_localai_ext_hc_gate_tile": "Qwen4 prompts are read a little faster. The result does not change. Automatic uses this on NVIDIA GPUs that share memory with the CPU (measured on DGX Spark and Jetson Thor).",
-            "options_localai_ext_moe_fp4": "Prompts of models with NVFP4 experts are read faster on DGX Spark. It keeps a second copy of the expert weights in GPU memory. The result differs slightly. Off by default; Maximum turns it on.",
+            "options_localai_ext_moe_fp4": "Prompts of models with NVFP4 experts are read faster on DGX Spark. It keeps a second copy of the expert weights in GPU memory. The result differs slightly. Off by default; Maximum uses it only on DGX Spark and Jetson Thor.",
             "options_localai_ext_hc_post": "Qwen4 prompts are read a little faster on Jetson Thor. The result does not change. Automatic uses this only there.",
             "options_localai_ext_ffn_post": "Qwen4 prompts are read a little faster. The result does not change. Automatic uses this on NVIDIA GPUs that share memory with the CPU (measured on DGX Spark and Jetson Thor).",
             "options_localai_mxfp4_gb10": "An experimental MXFP4 decoding kernel, measured on DGX Spark. Off by default. Generated text can change.",
@@ -904,7 +906,7 @@
             "options_localai_softcap_relu_sqr": "Prompts of Nemotron and NemoChonk models are read a little faster, with the same output. Automatic uses this on NVIDIA GPUs that share memory with the CPU (measured on DGX Spark and Jetson Thor).",
             "options_localai_mmq_few_dense": "Replies are faster on Jetson Thor when several requests or draft tokens run in one step. The result does not change.",
             "options_localai_mmq_few_short": "Steps with several tokens (parallel requests, draft checks, short prompts) are faster on Jetson Thor. On DGX Spark it runs only when turned on. The last bits of the result can differ.",
-            "options_localai_prompt_chunk": "Long prompts are read faster. The output changes slightly and the compute buffer is larger. Automatic uses it on DGX Spark with one parallel slot when the NVFP4 expert operation runs; Maximum turns it on.",
+            "options_localai_prompt_chunk": "Long prompts are read faster. The output changes slightly and the compute buffer is larger. Automatic uses it on DGX Spark with one parallel slot when the NVFP4 expert operation runs; Maximum uses it only on DGX Spark and Jetson Thor.",
             "options_localai_gpu_sample_temp": "Replies with a temperature above 0 pick the next word on the GPU. The same speed as temperature 0. On by default when the GPU shares its memory with the CPU (measured on DGX Spark and Jetson Thor).",
             "options_localai_ngram_auto": "Answers that repeat text from the prompt, such as code edits and quotes, come faster; other answers are not slower.",
             "options_fit_stream": "What to do when the model does not fit in system memory. Auto reads the experts from the SSD only when the model does not fit in memory. On always reads them from the SSD. Off refuses to load such a model, with a clear error, instead of reading from the SSD. The default of the whole instance is the environment variable LOCALAI_FIT_STREAM, and this setting wins over it. Streaming only reads from the SSD and never writes to it."
@@ -928,7 +930,9 @@
               "offHardware": "Automatic: off for this hardware",
               "onHardware": "Automatic: on for this hardware",
               "offGpu": "Automatic: off for this GPU",
-              "onGpu": "Automatic: on for this GPU"
+              "onGpu": "Automatic: on for this GPU",
+              "maximumOn": "Maximum: on for this hardware",
+              "maximumOff": "Maximum: off for this hardware"
             },
             "notLoaded": "Load the model to see what applies to this GPU.",
             "memory": {
@@ -958,11 +962,12 @@
                     "autoChanges": "Automatic: {{count}} steps on for this hardware. Some change the output slightly.",
                     "autoNone": "Automatic: no step applies to this hardware.",
                     "autoUnknown": "Automatic: up to {{count}} steps, each on the hardware where it measured faster.",
-                    "custom": "Custom: {{count}} steps are set one by one in Advanced. Pick a level to replace them."
+                    "custom": "Custom: {{count}} steps are set one by one in Advanced. Pick a level to replace them.",
+                    "maxApplies": "Maximum: {{count}} of {{total}} steps apply on this device."
                 },
                 "quality": {
-                    "prompts": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
-                    "replies": "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only."
+                    "prompts": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
+                    "replies": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output can differ in the last bits, and a greedy reply can differ."
                 },
                 "qualityOf": {
                     "localai_mmq_stream_k_order": "Tiles are summed in another order, so the last digits differ; in one Qwen4 test on an RTX 5090 only 2 of 18 greedy replies matched.",

@@ -212,6 +212,8 @@
             "options_localai_expert_pf": "Uzman ön okumalı uzman karışımı modellerinde daha hızlı kod çözme",
             "options_localai_moe_groups": "Uzman karışımı modellerinde çok akışlı daha hızlı kod çözme",
             "options_localai_int8_dense": "int8 tensör çekirdekleriyle uzun istemlerin daha hızlı okunması",
+            "options_localai_maximum_prompts": "Daha hızlı istemler için Maksimum düzeyi",
+            "options_localai_maximum_replies": "Daha hızlı yanıtlar için Maksimum düzeyi",
             "options_localai_glue": "Qwen4 modellerinde daha hızlı istem işleme",
             "options_localai_gdn_ninfer": "Gated delta net modelleri için daha hızlı istemler",
             "options_localai_gdn_heads": "Başka kafa sayılı gated delta net modelleri için daha hızlı istemler",
@@ -884,7 +886,7 @@
             "options_localai_ext_hc_pre": "Ayrık karışım ağırlıklı Qwen4 promptları daha hızlı okunur. Sonuç değişmez. Otomatik bunu Belleğini CPU ile paylaşan NVIDIA GPU'larda kullanır (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_ext_hc_gate_mma": "Qwen4 promptları Jetson Thor'da biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
             "options_localai_ext_hc_gate_tile": "Qwen4 istemleri biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu Belleğini CPU ile paylaşan NVIDIA GPU'larda kullanır (DGX Spark ve Jetson Thor'da ölçüldü).",
-            "options_localai_ext_moe_fp4": "NVFP4 uzmanlı modellerin promptları DGX Spark'ta daha hızlı okunur. Uzman ağırlıklarının ikinci bir kopyası GPU belleğinde tutulur. Sonuç biraz değişir. Varsayılan olarak kapalı; Maksimum açar.",
+            "options_localai_ext_moe_fp4": "NVFP4 uzmanlı modellerin promptları DGX Spark'ta daha hızlı okunur. Uzman ağırlıklarının ikinci bir kopyası GPU belleğinde tutulur. Sonuç biraz değişir. Varsayılan olarak kapalı; Maksimum yalnızca DGX Spark ve Jetson Thor'da açar.",
             "options_localai_ext_hc_post": "Qwen4 promptları Jetson Thor'da biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu yalnızca orada kullanır.",
             "options_localai_ext_ffn_post": "Qwen4 promptları biraz daha hızlı okunur. Sonuç değişmez. Otomatik bunu Belleğini CPU ile paylaşan NVIDIA GPU'larda kullanır (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_mxfp4_gb10": "DGX Spark'ta ölçülmüş deneysel bir MXFP4 kod çözme çekirdeği. Varsayılan olarak kapalıdır. Üretilen metin değişebilir.",
@@ -904,7 +906,7 @@
             "options_localai_softcap_relu_sqr": "Nemotron ve NemoChonk modellerinin promptları biraz daha hızlı okunur, çıktı aynı kalır. Otomatik bunu Belleğini CPU ile paylaşan NVIDIA GPU'larda kullanır (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_mmq_few_dense": "Birden çok istek veya taslak token'ı tek adımda çalıştığında yanıtlar Jetson Thor'da daha hızlıdır. Sonuç değişmez.",
             "options_localai_mmq_few_short": "Birden çok token içeren adımlar (paralel istekler, taslak kontrolleri, kısa istemler) Jetson Thor'da daha hızlıdır. DGX Spark'ta yalnızca açıldığında çalışır. Sonucun son bitleri farklı olabilir.",
-            "options_localai_prompt_chunk": "Uzun istemler daha hızlı okunur. Çıktı hafifçe değişir ve hesaplama tamponu büyür. Otomatik, NVFP4 uzman işlemi çalıştığında bunu tek paralel yuvayla DGX Spark'ta kullanır; Maksimum bunu açar.",
+            "options_localai_prompt_chunk": "Uzun istemler daha hızlı okunur. Çıktı hafifçe değişir ve hesaplama tamponu büyür. Otomatik, NVFP4 uzman işlemi çalıştığında bunu tek paralel yuvayla DGX Spark'ta kullanır; Maksimum bunu yalnızca DGX Spark ve Jetson Thor'da açar.",
             "options_localai_gpu_sample_temp": "Sıcaklığı 0'dan büyük yanıtlar sonraki sözcüğü GPU'da seçer. Sıcaklık 0 ile aynı hız. GPU belleğini CPU ile paylaştığında varsayılan olarak açık (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_ngram_auto": "İstemdeki metni tekrarlayan yanıtlar, örneğin kod düzenlemeleri ve alıntılar, daha hızlı gelir; diğer yanıtlar yavaşlamaz.",
             "options_fit_stream": "Model sistem belleğine sığmadığında ne yapılacağı. Otomatik, uzmanları yalnızca model belleğe sığmadığında SSD'den okur. Açık, uzmanları her zaman SSD'den okur. Kapalı, böyle bir modeli SSD'den okumak yerine açık bir hata vererek yüklemeyi reddeder. Tüm örneğin varsayılanı LOCALAI_FIT_STREAM ortam değişkenidir ve bu ayar onun önüne geçer. Akış yalnızca SSD'den okur, hiçbir zaman yazmaz."
@@ -928,7 +930,9 @@
               "offHardware": "Otomatik: bu donanım için kapalı",
               "onHardware": "Otomatik: bu donanım için açık",
               "offGpu": "Otomatik: bu GPU için kapalı",
-              "onGpu": "Otomatik: bu GPU için açık"
+              "onGpu": "Otomatik: bu GPU için açık",
+              "maximumOn": "Maksimum: bu donanım için açık",
+              "maximumOff": "Maksimum: bu donanım için kapalı"
             },
             "notLoaded": "Bu GPU için neyin geçerli olduğunu görmek için modeli yükleyin.",
             "memory": {
@@ -958,11 +962,12 @@
                     "autoChanges": "Otomatik: bu donanım için {{count}} adım açık. Bazıları çıktıyı hafifçe değiştirir.",
                     "autoNone": "Otomatik: bu donanım için hiçbir adım geçerli değil.",
                     "autoUnknown": "Otomatik: en fazla {{count}} adım, her biri daha hızlı ölçüldüğü donanımda.",
-                    "custom": "Özel: {{count}} adım Gelişmiş bölümünde tek tek ayarlanmış. Bunları değiştirmek için bir düzey seçin."
+                    "custom": "Özel: {{count}} adım Gelişmiş bölümünde tek tek ayarlanmış. Bunları değiştirmek için bir düzey seçin.",
+                    "maxApplies": "Maksimum: bu cihazda {{total}} adımdan {{count}} tanesi geçerli."
                 },
                 "quality": {
-                    "prompts": "Çıktı hafifçe farklılaşır: kesin yola göre ortalama KL 0,006 ile 0,014 arası, konumların %96 ile %98’inde aynı en olası belirteç; daha geniş int8 matris çarpımı, toplu iş boyutunu değiştirmek kadar bir değişiklik ekler; 16 bit artık akışlar bu büyüklükte veya daha küçük bir değişiklik ekler; DGX Spark’taki NVFP4 uzman çekirdeği daha büyük bir değişiklik ekler, varsayılan çıktıya göre ortalama KL 0,061 ile 0,072 arası (Qwen4-35B-A3B).",
-                    "replies": "Çıktı son bitlerde farklılaşabilir ve açgözlü bir yanıt değişebilir; kazanç yalnızca Jetson Thor ve GB10’da ölçüldü."
+                    "prompts": "Maksimum adımlarını yalnızca ölçüldükleri cihazlarda açar: bugün Jetson Thor ve GB10. Çıktı hafifçe farklılaşır: kesin yola göre ortalama KL 0,006 ile 0,014 arası, konumların %96 ile %98’inde aynı en olası belirteç; daha geniş int8 matris çarpımı, toplu iş boyutunu değiştirmek kadar bir değişiklik ekler; 16 bit artık akışlar bu büyüklükte veya daha küçük bir değişiklik ekler; DGX Spark’taki NVFP4 uzman çekirdeği daha büyük bir değişiklik ekler, varsayılan çıktıya göre ortalama KL 0,061 ile 0,072 arası (Qwen4-35B-A3B).",
+                    "replies": "Maksimum adımlarını yalnızca ölçüldükleri cihazlarda açar: bugün Jetson Thor ve GB10. Çıktı son bitlerde farklılaşabilir ve açgözlü bir yanıt değişebilir."
                 },
                 "qualityOf": {
                     "localai_mmq_stream_k_order": "Karolar başka bir sırayla toplanır, bu yüzden son basamaklar farklılaşır; bir RTX 5090 üzerindeki bir Qwen4 testinde 18 açgözlü yanıttan yalnızca 2’si eşleşti.",

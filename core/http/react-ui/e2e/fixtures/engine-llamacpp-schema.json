@@ -2799,6 +2799,28 @@
       "hardware": "GPU that shares memory with the CPU",
       "changes_output": true,
       "quality": "With the same seed, the GPU gives the CPU token in 100 percent of 1000 draws with top-k 40 and top-p 0.95, and in 93 percent of 200 draws without top-k. With min-p alone the token for a seed differs, because the candidates are in another order, but the token histograms agree with the CPU (chi-square 2.0 on 2 degrees of freedom). Qwen4-35B-A3B on Jetson Thor."
+    },
+    {
+      "key": "localai_maximum_prompts",
+      "target": "option",
+      "path": "options",
+      "option": "localai_maximum_prompts",
+      "type": "bool",
+      "default": "off",
+      "doc": "The Maximum level of the faster prompts row: turns its Maximum steps on, only on devices where they were measured (Jetson Thor and GB10 today). A step that the model or the environment sets keeps that value.",
+      "group": "localai_patches",
+      "localai_only": true
+    },
+    {
+      "key": "localai_maximum_replies",
+      "target": "option",
+      "path": "options",
+      "option": "localai_maximum_replies",
+      "type": "bool",
+      "default": "off",
+      "doc": "The Maximum level of the faster replies row: turns its Maximum steps on, only on devices where they were measured (Jetson Thor and GB10 today). A step that the model or the environment sets keeps that value.",
+      "group": "localai_patches",
+      "localai_only": true
     }
   ],
   "groups": [
@@ -3565,7 +3587,8 @@
           "maximum": true
         }
       ],
-      "quality": "Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B)."
+      "quality": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
+      "max_key": "localai_maximum_prompts"
     },
     {
       "id": "replies",
@@ -3684,7 +3707,8 @@
           "quality": "With the same seed, the GPU gives the CPU token in 100 percent of 1000 draws with top-k 40 and top-p 0.95, and in 93 percent of 200 draws without top-k. With min-p alone the token for a seed differs, because the candidates are in another order, but the token histograms agree with the CPU (chi-square 2.0 on 2 degrees of freedom). Qwen4-35B-A3B on Jetson Thor."
         }
       ],
-      "quality": "Output can differ in the last bits, and a greedy reply can differ; the gain is measured on Jetson Thor and GB10 only."
+      "quality": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output can differ in the last bits, and a greedy reply can differ.",
+      "max_key": "localai_maximum_replies"
     },
     {
       "id": "larger_than_memory",
