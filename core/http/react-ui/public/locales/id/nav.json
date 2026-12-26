@@ -59,7 +59,6 @@
     "system": "Sistem",
     "settings": "Pengaturan",
     "api": "API",
-    "activity": "Aktivitas",
     "overview": "Ikhtisar",
     "thisMachine": "Mesin ini",
     "failover": "Failover",
@@ -77,7 +76,8 @@
     "pages": "Halaman",
     "allChats": "Semua obrolan",
     "inbox": "Notifikasi",
-    "apiKeys": "Kunci API"
+    "apiKeys": "Kunci API",
+    "changes": "Perubahan"
   },
   "footer": {
     "github": "GitHub",
@@ -113,8 +113,7 @@
       "addons": "Pasang add-on dan buka aplikasi yang disediakannya.",
       "triggers": "Mulai obrolan secara otomatis, sesuai jadwal atau saat ada berkas masuk."
     },
-    "operateSupporting": "Apa yang berjalan di server ini, bagaimana server ini dipakai, dan bagaimana pengaturannya.",
-    "updates": "Pembaruan"
+    "operateSupporting": "Apa yang berjalan di server ini, bagaimana server ini dipakai, dan bagaimana pengaturannya."
   },
   "pinnedPages": "Halaman yang disematkan",
   "new": "Baru",
@@ -152,10 +151,9 @@
       "crumbs": "Jalur navigasi"
     },
     "groups": {
-      "machine": "Mesin ini",
       "cluster": "Klaster",
-      "runtime": "Model dan runtime",
-      "access": "Akses"
+      "access": "Akses",
+      "server": "Server"
     },
     "palette": {
       "label": "Cari di Administrasi",

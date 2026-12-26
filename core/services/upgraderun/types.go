@@ -26,7 +26,7 @@ import (
 )
 
 // Kind is the kind of an item. The key of an item is "<kind>:<name>", the id
-// the Updates page already uses.
+// the Changes page already uses.
 type Kind string
 
 const (

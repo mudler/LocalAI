@@ -42,8 +42,7 @@
       "addons": "Installer, activer et ouvrir les modules.",
       "triggers": "Démarrez un chat automatiquement, selon un calendrier ou à l'arrivée d'un fichier."
     },
-    "operateSupporting": "Ce qui tourne sur ce serveur, comment il est utilisé et comment il est configuré.",
-    "updates": "Mises à jour"
+    "operateSupporting": "Ce qui tourne sur ce serveur, comment il est utilisé et comment il est configuré."
   },
   "operate": {
     "inference": "Inférence",
@@ -87,7 +86,6 @@
     "system": "Système",
     "settings": "Paramètres",
     "api": "API",
-    "activity": "Activité",
     "overview": "Vue d'ensemble",
     "thisMachine": "Cette machine",
     "failover": "Bascule",
@@ -105,7 +103,8 @@
     "pages": "Pages",
     "allChats": "Toutes les conversations",
     "inbox": "Notifications",
-    "apiKeys": "Clés API"
+    "apiKeys": "Clés API",
+    "changes": "Modifications"
   },
   "footer": {
     "github": "GitHub",
@@ -155,10 +154,9 @@
       "crumbs": "Fil d'Ariane"
     },
     "groups": {
-      "machine": "Cette machine",
       "cluster": "Cluster",
-      "runtime": "Modèles et exécution",
-      "access": "Accès"
+      "access": "Accès",
+      "server": "Serveur"
     },
     "palette": {
       "label": "Rechercher dans l'administration",

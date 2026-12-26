@@ -1,39 +1,62 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
+import { useUpdates } from '../contexts/UpdatesContext'
+import { useActivityFeed } from '../hooks/useActivityFeed'
+import { useUpgradeRun } from '../hooks/useUpgradeRun'
 import { useOperationActions, isRetryable } from '../hooks/useOperationActions'
 import { retryLoad } from '../utils/retryLoad'
 import { reasonText } from '../utils/loadFailure'
-import { adminUsersApi, loadOutcomesApi } from '../utils/api'
+import { adminUsersApi, loadOutcomesApi, updateRunsApi } from '../utils/api'
 import { useLoadReasons } from '../hooks/useLoadReasons'
 import { modelLogsOn } from '../utils/entityLinks'
-import { capacityOf, isFirstRun, statusHeadline } from '../utils/operateStatus'
+import { isFirstRun, MEMORY_WARN, statusHeadline } from '../utils/operateStatus'
+import { formatBytes } from '../utils/format'
 import { cssVars, gbLabel } from '../utils/modelLedger'
+import { runKeys } from '../utils/upgradeRun'
+import { countOutcomes, groupByDay, historyEntries, worstOutcome } from '../utils/changes'
 import AdminPage from '../components/admin/AdminPage'
+import RunningList from '../components/changes/RunningList'
+import CancelUndo from '../components/changes/CancelUndo'
+import Who from '../components/changes/Who'
+import { useRunning } from '../components/changes/useRunning'
+import { countWords, entryTitle, OUTCOME_LOOK, useTimeWords } from '../components/changes/words'
 import Icon from '../components/Icon'
 import { Button, LoadError, StatusChip } from '../components/ui'
 import './admin-overview.css'
 
-// The Administration landing. What needs a person comes first, each row with
-// the button that deals with it; then a card for the cluster (or this machine),
-// one for traffic and one for access. Every number is one the summary already
-// holds (OperateSummaryContext); a card whose data does not exist, or whose
-// calls this viewer may not make, is left out rather than drawn empty. A card
-// whose calls failed says so: it never shows the empty answer in their place.
+// The Administration landing answers "is everything all right": what needs a
+// person, each row with the button that deals with it; what runs now; a card
+// each for the models, the machine (or the cluster) and the traffic; and the
+// last changes. Every number is one the summary already holds
+// (OperateSummaryContext). A card whose data does not exist is left out rather
+// than drawn empty, and one whose calls failed says so: it never shows the
+// empty answer in their place.
 
 const NAMES_SHOWN = 3
-const names = list => list.slice(0, NAMES_SHOWN).join(', ') + (list.length > NAMES_SHOWN ? ', …' : '')
+const ROWS_SHOWN = 5
+const NO_NAMES = new Map()
+const names = (t, list) => [...list.slice(0, NAMES_SHOWN), ...(list.length > NAMES_SHOWN ? [t('overview.more', { count: list.length - NAMES_SHOWN })] : [])].join(', ')
 const person = u => u.name || u.email
-// What is down first, then what failed, then people, then what is merely stale.
-const RANK = { 'node-unhealthy': 0, 'load-failed': 1, 'operation-failed': 2, 'signups-waiting': 3, 'backend-update': 4 }
+// What is down first, then what failed, then what waits for an answer.
+const RANK = { 'node-unhealthy': 0, 'load-failed': 1, 'operation-failed': 2, 'run-attention': 3, 'update-held': 4, 'signups-waiting': 5 }
+const LOOK = {
+  'signups-waiting': { tone: 'warn', icon: 'users' },
+  'update-held': { tone: 'warn', icon: 'lock' },
+  'run-attention': { tone: 'warn', icon: 'warning' },
+}
+const PROBLEM = { tone: 'error', icon: 'warning' }
 
 export default function AdminOverview() {
   const { t, i18n } = useTranslation('operate')
   const { t: tu } = useTranslation('updates')
+  const { t: tc } = useTranslation('changes')
   const { addToast } = useOutletContext() || {}
   const summary = useOperateSummary()
+  const updates = useUpdates()
+  const feed = useActivityFeed()
   const actions = useOperationActions(addToast)
   const [pending, setPending] = useState(() => new Set())
 
@@ -49,14 +72,22 @@ export default function AdminOverview() {
   const traces = summary?.traces
   const loaded = summary?.loadedModels
   const refresh = summary?.refresh
-  const userCounts = summary?.userCounts
   const errors = summary?.errors || {}
   const unread = summary?.unread || []
   const retry = summary?.retry
-  const memory = useMemo(
-    () => capacityOf({ resources: summary?.resources, nodes, distributed }),
-    [summary?.resources, nodes, distributed],
-  )
+  const userNames = summary?.userNames || NO_NAMES
+
+  const { fetchHistory } = feed
+  useEffect(() => { fetchHistory() }, [fetchHistory])
+  const upgrade = useUpgradeRun({ installed: updates?.addons?.installed, onEnded: () => updates?.refresh?.() })
+  const running = useRunning({ upgrade, feed, rows: updates?.rows, userNames })
+
+  // What the run already does is not waiting for anyone.
+  const inThisRun = useMemo(() => runKeys(running.list.run), [running.list.run])
+  // The summary reads the runs on its own clock; a run that starts or ends here
+  // is read at once.
+  useEffect(() => { refresh?.() }, [upgrade.running, refresh])
+
   // An unread cluster or operations list could hide a running install, so
   // neither allows calling this a first run.
   const firstRun = ready && !errors.nodes && !errors.operations && isFirstRun({
@@ -103,6 +134,16 @@ export default function AdminOverview() {
       if (err.status !== 404 && err.status !== 409) addToast?.(t('overview.dismissFailed', { message: err.message }), 'error')
     }
   })
+  // The failed jobs of the run go with it, or each would come back as a
+  // failure of its own.
+  const dismissRun = (item) => run(item.id, async () => {
+    try {
+      await updateRunsApi.dismiss(item.runId)
+      await Promise.all(item.jobs.map(job => actions.dismiss(job)))
+    } catch (err) {
+      if (err.status !== 404) addToast?.(t('overview.dismissFailed', { message: err.message }), 'error')
+    }
+  })
 
   // Neither a scope nor a worker count can be given while the workers are unread.
   const scope = !ready || errors.nodes || headline.kind === 'unknown' ? null
@@ -112,6 +153,7 @@ export default function AdminOverview() {
     : headline.kind === 'unknown' ? t('status.headline.unknown', { sources: unreadNames })
       : headline.kind === 'partial' ? t('status.headline.partial', { count: headline.count })
         : firstRun ? t('status.headline.firstRun') : t(`status.headline.${headline.kind === 'looking' ? 'ok' : headline.kind}`, { count: headline.count })
+  const work = ready && running.count > 0 ? ` ${t('overview.running', { count: running.count })}` : ''
   // A failed probe leaves the mode unknown; only a cluster has workers to miss.
   const cluster = distributed || Boolean(errors.nodes)
 
@@ -123,7 +165,7 @@ export default function AdminOverview() {
       title={t('overview.title')}
       supporting={(
         <span data-testid="operate-headline" data-kind={!ready ? 'loading' : firstRun ? 'firstRun' : headline.kind}>
-          {scope ? `${scope}. ` : ''}{sentence}
+          {scope ? `${scope}. ` : ''}{sentence}{work}
         </span>
       )}
       action={firstRun ? (
@@ -156,29 +198,30 @@ export default function AdminOverview() {
             <ul className="ov-rows">
               {attention.map(item => {
                 const op = item.kind === 'operation-failed' ? operations.find(o => `op:${o.id || o.uid || o.name}` === item.id) : null
+                const look = LOOK[item.kind] || PROBLEM
                 return (
                   <li key={item.id} className="ov-row" data-testid="operate-attention-item" data-kind={item.kind}>
-                    <span className="ov-row__icon" data-tone={item.kind === 'backend-update' ? 'info' : item.kind === 'signups-waiting' ? 'warn' : 'error'}>
-                      <Icon name={item.kind === 'backend-update' ? 'arrow-up' : item.kind === 'signups-waiting' ? 'users' : 'warning'} aria-hidden="true" />
-                    </span>
+                    <span className="ov-row__icon" data-tone={look.tone}><Icon name={look.icon} aria-hidden="true" /></span>
                     <div className="ov-row__text">
                       <strong>
-                        {item.kind === 'backend-update' && tu('strip.headline.updates', { count: item.count })}
                         {item.kind === 'operation-failed' && t('needs.operationFailed', { name: item.name })}
                         {item.kind === 'node-unhealthy' && t('needs.nodeUnhealthy', { name: item.name })}
                         {item.kind === 'load-failed' && loadTitle(t, item)}
+                        {item.kind === 'update-held' && t('needs.updateHeld', { name: item.name, version: item.version })}
+                        {item.kind === 'run-attention' && t('needs.runAttention', { count: item.count })}
                         {item.kind === 'signups-waiting' && t('overview.signups', { count: item.count })}
                       </strong>
-                      <span className={item.kind === 'load-failed' ? 'ov-row__error' : undefined}>
+                      <span className={['load-failed', 'operation-failed'].includes(item.kind) ? 'ov-row__error' : undefined}>
                         {item.kind === 'load-failed' && reasons[item.id] && reasonText(t, reasons[item.id])}
-                        {item.kind === 'backend-update' && names(item.names)}
-                        {item.kind === 'signups-waiting' && names(item.users.map(person))}
+                        {item.kind === 'update-held' && t('needs.updateHeldBody')}
+                        {item.kind === 'run-attention' && names(t, item.names)}
+                        {item.kind === 'signups-waiting' && names(t, item.users.map(person))}
                         {(item.kind === 'operation-failed' || item.kind === 'node-unhealthy') && item.detail}
                       </span>
                     </div>
                     <div className="ov-row__acts">
                       {item.kind === 'node-unhealthy' && (
-                        <Button size="sm" to={`/app/nodes/${encodeURIComponent(item.name)}`}>{t('overview.openWorker')}</Button>
+                        <Button size="sm" to={`/app/nodes/${encodeURIComponent(item.node)}`}>{t('overview.openWorker')}</Button>
                       )}
                       {item.kind === 'load-failed' && (
                         <>
@@ -198,6 +241,15 @@ export default function AdminOverview() {
                           <Button size="sm" variant="ghost" onClick={() => actions.dismiss(op.jobID)}>{t('activity.dismiss')}</Button>
                         </>
                       )}
+                      {item.kind === 'update-held' && (
+                        <Button size="sm" to="/app/changes?tab=available&filter=needs-you" data-testid="operate-review-updates">{tu('row.review')}</Button>
+                      )}
+                      {item.kind === 'run-attention' && (
+                        <>
+                          <Button size="sm" to={`/app/changes?tab=history&run=${encodeURIComponent(item.runId)}`} data-testid="overview-open-run">{tu('row.review')}</Button>
+                          <Button size="sm" variant="ghost" disabled={pending.has(item.id)} onClick={() => dismissRun(item)}>{t('activity.dismiss')}</Button>
+                        </>
+                      )}
                       {item.kind === 'signups-waiting' && (
                         <>
                           <Button size="sm" busy={pending.has(item.id)} disabled={pending.has(item.id)} onClick={() => approve(item)} data-testid="overview-approve">
@@ -205,9 +257,6 @@ export default function AdminOverview() {
                           </Button>
                           <Button size="sm" variant="ghost" to="/app/users">{tu('row.review')}</Button>
                         </>
-                      )}
-                      {item.kind === 'backend-update' && (
-                        <Button size="sm" to={item.ready ? '/app/updates?filter=ready' : '/app/updates?filter=needs-you'} data-testid="operate-review-updates">{tu('row.review')}</Button>
                       )}
                     </div>
                   </li>
@@ -219,51 +268,63 @@ export default function AdminOverview() {
       )}
 
       {ready && !firstRun && (
-        <div className="ov-cards">
-          <section className="ov-card" aria-labelledby="ov-cluster-h" data-testid="overview-cluster">
-            <header className="ov-card__head">
-              <h2 className="ov-card__title" id="ov-cluster-h">{cluster ? t('overview.cluster') : t('overview.machine')}</h2>
-              <Link className="dk-link" to="/app/nodes">{cluster ? t('overview.openWorkers') : t('overview.openMachine')}</Link>
-            </header>
-            {errors.nodes || (!cluster && (errors.system || errors.resources)) ? (
-              <LoadError className="ov-load-error" nothingChanged={false} title={cluster ? t('overview.workersFailed') : t('overview.machineFailed')} onRetry={retry} testId="overview-cluster-error" />
-            ) : (
-              <ClusterBody t={t} distributed={distributed} nodes={nodes} loaded={loaded} memory={memory} resources={summary?.resources} />
-            )}
+        <>
+          <section className="ov-card" aria-labelledby="ov-now-h" data-testid="overview-now">
+            <CardHead id="ov-now-h" title={t('overview.happening')} to="/app/changes?tab=running" link={t('overview.seeRunning')} />
+            {running.count > 0
+              ? <RunningList {...running.list} />
+              : !errors.operations && <p className="ov-empty" data-testid="overview-now-none">{t('overview.nothingRunning')}</p>}
+            <CanStart rows={(updates?.rows || []).filter(r => !inThisRun.has(r.id))} />
           </section>
 
-          <section className="ov-card" aria-labelledby="ov-traffic-h" data-testid="overview-traffic">
-            <header className="ov-card__head">
-              <h2 className="ov-card__title" id="ov-traffic-h">{t('overview.traffic', { hours: traces?.window_hours || 24 })}</h2>
-              <Link className="dk-link" to="/app/usage">{t('overview.openUsage')}</Link>
-            </header>
-            {errors.traces ? (
-              <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.trafficFailed')} onRetry={retry} testId="overview-traffic-error" />
-            ) : (
-              <TrafficBody t={t} traces={traces} />
-            )}
-          </section>
-
-          {(userCounts || errors.users) && (
-            <section className="ov-card" aria-labelledby="ov-access-h" data-testid="overview-access">
-              <header className="ov-card__head">
-                <h2 className="ov-card__title" id="ov-access-h">{t('overview.access')}</h2>
-                <Link className="dk-link" to="/app/users">{t('overview.openUsers')}</Link>
-              </header>
-              {errors.users ? (
-                <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.usersFailed')} onRetry={retry} testId="overview-access-error" />
+          <div className="ov-cards">
+            <section className="ov-card" aria-labelledby="ov-models-h" data-testid="overview-models">
+              <CardHead id="ov-models-h" title={t('overview.models')} to="/app/models" link={t('overview.openModels')} />
+              {errors.models || (cluster ? errors.replicas || errors.nodes : errors.system) ? (
+                <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.modelsFailed')} onRetry={retry} testId="overview-models-error" />
               ) : (
-                <dl className="ov-stats">
-                  <Stat label={t('overview.users')} value={userCounts.total} />
-                  <Stat label={t('overview.waiting')} value={summary.pendingUsers.length} tone={summary.pendingUsers.length > 0 ? 'warn' : undefined} />
-                  <Stat label={t('overview.admins')} value={userCounts.admins} />
-                </dl>
+                <ModelsBody t={t} loaded={loaded} replicas={summary?.replicas} distributed={distributed} installed={summary?.installed?.models} />
               )}
             </section>
-          )}
-        </div>
+
+            <section className="ov-card" aria-labelledby="ov-cluster-h" data-testid="overview-cluster">
+              <CardHead id="ov-cluster-h" title={cluster ? t('overview.cluster') : t('overview.machine')} to="/app/nodes" link={cluster ? t('overview.openWorkers') : t('overview.openMachine')} />
+              {errors.nodes || (!cluster && errors.resources) ? (
+                <LoadError className="ov-load-error" nothingChanged={false} title={cluster ? t('overview.workersFailed') : t('overview.machineFailed')} onRetry={retry} testId="overview-cluster-error" />
+              ) : distributed ? <ClusterBody t={t} nodes={nodes} /> : <MachineBody t={t} resources={summary?.resources} />}
+              {!errors.nodes && <DiskLine t={t} disk={summary?.resources?.disk} />}
+            </section>
+
+            <section className="ov-card" aria-labelledby="ov-traffic-h" data-testid="overview-traffic">
+              <CardHead id="ov-traffic-h" title={t('overview.traffic', { hours: traces?.window_hours || 24 })} to="/app/usage" link={t('overview.openUsage')} />
+              {errors.traces ? (
+                <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.trafficFailed')} onRetry={retry} testId="overview-traffic-error" />
+              ) : (
+                <TrafficBody t={t} traces={traces} />
+              )}
+            </section>
+          </div>
+
+          <section className="ov-card" aria-labelledby="ov-recent-h" data-testid="overview-recent">
+            <CardHead id="ov-recent-h" title={t('overview.recent')} to="/app/changes?tab=history" link={t('overview.allChanges')} />
+            {(errors.runs || feed.historyError) && (
+              <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.recentFailed')} onRetry={() => { retry?.(); fetchHistory() }} testId="overview-recent-error" />
+            )}
+            <RecentBody runs={summary?.runs} records={feed.history} userNames={userNames} failed={Boolean(errors.runs || feed.historyError)} tc={tc} t={t} />
+          </section>
+        </>
       )}
+      <CancelUndo undo={running.undo} />
     </AdminPage>
+  )
+}
+
+function CardHead({ id, title, to, link }) {
+  return (
+    <header className="ov-card__head">
+      <h2 className="ov-card__title" id={id}>{title}</h2>
+      <Link className="dk-link" to={to}>{link}</Link>
+    </header>
   )
 }
 
@@ -272,6 +333,29 @@ function loadTitle(t, { model, outcomes, wanted }) {
   if (wanted > 1) return t('needs.loadFailing', { name: model, failed: outcomes.length, count: wanted })
   const worker = outcomes[0].node_name || outcomes[0].node_id
   return worker ? t('needs.loadFailedOn', { name: model, worker }) : t('needs.loadFailed', { name: model })
+}
+
+// The updates that can start, in one quiet line: they are news, not a problem.
+function CanStart({ rows }) {
+  const { t } = useTranslation('operate')
+  const ready = rows.filter(r => r.state === 'ready')
+  if (ready.length === 0) return null
+  // The automatic update skips a release that did not start before.
+  const own = ready.filter(r => r.covered && !r.heldBack)
+  const mine = ready.filter(r => !own.includes(r))
+  return (
+    <p className="ov-foot" data-testid="overview-can-start">
+      <Icon name="arrow-up" aria-hidden="true" />
+      <span className="ov-foot__text">
+        {[
+          t('overview.canStart', { count: ready.length }),
+          own.length > 0 && t('overview.automatic', { names: names(t, own.map(r => r.name)) }),
+          mine.length > 0 && t('overview.waitForYou', { names: names(t, mine.map(r => r.name)) }),
+        ].filter(Boolean).join(' ')}
+      </span>
+      <Link className="dk-link" to="/app/changes">{t('overview.seeUpdates')}</Link>
+    </p>
+  )
 }
 
 function Stat({ label, value, unit, tone }) {
@@ -285,57 +369,107 @@ function Stat({ label, value, unit, tone }) {
 
 const down = node => node?.healthy === false || ['unhealthy', 'down', 'offline', 'error'].includes(String(node?.status || '').toLowerCase())
 
-function ClusterBody({ t, distributed, nodes, loaded, memory, resources }) {
-  const disk = resources?.disk
-  const diskLine = disk?.total > 0 ? (
-    <p className="ov-foot">
-      <StatusChip tone="ok">{t('overview.disk')}</StatusChip>
-      <span>{t('overview.diskFree', { free: gbLabel(disk.available), total: gbLabel(disk.total) })}</span>
-    </p>
-  ) : null
+// The models in memory. On a cluster a model counts once for each worker that
+// has it, and the list says on how many workers it is.
+function ModelsBody({ t, loaded, replicas, distributed, installed }) {
+  let rows
+  let count
   if (distributed) {
-    const online = nodes.filter(n => !down(n)).length
-    const models = nodes.reduce((sum, n) => sum + (Number(n.model_count) || 0), 0)
-    const flight = nodes.reduce((sum, n) => sum + (Number(n.in_flight_count) || 0), 0)
-    const metered = nodes.filter(n => n.total_vram > 0 || n.total_ram > 0)
-    return (
-      <>
-        <dl className="ov-stats">
-          <Stat label={t('overview.online')} value={online} unit={t('overview.ofTotal', { total: nodes.length })} tone={online < nodes.length ? 'warn' : undefined} />
-          <Stat label={t('overview.loaded')} value={models} />
-          <Stat label={t('overview.inFlight')} value={flight} />
-        </dl>
-        {metered.length > 0 && (
-          <ul className="ov-meters" aria-label={t('capacity.nodes')}>
-            {metered.slice(0, 5).map(node => {
-              const total = node.total_vram > 0 ? node.total_vram : node.total_ram
-              const free = node.total_vram > 0 ? node.available_vram : node.available_ram
-              const used = Math.max(0, total - (free || 0))
-              const pct = Math.min(100, (used / total) * 100)
-              return (
-                <li key={node.id || node.name} className="ov-meter">
-                  <span className="ov-meter__name dk-mono">{node.name || node.id}</span>
-                  <span className="dk-meter" role="img" aria-label={t('capacity.nodeMeter', { name: node.name || node.id, used: gbLabel(used), total: gbLabel(total) })}>
-                    <span className="dk-meter-seg" style={cssVars({ '--dk-w': `${pct.toFixed(1)}%` })} />
-                  </span>
-                  <span className="ov-meter__fig">{Math.round(pct)}%</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {diskLine}
-      </>
-    )
+    const up = (replicas || []).filter(r => r.state === 'loaded' || r.state === 'idle')
+    const byModel = new Map()
+    for (const r of up) byModel.set(r.model_name, (byModel.get(r.model_name) || new Set()).add(r.node_id))
+    count = up.length
+    rows = [...byModel].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))
+      .map(([name, workers]) => ({ name, note: t('overview.onWorkers', { count: workers.size }) }))
+  } else {
+    count = (loaded || []).length
+    rows = (loaded || []).map(m => ({ name: m.id, note: m.process?.rss_bytes > 0 ? `${t('overview.ram')} ${formatBytes(m.process.rss_bytes)}` : '' }))
   }
   return (
     <>
       <dl className="ov-stats">
-        <Stat label={t('overview.loaded')} value={loaded?.length ?? 0} />
-        {memory && <Stat label={t('overview.memory')} value={`${Math.round(memory.pct)}%`} unit={`${gbLabel(memory.used)} / ${gbLabel(memory.total)}`} tone={memory.pct >= 90 ? 'warn' : undefined} />}
+        <Stat label={t('overview.loaded')} value={count} />
+        {installed != null && <Stat label={t('overview.installed')} value={installed} />}
       </dl>
-      {diskLine}
+      {rows.length > 0 && (
+        <ul className="ov-list" aria-label={t('overview.loaded')}>
+          {rows.slice(0, ROWS_SHOWN).map(row => <li key={row.name}><span className="ov-list__name dk-mono">{row.name}</span><span>{row.note}</span></li>)}
+          {rows.length > ROWS_SHOWN && <li><span>{t('overview.more', { count: rows.length - ROWS_SHOWN })}</span></li>}
+        </ul>
+      )}
     </>
+  )
+}
+
+function Meter({ name, label, used, total, note, tone }) {
+  const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0
+  return (
+    <li className="ov-meter" data-tone={tone}>
+      <span className="ov-meter__name">{name}</span>
+      <span className="dk-meter" role="img" aria-label={label}>
+        <span className="dk-meter-seg" style={cssVars({ '--dk-w': `${pct.toFixed(1)}%` })} />
+      </span>
+      <span className="ov-meter__fig">{note || `${Math.round(pct)}%`}</span>
+    </li>
+  )
+}
+
+function ClusterBody({ t, nodes }) {
+  const online = nodes.filter(n => !down(n)).length
+  const flight = nodes.reduce((sum, n) => sum + (Number(n.in_flight_count) || 0), 0)
+  // The workers that are down first: they are why someone looks here.
+  const metered = nodes.filter(n => down(n) || n.total_vram > 0 || n.total_ram > 0).sort((a, b) => down(b) - down(a))
+  return (
+    <>
+      <dl className="ov-stats">
+        <Stat label={t('overview.online')} value={online} unit={t('overview.ofTotal', { total: nodes.length })} tone={online < nodes.length ? 'warn' : undefined} />
+        <Stat label={t('overview.inFlight')} value={flight} />
+      </dl>
+      {metered.length > 0 && (
+        <ul className="ov-meters" aria-label={t('capacity.nodes')}>
+          {metered.slice(0, ROWS_SHOWN).map(node => {
+            const name = node.name || node.id
+            // The memory of a worker that is down is an old reading.
+            if (down(node)) return <Meter key={node.id || name} name={name} label={`${name}: ${t('overview.down')}`} used={0} total={0} note={t('overview.down')} tone="warn" />
+            const total = node.total_vram > 0 ? node.total_vram : node.total_ram
+            const free = node.total_vram > 0 ? node.available_vram : node.available_ram
+            const used = Math.max(0, total - (free || 0))
+            return <Meter key={node.id || name} name={name} label={t('capacity.nodeMeter', { name, used: gbLabel(used), total: gbLabel(total) })} used={used} total={total} />
+          })}
+        </ul>
+      )}
+    </>
+  )
+}
+
+// GPU and system memory, each only when the server reads it.
+function MachineBody({ t, resources }) {
+  const gpus = Array.isArray(resources?.gpus) ? resources.gpus : []
+  const sum = key => gpus.reduce((acc, gpu) => acc + (Number(gpu?.[key]) || 0), 0)
+  const pools = [
+    { key: 'gpu', used: sum('used_vram'), total: sum('total_vram') },
+    { key: 'ram', used: resources?.ram?.used || 0, total: resources?.ram?.total || 0 },
+  ].filter(pool => pool.total > 0)
+  if (pools.length === 0) return <p className="ov-empty">{t('overview.machineFailed')}</p>
+  return (
+    <ul className="ov-meters">
+      {pools.map(({ key, used, total }) => (
+        <Meter
+          key={key} name={t(`overview.${key}`)} used={used} total={total} tone={used / total >= MEMORY_WARN ? 'warn' : undefined}
+          label={t('capacity.nodeMeter', { name: t(`overview.${key}`), used: gbLabel(used), total: gbLabel(total) })} note={`${gbLabel(used)} / ${gbLabel(total)}`}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function DiskLine({ t, disk }) {
+  if (!(disk?.total > 0)) return null
+  return (
+    <p className="ov-foot">
+      <StatusChip tone="ok">{t('overview.disk')}</StatusChip>
+      <span>{t('overview.diskFree', { free: gbLabel(disk.available), total: gbLabel(disk.total) })}</span>
+    </p>
   )
 }
 
@@ -359,5 +493,32 @@ function TrafficBody({ t, traces }) {
         </div>
       )}
     </>
+  )
+}
+
+// The last changes, one line each. The History tab has the rest.
+function RecentBody({ runs, records, userNames, failed, t, tc }) {
+  const words = useTimeWords()
+  const days = useMemo(() => groupByDay(historyEntries({ runs, records, userNames })), [runs, records, userNames])
+  const rows = days.flatMap(({ day, ago, entries }) => entries.map(entry => ({ entry, when: words.short({ day, ago, at: entry.at }) }))).slice(0, ROWS_SHOWN)
+  if (rows.length === 0) return failed ? null : <p className="ov-empty" data-testid="overview-recent-none">{t('overview.recentNone')}</p>
+  return (
+    <ul className="ov-recent">
+      {rows.map(({ entry, when }) => {
+        const look = OUTCOME_LOOK[worstOutcome(entry.items)]
+        const many = entry.items.length > 1
+        return (
+          <li key={entry.id} data-testid="overview-recent-item">
+            <Icon name={look.icon} className="ov-recent__icon" data-tone={look.tone} aria-hidden="true" />
+            <span className="ov-recent__what">
+              {entryTitle(entry, tc)}
+              {many && <small>{names(t, entry.items.map(i => i.name))}: {countWords(countOutcomes(entry.items), tc)}</small>}
+            </span>
+            <Who who={entry.who} />
+            <time dateTime={entry.at}>{when}</time>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

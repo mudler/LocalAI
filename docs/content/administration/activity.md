@@ -1,17 +1,22 @@
 +++
 disableToc = false
-title = "Activity"
-description = "Watch, cancel and retry model and backend installs from the WebUI"
+title = "Changes"
+description = "See what can be updated, what runs and what changed, and cancel or retry installs from the WebUI"
 weight = 60
 aliases = ["/features/activity/"]
 +++
 
 Model installs, backend installs, updates, removals and cluster staging all run
-in the background. Two surfaces in the WebUI report them: the **Activity** tab
-of the notification panel, and the **Activity** page, which holds the full
-picture.
+in the background. The **Changes** page (**Admin → Changes**, `/app/changes`)
+is the one place for them. It has three tabs:
 
-Both are admin-only.
+- **Available**: what can be updated. See
+  [the Changes page of the backends]({{% relref "/models/backends#the-changes-page" %}}).
+- **Running**: what runs or waits now.
+- **History**: what changed, by day.
+
+The **Activity** tab of the notification panel is a short view of the same
+operations, on every page. Both are admin-only.
 
 To see models currently loaded for inference, open **Home** (`/app`) and find
 the machine widget under the message box. It shows the memory in use and lists
@@ -21,7 +26,7 @@ configuration**, **Logs** and **Stop model**. In distributed mode the widget
 shows the healthy and total nodes and the memory of each node, and each loaded
 model names the nodes that hold it: select a node to open its page, or **All
 nodes** to open the node list. Only an administrator gets the widget.
-A loaded model can be idle; Activity reports management jobs rather than whether
+A loaded model can be idle; Changes reports management jobs rather than whether
 a model is resident or generating output.
 
 ## The Activity tab
@@ -50,10 +55,10 @@ it:
   first, at most five, each with how long ago it finished (`Installed qwen3-4b`,
   `Updated llama-cpp`, `Removed whisper`). A fast install shows here, so it does
   not vanish before you see it. A cancelled operation, and a failure you
-  dismissed, are not listed. The Activity page keeps them in its record. The
+  dismissed, are not listed. **History** on the Changes page keeps them. The
   end of an operation is also one item in the **Notifications** tab (see below).
 
-**See all activity** at the bottom opens the Activity page. The tab scrolls
+**See all changes** at the bottom opens the **Running** tab of the Changes page. The tab scrolls
 inside the panel when it is long.
 
 The sidebar entry shows the operations too. While operations run, the icon sits
@@ -63,7 +68,7 @@ is red and has a dot. The number badge counts unread notifications only;
 operations never change it. With nothing running or failed, the entry looks as
 it always did.
 
-**Retry** and **Cancel** behave as on the Activity page (see below). The **Cancel**
+**Retry** and **Cancel** behave as on the Changes page (see below). The **Cancel**
 wait of 8 seconds applies here too, with the same **Undo** toast. Closing the
 panel sends a cancel that is still waiting, as leaving the page does; changing
 tab does not.
@@ -83,16 +88,27 @@ not start) does an administrator get the entry named **Activity** instead, while
 an operation runs or failed, shortly after one finished, and for the rest of the
 visit once one has been seen. It opens the Activity tab alone, with no
 notification list, filters or browser-notification switch. Anyone else, and an
-administrator with nothing to show, sees no entry; use the Activity page.
+administrator with nothing to show, sees no entry; use the Changes page.
 
-## The Activity page
+## The Changes page
 
-**Admin → Activity** (`/app/activity`). The page has up to three sections,
-each shown only when it has something in it.
+The address holds the tab and the filters, so you can bookmark or share a view:
 
-### In progress
+| Address | What it opens |
+| --- | --- |
+| `/app/changes` | **Available** |
+| `/app/changes?tab=running` | **Running** |
+| `/app/changes?tab=history` | **History**. `kind=backend`, `model` or `addon`, `who=person` or `auto`, and `problems=1` set the filters. |
+| `/app/changes?run=<id>` | One update run: in **Running** while it runs, then in **History**. |
 
-One row per running or queued operation, each naming what is being done and to
+The old addresses `/app/updates` and `/app/activity` lead here and keep their
+parameters.
+
+### Running
+
+An update run is one row, with who started it, its progress and its items (see
+[Review and update run]({{% relref "/models/backends#review-and-update-run" %}})).
+Each other operation is a row of its own, which names what is being done and to
 what. A percentage and progress bar appear only once the operation is running
 and has reported progress, so a queued operation and a removal show none.
 Artifact-backed gallery models also report the phase, downloaded and total
@@ -101,6 +117,9 @@ observed to work one out. Every backend install, and every gallery model that
 lists its files directly, reports no phase and no byte counters; those cards
 show the installer's own status line instead, which names the file being
 fetched and its size.
+
+Closing the page does not stop the work. A change that ends moves to
+**History**.
 
 An install that involves workers shows a per-node list, with one row per
 worker:
@@ -119,39 +138,42 @@ per-node detail** while the list is open.
 to acknowledge but is most likely still working. It clears on its own when the
 worker finishes.
 
-### Needs attention
+### History
 
-Model and backend operations that failed and have not been acknowledged yet,
-each row carrying the error returned by the installer, with **Retry** and
-**Dismiss**. Cluster staging never
-appears here: a staging job reports no error to the page, so a staging failure
-has to be read from the logs.
+What ended, newest first, grouped by day. An update run is one entry that opens
+to show its items. Each entry says what changed, when it ended, how long it took
+and the outcome: done, failed, rolled back, not confirmed, skipped or cancelled.
+An update run also says who started it (a person, or **Automatic**) and the
+versions. For a single install or removal the server does not record these, so
+the entry leaves them out.
 
-### Record
+A line at the top counts the changes of the last 7 days. An update run of three
+backends counts as three changes.
 
-What finished, newest first, one row each: the name, what happened
-(`installed in 1m 12s`, `removed`, `cancelled`, or `failed:` with the error),
-the time of day it finished, and a link into Models or Backends. A cancelled
-install also has **Start again**, which installs the same target again: a
-download that was paused continues where it stopped, and one that was cancelled
-starts over. The record does not say which of the two it was, so the button
-says what it does in both cases. A cancelled removal has no such button. Model and
-backend installs and removals are recorded; cluster staging is not, so a
-staging run leaves nothing behind here once it finishes.
+- **Needs you** is above the days. It has the operations that failed and that
+  nobody has answered yet, each with the error, **Retry** and **Dismiss**.
+  Cluster staging never appears here: a staging job reports no error to the
+  page, so a staging failure has to be read from the logs.
+- **Retry** on an entry runs a failed install or update again. On an update run
+  it is **Retry failed**, and runs again only the items that can be tried again.
+- **Start again** on a cancelled install installs the same target again: a
+  download that was paused continues where it stopped, and one that was
+  cancelled starts over. The server does not record which of the two it was. A
+  cancelled removal has no such button.
 
-### Filters
+The filters are the kind (**All**, **Backends**, **Models**, **Add-ons**), who
+(**Anyone**, **People**, **Automatic**) and **Only problems**. **People** and
+**Automatic** list update runs only.
 
-Four chips above the sections filter the whole page: **All**, **Models**,
-**Backends** and **Cluster**. In the live sections, Cluster covers staged model
-files and any install that involves workers, whether it targets one node or
-fans out across several. In the Record it covers only the node-targeted case: a
-finished fan-out install is filed under Models or Backends, not under Cluster.
+Cluster staging is not recorded, so a staging run leaves no entry. A model that
+did not load is not a change: it is on the
+[Overview]({{% relref "/administration/overview" %}}) and in the logs.
 
 ## Cancelling, retrying and dismissing
 
 These are on the operation rows. **Pause**, **Cancel**, **Retry** and
 **Dismiss** are labelled buttons. The Activity tab has **Cancel**, **Retry**
-and **Dismiss**; **Pause** is on the page only. The Backends page also shows the
+and **Dismiss**; **Pause** is on the Changes page and on the Overview. The Backends page also shows the
 progress of a backend install in the backend's own row, with its **Cancel**.
 
 - **Pause** stops a running download and keeps the bytes already fetched, so
@@ -162,8 +184,8 @@ progress of a backend install in the backend's own row, with its **Cancel**.
   the queue, before a worker picks it up. Cancelling there stops it before
   anything is touched. For artifact-backed gallery models, cancelling an active
   download leaves its partial files in place so a later install resumes rather
-  than starting over. A cancelled operation leaves the live sections;
-  it appears in the record as `cancelled`.
+  than starting over. A cancelled operation leaves **Running**
+  and appears in **History** as cancelled.
 
   **Cancel waits for 8 seconds before it is sent.** The row says "Cancelling
   unless you undo" and a toast offers **Undo**. The server cannot take a cancel
@@ -173,15 +195,13 @@ progress of a backend install in the backend's own row, with its **Cancel**.
   page sends a cancel that is still waiting. A job that finishes during the wait
   is left alone.
 - **Retry** is offered on a failed install or update. It acknowledges the
-  failure, which moves it into the record, and starts the same work again: an
+  failure, which moves it to its day in **History**, and starts the same work again: an
   install again, or an update again for a failed backend update (on one node,
   for a node-scoped one). It is not offered on a failed removal, which is not
   restarted by reinstalling, or on a failed staging job.
 - **Dismiss** acknowledges the failure without
-  retrying. The operation moves into the record with a `failed` outcome; it is
-  not deleted. This is why the same failure can be found either under **Needs
-  attention** or in the **Record**, depending on whether it has been
-  acknowledged.
+  retrying. The operation moves to its day in **History** as failed; it is not
+  deleted.
 
 {{% callout style="note" %}}
 Retrying a model that was installed with an explicit `variant` reinstalls it
@@ -191,23 +211,19 @@ with the `variant` you want rather than using **Retry**. See
 [Model Gallery]({{% relref "/models" %}}) for variants.
 {{% /callout %}}
 
-## History
+## What the server keeps
 
-The record holds the last 50 finished operations. Where it is kept depends on
-how LocalAI is running:
+- **Update runs** are kept for 30 days, the newest 200, also after a restart and
+  after you dismiss their result (see
+  [Upgrade runs]({{% relref "/models/upgrade-runs" %}})).
+- **Single installs and removals**: the last 50, without who did them or the
+  version. On a standalone server they are in memory, so a restart loses them.
+  In [distributed mode]({{% relref "/administration/distributed-mode" %}}) they
+  are in PostgreSQL: it is the same record on every replica and it survives
+  restarts.
 
-- **Standalone**: in memory, so it is empty again after a restart. For durable
-  per-model install state, use the model and backend listings rather than this
-  page.
-- **[Distributed mode]({{% relref "/administration/distributed-mode" %}})**: in
-  PostgreSQL, alongside the operations themselves. It is the same record on
-  every replica, it survives restarts, and a replica added by a scale-out or a
-  rolling deploy reports it in full rather than starting empty.
-
-**Clear history**, beside the page title whenever the record has anything in
-it, empties it. Running operations and unacknowledged failures are untouched.
-In distributed mode it clears the record for every replica, not just the one
-serving the page.
+The page has no button that empties the history. The API can empty the record of
+the single operations (see below).
 
 ## The sidebar count
 

@@ -20,7 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 )
 
-// KindModel is the kind of every item, so the Updates page can merge the
+// KindModel is the kind of every item, so the Changes page can merge the
 // model rows with the backend rows.
 const KindModel = "model"
 
@@ -69,7 +69,7 @@ const (
 )
 
 // Snapshot is the answer of GET /api/models/updates. Its shape follows
-// backendupdates.Snapshot so the Updates page reads both the same way.
+// backendupdates.Snapshot so the Changes page reads both the same way.
 type Snapshot struct {
 	// CheckedAt is the end of the last check; zero (omitted) before the
 	// first one.

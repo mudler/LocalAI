@@ -86,7 +86,7 @@ var _ = Describe("the notifications of an upgrade run", func() {
 		local(r)
 		live, _ := rows("admin")
 		Expect(live).To(HaveLen(1))
-		Expect(live[0].Link).To(Equal("/app/updates?run=r1"))
+		Expect(live[0].Link).To(Equal("/app/changes?run=r1"))
 		Expect(live[0].Params).To(Equal(map[string]any{
 			"run": "r1", "progress": 0, "done": 0, "total": 2, "source": "manual", "updated": 0, "running": 0, "queued": 2,
 		}))
@@ -141,7 +141,7 @@ var _ = Describe("the notifications of an upgrade run", func() {
 		Expect(end[0].Read).To(BeFalse())
 		Expect(end[0].Kind).To(Equal(notify.KindRunEnded))
 		Expect(end[0].Status).To(Equal(notify.StatusOK))
-		Expect(end[0].Link).To(Equal("/app/updates?run=r1"))
+		Expect(end[0].Link).To(Equal("/app/changes?run=r1"))
 		Expect(f.pushed).To(HaveLen(1), "only the end")
 		clk.fire()
 		live, _ = rows("admin")
@@ -162,7 +162,7 @@ var _ = Describe("the notifications of an upgrade run", func() {
 		local(r)
 		_, end := rows("admin")
 		Expect(end).To(HaveLen(1))
-		// The same items the Updates page counts: failed, rolled back,
+		// The same items the Changes page counts: failed, rolled back,
 		// unconfirmed and skipped for a reason; not cancelled, not a skip
 		// with no reason.
 		Expect(end[0].Params).To(HaveKeyWithValue("failed", BeNumerically("==", 4)))

@@ -163,12 +163,12 @@ var adminRoutesWithoutTool = map[string]string{
 	// everyone in the add-on menu.
 	"PUT /api/addons/pins/global": "add-on routes are not assistant tools; an administrator pins for everyone in the add-on menu",
 	// Upgrade runs: the assistant starts, reads and cancels runs of backends
-	// and models. The preview is the Updates page's list (backend_updates and
+	// and models. The preview is the Changes page's list (backend_updates and
 	// model_updates give the same facts), and retry and dismiss are clicks on
 	// a finished run there; add-on items need the browser session anyway.
 	"POST /api/updates/runs/preview":   "backend_updates and model_updates give the assistant the same list",
 	"POST /api/updates/runs/:id/retry": "a retry may include add-on items, which need the administrator's own browser session",
-	"DELETE /api/updates/runs/:id":     "hiding a finished run is a click on the Updates page",
+	"DELETE /api/updates/runs/:id":     "hiding a finished run is a click on the Changes page",
 	// Remotes hold the address and API key of another server. The
 	// key is write-only and credential handling for a remote does
 	// not belong in the always-sent assistant tool budget: a person manages

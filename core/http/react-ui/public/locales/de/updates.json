@@ -1,6 +1,5 @@
 {
   "title": "Aktualisierungen",
-  "supporting": "Backends, Bibliotheks-Backends, Add-ons und Galerie-Modelle, für die es eine neuere Version gibt.",
   "loading": "Aktualisierungen werden geladen",
   "adminOnly": {
     "title": "Aktualisierungen sind für Administratoren",
@@ -52,13 +51,6 @@
     "failed": "Prüfung fehlgeschlagen: {{error}}",
     "addonsUnreadable": "die Add-ons konnten nicht gelesen werden"
   },
-  "auto": {
-    "backends": "Backends automatisch aktualisieren:",
-    "addons": "Add-ons automatisch aktualisieren:",
-    "on": "an",
-    "off": "aus",
-    "settings": "Einstellungen"
-  },
   "disabled": {
     "title": "Backend-Aktualisierungen sind auf diesem Server abgeschaltet.",
     "body": "Die Backends unten werden angezeigt, aber hier kann sie nichts aktualisieren. Die Serverkonfiguration hat das Installieren von Backends abgeschaltet."
@@ -79,19 +71,14 @@
     "all": "Alle",
     "ready": "Bereit",
     "needs-you": "Braucht Sie",
-    "updating": "In Arbeit",
     "current": "Aktuell",
     "none": "Nichts passt zu diesem Filter."
   },
   "group": {
-    "needs": "Braucht Sie",
-    "updating": "In Arbeit",
-    "ready": "Bereit zur Aktualisierung",
     "current_one": "{{count}} aktuell",
     "current_other": "{{count}} aktuell",
     "show": "Anzeigen",
-    "hide": "Ausblenden",
-    "other": "Weitere Modelle"
+    "hide": "Ausblenden"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Updates",
       "current": "Aktuell",
-      "open": "Updates öffnen",
+      "open": "Änderungen öffnen",
       "holdHint": "Für dieses Modell kein Update anbieten, bis Sie dies ausschalten."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Lauf anzeigen"
   },
   "run": {
-    "group": "Dieser Aktualisierungslauf",
     "title_one": "{{count}} Element wird aktualisiert",
     "title_other": "{{count}} Elemente werden aktualisiert",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} brauchen Aufmerksamkeit"
     },
     "started": "Gestartet {{when}}",
-    "finished": "Beendet {{when}}",
     "result": {
       "attention_one": "{{updated}} aktualisiert, {{count}} braucht Aufmerksamkeit",
       "attention_other": "{{updated}} aktualisiert, {{count}} brauchen Aufmerksamkeit",
       "done_one": "{{count}} aktualisiert",
       "done_other": "{{count}} aktualisiert",
       "cancelled_one": "Aktualisierungslauf abgebrochen, {{count}} aktualisiert",
-      "cancelled_other": "Aktualisierungslauf abgebrochen, {{count}} aktualisiert",
-      "clean": "Nichts blieb halb aktualisiert",
-      "unknown_one": "{{count}} Ergebnis ist noch nicht bestätigt",
-      "unknown_other": "{{count}} Ergebnisse sind noch nicht bestätigt"
+      "cancelled_other": "Aktualisierungslauf abgebrochen, {{count}} aktualisiert"
     },
     "progress": "Fortschritt des Aktualisierungslaufs",
     "cancelRemaining": "Restliche abbrechen",
     "retryFailed": "Fehlgeschlagene wiederholen",
-    "dismiss": "Ausblenden",
     "actionFailed": "Die Anfrage ist fehlgeschlagen: {{message}}",
     "phase": {
       "queued": "In der Warteschlange",
@@ -532,7 +513,6 @@
       "none": "Der Server hat keine weiteren Details genannt."
     },
     "busy": "Ein Aktualisierungslauf ist im Gange.",
-    "unavailable": "Aktualisierungsläufe sind auf diesem Server nicht verfügbar.",
-    "auto": "Automatische Aktualisierung"
+    "unavailable": "Aktualisierungsläufe sind auf diesem Server nicht verfügbar."
   }
 }

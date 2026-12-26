@@ -187,7 +187,7 @@ export async function mockOperate(page, {
   }
   // First, so the more specific /api/backends/... routes below win over it.
   await page.route('**/api/backends?*', route => answer(route, { backends: catalog, preferDevelopmentBackends: false }))
-  await page.route('**/api/features', route => route.fulfill({ json: { distributed, agents: true, mcp: true } }))
+  await page.route('**/api/features', route => route.fulfill({ json: { distributed, worker_pool: false, agents: true, mcp: true } }))
   // The features above leave add-ons on, and the test server has none: the
   // read would fail, which the Overview reports. mockUpdates, called later,
   // answers with its own records.

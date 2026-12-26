@@ -500,7 +500,7 @@
     "ops": {
       "needsAttention": "İlgi bekliyor",
       "inProgress": "Devam ediyor",
-      "seeAll": "Tüm etkinliği gör",
+      "seeAll": "Tüm değişiklikleri göster",
       "waiting": "Bekliyor",
       "node": "Düğüm {{current}} / {{total}}",
       "emptyTitle": "Çalışan bir şey yok",
@@ -531,7 +531,7 @@
     "runStarted": "Başladı: {{when}}",
     "viewProgress": "İlerlemeyi gör",
     "seeRun": "Çalıştırmayı gör",
-    "openUpdates": "Güncellemeleri aç",
+    "openUpdates": "Değişiklikler’i aç",
     "updatesPending_one": "{{count}} güncelleme var",
     "updatesPending_other": "{{count}} güncelleme var",
     "updatesNone": "Her şey güncel",

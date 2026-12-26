@@ -295,7 +295,7 @@
       "timeout": "Retry, or use a smaller or faster model.",
       "cancelled": "Retry when you are ready.",
       "model_backend_outdated": "Ask an administrator to update the backend, then retry.",
-      "model_backend_outdated_admin": "Update the backend from the Updates page, then retry."
+      "model_backend_outdated_admin": "Update the backend from the Changes page, then retry."
     },
     "openBackends": "Open Backends",
     "titleInterrupted": "The reply was interrupted",
@@ -310,7 +310,7 @@
     "updateBackendBusy": "Updating...",
     "updateBackendStarted": "The update of {{backend}} has started. Retry when it is done.",
     "updateBackendFailed": "The update could not be started.",
-    "openUpdates": "Open Updates"
+    "openUpdates": "Open Changes"
   },
   "slash": {
     "group": {

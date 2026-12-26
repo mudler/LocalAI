@@ -295,7 +295,7 @@
       "timeout": "请重试,或使用更小或更快的模型。",
       "cancelled": "准备好后请重试。",
       "model_backend_outdated": "请管理员更新后端,然后重试。",
-      "model_backend_outdated_admin": "请在“更新”页面更新后端,然后重试。"
+      "model_backend_outdated_admin": "请在“变更”页面更新后端,然后重试。"
     },
     "openBackends": "打开后端",
     "titleInterrupted": "回复被中断",
@@ -310,7 +310,7 @@
     "updateBackendBusy": "正在更新...",
     "updateBackendStarted": "{{backend}} 的更新已开始。完成后请重试。",
     "updateBackendFailed": "无法开始更新。",
-    "openUpdates": "打开更新页面"
+    "openUpdates": "打开变更"
   },
   "slash": {
     "group": {

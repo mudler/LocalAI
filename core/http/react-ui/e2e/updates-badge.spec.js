@@ -5,7 +5,7 @@ import {
   addonRecord, failedOp, galleryItem, heldGrant, libraryItem, mockUpdates, runningOp, snapshotOf, updateAvailable,
 } from './updates-fixtures.js'
 
-// The count on the Updates item of the Administration sidebar and on the
+// The count on the Changes item of the Administration sidebar and on the
 // Administration item of the main sidebar: what needs a person, from one
 // shell-level provider.
 
@@ -24,7 +24,7 @@ async function setup(page, { items, auto = false, addons = [], grants, operation
 }
 
 test.describe('Updates badge', () => {
-  test('counts what needs a person, on the Updates item and on the Administration item', async ({ page }) => {
+  test('counts what needs a person, on the Changes item and on the Administration item', async ({ page }) => {
     await setup(page, {
       items: [galleryItem('a', '1', '2'), galleryItem('b', '1', '2'), libraryItem('c', '1', '2')],
       addons: [addonRecord('tables', 'Tables', updateAvailable('2.4.0'))],
@@ -50,12 +50,12 @@ test.describe('Updates badge', () => {
   test('an update that the automatic setting applies is not counted', async ({ page }) => {
     await setup(page, { items: [galleryItem('a', '1', '2'), libraryItem('c', '1', '2')], auto: true })
     await page.goto('/app/operate')
-    await expect(adminItem(page, '/app/updates')).toBeVisible()
+    await expect(adminItem(page, '/app/changes')).toBeVisible()
     await expect(tabCount(page)).toHaveCount(0)
     await page.goto('/app')
     await expect(itemBadge(page)).toHaveCount(0)
     // The page still lists them.
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await expect(page.getByTestId('updates-headline')).toHaveText('2 updates available')
   })
 
@@ -86,7 +86,7 @@ test.describe('Updates badge', () => {
   test('running updates are not counted, and the count is gone when nothing needs anyone', async ({ page }) => {
     await setup(page, { items: [galleryItem('piper', '1', '2')], operations: [runningOp('piper')] })
     await page.goto('/app/operate')
-    await expect(adminItem(page, '/app/updates')).toBeVisible()
+    await expect(adminItem(page, '/app/changes')).toBeVisible()
     await expect(tabCount(page)).toHaveCount(0)
   })
 
@@ -106,8 +106,9 @@ test.describe('Updates badge', () => {
     await page.waitForTimeout(1500)
     expect(state.reads).toBe(1)
     expect(old).toEqual([])
-    // The Status page still names the backend update, from the same data.
-    await expect(page.getByTestId('operate-attention-item').first()).toBeVisible()
+    // The Overview names the update from the same data, as news and not as a problem.
+    await expect(page.getByTestId('overview-can-start')).toContainText('1 update can start.')
+    await expect(page.getByTestId('operate-attention-item')).toHaveCount(0)
   })
 
   test('a person who is not an administrator triggers no update request', async ({ page }) => {

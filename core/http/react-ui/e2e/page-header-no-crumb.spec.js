@@ -10,7 +10,7 @@ import { test, expect } from './coverage-fixtures.js'
 // element, so the title is still the first heading and the eyebrow stays out.
 const PAGES = [
   ['/app/collections', 'Knowledge', 'H1'],
-  ['/app/activity', 'Activity', 'NAV'],
+  ['/app/changes', 'Changes', 'NAV'],
 ]
 
 for (const [route, title, leadFirst] of PAGES) {

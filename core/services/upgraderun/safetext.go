@@ -9,7 +9,7 @@ const MaxItemText = 512
 // safeText is the error or message of an item as every reader sees it. The
 // text of an operation can carry a URL with a password, a token, a path of
 // the server or the last lines of a backend's output, and a run is read by
-// the REST routes, the Updates page, the inbox and the assistant (which puts
+// the REST routes, the Changes page, the inbox and the assistant (which puts
 // it in the context of a model). The text is cleaned once, where it enters the
 // item, so every surface gets the same safe text (see sanitize.Text).
 func safeText(s string) string { return sanitize.Text(s, MaxItemText) }

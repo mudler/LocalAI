@@ -1,7 +1,8 @@
-/* Updates page. Prefix uc-. Tokens only: type, space, radius and colour come
+/* The updates: the Available tab of Changes and the rows its other tabs share.
+   Prefix uc-. Tokens only: type, space, radius and colour come
    from theme.css and the kit; nothing here sets a raw size. */
 
-.uc-page { display: flex; flex-direction: column; }
+.cg-page { display: flex; flex-direction: column; }
 
 /* ---- Strip: the sentence, the check and the primary action ---------------- */
 .uc-strip {
@@ -18,7 +19,6 @@
 .uc-strip__tile[data-kind="couldNot"], .uc-strip__tile[data-kind="loadError"] { background: var(--dk-error-wash); color: var(--dk-error-text); }
 .uc-strip__tile[data-kind="noneButFailed"] { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
 .uc-strip__text { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.uc-strip__source { align-self: flex-start; }
 .uc-strip__title { margin: 0; font-size: var(--dk-text-17); line-height: 24px; font-weight: var(--font-weight-semibold); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .uc-strip__sub, .uc-strip__result { margin: 0; font-size: var(--text-sm); color: var(--dk-muted); }
 .uc-strip__result:empty { display: none; }
@@ -27,7 +27,7 @@
 
 .uc-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
 
-/* ---- Sources and the automatic settings ----------------------------------- */
+/* ---- Sources ----------------------------------- */
 .uc-sources { list-style: none; margin: 0 0 var(--sp-2); padding: 0 var(--sp-1); display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); font-size: var(--text-sm); color: var(--dk-muted); }
 .uc-source { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .uc-source__text { min-width: 0; overflow-wrap: anywhere; }
@@ -38,14 +38,11 @@
 .uc-source[data-state="failed"] .uc-source__text { color: var(--dk-error-text); }
 .uc-source[data-state="failed"] .uc-source__dot { background: var(--dk-error-text); }
 .uc-source[data-state="never"] .uc-source__text { color: var(--dk-muted); }
-.uc-auto { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin: 0 0 var(--sp-4); padding: 0 var(--sp-1); font-size: var(--text-sm); color: var(--dk-muted); }
-.uc-auto strong { font-weight: var(--font-weight-medium); color: var(--dk-text); }
-.uc-auto__link { color: var(--dk-accent-text); }
-.uc-page .ui-callout { margin-bottom: var(--sp-4); }
+.cg-page .ui-callout { margin-bottom: var(--sp-4); }
 
 /* ---- Filter and groups ----------------------------------------------------- */
 /* The filter wraps on a narrow screen (the kit default) instead of scrolling sideways and hiding "Up to date". */
-.uc-page .ui-seg { align-self: flex-start; max-width: 100%; margin: var(--sp-2) 0 var(--sp-4); }
+.cg-page .ui-seg { align-self: flex-start; max-width: 100%; margin: var(--sp-2) 0 var(--sp-4); }
 .uc-group { margin-bottom: var(--sp-5); }
 .uc-group__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
 .uc-group__title { margin: 0 0 var(--sp-2); font-size: var(--text-sm); line-height: 18px; font-weight: var(--font-weight-semibold); color: var(--dk-text); letter-spacing: 0; text-transform: none; }
@@ -56,14 +53,14 @@
 
 .uc-list { list-style: none; margin: 0; padding: 0; background: var(--dk-card); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); overflow: hidden; }
 
-/* ---- Row: checkbox, tile, main, chip, actions ------------------------------ */
+/* ---- Row: tile, main, chip, actions ------------------------------ */
 .uc-row {
-  display: grid; grid-template-columns: 20px 32px minmax(0, 1fr) auto auto;
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto;
   align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); min-height: 56px;
 }
 .uc-row + .uc-row { border-top: 1px solid color-mix(in srgb, var(--dk-edge) 75%, var(--dk-canvas)); }
 .uc-row[data-state="updating"] { background: color-mix(in srgb, var(--dk-accent-wash) 40%, var(--dk-card)); }
-.uc-row__check { display: grid; place-items: center; width: 20px; }
+.uc-row--item { padding-inline-start: calc(var(--sp-4) + 32px + var(--sp-3)); background: var(--dk-canvas); }
 .uc-row__tile { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); background: var(--dk-inset); color: var(--dk-muted); }
 .uc-row__tile[data-tone="accent"] { background: var(--dk-accent-wash); color: var(--dk-accent-text); }
 .uc-row__tile[data-tone="warn"] { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
@@ -99,7 +96,7 @@
   .uc-strip__acts { width: 100%; }
   .uc-strip__acts .dk-btn { flex: 1 1 140px; min-height: 40px; }
   .uc-row { grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "tile main" ". chip" ". acts"; row-gap: var(--sp-2); align-items: start; padding: var(--sp-3); }
-  .uc-row__check { display: none; }
+  .uc-row--item { padding-inline-start: var(--sp-5); }
   .uc-row__tile { grid-area: tile; width: 28px; height: 28px; }
   .uc-row__main { grid-area: main; }
   .uc-row__chip { grid-area: chip; justify-self: start; }
@@ -115,8 +112,6 @@
   .uc-sticky .dk-btn { flex: 1; min-height: 44px; }
 }
 
-/* ---- Update run: the overall bar, the tile of the result, item details ---- */
-.uc-strip__bar { display: block; max-width: 520px; margin-top: var(--sp-2); }
-.uc-strip__tile[data-kind="attention"] { background: var(--dk-warn-wash); color: var(--dk-warn-text); }
+/* ---- Details of an item of a run ---- */
 .uc-row__more { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--dk-inset); }
 .uc-row__more-line { margin: 0; font-size: var(--text-xs); line-height: 16px; color: var(--dk-muted); font-family: var(--font-mono); overflow-wrap: anywhere; }

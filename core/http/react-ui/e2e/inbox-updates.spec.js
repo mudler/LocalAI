@@ -7,7 +7,7 @@ import { MEMBER, statusFixture } from './access-fixtures.js'
 // The items that the server writes for updates (the digest, the result of an
 // automatic pass, a check that keeps failing). They carry a code and params,
 // the panel words them in the language of the person, and a click opens the
-// Updates page on the filter that shows what they are about. The inbox API and
+// Changes page on the filter that shows what they are about. The inbox API and
 // its stream are stubbed.
 
 const ago = (min) => new Date(Date.now() - min * 60_000).toISOString()
@@ -83,7 +83,7 @@ test.describe('Inbox: update items', () => {
     await stubInbox(page, inbox)
     await open(page)
     await itemOf(page, 2).getByTestId('inbox-open').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready$/)
+    await expect(page).toHaveURL(/\/app\/changes\?filter=ready$/)
     await expect(panelOf(page)).toBeHidden()
     expect(inbox.reads.at(-1)).toEqual({ ids: [2] })
   })
@@ -92,7 +92,7 @@ test.describe('Inbox: update items', () => {
     await stubInbox(page, updateRows())
     await open(page)
     await itemOf(page, 4).getByTestId('inbox-open').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=needs-you$/)
+    await expect(page).toHaveURL(/\/app\/changes\?filter=needs-you$/)
   })
 
   test('a digest that comes back after it was deleted is a new, unread item at the top', async ({ page }) => {
@@ -188,13 +188,13 @@ test.describe('Inbox: update items', () => {
 })
 
 // An update run has one live item, changed in place while it runs, and a
-// summary once it ended. Both lead to the run on the Updates page.
+// summary once it ended. Both lead to the run on the Changes page.
 function runRows() {
   const inbox = makeInbox(0)
   inbox.rows = [
     {
       id: 21, kind: 'system', status: 'ok', source: 'system', code: 'updates.run', title: 'STORED', body: 'STORED',
-      link: '/app/updates?run=run-7', read: false, created: ago(1),
+      link: '/app/changes?run=run-7', read: false, created: ago(1),
       params: { run: 'run-7', progress: 33, done: 2, total: 6, updated: 2, running: 2, queued: 2, source: 'manual' },
     },
     {
@@ -228,7 +228,7 @@ test.describe('Inbox: update runs', () => {
     await expect(live.getByTestId('inbox-run-progress')).toHaveAttribute('aria-valuenow', '80')
     await expect(live).toContainText('5 updated, 1 running')
     await live.getByTestId('inbox-open').click()
-    await expect(page).toHaveURL(/\/app\/updates\?run=run-7$/)
+    await expect(page).toHaveURL(/\/app\/changes\?run=run-7$/)
   })
 
   test('the summary of a failed run keeps the case of the name and says once that the new version did not start', async ({ page }) => {
@@ -246,7 +246,7 @@ test.describe('Inbox: update runs', () => {
     await expect(end).not.toContainText('E2e-bad')
   })
 
-  test('the summary of a cancelled run says it was cancelled, as the Updates page does', async ({ page }) => {
+  test('the summary of a cancelled run says it was cancelled, as the Changes page does', async ({ page }) => {
     const inbox = makeInbox(0)
     inbox.rows = [{
       id: 31, kind: 'run_ended', status: 'ok', source: 'system', code: 'updates.run.end', title: 'STORED', body: 'STORED',
@@ -269,21 +269,21 @@ test.describe('Inbox: update runs', () => {
     await expect(end.getByTestId('inbox-run-link')).toHaveText('See the run')
     await expect(end.getByTestId('inbox-run-progress')).toHaveCount(0)
     await end.getByTestId('inbox-open').click()
-    await expect(page).toHaveURL(/\/app\/updates\?run=run-6$/)
+    await expect(page).toHaveURL(/\/app\/changes\?run=run-6$/)
   })
 
-  test('the footer leads an administrator to the Updates page with the number of updates', async ({ page }) => {
+  test('the footer leads an administrator to the Changes page with the number of updates', async ({ page }) => {
     await stubInbox(page, runRows())
     await withUpdates(page)
     await open(page)
     const jump = page.getByTestId('inbox-open-updates')
     await expect(jump.getByTestId('inbox-updates-count')).toHaveText('3 updates available')
-    await jump.getByRole('link', { name: 'Open Updates' }).click()
-    await expect(page).toHaveURL(/\/app\/updates$/)
+    await jump.getByRole('link', { name: 'Open Changes' }).click()
+    await expect(page).toHaveURL(/\/app\/changes$/)
     await expect(panelOf(page)).toBeHidden()
   })
 
-  test('someone who is not an administrator has no Open Updates link', async ({ page }) => {
+  test('someone who is not an administrator has no Open Changes link', async ({ page }) => {
     await stubInbox(page, runRows())
     await page.route('**/api/auth/status', route => route.fulfill({ json: statusFixture('member', { user: { ...MEMBER, provider: 'local', permissions: { chat: true, chats: true } } }) }))
     await page.goto('/app')

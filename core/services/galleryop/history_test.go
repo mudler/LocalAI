@@ -10,7 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 )
 
-// The history ring is the record behind the Activity page. It is bounded so a
+// The history ring is the record behind the Changes page. It is bounded so a
 // long-running instance cannot grow it without limit, deduped by job ID so the
 // local eviction and the NATS end event for the same job record once, and
 // newest-first so the page renders without sorting.

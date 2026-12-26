@@ -241,8 +241,8 @@
     "named_other": "{{count}} düğümde {{backend}} güncelle",
     "many_one": "{{count}} düğümde backend'leri güncelle",
     "many_other": "{{count}} düğümde backend'leri güncelle",
-    "started_one": "{{count}} düğümde backend'ler güncelleniyor. İlerleme Etkinlik bölümünde.",
-    "started_other": "{{count}} düğümde backend'ler güncelleniyor. İlerleme Etkinlik bölümünde.",
+    "started_one": "{{count}} düğümde backend'ler güncelleniyor. İlerleme Değişiklikler bölümünde.",
+    "started_other": "{{count}} düğümde backend'ler güncelleniyor. İlerleme Değişiklikler bölümünde.",
     "partial": "{{total}} güncellemeden {{failed}} tanesi başlatılamadı."
   },
   "map": {

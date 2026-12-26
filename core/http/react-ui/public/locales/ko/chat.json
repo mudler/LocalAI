@@ -603,7 +603,7 @@
       "timeout": "다시 시도하거나 더 작거나 빠른 모델을 사용하세요.",
       "cancelled": "준비되면 다시 시도하세요.",
       "model_backend_outdated": "관리자에게 백엔드 업데이트를 요청한 뒤 다시 시도하세요.",
-      "model_backend_outdated_admin": "업데이트 페이지에서 백엔드를 업데이트한 뒤 다시 시도하세요."
+      "model_backend_outdated_admin": "변경 사항 페이지에서 백엔드를 업데이트한 뒤 다시 시도하세요."
     },
     "openBackends": "백엔드 열기",
     "titleInterrupted": "답변이 중단되었습니다",
@@ -618,7 +618,7 @@
     "updateBackendBusy": "업데이트 중...",
     "updateBackendStarted": "{{backend}} 업데이트를 시작했습니다. 끝나면 다시 시도하세요.",
     "updateBackendFailed": "업데이트를 시작할 수 없습니다.",
-    "openUpdates": "업데이트 열기"
+    "openUpdates": "변경 사항 열기"
   },
   "allChats": {
     "search": "모든 채팅 검색",

@@ -48,10 +48,10 @@ page while you scroll a long list.
   The button shows how many filters are on.
 - The line under the controls shows how many backends are listed, each active
   filter as a chip that you can remove, and, when updates exist, **N updates
-  available · Review**. **Review** opens the [Updates page](#the-updates-page)
+  available · Review**. **Review** opens the [Changes page](#the-changes-page)
   on the ready updates.
 - **More** holds the actions you need less often: **Updates** opens the
-  Updates page, where **Check now** runs a real check,
+  Changes page, where **Check now** runs a real check,
   **Install from URL…** installs a backend from an OCI image, a URL or a path,
   and **Manage libraries…** opens the library sources panel.
 
@@ -62,12 +62,12 @@ The one action that matters sits in the row (**Install**, or **Review** when
 an update exists). The row menu (⋮) holds **Reinstall backend** and **Delete
 backend** in both views, and the chevron opens the row for the rest. This page
 starts no update of a gallery backend. **Review** on a row only opens the
-Updates page: the page of that backend when nodes report it (it asks before
+Changes page: the page of that backend when nodes report it (it asks before
 it updates a node), otherwise the list of ready updates. The update runs there,
-as an operation in Activity. A backend that came from a library keeps its
+as an update run. A backend that came from a library keeps its
 **Update** button in the row, which installs the newer build that library
 lists and shows the progress in the row. The same update is also listed on
-the Updates page.
+the Changes page.
 
 The current view, search, filter, open row, and target node are stored in the
 URL, so a shared link opens the same state.
@@ -119,9 +119,9 @@ workers, **All** shows the ones that failed, and you add others by choosing
 them, up to six. When you show one worker you can also choose one replica.
 
 Installs run in the background. The strip at the top of the app follows the
-current one, and **Admin → Activity** lists everything in flight, what needs
+current one, and **Admin → Changes** lists everything in flight, what needs
 attention, and what has finished, and is where a running install is paused,
-cancelled or a failed one retried. See [Activity]({{% relref "/administration/activity" %}}).
+cancelled or a failed one retried. See [Changes]({{% relref "/administration/activity" %}}).
 
 Each open row displays:
 - Backend name and description
@@ -131,30 +131,42 @@ Each open row displays:
 - The models that use the backend, a link to its logs, and, in a cluster, the
   per-node controls
 
-## The Updates page
+## The Changes page
 
-**Admin → Updates** (`/app/updates`) is the one place that answers "what is
-out of date, and what is changing". It is for administrators. It lists backends of the gallery, backends of a library, add-ons and, in their
-own rows, the installed gallery models whose entry changed (see [Model
-updates]({{% relref "/models/model-updates" %}}); in a review, models start unselected).
+**Admin → Changes** (`/app/changes`) is the one place that answers "what is
+out of date, what is changing, and what changed". It is for administrators. This
+section describes its **Available** tab and the update runs. The **Running** and
+**History** tabs are in [Changes]({{% relref "/administration/activity" %}}).
 
-At the top, one sentence says how many updates there are and how many are ready,
-updating or need you. Under it a line for each source (the backend gallery, the
+**Available** lists backends of the gallery and of a library, the installed
+gallery models whose entry changed (see [Model
+updates]({{% relref "/models/model-updates" %}}); in a review, models start unselected)
+and add-ons, each kind under its own heading.
+
+At the top, one sentence says how many updates there are and how many are ready
+or need you. Under it a line for each source (the backend gallery, the
 backend library and the add-ons) says when it was last checked or why the check
-failed, and the two settings **Update backends automatically** and **Update
-add-ons automatically** are shown as facts, with a link to Settings. The page
+failed. The page
 never says "Everything is up to date" while a source failed or was never
 checked. A failed source gets a red notice that says what may be missing, and
 the list keeps the last good result and marks its rows as from an earlier check.
 
-The rows are in four groups, in this order:
+The switch for automatic updates is on the heading of its kind: one for the
+backends and one for the add-ons. Models never update by themselves. The
+backends have no switch, only the state, when the deployment turns the setting
+on (`LOCALAI_AUTO_UPGRADE_BACKENDS=true`).
 
-| Group | What is in it |
+Each kind lists what needs a person first:
+
+| Row | What it is |
 |---|---|
-| **Needs you** | An update that failed (**Retry**), an add-on upgrade that is held until you approve the access it asks for (**Review**), and an update that cannot start, with the reason (an add-on that cannot run on this host, or backend installs turned off on this server). |
-| **Updating** | An update in progress, with its phase and progress. **Cancel** shows where the operation can be cancelled. |
-| **Ready to update** | An update that you can start. **Update** opens the review of that row. |
-| **Up to date** | One collapsed line. A backend is listed here only when its source answered. |
+| Needs you | An update that failed (**Retry**), an add-on upgrade that is held until you approve the access it asks for (**Review**), and an update that cannot start, with the reason (an add-on that cannot run on this host, or backend installs turned off on this server). |
+| Ready | An update that you can start. **Update** opens the review of that row. |
+| Up to date | One closed line. A backend is counted here only when its source answered. |
+
+The chips filter the list: **All**, **Ready**, **Needs you** and **Up to date**.
+An update in progress is not in this tab. One line says that it runs and opens
+the **Running** tab.
 
 **Check now** runs a real check of every source and waits for the answer. It
 asks the registries (at most 45 seconds), reads each add-on library with your own
@@ -188,41 +200,42 @@ reviews that row only. The server makes the plan of the review:
 
 The primary button starts an **update run** with the selected items. The
 **Upgrade** and **Retry** of a model row, and an approved add-on upgrade, start
-a run of one item; the page shows that run as soon as the server accepts it. The server
+a run of one item; the **Running** tab shows that run as soon as the server accepts it. The server
 owns the run. It updates the backends first, then the models, then the add-ons
 one at a time. Each update keeps the previous version until the new version
 runs. You can close the page: the run continues, and the page shows it again
-when you come back (the address `/app/updates?run=<id>` opens one run).
+when you come back (the address `/app/changes?run=<id>` opens one run).
 
-While the run is active, the top of the page says how many items are updated,
+While the run is active, its row in **Running** says how many items are updated,
 running and waiting, with a progress bar and **Cancel remaining**. Each queued
-item has **Cancel**, and a running item has it while its update can still stop. The group
-**This update run** lists the items in the order they run, with their state:
+item has **Cancel**, and a running item has it while its update can still stop. The row
+lists the items in the order they run, with their state:
 queued (with the reason it waits), updating (with progress), updated, failed,
 rolled back, cancelled, skipped, or not confirmed. An item is updated only when
 its operation ended without an error and a new check no longer lists it. When
 the result is not known (for example, the reply of a worker was lost), the item
 is "not confirmed": run **Check now** to see its version.
 
-When the run ends, the top of the page gives the result, for example "5
+When the run ends, the page gives the result, for example "5
 updated, 1 needs attention". An item needs attention when it failed, was
 rolled back, is not confirmed, or was skipped for a reason; a cancelled item
 does not. The result in the notification center counts the same items. A failed item says what happened, which version
 it is on now and that its data did not change. **Retry** shows only when the
 server can retry the item; **Details** shows the server's own words.
-**Retry failed** runs the retryable items again, and **Dismiss** removes the
-result from the page.
+**Retry failed** runs the retryable items again. The run stays in **History**. A run
+with an item that needs attention is also under **Needs you** on the Overview, until
+you dismiss it there or a later update replaces it.
 
 Each run also has one item in the notification center: it shows the progress
 while the run is active, and when the run ends it is replaced by the result.
-It opens the run on this page. The footer of the notification center has **Open Updates** with the
+It opens the run on this page. The footer of the notification center has **Open Changes** with the
 number of updates, for administrators.
 
 In a cluster, a backend that more than one node has shows a **Nodes** action.
 It opens `/app/updates/backend/<name>`, which lists each node with its version,
 the models that use the backend there, and its state, and updates one node or
 every node that needs it, after a confirmation that names the models that stop.
-On the Updates page, such a backend is part of the review like any other row,
+On the Changes page, such a backend is part of the review like any other row,
 and its risk line says how many loaded models stop on how many nodes. See
 [the Workers page]({{% relref "/administration/distributed-mode" %}}).
 
@@ -230,15 +243,15 @@ and its risk line says how many loaded models stop on how many nodes. See
 
 Other pages show that an update exists and send you here; none of them runs a bulk
 update of its own. The Backends page has **Review** in its rows and in the line above
-its list. The **Admin → Overview** page lists the backends with an update as one row,
-"N updates available", with **Review**. The Apps page has **Open Updates**. The
+its list. The **Admin → Overview** page has one line for the updates that can start, with
+**See updates**. The Apps page has **Open Changes**. The
 **Nodes** page keeps its **Update** button for the nodes you selected, which opens the same
 confirmation as this page, and a node's **Backends** tab has **Update** for a backend that
 is behind on that node.
 
-### The count on the Updates tab and on Admin
+### The count on Changes and on Admin
 
-A number on the **Updates** tab and on the **Admin** item of the sidebar (on
+A number on the **Changes** item and on the **Admin** item of the sidebar (on
 every page, for administrators) counts what needs a person: ready updates that
 no automatic setting covers, plus updates that failed, are held for approval, or
 are blocked by something other than the server setting for backend installs. An
@@ -248,14 +261,14 @@ once a minute while the browser tab is visible, and again when an operation ends
 
 The badge on the **Admin** item has one number at a time, so it follows an
 order: failed operations first (red, counting the failed operations), then the
-count above, then the number of operations that are running. The tab always
+count above, then the number of operations that are running. The **Changes** item always
 shows the count above, so the two numbers differ while an operation has failed.
 
 ## Updates in the inbox
 
 Administrators get updates in the [inbox]({{% relref "/features/chats-and-agents/chats-agents#inbox" %}}) (the **Notifications** entry in the sidebar), so they see them on any page and, through browser push and a Telegram chat, away from the browser. Four kinds of item exist. Every one has a `code` and `params`, so the app words it in your language. Every one is for administrators only (when authentication is off, for the one local user). They work with the chats on or off, and they never go to a Telegram or Slack chat: only the runs of your triggers and connectors do.
 
-- **The digest**, "N backend updates available". It counts the backend updates (gallery and library) that need a person: the same updates the badge of the Updates tab counts for backends. It does not count a backend that **Update backends automatically** covers, so with that setting on there is no digest, and a stored digest is removed. With the setting off, every update that the last check found is counted, and a server that refuses backend installs counts none. There is one digest for each administrator, kept up to date in place:
+- **The digest**, "N backend updates available". It counts the backend updates (gallery and library) that need a person: the same updates the badge of Changes counts for backends. It does not count a backend that **Update backends automatically** covers, so with that setting on there is no digest, and a stored digest is removed. With the setting off, every update that the last check found is counted, and a server that refuses backend installs counts none. There is one digest for each administrator, kept up to date in place:
   - the first update creates it;
   - a **new update** brings it back as a new, unread item at the top, and pushes it once. A new update is an id that the digest did not show before: a backend and the version or digest it would move to. A newer release of a backend that the digest already listed is a new update;
   - when updates are done, the count goes down quietly: the item keeps its place and its read state, and nothing is pushed;
@@ -263,12 +276,12 @@ Administrators get updates in the [inbox]({{% relref "/features/chats-and-agents
   - when none is left it is removed. A later update is then new again.
   The digest changes only when every source that can be checked answered in that pass. A failed check does not turn "unknown" into "all done".
 - **The result of an automatic pass**, "Backends: 2 updated automatically, 1 failed". On a server that keeps upgrade runs, the automatic pass starts a run instead of installing, and the run writes its own items (see [Notifications of a run]({{% relref "/models/upgrade-runs#notifications-of-a-run" %}})); the item below is then written only by a server without runs. When the automatic update installed or failed to install something, the pass writes one item, with the counts and the names. A pass that did nothing writes nothing. The item is a failure (red) when anything failed, and then it links to the updates that need you. A report is written once: the same failure of the same release at the next pass (the pass retries every six hours) does not write it again, also after you deleted the first item. A different release, or a different set of outcomes, is a new item. Gallery models write their own items (see [Model updates]({{% relref "/models/model-updates#where-you-see-it" %}})). Add-ons write their own item in their own pass (see [Add-ons]({{% relref "/addons/manage-addons#automatic-upgrade" %}})).
-- **The end of an operation**, "Model qwen3-4b installed" or "Backend whisper: install failed". When an install, removal or upgrade that an administrator started completes, fails or is cancelled, the frontend that ran it writes one item for each administrator (code `updates.opDone`, or `updates.opFailed` with the outcome `failed` or `cancelled`). It is a once item keyed by the operation, so it is written once. A failure carries the reason. Model items open the Models page, backend items the Updates page.
-- **The failed check**, "The update check failed". When the automatic check of the backend gallery or the backend library fails in two passes in a row (more than half a day), one item names the sources. It is removed when the check works again, and written again only if a source fails again for two passes. The Updates page shows the same failure on its source line at once.
+- **The end of an operation**, "Model qwen3-4b installed" or "Backend whisper: install failed". When an install, removal or upgrade that an administrator started completes, fails or is cancelled, the frontend that ran it writes one item for each administrator (code `updates.opDone`, or `updates.opFailed` with the outcome `failed` or `cancelled`). It is a once item keyed by the operation, so it is written once. A failure carries the reason. Model items open the Models page, backend items the Changes page.
+- **The failed check**, "The update check failed". When the automatic check of the backend gallery or the backend library fails in two passes in a row (more than half a day), one item names the sources. It is removed when the check works again, and written again only if a source fails again for two passes. The Changes page shows the same failure on its source line at once.
 
-Each item opens the Updates page on the list it is about: the digest opens **Ready**, a result with a failure or a held update opens **Needs you**.
+Each item opens the Changes page on the list it is about: the digest opens **Ready**, a result with a failure or a held update opens **Needs you**.
 
-**What is not in the digest.** Add-on updates are not counted in the digest. The state of an add-on update is read by the add-on owner with the session of an administrator, and the frontend that writes the digest may not be the owner; the digest would then change with whichever frontend holds the lock. The Updates page and its badge show add-ons. With **Update add-ons automatically** on, the add-on result is in the inbox. With it off, an add-on update shows on the page and in the badge only.
+**What is not in the digest.** Add-on updates are not counted in the digest. The state of an add-on update is read by the add-on owner with the session of an administrator, and the frontend that writes the digest may not be the owner; the digest would then change with whichever frontend holds the lock. The Changes page and its badge show add-ons. With **Update add-ons automatically** on, the add-on result is in the inbox. With it off, an add-on update shows on the page and in the badge only.
 
 **Who writes them.** The digest, the failed-check item and the backend result are written at the end of the automatic pass, by the process that runs it. In [distributed mode]({{% relref "/administration/distributed-mode#automatic-backend-updates" %}}) that is the frontend that holds the update lock (`KeyBackendUpgradeCheck`), so there is one writer for the cluster, and its push and Telegram forward happen once. A standalone server writes after each pass that may install. A check you start with **Check now**, a trigger after an operation, and the first check of a frontend write nothing.
 

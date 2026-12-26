@@ -111,9 +111,9 @@ test.describe('Backend install progress', () => {
 })
 
 test.describe('Backend updates', () => {
-  // The list shows that an update exists; the Updates page starts it. Nothing
+  // The list shows that an update exists; the Changes page starts it. Nothing
   // on this page starts an update.
-  test('Review on a row opens the Updates page and starts nothing', async ({ page }) => {
+  test('Review on a row opens the Changes page and starts nothing', async ({ page }) => {
     await mockOperate(page, {
       upgrades: {
         ...UPGRADE_LLAMA,
@@ -124,12 +124,12 @@ test.describe('Backend updates', () => {
     await page.route('**/api/backends/upgrade/*', route => { calls.push(new URL(route.request().url()).pathname.split('/').pop()); return jsonOk(route) })
     await page.goto('/app/backends?view=installed')
     await row(page, 'llama-cpp').getByRole('link', { name: 'Review the update of llama-cpp' }).click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
+    await expect(page).toHaveURL(/\/app\/changes\?filter=ready/)
     await expect(page.getByTestId('updates-page')).toBeVisible()
     expect(calls).toEqual([])
   })
 
-  test('the line above the list counts the updates and links to the Updates page', async ({ page }) => {
+  test('the line above the list counts the updates and links to the Changes page', async ({ page }) => {
     await mockOperate(page, {
       upgrades: {
         ...UPGRADE_LLAMA,
@@ -139,7 +139,7 @@ test.describe('Backend updates', () => {
     await page.goto('/app/backends?view=installed')
     await expect(page.getByTestId('backends-updates')).toContainText('2 updates available')
     await page.getByTestId('backends-review-updates').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
+    await expect(page).toHaveURL(/\/app\/changes\?filter=ready/)
   })
 
   test('a backend that nodes report links to its page of the Updates section', async ({ page }) => {
@@ -149,14 +149,14 @@ test.describe('Backend updates', () => {
     await expect(row(page, 'llama-cpp').getByRole('link', { name: 'Review the update of llama-cpp' })).toHaveAttribute('href', '/app/updates/backend/llama-cpp')
   })
 
-  test('More > Updates opens the Updates page, which holds the real check', async ({ page }) => {
+  test('More > Updates opens the Changes page, which holds the real check', async ({ page }) => {
     await mockOperate(page)
     let checks = 0
     await page.route('**/api/backends/updates/check', route => { checks += 1; return route.fulfill({ json: {} }) })
     await page.goto('/app/backends?view=installed')
     await openMore(page)
     await page.getByRole('menuitem', { name: 'Updates' }).click()
-    await expect(page).toHaveURL(/\/app\/updates$/)
+    await expect(page).toHaveURL(/\/app\/changes$/)
     // Opening the page checks nothing; "Check now" does.
     expect(checks).toBe(0)
   })

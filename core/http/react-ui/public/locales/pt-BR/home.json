@@ -289,7 +289,7 @@
     "stagingFailedTitle": "{{name}} não pôde ser carregado",
     "stagingFailedBody": "O modelo não pôde ser enviado a um nó. Nada mais foi alterado.",
     "stagingFailedBodyNode": "O modelo não pôde ser enviado a {{node}}. Nada mais foi alterado.",
-    "openActivity": "Abrir Atividade",
+    "openActivity": "Abrir Alterações",
     "details": "Detalhes",
     "addonsOffTitle": "Complementos estão desativados neste servidor",
     "addonsOffAdmin": "{{name}} é um complemento. Inicie o {{appName}} com complementos ativados e instale-o em Complementos.",

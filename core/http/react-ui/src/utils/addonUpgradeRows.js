@@ -80,7 +80,7 @@ export function mergeOperations(serverOps, live, words = (e) => e) {
   ]
 }
 
-// The live entries of the Updates page: the overlaid ones, plus a stand-in for
+// The live entries of the Changes page: the overlaid ones, plus a stand-in for
 // each upgrade only the server knows, so its row shows and can be cancelled.
 export function liveWithServer(live, serverOps) {
   const own = overlayLive(live, serverOps)

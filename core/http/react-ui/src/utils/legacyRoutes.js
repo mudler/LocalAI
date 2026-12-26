@@ -48,3 +48,13 @@ export function bareChatsRedirect(pathname, search = '', hash = '', state = null
   if (state && typeof state === 'object') return ''
   return `/app${search}${hash}`
 }
+
+// Where the addresses of the two pages that Changes replaced lead. Every
+// parameter is kept, so a stored notification opens the list or the run it is
+// about.
+export function changesRedirect(pathname, search = '', hash = '') {
+  const params = new URLSearchParams(search)
+  if (!params.has('tab') && /^\/app\/activity(\/|$)/.test(pathname)) params.set('tab', 'running')
+  const query = params.toString()
+  return `/app/changes${query ? `?${query}` : ''}${hash}`
+}

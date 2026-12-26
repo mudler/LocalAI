@@ -1,0 +1,113 @@
+{
+  "title": "Changes",
+  "supporting": "What can be updated, what is running and what changed on this server.",
+  "tabs": {
+    "label": "Views of the changes",
+    "available": "Available",
+    "running": "Running",
+    "history": "History"
+  },
+  "section": {
+    "backend": "Backends",
+    "model": "Models",
+    "addon": "Add-ons"
+  },
+  "auto": {
+    "backendOn": "Installs new backends by itself",
+    "backendOff": "You start each backend update",
+    "addonOn": "Installs new add-on versions by itself",
+    "addonOff": "You start each add-on update",
+    "model": "Models never update by themselves",
+    "locked": "set by the deployment",
+    "failed": "Could not change automatic updates: {{message}}"
+  },
+  "available": {
+    "runActive_one": "An update of {{count}} item is running. New updates can start when it ends.",
+    "runActive_other": "An update of {{count}} items is running. New updates can start when it ends.",
+    "seeRun": "See it",
+    "updating": "Updating now: {{names}}"
+  },
+  "running": {
+    "emptyTitle": "Nothing is running",
+    "emptyBody": "Updates, installs and removals are listed here while they run.",
+    "seeAvailable": "See available updates",
+    "note": "Closing this page does not stop the work. A finished change moves to History.",
+    "error": "Could not read what is running.",
+    "now": "{{names}} now"
+  },
+  "items": {
+    "show": "Show the items",
+    "hide": "Hide the items"
+  },
+  "ended": "The update run ended.",
+  "seeHistory": "See it in History",
+  "history": {
+    "week": "Last 7 days:",
+    "total_one": "{{count}} change",
+    "total_other": "{{count}} changes",
+    "onlyProblems": "Only problems",
+    "kindLabel": "Filter by kind",
+    "whoLabel": "Filter by who",
+    "took": "took {{duration}}",
+    "resolved": "A later change replaced this.",
+    "emptyTitle": "No changes yet",
+    "emptyBody": "Updates, installs and removals are listed here when they end.",
+    "none": "No change matches these filters.",
+    "clear": "Clear the filters",
+    "error": "Could not read the history.",
+    "missingRuns": "Update runs are missing from this list.",
+    "missingRecords": "Installs and removals are missing from this list.",
+    "limitRuns": "Update runs are kept for 30 days, the newest 200.",
+    "limitRecords": "Installs and removals: the last 50 only, without who did them or the version.",
+    "limitMemory": "They are lost when {{appName}} restarts.",
+    "whoNote": "The server does not record who installed or removed something, so this filter lists update runs only.",
+    "runGone": "That update run is no longer in the history."
+  },
+  "kind": {
+    "all": "All"
+  },
+  "kindTag": {
+    "backend": "Backend",
+    "model": "Model",
+    "addon": "Add-on"
+  },
+  "who": {
+    "anyone": "Anyone",
+    "person": "People",
+    "auto": "Automatic"
+  },
+  "entry": {
+    "updates_one": "{{count}} update",
+    "updates_other": "{{count}} updates",
+    "update": {
+      "done": "Updated {{name}}",
+      "failed": "{{name}} did not update",
+      "rolled_back": "{{name}} was rolled back",
+      "unconfirmed": "Update of {{name}} not confirmed",
+      "skipped": "Update of {{name}} skipped",
+      "cancelled": "Update of {{name}} cancelled"
+    },
+    "install": {
+      "done": "Installed {{name}}",
+      "failed": "{{name}} did not install",
+      "cancelled": "Install of {{name}} cancelled"
+    },
+    "remove": {
+      "done": "Removed {{name}}",
+      "failed": "{{name}} was not removed",
+      "cancelled": "Removal of {{name}} cancelled"
+    }
+  },
+  "outcome": {
+    "done": "Done",
+    "allDone": "All done"
+  },
+  "count": {
+    "done": "{{count}} done",
+    "rolled_back": "{{count}} rolled back",
+    "failed": "{{count}} failed",
+    "unconfirmed": "{{count}} not confirmed",
+    "skipped": "{{count}} skipped",
+    "cancelled": "{{count}} cancelled"
+  }
+}

@@ -54,38 +54,21 @@ test.describe('Administration overview', () => {
     await expect(page.locator(ITEM)).toHaveCount(0)
   })
 
-  test('the backends with an update are one attention item that opens the Updates page', async ({ page }) => {
-    await mockQuiet(page, { upgrades: { ...ONE_UPGRADE, whisper: { backend_name: 'whisper', installed_version: '1.7.2', available_version: '1.8.0' } } })
+  test('updates that can start are one quiet line and not a problem', async ({ page }) => {
+    await mockOperate(page)
     let started = 0
     await page.route('**/api/backends/upgrade/*', route => { started += 1; return route.fulfill({ json: {} }) })
-    await page.goto('/app/operate')
-    const items = page.locator(ITEM)
-    await expect(items).toHaveCount(1)
-    const item = items.first()
-    await expect(item).toContainText('2 updates available')
-    await expect(item).toContainText('llama-cpp, whisper')
-    await expect(page.locator(CLEAR)).toHaveCount(0)
-    // It is a link: nothing starts here.
-    await item.getByTestId('operate-review-updates').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
-    expect(started).toBe(0)
-  })
-
-  test('the update item counts and names add-ons with the backends, as the Updates page lists them', async ({ page }) => {
-    await mockOperate(page)
     await mockUpdates(page, {
-      snapshot: snapshotOf([galleryItem('llama-cpp', '0.9.4', '0.9.7')]),
+      snapshot: snapshotOf([galleryItem('llama-cpp', '0.9.4', '0.9.7')], { autoUpdate: { backends: true } }),
       addons: [addonRecord('notes', 'Notes sync', updateAvailable('0.8.2'), { version: '0.8.1' })],
     })
     await page.goto('/app/operate')
-    const item = page.locator(ITEM, { hasText: 'updates available' })
-    await expect(item).toContainText('2 updates available')
-    await expect(item).toContainText('llama-cpp')
-    await expect(item).toContainText('Notes sync')
-    await item.getByTestId('operate-review-updates').click()
-    await expect(page).toHaveURL(/\/app\/updates\?filter=ready/)
-    await expect(page.locator('[data-group="ready"] [data-kind="addon"]')).toHaveCount(1)
-    await expect(page.locator('[data-group="ready"] [data-kind="gallery"]')).toHaveCount(1)
+    await expect(page.locator(CLEAR)).toBeVisible()
+    const line = page.getByTestId('overview-can-start')
+    await expect(line).toContainText('2 updates can start. Installed automatically: llama-cpp. Waiting for you to start: Notes sync.')
+    await line.getByRole('link', { name: 'See updates' }).click()
+    await expect(page).toHaveURL(/\/app\/changes$/)
+    expect(started).toBe(0)
   })
 
   test('a failed operation becomes an attention item', async ({ page }) => {
@@ -96,17 +79,17 @@ test.describe('Administration overview', () => {
     await expect(page.locator(ITEM, { hasText: 'qwen3-8b' })).toBeVisible()
   })
 
-  test('the Updates item reports the updates that need a person, and Backends no longer does', async ({ page }) => {
+  test('the Changes item reports the updates that need a person, and Backends no longer does', async ({ page }) => {
     await mockQuiet(page, { upgrades: ONE_UPGRADE })
     await page.goto('/app/operate')
-    const updates = adminItem(page, '/app/updates')
+    const updates = adminItem(page, '/app/changes')
     await expect(updates).toBeVisible()
     await expect(updates.getByTestId('admin-signal-updates')).toContainText('1')
     await expect(adminItem(page, '/app/backends').locator('.nav-badge')).toHaveCount(0)
   })
 
   test('the Overview item carries the attention count and nothing else claims one', async ({ page }) => {
-    await mockQuiet(page, { upgrades: ONE_UPGRADE })
+    await mockQuiet(page, { operations: [{ id: 'op-1', name: 'qwen3-8b', type: 'install', error: 'no space left on device' }] })
     await page.goto('/app/operate')
     await expect(adminItem(page, '/app/operate').getByTestId('admin-signal-attention')).toContainText('1')
     await expect(adminItem(page, '/app/settings').locator('.nav-badge')).toHaveCount(0)
@@ -115,7 +98,7 @@ test.describe('Administration overview', () => {
   test('the sidebar offers the groups and their pages', async ({ page }) => {
     await mockQuiet(page)
     await page.goto('/app/operate')
-    for (const path of ['/app/operate', '/app/nodes', '/app/backends', '/app/activity', '/app/updates', '/app/failover', '/app/settings']) {
+    for (const path of ['/app/operate', '/app/nodes', '/app/backends', '/app/changes', '/app/failover', '/app/settings']) {
       await expect(adminItem(page, path)).toBeVisible()
     }
     await expect(adminGroup(page, 'traffic').getByRole('button', { name: /Traffic/ })).toBeVisible()
@@ -130,10 +113,10 @@ test.describe('Administration overview', () => {
     await expect(bar.locator('a[href="/app/backends"]')).toBeVisible()
     // Gating is the thing most likely to break silently when items move.
     // The Nodes route stays reachable, but as "This machine": a single host is
-    // not a cluster. The Cluster group only exists in distributed mode.
+    // not a cluster. The same group is named Cluster in distributed mode.
     await expect(bar.locator('a[href="/app/nodes"]')).toHaveCount(1)
     await expect(bar.locator('a[href="/app/nodes"]')).toContainText('This machine')
-    await expect(adminGroup(page, 'cluster')).toHaveCount(0)
+    await expect(adminGroup(page, 'server')).toContainText('Server')
     await expect(bar.locator('a[href="/app/scheduling"]')).toHaveCount(0)
   })
 

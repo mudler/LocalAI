@@ -1,0 +1,113 @@
+{
+  "title": "변경 사항",
+  "supporting": "이 서버에서 업데이트할 수 있는 항목, 진행 중인 작업, 변경된 내용입니다.",
+  "tabs": {
+    "label": "변경 사항 보기",
+    "available": "사용 가능",
+    "running": "진행 중",
+    "history": "기록"
+  },
+  "section": {
+    "backend": "백엔드",
+    "model": "모델",
+    "addon": "애드온"
+  },
+  "auto": {
+    "backendOn": "새 백엔드를 자동으로 설치합니다",
+    "backendOff": "백엔드 업데이트를 직접 시작합니다",
+    "addonOn": "새 애드온 버전을 자동으로 설치합니다",
+    "addonOff": "애드온 업데이트를 직접 시작합니다",
+    "model": "모델은 자동으로 업데이트되지 않습니다",
+    "locked": "배포에서 설정됨",
+    "failed": "자동 업데이트를 변경할 수 없습니다: {{message}}"
+  },
+  "available": {
+    "runActive_one": "{{count}}개 항목을 업데이트하는 중입니다. 끝나면 새 업데이트를 시작할 수 있습니다.",
+    "runActive_other": "{{count}}개 항목을 업데이트하는 중입니다. 끝나면 새 업데이트를 시작할 수 있습니다.",
+    "seeRun": "보기",
+    "updating": "지금 업데이트 중: {{names}}"
+  },
+  "running": {
+    "emptyTitle": "진행 중인 작업이 없습니다",
+    "emptyBody": "업데이트, 설치, 제거 작업은 진행되는 동안 여기에 표시됩니다.",
+    "seeAvailable": "사용 가능한 업데이트 보기",
+    "note": "이 페이지를 닫아도 작업은 계속됩니다. 완료된 변경은 기록으로 이동합니다.",
+    "error": "진행 중인 작업을 읽을 수 없습니다.",
+    "now": "현재 {{names}}"
+  },
+  "items": {
+    "show": "항목 표시",
+    "hide": "항목 숨기기"
+  },
+  "ended": "업데이트 실행이 끝났습니다.",
+  "seeHistory": "기록에서 보기",
+  "history": {
+    "week": "최근 7일:",
+    "total_one": "변경 {{count}}건",
+    "total_other": "변경 {{count}}건",
+    "onlyProblems": "문제만",
+    "kindLabel": "종류별 필터",
+    "whoLabel": "수행자별 필터",
+    "took": "{{duration}} 걸림",
+    "resolved": "이후의 변경으로 대체되었습니다.",
+    "emptyTitle": "아직 변경 사항이 없습니다",
+    "emptyBody": "업데이트, 설치, 제거 작업이 끝나면 여기에 표시됩니다.",
+    "none": "이 필터와 일치하는 변경이 없습니다.",
+    "clear": "필터 지우기",
+    "error": "기록을 읽을 수 없습니다.",
+    "missingRuns": "이 목록에 업데이트 실행이 빠져 있습니다.",
+    "missingRecords": "이 목록에 설치 및 제거가 빠져 있습니다.",
+    "limitRuns": "업데이트 실행은 최신 200개까지 30일 동안 보관됩니다.",
+    "limitRecords": "설치 및 제거: 최근 50개만, 수행자와 버전은 표시되지 않습니다.",
+    "limitMemory": "{{appName}} 서버를 다시 시작하면 사라집니다.",
+    "whoNote": "서버는 설치나 제거를 누가 했는지 기록하지 않으므로 이 필터는 업데이트 실행만 표시합니다.",
+    "runGone": "해당 업데이트 실행은 더 이상 기록에 없습니다."
+  },
+  "kind": {
+    "all": "전체"
+  },
+  "kindTag": {
+    "backend": "백엔드",
+    "model": "모델",
+    "addon": "애드온"
+  },
+  "who": {
+    "anyone": "누구나",
+    "person": "사용자",
+    "auto": "자동"
+  },
+  "entry": {
+    "updates_one": "업데이트 {{count}}건",
+    "updates_other": "업데이트 {{count}}건",
+    "update": {
+      "done": "{{name}} 업데이트됨",
+      "failed": "{{name}} 업데이트 실패",
+      "rolled_back": "{{name}} 이전 버전으로 되돌림",
+      "unconfirmed": "{{name}} 업데이트 확인되지 않음",
+      "skipped": "{{name}} 업데이트 건너뜀",
+      "cancelled": "{{name}} 업데이트 취소됨"
+    },
+    "install": {
+      "done": "{{name}} 설치됨",
+      "failed": "{{name}} 설치 실패",
+      "cancelled": "{{name}} 설치 취소됨"
+    },
+    "remove": {
+      "done": "{{name}} 제거됨",
+      "failed": "{{name}} 제거 실패",
+      "cancelled": "{{name}} 제거 취소됨"
+    }
+  },
+  "outcome": {
+    "done": "완료",
+    "allDone": "모두 완료"
+  },
+  "count": {
+    "done": "완료 {{count}}",
+    "rolled_back": "되돌림 {{count}}",
+    "failed": "실패 {{count}}",
+    "unconfirmed": "미확인 {{count}}",
+    "skipped": "건너뜀 {{count}}",
+    "cancelled": "취소 {{count}}"
+  }
+}

@@ -1,6 +1,5 @@
 {
   "title": "업데이트",
-  "supporting": "더 새로운 버전이 있는 백엔드, 라이브러리 백엔드, 애드온, 갤러리 모델입니다.",
   "loading": "업데이트를 불러오는 중",
   "adminOnly": {
     "title": "업데이트는 관리자용입니다",
@@ -52,13 +51,6 @@
     "failed": "확인 실패: {{error}}",
     "addonsUnreadable": "애드온을 읽을 수 없습니다"
   },
-  "auto": {
-    "backends": "백엔드 자동 업데이트:",
-    "addons": "애드온 자동 업데이트:",
-    "on": "켜짐",
-    "off": "꺼짐",
-    "settings": "설정"
-  },
   "disabled": {
     "title": "이 서버에서는 백엔드 업데이트가 꺼져 있습니다.",
     "body": "아래 백엔드는 표시되지만 여기서는 업데이트할 수 없습니다. 서버 구성에서 백엔드 설치가 꺼져 있습니다."
@@ -79,19 +71,14 @@
     "all": "전체",
     "ready": "준비됨",
     "needs-you": "확인 필요",
-    "updating": "진행 중",
     "current": "최신",
     "none": "이 필터와 일치하는 항목이 없습니다."
   },
   "group": {
-    "needs": "확인 필요",
-    "updating": "진행 중",
-    "ready": "업데이트 준비됨",
     "current_one": "최신 {{count}}개",
     "current_other": "최신 {{count}}개",
     "show": "보기",
-    "hide": "숨기기",
-    "other": "다른 모델"
+    "hide": "숨기기"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "업데이트",
       "current": "최신",
-      "open": "업데이트 열기",
+      "open": "변경 사항 열기",
       "holdHint": "이 설정을 끌 때까지 이 모델에 업데이트를 제안하지 않습니다."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "실행 보기"
   },
   "run": {
-    "group": "이번 업데이트 실행",
     "title_one": "{{count}}개 업데이트 중",
     "title_other": "{{count}}개 업데이트 중",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}}개 확인 필요"
     },
     "started": "{{when}} 시작됨",
-    "finished": "{{when}} 완료됨",
     "result": {
       "attention_one": "{{updated}}개 업데이트됨, {{count}}개 확인 필요",
       "attention_other": "{{updated}}개 업데이트됨, {{count}}개 확인 필요",
       "done_one": "{{count}}개 업데이트됨",
       "done_other": "{{count}}개 업데이트됨",
       "cancelled_one": "업데이트 실행 취소됨, {{count}}개 업데이트됨",
-      "cancelled_other": "업데이트 실행 취소됨, {{count}}개 업데이트됨",
-      "clean": "중간에 멈춘 업데이트는 없습니다",
-      "unknown_one": "결과 {{count}}개가 아직 확인되지 않았습니다",
-      "unknown_other": "결과 {{count}}개가 아직 확인되지 않았습니다"
+      "cancelled_other": "업데이트 실행 취소됨, {{count}}개 업데이트됨"
     },
     "progress": "업데이트 실행 진행률",
     "cancelRemaining": "나머지 취소",
     "retryFailed": "실패한 항목 재시도",
-    "dismiss": "닫기",
     "actionFailed": "요청이 실패했습니다: {{message}}",
     "phase": {
       "queued": "대기 중",
@@ -532,7 +513,6 @@
       "none": "서버가 더 이상의 세부 정보를 주지 않았습니다."
     },
     "busy": "업데이트 실행이 진행 중입니다.",
-    "unavailable": "이 서버에서는 업데이트 실행을 사용할 수 없습니다.",
-    "auto": "자동 업데이트"
+    "unavailable": "이 서버에서는 업데이트 실행을 사용할 수 없습니다."
   }
 }

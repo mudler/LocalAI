@@ -603,7 +603,7 @@
       "timeout": "Tente de novo ou use um modelo menor ou mais rápido.",
       "cancelled": "Tente de novo quando quiser.",
       "model_backend_outdated": "Peça a um administrador para atualizar o backend e tente de novo.",
-      "model_backend_outdated_admin": "Atualize o backend na página Atualizações e tente de novo."
+      "model_backend_outdated_admin": "Atualize o backend na página Alterações e tente de novo."
     },
     "openBackends": "Abrir Backends",
     "titleInterrupted": "A resposta foi interrompida",
@@ -618,7 +618,7 @@
     "updateBackendBusy": "Atualizando...",
     "updateBackendStarted": "A atualização de {{backend}} começou. Tente de novo quando terminar.",
     "updateBackendFailed": "Não foi possível iniciar a atualização.",
-    "openUpdates": "Abrir Atualizações"
+    "openUpdates": "Abrir Alterações"
   },
   "allChats": {
     "search": "Pesquisar em todas as conversas",

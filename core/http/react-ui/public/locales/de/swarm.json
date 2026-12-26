@@ -608,8 +608,8 @@
     "named_other": "Update {{backend}} auf {{count}} Knoten",
     "many_one": "Backends auf {{count}} Knoten aktualisieren",
     "many_other": "Backends auf {{count}} Knoten aktualisieren",
-    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
-    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Aktivität“.",
+    "started_one": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Änderungen“.",
+    "started_other": "Die Backends auf {{count}} Knoten werden aktualisiert. Den Fortschritt sehen Sie unter „Änderungen“.",
     "partial": "{{failed}} von {{total}} Updates konnten nicht gestartet werden."
   },
   "map": {

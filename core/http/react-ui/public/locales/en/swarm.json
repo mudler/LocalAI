@@ -241,8 +241,8 @@
     "named_other": "Update {{backend}} on {{count}} nodes",
     "many_one": "Update backends on {{count}} node",
     "many_other": "Update backends on {{count}} nodes",
-    "started_one": "Updating backends on {{count}} node. Progress is in Activity.",
-    "started_other": "Updating backends on {{count}} nodes. Progress is in Activity.",
+    "started_one": "Updating backends on {{count}} node. Progress is in Changes.",
+    "started_other": "Updating backends on {{count}} nodes. Progress is in Changes.",
     "partial": "{{failed}} of {{total}} updates could not be started."
   },
   "map": {

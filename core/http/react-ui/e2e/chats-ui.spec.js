@@ -414,7 +414,7 @@ test.describe('Chats page with a stubbed API', () => {
     await page.goto('/app/chats/c1')
 
     await expect(page.getByTestId('chat-error-reason')).toHaveText('The model "qwen" could not be started: the backend may be too old for it.')
-    await expect(page.getByTestId('chat-error-hint')).toContainText('Updates page')
+    await expect(page.getByTestId('chat-error-hint')).toContainText('Changes page')
     const update = page.getByTestId('chat-error-update-backend')
     await expect(update).toHaveText('Update metal-llama-cpp')
     await update.click()

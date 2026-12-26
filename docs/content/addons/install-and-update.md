@@ -1261,7 +1261,7 @@ and runs for at most one hour. Installing again from the same library is a reins
 
 The Backends page marks a backend that came from a library with the library ID, and the
 detail view shows the digest that `metadata.json` pinned. A backend of a gallery has no
-mark, and the gallery update check is the one of the Updates page.
+mark, and the gallery update check is the one of the Changes page.
 
 When the cached index of the library lists a different build than the one installed, the
 backend shows "Update available" and an Update button in its row. The check is

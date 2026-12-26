@@ -236,7 +236,7 @@ nothing is deleted.
 A delete is a job in the same queue as installs and upgrades. When the model
 operations that run now take every slot (a long download, for example), the
 delete waits for them, and the files stay on disk until it runs. The page then
-says that the delete is queued, not that the model was deleted, and **Activity**
+says that the delete is queued, not that the model was deleted, and **Admin → Changes**
 shows the queued delete until it ends. A delete that fails shows its error.
 
 ## LFM2.5-24B-A2B
@@ -1079,7 +1079,7 @@ installation. Their operation progresses through these phases:
 resolving -> downloading -> verifying -> committing -> persisting
 ```
 
-The **Activity** tab of the notification panel, the [Activity]({{% relref "/administration/activity" %}})
+The **Activity** tab of the notification panel, the [Changes]({{% relref "/administration/activity" %}})
 page and `GET /api/operations` expose `currentBytes` and `totalBytes` as raw
 transport bytes. Cancelling an active download leaves its partial files in
 place so a retry can resume. A verification failure never

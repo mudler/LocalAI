@@ -359,7 +359,7 @@ continue. On a single LocalAI instance, a restart removes the pin. In
   its status pill, active target, a small pill per target, and time since the
   last switch. It links each chain name to its model editor page and shows an
   empty state linking to the failover template when no chains exist yet. It
-  sits under **Admin → Models and runtime** on a single install and is the
+  sits under **Admin → Server** on a single install and is the
   **Failover** view of **Admin → Cluster → Placement** when distributed mode is
   on. On a cluster it also describes what the
   router and the health monitor do when a worker stops answering, and shows a

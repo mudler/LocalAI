@@ -59,7 +59,6 @@
     "system": "Sistema",
     "settings": "Configurações",
     "api": "API",
-    "activity": "Atividade",
     "overview": "Visão geral",
     "thisMachine": "Esta máquina",
     "failover": "Failover",
@@ -77,7 +76,8 @@
     "pages": "Páginas",
     "allChats": "Todos os chats",
     "inbox": "Notificações",
-    "apiKeys": "Chaves de API"
+    "apiKeys": "Chaves de API",
+    "changes": "Alterações"
   },
   "footer": {
     "github": "GitHub",
@@ -113,8 +113,7 @@
       "addons": "Instale complementos e abra os apps que eles oferecem.",
       "triggers": "Inicie um chat sozinho, em um horário agendado ou quando um arquivo chegar."
     },
-    "operateSupporting": "O que roda neste servidor, como ele é usado e como está configurado.",
-    "updates": "Atualizações"
+    "operateSupporting": "O que roda neste servidor, como ele é usado e como está configurado."
   },
   "pinnedPages": "Páginas fixadas",
   "new": "Novo",
@@ -152,10 +151,9 @@
       "crumbs": "Trilha de navegação"
     },
     "groups": {
-      "machine": "Esta máquina",
       "cluster": "Cluster",
-      "runtime": "Modelos e execução",
-      "access": "Acesso"
+      "access": "Acesso",
+      "server": "Servidor"
     },
     "palette": {
       "label": "Pesquisar na administração",

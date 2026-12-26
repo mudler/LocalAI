@@ -4,7 +4,7 @@ import { modelsApi } from '../utils/api'
 import { adoptBody, adoptOutcome, adoptSummary, canAdopt, mapLimit } from '../utils/modelUpdates'
 import { useOperations } from './useOperations'
 
-// What the Updates page and the Models page do to a model row: open the
+// What the Changes page and the Models page do to a model row: open the
 // upgrade confirmation, start the upgrade it confirms, retry a failed one,
 // cancel one that has not stopped the model yet, remove the old version an
 // upgrade kept (after a confirmation) and set or release the hold. Each is a

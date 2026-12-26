@@ -14,7 +14,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/testutil"
 )
 
-// The record the Activity page reads. In standalone mode it is the in-memory
+// The record the Changes page reads. In standalone mode it is the in-memory
 // ring; in distributed mode it must come from PostgreSQL, or each replica
 // answers with its own private history and a replica added by a scale-out
 // answers with nothing.

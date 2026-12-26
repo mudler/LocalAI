@@ -11,7 +11,7 @@ const messageOf = (e) => (e && e.body && typeof e.body.message === 'string' && e
 // is looked for now and then.
 const IDLE_MS = 15000
 
-// The update run of the Updates page. The server owns the run; this hook asks
+// The update run of the Changes page. The server owns the run; this hook asks
 // for the plan of a review, starts the run, reads it every two seconds while it
 // runs, and sends cancel, retry and dismiss. Closing the page does not stop a
 // run, and a reload finds it again: the page reads the newest run that is not

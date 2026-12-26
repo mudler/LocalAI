@@ -1,6 +1,5 @@
 {
   "title": "Actualizaciones",
-  "supporting": "Backends, backends de biblioteca, add-ons y modelos de la galería que tienen una versión más nueva.",
   "loading": "Cargando actualizaciones",
   "adminOnly": {
     "title": "Las actualizaciones son para administradores",
@@ -52,13 +51,6 @@
     "failed": "la comprobación falló: {{error}}",
     "addonsUnreadable": "no se pudieron leer los add-ons"
   },
-  "auto": {
-    "backends": "Actualizar backends automáticamente:",
-    "addons": "Actualizar add-ons automáticamente:",
-    "on": "activado",
-    "off": "desactivado",
-    "settings": "Ajustes"
-  },
   "disabled": {
     "title": "Las actualizaciones de backends están desactivadas en este servidor.",
     "body": "Los backends de abajo se muestran, pero aquí nada puede actualizarlos. La configuración del servidor desactivó la instalación de backends."
@@ -79,19 +71,14 @@
     "all": "Todas",
     "ready": "Listas",
     "needs-you": "Te necesitan",
-    "updating": "En curso",
     "current": "Al día",
     "none": "Nada coincide con este filtro."
   },
   "group": {
-    "needs": "Te necesitan",
-    "updating": "En curso",
-    "ready": "Listas para actualizar",
     "current_one": "{{count}} al día",
     "current_other": "{{count}} al día",
     "show": "Mostrar",
-    "hide": "Ocultar",
-    "other": "Otros modelos"
+    "hide": "Ocultar"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Actualizaciones",
       "current": "Al día",
-      "open": "Abrir Actualizaciones",
+      "open": "Abrir Cambios",
       "holdHint": "No ofrecer actualizaciones para este modelo hasta que desactives esto."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Ver la tanda"
   },
   "run": {
-    "group": "Esta tanda de actualizaciones",
     "title_one": "Actualizando {{count}} elemento",
     "title_other": "Actualizando {{count}} elementos",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} necesitan atención"
     },
     "started": "Iniciada {{when}}",
-    "finished": "Terminada {{when}}",
     "result": {
       "attention_one": "{{updated}} actualizados, {{count}} necesita atención",
       "attention_other": "{{updated}} actualizados, {{count}} necesitan atención",
       "done_one": "{{count}} actualizado",
       "done_other": "{{count}} actualizados",
       "cancelled_one": "Tanda cancelada, {{count}} actualizado",
-      "cancelled_other": "Tanda cancelada, {{count}} actualizados",
-      "clean": "Nada quedó a medio actualizar",
-      "unknown_one": "{{count}} resultado aún no está confirmado",
-      "unknown_other": "{{count}} resultados aún no están confirmados"
+      "cancelled_other": "Tanda cancelada, {{count}} actualizados"
     },
     "progress": "Progreso de la tanda de actualizaciones",
     "cancelRemaining": "Cancelar las restantes",
     "retryFailed": "Reintentar las fallidas",
-    "dismiss": "Descartar",
     "actionFailed": "La solicitud falló: {{message}}",
     "phase": {
       "queued": "En cola",
@@ -532,7 +513,6 @@
       "none": "El servidor no dio más detalles."
     },
     "busy": "Hay una tanda de actualizaciones en curso.",
-    "unavailable": "Las tandas de actualizaciones no están disponibles en este servidor.",
-    "auto": "Actualización automática"
+    "unavailable": "Las tandas de actualizaciones no están disponibles en este servidor."
   }
 }

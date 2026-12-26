@@ -48,6 +48,7 @@ export const NAMESPACES = [
   'addons',
   'upgrade',
   'updates',
+  'changes',
   'viewas',
 ]
 

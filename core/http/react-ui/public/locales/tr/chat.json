@@ -294,7 +294,7 @@
       "timeout": "Yeniden dene veya daha küçük ya da daha hızlı bir model kullan.",
       "cancelled": "Hazır olduğunda yeniden dene.",
       "model_backend_outdated": "Bir yöneticiden backend'i güncellemesini iste, ardından yeniden dene.",
-      "model_backend_outdated_admin": "Backend'i Güncellemeler sayfasından güncelle, ardından yeniden dene.",
+      "model_backend_outdated_admin": "Backend'i Değişiklikler sayfasından güncelle, ardından yeniden dene.",
       "model_loading": "Büyük bir modelin yüklenmesi dakikalar sürebilir. Birkaç dakika sonra yeniden dene."
     },
     "openBackends": "Backend'leri aç",
@@ -310,7 +310,7 @@
     "updateBackendBusy": "Güncelleniyor...",
     "updateBackendStarted": "{{backend}} güncellemesi başladı. Bittiğinde yeniden dene.",
     "updateBackendFailed": "Güncelleme başlatılamadı.",
-    "openUpdates": "Güncellemeleri aç"
+    "openUpdates": "Değişiklikler’i aç"
   },
   "slash": {
     "group": {

@@ -160,7 +160,7 @@ func (s *GalleryStore) UpdateProgress(id string, progress float64, message, down
 // the paths that retire one are not mutually exclusive: cancelling writes
 // "cancelled" synchronously, and the handler goroutine then unwinds with the
 // context error, which without this guard would overwrite the row with
-// "failed: context canceled" and make the Activity page render a cancelled
+// "failed: context canceled" and make the Changes page render a cancelled
 // install as a red failure offering Retry. The guard also keeps updated_at
 // pinned to when the operation actually finished, which is the key ListTerminal
 // orders the record by. A failure is not settled and stays correctable — see
@@ -338,7 +338,7 @@ func (s *GalleryStore) CleanOld(retention time.Duration) error {
 }
 
 // ListTerminal returns finished operations, newest-finished first. It backs the
-// Activity page's record: in distributed mode the per-replica in-memory ring
+// Changes page's record: in distributed mode the per-replica in-memory ring
 // shows a different history depending on which replica served the request, and
 // a replica added by a scale-out has none at all.
 //

@@ -608,8 +608,8 @@
     "named_other": "Actualizar {{backend}} en {{count}} nodos",
     "many_one": "Actualizar backends en {{count}} nodo",
     "many_other": "Actualizar backends en {{count}} nodos",
-    "started_one": "Actualizando backends en {{count}} nodo. El progreso está en Actividad.",
-    "started_other": "Actualizando backends en {{count}} nodos. El progreso está en Actividad.",
+    "started_one": "Actualizando backends en {{count}} nodo. El progreso está en Cambios.",
+    "started_other": "Actualizando backends en {{count}} nodos. El progreso está en Cambios.",
     "partial": "No se pudieron iniciar {{failed}} de {{total}} actualizaciones."
   },
   "map": {

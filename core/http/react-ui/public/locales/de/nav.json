@@ -58,7 +58,6 @@
     "settings": "Einstellungen",
     "api": "API",
     "middleware": "Middleware",
-    "activity": "Aktivität",
     "overview": "Übersicht",
     "thisMachine": "Dieser Rechner",
     "failover": "Failover",
@@ -77,7 +76,8 @@
     "pages": "Seiten",
     "allChats": "Alle Chats",
     "inbox": "Benachrichtigungen",
-    "apiKeys": "API-Schlüssel"
+    "apiKeys": "API-Schlüssel",
+    "changes": "Änderungen"
   },
   "footer": {
     "github": "GitHub",
@@ -113,8 +113,7 @@
       "addons": "Add-ons installieren und die Apps öffnen, die sie bereitstellen.",
       "triggers": "Starte einen Chat von selbst, nach Zeitplan oder wenn eine Datei eintrifft."
     },
-    "operateSupporting": "Was auf diesem Server läuft, wie er genutzt wird und wie er eingerichtet ist.",
-    "updates": "Aktualisierungen"
+    "operateSupporting": "Was auf diesem Server läuft, wie er genutzt wird und wie er eingerichtet ist."
   },
   "pinnedPages": "Angeheftete Seiten",
   "new": "Neu",
@@ -152,10 +151,9 @@
       "crumbs": "Brotkrumen-Navigation"
     },
     "groups": {
-      "machine": "Dieser Rechner",
       "cluster": "Cluster",
-      "runtime": "Modelle und Laufzeit",
-      "access": "Zugriff"
+      "access": "Zugriff",
+      "server": "Server"
     },
     "palette": {
       "label": "Administration durchsuchen",

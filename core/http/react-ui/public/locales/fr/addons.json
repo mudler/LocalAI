@@ -829,11 +829,11 @@
     },
     "waitingService": "Le service des modules démarre. LocalAI redemande l'état de la mise à jour dans {{seconds}} s.",
     "checkAgain": "Vérifier maintenant",
-    "open": "Ouvrir les mises à jour",
+    "open": "Ouvrir Modifications",
     "cancelledNote": "La mise à jour de {{name}} a été annulée. La version {{version}} continue de fonctionner.",
     "cancelling": "Annulation…",
-    "openCount_one": "Ouvrir les mises à jour, {{count}} disponible",
-    "openCount_other": "Ouvrir les mises à jour, {{count}} disponibles",
+    "openCount_one": "Ouvrir Modifications, {{count}} mise à jour disponible",
+    "openCount_other": "Ouvrir Modifications, {{count}} mises à jour disponibles",
     "checkNowShort": "Vérifier maintenant"
   },
   "install": {

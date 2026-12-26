@@ -825,11 +825,11 @@
     },
     "waitingService": "Layanan add-on sedang dimulai. LocalAI menanyakan pembaruan lagi dalam {{seconds}} dtk.",
     "checkAgain": "Periksa sekarang",
-    "open": "Buka Pembaruan",
+    "open": "Buka Perubahan",
     "cancelledNote": "Pembaruan {{name}} dibatalkan. Versi {{version}} tetap berjalan.",
     "cancelling": "Membatalkan…",
-    "openCount_one": "Buka Pembaruan, {{count}} tersedia",
-    "openCount_other": "Buka Pembaruan, {{count}} tersedia",
+    "openCount_one": "Buka Perubahan, {{count}} pembaruan tersedia",
+    "openCount_other": "Buka Perubahan, {{count}} pembaruan tersedia",
     "checkNowShort": "Periksa sekarang"
   },
   "install": {

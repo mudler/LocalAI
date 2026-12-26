@@ -825,11 +825,11 @@
     },
     "waitingService": "Eklenti hizmeti başlıyor. LocalAI güncellemeyi {{seconds}} sn sonra yeniden sorar.",
     "checkAgain": "Şimdi kontrol et",
-    "open": "Güncellemeleri aç",
+    "open": "Değişiklikler’i aç",
     "cancelledNote": "{{name}} güncellemesi iptal edildi. {{version}} sürümü çalışmaya devam ediyor.",
     "cancelling": "İptal ediliyor…",
-    "openCount_one": "Güncellemeleri aç, {{count}} var",
-    "openCount_other": "Güncellemeleri aç, {{count}} var",
+    "openCount_one": "Değişiklikler’i aç, {{count}} güncelleme var",
+    "openCount_other": "Değişiklikler’i aç, {{count}} güncelleme var",
     "checkNowShort": "Şimdi denetle"
   },
   "install": {

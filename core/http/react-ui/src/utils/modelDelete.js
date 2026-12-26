@@ -31,7 +31,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 // deleteModel sends the delete and watches its job for a short while. It
 // resolves with { state: 'queued' | 'running' | 'done', jobId } and rejects
 // with the error of a job that failed. A status that cannot be read is not an
-// error: the delete was accepted, and the Activity page follows it.
+// error: the delete was accepted, and the Changes page follows it.
 export async function deleteModel(name, { remove, getStatus, settleMs = DELETE_SETTLE_MS, pollMs = POLL_MS, sleep = wait }) {
   const answer = await remove(name)
   const jobId = answer?.uuid || answer?.id || ''

@@ -69,7 +69,7 @@ type upgradeCheckObserver interface {
 }
 
 // freshChecker is the optional part of the upgrade checker that runs a check
-// and waits for it, the one that "Check now" on the Updates page uses. It
+// and waits for it, the one that "Check now" on the Changes page uses. It
 // shares a check that already runs.
 type freshChecker interface {
 	CheckNow(ctx context.Context) Snapshot

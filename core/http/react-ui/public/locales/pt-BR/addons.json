@@ -825,11 +825,11 @@
     },
     "waitingService": "O serviço de complementos está iniciando. O LocalAI pergunta de novo sobre a atualização em {{seconds}} s.",
     "checkAgain": "Verificar agora",
-    "open": "Abrir Atualizações",
+    "open": "Abrir Alterações",
     "cancelledNote": "A atualização de {{name}} foi cancelada. A versão {{version}} continua em execução.",
     "cancelling": "Cancelando…",
-    "openCount_one": "Abrir Atualizações, {{count}} disponível",
-    "openCount_other": "Abrir Atualizações, {{count}} disponíveis",
+    "openCount_one": "Abrir Alterações, {{count}} atualização disponível",
+    "openCount_other": "Abrir Alterações, {{count}} atualizações disponíveis",
     "checkNowShort": "Verificar agora"
   },
   "install": {

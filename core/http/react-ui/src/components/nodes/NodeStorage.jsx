@@ -412,7 +412,7 @@ export default function NodeStorage({ node, drafts, setDrafts, addToast }) {
     body = (
       <Callout
         tone="info" testId="node-storage-unsupported"
-        actions={reason === 'older_worker' ? <Button size="sm" to="/app/updates">{t('storage.node.unsupported.updates')}</Button> : null}
+        actions={reason === 'older_worker' ? <Button size="sm" to="/app/changes">{t('storage.node.unsupported.updates')}</Button> : null}
       >
         <strong>{t(`storage.node.unsupported.${reason}.title`)}</strong>{' '}{t(`storage.node.unsupported.${reason}.body`)}
       </Callout>

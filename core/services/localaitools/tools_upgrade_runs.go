@@ -20,7 +20,7 @@ const (
 )
 
 // errAddonRunItem is the refusal of an add-on item.
-const errAddonRunItem = "add-ons are not updated by the assistant: an add-on upgrade needs your own browser session; upgrade it from the Updates page or the add-on page"
+const errAddonRunItem = "add-ons are not updated by the assistant: an add-on upgrade needs your own browser session; upgrade it from the Changes page or the add-on page"
 
 // CheckUpgradeRunItems refuses items the assistant may not start: an add-on,
 // an unknown kind or an empty name. Both clients and the tool use it.

@@ -51,9 +51,8 @@ test.describe('Swarm nodes: navigation', () => {
     await page.goto('/app/nodes')
 
     // Distributed mode on: the Cluster group replaces This machine, and owns the Nodes route.
-    const cluster = adminGroup(page, 'cluster')
+    const cluster = adminGroup(page, 'server')
     await expect(cluster).toBeVisible({ timeout: 15_000 })
-    await expect(adminGroup(page, 'machine')).toHaveCount(0)
     await expect(page.locator(`${ADMIN_NAV} a[href$="/swagger/index.html"]`)).toHaveAttribute('target', '_blank')
     for (const name of ['Workers', 'Placement', 'Sharing']) {
       await expect(cluster.getByRole('link', { name })).toBeVisible()
@@ -66,7 +65,7 @@ test.describe('Swarm nodes: navigation', () => {
     await mockNodes(page, [baseNodes[0]])
     for (const path of [`/app/nodes/${baseNodes[0].id}`, '/app/nodes/add']) {
       await page.goto(path)
-      await expect(adminGroup(page, 'cluster').getByRole('link', { name: 'Workers' })).toHaveAttribute('aria-current', 'page')
+      await expect(adminGroup(page, 'server').getByRole('link', { name: 'Workers' })).toHaveAttribute('aria-current', 'page')
     }
   })
 

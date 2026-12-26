@@ -6,7 +6,6 @@ import Icon from '../Icon'
 import { cssVars } from '../../utils/modelLedger'
 import { upgradeFailureWords } from '../addons/updateReview'
 import { isBusy, isEnded, needsAttention, nodePhase } from '../../utils/upgradeRun'
-import { originText } from './UpdateRow'
 
 const TILE_ICON = { gallery: 'server', library: 'server', addon: 'puzzle', model: 'brain' }
 
@@ -98,16 +97,15 @@ export function canCancel(item) {
   return item.phase === 'queued' || (item.phase === 'running' && Boolean(item.cancellable))
 }
 
-// One item of the update run, in the markup of the other rows of the page.
+// One item of an update run, indented under the row of its run.
 //   item      the run item, with displayName set by the page
-//   row       the page row of the same key, when the lists still have one
 //   items     every item of the run, in run order (for the queued reasons)
-export default function RunItemRow({ item, row, items, runActive, busy, onCancel, onRetry }) {
+//   note      a line under the versions, said by the page (what replaced it)
+export default function RunItemRow({ item, items, note = '', runActive = false, busy, onCancel }) {
   const { t } = useTranslation('updates')
   const { t: ta } = useTranslation('addons')
   const [open, setOpen] = useState(false)
   const name = item.displayName || item.name
-  const origin = row ? originText(row, t) : ''
   const nodes = Array.isArray(item.nodes) ? item.nodes : []
   // An unconfirmed item that the server still checks (verifying) is in
   // progress, not a problem. One that no check could answer is settled and
@@ -130,14 +128,13 @@ export default function RunItemRow({ item, row, items, runActive, busy, onCancel
   const moreId = `uc-run-more-${item.key}`
   return (
     <li
-      className="uc-row"
+      className="uc-row uc-row--item"
       data-testid="run-item"
       data-key={item.key}
       data-kind={item.kind}
       data-phase={item.phase}
       data-state={item.phase === 'running' || checking ? 'updating' : item.phase}
     >
-      <span className="uc-row__check" />
       <span className="uc-row__tile" data-tone={TILE_TONE[item.phase]}><Icon name={TILE_ICON[item.kind] || 'server'} /></span>
       <div className="uc-row__main">
         <div className="uc-row__name">
@@ -147,10 +144,10 @@ export default function RunItemRow({ item, row, items, runActive, busy, onCancel
         </div>
         <div className="uc-row__meta">
           <span className="uc-row__versions">{t('row.versions', { from: item.from || '?', to: item.to || '?' })}</span>
-          {origin && <span>{origin}</span>}
           {nodes.length > 1 && <span>{t('row.nodes', { count: nodes.length })}</span>}
         </div>
         {detail && <p className="uc-row__detail" data-tone={detail.tone} data-testid="run-item-detail">{detail.text}</p>}
+        {note && <p className="uc-row__detail" data-tone="muted">{note}</p>}
         {item.phase === 'running' && (
           <span
             className="dk-progress uc-row__bar"
@@ -181,9 +178,6 @@ export default function RunItemRow({ item, row, items, runActive, busy, onCancel
       <div className="uc-row__acts">
         {runActive && canCancel(item) && !checking && (
           <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => onCancel(item.key)} aria-label={t('row.cancelNamed', { name })} data-testid="run-item-cancel">{t('row.cancel')}</Button>
-        )}
-        {!runActive && attention && item.retryable && (
-          <Button size="sm" icon="refresh" disabled={Boolean(busy)} onClick={onRetry} aria-label={t('row.retryNamed', { name })} data-testid="run-item-retry">{t('row.retry')}</Button>
         )}
         {attention && (
           <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={open ? moreId : undefined} onClick={() => setOpen(v => !v)} data-testid="run-item-details-toggle">

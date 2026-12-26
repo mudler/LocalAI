@@ -935,7 +935,7 @@
     "ops": {
       "needsAttention": "Requiere atención",
       "inProgress": "En curso",
-      "seeAll": "Ver toda la actividad",
+      "seeAll": "Ver todos los cambios",
       "waiting": "En espera",
       "node": "Nodo {{current}} de {{total}}",
       "emptyTitle": "Nada en curso",
@@ -966,7 +966,7 @@
     "runStarted": "Iniciada {{when}}",
     "viewProgress": "Ver el progreso",
     "seeRun": "Ver la tanda",
-    "openUpdates": "Abrir Actualizaciones",
+    "openUpdates": "Abrir Cambios",
     "updatesPending_one": "{{count}} actualización disponible",
     "updatesPending_other": "{{count}} actualizaciones disponibles",
     "updatesNone": "Todo está al día",

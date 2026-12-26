@@ -8,7 +8,7 @@ import { modelChip, useModelDetail } from './modelWords'
 import './model-updates.css'
 
 // The update state of one installed gallery model in the Models inspector:
-// the chip and the words of the Updates page, the next step (Upgrade or Retry,
+// the chip and the words of the Changes page, the next step (Upgrade or Retry,
 // which open the same confirmation), and the "Hold this version" switch. The
 // switch applies at once: a held model is offered no update until it is
 // released. "Pin" is a different thing here (it keeps a model in memory).
@@ -42,7 +42,7 @@ export default function ModelUpdateCard({ row, model }) {
           {(row.state === 'cleanup' || (row.removableOld && row.state !== 'updating')) && (
             <Button size="sm" variant="ghost" icon="trash" disabled={pending} onClick={() => model.actions.removeOld(row)} data-testid="model-card-remove-old">{t('model.action.removeOld')}</Button>
           )}
-          <Button size="sm" variant="ghost" to="/app/updates">{t('model.card.open')}</Button>
+          <Button size="sm" variant="ghost" to="/app/changes">{t('model.card.open')}</Button>
         </div>
       )}
       {canAdopt(row) && failure && (

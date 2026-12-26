@@ -4,7 +4,7 @@ import { mockTraffic } from './traffic-fixtures.js'
 
 // The one template of an Administration page (breadcrumb, title, one primary
 // action, content) and the one filter bar (search, chips, a Filters popover,
-// a sort at the right), as the Activity, Users and Usage pages use them.
+// a sort at the right), as the Users and Usage pages use them.
 
 const ADMIN = { id: 'a', name: 'Admin', email: 'admin@example.com', role: 'admin', provider: 'local', status: 'active' }
 const USERS = [
@@ -22,19 +22,14 @@ async function signIn(page) {
 }
 
 test.describe('Admin page template', () => {
-  test('Activity: one h1, the breadcrumb in the header, the filter chips in the bar', async ({ page }) => {
+  test('Backends: one h1, and one breadcrumb, in the header', async ({ page }) => {
     await mockOperate(page)
-    await page.goto('/app/activity')
+    await page.goto('/app/backends')
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
     const header = page.locator('.page-header')
-    await expect(header.getByTestId('admin-crumbs')).toContainText('Models and runtime')
+    await expect(header.getByTestId('admin-crumbs')).toContainText('Server')
     // The layout draws no second breadcrumb.
     await expect(page.getByTestId('admin-crumbs')).toHaveCount(1)
-    await expect(page.getByTestId('admin-filters')).toBeVisible()
-    const chips = page.getByRole('group', { name: 'Filter operations' })
-    await expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
-    await chips.getByRole('button', { name: 'Backends' }).click()
-    await expect(chips.getByRole('button', { name: 'Backends' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('Users: Invite someone is the one primary action of the header', async ({ page }) => {
@@ -101,7 +96,7 @@ test.describe('Admin page template', () => {
   test.describe('phone', () => {
     test.use({ viewport: { width: 390, height: 844 } })
 
-    for (const path of ['/app/activity', '/app/usage', '/app/users']) {
+    for (const path of ['/app/usage', '/app/users']) {
       test(`${path} keeps the filter bar and the header inside the screen`, async ({ page }) => {
         await mockTraffic(page)
         await mockOperate(page)

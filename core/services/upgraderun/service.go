@@ -192,7 +192,7 @@ type Service struct {
 	wg        sync.WaitGroup
 	closeOnce sync.Once
 	// corrupt holds the damaged columns already logged, so a run that is
-	// read on every poll of the Updates page logs each of them once.
+	// read on every poll of the Changes page logs each of them once.
 	corrupt sync.Map
 }
 

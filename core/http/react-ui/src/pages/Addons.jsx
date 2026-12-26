@@ -77,7 +77,7 @@ function AddonsList() {
       .catch(() => {})
     return () => ctl.abort()
   }, [queue.current, queue.tick]) // eslint-disable-line react-hooks/exhaustive-deps
-  // A link to review one add-on again (from the Activity page): open its
+  // A link to review one add-on again (from the Changes page): open its
   // review and drop the parameter so a reload does not ask twice.
   const reviewId = params.get('review')
   const reviewing = useRef('')

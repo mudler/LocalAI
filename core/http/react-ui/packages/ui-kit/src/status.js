@@ -26,7 +26,7 @@ export const STATUS = {
   failed: { tone: 'error', icon: 'alert-circle', label: 'failed' },
   'update-available': { tone: 'warn', icon: 'arrow-up', label: 'updateAvailable' },
   'no-runs': { tone: 'idle', icon: 'circle', label: 'noRunsYet' },
-  // The Updates page. An optional update is not a decision, so its chip is the
+  // The Changes page. An optional update is not a decision, so its chip is the
   // accent tone (`update-available` stays amber on the pages that use it).
   'update-ready': { tone: 'accent', icon: 'arrow-up', label: 'updateAvailable' },
   updating: { tone: 'accent', icon: 'spinner', label: 'updating', busy: true },

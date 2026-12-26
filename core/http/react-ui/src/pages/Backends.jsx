@@ -298,7 +298,7 @@ export default function Backends() {
     [allBackends],
   )
   // The backends with a newer build come from the shell's UpdatesProvider, the
-  // one reader of that fact. Updating is done on the Updates page.
+  // one reader of that fact. Updating is done on the Changes page.
   const updates = useUpdates()
   const updateRows = updates && updates.rows
   const upgrades = useMemo(() => withMetaUpdates(galleryUpdateMap(updateRows), installed), [updateRows, installed])
@@ -512,11 +512,11 @@ export default function Backends() {
   }
 
   // A backend that nodes report is updated node by node, with a confirmation,
-  // on its own page; any other goes through the list of the Updates page. Both
+  // on its own page; any other goes through the list of the Changes page. Both
   // only open the page: nothing starts from here.
   const reviewPath = (name) => {
     const row = (updateRows || []).find(r => r.kind === 'gallery' && r.name === name)
-    return isClusterRow(row) ? `/app/updates/backend/${encodeURIComponent(name)}` : '/app/updates?filter=ready'
+    return isClusterRow(row) ? `/app/updates/backend/${encodeURIComponent(name)}` : '/app/changes?tab=available&filter=ready'
   }
   const reviewUpdate = (name) => (
     <Button size="sm" to={reviewPath(name)} aria-label={tu('row.reviewNamed', { name })} data-testid="backend-review-update">{tu('row.review')}</Button>
@@ -1061,7 +1061,7 @@ export default function Backends() {
   // returns focus to it when it closes.
   const moreItems = [
     ...(installEnabled ? [
-      { key: 'check', icon: 'arrow-up', label: tu('title'), onClick: () => navigate('/app/updates') },
+      { key: 'check', icon: 'arrow-up', label: tu('title'), onClick: () => navigate('/app/changes') },
       { key: 'url', icon: 'plus', label: t('backends.installFromUrl'), onClick: (trigger) => { trigger?.focus(); setShowManualInstall(true) } },
       { divider: true },
     ] : []),
@@ -1201,7 +1201,7 @@ export default function Backends() {
                     <Icon name="arrow-up" /> {t('backends.updatesAvailable', { count: updateNames.length })}
                   </span>
                 )}
-                <Button variant="ghost" size="sm" to="/app/updates?filter=ready" data-testid="backends-review-updates">{t('backends.reviewUpdates')}</Button>
+                <Button variant="ghost" size="sm" to="/app/changes?tab=available&filter=ready" data-testid="backends-review-updates">{t('backends.reviewUpdates')}</Button>
               </span>
             )}
           </div>

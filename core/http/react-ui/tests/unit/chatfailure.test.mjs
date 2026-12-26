@@ -128,7 +128,7 @@ test('chat failure: a backend that is too old says so and names the backend for 
   const failure = { code: 'model_backend_outdated', model: 'qwen', backend: 'llama-cpp' }
   const admin = failureView(en, failure, { isAdmin: true })
   assert.equal(admin.reason, 'The model "qwen" could not be started: the backend may be too old for it.')
-  assert.match(admin.hint, /Updates page/)
+  assert.match(admin.hint, /Changes page/)
   assert.equal(admin.outdatedBackend, 'llama-cpp')
   assert.match(failureView(en, failure, { isAdmin: false }).hint, /administrator/)
   assert.equal(failureView(en, { code: 'model_load_failed', model: 'x', backend: 'llama-cpp' }).outdatedBackend, '')

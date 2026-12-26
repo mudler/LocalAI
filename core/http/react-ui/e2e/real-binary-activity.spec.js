@@ -19,12 +19,12 @@ test.describe.configure({ mode: 'serial' })
 
 const MISSING = 'definitely-not-a-real-model-xyz'
 
-test('a real failed install lands in Needs attention with the real error and a Retry', async ({ page, request }) => {
+test('a real failed install waits in History with the real error and a Retry', async ({ page, request }) => {
   // Self-contained: the gallery resolver rejects an unknown name, so this fails
   // fast without downloading anything.
   await request.post(`/api/models/install/${MISSING}`)
 
-  await page.goto('/app/activity')
+  await page.goto('/app/changes?tab=history')
   await expect(page.locator('.page-title')).toBeVisible()
 
   const card = page.locator('.operation-card--error').filter({ hasText: MISSING })
@@ -35,7 +35,7 @@ test('a real failed install lands in Needs attention with the real error and a R
 })
 
 test('the inbox entry wears the red ring and the Activity tab pins the real failure, without widening the page', async ({ page }) => {
-  await page.goto('/app/activity')
+  await page.goto('/app/changes?tab=history')
 
   const ring = page.getByTestId('inbox-ring')
   await expect(ring).toHaveAttribute('data-failed', 'true', { timeout: 20_000 })
@@ -55,25 +55,15 @@ test('the inbox entry wears the red ring and the Activity tab pins the real fail
   expect(box.scroll).toBeLessThanOrEqual(box.client)
 })
 
-test('dismissing moves the failure into the record instead of destroying it', async ({ page }) => {
-  await page.goto('/app/activity')
+test('dismissing moves the failure into its day instead of destroying it', async ({ page }) => {
+  await page.goto('/app/changes?tab=history')
 
   const card = page.locator('.operation-card--error').filter({ hasText: MISSING })
   await expect(card).toBeVisible()
   await card.locator('.operation-card__hide').click()
 
   await expect(page.locator('.operation-card--error')).toHaveCount(0, { timeout: 15_000 })
-  const row = page.locator('.activity-row').filter({ hasText: MISSING })
+  const row = page.getByTestId('change-entry').filter({ hasText: MISSING })
   await expect(row).toBeVisible({ timeout: 15_000 })
-  await expect(row).toContainText('failed')
-})
-
-test('Clear history empties the record against the real store', async ({ page }) => {
-  await page.goto('/app/activity')
-
-  await expect(page.locator('.activity-row').first()).toBeVisible()
-  await page.getByRole('button', { name: /clear history/i }).click()
-
-  await expect(page.locator('.activity-row')).toHaveCount(0, { timeout: 15_000 })
-  await expect(page.locator('.ui-empty')).toBeVisible()
+  await expect(row).toContainText('did not install')
 })

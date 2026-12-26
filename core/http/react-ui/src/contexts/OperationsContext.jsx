@@ -25,7 +25,10 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [history, setHistory] = useState([])
-  const [historyLoading, setHistoryLoading] = useState(false)
+  // The history has an error of its own: `error` is cleared by the next answer
+  // of the poll, one second later, and an unread history must not look empty.
+  const [historyError, setHistoryError] = useState(null)
+  const [historyLoaded, setHistoryLoaded] = useState(false)
   const { isAdmin, user, authEnabled, loading: authLoading } = useAuth()
   useEffect(() => {
     if (authLoading) return
@@ -36,28 +39,20 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
   const lastSerializedRef = useRef('[]')
   const liveIDsRef = useRef(new Set())
   // History is fetched on demand, never on the poll interval: it only changes
-  // when an operation finishes, and the Activity page is the only consumer.
+  // when an operation finishes. The Changes page, the Overview and the inbox
+  // read it.
   const fetchHistory = useCallback(async () => {
     if (!isAdmin) return
-    setHistoryLoading(true)
     try {
       const data = await operationsApi.history()
       setHistory(data?.operations || [])
+      setHistoryError(null)
     } catch (err) {
-      setError((prev) => (prev === err.message ? prev : err.message))
+      setHistoryError(err.message)
     } finally {
-      setHistoryLoading(false)
+      setHistoryLoaded(true)
     }
   }, [isAdmin])
-
-  const clearHistory = useCallback(async () => {
-    try {
-      await operationsApi.clearHistory()
-      setHistory([])
-    } catch (err) {
-      setError(err.message)
-    }
-  }, [])
 
   const fetchOperations = useCallback(async () => {
     if (!isAdmin) {
@@ -186,14 +181,14 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
     loading,
     error,
     history,
-    historyLoading,
+    historyError,
+    historyLoaded,
     fetchHistory,
-    clearHistory,
     cancelOperation,
     pauseOperation,
     dismissFailedOp,
     refetch: fetchOperations,
-  }), [operationsWithEta, loading, error, history, historyLoading, fetchHistory, clearHistory, cancelOperation, pauseOperation, dismissFailedOp, fetchOperations])
+  }), [operationsWithEta, loading, error, history, historyError, historyLoaded, fetchHistory, cancelOperation, pauseOperation, dismissFailedOp, fetchOperations])
 
   return <OperationsContext.Provider value={value}>{children}</OperationsContext.Provider>
 }

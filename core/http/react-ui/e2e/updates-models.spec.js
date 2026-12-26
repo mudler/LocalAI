@@ -5,7 +5,7 @@ import {
   DIGEST_B, galleryItem, minutesAgo, mockUpdates, modelFiles, modelItem, modelOp, modelSnapshotOf, snapshotOf,
 } from './updates-fixtures.js'
 
-// The model rows of the Updates page: every state of the model read model,
+// The model rows of the Changes page: every state of the model read model,
 // the upgrade confirmation with the edited keys, a running upgrade, a failed
 // one and its retry, the removal of the old version and the hold. The API is
 // stubbed; the page, the shell provider and the rules are the real ones.
@@ -28,8 +28,8 @@ async function setup(page, items, over = {}) {
   })
 }
 
-test.describe('Updates page: models', () => {
-  test('each model state has its group, chip, words and next step', async ({ page }) => {
+test.describe('Changes page: models', () => {
+  test('each model state has its chip, words and next step', async ({ page }) => {
     await setup(page, [
       modelItem('qwen3-8b', 'update-available', { changedFiles: modelFiles() }),
       modelItem('llama-3.2-3b', 'edited', { editedKeys: EDITED, changedFiles: modelFiles() }),
@@ -40,7 +40,7 @@ test.describe('Updates page: models', () => {
       modelItem('gemma-3', 'up-to-date', { upgrade: { phase: 'confirmed', removableOld: true, retainedFiles: ['gemma-3-old.gguf', 'gemma-3-old.tmpl'] } }),
       modelItem('kokoro', 'up-to-date'),
     ])
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await expect(page.getByTestId('updates-headline')).toHaveText('3 updates available')
     await expect(page.locator('[data-source="models"]')).toContainText('Model gallery')
 
@@ -66,8 +66,8 @@ test.describe('Updates page: models', () => {
     await expect(failed).toContainText('The old version keeps serving.')
     await expect(failed.getByRole('button', { name: 'Retry whisper-base' })).toBeVisible()
 
-    const other = page.locator('[data-group="other"]')
-    await expect(other.getByRole('heading', { name: /Other models/ })).toBeVisible()
+    // Every model is under the one Models heading.
+    await expect(page.locator('[data-section="model"]').getByRole('heading', { name: /^Models/ })).toBeVisible()
     await expect(rowOf(page, 'phi-4').getByTestId('update-row-chip')).toContainText('Held')
     await expect(rowOf(page, 'phi-4')).toContainText('Held at this version. The gallery has a newer one.')
     await expect(rowOf(page, 'phi-4').getByRole('button', { name: 'Release the hold on phi-4' })).toBeVisible()
@@ -80,14 +80,14 @@ test.describe('Updates page: models', () => {
     await expect(page.locator('[data-group="current"]')).toContainText('kokoro')
 
     // The badge counts the update, the edited update and the failure, never the hold.
-    await expect(adminItem(page, '/app/updates').getByTestId('admin-signal-updates')).toContainText('3')
+    await expect(adminItem(page, '/app/changes').getByTestId('admin-signal-updates')).toContainText('3')
   })
 
   test('the confirmation lists the files, says the loaded model stops, and asks a choice for each edited key', async ({ page }) => {
     const state = await setup(page, [modelItem('llama-3.2-3b', 'edited', { editedKeys: EDITED, changedFiles: modelFiles() })], {
       loaded: [{ id: 'llama-3.2-3b' }],
     })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await rowOf(page, 'llama-3.2-3b').getByRole('button', { name: 'Upgrade llama-3.2-3b' }).click()
     const d = dialog(page)
     await expect(d.getByRole('heading', { name: 'Upgrade llama-3.2-3b?' })).toBeVisible()
@@ -129,7 +129,7 @@ test.describe('Updates page: models', () => {
       refused = true
       return { status: 409, json: { error: 'the update changes keys that were edited; choose mine or gallery for each', keys: ['top_k'] } }
     }
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await rowOf(page, 'qwen3-8b').getByRole('button', { name: 'Upgrade qwen3-8b' }).click()
     const d = dialog(page)
     await expect(d.getByTestId('model-upgrade-idle')).toContainText('qwen3-8b is not loaded now')
@@ -149,7 +149,7 @@ test.describe('Updates page: models', () => {
       configOnly: true,
       changedFiles: [{ path: 'qwen3-8b.tmpl', role: 'template', change: 'changed', checksum: false }],
     })])
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await expect(rowOf(page, 'qwen3-8b')).toContainText('Only the config or the prompt templates change')
     await rowOf(page, 'qwen3-8b').getByRole('button', { name: 'Upgrade qwen3-8b' }).click()
     const d = dialog(page)
@@ -168,25 +168,23 @@ test.describe('Updates page: models', () => {
     })
     let cancelled = ''
     await page.route('**/api/operations/*/cancel', (route) => { cancelled = route.request().url(); return route.fulfill({ json: {} }) })
-    await page.goto('/app/updates')
-    const row = rowOf(page, 'qwen3-8b')
-    await expect(row).toHaveAttribute('data-state', 'updating')
-    await expect(row.getByTestId('update-row-chip')).toContainText('Updating')
-    await expect(row).toContainText('Upgrading: downloading the new files')
+    await page.goto('/app/changes?tab=running')
+    const row = page.locator('.operation-card').filter({ hasText: 'qwen3-8b' })
     await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '35')
-    await expect(adminItem(page, '/app/updates').getByTestId('admin-signal-updates')).toHaveCount(0)
-    await row.getByRole('button', { name: 'Cancel the update of qwen3-8b' }).click()
+    await expect(adminItem(page, '/app/changes').getByTestId('admin-signal-updates')).toHaveCount(0)
+    await row.locator('.operation-card__cancel').click()
+    await page.getByTestId('activity-undo-toast').getByRole('button', { name: 'Cancel now' }).click()
     await expect.poll(() => cancelled).toContain('/api/operations/job-qwen3-8b/cancel')
 
     state.operations = [modelOp('qwen3-8b', 'unloading')]
     await page.reload()
-    await expect(row).toContainText('Upgrading: stopping the model')
-    await expect(row.getByRole('button', { name: /Cancel/ })).toHaveCount(0)
+    await expect(row).toBeVisible()
+    await expect(row.locator('.operation-card__cancel')).toHaveCount(0)
   })
 
   test('a failed upgrade says the old version serves, and Retry runs it again', async ({ page }) => {
     const state = await setup(page, [modelItem('whisper-base', 'failed', { upgrade: { phase: 'failed', error: 'not enough disk space: 3 GB needed' } })])
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     const row = rowOf(page, 'whisper-base')
     await expect(row).toContainText('The upgrade failed: not enough disk space: 3 GB needed. The old version keeps serving.')
     await expect(row.getByTestId('update-row-chip')).toHaveClass(/ui-chip--error/)
@@ -205,7 +203,7 @@ test.describe('Updates page: models', () => {
 
   test('the old version is removed only after a confirmation', async ({ page }) => {
     const state = await setup(page, [modelItem('gemma-3', 'up-to-date', { upgrade: { phase: 'confirmed', removableOld: true, retainedFiles: ['a.gguf', 'b.gguf'] } })])
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await rowOf(page, 'gemma-3').getByRole('button', { name: 'Remove the old version of gemma-3' }).click()
     const confirm = page.getByRole('alertdialog').filter({ hasText: 'Remove the old version of gemma-3?' })
     await expect(confirm).toContainText('This deletes 2 old files that the upgrade kept')
@@ -219,15 +217,15 @@ test.describe('Updates page: models', () => {
 
   test('Hold this version takes a model out of the count, and Release hold puts it back', async ({ page }) => {
     const state = await setup(page, [modelItem('qwen3-8b', 'update-available', { changedFiles: modelFiles() })])
-    await page.goto('/app/updates')
-    await expect(adminItem(page, '/app/updates').getByTestId('admin-signal-updates')).toContainText('1')
+    await page.goto('/app/changes')
+    await expect(adminItem(page, '/app/changes').getByTestId('admin-signal-updates')).toContainText('1')
     const row = rowOf(page, 'qwen3-8b')
     await row.getByRole('button', { name: 'More actions for qwen3-8b' }).click()
     state.onModelAction = (_action, _name, _body, s) => { s.models = modelSnapshotOf([modelItem('qwen3-8b', 'held', { held: true })]) }
     await page.getByRole('menuitem', { name: 'Hold this version' }).click()
     await expect.poll(() => state.modelCalls).toEqual([{ action: 'hold', name: 'qwen3-8b', body: { hold: true } }])
     await expect(row).toHaveAttribute('data-state', 'on-hold')
-    await expect(adminItem(page, '/app/updates').getByTestId('admin-signal-updates')).toHaveCount(0)
+    await expect(adminItem(page, '/app/changes').getByTestId('admin-signal-updates')).toHaveCount(0)
     await expect(page.getByTestId('updates-check-result')).toHaveText('qwen3-8b is held at this version.')
 
     state.onModelAction = (_action, _name, _body, s) => { s.models = modelSnapshotOf([modelItem('qwen3-8b', 'update-available', { availableDigest: DIGEST_B })]) }
@@ -237,16 +235,17 @@ test.describe('Updates page: models', () => {
     await expect(row).toHaveAttribute('data-state', 'ready')
   })
 
-  test('Check now checks the model gallery too, and backend and model rows sit together', async ({ page }) => {
+  test('Check now checks the model gallery too, and each kind has its row', async ({ page }) => {
     const state = await setup(page, [modelItem('kokoro', 'up-to-date')], {
       snapshot: snapshotOf([galleryItem('whisper', '1.7.2', '1.8.0')]),
     })
     state.onModelCheck = () => modelSnapshotOf([modelItem('kokoro', 'update-available')], { checkedAt: minutesAgo(0) })
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await expect(page.getByTestId('updates-headline')).toHaveText('1 update available')
     await page.getByTestId('updates-check-now').click()
     await expect(page.getByTestId('updates-headline')).toHaveText('2 updates available')
-    await expect(page.locator('[data-group="ready"] [data-testid="update-row"]')).toHaveCount(2)
+    await expect(page.locator('[data-section="backend"] [data-testid="update-row"]')).toHaveCount(1)
+    await expect(page.locator('[data-section="model"] [data-testid="update-row"]')).toHaveCount(1)
     expect(state.checks).toBe(1)
     expect(state.modelChecks).toBe(1)
     await expect(rowOf(page, 'kokoro')).toHaveAttribute('data-kind', 'model')

@@ -1,6 +1,5 @@
 {
   "title": "更新",
-  "supporting": "有较新版本的后端、库后端、插件和图库模型。",
   "loading": "正在加载更新",
   "adminOnly": {
     "title": "更新仅限管理员",
@@ -52,13 +51,6 @@
     "failed": "检查失败:{{error}}",
     "addonsUnreadable": "无法读取插件"
   },
-  "auto": {
-    "backends": "自动更新后端:",
-    "addons": "自动更新插件:",
-    "on": "开",
-    "off": "关",
-    "settings": "设置"
-  },
   "disabled": {
     "title": "此服务器已关闭后端更新。",
     "body": "下面列出了这些后端,但这里无法更新它们。服务器配置已关闭后端安装。"
@@ -79,19 +71,14 @@
     "all": "全部",
     "ready": "就绪",
     "needs-you": "需要你处理",
-    "updating": "更新中",
     "current": "已是最新",
     "none": "没有符合此筛选的项目。"
   },
   "group": {
-    "needs": "需要你处理",
-    "updating": "更新中",
-    "ready": "可更新",
     "current_one": "{{count}} 项已是最新",
     "current_other": "{{count}} 项已是最新",
     "show": "显示",
-    "hide": "隐藏",
-    "other": "其他模型"
+    "hide": "隐藏"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "更新",
       "current": "已是最新",
-      "open": "打开更新",
+      "open": "打开变更",
       "holdHint": "在你关闭此项之前，不为该模型提供更新。"
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "查看本次更新"
   },
   "run": {
-    "group": "本次更新",
     "title_one": "正在更新 {{count}} 项",
     "title_other": "正在更新 {{count}} 项",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} 项需要处理"
     },
     "started": "开始于{{when}}",
-    "finished": "完成于{{when}}",
     "result": {
       "attention_one": "{{updated}} 项已更新,{{count}} 项需要处理",
       "attention_other": "{{updated}} 项已更新,{{count}} 项需要处理",
       "done_one": "{{count}} 项已更新",
       "done_other": "{{count}} 项已更新",
       "cancelled_one": "本次更新已取消,{{count}} 项已更新",
-      "cancelled_other": "本次更新已取消,{{count}} 项已更新",
-      "clean": "没有任何项目停留在更新到一半的状态",
-      "unknown_one": "有 {{count}} 项结果尚未确认",
-      "unknown_other": "有 {{count}} 项结果尚未确认"
+      "cancelled_other": "本次更新已取消,{{count}} 项已更新"
     },
     "progress": "本次更新的进度",
     "cancelRemaining": "取消剩余项",
     "retryFailed": "重试失败项",
-    "dismiss": "关闭",
     "actionFailed": "请求失败:{{message}}",
     "phase": {
       "queued": "排队中",
@@ -532,7 +513,6 @@
       "none": "服务器没有提供更多详情。"
     },
     "busy": "有一次更新正在进行。",
-    "unavailable": "此服务器不支持批量更新。",
-    "auto": "自动更新"
+    "unavailable": "此服务器不支持批量更新。"
   }
 }

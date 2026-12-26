@@ -608,8 +608,8 @@
     "named_other": "Mettre à jour {{backend}} sur {{count}} nœuds",
     "many_one": "Mettre à jour les backends sur {{count}} nœud",
     "many_other": "Mettre à jour les backends sur {{count}} nœuds",
-    "started_one": "Mise à jour des backends sur {{count}} nœud. La progression est dans Activité.",
-    "started_other": "Mise à jour des backends sur {{count}} nœuds. La progression est dans Activité.",
+    "started_one": "Mise à jour des backends sur {{count}} nœud. La progression est dans Modifications.",
+    "started_other": "Mise à jour des backends sur {{count}} nœuds. La progression est dans Modifications.",
     "partial": "{{failed}} sur {{total}} mises à jour n'ont pas pu être lancées."
   },
   "map": {

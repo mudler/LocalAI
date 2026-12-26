@@ -1,0 +1,113 @@
+{
+  "title": "变更",
+  "supporting": "此服务器上可更新的内容、正在进行的操作和已发生的变更。",
+  "tabs": {
+    "label": "变更视图",
+    "available": "可用",
+    "running": "进行中",
+    "history": "历史"
+  },
+  "section": {
+    "backend": "后端",
+    "model": "模型",
+    "addon": "附加组件"
+  },
+  "auto": {
+    "backendOn": "自动安装新的后端",
+    "backendOff": "每次后端更新都由您启动",
+    "addonOn": "自动安装附加组件的新版本",
+    "addonOff": "每次附加组件更新都由您启动",
+    "model": "模型不会自动更新",
+    "locked": "由部署设置",
+    "failed": "无法更改自动更新：{{message}}"
+  },
+  "available": {
+    "runActive_one": "正在更新 {{count}} 项。结束后才能启动新的更新。",
+    "runActive_other": "正在更新 {{count}} 项。结束后才能启动新的更新。",
+    "seeRun": "查看",
+    "updating": "正在更新：{{names}}"
+  },
+  "running": {
+    "emptyTitle": "没有正在进行的操作",
+    "emptyBody": "更新、安装和移除在进行时会列在这里。",
+    "seeAvailable": "查看可用更新",
+    "note": "关闭此页面不会停止操作。完成的变更会移到历史。",
+    "error": "无法读取正在进行的操作。",
+    "now": "当前 {{names}}"
+  },
+  "items": {
+    "show": "显示各项",
+    "hide": "隐藏各项"
+  },
+  "ended": "更新已结束。",
+  "seeHistory": "在历史中查看",
+  "history": {
+    "week": "最近 7 天：",
+    "total_one": "{{count}} 项变更",
+    "total_other": "{{count}} 项变更",
+    "onlyProblems": "仅显示问题",
+    "kindLabel": "按类型筛选",
+    "whoLabel": "按执行者筛选",
+    "took": "耗时 {{duration}}",
+    "resolved": "之后的变更已取代此项。",
+    "emptyTitle": "还没有变更",
+    "emptyBody": "更新、安装和移除结束后会列在这里。",
+    "none": "没有符合这些筛选条件的变更。",
+    "clear": "清除筛选",
+    "error": "无法读取历史。",
+    "missingRuns": "此列表缺少更新记录。",
+    "missingRecords": "此列表缺少安装和移除记录。",
+    "limitRuns": "更新记录保留 30 天，最多最新的 200 条。",
+    "limitRecords": "安装和移除：仅最近 50 条，不含执行者和版本。",
+    "limitMemory": "{{appName}} 重启后会丢失。",
+    "whoNote": "服务器不记录由谁安装或移除，因此此筛选仅列出更新。",
+    "runGone": "该更新已不在历史中。"
+  },
+  "kind": {
+    "all": "全部"
+  },
+  "kindTag": {
+    "backend": "后端",
+    "model": "模型",
+    "addon": "附加组件"
+  },
+  "who": {
+    "anyone": "任何人",
+    "person": "人员",
+    "auto": "自动"
+  },
+  "entry": {
+    "updates_one": "{{count}} 项更新",
+    "updates_other": "{{count}} 项更新",
+    "update": {
+      "done": "已更新 {{name}}",
+      "failed": "{{name}} 未更新",
+      "rolled_back": "{{name}} 已回退",
+      "unconfirmed": "{{name}} 的更新未确认",
+      "skipped": "已跳过 {{name}} 的更新",
+      "cancelled": "已取消 {{name}} 的更新"
+    },
+    "install": {
+      "done": "已安装 {{name}}",
+      "failed": "{{name}} 未安装",
+      "cancelled": "已取消安装 {{name}}"
+    },
+    "remove": {
+      "done": "已移除 {{name}}",
+      "failed": "{{name}} 未移除",
+      "cancelled": "已取消移除 {{name}}"
+    }
+  },
+  "outcome": {
+    "done": "完成",
+    "allDone": "全部完成"
+  },
+  "count": {
+    "done": "{{count}} 项完成",
+    "rolled_back": "{{count}} 项已回退",
+    "failed": "{{count}} 项失败",
+    "unconfirmed": "{{count}} 项未确认",
+    "skipped": "{{count}} 项跳过",
+    "cancelled": "{{count}} 项取消"
+  }
+}

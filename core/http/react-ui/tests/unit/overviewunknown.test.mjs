@@ -25,6 +25,7 @@ const healthy = () => ({
   models: give({ data: [{}] }),
   system: give({ loaded_models: [] }),
   loads: give([]),
+  runs: give({ runs: [] }),
   log: give([]),
   replicas: give([]),
   users: give([{ id: 'a', role: 'admin', status: 'active' }]),
@@ -45,11 +46,20 @@ const server = await jsxServer({
     export const systemApi = { info: call('system') }
     export const loadOutcomesApi = { list: call('loads'), dismiss: (o) => globalThis.fake.dismiss(o) }
     export const backendControlApi = { load: (b) => globalThis.fake.load(b) }
-    export const adminUsersApi = { list: call('users') }`,
+    export const adminUsersApi = { list: call('users') }
+    export const updateRunsApi = { list: call('runs'), dismiss: (id) => globalThis.fake.dismissRun(id) }`,
   '../context/AuthContext': 'export const useAuth = () => ({ authEnabled: true, isAdmin: true })',
   '../hooks/useOperations': 'export const useOperations = () => globalThis.fake.operations',
   './UpdatesContext': 'export const useUpdates = () => globalThis.fake.updates',
-  '../hooks/useOperationActions': 'export const useOperationActions = () => ({}); export const isRetryable = () => false',
+  '../contexts/UpdatesContext': 'export const useUpdates = () => globalThis.fake.updates',
+  '../hooks/useActivityFeed': `
+    const none = () => {}
+    export const useActivityFeed = () => ({ operations: [], history: globalThis.fake.records || [], historyError: globalThis.fake.recordsError || '', historyLoaded: true, fetchHistory: none })`,
+  '../hooks/useUpgradeRun': 'export const useUpgradeRun = () => ({ run: null, running: false })',
+  '../components/changes/useRunning': 'export const useRunning = () => ({ count: globalThis.fake.running || 0, list: {}, undo: null })',
+  '../components/changes/RunningList': 'export default () => "running-list"',
+  '../components/changes/CancelUndo': 'export default () => null',
+  '../hooks/useOperationActions': 'export const useOperationActions = () => ({ dismiss: (id) => globalThis.fake.dismissJob(id) }); export const isRetryable = () => false',
   '../components/admin/AdminPage': `
     import React from 'react'
     export default ({ supporting, children }) => React.createElement('div', null, supporting, children)`,
@@ -90,7 +100,7 @@ async function mount(changes = {}) {
 const everything = {
   nodes: fail(500, 'database is unavailable'),
   resources: fail(500, 'x'), traces: fail(500, 'x'), installed: fail(500, 'x'),
-  models: fail(500, 'x'), system: fail(500, 'x'), users: fail(500, 'x'), loads: fail(500, 'x'), replicas: fail(500, 'x'),
+  models: fail(500, 'x'), system: fail(500, 'x'), users: fail(500, 'x'), loads: fail(500, 'x'), replicas: fail(500, 'x'), runs: fail(500, 'x'),
 }
 
 test('overview: with every request failing the status is unknown, and Try again recovers', async () => {
@@ -98,7 +108,7 @@ test('overview: with every request failing the status is unknown, and Try again 
   assert.equal(page.headline().dataset.kind, 'unknown')
   assert.doesNotMatch(page.text(), /scopeSingle|headline\.ok/)
   assert.equal(page.find('operate-attention-clear'), null)
-  for (const id of ['overview-needs-error', 'overview-cluster-error', 'overview-traffic-error', 'overview-access-error']) {
+  for (const id of ['overview-needs-error', 'overview-cluster-error', 'overview-traffic-error', 'overview-models-error', 'overview-recent-error']) {
     assert.ok(page.find(id), id)
   }
   Object.assign(globalThis.fake, healthy())
@@ -146,6 +156,7 @@ test('overview: unread operations, updates or sign-ups leave the status unknown'
     updates: { rows: [], backend: { error: new Error('boom') }, models: {}, addons: {}, refresh() {} },
     users: fail(500, 'boom'),
     loads: fail(500, 'boom'),
+    runs: fail(500, 'boom'),
   }
   for (const [source, value] of Object.entries(cases)) {
     const page = await mount({ [source]: value })
@@ -192,16 +203,61 @@ test('overview: a failed load needs a person until it is dismissed', async () =>
   await page.unmount()
 })
 
-test('overview: the replicas are read only when a load failed', async () => {
-  let reads = 0
-  const replicas = async () => { reads++; return [] }
-  const loaded = { model: 'x', node_id: 'n1', status: 'loaded', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53Z' }
-  const page = await mount({ replicas, loads: give([loaded]) })
-  assert.equal(reads, 0)
-  globalThis.fake.loads = give([{ ...loaded, status: 'failed', error: 'it broke' }])
-  await page.refresh()
-  assert.equal(reads, 1)
-  assert.ok(page.find('operate-attention-item'))
+test('overview: a server that keeps no update runs has none to miss', async () => {
+  const page = await mount({ runs: fail(503, 'update runs are not available') })
+  assert.equal(page.headline().dataset.kind, 'ok')
+  assert.equal(page.find('overview-recent-error'), null)
+  assert.ok(page.find('overview-recent-none'))
+  await page.unmount()
+})
+
+const RUN = {
+  id: 'r1', state: 'finished', source: 'manual', actor: 'a', created_at: '2026-10-08T14:00:00Z', finished_at: '2026-10-08T14:02:00Z',
+  items: [{ key: 'gallery:x', kind: 'gallery', name: 'llama-cpp', from: '1', to: '2', phase: 'failed', job_id: 'j1' }, { key: 'gallery:y', kind: 'gallery', name: 'whisper', from: '1', to: '2', phase: 'updated', job_id: 'j2' }],
+}
+
+test('overview: a run that ended with a failure is one item, and its job is not a second one', async () => {
+  const sent = []
+  const operations = { operations: [{ jobID: 'j1', name: 'llama-cpp', isBackend: true, error: 'no space' }], error: null, loading: false, refetch() {} }
+  const page = await mount({
+    operations, runs: async () => ({ runs: [{ ...RUN, dismissed: sent.length > 0 }] }),
+    dismissRun: async (id) => { sent.push(id) }, dismissJob: async (id) => { sent.push(id); operations.operations = [] },
+  })
+  const item = page.find('operate-attention-item')
+  assert.equal(item.dataset.kind, 'run-attention')
+  assert.equal(page.find('operate-needs-count').textContent, '1')
+  assert.match(item.textContent, /llama-cpp/)
+  assert.doesNotMatch(item.textContent, /whisper/)
+  await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
+  assert.deepEqual(sent, ['r1', 'j1'], 'its failed job goes with it')
+  assert.ok(page.find('overview-recent-item'), 'the history keeps it')
+  await page.unmount()
+})
+
+test('overview: an update that waits for an answer needs a person, one that can start does not', async () => {
+  const row = { id: 'addon:notes', kind: 'addon', name: 'Notes', to: '2' }
+  const updates = (state, extra) => ({ rows: [{ ...row, state, ...extra }], backend: {}, models: {}, addons: {}, refresh() {} })
+  let page = await mount({ updates: updates('held') })
+  assert.equal(page.find('operate-attention-item').dataset.kind, 'update-held')
+  assert.equal(page.find('overview-can-start'), null)
+  await page.unmount()
+  page = await mount({ updates: updates('ready', { covered: true }) })
+  assert.equal(page.find('operate-attention-item'), null)
+  assert.equal(page.headline().dataset.kind, 'ok')
+  assert.match(page.find('overview-can-start').textContent, /overview\.automatic/)
+  await page.unmount()
+  page = await mount({ updates: updates('ready', { covered: true, heldBack: true }) })
+  assert.doesNotMatch(page.find('overview-can-start').textContent, /overview\.automatic/, 'the server does not start a release that failed')
+  await page.unmount()
+})
+
+test('overview: on a cluster the models card counts replicas and names their workers', async () => {
+  const page = await mount({ replicas: give([
+    { model_name: 'qwen3', node_id: 'n1', state: 'loaded' }, { model_name: 'qwen3', node_id: 'n2', state: 'idle' }, { model_name: 'x', node_id: 'n1', state: 'loading' },
+  ]) })
+  const card = page.find('overview-models')
+  assert.match(card.textContent, /overview\.loaded2/)
+  assert.equal(card.querySelectorAll('.ov-list li').length, 1)
   await page.unmount()
 })
 

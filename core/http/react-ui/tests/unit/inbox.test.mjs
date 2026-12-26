@@ -53,7 +53,7 @@ test('inbox: with the chats off a link into the chats opens nothing and says why
   assert.equal(linkDisabled(note({ source: 'connector', kind: 'needs_attention' }), false), true)
   // A page that is not a chat page stays a link, and an item with no link is not "disabled".
   assert.equal(targetOf(note({ link: '/app/updates?filter=ready' }), false), '/app/updates?filter=ready')
-  assert.equal(linkDisabled(note({ link: '/app/updates' }), false), false)
+  assert.equal(linkDisabled(note({ link: '/app/changes' }), false), false)
   assert.equal(linkDisabled(note({ link: '' }), false), false)
   assert.equal(targetOf(note({ link: '/app/chatsx' }), false), '/app/chatsx')
 })
@@ -341,20 +341,20 @@ test('inbox: the end of a run whose new build did not start says so before the c
   assert.equal(out.body, 'e2e-bad is still on 1.0.0: the new version did not start: the backend process exited (exit code 3).')
 })
 
-test('inbox: the end of a cancelled run says it was cancelled, as the Updates page does', async () => {
+test('inbox: the end of a cancelled run says it was cancelled, as the Changes page does', async () => {
   const t = await translator('en')
   assert.equal(textOf(ended({ state: 'cancelled', cancelled: 2, updated: 1, failed: 0, total: 3 }), t).title, 'Update run cancelled: 1 updated')
   assert.equal(textOf(ended({ state: 'cancelled', cancelled: 1, updated: 1, failed: 1, total: 3 }), t).title, 'Update run cancelled: 1 updated, 1 needs attention')
   assert.equal(textOf(ended({ state: 'cancelled', updated: 1, failed: 0, total: 3, source: 'auto' }), t).title, 'Automatic: Update run cancelled: 1 updated')
 })
 
-test('inbox: both items of an update run lead to the run on the Updates page', () => {
-  assert.equal(targetOf(live({}, { link: '/app/updates?run=r1' })), '/app/updates?run=r1')
-  assert.equal(targetOf(live({})), '/app/updates?run=r1', 'no stored link: the run id makes one')
-  assert.equal(targetOf(ended({ run: 'a b' })), '/app/updates?run=a%20b')
-  assert.equal(targetOf(ended({ run: undefined })), '/app/updates')
-  // The chats being off does not hide the Updates page.
-  assert.equal(targetOf(live({}), false), '/app/updates?run=r1')
+test('inbox: both items of an update run lead to the run on the Changes page', () => {
+  assert.equal(targetOf(live({}, { link: '/app/updates?run=r1' })), '/app/updates?run=r1', 'an item stored before keeps its link, which redirects')
+  assert.equal(targetOf(live({})), '/app/changes?run=r1', 'no stored link: the run id makes one')
+  assert.equal(targetOf(ended({ run: 'a b' })), '/app/changes?run=a%20b')
+  assert.equal(targetOf(ended({ run: undefined })), '/app/changes')
+  // The chats being off does not hide the Changes page.
+  assert.equal(targetOf(live({}), false), '/app/changes?run=r1')
 })
 
 test('inbox: the update run items are worded in every language', async () => {

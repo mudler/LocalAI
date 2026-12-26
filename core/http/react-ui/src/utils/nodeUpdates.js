@@ -80,7 +80,7 @@ export function nodeView(item) {
   }
 }
 
-// Whether a row of the Updates page gets a "Nodes" action: a gallery backend
+// Whether a row of the Changes page gets a "Nodes" action: a gallery backend
 // that more than one node reports. A single node has no per-node view.
 export function hasNodeView(row) {
   return Boolean(row && row.kind === 'gallery' && Array.isArray(row.nodes) && row.nodes.length > 1)

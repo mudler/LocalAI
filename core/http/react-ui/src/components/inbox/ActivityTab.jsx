@@ -125,7 +125,7 @@ function RecentRow({ rec, t, locale }) {
 
 // The Activity tab of the notification inbox: what needs a decision, what
 // runs, and what just finished, for an administrator. It reads the same feed as
-// the Activity page and calls the same actions, so the two cannot disagree.
+// the Changes page and calls the same actions, so the two cannot disagree.
 // The undo window of a cancel is the page's too: the cancel waits, and leaving
 // (closing the panel) makes it final, as leaving the page does.
 export default function ActivityTab({ onClose }) {
@@ -182,7 +182,7 @@ export default function ActivityTab({ onClose }) {
         <EmptyState variant="no-results" icon="check-circle" level={3} title={t('inbox.ops.emptyTitle')} body={t('inbox.ops.emptyBody')} testId="inbox-activity-empty" />
       )}
       <div className="nx-seeall">
-        <Button variant="ghost" size="sm" iconEnd="arrow-right" to="/app/activity" data-testid="inbox-see-all" onClick={() => onClose(false)}>
+        <Button variant="ghost" size="sm" iconEnd="arrow-right" to="/app/changes?tab=running" data-testid="inbox-see-all" onClick={() => onClose(false)}>
           {t('inbox.ops.seeAll')}
         </Button>
       </div>

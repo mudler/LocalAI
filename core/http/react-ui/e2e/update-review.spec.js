@@ -2,8 +2,8 @@ import { test, expect } from './coverage-fixtures.js'
 import { ADMIN, app, installedAddon, sessionFor, mockAddons, ok, fail } from './addons-fixtures.js'
 
 // What follows an add-on upgrade after it is confirmed: Check now on the
-// Updates page reads every installed add-on, and an upgrade runs in the upgrade store, so it
-// goes on when the page is left and shows in Activity. The confirmation and the
+// Changes page reads every installed add-on, and an upgrade runs in the upgrade store, so it
+// goes on when the page is left and shows in Changes. The confirmation and the
 // "Upgrade all" dialog are covered by addons-upgrade-list.spec.js, and the
 // backend dialog by backends-runtime.spec.js.
 
@@ -34,12 +34,12 @@ function twoPending(over = {}) {
 }
 
 test.describe('Add-on updates: after the confirmation', () => {
-  test('Check now on the Updates page reads every installed add-on and keeps going when one cannot be checked', async ({ page }) => {
+  test('Check now on the Changes page reads every installed add-on and keeps going when one cannot be checked', async ({ page }) => {
     await signIn(page)
     const state = await mockAddons(page, twoPending({
       check: ({ id }) => (id === 'wiki' ? fail(503, 'check_failed') : null),
     }))
-    await page.goto('/app/updates')
+    await page.goto('/app/changes')
     await page.getByTestId('updates-check-now').click()
     await expect.poll(() => state.log.check.length).toBe(4)
     expect(state.log.check.every(c => c.confirm === c.operationId)).toBe(true)
@@ -47,7 +47,7 @@ test.describe('Add-on updates: after the confirmation', () => {
     expect(state.log.upgrade).toHaveLength(0)
   })
 
-  test('an add-on upgrade is listed in Activity while it runs, survives reload, and is recorded when it ends', async ({ page }) => {
+  test('an add-on upgrade is listed in Changes while it runs, survives reload, and is recorded when it ends', async ({ page }) => {
     await signIn(page)
     await page.route('**/api/operations', route => route.fulfill({ json: { operations: [] } }))
     await page.route('**/api/operations/history', route => route.fulfill({ json: { operations: [] } }))
@@ -71,7 +71,7 @@ test.describe('Add-on updates: after the confirmation', () => {
 
     // Leave the page without a reload: the upgrade goes on.
     await page.evaluate(() => { window.history.pushState({}, '', '/app/activity'); window.dispatchEvent(new PopStateEvent('popstate')) })
-    await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible()
     const card = page.locator('.operation-card').filter({ hasText: 'Wiki' })
     await expect(card).toBeVisible()
     await expect(card).toContainText('Updating add-on')
@@ -84,22 +84,17 @@ test.describe('Add-on updates: after the confirmation', () => {
     expect(state.log.upgrade).toHaveLength(1)
     await expect(card.getByRole('button', { name: /pause/i })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Add-ons', exact: true }).click()
-    await expect(card).toBeVisible()
-    await page.getByRole('button', { name: 'Backends', exact: true }).click()
-    await expect(card).toHaveCount(0)
-    await page.getByRole('button', { name: 'Add-ons', exact: true }).click()
-
     const installed = state.installed.find(x => x.id === 'wiki')
     installed.generation += 1; installed.version = installed.update.version; delete installed.update
     finished = true
     await expect(card).toHaveCount(0)
-    const record = page.locator('.activity-row').filter({ hasText: 'Wiki' })
-    await expect(record).toContainText('Updated')
-    await expect(record.getByRole('link', { name: 'View in Add-ons' })).toHaveAttribute('href', '/app/addons')
+    await page.getByTestId('changes-tab-history').click()
+    const record = page.getByTestId('change-entry').filter({ hasText: 'Wiki' })
+    await expect(record).toContainText('Updated Wiki')
+    await expect(record).toContainText('0.9.0 to 1.0.0')
   })
 
-  test('a failed add-on upgrade stays in Activity with Retry', async ({ page }) => {
+  test('a failed add-on upgrade waits in History with Retry', async ({ page }) => {
     await signIn(page)
     await page.route('**/api/operations', route => route.fulfill({ json: { operations: [] } }))
     await page.route('**/api/operations/history', route => route.fulfill({ json: { operations: [] } }))
@@ -111,7 +106,7 @@ test.describe('Add-on updates: after the confirmation', () => {
     await page.locator('[data-testid="addon-tile"][data-app="wiki"]').getByTestId('update-upgrade-card').click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Update' }).click()
     await expect.poll(() => state.log.upgrade.length).toBe(1)
-    await page.evaluate(() => { window.history.pushState({}, '', '/app/activity'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    await page.evaluate(() => { window.history.pushState({}, '', '/app/changes?tab=history'); window.dispatchEvent(new PopStateEvent('popstate')) })
 
     const card = page.locator('.operation-card').filter({ hasText: 'Wiki' })
     await expect(card).toContainText("Couldn't update add-on")
@@ -120,6 +115,6 @@ test.describe('Add-on updates: after the confirmation', () => {
     await expect.poll(() => state.log.upgrade.length).toBe(2)
     expect(state.log.upgrade[0].operationId).not.toBe(state.log.upgrade[1].operationId)
     await expect(card).toHaveCount(0)
-    await expect(page.locator('.activity-row').filter({ hasText: 'Wiki' })).toContainText('Updated')
+    await expect(page.getByTestId('change-entry').filter({ hasText: 'Wiki' })).toContainText('Updated Wiki')
   })
 })

@@ -1,0 +1,113 @@
+{
+  "title": "Perubahan",
+  "supporting": "Apa yang dapat diperbarui, apa yang sedang berjalan, dan apa yang berubah di server ini.",
+  "tabs": {
+    "label": "Tampilan perubahan",
+    "available": "Tersedia",
+    "running": "Berjalan",
+    "history": "Riwayat"
+  },
+  "section": {
+    "backend": "Backend",
+    "model": "Model",
+    "addon": "Add-on"
+  },
+  "auto": {
+    "backendOn": "Memasang backend baru secara otomatis",
+    "backendOff": "Anda memulai setiap pembaruan backend",
+    "addonOn": "Memasang versi add-on baru secara otomatis",
+    "addonOff": "Anda memulai setiap pembaruan add-on",
+    "model": "Model tidak pernah diperbarui secara otomatis",
+    "locked": "ditetapkan oleh deployment",
+    "failed": "Tidak dapat mengubah pembaruan otomatis: {{message}}"
+  },
+  "available": {
+    "runActive_one": "Pembaruan {{count}} item sedang berjalan. Pembaruan baru dapat dimulai setelah selesai.",
+    "runActive_other": "Pembaruan {{count}} item sedang berjalan. Pembaruan baru dapat dimulai setelah selesai.",
+    "seeRun": "Lihat",
+    "updating": "Sedang diperbarui: {{names}}"
+  },
+  "running": {
+    "emptyTitle": "Tidak ada yang berjalan",
+    "emptyBody": "Pembaruan, pemasangan, dan penghapusan tercantum di sini selama berjalan.",
+    "seeAvailable": "Lihat pembaruan yang tersedia",
+    "note": "Menutup halaman ini tidak menghentikan pekerjaan. Perubahan yang selesai pindah ke Riwayat.",
+    "error": "Tidak dapat membaca apa yang sedang berjalan.",
+    "now": "sekarang {{names}}"
+  },
+  "items": {
+    "show": "Tampilkan item",
+    "hide": "Sembunyikan item"
+  },
+  "ended": "Proses pembaruan selesai.",
+  "seeHistory": "Lihat di Riwayat",
+  "history": {
+    "week": "7 hari terakhir:",
+    "total_one": "{{count}} perubahan",
+    "total_other": "{{count}} perubahan",
+    "onlyProblems": "Hanya masalah",
+    "kindLabel": "Filter menurut jenis",
+    "whoLabel": "Filter menurut pelaku",
+    "took": "selama {{duration}}",
+    "resolved": "Perubahan berikutnya menggantikan ini.",
+    "emptyTitle": "Belum ada perubahan",
+    "emptyBody": "Pembaruan, pemasangan, dan penghapusan tercantum di sini setelah selesai.",
+    "none": "Tidak ada perubahan yang cocok dengan filter ini.",
+    "clear": "Hapus filter",
+    "error": "Tidak dapat membaca riwayat.",
+    "missingRuns": "Proses pembaruan tidak ada dalam daftar ini.",
+    "missingRecords": "Pemasangan dan penghapusan tidak ada dalam daftar ini.",
+    "limitRuns": "Proses pembaruan disimpan selama 30 hari, 200 terbaru.",
+    "limitRecords": "Pemasangan dan penghapusan: hanya 50 terakhir, tanpa pelaku dan versi.",
+    "limitMemory": "Data ini hilang saat {{appName}} dimulai ulang.",
+    "whoNote": "Server tidak mencatat siapa yang memasang atau menghapus sesuatu, jadi filter ini hanya menampilkan proses pembaruan.",
+    "runGone": "Proses pembaruan itu tidak lagi ada di riwayat."
+  },
+  "kind": {
+    "all": "Semua"
+  },
+  "kindTag": {
+    "backend": "Backend",
+    "model": "Model",
+    "addon": "Add-on"
+  },
+  "who": {
+    "anyone": "Siapa saja",
+    "person": "Orang",
+    "auto": "Otomatis"
+  },
+  "entry": {
+    "updates_one": "{{count}} pembaruan",
+    "updates_other": "{{count}} pembaruan",
+    "update": {
+      "done": "{{name}} diperbarui",
+      "failed": "{{name}} tidak diperbarui",
+      "rolled_back": "{{name}} dikembalikan ke versi sebelumnya",
+      "unconfirmed": "Pembaruan {{name}} belum terkonfirmasi",
+      "skipped": "Pembaruan {{name}} dilewati",
+      "cancelled": "Pembaruan {{name}} dibatalkan"
+    },
+    "install": {
+      "done": "{{name}} dipasang",
+      "failed": "{{name}} tidak terpasang",
+      "cancelled": "Pemasangan {{name}} dibatalkan"
+    },
+    "remove": {
+      "done": "{{name}} dihapus",
+      "failed": "{{name}} tidak terhapus",
+      "cancelled": "Penghapusan {{name}} dibatalkan"
+    }
+  },
+  "outcome": {
+    "done": "Selesai",
+    "allDone": "Semua selesai"
+  },
+  "count": {
+    "done": "{{count}} selesai",
+    "rolled_back": "{{count}} dikembalikan",
+    "failed": "{{count}} gagal",
+    "unconfirmed": "{{count}} belum terkonfirmasi",
+    "skipped": "{{count}} dilewati",
+    "cancelled": "{{count}} dibatalkan"
+  }
+}

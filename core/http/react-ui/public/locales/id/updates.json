@@ -1,6 +1,5 @@
 {
   "title": "Pembaruan",
-  "supporting": "Backend, backend pustaka, add-on, dan model galeri yang punya versi lebih baru.",
   "loading": "Memuat pembaruan",
   "adminOnly": {
     "title": "Pembaruan untuk administrator",
@@ -52,13 +51,6 @@
     "failed": "pemeriksaan gagal: {{error}}",
     "addonsUnreadable": "add-on tidak dapat dibaca"
   },
-  "auto": {
-    "backends": "Perbarui backend otomatis:",
-    "addons": "Perbarui add-on otomatis:",
-    "on": "aktif",
-    "off": "nonaktif",
-    "settings": "Pengaturan"
-  },
   "disabled": {
     "title": "Pembaruan backend dimatikan di server ini.",
     "body": "Backend di bawah ditampilkan, tetapi tidak ada yang dapat memperbaruinya di sini. Konfigurasi server mematikan pemasangan backend."
@@ -79,19 +71,14 @@
     "all": "Semua",
     "ready": "Siap",
     "needs-you": "Butuh Anda",
-    "updating": "Berjalan",
     "current": "Terbaru",
     "none": "Tidak ada yang cocok dengan saringan ini."
   },
   "group": {
-    "needs": "Butuh Anda",
-    "updating": "Berjalan",
-    "ready": "Siap diperbarui",
     "current_one": "{{count}} terbaru",
     "current_other": "{{count}} terbaru",
     "show": "Tampilkan",
-    "hide": "Sembunyikan",
-    "other": "Model lain"
+    "hide": "Sembunyikan"
   },
   "row": {
     "tag": {
@@ -370,7 +357,7 @@
     "card": {
       "title": "Pembaruan",
       "current": "Terbaru",
-      "open": "Buka Pembaruan",
+      "open": "Buka Perubahan",
       "holdHint": "Jangan tawarkan pembaruan untuk model ini sampai Anda mematikan ini."
     },
     "adopt": {
@@ -463,7 +450,6 @@
     "follow": "Tampilkan rangkaian"
   },
   "run": {
-    "group": "Rangkaian pembaruan ini",
     "title_one": "Memperbarui {{count}} item",
     "title_other": "Memperbarui {{count}} item",
     "count": {
@@ -477,22 +463,17 @@
       "attention_other": "{{count}} perlu perhatian"
     },
     "started": "Dimulai {{when}}",
-    "finished": "Selesai {{when}}",
     "result": {
       "attention_one": "{{updated}} diperbarui, {{count}} perlu perhatian",
       "attention_other": "{{updated}} diperbarui, {{count}} perlu perhatian",
       "done_one": "{{count}} diperbarui",
       "done_other": "{{count}} diperbarui",
       "cancelled_one": "Rangkaian dibatalkan, {{count}} diperbarui",
-      "cancelled_other": "Rangkaian dibatalkan, {{count}} diperbarui",
-      "clean": "Tidak ada yang tertinggal setengah diperbarui",
-      "unknown_one": "{{count}} hasil belum dikonfirmasi",
-      "unknown_other": "{{count}} hasil belum dikonfirmasi"
+      "cancelled_other": "Rangkaian dibatalkan, {{count}} diperbarui"
     },
     "progress": "Kemajuan rangkaian pembaruan",
     "cancelRemaining": "Batalkan sisanya",
     "retryFailed": "Coba lagi yang gagal",
-    "dismiss": "Tutup",
     "actionFailed": "Permintaan gagal: {{message}}",
     "phase": {
       "queued": "Dalam antrean",
@@ -532,7 +513,6 @@
       "none": "Server tidak memberikan detail lain."
     },
     "busy": "Rangkaian pembaruan sedang berjalan.",
-    "unavailable": "Rangkaian pembaruan tidak tersedia di server ini.",
-    "auto": "Pembaruan otomatis"
+    "unavailable": "Rangkaian pembaruan tidak tersedia di server ini."
   }
 }
