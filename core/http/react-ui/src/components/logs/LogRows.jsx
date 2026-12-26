@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { memo } from 'react'
 import Icon from '../Icon'
-import { clockOf } from '../../utils/logLines'
+import { clockOf, CUT, shownText } from '../../utils/logLines'
 
 const GLYPH = { error: 'alert-circle', warn: 'warning', hidden: 'lock' }
 
@@ -19,15 +19,17 @@ function Marked({ text, query }) {
 }
 
 // One line, or a run of similar lines in one row.
-const Row = memo(function Row({ row, t, query, times, streams, worker, current, marked, sameTime, onLink, onToggle }) {
+const Row = memo(function Row({ row, t, query, times, ownTimes, streams, worker, current, marked, sameTime, onLink, onToggle }) {
   if (row.type === 'day') return <div className="lx-day">{new Date(`${row.day}T12:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}</div>
   const { line } = row
   const fold = row.type === 'fold'
   const clock = clockOf(line.ms)
-  const body = !fold ? <Marked text={line.text} query={query} />
+  const full = shownText(line, ownTimes)
+  const text = row.long && !row.open ? `${full.slice(0, CUT)}…` : full
+  const body = !fold ? <Marked text={text} query={query} />
     : row.kind === 'hidden' ? t('logs.hidden')
-      : row.kind === 'same' ? line.text
-        : line.text.replace(/^[\d.]+ [IWED] /, '').split(/:\s/)[0]
+      : row.kind === 'metadata' || row.kind === 'block' ? line.short.split(/:\s/)[0]
+        : text
   return (
     <div
       className={`lx-row${fold ? ' lx-row--fold' : ''}${row.inFold ? ' lx-row--in' : ''}`}
@@ -56,6 +58,12 @@ const Row = memo(function Row({ row, t, query, times, streams, worker, current, 
               {t(`logs.fold.${row.kind}`, { count: row.lines.length })}
             </button>
           ))}
+        {row.long && (
+          <button type="button" className="lx-row__more" aria-expanded={row.open} onClick={() => onToggle(row.key)}>
+            <Icon name={row.open ? 'chevron-up' : 'chevron-down'} />
+            {t('logs.fold.long', { count: full.length - CUT })}
+          </button>
+        )}
       </span>
     </div>
   )
@@ -89,7 +97,7 @@ const Chunk = memo(function Chunk({ rows, before, currentSeq, markSeq, nameOf, .
   return true
 })
 
-const sameRow = (a, b) => a === b || (a.key === b.key && a.type === b.type && a.line === b.line && a.open === b.open && a.lines?.length === b.lines?.length)
+const sameRow = (a, b) => a === b || (a.key === b.key && a.type === b.type && a.line === b.line && a.open === b.open && a.long === b.long && a.lines?.length === b.lines?.length)
 
 export default function LogRows({ rows, ...rest }) {
   const chunks = []

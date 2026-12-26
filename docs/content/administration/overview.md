@@ -22,7 +22,10 @@ row has the button that deals with it:
 
 - a worker that is not answering, with **Open worker**
 - a model whose last load failed, with **Open log**, **Try again** and
-  **Dismiss**. On a cluster the row says on how many workers it fails
+  **Dismiss**. On a cluster the row says on how many workers it fails.
+  **Try again** is not there while another worker has the model loaded: the
+  cluster tries the failed worker again when it needs one more copy.
+  The row gives the same likely reason as the log page
 - an operation that failed, with **Retry** and **Dismiss**
 - sign-ups waiting for approval (with sign-in on), with **Approve** (or
   **Approve all** for several) and **Review**

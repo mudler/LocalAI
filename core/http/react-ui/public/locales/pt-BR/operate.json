@@ -606,7 +606,9 @@
       "settings": "Configurações do modelo",
       "backends": "Abrir backends",
       "worker": "Abrir worker",
-      "machine": "Abrir Esta máquina"
+      "machine": "Abrir Esta máquina",
+      "reported": "Erro informado: {{message}}",
+      "noReason": "O servidor não sabe o motivo."
     },
     "cause": {
       "gpuMemory": "Parece que o modelo não cabe na memória da GPU. Descarregue outro modelo, ou use uma variante menor ou um contexto mais curto.",
@@ -651,7 +653,8 @@
       "wrap": "Quebrar linhas longas",
       "foldLines": "Agrupar linhas parecidas",
       "only": "Só linhas encontradas",
-      "streams": "stdout e stderr"
+      "streams": "stdout e stderr",
+      "ownTimes": "Horários do backend"
     },
     "following": "Seguindo",
     "paused": "Pausado",
@@ -667,7 +670,11 @@
       "same_one": "{{count}} linha parecida",
       "same_other": "{{count}} linhas parecidas",
       "block_one": "{{count}} linha",
-      "block_other": "{{count}} linhas"
+      "block_other": "{{count}} linhas",
+      "script_one": "{{count}} linha do script de início",
+      "script_other": "{{count}} linhas do script de início",
+      "long_one": "mais {{count}} caractere",
+      "long_other": "mais {{count}} caracteres"
     },
     "quiet": "Nada impresso ainda. As novas linhas aparecem aqui.",
     "noOutput": "Nenhuma saída.",

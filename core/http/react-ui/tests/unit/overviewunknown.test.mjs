@@ -25,6 +25,7 @@ const healthy = () => ({
   models: give({ data: [{}] }),
   system: give({ loaded_models: [] }),
   loads: give([]),
+  log: give([]),
   replicas: give([]),
   users: give([{ id: 'a', role: 'admin', status: 'active' }]),
   operations: { operations: [], error: null, loading: false, refetch() {} },
@@ -35,7 +36,8 @@ globalThis.fake = healthy()
 const server = await jsxServer({
   '../utils/api': `
     const call = (name) => () => globalThis.fake[name]()
-    export const nodesApi = { list: call('nodes'), allModels: call('replicas') }
+    export const nodesApi = { list: call('nodes'), allModels: call('replicas'), getBackendLogLines: call('log') }
+    export const backendLogsApi = { getLines: call('log') }
     export const resourcesApi = { get: call('resources') }
     export const tracesApi = { summary: call('traces') }
     export const backendsApi = { listInstalled: call('installed') }
@@ -171,18 +173,31 @@ test('overview: what is known to need a person is still listed beside the unread
 })
 
 test('overview: a failed load needs a person until it is dismissed', async () => {
-  const outcome = { model: 'qwen3', node_id: 'n1', node_name: 'atlas', status: 'failed', error: 'out of memory', ended_at: '2026-10-08T14:31:53.123456789Z' }
+  const outcome = { model: 'qwen3', node_id: 'n1', node_name: 'atlas', status: 'failed', error: 'could not load model: rpc error: code = Internal desc = it broke', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53.123456789Z' }
   const sent = []
   const page = await mount({
+    log: give([{ timestamp: '2026-10-08T14:31:52Z', stream: 'stderr', text: '0.00.440.651 E llama_model_load: invalid magic' }]),
     loads: async () => (sent.length > 0 ? [] : [outcome]),
     replicas: give([{ model_name: 'qwen3', node_id: 'n2' }, { model_name: 'qwen3', node_id: 'n3' }]),
     dismiss: async (o) => { sent.push([o.model, o.node_id, o.ended_at]) },
   })
   const item = page.find('operate-attention-item')
   assert.match(item.textContent, /needs\.loadFailing/)
-  assert.match(item.textContent, /out of memory/)
+  assert.match(item.textContent, /logs\.cause\.badFile/, 'the reason of the log page')
+  assert.doesNotMatch(item.textContent, /rpc error/)
   await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
   assert.deepEqual(sent, [['qwen3', 'n1', '2026-10-08T14:31:53.123456789Z']], 'the time goes back as it came')
   assert.equal(page.find('operate-attention-item'), null)
+  await page.unmount()
+})
+
+test('overview: a failure without a known reason quotes the server without the wrapper', async () => {
+  const page = await mount({
+    loads: give([{ model: 'x', status: 'failed', error: 'could not load model: rpc error: code = Internal desc = it broke', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53Z' }]),
+    log: fail(502, 'no log'),
+  })
+  const text = page.find('operate-attention-item').textContent
+  assert.match(text, /logs\.failure\.reported/)
+  assert.doesNotMatch(text, /rpc error/)
   await page.unmount()
 })

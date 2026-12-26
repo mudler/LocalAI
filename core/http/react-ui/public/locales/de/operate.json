@@ -606,7 +606,9 @@
       "settings": "Modelleinstellungen",
       "backends": "Backends öffnen",
       "worker": "Worker öffnen",
-      "machine": "Diese Maschine öffnen"
+      "machine": "Diese Maschine öffnen",
+      "reported": "Gemeldeter Fehler: {{message}}",
+      "noReason": "Der Server kennt keinen Grund dafür."
     },
     "cause": {
       "gpuMemory": "Anscheinend passt das Modell nicht in den GPU-Speicher. Entladen Sie ein anderes Modell oder nutzen Sie eine kleinere Variante oder einen kürzeren Kontext.",
@@ -651,7 +653,8 @@
       "wrap": "Lange Zeilen umbrechen",
       "foldLines": "Ähnliche Zeilen zusammenfassen",
       "only": "Nur Zeilen mit Treffer",
-      "streams": "stdout und stderr"
+      "streams": "stdout und stderr",
+      "ownTimes": "Zeiten des Backends"
     },
     "following": "Folgt",
     "paused": "Pausiert",
@@ -667,7 +670,11 @@
       "same_one": "{{count}} ähnliche Zeile",
       "same_other": "{{count}} ähnliche Zeilen",
       "block_one": "{{count}} Zeile",
-      "block_other": "{{count}} Zeilen"
+      "block_other": "{{count}} Zeilen",
+      "script_one": "{{count}} Zeile des Startskripts",
+      "script_other": "{{count}} Zeilen des Startskripts",
+      "long_one": "{{count}} weiteres Zeichen",
+      "long_other": "{{count}} weitere Zeichen"
     },
     "quiet": "Noch keine Ausgabe. Neue Zeilen erscheinen hier.",
     "noOutput": "Keine Ausgabe.",

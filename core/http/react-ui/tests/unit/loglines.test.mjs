@@ -5,13 +5,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { buildRows, clockOf, HIDDEN_LINE, levelOf, lineAt, linesAsText, mergeLines, prepareLine, shapeOf, sourceOf, stripAnsi } from '../../src/utils/logLines.js'
-import { causeOf, explainFailure, failingLine } from '../../src/utils/loadFailure.js'
+import { causeOf, cleanError, explainFailure, failingLine, reasonText } from '../../src/utils/loadFailure.js'
 
 const T0 = Date.parse('2026-01-02T10:00:00Z')
 const at = ms => new Date(T0 + ms).toISOString()
 let seq = 0
 const lines = (texts, { source = '', start = 0, step = 1 } = {}) => texts.map((text, i) => prepareLine({ timestamp: at(start + i * step), stream: 'stderr', text }, ++seq, source))
-const fixture = (name, opts) => lines(readFileSync(new URL(`./fixtures/${name}.log`, import.meta.url), 'utf8').trimEnd().split('\n'), opts)
+const fixture = (name, opts) => lines(readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), 'utf8').trimEnd().split('\n'), opts)
 const day = clockOf(T0).day
 const rowsOf = (list, opts) => buildRows(list, { today: day, ...opts })
 
@@ -181,7 +181,70 @@ test('causes', () => {
     ["error loading model architecture: unknown model architecture: 'qwen9'", 'architecture'],
     ['write /models/a.gguf: no space left on device', 'disk'],
     ['context deadline exceeded', 'timeout'],
+    ['installing backend from gallery: no backend found with name "nope"', 'backendMissing'],
     ['something else', ''],
   ]
   for (const [text, cause] of cases) assert.equal(causeOf(text), cause, text)
+})
+
+// Captured from a server, with the stream first: the start script, the gRPC
+// library and stdout stand between the lines of llama.cpp.
+const captured = name => readFileSync(new URL(`./fixtures/${name}.txt`, import.meta.url), 'utf8').trimEnd().split('\n')
+  .map((l, i) => prepareLine({ timestamp: at(i), stream: l.startsWith('err') ? 'stderr' : 'stdout', text: l.slice(4) }, ++seq, ''))
+
+test('a very long line is cut, but not a problem, a hit or the linked line', () => {
+  const list = lines([`I config: ${'x'.repeat(700)} needle`, `0.00.009.511 E broken: ${'x'.repeat(700)}`, 'short'])
+  const long = opts => rowsOf(list, opts).rows.filter(r => r.long)
+  assert.deepEqual(long().map(r => [r.line.seq, r.open]), [[list[0].seq, false]])
+  assert.equal(long({ open: new Set([`l${list[0].seq}`]) })[0].open, true)
+  assert.equal(long({ query: 'needle' }).length + long({ mark: list[0].seq }).length + long({ fold: false }).length, 0)
+})
+
+test('a real start: the script, the gRPC lines and the request fold, and nothing is a false alarm', () => {
+  const list = captured('llama-cpp-start-serving')
+  const { rows, counts } = rowsOf(list)
+  assert.deepEqual([counts.errors, counts.problems], [0, 2])
+  assert.ok(rows.length < list.length / 2, `${rows.length} rows of ${list.length} lines`)
+  const folds = rows.filter(r => r.type === 'fold')
+  assert.equal(folds[0].kind, 'script')
+  assert.ok(folds.some(f => f.lines.some(l => l.text.includes('"top_k"')) && f.lines.length > 20), 'the JSON of the request is one row')
+  assert.ok(folds.some(f => f.lines[0].text.startsWith('I0000')))
+  assert.ok(!rows.some(r => r.line?.short === ''), 'no empty rows')
+})
+
+test('a real failure names the line of the broken file', () => {
+  const list = captured('llama-cpp-start-truncated')
+  const why = explainFailure(list, { status: 'failed', started_at: at(0), ended_at: at(list.length), error: 'x' })
+  assert.equal(why.cause, 'badFile')
+  assert.match(why.line.short, /^llama_model_load: error loading model: tensor/)
+})
+
+test('a line hides the time of the backend, and the copy keeps it', () => {
+  const [line, grpc, py] = lines(['0.00.440.651 E llama_model_load: broken', 'E0000 00:00:1798242110.589805 3578282 a.cc:23] lost', '2026-01-02 10:00:00,123 - vllm - ERROR - died'])
+  assert.deepEqual([line.short, line.level], ['llama_model_load: broken', 'error'])
+  assert.deepEqual([grpc.short, grpc.level], ['a.cc:23] lost', 'error'])
+  assert.deepEqual([py.short, py.level], ['vllm - ERROR - died', 'error'])
+  assert.match(linesAsText([line]), /0\.00\.440\.651 E llama_model_load: broken/)
+  assert.equal(rowsOf([line], { query: '440' }).hits.length, 0, 'the search looks at what is shown')
+  assert.equal(rowsOf([line], { query: '440', ownTimes: true }).hits.length, 1)
+})
+
+test('a server error is quoted without its wrappers', () => {
+  const cases = [
+    ['could not load model: rpc error: code = Internal desc = Failed to load model: /m/x.gguf. Error: a_function: it broke; other: again', 'a_function: it broke'],
+    ['rpc error: code = Unavailable desc = error reading from server: EOF', 'error reading from server: EOF'],
+    ['failed to load model with internal loader: could not load model: rpc error: code = Unknown desc = ', ''],
+    ['failed to load model: failed to load model with internal loader: backend not found: piper', 'backend not found: piper'],
+    ['failed to load model: failed to route model with internal loader: routing model a.gguf: loading model a: no available nodes: installing backend on node w1: worker replied with error: installing backend from gallery: no backend found with name "nope"', 'no backend found with name "nope"'],
+    ['no available nodes: installing backend on node w1: worker replied with error: backend process a#0 died during startup. Last stderr:\nillegal option', 'illegal option'],
+    ['loading model a.gguf on node w1: rpc error: code = Internal desc = Failed to load model: /m/a.gguf. Error: bad', 'bad'],
+    ['no available nodes', 'no available nodes'],
+    ['grpc service not ready', 'grpc service not ready'],
+    [undefined, ''],
+  ]
+  for (const [error, clean] of cases) assert.equal(cleanError(error), clean)
+  const t = (key, o) => `${key}${o ? ` ${o.message}` : ''}`
+  assert.equal(reasonText(t, { cause: 'disk', message: 'x' }), 'logs.cause.disk')
+  assert.equal(reasonText(t, { cause: '', message: 'x' }), 'logs.failure.reported x')
+  assert.equal(reasonText(t, { cause: '', message: '' }), 'logs.failure.noReason')
 })

@@ -4,7 +4,10 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
 import { useOperationActions, isRetryable } from '../hooks/useOperationActions'
-import { adminUsersApi, backendControlApi, loadOutcomesApi } from '../utils/api'
+import { retryLoad } from '../utils/retryLoad'
+import { reasonText } from '../utils/loadFailure'
+import { adminUsersApi, loadOutcomesApi } from '../utils/api'
+import { useLoadReasons } from '../hooks/useLoadReasons'
 import { modelLogsOn } from '../utils/entityLinks'
 import { capacityOf, isFirstRun, statusHeadline } from '../utils/operateStatus'
 import { cssVars, gbLabel } from '../utils/modelLedger'
@@ -39,6 +42,7 @@ export default function AdminOverview() {
     () => [...(summary?.attention || [])].sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9)),
     [summary?.attention],
   )
+  const reasons = useLoadReasons(attention)
   const operations = useMemo(() => summary?.operations || [], [summary?.operations])
   const nodes = useMemo(() => summary?.nodes || [], [summary?.nodes])
   const distributed = summary?.distributed === true
@@ -90,14 +94,7 @@ export default function AdminOverview() {
     }
   })
 
-  const retryLoad = (item) => run(item.id, async () => {
-    try {
-      await backendControlApi.load({ model: item.model })
-      addToast?.(t('logs.failure.retryOk', { model: item.model }), 'success')
-    } catch (err) {
-      addToast?.(t('logs.failure.retryFailed', { model: item.model, message: err.message }), 'error')
-    }
-  })
+  const tryAgain = (item) => run(item.id, () => retryLoad(item.model, t, addToast))
   const dismissLoad = (item) => run(item.id, async () => {
     try {
       await Promise.all(item.outcomes.map(o => loadOutcomesApi.dismiss(o)))
@@ -173,7 +170,7 @@ export default function AdminOverview() {
                         {item.kind === 'signups-waiting' && t('overview.signups', { count: item.count })}
                       </strong>
                       <span className={item.kind === 'load-failed' ? 'ov-row__error' : undefined}>
-                        {item.kind === 'load-failed' && item.outcomes[0].error}
+                        {item.kind === 'load-failed' && reasons[item.id] && reasonText(t, reasons[item.id])}
                         {item.kind === 'backend-update' && names(item.names)}
                         {item.kind === 'signups-waiting' && names(item.users.map(person))}
                         {(item.kind === 'operation-failed' || item.kind === 'node-unhealthy') && item.detail}
@@ -186,7 +183,8 @@ export default function AdminOverview() {
                       {item.kind === 'load-failed' && (
                         <>
                           <Button size="sm" to={modelLogsOn(item.model, item.outcomes.length === 1 ? item.outcomes[0].node_id : '')} data-testid="overview-open-log">{t('overview.openLog')}</Button>
-                          <Button size="sm" variant="ghost" busy={pending.has(item.id)} onClick={() => retryLoad(item)}>{t('logs.failure.retry')}</Button>
+                          {/* A load is answered by the worker that has the model, so it retries nothing. */}
+                          {item.outcomes.length >= item.wanted && <Button size="sm" variant="ghost" busy={pending.has(item.id)} onClick={() => tryAgain(item)}>{t('logs.failure.retry')}</Button>}
                           <Button size="sm" variant="ghost" disabled={pending.has(item.id)} onClick={() => dismissLoad(item)}>{t('activity.dismiss')}</Button>
                         </>
                       )}

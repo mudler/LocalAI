@@ -54,6 +54,7 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
   const [times, setTimes] = useState(true)
   const [wrap, setWrap] = useState(true)
   const [fold, setFold] = useState(true)
+  const [ownTimes, setOwnTimes] = useState(false)
   const [showStream, setShowStream] = useState(false)
   const [options, setOptions] = useState(false)
   const [openFolds, setOpenFolds] = useState(() => new Set())
@@ -97,16 +98,17 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
   const running = shown.some(c => c.state === 'loaded')
 
   // ---- why it failed -------------------------------------------------------
-  const failures = shown.filter(c => c.outcome?.status === 'failed')
+  const failures = shown.filter(c => c.outcome?.status === 'failed').sort((a, b) => Date.parse(b.outcome.ended_at) - Date.parse(a.outcome.ended_at))
   const failure = failures[0] || null
-  const failureLines = failure ? streams[failure.nodeId || 'server']?.lines : null
+  const failureStream = failure ? streams[failure.nodeId || 'server'] : null
+  const failureLines = failureStream?.lines
   const why = useMemo(() => (failure ? explainFailure(failureLines || NONE, failure.outcome) : null), [failure, failureLines])
 
   // ---- rows ----------------------------------------------------------------
   const markSeq = useMemo(() => (mark ? lines.find(l => l.timestamp === mark.timestamp && l.source === mark.source)?.seq || 0 : 0), [mark, lines])
   const { rows, hits, counts } = useMemo(
-    () => buildRows(lines, { level, query, onlyMatches, fold, merged, open: openFolds, mark: markSeq }),
-    [lines, level, query, onlyMatches, fold, merged, openFolds, markSeq],
+    () => buildRows(lines, { level, query, onlyMatches, fold, merged, open: openFolds, mark: markSeq, ownTimes }),
+    [lines, level, query, onlyMatches, ownTimes, fold, merged, openFolds, markSeq],
   )
   const names = useMemo(() => new Map(copies.map(c => [c.nodeId || 'server', nameOfCopy(c)])), [copies, nameOfCopy])
   const nameOf = useCallback(line => names.get(line.source) || '', [names])
@@ -224,14 +226,14 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
     setQuery(value)
     const q = value.trim()
     // The newest match first: it is the closest to where the reader was.
-    goTo(q ? filterLines(lines, { level, query: q, onlyMatches: true }).at(-1) : null)
+    goTo(q ? filterLines(lines, { level, query: q, onlyMatches: true, ownTimes }).at(-1) : null)
   }
   const step = by => hits.length > 0 && goTo(hits[(Math.max(hitAt, by > 0 ? -1 : 0) + by + hits.length) % hits.length])
 
   // ---- actions -------------------------------------------------------------
-  const visible = () => linesAsText(filterLines(lines, { level, query, onlyMatches }), merged ? nameOf : undefined)
+  const visible = () => linesAsText(filterLines(lines, { level, query, onlyMatches, ownTimes }), merged ? nameOf : undefined)
   const copyAll = async () => {
-    const count = filterLines(lines, { level, query, onlyMatches }).length
+    const count = filterLines(lines, { level, query, onlyMatches, ownTimes }).length
     const ok = await copyToClipboard(visible())
     addToast?.(ok ? t('logs.copied', { count }) : t('logs.copyFailed'), ok ? 'success' : 'error')
   }
@@ -354,7 +356,7 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
         <LogFailure
           key={`${failure.nodeId}${failure.outcome.ended_at}`}
           model={modelId} copy={{ ...failure, name: nameOfCopy(failure) }} cluster={cluster}
-          line={why.line} cause={why.cause} silent={!loading && !(failureLines?.length > 0)}
+          why={why} loadedElsewhere={model.loaded > 0} silent={Boolean(failureStream?.read) && failureLines.length === 0}
           onShowLine={showLine} onRetried={() => { patchParams(next => next.delete('from')); refresh?.() }} addToast={addToast}
         />
       )}
@@ -392,7 +394,7 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
           </div>
           {options && (
             <div className="lx-opts" data-testid="log-options">
-              {[['times', times, setTimes], ['wrap', wrap, setWrap], ['foldLines', fold, setFold], ['only', onlyMatches, setOnlyMatches], ['streams', showStream, setShowStream]].map(([key, on, set]) => (
+              {[['times', times, setTimes], ['ownTimes', ownTimes, setOwnTimes], ['wrap', wrap, setWrap], ['foldLines', fold, setFold], ['only', onlyMatches, setOnlyMatches], ['streams', showStream, setShowStream]].map(([key, on, set]) => (
                 <span key={key} className="lx-opt"><Switch checked={on} onChange={set} label={t(`logs.option.${key}`)} /><span aria-hidden="true">{t(`logs.option.${key}`)}</span></span>
               ))}
               {/* A worker has no route that clears its copy. */}
@@ -418,7 +420,7 @@ export default function LogViewer({ modelId, model, cluster = false, refresh, he
                 onPointerDown={() => { input.current.held = true; const up = () => { input.current.held = false; touch(); window.removeEventListener('pointerup', up) }; window.addEventListener('pointerup', up) }}
               >
                 <div ref={inner}>
-                  <LogRows rows={rows} t={t} query={needle} times={times} streams={showStream} nameOf={merged ? nameOf : null} currentSeq={currentSeq} markSeq={markSeq} onLink={linkLine} onToggle={toggleFold} />
+                  <LogRows rows={rows} t={t} query={needle} times={times} ownTimes={ownTimes} streams={showStream} nameOf={merged ? nameOf : null} currentSeq={currentSeq} markSeq={markSeq} onLink={linkLine} onToggle={toggleFold} />
                 </div>
               </div>
               {running && !following && (

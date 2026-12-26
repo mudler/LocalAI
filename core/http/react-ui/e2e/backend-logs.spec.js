@@ -123,7 +123,7 @@ test.describe('Backend Logs', () => {
 
   test('a backend that never started shows the error of the server alone', async ({ page }) => {
     await openLogs(page, { loaded: [], lines: [], outcomes: [FAILED] })
-    await expect(page.getByTestId('log-failure-error')).toHaveText('could not load model')
+    await expect(page.getByTestId('log-failure-reason')).toContainText('could not load model')
     await expect(page.getByTestId('log-empty')).toHaveCount(0)
   })
 

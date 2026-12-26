@@ -13,7 +13,7 @@ const CAUSES = [
   ['architecture', /unknown (?:model )?architecture|unsupported (?:model )?architecture|architectures? .* (?:is|are) not supported/i],
   ['badFile', /invalid magic|bad magic|bad GGUF version|failed to read (?:key-value|magic|header|tensor)|check_tensor_dims|tensor '[^']*' not found|has wrong (?:size|shape)|data is not within the file bounds|not all tensors loaded/i],
   ['missingFile', /no such file or directory|FileNotFoundError|failed to open '/i],
-  ['backendMissing', /backend not found/i],
+  ['backendMissing', /backend not found|no backend found with name/i],
   ['timeout', /deadline exceeded|timed out/i],
   ['outOfMemory', /out of memory/i],
 ]
@@ -36,9 +36,30 @@ export function failingLine(lines, outcome) {
   return errors.find(l => causeOf(l.text)) || errors[0] || null
 }
 
-// { line, cause } of a failed load. Without a line, the cause comes from the
-// error that the server recorded.
+// The message in an error of the server, without what the layers around it add:
+//   could not load model: rpc error: code = Internal desc = Failed to load
+//   model: /models/x.gguf. Error: <what the backend said>; <said again>; ...
+// A cluster adds the route and the worker in front:
+//   routing model x.gguf: loading model x on node w1: no available nodes:
+//   installing backend on node w1: worker replied with error: ...
+const WRAPPER = /^(?:rpc error: code = \w+ desc =|failed to route model with internal loader:|routing model \S+:|loading model \S+(?: on node \S+)?:|no available nodes:|installing backend on node \S+:|worker replied with error:|installing backend from gallery:|backend process \S+ died during startup\. Last stderr:|failed to load model with internal loader:|could not load model:|loading model on node \S+:|Failed to load model: .*? Error:|failed to load model:(?! \/)|error:)\s*/i
+export function cleanError(error) {
+  let text = String(error ?? '').replace(/\s+/g, ' ').trim()
+  for (let next = text.replace(WRAPPER, ''); next !== text; next = text.replace(WRAPPER, '')) text = next
+  text = text.split('; ')[0].replace(/rpc error: code = \w+ desc = ?/gi, '').trim()
+  return text.length > 300 ? `${text.slice(0, 299)}…` : text
+}
+
+// { line, cause, message } of a failed load. Without a line, the cause comes
+// from the error that the server recorded. `message` is what to quote when the
+// cause is not known.
 export function explainFailure(lines, outcome) {
   const line = failingLine(lines, outcome)
-  return { line, cause: causeOf(line?.text) || causeOf(outcome?.error) }
+  return { line, cause: causeOf(line?.text) || causeOf(outcome?.error), message: line?.short || cleanError(outcome?.error) }
+}
+
+// The sentence for the reader. The log page and the Overview both use it.
+export function reasonText(t, { cause, message }) {
+  if (cause) return t(`logs.cause.${cause}`)
+  return message ? t('logs.failure.reported', { message }) : t('logs.failure.noReason')
 }

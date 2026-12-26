@@ -558,7 +558,9 @@
       "settings": "模型设置",
       "backends": "打开后端",
       "worker": "打开工作节点",
-      "machine": "打开本机"
+      "machine": "打开本机",
+      "reported": "报告的错误：{{message}}",
+      "noReason": "服务器没有给出原因。"
     },
     "cause": {
       "gpuMemory": "模型似乎超出了 GPU 显存。请卸载其他模型，或使用更小的变体或更短的上下文。",
@@ -603,7 +605,8 @@
       "wrap": "长行自动换行",
       "foldLines": "折叠相似的行",
       "only": "仅显示匹配的行",
-      "streams": "stdout 和 stderr"
+      "streams": "stdout 和 stderr",
+      "ownTimes": "后端自带的时间"
     },
     "following": "跟随中",
     "paused": "已暂停",
@@ -619,7 +622,11 @@
       "same_one": "{{count}} 行相似",
       "same_other": "{{count}} 行相似",
       "block_one": "{{count}} 行",
-      "block_other": "{{count}} 行"
+      "block_other": "{{count}} 行",
+      "script_one": "{{count}} 行启动脚本",
+      "script_other": "{{count}} 行启动脚本",
+      "long_one": "还有 {{count}} 个字符",
+      "long_other": "还有 {{count}} 个字符"
     },
     "quiet": "尚无输出。新的日志行会显示在这里。",
     "noOutput": "没有输出。",

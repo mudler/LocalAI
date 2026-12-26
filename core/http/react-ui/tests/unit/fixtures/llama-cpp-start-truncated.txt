@@ -1,0 +1,54 @@
+err +++ realpath run.sh
+err ++ dirname /localai/backends/cpu-llama-cpp/run.sh
+err + CURDIR=/localai/backends/cpu-llama-cpp
+err + cd /
+err + echo 'CPU info:'
+out CPU info:
+err + grep -e 'model\sname' /proc/cpuinfo
+err + head -1
+out model name	: Example CPU
+err + grep -e flags /proc/cpuinfo
+err + head -1
+out flags		: fpu vme sse sse2 avx avx2
+err + BINARY=llama-cpp-fallback
+err + '[' -e /localai/backends/cpu-llama-cpp/llama-cpp-cpu-all ']'
+err + BINARY=llama-cpp-cpu-all
+err + '[' -n '' ']'
+err + '[' -n '' ']'
+err ++ uname
+err + '[' Linux == Darwin ']'
+err + export LD_LIBRARY_PATH=/localai/backends/cpu-llama-cpp/lib:
+err + LD_LIBRARY_PATH=/localai/backends/cpu-llama-cpp/lib:
+err + '[' -d /localai/backends/cpu-llama-cpp/lib/rocblas/library ']'
+err + '[' -d /localai/backends/cpu-llama-cpp/lib/hipblaslt/library ']'
+err + '[' -e /localai/backends/cpu-llama-cpp/lib/libze_loader.so.1 ']'
+err + '[' -f /localai/backends/cpu-llama-cpp/lib/ld.so ']'
+err + echo 'Using lib/ld.so'
+err + echo 'Using binary: llama-cpp-cpu-all'
+out Using lib/ld.so
+out Using binary: llama-cpp-cpu-all
+err + exec /localai/backends/cpu-llama-cpp/lib/ld.so /localai/backends/cpu-llama-cpp/llama-cpp-cpu-all --addr 127.0.0.1:38567
+err WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+err I0000 00:00:1798242113.541219 3578406 config.cc:230] gRPC experiments enabled: call_status_override_on_cancellation, event_engine_dns, event_engine_listener, http2_stats_fix, monitoring_experiment, pick_first_new, trace_record_callops, work_serializer_clears_time_cache, work_serializer_dispatch
+err I0000 00:00:1798242113.541475 3578406 ev_epoll1_linux.cc:125] grpc epoll fd: 3
+err I0000 00:00:1798242113.541653 3578406 server_builder.cc:392] Synchronous server. Num CQs: 1, Min pollers: 1, Max Pollers: 2, CQ timeout (msec): 10000
+err I0000 00:00:1798242113.543560 3578406 ev_epoll1_linux.cc:359] grpc epoll fd: 4
+err I0000 00:00:1798242113.544281 3578406 tcp_socket_utils.cc:634] TCP_USER_TIMEOUT is available. TCP_USER_TIMEOUT will be used thereafter
+out Server listening on 127.0.0.1:38567
+err start_llama_server: starting llama server
+err start_llama_server: waiting for model to be loaded
+err srv  params_parse: paged serving: on, prefill budget=-1 (-1 = adaptive, 0 = off), prefill_long=1024
+err srv  params_parse: paged serving: parallel is not set, using 8 slots
+err 0.01.985.567 I system info: n_threads = 4, n_threads_batch = 4, total_threads = 16
+err 0.01.985.571 I 
+err 0.01.985.624 I system_info: n_threads = 4 (n_threads_batch = 4) / 16 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+err 0.01.985.625 I 
+err 0.01.985.731 I srv    load_model: ngram_auto: no drafter configured, drafting from the text (ngram-simple) with a self-off rule
+err 0.01.985.757 I srv    load_model: loading model '/localai/models/truncated.gguf'
+err 0.02.012.338 E llama_model_load: error loading model: tensor 'token_embd.weight' data is not within the file bounds, model is corrupted or incomplete
+err 0.02.012.357 E llama_model_load_from_file_impl: failed to load model
+err 0.02.013.506 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+err 0.02.024.106 E llama_model_load: error loading model: tensor 'token_embd.weight' data is not within the file bounds, model is corrupted or incomplete
+err 0.02.024.112 E llama_model_load_from_file_impl: failed to load model
+err 0.02.024.120 E cmn  common_init_: failed to load model '/localai/models/truncated.gguf'
+err 0.02.024.125 E srv    load_model: failed to load model, '/localai/models/truncated.gguf'

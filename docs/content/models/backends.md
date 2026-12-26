@@ -90,6 +90,8 @@ page of a worker and the **Logs** tab of a model use the same viewer.
   stderr too.
 - Similar lines in a row, such as the metadata of a model, are folded into one
   row that you can open.
+- A very long line shows its start, with a button for the rest. **Copy** and
+  **Download** take all of it.
 - Search marks each match. Enter goes to the next one and Shift+Enter to the
   previous one.
 - The log follows the newest line. When you scroll up it pauses and counts the
@@ -97,7 +99,9 @@ page of a worker and the **Logs** tab of a model use the same viewer.
 - Click the time of a line to copy a link to it.
 - **Copy** and **Download** take the lines that the filters show.
 - **View** has the switches for times, wrapping, folding, matching lines only
-  and stdout or stderr. It also has **Clear** for the logs of this server.
+  and stdout or stderr. Some backends print a time of their own on each line. The
+  log hides it until you turn on **Times of the backend**, and **Copy** and
+  **Download** always keep it. It also has **Clear** for the logs of this server.
   Clear hides the lines at once and wipes them after 6 seconds, unless you press
   **Undo**.
 

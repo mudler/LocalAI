@@ -606,7 +606,9 @@
       "settings": "Réglages du modèle",
       "backends": "Ouvrir les backends",
       "worker": "Ouvrir le worker",
-      "machine": "Ouvrir Cette machine"
+      "machine": "Ouvrir Cette machine",
+      "reported": "Erreur signalée : {{message}}",
+      "noReason": "Le serveur n'en connaît pas la raison."
     },
     "cause": {
       "gpuMemory": "Il semble que le modèle ne tienne pas dans la mémoire du GPU. Déchargez un autre modèle, ou utilisez une variante plus petite ou un contexte plus court.",
@@ -651,7 +653,8 @@
       "wrap": "Couper les longues lignes",
       "foldLines": "Regrouper les lignes similaires",
       "only": "Seulement les lignes trouvées",
-      "streams": "stdout et stderr"
+      "streams": "stdout et stderr",
+      "ownTimes": "Heures du backend"
     },
     "following": "Suivi",
     "paused": "En pause",
@@ -667,7 +670,11 @@
       "same_one": "{{count}} ligne similaire",
       "same_other": "{{count}} lignes similaires",
       "block_one": "{{count}} ligne",
-      "block_other": "{{count}} lignes"
+      "block_other": "{{count}} lignes",
+      "script_one": "{{count}} ligne du script de démarrage",
+      "script_other": "{{count}} lignes du script de démarrage",
+      "long_one": "{{count}} caractère de plus",
+      "long_other": "{{count}} caractères de plus"
     },
     "quiet": "Rien d'affiché pour l'instant. Les nouvelles lignes apparaissent ici.",
     "noOutput": "Aucune sortie.",

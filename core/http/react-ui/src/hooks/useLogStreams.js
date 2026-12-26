@@ -26,7 +26,8 @@ const readOnce = ({ nodeId, process }) => (nodeId ? nodesApi.getBackendLogLines(
 //             ties a socket to the processes it knew when the socket opened,
 //             so a change opens a new one.
 //
-// Returns { [key]: { lines, live, loading, received } }. `received` counts
+// Returns { [key]: { lines, live, loading, read, received } }. `read` says that the
+// log was read at least once; without it, no lines does not mean no output. `received` counts
 // every line since the page opened, so a paused view can say how many are new.
 export function useLogStreams(targets) {
   const [streams, setStreams] = useState({})
@@ -48,7 +49,7 @@ export function useLogStreams(targets) {
           // After a new socket the same lines come again. Only later ones are new.
           const end = before.lines.at(-1)?.timestamp
           const fresh = end ? lines.length - 1 - lines.findLastIndex(l => l.timestamp === end) : lines.length
-          return { lines, loading: false, received: before.received + fresh }
+          return { lines, loading: false, read: true, received: before.received + fresh }
         })
       }
       const connect = () => {

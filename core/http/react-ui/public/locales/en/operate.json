@@ -558,7 +558,9 @@
       "settings": "Model settings",
       "backends": "Open backends",
       "worker": "Open worker",
-      "machine": "Open This machine"
+      "machine": "Open This machine",
+      "reported": "Reported error: {{message}}",
+      "noReason": "The server has no reason for it."
     },
     "cause": {
       "gpuMemory": "It looks like the model does not fit in the GPU memory. Unload another model, or use a smaller variant or a shorter context.",
@@ -603,7 +605,8 @@
       "wrap": "Wrap long lines",
       "foldLines": "Fold similar lines",
       "only": "Only lines that match",
-      "streams": "stdout and stderr"
+      "streams": "stdout and stderr",
+      "ownTimes": "Times of the backend"
     },
     "following": "Following",
     "paused": "Paused",
@@ -619,7 +622,11 @@
       "same_one": "{{count}} similar line",
       "same_other": "{{count}} similar lines",
       "block_one": "{{count}} line",
-      "block_other": "{{count}} lines"
+      "block_other": "{{count}} lines",
+      "script_one": "{{count}} line of the start script",
+      "script_other": "{{count}} lines of the start script",
+      "long_one": "{{count}} more character",
+      "long_other": "{{count}} more characters"
     },
     "quiet": "Nothing printed yet. New lines appear here.",
     "noOutput": "No output.",

@@ -558,7 +558,9 @@
       "settings": "Model ayarları",
       "backends": "Backend'leri aç",
       "worker": "Worker'ı aç",
-      "machine": "Bu makineyi aç"
+      "machine": "Bu makineyi aç",
+      "reported": "Bildirilen hata: {{message}}",
+      "noReason": "Sunucu nedenini bilmiyor."
     },
     "cause": {
       "gpuMemory": "Model GPU belleğine sığmıyor gibi görünüyor. Başka bir modeli bellekten kaldırın ya da daha küçük bir varyant veya daha kısa bir bağlam kullanın.",
@@ -603,7 +605,8 @@
       "wrap": "Uzun satırları kaydır",
       "foldLines": "Benzer satırları grupla",
       "only": "Yalnızca eşleşen satırlar",
-      "streams": "stdout ve stderr"
+      "streams": "stdout ve stderr",
+      "ownTimes": "Backend'in saatleri"
     },
     "following": "İzleniyor",
     "paused": "Duraklatıldı",
@@ -619,7 +622,11 @@
       "same_one": "{{count}} benzer satır",
       "same_other": "{{count}} benzer satır",
       "block_one": "{{count}} satır",
-      "block_other": "{{count}} satır"
+      "block_other": "{{count}} satır",
+      "script_one": "{{count}} satır başlatma betiği",
+      "script_other": "{{count}} satır başlatma betiği",
+      "long_one": "{{count}} karakter daha",
+      "long_other": "{{count}} karakter daha"
     },
     "quiet": "Henüz bir şey yazılmadı. Yeni satırlar burada görünür.",
     "noOutput": "Çıktı yok.",

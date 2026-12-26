@@ -606,7 +606,9 @@
       "settings": "Pengaturan model",
       "backends": "Buka backend",
       "worker": "Buka worker",
-      "machine": "Buka Mesin ini"
+      "machine": "Buka Mesin ini",
+      "reported": "Kesalahan yang dilaporkan: {{message}}",
+      "noReason": "Server tidak mengetahui alasannya."
     },
     "cause": {
       "gpuMemory": "Sepertinya model tidak muat di memori GPU. Lepaskan model lain, atau gunakan varian yang lebih kecil atau konteks yang lebih pendek.",
@@ -651,7 +653,8 @@
       "wrap": "Lipat baris panjang",
       "foldLines": "Gabungkan baris serupa",
       "only": "Hanya baris yang cocok",
-      "streams": "stdout dan stderr"
+      "streams": "stdout dan stderr",
+      "ownTimes": "Waktu dari backend"
     },
     "following": "Mengikuti",
     "paused": "Dijeda",
@@ -667,7 +670,11 @@
       "same_one": "{{count}} baris serupa",
       "same_other": "{{count}} baris serupa",
       "block_one": "{{count}} baris",
-      "block_other": "{{count}} baris"
+      "block_other": "{{count}} baris",
+      "script_one": "{{count}} baris skrip awal",
+      "script_other": "{{count}} baris skrip awal",
+      "long_one": "{{count}} karakter lagi",
+      "long_other": "{{count}} karakter lagi"
     },
     "quiet": "Belum ada yang dicetak. Baris baru muncul di sini.",
     "noOutput": "Tidak ada keluaran.",

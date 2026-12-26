@@ -1,0 +1,12 @@
+[INFO ] whisper_init_from_file_with_params_no_state: loading model from '/models/ggml-base.bin'
+[INFO ] whisper_init_with_params_no_state: use gpu    = 1
+[INFO ] whisper_init_with_params_no_state: flash attn = 1
+[INFO ] whisper_model_load: loading model
+[INFO ] whisper_model_load: n_vocab       = 51865
+[INFO ] whisper_model_load: n_audio_ctx   = 1500
+[INFO ] whisper_model_load: n_audio_state = 512
+[INFO ] whisper_model_load: n_audio_head  = 8
+[INFO ] whisper_model_load: n_audio_layer = 6
+[INFO ] whisper_model_load: ftype         = 1
+[INFO ] whisper_model_load: model size    =  147.37 MB
+[WARN ] whisper_model_load: WARN no tensors loaded from model file - assuming empty model for testing

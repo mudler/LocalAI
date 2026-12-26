@@ -606,7 +606,9 @@
       "settings": "모델 설정",
       "backends": "백엔드 열기",
       "worker": "워커 열기",
-      "machine": "이 컴퓨터 열기"
+      "machine": "이 컴퓨터 열기",
+      "reported": "보고된 오류: {{message}}",
+      "noReason": "서버에 이유가 기록되지 않았습니다."
     },
     "cause": {
       "gpuMemory": "모델이 GPU 메모리에 맞지 않는 것 같습니다. 다른 모델을 언로드하거나 더 작은 변형 또는 더 짧은 컨텍스트를 사용하세요.",
@@ -651,7 +653,8 @@
       "wrap": "긴 줄 바꿈",
       "foldLines": "비슷한 줄 접기",
       "only": "일치하는 줄만",
-      "streams": "stdout 및 stderr"
+      "streams": "stdout 및 stderr",
+      "ownTimes": "백엔드 자체 시간"
     },
     "following": "따라가는 중",
     "paused": "일시 중지됨",
@@ -667,7 +670,11 @@
       "same_one": "비슷한 줄 {{count}}개",
       "same_other": "비슷한 줄 {{count}}개",
       "block_one": "{{count}}줄",
-      "block_other": "{{count}}줄"
+      "block_other": "{{count}}줄",
+      "script_one": "시작 스크립트 {{count}}줄",
+      "script_other": "시작 스크립트 {{count}}줄",
+      "long_one": "{{count}}자 더 보기",
+      "long_other": "{{count}}자 더 보기"
     },
     "quiet": "아직 출력이 없습니다. 새 줄이 여기에 표시됩니다.",
     "noOutput": "출력이 없습니다.",
