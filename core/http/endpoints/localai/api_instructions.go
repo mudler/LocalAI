@@ -83,7 +83,7 @@ var instructionDefs = []instructionDef{
 		Name:        "monitoring",
 		Description: "System metrics, backend status, API and backend traces, backend process logs, and system information",
 		Tags:        []string{"monitoring"},
-		Intro:       "Includes real-time backend log streaming via WebSocket at /ws/backend-logs/:modelId.",
+		Intro:       "Includes real-time backend log streaming via WebSocket at /ws/backend-logs/:modelId. GET /api/load-outcomes says how the last load of each model ended, with the error of a failed one.",
 	},
 	{
 		Name:        "mcp",

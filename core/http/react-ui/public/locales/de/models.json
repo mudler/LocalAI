@@ -1219,8 +1219,7 @@
       "appliesNext": "Dieses Modell ist geladen. Speichern stoppt es. Änderungen werden beim nächsten Laden wirksam."
     },
     "logs": {
-      "note": "Ausgabe des Backend-Prozesses",
-      "fullPage": "Logs auf dem Knoten öffnen, auf dem dieses Modell gehostet wird"
+      "note": "Ausgabe des Backend-Prozesses"
     },
     "where": {
       "title": "Wo es läuft",

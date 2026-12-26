@@ -805,13 +805,6 @@
     "noneTitle": "Nenhum nó ou modelo selecionado",
     "noneBefore": "Abra os logs de uma réplica na",
     "noneLink": "página Nós",
-    "backNode": "Nó",
-    "replica": "réplica {{n}}",
-    "merged": "mesclado · {{count}} réplicas",
-    "supporting": "Logs de backend do nó {{node}}",
-    "scope": "Escopo de réplica",
-    "replicaN": "Réplica {{n}}",
-    "allMerged": "Todos mesclados",
-    "mergedTitle": "Uma linha do tempo intercalada de todas as réplicas, para compará-las lado a lado"
+    "supporting": "Logs de backend do nó {{node}}"
   }
 }

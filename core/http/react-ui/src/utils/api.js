@@ -1078,6 +1078,13 @@ export const backendLogsApi = {
   clear: (modelId) => postJSON(API_CONFIG.endpoints.clearBackendLogs(modelId), {}),
 }
 
+// How the last load of each model ended. `endedAt` must be the ended_at of the
+// list, as it came: the server compares it with the failure it holds.
+export const loadOutcomesApi = {
+  list: async () => (await fetchJSON(API_CONFIG.endpoints.loadOutcomes))?.outcomes || [],
+  dismiss: ({ model, node_id, ended_at }) => postJSON(API_CONFIG.endpoints.dismissLoadOutcome, { model, node_id: node_id || '', ended_at }),
+}
+
 // Traces API
 //
 // The list endpoints return a bounded page with the heavy request/response
@@ -1568,6 +1575,8 @@ export const nodesApi = {
   resume: (id) => postJSON(API_CONFIG.endpoints.nodeResume(id), {}),
   approve: (id) => postJSON(API_CONFIG.endpoints.nodeApprove(id), {}),
   getModels: (id) => fetchJSON(API_CONFIG.endpoints.nodeModels(id)),
+  // The loaded replicas of every healthy worker, in one call.
+  allModels: () => fetchJSON(API_CONFIG.endpoints.nodesModels),
   // One worker's readings over a window, and day by day (optional telemetry, see nodeTelemetry.js).
   history: (id, window) => fetchJSON(nodeHistoryPath(id, window)),
   daily: (id, days) => fetchJSON(nodeDailyPath(id, days)),

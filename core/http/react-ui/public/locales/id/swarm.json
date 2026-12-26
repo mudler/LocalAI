@@ -805,13 +805,6 @@
     "noneTitle": "Tidak ada node atau model yang dipilih",
     "noneBefore": "Buka log replika dari",
     "noneLink": "halaman Node",
-    "backNode": "Node",
-    "replica": "replika {{n}}",
-    "merged": "digabung · {{count}} replika",
-    "supporting": "Log backend dari node {{node}}",
-    "scope": "Cakupan replika",
-    "replicaN": "Replika {{n}}",
-    "allMerged": "Semua digabung",
-    "mergedTitle": "Timeline berselang-seling dari setiap replika, untuk membandingkannya secara berdampingan"
+    "supporting": "Log backend dari node {{node}}"
   }
 }

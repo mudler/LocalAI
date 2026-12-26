@@ -520,6 +520,10 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// The notification center needs the cluster message bus for its fan-out, so
 	// it starts after distributed wiring. It does not depend on the chats.
 	application.initNotifications()
+	// Before the first load, and after the router and the message bus exist.
+	if err := application.recordLoadOutcomes(options.Context); err != nil {
+		return nil, fmt.Errorf("load outcomes initialization failed: %w", err)
+	}
 	application.announceOperations()
 	application.announceMemoryEvictions()
 	// The chats service needs the cluster message bus, so it starts after distributed wiring.

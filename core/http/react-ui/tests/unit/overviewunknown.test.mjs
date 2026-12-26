@@ -24,6 +24,9 @@ const healthy = () => ({
   installed: give([{}]),
   models: give({ data: [{}] }),
   system: give({ loaded_models: [] }),
+  loads: give([]),
+  log: give([]),
+  replicas: give([]),
   users: give([{ id: 'a', role: 'admin', status: 'active' }]),
   operations: { operations: [], error: null, loading: false, refetch() {} },
   updates: { rows: [], backend: {}, models: {}, addons: {}, refresh() {} },
@@ -33,12 +36,15 @@ globalThis.fake = healthy()
 const server = await jsxServer({
   '../utils/api': `
     const call = (name) => () => globalThis.fake[name]()
-    export const nodesApi = { list: call('nodes') }
+    export const nodesApi = { list: call('nodes'), allModels: call('replicas'), getBackendLogLines: call('log') }
+    export const backendLogsApi = { getLines: call('log') }
     export const resourcesApi = { get: call('resources') }
     export const tracesApi = { summary: call('traces') }
     export const backendsApi = { listInstalled: call('installed') }
     export const modelsApi = { listCapabilities: call('models') }
     export const systemApi = { info: call('system') }
+    export const loadOutcomesApi = { list: call('loads'), dismiss: (o) => globalThis.fake.dismiss(o) }
+    export const backendControlApi = { load: (b) => globalThis.fake.load(b) }
     export const adminUsersApi = { list: call('users') }`,
   '../context/AuthContext': 'export const useAuth = () => ({ authEnabled: true, isAdmin: true })',
   '../hooks/useOperations': 'export const useOperations = () => globalThis.fake.operations',
@@ -84,7 +90,7 @@ async function mount(changes = {}) {
 const everything = {
   nodes: fail(500, 'database is unavailable'),
   resources: fail(500, 'x'), traces: fail(500, 'x'), installed: fail(500, 'x'),
-  models: fail(500, 'x'), system: fail(500, 'x'), users: fail(500, 'x'),
+  models: fail(500, 'x'), system: fail(500, 'x'), users: fail(500, 'x'), loads: fail(500, 'x'), replicas: fail(500, 'x'),
 }
 
 test('overview: with every request failing the status is unknown, and Try again recovers', async () => {
@@ -139,6 +145,7 @@ test('overview: unread operations, updates or sign-ups leave the status unknown'
     operations: { operations: [], error: 'boom', loading: false, refetch() {} },
     updates: { rows: [], backend: { error: new Error('boom') }, models: {}, addons: {}, refresh() {} },
     users: fail(500, 'boom'),
+    loads: fail(500, 'boom'),
   }
   for (const [source, value] of Object.entries(cases)) {
     const page = await mount({ [source]: value })
@@ -162,5 +169,49 @@ test('overview: what is known to need a person is still listed beside the unread
   assert.ok(page.find('operate-attention-item'))
   assert.ok(page.find('overview-needs-error'))
   assert.equal(page.headline().dataset.kind, 'partial')
+  await page.unmount()
+})
+
+test('overview: a failed load needs a person until it is dismissed', async () => {
+  const outcome = { model: 'qwen3', node_id: 'n1', node_name: 'atlas', status: 'failed', error: 'could not load model: rpc error: code = Internal desc = it broke', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53.123456789Z' }
+  const sent = []
+  const page = await mount({
+    log: give([{ timestamp: '2026-10-08T14:31:52Z', stream: 'stderr', text: '0.00.440.651 E llama_model_load: invalid magic' }]),
+    loads: async () => (sent.length > 0 ? [] : [outcome]),
+    replicas: give([{ model_name: 'qwen3', node_id: 'n2' }, { model_name: 'qwen3', node_id: 'n3' }]),
+    dismiss: async (o) => { sent.push([o.model, o.node_id, o.ended_at]) },
+  })
+  const item = page.find('operate-attention-item')
+  assert.match(item.textContent, /needs\.loadFailing/)
+  assert.match(item.textContent, /logs\.cause\.badFile/, 'the reason of the log page')
+  assert.doesNotMatch(item.textContent, /rpc error/)
+  assert.doesNotMatch(item.textContent, /logs\.failure\.retry/, 'another worker would answer the load')
+  await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
+  assert.deepEqual(sent, [['qwen3', 'n1', '2026-10-08T14:31:53.123456789Z']], 'the time goes back as it came')
+  assert.equal(page.find('operate-attention-item'), null)
+  await page.unmount()
+})
+
+test('overview: the replicas are read only when a load failed', async () => {
+  let reads = 0
+  const replicas = async () => { reads++; return [] }
+  const loaded = { model: 'x', node_id: 'n1', status: 'loaded', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53Z' }
+  const page = await mount({ replicas, loads: give([loaded]) })
+  assert.equal(reads, 0)
+  globalThis.fake.loads = give([{ ...loaded, status: 'failed', error: 'it broke' }])
+  await page.refresh()
+  assert.equal(reads, 1)
+  assert.ok(page.find('operate-attention-item'))
+  await page.unmount()
+})
+
+test('overview: a failure without a known reason quotes the server without the wrapper', async () => {
+  const page = await mount({
+    loads: give([{ model: 'x', status: 'failed', error: 'could not load model: rpc error: code = Internal desc = it broke', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:53Z' }]),
+    log: fail(502, 'no log'),
+  })
+  const text = page.find('operate-attention-item').textContent
+  assert.match(text, /logs\.failure\.reported/)
+  assert.doesNotMatch(text, /rpc error/)
   await page.unmount()
 })

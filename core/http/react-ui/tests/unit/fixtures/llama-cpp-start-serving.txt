@@ -1,0 +1,98 @@
+err +++ realpath run.sh
+err ++ dirname /localai/backends/cpu-llama-cpp/run.sh
+err + CURDIR=/localai/backends/cpu-llama-cpp
+err + cd /
+err + echo 'CPU info:'
+out CPU info:
+err + grep -e 'model\sname' /proc/cpuinfo
+err + head -1
+out model name	: Example CPU
+err + grep -e flags /proc/cpuinfo
+err + head -1
+out flags		: fpu vme sse sse2 avx avx2
+err + BINARY=llama-cpp-fallback
+err + '[' -e /localai/backends/cpu-llama-cpp/llama-cpp-cpu-all ']'
+err + BINARY=llama-cpp-cpu-all
+err + '[' -n '' ']'
+err + '[' -n '' ']'
+err ++ uname
+err + '[' Linux == Darwin ']'
+err + export LD_LIBRARY_PATH=/localai/backends/cpu-llama-cpp/lib:
+err + LD_LIBRARY_PATH=/localai/backends/cpu-llama-cpp/lib:
+err + '[' -d /localai/backends/cpu-llama-cpp/lib/rocblas/library ']'
+err + '[' -d /localai/backends/cpu-llama-cpp/lib/hipblaslt/library ']'
+err + '[' -e /localai/backends/cpu-llama-cpp/lib/libze_loader.so.1 ']'
+err + '[' -f /localai/backends/cpu-llama-cpp/lib/ld.so ']'
+err + echo 'Using lib/ld.so'
+err + echo 'Using binary: llama-cpp-cpu-all'
+err + exec /localai/backends/cpu-llama-cpp/lib/ld.so /localai/backends/cpu-llama-cpp/llama-cpp-cpu-all --addr 127.0.0.1:39175
+out Using lib/ld.so
+out Using binary: llama-cpp-cpu-all
+err WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+err I0000 00:00:1798242110.589805 3578282 config.cc:230] gRPC experiments enabled: call_status_override_on_cancellation, event_engine_dns, event_engine_listener, http2_stats_fix, monitoring_experiment, pick_first_new, trace_record_callops, work_serializer_clears_time_cache, work_serializer_dispatch
+err I0000 00:00:1798242110.591260 3578282 ev_epoll1_linux.cc:125] grpc epoll fd: 3
+err I0000 00:00:1798242110.592226 3578282 server_builder.cc:392] Synchronous server. Num CQs: 1, Min pollers: 1, Max Pollers: 2, CQ timeout (msec): 10000
+err I0000 00:00:1798242110.596498 3578282 ev_epoll1_linux.cc:359] grpc epoll fd: 5
+err I0000 00:00:1798242110.597777 3578282 tcp_socket_utils.cc:634] TCP_USER_TIMEOUT is available. TCP_USER_TIMEOUT will be used thereafter
+out Server listening on 127.0.0.1:39175
+err start_llama_server: starting llama server
+err start_llama_server: waiting for model to be loaded
+err srv  params_parse: paged serving: on, prefill budget=-1 (-1 = adaptive, 0 = off), prefill_long=1024
+err srv  params_parse: paged serving: parallel is not set, using 8 slots
+err 0.01.909.880 I system info: n_threads = 4, n_threads_batch = 4, total_threads = 16
+err 0.01.909.885 I 
+err 0.01.909.999 I system_info: n_threads = 4 (n_threads_batch = 4) / 16 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+err 0.01.910.002 I 
+err 0.01.910.131 I srv    load_model: ngram_auto: no drafter configured, drafting from the text (ngram-simple) with a self-off rule
+err 0.01.910.237 I srv    load_model: loading model '/localai/models/smol.gguf'
+err 0.02.272.401 I cmn          init: llama threadpool init, n_threads = 4
+err 0.02.477.582 I srv    load_model: initializing, n_slots = 8, n_ctx_slot = 1024, kv_unified = 'true'
+err 0.02.478.567 W srv    load_model: --cache-disk is experimental, its behavior and file format can change in the future
+err 0.02.478.778 I srv  server_promp: disk prompt cache '/localai/data/prompt-cache/llama-cpp/57060be3e382d8ce-c1593c2ba4f379cb': 0 prompts, 0 other files, 0.000 MiB (limit: 1204.000 MiB)
+err 0.02.480.269 I srv     configure: disk prompt cache: ttl = 604800 s, min tokens = 1024, namespace quota = 0.000 MiB, read speed = 578.4 MB/s, prompt speed = 0.0 t/s, write queue = 2048.000 MiB
+err 0.02.757.881 I memory fit: {"auto_layers":true,"context_requested":1024,"context_size":1024,"devices":[],"expert_host_layers":0,"fit_stream":"auto","gpu_layers":0,"host_weights_mib":201,"load_mode":"auto","moe_cache_auto":false,"moe_cache_host_mib":0,"moe_cache_mib":0,"n_ubatch":0,"no_host":false,"ram_avail_mib":11692,"repack":true,"status":"unchanged","stream_reasons":[],"streaming":false,"total_layers":31}
+err 0.02.757.977 I engine defaults: {"devices":[],"switches":[{"option":"localai_mmq_stream_k_order","set_by":"default","state":"not_used"},{"option":"localai_fa_ncols2","set_by":"default","state":"not_used"},{"option":"localai_pdl_stage","set_by":"default","state":"not_used"},{"option":"localai_mmq_few_start","set_by":"default","state":"not_used"},{"option":"localai_moe_group_small","set_by":"default","state":"not_used"},{"option":"localai_drop_page_cache","set_by":"default","state":"not_used"},{"option":"localai_fast_sample","set_by":"default","state":"on"},{"option":"localai_graph_arenas","set_by":"default","state":"on"},{"option":"localai_split_gate","set_by":"default","state":"not_used"},{"option":"localai_small_k_inclusive","set_by":"default","state":"not_used"},{"option":"localai_mmvq_geom","set_by":"default","state":"not_used"},{"option":"localai_li_small_tile","set_by":"default","state":"not_used"},{"option":"localai_hc_norm","set_by":"default","state":"not_used"},{"option":"localai_rdna35_q6k_mmq","set_by":"default","state":"not_used"},{"option":"localai_rdna35_fa_wmma_nogqa","set_by":"default","state":"not_used"},{"option":"localai_metal_moe_fewrow","set_by":"default","state":"not_used"},{"option":"localai_metal_fa_gqa","set_by":"default","state":"not_used"},{"option":"localai_moe_stream","set_by":"default","state":"not_used"},{"option":"localai_moe_prefetch","set_by":"default","state":"not_used"},{"option":"localai_moe_cache_preload","set_by":"default","state":"not_used"},{"option":"localai_mmq_fused_iq","set_by":"default","state":"not_used"},{"option":"localai_fa_q4_0_rows","set_by":"default","state":"not_used"},{"option":"localai_ngram_auto","set_by":"default","state":"on"},{"option":"localai_mtp_lookup","set_by":"default","state":"on"},{"option":"localai_mmq_group","set_by":"default","state":"not_used"},{"option":"localai_gdn_mma","set_by":"default","state":"not_used"},{"option":"localai_ssm_conv_prefill","set_by":"default","state":"not_used"},{"option":"localai_direct_pack","set_by":"default","state":"not_used"},{"option":"localai_expert_pf","set_by":"default","state":"not_used"},{"option":"localai_moe_groups","set_by":"default","state":"not_used"},{"option":"localai_int8_dense","set_by":"default","state":"not_used"},{"option":"localai_glue","set_by":"default","state":"not_used"},{"option":"localai_gdn_ninfer","set_by":"default","state":"not_used"},{"option":"localai_prefill_fusion","set_by":"default","state":"not_used"},{"detail":"auto","option":"prefill_budget","set_by":"default","state":"on"}]}
+err 0.02.762.861 I srv  parse_option: [TOOLS DEBUG] parse_options: Checking for tools in proto, tools().empty()=1, tools().size()=0
+err 0.02.762.864 I srv  parse_option: [TOOLS DEBUG] parse_options: No tools received from Go layer (predict->tools() is empty)
+err 0.02.762.865 I srv  parse_option: [TOOLS DEBUG] parse_options: WARNING - Tools NOT in data after extraction!
+err 0.02.762.916 I srv       Predict: [CONTENT DEBUG] Predict: Processing 1 messages
+out [PREDICT] Received result: {
+err 0.02.762.949 I srv       Predict: [CONTENT DEBUG] Predict: Running final safety check on 1 messages
+out   "stream": false,
+err 0.02.762.951 I srv       Predict: [CONTENT DEBUG] Predict: Safety check message 0 (role=user): content OK, type=string
+out   "cache_prompt": true,
+out   "n_predict": 8,
+out   "top_k": 40,
+out   "top_p": 0.949999988079071,
+err 0.02.762.956 I srv       Predict: [TOOLS DEBUG] Predict: has_grammar_from_go=0, data.contains("tools")=0, data.contains("grammar")=0
+out   "typical_p": 1.0,
+out   "temperature": 0.8999999761581421,
+out   "repeat_last_n": 0,
+out   "repeat_penalty": 1.0,
+out   "frequency_penalty": 0.0,
+out   "presence_penalty": 0.0,
+out   "mirostat": 0,
+out   "mirostat_tau": 5.0,
+out   "mirostat_eta": 0.10000000149011612,
+out   "n_keep": 0,
+err 0.02.762.957 W srv       Predict: No tools found in data - tool calls will not work without tools field
+err 0.02.762.970 I srv       Predict: [CONTENT DEBUG] Predict: Before oaicompat_chat_params_parse - checking 1 messages
+out   "seed": 481243031,
+out   "min_p": 0.0,
+out   "ignore_eos": false,
+out   "embeddings": "",
+out   "correlation_id": "",
+out   "stop": []
+out }
+out [DEBUG] Waiting for results...
+err 0.02.802.094 I start_llama_server: model loaded
+err 0.02.802.877 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+err 0.02.802.984 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+err 0.02.892.843 I slot print_timing: id  0 | task 0 | prompt eval time =      43.68 ms /    31 tokens (    1.41 ms per token,   709.71 tokens per second)
+err 0.02.892.850 I slot print_timing: id  0 | task 0 |        eval time =      44.86 ms /     8 tokens (    6.41 ms per token,   156.03 tokens per second)
+err 0.02.892.851 I slot print_timing: id  0 | task 0 |       total time =      88.54 ms /    39 tokens
+err 0.02.892.857 I slot print_timing: id  0 | task 0 |    graphs reused =          6
+err 0.02.892.858 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+err 0.02.893.077 I slot      release: id  0 | task 0 | stop processing: n_tokens = 38, truncated = 0
+out [DEBUG] Received 1 results
+out [DEBUG] Predict request completed successfully

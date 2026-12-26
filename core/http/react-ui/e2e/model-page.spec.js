@@ -517,6 +517,7 @@ test.describe('Model page - an installed model', () => {
   })
 
   test('Logs shows the backend output of the model in the log viewer', async ({ page }) => {
+    await page.route('**/api/backend-logs', route => route.fulfill({ json: ['qwen3-14b-instruct'] }))
     await page.routeWebSocket('**/ws/backend-logs/**', ws => {
       ws.send(JSON.stringify({ type: 'initial', lines: [
         { timestamp: '2026-10-07T12:03:58Z', stream: 'stdout', text: 'Loading model qwen3-14b-instruct' },
@@ -526,7 +527,7 @@ test.describe('Model page - an installed model', () => {
     await setup(page, {}, '/app/models/qwen3-14b-instruct?tab=logs')
     await expect(page.getByTestId('model-page-logs')).toContainText('Loading model qwen3-14b-instruct')
     await expect(page.getByTestId('model-page-logs')).toContainText('rope scaling set to yarn')
-    await expect(page.getByTestId('model-page-logs').getByRole('button', { name: 'Export' })).toBeVisible()
+    await expect(page.getByTestId('model-page-logs').getByRole('button', { name: 'Download' })).toBeVisible()
     await expect(page.getByTestId('model-page-logs').locator('.page-title')).toHaveCount(0)
   })
 

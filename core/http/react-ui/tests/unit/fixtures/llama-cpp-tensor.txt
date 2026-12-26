@@ -1,0 +1,13 @@
+0.00.002.304 I srv  llama_server: initializing ...
+0.00.004.833 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.007.886 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.010.468 I srv    load_model: loading model '/models/vocab.gguf'
+0.00.440.651 E llama_model_load: error loading model: check_tensor_dims: tensor 'token_embd.weight' not found
+0.00.440.989 E llama_model_load_from_file_impl: failed to load model
+0.00.441.069 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.783.860 E llama_model_load: error loading model: check_tensor_dims: tensor 'token_embd.weight' not found
+0.00.783.870 E llama_model_load_from_file_impl: failed to load model
+0.00.783.880 E cmn  common_init_: failed to load model '/models/vocab.gguf'
+0.00.783.891 E srv    load_model: failed to load model, '/models/vocab.gguf'
+0.00.783.921 I srv    operator(): operator(): cleaning up before exit...
+0.00.784.574 E srv  server_run_i: exiting due to model loading error

@@ -53,6 +53,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/loadoutcome"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
 	"github.com/mudler/LocalAI/core/services/messaging"
@@ -263,6 +264,8 @@ type Application struct {
 	// notifier is the notification center. It starts with the application
 	// and does not depend on the chats; see initNotifications.
 	notifier *notify.Service
+	// loadOutcomes knows how the last load of each model ended.
+	loadOutcomes *loadoutcome.Service
 	// studioWeb serves the built-in web tools of the chats.
 	studioWeb *studioWeb
 	// studioSelf lists the addresses of this server that a model's request

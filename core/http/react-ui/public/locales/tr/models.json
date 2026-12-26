@@ -829,8 +829,7 @@
       "appliesNext": "Bu model yüklü. Kaydetmek onu durdurur. Değişiklikler bir sonraki yüklenişinde uygulanır."
     },
     "logs": {
-      "note": "Backend sürecinin çıktısı",
-      "fullPage": "Bu modeli barındıran düğümdeki günlükleri aç"
+      "note": "Backend sürecinin çıktısı"
     },
     "where": {
       "title": "Nerede çalışıyor",

@@ -4,7 +4,11 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
 import { useOperationActions, isRetryable } from '../hooks/useOperationActions'
-import { adminUsersApi } from '../utils/api'
+import { retryLoad } from '../utils/retryLoad'
+import { reasonText } from '../utils/loadFailure'
+import { adminUsersApi, loadOutcomesApi } from '../utils/api'
+import { useLoadReasons } from '../hooks/useLoadReasons'
+import { modelLogsOn } from '../utils/entityLinks'
 import { capacityOf, isFirstRun, statusHeadline } from '../utils/operateStatus'
 import { cssVars, gbLabel } from '../utils/modelLedger'
 import AdminPage from '../components/admin/AdminPage'
@@ -23,7 +27,7 @@ const NAMES_SHOWN = 3
 const names = list => list.slice(0, NAMES_SHOWN).join(', ') + (list.length > NAMES_SHOWN ? ', …' : '')
 const person = u => u.name || u.email
 // What is down first, then what failed, then people, then what is merely stale.
-const RANK = { 'node-unhealthy': 0, 'operation-failed': 1, 'signups-waiting': 2, 'backend-update': 3 }
+const RANK = { 'node-unhealthy': 0, 'load-failed': 1, 'operation-failed': 2, 'signups-waiting': 3, 'backend-update': 4 }
 
 export default function AdminOverview() {
   const { t, i18n } = useTranslation('operate')
@@ -38,6 +42,7 @@ export default function AdminOverview() {
     () => [...(summary?.attention || [])].sort((a, b) => (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9)),
     [summary?.attention],
   )
+  const reasons = useLoadReasons(attention)
   const operations = useMemo(() => summary?.operations || [], [summary?.operations])
   const nodes = useMemo(() => summary?.nodes || [], [summary?.nodes])
   const distributed = summary?.distributed === true
@@ -86,6 +91,16 @@ export default function AdminOverview() {
       addToast?.(t('overview.approved', { count: item.users.length }), 'success')
     } catch (err) {
       addToast?.(t('overview.approveFailed', { message: err.message }), 'error')
+    }
+  })
+
+  const tryAgain = (item) => run(item.id, () => retryLoad(item.model, t, addToast))
+  const dismissLoad = (item) => run(item.id, async () => {
+    try {
+      await Promise.all(item.outcomes.map(o => loadOutcomesApi.dismiss(o)))
+    } catch (err) {
+      // 409: it failed again since this page was read. The refresh shows that one.
+      if (err.status !== 404 && err.status !== 409) addToast?.(t('overview.dismissFailed', { message: err.message }), 'error')
     }
   })
 
@@ -151,9 +166,11 @@ export default function AdminOverview() {
                         {item.kind === 'backend-update' && tu('strip.headline.updates', { count: item.count })}
                         {item.kind === 'operation-failed' && t('needs.operationFailed', { name: item.name })}
                         {item.kind === 'node-unhealthy' && t('needs.nodeUnhealthy', { name: item.name })}
+                        {item.kind === 'load-failed' && loadTitle(t, item)}
                         {item.kind === 'signups-waiting' && t('overview.signups', { count: item.count })}
                       </strong>
-                      <span>
+                      <span className={item.kind === 'load-failed' ? 'ov-row__error' : undefined}>
+                        {item.kind === 'load-failed' && reasons[item.id] && reasonText(t, reasons[item.id])}
                         {item.kind === 'backend-update' && names(item.names)}
                         {item.kind === 'signups-waiting' && names(item.users.map(person))}
                         {(item.kind === 'operation-failed' || item.kind === 'node-unhealthy') && item.detail}
@@ -162,6 +179,14 @@ export default function AdminOverview() {
                     <div className="ov-row__acts">
                       {item.kind === 'node-unhealthy' && (
                         <Button size="sm" to={`/app/nodes/${encodeURIComponent(item.name)}`}>{t('overview.openWorker')}</Button>
+                      )}
+                      {item.kind === 'load-failed' && (
+                        <>
+                          <Button size="sm" to={modelLogsOn(item.model, item.outcomes.length === 1 ? item.outcomes[0].node_id : '')} data-testid="overview-open-log">{t('overview.openLog')}</Button>
+                          {/* A load is answered by the worker that has the model, so it retries nothing. */}
+                          {item.outcomes.length >= item.wanted && <Button size="sm" variant="ghost" busy={pending.has(item.id)} onClick={() => tryAgain(item)}>{t('logs.failure.retry')}</Button>}
+                          <Button size="sm" variant="ghost" disabled={pending.has(item.id)} onClick={() => dismissLoad(item)}>{t('activity.dismiss')}</Button>
+                        </>
                       )}
                       {item.kind === 'operation-failed' && op && (
                         <>
@@ -240,6 +265,13 @@ export default function AdminOverview() {
       )}
     </AdminPage>
   )
+}
+
+// "x did not start on gpu-1", or how many of its workers fail.
+function loadTitle(t, { model, outcomes, wanted }) {
+  if (wanted > 1) return t('needs.loadFailing', { name: model, failed: outcomes.length, count: wanted })
+  const worker = outcomes[0].node_name || outcomes[0].node_id
+  return worker ? t('needs.loadFailedOn', { name: model, worker }) : t('needs.loadFailed', { name: model })
 }
 
 function Stat({ label, value, unit, tone }) {

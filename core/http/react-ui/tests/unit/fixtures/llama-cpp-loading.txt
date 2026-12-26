@@ -1,0 +1,83 @@
+0.03.278.420 I llama_model_loader: additional 6 GGUFs metadata loaded.
+0.03.278.473 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.03.278.478 I llama_model_loader: - kv   0:                       general.architecture str              = qwen3
+0.03.278.479 I llama_model_loader: - kv   1:                               general.type str              = model
+0.03.278.480 I llama_model_loader: - kv   2:                               general.name str              = Src
+0.03.278.481 I llama_model_loader: - kv   3:                         general.size_label str              = 8B
+0.03.278.481 I llama_model_loader: - kv   4:                            general.license str              = mit
+0.03.278.485 I llama_model_loader: - kv   5:                               general.tags arr[str,1]       = ["image-text-to-text"]
+0.03.278.487 I llama_model_loader: - kv   6:                     qwen3.block_count u32              = 40
+0.03.278.488 I llama_model_loader: - kv   7:                  qwen3.context_length u32              = 1048576
+0.03.278.489 I llama_model_loader: - kv   8:                qwen3.embedding_length u32              = 5120
+0.03.278.489 I llama_model_loader: - kv   9:            qwen3.attention.head_count u32              = 64
+0.03.278.490 I llama_model_loader: - kv  10:         qwen3.attention.head_count_kv u32              = 1
+0.03.278.491 I llama_model_loader: - kv  11:               qwen3.rope.scaling.type str              = yarn
+0.03.278.496 I llama_model_loader: - kv  12:             qwen3.rope.scaling.factor f32              = 16.000000
+0.03.278.497 I llama_model_loader: - kv  13: qwen3.rope.scaling.original_context_length u32              = 65536
+0.03.278.499 I llama_model_loader: - kv  14:     qwen3.rope.scaling.yarn_beta_fast f32              = 32.000000
+0.03.278.500 I llama_model_loader: - kv  15:     qwen3.rope.scaling.yarn_beta_slow f32              = 1.000000
+0.03.278.501 I llama_model_loader: - kv  16:                  qwen3.rope.freq_base f32              = 10000.000000
+0.03.278.503 I llama_model_loader: - kv  17: qwen3.attention.layer_norm_rms_epsilon f32              = 0.000000
+0.03.278.504 I llama_model_loader: - kv  18:                    qwen3.expert_count u32              = 384
+0.03.278.505 I llama_model_loader: - kv  19:               qwen3.expert_used_count u32              = 6
+0.03.278.506 I llama_model_loader: - kv  20:              qwen3.expert_gating_func u32              = 4
+0.03.278.506 I llama_model_loader: - kv  21:            qwen3.attention.key_length u32              = 512
+0.03.278.507 I llama_model_loader: - kv  22:          qwen3.attention.value_length u32              = 512
+0.03.278.508 I llama_model_loader: - kv  23:            qwen3.rope.dimension_count u32              = 64
+0.03.278.509 I llama_model_loader: - kv  24:           qwen3.attention.q_lora_rank u32              = 1280
+0.03.278.576 I llama_model_loader: - type  f32:  571 tensors
+0.03.278.577 I llama_model_loader: - type q2_K:    6 tensors
+0.03.278.578 I llama_model_loader: - type q6_K:  324 tensors
+0.03.278.578 I llama_model_loader: - type iq2_xxs:  115 tensors
+0.03.278.579 I llama_model_loader: - type bf16:   27 tensors
+0.03.278.580 I print_info: file format = GGUF V3 (latest)
+0.03.278.581 I print_info: file type   = IQ2_XXS - 2.0625 bpw
+0.03.278.583 I print_info: file size   = 198.84 GiB (2.28 BPW) 
+0.03.392.254 I print_info: arch                  = qwen3
+0.03.392.254 I print_info: vocab_only            = 0
+0.03.392.255 I print_info: no_alloc              = 1
+0.03.392.256 I print_info: n_ctx_train           = 1048576
+0.03.392.257 I print_info: n_embd_inp            = 5120
+0.03.392.257 I print_info: n_embd                = 5120
+0.03.392.258 I print_info: n_embd_out            = 5120
+0.03.392.258 I print_info: n_layer               = 40
+0.03.392.259 I print_info: n_layer_all           = 40
+0.03.392.270 I print_info: n_head                = 64
+0.03.392.272 I print_info: n_head_kv             = 1
+0.03.392.272 I print_info: n_rot                 = 64
+0.03.392.273 I print_info: n_swa                 = 128
+0.03.392.273 I print_info: is_swa_any            = 1
+0.03.392.273 I print_info: non_causal_type       = 2
+0.03.392.274 I print_info: n_embd_head_k         = 512
+0.03.392.274 I print_info: n_embd_head_v         = 512
+0.03.392.276 I print_info: n_gqa                 = 64
+0.03.392.278 I print_info: n_embd_k_gqa          = 512
+0.03.392.281 I print_info: n_embd_v_gqa          = 512
+0.03.392.282 I print_info: f_norm_eps            = 0.0e+00
+0.03.392.283 I print_info: f_norm_rms_eps        = 1.0e-20
+0.03.392.532 I load_tensors: loading model tensors, this can take a while... (load_mode = none)
+0.03.407.504 I load_tensors: offloading output layer to GPU
+0.03.407.505 I load_tensors: offloading 39 repeating layers to GPU
+0.03.407.505 I load_tensors: offloaded 41/41 layers to GPU
+0.03.407.509 I load_tensors:        CUDA0 model buffer size =     0.00 MiB
+0.03.407.510 I load_tensors:    CUDA_Host model buffer size =     0.00 MiB
+0.03.409.849 I llama_context: constructing llama_context
+0.03.409.854 I llama_context: n_seq_max             = 8
+0.03.409.855 I llama_context: n_ctx                 = 8192
+0.03.409.855 I llama_context: n_ctx_seq             = 8192
+0.03.409.855 I llama_context: n_batch               = 2048
+0.03.409.856 I llama_context: n_ubatch              = 2048
+0.03.409.856 I llama_context: causal_attn           = 1
+0.03.409.857 I llama_context: flash_attn            = auto
+0.03.409.857 I llama_context: kv_unified            = true
+0.03.409.861 I llama_context: freq_base             = 10000.0
+0.03.409.862 I llama_context: freq_scale            = 0.0625
+0.03.409.862 I llama_context: n_rs_seq              = 0
+0.03.571.197 I llama_model_loader: additional 6 GGUFs metadata loaded.
+0.03.571.253 I llama_model_loader: Dumping metadata keys/values. Note: KV overrides do not apply in this output.
+0.03.571.363 I llama_model_loader: - type  f32:  571 tensors
+0.03.571.364 I llama_model_loader: - type q2_K:    6 tensors
+0.03.571.364 I llama_model_loader: - type q6_K:  324 tensors
+0.03.571.365 I llama_model_loader: - type iq2_xxs:  115 tensors
+0.03.571.365 I llama_model_loader: - type bf16:   27 tensors
+0.03.688.585 I load_tensors: loading model tensors, this can take a while... (load_mode = none)

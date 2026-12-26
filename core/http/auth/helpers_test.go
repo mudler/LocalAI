@@ -164,6 +164,8 @@ func newAdminTestApp(db *gorm.DB, appConfig *config.ApplicationConfig) *echo.Ech
 	// Trace/log endpoints (admin only)
 	e.GET("/api/traces", ok, adminMw)
 	e.POST("/api/traces/clear", ok, adminMw)
+	e.GET("/api/load-outcomes", ok, adminMw)
+	e.POST("/api/load-outcomes/dismiss", ok, adminMw)
 	e.GET("/api/backend-logs", ok, adminMw)
 	e.GET("/api/backend-logs/:modelId", ok, adminMw)
 

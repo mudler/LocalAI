@@ -81,6 +81,7 @@ Pre-loads a model into memory ahead of its first request, so that request pays n
 
 - For a regular model, its own backend is loaded.
 - For a **realtime pipeline** model (a config with a `pipeline:` block), every configured sub-model (VAD, transcription, LLM, TTS, sound_detection, voice_recognition) is loaded concurrently instead of the pipeline stub, which has no backend of its own.
+- The load starts at once, also when an earlier load of the model has just failed: the [load failure cooldown]({{% relref "/reference/runtime-errors" %}}) holds back the requests that use the model, not this call.
 
 The call blocks until loading finishes and reports which model names became resident, so partial failures are visible.
 

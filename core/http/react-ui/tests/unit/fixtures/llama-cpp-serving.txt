@@ -1,0 +1,61 @@
+Server listening on 127.0.0.1:40000
+start_llama_server: starting llama server
+start_llama_server: waiting for model to be loaded
+srv  params_parse: paged serving: on, prefill budget=-1 (-1 = adaptive, 0 = off), prefill_long=1024
+srv  params_parse: paged serving: parallel is not set, using 8 slots
+0.01.929.762 I system info: n_threads = 8, n_threads_batch = 8, total_threads = 16
+0.01.929.765 I 
+0.01.929.873 I system_info: n_threads = 8 (n_threads_batch = 8) / 16 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.01.929.875 I 
+0.01.930.232 I srv    load_model: ngram_auto: no drafter configured, drafting from the text (ngram-simple) with a self-off rule
+0.01.930.243 I srv    load_model: loading model '/models/qwen.gguf'
+0.02.471.876 W load: control-looking token: 128247 '</s>' was not control-type; this is probably a bug in the model. its type will be overridden
+0.02.840.016 I cmn          init: llama threadpool init, n_threads = 8
+0.02.884.924 I srv    load_model: initializing, n_slots = 8, n_ctx_slot = 2048, kv_unified = 'true'
+0.02.885.882 W srv    load_model: --cache-disk is experimental, its behavior and file format can change in the future
+0.02.886.287 I srv  server_promp: disk prompt cache '/data/prompt-cache/llama-cpp/f236c29c243f2719-0a09d0ffb2d5f67f': 0 prompts, 0 other files, 0.000 MiB (limit: 2031.000 M
+0.02.886.589 I srv     configure: disk prompt cache: ttl = 604800 s, min tokens = 1024, namespace quota = 0.000 MiB, read speed = 964.6 MB/s, prompt speed = 0.0 t/s, write queue = 2048.000 MiB
+0.02.893.420 W srv     LoadModel: logit_bias_file: skipped 2 token ids outside the vocabulary of 151936 tokens
+0.02.893.424 I logit_bias_file: 2 entries
+0.02.893.545 I memory fit: {"auto_layers":true,"context_requested":2048,"context_size":2048,"devices":[],"expert_host_layers":0,"fit_stream":"auto","gpu_layers":0,"host_weights_mib":724,"load_mode":"auto","moe_cache_auto":false,"moe_cache_h
+0.02.893.659 I engine defaults: {"devices":[],"switches":[{"option":"localai_mmq_stream_k_order","set_by":"default","state":"not_used"},{"option":"localai_fa_ncols2","set_by":"default","state":"not_used"},{"option":"localai_pdl_stage","set_
+0.02.902.438 I start_llama_server: model loaded
+0.02.913.696 I srv  parse_option: [TOOLS DEBUG] parse_options: Checking for tools in proto, tools().empty()=1, tools().size()=0
+0.02.913.701 I srv  parse_option: [TOOLS DEBUG] parse_options: No tools received from Go layer (predict->tools() is empty)
+0.02.913.702 I srv  parse_option: [TOOLS DEBUG] parse_options: WARNING - Tools NOT in data after extraction!
+0.02.913.750 I srv       Predict: [CONTENT DEBUG] Predict: Processing 1 messages
+0.02.913.758 I srv       Predict: [CONTENT DEBUG] Predict: Running final safety check on 1 messages
+0.02.913.759 I srv       Predict: [CONTENT DEBUG] Predict: Safety check message 0 (role=user): content OK, type=string
+[PREDICT] Received result: {
+0.02.913.763 I srv       Predict: [TOOLS DEBUG] Predict: has_grammar_from_go=0, data.contains("tools")=0, data.contains("grammar")=0
+0.02.913.764 W srv       Predict: No tools found in data - tool calls will not work without tools field
+  "stream": false,
+0.02.913.839 I srv       Predict: [CONTENT DEBUG] Predict: Before oaicompat_chat_params_parse - checking 1 messages
+  "cache_prompt": true,
+  "n_predict": 30,
+  "top_k": 40,
+  "top_p": 0.949999988079071,
+  "typical_p": 1.0,
+  "temperature": 0.8999999761581421,
+  "repeat_last_n": 0,
+  "repeat_penalty": 1.0,
+  "frequency_penalty": 0.0,
+  "presence_penalty": 0.0,
+  "mirostat": 0,
+  "mirostat_tau": 5.0,
+  "mirostat_eta": 0.10000000149011612,
+  "n_keep": 0,
+  "seed": 1150212021,
+  "min_p": 0.0,
+  "ignore_eos": false,
+  "embeddings": "",
+  "correlation_id": "",
+  "stop": []
+}
+[DEBUG] Waiting for results...
+0.02.915.015 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.02.915.098 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.03.183.258 I slot print_timing: id  0 | task 0 | prompt eval time =     133.87 ms /    41 tokens (    3.27 ms per token,   306.27 tokens per second)
+0.03.183.264 I slot print_timing: id  0 | task 0 |        eval time =     134.20 ms /    11 tokens (   13.42 ms per token,    74.51 tokens per second)
+0.03.183.265 I slot print_timing: id  0 | task 0 |       total time =     268.07 ms /    52 tokens
+0.03.183.266 I slot print_timing: id  0 | task 0 |    graphs reused =         10

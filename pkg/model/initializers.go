@@ -108,12 +108,14 @@ func (ml *ModelLoader) grpcModel(backend string, o *Options) func(string, string
 		// disconnecting mid-load does not cancel option finalization or the
 		// backend LoadModel RPC, kill the backend process, or arm the failure
 		// cooldown.
+		start := time.Now()
 		loadOpts, err := o.withoutCancel().finalized()
 		if err != nil {
+			// Nothing started, but the model still did not load.
+			ml.notifyLoadObserver(BackendLoadEvent{ModelID: modelID, ModelName: modelName, Backend: backend, Duration: time.Since(start), Err: err})
 			return nil, err
 		}
 		uri := ml.GetAllExternalBackends(loadOpts)[backend]
-		start := time.Now()
 		started := BackendLoadEvent{ModelID: modelID, ModelName: modelName, Backend: backend, BackendURI: uri}
 		finish, admissionErr := ml.notifyLoadStarted(started)
 		if admissionErr != nil {

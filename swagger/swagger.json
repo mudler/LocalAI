@@ -20386,6 +20386,72 @@
                 }
             }
         },
+        "/api/load-outcomes": {
+            "get": {
+                "description": "Returns one entry for each model and worker: loaded or failed, when, and the error. The record is in memory: it starts empty when the server starts.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "List the outcome of the last load of each model",
+                "responses": {
+                    "200": {
+                        "description": "Outcomes, the newest first",
+                        "schema": {
+                            "$ref": "#/definitions/localai.LoadOutcomesResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/load-outcomes/dismiss": {
+            "post": {
+                "description": "Marks a failed load as dismissed for every administrator. The next load of the model on that worker clears the mark. ended_at must be the value from the list, so a newer failure is never dismissed unseen.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "Dismiss a failed model load",
+                "parameters": [
+                    {
+                        "description": "The failed load",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.DismissLoadOutcomeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Dismissed"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No failed load of this model",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "A newer load of this model has ended",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/models/config-json/{name}": {
             "patch": {
                 "description": "Deep-merges the JSON patch body into the existing model config",
@@ -37748,6 +37814,48 @@
                 }
             }
         },
+        "loadoutcome.Outcome": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "type": "string"
+                },
+                "dismissed": {
+                    "description": "Dismissed is set when an administrator put the failure aside. The\nnext load clears it.",
+                    "type": "boolean"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "description": "NodeID and NodeName name the worker. Both are empty for a model that\nthe server itself loaded.",
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "replica": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "description": "StartedAt and EndedAt bound the load, on the clock of the server.",
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "loaded",
+                        "failed"
+                    ]
+                }
+            }
+        },
         "localai.APIInstructionResponse": {
             "type": "object",
             "properties": {
@@ -37894,6 +38002,22 @@
                     "items": {
                         "$ref": "#/definitions/localai.ReplicaView"
                     }
+                }
+            }
+        },
+        "localai.DismissLoadOutcomeRequest": {
+            "type": "object",
+            "properties": {
+                "ended_at": {
+                    "description": "EndedAt is the ended_at of the failure that the caller saw.",
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "description": "NodeID is empty for a model that this server itself loaded.",
+                    "type": "string"
                 }
             }
         },
@@ -38240,6 +38364,18 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/library.Info"
+                    }
+                }
+            }
+        },
+        "localai.LoadOutcomesResponse": {
+            "type": "object",
+            "properties": {
+                "outcomes": {
+                    "description": "Outcomes holds one entry for each model and worker, the newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/loadoutcome.Outcome"
                     }
                 }
             }

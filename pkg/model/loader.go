@@ -65,7 +65,9 @@ type ModelRouter func(ctx context.Context, backend, modelID, modelName, modelFil
 	configRevision string, opts *pb.ModelOptions, parallel bool) (*Model, error)
 
 // BackendLoadEvent describes one actual backend load attempt: a backend
-// process spawn (or remote-address attach) followed by its LoadModel RPC.
+// process spawn (or remote-address attach) followed by its LoadModel RPC. A
+// load whose options cannot be completed is reported too, as a failure with no
+// BackendURI.
 // Cache hits and loads coalesced onto another goroutine's in-flight attempt
 // never produce an event, so observers see real loads only. Distributed-mode
 // routing is excluded too: there grpcModel runs per inference request and the
@@ -312,6 +314,21 @@ func (ml *ModelLoader) SetLoadFailureCooldown(base, max time.Duration) {
 	if ml.loadFailureMaxCooldown < ml.loadFailureBaseCooldown {
 		ml.loadFailureMaxCooldown = ml.loadFailureBaseCooldown
 	}
+}
+
+type explicitLoadKey struct{}
+
+// WithExplicitLoad marks a load that an administrator or the server itself asked
+// for by name. It ignores the cooldown after a failure: the cooldown holds back
+// clients that keep polling a broken model, and a person who repaired the model
+// must not have to wait for it.
+func WithExplicitLoad(ctx context.Context) context.Context {
+	return context.WithValue(ctx, explicitLoadKey{}, true)
+}
+
+func isExplicitLoad(ctx context.Context) bool {
+	explicit, _ := ctx.Value(explicitLoadKey{}).(bool)
+	return explicit
 }
 
 // cooldownRemaining returns how long the modelID's load cooldown still has to
@@ -850,7 +867,7 @@ func (ml *ModelLoader) loadModel(ctx context.Context, modelID, modelName, modelF
 	// polling a broken model from spawning (and leaking) a new backend process
 	// on every request. The coalesced follower-retry below passes
 	// checkCooldown=false so an in-flight burst still gets its one retry.
-	if checkCooldown {
+	if checkCooldown && !isExplicitLoad(ctx) {
 		if retryAfter, backendMissing, outdated := ml.cooldownRemaining(modelID); retryAfter > 0 {
 			ml.mu.Unlock()
 			xlog.Debug("Model load in cooldown after a recent failure", "modelID", modelID, "retryAfter", retryAfter)

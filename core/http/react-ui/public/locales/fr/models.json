@@ -1218,8 +1218,7 @@
       "appliesNext": "Ce modèle est chargé. L’enregistrement l’arrête. Les modifications s’appliqueront la prochaine fois qu’il sera chargé."
     },
     "logs": {
-      "note": "Sortie du processus du backend",
-      "fullPage": "Ouvrir les journaux sur le nœud qui héberge ce modèle"
+      "note": "Sortie du processus du backend"
     },
     "where": {
       "title": "Où il s'exécute",

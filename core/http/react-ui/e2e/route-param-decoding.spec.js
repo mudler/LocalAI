@@ -30,18 +30,11 @@ test.describe('Encoded route parameters', () => {
   test('backend logs preserve a literal percent in the model name', async ({ page }) => {
     await page.goto(`/app/backend-logs/${encodedModel}`)
 
-    await expect(page.locator('.page-title')).toContainText(MODEL_NAME)
+    await expect(page.locator('.lv-name')).toHaveText(MODEL_NAME)
   })
 
   test('node backend logs preserve a literal percent in the model name', async ({ page }) => {
-    await page.route('**/api/nodes/test-node', (route) => route.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ id: 'test-node', name: 'Test node' }),
-    }))
-    await page.route('**/api/nodes/test-node/models', (route) => route.fulfill({
-      contentType: 'application/json',
-      body: '[]',
-    }))
+    await page.route('**/api/nodes', (route) => route.fulfill({ json: [{ id: 'test-node', name: 'Test node', status: 'healthy' }] }))
 
     await page.goto(`/app/node-backend-logs/test-node/${encodedModel}`)
 

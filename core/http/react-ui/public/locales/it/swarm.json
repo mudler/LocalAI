@@ -805,13 +805,6 @@
     "noneTitle": "Nessun nodo o modello selezionato",
     "noneBefore": "Apri i log di una replica dalla",
     "noneLink": "pagina Nodi",
-    "backNode": "Nodo",
-    "replica": "replica {{n}}",
-    "merged": "uniti · {{count}} repliche",
-    "supporting": "Log del backend dal nodo {{node}}",
-    "scope": "Ambito della replica",
-    "replicaN": "Replica {{n}}",
-    "allMerged": "Tutti uniti",
-    "mergedTitle": "Cronologia combinata di tutte le repliche per confrontarne le attività"
+    "supporting": "Log del backend dal nodo {{node}}"
   }
 }

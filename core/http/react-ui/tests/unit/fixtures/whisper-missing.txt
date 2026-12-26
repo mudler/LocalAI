@@ -1,0 +1,3 @@
+[INFO ] whisper_init_from_file_with_params_no_state: loading model from '/models/ggml-base.bin'
+[ERROR] whisper_init_from_file_with_params_no_state: failed to open '/models/ggml-base.bin'
+error: Also failed to init model as transcriber
