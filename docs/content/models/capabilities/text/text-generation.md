@@ -725,7 +725,7 @@ The `llama.cpp` backend supports additional configuration options that can be sp
 |--------|------|-------------|---------|
 | `use_jinja` or `jinja` | boolean | Enable Jinja2 template processing for chat templates. When enabled, the backend uses Jinja2-based chat templates from the model for formatting messages. | `use_jinja:true` |
 | `context_shift` | boolean | Enable context shifting, which allows the model to dynamically adjust context window usage. | `context_shift:true` |
-| `cache_ram` | integer | Size budget in MiB for the **server-side prompt cache** (a host-RAM store of idle slot KV states that's reloaded on a prompt-prefix hit, see [upstream PR #16391](https://github.com/ggml-org/llama.cpp/pull/16391)). Default: `8192` MiB (llama.cpp default). `-1` removes the limit. `0` disables the prompt cache entirely. Together with `kv_unified` and `cache_idle_slots` this is what makes a repeated system prompt skip prefill on subsequent calls. | `cache_ram:4096` |
+| `cache_ram` | integer | Size budget in MiB for the **server-side prompt cache** (a host-RAM store of idle slot KV states that's reloaded on a prompt-prefix hit, see [upstream PR #16391](https://github.com/ggml-org/llama.cpp/pull/16391)). Default: sized by the backend from the free host memory after the load, at most `8192` MiB (see [Server-side prompt cache](#server-side-prompt-cache-repeated-system-prompts)). `-1` removes the limit. `0` disables the prompt cache entirely. Together with `kv_unified` and `cache_idle_slots` this is what makes a repeated system prompt skip prefill on subsequent calls. | `cache_ram:4096` |
 | `slot_save_path` | string | Directory where the slot save and restore API writes and reads prompt-cache files. Save and restore are off unless this is set. LocalAI creates the directory with mode `0700` if it is missing. See [Saving and restoring a prompt cache](#saving-and-restoring-a-prompt-cache). | `slot_save_path:/var/lib/localai/slots` |
 | `parallel` or `n_parallel` | integer | Enable parallel request processing. When set to a value greater than 1, enables continuous batching for handling multiple requests concurrently. | `parallel:4` |
 | `grpc_servers` or `rpc_servers` | string | Comma-separated list of gRPC server addresses for distributed inference. Allows distributing workload across multiple llama.cpp workers. Wins over `LLAMACPP_GRPC_SERVERS`; `none` loads the model with no RPC server at all, for example a small model on a [split server]({{%relref "/administration/p2p-model-split" %}}). | `grpc_servers:localhost:50051,localhost:50052` |
@@ -988,7 +988,7 @@ Agents, coding assistants, and Anthropic/OpenAI-compatible CLIs typically resend
 
 | Setting | Default | Role |
 |---|---|---|
-| `cache_ram:N` | `8192` (llama.cpp default) | Allocates the host-side prompt cache. `0` disables it. |
+| `cache_ram:N` | automatic, at most `8192` | Size of the host-side prompt cache in MiB. `0` disables it. |
 | `kv_unified:true` | `true` | Single unified KV buffer (**prerequisite** for idle-slot saving). |
 | `cache_idle_slots:true` | `true` | Persists the idle slot's KV into the prompt cache on task switch. |
 
@@ -1002,6 +1002,10 @@ options:
 ```
 
 Set `cache_ram:0` to opt out of the prompt cache entirely (saves host RAM at the cost of re-prefilling repeated prompts).
+
+When the model file sets no `cache_ram`, the backend sizes the cache after the model is loaded: it takes the free host memory, leaves 4 GiB or an eighth of the memory (the larger) alone, and gives a quarter of the rest (a third on a discrete GPU, where the model is not in host RAM) to the cache and its disk write queue together. The size is between 256 MiB and 8192 MiB, llama.cpp's own default. Without a reading of the free memory (macOS, Windows) it is 8192 MiB. The backend log says the size it chose, and `GET /system` reports it in `loaded_models[].engine_defaults.prompt_cache`. A `cache_ram` value in the model file always wins.
+
+The disk tier writes the states that leave the RAM cache through a queue of half the RAM cache size (the whole cache up to 3 GiB, at least 256 MiB). A state larger than the queue is never written, so a larger RAM cache also lets longer chats reach the disk.
 
 `cache_ram:-1` removes the limit. With idle-slot saving on, every distinct prompt then leaves its slot state in host RAM, so a workload with many different prompts (classification, ingestion) grows the backend by roughly the KV size of each prompt until the host runs out of memory.
 

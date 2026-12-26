@@ -85,6 +85,7 @@
 #include "draft_vocab_policy.h"
 #include "slot_cache.h"
 #include "prompt_cache_policy.h"
+#include "moe_stream_io.h" // parse_mem_available, usable_memory: the free memory for the prompt cache size
 #include "load_progress.h"
 #include "prompt_chunk.h"
 #include "gguf_shards.h"
@@ -908,6 +909,13 @@ static nlohmann::json prefill_budget_report;
 // Whether the prompt chunk of this load is on by its rule with the variable unset (prompt_chunk.h).
 static bool prompt_chunk_auto = false;
 
+// Whether the model options of this load carry cache_ram, set by params_parse. Without it (and
+// without --cache-ram) LoadModel sizes the RAM prompt cache after the load (prompt_cache_policy.h).
+static bool cache_ram_option_set = false;
+// The prompt_cache entry of engine_defaults_report: the RAM prompt cache size of this load and who set
+// it. Null when the cache is off or this build cannot report it.
+static nlohmann::json prompt_cache_report;
+
 // Set by params_parse when the model asks for paged_kv:true together with an
 // option paged serving cannot run with; LoadModel fails with it.
 static std::string paged_load_error;
@@ -1036,6 +1044,63 @@ static bool localai_moe_fp4_chunk_expected(const std::string & model_path) {
     return on;
 }
 
+// The memory kind of a load for the size of the RAM prompt cache (prompt_cache_policy::host_memory): unified
+// when the GPUs share the system memory, system when the model is on no GPU, discrete otherwise.
+static prompt_cache_policy::host_memory localai_host_memory(const llama_model * model, int n_gpu_layers) {
+    if (localai_gpu_unified_memory()) {
+        return prompt_cache_policy::host_memory::unified;
+    }
+    bool gpu = false;
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        const auto type = ggml_backend_dev_type(ggml_backend_dev_get(i));
+        gpu = gpu || type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU;
+    }
+#if LOCALAI_HAS_MODEL_DEVICES
+    if (model != nullptr && llama_model_n_devices(model) == 0) {
+        gpu = false;
+    }
+#else
+    (void) model;
+#endif
+    if (!gpu || n_gpu_layers == 0) {
+        return prompt_cache_policy::host_memory::system;
+    }
+    return prompt_cache_policy::host_memory::discrete;
+}
+
+// A line of /proc/meminfo ("MemTotal:", "MemAvailable:") in bytes, 0 when it is missing.
+static uint64_t localai_meminfo_bytes(const std::string & text, const std::string & key) {
+    size_t p = text.find(key);
+    while (p != std::string::npos && p > 0 && text[p - 1] != '\n') {
+        p = text.find(key, p + 1);
+    }
+    if (p == std::string::npos) {
+        return 0;
+    }
+    char * end = nullptr;
+    const unsigned long long kib = std::strtoull(text.c_str() + p + key.size(), &end, 10);
+    return end == text.c_str() + p + key.size() ? 0 : (uint64_t) kib * 1024;
+}
+
+static std::string localai_read_small_file(const char * path) {
+    std::ifstream in(path);
+    return in ? std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) : std::string();
+}
+
+// The free and the total host memory now, in bytes, limited by the memory limit of the cgroup v2 the
+// backend runs in. Free is 0 when it is not known (no /proc/meminfo: macOS, Windows).
+static std::pair<uint64_t, uint64_t> localai_host_memory_now() {
+    const std::string meminfo = localai_read_small_file("/proc/meminfo");
+    const uint64_t cg_max = localai_moe_stream::parse_cgroup_bytes(localai_read_small_file("/sys/fs/cgroup/memory.max"));
+    const uint64_t cg_cur = localai_moe_stream::parse_cgroup_bytes(localai_read_small_file("/sys/fs/cgroup/memory.current"));
+    uint64_t total = localai_meminfo_bytes(meminfo, "MemTotal:");
+    if (cg_max > 0 && (total == 0 || cg_max < total)) {
+        total = cg_max;
+    }
+    const uint64_t avail = localai_meminfo_bytes(meminfo, "MemAvailable:");
+    return { avail == 0 ? 0 : localai_moe_stream::usable_memory(avail, cg_max, cg_cur), total };
+}
+
 // Set a variable the caller did not set. MinGW and MSVC have no setenv.
 static void localai_default_env(const char * name, const char * value) {
     if (std::getenv(name) != nullptr) {
@@ -1088,6 +1153,8 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     // Who set each switch, for the patch report (patch_report.h): a variable
     // already in the environment wins over the model option.
     patch_switch_origin.clear();
+    cache_ram_option_set = false;
+    prompt_cache_report = nullptr;
     for (const auto & sw : llama_grpc::patch_switches) {
         if (std::getenv(sw.env) != nullptr) {
             patch_switch_origin[sw.option] = "environment";
@@ -1378,6 +1445,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             if (optval != NULL) {
                 try {
                     params.cache_ram_mib = std::stoi(optval_str);
+                    cache_ram_option_set = true;
                 } catch (const std::exception& e) {
                     // If conversion fails, keep the default value
                 }
@@ -4017,6 +4085,46 @@ public:
         return Status::OK;
     }
 
+    // size_prompt_cache gives the RAM prompt cache of a model file without cache_ram (and without
+    // --cache-ram) a size from the free host memory after the load (prompt_cache_policy.h), and records
+    // the size of the load for engine_defaults_report. A decision model, cache_ram:0 and a cache without
+    // a limit are left as they are.
+    void size_prompt_cache(common_params & params) {
+        prompt_cache_report = nullptr;
+#if LOCALAI_HAS_PROMPT_CACHE_RESIZE
+        if (params.cache_ram_mib <= 0) {
+            return;
+        }
+        std::string set_by = "model";
+        long mib = params.cache_ram_mib;
+        if (prompt_cache_policy::auto_cache_ram(cache_ram_option_set, params.cache_ram_explicit)) {
+            const auto mem  = localai_host_memory_now();
+            const auto kind = localai_host_memory(ctx_server.impl->model_tgt, params.n_gpu_layers);
+            const long want = prompt_cache_policy::auto_cache_ram_mib(mem.first, mem.second, kind);
+            if (!ctx_server.impl->set_prompt_cache_limit((int32_t) want)) {
+                return; // the server turned the cache off (a decision model)
+            }
+            mib    = want;
+            set_by = "auto";
+            params.cache_ram_mib = (int32_t) want;
+            SRV_INF("prompt cache: %ld MiB of RAM (automatic: %.0f MiB free of %.0f MiB, %s memory); set cache_ram to choose\n",
+                    want, mem.first / 1048576.0, mem.second / 1048576.0,
+                    kind == prompt_cache_policy::host_memory::unified ? "unified"
+                    : kind == prompt_cache_policy::host_memory::discrete ? "discrete GPU" : "system");
+        } else if (!ctx_server.impl->has_prompt_cache()) {
+            return;
+        }
+        const uint64_t queue = params.cache_disk_path.empty() || !params.cache_disk_async ? 0 : prompt_cache_policy::queue_limit((uint64_t) mib << 20);
+        prompt_cache_report = {
+            { "ram_mib", mib },
+            { "queue_mib", (int64_t) (queue >> 20) },
+            { "set_by", set_by },
+        };
+#else
+        (void) params;
+#endif
+    }
+
     // engine_defaults_report says which devices the model just loaded is on
     // (shared or separate memory, GPU generation) and what each patch switch
     // does there. The CUDA and HIP patches answer through the function
@@ -4072,6 +4180,9 @@ public:
         }
         if (prompt_chunk_auto) {
             llama_grpc::report_mark_on(out, "localai_prompt_chunk", "moe_fp4");
+        }
+        if (!prompt_cache_report.is_null() && out.is_object()) {
+            out["prompt_cache"] = prompt_cache_report;
         }
         if (out.is_object()) {
             const nlohmann::json pf = prefill_fusion_report(model);
@@ -4407,6 +4518,9 @@ public:
 #endif
         // load the model
         bool load_success = ctx_server.load_model(params);
+        if (load_success) {
+            size_prompt_cache(params);
+        }
 #if LOCALAI_HAS_PROMPT_CACHE_DISK
         if (load_success && !params.cache_disk_path.empty()) {
             namespace fs = std::filesystem;

@@ -1,0 +1,78 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+server: resize the RAM prompt cache after the load (LocalAI).
+
+When a model file sets no cache_ram, LocalAI's backend sizes the RAM prompt
+cache from the free host memory after the model is loaded
+(prompt_cache_policy::auto_cache_ram_mib). The cache is created inside
+load_model(), so the size is set afterwards: set_prompt_cache_limit() changes
+the size limit of the RAM cache and of params_base.cache_ram_mib, and the write
+queue of the disk tier follows it (prompt_cache_policy::queue_limit). It is
+called once, after the load and before the first request.
+
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index fdc934a3c..8425bdd23 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1298,6 +1298,26 @@ public:
+         flush_prompt_cache(deadline_us);
+     }
+ 
++    // LocalAI: the RAM prompt cache is on
++    bool has_prompt_cache() const {
++        return prompt_cache != nullptr;
++    }
++
++    // LocalAI: the size limit of the RAM prompt cache, set once after the load and before the first
++    // request when the model file sets none (prompt_cache_policy::auto_cache_ram_mib). The write queue of
++    // the disk tier follows it. False when the cache is off or has no limit.
++    bool set_prompt_cache_limit(int32_t mib) {
++        if (!prompt_cache || prompt_cache->limit_size == 0 || mib <= 0) {
++            return false;
++        }
++        prompt_cache->limit_size  = 1024ull*1024ull*mib;
++        params_base.cache_ram_mib = mib;
++        if (prompt_cache->disk) {
++            prompt_cache->disk->set_queue_limit(prompt_cache_policy::queue_limit(prompt_cache->limit_size));
++        }
++        return true;
++    }
++
+ private:
+     // note: accessing these fields outside of this class is not thread-safe
+     // use server_context methods instead
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index 2796dbaec..22fc96169 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -239,6 +239,15 @@ server_prompt_cache_disk::~server_prompt_cache_disk() {
+     save_speed();
+ }
+ 
++void server_prompt_cache_disk::set_queue_limit(uint64_t bytes) {
++    // enqueue() reads the limit under q_mtx
++    std::lock_guard<std::mutex> lk(q_mtx);
++    if (opts.queue_limit > 0 && bytes > 0) {
++        opts.queue_limit = bytes;
++        SRV_INF("disk prompt cache: write queue = %.3f MiB\n", bytes / (1024.0 * 1024.0));
++    }
++}
++
+ void server_prompt_cache_disk::configure(const server_prompt_cache_disk_opts & opts_new) {
+     {
+         std::lock_guard<std::mutex> lk(mtx);
+diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
+index 60306aea7..f058e6123 100644
+--- a/tools/server/server-slot-sched.h
++++ b/tools/server/server-slot-sched.h
+@@ -160,6 +160,10 @@ struct server_prompt_cache_disk {
+     // call after min_tokens and lora are set
+     void configure(const server_prompt_cache_disk_opts & opts);
+ 
++    // LocalAI: a new size limit of the write queue, when the RAM cache is resized after the load;
++    // nothing when the writes are synchronous (queue limit 0)
++    void set_queue_limit(uint64_t bytes);
++
+     // the files as of the last operation, another server can change them at any time
+     const std::list<server_prompt_cache_disk_entry> & get_entries() const { return entries; }
+ 

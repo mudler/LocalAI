@@ -142,10 +142,61 @@ static void test_retention() {
     EXPECT(queue_drops({ 100, 100 }, 150, 300) == 1, "drop the oldest queued");
     EXPECT(queue_drops({}, 400, 300) == -1, "never fits");
 
-    EXPECT(queue_limit(0) == 2048 * MiB, "no RAM limit: 2 GiB");
-    EXPECT(queue_limit(512 * MiB) == 256 * MiB, "small RAM cache: at least 256 MiB");
-    EXPECT(queue_limit(8192 * MiB) == 2048 * MiB, "8 GiB RAM cache: a quarter is 2 GiB");
-    EXPECT(queue_limit(4096 * MiB) == 1024 * MiB, "a quarter in between");
+    EXPECT(queue_limit(0) == 4 * GiB, "no RAM limit: 4 GiB");
+    EXPECT(queue_limit(128 * MiB) == 256 * MiB, "tiny RAM cache: at least 256 MiB");
+    EXPECT(queue_limit(512 * MiB) == 512 * MiB, "small RAM cache: the whole cache, so any state fits");
+    EXPECT(queue_limit(2048 * MiB) == 2048 * MiB, "2 GiB: the whole cache");
+    EXPECT(queue_limit(4096 * MiB) == 3 * GiB, "4 GiB: 3 GiB, more than half");
+    EXPECT(queue_limit(8192 * MiB) == 4 * GiB, "8 GiB: half, above the old 2 GiB ceiling");
+    EXPECT(queue_limit(16384 * MiB) == 8 * GiB, "16 GiB: half, no fixed ceiling");
+
+    // The measured case: one state of a 40k-token chat is 1.25 GiB. From a
+    // 2.5 GiB cache up it fits the queue twice, and it is never dropped alone.
+    const uint64_t state = 1280 * MiB;
+    for (uint64_t c = 2560 * MiB; c <= 64 * GiB; c += 512 * MiB) {
+        EXPECT(queue_limit(c) >= 2 * state, "a 1.25 GiB state fits the queue twice");
+        EXPECT(queue_drops({ state }, state, queue_limit(c)) == 0, "a second 1.25 GiB state drops nothing");
+    }
+    for (uint64_t c = 256 * MiB; c <= 64 * GiB; c += 256 * MiB) {
+        EXPECT(queue_drops({}, std::min<uint64_t>(c, queue_whole_max), queue_limit(c)) == 0,
+               "the largest state the RAM cache holds (up to 3 GiB) is never dropped alone");
+    }
+}
+
+static void test_auto_cache_ram() {
+    EXPECT(auto_cache_ram(false, false), "nothing set: the backend sizes the cache");
+    EXPECT(!auto_cache_ram(true, false), "cache_ram in the model file wins");
+    EXPECT(!auto_cache_ram(false, true), "--cache-ram in the flags wins");
+
+    EXPECT(auto_cache_ram_mib(0, 128 * GiB, host_memory::unified) == default_cache_ram_mib,
+           "unknown free memory: llama.cpp's default");
+
+    // A 128 GB unified machine with 70 GiB free after a 35B model: reserve 16 GiB,
+    // a quarter of the rest for the cache and its queue.
+    const long unified = auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::unified);
+    EXPECT(unified == (long) ((((70 - 16) * GiB) / 4 / 2) >> 20), "unified: a quarter of the spare memory, halved for the queue");
+    EXPECT(unified > 4096, "more than the old 4096 MiB stream bound when the memory is there");
+
+    // The same free memory on a discrete GPU: a third.
+    const long discrete = auto_cache_ram_mib(70 * GiB, 128 * GiB, host_memory::discrete);
+    EXPECT(discrete == default_cache_ram_mib, "discrete with plenty of host RAM: capped at the default");
+    EXPECT(auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::discrete) > auto_cache_ram_mib(40 * GiB, 64 * GiB, host_memory::system),
+           "a discrete GPU takes a larger share of host RAM than a CPU load");
+
+    EXPECT(auto_cache_ram_mib(512 * GiB, 512 * GiB, host_memory::unified) == default_cache_ram_mib, "never above the default");
+    EXPECT(auto_cache_ram_mib(3 * GiB, 16 * GiB, host_memory::system) == auto_cache_ram_min_mib, "tight memory: the floor");
+    EXPECT(auto_cache_ram_mib(5 * GiB, 16 * GiB, host_memory::system) == auto_cache_ram_min_mib, "just above the reserve: the floor");
+
+    // Whatever the reading, the cache and its queue stay inside the free memory
+    // above the reserve, or at the floor.
+    for (uint64_t avail = 1 * GiB; avail <= 256 * GiB; avail += 3 * GiB) {
+        for (auto kind : { host_memory::unified, host_memory::discrete, host_memory::system }) {
+            const uint64_t c = (uint64_t) auto_cache_ram_mib(avail, 256 * GiB, kind) * MiB;
+            const uint64_t reserve = auto_reserve(256 * GiB);
+            const uint64_t spare = avail > reserve ? avail - reserve : 0;
+            EXPECT(c == auto_cache_ram_min_mib * MiB || c + queue_limit(c) <= spare, "cache and queue fit the spare memory");
+        }
+    }
 }
 
 // The watermarks use a fake filesystem: free and total bytes as numbers.
@@ -355,6 +406,7 @@ int main() {
     test_meter();
     test_retention();
     test_watermarks();
+    test_auto_cache_ram();
     test_reuse();
     test_block_chain();
     test_resolve();

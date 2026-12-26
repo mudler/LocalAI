@@ -415,6 +415,13 @@ if grep -q "cache_disk_min_reuse" llama.cpp/common/common.h; then
 else
     HAS_PROMPT_CACHE_POLICY_ENV=0
 fi
+# The RAM prompt cache can be resized after the load (patches/0340): the
+# automatic size of a model file without cache_ram (prompt_cache_policy.h).
+if grep -q "set_prompt_cache_limit" llama.cpp/tools/server/server-context.cpp; then
+    HAS_PROMPT_CACHE_RESIZE=1
+else
+    HAS_PROMPT_CACHE_RESIZE=0
+fi
 # The disk prompt cache directory changes with the llama.cpp commit and the
 # patches, whose state format can change: a new build starts cold.
 LLAMA_PIN=$( (git -C llama.cpp rev-parse HEAD 2>/dev/null || echo unknown; cat patches/*.patch prompt_cache_policy.h 2>/dev/null) | sha256sum | cut -c1-16)
@@ -549,6 +556,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_ADMISSION_ORDER ${HAS_ADMISSION_ORDER}
 #define LOCALAI_HAS_PROMPT_CACHE_DISK ${HAS_PROMPT_CACHE_DISK}
 #define LOCALAI_HAS_PROMPT_CACHE_POLICY_ENV ${HAS_PROMPT_CACHE_POLICY_ENV}
+#define LOCALAI_HAS_PROMPT_CACHE_RESIZE ${HAS_PROMPT_CACHE_RESIZE}
 #define LOCALAI_LLAMA_PIN "${LLAMA_PIN}"
 #define LOCALAI_HAS_LLG_TEMPLATE_GRAMMARS ${HAS_LLG_TEMPLATE_GRAMMARS}
 #define LOCALAI_HAS_SPEC_ADAPTIVE ${HAS_SPEC_ADAPTIVE}

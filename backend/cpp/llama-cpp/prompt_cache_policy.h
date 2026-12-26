@@ -156,16 +156,68 @@ inline long queue_drops(const std::vector<uint64_t> & queued, uint64_t incoming,
     return quota_evictions(queued, incoming, limit);
 }
 
-// Size limit of the write queue: a quarter of the RAM cache, between 256 MiB
-// and 2 GiB. The queue holds states that left the RAM cache and wait for the
-// disk, so it adds to cache_ram.
+// Size limit of the write queue: half of the RAM cache, but the whole cache up
+// to 3 GiB, and at least 256 MiB. The queue holds states that left the RAM
+// cache and wait for the disk, so it adds to cache_ram. A state is never
+// larger than the RAM cache, so up to a 3 GiB cache the queue takes any state,
+// and from a 2.5 GiB cache up a state of 1.25 GiB (a 40k-token chat of a
+// hybrid 35B model with a q8_0 KV cache) fits twice. A state larger than the
+// queue is always dropped, so a fixed ceiling would drop every long chat of a
+// large cache. 0 (no RAM limit) gets 4 GiB.
+constexpr uint64_t queue_floor      = 256ull << 20;
+constexpr uint64_t queue_whole_max  = 3ull << 30;
+constexpr uint64_t queue_no_limit   = 4ull << 30;
+
 inline uint64_t queue_limit(uint64_t cache_ram_bytes) {
-    const uint64_t lo = 256ull << 20;
-    const uint64_t hi = 2048ull << 20;
     if (cache_ram_bytes == 0) {
-        return hi;
+        return queue_no_limit;
     }
-    return std::min(hi, std::max(lo, cache_ram_bytes / 4));
+    const uint64_t q = std::max(cache_ram_bytes / 2, std::min(cache_ram_bytes, queue_whole_max));
+    return std::max(queue_floor, q);
+}
+
+// The memory a load runs on, for the size of the RAM prompt cache.
+enum class host_memory {
+    unified,  // the GPU shares the system memory (GB10, Jetson, Apple, APUs)
+    discrete, // a GPU with its own memory: the prompt cache is in host RAM, the model is not
+    system,   // no GPU: the model and the caches share the system memory
+};
+
+// llama.cpp's default cache_ram, in MiB. Automatic never asks for more, so
+// the fit estimates made before the load (which assume it) stay safe.
+constexpr long default_cache_ram_mib = 8192;
+constexpr long auto_cache_ram_min_mib = 256;
+
+// Host memory the automatic size leaves alone: the larger of 4 GiB and an
+// eighth of the memory, for the system, other models and the estimate error.
+inline uint64_t auto_reserve(uint64_t total_bytes) {
+    return std::max<uint64_t>(4ull << 30, total_bytes / 8);
+}
+
+// The RAM prompt cache size, in MiB, of a model file that sets no cache_ram.
+// avail_bytes is the free host memory after the model is loaded (on unified
+// memory after the device buffers too), 0 when it is not known; total_bytes
+// is the host memory. The cache and its write queue (as large again at most,
+// queue_limit) together take a share of the memory above the reserve: a
+// quarter on unified memory and without a GPU, where the same pool holds the
+// model and any other model loaded later, a third on a discrete GPU. Between
+// auto_cache_ram_min_mib and default_cache_ram_mib; unknown free memory keeps
+// the default.
+inline long auto_cache_ram_mib(uint64_t avail_bytes, uint64_t total_bytes, host_memory kind) {
+    if (avail_bytes == 0) {
+        return default_cache_ram_mib;
+    }
+    const uint64_t reserve = auto_reserve(std::max(total_bytes, avail_bytes));
+    const uint64_t spare   = avail_bytes > reserve ? avail_bytes - reserve : 0;
+    const uint64_t share   = kind == host_memory::discrete ? spare / 3 : spare / 4;
+    const long     mib     = (long) ((share / 2) >> 20);
+    return std::min(default_cache_ram_mib, std::max(auto_cache_ram_min_mib, mib));
+}
+
+// Whether the backend sizes the RAM prompt cache itself: only when the model
+// file says nothing about it (no cache_ram option, no --cache-ram flag).
+inline bool auto_cache_ram(bool option_set, bool flag_set) {
+    return !option_set && !flag_set;
 }
 
 inline std::string to_hex(const uint8_t * data, size_t n) {
