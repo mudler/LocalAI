@@ -672,6 +672,14 @@ func (u URI) ContentLength(ctx context.Context) (int64, error) {
 	if resp2.StatusCode != http.StatusPartialContent && resp2.StatusCode != http.StatusOK {
 		return 0, fmt.Errorf("Range request %s: status %d", urlStr, resp2.StatusCode)
 	}
+	if resp2.StatusCode == http.StatusOK {
+		// The server ignored the Range header and is sending the whole body,
+		// so its Content-Length is the size of the resource.
+		if resp2.ContentLength >= 0 {
+			return resp2.ContentLength, nil
+		}
+		return 0, fmt.Errorf("Range request %s: server ignored Range and sent no Content-Length", urlStr)
+	}
 	cr := resp2.Header.Get("Content-Range")
 	// Content-Range: bytes 0-0/12345
 	if cr == "" {
