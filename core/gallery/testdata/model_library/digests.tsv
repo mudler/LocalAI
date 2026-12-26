@@ -886,8 +886,6 @@ mistralai_ministral-3-8b-reasoning-2512-multimodal	34685b405ea75020	c6b6fe7c4abb
 mistralai_mistral-small-3.1-24b-instruct-2503	b2da262dffa45b36	2b74f2973509fc26
 mistralai_mistral-small-3.1-24b-instruct-2503-multimodal	667c9c2906879e97	9c3c060ab61ce9c6
 mistralai_mistral-small-3.2-24b-instruct-2506	93c133bd6d1dac72	d26ecb3a411866e8
-mitsuba-comfyui-27b	1a5887694d76227c	824aee2b328a7596
-mitsuba-comfyui-27b-ptq1	a97879e8f9c56314	239b50ff46bd419a
 ml-ms-etheris-123b	230fc706c66e945f	6e46269e4f88f3f9
 mlabonne_gemma-3-12b-it-abliterated	81897512b18a7a00	5dc7238fddeed141
 mlabonne_gemma-3-27b-it-abliterated	21a9553b84fe2683	2ab7b41a4cc95b27
