@@ -135,7 +135,7 @@ description. `patch` ignores all of it.
 | `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
-| `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 8192 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Off when unset on every GPU. `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. The chunk size and the figures are provisional until the measured rows in "Rules for the prompt chunk" are filled. |
+| `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
 
 ## Runtime switches
 
@@ -152,7 +152,7 @@ switches table of `docs/content/models/engine-settings.md`.
 
 An option is a bool: `true` writes `1` and `false` writes `0`. Most switches
 are on when unset, so `false` is the only useful value. 0010, 0012, 0016,
-0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; 0147 is on and has no editor switch. For these
+0024, 0025, 0026, 0096, 0097, 0116, 0117, 0120, 0121, 0122, 0125, 0128, 0134 (through its family 0139, on GB10 and Thor) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_mma`, `localai_ext_hc_gate_tile`, `localai_ext_hc_post`, `localai_ext_ffn_post` and `localai_ext_rows16` are automatic when unset. 0149 is automatic when unset (on for GB10 and Jetson Thor). 0320, 0322 and 0327 are automatic when unset (on for GB10 and Jetson Thor); 0320 acts only where 0128 runs, 0327 only where 0125 runs. 0146 is automatic when unset (on for GB10 and Jetson Thor). Other GPUs keep the upstream path unless the switch is 1. 0155 and 0156 are on when unset on Jetson Thor only; 0156 runs on GB10 when it is set to 1. They do nothing on other GPUs. 0146 and the extension switch `localai_ext_moe_fp4` are off when unset; the prompt chunk (`localai_prompt_chunk`) is automatic when unset and follows `localai_ext_moe_fp4` on GB10 with one slot; 0147 is on and has no editor switch. For these
 switches, `true` requests the kernel and `false` disables it.
 0106 automatically selects eligible shapes on SM80 and integrated SM110 or newer GPUs.
 0107 automatically includes SM80 and integrated SM87 and SM110 GPUs. Set
@@ -7490,7 +7490,7 @@ measured; the numbers above are stage times.
 Ubatch. With `n_ubatch` 4096 a prompt of 16,384 tokens is read in 3897.4 ms with the node and 4668.9 ms
 without (4,096 tokens: 972.3 and 1164.3 ms): 20% less than the upstream nodes at 2048. With 8192 it takes
 4223.6 ms and with 16384 4691.1 ms: the rest of the engine gets slower (the upstream nodes: 4984.4 and
-5305.6 ms). This entry does not change the ubatch.
+5305.6 ms). This entry does not change the ubatch; the prompt chunk (`localai_prompt_chunk`) takes 4096 by itself when the node is asked for on GB10 (rules for the prompt chunk).
 
 Perplexity tool, wikitext-2 test, 8 chunks of 4,096 and 3 chunks of 16,384 tokens. The reference has 8-bit
 activations in every quantised matmul (`GGML_CUDA_MMQ_PREC=q8`, the node off):
@@ -9077,7 +9077,7 @@ Not measured: a discrete GPU (the backend keeps the ceiling of 6 there; by the c
 
 ## Rules for the prompt chunk (`localai_prompt_chunk`, `prompt_chunk.h`)
 
-Status: measured on GB10 and Thor. The switch and its plumbing are in; the chunk size is 4096 (8192 is slower on GB10 for a
+Status: measured on GB10 and Thor; automatic on GB10 with the `localai.moe.fp4` node since 2026-12-25 (below). The switch and its plumbing are in; the chunk size is 4096 (8192 is slower on GB10 for a
 16K prompt, see 0240). The discrete-GPU check is a script (`discrete-chunk.sh`) the owner schedules; it has not run.
 
 Why. A prompt is read in micro-batches (`-ub`, 2048 on GB10 and Thor by default). Every micro-batch reads all
@@ -9118,7 +9118,75 @@ power- and clock-capped):
 
 The chunk size is 4096. 8192 reads a 16K prompt 1.2% slower than 4096 on GB10 and was not carried.
 
-Tests: `prompt_chunk_test` (unit test of the decision), `patch_switches_test`, `patch_report_test`.
+### Automatic with `localai.moe.fp4` (GB10)
+
+Why. The `localai.moe.fp4` node reads every expert weight of a layer once per micro-batch, as the upstream
+nodes do. At 2048 tokens a 16K prompt reads the experts 8 times; the gate and up product runs at about 195 GB/s
+of the 273 GB/s of GB10, so the reads alone take about 530 ms of the prompt. At 4096 tokens they are read 4
+times. The op test of the node (`LOCALAI_MOE_FP4_PERF`, every expert active, stage times with a sync per
+stage, ms per call): 2048 tokens gate 1.55, down 0.84, input quantiser 0.21, total 2.68; 4096 tokens gate 1.82,
+down 1.27, input quantiser 0.43, total 3.61, which is 33% less per token. The down product (FP32 adds) is also
+cheaper per token in one call of 4096 tokens (1.27 ms) than in two of 2048 (1.68 ms).
+
+Rule. With `LLAMA_LOCALAI_PROMPT_CHUNK` unset, `params_parse` turns the chunk on when the variable of the node
+asks for it (`1`, `true`, or `2`), every GPU of the load is a GB10, the model file (every shard) has NVFP4
+`*_exps` tensors, and the free memory of the GPU before the load holds the model, twice the bytes of those
+tensors and 4 GiB (`prompt_chunk_moe_fp4_expected`; the node takes its copy of the experts only when it needs
+at most half of the free memory), and the server has one slot: `n_parallel` is 1 after paged serving chose
+the slot count (owner decision 2026-12-26). The rule is decided at load, not on the requests that run: a
+rule on the active requests would race with requests that arrive, and a longer chunk lengthens the gap
+between the tokens of other streams. Paged serving gives a model without an explicit `parallel` 8 slots, so
+on a default load the rule needs `parallel: 1` (or paged serving off); servers with several slots are left
+to the adaptive prefill budget. `1` or a size keep the chunk for any slot count. The same conditions as for `1` follow (a batch LocalAI chose, a GPU model,
+no embedding model, a context above the batch). The log line says which facts decided it, and the patch report
+row says `on` with the detail `moe_fp4`. `0` keeps 2048; discrete GPUs, Thor and every load without the node
+keep 2048. The rule is a forecast made before the load: when the node does not take its copy after all (less
+free memory than the forecast, other processes), the chunk stays at 4096, which is the measured chunk of `1`
+above.
+
+Speed. GB10, Qwen4-35B-A3B public NVFP4 file, `llama-server -np 1` with `-b` and `-ub` set to the arm (the same
+sizes the rule sets), `LLAMA_LOCALAI_EXT_MOE_FP4=1`, f16 KV cache, context 20,480, 2 alternated rounds of 2
+requests (n = 4), time to read the prompt, median (min to max). SM clock 2184 to 2190 MHz under load (maximum
+3003 MHz; the clocks of this machine are capped, so the absolute times are above those of a stock DGX Spark).
+
+| Prompt tokens | Node, 2048 | Node, 4096 | Change | Node off, 2048 | Node off, 4096 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 512 | 216.6 (215.2 to 217.3) | 219.4 (214.7 to 232.3) | +1.3% (inside the noise) | 234.9 | 233.9 |
+| 4,096 | 938.9 (931.9 to 941.3) | 874.2 (857.2 to 877.3) | -6.9% | 1127.5 | 1060.5 |
+| 16,384 | 3712.0 (3700.8 to 3739.9) | 3490.6 (3480.1 to 3493.8) | -6.0% | 4464.8 | 4265.9 |
+
+At 4K and 16K the ranges do not overlap. A 512-token prompt fits in one micro-batch of either size, so it runs
+the same work. Decode (128 tokens after a 512-token prompt, n = 4): 56.0 tokens per second for both (55.9 to
+56.3 and 55.6 to 56.4), the same text. The used memory of the machine with the server loaded grew by about
+410 MiB at 4096 (the compute buffer).
+
+Output. `llama-perplexity`, wikitext-2 test, 8 chunks of 4,096 and 3 chunks of 16,384 tokens, the node on. The
+reference has 8-bit activations in every quantised matmul (`GGML_CUDA_MMQ_PREC=q8`, the node off, ubatch 2048):
+
+| Context | Compared | Mean KLD | Same top token | PPL |
+| --- | --- | ---: | ---: | ---: |
+| 4,096 | node 2048 against the reference | 0.053320 +- 0.001069 | 90.810 +- 0.226% | 6.5675 (reference 6.5357) |
+| 4,096 | node 4096 against the reference | 0.053229 +- 0.001044 | 90.614 +- 0.228% | 6.5897 |
+| 4,096 | node 1024 against the reference | 0.051828 +- 0.001024 | 90.883 +- 0.225% | 6.5507 |
+| 4,096 | node 4096 against node 2048 | 0.070604 +- 0.001412 | 89.265 +- 0.242% | |
+| 4,096 | node 1024 against node 2048 | 0.071327 +- 0.001398 | 89.002 +- 0.244% | |
+| 16,384 | node 2048 against the reference | 0.046400 +- 0.000770 | 91.564 +- 0.177% | 5.8761 (reference 5.8581) |
+| 16,384 | node 4096 against the reference | 0.048220 +- 0.000927 | 91.242 +- 0.180% | 5.8869 |
+| 16,384 | node 1024 against the reference | 0.047564 +- 0.000832 | 91.450 +- 0.178% | 5.8787 |
+| 16,384 | node 4096 against node 2048 | 0.062480 +- 0.001103 | 89.936 +- 0.192% | |
+| 16,384 | node 1024 against node 2048 | 0.061948 +- 0.001011 | 90.046 +- 0.191% | |
+
+The 4096 chunk is as close to the reference as 2048 and 1024 (0.053 at 4K, 0.046 to 0.048 at 16K). Against
+the 2048 output it moves by 0.071 and 0.062 (rounded), the same as a change from 2048 to 1024 with the node
+(0.071 and 0.062): with the node, a change of the micro-batch moves the output as far as the node itself does
+(rules of `localai.moe.fp4`), because the model is sensitive to the last digits of the expert output.
+
+Not measured: discrete GPUs with compute capability 12.0 (the rule keeps 2048 there), NemoChonk (its experts
+are MXFP4, so the rule does not fire), a load whose memory forecast is wrong, and the rule through the real
+backend on GB10 (the rule is unit tested, the backend built and its tests ran on a Jetson board; the speed comes from
+`llama-server` with the sizes the rule sets).
+
+Tests: `prompt_chunk_test` (unit test of the decision and of the rule), `patch_switches_test`, `patch_report_test`.
 
 ## Rules for 0320 (the NInfer GDN kernels for more head layouts)
 

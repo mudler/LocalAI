@@ -215,6 +215,14 @@ int main() {
         EXPECT(state_of(zero, "localai_prompt_chunk") == "off");
         const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_PROMPT_CHUNK", "1"}}));
         EXPECT(state_of(cpu, "localai_prompt_chunk") == "not_used");
+        // Unset, the load marks it on when the localai.moe.fp4 node will run.
+        auto mark = off;
+        llama_grpc::report_mark_on(mark, "localai_prompt_chunk", "moe_fp4");
+        EXPECT(state_of(mark, "localai_prompt_chunk") == "on");
+        EXPECT(state_of(mark, "localai_ext_moe_fp4") == state_of(off, "localai_ext_moe_fp4"));
+        auto none = nlohmann::json::object();
+        llama_grpc::report_mark_on(none, "localai_prompt_chunk", "moe_fp4");
+        EXPECT(none.empty());
     }
 
     // Metal: shared memory, the Metal patches on, the CUDA ones not used.

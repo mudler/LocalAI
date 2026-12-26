@@ -214,7 +214,7 @@ test('engine settings: the MoE group switch is Auto when unset, and On or Off wr
   assert.equal(byId['options.localai_ext_ffn_post'].default, 'auto')
   assert.equal(byId['options.localai_int8_dense_wide'].default, 'auto')
   assert.equal(byId['options.localai_ext_rows16'].default, 'auto')
-  assert.equal(byId['options.localai_prompt_chunk'].default, 'off')
+  assert.equal(byId['options.localai_prompt_chunk'].default, 'auto')
   assert.equal(byId['options.localai_nvfp4_mmvq_geom'].default, 'auto')
   assert.equal(byId['options.localai_softcap_relu_sqr'].default, 'auto')
   assert.equal(byId['options.localai_mmq_few_dense'].default, 'on')

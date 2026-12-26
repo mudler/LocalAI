@@ -6,13 +6,21 @@
 // The prompt chunk of the Maximum level of faster prompts (model option
 // localai_prompt_chunk, variable LLAMA_LOCALAI_PROMPT_CHUNK).
 //
+// Unset, the chunk follows the localai.moe.fp4 node (variable
+// LLAMA_LOCALAI_EXT_MOE_FP4): when the node is asked for on an NVIDIA GB10, the
+// model has NVFP4 experts and the memory is free for the second copy of the
+// experts that the node keeps, and the server has one slot (parallel 1, after
+// paged serving chose its slot count), the chunk is on. The node reads every
+// expert weight once per micro-batch, so a longer one reads them fewer times.
+// Elsewhere unset is off.
+//
 // A prompt is read in micro-batches of n_ubatch tokens. Each micro-batch reads
 // every weight of the model again, so on a mixture-of-experts model a longer
 // micro-batch reads the experts less often. The switch raises the batch and the
 // micro-batch of a model whose batch LocalAI chose (not the user) to one larger
 // value. The output changes in the last bits, because the kernels sum in
 // another order for another batch size, so the switch is off unless the Maximum
-// level (or the model option) turns it on. Standard library only.
+// level (or the model option) turns it on, or the rule below. Standard library only.
 
 #include <algorithm>
 #include <cstdint>
@@ -38,12 +46,52 @@ struct prompt_chunk_in {
     int32_t      n_ctx         = 0;       // the context size, 0 when it is chosen later
     bool         gpu           = false;   // the model runs on a GPU
     bool         embedding     = false;   // an embedding or a rerank model
+    int32_t      n_parallel    = 1;       // the slots of the server, as the load configured them
+    bool         moe_fp4       = false;   // prompt_chunk_moe_fp4_expected: the node will run (the rule when unset)
 };
+
+// The inputs of the rule when the variable is unset. Sizes in bytes.
+struct prompt_chunk_moe_fp4_in {
+    const char * env          = nullptr; // LLAMA_LOCALAI_EXT_MOE_FP4
+    bool         gb10         = false;   // every GPU of the load is an NVIDIA GB10
+    uint64_t     expert_bytes = 0;       // the NVFP4 expert tensors of the model file
+    uint64_t     model_bytes  = 0;       // all the tensors of the model file
+    uint64_t     free_bytes   = 0;       // the free memory of the GPU before the load
+};
+
+// The margin above the model and the two copies of the experts, for the
+// KV cache and the compute buffer (bytes).
+constexpr uint64_t prompt_chunk_moe_fp4_margin = 4ull << 30;
+
+// prompt_chunk_moe_fp4_expected says whether the localai.moe.fp4 node will
+// take the experts of this load: the variable asks for it ("1", "true", or "2",
+// the measurement value), every GPU is a GB10 (the node runs on compute
+// capability 12.0 and 12.1, and only GB10 was measured; a discrete card keeps
+// the stock micro-batch), the experts are NVFP4, and the free memory holds the
+// model, the second copy of the experts at most half of what is left (the
+// rule of the node), and a margin.
+inline bool prompt_chunk_moe_fp4_expected(const prompt_chunk_moe_fp4_in & in) {
+    if (in.env == nullptr) {
+        return false;
+    }
+    const std::string v(in.env);
+    if (v != "1" && v != "true" && v != "2") {
+        return false;
+    }
+    if (!in.gb10 || in.expert_bytes == 0 || in.free_bytes == 0) {
+        return false;
+    }
+    return in.free_bytes >= in.model_bytes + 2 * in.expert_bytes + prompt_chunk_moe_fp4_margin;
+}
 
 // prompt_chunk_target returns the size to give to the batch and the micro-batch,
 // or 0 when they stay as they are.
 inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
-    if (in.env == nullptr || *in.env == '\0' || std::string(in.env) == "0" || std::string(in.env) == "false") {
+    const bool unset = in.env == nullptr || *in.env == '\0';
+    // Unset: the rule needs one slot. The wider chunk lengthens the gap between the tokens of
+    // other requests, so a server with several slots keeps 2048 (decided at load, not on the
+    // requests that run). An explicit value works for any slot count.
+    if (unset ? (!in.moe_fp4 || in.n_parallel != 1) : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
         return 0;
     }
     // Only a size that LocalAI chose is raised: an explicit batch or micro-batch is the user's.
@@ -52,8 +100,8 @@ inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
     }
     int32_t chunk = prompt_chunk_default;
     char * end = nullptr;
-    const long v = std::strtol(in.env, &end, 10);
-    if (end != in.env && *end == '\0' && v >= prompt_chunk_min_explicit) {
+    const long v = unset ? 0 : std::strtol(in.env, &end, 10);
+    if (!unset && end != in.env && *end == '\0' && v >= prompt_chunk_min_explicit) {
         chunk = (int32_t) std::min<long>(v, 1 << 20);
     }
     // A prompt cannot be longer than the context, so a bigger chunk is wasted memory.

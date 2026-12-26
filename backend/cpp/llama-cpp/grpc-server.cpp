@@ -87,6 +87,7 @@
 #include "prompt_cache_policy.h"
 #include "load_progress.h"
 #include "prompt_chunk.h"
+#include "gguf_shards.h"
 #include "message_content.h"
 #include "moe_cache_option.h"
 #include "ban_scripts.h"
@@ -892,6 +893,8 @@ static constexpr bool mtp_fixed_default = false;
 // The prefill budget entry of engine_defaults_report, filled by params_parse;
 // null when this build has no paged serving hooks.
 static nlohmann::json prefill_budget_report;
+// Whether the prompt chunk of this load is on by its rule with the variable unset (prompt_chunk.h).
+static bool prompt_chunk_auto = false;
 
 // Set by params_parse when the model asks for paged_kv:true together with an
 // option paged serving cannot run with; LoadModel fails with it.
@@ -976,6 +979,49 @@ static bool localai_gpu_unified_memory() {
         return igpu;
     }();
     return unified;
+}
+
+// The facts of the prompt chunk rule when its variable is unset (prompt_chunk.h): the bytes of the NVFP4
+// expert tensors (ffn_*_exps) and of all the tensors of the model file, every shard of a split model
+// included, and the free memory of the first GPU. Read only when LLAMA_LOCALAI_EXT_MOE_FP4 asks for the
+// node on a GB10, so other loads open no file here. The type is compared by name: forks without NVFP4 build.
+static bool localai_moe_fp4_chunk_expected(const std::string & model_path) {
+    llama_grpc::prompt_chunk_moe_fp4_in in;
+    in.env = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4");
+    if (in.env == nullptr || !strcmp(in.env, "0") || !strcmp(in.env, "false") || !localai_on_gb10()) {
+        return false;
+    }
+    in.gb10 = true;
+    for (const auto & path : localai_gguf::shard_paths({ model_path })) {
+        std::unique_ptr<gguf_context, decltype(&gguf_free)> ctx(gguf_init_from_file(path.c_str(), { true, nullptr }), gguf_free);
+        if (!ctx) {
+            return false;
+        }
+        for (int64_t i = 0; i < gguf_get_n_tensors(ctx.get()); i++) {
+            const uint64_t size = gguf_get_tensor_size(ctx.get(), i);
+            in.model_bytes += size;
+            const std::string name = gguf_get_tensor_name(ctx.get(), i);
+            if (name.find("_exps.") != std::string::npos && !strcmp(ggml_type_name(gguf_get_tensor_type(ctx.get(), i)), "nvfp4")) {
+                in.expert_bytes += size;
+            }
+        }
+    }
+    in.free_bytes = 0;
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        const auto type = ggml_backend_dev_type(dev);
+        if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+            size_t free = 0, total = 0;
+            ggml_backend_dev_memory(dev, &free, &total);
+            in.free_bytes = free;
+            break;
+        }
+    }
+    const bool on = llama_grpc::prompt_chunk_moe_fp4_expected(in);
+    SRV_INF("prompt chunk rule: NVFP4 experts %.0f MiB, model %.0f MiB, free %.0f MiB: %s\n",
+            in.expert_bytes / 1048576.0, in.model_bytes / 1048576.0, in.free_bytes / 1048576.0,
+            on ? "the localai.moe.fp4 node will run, chunk on" : "chunk off");
+    return on;
 }
 
 // Set a variable the caller did not set. MinGW and MSVC have no setenv.
@@ -2653,24 +2699,6 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     }
 #endif
 
-    // Maximum level: a longer prompt chunk (prompt_chunk.h). Decided here, on the
-    // final batch sizes, before the memory fit sizes the compute buffer from them.
-    {
-        llama_grpc::prompt_chunk_in in;
-        in.env           = llama_grpc::prompt_chunk_env();
-        in.batch_managed = request->batchmanaged();
-        in.n_batch       = request->nbatch();
-        in.n_ubatch      = params.n_ubatch;
-        in.n_ctx         = params.n_ctx;
-        in.gpu           = params.n_gpu_layers != 0;
-        in.embedding     = params.embedding;
-        if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {
-            SRV_INF("prompt chunk: batch and micro-batch %d -> %d (localai_prompt_chunk)\n", params.n_batch, chunk);
-            params.n_batch  = chunk;
-            params.n_ubatch = chunk;
-        }
-    }
-
     // Paged serving is on unless the model turns it off, and the prefill
     // budget follows it unless the model sets prefill_budget. Decided here,
     // after the passthrough flags, on the final kv_unified, context_shift and
@@ -2730,6 +2758,36 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     (void) prefill_cap;
     (void) lazy_idle_save;
 #endif
+
+    // Maximum level: a longer prompt chunk (prompt_chunk.h). Decided here, on the
+    // final batch sizes and after paged serving chose the slot count (the rule
+    // with the variable unset needs one slot), before the memory fit sizes the
+    // compute buffer from them.
+    {
+        llama_grpc::prompt_chunk_in in;
+        in.env           = llama_grpc::prompt_chunk_env();
+        in.batch_managed = request->batchmanaged();
+        in.n_batch       = request->nbatch();
+        in.n_ubatch      = params.n_ubatch;
+        in.n_ctx         = params.n_ctx;
+        in.gpu           = params.n_gpu_layers != 0;
+        in.embedding     = params.embedding;
+        in.n_parallel    = params.n_parallel;
+        // Unset: on when the localai.moe.fp4 node will run (prompt_chunk.h). Asked only when the
+        // other conditions hold, so no other load reads the model file here.
+        const bool unset = in.env == nullptr || *in.env == '\0';
+        prompt_chunk_auto = false;
+        if (unset && in.n_parallel == 1 && in.batch_managed && in.n_ubatch == in.n_batch && in.gpu && !in.embedding) {
+            in.moe_fp4 = localai_moe_fp4_chunk_expected(params.model.path);
+        }
+        if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {
+            prompt_chunk_auto = unset;
+            SRV_INF("prompt chunk: batch and micro-batch %d -> %d (localai_prompt_chunk%s)\n", params.n_batch, chunk,
+                    unset ? ", automatic with localai_ext_moe_fp4" : "");
+            params.n_batch  = chunk;
+            params.n_ubatch = chunk;
+        }
+    }
 
     // fit_stream: the model option, else the instance default LOCALAI_FIT_STREAM (off, auto
     // or on), else llama.cpp's default (auto).
@@ -3989,6 +4047,9 @@ public:
         }
         if (!prefill_budget_report.is_null()) {
             out["switches"].push_back(prefill_budget_report);
+        }
+        if (prompt_chunk_auto) {
+            llama_grpc::report_mark_on(out, "localai_prompt_chunk", "moe_fp4");
         }
         if (out.is_object()) {
             const nlohmann::json pf = prefill_fusion_report(model);

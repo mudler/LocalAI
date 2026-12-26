@@ -20,7 +20,7 @@ static prompt_chunk_in base(const char * env) {
 }
 
 int main() {
-    expect(prompt_chunk_target(base(nullptr)) == 0, "unset: no change");
+    expect(prompt_chunk_target(base(nullptr)) == 0, "unset without the node: no change");
     expect(prompt_chunk_target(base("")) == 0, "empty: no change");
     expect(prompt_chunk_target(base("0")) == 0, "0: no change");
     expect(prompt_chunk_target(base("false")) == 0, "false: no change");
@@ -55,6 +55,55 @@ int main() {
     {
         auto in = base("1"); in.n_batch = 16384; in.n_ubatch = 16384;
         expect(prompt_chunk_target(in) == 0, "a batch above the chunk stays");
+    }
+    // Unset follows the localai.moe.fp4 node.
+    {
+        auto in = base(nullptr); in.moe_fp4 = true;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "unset with the node: the default chunk");
+        in.env = "";
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "empty with the node: the default chunk");
+        in.env = "0";
+        expect(prompt_chunk_target(in) == 0, "0 wins over the node");
+        in.env = "false";
+        expect(prompt_chunk_target(in) == 0, "false wins over the node");
+        in.env = nullptr; in.batch_managed = false;
+        expect(prompt_chunk_target(in) == 0, "unset with the node: a batch the user set stays");
+        in.batch_managed = true; in.n_ctx = 2048;
+        expect(prompt_chunk_target(in) == 0, "unset with the node: a context not above the batch gives no change");
+        in.n_ctx = 32768; in.n_parallel = 8;
+        expect(prompt_chunk_target(in) == 0, "unset with the node: several slots keep 2048");
+        in.n_parallel = 2;
+        expect(prompt_chunk_target(in) == 0, "unset with the node: two slots keep 2048");
+        in.env = "1";
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "1 works with several slots");
+        in.env = "8192"; in.n_parallel = 8;
+        expect(prompt_chunk_target(in) == 8192, "a size works with several slots");
+        in.env = nullptr; in.n_parallel = 1;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "unset with the node and one slot: the default chunk");
+    }
+    {
+        const uint64_t GiB = 1ull << 30;
+        prompt_chunk_moe_fp4_in m;
+        m.env = "1"; m.gb10 = true; m.expert_bytes = 17 * GiB; m.model_bytes = 21 * GiB; m.free_bytes = 110 * GiB;
+        expect(prompt_chunk_moe_fp4_expected(m), "the node on a GB10 with free memory");
+        auto t = m; t.env = "true";
+        expect(prompt_chunk_moe_fp4_expected(t), "true asks for the node");
+        t.env = "2";
+        expect(prompt_chunk_moe_fp4_expected(t), "2 (measurement) asks for the node");
+        t.env = nullptr;
+        expect(!prompt_chunk_moe_fp4_expected(t), "unset: the node is off");
+        t.env = "0";
+        expect(!prompt_chunk_moe_fp4_expected(t), "0: the node is off");
+        t = m; t.gb10 = false;
+        expect(!prompt_chunk_moe_fp4_expected(t), "another GPU keeps the stock micro-batch");
+        t = m; t.expert_bytes = 0;
+        expect(!prompt_chunk_moe_fp4_expected(t), "no NVFP4 experts: no node");
+        t = m; t.free_bytes = 0;
+        expect(!prompt_chunk_moe_fp4_expected(t), "unknown free memory: off");
+        t = m; t.free_bytes = t.model_bytes + 2 * t.expert_bytes + prompt_chunk_moe_fp4_margin;
+        expect(prompt_chunk_moe_fp4_expected(t), "free memory at the limit");
+        t.free_bytes -= 1;
+        expect(!prompt_chunk_moe_fp4_expected(t), "free memory below the limit");
     }
     if (failures == 0) {
         std::printf("prompt_chunk_test: ok\n");

@@ -178,7 +178,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
-        { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked
+        { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked or the moe.fp4 rule (report_mark_on)
     };
     const auto it = rules.find(option);
     return it == rules.end() ? report_rule::unknown : it->second;
@@ -322,6 +322,22 @@ inline nlohmann::json build_engine_defaults(const std::vector<report_device> & d
     }
 
     return nlohmann::json{ { "devices", out_devices }, { "switches", out_switches } };
+}
+
+// report_mark_on turns the entry of `option` in the switches list of
+// build_engine_defaults to "on" with `detail`, for a switch whose rule with the
+// variable unset is decided at load (the prompt chunk with the localai.moe.fp4
+// node, prompt_chunk.h). An entry that is not there is left out.
+inline void report_mark_on(nlohmann::json & out, const std::string & option, const std::string & detail) {
+    if (!out.is_object() || !out.contains("switches") || !out["switches"].is_array()) {
+        return;
+    }
+    for (auto & sw : out["switches"]) {
+        if (sw.is_object() && sw.value("option", std::string()) == option) {
+            sw["state"]  = "on";
+            sw["detail"] = detail;
+        }
+    }
 }
 
 // prefill_budget_switch is the entry of the switches list for the prefill
