@@ -219,7 +219,7 @@ func ramContextSizeFor(total uint64, footprint func(ctx int) uint64, chosen int)
 			return cand
 		}
 	}
-	return DefaultContextSize
+	return min(chosen, DefaultContextSize)
 }
 
 // estimateContextVRAM returns the estimated per-device VRAM footprint (bytes) of
@@ -345,9 +345,9 @@ func autoContextSizeFor(vram, totalRAM uint64, footprint, ramFootprint func(ctx 
 	}
 
 	// Nothing fit (an unusually large model on a tiny card): fall back to the
-	// floor. The backend still clamps n_gpu_layers to what fits, so a partial
+	// floor, or to the trained window when it is smaller. The backend still clamps n_gpu_layers to what fits, so a partial
 	// offload can keep the model loadable rather than aborting outright.
 	xlog.Debug("[context_fit] no candidate context fit per-device VRAM; using floor",
-		"context", DefaultContextSize, "base_cap", chosen, "vram_gib", vram>>30)
-	return DefaultContextSize
+		"context", min(chosen, DefaultContextSize), "base_cap", chosen, "vram_gib", vram>>30)
+	return min(chosen, DefaultContextSize)
 }
