@@ -34267,6 +34267,31 @@
                 }
             }
         },
+        "enginesettings.Behavior": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "long_context": {
+                    "description": "LongContext, when above 0, also writes the context size: the model's\ntrained context, at most this many tokens. A client that does not know\nthe trained context leaves the context alone.",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "picks": {
+                    "description": "Picks maps a set to the id of one of its profiles: BatchSet for the\ndefault set, a profile set name (ProfileSetConcurrency,\nProfileSetPromptCache), or SpeedSetPrefix and a row id to a level of\nthat row. A set it does not name is left as it is.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "enginesettings.BuildResult": {
             "type": "object",
             "properties": {
@@ -34284,14 +34309,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -34878,7 +34903,7 @@
                     "type": "boolean"
                 },
                 "set": {
-                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
+                    "description": "Set groups the profiles into independent choices. Empty is the default\nset; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the\nsize of the prompt cache, ProfileSetDrafting the\ndrafting mode and ProfileSetPlacement where the model is placed. A\nswitch within a set only unsets the keys of that set's profiles.\nProfiles only.",
                     "type": "string"
                 },
                 "settings": {
@@ -34895,6 +34920,10 @@
         "enginesettings.PresetMemory": {
             "type": "object",
             "properties": {
+                "min_host_memory": {
+                    "description": "MinHostMemory is the smallest system memory, in bytes, the profile is\noffered for, for a value that lives in host RAM whatever the device\n(a cache on a discrete GPU). 0: any.",
+                    "type": "integer"
+                },
                 "min_memory": {
                     "description": "MinMemory is the smallest device memory, in bytes, the profile is\noffered for. 0: any.",
                     "type": "integer"
@@ -34924,6 +34953,13 @@
             "properties": {
                 "backends": {
                     "$ref": "#/definitions/enginesettings.BackendMatch"
+                },
+                "behaviors": {
+                    "description": "Behaviors are the behavior profiles of the quick setup. Absent without\nany.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enginesettings.Behavior"
+                    }
                 },
                 "binary": {
                     "type": "string"
@@ -56424,6 +56460,14 @@
                         }
                     ]
                 },
+                "prompt_cache": {
+                    "description": "PromptCache is the RAM prompt cache of this load. Absent when the\ncache is off, or the backend does not report it.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.EnginePromptCache"
+                        }
+                    ]
+                },
                 "switches": {
                     "description": "Switches lists the patch switches the backend could answer for. A\nswitch that is missing is unknown (an older backend, or a llama.cpp\ntree without the patch report).",
                     "type": "array",
@@ -56495,6 +56539,23 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "schema.EnginePromptCache": {
+            "type": "object",
+            "properties": {
+                "queue_mib": {
+                    "description": "QueueMiB is the size limit of the states waiting for the disk tier,\nin MiB. 0 without the disk tier.",
+                    "type": "integer"
+                },
+                "ram_mib": {
+                    "description": "RAMMiB is the size limit of the RAM prompt cache, in MiB.",
+                    "type": "integer"
+                },
+                "set_by": {
+                    "description": "SetBy is \"auto\" (the model file sets no cache_ram: the backend sized\nit from the free memory after the load) or \"model\" (cache_ram or\n--cache-ram).",
+                    "type": "string"
                 }
             }
         },
