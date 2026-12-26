@@ -78,6 +78,26 @@ var _ = Describe("the reclaimer of a node", func() {
 		Expect(st.Reclaimed.DryRun).To(BeFalse())
 	})
 
+	It("notes a run that found nothing of its own, which is not the same as no run", func() {
+		leftover.deleted = 1 // nothing left to list
+		stats.leftover = nil
+		Expect(os.RemoveAll(root)).To(Succeed())
+		st, err := n.Sweep(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Reclaimed).ToNot(BeNil())
+		Expect(st.Reclaimed.Files).To(BeZero())
+		Expect(st.Reclaimed.Short).To(BeTrue())
+	})
+
+	It("does not note the preview of an administrator as a run", func() {
+		_, err := n.ReclaimNow(context.Background(), true)
+		Expect(err).ToNot(HaveOccurred())
+		settings.ReclaimDisabled = true
+		st, err := n.Sweep(context.Background())
+		Expect(err).ToNot(HaveOccurred())
+		Expect(st.Reclaimed).To(BeNil())
+	})
+
 	It("does not touch the cache entries when an earlier tier freed enough", func() {
 		_, err := n.Sweep(context.Background())
 		Expect(err).ToNot(HaveOccurred())

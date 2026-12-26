@@ -180,6 +180,29 @@ var _ = Describe("the free-space watermarks", func() {
 		Expect(st.Reclaimed.Bytes).To(Equal(int64(42)))
 	})
 
+	It("keeps what was already freed when a later run finds nothing, until the disk recovers", func() {
+		fs.baseFree = 10 * gib
+		j.NoteReclaim(promptcache.Reclaimed{At: 1, Files: 3, Bytes: 42, Short: true})
+		j.NoteReclaim(promptcache.Reclaimed{At: 2, Short: true})
+		st, _ := j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(*st.Reclaimed).To(Equal(promptcache.Reclaimed{At: 2, Files: 3, Bytes: 42, Short: true}))
+
+		fs.baseFree = 50 * gib
+		st, _ = j.Sweep(ctx, promptcache.Policy{Now: clock})
+		Expect(st.Reclaimed.Short).To(BeFalse())
+		j.NoteReclaim(promptcache.Reclaimed{At: 3, Short: true})
+		Expect(j.Last().Reclaimed.Files).To(BeZero())
+	})
+
+	It("asks for what is missing to the low mark, in the paused and disabled states only", func() {
+		st := promptcache.Status{State: promptcache.StateDisabled, FreeBytes: 4 * gib, LowWatermarkBytes: 10 * gib, CriticalWatermarkBytes: 5 * gib}
+		Expect(st.ShortBytes()).To(Equal(uint64(6 * gib)))
+		st.State = promptcache.StateOn
+		Expect(st.ShortBytes()).To(BeZero())
+		st.State, st.FreeBytes = promptcache.StatePaused, 11*gib
+		Expect(st.ShortBytes()).To(BeZero())
+	})
+
 	It("empties the cache when even an empty cache leaves too little free space", func() {
 		fs.baseFree = 10 * gib
 		put(root, modelA, nsX, "1", 100, time.Minute, false)

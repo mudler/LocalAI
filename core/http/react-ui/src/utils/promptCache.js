@@ -86,19 +86,46 @@ export function promptCacheNumbers(st) {
   }
 }
 
-// The title of the banner of a node that needs space.
-export function promptCacheBannerTitle(st) {
-  if (st?.state === 'disabled_disk_full') return 'The disk prompt cache is off: the disk is almost full'
-  return 'The disk prompt cache is paused: low disk space'
+// formatBytes rounded up to the digit it shows, so that freeing the stated
+// amount is always enough.
+export function formatBytesUp(n) {
+  if (!(n > 0)) return '0 B'
+  const unit = 1024 ** Math.floor(Math.log(n) / Math.log(1024))
+  return formatBytes((Math.ceil((n / unit) * 10) / 10) * unit)
 }
 
-// What the last run of the reclaimer did, in one sentence, or null.
-export function promptCacheReclaimedLine(st) {
+// The title of the banner of a node that needs space: the action and the
+// number first. node is the name of a worker, empty for this server.
+export function promptCacheBannerTitle(st, node) {
+  const state = st?.state === 'disabled_disk_full' ? 'off' : 'paused'
+  const { short } = promptCacheNumbers(st)
+  // Nothing to ask for: the space is there, or the node gave no numbers.
+  if (!short) return state === 'off' ? 'The disk prompt cache is off: the disk is almost full' : 'The disk prompt cache is paused: low disk space'
+  return `Free ${formatBytesUp(short)} on ${node || 'this server'}: disk prompt cache ${state}`
+}
+
+// Why LocalAI did not free the space itself, as a code: off, dry_run,
+// no_report, failed, nothing or not_enough. The server words the same causes
+// in the inbox (core/services/diskalert).
+export function reclaimCause(st, reclaim) {
   const r = st?.reclaimed
-  if (!r) return null
-  if (r.dry_run) return 'The last reclaim was a dry run and deleted nothing.'
-  if (!r.files) return 'The last reclaim found nothing of its own to free.'
-  return `The last reclaim freed ${formatBytes(r.bytes || 0)} in ${r.files} ${r.files === 1 ? 'file' : 'files'}.`
+  if (reclaim && !reclaim.on) return 'off'
+  if (reclaim?.dry_run || r?.dry_run) return 'dry_run'
+  if (!r) return 'no_report'
+  if (r.failed > 0) return 'failed'
+  return r.files ? 'not_enough' : 'nothing'
+}
+
+// The sentence of each cause, for the Settings page.
+export function reclaimCauseLine(st, reclaim) {
+  switch (reclaimCause(st, reclaim)) {
+    case 'off': return 'LocalAI did not free it: automatic reclaim is off.'
+    case 'dry_run': return 'LocalAI did not free it: automatic reclaim only logs (dry run).'
+    case 'no_report': return 'No reclaim run is reported yet.'
+    case 'failed': return 'LocalAI could not delete some of its own files. The log of the node says why.'
+    case 'nothing': return 'LocalAI could not free it: it found nothing of its own that it may delete.'
+    default: return `LocalAI freed ${formatBytes(st.reclaimed.bytes || 0)} of its own files, which was not enough.`
+  }
 }
 
 // The name of each tier of the reclaimer, in the order it runs them.
@@ -145,8 +172,7 @@ export const RECLAIM_SETTINGS_LINK = '/app/settings?group=memory#settings-field-
 // reclaim.
 export const RECLAIM_SETTING_KEY = 'prompt_cache_disk_reclaim'
 
-// What the reclaim switches are now, in the words of the inbox items (the
-// server writes the same sentence, core/services/diskalert).
+// What the reclaim switches are now.
 export function reclaimSwitchesLine(reclaim) {
   if (!reclaim) return ''
   if (!reclaim.on) return 'Automatic reclaim is off.'

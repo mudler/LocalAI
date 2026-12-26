@@ -106,3 +106,76 @@ func (p *ReclaimLimitsPatch) Merge(current *ReclaimLimits) *ReclaimLimits {
 	}
 	return &out
 }
+
+// MaxLowFreeMiB bounds a low mark: 1 PiB.
+const MaxLowFreeMiB = 1 << 30
+
+// PromptCacheOverridePatch changes the override of the disk prompt cache of a
+// worker. In JSON a number sets the low mark, null removes it, and an absent
+// field keeps what was there.
+type PromptCacheOverridePatch struct {
+	LowFreeMiB *int `json:"low_free_mib,omitempty"`
+	// ClearLowFree is true when the field was null.
+	ClearLowFree bool `json:"-"`
+}
+
+// UnmarshalJSON refuses a name that is no field.
+func (p *PromptCacheOverridePatch) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*p = PromptCacheOverridePatch{}
+	for name, value := range raw {
+		if name != "low_free_mib" {
+			return fmt.Errorf("unknown field %q: use low_free_mib", name)
+		}
+		if string(bytes.TrimSpace(value)) == "null" {
+			p.ClearLowFree = true
+			continue
+		}
+		if err := json.Unmarshal(value, &p.LowFreeMiB); err != nil {
+			return fmt.Errorf("field %q: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// MarshalJSON writes a removed field as null.
+func (p PromptCacheOverridePatch) MarshalJSON() ([]byte, error) {
+	if p.ClearLowFree {
+		return []byte(`{"low_free_mib":null}`), nil
+	}
+	type plain PromptCacheOverridePatch
+	return json.Marshal(plain(p))
+}
+
+// Validate refuses a patch that names no field or a mark out of range.
+func (p *PromptCacheOverridePatch) Validate() error {
+	if p.LowFreeMiB == nil && !p.ClearLowFree {
+		return fmt.Errorf("the prompt_cache settings name no field: give low_free_mib")
+	}
+	if v := p.LowFreeMiB; v != nil && (*v < 1 || *v > MaxLowFreeMiB) {
+		return fmt.Errorf("low_free_mib must be between 1 and %d; null removes the override", MaxLowFreeMiB)
+	}
+	return nil
+}
+
+// Merge returns the override with the patch applied; nil when no field is
+// left.
+func (p *PromptCacheOverridePatch) Merge(current *PromptCacheOverride) *PromptCacheOverride {
+	var out PromptCacheOverride
+	if current != nil {
+		out = *current
+	}
+	if p.LowFreeMiB != nil {
+		out.LowFreeMiB = p.LowFreeMiB
+	}
+	if p.ClearLowFree {
+		out.LowFreeMiB = nil
+	}
+	if out == (PromptCacheOverride{}) {
+		return nil
+	}
+	return &out
+}

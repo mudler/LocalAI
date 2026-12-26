@@ -897,6 +897,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Disk prompt cache",
+        "state": {
+          "on": "On",
+          "paused_low_disk": "Paused: low disk",
+          "disabled_disk_full": "Off: disk almost full",
+          "unknown": "Disk not read yet",
+          "off": "Off on this node",
+          "noReport": "No report"
+        },
+        "unreported": "This node did not report its disk prompt cache. A worker of an older version has none.",
+        "free": "Free {{size}} on this node to restart the disk prompt cache",
+        "cause": {
+          "off": "LocalAI did not free it: automatic reclaim is off.",
+          "dry_run": "LocalAI did not free it: automatic reclaim only logs (dry run).",
+          "no_report": "No reclaim run is reported yet.",
+          "failed": "LocalAI could not delete some of its own files. The log of the node says why.",
+          "nothing": "LocalAI could not free it: it found nothing of its own that it may delete.",
+          "not_enough": "LocalAI freed {{size}} of its own files, which was not enough."
+        },
+        "byHandModels": "Remove by hand, on the disk that holds the models: files that LocalAI did not create, and installed models you no longer use. LocalAI never deletes an installed model.",
+        "byHandCache": "Remove by hand, on the disk that holds the cache: files that LocalAI did not create. LocalAI never deletes an installed model.",
+        "nextCheck": "Enough space is free now. The cache starts again at the next check, within 5 minutes.",
+        "freeSpace": "Free space: {{free}} of {{total}}",
+        "mark": {
+          "node": "Low mark: {{size}} (set for this node)",
+          "cluster": "Low mark: {{size}} (cluster setting)",
+          "automatic": "Low mark: {{size}} (automatic)"
+        },
+        "short": "Short by: {{size}}",
+        "entries": "Cached prompts: {{count}}, {{size}}",
+        "scope": "The node deletes by itself its cached prompts, download leftovers, old backend builds and unused staged copies of models. This server cannot preview or start that run. Preview below covers only staged copies and output files.",
+        "lowFree": {
+          "label": "Low free space mark of this node (MiB)",
+          "desc": "The cache pauses under this free space. Empty uses the cluster setting. A model that is already loaded uses the new mark after it loads again.",
+          "automatic": "automatic",
+          "invalid": "Enter a whole number of MiB, 1 or more."
+        },
+        "waiting": "The node has not applied this mark yet.",
+        "useCluster": "Use the cluster value",
+        "saved": "Low mark of {{name}} saved."
       }
     }
   }

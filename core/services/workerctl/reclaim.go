@@ -45,6 +45,24 @@ type ReclaimOverride struct {
 	Revision int64          `json:"revision"`
 	Models   *ReclaimLimits `json:"models,omitempty"`
 	Staging  *ReclaimLimits `json:"staging,omitempty"`
+	// PromptCache is applied by the frontends, which send it to the worker
+	// with the prompt cache settings. The storage reclaim of the worker does
+	// not read it.
+	PromptCache *PromptCacheOverride `json:"prompt_cache,omitempty"`
+}
+
+// PromptCacheOverride is what an admin set for the disk prompt cache of one
+// worker. A nil field is not overridden: the cluster setting applies.
+type PromptCacheOverride struct {
+	LowFreeMiB *int `json:"low_free_mib,omitempty"`
+}
+
+// PromptCacheLowFreeMiB is the low mark set for the worker, 0 when none.
+func (o *ReclaimOverride) PromptCacheLowFreeMiB() int {
+	if o == nil || o.PromptCache == nil || o.PromptCache.LowFreeMiB == nil {
+		return 0
+	}
+	return *o.PromptCache.LowFreeMiB
 }
 
 // Where a setting of a worker comes from.

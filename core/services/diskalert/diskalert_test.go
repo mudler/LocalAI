@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"strings"
-	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/core/services/notify"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 const gib = uint64(1) << 30
@@ -18,15 +20,13 @@ type rig struct {
 	svc *notify.Service
 	em  *Emitter
 	now time.Time
-	t   *testing.T
 }
 
-func newRig(t *testing.T, admins ...string) *rig {
+func newRig(admins ...string) *rig {
+	GinkgoHelper()
 	st, err := notify.NewJSON("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := &rig{svc: notify.NewService(notify.Options{Store: st}), now: time.Unix(1_000_000, 0), t: t}
+	Expect(err).ToNot(HaveOccurred())
+	r := &rig{svc: notify.NewService(notify.Options{Store: st}), now: time.Unix(1_000_000, 0)}
 	r.em = &Emitter{
 		Inbox:  func() *notify.Service { return r.svc },
 		Admins: func(context.Context) ([]string, error) { return admins, nil },
@@ -36,160 +36,42 @@ func newRig(t *testing.T, admins ...string) *rig {
 }
 
 func (r *rig) list(who string) []notify.Notification {
+	GinkgoHelper()
 	got, err := r.svc.List(context.Background(), who, false, 0)
-	if err != nil {
-		r.t.Fatal(err)
-	}
+	Expect(err).ToNot(HaveOccurred())
 	return got
 }
 
 func (r *rig) observe(n Node) {
-	if err := r.em.Observe(context.Background(), []Node{n}); err != nil {
-		r.t.Fatal(err)
-	}
+	GinkgoHelper()
+	Expect(r.em.Observe(context.Background(), []Node{n})).To(Succeed())
+}
+
+// told observes a node an hour after its state changed and gives the one item
+// of administrator "a".
+func (r *rig) told(n Node) notify.Notification {
+	GinkgoHelper()
+	r.now = r.now.Add(time.Hour)
+	r.observe(n)
+	got := r.list("a")
+	Expect(got).To(HaveLen(1))
+	return got[0]
 }
 
 func paused(since time.Time) pc.Status {
 	return pc.Status{State: pc.StatePaused, Since: since.Unix(), FreeBytes: 40 * gib, LowWatermarkBytes: 50 * gib, CriticalWatermarkBytes: 10 * gib}
 }
 
-func TestWritesOneItemForOnePausePerAdministratorNotOnePerCheck(t *testing.T) {
-	r := newRig(t, "a", "b")
-	since := r.now
-	r.now = r.now.Add(Debounce + time.Minute)
-	for range 5 { // five checks of the same state
-		r.observe(Node{Name: "w1", Status: paused(since)})
-	}
-	for _, who := range []string{"a", "b"} {
-		got := r.list(who)
-		if len(got) != 1 {
-			t.Fatalf("%s: want one item, got %d", who, len(got))
-		}
-		n := got[0]
-		if n.Code != CodePaused || n.Kind != notify.KindNeedsAttention || n.Status != notify.StatusFailed {
-			t.Fatalf("unexpected item %+v", n)
-		}
-		for _, want := range []string{"Node w1", "40 GiB", "50 GiB"} {
-			if !strings.Contains(n.Body, want) {
-				t.Fatalf("the text must say %q: %s", want, n.Body)
-			}
-		}
-		if utf8.RuneCountInString(n.Body) > notify.MaxBodyRunes {
-			t.Fatalf("the text is cut by the inbox: %d runes", utf8.RuneCountInString(n.Body))
-		}
-	}
-}
-
-func TestTwoFrontendsWriteTheSameChangeOnce(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	// Another frontend sees the same status and the same key.
-	r.observe(Node{Name: "w1", Status: paused(since)})
-	other := *r.em
-	if err := other.Observe(context.Background(), []Node{{Name: "w1", Status: paused(since)}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := r.list("a"); len(got) != 1 {
-		t.Fatalf("want one item, got %d", len(got))
-	}
-}
-
-func TestWaitsForTheStateToLast(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(Debounce - time.Second)
-	r.observe(Node{Name: "w1", Status: paused(since)})
-	if got := r.list("a"); len(got) != 0 {
-		t.Fatalf("a short pause is not told: %+v", got)
-	}
-}
-
-func TestEscalationToDisabledIsAnotherItem(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: "w1", Status: paused(since)})
-	dis := paused(r.now)
-	dis.State, dis.FreeBytes = pc.StateDisabled, 5*gib
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: "w1", Status: dis})
-	got := r.list("a")
-	if len(got) != 2 || got[0].Code != CodeDisabled {
-		t.Fatalf("want a second item for the disabled state, newest first: %+v", got)
-	}
-}
-
-func TestTellsTheRecoveryOnceAfterALongBadPeriodOnly(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	on := pc.Status{State: pc.StateOn, Since: since.Unix(), PreviousBadSeconds: int64(Debounce/time.Second) - 1, FreeBytes: 80 * gib, LowWatermarkBytes: 50 * gib}
-	r.observe(Node{Name: "w1", Status: on})
-	if got := r.list("a"); len(got) != 0 {
-		t.Fatal("a short bad period that nobody was told about has no recovery item")
-	}
-	on.PreviousBadSeconds = 3600
-	r.observe(Node{Name: "w1", Status: on})
-	r.observe(Node{Name: "w1", Status: on})
-	got := r.list("a")
-	if len(got) != 1 || got[0].Code != CodeRecovered || got[0].Status != notify.StatusOK {
-		t.Fatalf("want one recovery item: %+v", got)
-	}
-}
-
-func TestSaysWhatTheReclaimerFreed(t *testing.T) {
-	r := newRig(t, "a")
-	st := paused(r.now)
-	st.Reclaimed = &pc.Reclaimed{Files: 3, Bytes: int64(2 * gib)}
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: LocalNode, Status: st})
-	got := r.list("a")
-	if len(got) != 1 || !strings.Contains(got[0].Body, "freed 2 GiB in 3 files") || !strings.Contains(got[0].Body, "This server") {
-		t.Fatalf("%+v", got)
-	}
-	if got[0].Params["reclaimedBytes"] != int64(2*gib) {
-		t.Fatalf("params %+v", got[0].Params)
-	}
-}
-
-func TestNodesWithNoChangeWriteNothing(t *testing.T) {
-	r := newRig(t, "a")
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: "w1", Status: pc.Status{State: pc.StateOn, FreeBytes: 100 * gib}})
-	r.observe(Node{Name: "w2", Status: pc.Status{}})
-	if got := r.list("a"); len(got) != 0 {
-		t.Fatalf("%+v", got)
-	}
-	// No inbox: nothing happens and nothing panics.
-	r.em.Inbox = func() *notify.Service { return nil }
-	r.observe(Node{Name: "w1", Status: paused(time.Unix(1, 0))})
-}
-
-func TestSize(t *testing.T) {
-	for in, want := range map[uint64]string{0: "0 B", 1536: "1.5 KiB", 40 * gib: "40 GiB", 1900 * gib: "1.9 TiB"} {
-		if got := size(in); got != want {
-			t.Errorf("size(%d) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // actionsOf reads the actions an item carries, as the inbox store returns
 // them: after a round trip they are plain maps.
-func actionsOf(t *testing.T, n notify.Notification) map[string]map[string]any {
-	t.Helper()
+func actionsOf(n notify.Notification) map[string]map[string]any {
+	GinkgoHelper()
 	raw, ok := n.Params["actions"]
-	if !ok {
-		t.Fatalf("the item has no actions: %+v", n.Params)
-	}
+	Expect(ok).To(BeTrue(), "the item has no actions: %+v", n.Params)
 	b, err := json.Marshal(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	Expect(err).ToNot(HaveOccurred())
 	var list []map[string]any
-	if err := json.Unmarshal(b, &list); err != nil {
-		t.Fatal(err)
-	}
+	Expect(json.Unmarshal(b, &list)).To(Succeed())
 	out := map[string]map[string]any{}
 	for _, a := range list {
 		out[a["id"].(string)] = a
@@ -197,76 +79,169 @@ func actionsOf(t *testing.T, n notify.Notification) map[string]map[string]any {
 	return out
 }
 
-func TestSingleModeItemOffersFreeSpaceNowAndTheSettings(t *testing.T) {
-	r := newRig(t, "a")
-	r.em.Settings = func() Settings { return Settings{ReclaimOn: true, LowFreeMiB: 0} }
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: LocalNode, Status: paused(since), CanReclaim: true})
-	n := r.list("a")[0]
-	acts := actionsOf(t, n)
-	if acts["free_space"]["kind"] != ActionReclaim || acts["free_space"]["label"] != "Free space now" {
-		t.Fatalf("want Free space now, got %v", acts)
-	}
-	if acts["edit_settings"]["kind"] != ActionLink || acts["edit_settings"]["to"] != SettingsLink {
-		t.Fatalf("want the link to the reclaim settings, got %v", acts["edit_settings"])
-	}
-	if _, offered := acts["reclaim_on"]; offered {
-		t.Fatal("automatic reclaim is on, so there is nothing to turn on")
-	}
-	if n.Link != SettingsLink || !strings.Contains(n.Body, "Automatic reclaim is on") {
-		t.Fatalf("the item must show the current switch and open the settings: %q %q", n.Link, n.Body)
-	}
-}
+var _ = Describe("the disk alerts", func() {
+	It("writes one item for one pause per administrator, not one per check", func() {
+		r := newRig("a", "b")
+		since := r.now
+		r.now = r.now.Add(Debounce + time.Minute)
+		for range 5 { // five checks of the same state
+			r.observe(Node{Name: "w1", Status: paused(since)})
+		}
+		for _, who := range []string{"a", "b"} {
+			got := r.list(who)
+			Expect(got).To(HaveLen(1))
+			n := got[0]
+			Expect(n.Code).To(Equal(CodePaused))
+			Expect(n.Kind).To(Equal(notify.KindNeedsAttention))
+			Expect(n.Status).To(Equal(notify.StatusFailed))
+			Expect(n.Body).To(And(ContainSubstring("w1 has 40 GiB free"), ContainSubstring("needs 50 GiB")))
+			Expect(utf8.RuneCountInString(n.Body)).To(BeNumerically("<=", notify.MaxBodyRunes))
+		}
+	})
 
-func TestClusterItemLinksToTheNodePageAndSaysSo(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: "w1", ID: "node 1", Status: paused(since)})
-	n := r.list("a")[0]
-	acts := actionsOf(t, n)
-	if _, offered := acts["free_space"]; offered {
-		t.Fatal("a frontend cannot start the reclaimer of a worker")
-	}
-	if acts["open_node"]["to"] != "/app/nodes/node%201" {
-		t.Fatalf("want the node page, got %v", acts["open_node"])
-	}
-	if !strings.Contains(n.Body, "runs its own reclaimer") {
-		t.Fatalf("the text must say why: %s", n.Body)
-	}
-	if utf8.RuneCountInString(n.Body) > notify.MaxBodyRunes {
-		t.Fatalf("the text is cut by the inbox: %d runes", utf8.RuneCountInString(n.Body))
-	}
-}
+	It("writes the same change once for two frontends", func() {
+		r := newRig("a")
+		since := r.now
+		r.now = r.now.Add(time.Hour)
+		r.observe(Node{Name: "w1", Status: paused(since)})
+		// Another frontend sees the same status and the same key.
+		other := *r.em
+		Expect(other.Observe(context.Background(), []Node{{Name: "w1", Status: paused(since)}})).To(Succeed())
+		Expect(r.list("a")).To(HaveLen(1))
+	})
 
-func TestTurnOnIsOfferedOnlyWhileAutomaticReclaimIsOff(t *testing.T) {
-	r := newRig(t, "a")
-	r.em.Settings = func() Settings { return Settings{ReclaimOn: false} }
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	r.observe(Node{Name: LocalNode, Status: paused(since), CanReclaim: true})
-	n := r.list("a")[0]
-	acts := actionsOf(t, n)
-	on := acts["reclaim_on"]
-	if on["kind"] != ActionSetting || on["key"] != ReclaimSetting || on["value"] != true || on["label"] != "Turn automatic reclaim on" {
-		t.Fatalf("want the turn-on action, got %v", on)
-	}
-	if _, offered := acts["free_space"]; offered {
-		t.Fatal("the endpoint refuses a run while the reclaimer is off, so the button must not be offered")
-	}
-	if !strings.Contains(n.Body, "Automatic reclaim is off") {
-		t.Fatalf("the text must show the switch: %s", n.Body)
-	}
-}
+	It("waits for the state to last", func() {
+		r := newRig("a")
+		since := r.now
+		r.now = r.now.Add(Debounce - time.Second)
+		r.observe(Node{Name: "w1", Status: paused(since)})
+		Expect(r.list("a")).To(BeEmpty())
+	})
 
-func TestRecoveredItemHasNoActions(t *testing.T) {
-	r := newRig(t, "a")
-	since := r.now
-	r.now = r.now.Add(time.Hour)
-	st := pc.Status{State: pc.StateOn, Since: since.Unix(), FreeBytes: 80 * gib, LowWatermarkBytes: 50 * gib, PreviousBadSeconds: 3600}
-	r.observe(Node{Name: LocalNode, Status: st, CanReclaim: true})
-	if got := r.list("a"); len(got) != 1 || got[0].Params["actions"] != nil {
-		t.Fatalf("a recovery has nothing to act on: %+v", got)
-	}
-}
+	It("writes another item for the escalation to disabled", func() {
+		r := newRig("a")
+		since := r.now
+		r.now = r.now.Add(time.Hour)
+		r.observe(Node{Name: "w1", Status: paused(since)})
+		dis := paused(r.now)
+		dis.State, dis.FreeBytes = pc.StateDisabled, 5*gib
+		r.now = r.now.Add(time.Hour)
+		r.observe(Node{Name: "w1", Status: dis})
+		got := r.list("a")
+		Expect(got).To(HaveLen(2))
+		Expect(got[0].Code).To(Equal(CodeDisabled))
+		Expect(got[0].Title).To(Equal("Free 45 GiB on w1: disk prompt cache off"))
+	})
+
+	It("tells the recovery once, after a long bad period only", func() {
+		r := newRig("a")
+		since := r.now
+		r.now = r.now.Add(time.Hour)
+		on := pc.Status{State: pc.StateOn, Since: since.Unix(), PreviousBadSeconds: int64(Debounce/time.Second) - 1, FreeBytes: 80 * gib, LowWatermarkBytes: 50 * gib}
+		r.observe(Node{Name: "w1", Status: on})
+		Expect(r.list("a")).To(BeEmpty())
+		on.PreviousBadSeconds = 3600
+		r.observe(Node{Name: "w1", Status: on})
+		r.observe(Node{Name: "w1", Status: on})
+		got := r.list("a")
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Code).To(Equal(CodeRecovered))
+		Expect(got[0].Status).To(Equal(notify.StatusOK))
+		Expect(got[0].Params["actions"]).To(BeNil(), "a recovery has nothing to act on")
+	})
+
+	It("says what the reclaimer freed", func() {
+		r := newRig("a")
+		st := paused(r.now)
+		st.Reclaimed = &pc.Reclaimed{Files: 3, Bytes: int64(2 * gib)}
+		n := r.told(Node{Name: LocalNode, Status: st})
+		Expect(n.Body).To(And(ContainSubstring("This server"), ContainSubstring("freed 2 GiB of its own, which was not enough")))
+		Expect(n.Params["reclaimedBytes"]).To(Equal(int64(2 * gib)))
+	})
+
+	// Every cause has its own words, and the longest body with a long node
+	// name is not cut by the inbox.
+	DescribeTable("says why it could not free the space",
+		func(set Settings, reclaimed *pc.Reclaimed, want string) {
+			r := newRig("a")
+			r.em.Settings = func() Settings { return set }
+			st := paused(r.now)
+			st.Reclaimed = reclaimed
+			n := r.told(Node{Name: strings.Repeat("w", 64), ID: "1", Status: st})
+			Expect(n.Body).To(ContainSubstring(want))
+			Expect(n.Body).To(HaveSuffix("in its Storage tab."))
+		},
+		Entry("switched off", Settings{}, nil, "Automatic reclaim is off"),
+		Entry("dry run", Settings{ReclaimOn: true, DryRun: true}, nil, "only logs (dry run)"),
+		Entry("no report", Settings{ReclaimOn: true}, nil, "No reclaim run is reported yet"),
+		Entry("nothing found", Settings{ReclaimOn: true}, &pc.Reclaimed{Short: true}, "found nothing of its own"),
+		Entry("failures", Settings{ReclaimOn: true}, &pc.Reclaimed{Failed: 2}, "could not delete some of its files"),
+		Entry("not enough", Settings{ReclaimOn: true}, &pc.Reclaimed{Files: 1, Bytes: int64(2 * gib)}, "freed 2 GiB of its own"),
+	)
+
+	It("asks for the shortfall rounded up", func() {
+		r := newRig("a")
+		st := paused(r.now)
+		st.FreeBytes = 50*gib - (gib*13/10 + 1)
+		Expect(r.told(Node{Name: "w1", Status: st}).Title).To(Equal("Free 1.4 GiB on w1: disk prompt cache paused"))
+	})
+
+	It("writes nothing when the space is there already", func() {
+		r := newRig("a")
+		st := paused(r.now)
+		st.FreeBytes = st.LowWatermarkBytes
+		r.now = r.now.Add(time.Hour)
+		r.observe(Node{Name: "w1", Status: st})
+		Expect(r.list("a")).To(BeEmpty())
+	})
+
+	It("writes nothing for a node with no change, and does nothing without an inbox", func() {
+		r := newRig("a")
+		r.now = r.now.Add(time.Hour)
+		r.observe(Node{Name: "w1", Status: pc.Status{State: pc.StateOn, FreeBytes: 100 * gib}})
+		r.observe(Node{Name: "w2", Status: pc.Status{}})
+		Expect(r.list("a")).To(BeEmpty())
+		r.em.Inbox = func() *notify.Service { return nil }
+		r.observe(Node{Name: "w1", Status: paused(time.Unix(1, 0))})
+	})
+
+	It("offers Free space now and the settings in single mode", func() {
+		r := newRig("a")
+		r.em.Settings = func() Settings { return Settings{ReclaimOn: true} }
+		n := r.told(Node{Name: LocalNode, Status: paused(r.now), CanReclaim: true})
+		acts := actionsOf(n)
+		Expect(acts["free_space"]).To(And(HaveKeyWithValue("kind", ActionReclaim), HaveKeyWithValue("label", "Free space now")))
+		Expect(acts["edit_settings"]).To(And(HaveKeyWithValue("kind", ActionLink), HaveKeyWithValue("to", SettingsLink)))
+		Expect(acts).ToNot(HaveKey("reclaim_on"))
+		Expect(n.Link).To(Equal(SettingsLink))
+		Expect(n.Title).To(Equal("Free 10 GiB on this server: disk prompt cache paused"))
+	})
+
+	It("opens the Storage tab of a worker", func() {
+		r := newRig("a")
+		n := r.told(Node{Name: "w1", ID: "node 1", Status: paused(r.now)})
+		acts := actionsOf(n)
+		Expect(acts).ToNot(HaveKey("free_space"), "a frontend cannot start the reclaimer of a worker")
+		link := "/app/nodes/node%201?tab=storage#node-prompt-cache"
+		Expect(acts["open_node"]).To(HaveKeyWithValue("to", link))
+		Expect(n.Link).To(Equal(link))
+		Expect(n.Body).To(ContainSubstring("in its Storage tab"))
+	})
+
+	It("offers to turn automatic reclaim on only while it is off", func() {
+		r := newRig("a")
+		r.em.Settings = func() Settings { return Settings{ReclaimOn: false} }
+		n := r.told(Node{Name: LocalNode, Status: paused(r.now), CanReclaim: true})
+		acts := actionsOf(n)
+		Expect(acts["reclaim_on"]).To(And(HaveKeyWithValue("kind", ActionSetting), HaveKeyWithValue("key", ReclaimSetting),
+			HaveKeyWithValue("value", true), HaveKeyWithValue("label", "Turn automatic reclaim on")))
+		Expect(acts).ToNot(HaveKey("free_space"), "the endpoint refuses a run while the reclaimer is off")
+		Expect(n.Body).To(ContainSubstring("Automatic reclaim is off"))
+	})
+
+	It("writes sizes in binary units", func() {
+		for in, want := range map[uint64]string{0: "0 B", 1536: "1.5 KiB", 40 * gib: "40 GiB", 1900 * gib: "1.9 TiB"} {
+			Expect(size(in)).To(Equal(want))
+		}
+	})
+})

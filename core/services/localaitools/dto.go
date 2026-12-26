@@ -1237,12 +1237,13 @@ type NodeStoragePlan = nodes.NodeStorageRunView
 
 // SetNodeStorageLimitsRequest is the input of set_node_storage_limits.
 type SetNodeStorageLimitsRequest struct {
-	NodeID  string                        `json:"node_id" jsonschema:"The node ID."`
-	Models  *workerctl.ReclaimLimitsPatch `json:"models,omitempty" jsonschema:"Changes to the override for staged models: enabled, max_size, min_free, ttl. Merged into the override: an omitted field keeps its value, null removes it."`
-	Staging *workerctl.ReclaimLimitsPatch `json:"staging,omitempty" jsonschema:"Changes to the override for staged output files, with the same fields."`
-	Reset   bool                          `json:"reset,omitempty" jsonschema:"Clear the override instead. Not together with models or staging."`
+	NodeID      string                              `json:"node_id" jsonschema:"The node ID."`
+	Models      *workerctl.ReclaimLimitsPatch       `json:"models,omitempty" jsonschema:"Changes to the override for staged models: enabled, max_size, min_free, ttl. Merged into the override: an omitted field keeps its value, null removes it."`
+	Staging     *workerctl.ReclaimLimitsPatch       `json:"staging,omitempty" jsonschema:"Changes to the override for staged output files, with the same fields."`
+	PromptCache *workerctl.PromptCacheOverridePatch `json:"prompt_cache,omitempty" jsonschema:"Low free space mark of the disk prompt cache of this node: {low_free_mib: N} in MiB, or null to use the cluster setting."`
+	Reset       bool                                `json:"reset,omitempty" jsonschema:"Clear the override instead. Not together with settings."`
 	// Category limits a reset to one category.
-	Category string `json:"category,omitempty" jsonschema:"With reset: models or staging. Empty clears both."`
+	Category string `json:"category,omitempty" jsonschema:"With reset: models, staging or prompt_cache. Empty clears all."`
 }
 
 // ReclaimNodeStorageRequest is the input of reclaim_node_storage.

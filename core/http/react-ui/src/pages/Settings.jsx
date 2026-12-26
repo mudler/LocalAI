@@ -1,4 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
+import { revealById } from '../utils/reveal'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -208,14 +209,25 @@ export default function Settings() {
     return () => { liveRef.current = false }
   }, [loadSettings, fetchResources])
 
-  // A hash names a block of the open group (#settings-egress): bring it into
-  // view once the settings are drawn.
+  // A link followed while the page is open changes the group too. The first
+  // visit is left to the initial state: reading the URL again there would undo
+  // the fallback above for a group this server does not have.
+  const seenVisit = useRef(location.key)
+  useEffect(() => {
+    if (seenVisit.current === location.key) return
+    seenVisit.current = location.key
+    const asked = new URLSearchParams(location.search).get('group')
+    if (asked === ADDONS_GROUP || asked === CLUSTER_GROUP || GROUPS.some(g => g.id === asked)) setGroup(asked)
+  }, [location.key, location.search])
+
+  // A hash names a block or a field of the open group (#settings-egress): bring
+  // it into view once the settings are drawn, opening the disclosure it is in.
   const ready = Boolean(settings)
   useEffect(() => {
     if (!ready || !location.hash || location.hash.startsWith('#ad-section-')) return
     const id = decodeURIComponent(location.hash.slice(1))
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
-  }, [ready, location.hash])
+    requestAnimationFrame(() => revealById(id))
+  }, [ready, location.hash, location.key])
 
   const changes = useMemo(() => pendingChanges(initial, settings), [initial, settings])
   const visible = useMemo(() => visibleChanges(changes), [changes])

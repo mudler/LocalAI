@@ -83,10 +83,12 @@ func (w *Worker) Users() (bool, int) {
 func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest) workerctl.PromptCacheSyncReply {
 	w.syncMu.Lock()
 	defer w.syncMu.Unlock()
+	changed := false
 	w.mu.Lock()
 	if req.Settings != nil {
 		s := *req.Settings
 		if w.settings == nil || w.settings.Version != s.Version {
+			changed = true
 			xlog.Info("prompt cache settings from the cluster", "version", s.Version, "disabled", s.Disabled || w.localOff)
 		}
 		w.settings = &s
@@ -97,6 +99,14 @@ func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest)
 	}
 	node, through := w.node, w.purgedThrough
 	w.mu.Unlock()
+	if changed && node != nil {
+		// A new mark or switch shows in the state now, not at the next timer.
+		go func(ctx context.Context) {
+			if _, err := node.Sweep(ctx); err != nil {
+				xlog.Warn("prompt cache janitor failed", "root", node.Root(), "error", err)
+			}
+		}(context.WithoutCancel(ctx))
+	}
 
 	for _, p := range req.Purges {
 		if p.Seq <= through {

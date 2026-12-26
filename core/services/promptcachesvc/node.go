@@ -53,6 +53,10 @@ type Node struct {
 	// writable checks that the node can write under the root.
 	writable func(root string) error
 
+	// sweepMu runs one sweep at a time: the timer and a change of the
+	// settings may both ask for one.
+	sweepMu sync.Mutex
+
 	mu sync.Mutex
 	// freeAtStart is the free space of the root at start; the automatic cap
 	// is a tenth of it, at most 20 GiB.
@@ -159,10 +163,31 @@ func (n *Node) runReclaim(ctx context.Context, o diskreclaim.RunOptions) (diskre
 	if err != nil {
 		return rep, err
 	}
-	if len(rep.Items) > 0 {
-		n.janitor.NoteReclaim(pc.Reclaimed{At: rep.At.Unix(), Files: countDeleted(rep, rep.DryRun), Bytes: rep.Freed, DryRun: rep.DryRun})
+	// Every run that had to free space is noted, also one that found
+	// nothing: "found nothing" and "never ran" need different actions from an
+	// administrator. A preview an administrator asked for is not a run.
+	if needed := rep.FreeBefore < rep.Low; needed && !(o.Manual && o.DryRun) {
+		n.janitor.NoteReclaim(pc.Reclaimed{
+			At: rep.At.Unix(), Files: countDeleted(rep, rep.DryRun), Bytes: rep.Freed, DryRun: rep.DryRun,
+			Failed: countFailed(rep), Short: rep.FreeAfter < rep.Low,
+		})
 	}
 	return rep, nil
+}
+
+func countFailed(r diskreclaim.Report) int {
+	n := 0
+	for _, it := range r.Items {
+		if it.Error != "" {
+			n++
+		}
+	}
+	for _, tier := range r.Tiers {
+		if tier.Error != "" {
+			n++
+		}
+	}
+	return n
 }
 
 func countDeleted(r diskreclaim.Report, dry bool) int {
@@ -382,6 +407,8 @@ func (n *Node) Sweep(ctx context.Context) (pc.Status, error) {
 	if n.root == "" || n.rootOff() != "" {
 		return pc.Status{}, nil
 	}
+	n.sweepMu.Lock()
+	defer n.sweepMu.Unlock()
 	// Free what the node owns before the sweep reads the disk: the cache
 	// pauses only when that was not enough.
 	if n.Enabled() {

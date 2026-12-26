@@ -1021,6 +1021,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Cache dei prompt su disco",
+        "state": {
+          "on": "Attiva",
+          "paused_low_disk": "In pausa: poco spazio",
+          "disabled_disk_full": "Spenta: disco quasi pieno",
+          "unknown": "Disco non ancora letto",
+          "off": "Spenta su questo nodo",
+          "noReport": "Nessun dato"
+        },
+        "unreported": "Questo nodo non ha comunicato la sua cache dei prompt su disco. Un worker di una versione precedente non ne ha.",
+        "free": "Libera {{size}} su questo nodo per riavviare la cache dei prompt su disco",
+        "cause": {
+          "off": "LocalAI non ha liberato lo spazio: il recupero automatico è spento.",
+          "dry_run": "LocalAI non ha liberato lo spazio: il recupero automatico registra soltanto (simulazione).",
+          "no_report": "Non risulta ancora nessun recupero.",
+          "failed": "LocalAI non ha potuto eliminare alcuni dei suoi file. Il log del nodo dice perché.",
+          "nothing": "LocalAI non ha potuto liberare lo spazio: non ha trovato nulla di suo che possa eliminare.",
+          "not_enough": "LocalAI ha liberato {{size}} dei suoi file, ma non è bastato."
+        },
+        "byHandModels": "Da rimuovere a mano, sul disco che contiene i modelli: file non creati da LocalAI e modelli installati che non usi più. LocalAI non elimina mai un modello installato.",
+        "byHandCache": "Da rimuovere a mano, sul disco che contiene la cache: file non creati da LocalAI. LocalAI non elimina mai un modello installato.",
+        "nextCheck": "Ora lo spazio libero basta. La cache riparte al prossimo controllo, entro 5 minuti.",
+        "freeSpace": "Spazio libero: {{free}} di {{total}}",
+        "mark": {
+          "node": "Soglia minima: {{size}} (impostata per questo nodo)",
+          "cluster": "Soglia minima: {{size}} (impostazione del cluster)",
+          "automatic": "Soglia minima: {{size}} (automatica)"
+        },
+        "short": "Mancano: {{size}}",
+        "entries": "Prompt in cache: {{count}}, {{size}}",
+        "scope": "Il nodo elimina da solo i prompt in cache, i resti dei download, le vecchie build dei backend e le copie di modelli inutilizzate. Questo server non può mostrare in anteprima né avviare quel recupero. L’anteprima qui sotto riguarda solo le copie dei modelli e i file di output.",
+        "lowFree": {
+          "label": "Soglia minima di spazio libero di questo nodo (MiB)",
+          "desc": "La cache va in pausa sotto questo spazio libero. Se vuoto vale l’impostazione del cluster. Un modello già caricato usa la nuova soglia dopo il prossimo caricamento.",
+          "automatic": "automatica",
+          "invalid": "Inserisci un numero intero di MiB, almeno 1."
+        },
+        "waiting": "Il nodo non ha ancora applicato questa soglia.",
+        "useCluster": "Usa il valore del cluster",
+        "saved": "Soglia minima di {{name}} salvata."
       }
     }
   },

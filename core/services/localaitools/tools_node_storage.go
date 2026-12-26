@@ -10,7 +10,7 @@ import (
 func registerNodeStorageTools(s *mcp.Server, client LocalAIClient, opts Options) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: ToolNodeStorageStatus,
-		Description: "Distributed mode: the storage reclaim of one worker node. action=status (default) reads the settings in force and their source (default, flag, override), whether reclaim is available and why not, disk usage, staged models with size, last use and why they are kept, and recent deletions. " +
+		Description: "Distributed mode: the storage reclaim of one worker node. action=status (default) reads the disk prompt cache of the node (state, free space, low mark, last reclaim), the settings in force and their source (default, flag, override), whether reclaim is available and why not, disk usage, staged models with size, last use and why they are kept, and recent deletions. " +
 			"action=plan with a category (models or staging) is a dry run and deletes nothing. A worker of an older version answers supported=false. Read-only.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {
 		NodeID   string `json:"node_id" jsonschema:"The node ID."`
@@ -47,17 +47,17 @@ func registerNodeStorageTools(s *mcp.Server, client LocalAIClient, opts Options)
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: ToolSetNodeStorageLimits,
-		Description: "Distributed mode: override, for one worker node, whether storage reclaim is enabled and its limits for staged models and staged output files, without restarting the worker. An override beats the flags of the worker. " +
+		Description: "Distributed mode: override, for one worker node, whether storage reclaim is enabled and its limits for staged models and staged output files, and the low free space mark of its disk prompt cache, without restarting the worker. An override beats the flags of the worker. " +
 			"The fields given are merged into the override: send only what changes. An omitted category or field keeps its value; a field set to null is removed, so the flag applies again; a category with no field and an unknown field are refused. " +
-			"With reset=true the override is cleared (of one category, or of both) and the flags apply again. Requires user confirmation per safety rule 1.",
+			"With reset=true the override is cleared (of one category, or of all) and the flags apply again. Requires user confirmation per safety rule 1.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args SetNodeStorageLimitsRequest) (*mcp.CallToolResult, any, error) {
 		if args.NodeID == "" {
 			return errorResultf("node_id is required"), nil, nil
 		}
-		if !args.Reset && args.Models == nil && args.Staging == nil {
-			return errorResultf("give models or staging settings, or reset=true"), nil, nil
+		if !args.Reset && args.Models == nil && args.Staging == nil && args.PromptCache == nil {
+			return errorResultf("give models, staging or prompt_cache settings, or reset=true"), nil, nil
 		}
-		if args.Reset && (args.Models != nil || args.Staging != nil) {
+		if args.Reset && (args.Models != nil || args.Staging != nil || args.PromptCache != nil) {
 			return errorResultf("give either settings or reset=true, not both"), nil, nil
 		}
 		res, err := client.SetNodeStorageLimits(ctx, args)

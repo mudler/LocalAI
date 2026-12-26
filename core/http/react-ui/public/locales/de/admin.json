@@ -1021,6 +1021,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Prompt-Cache auf der Festplatte",
+        "state": {
+          "on": "Aktiv",
+          "paused_low_disk": "Pausiert: wenig Speicher",
+          "disabled_disk_full": "Aus: Festplatte fast voll",
+          "unknown": "Festplatte noch nicht gelesen",
+          "off": "Auf diesem Knoten aus",
+          "noReport": "Keine Meldung"
+        },
+        "unreported": "Dieser Knoten hat seinen Prompt-Cache nicht gemeldet. Ein Worker einer älteren Version hat keinen.",
+        "free": "Geben Sie {{size}} auf diesem Knoten frei, um den Prompt-Cache wieder zu starten",
+        "cause": {
+          "off": "LocalAI hat nichts freigegeben: Die automatische Bereinigung ist aus.",
+          "dry_run": "LocalAI hat nichts freigegeben: Die automatische Bereinigung protokolliert nur (Testlauf).",
+          "no_report": "Es wurde noch keine Bereinigung gemeldet.",
+          "failed": "LocalAI konnte einige eigene Dateien nicht löschen. Das Protokoll des Knotens nennt den Grund.",
+          "nothing": "LocalAI konnte nichts freigeben: Es gibt keine eigenen Dateien, die gelöscht werden dürfen.",
+          "not_enough": "LocalAI hat {{size}} eigener Dateien freigegeben, das war nicht genug."
+        },
+        "byHandModels": "Von Hand zu entfernen, auf der Festplatte mit den Modellen: Dateien, die nicht von LocalAI stammen, und installierte Modelle, die Sie nicht mehr nutzen. LocalAI löscht nie ein installiertes Modell.",
+        "byHandCache": "Von Hand zu entfernen, auf der Festplatte mit dem Cache: Dateien, die nicht von LocalAI stammen. LocalAI löscht nie ein installiertes Modell.",
+        "nextCheck": "Jetzt ist genug Speicher frei. Der Cache startet bei der nächsten Prüfung, innerhalb von 5 Minuten.",
+        "freeSpace": "Freier Speicher: {{free}} von {{total}}",
+        "mark": {
+          "node": "Untergrenze: {{size}} (für diesen Knoten gesetzt)",
+          "cluster": "Untergrenze: {{size}} (Cluster-Einstellung)",
+          "automatic": "Untergrenze: {{size}} (automatisch)"
+        },
+        "short": "Es fehlen: {{size}}",
+        "entries": "Prompts im Cache: {{count}}, {{size}}",
+        "scope": "Der Knoten löscht selbst seine Prompts im Cache, Download-Reste, alte Backend-Builds und unbenutzte Modellkopien. Dieser Server kann diesen Lauf weder anzeigen noch starten. Die Vorschau unten betrifft nur Modellkopien und Ausgabedateien.",
+        "lowFree": {
+          "label": "Untergrenze für freien Speicher dieses Knotens (MiB)",
+          "desc": "Unter diesem freien Speicher pausiert der Cache. Leer gilt die Cluster-Einstellung. Ein bereits geladenes Modell nutzt die neue Grenze nach dem nächsten Laden.",
+          "automatic": "automatisch",
+          "invalid": "Geben Sie eine ganze Zahl in MiB ein, mindestens 1."
+        },
+        "waiting": "Der Knoten hat diese Grenze noch nicht übernommen.",
+        "useCluster": "Cluster-Wert verwenden",
+        "saved": "Untergrenze von {{name}} gespeichert."
       }
     }
   },

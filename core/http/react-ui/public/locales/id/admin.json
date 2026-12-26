@@ -1021,6 +1021,48 @@
             "placeholder": "6h"
           }
         }
+      },
+      "cache": {
+        "title": "Cache prompt di disk",
+        "state": {
+          "on": "Aktif",
+          "paused_low_disk": "Dijeda: ruang menipis",
+          "disabled_disk_full": "Mati: disk hampir penuh",
+          "unknown": "Disk belum dibaca",
+          "off": "Mati di node ini",
+          "noReport": "Tidak ada laporan"
+        },
+        "unreported": "Node ini tidak melaporkan cache prompt di disk. Worker versi lama tidak memilikinya.",
+        "free": "Kosongkan {{size}} di node ini untuk menjalankan lagi cache prompt di disk",
+        "cause": {
+          "off": "LocalAI tidak membebaskan ruang: pembersihan otomatis mati.",
+          "dry_run": "LocalAI tidak membebaskan ruang: pembersihan otomatis hanya mencatat (uji coba).",
+          "no_report": "Belum ada pembersihan yang dilaporkan.",
+          "failed": "LocalAI tidak dapat menghapus sebagian berkasnya. Log node menjelaskan alasannya.",
+          "nothing": "LocalAI tidak dapat membebaskan ruang: tidak ada berkas miliknya yang boleh dihapus.",
+          "not_enough": "LocalAI membebaskan {{size}} berkas miliknya, tetapi belum cukup."
+        },
+        "byHandModels": "Hapus secara manual, di disk yang menyimpan model: berkas yang tidak dibuat LocalAI dan model terpasang yang tidak lagi dipakai. LocalAI tidak pernah menghapus model terpasang.",
+        "byHandCache": "Hapus secara manual, di disk yang menyimpan cache: berkas yang tidak dibuat LocalAI. LocalAI tidak pernah menghapus model terpasang.",
+        "nextCheck": "Ruang kosong sekarang cukup. Cache berjalan lagi pada pemeriksaan berikutnya, dalam 5 menit.",
+        "freeSpace": "Ruang kosong: {{free}} dari {{total}}",
+        "mark": {
+          "node": "Batas bawah: {{size}} (diatur untuk node ini)",
+          "cluster": "Batas bawah: {{size}} (pengaturan klaster)",
+          "automatic": "Batas bawah: {{size}} (otomatis)"
+        },
+        "short": "Kurang: {{size}}",
+        "entries": "Prompt tersimpan: {{count}}, {{size}}",
+        "scope": "Node menghapus sendiri prompt tersimpan, sisa unduhan, build backend lama, dan salinan model yang tidak dipakai. Server ini tidak dapat meninjau atau memulai proses itu. Pratinjau di bawah hanya mencakup salinan model dan berkas keluaran.",
+        "lowFree": {
+          "label": "Batas bawah ruang kosong node ini (MiB)",
+          "desc": "Cache dijeda di bawah ruang kosong ini. Kosong berarti memakai pengaturan klaster. Model yang sudah dimuat memakai batas baru setelah dimuat lagi.",
+          "automatic": "otomatis",
+          "invalid": "Masukkan bilangan bulat MiB, 1 atau lebih."
+        },
+        "waiting": "Node belum menerapkan batas ini.",
+        "useCluster": "Pakai nilai klaster",
+        "saved": "Batas bawah {{name}} disimpan."
       }
     }
   },

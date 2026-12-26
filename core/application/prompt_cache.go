@@ -127,7 +127,8 @@ func promptCachePeers(ctx context.Context, registry *nodes.NodeRegistry) ([]prom
 		}
 		out = append(out, promptcachesvc.Peer{
 			ID: n.ID, Name: n.Name, Incarnation: n.WorkerIncarnation,
-			Online: n.Status != nodes.StatusOffline,
+			Online:     n.Status != nodes.StatusOffline,
+			LowFreeMiB: nodes.ReclaimOverrideOf(&n).PromptCacheLowFreeMiB(),
 		})
 	}
 	return out, nil

@@ -3,13 +3,14 @@ import { useState } from 'react'
 import { promptCacheApi, settingsApi } from '../../utils/api'
 import { formatBytes } from '../../utils/format'
 import {
+  formatBytesUp,
   promptCacheBannerTitle,
   promptCacheMessage,
   promptCacheNeedsSpace,
   promptCacheNumbers,
   promptCacheOffLabel,
   promptCacheOffMessage,
-  promptCacheReclaimedLine,
+  reclaimCauseLine,
   promptCacheState,
   promptCacheTotal,
   RECLAIM_SETTING_KEY,
@@ -27,7 +28,8 @@ import { useReclaimFlow } from './ReclaimFlow'
 // not answer shows why.
 //
 // A node whose cache is paused or off for lack of disk space gets a banner that
-// stays until the disk recovers. It gives the numbers and, where the server can
+// stays until the disk recovers. It leads with how much to free, says why
+// LocalAI did not free it, gives the numbers and, where the server can
 // do it (can_reclaim), a "Free space now" button: a dry run first, then a
 // confirmation that lists what would be deleted, then the real run.
 export default function PromptCacheStatus({ addToast }) {
@@ -141,27 +143,26 @@ export default function PromptCacheStatus({ addToast }) {
 // The persistent banner of a node that needs disk space: the numbers, what the
 // last reclaim did, the switches, and the same actions as the inbox item:
 // "Free space now" where the server can run the reclaimer itself (a worker runs
-// its own, so the banner links to its page), "Turn automatic reclaim on" only
+// its own, so the banner links to its Storage tab), "Turn automatic reclaim on" only
 // while that setting is off, and a link to the settings.
 function SpaceBanner({ node, st, several, reclaim, flow, turningOn, onTurnOn }) {
   const num = promptCacheNumbers(st)
-  const last = promptCacheReclaimedLine(st)
   const on = reclaim ? reclaim.on : true
   const switches = reclaimSwitchesLine(reclaim)
   return (
     <Callout tone={st.state === 'disabled_disk_full' ? 'error' : 'warn'} testId="prompt-cache-banner">
-      <strong>{promptCacheBannerTitle(st)}</strong>
-      {several && <> ({node.node})</>}
+      <strong>{promptCacheBannerTitle(st, several || node.node_id ? node.node : '')}</strong>
+      <p data-testid="prompt-cache-banner-cause">{reclaimCauseLine(st, reclaim)}</p>
       <ul data-testid="prompt-cache-banner-numbers">
         <li>Free: {formatBytes(num.free)}{num.total > 0 && <> of {formatBytes(num.total)}</>}</li>
-        <li>Low mark: {formatBytes(num.low)} (critical: {formatBytes(num.critical)}), short by {formatBytes(num.short)}</li>
-        {last && <li>{last}</li>}
+        <li>Low mark: {formatBytes(num.low)} (critical: {formatBytes(num.critical)}), short by {formatBytesUp(num.short)}</li>
         {switches && <li data-testid="prompt-cache-banner-switches">{switches}</li>}
       </ul>
       <p>
-        Free disk space on the node, or change the marks and the reclaim switches under Advanced disk cache limits below.
-        LocalAI also frees its own leftovers by itself while the reclaimer is on. It never deletes a model you installed.
-        {!node.can_reclaim && ' A node runs its own reclaimer, and this server cannot start it: open the page of the node.'}
+        Delete files you do not need on that disk. LocalAI never deletes a model you installed, so remove the ones you no longer use.
+        {node.can_reclaim
+          ? ' You can also lower the low mark under Advanced disk cache limits below.'
+          : ' You can also lower the low mark of this node in its Storage tab. The node runs its own reclaimer, and this server cannot start it.'}
       </p>
       <div className="st-now__actions">
         {node.can_reclaim && on && (
@@ -170,7 +171,7 @@ function SpaceBanner({ node, st, several, reclaim, flow, turningOn, onTurnOn }) 
           </Button>
         )}
         {!node.can_reclaim && node.node_id && (
-          <Button size="sm" to={`/app/nodes/${encodeURIComponent(node.node_id)}`} data-testid="prompt-cache-open-node">Open the node page</Button>
+          <Button size="sm" to={`/app/nodes/${encodeURIComponent(node.node_id)}?tab=storage#node-prompt-cache`} data-testid="prompt-cache-open-node">Open the Storage tab</Button>
         )}
         {!on && (
           <Button size="sm" disabled={turningOn} onClick={onTurnOn} data-testid="prompt-cache-reclaim-on">Turn automatic reclaim on</Button>

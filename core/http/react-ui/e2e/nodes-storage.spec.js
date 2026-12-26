@@ -48,6 +48,19 @@ test.describe('Worker storage tab', () => {
     await expect(page.getByTestId('storage-events')).toContainText('Deletions on this worker', { ignoreCase: true })
   })
 
+  test('says how much to free for the disk prompt cache, why, and sets the low mark of the node', async ({ page }) => {
+    const prompt_cache = {
+      reported: true, enabled: true, bytes: 0, files: 0, low_free_override_mib: 0, cluster_low_free_mib: 0, reclaim_on: true, reclaim_dry_run: false,
+      status: { state: 'paused_low_disk', free_bytes: 30 * GB, total_bytes: 931 * GB, low_watermark_bytes: 50 * GB, shares_models_disk: true, reclaimed: { files: 0, short: true } },
+    }
+    const state = await open(page, { view: storageView({ prompt_cache }) })
+    await expect(page.getByTestId('node-prompt-cache-action')).toContainText('Free 20 GB on this node to restart the disk prompt cache')
+    await expect(page.getByTestId('node-prompt-cache-cause')).toContainText('found nothing of its own')
+    await page.locator('#node-cache-low-free').fill('20480')
+    await page.getByTestId('node-prompt-cache-save').click()
+    await expect.poll(() => changes(state)).toEqual([{ method: 'PUT', body: { prompt_cache: { low_free_mib: 20480 } } }])
+  })
+
   test('keeps the staged files limits folded while the category is off, and lets it be switched on', async ({ page }) => {
     const state = await open(page)
     await expect(staging(page).locator('.ui-chip')).toHaveText('Off')

@@ -3,6 +3,7 @@ package nodes_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	pc "github.com/mudler/LocalAI/pkg/promptcache"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -131,13 +133,60 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 		Expect(other.StagedFiles(ctx, a.ID)).To(BeEmpty())
 	})
 
+	It("sets the low mark of the disk prompt cache of one worker, older workers included", func() {
+		a := register("a", 0)
+		changed := 0
+		usage := &fakeCacheUsage{}
+		svc := service(registry)
+		svc.PromptCache = usage
+		svc.ClusterPromptCache = func() nodes.ClusterPromptCache { return nodes.ClusterPromptCache{LowFreeMiB: 4096, ReclaimOn: true} }
+		svc.OnPromptCacheChange = func() { changed++ }
+
+		mib := 1024
+		view, err := svc.SetSettings(ctx, a.ID, nil, nil, &workerctl.PromptCacheOverridePatch{LowFreeMiB: &mib})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(changed).To(Equal(1))
+		Expect(view.Supported).To(BeFalse(), "the storage reclaim needs a newer worker")
+		Expect(view.PromptCache.Reported).To(BeTrue())
+		Expect(view.PromptCache.Status.State).To(Equal(pc.StatePaused))
+		Expect(view.PromptCache.LowFreeOverrideMiB).To(Equal(1024))
+		Expect(view.PromptCache.ClusterLowFreeMiB).To(Equal(4096))
+		node, err := other.Get(ctx, a.ID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(nodes.ReclaimOverrideOf(node).PromptCacheLowFreeMiB()).To(Equal(1024))
+
+		var patch workerctl.PromptCacheOverridePatch
+		Expect(json.Unmarshal([]byte(`{"low_free_mib":null}`), &patch)).To(Succeed())
+		view, err = svc.SetSettings(ctx, a.ID, nil, nil, &patch)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(view.PromptCache.LowFreeOverrideMiB).To(BeZero())
+
+		_, err = svc.SetSettings(ctx, a.ID, nil, nil, &workerctl.PromptCacheOverridePatch{LowFreeMiB: &mib})
+		Expect(err).ToNot(HaveOccurred())
+		view, err = svc.ClearSettings(ctx, a.ID, nodes.PromptCacheCategory)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(view.PromptCache.LowFreeOverrideMiB).To(BeZero())
+		Expect(changed).To(Equal(4))
+
+		zero := 0
+		_, err = svc.SetSettings(ctx, a.ID, nil, nil, &workerctl.PromptCacheOverridePatch{LowFreeMiB: &zero})
+		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
+		Expect(json.Unmarshal([]byte(`{"low_mib":1}`), &patch)).ToNot(Succeed())
+
+		usage.err = errors.New("no answer")
+		view, err = svc.Status(ctx, a.ID)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(view.PromptCache.Reported).To(BeFalse())
+		Expect(view.PromptCache.Error).To(Equal("no answer"))
+	})
+
 	It("keeps an override for every frontend and over a re-registration", func() {
 		a := register("a", 1)
-		view, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{Enabled: &off}), nil)
+		view, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{Enabled: &off}), nil, nil)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(view.Override.Revision).To(Equal(int64(1)))
 		Expect(view.OverrideApplied).To(BeTrue())
-		_, err = service(other).SetSettings(ctx, a.ID, nil, patch(workerctl.ReclaimLimits{MaxSize: &size}))
+		_, err = service(other).SetSettings(ctx, a.ID, nil, patch(workerctl.ReclaimLimits{MaxSize: &size}), nil)
 		Expect(err).ToNot(HaveOccurred())
 		register("a", 1)
 
@@ -160,9 +209,9 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 	It("refuses a bad value and an unknown node", func() {
 		a := register("a", 1)
 		bad := "soon"
-		_, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{TTL: &bad}), nil)
+		_, err := service(registry).SetSettings(ctx, a.ID, patch(workerctl.ReclaimLimits{TTL: &bad}), nil, nil)
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
-		_, err = service(registry).SetSettings(ctx, a.ID, nil, nil)
+		_, err = service(registry).SetSettings(ctx, a.ID, nil, nil, nil)
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
 		_, err = service(registry).ClearSettings(ctx, a.ID, "outputs")
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
@@ -223,3 +272,16 @@ var _ = Describe("The storage of a worker, shared by every frontend", func() {
 		Expect(err).To(MatchError(nodes.ErrInvalidStorageRequest))
 	})
 })
+
+// fakeCacheUsage is a worker that reports a paused disk prompt cache.
+type fakeCacheUsage struct {
+	nodes.PromptCacheControl
+	err error
+}
+
+func (f *fakeCacheUsage) PromptCacheUsage(context.Context, string, time.Duration) (*workerctl.PromptCacheUsageReply, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &workerctl.PromptCacheUsageReply{Enabled: true, Usage: json.RawMessage(`{"status":{"state":"paused_low_disk"}}`)}, nil
+}

@@ -50,5 +50,13 @@ func (a *Application) NodeStorage() *nodes.WorkerStorage {
 		return nil
 	}
 	control, _ := a.WorkerControl().(nodes.ReclaimControl)
-	return &nodes.WorkerStorage{Registry: registry, Control: control}
+	cache, _ := a.WorkerControl().(nodes.PromptCacheControl)
+	return &nodes.WorkerStorage{
+		Registry: registry, Control: control, PromptCache: cache,
+		ClusterPromptCache: func() nodes.ClusterPromptCache {
+			c := a.ApplicationConfig().PromptCache
+			return nodes.ClusterPromptCache{LowFreeMiB: c.LowFreeMiB, ReclaimOn: !c.ReclaimDisabled, ReclaimDryRun: c.ReclaimDryRun}
+		},
+		OnPromptCacheChange: a.kickPromptCache,
+	}
 }

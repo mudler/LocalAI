@@ -65,6 +65,9 @@ type NodeStorageView struct {
 	OverrideApplied bool                             `json:"override_applied"`
 	Categories      []workerctl.ReclaimCategoryState `json:"categories"`
 	RecentEvents    []reclaim.EventView              `json:"recent_events"`
+	// PromptCache is the disk prompt cache of the node, absent for a node
+	// that has none to manage. It does not depend on Supported.
+	PromptCache *NodePromptCache `json:"prompt_cache,omitempty"`
 }
 
 // NodeStorageRunView is the plan of a worker, and what it deleted when the run
@@ -86,6 +89,12 @@ type NodeStorageRunView struct {
 type WorkerStorage struct {
 	Registry *NodeRegistry
 	Control  ReclaimControl
+	// PromptCache asks a worker for its disk prompt cache; nil leaves it out.
+	PromptCache        PromptCacheControl
+	ClusterPromptCache func() ClusterPromptCache
+	// OnPromptCacheChange is called after a low mark changed, to send it to
+	// the worker now.
+	OnPromptCacheChange func()
 }
 
 // unsupported says why a node cannot be asked, or returns "".
@@ -109,6 +118,7 @@ func (s *WorkerStorage) Status(ctx context.Context, nodeID string) (*NodeStorage
 	}
 	out := &NodeStorageView{NodeID: node.ID, NodeName: node.Name, Override: *ReclaimOverrideOf(node),
 		Categories: []workerctl.ReclaimCategoryState{}, RecentEvents: []reclaim.EventView{}}
+	out.PromptCache = s.promptCache(ctx, node)
 	if out.Reason, out.Message = unsupported(node); out.Reason != "" {
 		return out, nil
 	}
@@ -156,13 +166,18 @@ func storageCategory(category string) (reclaim.Category, error) {
 	return "", fmt.Errorf("%w: a worker has no storage category %q: use models or staging", ErrInvalidStorageRequest, category)
 }
 
-// SetSettings merges the fields given into the override of each category. A
-// nil category, and an absent field of one, keep what they had; a field in
-// Clear is removed. Only ClearSettings removes a whole category at once. A
+// SetSettings merges the fields given into the override of each category and
+// of the disk prompt cache. A nil category, and an absent field of one, keep
+// what they had; a field in Clear is removed. Only ClearSettings removes a whole category at once. A
 // worker that cannot be reached gets it when it is back.
-func (s *WorkerStorage) SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch) (*NodeStorageView, error) {
-	if models == nil && staging == nil {
-		return nil, fmt.Errorf("%w: give models or staging settings", ErrInvalidStorageRequest)
+func (s *WorkerStorage) SetSettings(ctx context.Context, nodeID string, models, staging *workerctl.ReclaimLimitsPatch, cache *workerctl.PromptCacheOverridePatch) (*NodeStorageView, error) {
+	if models == nil && staging == nil && cache == nil {
+		return nil, fmt.Errorf("%w: give models, staging or prompt_cache settings", ErrInvalidStorageRequest)
+	}
+	if cache != nil {
+		if err := cache.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidStorageRequest, err)
+		}
 	}
 	for cat, p := range map[reclaim.Category]*workerctl.ReclaimLimitsPatch{reclaim.CategoryModels: models, reclaim.CategoryStaging: staging} {
 		if p == nil {
@@ -182,33 +197,52 @@ func (s *WorkerStorage) SetSettings(ctx context.Context, nodeID string, models, 
 		if staging != nil {
 			o.Staging = staging.Merge(o.Staging)
 		}
+		if cache != nil {
+			o.PromptCache = cache.Merge(o.PromptCache)
+		}
 	}); err != nil {
 		return nil, err
+	}
+	if cache != nil {
+		s.promptCacheChanged()
 	}
 	return s.Status(ctx, nodeID)
 }
 
-// ClearSettings removes the override of one category, or of both when category
-// is empty, so the flags of the worker apply again.
+// ClearSettings removes the override of one category (models, staging or
+// prompt_cache), or of all when category is empty, so the flags of the worker
+// and the cluster settings apply again.
 func (s *WorkerStorage) ClearSettings(ctx context.Context, nodeID, category string) (*NodeStorageView, error) {
 	var cat reclaim.Category
-	if category != "" {
+	if category != "" && category != PromptCacheCategory {
 		var err error
 		if cat, err = storageCategory(category); err != nil {
 			return nil, err
 		}
 	}
 	if _, err := s.Registry.UpdateReclaimOverride(ctx, nodeID, func(o *workerctl.ReclaimOverride) {
-		if cat == "" || cat == reclaim.CategoryModels {
+		if category == "" || cat == reclaim.CategoryModels {
 			o.Models = nil
 		}
-		if cat == "" || cat == reclaim.CategoryStaging {
+		if category == "" || cat == reclaim.CategoryStaging {
 			o.Staging = nil
+		}
+		if category == "" || category == PromptCacheCategory {
+			o.PromptCache = nil
 		}
 	}); err != nil {
 		return nil, err
 	}
+	if category == "" || category == PromptCacheCategory {
+		s.promptCacheChanged()
+	}
 	return s.Status(ctx, nodeID)
+}
+
+func (s *WorkerStorage) promptCacheChanged() {
+	if s.OnPromptCacheChange != nil {
+		s.OnPromptCacheChange()
+	}
 }
 
 // Run asks the worker for the plan of a category, and with dryRun false to

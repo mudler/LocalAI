@@ -2506,7 +2506,7 @@ func (c *Client) SetNodeStorageLimits(ctx context.Context, req localaitools.SetN
 	if req.Reset {
 		return s.ClearSettings(ctx, req.NodeID, req.Category)
 	}
-	return s.SetSettings(ctx, req.NodeID, req.Models, req.Staging)
+	return s.SetSettings(ctx, req.NodeID, req.Models, req.Staging, req.PromptCache)
 }
 
 // ReclaimNodeStorage plans or runs a reclaim on a worker node.
