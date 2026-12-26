@@ -1409,6 +1409,87 @@ docker-cuda12:
 		--build-arg APT_PORTS_MIRROR=$(APT_PORTS_MIRROR) \
 		-t $(DOCKER_IMAGE)-cuda-12 .
 
+## Appliance: an ISO of Kairos on Hadron with LocalAI started at boot
+## (appliance/Dockerfile, docs/content/start/install/appliance.md).
+APPLIANCE_IMAGE?=local-ai-appliance
+APPLIANCE_EXTENSION_IMAGE?=local-ai-appliance-extension
+APPLIANCE_DIR?=build/appliance
+AURORABOOT_IMAGE?=quay.io/kairos/auroraboot:v4.9.3
+# A static local-ai binary to put in the appliance. Empty: appliance-binary
+# builds one from this checkout.
+APPLIANCE_BINARY?=
+# An oci://<registry path>@sha256:<digest> reference to the LocalAI extension
+# for the installer to fetch. Empty: the ISO carries the extension.
+APPLIANCE_EXTENSION_REF?=
+# The version the binary reports. CI passes the tag for a release.
+APPLIANCE_VERSION?=$(shell git describe --tags --match 'v*' --always)
+# A cloud-config to bake into the ISO, for example an unattended install.
+APPLIANCE_CLOUD_CONFIG?=
+
+# The binary is built as the release builds it (.goreleaser.yaml): static,
+# because Hadron is a musl system with no glibc, and reading the model and
+# backend libraries like release.yaml. .github/workflows/appliance.yml runs
+# this same target. The settings are exported rather than prefixed to the
+# command: GORELEASER can be a `curl ... | bash` pipeline, and a prefix would
+# reach only curl.
+appliance-binary: ## Build the static linux/amd64 local-ai for the appliance into build/appliance/binary/
+	@set -e; mkdir -p $(APPLIANCE_DIR)/binary; \
+	export LOCALAI_MODEL_SOURCE=library LOCALAI_BACKEND_SOURCE=library \
+		GORELEASER_CURRENT_TAG=$(APPLIANCE_VERSION) GOOS=linux GOARCH=amd64; \
+	$(GORELEASER) build --snapshot --clean --id local-ai --single-target; \
+	path=$$(jq -r '.[] | select(.type == "Binary" and .extra.ID == "local-ai" and .goos == "linux" and .goarch == "amd64") | .path' release/artifacts.json); \
+	cp "$$path" $(APPLIANCE_DIR)/binary/local-ai
+
+appliance-image: ## Build the appliance OS image, without LocalAI (APPLIANCE_EXTENSION_REF=oci://...@sha256:... makes the installer fetch the extension)
+	docker buildx build --load -t $(APPLIANCE_IMAGE) \
+		$(if $(APPLIANCE_EXTENSION_REF),--build-arg LOCALAI_EXTENSION=$(APPLIANCE_EXTENSION_REF)) \
+		-f appliance/Dockerfile .
+
+# AuroraBoot runs as root and writes the ISO inside its own container;
+# docker cp copies it out owned by the user who runs make. The ISO carries the
+# LocalAI extension (--extension), which the installer puts on the installed
+# system; APPLIANCE_DIR is mounted read-only for that file.
+appliance: appliance-image appliance-extension ## Build the appliance ISO, with the LocalAI extension on it, into build/appliance/
+	@$(if $(APPLIANCE_EXTENSION_REF),$(error APPLIANCE_EXTENSION_REF is set, which would declare the extension twice: this target puts it on the ISO. Use `make appliance-image` for a build that fetches it by reference))true
+	@set -e; name=local-ai-appliance-iso-$$$$; \
+	trap 'docker rm -f "$$name" >/dev/null 2>&1 || true' EXIT; \
+	cc=""; if [ -n "$(APPLIANCE_CLOUD_CONFIG)" ]; then \
+		cc="-v $(abspath $(APPLIANCE_CLOUD_CONFIG)):/cloud-config.yaml:ro"; fi; \
+	docker run --name "$$name" -v /var/run/docker.sock:/var/run/docker.sock $$cc \
+		-v $(abspath $(APPLIANCE_DIR)):/work:ro \
+		$(AURORABOOT_IMAGE) build-iso --output /output/ \
+		$${cc:+--cloud-config /cloud-config.yaml} \
+		--extension file:///work/local-ai.sysext.raw docker:$(APPLIANCE_IMAGE); \
+	docker cp "$$name:/output/." $(APPLIANCE_DIR)/; \
+	ls -l $(APPLIANCE_DIR)/*.iso
+
+# AuroraBoot reads the local image through the docker socket and writes the
+# extension inside its own container (--output must be a directory that exists
+# there); docker cp copies it out owned by the user who runs make.
+# --service-reload makes the extension ask systemd to reload the manager after
+# the merge, which starts local-ai.service (see
+# appliance/extension/rootfs/usr/lib/systemd/system/multi-user.target.d).
+appliance-extension: ## Build the LocalAI system extension into build/appliance/local-ai.sysext.raw
+	@set -e; \
+	if [ -n "$(APPLIANCE_BINARY)" ]; then \
+		mkdir -p $(APPLIANCE_DIR)/binary; \
+		if [ "$(abspath $(APPLIANCE_BINARY))" != "$(abspath $(APPLIANCE_DIR)/binary/local-ai)" ]; then \
+			cp "$(APPLIANCE_BINARY)" $(APPLIANCE_DIR)/binary/local-ai; \
+		fi; \
+	else \
+		$(MAKE) appliance-binary; \
+	fi; \
+	file $(APPLIANCE_DIR)/binary/local-ai | grep -q 'statically linked' || \
+		{ echo "local-ai is not statically linked, and Hadron has no glibc"; exit 1; }; \
+	docker buildx build --load -t $(APPLIANCE_EXTENSION_IMAGE) \
+		--build-context localai-binary=$(APPLIANCE_DIR)/binary -f appliance/extension/Dockerfile appliance/extension; \
+	name=local-ai-appliance-sysext-$$$$; \
+	trap 'docker rm -f "$$name" >/dev/null 2>&1 || true' EXIT; \
+	docker run --name "$$name" -v /var/run/docker.sock:/var/run/docker.sock \
+		$(AURORABOOT_IMAGE) sysext --service-reload --output /tmp local-ai $(APPLIANCE_EXTENSION_IMAGE); \
+	docker cp "$$name:/tmp/local-ai.sysext.raw" $(APPLIANCE_DIR)/local-ai.sysext.raw; \
+	ls -l $(APPLIANCE_DIR)/local-ai.sysext.raw
+
 docker-image-intel:
 	docker build \
 		--build-arg BASE_IMAGE=intel/oneapi-basekit:2025.3.2-0-devel-ubuntu24.04 \

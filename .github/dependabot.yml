@@ -24,8 +24,12 @@ updates:
       # Check for updates to GitHub Actions every weekday
       interval: "weekly"
   - package-ecosystem: "docker"
-    # Workflow files stored in the default location of `.github/workflows`. (You don't need to specify `/.github/workflows` for `directory`. You can use `directory: "/"`.)
-    directory: "/"
+    # The root Dockerfile, and the Kairos and Hadron images of the appliance and
+    # the image of its LocalAI extension.
+    directories:
+      - "/"
+      - "/appliance"
+      - "/appliance/extension"
     schedule:
       # Check for updates to GitHub Actions every weekday
       interval: "weekly"

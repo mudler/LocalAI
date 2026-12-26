@@ -58,6 +58,8 @@ tests/e2e-aio/backends
 /tests/e2e/mock-backend/localai-proxy
 
 release/
+# make appliance
+/build/appliance/
 
 # just in case
 .DS_Store

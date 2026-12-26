@@ -1,0 +1,30 @@
+# Keeps /var/lib/local-ai (models, backends, chats, settings) across reboots
+# and upgrades, and names the machine after LocalAI. Kairos keeps only the paths in PERSISTENT_STATE_PATHS, and
+# /var/lib is not one of them. The path is added after Kairos has merged its
+# own list and the user's bind_mounts (00_rootfs.yaml, rootfs.after), so both
+# stay as they are.
+name: "LocalAI appliance"
+stages:
+  rootfs.after:
+    - if: '[ -r /run/cos/cos-layout.env ] && [ ! -e /run/cos/live_mode ] && [ ! -e /run/cos/recovery_mode ] && [ ! -e /run/cos/autoreset_mode ] && [ ! -e /run/cos/uki_install_mode ]'
+      name: "Persist /var/lib/local-ai"
+      commands:
+        - |
+          . /run/cos/cos-layout.env
+          case " ${PERSISTENT_STATE_PATHS} " in
+            *" /var/lib/local-ai "*) exit 0 ;;
+          esac
+          sed -i "/^PERSISTENT_STATE_PATHS=/d" /run/cos/cos-layout.env
+          echo "PERSISTENT_STATE_PATHS=\"${PERSISTENT_STATE_PATHS} /var/lib/local-ai\"" >> /run/cos/cos-layout.env
+  # Kairos seeds the hostname kairos-<4 characters of the machine id> on the
+  # first boot (31_hosts.yaml, which runs before this file) and keeps it on the
+  # persistent partition. Only that generated name is replaced: a hostname the
+  # user configured, or one set later, stays as it is.
+  initramfs:
+    - if: '[ ! -f /run/cos/recovery_mode ] && [ -s /etc/machine-id ] && [ "$(cat /etc/hostname 2>/dev/null)" = "kairos-$(head -c 4 /etc/machine-id)" ]'
+      name: "Name the machine local-ai-<id>"
+      hostname: local-ai-{{ trunc 4 .MachineID }}
+    - if: '[ ! -f /run/cos/recovery_mode ] && [ -x /usr/local/sbin/kairos-persist-hostname ]'
+      name: "Save the LocalAI hostname on the persistent partition"
+      commands:
+        - /bin/sh /usr/local/sbin/kairos-persist-hostname
