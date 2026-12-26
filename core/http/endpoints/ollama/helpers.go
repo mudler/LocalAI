@@ -101,8 +101,9 @@ func applyOllamaOptions(opts *schema.OllamaOptions, cfg *config.ModelConfig) {
 // for any JSON value, or a JSON schema object the reply must follow. It builds
 // the same grammars as response_format on /v1/chat/completions, and hands the
 // backend the same response_format, so llama.cpp with jinja lets a thinking
-// model reason before the JSON constraint applies. Ollama tools are not passed
-// to the backend, so there is no tool grammar to conflict with it.
+// model reason before the JSON constraint applies. When tools are present on
+// /api/chat, ResponseFormatGrammar is cleared so llama.cpp does not reject
+// response_format alongside tools.
 func applyOllamaFormat(format any, cfg *config.ModelConfig) error {
 	switch f := format.(type) {
 	case nil:
@@ -148,14 +149,152 @@ func setOllamaResponseFormat(cfg *config.ModelConfig, grammar string, responseFo
 	cfg.ResponseFormatGrammar = true
 }
 
+// ollamaToolsToOpenAI converts Ollama tool definitions into OpenAI-compatible
+// functions.Tool and functions.Functions slices.
+func ollamaToolsToOpenAI(rawTools []any) ([]functions.Tool, functions.Functions) {
+	if len(rawTools) == 0 {
+		return nil, nil
+	}
+	var tools []functions.Tool
+	var funcs functions.Functions
+	for _, raw := range rawTools {
+		data, err := json.Marshal(raw)
+		if err != nil {
+			continue
+		}
+		var t functions.Tool
+		if err := json.Unmarshal(data, &t); err != nil {
+			continue
+		}
+		if t.Function.Name == "" {
+			continue
+		}
+		if t.Type == "" {
+			t.Type = "function"
+		}
+		tools = append(tools, t)
+		funcs = append(funcs, t.Function)
+	}
+	return tools, funcs
+}
+
+// ollamaToolCallsToOpenAI converts Ollama message tool_calls (where function.arguments
+// may be a JSON object) into OpenAI schema.ToolCall values (JSON string arguments).
+func ollamaToolCallsToOpenAI(rawCalls []any) []schema.ToolCall {
+	if len(rawCalls) == 0 {
+		return nil
+	}
+	var calls []schema.ToolCall
+	for i, raw := range rawCalls {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		fnMap, _ := m["function"].(map[string]any)
+		if fnMap == nil {
+			continue
+		}
+		name, _ := fnMap["name"].(string)
+		if name == "" {
+			continue
+		}
+		argsStr := "{}"
+		if rawArgs, exists := fnMap["arguments"]; exists && rawArgs != nil {
+			switch v := rawArgs.(type) {
+			case string:
+				argsStr = v
+			default:
+				if b, err := json.Marshal(v); err == nil {
+					argsStr = string(b)
+				}
+			}
+		}
+		id, _ := m["id"].(string)
+		typ, _ := m["type"].(string)
+		if typ == "" {
+			typ = "function"
+		}
+		idx := i
+		if v, ok := fnMap["index"].(float64); ok {
+			idx = int(v)
+		} else if v, ok := fnMap["index"].(int); ok {
+			idx = v
+		}
+		calls = append(calls, schema.ToolCall{
+			Index: idx,
+			ID:    id,
+			Type:  typ,
+			FunctionCall: schema.FunctionCall{
+				Name:      name,
+				Arguments: argsStr,
+			},
+		})
+	}
+	return calls
+}
+
+// funcResultsToOllamaToolCalls formats parsed tool calls using Ollama's
+// message.tool_calls structure, where function.arguments is a JSON object.
+func funcResultsToOllamaToolCalls(results []functions.FuncCallResults) []any {
+	if len(results) == 0 {
+		return nil
+	}
+	out := make([]any, 0, len(results))
+	for i, r := range results {
+		args := map[string]any{}
+		if r.Arguments != "" {
+			var parsed any
+			if err := json.Unmarshal([]byte(r.Arguments), &parsed); err == nil {
+				if m, ok := parsed.(map[string]any); ok {
+					args = m
+				}
+			}
+		}
+		entry := map[string]any{
+			"function": map[string]any{
+				"index":     i,
+				"name":      r.Name,
+				"arguments": args,
+			},
+		}
+		if r.ID != "" {
+			entry["id"] = r.ID
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+// filterDeclaredToolCalls retains calls whose name matches one of the declared
+// tools in funcs.
+func filterDeclaredToolCalls(results []functions.FuncCallResults, funcs functions.Functions) []functions.FuncCallResults {
+	if len(results) == 0 || len(funcs) == 0 {
+		return nil
+	}
+	allowed := make(map[string]struct{}, len(funcs))
+	for _, f := range funcs {
+		allowed[f.Name] = struct{}{}
+	}
+	var valid []functions.FuncCallResults
+	for _, r := range results {
+		if _, ok := allowed[r.Name]; ok {
+			valid = append(valid, r)
+		}
+	}
+	return valid
+}
+
 // ollamaMessagesToOpenAI converts Ollama messages to OpenAI-compatible messages
 func ollamaMessagesToOpenAI(messages []schema.OllamaMessage) []schema.Message {
 	var result []schema.Message
 	for _, msg := range messages {
 		openAIMsg := schema.Message{
 			Role:          msg.Role,
+			Name:          msg.ToolName,
+			ToolCallID:    msg.ToolCallID,
 			StringContent: msg.Content,
 			Content:       msg.Content,
+			ToolCalls:     ollamaToolCallsToOpenAI(msg.ToolCalls),
 		}
 
 		// Convert base64 images to data URIs

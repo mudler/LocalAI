@@ -107,10 +107,12 @@ func jsonNumberToIntPtr(n *json.Number) (*int, error) {
 
 // OllamaMessage represents a message in Ollama chat format
 type OllamaMessage struct {
-	Role      string   `json:"role"`
-	Content   string   `json:"content"`
-	Images    []string `json:"images,omitempty"`
-	ToolCalls []any    `json:"tool_calls,omitempty"`
+	Role       string   `json:"role"`
+	Content    string   `json:"content"`
+	Images     []string `json:"images,omitempty"`
+	ToolCalls  []any    `json:"tool_calls,omitempty"`
+	ToolName   string   `json:"tool_name,omitempty"`
+	ToolCallID string   `json:"tool_call_id,omitempty"`
 }
 
 // OllamaChatRequest represents a request to the Ollama Chat API
