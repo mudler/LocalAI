@@ -1259,8 +1259,8 @@
         "jobStall": "Sampai job tidak menulis apa pun selama {{span}}",
         "agentExit": "Sampai sub-agen selesai",
         "agentStall": "Sampai sub-agen tidak ada kemajuan selama {{span}}",
-        "all": "Sampai {{field}} bernilai {{value}} untuk setiap item",
-        "allSelected": "Sampai {{field}} bernilai {{value}} untuk setiap item yang dipilih"
+        "all": "Sampai semua item memiliki {{field}}: {{value}}",
+        "allSelected": "Sampai semua item yang dipilih memiliki {{field}}: {{value}}"
       }
     }
   },

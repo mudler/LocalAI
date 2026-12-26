@@ -1253,14 +1253,14 @@
       "until": {
         "change": "Finché l'output non cambia",
         "match": "Finché l'output non corrisponde a {{pattern}}",
-        "equals": "Finché {{field}} non è {{value}}",
+        "equals": "Fino a quando {{field}} è {{value}}",
         "exitZero": "Finché il comando non riesce",
         "jobExit": "Finché il job non termina",
         "jobStall": "Finché il job non scrive nulla per {{span}}",
         "agentExit": "Finché il sotto-agente non finisce",
         "agentStall": "Finché il sotto-agente non fa progressi per {{span}}",
-        "all": "Finché {{field}} non è {{value}} per ogni elemento",
-        "allSelected": "Finché {{field}} non è {{value}} per ogni elemento selezionato"
+        "all": "Fino a quando tutti gli elementi hanno {{field}}: {{value}}",
+        "allSelected": "Fino a quando tutti gli elementi selezionati hanno {{field}}: {{value}}"
       }
     }
   },

@@ -1611,8 +1611,8 @@
         "jobStall": "直到作业在 {{span}} 内没有输出",
         "agentExit": "直到子智能体完成",
         "agentStall": "直到子智能体在 {{span}} 内没有进展",
-        "all": "直到每一项的 {{field}} 都为 {{value}}",
-        "allSelected": "直到所选每一项的 {{field}} 都为 {{value}}"
+        "all": "直到所有项目都达到：{{field}} = {{value}}",
+        "allSelected": "直到所选项目都达到：{{field}} = {{value}}"
       }
     }
   },

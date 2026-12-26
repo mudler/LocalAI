@@ -89,8 +89,8 @@ test('the condition is worded here, from the mode and its arguments', () => {
   assert.equal(u({ mode: 'exit', source_kind: 'agent' }), 'Until the sub-agent finishes')
   assert.equal(u({ mode: 'stall', source_kind: 'agent', idle_seconds: 60 }), 'Until the sub-agent makes no progress for 1 min')
   const all = { mode: 'all', field: 'status', values: ['completed', 'seeding'] }
-  assert.equal(u(all), 'Until status is completed / seeding for every item')
-  assert.equal(u({ ...all, selected: true }), 'Until status is completed / seeding for every selected item')
+  assert.equal(u(all), 'Until all items have status: completed / seeding')
+  assert.equal(u({ ...all, selected: true }), 'Until all selected items have status: completed / seeding')
   // An older server sends no arguments, a newer one a mode this page does not know.
   assert.equal(u({ mode: 'match', condition: 'the output matches "x"' }), 'Until the output matches "x"')
   assert.equal(u({ mode: 'later', condition: 'something new' }), 'Until something new')

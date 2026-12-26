@@ -1611,8 +1611,8 @@
         "jobStall": "Until the job writes nothing for {{span}}",
         "agentExit": "Until the sub-agent finishes",
         "agentStall": "Until the sub-agent makes no progress for {{span}}",
-        "all": "Until {{field}} is {{value}} for every item",
-        "allSelected": "Until {{field}} is {{value}} for every selected item"
+        "all": "Until all items have {{field}}: {{value}}",
+        "allSelected": "Until all selected items have {{field}}: {{value}}"
       }
     }
   },

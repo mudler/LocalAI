@@ -1259,8 +1259,8 @@
         "jobStall": "Bis der Job {{span}} lang nichts schreibt",
         "agentExit": "Bis der Sub-Agent fertig ist",
         "agentStall": "Bis der Sub-Agent {{span}} lang nicht vorankommt",
-        "all": "Bis {{field}} bei jedem Element gleich {{value}} ist",
-        "allSelected": "Bis {{field}} bei jedem ausgewählten Element gleich {{value}} ist"
+        "all": "Bis alle Elemente diesen Wert haben: {{field}} = {{value}}",
+        "allSelected": "Bis alle ausgewählten Elemente diesen Wert haben: {{field}} = {{value}}"
       }
     }
   },

@@ -1259,8 +1259,8 @@
         "jobStall": "Até o job não escrever nada por {{span}}",
         "agentExit": "Até o subagente terminar",
         "agentStall": "Até o subagente ficar {{span}} sem avançar",
-        "all": "Até {{field}} ser {{value}} em todos os itens",
-        "allSelected": "Até {{field}} ser {{value}} em todos os itens selecionados"
+        "all": "Até todos os itens terem {{field}}: {{value}}",
+        "allSelected": "Até todos os itens selecionados terem {{field}}: {{value}}"
       }
     }
   },

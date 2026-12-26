@@ -1259,8 +1259,8 @@
         "jobStall": "Jusqu'à ce que le job n'écrive rien pendant {{span}}",
         "agentExit": "Jusqu'à ce que le sous-agent termine",
         "agentStall": "Jusqu'à ce que le sous-agent n'avance plus pendant {{span}}",
-        "all": "Jusqu'à ce que {{field}} soit {{value}} pour chaque élément",
-        "allSelected": "Jusqu'à ce que {{field}} soit {{value}} pour chaque élément sélectionné"
+        "all": "Jusqu'à ce que tous les éléments aient {{field}} : {{value}}",
+        "allSelected": "Jusqu'à ce que tous les éléments sélectionnés aient {{field}} : {{value}}"
       }
     }
   },

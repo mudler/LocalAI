@@ -1611,8 +1611,8 @@
         "jobStall": "İş {{span}} boyunca hiçbir şey yazmayana kadar",
         "agentExit": "Alt ajan bitirene kadar",
         "agentStall": "Alt ajan {{span}} boyunca ilerlemeyene kadar",
-        "all": "Her öğede {{field}} alanı {{value}} olana kadar",
-        "allSelected": "Seçilen her öğede {{field}} alanı {{value}} olana kadar"
+        "all": "Tüm öğeler şu değere ulaşana kadar: {{field}} = {{value}}",
+        "allSelected": "Seçilen tüm öğeler şu değere ulaşana kadar: {{field}} = {{value}}"
       }
     }
   },

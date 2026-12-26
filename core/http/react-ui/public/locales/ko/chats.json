@@ -1253,14 +1253,14 @@
       "until": {
         "change": "출력이 바뀔 때까지",
         "match": "출력이 {{pattern}}와(과) 일치할 때까지",
-        "equals": "{{field}} 값이 {{value}}이(가) 될 때까지",
+        "equals": "다음 값이 될 때까지: {{field}} = {{value}}",
         "exitZero": "명령이 성공할 때까지",
         "jobExit": "작업이 끝날 때까지",
         "jobStall": "작업이 {{span}} 동안 아무것도 출력하지 않을 때까지",
         "agentExit": "하위 에이전트가 끝날 때까지",
         "agentStall": "하위 에이전트가 {{span}} 동안 진전이 없을 때까지",
-        "all": "모든 항목의 {{field}} 값이 {{value}}이(가) 될 때까지",
-        "allSelected": "선택한 모든 항목의 {{field}} 값이 {{value}}이(가) 될 때까지"
+        "all": "모든 항목이 다음 값이 될 때까지: {{field}} = {{value}}",
+        "allSelected": "선택한 모든 항목이 다음 값이 될 때까지: {{field}} = {{value}}"
       }
     }
   },
