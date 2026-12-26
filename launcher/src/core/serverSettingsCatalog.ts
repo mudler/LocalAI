@@ -122,6 +122,8 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'prompt-cache-path', category: 'performance', type: 'dir', section: 'prompt-cache' },
   { flag: 'prompt-cache-disk-low-free-mi-b', category: 'performance', type: 'int', section: 'prompt-cache', min: 0 },
   { flag: 'prompt-cache-disk-critical-free-mi-b', category: 'performance', type: 'int', section: 'prompt-cache', min: 0 },
+  { flag: 'prompt-cache-disk-reclaim', category: 'performance', type: 'bool', section: 'prompt-cache' },
+  { flag: 'prompt-cache-disk-reclaim-dry-run', category: 'performance', type: 'bool', section: 'prompt-cache' },
   { flag: 'chats-host-exec', category: 'chats', type: 'enum', options: ['', 'off', 'ask', 'on'], warning: 'hostexec' },
   { flag: 'disable-chats', category: 'chats', type: 'bool', inverted: true },
   { flag: 'disable-triggers', category: 'chats', type: 'bool', inverted: true },
