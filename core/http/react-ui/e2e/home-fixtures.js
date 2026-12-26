@@ -61,6 +61,14 @@ export async function noWellKnown(page, ...names) {
   }
 }
 
+// The machine overview is off by default on a single server. Specs of the
+// widget turn its section on, as the Customise panel would.
+export async function showMachine(page) {
+  await page.route('**/api/chats/wellknown/home', route => route.fulfill({
+    json: { name: 'home', path: '/LocalAI/home.json', exists: true, version: 1, rev: 1, data: { sections: { machine: true } }, valid: true },
+  }))
+}
+
 // Conversations: today twice, yesterday twice, three days ago once.
 export function sampleChats(now = Date.now()) {
   const at = (daysAgo, hour, minute) => {

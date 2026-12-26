@@ -1462,6 +1462,12 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 @media (max-width: 760px) and (max-height: 520px) {
   .cx-conv:not([data-empty]) .cx-dock .wk-shortcuts { display: none; }
 }
+/* The narrowest of them: the Skills chip keeps its icon and count and drops its
+   word (still its accessible name), so the chips take two rows, not three, and
+   Send stays above the keyboard. */
+@media (max-width: 360px) and (max-height: 520px) {
+  .cx-dock .skills-menu .home-chip__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .cx-thread[hidden] { display: none; }
 
 /* The transcript of an existing chat while it is read: shapes where the

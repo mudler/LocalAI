@@ -1,6 +1,7 @@
 import { test, expect } from './coverage-fixtures.js'
 import { FEATURES, mockAccess, usersFixture } from './access-fixtures.js'
 import { adminItem } from './admin-nav.js'
+import { noWellKnown } from './home-fixtures.js'
 
 const row = (page, email) => page.locator(`tr[data-user="${email}"]`)
 const writes = (state, method, tail) => state.writes.filter(w => w.method === method && w.path.endsWith(tail))
@@ -548,6 +549,8 @@ for (const theme of ['light', 'dark']) {
       test.use({ viewport })
       test('both menus open inside the sheet and nothing overflows', async ({ page }) => {
         await page.addInitScript((value) => { try { localStorage.setItem('localai-theme', value) } catch { /* private window */ } }, theme)
+        // See the list specs below: ui.json is shared by every spec.
+        await noWellKnown(page, 'ui')
         const { sheet, addons, models } = await openAccess(page, 'sam')
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
         for (const [block, name] of [[addons, 'Add add-on'], [models, 'Add model']]) {
@@ -787,9 +790,14 @@ test.describe('Users: access and states', () => {
 
   test('the loading state is skeleton rows, then the table', async ({ page }) => {
     await mockAccess(page)
-    await page.route('**/api/auth/admin/users', async route => { await new Promise(r => setTimeout(r, 600)); await route.fallback() })
+    // Hold the answer until the skeleton was seen: a fixed delay can pass
+    // before a slow runner looks.
+    let answer
+    const held = new Promise(r => { answer = r })
+    await page.route('**/api/auth/admin/users', async route => { await held; await route.fallback() })
     await page.goto('/app/users')
     await expect(page.getByTestId('users-loading')).toBeVisible()
+    answer()
     await expect(page.getByTestId('users-table')).toBeVisible()
   })
 })
@@ -922,6 +930,9 @@ for (const theme of ['light', 'dark']) {
       test.beforeEach(async ({ page }) => {
         await page.addInitScript((value) => { try { localStorage.setItem('localai-theme', value) } catch { /* private window */ } }, theme)
         await mockAccess(page)
+        // A theme in ui.json wins over the browser copy, and other specs write
+        // that file for the user all workers share.
+        await noWellKnown(page, 'ui')
       })
 
       test('the list and the invite sheet do not scroll sideways', async ({ page }) => {

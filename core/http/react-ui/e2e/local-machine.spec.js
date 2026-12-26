@@ -34,7 +34,7 @@ const RESOURCES = {
 // The cluster API is not mounted on a single node, so it answers 404.
 async function mockSingleNode(page, loaded) {
   const state = { loaded: [...loaded], shutdowns: [] }
-  await page.route('**/api/features', route => route.fulfill({ json: { distributed: false, agents: true, mcp: true } }))
+  await page.route('**/api/features', route => route.fulfill({ json: { distributed: false, worker_pool: false, agents: true, mcp: true } }))
   await page.route('**/api/nodes', route => route.fulfill({ status: 404, json: { message: 'Not Found' } }))
   await page.route('**/api/resources', route => route.fulfill({ json: RESOURCES }))
   await page.route('**/system', route => route.fulfill({ json: { backends: [], loaded_models: state.loaded } }))

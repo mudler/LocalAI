@@ -123,7 +123,7 @@ test.describe('Administration overview', () => {
 
   test('regrouping does not change what a non-distributed host can see', async ({ page }) => {
     await page.route('**/api/features', route =>
-      route.fulfill({ json: { distributed: false, agents: true, mcp: true } }))
+      route.fulfill({ json: { distributed: false, worker_pool: false, agents: true, mcp: true } }))
     await mockQuiet(page)
     await page.goto('/app/operate')
     const bar = page.locator(ADMIN_NAV)

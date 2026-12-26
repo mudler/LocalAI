@@ -755,8 +755,10 @@ test.describe('Explore: the library menu', () => {
       ? route.fulfill({ json: { officialLibraries: true, sources: LIBRARY_SOURCES } })
       : route.fallback()))
     await page.goto('/app/models')
-    await expect(rows(page).first()).toBeVisible({ timeout: 15_000 })
-    const all = await rows(page).count()
+    // The newest online models arrive after the library rows: count once all
+    // 30 of those and the 3 online ones are listed.
+    await expect(rows(page)).toHaveCount(33, { timeout: 15_000 })
+    const all = 33
     await pickLibrary(page, 'Team models')
     await expect(libraryMenu(page)).toHaveText('Team models')
     await openLibraryMenu(page)

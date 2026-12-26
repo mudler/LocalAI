@@ -11,6 +11,10 @@ import AdminCrumbs from './AdminCrumbs'
 import CommandPalette from './CommandPalette'
 import './admin.css'
 
+// A page of the body mounts again when the address changes. The two views of
+// Placement are one page with one set of data, so they share a key.
+const bodyKey = pathname => pathname.replace(/^(\/app\/scheduling)\/failover\/?$/, '$1')
+
 // The page frame of Administration. There is no tab bar: the sidebar
 // (AdminSidebar) names the groups and the pages, and this layout adds the
 // breadcrumb, the command palette and a header for the pages that portal a
@@ -53,7 +57,7 @@ export default function AdminLayout() {
             <div className="admin-head__slot" ref={slots.setSupporting} />
             <div className="admin-head__actions" ref={slots.setActions} />
           </div>
-          <div className="admin-body" key={location.pathname}>
+          <div className="admin-body" key={bodyKey(location.pathname)}>
             {/* Own Suspense so a lazy page shows the loader in the body while
                 the sidebar stays put. */}
             <Suspense fallback={<RouteFallback />}>

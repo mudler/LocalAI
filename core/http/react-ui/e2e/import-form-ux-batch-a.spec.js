@@ -44,7 +44,7 @@ test.describe('Import form UX — Batch A1 (manual-pick badge)', () => {
     await expect(badge).toHaveAttribute('title', /Auto-detect won't route/i)
 
     // Auto-detectable backends (e.g. llama-cpp) must NOT carry the badge.
-    const llamaRow = page.locator('[role="option"]', { hasText: /^llama-cpp/ })
+    const llamaRow = page.locator('[role="option"]', { hasText: /\(llama-cpp\)/ })
     await expect(llamaRow).toBeVisible()
     await expect(llamaRow.locator('text=manual pick')).toHaveCount(0)
 
@@ -177,7 +177,7 @@ test.describe('Import form UX — Batch A3 (auto-install warning)', () => {
     const backendButton = page.locator('button', { hasText: /Auto-detect/ }).first()
     await backendButton.click()
     // llama-cpp is installed: true in the mock.
-    await page.locator('[role="option"]', { hasText: /^llama-cpp/ }).click()
+    await page.locator('[role="option"]', { hasText: /\(llama-cpp\)/ }).click()
     await expect(page.locator('[data-testid="auto-install-note"]')).toHaveCount(0)
   })
 

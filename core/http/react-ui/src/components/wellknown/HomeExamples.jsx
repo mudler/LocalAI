@@ -50,8 +50,8 @@ function useExampleState(enabled, { connectors = true } = {}) {
 // result during this visit says "Done" until the user leaves Home. The section
 // never shows to a user who already changed LocalAI on their own, nor after
 // "Hide these" (kept under seen in user.json), unless `forced` is set: Home
-// sets it when the Customise panel (sections.examples) decides, which already
-// accounts for those two.
+// sets it when the person switched the section on in the Customise panel
+// (an explicit sections.examples), which wins over both.
 export default function HomeExamples({ enabled, name, onPick, addToast, forced = false }) {
   const { t } = useTranslation('workspace')
   const navigate = useNavigate()

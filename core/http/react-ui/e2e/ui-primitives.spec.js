@@ -198,8 +198,10 @@ test.describe('UI primitives', () => {
     await expect(toast.locator('.toast__bar')).toHaveCount(1)
     // Bottom centre, 24 px from the edge, once the enter transition ends.
     await expect.poll(async () => { const b = await toast.boundingBox(); return Math.round(900 - (b.y + b.height)) }).toBe(24)
+    // Centred in the page, which leaves the scrollbar's room at desktop widths.
+    const usable = await page.evaluate(() => document.body.clientWidth)
     const box = await toast.boundingBox()
-    expect(box.x + box.width / 2).toBeCloseTo(720, 0)
+    expect(box.x + box.width / 2).toBeCloseTo(usable / 2, 0)
     await toast.getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('undo-count')).toHaveText('Undo clicked: 1')
     await expect(toast).toHaveCount(0)
@@ -277,8 +279,10 @@ test.describe('UI primitives', () => {
     const pane = page.getByTestId('cat-pane')
     await expect(pane).toHaveAttribute('role', 'dialog')
     await expect(page.locator('.ui-pane-scrim')).toBeVisible()
-    // Flush with the right edge once it has slid in.
-    await expect.poll(async () => { const b = await pane.boundingBox(); return Math.round(b.x + b.width) }).toBe(1024)
+    // Flush with the right edge once it has slid in: the edge of the page, beside
+    // the scrollbar's room.
+    const usable = await page.evaluate(() => document.body.clientWidth)
+    await expect.poll(async () => { const b = await pane.boundingBox(); return Math.round(b.x + b.width) }).toBe(usable)
     await page.locator('.ui-pane-scrim').click({ position: { x: 20, y: 400 } })
     await expect(pane).toHaveCount(0)
   })

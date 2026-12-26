@@ -21,16 +21,16 @@ export default function PlacementProvider({ children }) {
   const sheetOpen = sheet !== null
 
   // Aliases only matter inside the sheet, so they are read when it first opens.
-  const [aliasesAsked, setAliasesAsked] = useState(false)
+  // A ref, not state: a state change here would run the effect again and its
+  // cleanup would drop the answer that is on its way.
+  const aliasesAsked = useRef(false)
   useEffect(() => {
-    if (!sheetOpen || aliasesAsked) return undefined
-    setAliasesAsked(true)
-    let cancelled = false
+    if (!sheetOpen || aliasesAsked.current) return
+    aliasesAsked.current = true
     modelsApi.listAliases()
-      .then(data => { if (!cancelled && Array.isArray(data)) setAliases(Object.fromEntries(data.map(a => [a.name, a.target]))) })
+      .then(data => { if (Array.isArray(data)) setAliases(Object.fromEntries(data.map(a => [a.name, a.target]))) })
       .catch(() => {})
-    return () => { cancelled = true }
-  }, [sheetOpen, aliasesAsked])
+  }, [sheetOpen])
 
   const openNewRule = useCallback((initial) => setSheet({ editing: false, initial }), [])
   const openRule = useCallback((rule) => setSheet({ editing: true, initial: rule }), [])

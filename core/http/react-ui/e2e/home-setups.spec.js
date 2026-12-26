@@ -105,7 +105,7 @@ test.describe('Home setups', () => {
     const seen = await server(page)
     await open(page)
     await expect(chipName(page)).toHaveText('Setup')
-    await expect(page.getByTestId('chat-ready')).toBeVisible()
+    await expect(page.getByTestId('home-model-chip')).toContainText('qwen3-8b-instruct')
     await page.getByTestId('home-input').fill('hello')
     await page.getByTestId('home-send').click()
     await expect(page).toHaveURL(/\/app\/chats\/n1$/)
@@ -318,7 +318,7 @@ test.describe('Home setups', () => {
   test('a missing well-known API hides the chip', async ({ page }) => {
     await server(page, { missingApi: true })
     await open(page)
-    await expect(page.getByTestId('chat-ready')).toContainText('qwen3-8b-instruct')
+    await expect(page.getByTestId('home-model-chip')).toContainText('qwen3-8b-instruct')
     await expect(page.getByTestId('setup-chip')).toHaveCount(0)
     await expect(page.getByTestId('setup-line')).toHaveCount(0)
     // The row is as it was: the model chip first, then Tools.
@@ -331,7 +331,7 @@ test.describe('Home setups', () => {
     test(`a ${status} from the setups API hides the chip as well`, async ({ page }) => {
       await server(page, { missingApi: status })
       await open(page)
-      await expect(page.getByTestId('chat-ready')).toContainText('qwen3-8b-instruct')
+      await expect(page.getByTestId('home-model-chip')).toContainText('qwen3-8b-instruct')
       await expect(page.getByTestId('setup-chip')).toHaveCount(0)
     })
   }

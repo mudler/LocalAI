@@ -14,9 +14,16 @@ test('a slow page ripples from the viewport centre until its data arrives', asyn
   await expect(ripple).toHaveCSS('pointer-events', 'none')
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
-    await expect.poll(() => ripple.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+    // The overlay covers the page: all of the window but the scrollbar's room,
+    // which is kept at desktop widths.
+    await expect.poll(async () => {
+      const usable = await page.evaluate(() => document.body.clientWidth)
+      const box = await ripple.boundingBox()
+      return { x: box.x, y: box.y, width: box.width - usable, height: box.height }
+    }).toEqual({ x: 0, y: 0, width: 0, height: viewport.height })
     const diameter = await ripple.evaluate(el => parseFloat(getComputedStyle(el, '::before').width))
-    expect(diameter).toBeCloseTo(Math.hypot(viewport.width, viewport.height), 0)
+    const width = await page.evaluate(() => document.body.clientWidth)
+    expect(diameter).toBeCloseTo(Math.hypot(width, viewport.height), 0)
   }
   const waves = await ripple.evaluate(el => ['::before', '::after'].map(part => {
     const style = getComputedStyle(el, part)

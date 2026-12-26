@@ -93,14 +93,22 @@ test.describe('Chat send is optimistic', () => {
     // The row leaves by a transition of its height, not by going at once. The
     // fold is on the clock of the frames, so the size of a step between two
     // frames depends on the speed of the machine: a busy one draws few
-    // frames and each carries a long step. The transition itself does not
-    // depend on it, so the test reads the transition and that the thread
-    // is at the bottom when it is over.
+    // frames and each carries a long step. It can even remove the row before
+    // the frame that reports transitionrun, so the test reads the transition
+    // of the row in the same task that marks it, and then that the thread is
+    // at the bottom when it is over.
     await page.evaluate(() => {
       window.__folds = []
-      document.addEventListener('transitionrun', (e) => {
-        if (e.propertyName === 'height' && e.target.matches('.cx-msg[data-failed]')) window.__folds.push(e.elapsedTime)
-      }, true)
+      const seen = new WeakSet()
+      new MutationObserver((records) => {
+        for (const { target } of records) {
+          if (seen.has(target) || !target.matches('.cx-msg[data-failed]')) continue
+          const fold = target.getAnimations().find((a) => a.transitionProperty === 'height')
+          if (!fold) continue
+          seen.add(target)
+          window.__folds.push(fold.effect.getTiming().duration)
+        }
+      }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-failed', 'style'] })
     })
     await send(page, 'this one fails')
     await expect(page.getByTestId('chat-thread').getByText('this one fails')).toBeVisible({ timeout: 800 })

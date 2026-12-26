@@ -15,7 +15,9 @@ const skills = Array.from({ length: 200 }, (_, i) => {
     ...(layer === 'addon' ? { addon: 'office', addon_title: 'Office' } : {}),
   }
 })
-const noHScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+// How far the page overflows to the side. The scrollbar's room kept at desktop
+// widths makes scrollWidth smaller than clientWidth, which is no overflow.
+const noHScroll = (page) => page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth))
 
 async function seed(page) {
   await installAgents(page, {

@@ -170,7 +170,9 @@ export default function PageDock({ dock, update, chatId, onOpen, fresh, phone, o
     const right = el.getBoundingClientRect().right
     setDragging(true)
     const move = (ev) => {
-      const w = clampDockWidth(right - ev.clientX, window.innerWidth)
+      // At or past the right edge is the narrowest width: clampDockWidth reads
+      // zero and below as no width and gives the default one.
+      const w = clampDockWidth(Math.max(1, right - ev.clientX), window.innerWidth)
       el.style.setProperty('--pd-w', `${w}px`)
       update((d) => setDockWidth(d, w), { lazy: true })
     }

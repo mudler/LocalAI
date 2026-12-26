@@ -32,6 +32,10 @@ const MOCK_BACKENDS = [
   { name: 'silero-vad', modality: 'vad', auto_detect: true, installed: true },
 ]
 
+// The list shows llama-cpp with the name of the backend next to its id.
+const LLAMA = 'oh-my-llama.cpp (llama-cpp)'
+const LLAMA_RE = String.raw`oh-my-llama\.cpp \(llama-cpp\)`
+
 async function mockBackends(page) {
   await page.route('**/backends/known', (route) => {
     route.fulfill({
@@ -117,7 +121,7 @@ test.describe('Import form UX — Batch E (modality chip row)', () => {
     const baselineOption = (text) =>
       page.locator('[role="option"] > span').filter({ hasText: new RegExp(`^${text}$`) })
     await backendTrigger(page).click()
-    await expect(baselineOption('llama-cpp').first()).toBeVisible()
+    await expect(baselineOption(LLAMA_RE).first()).toBeVisible()
     await expect(baselineOption('piper').first()).toBeVisible()
     // Close dropdown before clicking the chip.
     await page.keyboard.press('Escape')
@@ -136,7 +140,7 @@ test.describe('Import form UX — Batch E (modality chip row)', () => {
     await expect(optionText('piper')).toHaveCount(1)
     await expect(optionText('bark')).toHaveCount(1)
     await expect(optionText('kokoro')).toHaveCount(1)
-    await expect(optionText('llama-cpp')).toHaveCount(0)
+    await expect(optionText(LLAMA_RE)).toHaveCount(0)
     await expect(optionText('vllm')).toHaveCount(0)
     await expect(optionText('diffusers')).toHaveCount(0)
   })
@@ -151,7 +155,7 @@ test.describe('Import form UX — Batch E (modality chip row)', () => {
     await backendTrigger(page).click()
     const optionByText = (text) =>
       page.locator('[role="option"] > span').filter({ hasText: new RegExp(`^${text}$`) })
-    await expect(optionByText('llama-cpp').first()).toBeVisible()
+    await expect(optionByText(LLAMA_RE).first()).toBeVisible()
     await expect(optionByText('piper').first()).toBeVisible()
     await expect(optionByText('diffusers').first()).toBeVisible()
   })
@@ -162,7 +166,7 @@ test.describe('Import form UX — Batch E (modality chip row)', () => {
 
     // Pick llama-cpp (text modality) first.
     await backendTrigger(page).click()
-    await page.getByRole('option', { name: 'llama-cpp', exact: true }).click()
+    await page.getByRole('option', { name: LLAMA, exact: true }).click()
     await expect(backendTrigger(page)).toContainText('llama-cpp')
 
     // Switching to TTS must drop llama-cpp and toast.
