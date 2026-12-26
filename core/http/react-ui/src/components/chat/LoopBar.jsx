@@ -139,7 +139,7 @@ function TrayRow({ row, phone, chatId, chat, onSeen }) {
 // What is over, in one line: the earlier rounds of the waits, and the waits,
 // loops and jobs that ended. It opens to a list, newest first.
 function TrayHistory({ view, chatId, chat }) {
-  const { t } = useTranslation('chats')
+  const { t, i18n } = useTranslation('chats')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const ended = view.history.filter(h => h.item)
@@ -169,7 +169,7 @@ function TrayHistory({ view, chatId, chat }) {
               <Icon name={h.icon} className="cx-tray__icon" />
               <span className="cx-tray__text">
                 <span className="cx-tray__title">{h.title}</span>
-                <span className="cx-tray__meta">{[hhmm(h.at), h.text].filter(Boolean).join(' · ')}</span>
+                <span className="cx-tray__meta">{[hhmm(h.at, i18n.language), h.text].filter(Boolean).join(' · ')}</span>
               </span>
               {h.item && (
                 <button type="button" className="cx-link" disabled={busy} aria-label={`${t('loops.actions.dismiss')}: ${h.title}`} onClick={() => clear([h])} data-testid="tray-past-dismiss">
@@ -194,13 +194,13 @@ const OPEN_ROWS_PHONE = 2
 // comes first and opens the tray. Give it the chat as key: what is open, and
 // what the person put away, belong to one chat.
 export default function LoopBar({ loops, jobs = [], chatId, chat }) {
-  const { t } = useTranslation('chats')
+  const { t, i18n } = useTranslation('chats')
   const phone = usePhone()
   const [choice, setChoice] = useState(null)
   const [busy, setBusy] = useState(false)
   const [seen, setSeen] = useState(() => new Set())
   const now = useNow(loops.length > 0 || jobs.length > 0)
-  const v = trayView(t, loops, jobs, now, seen)
+  const v = trayView(t, loops, jobs, now, seen, i18n.language)
   // Something new to look at opens the tray, and it stays open when the person
   // puts that away.
   const alerts = [...v.pending.map(l => l.id), ...v.rows.filter(r => r.view.tone === 'error').map(r => r.key)].join(' ')
@@ -261,7 +261,7 @@ export default function LoopBar({ loops, jobs = [], chatId, chat }) {
 // LoopList is the answer to /loop list: every loop of the chat with its ID (the
 // start of it, which /loop stop takes), prompt, pace, next run, runs and state.
 export function LoopList({ loops, onClose }) {
-  const { t } = useTranslation('chats')
+  const { t, i18n } = useTranslation('chats')
   const list = Array.isArray(loops) ? loops : []
   return (
     <section className="cx-loop-list" aria-label={t('loops.list.title')} data-testid="loop-list">
@@ -282,7 +282,7 @@ export function LoopList({ loops, onClose }) {
                   l.interval_seconds > 0 ? t('loops.chip.every', { every: loopEvery(t, l.interval_seconds, true) }) : t('loops.chip.selfPaced'),
                   t(`loops.state.${l.state}`),
                   t('loops.chip.run', { count: l.runs }),
-                  l.next && l.state === 'active' && !l.running ? t('loops.chip.next', { time: hhmm(l.next) }) : '',
+                  l.next && l.state === 'active' && !l.running ? t('loops.chip.next', { time: hhmm(l.next, i18n.language) }) : '',
                   reportLine(t, l),
                 ].filter(Boolean).join(' · ')}
               </span>

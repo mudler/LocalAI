@@ -9,10 +9,10 @@ import { wakeView } from '../../utils/chatLoops'
 //
 //   wake  { end, checks, reason } of wakeOf
 export default function WakeLine({ wake, text, at, id }) {
-  const { t } = useTranslation('chats')
+  const { t, i18n } = useTranslation('chats')
   const [open, setOpen] = useState(false)
   const [data, setData] = useState(false)
-  const v = wakeView(t, wake, at)
+  const v = wakeView(t, wake, at, i18n.language)
   return (
     <div className="cx-wake" data-tone={v.tone} data-open={open || undefined} data-testid="wake-line" data-end={wake.end}>
       <button type="button" className="cx-wake__toggle" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(o => !o)} data-testid="wake-toggle">

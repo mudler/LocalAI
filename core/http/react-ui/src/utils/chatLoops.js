@@ -114,10 +114,10 @@ function inSpan(t, when, now) {
   return t('loops.wait.in', { span: spanText(t, at - now) })
 }
 
-// The time of day, kept on one line: "10:12 PM" must not break before "PM".
-export function hhmm(iso) {
+// The time of day in the language of the page, kept on one line: "10:12 PM" must not break before "PM".
+export function hhmm(iso, lang) {
   const d = new Date(iso || NaN)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0')
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(lang || [], { hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0')
 }
 
 // The kinds of source that have words of their own; the rest is a tool.
@@ -168,7 +168,7 @@ const FAILED_ENDS = ['source_failing', 'condition_not_met']
 //   meta      the short line under the title
 //   progress  { done, total } when the server counts items, else null
 //   facts     [{ key, text }] lines, in order: source, until, checked, error, deadline
-export function waitView(t, loop, now = Date.now()) {
+export function waitView(t, loop, now = Date.now(), lang) {
   const w = loop.watch
   const phase = w.phase || 'waiting'
   const source = t('loops.wait.watching', { source: t(`loops.wait.sources.${sourceKind(w)}`, { name: w.source }) })
@@ -196,7 +196,7 @@ export function waitView(t, loop, now = Date.now()) {
     facts.push({ key: 'error', text: t('loops.wait.lastError', { message: w.last_error }) })
   }
   if ((phase === 'waiting' || phase === 'paused') && w.deadline) {
-    facts.push({ key: 'deadline', text: t('loops.wait.deadline', { time: hhmm(w.deadline), when: inSpan(t, w.deadline, now) }) })
+    facts.push({ key: 'deadline', text: t('loops.wait.deadline', { time: hhmm(w.deadline, lang), when: inSpan(t, w.deadline, now) }) })
   }
 
   let tone; let icon; let state = ''; let meta
@@ -211,7 +211,7 @@ export function waitView(t, loop, now = Date.now()) {
       case 'condition_not_met': state = t('loops.wait.end.notMet'); tone = 'error'; icon = 'warning'; break
       default: state = t('loops.wait.end.stopped'); tone = 'idle'; icon = 'stop'
     }
-    meta = [state, hhmm(w.last_check)]
+    meta = [state, hhmm(w.last_check, lang)]
   } else if (phase === 'waking') {
     const key = { condition_met: 'met', source_failing: 'failing', timed_out: 'timedOut', condition_not_met: 'notMet' }[w.end] || 'met'
     state = t(`loops.wait.waking.${key}`)
@@ -228,7 +228,7 @@ export function waitView(t, loop, now = Date.now()) {
     const retried = !!last && FAILED_ENDS.includes(last.end) && (last.end === 'condition_not_met' || checks === 0 || w.outcome === 'error')
     tone = retried ? 'error' : (streak ? 'warn' : 'run')
     icon = retried || streak ? 'warning' : 'hourglass'
-    if (retried) state = [t(`loops.wait.endShort.${last.end}`), t('loops.tray.again', { time: hhmm(last.at) })].join(' · ')
+    if (retried) state = [t(`loops.wait.endShort.${last.end}`), t('loops.tray.again', { time: hhmm(last.at, lang) })].join(' · ')
     else if (streak) state = t('loops.wait.errorStreak', { count: w.errors, max: w.max_errors })
     meta = [
       state,
@@ -241,7 +241,7 @@ export function waitView(t, loop, now = Date.now()) {
 
 // loopView describes a loop that is not a wait, with the same fields. A loop
 // has no condition: its title is what it repeats.
-export function loopView(t, loop) {
+export function loopView(t, loop, lang) {
   const every = loop.interval_seconds > 0 ? t('loops.chip.every', { every: loopEvery(t, loop.interval_seconds, true) }) : t('loops.chip.selfPaced')
   const runs = loop.runs > 0 ? t('loops.chip.run', { count: loop.runs }) : ''
   const facts = []
@@ -257,7 +257,7 @@ export function loopView(t, loop) {
     state = loop.reason || t('loops.chip.paused')
     meta = [every, state]
   } else {
-    meta = [every, runs, loop.running ? t('loops.chip.running') : (loop.next ? t('loops.chip.next', { time: hhmm(loop.next) }) : '')]
+    meta = [every, runs, loop.running ? t('loops.chip.running') : (loop.next ? t('loops.chip.next', { time: hhmm(loop.next, lang) }) : '')]
     if (loop.reason) facts.push({ key: 'why', text: loop.reason })
     else if (loop.wait) facts.push({ key: 'why', text: t('loops.chip.wait', { wait: loop.wait }) })
   }
@@ -383,9 +383,9 @@ const TONE_ORDER = { error: 0, warn: 1, ok: 2, run: 2, idle: 3 }
 // ones only the last has a row, and only when nothing goes on any more.
 // `seen` holds the ids of failed jobs that the person put away: the server
 // keeps a job for a while and has no way to remove it.
-export function trayView(t, loops, jobs, now = Date.now(), seen = new Set()) {
+export function trayView(t, loops, jobs, now = Date.now(), seen = new Set(), lang) {
   const list = Array.isArray(loops) ? loops : []
-  const rowOf = l => ({ key: l.id, kind: isWait(l) ? 'wait' : 'loop', item: l, live: l.state !== 'ended', view: isWait(l) ? waitView(t, l, now) : loopView(t, l) })
+  const rowOf = l => ({ key: l.id, kind: isWait(l) ? 'wait' : 'loop', item: l, live: l.state !== 'ended', view: isWait(l) ? waitView(t, l, now, lang) : loopView(t, l, lang) })
   const all = list.filter(l => l.state !== 'pending').map(rowOf)
   const split = splitJobs(jobs)
   const jobRow = (j, live) => ({ key: j.id, kind: 'job', item: j, live, view: jobView(t, j, now) })
@@ -476,7 +476,7 @@ export function wakeOf(msg) {
 }
 
 // The look and the words of a wake-up, on one line.
-export function wakeView(t, wake, at) {
+export function wakeView(t, wake, at, lang) {
   const { tone, icon } = wake.end === 'timed_out' ? { tone: 'warn', icon: 'clock' } : roundLook(wake.end)
-  return { tone, icon, time: at ? hhmm(at) : '', text: [t(`loops.wait.endShort.${wake.end || 'stopped'}`), wake.reason].filter(Boolean).join(' · ') }
+  return { tone, icon, time: at ? hhmm(at, lang) : '', text: [t(`loops.wait.endShort.${wake.end || 'stopped'}`), wake.reason].filter(Boolean).join(' · ') }
 }

@@ -327,3 +327,19 @@ test('a wait that ended early says that the condition was not met, never that it
   assert.equal(waking.state, 'The condition was not met. Asking the model what to do.')
   assert.equal(waking.tone, 'error')
 })
+
+test('every time in the tray and the wake line follows the language of the page', () => {
+  const hours = (lang) => {
+    const v = trayView(t, [
+      wait({ earlier: [{ at: at(-600), checks: 1, end: 'source_failing' }], checks: 0, outcome: '' }), plain(),
+      over('x', 'timed_out'),
+    ], [], NOW, new Set(), lang)
+    return [...v.rows.map(r => r.view.meta), v.rows.find(r => r.key === 'w1').view.facts.find(f => f.key === 'deadline').text,
+      wakeView(t, { end: 'condition_met', reason: '' }, at(0), lang).time]
+  }
+  for (const s of hours('en-US')) assert.match(s, /\d\d:\d\d\u00a0[AP]M/)
+  for (const s of hours('it')) {
+    assert.match(s, /\d\d:\d\d/)
+    assert.doesNotMatch(s, /[AP]M/)
+  }
+})
