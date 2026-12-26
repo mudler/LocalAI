@@ -542,7 +542,8 @@
         },
         "behavior": {
             "customText": "Eine eigene Kombination der Auswahl unten.",
-            "refused": "Hier nicht verfügbar: eine der Auswahlen ist es nicht"
+            "refused": "Hier nicht verfügbar: eine der Auswahlen ist es nicht",
+            "needsContext": "Wartet auf den trainierten Kontext des Modells"
         },
         "choiceHints": {
             "backend_sampling": {

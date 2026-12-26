@@ -129,10 +129,12 @@ export function totalBytes(answer) {
  * needs more than the current values, so a model that already does not fit
  * (partial GPU offload) does not lose every choice.
  */
-export function profileFit(profile, kind, memory, fraction, answers = {}) {
+export function profileFit(profile, kind, memory, fraction, answers = {}, hostMemory = 0) {
   const m = profile?.memory?.[kind]
   if (m?.unsupported) return { state: 'unsupported', tight: false }
   if (memory > 0 && m?.minMemory > memory) return { state: 'small', tight: false, need: m.minMemory }
+  // A value in host RAM (a cache on a discrete GPU) needs the system memory.
+  if (hostMemory > 0 && m?.minHostMemory > hostMemory) return { state: 'small', tight: false, need: m.minHostMemory }
   const limit = memory > 0 ? memory * (fraction || 1) : 0
   if (!limit) return { state: 'ok', tight: false }
   const now = totalBytes(answers.now)
@@ -159,6 +161,12 @@ export function tokensPerStream(context, streams) {
 
 const MIB = 1024 * 1024
 
+// The most the llama.cpp backend picks for a model without cache_ram
+// (prompt_cache_policy::default_cache_ram_mib). Before a load reports the
+// size it picked, a change from or to Automatic is counted against it and
+// marked approximate.
+export const AUTO_PROMPT_CACHE_MAX_MIB = 8192
+
 /**
  * The RAM prompt cache a value map asks for, in bytes: cache_ram in MiB, 0
  * when it is off, the size the loaded model picked (autoMiB) when it is
@@ -176,17 +184,22 @@ export function promptCacheBytes(schema, values, autoMiB = null) {
 
 /**
  * The change of the prompt cache from one value map to another, in the form
- * of memoryChange, or null when a size is not known. The same setting on both
- * sides is no change, even when its size is not known.
+ * of memoryChange, or null when a size is not known (no limit). The same
+ * setting on both sides is no change. Automatic without the size of a load
+ * counts as its ceiling (AUTO_PROMPT_CACHE_MAX_MIB), and the change is then
+ * approximate.
  */
 export function promptCacheChange(schema, from, to, autoMiB = null) {
   const item = schema?.items?.find(i => i.name === 'cache_ram')
   if (!item) return null
   if (String(readItem(from, item)) === String(readItem(to, item))) return { kind: 'same', bytes: 0, text: '', approximate: false }
-  const a = promptCacheBytes(schema, from, autoMiB)
-  const b = promptCacheBytes(schema, to, autoMiB)
+  const known = autoMiB > 0
+  const auto = known ? autoMiB : AUTO_PROMPT_CACHE_MAX_MIB
+  const a = promptCacheBytes(schema, from, auto)
+  const b = promptCacheBytes(schema, to, auto)
   if (a === null || b === null) return null
-  return changeOf(b - a, false)
+  const guessed = !known && (readItem(from, item) === undefined || readItem(to, item) === undefined)
+  return changeOf(b - a, guessed)
 }
 
 function changeOf(diff, approximate) {

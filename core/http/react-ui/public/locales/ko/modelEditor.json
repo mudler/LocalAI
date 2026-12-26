@@ -542,7 +542,8 @@
         },
         "behavior": {
             "customText": "아래 선택을 직접 조합합니다.",
-            "refused": "여기서는 제공되지 않음: 선택 중 하나가 제공되지 않습니다"
+            "refused": "여기서는 제공되지 않음: 선택 중 하나가 제공되지 않습니다",
+            "needsContext": "모델의 학습 컨텍스트를 기다리는 중"
         },
         "choiceHints": {
             "backend_sampling": {

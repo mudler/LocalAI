@@ -542,7 +542,8 @@
         },
         "behavior": {
             "customText": "Votre propre combinaison des choix ci-dessous.",
-            "refused": "Non proposé ici : l'un de ses choix ne l'est pas"
+            "refused": "Non proposé ici : l'un de ses choix ne l'est pas",
+            "needsContext": "En attente du contexte d'entraînement du modèle"
         },
         "choiceHints": {
             "backend_sampling": {

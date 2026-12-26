@@ -50,8 +50,9 @@ const gib = uint64(1) << 30
 // with an 8-bit KV cache (1.25 GiB each). Its write queue is half of it.
 const largePromptCacheMiB = 16384
 
-// minLargeCache is the smallest unified or system memory Large is offered
-// for: the cache and its queue take 24 GiB at most.
+// minLargeCache is the smallest system memory Large is offered for, on
+// every memory kind (the device memory of a discrete GPU does not hold the
+// cache): the cache and its queue take 24 GiB at most.
 const minLargeCache = 64 * gib
 
 // Floors of the stream setups. The slots share one KV cache, so the slot
@@ -228,7 +229,8 @@ var profiles = []es.Preset{
 			es.MemoryUnified: {MinMemory: minLargeCache},
 			es.MemorySystem:  {MinMemory: minLargeCache},
 			es.MemoryDiscrete: {
-				Note: "The prompt cache is in system memory, not on the GPU.",
+				MinHostMemory: minLargeCache,
+				Note:          "The prompt cache is in system memory, not on the GPU.",
 			},
 		},
 	},

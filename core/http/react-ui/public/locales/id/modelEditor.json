@@ -578,7 +578,8 @@
         },
         "behavior": {
             "customText": "Kombinasi pilihan Anda sendiri di bawah.",
-            "refused": "Tidak tersedia di sini: salah satu pilihannya tidak tersedia"
+            "refused": "Tidak tersedia di sini: salah satu pilihannya tidak tersedia",
+            "needsContext": "Menunggu konteks latih model"
         },
         "choiceHints": {
             "backend_sampling": {

@@ -719,6 +719,10 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(large.Memory[es.MemoryUnified].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
 			Expect(large.Memory[es.MemorySystem].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
 			Expect(large.Memory[es.MemoryDiscrete].Note).ToNot(BeEmpty())
+			// On a discrete GPU the cache is in host RAM, so the 64 GiB floor is
+			// on the system memory, not on the VRAM.
+			Expect(large.Memory[es.MemoryDiscrete].MinHostMemory).To(Equal(uint64(64) << 30))
+			Expect(large.Memory[es.MemoryDiscrete].MinMemory).To(BeZero())
 		})
 
 		It("allows more slots on unified memory than its floors on a discrete GPU, and no 32 streams without a GPU", func() {

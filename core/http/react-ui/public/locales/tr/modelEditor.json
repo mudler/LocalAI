@@ -720,7 +720,8 @@
         },
         "behavior": {
             "customText": "Aşağıdaki seçeneklerin kendi karışımınız.",
-            "refused": "Burada sunulmuyor: seçeneklerinden biri sunulmuyor"
+            "refused": "Burada sunulmuyor: seçeneklerinden biri sunulmuyor",
+            "needsContext": "Modelin eğitim bağlamı bekleniyor"
         },
         "choiceHints": {
             "backend_sampling": {

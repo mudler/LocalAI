@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CUSTOM_PROFILE } from '../../../utils/engineSettings'
 import { addChanges, memoryChange, promptCacheChange } from '../../../utils/runtimeMemory'
-import { heldBehavior, withBehavior } from '../../../utils/behaviors'
+import { behaviorReady, heldBehavior, withBehavior } from '../../../utils/behaviors'
 import { NOW, memoryWords } from './useProfileSet'
 
 // The key of the memory estimate of a behavior.
@@ -9,7 +9,8 @@ export const behaviorKey = (id) => `bh:${id}`
 
 // The state of the Behavior choice, in the shape of useProfileSet, so
 // ProfileChoice draws it like the other sets. A behavior is refused when one
-// of its picks is refused by its set (sets: { set: state of useProfileSet }).
+// of its picks is refused by its set (sets: { set: state of useProfileSet }),
+// and waits while the values it writes are not known (behaviorReady).
 // Its memory figure is the estimate of the values it gives plus the change of
 // the prompt cache.
 //
@@ -28,7 +29,7 @@ export function useBehaviorSet({
   const fits = {}
   for (const b of behaviors) {
     const refused = Object.entries(b.picks).map(([set, id]) => sets[set]?.fits?.[id]).find(f => f && f.state !== 'ok')
-    fits[b.id] = refused || { state: 'ok', tight: false }
+    fits[b.id] = refused || (behaviorReady(b, opts.modelMax) ? { state: 'ok', tight: false } : { state: 'pending', tight: false })
   }
 
   const word = (b, key, fallback) => t(`engineSettings.behaviors.${b.id}.${key}`, { defaultValue: fallback })
@@ -52,6 +53,7 @@ export function useBehaviorSet({
   const memoryOf = (row) => {
     if (row.id === CUSTOM_PROFILE) return null
     const fit = fits[row.id]
+    if (fit.state === 'pending') return { kind: 'off', words: t('engineSettings.behavior.needsContext') }
     if (fit.state !== 'ok') return { kind: 'off', words: fit.state === 'unsupported' ? t('engineSettings.quick.unsupported') : t('engineSettings.behavior.refused') }
     if (row.id === held) return null
     const estimate = hasEstimate && estimates.status !== 'error' ? memoryChange(now, estimates.answers[behaviorKey(row.id)]) : null

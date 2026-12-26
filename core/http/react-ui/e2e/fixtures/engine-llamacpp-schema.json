@@ -3149,6 +3149,7 @@
       "best_for": "Many long chats, or agents that come back to earlier conversations.",
       "memory": {
         "discrete": {
+          "min_host_memory": 68719476736,
           "note": "The prompt cache is in system memory, not on the GPU."
         },
         "system": {

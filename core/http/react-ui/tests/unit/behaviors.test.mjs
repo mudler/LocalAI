@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {
   BATCH_SET, CONCURRENCY_SET, CUSTOM_PROFILE, PROMPT_CACHE_SET, normalizeSchema, readProfile, resolveProfile, withProfile,
 } from '../../src/utils/engineSettings.js'
-import { applyBehavior, behaviorContext, behaviorSteps, heldBehavior, withBehavior } from '../../src/utils/behaviors.js'
-import { addChanges, promptCacheBytes, promptCacheChange } from '../../src/utils/runtimeMemory.js'
+import { behaviorContext, behaviorReady, behaviorSteps, heldBehavior, withBehavior } from '../../src/utils/behaviors.js'
+import { addChanges, profileFit, promptCacheBytes, promptCacheChange } from '../../src/utils/runtimeMemory.js'
 import { autoPromptCacheMiB, readEngineDefaults } from '../../src/utils/engineDefaults.js'
 // The answer of the real handler (pkg/enginesettings), saved for the specs.
 import SCHEMA from '../../e2e/fixtures/engine-llamacpp-schema.json' with { type: 'json' }
@@ -49,7 +49,11 @@ test('prompt cache memory: the size of a value map and the change between two', 
   const auto = {}
   const large = { options: ['cache_ram:16384'] }
   const off = { options: ['cache_ram:0'] }
-  assert.equal(promptCacheChange(schema, auto, large), null, 'unknown without the size Automatic picked')
+  // Before a load reports its size, Automatic counts as its 8 GiB ceiling, approximately.
+  assert.deepEqual(promptCacheChange(schema, auto, large), { kind: 'more', bytes: 8 * GIB, text: '8 GB', approximate: true })
+  assert.deepEqual(promptCacheChange(schema, auto, off), { kind: 'less', bytes: -8 * GIB, text: '8 GB', approximate: true })
+  assert.equal(promptCacheChange(schema, large, off).approximate, false, 'two sizes of the file: exact')
+  assert.equal(promptCacheChange(schema, auto, { options: ['cache_ram:-1'] }), null, 'no limit has no size')
   assert.deepEqual(promptCacheChange(schema, auto, large, 8192), { kind: 'more', bytes: 8 * GIB, text: '8 GB', approximate: false })
   assert.equal(promptCacheChange(schema, large, off).kind, 'less')
   assert.equal(promptCacheChange(schema, large, off).bytes, -16 * GIB)
@@ -86,23 +90,49 @@ test('behaviors: an empty file is Balanced, and each behavior reads back after i
   }
 })
 
-test('behaviors: picking one writes the same settings as picking each choice', () => {
+test('behaviors: each one writes the values its choices stand for', () => {
+  const sorted = (v) => [...(v.options || [])].sort()
+  // Many chats: 8 streams with paged serving and the 16 GiB prompt cache, nothing else.
   const many = withBehavior(schema, {}, behavior('manyChats'), opts)
-  let byHand = {}
-  byHand = withProfile(schema, byHand, resolveProfile(schema.concurrency.find(p => p.id === 'streams8'), 'unified'))
-  byHand = withProfile(schema, byHand, resolveProfile(cache('promptCacheLarge'), 'unified'))
-  assert.deepEqual([...many.options].sort(), [...byHand.options].sort())
-  assert.equal(readProfile(schema, many, { set: CONCURRENCY_SET, kind: 'unified' }), 'streams8')
-
+  assert.deepEqual(sorted(many), ['cache_ram:16384', 'paged_kv:true', 'paged_preempt:true', 'parallel:8'])
+  assert.deepEqual(Object.keys(many).sort(), ['options'])
+  // Long contexts: the 2048 batch (ubatch 2048 on unified memory), the large cache, the
+  // trained context capped at 128K.
   const long = withBehavior(schema, {}, behavior('longContexts'), opts)
-  assert.equal(long.context_size, 131072, 'the trained context, capped')
-  assert.equal(readProfile(schema, long, { set: '', kind: 'unified' }), 'longPrompts')
-  assert.equal(withBehavior(schema, {}, behavior('longContexts'), { ...opts, modelMax: 32768 }).context_size, 32768)
-  assert.equal(withBehavior(schema, {}, behavior('longContexts'), { ...opts, modelMax: 0 }).context_size, undefined, 'unknown trained context: left alone')
-
+  assert.deepEqual(sorted(long), ['cache_ram:16384', 'ubatch:2048'])
+  assert.equal(long['parameters.batch'], 2048)
+  assert.equal(long.context_size, 131072)
+  assert.equal(withBehavior(schema, {}, behavior('longContexts'), { ...opts, modelMax: 32768 }).context_size, 32768, 'a shorter trained context')
+  assert.deepEqual(sorted(withBehavior(schema, {}, behavior('longContexts'), { ...opts, kind: 'discrete' })), ['cache_ram:16384', 'ubatch:1024'],
+    'the discrete micro-batch')
+  // Speedy: every switch of the two speed rows that Maximum turns on, from the raw schema.
+  const maxSwitches = SCHEMA.speed_rows.filter(r => ['prompts', 'replies'].includes(r.id))
+    .flatMap(r => r.switches.filter(sw => sw.maximum).map(sw => `${sw.key}:true`)).sort()
+  assert.ok(maxSwitches.length > 0)
   const speedy = withBehavior(schema, {}, behavior('speedy'), opts)
-  assert.equal(readProfile(schema, speedy, { set: 'speed:prompts' }), 'max')
-  assert.equal(readProfile(schema, speedy, { set: 'speed:replies' }), 'max')
+  assert.deepEqual(sorted(speedy), maxSwitches)
+  assert.equal(speedy.context_size, undefined, 'the normal context')
+  // Balanced writes nothing on an empty file.
+  assert.deepEqual(withBehavior(schema, {}, behavior('balanced'), opts), {})
+  // Picking Balanced over Many chats gives the empty file back.
+  assert.deepEqual(sorted(withBehavior(schema, many, behavior('balanced'), opts)), [])
+})
+
+test('behaviors: a behavior with a context is not held, nor offered, before the trained context is known', () => {
+  const unknown = { ...opts, modelMax: 0 }
+  // The values Long contexts writes once the context is known, read before it is.
+  const long = withBehavior(schema, {}, behavior('longContexts'), opts)
+  assert.equal(heldBehavior(schema, long, opts)?.id, 'longContexts')
+  assert.equal(heldBehavior(schema, long, unknown), null, 'not held while the context is not known')
+  // Its picks without the context are not Long contexts either.
+  const picksOnly = { ...long }
+  delete picksOnly.context_size
+  assert.equal(heldBehavior(schema, picksOnly, opts), null)
+  assert.equal(heldBehavior(schema, picksOnly, unknown), null)
+  assert.equal(behaviorReady(behavior('longContexts'), 0), false)
+  assert.equal(behaviorReady(behavior('longContexts'), 4096), true)
+  assert.equal(behaviorReady(behavior('manyChats'), 0), true, 'a behavior without a context does not wait')
+  assert.equal(heldBehavior(schema, {}, unknown)?.id, 'balanced')
 })
 
 test('behaviors: switching removes only what the previous behavior wrote', () => {
@@ -130,11 +160,29 @@ test('behaviors: a speed row that does not apply is skipped when writing and rea
 })
 
 test('behaviors: the tight settings of a pick are used when its set says so', () => {
-  const draft = {}
-  applyBehavior(schema, draft, { id: 'x', name: 'x', picks: { [CONCURRENCY_SET]: 'streams32' }, longContext: 0 }, {
-    kind: 'unified', tight: (set, id) => set === CONCURRENCY_SET && id === 'streams32',
-  })
-  assert.ok(draft.options.includes('cache_type_k:q8_0') || draft.cache_type_k === 'q8_0')
+  const pick32 = { id: 'x', name: 'x', picks: { [CONCURRENCY_SET]: 'streams32' }, longContext: 0 }
+  const plain = withBehavior(schema, {}, pick32, { kind: 'unified' })
+  assert.deepEqual([...plain.options].sort(), ['backend_sampling:on', 'paged_kv:true', 'paged_preempt:true', 'parallel:32', 'spec_type:none'])
+  assert.equal(plain.cache_type_k, undefined, 'the f16 KV cache when it fits')
+  const tight = withBehavior(schema, {}, pick32, { kind: 'unified', tight: (set, id) => set === CONCURRENCY_SET && id === 'streams32' })
+  assert.deepEqual([tight.cache_type_k, tight.cache_type_v, tight.flash_attention], ['q8_0', 'q8_0', 'on'], 'the 8-bit cache when it does not')
+  assert.deepEqual(tight.options, plain.options)
+  // The tight rule of another set does not leak.
+  const other = withBehavior(schema, {}, pick32, { kind: 'unified', tight: (set) => set === PROMPT_CACHE_SET })
+  assert.equal(other.cache_type_k, undefined)
   assert.equal(behaviorContext({ longContext: 0 }, 1000), null)
+  assert.equal(behaviorContext({ longContext: 131072 }, 0), null)
   assert.equal(BATCH_SET, 'batch')
+
+})
+
+test('prompt cache set: Large needs 64 GiB of system memory on a discrete GPU too', () => {
+  const large = cache('promptCacheLarge')
+  const GB = 1e9
+  // A 24 GB card on a 32 GiB host: the VRAM is not where the cache goes.
+  assert.deepEqual(profileFit(large, 'discrete', 24 * GB, 1, {}, 32 * GIB), { state: 'small', tight: false, need: 64 * GIB })
+  assert.equal(profileFit(large, 'discrete', 24 * GB, 1, {}, 128 * GIB).state, 'ok', 'a 128 GiB host')
+  assert.equal(profileFit(large, 'discrete', 24 * GB, 1, {}, 0).state, 'ok', 'unknown host memory: not refused')
+  assert.equal(profileFit(large, 'unified', 32 * GIB, 1, {}).state, 'small', 'unified: the device memory is the system memory')
+  assert.equal(profileFit(cache('promptCacheAuto'), 'discrete', 24 * GB, 1, {}, 8 * GIB).state, 'ok', 'Automatic has no floor')
 })

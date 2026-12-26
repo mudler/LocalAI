@@ -285,14 +285,15 @@ If the engine schema fails to load, the standard fields remain available.
   | **32+ streams** | `parallel:32`, `backend_sampling:on`, drafting off, f16 KV cache; `cache_type_k`/`cache_type_v: q8_0` and flash attention only when the f16 cache does not fit. From 16 GB. | `parallel:32`, `backend_sampling:on`, drafting off, `q8_0` K and V cache, flash attention on. From 8 GB. | Not offered. |
 | **Prompt cache: Off** | `cache_ram:0`: no prompt cache, and no disk tier. | Same. | Same. |
 | **Prompt cache: Automatic** | Removes `cache_ram`: the backend sizes the cache from the free memory after the load, at most 8192 MiB (see [Server-side prompt cache]({{%relref "/models/capabilities/text/text-generation#server-side-prompt-cache-repeated-system-prompts" %}})). | Same. | Same. |
-| **Prompt cache: Large** | `cache_ram:16384`, with a disk write queue of 8 GiB. From 64 GB. | Same, in system memory. | As unified memory. From 64 GB. |
+| **Prompt cache: Large** | `cache_ram:16384`, with a disk write queue of 8 GiB. From 64 GB. | Same, in system memory: from 64 GB of system memory, whatever the GPU memory. | As unified memory. From 64 GB. |
 
   The stream setups do not write `cache_ram`: the **Prompt cache** choice owns
   it. A file saved with the `cache_ram:4096` that the stream setups wrote
   before shows its stream setup and **Custom** for the prompt cache; pick
   **Automatic** to remove it. The memory figure of a prompt cache choice is the
   change of the cache size. The size of **Automatic** is the one the loaded
-  model reports, so before the model is loaded **Automatic** shows no figure.
+  model reports. Before the model is loaded it counts as 8192 MiB, the most
+  the backend picks, and the figure is an estimate.
 
   A stream setup is also refused when its estimate needs more than 90% of the
   memory and more than the current values. The slots share one KV cache, so
@@ -529,8 +530,9 @@ prompt cache. A behavior is refused when one of its choices is (for example
 apply to the model is skipped. When the file holds every choice of a behavior,
 the choice shows that behavior; otherwise it shows **Custom**, which changes
 nothing. A behavior without a context size removes a context size that
-**Long contexts** wrote. **Long contexts** writes no context size while the
-trained context of the model is not known.
+**Long contexts** wrote. Until the first memory estimate gives the trained
+context of the model, **Long contexts** waits: it cannot be picked, and a file
+with its values does not show it.
 
 ### Speed rows
 
@@ -856,7 +858,7 @@ operations as the `parse_engine_command` and `preview_engine_command` tools.
 | Route | Purpose |
 |---|---|
 | `GET /api/engines` | The registered engines: id, name, binary, the backend names each serves, and the capabilities. With `?backend=<name>`, only the engine that serves that backend. An empty name is a model with no backend. |
-| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: promptCache` for a prompt cache setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), `behaviors` (each with `picks`, a set to one of its profiles, `batch` for the batch set and `speed:<row>` for a speed row level, and `long_context`), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
+| `GET /api/engines/{engine}/settings-schema` | The schema of one engine: the flag table (key, target, YAML path, option name and aliases, CLI spellings, type, allowed values, named values, limits, default, doc line, group, and `localai_only` for an option with no command-line flag), the groups, the combined controls, the presets (with `profile: true` for a quick setup, `set: concurrency` and `streams` for a concurrency setup, `set: promptCache` for a prompt cache setup, `set: patches` for the LocalAI speed patches profile, and `memory` for the values per memory kind, with `min_memory` for the device memory and `min_host_memory` for the system memory a profile needs), `memory` (the memory kinds, the fallback kind, the fit fraction and the advice per control), `behaviors` (each with `picks`, a set to one of its profiles, `batch` for the batch set and `speed:<row>` for a speed row level, and `long_context`), the reserved options, the `estimate` map, the capabilities, and `drafting` for an engine with that capability (the kind and model keys, the off kind, the streams option and the modes). |
 | `POST /api/engines/{engine}/parse-command` | Needs `command-line`. Body `{"command": "..."}`. Returns `fields`, `options`, `unmapped` and `warnings`, plus `placements` for an engine with `tensor-placement`. |
 | `POST /api/engines/{engine}/command-preview` | Needs `command-line`. Body `{"config": {...}}` with model YAML keys. Returns `{"command": "...", "warnings": []}`. |
 | `POST /api/engines/{engine}/placement` | Needs `tensor-placement`. Body `{"placement": {...}, "layers": "0-6,18-23"}` returns the `options` entry. Body `{"option": "-ot:..."}` returns its structured form, or `raw: true`. |

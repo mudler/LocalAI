@@ -119,7 +119,7 @@ export default function QuickSetup({ lead, schema, model, values, onPick, onWrit
   })
   const cache = useProfileSet({
     t, set: PROMPT_CACHE_SET, schema, values, kind, profiles: schema.promptCache || [], estimates, hasEstimate,
-    memory, fraction, onPick, readOnly, customInChoice: true,
+    memory, fraction, onPick, readOnly, customInChoice: true, hostMemory: Number(host?.ram) || 0,
     memoryFor: (p) => promptCacheChange(schema, values, withProfile(schema, values, resolveProfile(p, kind)), autoMiB),
   })
   const behavior = useBehaviorSet({

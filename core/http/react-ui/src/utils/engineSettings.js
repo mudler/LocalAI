@@ -228,6 +228,7 @@ export function normalizeSchema(raw) {
       settings: mapKeys(m?.settings),
       tight: mapKeys(m?.tight),
       minMemory: Number(m?.min_memory) || 0,
+      minHostMemory: Number(m?.min_host_memory) || 0,
       unsupported: Boolean(m?.unsupported),
       note: m?.note ? String(m.note) : '',
     }])),

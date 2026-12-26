@@ -76,6 +76,22 @@ name when every pick holds, else on Custom. The schema validates that each
 pick names a profile of its set. Rows that do not apply to the model are
 skipped in both writing and reading.
 
+## After review
+
+- With paged serving the automatic size is at least the KV cache of the
+  contexts, up to 8192 MiB, so the RAM stash of preempted slots (capped by
+  cache_ram) keeps the room it had.
+- The free memory takes off the host weights of a mapped, not locked load and
+  follows every cgroup v2 level; the memory kind comes from where the weights
+  are, not from n_gpu_layers.
+- The context checkpoints keep their 8 GiB budget without cache_ram: they are
+  set before the load.
+- Large needs 64 GiB of system memory on every kind (min_host_memory on a
+  discrete GPU).
+- Long contexts waits, and is not shown as held, until the trained context is
+  known. Before a load reports its size, Automatic counts as 8192 MiB in the
+  memory figures, marked approximate.
+
 ## Not decided here
 
 - The share and floor of Automatic are conservative guesses, not measurements.

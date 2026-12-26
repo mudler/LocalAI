@@ -542,7 +542,8 @@
         },
         "behavior": {
             "customText": "Una tua combinazione delle scelte qui sotto.",
-            "refused": "Non disponibile qui: una delle sue scelte non lo è"
+            "refused": "Non disponibile qui: una delle sue scelte non lo è",
+            "needsContext": "In attesa del contesto di addestramento del modello"
         },
         "choiceHints": {
             "backend_sampling": {

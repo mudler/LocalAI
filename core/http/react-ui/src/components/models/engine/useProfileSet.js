@@ -12,10 +12,12 @@ export const NOW = '__now'
 // noMemory: the set changes no memory figure, so no estimate is shown. mode
 // is the drafting mode the values show, for profiles that pick one.
 // memoryFor: (profile) => change in the form of memoryChange, or null, for a
-// set whose memory is not in the estimate (the prompt cache).
+// set whose memory is not in the estimate (the prompt cache). hostMemory: the
+// system memory in bytes, for a profile with a floor on it (minHostMemory).
 export function useProfileSet({
   t, set, schema, values, kind, profiles, onPick, readOnly, estimates, hasEstimate,
   customInChoice = false, customWords = '', memory = 0, fraction = 1, noMemory = false, mode, showNote = null, memoryFor = null,
+  hostMemory = 0,
 }) {
   const [customPicked, setCustomPicked] = useState(false)
   const held = readProfile(schema, values, { set, kind, mode })
@@ -29,7 +31,7 @@ export function useProfileSet({
   for (const p of profiles) {
     fits[p.id] = noMemory ? { state: 'ok', tight: false }
       : set
-      ? profileFit(p, kind, memory, fraction, { plain: estimates.answers[`c:${p.id}`], tight: estimates.answers[`t:${p.id}`], now })
+      ? profileFit(p, kind, memory, fraction, { plain: estimates.answers[`c:${p.id}`], tight: estimates.answers[`t:${p.id}`], now }, hostMemory)
       : { state: 'ok', tight: false }
   }
 

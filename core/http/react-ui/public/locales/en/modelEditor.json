@@ -578,7 +578,8 @@
         },
         "behavior": {
             "customText": "Your own mix of the choices below.",
-            "refused": "Not offered: one of its choices is not offered here"
+            "refused": "Not offered: one of its choices is not offered here",
+            "needsContext": "Waiting for the model's trained context"
         },
         "choiceHints": {
             "backend_sampling": {

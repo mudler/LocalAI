@@ -8,7 +8,9 @@
 //   kind      the memory kind the profiles resolve for
 //   rows      the ids of the speed rows that apply to the model; a pick of
 //             another row is skipped. Omitted: every row of the schema.
-//   modelMax  the trained context of the model, 0 when not known
+//   modelMax  the trained context of the model, 0 when not known. A behavior
+//             with a context size is not held, and not offered, until it is
+//             known (behaviorReady).
 //   tight     (set, id) => true when the profile must use its tight settings
 
 import {
@@ -39,6 +41,16 @@ export function behaviorSteps(schema, behavior, { kind, rows, tight } = {}) {
   return out
 }
 
+/** Whether a behavior writes a context size: its picks alone do not make it. */
+export const writesContext = (behavior) => Boolean(behavior?.longContext)
+
+/**
+ * Whether the values a behavior writes are known: a behavior with a context
+ * size needs the trained context of the model (modelMax), which the first
+ * memory estimate gives.
+ */
+export const behaviorReady = (behavior, modelMax) => !writesContext(behavior) || modelMax > 0
+
 /** The context size a behavior writes: the trained context capped by its limit, or null. */
 export function behaviorContext(behavior, modelMax) {
   if (!behavior?.longContext || !(modelMax > 0)) return null
@@ -49,6 +61,9 @@ const contextItem = (schema) => schema.items.find(i => i.key === 'context_size')
 
 /** Whether a value map holds a behavior: every pick holds its profile, and its context. */
 export function holdsBehavior(schema, values, behavior, opts = {}) {
+  // Before the trained context is known, a behavior that writes a context
+  // cannot be told from its picks alone, so it is not held.
+  if (!behaviorReady(behavior, opts.modelMax)) return false
   const steps = behaviorSteps(schema, behavior, opts)
   if (!steps.length) return false
   for (const { set, profile } of steps) {

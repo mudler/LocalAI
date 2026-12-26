@@ -578,7 +578,8 @@
     },
     "behavior": {
       "customText": "自行组合下面的选项。",
-      "refused": "此处不可用：其中一个选项不可用"
+      "refused": "此处不可用：其中一个选项不可用",
+      "needsContext": "正在等待模型的训练上下文"
     },
     "choiceHints": {
       "backend_sampling": {
