@@ -4,7 +4,7 @@ oh-my-llama.cpp is the llama.cpp backend of [LocalAI](https://github.com/mudler/
 
 The patches stay close to upstream. The build takes one pinned llama.cpp commit (`LLAMA_VERSION` in the [Makefile](Makefile)), applies the patches in order, and stops if one does not apply. LocalAI moves the pin forward as llama.cpp moves.
 
-Almost all of what you use here is the work of llama.cpp and its authors. Some patches carry upstream pull requests that the pinned commit does not contain yet. Each of those names its authors in the patch header. Other sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+llama.cpp is the base, and it does the heavy lifting of running models. On top of it, a large part of the work here is LocalAI's own: kernels for CUDA, ROCm, Metal and CPU, changes to serving, memory and caching, and a [ggml extension](ggml-ext/README.md). The rest are backports of upstream pull requests that the pinned commit does not contain yet, and ideas or ports from other projects. Each backport names its authors in the patch header. [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) credits the other projects.
 
 ## What you get
 
@@ -86,7 +86,7 @@ What proves to work is a candidate for upstream, sent by a person who has review
 
 ## Our patches and our ggml extension
 
-Some patches are backports. Many are our own: CUDA, ROCm, Metal and CPU kernels, server changes, and serving policies. [PATCHES.md](PATCHES.md) describes each patch, its switch, and its limits.
+Most patches are our own: CUDA, ROCm, Metal and CPU kernels, server changes, and serving policies. The others are backports and ports. [PATCHES.md](PATCHES.md) describes each patch, its switch, and its limits.
 
 Newer fused operations are not patches. They live as separate source files in [ggml-ext/](ggml-ext/README.md). A short list of hook lines connects them to llama.cpp, and a script checks that each line is still in the right place. When the extension does not take a node, the model builds the normal upstream graph.
 
