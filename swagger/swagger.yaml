@@ -22254,9 +22254,13 @@ definitions:
     type: object
   schema.OpenAIModel:
     properties:
+      created:
+        type: integer
       id:
         type: string
       object:
+        type: string
+      owned_by:
         type: string
     type: object
   schema.OpenAIRequest:
