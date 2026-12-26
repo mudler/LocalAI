@@ -234,6 +234,22 @@ type EngineDefaults struct {
 	// Drafting is the speculative decoding decision of this load. Absent
 	// when the model has no drafter, or the backend does not report it.
 	Drafting *EngineDrafting `json:"drafting,omitempty"`
+	// PromptCache is the RAM prompt cache of this load. Absent when the
+	// cache is off, or the backend does not report it.
+	PromptCache *EnginePromptCache `json:"prompt_cache,omitempty"`
+}
+
+// EnginePromptCache is the size of the RAM prompt cache of a load.
+type EnginePromptCache struct {
+	// RAMMiB is the size limit of the RAM prompt cache, in MiB.
+	RAMMiB int64 `json:"ram_mib"`
+	// QueueMiB is the size limit of the states waiting for the disk tier,
+	// in MiB. 0 without the disk tier.
+	QueueMiB int64 `json:"queue_mib"`
+	// SetBy is "auto" (the model file sets no cache_ram: the backend sized
+	// it from the free memory after the load) or "model" (cache_ram or
+	// --cache-ram).
+	SetBy string `json:"set_by"`
 }
 
 // EngineDrafting is the draft mode a load resolved to (model option

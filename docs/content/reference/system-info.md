@@ -130,6 +130,10 @@ follow the rule in the table of `localai_*` switches in
 | `drafting.p_min_set_by` | `string` | `auto`: Automatic picked `p_min` for the drafter (0.75 for MTP). `model`: the `spec_p_min` setting. `default`: llama.cpp's value |
 | `drafting.max_streams` | `int` | Drafting pauses while more requests than this generate. `0` never pauses. Absent in builds without paged serving |
 | `drafting.max_streams_set_by` | `string` | `auto`: Automatic picked `max_streams` for the drafter (0 for every drafter). `model`: the `spec_max_streams` setting. `default`: LocalAI's value for the Adaptive and Fixed modes |
+| `prompt_cache` | `object` | The RAM prompt cache of this load. Absent when the cache is off or the backend does not report it |
+| `prompt_cache.ram_mib` | `integer` | The size limit of the RAM prompt cache, in MiB |
+| `prompt_cache.queue_mib` | `integer` | The size limit of the queue of states that wait to be written to the disk tier, in MiB. `0` without the disk tier |
+| `prompt_cache.set_by` | `string` | `auto`: the model file sets no `cache_ram`, and the backend sized the cache from the free memory after the load. `model`: the `cache_ram` option or the `--cache-ram` flag |
 
 `drafting` is the decision at load time. In `auto` mode the choice between
 drafting and plain decoding changes with the load, and only the backend log

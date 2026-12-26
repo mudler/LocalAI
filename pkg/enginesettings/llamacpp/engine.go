@@ -376,5 +376,7 @@ func Engine() *es.Engine {
 		Memory:   memory,
 		// Faster prompts and replies, by what a person feels.
 		SpeedRows: speedRows(),
+		// Bundles of the choices above, by intent.
+		Behaviors: behaviors,
 	}
 }

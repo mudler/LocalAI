@@ -251,8 +251,8 @@ var flags = []es.Flag{
 	{
 		Key: "cache_ram", Target: es.TargetOption, Path: "options", Option: "cache_ram",
 		CLI: []string{"-cram", "--cache-ram"}, Type: es.TypeInt, Min: es.F64(-1),
-		Default: "8192", Group: GroupMemory,
-		Doc: "System memory in MiB for the prompt cache that keeps the KV cache of earlier prompts. 0 turns it off, -1 sets no limit.",
+		Default: "automatic, at most 8192", Group: GroupMemory,
+		Doc: "System memory in MiB for the prompt cache that keeps the KV cache of earlier prompts. 0 turns it off, -1 sets no limit. Unset, the backend sizes it from the free memory after the model is loaded, at most 8192.",
 	},
 	// The disk tier of the prompt cache. LocalAI fills the values of the
 	// server settings (prompt_cache_disk* in the runtime settings) when a

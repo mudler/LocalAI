@@ -11,18 +11,21 @@ import es "github.com/mudler/LocalAI/pkg/enginesettings"
 //
 //   - Unified memory (one pool for the GPU and the host) allows more slots:
 //     the KV cache and the weights already share the system memory, so a
-//     slot costs no scarce VRAM. What it does cost is host memory, so the
-//     prompt cache (cache_ram) and the context checkpoints of each slot are
-//     bounded. The load mode stays on llama.cpp's auto, which skips mmap on
+//     slot costs no scarce VRAM. What it does cost is host memory: the
+//     backend sizes the prompt cache (cache_ram) from the free memory after
+//     the load, and the context checkpoints follow it. The load mode stays on
+//     llama.cpp's auto, which skips mmap on
 //     CUDA, ROCm and Vulkan integrated GPUs (a mapped model would sit in
 //     memory twice while it is copied to the GPU buffers).
 //   - A discrete GPU caps the slots by the VRAM estimate (MinMemory, and the
-//     editor refuses a profile whose estimate does not fit), uses an 8-bit KV
-//     cache at 32 streams, and keeps the prompt cache in host RAM at the
-//     default size, since host RAM is not the scarce memory there.
+//     editor refuses a profile whose estimate does not fit) and uses an 8-bit
+//     KV cache at 32 streams. Its prompt cache is in host RAM.
 //   - No GPU (system memory) is treated like unified memory for the caches,
 //     but 32 streams are not offered: a CPU decodes too slowly to share
 //     itself 32 ways.
+//   - The prompt cache set owns cache_ram. The stream setups wrote a 4096 MiB
+//     bound before the backend sized the cache itself; that bound held one
+//     long chat of a 35B hybrid model and made the disk tier drop its saves.
 //
 // The slot counts follow the paged serving measurements of the llama.cpp
 // backend: with paged serving, 16 slots took a hybrid MoE on a GB10 from
@@ -33,15 +36,20 @@ import es "github.com/mudler/LocalAI/pkg/enginesettings"
 
 const gib = uint64(1) << 30
 
-// Host memory bound for unified memory and the CPU: half the backend's 8192
-// MiB prompt cache. The context checkpoints of a hybrid model are not set
-// here: LocalAI's hardware defaults bound them from the model's recurrent
-// state, the slots and this cache_ram (n_ctx_checkpoints = the smaller of
-// cache_ram and a quarter of the host memory, divided by slots times state,
-// between 4 and 32), which a fixed count per slot would override.
-const hostPromptCacheMiB = 4096
+// The context checkpoints of a hybrid model are not set here: LocalAI's
+// hardware defaults bound them from the model's recurrent state, the slots
+// and cache_ram (n_ctx_checkpoints = the smaller of cache_ram and a quarter
+// of the host memory, divided by slots times state, between 4 and 32), which
+// a fixed count per slot would override.
 
-var hostBounds = map[string]any{"cache_ram": hostPromptCacheMiB}
+// largePromptCacheMiB is the RAM prompt cache of the Large choice: twice the
+// most the backend picks by itself, about 12 long chats of a 35B hybrid model
+// with an 8-bit KV cache (1.25 GiB each). Its write queue is half of it.
+const largePromptCacheMiB = 16384
+
+// minLargeCache is the smallest unified or system memory Large is offered
+// for: the cache and its queue take 24 GiB at most.
+const minLargeCache = 64 * gib
 
 // Floors of the stream setups. The slots share one KV cache, so the slot
 // count does not change the memory a model needs: Qwen3-8B Q4_K_M at a
@@ -54,17 +62,6 @@ const (
 	minDiscrete = 8 * gib
 	minSystem   = 16 * gib
 )
-
-// merge returns the union of maps; later maps win.
-func merge(maps ...map[string]any) map[string]any {
-	out := map[string]any{}
-	for _, m := range maps {
-		for k, v := range m {
-			out[k] = v
-		}
-	}
-	return out
-}
 
 // memory describes the kinds and the advice that is not a profile value.
 var memory = &es.Memory{
@@ -136,9 +133,9 @@ var profiles = []es.Preset{
 		BestFor:     "You and one more person or tool.",
 		Settings:    map[string]any{"parallel": 2, "paged_kv": true, "paged_preempt": true},
 		Memory: map[es.MemoryKind]es.PresetMemory{
-			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryUnified:  {MinMemory: minUnified},
 			es.MemoryDiscrete: {MinMemory: minDiscrete},
-			es.MemorySystem:   {Settings: hostBounds, MinMemory: minSystem},
+			es.MemorySystem:   {MinMemory: minSystem},
 		},
 	},
 	{
@@ -147,9 +144,9 @@ var profiles = []es.Preset{
 		BestFor:     "A small group, or a person with a few tools at once.",
 		Settings:    map[string]any{"parallel": 4, "paged_kv": true, "paged_preempt": true},
 		Memory: map[es.MemoryKind]es.PresetMemory{
-			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryUnified:  {MinMemory: minUnified},
 			es.MemoryDiscrete: {MinMemory: minDiscrete},
-			es.MemorySystem:   {Settings: hostBounds, MinMemory: minSystem},
+			es.MemorySystem:   {MinMemory: minSystem},
 		},
 	},
 	{
@@ -158,9 +155,9 @@ var profiles = []es.Preset{
 		BestFor:     "A team chatting with one model.",
 		Settings:    map[string]any{"parallel": 8, "paged_kv": true, "paged_preempt": true},
 		Memory: map[es.MemoryKind]es.PresetMemory{
-			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryUnified:  {MinMemory: minUnified},
 			es.MemoryDiscrete: {MinMemory: minDiscrete},
-			es.MemorySystem:   {Settings: hostBounds, MinMemory: minSystem},
+			es.MemorySystem:   {MinMemory: minSystem},
 		},
 	},
 	{
@@ -176,10 +173,10 @@ var profiles = []es.Preset{
 			"backend_sampling": "on", "spec_type": "none", "draft_model": nil,
 		},
 		Memory: map[es.MemoryKind]es.PresetMemory{
-			es.MemoryUnified:  {Settings: hostBounds, MinMemory: minUnified},
+			es.MemoryUnified:  {MinMemory: minUnified},
 			es.MemoryDiscrete: {MinMemory: minDiscrete},
 			es.MemorySystem: {
-				Settings: merge(hostBounds, map[string]any{"backend_sampling": nil}), MinMemory: minSystem,
+				Settings: map[string]any{"backend_sampling": nil}, MinMemory: minSystem,
 				Note: "No GPU: tokens are sampled on the CPU.",
 			},
 		},
@@ -196,7 +193,6 @@ var profiles = []es.Preset{
 			// f16 keeps the fastest attention path; q8_0 only when f16 does not
 			// fit. A quantized V cache needs flash attention.
 			es.MemoryUnified: {
-				Settings:  hostBounds,
 				Tight:     map[string]any{"cache_type_k": "q8_0", "cache_type_v": "q8_0", "flash_attention": "on"},
 				MinMemory: minUnified,
 			},
@@ -206,6 +202,74 @@ var profiles = []es.Preset{
 				Note:      "8-bit KV cache: about twice the tokens fit, at a small cost in quality and speed.",
 			},
 			es.MemorySystem: {Unsupported: true, Note: "Not offered without a GPU: a CPU shared by 32 streams makes each one too slow."},
+		},
+	},
+	{
+		ID: "promptCacheOff", Name: "Off", Profile: true, Set: es.ProfileSetPromptCache,
+		Description: "No prompt cache: every request reads its whole prompt again, and the disk tier is off.",
+		BestFor:     "One-shot prompts that never repeat, or very little memory.",
+		Settings:    map[string]any{"cache_ram": 0},
+	},
+	{
+		ID: "promptCacheAuto", Name: "Automatic", Profile: true, Set: es.ProfileSetPromptCache,
+		Description: "The backend sizes the prompt cache from the free memory after the model is loaded, at most 8 GiB.",
+		BestFor:     "Most uses.",
+		Settings:    map[string]any{"cache_ram": nil},
+	},
+	{
+		ID: "promptCacheLarge", Name: "Large", Profile: true, Set: es.ProfileSetPromptCache,
+		Description: "A 16 GiB prompt cache and a write queue of half that: more chats come back without reading their prompt again, and long chats reach the disk.",
+		BestFor:     "Many long chats, or agents that come back to earlier conversations.",
+		Settings:    map[string]any{"cache_ram": largePromptCacheMiB},
+		Memory: map[es.MemoryKind]es.PresetMemory{
+			es.MemoryUnified: {MinMemory: minLargeCache},
+			es.MemorySystem:  {MinMemory: minLargeCache},
+			es.MemoryDiscrete: {
+				Note: "The prompt cache is in system memory, not on the GPU.",
+			},
+		},
+	},
+}
+
+// longContextTokens is the context of the Long contexts behavior: the
+// model's trained context, at most this.
+const longContextTokens = 131072
+
+// behaviors are the behavior profiles of the quick setup: each names one
+// profile of some sets, so a person picks by intent. They hold no values of
+// their own.
+var behaviors = []es.Behavior{
+	{
+		ID: "balanced", Name: "Balanced",
+		Description: "Everything on Automatic: LocalAI and llama.cpp pick the values for the hardware.",
+		Picks: map[string]string{
+			es.BatchSet: "balanced", es.ProfileSetConcurrency: "concurrencyDefault", es.ProfileSetPromptCache: "promptCacheAuto",
+			es.SpeedSetPrefix + RowPrompts: es.LevelAuto, es.SpeedSetPrefix + RowReplies: es.LevelAuto,
+		},
+	},
+	{
+		ID: "speedy", Name: "Speedy",
+		Description: "Faster prompts and replies at the normal context: the speed steps on Maximum, which can change the output slightly.",
+		Picks: map[string]string{
+			es.BatchSet: "balanced", es.ProfileSetConcurrency: "concurrencyDefault", es.ProfileSetPromptCache: "promptCacheAuto",
+			es.SpeedSetPrefix + RowPrompts: es.LevelMax, es.SpeedSetPrefix + RowReplies: es.LevelMax,
+		},
+	},
+	{
+		ID: "longContexts", Name: "Long contexts",
+		Description: "The model's full context (at most 128K tokens), the long-prompt batch and a large prompt cache.",
+		Picks: map[string]string{
+			es.BatchSet: "longPrompts", es.ProfileSetConcurrency: "concurrencyDefault", es.ProfileSetPromptCache: "promptCacheLarge",
+			es.SpeedSetPrefix + RowPrompts: es.LevelAuto, es.SpeedSetPrefix + RowReplies: es.LevelAuto,
+		},
+		LongContext: longContextTokens,
+	},
+	{
+		ID: "manyChats", Name: "Many chats",
+		Description: "8 streams and a large prompt cache: several people or tools at once, and their chats stay cached.",
+		Picks: map[string]string{
+			es.BatchSet: "balanced", es.ProfileSetConcurrency: "streams8", es.ProfileSetPromptCache: "promptCacheLarge",
+			es.SpeedSetPrefix + RowPrompts: es.LevelAuto, es.SpeedSetPrefix + RowReplies: es.LevelAuto,
 		},
 	},
 }

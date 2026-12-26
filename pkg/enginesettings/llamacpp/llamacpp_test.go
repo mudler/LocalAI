@@ -2,6 +2,7 @@ package llamacpp_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -481,7 +482,7 @@ var _ = Describe("the llama.cpp engine", func() {
 		Expect(s.Placement.Group).To(Equal(lc.GroupPlacement))
 		Expect(s.Combined).To(HaveLen(2))
 		Expect(s.Combined[0].Keys).To(Equal([]string{"mmap", "mmlock", "direct_io"}))
-		Expect(s.Presets).To(HaveLen(17))
+		Expect(s.Presets).To(HaveLen(20))
 		byID := map[string]es.Preset{}
 		for _, p := range s.Presets {
 			byID[p.ID] = p
@@ -636,8 +637,6 @@ var _ = Describe("the llama.cpp engine", func() {
 					Expect(p.Memory[kind].Tight).To(BeEmpty(), c.id)
 					Expect(s).ToNot(HaveKey("kv_unified"), c.id)
 				}
-				Expect(p.SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"))
-				Expect(p.SettingsFor(es.MemoryDiscrete, false)).ToNot(HaveKey("cache_ram"))
 			}
 		})
 
@@ -688,14 +687,38 @@ var _ = Describe("the llama.cpp engine", func() {
 			Expect(tight).To(HaveKeyWithValue("flash_attention", "on"))
 		})
 
-		It("bounds the host caches on unified memory and the CPU, and leaves them on a discrete GPU", func() {
-			for _, id := range []string{"streams2", "streams4", "streams8", "streams16", "streams32"} {
-				Expect(byID(id).SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"), id)
-				Expect(byID(id).SettingsFor(es.MemoryUnified, false)).To(HaveKey("cache_ram"), id)
+		It("leaves the prompt cache to its own set: no stream setup writes cache_ram on any kind", func() {
+			for _, id := range []string{"concurrencyDefault", "streams2", "streams4", "streams8", "streams16", "streams32"} {
+				for _, kind := range es.MemoryKinds {
+					Expect(byID(id).SettingsFor(kind, false)).ToNot(HaveKey("cache_ram"), id)
+					Expect(byID(id).SettingsFor(kind, true)).ToNot(HaveKey("cache_ram"), id)
+				}
 				// The checkpoints are bounded per model by the hardware defaults, not fixed here.
 				Expect(byID(id).SettingsFor(es.MemoryUnified, false)).NotTo(HaveKey("ctx_checkpoints"), id)
-				Expect(byID(id).SettingsFor(es.MemoryDiscrete, false)).ToNot(HaveKey("cache_ram"), id)
 			}
+		})
+
+		It("offers Off, Automatic and Large for the prompt cache, and only it writes cache_ram", func() {
+			var ids []string
+			for _, p := range engine.Schema().Presets {
+				if p.Set == es.ProfileSetPromptCache {
+					ids = append(ids, p.ID)
+					Expect(p.Profile).To(BeTrue())
+				}
+				if _, ok := p.Settings["cache_ram"]; ok && p.Set != es.ProfileSetPromptCache {
+					Fail(p.ID + " writes cache_ram outside the prompt cache set")
+				}
+			}
+			Expect(ids).To(Equal([]string{"promptCacheOff", "promptCacheAuto", "promptCacheLarge"}))
+			Expect(byID("promptCacheOff").Settings).To(HaveKeyWithValue("cache_ram", 0))
+			Expect(byID("promptCacheAuto").Settings).To(HaveKeyWithValue("cache_ram", BeNil()))
+			large := byID("promptCacheLarge")
+			for _, kind := range es.MemoryKinds {
+				Expect(large.SettingsFor(kind, false)).To(HaveKeyWithValue("cache_ram", 16384), string(kind))
+			}
+			Expect(large.Memory[es.MemoryUnified].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
+			Expect(large.Memory[es.MemorySystem].MinMemory).To(BeNumerically(">=", uint64(64)<<30))
+			Expect(large.Memory[es.MemoryDiscrete].Note).ToNot(BeEmpty())
 		})
 
 		It("allows more slots on unified memory than its floors on a discrete GPU, and no 32 streams without a GPU", func() {
@@ -705,6 +728,45 @@ var _ = Describe("the llama.cpp engine", func() {
 			}
 			Expect(byID("streams32").Memory[es.MemorySystem].Unsupported).To(BeTrue())
 			Expect(byID("streams16").SettingsFor(es.MemorySystem, false)).To(HaveKeyWithValue("backend_sampling", BeNil()))
+		})
+
+		It("bundles the sets into behaviors that name existing profiles", func() {
+			b := map[string]es.Behavior{}
+			var order []string
+			for _, x := range engine.Schema().Behaviors {
+				b[x.ID] = x
+				order = append(order, x.ID)
+			}
+			Expect(order).To(Equal([]string{"balanced", "speedy", "longContexts", "manyChats"}))
+			Expect(b["balanced"].Picks).To(Equal(map[string]string{
+				es.BatchSet: "balanced", es.ProfileSetConcurrency: "concurrencyDefault", es.ProfileSetPromptCache: "promptCacheAuto",
+				"speed:prompts": "auto", "speed:replies": "auto",
+			}))
+			Expect(b["speedy"].Picks).To(HaveKeyWithValue("speed:prompts", "max"))
+			Expect(b["speedy"].Picks).To(HaveKeyWithValue("speed:replies", "max"))
+			Expect(b["speedy"].LongContext).To(BeZero())
+			Expect(b["longContexts"].Picks).To(HaveKeyWithValue(es.BatchSet, "longPrompts"))
+			Expect(b["longContexts"].Picks).To(HaveKeyWithValue(es.ProfileSetPromptCache, "promptCacheLarge"))
+			Expect(b["longContexts"].LongContext).To(Equal(131072))
+			Expect(b["manyChats"].Picks).To(HaveKeyWithValue(es.ProfileSetConcurrency, "streams8"))
+			Expect(b["manyChats"].Picks).To(HaveKeyWithValue(es.ProfileSetPromptCache, "promptCacheLarge"))
+		})
+
+		It("refuses a behavior that picks an unknown set, profile or level", func() {
+			for _, picks := range []map[string]string{
+				{"nosuchset": "x"},
+				{es.ProfileSetConcurrency: "streams3"},
+				{"speed:nosuchrow": "auto"},
+				{"speed:prompts": "turbo"},
+				{es.BatchSet: "streams8"},
+			} {
+				e := lc.Engine()
+				e.Behaviors = []es.Behavior{{ID: "bad", Name: "Bad", Picks: picks}}
+				Expect(e.Validate()).To(HaveOccurred(), fmt.Sprint(picks))
+			}
+			e := lc.Engine()
+			e.Behaviors = append(e.Behaviors, e.Behaviors[0])
+			Expect(e.Validate()).To(MatchError(ContainSubstring("needs a new id")))
 		})
 
 		It("advises the default load mode on unified memory", func() {

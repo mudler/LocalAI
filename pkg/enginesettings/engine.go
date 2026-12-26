@@ -72,6 +72,9 @@ type Engine struct {
 	// A switch in no row is drawn only in the list of single switches.
 	// Optional.
 	SpeedRows []SpeedRow
+	// Behaviors are named bundles of profile choices, drawn above the sets.
+	// Optional.
+	Behaviors []Behavior
 }
 
 // CommandLine describes how the engine's command line maps to a model config.
@@ -164,7 +167,8 @@ type Preset struct {
 	// only when it came from a profile. A profile has no placement.
 	Profile bool `json:"profile,omitempty"`
 	// Set groups the profiles into independent choices. Empty is the default
-	// set; ProfileSetConcurrency is the slot count, ProfileSetDrafting the
+	// set; ProfileSetConcurrency is the slot count, ProfileSetPromptCache the
+	// size of the prompt cache, ProfileSetDrafting the
 	// drafting mode and ProfileSetPlacement where the model is placed. A
 	// switch within a set only unsets the keys of that set's profiles.
 	// Profiles only.
@@ -435,6 +439,9 @@ func (e *Engine) Validate() error {
 		errs = append(errs, err)
 	}
 	if err := e.validateSpeedRows(keys); err != nil {
+		errs = append(errs, err)
+	}
+	if err := e.validateBehaviors(); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

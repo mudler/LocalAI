@@ -254,6 +254,19 @@ var _ = Describe("SystemInformations engine defaults", func() {
 		Expect(sw).To(HaveKeyWithValue("set_by", "default"))
 	})
 
+	It("carries the prompt cache size of the load", func() {
+		local := model.NewModel("local", "", &process.Process{})
+		local.SetEngineDefaults([]byte(`{"devices":[],"switches":[],"prompt_cache":{"ram_mib":6912,"queue_mib":3456,"set_by":"auto"}}`))
+		got := defaults(nil, local)["local"]
+		pc, _ := got["prompt_cache"].(map[string]any)
+		Expect(pc).To(HaveKeyWithValue("ram_mib", BeNumerically("==", 6912)))
+		Expect(pc).To(HaveKeyWithValue("queue_mib", BeNumerically("==", 3456)))
+		Expect(pc).To(HaveKeyWithValue("set_by", "auto"))
+
+		local.SetEngineDefaults([]byte(report))
+		Expect(defaults(nil, local)["local"]).ToNot(HaveKey("prompt_cache"))
+	})
+
 	It("carries the draft mode of a model with a drafter", func() {
 		local := model.NewModel("local", "", &process.Process{})
 		local.SetEngineDefaults([]byte(`{"devices":[],"switches":[],"drafting":{"mode":"auto","set_by":"default","types":["draft-mtp"],"n_max":6,"n_max_set_by":"auto","p_min":0.75,"p_min_set_by":"auto","max_streams":1,"max_streams_set_by":"auto"}}`))
