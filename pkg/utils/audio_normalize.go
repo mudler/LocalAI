@@ -69,6 +69,8 @@ func NormalizeAudioBase64(ctx context.Context, b64 string, maxPCMBytes int64) (o
 	if err != nil {
 		return "", 0, fmt.Errorf("decode audio base64: %w", err)
 	}
+	// NormalizeBase64 can put an empty tag in front, which hides the format.
+	data = bytes.TrimPrefix(data, emptyID3Tag)
 	demuxer := transcodableDemuxer(data)
 	if isMiniaudioFormat(data) || demuxer == "" {
 		return b64, 0, nil

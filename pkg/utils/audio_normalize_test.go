@@ -65,6 +65,17 @@ var _ = Describe("NormalizeAudioBase64", func() {
 		}
 	})
 
+	It("transcodes AAC that NormalizeBase64 tagged", func() {
+		if _, err := FFmpegPath(); err != nil {
+			Skip("ffmpeg not available")
+		}
+		tagged, err := NormalizeBase64(fixture("tiny_aac.aac"))
+		Expect(err).NotTo(HaveOccurred())
+		_, used, err := normalize(tagged)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(used).To(BeNumerically(">", 0))
+	})
+
 	Describe("the ffmpeg run", func() {
 		var argsFile string
 
@@ -90,6 +101,7 @@ var _ = Describe("NormalizeAudioBase64", func() {
 			Entry("WebM", "\x1a\x45\xdf\xa3\x00", "matroska"),
 			Entry("MP4", "\x00\x00\x00\x18ftypM4A ", "mov"),
 			Entry("AAC", "\xff\xf1\x50\x80", "aac"),
+			Entry("AAC with an empty ID3 tag", "ID3\x03\x00\x00\x00\x00\x00\x02\x00\x00\xff\xf1\x50\x80", "aac"),
 		)
 
 		It("does not start once the context has ended", func() {

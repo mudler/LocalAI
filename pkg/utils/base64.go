@@ -32,13 +32,13 @@ var ErrInvalidBase64 = errors.New("invalid base64 data")
 // maxPathLength is PATH_MAX on Linux, the longest of the supported systems.
 const maxPathLength = 4096
 
-const (
-	// jpegBase64Prefix is how the base64 of every JPEG starts.
-	jpegBase64Prefix = "/9j/"
-	// emptyID3Base64 is an ID3v2.3 tag with two bytes of padding, which makes
-	// its length a multiple of three. Audio decoders skip such a tag.
-	emptyID3Base64 = "SUQzAwAAAAAAAgAA"
-)
+// jpegBase64Prefix is how the base64 of every JPEG starts.
+const jpegBase64Prefix = "/9j/"
+
+// emptyID3Tag is an ID3v2.3 tag with two bytes of padding. Its length is a
+// multiple of three, so its base64 can go before other base64. Audio decoders
+// skip such a tag.
+var emptyID3Tag = []byte("ID3\x03\x00\x00\x00\x00\x00\x02\x00\x00")
 
 // GetContentURIAsBase64 returns the content of an http(s) URL or of a base64
 // data URI as standard padded base64. The payload of a data URI is decoded to
@@ -137,7 +137,7 @@ func notPathLike(encoded string) (string, error) {
 	case !strings.HasPrefix(encoded, "/"), strings.HasPrefix(encoded, jpegBase64Prefix):
 		return encoded, nil
 	case isRawAudioBase64(encoded):
-		return emptyID3Base64 + encoded, nil
+		return base64.StdEncoding.EncodeToString(emptyID3Tag) + encoded, nil
 	case len(encoded) >= maxPathLength:
 		return encoded, nil
 	}
