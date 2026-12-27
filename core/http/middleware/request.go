@@ -245,6 +245,15 @@ func (re *RequestExtractor) setModelAndConfig(initializer func() schema.LocalAIR
 			cfg, err := re.modelConfigLoader.LoadModelConfigFileByNameDefaultOptions(modelName, re.applicationConfig)
 			endConfig(diagnosticOutcome(ctx, err != nil), 0)
 
+			if errors.Is(err, utils.ErrInvalidModelName) {
+				return c.JSON(http.StatusBadRequest, schema.ErrorResponse{
+					Error: &schema.APIError{
+						Message: err.Error(),
+						Code:    http.StatusBadRequest,
+						Type:    "invalid_request_error",
+					},
+				})
+			}
 			if err != nil {
 				xlog.Warn("Model Configuration File not found", "model", modelName, "error", err)
 			}

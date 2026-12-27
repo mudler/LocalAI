@@ -336,7 +336,10 @@ func readModelConfigsFromFileMeasured(file string, timing *loaderTimings, opts .
 	return []*ModelConfig{c}, nil
 }
 
-// Load a config file for a model
+// LoadModelConfigFileByName returns the config named modelName, reading
+// <modelPath>/<modelName>.yaml when it is not loaded yet. modelName often comes
+// from a request, so a name that is not a loaded config must stay inside
+// modelPath; any other name fails with utils.ErrInvalidModelName.
 func (bcl *ModelConfigLoader) LoadModelConfigFileByName(modelName, modelPath string, opts ...ConfigLoaderOption) (*ModelConfig, error) {
 
 	// Load a config file if present after the model name
@@ -352,6 +355,9 @@ func (bcl *ModelConfigLoader) LoadModelConfigFileByName(modelName, modelPath str
 	if exists {
 		cfg = &cfgExisting
 	} else {
+		if err := utils.ValidateModelName(modelName); err != nil {
+			return nil, err
+		}
 		// Try loading a model config file
 		modelConfig := filepath.Join(modelPath, modelName+".yaml")
 		if _, err := os.Stat(modelConfig); err == nil {

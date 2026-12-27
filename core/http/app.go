@@ -19,6 +19,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/clientip"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/utils"
 
 	corebackend "github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
@@ -128,6 +129,15 @@ func applyModelLoadCooldown(err error, code int, c echo.Context) int {
 // modelUpgradeRetryAfter is the Retry-After of a load refused while the model
 // is upgraded: the switch of the files takes seconds, not minutes.
 const modelUpgradeRetryAfter = "10"
+
+// applyInvalidRequestValue maps a model name outside the models directory to
+// 400. Code below the handlers finds it.
+func applyInvalidRequestValue(err error, code int) int {
+	if errors.Is(err, utils.ErrInvalidModelName) {
+		return http.StatusBadRequest
+	}
+	return code
+}
 
 // applyModelLoadsBlocked maps a load refused during a model upgrade to 503 with
 // a Retry-After header: the model comes back once its files are switched.
@@ -309,6 +319,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 			if errors.As(err, &he) {
 				code = he.Code
 			}
+			code = applyInvalidRequestValue(err, code)
 			code = applyModelLoadCooldown(err, code, c)
 			code = applyModelLoadsBlocked(err, code, c)
 			code = applyModelSwapDisabled(err, code, c)
@@ -346,6 +357,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 			if errors.As(err, &he) {
 				code = he.Code
 			}
+			code = applyInvalidRequestValue(err, code)
 			code = applyModelLoadCooldown(err, code, c)
 			code = applyModelLoadsBlocked(err, code, c)
 			code = applyModelSwapDisabled(err, code, c)
