@@ -1,0 +1,14 @@
+--- a/tests/test-backend-ops/attention.cpp
++++ b/tests/test-backend-ops/attention.cpp
+@@ -2130,6 +2130,11 @@
+         test_cases.emplace_back(new test_lightning_indexer(128, 4, 4097, 33, 1, 1, type_K));
+     }
+
++    // GB10 prefill threshold and a partial last key tile.
++    for (int kv : { 16383, 16384, 16401 }) {
++        test_cases.emplace_back(new test_lightning_indexer(128, 4, kv, 512, 1, 1, GGML_TYPE_F16));
++    }
++
+     // Aligned strided views use the fast kernels; unaligned views use the fallback.
+     test_cases.emplace_back(new test_lightning_indexer(128, 4, 65, 1, 2, 1, GGML_TYPE_F32, 16));
+     for (ggml_type type_K : { GGML_TYPE_F32, GGML_TYPE_F16, GGML_TYPE_BF16 }) {
