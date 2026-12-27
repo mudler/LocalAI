@@ -97,6 +97,9 @@ cp -r engram_metadata.h llama.cpp/common/
 ## Shard list of a split GGUF (patches/0325): the patches include it from common/.
 cp -r gguf_shards.h llama.cpp/common/
 cp -r engram_placement.h llama.cpp/common/
+## GGUF files of the ds4 engine (patches/0348): the model loader and the header readers of common/ include it.
+cp -r ds4_gguf.h ds4_chat_template.h ds4_engram_row.h llama.cpp/src/
+cp -r ds4_gguf.h ds4_chat_template.h ds4_engram_row.h llama.cpp/common/
 
 ## Apple RDMA link fixup.
 
@@ -189,6 +192,7 @@ cp -r fit_report_test.cpp llama.cpp/tools/grpc-server/
 cp engram_metadata_check.cpp llama.cpp/tools/grpc-server/
 cp engram_loader_check.cpp llama.cpp/tools/grpc-server/
 cp gguf_shards_check.cpp llama.cpp/tools/grpc-server/
+cp ds4_gguf.h ds4_chat_template.h ds4_engram_row.h ds4_gguf_check.cpp ds4_engram_row_test.cpp llama.cpp/tools/grpc-server/
 # Value parsers for the reasoning, n_cpu_ffn and speculative draft options, and their test.
 cp -r option_parse.h llama.cpp/tools/grpc-server/
 cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/

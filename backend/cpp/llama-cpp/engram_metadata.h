@@ -10,10 +10,13 @@
 
 namespace engram_fit {
 constexpr char tensor[] = "per_layer_token_embd.weight";
+// The files of the ds4 engine have a table per Engram layer: blk.N.engram_embd.weight (patches/0348).
+constexpr char layer_tensor[] = ".engram_embd.weight";
 struct metadata {
     size_t bytes = 0;
     const char * skip = nullptr;
     std::string architecture;
+    bool layer_tables = false; // ds4 file: the tables stay mapped from the file
 };
 
 inline metadata inspect(const std::vector<std::string> & paths) {
@@ -67,6 +70,14 @@ inline metadata inspect(const std::vector<std::string> & paths) {
         if (id >= 0) {
             if (m.bytes) return unknown;
             m.bytes = gguf_get_tensor_size(shard.get(), id);
+        }
+        for (int64_t t = 0; t < gguf_get_n_tensors(shard.get()); ++t) {
+            const std::string name = gguf_get_tensor_name(shard.get(), t);
+            const size_t n = sizeof(layer_tensor) - 1;
+            if (name.size() > n && name.compare(name.size() - n, n, layer_tensor) == 0) {
+                m.bytes += gguf_get_tensor_size(shard.get(), t);
+                m.layer_tables = true;
+            }
         }
     }
     if (supplied != paths.size()) return {0, "explicit extra shard", architecture};

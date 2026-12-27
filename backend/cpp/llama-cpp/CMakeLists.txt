@@ -291,6 +291,15 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(stream_replies_test PRIVATE cxx_std_17)
     add_test(NAME stream_replies_test COMMAND stream_replies_test)
 
+    # GGUF files of the ds4 engine: the Engram row decode and the metadata (patches/0348).
+    add_executable(ds4_engram_row_test ds4_engram_row_test.cpp ds4_engram_row.h)
+    target_compile_features(ds4_engram_row_test PRIVATE cxx_std_17)
+    add_test(NAME ds4_engram_row_test COMMAND ds4_engram_row_test)
+    add_executable(ds4_gguf_check ds4_gguf_check.cpp ds4_gguf.h ds4_chat_template.h)
+    target_link_libraries(ds4_gguf_check PRIVATE ggml)
+    target_compile_features(ds4_gguf_check PRIVATE cxx_std_17)
+    add_test(NAME ds4_gguf_check COMMAND ds4_gguf_check)
+
     # The memory fit report and the gpu_layers mapping (nlohmann/json only).
     if (EXISTS "${CMAKE_SOURCE_DIR}/common/engram_placement.h")
         if (EXISTS "${CMAKE_SOURCE_DIR}/common/localai-fit-auto.cpp")

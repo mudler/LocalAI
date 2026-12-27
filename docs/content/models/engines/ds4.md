@@ -13,6 +13,23 @@ upstream supports at the version the backend is built from: DeepSeek V4 and
 V4.1, Qwen, GLM 5.3 and Mistral 5, in the GGUF files upstream publishes. The
 backend runs on CPU (for wiring tests only), CUDA 13 and Metal.
 
+The DeepSeek V4.1 Flash files of upstream also run on the `llama-cpp` backend,
+without a conversion: set `backend: llama-cpp` and the same model file.
+LocalAI detects the format. The model's trained context is not read from these
+files, so set `context_size` if you need a longer window than the default.
+
+A machine with 128 GB of memory that the CPU and the GPU share needs these
+options. Without them, the automatic memory fit leaves too little free memory
+and the model can run out of it. The gallery entry
+`deepseek-v4.1-flash-1214-atomic-iq2_xxs` sets the same ones:
+
+```yaml
+options:
+  - cpu_moe:true
+  - moe_cache_mib:65536
+  - moe_cache_host_mib:2048
+```
+
 ## Installing a model
 
 The gallery and the importer install DeepSeek V4 and Mistral 5 models. For

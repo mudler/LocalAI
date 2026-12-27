@@ -1,0 +1,268 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+deepseek41: load the GGUF files of the ds4 engine as they are.
+
+ds4 (https://github.com/antirez/ds4) names the hyperparameters after the
+Hugging Face config, keeps one Engram table per layer in rows of 256 E4M3
+codes and 8 scales, and splits the Engram gate in two tensors. The format is
+detected from the metadata. ds4_gguf.h adds the keys that llama.cpp reads
+after each GGUF init, the tables stay mapped from the file, and a CPU op
+decodes the rows that a batch looks up. Files in the llama.cpp layout take
+the same path as before.
+
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -6,6 +6,7 @@
+ #include "common.h"
+ #include "prompt_sweep.h" // LocalAI: patches/0344
+ #include "localai-fit-auto.h" // LocalAI: fit_stream (patches/0061)
++#include "ds4_gguf.h" // LocalAI: patches/0348
+ #include "../src/localai-moe-stream.h" // LocalAI: MoE cache preload (patches/0091)
+ 
+ #include "../src/llama-ext.h"
+@@ -1246,6 +1247,7 @@ common_gguf_info common_get_gguf_info(const std::string & fname) {
+     if (!gguf_ctx) {
+         return info; // missing or unreadable file
+     }
++    ds4_gguf::try_adapt(gguf_ctx.get()); // LocalAI: patches/0348
+ 
+     const int64_t arch_id = gguf_find_key(gguf_ctx.get(), "general.architecture");
+     if (arch_id < 0 || gguf_get_kv_type(gguf_ctx.get(), arch_id) != GGUF_TYPE_STRING) {
+--- a/common/localai-fit-auto.cpp
++++ b/common/localai-fit-auto.cpp
+@@ -8,6 +8,7 @@
+ #include "log.h"
+ #include "gguf.h"
+ #include "gguf_shards.h" // LocalAI: patches/0325
++#include "ds4_gguf.h" // LocalAI: patches/0348
+ #include "engram_placement.h"
+ 
+ #include "../src/localai-stream.h"
+@@ -174,6 +175,7 @@ static uint32_t localai_gguf_layers(const std::string & path) {
+     if (ctx == nullptr) {
+         return 0;
+     }
++    ds4_gguf::try_adapt(ctx); // LocalAI: patches/0348
+     uint32_t n = 0;
+     const int64_t arch_id = gguf_find_key(ctx, "general.architecture");
+     if (arch_id >= 0 && gguf_get_kv_type(ctx, arch_id) == GGUF_TYPE_STRING) {
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -2,6 +2,7 @@
+ #include "localai-moe-stream-fit.h"
+ 
+ #include "common.h"
++#include "ds4_gguf.h" // LocalAI: patches/0348
+ #include "fit.h"
+ #include "gguf.h"
+ #include "gguf_shards.h" // LocalAI: patches/0325
+@@ -56,6 +57,7 @@ static void localai_read_gguf_moe(const std::vector<std::string> & model_paths,
+         if (ctx == nullptr) {
+             continue;
+         }
++        ds4_gguf::try_adapt(ctx); // LocalAI: patches/0348
+         const int64_t arch_id = gguf_find_key(ctx, "general.architecture");
+         if (ip == 0 && arch_id >= 0 && gguf_get_kv_type(ctx, arch_id) == GGUF_TYPE_STRING) {
+             const std::string arch = gguf_get_val_str(ctx, arch_id);
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -945,6 +945,9 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,                 "markov_ctx_norm" },
+     { LLM_TENSOR_ENGRAM_KV,                              "blk.%d.engram_kv" },
+     { LLM_TENSOR_ENGRAM_GATE,                            "blk.%d.engram_gate" },
++    { LLM_TENSOR_ENGRAM_EMBD,                            "blk.%d.engram_embd" }, // LocalAI: patches/0348
++    { LLM_TENSOR_ENGRAM_Q_NORM,                          "blk.%d.engram_q_norm" },
++    { LLM_TENSOR_ENGRAM_K_NORM,                          "blk.%d.engram_k_norm" },
+     { LLM_TENSOR_ENGRAM_KV_B,                            "blk.%d.engram_kv_b" },
+     { LLM_TENSOR_ENGRAM_LOOKUP_NORM,                     "blk.%d.engram_lookup_norm" },
+     { LLM_TENSOR_ENGRAM_PRE_GAMMA,                       "blk.%d.engram_pre_gamma" },
+@@ -1395,6 +1398,9 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,     {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+     {LLM_TENSOR_ENGRAM_KV,                  {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_ENGRAM_GATE,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
++    {LLM_TENSOR_ENGRAM_EMBD,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_GET_ROWS}}, // LocalAI: patches/0348
++    {LLM_TENSOR_ENGRAM_Q_NORM,              {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
++    {LLM_TENSOR_ENGRAM_K_NORM,              {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+     {LLM_TENSOR_ENGRAM_KV_B,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_ADD}},
+     {LLM_TENSOR_ENGRAM_LOOKUP_NORM,         {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+     {LLM_TENSOR_ENGRAM_PRE_GAMMA,           {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -948,6 +948,9 @@ enum llm_tensor {
+     LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,
+     LLM_TENSOR_ENGRAM_KV,
+     LLM_TENSOR_ENGRAM_GATE,
++    LLM_TENSOR_ENGRAM_EMBD,          // LocalAI: ds4 files, the table of one layer (patches/0348)
++    LLM_TENSOR_ENGRAM_Q_NORM,        // LocalAI: ds4 files, engram_gate = q_norm*k_norm
++    LLM_TENSOR_ENGRAM_K_NORM,
+     LLM_TENSOR_ENGRAM_KV_B,          // hy_v4_flash: bias on the fused key/value projections
+     LLM_TENSOR_ENGRAM_LOOKUP_NORM,   // hy_v4_flash: per-head RMSNorm of the looked-up rows
+     LLM_TENSOR_ENGRAM_PRE_GAMMA,     // hy_v4_flash: scales the normed value before the gate
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -1,4 +1,6 @@
+ #include "llama-model-loader.h"
++
++#include "ds4_gguf.h" // LocalAI: patches/0348
+ #include "localai-stream.h" // LocalAI: streaming hints (patches/0061)
+ 
+ #include "ggml-alloc.h"
+@@ -590,6 +592,8 @@ llama_model_loader::llama_model_loader(
+             throw std::runtime_error(format("%s: failed to load model from %s", __func__, fname.c_str()));
+         }
+ 
++        ds4_gguf::adapt(metadata_ptr.get()); // LocalAI: patches/0348
++
+         get_key(llm_kv(LLM_KV_GENERAL_ARCHITECTURE), arch_name, false);
+         llm_kv = LLM_KV(llm_arch_from_string(arch_name));
+ 
+@@ -791,6 +795,8 @@ llama_model_loader::llama_model_loader(
+                 __func__, gguf_get_data_offset(metadata), tensor_align));
+         }
+ 
++        ds4_gguf::adapt(metadata_ptr.get()); // LocalAI: patches/0348
++
+         get_key(llm_kv(LLM_KV_GENERAL_ARCHITECTURE), arch_name, false);
+         llm_kv = LLM_KV(llm_arch_from_string(arch_name));
+ 
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -2044,6 +2044,16 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+         can_prefetch.insert(per_layer_tok_embd);
+     }
+ 
++    // LocalAI: the Engram tables of a ds4 file, one per layer (patches/0348)
++    for (const auto & layer : layers) {
++        if (layer.engram_embd && ml.fit_lazy.count(layer.engram_embd->name)) {
++            fit_mapped_ple_bytes += ggml_nbytes(layer.engram_embd);
++        }
++        if (layer.engram_embd && ml.lazy.has(layer.engram_embd)) {
++            can_prefetch.insert(layer.engram_embd);
++        }
++    }
++
+     // populate tensors_by_name
+     for (auto & [_, ctx_ptr] : ml.ctx_map) {
+         for (auto * cur = ggml_get_first_tensor(ctx_ptr.get()); cur != NULL; cur = ggml_get_next_tensor(ctx_ptr.get(), cur)) {
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -610,6 +610,10 @@ struct llama_layer {
+     // deepseek41
+     struct ggml_tensor * engram_kv   = nullptr;
+     struct ggml_tensor * engram_gate = nullptr; // q_weight*k_weight folded
++    // LocalAI: a ds4 file has a table per Engram layer and the gate in two parts (patches/0348)
++    struct ggml_tensor * engram_embd   = nullptr;
++    struct ggml_tensor * engram_q_norm = nullptr;
++    struct ggml_tensor * engram_k_norm = nullptr;
+     // hy_v4_flash: engram_kv bias, per-head norm of the looked-up rows, scale and offset of the delta
+     struct ggml_tensor * engram_kv_b        = nullptr;
+     struct ggml_tensor * engram_lookup_norm = nullptr;
+--- a/src/models/deepseek41.cpp
++++ b/src/models/deepseek41.cpp
+@@ -2,6 +2,7 @@
+ #include "llama-impl.h"
+ 
+ #include "llama-kv-cache-dsv4.h"
++#include "ds4_gguf.h" // LocalAI: patches/0348
+ 
+ #include <algorithm>
+ #include <cinttypes>
+@@ -146,8 +147,11 @@ void llama_model_deepseek41::load_arch_tensors(llama_model_loader & ml) {
+     output_norm = create_tensor(tn(LLM_TENSOR_OUTPUT_NORM, "weight"), {n_embd}, 0);
+     output      = create_tensor(tn(LLM_TENSOR_OUTPUT,      "weight"), {n_embd, n_vocab}, 0);
+ 
++    // LocalAI: a ds4 file has one table per Engram layer, in rows of codes and scales (patches/0348)
++    const bool is_ds4 = hparams.ple_n_heads > 0 && ds4_gguf::is_ds4(ml.metadata);
++
+     // all Engram tables in one lazily read tensor, like the qwen4exp n-gram table
+-    if (hparams.ple_n_heads > 0) {
++    if (hparams.ple_n_heads > 0 && !is_ds4) {
+         int64_t n_rows = 0;
+         for (size_t c = 0; c < (size_t) hparams.ple_n_modules*hparams.ple_n_heads; ++c) {
+             n_rows = std::max(n_rows, (int64_t) hparams.ple_head_offsets[c] + hparams.ple_head_vocab_sizes[c]);
+@@ -199,7 +203,18 @@ void llama_model_deepseek41::load_arch_tensors(llama_model_loader & ml) {
+ 
+         if (engram_index(i) >= 0) {
+             layer.engram_kv   = create_tensor(tn(LLM_TENSOR_ENGRAM_KV,   "weight", i), {(int64_t) hparams.ple_n_heads * hparams.ple_head_dim, n_embd * (hc_mult + 1)}, 0);
+-            layer.engram_gate = create_tensor(tn(LLM_TENSOR_ENGRAM_GATE, "weight", i), {n_embd, hc_mult}, 0);
++            if (is_ds4) {
++                const size_t  last   = (size_t) (engram_index(i) + 1)*hparams.ple_n_heads - 1;
++                const int64_t n_rows = (int64_t) hparams.ple_head_offsets[last] + hparams.ple_head_vocab_sizes[last];
++                layer.engram_embd   = create_tensor(tn(LLM_TENSOR_ENGRAM_EMBD,   "weight", i), {ds4_gguf::ROW_BYTES, n_rows}, TENSOR_READ_LAZY);
++                layer.engram_q_norm = create_tensor(tn(LLM_TENSOR_ENGRAM_Q_NORM, "weight", i), {n_embd, hc_mult}, 0);
++                layer.engram_k_norm = create_tensor(tn(LLM_TENSOR_ENGRAM_K_NORM, "weight", i), {n_embd, hc_mult}, 0);
++                if (layer.engram_embd->type != GGML_TYPE_I8) {
++                    throw std::runtime_error(format("%s must be I8", layer.engram_embd->name));
++                }
++            } else {
++                layer.engram_gate = create_tensor(tn(LLM_TENSOR_ENGRAM_GATE, "weight", i), {n_embd, hc_mult}, 0);
++            }
+         }
+ 
+         layer.ffn_gate_inp    = create_tensor(tn(LLM_TENSOR_FFN_GATE_INP,    "weight", i), {n_embd, n_expert}, 0);
+@@ -279,6 +294,18 @@ void llama_model_deepseek41::engram_hash(int e, const llama_ubatch & ubatch, con
+     }
+ }
+ 
++// LocalAI: GET_ROWS for the table of a ds4 file: only the rows that are looked up are read and decoded (patches/0348)
++static void dsv41_ds4_get_rows(ggml_tensor * dst, int ith, int nth, void * /*userdata*/) {
++    const ggml_tensor * table = dst->src[0];
++    const ggml_tensor * ids   = dst->src[1];
++    const int64_t n = dst->ne[1];
++    for (int64_t i = n*ith/nth; i < n*(ith + 1)/nth; ++i) {
++        const int32_t row = ((const int32_t *) ids->data)[i];
++        GGML_ASSERT(row >= 0 && row < table->ne[1]);
++        ds4_gguf::decode_row((const uint8_t *) table->data + row*table->nb[1], (float *) ((char *) dst->data + i*dst->nb[1]));
++    }
++}
++
+ static std::vector<uint8_t> pruning_helper(const llama_ubatch & ubatch, const llama_kv_cache_dsv4_context * mctx, int64_t keep_window) {
+     const auto & output_pos = mctx->get_output_pos();
+     if (!output_pos.empty()) {
+@@ -338,6 +365,7 @@ public:
+     bool can_reuse(const llm_graph_params & params) override;
+ 
+     std::vector<ggml_tensor *> engram_ids;
++    std::vector<const ggml_tensor *> engram_tables; // LocalAI: ds4 files, the table of each entry of engram_ids
+     ggml_tensor * engram_keep = nullptr;    // 0 for embedding (image) tokens; only in mixed ubatches
+     ggml_tensor * cand_pin = nullptr;
+     bool cand_csa = false;
+@@ -372,6 +400,11 @@ void llm_graph_input_dsv41::set_input(const llama_ubatch * ubatch) {
+             model.engram_hash((int) e, *ubatch, prev, ids[e]);
+             all.insert(all.end(), ids[e].begin(), ids[e].end());
+         }
++        for (size_t e = 0; e < engram_tables.size(); ++e) { // LocalAI
++            if (model.can_prefetch.count(engram_tables[e])) {
++                llama_prefetch_rows(engram_tables[e], ids[e].data(), ids[e].size());
++            }
++        }
+         if (model.can_prefetch.count(model.per_layer_tok_embd)) {
+             llama_prefetch_rows(model.per_layer_tok_embd, all.data(), all.size());
+         }
+@@ -557,7 +590,9 @@ ggml_tensor * llama_model_deepseek41::graph::build_engram(
+             ggml_row_size(kv->type, hc*n_embd)));
+ 
+     // quantized copy has no binary-op kernel
+-    ggml_tensor * egate = ggml_is_quantized(layer.engram_gate->type) ? ggml_cast(ctx0, layer.engram_gate, GGML_TYPE_F32) : layer.engram_gate;
++    // LocalAI: a ds4 file has the gate in two parts
++    ggml_tensor * egate = layer.engram_gate ? layer.engram_gate : ggml_mul(ctx0, layer.engram_q_norm, layer.engram_k_norm);
++    egate = ggml_is_quantized(egate->type) ? ggml_cast(ctx0, egate, GGML_TYPE_F32) : egate;
+     ggml_tensor * dot = ggml_mul(ctx0, ggml_mul(ctx0, ggml_rms_norm(ctx0, x, norm_rms_eps), ggml_rms_norm(ctx0, key, norm_rms_eps)), egate);
+     dot = ggml_scale(ctx0, ggml_sum_rows(ctx0, dot), 1.0f/sqrtf((float) n_embd));
+     cb(dot, "engram_dot", il);
+@@ -1008,7 +1043,14 @@ llama_model_deepseek41::graph::graph(const llm_graph_params & params) :
+         ggml_set_input(ids);
+         inp41->engram_ids.push_back(ids);
+ 
+-        ggml_tensor * rows = ggml_get_rows(ctx0, model.per_layer_tok_embd, ids);
++        ggml_tensor * rows = nullptr;
++        if (ggml_tensor * table = model.layers[il].engram_embd) { // LocalAI
++            inp41->engram_tables.push_back(table);
++            ggml_tensor * args[] = { table, ids };
++            rows = ggml_custom_4d(ctx0, GGML_TYPE_F32, ds4_gguf::ROW_DIM, ids->ne[0], 1, 1, args, 2, dsv41_ds4_get_rows, GGML_N_TASKS_MAX, nullptr);
++        } else {
++            rows = ggml_get_rows(ctx0, model.per_layer_tok_embd, ids);
++        }
+         rows = ggml_reshape_2d(ctx0, rows, hparams.ple_head_dim*hparams.ple_n_heads, n_tokens);
+         cb(rows, "engram_rows", il);
+         ggml_build_forward_expand(gf, rows);

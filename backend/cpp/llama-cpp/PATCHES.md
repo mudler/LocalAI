@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 123 patches through `0347-cuda-gb10-top-k.patch` in filename order.
+applies all 124 patches through `0348-ds4-gguf.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -163,6 +163,7 @@ description. `patch` ignores all of it.
 | `0346-cuda-gb10-indexer-prefill.patch` | CUDA GB10 Lightning Indexer reuses a key tile across 16 tokens for long 512-token batches. See the dispatch and numerical checks below. |
 | `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
+| `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. A second switch, `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS` (`localai_prompt_chunk_slots`, header only, same file), is automatic when unset and on: with several slots the Automatic rule then also applies, and the longer chunk runs only in steps where no slot decodes (a step with decoding slots holds the batch of 2048 the load had before the chunk); `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=0` (`localai_prompt_chunk_slots:false`) keeps the earlier behaviour (Automatic needs one slot, an explicit chunk runs in every step), `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=1` (`localai_prompt_chunk_slots:true`) is the default. It does nothing unless `localai_prompt_chunk` gives a longer chunk, and it is not a Maximum switch. Rules below. |
@@ -10626,3 +10627,44 @@ for both patches together. The 123,433-token prompt ran 1 time per load, the 4,9
 - 32768 tokens per call were about 5% faster, but one call then takes over a minute. 8192-token micro-batches were
   not run: the estimate leaves too little free memory on 128 GB.
 - Not measured: a GPU with its own memory, more than one request at a time, other DeepSeek V4.1 weights.
+
+## Rules for 0348 (GGUF files of the ds4 engine)
+
+[ds4](https://github.com/antirez/ds4) writes `general.architecture = deepseek41` like llama.cpp, but another layout:
+
+| | ds4 file | llama.cpp file |
+|---|---|---|
+| Hyperparameters | names of the Hugging Face config (`deepseek41.num_hidden_layers`) | `deepseek41.block_count` |
+| Engram tables | `blk.N.engram_embd.weight`, I8 `[264, rows]`, one per Engram layer | `per_layer_token_embd.weight`, one for all layers |
+| Engram gate | `engram_q_norm` and `engram_k_norm` | `engram_gate`, their product |
+| Added tokens | type normal | control and user defined |
+| Chat template | none | in the file |
+
+A file is a ds4 file when it has `deepseek41.engram.encoding`. The code is in headers next to this file, which `prepare.sh`
+copies to `src/` and `common/`:
+
+| File | What it does |
+|---|---|
+| `ds4_gguf.h` | `adapt()` adds the llama.cpp keys to the metadata in memory, sets the types of the added tokens and adds the chat template when the file has none. It throws when a key is missing or the encoding is not `e4m3_e8m0_32_row264`. |
+| `ds4_engram_row.h` | Decodes one row: 256 E4M3 codes, then a power of two for each 32 codes, rounded to BF16 as ds4 does. |
+| `ds4_chat_template.h` | The chat template of the model, verbatim. |
+
+Rules:
+
+- Every reader that opens a GGUF without the model loader and reads a `deepseek41` key must call `ds4_gguf::try_adapt()` after the
+  GGUF init. The patch does it in `common_get_gguf_info`, the layer count of the memory fit and the expert facts of the MoE
+  streaming fit. When a bump adds a reader, add the call.
+- Each layer has its own table, so `adapt()` writes head offsets that start at 0 in every layer. Do not index a llama.cpp table
+  with them.
+- The tables are created with `TENSOR_READ_LAZY` and are never copied to RAM in full: `engram_metadata.h` marks them
+  (`layer_tables`) and the resident placement skips them. The gather is a `ggml_custom_4d` op, so it runs on the CPU. `set_input`
+  starts the read of all rows of a batch before the gather, as for `per_layer_token_embd`.
+- ds4 stops on a code or a scale that is not a number. Here such a value becomes NaN.
+- When upstream reads these files itself, drop the patch and the three headers.
+
+Tests: `ds4_engram_row_test.cpp` compares the decode with the one of ds4 for all 65,536 pairs of code and scale
+(`run-unit-tests.sh` and ctest). `ds4_gguf_check` (ctest) checks the metadata. With two arguments, a ds4 file and a llama.cpp
+file of the same model, it lists the keys that differ. Against a llama.cpp conversion of DeepSeek V4.1 Flash 1214 these are
+`ple.head_offsets` (see above), `attention.compress_ratios` (40 entries and not 43: the MTP layers are left out),
+`add_bos_token` (the file's own value is kept), `padding_token_id` and `clean_spaces` (not in the file, the defaults apply) and
+the text of the chat template. `engram_metadata_check` covers the size of the tables.
