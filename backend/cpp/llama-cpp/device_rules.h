@@ -149,6 +149,10 @@ inline bool auto_ext_qsa_pick(const props & d) {
 inline bool auto_ext_qsa_score(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_qsa_kv_max (bit-identical; acts only where localai_ext_qsa_pick runs)
+inline bool auto_ext_qsa_kv_max(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

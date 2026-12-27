@@ -14,6 +14,8 @@
 //
 //   list   [n_res, n_grp]      the cell lists, the values of `rows` above (sel_rows is a view of it)
 //   bytes  [n_res, n_grp] u8   for each list entry the rows of its group that see it (bit j: row j), 0 for -1 entries
+//   kv_max [n_group, n_grp]    for each row, one past the last entry it sees, rounded up to 256 (the FA KV tile), 0
+//                              when it sees none
 //
 // and localai.qsa.mask expands the bytes to the F16 mask `sel`. The selection is the one of the upstream radix select:
 // every score whose ordered key is above the n_top-th largest one, then the ties at it in column order, lowest column
@@ -35,6 +37,8 @@
 
 // the most rows of a group (the bytes of the list hold one bit per row)
 #define LOCALAI_EXT_QSA_MAX_GROUP 8
+// the KV tile of the flash attention kernels (FATTN_KQ_STRIDE), the unit of kv_max
+#define LOCALAI_EXT_QSA_KV_TILE   256
 
 // the parameters, in the 8 slots after GGML_INTERNAL_OP_PARAMS (not localai_ext_params: these ops have their own)
 struct localai_ext_qsa_params {
@@ -49,6 +53,10 @@ struct localai_ext_qsa_params {
 static_assert(sizeof(localai_ext_qsa_params) == 8*sizeof(int32_t), "localai_ext_qsa_params must fill the 8 slots of an internal op");
 
 #define LOCALAI_EXT_QSA_FORCE 1 // the switch is 1: every NVIDIA GPU, not only the measured ones
+// localai.qsa.mask only (LLAMA_LOCALAI_EXT_QSA_KV_MAX): past the kv_max of its group the mask is -inf without reading
+// the list bytes, and flash attention takes kv_max from the pick buffer in place of scanning the mask (hook H15 in
+// ggml-cuda/fattn-common.cuh)
+#define LOCALAI_EXT_QSA_TRIM  2
 
 namespace localai_ext {
 // LLAMA_LOCALAI_EXT_QSA_PICK: 0 the upstream nodes, 1 the nodes on every NVIDIA GPU, unset Automatic: the rule
@@ -78,8 +86,11 @@ static inline int64_t localai_ext_qsa_n_grp(int64_t n_tokens, int64_t n_group) {
 static inline int64_t localai_ext_qsa_bytes_offset(int64_t n_res, int64_t n_grp) {
     return n_res*n_grp;
 }
-static inline int64_t localai_ext_qsa_size(int64_t n_res, int64_t n_grp) {
+static inline int64_t localai_ext_qsa_kv_max_offset(int64_t n_res, int64_t n_grp) {
     return n_res*n_grp + (n_res*n_grp + 3)/4;
+}
+static inline int64_t localai_ext_qsa_size(int64_t n_res, int64_t n_grp) {
+    return localai_ext_qsa_kv_max_offset(n_res, n_grp) + n_grp*LOCALAI_EXT_QSA_MAX_GROUP;
 }
 
 // localai.qsa.pick: score F32 [n_pool, T], blocks I32 [n_blk, n_pool] (the cells of each block, n_kv for a padded
@@ -111,8 +122,9 @@ static inline ggml_tensor * localai_ext_qsa_pick_rows(ggml_context * ctx, ggml_t
 }
 
 // localai.qsa.mask: the F16 mask [n_res, n_grp*n_group] of the rows over their group's list, from the bytes of `pick`
-static inline ggml_tensor * localai_ext_qsa_mask_new(ggml_context * ctx, ggml_tensor * pick) {
-    const localai_ext_qsa_params p = localai_ext_qsa_get_params(pick);
+static inline ggml_tensor * localai_ext_qsa_mask_new(ggml_context * ctx, ggml_tensor * pick, bool trim = false) {
+    localai_ext_qsa_params p = localai_ext_qsa_get_params(pick);
+    p.flags = trim ? (p.flags | LOCALAI_EXT_QSA_TRIM) : (p.flags & ~LOCALAI_EXT_QSA_TRIM);
     const int64_t n_grp = localai_ext_qsa_n_grp(pick->src[0]->ne[1], p.n_group);
 
     ggml_tensor * args[1] = { pick };

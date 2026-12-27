@@ -77,17 +77,31 @@ ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tenso
         }
     }
 
+    // the kv_max handoff (LLAMA_LOCALAI_EXT_QSA_KV_MAX): flash attention reads kv_max in place of scanning the mask
+    bool trim = false;
+    if (localai_ext::qsa_kv_max_mode() != 0) {
+        ggml_init_params ip = {};
+        ip.mem_size   = 4*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx != nullptr) {
+            ggml_tensor * proto = localai_ext_qsa_pick_new(sctx, score, blocks, extra, n_top, n_kv, n_res, n_group, flags);
+            trim = allowed(dev, localai_ext_qsa_mask_new(sctx, proto, true));
+            ggml_free(sctx);
+        }
+    }
+
     ggml_tensor * pick = localai_ext_qsa_pick_new(g.ctx0, score, blocks, extra, n_top, n_kv, n_res, n_group, flags);
     g.cb(pick, "indexer_pick", il);
     *sel_rows = localai_ext_qsa_pick_rows(g.ctx0, pick);
     g.cb(*sel_rows, "indexer_sel_rows", il);
-    ggml_tensor * sel = localai_ext_qsa_mask_new(g.ctx0, pick);
+    ggml_tensor * sel = localai_ext_qsa_mask_new(g.ctx0, pick, trim);
     g.cb(sel, "indexer_sel", il);
 
     static std::atomic<bool> logged{false};
     if (!logged.exchange(true)) {
-        LLAMA_LOG_INFO("%s: localai.qsa.pick used (%lld blocks, %lld tokens in the first batch)\n", __func__,
-                (long long) score->ne[0], (long long) score->ne[1]);
+        LLAMA_LOG_INFO("%s: localai.qsa.pick used (%lld blocks, %lld tokens in the first batch, kv_max to flash attention: %s)\n", __func__,
+                (long long) score->ne[0], (long long) score->ne[1], trim ? "yes" : "no");
     }
     return sel;
 }

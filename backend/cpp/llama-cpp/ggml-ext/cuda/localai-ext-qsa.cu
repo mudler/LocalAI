@@ -30,6 +30,10 @@
 #include <atomic>
 #include <cstdio>
 
+// hook H15 in fattn-common.cuh (it declares them there too: localai-ext.h does not know cudaStream_t)
+const int * localai_ext_cuda_qsa_kv_max(const ggml_tensor * mask);
+void localai_ext_cuda_qsa_kv_max_fill(const int * src, int * dst, int n_tiles, int n_seq, int ncols1, cudaStream_t stream);
+
 #ifdef LOCALAI_EXT_CUDA
 
 static constexpr int EXT_QSA_NT = 512; // threads of the pick kernel
@@ -53,7 +57,7 @@ static __device__ __forceinline__ int localai_ext_qsa_cell(const int32_t c, cons
 template <int NT>
 static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
         const float * __restrict__ score, const int32_t * __restrict__ blocks, const int32_t * __restrict__ extra,
-        int32_t * __restrict__ list_all, uint8_t * __restrict__ bytes_all,
+        int32_t * __restrict__ list_all, uint8_t * __restrict__ bytes_all, int32_t * __restrict__ kv_max,
         const int n_pool, const int T, const int n_top, const int n_blk, const int n_extra, const int n_kv,
         const int n_res, const int n_group,
         const int64_t ss1, const int64_t sb0, const int64_t sb1, const int64_t se0, const int64_t se1) {
@@ -66,6 +70,7 @@ static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
     __shared__ int      warp_count[NW];
     __shared__ uint32_t s_prefix;
     __shared__ int      s_rank;
+    __shared__ int      s_last[LOCALAI_EXT_QSA_MAX_GROUP];
 
     const int tid  = threadIdx.x;
     const int lane = tid % WARP_SIZE;
@@ -74,6 +79,9 @@ static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
 
     for (int c = tid; c < n_pool; c += NT) {
         rows_of[c] = 0;
+    }
+    if (tid < LOCALAI_EXT_QSA_MAX_GROUP) {
+        s_last[tid] = -1;
     }
 
     // the exclusive position of this thread among the threads of the block whose flag is set, and their count
@@ -199,6 +207,11 @@ static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
     // the list: the marked blocks in ascending order with their cells, the own cells of each row, the padding
     int32_t * list  = list_all  + (int64_t) g*n_res;
     uint8_t * bytes = bytes_all + (int64_t) g*n_res;
+    int last[LOCALAI_EXT_QSA_MAX_GROUP]; // the last entry this thread wrote that row j sees
+#pragma unroll
+    for (int j = 0; j < LOCALAI_EXT_QSA_MAX_GROUP; ++j) {
+        last[j] = -1;
+    }
 
     int n_listed = 0;
     for (int p0 = 0; p0 < n_pool; p0 += NT) {
@@ -212,6 +225,12 @@ static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
                 const int c = localai_ext_qsa_cell(blocks[i*sb0 + (int64_t) p*sb1], n_kv);
                 list[e0 + i]  = c;
                 bytes[e0 + i] = c >= 0 ? rows : 0;
+                if (c >= 0) {
+#pragma unroll
+                    for (int j = 0; j < LOCALAI_EXT_QSA_MAX_GROUP; ++j) {
+                        last[j] = (rows >> j) & 1 ? e0 + i : last[j];
+                    }
+                }
             }
         }
         n_listed += total;
@@ -224,24 +243,56 @@ static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
         const int c  = i1 < T ? localai_ext_qsa_cell(extra[(k % n_extra)*se0 + (int64_t) i1*se1], n_kv) : -1;
         list[e_extra + k]  = c;
         bytes[e_extra + k] = c >= 0 ? (uint8_t) (1u << j) : 0;
+        if (c >= 0) {
+#pragma unroll
+            for (int jj = 0; jj < LOCALAI_EXT_QSA_MAX_GROUP; ++jj) {
+                last[jj] = jj == j ? max(last[jj], e_extra + k) : last[jj];
+            }
+        }
     }
     for (int e = e_extra + n_group*n_extra + tid; e < n_res; e += NT) {
         list[e]  = -1;
         bytes[e] = 0;
     }
+
+    // for each row, one past the last tile with an entry it sees: flash_attn_mask_to_KV_max finds the largest of the
+    // rows of a tile of queries in the mask
+#pragma unroll
+    for (int j = 0; j < LOCALAI_EXT_QSA_MAX_GROUP; ++j) {
+        if (last[j] >= 0) {
+            atomicMax(&s_last[j], last[j]);
+        }
+    }
+    __syncthreads();
+    if (tid < LOCALAI_EXT_QSA_MAX_GROUP) {
+        kv_max[(int64_t) g*LOCALAI_EXT_QSA_MAX_GROUP + tid] = s_last[tid] >= 0 ? (s_last[tid]/LOCALAI_EXT_QSA_KV_TILE + 1)*LOCALAI_EXT_QSA_KV_TILE : 0;
+    }
 }
 
 // one thread per 8 entries of a list: the F16 mask of every row of the group over them
+// with kv_max, the entries from the kv_max of the group on are -inf for every row without reading the bytes. They are
+// still written: with a multi-stage pipeline flash attention runs one K/V block of a stream-k range even when the whole
+// range is past kv_max (hook H15), and that block must add nothing, as in the upstream mask.
 static __global__ void localai_ext_qsa_mask_kernel(const uint8_t * __restrict__ bytes_all, half * __restrict__ mask,
-        const int n_res, const int n_group) {
+        const int32_t * __restrict__ kv_max, const int n_res, const int n_group) {
     const int g  = blockIdx.x;
     const int e0 = (blockIdx.y*blockDim.x + threadIdx.x)*8;
+    int end = n_res;
+    if (kv_max) {
+        end = 0;
+        for (int j = 0; j < n_group; ++j) {
+            end = max(end, kv_max[(int64_t) g*LOCALAI_EXT_QSA_MAX_GROUP + j]);
+        }
+        end = min(end, n_res);
+    }
     if (e0 >= n_res) {
         return;
     }
-    const uint2 b2 = *(const uint2 *) (bytes_all + (int64_t) g*n_res + e0);
-    uint8_t b[8];
-    memcpy(b, &b2, sizeof(b));
+    uint8_t b[8] = {};
+    if (e0 < end) {
+        const uint2 b2 = *(const uint2 *) (bytes_all + (int64_t) g*n_res + e0);
+        memcpy(b, &b2, sizeof(b));
+    }
     const uint16_t zero = 0x0000; // the bits of ggml_cuda_cast<half>(0.0f)
     const uint16_t ninf = 0xfc00; // the bits of ggml_cuda_cast<half>(-INFINITY)
     for (int j = 0; j < n_group; ++j) {
@@ -332,7 +383,7 @@ void localai_ext_cuda_qsa_pick(ggml_backend_cuda_context & ctx, ggml_tensor * ds
     int32_t * out = (int32_t *) dst->data;
     localai_ext_qsa_pick_kernel<EXT_QSA_NT><<<(unsigned) n_grp, EXT_QSA_NT, smem, ctx.stream()>>>(
         (const float *) score->data, (const int32_t *) blocks->data, (const int32_t *) extra->data,
-        out, (uint8_t *) (out + localai_ext_qsa_bytes_offset(p.n_res, n_grp)),
+        out, (uint8_t *) (out + localai_ext_qsa_bytes_offset(p.n_res, n_grp)), out + localai_ext_qsa_kv_max_offset(p.n_res, n_grp),
         (int) n_pool, (int) T, p.n_top, (int) blocks->ne[0], (int) extra->ne[0], p.n_kv, p.n_res, p.n_group,
         (int64_t) (score->nb[1]/sizeof(float)), (int64_t) (blocks->nb[0]/sizeof(int32_t)), (int64_t) (blocks->nb[1]/sizeof(int32_t)),
         (int64_t) (extra->nb[0]/sizeof(int32_t)), (int64_t) (extra->nb[1]/sizeof(int32_t)));
@@ -356,8 +407,55 @@ void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * ds
     const int32_t * buf = (const int32_t *) pick->data;
     const int per_block = 256*8;
     const dim3 grid((unsigned) n_grp, (unsigned) ((p.n_res + per_block - 1)/per_block), 1);
+    const int32_t * kv_max = (p.flags & LOCALAI_EXT_QSA_TRIM) ? buf + localai_ext_qsa_kv_max_offset(p.n_res, n_grp) : nullptr;
     localai_ext_qsa_mask_kernel<<<grid, 256, 0, ctx.stream()>>>(
-        (const uint8_t *) (buf + localai_ext_qsa_bytes_offset(p.n_res, n_grp)), (half *) dst->data, p.n_res, p.n_group);
+        (const uint8_t *) (buf + localai_ext_qsa_bytes_offset(p.n_res, n_grp)), (half *) dst->data, kv_max, p.n_res, p.n_group);
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// Hook H15 (ggml-cuda/fattn-common.cuh): the kv_max of the rows when the mask of a flash attention node with kv_rows is
+// a trimmed localai.qsa.mask node (through its views), else null. The value of a tile of queries is the one that
+// flash_attn_mask_to_KV_max finds in the whole mask: one past the last tile of 256 entries that a row of it sees.
+const int * localai_ext_cuda_qsa_kv_max(const ggml_tensor * mask) {
+    const ggml_tensor * m = mask;
+    while (m != nullptr && m->view_src != nullptr) {
+        m = m->view_src;
+    }
+    const char * id = m ? localai_ext_op_id(m) : nullptr;
+    if (id == nullptr || strcmp(id, LOCALAI_EXT_OP_QSA_MASK) != 0) {
+        return nullptr;
+    }
+    const localai_ext_qsa_params p = localai_ext_qsa_get_params(m);
+    if (!(p.flags & LOCALAI_EXT_QSA_TRIM)) {
+        return nullptr;
+    }
+    const ggml_tensor * pick = m->src[0];
+    const int64_t n_grp = localai_ext_qsa_n_grp(pick->src[0]->ne[1], p.n_group);
+    // the mask of the attention is [n_res, n_group, 1, n_grp]: one sequence per group
+    GGML_ASSERT(mask->ne[0] == p.n_res && mask->ne[1] == p.n_group && mask->ne[2] == 1 && mask->ne[3] == n_grp);
+    return (const int32_t *) pick->data + localai_ext_qsa_kv_max_offset(p.n_res, n_grp);
+}
+
+static __global__ void localai_ext_qsa_kv_max_fill_kernel(const int * __restrict__ src, int * __restrict__ dst,
+        const int n_tiles, const int n_seq, const int ncols1) {
+    const int i = blockIdx.x*blockDim.x + threadIdx.x;
+    if (i < n_tiles*n_seq) {
+        const int seq = i / n_tiles;
+        const int jt  = i % n_tiles;
+        int v = 0;
+        for (int r = jt*ncols1; r < (jt + 1)*ncols1; ++r) {
+            v = max(v, src[(int64_t) seq*LOCALAI_EXT_QSA_MAX_GROUP + r]);
+        }
+        dst[i] = v;
+    }
+}
+
+// KV_max of flash attention is one value per tile of ncols1 queries of a sequence (a group): the largest value of its
+// rows, as the scan finds it. The hook runs only where launch_fattn would scan, so the tiles cover the rows of the mask.
+void localai_ext_cuda_qsa_kv_max_fill(const int * src, int * dst, const int n_tiles, const int n_seq, const int ncols1, cudaStream_t stream) {
+    GGML_ASSERT(n_tiles*ncols1 <= LOCALAI_EXT_QSA_MAX_GROUP);
+    const int n = n_tiles*n_seq;
+    localai_ext_qsa_kv_max_fill_kernel<<<(n + 255)/256, 256, 0, stream>>>(src, dst, n_tiles, n_seq, ncols1);
     CUDA_CHECK(cudaGetLastError());
 }
 
@@ -365,6 +463,11 @@ void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * ds
 // there, PATCHES.md). Elsewhere the nodes run only with LLAMA_LOCALAI_EXT_QSA_PICK=1.
 static bool localai_ext_qsa_auto_device(const int device) {
     return localai_dev::auto_ext_qsa_pick(localai_dev_props(device));
+}
+
+// the same for the kv_max handoff: the rule auto_ext_qsa_kv_max
+static bool localai_ext_qsa_kv_max_auto_device(const int device) {
+    return localai_dev::auto_ext_qsa_kv_max(localai_dev_props(device));
 }
 
 static bool localai_ext_qsa_device_ok(const int device, const bool force) {
@@ -383,6 +486,11 @@ bool localai_ext_cuda_qsa_allowed(const int device, const ggml_tensor * op) {
     }
     const char * id = localai_ext_op_id(op);
     if (id != nullptr && strcmp(id, LOCALAI_EXT_OP_QSA_MASK) == 0) {
+        // the trimmed mask: its own switch, on the devices where the pick runs
+        if (localai_ext_qsa_get_params(op).flags & LOCALAI_EXT_QSA_TRIM) {
+            const int kv_mode = localai_ext::qsa_kv_max_mode();
+            return kv_mode == 1 || (kv_mode == -1 && localai_ext_qsa_kv_max_auto_device(device));
+        }
         return true;
     }
     return localai_ext_qsa_pick_check(op, device);
@@ -393,6 +501,14 @@ const char * localai_ext_cuda_qsa_pick_switch_state(const int device) {
         return "not_used";
     }
     return localai_ext_qsa_device_ok(device, false) ? "on" : "off";
+}
+
+const char * localai_ext_cuda_qsa_kv_max_switch_state(const int device) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+        return "not_used";
+    }
+    const int kv_mode = localai_ext::qsa_kv_max_mode();
+    return localai_ext_qsa_device_ok(device, false) && (kv_mode == 1 || (kv_mode == -1 && localai_ext_qsa_kv_max_auto_device(device))) ? "on" : "off";
 }
 
 #else // HIP and MUSA: the ops are not available, the model builder emits the upstream graph
@@ -428,6 +544,21 @@ bool localai_ext_cuda_qsa_allowed(const int device, const ggml_tensor * op) {
 const char * localai_ext_cuda_qsa_pick_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
+}
+
+const char * localai_ext_cuda_qsa_kv_max_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const int * localai_ext_cuda_qsa_kv_max(const ggml_tensor * mask) {
+    GGML_UNUSED(mask);
+    return nullptr;
+}
+
+void localai_ext_cuda_qsa_kv_max_fill(const int * src, int * dst, const int n_tiles, const int n_seq, const int ncols1, cudaStream_t stream) {
+    GGML_UNUSED_VARS(src, dst, n_tiles, n_seq, ncols1, stream);
+    GGML_ABORT("localai.qsa.mask is not available on this backend");
 }
 
 #endif // LOCALAI_EXT_CUDA

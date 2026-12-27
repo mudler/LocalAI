@@ -243,3 +243,4 @@ static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_ten
 #include "localai-ext-hc-link.h"  // the linked form of localai.hc.post and localai.ffn.post
 #include "localai-ext-qsa.h"     // localai.qsa.pick, localai.qsa.mask
 #include "localai-ext-qsa-score.h" // localai.qsa.score
+#include "localai-ext-qsa-kv-max.h" // the end of the mask of localai.qsa.mask

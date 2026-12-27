@@ -106,6 +106,14 @@ localai_ext_hooks() {
         '    cb(score, "indexer_score", il);' \
         '    if (ggml_tensor * ext_score = localai_ext_build_qsa_score(*this, score, inp_kpool->n_group, il)) { score = ext_score; } // LocalAI ext: the block scores'
 
+    # H15: flash attention takes the kv_max of a trimmed localai.qsa.mask in place of scanning the mask (localai-ext-qsa.cu)
+    hook ggml/src/ggml-cuda/fattn-common.cuh after \
+        '#include "mma.cuh"' \
+        'const int * localai_ext_cuda_qsa_kv_max(const ggml_tensor * mask); void localai_ext_cuda_qsa_kv_max_fill(const int * src, int * dst, int n_tiles, int n_seq, int ncols1, cudaStream_t stream); // LocalAI ext: the kv_max of localai.qsa.pick'
+    hook ggml/src/ggml-cuda/fattn-common.cuh before \
+        '    if (scan_mask) {' \
+        '    if (const int * ext_kv_max = scan_mask && kv_rows ? localai_ext_cuda_qsa_kv_max(mask) : nullptr) { KV_max.alloc(size_t(ntiles_x)*Q->ne[3]); localai_ext_cuda_qsa_kv_max_fill(ext_kv_max, KV_max.ptr, ntiles_x, (int) Q->ne[3], ncols1, main_stream); } else // LocalAI ext: the kv_max of localai.qsa.pick'
+
     # H5: the answer of the CUDA backend to the model builder, and the row of the patch report
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '#include <vector>' \
@@ -131,6 +139,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_qsa_pick", localai_ext_cuda_qsa_pick_switch_state(id)); // LocalAI ext: qsa pick' \
         '            localai_report_switch(out, first, "localai_ext_qsa_score", localai_ext_cuda_qsa_score_switch_state(id)); // LocalAI ext: qsa score'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_qsa_score", localai_ext_cuda_qsa_score_switch_state(id)); // LocalAI ext: qsa score' \
+        '            localai_report_switch(out, first, "localai_ext_qsa_kv_max", localai_ext_cuda_qsa_kv_max_switch_state(id)); // LocalAI ext: qsa kv_max'
     # H11: few-row MMQ reads the q8_1 image that localai.hc.few wrote (the adapter sets the glue fields of the context around
     # the call, with a src1 that is no graph tensor), in place of quantising its src1. Q8_0 only.
     hook ggml/src/ggml-cuda/mmq-few.cu before \
@@ -186,6 +197,7 @@ cuda/localai-ext-qsa.cu ggml/src/ggml-cuda/localai-ext-qsa.cu
 cuda/localai-ext-qsa-score.cu ggml/src/ggml-cuda/localai-ext-qsa-score.cu
 core/localai-ext-qsa.h ggml/src/localai-ext/localai-ext-qsa.h
 core/localai-ext-qsa-score.h ggml/src/localai-ext/localai-ext-qsa-score.h
+core/localai-ext-qsa-kv-max.h ggml/src/localai-ext/localai-ext-qsa-kv-max.h
 builder/localai-ext-qsa.cpp src/models/localai-ext-qsa.cpp
 builder/localai-ext-ffn-post.cpp src/models/localai-ext-ffn-post.cpp
 builder/localai-ext-moe.cpp src/models/localai-ext-moe.cpp

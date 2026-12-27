@@ -14,6 +14,9 @@
 //                           the same bits, and the node of the backend gives the scores of the CPU reference. The mask is
 //                           causal over the blocks, so whole tiles are hidden.
 //   LOCALAI_QSA_SCORE, LOCALAI_QSA_SCORE_UP  perf cases of the node and of the upstream node, the shapes of a 16K prompt.
+//   LOCALAI_QSA_KV_MAX_EXACT  the attention of qwen4exp over the row lists (ggml_flash_attn_ext_rows, head size 256,
+//                           16 query heads over 2 KV heads) on the trimmed mask of localai.qsa.mask, whose kv_max flash
+//                           attention takes (hook H15), and on the upstream mask, in one graph: the same bits.
 //   LOCALAI_QSA_PICK, LOCALAI_QSA_PICK_UP  perf cases (test-backend-ops perf -o LOCALAI_QSA_PICK): the two nodes, and the
 //                           upstream nodes, for the shapes of a 16K prompt in batches of 2048, 4096 and 8192 tokens.
 
@@ -181,6 +184,64 @@ struct test_localai_qsa_pick : public test_case {
 };
 
 
+struct test_localai_qsa_kv_max : public test_localai_qsa_pick {
+    test_localai_qsa_kv_max(int64_t n_pool, int64_t n_tokens) : test_localai_qsa_pick(n_pool, n_tokens, 512, 8, 0) {}
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return "LOCALAI_QSA_KV_MAX_EXACT";
+    }
+
+    // the CPU attention has other sums: the two halves of the backend only
+    double err(const float * a, const float * b, size_t n) override {
+        GGML_UNUSED(b);
+        const size_t half = n / 2;
+        size_t bad = 0;
+        size_t first = half;
+        for (size_t i = 0; i < half; i++) {
+            const bool d = memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
+            bad += d;
+            first = d && first == half ? i : first;
+        }
+        if (first < half) {
+            printf("[first difference at %zu of %zu: trimmed %g, upstream %g] ", first, half, a[first], a[half + first]);
+        }
+        return (double) bad / (double) half;
+    }
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * score = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_pool, n_tokens);
+        ggml_set_name(score, "score");
+        ggml_tensor * blocks = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_blk, n_pool);
+        ggml_set_name(blocks, "blocks");
+        ggml_tensor * extra = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_extra, n_tokens);
+        ggml_set_name(extra, "extra");
+
+        const int64_t n_grp = (n_tokens + n_group - 1)/n_group;
+        ggml_tensor * q = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, 256, n_group, 16, n_grp);
+        ggml_set_name(q, "q");
+        ggml_tensor * k = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, 256, n_kv(), 2);
+        ggml_set_name(k, "k");
+        ggml_tensor * v = ggml_new_tensor_3d(ctx, GGML_TYPE_F16, 256, n_kv(), 2);
+        ggml_set_name(v, "v");
+
+        ggml_tensor * pick = localai_ext_qsa_pick_new(ctx, score, blocks, extra, n_top, n_kv(), n_res(), n_group, LOCALAI_EXT_QSA_FORCE);
+        ggml_tensor * rows = localai_ext_qsa_pick_rows(ctx, pick);
+        ggml_tensor * mask = localai_ext_qsa_mask_new(ctx, pick, true);
+
+        ggml_tensor * top_k   = ggml_top_k(ctx, score, (int) n_top);
+        ggml_tensor * up_rows = top_k_rows(ctx, top_k, score, blocks, extra, GGML_TYPE_I32);
+        ggml_tensor * up_mask = top_k_rows(ctx, top_k, score, blocks, extra, GGML_TYPE_F16);
+
+        const float scale = 1.0f/16.0f;
+        ggml_tensor * a = ggml_flash_attn_ext_rows(ctx, q, k, v, ggml_reshape_4d(ctx, mask, n_res(), n_group, 1, n_grp), rows, scale, 0.0f, 0.0f);
+        ggml_tensor * b = ggml_flash_attn_ext_rows(ctx, q, k, v, ggml_reshape_4d(ctx, up_mask, n_res(), n_group, 1, n_grp), up_rows, scale, 0.0f, 0.0f);
+        ggml_tensor * out = ggml_concat(ctx, ggml_reshape_1d(ctx, a, ggml_nelements(a)), ggml_reshape_1d(ctx, b, ggml_nelements(b)), 0);
+        ggml_set_name(out, "out");
+        return out;
+    }
+};
+
 struct test_localai_qsa_score : public test_case {
     const int64_t   n_pool;
     const int64_t   n_tokens;
@@ -289,6 +350,13 @@ static void localai_ext_register_qsa_tests(std::vector<std::unique_ptr<test_case
     test_cases.emplace_back(new test_localai_qsa_pick(16384, 128, 512));
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 64));
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 512, 4));
+
+    // the attention on the trimmed mask: short and long caches, a last group that is not full
+    for (int64_t n_pool : { 600, 1500, 4096 }) {
+        for (int64_t n_tokens : { 64, 77, 512 }) {
+            test_cases.emplace_back(new test_localai_qsa_kv_max(n_pool, n_tokens));
+        }
+    }
 
     // the score: from the 8 tokens of the upstream tile kernel up, tiles that are not full, F32 and F16 keys
     for (ggml_type type_k : { GGML_TYPE_F32, GGML_TYPE_F16 }) {

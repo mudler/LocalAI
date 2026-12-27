@@ -122,7 +122,7 @@ that bumps the pin or changes the series.
 | `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
 | `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
 | linked `localai.hc.post`, `localai.ffn.post` | the update and the norm and int8 image of the next `localai.hc.pre` (the hc link), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_HC_LINK`, `LLAMA_LOCALAI_EXT_HC_LINK_INJECT` |
-| `localai.qsa.pick`, `localai.qsa.mask` | the block selection of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_PICK` |
+| `localai.qsa.pick`, `localai.qsa.mask` | the block selection of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_PICK`, `LLAMA_LOCALAI_EXT_QSA_KV_MAX` |
 
 `localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
 kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up

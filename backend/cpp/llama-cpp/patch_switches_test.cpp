@@ -86,6 +86,7 @@ int main() {
         { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK",          "ggml-ext" },
         { "localai_ext_qsa_pick",         "LLAMA_LOCALAI_EXT_QSA_PICK",         "ggml-ext" },
         { "localai_ext_qsa_score",        "LLAMA_LOCALAI_EXT_QSA_SCORE",        "ggml-ext" },
+        { "localai_ext_qsa_kv_max",       "LLAMA_LOCALAI_EXT_QSA_KV_MAX",       "ggml-ext" },
         { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE",      "0146" },
         { "localai_int8_dense_band",      "LLAMA_LOCALAI_INT8_DENSE_BAND",      "0342" },
         { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16",           "ggml-ext" },

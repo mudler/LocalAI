@@ -458,6 +458,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt speed of Qwen4 models: the scores of the blocks of the cache for a prompt batch (the lightning indexer, 4 heads) run on a kernel that computes 128 blocks against 32 tokens per CUDA block and skips the tiles that the causal mask hides, where the upstream kernel computes 64 blocks against 8 tokens and every tile. Each score keeps the float operations of the upstream kernel in their order, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor): a prompt of 16K tokens takes 1.0% less time on DGX Spark and 0.5% less on Jetson Thor than with localai_ext_qsa_pick alone (microbatch 4,096). On runs it on every NVIDIA GPU. Off runs the upstream kernel. Discrete GPUs keep the upstream kernel unless the option is on, because none was measured.",
 	},
 	{
+		Row:    RowPrompts,
+		Option: "localai_ext_qsa_kv_max", Env: "LLAMA_LOCALAI_EXT_QSA_KV_MAX",
+		Patch: "ggml-ext/core/localai-ext-qsa-kv-max.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "Prompt speed of Qwen4 models with localai_ext_qsa_pick: the attention over the selected blocks takes the end of each list from the selection, where it scanned the whole mask, most of which is padding, to find it, and the mask past that end is filled without reading the selection. The mask has the same values and the attention reads the same blocks, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor): a prompt of 16K tokens takes 0.4% less time at a microbatch of 4,096 and 1.0% less at 8,192 on DGX Spark, and 0.2% less on Jetson Thor, than with localai_ext_qsa_pick and localai_ext_qsa_score. On runs it on every NVIDIA GPU that runs localai_ext_qsa_pick. Off scans the whole mask. Discrete GPUs scan the whole mask unless the option is on, because none was measured.",
+	},
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,

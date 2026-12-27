@@ -66,6 +66,9 @@ bool localai_ext_cuda_qsa_mask_supported(const ggml_tensor * op);
 void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 bool localai_ext_cuda_qsa_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_qsa_pick_switch_state(int device);
+const char * localai_ext_cuda_qsa_kv_max_switch_state(int device);
+// localai_ext_cuda_qsa_kv_max and localai_ext_cuda_qsa_kv_max_fill: hook H15 in fattn-common.cuh declares them (they
+// take a CUDA stream, which this header does not know)
 // ---- CUDA (cuda/localai-ext-qsa-score.cu): localai.qsa.score, the block scores of the sparse attention
 bool localai_ext_cuda_qsa_score_supported(const ggml_tensor * op);
 void localai_ext_cuda_qsa_score(ggml_backend_cuda_context & ctx, ggml_tensor * dst);

@@ -83,6 +83,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK"          }, // ggml-ext, linked localai.hc.post / localai.ffn.post
     { "localai_ext_qsa_pick",         "LLAMA_LOCALAI_EXT_QSA_PICK"         }, // ggml-ext, ops localai.qsa.pick and localai.qsa.mask
     { "localai_ext_qsa_score",        "LLAMA_LOCALAI_EXT_QSA_SCORE"        }, // ggml-ext, op localai.qsa.score
+    { "localai_ext_qsa_kv_max",       "LLAMA_LOCALAI_EXT_QSA_KV_MAX"       }, // ggml-ext, kv_max of localai.qsa.mask to flash attention
     { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
     { "localai_int8_dense_band",      "LLAMA_LOCALAI_INT8_DENSE_BAND"      }, // patches/0342
     { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16"           }, // ggml-ext, 16-bit rows between the extension ops

@@ -40,6 +40,7 @@ static void localai_ext_cpu_qsa_pick(const ggml_compute_params * params, ggml_te
 
     int32_t * out    = (int32_t *) dst->data;
     uint8_t * bytes  = (uint8_t *) (out + localai_ext_qsa_bytes_offset(n_res, n_grp));
+    int32_t * kv_max = out + localai_ext_qsa_kv_max_offset(n_res, n_grp);
 
     auto cell = [&](int32_t c) { return c >= 0 && c < p.n_kv ? c : -1; };
 
@@ -79,6 +80,8 @@ static void localai_ext_cpu_qsa_pick(const ggml_compute_params * params, ggml_te
         int32_t * list = out   + g*n_res;
         uint8_t * byte = bytes + g*n_res;
         int64_t e = 0;
+        int64_t last[LOCALAI_EXT_QSA_MAX_GROUP];
+        std::fill(last, last + LOCALAI_EXT_QSA_MAX_GROUP, -1);
         for (int64_t q = 0; q < n_pool; ++q) {
             if (rows_of[q] == 0) {
                 continue;
@@ -87,6 +90,9 @@ static void localai_ext_cpu_qsa_pick(const ggml_compute_params * params, ggml_te
                 const int32_t c = cell(*(const int32_t *) ((const char *) blocks->data + i*blocks->nb[0] + q*blocks->nb[1]));
                 list[e] = c;
                 byte[e] = c >= 0 ? rows_of[q] : 0;
+                for (int64_t j = 0; j < LOCALAI_EXT_QSA_MAX_GROUP; ++j) {
+                    last[j] = byte[e] >> j & 1 ? e : last[j];
+                }
             }
         }
         for (int64_t j = 0; j < n_group; ++j) {
@@ -95,11 +101,15 @@ static void localai_ext_cpu_qsa_pick(const ggml_compute_params * params, ggml_te
                 const int32_t c = i1 < T ? cell(*(const int32_t *) ((const char *) extra->data + i*extra->nb[0] + i1*extra->nb[1])) : -1;
                 list[e] = c;
                 byte[e] = c >= 0 ? (uint8_t) (1u << j) : 0;
+                last[j] = c >= 0 ? e : last[j];
             }
         }
         for (; e < n_res; ++e) {
             list[e] = -1;
             byte[e] = 0;
+        }
+        for (int64_t j = 0; j < LOCALAI_EXT_QSA_MAX_GROUP; ++j) {
+            kv_max[g*LOCALAI_EXT_QSA_MAX_GROUP + j] = last[j] >= 0 ? (int32_t) ((last[j]/LOCALAI_EXT_QSA_KV_TILE + 1)*LOCALAI_EXT_QSA_KV_TILE) : 0;
         }
     }
 }
