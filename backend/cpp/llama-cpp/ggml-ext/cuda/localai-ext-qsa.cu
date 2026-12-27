@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: MIT
+// Author: Ettore Di Giacinto <mudler@localai.io>
+// Idea: each row of block scores read once and selected in shared memory, and the kept blocks emitted in ascending order
+// through a per-block mark, comes from Basalt (MIT), https://github.com/jesdga95/basalt, v0.11.0 (an idea only, no code
+// of it).
+//
+// localai.qsa.pick and localai.qsa.mask on CUDA: the block selection of the sparse attention of Qwen4 for a prompt batch
+// (see localai-ext-qsa.h). The upstream graph runs it as
+//
+//   ggml_top_k (radix select: init, 4 x histogram + select, gather; every pass reads the whole score matrix)
+//   ggml_internal_top_k_rows I32 and F16 (each marks the picks of a group again and writes its output)
+//
+// about 12 kernels and 5 reads of the score matrix. This file runs two kernels:
+//
+//   1. localai_ext_qsa_pick_kernel, one block per group of n_group rows: each row is read once into shared memory as
+//      ordered keys, an exact radix select of 8 bits a pass in shared memory finds the n_top-th largest key, the keys
+//      above it and the first ties at it in column order mark the row's bit of their block; then the marked blocks
+//      are listed in ascending block order with their cells, the own cells of each row follow, then the padding: the
+//      list of the upstream I32 node, and for each entry the bits of the rows that see it.
+//   2. localai_ext_qsa_mask_kernel expands the bits to the F16 mask of the upstream F16 node.
+//
+// The selection is the one of the upstream radix select (top-k.cu): the threshold is the n_top-th largest ordered key,
+// every key above it is kept, and of the keys equal to it the lowest columns. The marks and the lists follow the
+// upstream grouped kernel (top-k-mask.cu) entry for entry. The output has the bits of the upstream nodes (test
+// LOCALAI_QSA_PICK_EXACT). Exactness class: EXACT.
+
+#include "localai-ext-adapter.cuh"
+#include "../localai-ext/localai-ext-switches.h"
+
+#include <atomic>
+#include <cstdio>
+
+#ifdef LOCALAI_EXT_CUDA
+
+static constexpr int EXT_QSA_NT = 512; // threads of the pick kernel
+
+// the order of top_k_float_to_ordered in top-k.cu: a larger float has a larger key
+static __device__ __forceinline__ uint32_t localai_ext_qsa_key(const float v) {
+    const uint32_t bits = __float_as_uint(v);
+    const uint32_t mask = (uint32_t) (-(int32_t) (bits >> 31)) | 0x80000000U;
+    return bits ^ mask;
+}
+
+// the key of a score that is > -inf and not NaN: the upstream kernels keep a pick only when its score is > -inf
+static __device__ __forceinline__ bool localai_ext_qsa_live(const uint32_t key) {
+    return key > 0x007fffffU && key <= 0xff800000U; // above the key of -inf, at most the key of +inf
+}
+
+static __device__ __forceinline__ int localai_ext_qsa_cell(const int32_t c, const int n_kv) {
+    return c >= 0 && c < n_kv ? c : -1;
+}
+
+template <int NT>
+static __global__ void __launch_bounds__(NT) localai_ext_qsa_pick_kernel(
+        const float * __restrict__ score, const int32_t * __restrict__ blocks, const int32_t * __restrict__ extra,
+        int32_t * __restrict__ list_all, uint8_t * __restrict__ bytes_all,
+        const int n_pool, const int T, const int n_top, const int n_blk, const int n_extra, const int n_kv,
+        const int n_res, const int n_group,
+        const int64_t ss1, const int64_t sb0, const int64_t sb1, const int64_t se0, const int64_t se1) {
+    constexpr int NW = NT / WARP_SIZE;
+    extern __shared__ uint32_t localai_ext_qsa_smem[];
+    uint32_t * keys    = localai_ext_qsa_smem;
+    uint8_t  * rows_of = (uint8_t *) (keys + n_pool);
+
+    __shared__ int      hist[256];
+    __shared__ int      warp_count[NW];
+    __shared__ uint32_t s_prefix;
+    __shared__ int      s_rank;
+
+    const int tid  = threadIdx.x;
+    const int lane = tid % WARP_SIZE;
+    const int warp = tid / WARP_SIZE;
+    const int g    = blockIdx.x;
+
+    for (int c = tid; c < n_pool; c += NT) {
+        rows_of[c] = 0;
+    }
+
+    // the exclusive position of this thread among the threads of the block whose flag is set, and their count
+    auto block_scan = [&](const bool flag, int & before, int & total) {
+        const unsigned ballot = __ballot_sync(0xffffffffu, flag);
+        if (lane == 0) {
+            warp_count[warp] = __popc(ballot);
+        }
+        __syncthreads();
+        before = 0;
+        total  = 0;
+        for (int w = 0; w < NW; ++w) {
+            before += w < warp ? warp_count[w] : 0;
+            total  += warp_count[w];
+        }
+        before += __popc(ballot & ((1u << lane) - 1u));
+        __syncthreads();
+    };
+
+    for (int j = 0; j < n_group; ++j) {
+        const int i1 = g*n_group + j;
+        if (i1 >= T) {
+            break;
+        }
+        const uint8_t bit = (uint8_t) (1u << j);
+        const float * row = score + (int64_t) i1*ss1;
+        for (int c = tid; c < n_pool; c += NT) {
+            keys[c] = localai_ext_qsa_key(row[c]);
+        }
+        __syncthreads();
+
+        if (n_top >= n_pool) {
+            // every block is a pick
+            for (int c = tid; c < n_pool; c += NT) {
+                if (localai_ext_qsa_live(keys[c])) {
+                    rows_of[c] |= bit;
+                }
+            }
+            __syncthreads();
+            continue;
+        }
+
+        // the radix select of top_k_radix_cuda, 8 bits a pass from the top
+        uint32_t prefix = 0;
+        uint32_t pmask  = 0;
+        int      rank   = n_top;
+        for (int shift = 24; shift >= 0; shift -= 8) {
+            if (tid < 256) {
+                hist[tid] = 0;
+            }
+            __syncthreads();
+            for (int c = tid; c < n_pool; c += NT) {
+                const uint32_t k = keys[c];
+                if ((k & pmask) == prefix) {
+                    atomicAdd(&hist[(k >> shift) & 255], 1);
+                }
+            }
+            __syncthreads();
+            if (warp == 0) {
+                // lane l holds bins 255 - 8l down to 248 - 8l; the bin where the count from the top reaches the rank
+                const int hi = 255 - 8*lane;
+                int s = 0;
+#pragma unroll
+                for (int b = 0; b < 8; ++b) {
+                    s += hist[hi - b];
+                }
+                int incl = s;
+#pragma unroll
+                for (int o = 1; o < WARP_SIZE; o <<= 1) {
+                    const int y = __shfl_up_sync(0xffffffffu, incl, o);
+                    if (lane >= o) {
+                        incl += y;
+                    }
+                }
+                const int excl = incl - s;
+                if (excl < rank && rank <= incl) {
+                    int r = rank - excl;
+                    int bin = hi - 7;
+                    for (int b = 0; b < 8; ++b) {
+                        const int h = hist[hi - b];
+                        if (h >= r || b == 7) {
+                            bin = hi - b;
+                            break;
+                        }
+                        r -= h;
+                    }
+                    s_prefix = prefix | ((uint32_t) bin << shift);
+                    s_rank   = r;
+                }
+            }
+            __syncthreads();
+            prefix = s_prefix;
+            rank   = s_rank;
+            pmask |= 255u << shift;
+            __syncthreads();
+        }
+
+        // the keys above the threshold, then the first `rank` keys equal to it in column order
+        const uint32_t thr = prefix;
+        for (int c = tid; c < n_pool; c += NT) {
+            const uint32_t k = keys[c];
+            if (k > thr && localai_ext_qsa_live(k)) {
+                rows_of[c] |= bit;
+            }
+        }
+        if (localai_ext_qsa_live(thr)) {
+            int taken = 0;
+            for (int c0 = 0; c0 < n_pool && taken < rank; c0 += NT) {
+                const int  c   = c0 + tid;
+                const bool tie = c < n_pool && keys[c] == thr;
+                int before, total;
+                block_scan(tie, before, total);
+                if (tie && taken + before < rank) {
+                    rows_of[c] |= bit;
+                }
+                taken += total;
+            }
+        }
+        __syncthreads();
+    }
+    __syncthreads();
+
+    // the list: the marked blocks in ascending order with their cells, the own cells of each row, the padding
+    int32_t * list  = list_all  + (int64_t) g*n_res;
+    uint8_t * bytes = bytes_all + (int64_t) g*n_res;
+
+    int n_listed = 0;
+    for (int p0 = 0; p0 < n_pool; p0 += NT) {
+        const int     p    = p0 + tid;
+        const uint8_t rows = p < n_pool ? rows_of[p] : 0;
+        int before, total;
+        block_scan(rows != 0, before, total);
+        if (rows != 0) {
+            const int e0 = (n_listed + before)*n_blk;
+            for (int i = 0; i < n_blk; ++i) {
+                const int c = localai_ext_qsa_cell(blocks[i*sb0 + (int64_t) p*sb1], n_kv);
+                list[e0 + i]  = c;
+                bytes[e0 + i] = c >= 0 ? rows : 0;
+            }
+        }
+        n_listed += total;
+    }
+
+    const int e_extra = n_listed*n_blk;
+    for (int k = tid; k < n_group*n_extra; k += NT) {
+        const int j  = k / n_extra;
+        const int i1 = g*n_group + j;
+        const int c  = i1 < T ? localai_ext_qsa_cell(extra[(k % n_extra)*se0 + (int64_t) i1*se1], n_kv) : -1;
+        list[e_extra + k]  = c;
+        bytes[e_extra + k] = c >= 0 ? (uint8_t) (1u << j) : 0;
+    }
+    for (int e = e_extra + n_group*n_extra + tid; e < n_res; e += NT) {
+        list[e]  = -1;
+        bytes[e] = 0;
+    }
+}
+
+// one thread per 8 entries of a list: the F16 mask of every row of the group over them
+static __global__ void localai_ext_qsa_mask_kernel(const uint8_t * __restrict__ bytes_all, half * __restrict__ mask,
+        const int n_res, const int n_group) {
+    const int g  = blockIdx.x;
+    const int e0 = (blockIdx.y*blockDim.x + threadIdx.x)*8;
+    if (e0 >= n_res) {
+        return;
+    }
+    const uint2 b2 = *(const uint2 *) (bytes_all + (int64_t) g*n_res + e0);
+    uint8_t b[8];
+    memcpy(b, &b2, sizeof(b));
+    const uint16_t zero = 0x0000; // the bits of ggml_cuda_cast<half>(0.0f)
+    const uint16_t ninf = 0xfc00; // the bits of ggml_cuda_cast<half>(-INFINITY)
+    for (int j = 0; j < n_group; ++j) {
+        uint16_t v[8];
+#pragma unroll
+        for (int i = 0; i < 8; ++i) {
+            v[i] = (b[i] >> j) & 1 ? zero : ninf;
+        }
+        int4 w;
+        memcpy(&w, v, sizeof(w));
+        *(int4 *) (mask + ((int64_t) g*n_group + j)*n_res + e0) = w;
+    }
+}
+
+static size_t localai_ext_qsa_smem_bytes(const int64_t n_pool) {
+    return (size_t) n_pool*sizeof(uint32_t) + (size_t) ((n_pool + 15)/16*16);
+}
+
+// the shapes and types the kernels take
+static bool localai_ext_qsa_pick_check(const ggml_tensor * op, const int device) {
+    const ggml_tensor * score  = op->src[0];
+    const ggml_tensor * blocks = op->src[1];
+    const ggml_tensor * extra  = op->src[2];
+    if (score == nullptr || blocks == nullptr || extra == nullptr || op->type != GGML_TYPE_I32) {
+        return false;
+    }
+    const localai_ext_qsa_params p = localai_ext_qsa_get_params(op);
+    const int64_t n_pool = score->ne[0];
+    const int64_t T      = score->ne[1];
+    if (p.version != 1 || p.n_group < 2 || p.n_group > LOCALAI_EXT_QSA_MAX_GROUP || p.n_top < 1 || p.n_res % 8 != 0 ||
+            p.n_kv <= 0) {
+        return false;
+    }
+    if (score->type != GGML_TYPE_F32 || blocks->type != GGML_TYPE_I32 || extra->type != GGML_TYPE_I32 ||
+            score->ne[2] != 1 || score->ne[3] != 1 || score->nb[0] != sizeof(float) ||
+            blocks->ne[1] != n_pool || blocks->ne[2] != 1 || blocks->ne[3] != 1 ||
+            extra->ne[1] != T || extra->ne[2] != 1 || extra->ne[3] != 1 || n_pool < 1 || T < 1) {
+        return false;
+    }
+    const int64_t n_grp = localai_ext_qsa_n_grp(T, p.n_group);
+    if (op->ne[0] != localai_ext_qsa_size(p.n_res, n_grp) || std::min<int64_t>(n_pool, (int64_t) p.n_group*p.n_top)*blocks->ne[0] +
+            p.n_group*extra->ne[0] > p.n_res || localai_ext_qsa_size(p.n_res, n_grp) > INT32_MAX) {
+        return false;
+    }
+    // the upstream top-k gives these shapes to the bitonic sort or to CUB, whose ties are not the lowest columns: the
+    // node takes only the shapes where every block is a pick or upstream runs the radix select (top-k.cu thresholds)
+    if (p.n_top < n_pool) {
+        const int nsm = ggml_cuda_info().devices[device].nsm;
+        if (n_pool <= 512 || T <= 2 || (n_pool <= 1024 && T <= nsm)) {
+            return false;
+        }
+    }
+    return localai_ext_qsa_smem_bytes(n_pool) <= ggml_cuda_info().devices[device].smpbo;
+}
+
+bool localai_ext_cuda_qsa_pick_supported(const ggml_tensor * op) {
+    const int device = ggml_cuda_get_device();
+    return localai_ext_qsa_pick_check(op, device);
+}
+
+bool localai_ext_cuda_qsa_mask_supported(const ggml_tensor * op) {
+    const ggml_tensor * pick = op->src[0];
+    if (pick == nullptr || localai_ext_op_id(pick) == nullptr || strcmp(localai_ext_op_id(pick), LOCALAI_EXT_OP_QSA_PICK) != 0) {
+        return false;
+    }
+    const localai_ext_qsa_params p = localai_ext_qsa_get_params(op);
+    return op->type == GGML_TYPE_F16 && ggml_is_contiguous(op) && p.n_res % 8 == 0 && p.n_group >= 2 &&
+        p.n_group <= LOCALAI_EXT_QSA_MAX_GROUP && op->ne[0] == p.n_res;
+}
+
+void localai_ext_cuda_qsa_pick(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const ggml_tensor * score  = dst->src[0];
+    const ggml_tensor * blocks = dst->src[1];
+    const ggml_tensor * extra  = dst->src[2];
+    const localai_ext_qsa_params p = localai_ext_qsa_get_params(dst);
+    const int64_t n_pool = score->ne[0];
+    const int64_t T      = score->ne[1];
+    const int64_t n_grp  = localai_ext_qsa_n_grp(T, p.n_group);
+    GGML_ASSERT(localai_ext_qsa_pick_check(dst, ctx.device));
+
+    const size_t smem = localai_ext_qsa_smem_bytes(n_pool);
+    static std::atomic<size_t> smem_set[GGML_CUDA_MAX_DEVICES] = {};
+    if (smem > 48*1024 && smem_set[ctx.device].load() < smem) {
+        CUDA_CHECK(cudaFuncSetAttribute(localai_ext_qsa_pick_kernel<EXT_QSA_NT>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem));
+        smem_set[ctx.device].store(smem);
+    }
+
+    int32_t * out = (int32_t *) dst->data;
+    localai_ext_qsa_pick_kernel<EXT_QSA_NT><<<(unsigned) n_grp, EXT_QSA_NT, smem, ctx.stream()>>>(
+        (const float *) score->data, (const int32_t *) blocks->data, (const int32_t *) extra->data,
+        out, (uint8_t *) (out + localai_ext_qsa_bytes_offset(p.n_res, n_grp)),
+        (int) n_pool, (int) T, p.n_top, (int) blocks->ne[0], (int) extra->ne[0], p.n_kv, p.n_res, p.n_group,
+        (int64_t) (score->nb[1]/sizeof(float)), (int64_t) (blocks->nb[0]/sizeof(int32_t)), (int64_t) (blocks->nb[1]/sizeof(int32_t)),
+        (int64_t) (extra->nb[0]/sizeof(int32_t)), (int64_t) (extra->nb[1]/sizeof(int32_t)));
+    CUDA_CHECK(cudaGetLastError());
+
+    if (localai_ext::trace()) {
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true)) {
+            fprintf(stderr, "localai ext: localai.qsa.pick ran (%lld blocks, %lld tokens, %d picks, groups of %d)\n",
+                    (long long) n_pool, (long long) T, p.n_top, p.n_group);
+        }
+    }
+}
+
+void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    const ggml_tensor * pick = dst->src[0];
+    const localai_ext_qsa_params p = localai_ext_qsa_get_params(dst);
+    const int64_t n_grp = localai_ext_qsa_n_grp(pick->src[0]->ne[1], p.n_group);
+    GGML_ASSERT(localai_ext_cuda_qsa_mask_supported(dst));
+
+    const int32_t * buf = (const int32_t *) pick->data;
+    const int per_block = 256*8;
+    const dim3 grid((unsigned) n_grp, (unsigned) ((p.n_res + per_block - 1)/per_block), 1);
+    localai_ext_qsa_mask_kernel<<<grid, 256, 0, ctx.stream()>>>(
+        (const uint8_t *) (buf + localai_ext_qsa_bytes_offset(p.n_res, n_grp)), (half *) dst->data, p.n_res, p.n_group);
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// The devices where the switch, unset, turns the nodes on: the rule auto_ext_qsa_pick of device_rules.h (measured faster
+// there, PATCHES.md). Elsewhere the nodes run only with LLAMA_LOCALAI_EXT_QSA_PICK=1.
+static bool localai_ext_qsa_auto_device(const int device) {
+    return localai_dev::auto_ext_qsa_pick(localai_dev_props(device));
+}
+
+static bool localai_ext_qsa_device_ok(const int device, const bool force) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device) ||
+            localai_ext_adapter::warp_size_of(device) != WARP_SIZE) {
+        return false;
+    }
+    const int mode = localai_ext::qsa_pick_mode();
+    return force || mode == 1 || (mode == -1 && localai_ext_qsa_auto_device(device));
+}
+
+bool localai_ext_cuda_qsa_allowed(const int device, const ggml_tensor * op) {
+    const bool force = (localai_ext_qsa_get_params(op).flags & LOCALAI_EXT_QSA_FORCE) != 0;
+    if (!localai_ext_qsa_device_ok(device, force)) {
+        return false;
+    }
+    const char * id = localai_ext_op_id(op);
+    if (id != nullptr && strcmp(id, LOCALAI_EXT_OP_QSA_MASK) == 0) {
+        return true;
+    }
+    return localai_ext_qsa_pick_check(op, device);
+}
+
+const char * localai_ext_cuda_qsa_pick_switch_state(const int device) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+        return "not_used";
+    }
+    return localai_ext_qsa_device_ok(device, false) ? "on" : "off";
+}
+
+#else // HIP and MUSA: the ops are not available, the model builder emits the upstream graph
+
+bool localai_ext_cuda_qsa_pick_supported(const ggml_tensor * op) {
+    GGML_UNUSED(op);
+    return false;
+}
+
+bool localai_ext_cuda_qsa_mask_supported(const ggml_tensor * op) {
+    GGML_UNUSED(op);
+    return false;
+}
+
+void localai_ext_cuda_qsa_pick(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    GGML_UNUSED(ctx);
+    GGML_UNUSED(dst);
+    GGML_ABORT("localai.qsa.pick is not available on this backend");
+}
+
+void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    GGML_UNUSED(ctx);
+    GGML_UNUSED(dst);
+    GGML_ABORT("localai.qsa.mask is not available on this backend");
+}
+
+bool localai_ext_cuda_qsa_allowed(const int device, const ggml_tensor * op) {
+    GGML_UNUSED(device);
+    GGML_UNUSED(op);
+    return false;
+}
+
+const char * localai_ext_cuda_qsa_pick_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+#endif // LOCALAI_EXT_CUDA

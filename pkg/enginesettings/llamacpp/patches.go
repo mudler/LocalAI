@@ -446,6 +446,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Reply speed of Qwen4 models with localai_ext_hc_few, for steps of 3 tokens or more on DGX Spark (the check of drafted tokens): the down and inject matmuls of the hyper-connection mix run as one launch on the same quantised input, where they ran as two, so the small inject matmul runs on SMs the down matmul leaves idle. Each row keeps the sums of its own matmul kernel, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) only, where a step of 4, 8 and 16 tokens was 1.6%, 1.7% and 1.5% faster, in every prompt. Steps of 1 and 2 tokens do not change. On Jetson Thor it stays off: a step of 4 tokens was 0.9% slower on the mean (one prompt 8.6% slower), while 8, 9 and 16 tokens were 1.1%, 1.8% and 0.6% faster. On runs it on every NVIDIA GPU. Off keeps two launches. The RTX 5090 keeps two launches unless the option is on.",
 	},
 	{
+		Row:    RowPrompts,
+		Option: "localai_ext_qsa_pick", Env: "LLAMA_LOCALAI_EXT_QSA_PICK",
+		Patch: "ggml-ext/core/localai-ext-qsa.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "Prompt speed of Qwen4 models (the sparse attention over blocks of the cache): for each group of 8 prompt tokens one kernel finds the 512 best blocks of every token, lists them in block order and marks the tokens that see each block, where the upstream graph runs a top-k of six kernels over the whole score matrix and two list kernels. The selected blocks are the same, ties included, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor): a prompt of 16K tokens takes 1.7% less time on DGX Spark and 0.8% less on Jetson Thor (microbatch 4,096). On runs it on every NVIDIA GPU. Off runs the upstream kernels. Discrete GPUs keep the upstream kernels unless the option is on, because none was measured.",
+	},
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,

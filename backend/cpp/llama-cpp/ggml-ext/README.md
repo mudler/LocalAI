@@ -38,6 +38,7 @@ words of upstream's own parameters are not touched.
 | `localai.sm.write` | nemochonk | The mix of the streams plus the output of the block. Reads and writes F32 or 16-bit rows. |
 | `localai.ffn.post` | qwen4exp | The end of the feed-forward block: the weighted sum of the experts, the shared-expert tail and the stream update. Reads and writes F32 or 16-bit rows. |
 | `localai.moe.sum` | qwen4exp | The weighted sum of the experts (`build_moe_ffn`), as the input of `localai.ffn.post`. |
+| `localai.qsa.pick`, `localai.qsa.mask` | qwen4exp | The top-k of the block scores of a prompt batch and the two row-list nodes of the sparse attention (`build_qsa_mask`): the cell lists of the groups and the mask of each token over its group's list. |
 
 `localai.hc.post` and `localai.ffn.post` have a linked form (the hc link, `core/localai-ext-hc-link.h`): the update also
 writes the q8_1 image and the row scales of the norm of the next mix, and that `localai.hc.pre` node starts at its matmuls.
@@ -119,6 +120,7 @@ that bumps the pin or changes the series.
 | `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
 | `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
 | linked `localai.hc.post`, `localai.ffn.post` | the update and the norm and int8 image of the next `localai.hc.pre` (the hc link), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_HC_LINK`, `LLAMA_LOCALAI_EXT_HC_LINK_INJECT` |
+| `localai.qsa.pick`, `localai.qsa.mask` | the block selection of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_PICK` |
 
 `localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
 kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up

@@ -73,3 +73,11 @@ struct llm_graph_input_rs;
 ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
         ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
         int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il);
+// localai.qsa.pick and localai.qsa.mask (localai-ext-qsa.cpp) for the block selection of the sparse attention of qwen4exp
+// (build_qsa_mask, the grouped path of a prompt batch), in place of ggml_top_k and the two ggml_internal_top_k_rows
+// nodes. Returns the F16 mask of the rows and sets *sel_rows to the I32 cell lists, or returns null: the caller then
+// builds the upstream nodes.
+ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tensor * score, ggml_tensor * blocks,
+        ggml_tensor * extra, int64_t n_top, int64_t n_kv, int64_t n_res, int64_t n_group, ggml_type type_mask,
+        ggml_tensor ** sel_rows, int il);
+

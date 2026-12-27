@@ -22,6 +22,7 @@
 //   LOCALAI_FFN_POST*, LOCALAI_MOE_SUM*        see localai-ext-ffn-post-cases.inc
 //   LOCALAI_GDN, LOCALAI_GDN_EXACT             see localai-ext-gdn-cases.inc
 //   LOCALAI_HC_LINK, LOCALAI_HC_LINK_EXACT     see localai-ext-hc-link-cases.inc
+//   LOCALAI_QSA_PICK_EXACT                     see localai-ext-qsa-cases.inc
 // The perf cases (test-backend-ops perf -o 'LOCALAI_.*') time one node each, with the shapes of a 2048 token batch.
 
 #include "../../ggml/src/localai-ext/localai-ext-ops.h"
@@ -788,12 +789,14 @@ struct test_localai_sm : public test_case {
 #include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-gdn-cases.inc"      // localai.gdn
 #include "localai-ext-hc-link-cases.inc"  // the hc link
+#include "localai-ext-qsa-cases.inc"      // localai.qsa.pick and localai.qsa.mask
 
 // the perf cases: one node each, the shapes of a batch of 2048 tokens of the two models
 static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
     localai_ext_register_ffn_post_perf(test_cases);
     localai_ext_register_gdn_perf(test_cases);
     localai_ext_register_hc_link_perf(test_cases);
+    localai_ext_register_qsa_perf(test_cases);
     for (bool rows16 : { false, true }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 2048, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, rows16));
     }
@@ -901,4 +904,5 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_ffn_post_tests(test_cases);
     localai_ext_register_gdn_tests(test_cases);
     localai_ext_register_hc_link_tests(test_cases);
+    localai_ext_register_qsa_tests(test_cases);
 }

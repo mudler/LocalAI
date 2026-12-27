@@ -140,6 +140,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_ffn_post",      per_device(old_thor_or_gb10), per_device(auto_ext_ffn_post) },
         { "localai_ext_hc_few",        per_device(old_thor_or_gb10), per_device(auto_ext_hc_few) },
         { "localai_ext_gdn",           per_device(old_thor_or_gb10), per_device(auto_ext_gdn) },
+        { "localai_ext_qsa_pick",      per_device(old_thor_or_gb10), per_device(auto_ext_qsa_pick) },
         { "localai_ext_rows16",        per_device(old_thor_or_gb10), per_device(auto_ext_rows16) },
         { "localai_ext_hc_link",       per_device(old_thor_or_gb10), per_device(auto_ext_hc_link) },
         { "localai_yield_park",        old_unified_load, auto_yield_park },
@@ -178,7 +179,8 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         for (const char * o : { "localai_li_small_tile", "localai_hc_norm", "localai_gdn_heads", "localai_qkv_conv",
                                 "localai_gdn_close_split", "localai_prefill_fusion", "localai_softcap_relu_sqr",
                                 "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
-                                "localai_ext_rows16", "localai_ext_hc_link" }) {
+                                "localai_ext_rows16", "localai_ext_hc_link",
+                                "localai_ext_qsa_pick" }) {
             c[{ o, "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }

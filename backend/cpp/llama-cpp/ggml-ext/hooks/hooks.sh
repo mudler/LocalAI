@@ -94,6 +94,12 @@ localai_ext_hooks() {
         '    const int64_t nt = residual->ne[2];' \
         '    { ggml_tensor * ext_out = localai_ext_build_ffn_post(*this, residual, block_out, inject, il); if (ext_out) { cb(ext_out, "hc_combine", il); return ext_out; } } // LocalAI ext: the end of the feed-forward block'
 
+    # H13: localai.qsa.pick and localai.qsa.mask in place of ggml_top_k and the two ggml_internal_top_k_rows nodes of the
+    # grouped block selection of qwen4exp (build_qsa_mask, localai-ext-qsa.cpp)
+    hook src/models/qwen4exp.cpp after \
+        '        const int64_t n_res   = llm_graph_input_kpool::n_sel_rows(inp_kpool->n_sel, n_group);' \
+        '        if (ggml_tensor * ext_sel = localai_ext_build_qsa_pick(*this, score, inp_kpool->pool_idxs, inp_kpool->tail_idxs, n_top_pool, inp_kpool->n_kv, n_res, n_group, type_mask, sel_rows, il)) { res->add_fused_node({LLM_FUSED_OP_FLASH_ATTN_KV_ROWS, *sel_rows, il}); res->add_fused_node({LLM_FUSED_OP_FLASH_ATTN_KV_ROWS, ext_sel, il}); return ext_sel; } // LocalAI ext: the block selection'
+
     # H5: the answer of the CUDA backend to the model builder, and the row of the patch report
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '#include <vector>' \
@@ -113,6 +119,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            bool first = true;' \
         '            localai_report_switch(out, first, "localai_ext_hc_gate_tile", localai_ext_cuda_hc_gate_tile_switch_state(id)); // LocalAI ext: hc gate tile'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_hc_gate_tile", localai_ext_cuda_hc_gate_tile_switch_state(id)); // LocalAI ext: hc gate tile' \
+        '            localai_report_switch(out, first, "localai_ext_qsa_pick", localai_ext_cuda_qsa_pick_switch_state(id)); // LocalAI ext: qsa pick'
     # H11: few-row MMQ reads the q8_1 image that localai.hc.few wrote (the adapter sets the glue fields of the context around
     # the call, with a src1 that is no graph tensor), in place of quantising its src1. Q8_0 only.
     hook ggml/src/ggml-cuda/mmq-few.cu before \
@@ -164,6 +173,9 @@ cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
 core/localai-ext-gdn.h ggml/src/localai-ext/localai-ext-gdn.h
 cuda/localai-ext-gdn.cu ggml/src/ggml-cuda/localai-ext-gdn.cu
 builder/localai-ext-gdn.cpp src/models/localai-ext-gdn.cpp
+cuda/localai-ext-qsa.cu ggml/src/ggml-cuda/localai-ext-qsa.cu
+core/localai-ext-qsa.h ggml/src/localai-ext/localai-ext-qsa.h
+builder/localai-ext-qsa.cpp src/models/localai-ext-qsa.cpp
 builder/localai-ext-ffn-post.cpp src/models/localai-ext-ffn-post.cpp
 builder/localai-ext-moe.cpp src/models/localai-ext-moe.cpp
 adapter/localai-ext-adapter.cuh ggml/src/ggml-cuda/localai-ext-adapter.cuh
@@ -185,4 +197,5 @@ tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.i
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
 tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
 tests/localai-ext-hc-link-cases.inc tests/test-backend-ops/localai-ext-hc-link-cases.inc
+tests/localai-ext-qsa-cases.inc tests/test-backend-ops/localai-ext-qsa-cases.inc
 '

@@ -76,6 +76,10 @@ A second set of files is derived from a later commit of the same project:
 - Also used by: the linked stream update of the ggml extension (`LLAMA_LOCALAI_EXT_HC_LINK`, `ggml-ext/`),
   as a source of the idea only (release v0.11.0): the input of the next hyper-connection mix written in
   the epilogue of the step that updates the streams. No Basalt code is copied.
+- Also used by: the ggml extension operations `localai.qsa.pick` and `localai.qsa.mask` (`LLAMA_LOCALAI_EXT_QSA_PICK`,
+  `ggml-ext/`), as a source of the idea only (release v0.11.0, its per-partition select and union kernels): each
+  row of block scores read once and selected in shared memory, and the kept blocks emitted in block order through a
+  mark per block. No Basalt code is copied.
 
 ## PrismML llama.cpp fork
 
