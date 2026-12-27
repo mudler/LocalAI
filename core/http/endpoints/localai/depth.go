@@ -196,7 +196,7 @@ func depthExportURLs(baseURL, dir string, paths []string, inline bool) ([]string
 // zipDirectory writes the regular files of dir into a new zip archive at dst.
 // Links are left out, so the archive holds nothing from outside dir.
 func zipDirectory(dir, dst string) (retErr error) {
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640) // #nosec G304 -- dst is inside the directory the server made
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- dst is inside the directory the server made
 	if err != nil {
 		return err
 	}
