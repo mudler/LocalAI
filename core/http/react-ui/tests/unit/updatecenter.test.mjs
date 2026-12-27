@@ -80,7 +80,12 @@ test('updates: the pages that show a badge read the gallery backends with an upd
   assert.deepEqual(map.a, {
     backend_name: 'a', installed_version: '1.0.0', available_version: '1.1.0',
     node_drift: [{ node_id: 'n1', node_name: 'one', version: '0.9' }],
+    nodes: [
+      { node_id: 'n1', node_name: 'one', node_status: undefined, version: '0.9', digest: undefined },
+      { node_id: 'n2', node_name: undefined, node_status: undefined, version: undefined, digest: undefined },
+    ],
   })
+  assert.equal('nodes' in map.b, false)
   assert.deepEqual(galleryUpdateMap(null), {})
   // Blocked rows (installs off) still show: the page says why it cannot start.
   assert.deepEqual(Object.keys(galleryUpdateMap(backendRows(snapshot([gallery('a')], { installsDisabled: true })))), ['a'])

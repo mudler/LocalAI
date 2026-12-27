@@ -202,18 +202,27 @@ export function singleReplicaModels(rows, nodes) {
 // ---- Backend updates ------------------------------------------------------------
 
 // The (backend, node) pairs a bulk update touches. `upgrades` is the map from
-// GET /api/backends/upgrades: each entry names a backend with a newer version,
-// and `node_drift` the nodes that differ from the cluster majority. With no
-// drift reported, every healthy backend node (or the selected ones) takes the
-// update. Agent workers install no backends.
+// GET /api/backends/upgrades (or galleryUpdateMap): each entry names a backend
+// with a newer version, `nodes` the nodes reporting it, and `node_drift` the
+// nodes that differ from the cluster majority. With no drift reported, every
+// healthy node reporting that backend (or the selected subset) takes the
+// update; non-empty `node_drift` never widens to other nodes. Agent workers
+// install no backends.
 export function updateTargets({ upgrades, nodes, selectedIds }) {
   const list = Object.values(upgrades || {}).filter(u => u?.backend_name && u.available_version)
   const pool = (nodes || []).filter(n => isPlaceable(n) && (!selectedIds || selectedIds.size === 0 || selectedIds.has(n.id)))
-  const poolIds = new Set(pool.map(n => n.id))
   const pairs = []
   for (const u of list) {
-    const drift = (u.node_drift || []).map(d => d.node_id).filter(id => poolIds.has(id))
-    const ids = drift.length > 0 ? drift : pool.map(n => n.id)
+    const installed = Array.isArray(u.nodes)
+      ? new Set(u.nodes.map(n => n?.node_id).filter(Boolean))
+      : null
+    const eligible = installed ? pool.filter(n => installed.has(n.id)) : pool
+    if (eligible.length === 0) continue
+    const eligibleIds = new Set(eligible.map(n => n.id))
+    const allDrift = (u.node_drift || []).map(d => d?.node_id).filter(Boolean)
+    const ids = allDrift.length > 0
+      ? allDrift.filter(id => eligibleIds.has(id))
+      : eligible.map(n => n.id)
     ids.forEach(id => pairs.push({ backend: u.backend_name, nodeId: id }))
   }
   return {

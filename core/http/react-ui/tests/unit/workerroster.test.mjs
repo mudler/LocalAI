@@ -105,8 +105,13 @@ test('update: one worker offers an update only for a backend that drifted on it'
   const upgrades = {
     llama: { backend_name: 'llama', available_version: '2', node_drift: [{ node_id: 'a' }] },
     whisper: { backend_name: 'whisper', available_version: '3' },
+    'metal-vllm-cpp': { backend_name: 'metal-vllm-cpp', available_version: '4', nodes: [{ node_id: 'a' }] },
   }
-  assert.deepEqual(updateTargetsForNode({ upgrades, nodes, nodeId: 'a' }).pairs, [{ backend: 'llama', nodeId: 'a' }, { backend: 'whisper', nodeId: 'a' }])
+  assert.deepEqual(updateTargetsForNode({ upgrades, nodes, nodeId: 'a' }).pairs, [
+    { backend: 'llama', nodeId: 'a' },
+    { backend: 'whisper', nodeId: 'a' },
+    { backend: 'metal-vllm-cpp', nodeId: 'a' },
+  ])
   assert.deepEqual(updateTargetsForNode({ upgrades, nodes, nodeId: 'b' }).pairs, [{ backend: 'whisper', nodeId: 'b' }])
   assert.deepEqual(updateTargetsForNode({ upgrades: {}, nodes, nodeId: 'b' }).pairs, [])
 })

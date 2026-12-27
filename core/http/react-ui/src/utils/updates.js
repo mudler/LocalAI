@@ -261,12 +261,22 @@ export function updateForBackend(rows, backend) {
 export function galleryUpdateMap(rows) {
   return Object.fromEntries((rows || [])
     .filter(r => r.kind === 'gallery' && (r.state === 'ready' || r.state === 'blocked'))
-    .map(r => [r.name, {
-      backend_name: r.name,
-      installed_version: r.installedVersion || r.from,
-      available_version: r.availableVersion || r.to,
-      node_drift: (r.nodes || []).filter(n => n.drift).map(n => ({ node_id: n.nodeId, node_name: n.nodeName, version: n.version })),
-    }]))
+    .map(r => {
+      const nodes = (r.nodes || []).map(n => ({
+        node_id: n.nodeId,
+        node_name: n.nodeName,
+        node_status: n.status,
+        version: n.version,
+        digest: n.digest,
+      }))
+      return [r.name, {
+        backend_name: r.name,
+        installed_version: r.installedVersion || r.from,
+        available_version: r.availableVersion || r.to,
+        node_drift: (r.nodes || []).filter(n => n.drift).map(n => ({ node_id: n.nodeId, node_name: n.nodeName, version: n.version })),
+        ...(nodes.length > 0 ? { nodes } : {}),
+      }]
+    }))
 }
 
 // The update of a meta backend is the update of the build it points at. The

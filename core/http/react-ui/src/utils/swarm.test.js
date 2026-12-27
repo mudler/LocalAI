@@ -127,6 +127,50 @@ test('a bulk update goes to the nodes that drifted, or to every healthy backend 
   assert.deepEqual(updateTargets({ upgrades: { y: { backend_name: 'y' } }, nodes }).pairs, [])
 })
 
+test('a bulk update targets only workers reporting that backend and never widens past non-empty drift', () => {
+  const nodes = [node('mac'), node('linux1'), node('linux2'), node('linux3'), node('linux4')]
+  const mixed = {
+    'metal-vllm-cpp': {
+      backend_name: 'metal-vllm-cpp',
+      available_version: 'sha256:abcdef123456',
+      nodes: [{ node_id: 'mac' }],
+    },
+  }
+  assert.deepEqual(updateTargets({ upgrades: mixed, nodes }).pairs, [
+    { backend: 'metal-vllm-cpp', nodeId: 'mac' },
+  ])
+  assert.deepEqual(
+    updateTargets({ upgrades: mixed, nodes, selectedIds: new Set(['linux1', 'linux2']) }).pairs,
+    [],
+  )
+  assert.deepEqual(
+    updateTargets({ upgrades: { x: { backend_name: 'x', available_version: '2', nodes: [] } }, nodes }).pairs,
+    [],
+  )
+
+  const drifted = {
+    'vllm-cpp': {
+      backend_name: 'vllm-cpp',
+      available_version: '2',
+      nodes: [{ node_id: 'mac' }, { node_id: 'linux1' }],
+      node_drift: [{ node_id: 'mac' }],
+    },
+    'ghost-drift': {
+      backend_name: 'ghost-drift',
+      available_version: '2',
+      nodes: [{ node_id: 'linux1' }],
+      node_drift: [{ node_id: 'mac' }],
+    },
+  }
+  assert.deepEqual(
+    updateTargets({ upgrades: drifted, nodes, selectedIds: new Set(['linux1']) }).pairs,
+    [],
+  )
+  assert.deepEqual(updateTargets({ upgrades: drifted, nodes }).pairs, [
+    { backend: 'vllm-cpp', nodeId: 'mac' },
+  ])
+})
+
 test('builds join commands that carry no secret', () => {
   const option = { dockerFlags: '--gpus all', tag: 'latest-gpu-nvidia-cuda-12', devTag: 'master-gpu-nvidia-cuda-12' }
   const docker = workerCommand({ flavor: 'docker', nodeType: 'backend', option, dev: false, frontend: 'https://x.test' })
