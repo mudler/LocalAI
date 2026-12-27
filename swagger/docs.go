@@ -56425,10 +56425,6 @@ const docTemplate = `{
         "schema.DepthRequest": {
             "type": "object",
             "properties": {
-                "dst": {
-                    "description": "optional output directory for exports (glb/colmap)",
-                    "type": "string"
-                },
                 "exports": {
                     "description": "requested exports: \"glb\", \"colmap\"",
                     "type": "array",
@@ -56486,8 +56482,8 @@ const docTemplate = `{
                         "type": "number"
                     }
                 },
-                "export_paths": {
-                    "description": "paths written for the requested exports",
+                "export_urls": {
+                    "description": "one URL per requested export; a data URI when content may not be stored",
                     "type": "array",
                     "items": {
                         "type": "string"

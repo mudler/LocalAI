@@ -455,19 +455,18 @@ type depthResponseBody struct {
 	NumPoints   int32     `json:"num_points,omitempty"`
 	Points      []float32 `json:"points,omitempty"`
 	PointColors string    `json:"point_colors,omitempty"`
-	ExportPaths []string  `json:"export_paths,omitempty"`
 	IsMetric    bool      `json:"is_metric"`
 }
 
 // Depth posts Src (a bare base64 payload, per the same convention as Detect,
 // re-wrapped as a data URI via toDataURI) and maps the full response,
 // decoding the point-cloud color bytes. A request for exports or a dst
-// directory is refused: those would be written to the upstream's own local
-// disk, and ExportPaths would name files this proxy (and whatever asked it
-// for them) can never reach.
+// directory is refused: the upstream takes no directory from its clients and
+// answers with URLs of its own, so nothing would appear in the directory the
+// caller of this proxy reads.
 func (p *LocalAIProxy) Depth(req *pb.DepthRequest) (pb.DepthResponse, error) {
 	if req.GetDst() != "" || len(req.GetExports()) > 0 {
-		return pb.DepthResponse{}, unimplemented("Depth exports (written to the upstream's own local disk, unreachable from here)")
+		return pb.DepthResponse{}, unimplemented("Depth exports (the upstream keeps them on its own side)")
 	}
 	image, err := toDataURI(req.GetSrc())
 	if err != nil {
@@ -500,7 +499,7 @@ func (p *LocalAIProxy) Depth(req *pb.DepthRequest) (pb.DepthResponse, error) {
 	return pb.DepthResponse{
 		Width: resp.Width, Height: resp.Height, Depth: resp.Depth, Confidence: resp.Confidence,
 		Sky: resp.Sky, Extrinsics: resp.Extrinsics, Intrinsics: resp.Intrinsics,
-		NumPoints: resp.NumPoints, Points: resp.Points, ExportPaths: resp.ExportPaths, IsMetric: resp.IsMetric,
+		NumPoints: resp.NumPoints, Points: resp.Points, IsMetric: resp.IsMetric,
 		PointColors: colors,
 	}, nil
 }
