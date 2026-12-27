@@ -1,0 +1,13 @@
+--- a/tests/test-backend-ops/other.cpp
++++ b/tests/test-backend-ops/other.cpp
+@@ -4713,6 +4713,10 @@
+         for (int k = 1; k <= n; ++k) {
+             test_cases.emplace_back(new test_top_k(GGML_TYPE_F32, {n, 2, 1, 3}, k, true));
+         }
++    }
++    // GB10 radix chunk boundary and a partial last chunk with ties.
++    for (int n : {16383, 16384, 65537}) {
++        test_cases.emplace_back(new test_top_k(GGML_TYPE_F32, {n, 512, 1, 1}, 2048, n == 65537));
+     }
+     // a selection of the indexer of sparse attention, with more ties at the threshold than slots
+     test_cases.emplace_back(new test_top_k(GGML_TYPE_F32, {1088, 2048, 1, 1}, 512, true));

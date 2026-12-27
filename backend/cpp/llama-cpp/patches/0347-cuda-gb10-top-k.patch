@@ -1,0 +1,75 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: process fewer rows together for wide GB10 radix Top-K
+selections so repeated passes can reuse scores in cache.
+
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-top-k-chunk.h
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: MIT
++#pragma once
++
++#include <algorithm>
++#include <cstdint>
++
++// Keep the scores revisited by the four radix passes within the measured GB10 budget.
++constexpr int64_t localai_top_k_chunk_rows(int64_t histogram_rows, bool gb10, int64_t nrows, int ncols, int k) {
++    if (!gb10 || k != 2048 || nrows != 512 || ncols < 16384 || ncols > 1048576) {
++        return histogram_rows;
++    }
++
++    constexpr int64_t score_bytes = 22LL * 1024 * 1024;
++    const int64_t score_rows = score_bytes / (ncols * sizeof(float));
++    return std::min(histogram_rows, std::min<int64_t>(128, score_rows));
++}
+--- a/ggml/src/ggml-cuda/top-k.cu
++++ b/ggml/src/ggml-cuda/top-k.cu
+@@ -2,6 +2,7 @@
+ #include "common-reduce.cuh"
+ #include "argsort.cuh"
+ #include "top-k.cuh"
++#include "localai-top-k-chunk.h"
+
+ // Adjusted implementation thresholds from #28547, can be overridden at build time
+ #ifndef GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC
+@@ -251,7 +252,7 @@
+ }
+
+ static void top_k_radix_cuda(
+-        ggml_cuda_pool & pool,
++        ggml_cuda_pool & pool, int device,
+         const float * src, int * dst, int ncols, int64_t nrows, int k, cudaStream_t stream) {
+     constexpr int BLOCK_SIZE = 256;
+     constexpr int RADIX_BITS = 8;
+@@ -261,7 +262,9 @@
+     const int block_cols = (int) (((int64_t) ncols + blocks_per_row * BLOCK_SIZE - 1) / (blocks_per_row * BLOCK_SIZE) * BLOCK_SIZE);
+
+     // chunk the rows to bound the histogram memory to 64 MB
+-    const int64_t chunk_nrows = ggml_cuda_chunk_nrows((size_t) blocks_per_row * NBINS * sizeof(int), nrows);
++    const int64_t histogram_rows = ggml_cuda_chunk_nrows((size_t) blocks_per_row * NBINS * sizeof(int), nrows);
++    const bool gb10 = ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10;
++    const int64_t chunk_nrows = localai_top_k_chunk_rows(histogram_rows, gb10, nrows, ncols, k);
+
+     ggml_cuda_pool_alloc<top_k_radix_state> states_alloc(pool, chunk_nrows);
+     ggml_cuda_pool_alloc<int> histograms_alloc(pool, (size_t) chunk_nrows * blocks_per_row * NBINS);
+@@ -357,7 +360,7 @@
+     }
+
+     if (nrows > GGML_CUDA_TOP_K_NROWS_THRESHOLD) {
+-        top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
++        top_k_radix_cuda(pool, device, src0_d, dst_d, ncols, nrows, k, stream);
+         return;
+     }
+
+@@ -370,9 +373,9 @@
+     if (ncols <= GGML_CUDA_TOP_K_NCOLS_THRESHOLD_ARGSORT) {
+         top_k_argsort_cuda(pool, src0_d, dst_d, ncols, nrows, k, true, stream);
+     } else {
+-        top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
++        top_k_radix_cuda(pool, device, src0_d, dst_d, ncols, nrows, k, stream);
+     }
+ #else                             // GGML_CUDA_USE_CUB
+-    top_k_radix_cuda(pool, src0_d, dst_d, ncols, nrows, k, stream);
++    top_k_radix_cuda(pool, device, src0_d, dst_d, ncols, nrows, k, stream);
+ #endif                            // CUB_TOP_K_AVAILABLE
+ }
