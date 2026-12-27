@@ -24,7 +24,8 @@ type HostMemory struct {
 	// Device is the name of the GPU the kind was read from. Empty without one.
 	Device string `json:"device,omitempty"`
 	// Total is the memory a model can use, in bytes: the smallest GPU's
-	// memory on a discrete host, the system memory otherwise. 0 when unknown.
+	// memory on a discrete host, the GPU's wired limit on a Mac, the system
+	// memory otherwise. 0 when unknown.
 	Total uint64 `json:"total,omitempty"`
 }
 
@@ -91,8 +92,7 @@ func isTegra() bool {
 	return strings.Contains(strings.ToLower(model), "jetson")
 }
 
-// DetectHostMemory reads the memory kind of this host. A unified or CPU
-// host's total is the system memory; a discrete host's the smallest GPU's.
+// DetectHostMemory reads the memory kind of this host. See HostMemory.Total.
 func DetectHostMemory() HostMemory { return HostMemoryOf(GetGPUMemoryUsage()) }
 
 // HostMemoryOf is DetectHostMemory for GPUs already read, so a caller that
@@ -109,6 +109,13 @@ func HostMemoryOf(gpus []GPUMemoryInfo) HostMemory {
 		}
 		out.Total = minNonZeroVRAM(discrete)
 		return out
+	}
+	// An Apple GPU cannot use all of the RAM; its own total is the limit.
+	for _, g := range gpus {
+		if g.Vendor == VendorApple && g.TotalVRAM > 0 {
+			out.Total = g.TotalVRAM
+			return out
+		}
 	}
 	if ram, err := GetSystemRAMInfo(); err == nil && ram != nil {
 		out.Total = ram.Total

@@ -172,8 +172,8 @@ func totalVRAM(infos []GPUMemoryInfo, cards []*gpu.GraphicsCard) uint64 {
 // buffer (sized by n_ubatch) and the parallel-slot tier. Summing a multi-GPU
 // host's VRAM over-provisions those into a per-device OOM (issue #10485).
 //
-// Unified-memory devices (GB10, Apple) report system RAM as their single
-// device's VRAM, so they are unaffected.
+// Unified-memory devices (GB10, Apple) report one device, so they are
+// unaffected.
 func MinPerGPUVRAM() (uint64, error) {
 	v := MinPerGPUTotalVRAM()
 	if v == 0 {
@@ -1444,7 +1444,8 @@ func parseVulkanUintValue(line string) (uint64, bool) {
 }
 
 // getAppleGPUMemory detects Apple Silicon GPUs using system_profiler (macOS only).
-// Apple Silicon uses unified memory, so GPU memory is reported as system RAM.
+// Apple Silicon uses unified memory, so GPU memory is the part of the system
+// RAM that the GPU may wire.
 func getAppleGPUMemory() []GPUMemoryInfo {
 	if _, err := exec.LookPath("system_profiler"); err != nil {
 		return nil
@@ -1492,7 +1493,7 @@ func getAppleGPUMemory() []GPUMemoryInfo {
 			name = "Apple GPU"
 		}
 
-		// Apple Silicon uses unified memory — report system RAM
+		// Apple Silicon uses unified memory, of which the GPU may wire a part.
 		ramInfo, err := GetSystemRAMInfo()
 		if err != nil {
 			xlog.Debug("Apple GPU detected but failed to get system RAM", "error", err)
@@ -1504,21 +1505,10 @@ func getAppleGPUMemory() []GPUMemoryInfo {
 			continue
 		}
 
-		usagePercent := 0.0
-		if ramInfo.Total > 0 {
-			usagePercent = float64(ramInfo.Used) / float64(ramInfo.Total) * 100
-		}
-
-		xlog.Debug("Apple Silicon GPU detected (unified memory)", "device", name, "total_ram", ramInfo.Total)
-		gpus = append(gpus, GPUMemoryInfo{
-			Index:        i,
-			Name:         name,
-			Vendor:       VendorApple,
-			TotalVRAM:    ramInfo.Total,
-			UsedVRAM:     ramInfo.Used,
-			FreeVRAM:     ramInfo.Free,
-			UsagePercent: usagePercent,
-		})
+		info := appleGPUInfo(name, ramInfo, appleGPUMemoryLimit(ramInfo.Total))
+		info.Index = i
+		xlog.Debug("Apple Silicon GPU detected (unified memory)", "device", name, "total_ram", ramInfo.Total, "gpu_limit", info.TotalVRAM)
+		gpus = append(gpus, info)
 	}
 
 	return gpus

@@ -455,6 +455,19 @@ LOCALAI_VRAM_TOTAL=40GB ./local-ai
 
 It takes an absolute amount only (`40GB`, `48GiB`, `40000MB`, or raw bytes), replaces the detected total everywhere LocalAI reads VRAM, and works the same for `local-ai run` and `local-ai worker`. A budget then applies to this total. Per-GPU decisions (batch size, parallel slots) split the total evenly over the selected GPUs. A value that does not parse is logged and ignored.
 
+### Apple Silicon
+
+On a Mac, the CPU and the GPU share one memory, but macOS does not let the GPU use all of it. LocalAI reports the Metal limit (`recommendedMaxWorkingSetSize`) as the total VRAM. A Mac with 16 GiB of RAM reports about 11.8 GiB. Model selection, context size, parallel slots and the memory reclaimer use this figure. The free figure is the memory that the host has available, up to that limit.
+
+To raise the limit, set the macOS sysctl. It needs administrator rights and does not persist after a restart:
+
+```bash
+# Let the GPU use 14 GiB
+sudo sysctl iogpu.wired_limit_mb=14336
+```
+
+LocalAI reads the new value without a restart. Settings that LocalAI already chose for a loaded model stay until you load it again. `LOCALAI_VRAM_TOTAL` replaces the reported total, but it does not change what macOS lets the GPU use.
+
 ### Editing from the UI
 
 The budget is exposed in the **Settings** page under the **Performance** section as **VRAM Budget**, so you can change it without editing flags or restarting from scratch. It is live-editable and persists to the runtime settings.
