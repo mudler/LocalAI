@@ -304,5 +304,5 @@
   "note.select": "En esta conversación no hay ningún recurso de tipo «{noun}» seleccionado, y no se cambió nada. Si este complemento tiene una herramienta que los lista, llámala primero y vuelve a llamar a esta herramienta con el {arg} del que quieras usar; si lista exactamente uno, úsalo sin preguntar. Pregunta a la persona solo si lista varios o ninguno, o si el complemento no tiene esa herramienta; puede elegir uno con el control del complemento en el chat o darte su ID. No inventes un ID.",
   "note.select_list": "En esta conversación no hay ningún recurso de tipo «{noun}» seleccionado, y no se cambió nada. No se lo preguntes aún a la persona. Llama a {list} para ver qué hay y vuelve a llamar a esta herramienta con el {arg} del que quieras usar. Si lista exactamente uno, úsalo sin preguntar. Pregunta a la persona solo si lista varios o ninguno, diciendo lo que encontraste; también puede elegir uno con el control del complemento en el chat. No inventes un ID.",
   "note.proposed": "El complemento {addon} propuso un cambio ({action}, propuesta {id}).{with} No se ha cambiado nada. {held} No digas que el cambio se hizo.",
-  "note.proposed_with": " Se hará {connection}; indica qué conexión en tu mensaje."
+  "note.proposed_with": " Conexión usada: «{connection}»; indica qué conexión en tu mensaje."
 }
