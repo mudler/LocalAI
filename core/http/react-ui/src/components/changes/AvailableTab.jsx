@@ -17,6 +17,7 @@ import { backendsApi } from '../../utils/api'
 import {
   breakdownOf, currentBackendRows, filterCounts, filterRows, groupRows, headlineOf, isPending, normalizeFilter,
 } from '../../utils/updates'
+import { canAdopt } from '../../utils/modelUpdates'
 
 const NARROW = '(max-width: 639px)'
 const FILTERS = ['all', 'ready', 'needs-you', 'current']
@@ -187,7 +188,7 @@ export default function AvailableTab({ updates, upgrade, runKeys, filter: asked,
             key={id} id={id} rows={filterRows(rows, filter).filter(r => kinds.includes(r.kind))} filter={filter} renderRow={renderRow}
             auto={<AutoLine kind={id} updates={updates} addToast={addToast} />}
           >
-            {id === 'model' && filter === 'all' && <ModelAdoptBulk model={model} rows={rows} dismissed={dismissed} renderRow={renderRow} />}
+            {id === 'model' && filter === 'all' && (rows.some(canAdopt) || model.summary || dismissed.length > 0) && <ModelAdoptBulk model={model} rows={rows} dismissed={dismissed} renderRow={renderRow} />}
           </KindSection>
         ))}
       </>
