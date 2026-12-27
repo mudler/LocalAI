@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { test, expect } from './coverage-fixtures.js'
 import { composer, transcript, startChat, watchProblems, b64, offerMockModel } from './journey-fixtures.js'
 
@@ -62,18 +64,19 @@ test.describe('Chat journeys', () => {
     await expect(page.getByTestId('pending-row')).toHaveCount(0)
   })
 
-  test('a reload in the middle of a turn shows the same turn still running, then its end', async ({ page }) => {
-    // The turn lasts about 30 seconds: a reload of the coverage build on a
-    // busy runner takes 4 to 5, and on a slow one the page needs about 12
-    // before it shows the turn, longer than the 3 of a short turn or the 10 of
-    // a medium one, which then ended before the page could show it running.
+  test('a reload in the middle of a turn shows the same turn still running, then its end', async ({ page }, testInfo) => {
+    // The turn stays open until the spec creates the release file, so it is
+    // still running after the reload however long a slow runner takes.
+    const release = testInfo.outputPath('release-turn')
     test.setTimeout(90_000)
-    await startChat(page, 'MOCK_LONG_STREAM reload me')
+    await startChat(page, `MOCK_LONG_STREAM MOCK_RELEASE_FILE=${release} reload me`)
     await expect(working(page)).toBeVisible()
     await page.reload()
-    await expect(transcript(page).getByText('reload me')).toBeVisible()
-    await expect(working(page)).toBeVisible()
-    await expect(working(page)).toBeHidden({ timeout: 40_000 })
+    await expect(transcript(page).getByText('reload me')).toBeVisible({ timeout: 30_000 })
+    await expect(working(page)).toBeVisible({ timeout: 30_000 })
+    await mkdir(dirname(release), { recursive: true })
+    await writeFile(release, '')
+    await expect(working(page)).toBeHidden({ timeout: 30_000 })
     await expect(transcript(page)).toContainText('tick')
     // The chat takes a new message after the resumed turn.
     await composer(page).fill('and again')

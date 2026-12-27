@@ -27,6 +27,9 @@ import (
 	"google.golang.org/grpc"
 )
 
+// releaseFileMarker names the file whose creation ends a MOCK_LONG_STREAM.
+var releaseFileMarker = regexp.MustCompile(`MOCK_RELEASE_FILE=(\S+)`)
+
 var (
 	addr = flag.String("addr", "localhost:50051", "the address to connect to")
 )
@@ -415,7 +418,10 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	// seconds, and the end of the request ends it at once. A prompt that also
 	// holds MOCK_LONG_STREAM_SHORT lasts about 3 seconds, one with
 	// MOCK_LONG_STREAM_MEDIUM about 10: long enough to outlast a page load on
-	// a busy machine, short enough for a spec to wait for its end.
+	// a busy machine, short enough for a spec to wait for its end. A spec that
+	// must see the turn still running however slow the machine is adds
+	// MOCK_RELEASE_FILE=<path>: the turn then ends when that file exists, or
+	// after 2 minutes.
 	if strings.Contains(in.Prompt, "MOCK_LONG_STREAM") {
 		words := 150
 		switch {
@@ -423,6 +429,10 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 			words = 15
 		case strings.Contains(in.Prompt, "MOCK_LONG_STREAM_MEDIUM"):
 			words = 50
+		}
+		release := ""
+		if m := releaseFileMarker.FindStringSubmatch(in.Prompt); m != nil {
+			release, words = m[1], 600
 		}
 		for i := 0; i < words; i++ {
 			select {
@@ -432,6 +442,12 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 			}
 			if err := stream.Send(&pb.Reply{Message: []byte("tick "), Tokens: int32(i + 1)}); err != nil { // #nosec G115 -- a small loop counter
 				return err
+			}
+			// Checked after a word, so a released turn still has an answer.
+			if release != "" {
+				if _, err := os.Stat(release); err == nil { // #nosec G304 G703 -- a test double, the spec names its own file
+					return nil
+				}
 			}
 		}
 		return nil
