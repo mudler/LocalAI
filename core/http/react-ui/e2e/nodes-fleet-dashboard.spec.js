@@ -339,8 +339,10 @@ test.describe('Swarm nodes: the map', () => {
     })
     await page.goto('/app/nodes')
     await expect(rows(page)).toHaveCount(3, { timeout: 15_000 })
-    // The roster names each node's models, so it reads the replicas once.
-    await expect.poll(() => modelRequests).toBe(1)
+    // The roster names each node's models, so it reads the replicas. So does the
+    // summary of Administration, which reads them again every 15 seconds.
+    await expect.poll(() => modelRequests).toBeGreaterThanOrEqual(2)
+    const before = modelRequests
     await expect(rowOf(page, 'atlas')).toContainText('Llama 3.2')
 
     await page.getByRole('radio', { name: /Map/ }).click()
@@ -352,10 +354,10 @@ test.describe('Swarm nodes: the map', () => {
     await expect(page.getByTestId('map-node').first()).toContainText('Llama 3.2')
     // An agent worker runs jobs, not models.
     await expect(page.getByTestId('map-node').nth(2)).toContainText('runs agent jobs')
-    expect(modelRequests).toBe(1)
     await page.getByRole('radio', { name: /List/ }).click()
     await page.getByRole('radio', { name: /Map/ }).click()
-    expect(modelRequests).toBe(1)
+    // A view reads nothing when it opens; one read can be the summary's.
+    expect(modelRequests - before).toBeLessThanOrEqual(1)
 
     await page.getByTestId('map-node').first().click()
     await expect(page).toHaveURL(/\/app\/nodes\/n1$/)
@@ -413,7 +415,7 @@ test.describe('Swarm nodes: first run, errors and a phone', () => {
 })
 
 test.describe('Swarm nodes: running models', () => {
-  test('reads the replicas once, on first use, and opens a model to its nodes', async ({ page }) => {
+  test('reads no replicas when the view opens, and opens a model to its nodes', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1050 })
     await mockNodes(page, baseNodes.map(node => (node.id === 'n2' ? { ...node, status: 'healthy' } : node)))
     let modelRequests = 0
@@ -428,8 +430,9 @@ test.describe('Swarm nodes: running models', () => {
     })
     await page.goto('/app/nodes')
     await expect(rows(page)).toHaveCount(3, { timeout: 15_000 })
-    // The roster reads the replicas once to name each node's models.
-    await expect.poll(() => modelRequests).toBe(1)
+    // The roster and the summary of Administration read the replicas.
+    await expect.poll(() => modelRequests).toBeGreaterThanOrEqual(2)
+    const before = modelRequests
     expect(backendRequests).toBe(0)
 
     await page.getByRole('radio', { name: /Running models/ }).click()
@@ -437,7 +440,6 @@ test.describe('Swarm nodes: running models', () => {
     await expect(table).toBeVisible()
     await expect(page.getByRole('row', { name: /Llama 3.2/ })).toContainText('3')
     await expect(rows(page)).toHaveCount(2)
-    expect(modelRequests).toBe(1)
 
     const toggle = page.getByRole('button', { name: 'Show replicas of Llama 3.2' })
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -453,7 +455,8 @@ test.describe('Swarm nodes: running models', () => {
 
     await page.getByRole('radio', { name: /List/ }).click()
     await page.getByRole('radio', { name: /Running models/ }).click()
-    expect(modelRequests).toBe(1)
+    // One read can be the summary's, which repeats every 15 seconds.
+    expect(modelRequests - before).toBeLessThanOrEqual(1)
     expect(backendRequests).toBe(0)
   })
 
@@ -483,9 +486,12 @@ test.describe('Swarm nodes: running models', () => {
     let stopRequests = 0
     let stopBody
     let finishStop
+    // By state and not by call count: the summary of Administration reads the
+    // replicas too.
+    let stopped = false
     await page.route('**/api/nodes/models', route => {
       modelRequests += 1
-      const list = modelRequests === 1 ? baseModels : baseModels.filter(row => row.model_name !== 'Llama 3.2')
+      const list = !stopped ? baseModels : baseModels.filter(row => row.model_name !== 'Llama 3.2')
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(list) })
     })
     await page.route('**/backend/shutdown', async route => {
@@ -527,8 +533,10 @@ test.describe('Swarm nodes: running models', () => {
     await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled()
     await expect.poll(() => stopRequests).toBe(1)
     expect(stopBody).toEqual({ model: 'Llama 3.2' })
+    const before = modelRequests
+    stopped = true
     finishStop()
-    await expect.poll(() => modelRequests).toBe(2)
+    await expect.poll(() => modelRequests).toBeGreaterThan(before)
     await expect(page.getByText('Stopped Llama 3.2: 3 replicas across 2 nodes.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Actions for Llama 3.2' })).toHaveCount(0)
   })
@@ -549,22 +557,25 @@ test.describe('Swarm nodes: running models', () => {
     await page.getByRole('radio', { name: /Running models/ }).click()
     await page.getByRole('button', { name: 'Actions for Whisper large v3' }).click()
     await page.getByRole('menuitem', { name: 'Stop model…' }).click()
+    const before = modelRequests
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stop model' }).click()
 
     await expect.poll(() => stopRequests).toBe(1)
-    await expect.poll(() => modelRequests).toBe(2)
+    await expect.poll(() => modelRequests).toBeGreaterThan(before)
     await expect(page.getByText(/Could not stop Whisper large v3:.*Some replicas may already have stopped\./)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Actions for Whisper large v3' })).toBeVisible()
   })
 
   test('shows loading, error, retry and empty states', async ({ page }) => {
     await mockNodes(page)
-    let finishFirst
-    let attempts = 0
+    // Every read waits and then fails until the page shows the error: the
+    // summary of Administration reads the replicas too.
+    let failing = true
+    let finish
+    const held = new Promise(resolve => { finish = resolve })
     await page.route('**/api/nodes/models', async route => {
-      attempts += 1
-      if (attempts === 1) {
-        await new Promise(resolve => { finishFirst = resolve })
+      if (failing) {
+        await held
         return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"database unavailable"}' })
       }
       return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
@@ -572,11 +583,11 @@ test.describe('Swarm nodes: running models', () => {
     await page.goto('/app/nodes')
     await page.getByRole('radio', { name: /Running models/ }).click()
     await expect(page.getByText('Loading running models…')).toBeVisible()
-    finishFirst()
+    finish()
     await expect(page.getByText('Unable to load running models')).toBeVisible()
+    failing = false
     await page.getByRole('button', { name: 'Retry loading running models' }).click()
     await expect(page.getByText('No running models')).toBeVisible()
-    expect(attempts).toBe(2)
   })
 
   test('mounts 50 of 1,000 running models and supports search and sorting', async ({ page }) => {

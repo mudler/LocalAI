@@ -22,9 +22,9 @@ async function signIn(page) {
 }
 
 test.describe('Admin page template', () => {
-  test('Backends: one h1, and one breadcrumb, in the header', async ({ page }) => {
+  test('Logs: one h1, and one breadcrumb, in the header', async ({ page }) => {
     await mockOperate(page)
-    await page.goto('/app/backends')
+    await page.goto('/app/backend-logs')
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
     const header = page.locator('.page-header')
     await expect(header.getByTestId('admin-crumbs')).toContainText('Server')

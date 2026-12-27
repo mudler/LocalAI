@@ -492,11 +492,13 @@ test.describe('Changes: no runs on this server', () => {
 
   test('a review that finds a run in progress offers it instead of a start', async ({ page }) => {
     await fleet(page)
-    await mockUpdateRuns(page, { preview: items => ({ ...plan(items), active_run_id: 'run-1' }), polls: [RUNNING()] })
+    const runs = await mockUpdateRuns(page, { preview: items => ({ ...plan(items), active_run_id: 'run-1' }), polls: [RUNNING()] })
     await page.goto('/app/changes')
     await page.getByTestId('updates-update-ready').click()
     await expect(page.getByTestId('update-review-active')).toContainText('An update run is in progress.')
     await expect(page.getByTestId('update-review-start')).toBeDisabled()
+    // The run started elsewhere after this page read the list.
+    runs.active = [RUNNING()]
     await page.getByTestId('update-review-follow').click()
     await expect(page).toHaveURL(/[?&]run=run-1/)
     await expect(runHead(page)).toContainText('Updating 6 items')

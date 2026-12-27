@@ -397,7 +397,9 @@ test.describe('Changes, Available: access and layout', () => {
   test('Changes is the second item of the sidebar, right after Overview', async ({ page }) => {
     await mixed(page)
     await page.goto('/app/changes')
-    const items = await adminGroup(page, 'landing').locator('a[data-admin-item]').evaluateAll(els => els.map(el => el.getAttribute('data-admin-item')))
+    const links = adminGroup(page, 'landing').locator('a[data-admin-item]')
+    await expect(links).toHaveCount(2)
+    const items = await links.evaluateAll(els => els.map(el => el.getAttribute('data-admin-item')))
     expect(items).toEqual(['/app/operate', '/app/changes'])
     await expect(page.locator('[data-admin-item="/app/changes"]')).toHaveAttribute('aria-current', 'page')
   })

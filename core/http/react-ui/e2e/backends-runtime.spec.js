@@ -124,7 +124,7 @@ test.describe('Backend updates', () => {
     await page.route('**/api/backends/upgrade/*', route => { calls.push(new URL(route.request().url()).pathname.split('/').pop()); return jsonOk(route) })
     await page.goto('/app/backends?view=installed')
     await row(page, 'llama-cpp').getByRole('link', { name: 'Review the update of llama-cpp' }).click()
-    await expect(page).toHaveURL(/\/app\/changes\?filter=ready/)
+    await expect(page).toHaveURL(/\/app\/changes\?tab=available&filter=ready$/)
     await expect(page.getByTestId('updates-page')).toBeVisible()
     expect(calls).toEqual([])
   })
@@ -139,7 +139,7 @@ test.describe('Backend updates', () => {
     await page.goto('/app/backends?view=installed')
     await expect(page.getByTestId('backends-updates')).toContainText('2 updates available')
     await page.getByTestId('backends-review-updates').click()
-    await expect(page).toHaveURL(/\/app\/changes\?filter=ready/)
+    await expect(page).toHaveURL(/\/app\/changes\?tab=available&filter=ready$/)
   })
 
   test('a backend that nodes report links to its page of the Updates section', async ({ page }) => {

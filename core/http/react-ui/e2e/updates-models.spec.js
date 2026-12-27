@@ -197,8 +197,11 @@ test.describe('Changes page: models', () => {
     }
     await row.getByRole('button', { name: 'Retry whisper-base' }).click()
     await expect.poll(() => state.modelCalls.map(c => `${c.action}:${c.name}`)).toEqual(['retry:whisper-base'])
-    await expect(row).toHaveAttribute('data-state', 'updating')
-    await expect(row).toContainText('checking the disk, the backend and the files')
+    // What is being updated leaves the list: the Running tab shows it.
+    await expect(row).toHaveCount(0)
+    await expect(page.getByTestId('changes-updating')).toContainText('Updating now: whisper-base')
+    await page.getByTestId('changes-updating').getByRole('button', { name: 'See it' }).click()
+    await expect(page.locator('.operation-card').filter({ hasText: 'whisper-base' })).toBeVisible()
   })
 
   test('the old version is removed only after a confirmation', async ({ page }) => {
