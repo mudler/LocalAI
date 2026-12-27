@@ -1,0 +1,89 @@
+---
+# Concurrency policy: a newer push to master cancels the in-flight run of this
+# workflow on master, because the newer commit contains the older one and the
+# result that matters is the newest. PR runs group by PR number, and
+# schedule/dispatch runs group by commit SHA, so none of those is ever cancelled
+# by a master push.
+# See .agents/ci-caching.md, section "Concurrency".
+name: 'E2E Chats Tests'
+
+# The real local-ai binary, driven over HTTP against a scripted model
+# (tests/e2e-chats, `make test-e2e-chats`).
+on:
+  pull_request:
+    paths:
+      - 'core/**'
+      - '!core/http/react-ui/e2e/**'
+      - 'pkg/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'backend/go/cloud-proxy/**'
+      - 'backend/*.proto'
+      - 'tests/e2e-chats/**'
+      - 'tests/e2e/mock-backend/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - '.github/actions/**'
+      - '.github/workflows/tests-e2e-chats.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'core/**'
+      - '!core/http/react-ui/e2e/**'
+      - 'pkg/**'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'backend/go/cloud-proxy/**'
+      - 'backend/*.proto'
+      - 'tests/e2e-chats/**'
+      - 'tests/e2e/mock-backend/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+      - '.github/actions/**'
+      - '.github/workflows/tests-e2e-chats.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-tests-e2e-chats-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.sha }}-${{ github.repository }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
+
+jobs:
+  tests-e2e-chats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Configure apt mirror on runner
+        uses: ./.github/actions/configure-apt-mirror
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Proto Dependencies
+        run: |
+          curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip && \
+          sudo unzip -j -d /usr/local/bin protoc.zip bin/protoc && \
+          rm protoc.zip
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
+      - name: System Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libopus-dev
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test chats end to end
+        run: |
+          PATH="$PATH:$HOME/go/bin" make test-e2e-chats
