@@ -151,7 +151,7 @@ test.describe('This machine (single node)', () => {
     const card = page.getByTestId('overview-cluster')
     await expect(card.getByRole('heading', { name: 'This machine' })).toBeVisible({ timeout: 15_000 })
     await expect(card.locator('.ov-meter')).toHaveCount(2)
-    await expect(card.locator('.ov-meter').first()).toContainText('18 GB / 24 GB')
+    await expect(card.locator('.ov-meter').first()).toContainText('18.0 GB / 24.0 GB')
     await expect(card.getByTestId('local-model-row')).toHaveCount(0)
 
     const tab = adminItem(page, '/app/nodes')
