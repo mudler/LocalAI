@@ -38,6 +38,22 @@ static void test_prefill_budget() {
     EXPECT(prefill_tokens_this_step(256, 0, 0) == 1, "degenerate n_batch still adds one token");
 }
 
+static void test_step_batch_limit() {
+    EXPECT(step_batch_limit(4096, 0, 2048) == 4096, "no slot decodes: the whole chunk");
+    EXPECT(step_batch_limit(4096, 1, 2048) == 2048, "one slot decodes: the batch before the chunk");
+    EXPECT(step_batch_limit(4096, 7, 2048) == 2048, "seven slots decode: the same limit");
+    EXPECT(step_batch_limit(4096, 3, 0) == 4096, "no cap: n_batch");
+    EXPECT(step_batch_limit(2048, 3, 4096) == 2048, "never above n_batch");
+    EXPECT(step_batch_limit(2048, 3, -1) == 2048, "a negative cap is off");
+    // With a slot decoding, the adaptive budget sees the batch of the load before the chunk,
+    // so every budget equals the one of a load without the chunk.
+    for (int32_t d = 1; d <= 16; d++) {
+        EXPECT(step_prefill_budget(-1, d, step_batch_limit(4096, d, 2048)) == step_prefill_budget(-1, d, 2048),
+               "the capped budget equals the budget without the chunk");
+    }
+    EXPECT(step_prefill_budget(-1, 0, step_batch_limit(4096, 0, 2048)) == 4096, "alone, the budget is the chunk");
+}
+
 static void test_adaptive_budget() {
     EXPECT(adaptive_prefill_budget(0, 2048) == 2048, "no decoder: the whole batch");
     EXPECT(adaptive_prefill_budget(1, 2048) == 2048, "one decoder: the whole batch");
@@ -548,6 +564,7 @@ static void test_idle_trim() {
 
 int main() {
     test_prefill_budget();
+    test_step_batch_limit();
     test_adaptive_budget();
     test_protected_streams();
     test_near_end_checkpoint();

@@ -9,10 +9,15 @@
 // Unset, the chunk follows the localai.moe.fp4 node (variable
 // LLAMA_LOCALAI_EXT_MOE_FP4): when the node is asked for on an NVIDIA GB10, the
 // model has NVFP4 experts and the memory is free for the second copy of the
-// experts that the node keeps, and the server has one slot (parallel 1, after
-// paged serving chose its slot count), the chunk is on. The node reads every
-// expert weight once per micro-batch, so a longer one reads them fewer times.
-// Elsewhere unset is off.
+// experts that the node keeps, the chunk is on. The node reads every expert
+// weight once per micro-batch, so a longer one reads them fewer times.
+// Elsewhere unset is off. With several slots (paged serving gives 8 to a model
+// that does not set parallel) the rule needs localai_prompt_chunk_slots
+// (variable LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS, on unless "0" or "false"): a
+// step then holds the whole chunk only while no slot decodes, and the batch
+// the load had before the chunk while one does (serving_policy.h,
+// step_batch_limit), so the gap between the tokens of the decoding slots
+// stays what it was. With the switch off the rule needs one slot.
 //
 // A prompt is read in micro-batches of n_ubatch tokens. Each micro-batch reads
 // every weight of the model again, so on a mixture-of-experts model a longer
@@ -38,6 +43,14 @@ constexpr int32_t prompt_chunk_min_explicit = 256;
 // The variable of the switch, read once per call; the model option writes it before the model loads.
 inline const char * prompt_chunk_env() { return std::getenv("LLAMA_LOCALAI_PROMPT_CHUNK"); }
 
+// The variable of localai_prompt_chunk_slots.
+inline const char * prompt_chunk_slots_env() { return std::getenv("LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS"); }
+
+// localai_prompt_chunk_slots is on unless its variable is "0" or "false".
+inline bool prompt_chunk_slots_on(const char * env) {
+    return env == nullptr || (std::string(env) != "0" && std::string(env) != "false");
+}
+
 struct prompt_chunk_in {
     const char * env           = nullptr; // LLAMA_LOCALAI_PROMPT_CHUNK
     bool         batch_managed = false;   // LocalAI chose the batch, the user did not
@@ -48,6 +61,8 @@ struct prompt_chunk_in {
     bool         embedding     = false;   // an embedding or a rerank model
     int32_t      n_parallel    = 1;       // the slots of the server, as the load configured them
     bool         moe_fp4       = false;   // prompt_chunk_moe_fp4_expected: the node will run (the rule when unset)
+    bool         step_cap      = false;   // the server can hold a step to n_batch while a slot decodes, and
+                                          // localai_prompt_chunk_slots is on
 };
 
 // The inputs of the rule when the variable is unset. Sizes in bytes.
@@ -88,10 +103,10 @@ inline bool prompt_chunk_moe_fp4_expected(const prompt_chunk_moe_fp4_in & in) {
 // or 0 when they stay as they are.
 inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
     const bool unset = in.env == nullptr || *in.env == '\0';
-    // Unset: the rule needs one slot. The wider chunk lengthens the gap between the tokens of
-    // other requests, so a server with several slots keeps 2048 (decided at load, not on the
-    // requests that run). An explicit value works for any slot count.
-    if (unset ? (!in.moe_fp4 || in.n_parallel != 1) : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
+    // Unset: the rule needs one slot, or the step limit. The wider chunk lengthens the gap between
+    // the tokens of other requests, so with several slots it runs only in steps where no slot
+    // decodes (prompt_chunk_step_cap). An explicit value works for any slot count.
+    if (unset ? (!in.moe_fp4 || (in.n_parallel != 1 && !in.step_cap)) : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
         return 0;
     }
     // Only a size that LocalAI chose is raised: an explicit batch or micro-batch is the user's.
@@ -109,6 +124,16 @@ inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
         chunk = std::min(chunk, in.n_ctx);
     }
     return chunk > in.n_batch ? chunk : 0;
+}
+
+// prompt_chunk_step_cap returns the most tokens of a step while a slot decodes, for a load whose
+// chunk is chunk (prompt_chunk_target): the batch before the chunk on a server with several slots
+// and the step limit, else 0 (no limit: one slot, or the switch off, as before).
+inline int32_t prompt_chunk_step_cap(const prompt_chunk_in & in, int32_t chunk) {
+    if (chunk <= 0 || in.n_parallel <= 1 || !in.step_cap) {
+        return 0;
+    }
+    return in.n_batch;
 }
 
 } // namespace llama_grpc

@@ -226,6 +226,16 @@ int main() {
         EXPECT(none.empty());
     }
 
+    // The slots switch is on unless its variable is "0", and not used without a GPU.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(on, "localai_prompt_chunk_slots") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS", "0"}}));
+        EXPECT(state_of(zero, "localai_prompt_chunk_slots") == "off");
+        const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({}));
+        EXPECT(state_of(cpu, "localai_prompt_chunk_slots") == "not_used");
+    }
+
     // One stream with an MTP head: off unless the variable is "1" (the server writes it on a GB10 load, 2 goes back).
     {
         const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1"}, {"LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1"}}));

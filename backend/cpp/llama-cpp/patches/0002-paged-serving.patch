@@ -9,10 +9,10 @@ common_params::paged_serving is set, or prefill_budget > 0 for the budget.
 See backend/cpp/llama-cpp/PATCHES.md before re-porting this patch.
 
 diff --git a/common/common.h b/common/common.h
-index e6d7778bd..4eec5cbed 100644
+index df1fddfa7..82d6604eb 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -685,6 +685,13 @@ struct common_params {
+@@ -687,6 +687,14 @@ struct common_params {
      bool    kv_unified_preempt  = true;  // preempt and recompute a request when the unified KV cache is full
      int32_t n_ctx_checkpoints   = 32;    // max number of context checkpoints per slot
      int32_t kv_unified_per_slot = 0;     // max context per parallel slot; 0 = unset
@@ -20,6 +20,7 @@ index e6d7778bd..4eec5cbed 100644
 +    bool    paged_preempt       = false; // LocalAI: preempt the youngest request when the pool is short
 +    int32_t kv_output_reserve   = 256;   // LocalAI: free cells a request needs beyond its prompt to start
 +    int32_t prefill_budget      = 0;     // LocalAI: decode-first prompt tokens per step, 0 = off, < 0 = adaptive
++    int32_t prefill_step_cap    = 0;     // LocalAI: most tokens of a step while a slot decodes (the batch before a longer prompt chunk), 0 = n_batch
 +    int32_t prefill_long        = 0;     // LocalAI: the prefill budget applies to prompts longer than this, 0 = to every prompt
 +    bool    paged_attach        = false; // LocalAI: start a prompt from another slot's prefix cells (paged serving)
 +    int32_t spec_max_streams    = 0;     // LocalAI: pause speculative drafting above this many decoding streams, 0 = never
@@ -27,7 +28,7 @@ index e6d7778bd..4eec5cbed 100644
      int32_t cache_ram_mib       = 8192;  // -1 = no limit, 0 - disable, 1 = 1 MiB, etc.
      bool    cache_ram_explicit  = false; // set by --cache-ram, decision models disable the cache otherwise
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 66c6073a3..ba0a2dd21 100644
+index abd532279..d1f0149c1 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
 @@ -1,4 +1,5 @@
@@ -551,7 +552,7 @@ index 66c6073a3..ba0a2dd21 100644
  
                  if (n_draft_max > 0) {
                      GGML_ASSERT(slot.can_speculate());
-@@ -4551,6 +4986,28 @@ private:
+@@ -4551,6 +4986,30 @@ private:
          auto & alora_scale       = batch.alora_scale;
          auto & alora_disabled_id = batch.alora_disabled_id;
  
@@ -573,19 +574,21 @@ index 66c6073a3..ba0a2dd21 100644
 +            }
 +            n_protected = serving_policy::protected_streams(t_decode, t_prompt_first);
 +        }
-+        const int32_t prefill_budget = serving_policy::step_prefill_budget(params_base.prefill_budget, n_protected, n_batch);
-+        const int32_t n_fill_max = prefill_budget <= 0 ? n_batch :
-+            std::min(n_batch, batch.size() + serving_policy::prefill_tokens_this_step(prefill_budget, batch.size(), n_batch));
++        // LocalAI: with a longer prompt chunk and several slots, a step holds the whole chunk only while no slot decodes
++        const int32_t n_batch_step = serving_policy::step_batch_limit(n_batch, (int32_t) generating.size(), params_base.prefill_step_cap);
++        const int32_t prefill_budget = serving_policy::step_prefill_budget(params_base.prefill_budget, n_protected, n_batch_step);
++        const int32_t n_fill_max = prefill_budget <= 0 ? n_batch_step :
++            std::min(n_batch_step, batch.size() + serving_policy::prefill_tokens_this_step(prefill_budget, batch.size(), n_batch_step));
 +
          // next, batch any pending prompts without exceeding n_batch
          if (params_base.cont_batching || batch.size() == 0) {
              bool add_ok = true; // false means the batch is full, skip remaining slots
-@@ -4564,6 +5021,12 @@ private:
+@@ -4564,6 +5023,12 @@ private:
                      return;
                  }
  
 +                // LocalAI paged serving: the prefill budget holds back long prompts only
-+                const int32_t n_fill_lim = serving_policy::budget_applies(slot.task->n_tokens(), params_base.prefill_long) ? n_fill_max : n_batch;
++                const int32_t n_fill_lim = serving_policy::budget_applies(slot.task->n_tokens(), params_base.prefill_long) ? n_fill_max : n_batch_step;
 +                if (batch.size() >= n_fill_lim) {
 +                    return;
 +                }
@@ -593,7 +596,7 @@ index 66c6073a3..ba0a2dd21 100644
                  // check if we can batch this slot with the previous one
                  if (slot_batched && !slot_batched->can_batch_with(slot)) {
                      return;
-@@ -4604,6 +5067,25 @@ private:
+@@ -4604,6 +5069,25 @@ private:
  
                  // this slot still has a prompt to be processed
                  if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_STARTED) {
@@ -619,7 +622,7 @@ index 66c6073a3..ba0a2dd21 100644
                      const auto & input_tokens = slot.task->tokens;
  
                      // used to determine the number of tokens added to the batch for the current slot
-@@ -4796,6 +5278,12 @@ private:
+@@ -4796,6 +5280,12 @@ private:
                                  n_past = 0;
                              }
  
@@ -632,7 +635,7 @@ index 66c6073a3..ba0a2dd21 100644
                              llama_pos pos_next = slot.prompt.tokens.pos_next(n_past);
  
                              // number of cached tokens shared with the new prompt, before any checkpoint is restored
-@@ -5059,7 +5547,8 @@ private:
+@@ -5059,7 +5549,8 @@ private:
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  
                      // add prompt tokens for processing in the current batch
@@ -642,7 +645,7 @@ index 66c6073a3..ba0a2dd21 100644
                          // get next token to process
                          llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
                          if (cur_tok == LLAMA_TOKEN_NULL) {
-@@ -5170,7 +5659,20 @@ private:
+@@ -5170,7 +5661,20 @@ private:
  
                      const auto n_tokens_start = slot.prompt.n_tokens() - n_tokens_cur;
  
@@ -664,7 +667,7 @@ index 66c6073a3..ba0a2dd21 100644
  
                      const bool is_user_start = spans.is_user_start(n_tokens_start);
                      const bool is_last_user_message = n_tokens_start == last_user_pos;
-@@ -5615,6 +6117,9 @@ private:
+@@ -5615,6 +6119,9 @@ private:
  
                  // prompt evaluated for next-token prediction
                  slot.state = SLOT_STATE_GENERATING;

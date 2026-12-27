@@ -195,6 +195,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
         { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked or the moe.fp4 rule (report_mark_on)
+        { "localai_prompt_chunk_slots",  report_rule::any_gpu        }, // grpc-server.cpp, prompt_chunk.h, on unless "0"
         { "localai_gpu_sample_temp",     report_rule::auto_integrated_gpu }, // grpc-server.cpp, backend_sampling.h
     };
     const auto it = rules.find(option);

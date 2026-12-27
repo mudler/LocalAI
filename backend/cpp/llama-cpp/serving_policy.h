@@ -106,6 +106,23 @@ inline int32_t step_prefill_budget(int32_t option, int32_t n_decoding, int32_t n
     return option;
 }
 
+// The most tokens one step may hold. A longer prompt chunk (prompt_chunk.h)
+// raises n_batch at load, also when the server has several slots. A step then
+// reads a long prompt in whole chunks only while no slot decodes: when one or
+// more slots decode, the step holds at most cap tokens, the batch size the
+// load had before the chunk, so the gap between the tokens of those slots
+// stays what it was. The prefill budget then works inside that limit.
+//
+// n_batch      the logical batch size of the context (the chunk).
+// n_generating slots that add a decode token to this step.
+// cap          common_params::prefill_step_cap, 0 = no limit.
+inline int32_t step_batch_limit(int32_t n_batch, int32_t n_generating, int32_t cap) {
+    if (cap <= 0 || n_generating <= 0) {
+        return n_batch;
+    }
+    return std::max((int32_t) 1, std::min(cap, n_batch));
+}
+
 // Whether a prompt step near the end of the prompt makes a context checkpoint.
 //
 // Upstream makes one at the start of every step that ends within n_ubatch

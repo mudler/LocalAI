@@ -289,7 +289,7 @@ test.describe('Runtime tuning: speed rows', () => {
       await expect(level(page, row, 'auto')).toHaveAttribute('aria-checked', 'true')
     }
     // Nothing is loaded: the lines count the steps of the schema, and one line says how to learn more.
-    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 27 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 28 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 30 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     // The row for models that run partly from disk waits for a model that does.
@@ -298,7 +298,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 42 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (67)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (68)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -308,7 +308,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 27 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 28 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
@@ -362,7 +362,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 27 + 30 + 4)
+    expect(written).toHaveLength(1 + 28 + 30 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -456,6 +456,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_int8_dense_band: 'NVIDIA CUDA',
       localai_ext_rows16: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_prompt_chunk: 'GPU',
+      localai_prompt_chunk_slots: 'GPU',
       localai_nvfp4_mmvq_geom: 'NVIDIA CUDA',
       localai_ext_moe_few: 'NVIDIA CUDA',
       localai_ext_hc_few: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
@@ -694,7 +695,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Default (On)')
-    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 27 steps')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 28 steps')
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
   })
 })

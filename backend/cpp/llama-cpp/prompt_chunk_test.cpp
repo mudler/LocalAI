@@ -80,6 +80,26 @@ int main() {
         expect(prompt_chunk_target(in) == 8192, "a size works with several slots");
         in.env = nullptr; in.n_parallel = 1;
         expect(prompt_chunk_target(in) == prompt_chunk_default, "unset with the node and one slot: the default chunk");
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 0, "one slot: no step limit");
+    }
+    // Several slots with the step limit (localai_prompt_chunk_slots).
+    {
+        auto in = base(nullptr); in.moe_fp4 = true; in.n_parallel = 8; in.step_cap = true;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "unset with the node, 8 slots and the step limit: the chunk");
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 2048, "8 slots: a step holds 2048 while a slot decodes");
+        in.moe_fp4 = false;
+        expect(prompt_chunk_target(in) == 0, "unset without the node: no change, also with the step limit");
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 0, "no chunk: no step limit");
+        in.env = "1";
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 2048, "1 with 8 slots: the step limit");
+        in.step_cap = false;
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 0, "1 with 8 slots and the switch off: no step limit, as before");
+        in.env = nullptr; in.moe_fp4 = true;
+        expect(prompt_chunk_target(in) == 0, "unset with the node and the switch off: several slots keep 2048");
+        in.env = "0"; in.step_cap = true;
+        expect(prompt_chunk_target(in) == 0, "0 wins with the step limit");
+        expect(prompt_chunk_slots_on(nullptr) && prompt_chunk_slots_on("1") && prompt_chunk_slots_on("true"), "the switch is on unless 0");
+        expect(!prompt_chunk_slots_on("0") && !prompt_chunk_slots_on("false"), "0 and false turn the switch off");
     }
     {
         const uint64_t GiB = 1ull << 30;

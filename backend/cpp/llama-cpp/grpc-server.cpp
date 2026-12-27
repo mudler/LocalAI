@@ -2991,17 +2991,28 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         in.gpu           = params.n_gpu_layers != 0;
         in.embedding     = params.embedding;
         in.n_parallel    = params.n_parallel;
+#if LOCALAI_HAS_SERVING_POLICY
+        // With several slots a step holds the whole chunk only while no slot decodes (localai_prompt_chunk_slots).
+        in.step_cap      = llama_grpc::prompt_chunk_slots_on(llama_grpc::prompt_chunk_slots_env());
+#endif
         // Unset: on when the localai.moe.fp4 node will run (prompt_chunk.h). Asked only when the
         // other conditions hold, so no other load reads the model file here.
         const bool unset = in.env == nullptr || *in.env == '\0';
         prompt_chunk_auto = false;
-        if (unset && in.n_parallel == 1 && in.batch_managed && in.n_ubatch == in.n_batch && in.gpu && !in.embedding) {
+        if (unset && (in.n_parallel == 1 || in.step_cap) && in.batch_managed && in.n_ubatch == in.n_batch && in.gpu && !in.embedding) {
             in.moe_fp4 = localai_moe_fp4_chunk_expected(params.model.path);
         }
         if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {
             prompt_chunk_auto = unset;
             SRV_INF("prompt chunk: batch and micro-batch %d -> %d (localai_prompt_chunk%s)\n", params.n_batch, chunk,
                     unset ? ", automatic with localai_ext_moe_fp4" : "");
+#if LOCALAI_HAS_SERVING_POLICY
+            params.prefill_step_cap = llama_grpc::prompt_chunk_step_cap(in, chunk);
+            if (params.prefill_step_cap > 0) {
+                SRV_INF("prompt chunk: %d slots, a step holds %d tokens while a slot decodes (localai_prompt_chunk_slots)\n",
+                        params.n_parallel, params.prefill_step_cap);
+            }
+#endif
             params.n_batch  = chunk;
             params.n_ubatch = chunk;
         }
