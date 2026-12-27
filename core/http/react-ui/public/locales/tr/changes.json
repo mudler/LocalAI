@@ -49,6 +49,8 @@
     "kindLabel": "Türe göre filtrele",
     "whoLabel": "Kişiye göre filtrele",
     "took": "{{duration}} sürdü",
+    "version": "sürüm {{version}}",
+    "interrupted": "Sunucu bu iş bitmeden durdu.",
     "resolved": "Sonraki bir değişiklik bunun yerini aldı.",
     "emptyTitle": "Henüz değişiklik yok",
     "emptyBody": "Güncellemeler, kurulumlar ve kaldırmalar bitince burada listelenir.",
@@ -57,10 +59,12 @@
     "error": "Geçmiş okunamadı.",
     "missingRuns": "Bu listede güncellemeler eksik.",
     "missingRecords": "Bu listede kurulumlar ve kaldırmalar eksik.",
-    "limitRuns": "Güncellemeler 30 gün saklanır, en yeni 200 tanesi.",
-    "limitRecords": "Kurulumlar ve kaldırmalar: yalnızca son 50, kimin yaptığı ve sürüm olmadan.",
-    "limitMemory": "{{appName}} yeniden başlayınca silinirler.",
-    "whoNote": "Sunucu bir şeyi kimin kurduğunu veya kaldırdığını kaydetmez; bu filtre yalnızca güncellemeleri listeler.",
+    "limitDays_one": "Değişiklikler {{count}} gün saklanır.",
+    "limitDays_other": "Değişiklikler {{count}} gün saklanır.",
+    "limitKeep": "En fazla en yeni {{count}} güncelleme çalıştırması ve diğer {{count}} değişiklik saklanır.",
+    "limitUnknown": "Bir kayıtta ad veya sürüm yoksa sunucu bunu bilmiyordur.",
+    "limitMemory": "Kurulumlar ve kaldırmalar: yalnızca son 50. {{appName}} yeniden başlayınca silinirler.",
+    "whoNote": "Sunucu bazı değişiklikleri kimin yaptığını bilmiyor. Bu filtre onları göstermez.",
     "runGone": "O güncelleme artık geçmişte yok."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Herkes",
     "person": "Kişiler",
-    "auto": "Otomatik"
+    "assistant": "Asistan",
+    "api_key": "API anahtarı",
+    "auto": "Otomatik",
+    "addon": "Eklenti",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} güncelleme",

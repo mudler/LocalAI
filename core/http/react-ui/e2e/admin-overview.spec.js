@@ -228,7 +228,7 @@ test.describe('Overview: the cards', () => {
     await expect(page.getByTestId('overview-traffic')).toContainText('No requests recorded in the last 24 hours.')
   })
 
-  test('Happening now shows a running install with Pause and Cancel, and links to Running', async ({ page }) => {
+  test('Happening now shows a running install with Cancel, and links to Running', async ({ page }) => {
     await mockOperate(page, { operations: [RUNNING_OP] })
     await page.goto('/app/operate')
     await expect(headline(page)).toContainText('1 change running.')
@@ -236,6 +236,17 @@ test.describe('Overview: the cards', () => {
     await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '38')
     await expect(card.locator('.operation-card__cancel')).toBeVisible()
     await expect(card.getByRole('link', { name: 'See running' })).toHaveAttribute('href', '/app/changes?tab=running')
+  })
+
+  test('Happening now has the paused installs, with Resume', async ({ page }) => {
+    await mockOperate(page)
+    const paused = [{ id: 'g@qwen3-14b', name: 'qwen3-14b', jobID: 'job-paused', progress: 40 }]
+    await page.route('**/api/operations', route => route.fulfill({ json: { operations: [], paused } }))
+    await page.goto('/app/operate')
+    const card = page.getByTestId('overview-now')
+    await expect(card).toContainText('qwen3-14b')
+    await expect(headline(page)).not.toContainText('change running')
+    await expect(card.getByTestId('operation-resume')).toBeVisible()
   })
 
   test('the models card names what is loaded, with its memory on a single server', async ({ page }) => {

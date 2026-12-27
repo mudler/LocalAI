@@ -234,7 +234,8 @@
       "staging": "Menyiapkan model",
       "removing": "Menghapus {{kind}}",
       "failedRemoval": "Tidak dapat menghapus {{kind}}",
-      "failedStaging": "Tidak dapat menyiapkan model"
+      "failedStaging": "Tidak dapat menyiapkan model",
+      "paused": "Dijeda"
     },
     "upgradeVersions": "{{from}} ke {{to}}",
     "upgradeWaiting": "Menunggu layanan add-on dimulai. Pemeriksaan berikutnya dalam {{seconds}} dtk.",
@@ -296,11 +297,14 @@
     "timeLeft": "sisa {{value}}",
     "pause": "Jeda",
     "pauseLabel": "Jeda {{name}} dan simpan data yang telah diunduh",
+    "resume": "Lanjutkan",
+    "resumeLabel": "Lanjutkan {{name}}",
+    "resumeFailed": "Tidak dapat melanjutkan: {{message}}",
     "dismiss": "Tutup",
     "nodeCount": "{{count}} node",
     "browseModels": "Jelajahi model",
     "startAgain": "Mulai lagi",
-    "startAgainTitle": "Memulai instalasi lagi. Unduhan yang dijeda berlanjut dari tempat terhenti; yang dibatalkan dimulai ulang.",
+    "startAgainTitle": "Memulai instalasi lagi.",
     "startedAgain": "Memulai {{name}} lagi"
   },
   "overview": {

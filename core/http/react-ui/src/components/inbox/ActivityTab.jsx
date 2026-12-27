@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useActivityFeed } from '../../hooks/useActivityFeed'
 import { isRetryable, useOperationActions } from '../../hooks/useOperationActions'
+import { useResume } from '../../hooks/useResume'
 import { CANCEL_UNDO_MS, useUndoableCancel } from '../../hooks/useUndoableCancel'
 import { relativeDate } from '../../utils/fileBrowser'
 import { cssVars } from '../../utils/modelLedger'
@@ -22,18 +23,19 @@ const VERB_ICON = { installing: 'download', upgrading: 'arrow-up', removing: 'tr
 // Cancel. The bar says the same as the percentage and carries the value for a
 // screen reader without a live region: it is read on demand, never announced
 // on every poll.
-function RunningRow({ op, t, cancelling, onCancel }) {
+function RunningRow({ op, t, cancelling, onCancel, onResume, resuming }) {
+  const paused = Boolean(op.paused)
   const queued = Boolean(op.isQueued)
   const pct = Math.round(op.progress || 0)
   const showBar = !queued && pct > 0
   const name = nameOf(op)
   const detail = cancelling ? t('activity.cancelling', { ns: 'operate' }) : detailOf(op, t)
-  const title = titleOf(op, t)
+  const title = paused ? name : titleOf(op, t)
   return (
-    <li className={`nx-op${queued ? ' is-queued' : ''}`} data-testid="inbox-op" data-job={op.jobID}>
+    <li className={`nx-op${queued || paused ? ' is-queued' : ''}`} data-testid="inbox-op" data-job={op.jobID}>
       <span className="nx-tile nx-tile--accent nx-op__tile" aria-hidden="true">
-        {!queued && <OpsRing value={op.progress || 0} className="ops-ring--tile" />}
-        <Icon name={queued ? 'clock' : VERB_ICON[verbOf(op)]} />
+        {!queued && !paused && <OpsRing value={op.progress || 0} className="ops-ring--tile" />}
+        <Icon name={paused ? 'pause' : queued ? 'clock' : VERB_ICON[verbOf(op)]} />
       </span>
       <span className="nx-op__text">
         <span className="nx-op__head">
@@ -54,15 +56,26 @@ function RunningRow({ op, t, cancelling, onCancel }) {
           </span>
         )}
       </span>
-      {canCancel(op, cancelling) && (
-        <Button
-          variant="ghost" size="sm" className="nx-op__act" data-testid="inbox-op-cancel"
-          aria-label={t('activity.cancelLabel', { ns: 'operate', name })}
-          onClick={() => onCancel(op.jobID)}
-        >
-          {t('activity.cancel', { ns: 'operate' })}
-        </Button>
-      )}
+      <span className="nx-op__acts">
+        {paused && !cancelling && (
+          <Button
+            size="sm" icon="play" className="nx-op__act" data-testid="inbox-op-resume" busy={resuming} disabled={resuming}
+            aria-label={t('activity.resumeLabel', { ns: 'operate', name })}
+            onClick={() => onResume(op.jobID)}
+          >
+            {t('activity.resume', { ns: 'operate' })}
+          </Button>
+        )}
+        {canCancel(op, cancelling) && (
+          <Button
+            variant="ghost" size="sm" className="nx-op__act" data-testid="inbox-op-cancel"
+            aria-label={t('activity.cancelLabel', { ns: 'operate', name })}
+            onClick={() => onCancel(op.jobID)}
+          >
+            {t('activity.cancel', { ns: 'operate' })}
+          </Button>
+        )}
+      </span>
     </li>
   )
 }
@@ -135,13 +148,16 @@ export default function ActivityTab({ onClose }) {
   const [note, setNote] = useState('')
   const addToast = useCallback((message, type) => setNote(type === 'error' ? message : ''), [])
   const { retry, dismiss } = useOperationActions(addToast)
-  const cancelling = useUndoableCancel({ operations: feed.operations, cancel: feed.cancelOperation })
+  const { paused } = feed
+  const listed = useMemo(() => [...feed.operations, ...paused], [feed.operations, paused])
+  const cancelling = useUndoableCancel({ operations: listed, cancel: feed.cancelOperation })
+  const resume = useResume(feed.resumeOperation, addToast)
 
   useEffect(() => { fetchHistory() }, [fetchHistory])
 
   const { failed, live } = useMemo(() => splitOps(feed.operations), [feed.operations])
   const recent = useMemo(() => recentRecords(feed.history), [feed.history])
-  const empty = failed.length + live.length + recent.length === 0
+  const empty = failed.length + live.length + paused.length + recent.length === 0
 
   const onRetry = (op) => { setNote(''); return retry(op) }
 
@@ -165,6 +181,20 @@ export default function ActivityTab({ onClose }) {
                 key={op.jobID || op.id} op={op} t={t}
                 cancelling={cancelling.waitingFor?.jobID === op.jobID}
                 onCancel={cancelling.request}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      {paused.length > 0 && (
+        <section className="nx-group" aria-labelledby="nx-ops-paused">
+          <h3 id="nx-ops-paused" className="nx-day">{t('activity.verb.paused', { ns: 'operate' })} <span className="nx-day__n">{paused.length}</span></h3>
+          <ul className="nx-list">
+            {paused.map((op) => (
+              <RunningRow
+                key={op.jobID} op={op} t={t}
+                cancelling={cancelling.waitingFor?.jobID === op.jobID} onCancel={cancelling.request}
+                onResume={(id) => { setNote(''); return resume.request(id) }} resuming={resume.pending === op.jobID}
               />
             ))}
           </ul>

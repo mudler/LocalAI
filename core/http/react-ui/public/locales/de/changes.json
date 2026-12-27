@@ -49,6 +49,8 @@
     "kindLabel": "Nach Art filtern",
     "whoLabel": "Nach Urheber filtern",
     "took": "Dauer {{duration}}",
+    "version": "Version {{version}}",
+    "interrupted": "Der Server wurde beendet, bevor dies fertig war.",
     "resolved": "Eine spätere Änderung hat dies ersetzt.",
     "emptyTitle": "Noch keine Änderungen",
     "emptyBody": "Updates, Installationen und Entfernungen stehen hier, sobald sie beendet sind.",
@@ -57,10 +59,12 @@
     "error": "Der Verlauf konnte nicht gelesen werden.",
     "missingRuns": "Update-Läufe fehlen in dieser Liste.",
     "missingRecords": "Installationen und Entfernungen fehlen in dieser Liste.",
-    "limitRuns": "Update-Läufe werden 30 Tage aufbewahrt, höchstens die neuesten 200.",
-    "limitRecords": "Installationen und Entfernungen: nur die letzten 50, ohne Urheber und Version.",
-    "limitMemory": "Sie gehen verloren, wenn {{appName}} neu startet.",
-    "whoNote": "Der Server speichert nicht, wer etwas installiert oder entfernt hat. Dieser Filter zeigt daher nur Update-Läufe.",
+    "limitDays_one": "Änderungen werden {{count}} Tag aufbewahrt.",
+    "limitDays_other": "Änderungen werden {{count}} Tage aufbewahrt.",
+    "limitKeep": "Aufbewahrt werden höchstens die neuesten {{count}} Update-Läufe und {{count}} andere Änderungen.",
+    "limitUnknown": "Fehlt bei einem Eintrag der Name oder die Version, kennt der Server sie nicht.",
+    "limitMemory": "Installationen und Entfernungen: nur die letzten 50. Sie gehen verloren, wenn {{appName}} neu startet.",
+    "whoNote": "Bei einigen Änderungen weiß der Server nicht, wer sie vorgenommen hat. Dieser Filter lässt sie weg.",
     "runGone": "Dieser Update-Lauf ist nicht mehr im Verlauf."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Alle",
     "person": "Personen",
-    "auto": "Automatisch"
+    "assistant": "Assistent",
+    "api_key": "API-Schlüssel",
+    "auto": "Automatisch",
+    "addon": "Add-on",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} Update",

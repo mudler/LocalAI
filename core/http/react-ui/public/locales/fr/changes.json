@@ -49,6 +49,8 @@
     "kindLabel": "Filtrer par type",
     "whoLabel": "Filtrer par auteur",
     "took": "durée {{duration}}",
+    "version": "version {{version}}",
+    "interrupted": "Le serveur s’est arrêté avant la fin de cette opération.",
     "resolved": "Une modification ultérieure a remplacé celle-ci.",
     "emptyTitle": "Aucune modification pour l’instant",
     "emptyBody": "Les mises à jour, installations et suppressions apparaissent ici une fois terminées.",
@@ -57,10 +59,12 @@
     "error": "Impossible de lire l’historique.",
     "missingRuns": "Les mises à jour manquent dans cette liste.",
     "missingRecords": "Les installations et suppressions manquent dans cette liste.",
-    "limitRuns": "Les mises à jour sont conservées 30 jours, les 200 plus récentes.",
-    "limitRecords": "Installations et suppressions : les 50 dernières seulement, sans auteur ni version.",
-    "limitMemory": "Elles sont perdues au redémarrage de {{appName}}.",
-    "whoNote": "Le serveur n’enregistre pas qui a installé ou supprimé quelque chose ; ce filtre ne liste donc que les mises à jour.",
+    "limitDays_one": "Les modifications sont conservées {{count}} jour.",
+    "limitDays_other": "Les modifications sont conservées {{count}} jours.",
+    "limitKeep": "Au plus les {{count}} mises à jour les plus récentes et {{count}} autres modifications sont conservées.",
+    "limitUnknown": "Si une entrée n’indique pas de nom ou de version, le serveur ne les connaît pas.",
+    "limitMemory": "Installations et suppressions : les 50 dernières seulement. Elles sont perdues au redémarrage de {{appName}}.",
+    "whoNote": "Le serveur ne sait pas qui a fait certaines modifications. Ce filtre les laisse de côté.",
     "runGone": "Cette mise à jour n’est plus dans l’historique."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Tout le monde",
     "person": "Personnes",
-    "auto": "Automatique"
+    "assistant": "Assistant",
+    "api_key": "Clé API",
+    "auto": "Automatique",
+    "addon": "Module",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} mise à jour",

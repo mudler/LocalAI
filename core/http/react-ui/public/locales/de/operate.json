@@ -234,7 +234,8 @@
       "staging": "Modell wird vorbereitet",
       "removing": "{{kind}} wird entfernt",
       "failedRemoval": "{{kind}} konnte nicht entfernt werden",
-      "failedStaging": "Modell konnte nicht vorbereitet werden"
+      "failedStaging": "Modell konnte nicht vorbereitet werden",
+      "paused": "Pausiert"
     },
     "upgradeVersions": "{{from}} auf {{to}}",
     "upgradeWaiting": "Wartet auf den Start des Add-on-Dienstes. Nächste Prüfung in {{seconds}} s.",
@@ -296,11 +297,14 @@
     "timeLeft": "{{value}} übrig",
     "pause": "Pausieren",
     "pauseLabel": "{{name}} pausieren und geladene Daten behalten",
+    "resume": "Fortsetzen",
+    "resumeLabel": "{{name}} fortsetzen",
+    "resumeFailed": "Fortsetzen nicht möglich: {{message}}",
     "dismiss": "Ausblenden",
     "nodeCount": "{{count}} Knoten",
     "browseModels": "Modelle durchsuchen",
     "startAgain": "Erneut starten",
-    "startAgainTitle": "Startet die Installation erneut. Ein pausierter Download setzt an der Stelle fort, an der er unterbrochen wurde; ein abgebrochener beginnt von vorn.",
+    "startAgainTitle": "Startet die Installation erneut.",
     "startedAgain": "{{name}} erneut gestartet"
   },
   "overview": {

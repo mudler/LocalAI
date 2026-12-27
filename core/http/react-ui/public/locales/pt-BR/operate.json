@@ -234,7 +234,8 @@
       "staging": "Preparando modelo",
       "removing": "Removendo {{kind}}",
       "failedRemoval": "Não foi possível remover {{kind}}",
-      "failedStaging": "Não foi possível preparar o modelo"
+      "failedStaging": "Não foi possível preparar o modelo",
+      "paused": "Pausado"
     },
     "upgradeVersions": "{{from}} para {{to}}",
     "upgradeWaiting": "Aguardando o serviço de complementos iniciar. Próxima verificação em {{seconds}} s.",
@@ -296,11 +297,14 @@
     "timeLeft": "{{value}} restantes",
     "pause": "Pausar",
     "pauseLabel": "Pausar {{name}} e manter os dados baixados",
+    "resume": "Retomar",
+    "resumeLabel": "Retomar {{name}}",
+    "resumeFailed": "Não foi possível retomar: {{message}}",
     "dismiss": "Dispensar",
     "nodeCount": "{{count}} nós",
     "browseModels": "Explorar modelos",
     "startAgain": "Iniciar novamente",
-    "startAgainTitle": "Inicia a instalação novamente. Uma download pausada continua de onde parou; uma cancelada começa do zero.",
+    "startAgainTitle": "Inicia a instalação novamente.",
     "startedAgain": "Iniciou {{name}} novamente"
   },
   "overview": {

@@ -49,6 +49,8 @@
     "kindLabel": "Filtrar por tipo",
     "whoLabel": "Filtrar por autor",
     "took": "duró {{duration}}",
+    "version": "versión {{version}}",
+    "interrupted": "El servidor se detuvo antes de que esto terminara.",
     "resolved": "Un cambio posterior reemplazó este.",
     "emptyTitle": "Aún no hay cambios",
     "emptyBody": "Las actualizaciones, instalaciones y eliminaciones aparecen aquí cuando terminan.",
@@ -57,10 +59,12 @@
     "error": "No se pudo leer el historial.",
     "missingRuns": "Faltan las actualizaciones en esta lista.",
     "missingRecords": "Faltan las instalaciones y eliminaciones en esta lista.",
-    "limitRuns": "Las actualizaciones se conservan 30 días, las 200 más recientes.",
-    "limitRecords": "Instalaciones y eliminaciones: solo las últimas 50, sin autor ni versión.",
-    "limitMemory": "Se pierden cuando {{appName}} se reinicia.",
-    "whoNote": "El servidor no registra quién instaló o eliminó algo, así que este filtro solo muestra las actualizaciones.",
+    "limitDays_one": "Los cambios se conservan {{count}} día.",
+    "limitDays_other": "Los cambios se conservan {{count}} días.",
+    "limitKeep": "Se conservan como máximo las {{count}} actualizaciones más recientes y otros {{count}} cambios.",
+    "limitUnknown": "Si una entrada no muestra un nombre o una versión, el servidor no los conoce.",
+    "limitMemory": "Instalaciones y eliminaciones: solo las últimas 50. Se pierden cuando {{appName}} se reinicia.",
+    "whoNote": "El servidor no sabe quién hizo algunos de los cambios. Este filtro los omite.",
     "runGone": "Esa actualización ya no está en el historial."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Cualquiera",
     "person": "Personas",
-    "auto": "Automático"
+    "assistant": "Asistente",
+    "api_key": "Clave de API",
+    "auto": "Automático",
+    "addon": "Complemento",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} actualización",

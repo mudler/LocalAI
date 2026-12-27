@@ -49,6 +49,8 @@
     "kindLabel": "Filtrar por tipo",
     "whoLabel": "Filtrar por autor",
     "took": "levou {{duration}}",
+    "version": "versão {{version}}",
+    "interrupted": "O servidor parou antes que isto terminasse.",
     "resolved": "Uma alteração posterior substituiu esta.",
     "emptyTitle": "Nenhuma alteração ainda",
     "emptyBody": "Atualizações, instalações e remoções aparecem aqui quando terminam.",
@@ -57,10 +59,12 @@
     "error": "Não foi possível ler o histórico.",
     "missingRuns": "As atualizações não estão nesta lista.",
     "missingRecords": "As instalações e remoções não estão nesta lista.",
-    "limitRuns": "As atualizações são mantidas por 30 dias, as 200 mais recentes.",
-    "limitRecords": "Instalações e remoções: somente as últimas 50, sem autor nem versão.",
-    "limitMemory": "Elas são perdidas quando o {{appName}} reinicia.",
-    "whoNote": "O servidor não registra quem instalou ou removeu algo, então este filtro lista somente as atualizações.",
+    "limitDays_one": "As alterações são mantidas por {{count}} dia.",
+    "limitDays_other": "As alterações são mantidas por {{count}} dias.",
+    "limitKeep": "São mantidas no máximo as {{count}} atualizações mais recentes e outras {{count}} alterações.",
+    "limitUnknown": "Se uma entrada não mostra um nome ou uma versão, o servidor não os conhece.",
+    "limitMemory": "Instalações e remoções: somente as últimas 50. Elas são perdidas quando o {{appName}} reinicia.",
+    "whoNote": "O servidor não sabe quem fez algumas das alterações. Este filtro as deixa de fora.",
     "runGone": "Essa atualização não está mais no histórico."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Qualquer um",
     "person": "Pessoas",
-    "auto": "Automático"
+    "assistant": "Assistente",
+    "api_key": "Chave de API",
+    "auto": "Automático",
+    "addon": "Complemento",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} atualização",

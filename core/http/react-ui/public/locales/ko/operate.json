@@ -234,7 +234,8 @@
       "staging": "모델 스테이징 중",
       "removing": "{{kind}} 제거 중",
       "failedRemoval": "{{kind}} 제거하지 못함",
-      "failedStaging": "모델 스테이징하지 못함"
+      "failedStaging": "모델 스테이징하지 못함",
+      "paused": "일시중지됨"
     },
     "upgradeVersions": "{{from}} → {{to}}",
     "upgradeWaiting": "애드온 서비스가 시작되기를 기다리는 중입니다. {{seconds}}초 후 다시 확인합니다.",
@@ -296,11 +297,14 @@
     "timeLeft": "{{value}} 남음",
     "pause": "일시정지",
     "pauseLabel": "{{name}} 일시 중지 및 다운로드된 데이터 유지",
+    "resume": "재개",
+    "resumeLabel": "{{name}} 재개",
+    "resumeFailed": "재개할 수 없습니다: {{message}}",
     "dismiss": "닫기",
     "nodeCount": "노드 {{count}}개",
     "browseModels": "모델 탐색",
     "startAgain": "다시 시작",
-    "startAgainTitle": "설치를 다시 시작합니다. 일시 중지된 다운로드는 중단된 지점부터 계속되고, 취소된 다운로드는 처음부터 다시 시작됩니다.",
+    "startAgainTitle": "설치를 다시 시작합니다.",
     "startedAgain": "{{name}} 다시 시작함"
   },
   "overview": {

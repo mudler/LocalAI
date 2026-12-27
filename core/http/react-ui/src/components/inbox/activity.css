@@ -87,6 +87,7 @@
   -webkit-line-clamp: 2;
 }
 .nx-op__acts { display: flex; align-items: center; gap: var(--sp-1); margin-right: calc(var(--sp-2) * -1); }
+.nx-op__acts .nx-op__act { margin-right: 0; }
 
 /* Recent: one short line each. */
 .nx-op--recent { min-height: 40px; padding-block: var(--sp-1); }

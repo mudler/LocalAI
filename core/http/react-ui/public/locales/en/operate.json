@@ -212,6 +212,9 @@
     "undo": "Undo",
     "pause": "Pause",
     "pauseLabel": "Pause {{name}} and keep downloaded data",
+    "resume": "Resume",
+    "resumeLabel": "Resume {{name}}",
+    "resumeFailed": "Could not resume: {{message}}",
     "retry": "Retry",
     "retryLabel": "Retry {{name}}",
     "dismiss": "Dismiss",
@@ -241,7 +244,8 @@
       "failedStaging": "Couldn't stage model",
       "upgrading": "Updating {{kind}}",
       "failedUpgrade": "Couldn't update {{kind}}",
-      "needsReview": "Needs your review"
+      "needsReview": "Needs your review",
+      "paused": "Paused"
     },
     "phase": {
       "resolving": "Resolving files",
@@ -252,7 +256,7 @@
     },
     "browseModels": "Browse models",
     "startAgain": "Start again",
-    "startAgainTitle": "Starts the install again. A paused download continues where it stopped; a cancelled one starts over.",
+    "startAgainTitle": "Starts the install again.",
     "startedAgain": "Started {{name}} again",
     "retryFailed": "Retry failed: {{message}}",
     "upgradeVersions": "{{from}} to {{to}}",

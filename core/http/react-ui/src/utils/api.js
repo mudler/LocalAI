@@ -1006,6 +1006,7 @@ export const operationsApi = {
   list: () => fetchJSON(API_CONFIG.endpoints.operations),
   cancel: (jobID) => postJSON(API_CONFIG.endpoints.cancelOperation(jobID), {}),
   pause: (jobID) => postJSON(API_CONFIG.endpoints.pauseOperation(jobID), {}),
+  resume: (jobID) => postJSON(API_CONFIG.endpoints.resumeOperation(jobID), {}),
   dismiss: (jobID) => postJSON(API_CONFIG.endpoints.dismissOperation(jobID), {}),
   // Replays the request stored with a failed model install; 404 when none is.
   retry: (jobID) => postJSON(API_CONFIG.endpoints.retryOperation(jobID), {}),

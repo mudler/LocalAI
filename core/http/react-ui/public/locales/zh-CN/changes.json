@@ -49,6 +49,8 @@
     "kindLabel": "按类型筛选",
     "whoLabel": "按执行者筛选",
     "took": "耗时 {{duration}}",
+    "version": "版本 {{version}}",
+    "interrupted": "服务器在此操作结束前停止了。",
     "resolved": "之后的变更已取代此项。",
     "emptyTitle": "还没有变更",
     "emptyBody": "更新、安装和移除结束后会列在这里。",
@@ -57,10 +59,12 @@
     "error": "无法读取历史。",
     "missingRuns": "此列表缺少更新记录。",
     "missingRecords": "此列表缺少安装和移除记录。",
-    "limitRuns": "更新记录保留 30 天，最多最新的 200 条。",
-    "limitRecords": "安装和移除：仅最近 50 条，不含执行者和版本。",
-    "limitMemory": "{{appName}} 重启后会丢失。",
-    "whoNote": "服务器不记录由谁安装或移除，因此此筛选仅列出更新。",
+    "limitDays_one": "变更保留 {{count}} 天。",
+    "limitDays_other": "变更保留 {{count}} 天。",
+    "limitKeep": "最多保留最新的 {{count}} 次更新运行和其他 {{count}} 项变更。",
+    "limitUnknown": "如果条目没有显示名称或版本，说明服务器不知道该信息。",
+    "limitMemory": "安装和移除：仅最近 50 条。{{appName}} 重启后会丢失。",
+    "whoNote": "服务器不知道部分变更由谁执行。此筛选不包含这些变更。",
     "runGone": "该更新已不在历史中。"
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "任何人",
     "person": "人员",
-    "auto": "自动"
+    "assistant": "助手",
+    "api_key": "API 密钥",
+    "auto": "自动",
+    "addon": "附加组件",
+    "for": "{{who}}（{{name}}）"
   },
   "entry": {
     "updates_one": "{{count}} 项更新",

@@ -31,7 +31,7 @@ const oneOf = (value, list) => (list.includes(value) ? value : list[0])
 //
 //   ?tab=available&filter=ready|needs-you|current
 //   ?tab=running
-//   ?tab=history&run=<id>&kind=backend|model|addon&who=person|auto&problems=1
+//   ?tab=history&run=<id>&kind=backend|model|addon&who=<HISTORY_WHO>&problems=1
 //   ?run=<id>   the run where it is: Running while it runs, else History
 export default function Changes() {
   const { t } = useTranslation('changes')
@@ -67,7 +67,7 @@ function ChangesPage({ updates }) {
     onEnded: (run) => { setEnded(run); updates.refresh(); refreshHistory() },
   })
   useEffect(() => { if (upgrade.running) setEnded(null) }, [upgrade.running])
-  const running = useRunning({ upgrade, feed, rows: updates.rows, userNames })
+  const running = useRunning({ upgrade, feed, rows: updates.rows, userNames, addToast })
   const activeKeys = useMemo(() => keysOf(running.list.run), [running.list.run])
 
   const change = useCallback((patch, options = { replace: true }) => {
@@ -142,7 +142,7 @@ function ChangesPage({ updates }) {
             )}
             {tab === 'history' && (
               <HistoryTab
-                history={history} failing={failing} runId={runId} runActive={upgrade.running} singleServer={summary?.distributed === false}
+                history={history} failing={failing} runId={runId} runActive={upgrade.running}
                 filters={{ kind: oneOf(params.get('kind'), HISTORY_KINDS), who: oneOf(params.get('who'), HISTORY_WHO), problems: params.get('problems') === '1' }}
                 setFilter={change} addToast={addToast} onStarted={showRunning}
               />

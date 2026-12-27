@@ -49,6 +49,8 @@
     "kindLabel": "Filtra per tipo",
     "whoLabel": "Filtra per autore",
     "took": "durata {{duration}}",
+    "version": "versione {{version}}",
+    "interrupted": "Il server si è fermato prima della fine di questa operazione.",
     "resolved": "Una modifica successiva ha sostituito questa.",
     "emptyTitle": "Ancora nessuna modifica",
     "emptyBody": "Aggiornamenti, installazioni e rimozioni compaiono qui quando finiscono.",
@@ -57,10 +59,12 @@
     "error": "Impossibile leggere la cronologia.",
     "missingRuns": "In questo elenco mancano gli aggiornamenti.",
     "missingRecords": "In questo elenco mancano installazioni e rimozioni.",
-    "limitRuns": "Gli aggiornamenti sono conservati per 30 giorni, al massimo i 200 più recenti.",
-    "limitRecords": "Installazioni e rimozioni: solo le ultime 50, senza autore né versione.",
-    "limitMemory": "Si perdono quando {{appName}} si riavvia.",
-    "whoNote": "Il server non registra chi ha installato o rimosso qualcosa, quindi questo filtro elenca solo gli aggiornamenti.",
+    "limitDays_one": "Le modifiche sono conservate per {{count}} giorno.",
+    "limitDays_other": "Le modifiche sono conservate per {{count}} giorni.",
+    "limitKeep": "Sono conservati al massimo i {{count}} aggiornamenti più recenti e altre {{count}} modifiche.",
+    "limitUnknown": "Se una voce non mostra un nome o una versione, il server non li conosce.",
+    "limitMemory": "Installazioni e rimozioni: solo le ultime 50. Si perdono quando {{appName}} si riavvia.",
+    "whoNote": "Il server non sa chi ha fatto alcune delle modifiche. Questo filtro le esclude.",
     "runGone": "Quell’aggiornamento non è più nella cronologia."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Chiunque",
     "person": "Persone",
-    "auto": "Automatico"
+    "assistant": "Assistente",
+    "api_key": "Chiave API",
+    "auto": "Automatico",
+    "addon": "Add-on",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} aggiornamento",
