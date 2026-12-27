@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 121 patches through `0345-moe-prefetch-recent.patch` in filename order.
+applies all 122 patches through `0347-cuda-gb10-top-k.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -158,6 +158,7 @@ description. `patch` ignores all of it.
 | `0342-cuda-int8-dense-band.patch` | CUDA, the int8 GEMM of 0122, prompt batches whose int8 image of the activation (tokens x K bytes) is larger than 0.55 of the L2 cache of the device: the grid takes the tokens in bands that fit in a third of L2, and each band walks every weight tile before the next band starts, so the activation is read from L2 and not again from memory for every weight tile. The L2 size is read from the device at run time. Below that size the grid keeps the order of 0122. The output is bit-identical. Automatic when unset: on for every NVIDIA GPU where 0122 runs. `LLAMA_LOCALAI_INT8_DENSE_BAND=1` (`localai_int8_dense_band:true`) turns it on, `LLAMA_LOCALAI_INT8_DENSE_BAND=0` (`localai_int8_dense_band:false`) turns it off. Rules below. |
 | `0343-nemochonk-sparse-fa.patch` | Pass the 2048-entry NemoChonk indexer bound to Flash Attention. The backend chooses the kernel. See the checks below. |
 | `0344-prompt-sweep.patch` | `common/`, `tools/server/`, DeepSeek V4.1 with a MoE cache: after the memory fit the logical batch grows to 16384 tokens, the micro-batch stays. llama.cpp skips the layers after the last K/V source layer in every micro-batch of a call but the last, and one micro-batch per call left nothing to skip. A request that is alone gets the long call. Same output: the checkpoint cuts near the end of a prompt stay where the short batch puts them. On by default. `LLAMA_LOCALAI_PROMPT_SWEEP=0`, or the model option `localai_prompt_sweep:false`, keeps one micro-batch per call; a number sets the size. The sizes are in `prompt_sweep.h` (unit test `prompt_sweep_test.cpp`). Rules below. |
+| `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
@@ -10489,6 +10490,49 @@ At 4096 tokens it went from 41.00 to 39.93. All 11 sets of 128 generated
 IDs matched. Draft counts or acceptances differed at five depths.
 These are single observations with MTP enabled. Repeat in alternating
 order to estimate variability.
+
+## Rules for 0347 (GB10 radix Top-K)
+
+For a 512-row FP32 matrix on GB10 with 16,384 through 1,048,576 columns
+and k = 2,048, limit each radix chunk to 128 rows and 22 MiB of scores.
+The four radix passes revisit those scores. The budget limits how much
+input a chunk reads per pass. The full input tensor stays allocated.
+The histogram limit still applies if it permits fewer rows.
+
+This applies to any model with that shape. Each row keeps the same
+radix selection and tie handling. Recheck the budget if upstream changes
+the number of passes or the score type. Drop the patch when upstream
+provides equivalent chunking.
+
+After preparing llama.cpp, run the host checks from this directory.
+Apply the optional test diff once before rebuilding test-backend-ops.
+
+```sh
+c++ -std=c++17 -Illama.cpp/ggml/src/ggml-cuda -fsyntax-only patches/tests/0347-cuda-gb10-top-k.cpp
+patch -d llama.cpp -p1 < patches/tests/0347-top-k.diff
+```
+
+On GB10, check that all three cases run and pass.
+
+```sh
+test-backend-ops test -b CUDA0 -o TOP_K -p 'ne=\[(16383|16384|65537),512,1,1\],k=2048,'
+```
+
+The first two widths straddle the lower bound. At 65,537 columns the
+budget permits 87 rows, leaving a final group of 77 rows. That case
+includes ties at the selection threshold.
+
+For the progressive benchmark in 0343, vary only 0347. Before sending
+the first request to each server, start a separate sampler and keep it
+running through the last response.
+
+```sh
+nvidia-smi --query-compute-apps=pid,used_gpu_memory --format=csv,noheader,nounits -lms 500
+```
+
+Record the maximum MiB for each server PID. Sampling can miss transient
+peaks. Compare cumulative prefill time, prompt hashes, cache counts and
+generated IDs across the two sweeps.
 
 ## Rules for 0344 and 0345 (the prompt sweep of DeepSeek V4.1, and its read-ahead)
 
