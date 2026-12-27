@@ -25,4 +25,12 @@ var _ = Describe("TranscriptionResponse", func() {
 		out := schema.TranscriptionResponse(tr, schema.TranscriptionResponseFormatVtt)
 		Expect(out).To(Equal("WEBVTT\n\n01:05:03.250 --> 01:05:07.500\nhello\n"))
 	})
+
+	// Some backends return only the text, without segments: llama-cpp audio
+	// models, and localai-proxy when the upstream sends plain JSON.
+	It("returns the text for the plain-text format when there are no segments", func() {
+		textOnly := &schema.TranscriptionResult{Text: "hello world"}
+		out := schema.TranscriptionResponse(textOnly, schema.TranscriptionResponseFormatText)
+		Expect(out).To(Equal("hello world"))
+	})
 })
