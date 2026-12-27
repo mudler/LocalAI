@@ -45,14 +45,21 @@ func (u *uiLanguages) put(m *map[string]uiLangEntry, key, lang string, now time.
 	if *m == nil {
 		*m = map[string]uiLangEntry{}
 	}
-	if len(*m) >= uiLangMax {
+	if _, known := (*m)[key]; !known && len(*m) >= uiLangMax {
+		// Drop what expired, then the oldest entry, so that one account that
+		// opens many chats cannot make the others forget their language.
+		oldest, found := "", false
+		var oldestAt time.Time
 		for k, e := range *m {
-			if now.Sub(e.at) >= uiLangTTL {
+			switch {
+			case now.Sub(e.at) >= uiLangTTL:
 				delete(*m, k)
+			case !found || e.at.Before(oldestAt):
+				oldest, oldestAt, found = k, e.at, true
 			}
 		}
-		if len(*m) >= uiLangMax {
-			clear(*m)
+		if len(*m) >= uiLangMax && found {
+			delete(*m, oldest)
 		}
 	}
 	(*m)[key] = uiLangEntry{lang: lang, at: now}

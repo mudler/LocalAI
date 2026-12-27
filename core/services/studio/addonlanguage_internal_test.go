@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -57,5 +58,21 @@ var _ = Describe("the language of an add-on tool call", func() {
 			u.note("u", "chat-"+time.Duration(i).String(), "it", t0)
 		}
 		Expect(len(u.chat)).To(BeNumerically("<=", uiLangMax))
+	})
+
+	It("drops the oldest entry when it is full and keeps the others", func() {
+		var u uiLanguages
+		for i := 0; i < uiLangMax; i++ {
+			u.note("", fmt.Sprintf("chat-%d", i), "it", t0.Add(time.Duration(i)*time.Second))
+		}
+		u.note("", "newest", "de", t0.Add(time.Hour))
+		Expect(u.chat).To(HaveLen(uiLangMax))
+		Expect(u.chat).NotTo(HaveKey("chat-0"))
+		Expect(u.chat).To(HaveKey("chat-1"))
+		Expect(u.chat).To(HaveKey("newest"))
+		// A chat that is already known is updated in place and evicts nothing.
+		u.note("", "chat-1", "fr", t0.Add(2*time.Hour))
+		Expect(u.chat).To(HaveLen(uiLangMax))
+		Expect(u.chat).To(HaveKey("chat-2"))
 	})
 })
