@@ -97,6 +97,9 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   const modeUnknown = Boolean(modeError)
 
   const fetchSummary = useCallback(async () => {
+    // A page calls refresh when it mounts, before the cluster probe answers.
+    // The mode is not known yet, and the poll below reads once it is.
+    if (distributedLoading) return
     const failed = {}
     // An unknown mode is asked again each time, and the answer is used at once.
     let cluster = distributed
@@ -144,7 +147,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     if (!failed.nodes) setSamples(current => appendSample(current, capacityOf({ resources: r, nodes: nodeList, distributed: cluster }), Date.now()))
     setErrors(failed)
     setReady(true)
-  }, [distributed, modeUnknown, probeMode, authEnabled, isAdmin])
+  }, [distributed, distributedLoading, modeUnknown, probeMode, authEnabled, isAdmin])
 
   // Wait for the cluster probe: several sources depend on the mode, and a
   // first tick taken before it answers would ask a cluster for local state.
