@@ -1128,7 +1128,11 @@
           "bind the relay list to the credential hosts too",
           "gates new declarations and rejects unknown requirements or unsafe selectors",
           "takes runTools for agent runs, and needs feature level 40",
-          "is feature level 41"
+          "is feature level 41",
+          "writes a tag in its canonical case and refuses what is not a tag",
+          "prefers the explicit tag, then Accept-Language by quality, and takes no wildcard",
+          "travels in the context, and an invalid tag is not stored",
+          "has a feature level above the one that added the requester"
         ]
       },
       {
@@ -2457,7 +2461,11 @@
           "keeps the bound: 100 entries still go out",
           "is sent to an add-on of the level, on a read and a preview",
           "is not sent to an add-on of an older level",
-          "drops what a caller put in the request"
+          "drops what a caller put in the request",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is sent with the apply that follows a confirmation, which writes the undo summary",
+          "is not sent to an add-on of an older level",
+          "is absent when the host does not know it, and drops what a caller put in the request"
         ]
       },
       {
@@ -2937,7 +2945,9 @@
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
           "gives a frontend the typed refusal of a preview for an older host or another SDK range",
-          "is covered by the signature, and refused when it is not valid"
+          "is covered by the signature, and refused when it is not valid",
+          "is covered by the signature, and refused when it is not a tag",
+          "is dropped from a request a caller sends"
         ]
       },
       {
@@ -5197,7 +5207,9 @@
           "types a file for an older host or another SDK range like the install refusal",
           "types a file for an older host or another SDK range like the install refusal",
           "gives a frontend the typed refusal of a preview for an older host or another SDK range",
-          "is covered by the signature, and refused when it is not valid"
+          "is covered by the signature, and refused when it is not valid",
+          "is covered by the signature, and refused when it is not a tag",
+          "is dropped from a request a caller sends"
         ]
       },
       {
@@ -6195,7 +6207,11 @@
           "keeps the bound: 100 entries still go out",
           "is sent to an add-on of the level, on a read and a preview",
           "is not sent to an add-on of an older level",
-          "drops what a caller put in the request"
+          "drops what a caller put in the request",
+          "is sent to an add-on of the level, on a read and a preview",
+          "is sent with the apply that follows a confirmation, which writes the undo summary",
+          "is not sent to an add-on of an older level",
+          "is absent when the host does not know it, and drops what a caller put in the request"
         ]
       },
       {
@@ -7580,7 +7596,18 @@
       "go: is not read after the build ended",
       "go: reaches the caller and clears on success",
       "go: reaches the caller and clears on failure",
-      "go: reaches the caller and clears on cancel"
+      "go: reaches the caller and clears on cancel",
+      "go: names the Undo button with the word of the interface of each language",
+      "go: keeps the English note for English, for no language and for a language the catalog lacks",
+      "go: says in the language of the request that a change cannot be undone",
+      "go: says in the language of the request that a proposal needs a person",
+      "go: writes the note of a chat output the person confirmed in the language of the request",
+      "go: uses the only resource the person has, without asking",
+      "go: does not store the choice: the next call looks again",
+      "go: several",
+      "go: none",
+      "go: the listing failed",
+      "go: writes the note in the language of the request"
     ]
   },
   "tables-admin": {
