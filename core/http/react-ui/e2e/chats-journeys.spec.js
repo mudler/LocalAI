@@ -63,16 +63,17 @@ test.describe('Chat journeys', () => {
   })
 
   test('a reload in the middle of a turn shows the same turn still running, then its end', async ({ page }) => {
-    // The turn lasts about 10 seconds: a reload of the coverage build on a
-    // busy runner takes 4 to 5, longer than the 3 of a short turn, which then
-    // ended before the page could show it running.
-    test.setTimeout(60_000)
-    await startChat(page, 'MOCK_LONG_STREAM MOCK_LONG_STREAM_MEDIUM reload me')
+    // The turn lasts about 30 seconds: a reload of the coverage build on a
+    // busy runner takes 4 to 5, and on a slow one the page needs about 12
+    // before it shows the turn, longer than the 3 of a short turn or the 10 of
+    // a medium one, which then ended before the page could show it running.
+    test.setTimeout(90_000)
+    await startChat(page, 'MOCK_LONG_STREAM reload me')
     await expect(working(page)).toBeVisible()
     await page.reload()
     await expect(transcript(page).getByText('reload me')).toBeVisible()
     await expect(working(page)).toBeVisible()
-    await expect(working(page)).toBeHidden({ timeout: 25_000 })
+    await expect(working(page)).toBeHidden({ timeout: 40_000 })
     await expect(transcript(page)).toContainText('tick')
     // The chat takes a new message after the resumed turn.
     await composer(page).fill('and again')
