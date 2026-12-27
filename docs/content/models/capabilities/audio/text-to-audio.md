@@ -428,6 +428,8 @@ Use `params` to pass backend-specific string options that do not have fixed requ
 fields. Every value in `params` must be a string. Existing fixed fields remain
 authoritative when a fixed field and `params` contain the same option.
 
+`params` cannot name a file or a repository. A key such as `ref_image`, `video` or `multi_reference_cond`, a key that ends in `_path`, `_file`, `_dir`, `_repo` or `_gguf`, and a value that is an absolute path or contains a `..` segment are refused with a 400, for administrators too. Free text (such as `prompt`, `instruction`, `style`, `lyrics`, `abc`, `context`, `keywords`, and keys that end in `_text`) is not checked for paths. The same rule applies to the `params` of `/tts` and `/v1/audio/speech`, where the reference clip goes in `voice`.
+
 The `audio-cpp` backend uses a nonempty `caption` as the default `style` option.
 An explicit `params.style` takes precedence, including an empty string. In
 Studio → Sound, select Advanced mode and enter the musical style in Caption

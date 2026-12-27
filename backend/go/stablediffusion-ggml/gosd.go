@@ -202,15 +202,8 @@ func detectVideoPartition(modelFile string, options []string) string {
 	return ""
 }
 
-// videoExtraParams holds the per-request knobs that have no proto field.
-type videoExtraParams struct {
-	refImage string
-	// refVideo is a directory of frames; it is read at the backend default fps.
-	refVideo string
-}
-
-// videoReferences is every reference input of a request, from the proto fields
-// and from the legacy params/audio spellings, in the order they are passed to
+// videoReferences is every reference input of a request, from the reference
+// fields and from the single audio field, in the order they are passed to
 // stable-diffusion.cpp.
 type videoReferences struct {
 	images []string
@@ -222,19 +215,21 @@ func (r videoReferences) any() bool {
 	return len(r.images) > 0 || len(r.videos) > 0 || len(r.audios) > 0
 }
 
-// parseVideoRequestParams reads GenerateVideoRequest.Params. Unknown keys are
-// ignored, as before.
-func parseVideoRequestParams(params map[string]string) (videoExtraParams, error) {
-	var extra videoExtraParams
-	extra.refImage = strings.TrimSpace(params["ref_image"])
-	extra.refVideo = strings.TrimSpace(params["ref_video"])
-	return extra, nil
+// checkVideoRequestParams refuses the params keys that name a file of this
+// machine. The media of a request come in its reference fields, which the
+// server stages. Unknown keys are ignored.
+func checkVideoRequestParams(params map[string]string) error {
+	for key, field := range map[string]string{"ref_image": "ref_images", "ref_video": "ref_videos"} {
+		if strings.TrimSpace(params[key]) != "" {
+			return status.Errorf(codes.InvalidArgument, "stablediffusion-ggml: params.%s is not supported, use %s", key, field)
+		}
+	}
+	return nil
 }
 
-// gatherVideoReferences merges the repeated proto fields with params.ref_image,
-// params.ref_video and the single `audio` field, which stay valid. It rejects
-// entries the flattened hand-off to C++ cannot carry.
-func gatherVideoReferences(opts *pb.GenerateVideoRequest, extra videoExtraParams) (videoReferences, error) {
+// gatherVideoReferences merges the repeated proto fields with the single
+// `audio` field. It rejects entries the flattened hand-off to C++ cannot carry.
+func gatherVideoReferences(opts *pb.GenerateVideoRequest) (videoReferences, error) {
 	var refs videoReferences
 	clean := func(what, v string) (string, error) {
 		v = strings.TrimSpace(v)
@@ -246,18 +241,12 @@ func gatherVideoReferences(opts *pb.GenerateVideoRequest, extra videoExtraParams
 		}
 		return v, nil
 	}
-	if extra.refImage != "" {
-		refs.images = append(refs.images, extra.refImage)
-	}
 	for i, v := range opts.GetRefImages() {
 		path, err := clean(fmt.Sprintf("ref_images[%d]", i), v)
 		if err != nil {
 			return refs, err
 		}
 		refs.images = append(refs.images, path)
-	}
-	if extra.refVideo != "" {
-		refs.videos = append(refs.videos, &pb.VideoReference{FramesDir: extra.refVideo})
 	}
 	for i, v := range opts.GetRefVideos() {
 		what := fmt.Sprintf("ref_videos[%d]", i)
@@ -312,7 +301,7 @@ func checkPartitionConditioning(partition string, opts *pb.GenerateVideoRequest,
 
 	if hasKeyframe && hasReference {
 		return fmt.Errorf("stablediffusion-ggml: keyframes (start_image/end_image) and reference " +
-			"conditioning (ref_images/ref_videos/ref_audios/audio/params.ref_image/params.ref_video) cannot be used together")
+			"conditioning (ref_images/ref_videos/ref_audios/audio) cannot be used together")
 	}
 	if partition == partitionFL2VA && hasReference {
 		return fmt.Errorf("stablediffusion-ggml: the FL2VA checkpoint serves t2va and keyframes only; " +
@@ -581,11 +570,10 @@ func (sd *SDGGML) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 		}
 	}
 
-	extra, err := parseVideoRequestParams(opts.Params)
-	if err != nil {
+	if err := checkVideoRequestParams(opts.Params); err != nil {
 		return err
 	}
-	refs, err := gatherVideoReferences(opts, extra)
+	refs, err := gatherVideoReferences(opts)
 	if err != nil {
 		return err
 	}

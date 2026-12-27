@@ -37,6 +37,10 @@ Every audio-transform request carries:
     for example, does denoise + dereverb only when ref is empty).
 - **`params`** - a generic `key=value` map forwarded to the backend.
   - LocalVQE keys: `noise_gate=true|false`, `noise_gate_threshold_dbfs=<float>`.
+  - A key or a value that names a file is refused, as in the
+    [`params` of sound generation]({{% relref "/models/capabilities/audio/text-to-audio" %}}).
+    On the WebSocket the answer is an error message. The clips go in `audio` and
+    `reference`.
 
 This shape mirrors WebRTC's `ProcessStream(near)` / `ProcessReverseStream(far)`
 APM API, NVIDIA Maxine's `NvAFX_Run` paired-stream signature, and the ICASSP

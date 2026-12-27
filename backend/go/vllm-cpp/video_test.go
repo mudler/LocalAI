@@ -138,11 +138,10 @@ var _ = Describe("video load options", func() {
 var _ = Describe("per-request params", func() {
 	It("maps the accepted keys", func() {
 		extra, err := parseVideoRequestParams(map[string]string{
-			"noise_aug": "0.5", "ref_image": "/tmp/ref.ppm", "crf": "20",
+			"noise_aug": "0.5", "crf": "20",
 		})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(extra.noiseAug).To(BeNumerically("~", 0.5, 1e-6))
-		Expect(extra.refImage).To(Equal("/tmp/ref.ppm"))
 		Expect(extra.crf).To(Equal(int32(20)))
 	})
 
@@ -164,35 +163,35 @@ var _ = Describe("per-request params", func() {
 var _ = Describe("partition conditioning guard", func() {
 	It("accepts a plain t2va request on fl2va", func() {
 		Expect(checkPartitionConditioning(partitionFL2VA,
-			&pb.GenerateVideoRequest{Prompt: "a llama"}, videoExtraParams{})).To(Succeed())
+			&pb.GenerateVideoRequest{Prompt: "a llama"}, videoReferences{})).To(Succeed())
 	})
 
 	It("accepts fl2va keyframes on fl2va", func() {
 		Expect(checkPartitionConditioning(partitionFL2VA,
-			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoExtraParams{})).To(Succeed())
+			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoReferences{})).To(Succeed())
 	})
 
 	It("refuses a reference image on fl2va", func() {
 		err := checkPartitionConditioning(partitionFL2VA,
-			&pb.GenerateVideoRequest{}, videoExtraParams{refImage: "/tmp/ref.ppm"})
+			&pb.GenerateVideoRequest{}, videoReferences{image: "/tmp/ref.ppm"})
 		Expect(err).To(MatchError(ContainSubstring("ref2va")))
 	})
 
 	It("refuses reference audio on fl2va", func() {
 		err := checkPartitionConditioning(partitionFL2VA,
-			&pb.GenerateVideoRequest{Audio: "/tmp/voice.wav"}, videoExtraParams{})
+			&pb.GenerateVideoRequest{}, videoReferences{audio: "/tmp/voice.wav"})
 		Expect(err).To(HaveOccurred())
 	})
 
 	It("refuses fl2va keyframes on ref2va", func() {
 		err := checkPartitionConditioning(partitionRef2VA,
-			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoExtraParams{})
+			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoReferences{})
 		Expect(err).To(HaveOccurred())
 	})
 
 	It("refuses keyframes and references together on either partition", func() {
 		err := checkPartitionConditioning(partitionRef2VA,
-			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoExtraParams{refVideo: "/tmp/clip"})
+			&pb.GenerateVideoRequest{StartImage: "/tmp/a.png"}, videoReferences{video: "/tmp/clip"})
 		Expect(err).To(MatchError(ContainSubstring("exclusive")))
 	})
 })
