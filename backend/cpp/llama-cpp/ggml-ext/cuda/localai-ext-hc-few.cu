@@ -246,6 +246,142 @@ static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc
     }
 }
 
+// 4b. The gate kernel with the warp sums reduced together (localai_ext_hc_few_tr, core/localai-ext-hc-few-tr.h). The
+// prologue, the dot products and the epilogue are the ones of localai_ext_hc_few_gate. The 4 x ncols sums of a warp
+// (index t*4 + ih, padded with zeros to NP, a power of two) are reduced in the 5 steps of warp_reduce_sum (XOR 16 ..
+// 1): while a lane holds n > 1 values, it keeps the upper half when its bit of the step is set, else the lower half,
+// sends the other half to its partner and adds what the partner sends: keep + received, the two terms of x +
+// shfl_xor(x) (an addition of two floats does not depend on their order). Each value is the same tree of additions as
+// warp_reduce_sum of it, so it has its bits. After the steps lane l holds value l >> (5 - log2(NP)).
+template <int NP, bool is_max = false>
+static __device__ __forceinline__ float localai_ext_hc_few_tr_reduce(float (&v)[NP], const int lane) {
+    static_assert(NP >= 1 && NP <= 32 && (NP & (NP - 1)) == 0, "the values of a warp are a power of two up to 32");
+    int n = NP;
+#pragma unroll
+    for (int m = WARP_SIZE/2; m > 0; m >>= 1) {
+        if (n > 1) {
+            const bool up = (lane & m) != 0;
+#pragma unroll
+            for (int i = 0; i < NP/2; ++i) {
+                if (i < n/2) {
+                    const float keep = up ? v[i + n/2] : v[i];
+                    const float send = up ? v[i] : v[i + n/2];
+                    const float recv = ggml_cuda_shfl_xor(send, m, WARP_SIZE);
+                    v[i] = is_max ? fmaxf(keep, recv) : keep + recv;
+                }
+            }
+            n /= 2;
+        } else {
+            const float recv = ggml_cuda_shfl_xor(v[0], m, WARP_SIZE);
+            v[0] = is_max ? fmaxf(v[0], recv) : v[0] + recv;
+        }
+    }
+    return v[0];
+}
+
+template <int ncols>
+static __global__ void __launch_bounds__(EXT_HCF_TI*WARP_SIZE, 1) localai_ext_hc_few_gate_tr(
+        const float * raw_lo, const float * raw_inj, float * inject, const char * wu, const int64_t wu_nb1,
+        const float * xn, float * mixed, const int n_embd, const int ld_lo, const int ld_inj, const float scale, const float bias) {
+    ggml_cuda_pdl_lc();
+    constexpr int hc   = EXT_HCF_HC;
+    constexpr int NV   = hc*ncols;
+    constexpr int NP   = NV <= 4 ? 4 : NV <= 8 ? 8 : NV <= 16 ? 16 : 32;
+    constexpr int sh   = NP == 4 ? 3 : NP == 8 ? 2 : NP == 16 ? 1 : 0; // value j is in lane j << sh
+    static_assert(NV <= 32, "the gate kernel takes up to 8 tokens");
+    const int     lane = threadIdx.x % WARP_SIZE;
+    const int     warp = threadIdx.x / WARP_SIZE;
+    const int     i0   = blockIdx.x*EXT_HCF_TI + warp;
+
+    __shared__ block_q8_1 ys[ncols*(EXT_HCF_K/QK8_1)];
+
+    if (lane < hc*3) {
+        const int ih = lane / 3;
+        const int c  = lane % 3;
+        ggml_cuda_prefetch_l2(wu + ((int64_t) ih*n_embd + i0)*wu_nb1 + c*128);
+    }
+
+    ggml_cuda_pdl_sync();
+
+    // the amax of each token over the 32 values of the block of this warp, reduced together as the sums below (a
+    // maximum does not depend on the order: the same value as warp_reduce_max)
+    constexpr int NT  = ncols <= 1 ? 1 : ncols <= 2 ? 2 : ncols <= 4 ? 4 : 8;
+    constexpr int sht = NT == 1 ? 5 : NT == 2 ? 4 : NT == 4 ? 3 : 2; // the amax of token t is in lane t << sht
+    float xs[ncols];
+    float am[NT];
+#pragma unroll
+    for (int t = 0; t < NT; ++t) {
+        am[t] = 0.0f;
+    }
+#pragma unroll
+    for (int t = 0; t < ncols; ++t) {
+        const float v = scale * raw_lo[t*ld_lo + threadIdx.x] + bias;
+        xs[t] = ggml_cuda_op_silu_single(v);
+        am[t] = fabsf(xs[t]);
+    }
+    const float aml = NT == 1 ? warp_reduce_max<QK8_1>(am[0]) : localai_ext_hc_few_tr_reduce<NT, true>(am, lane);
+
+#pragma unroll
+    for (int t = 0; t < ncols; ++t) {
+        const float xi = xs[t];
+
+        const float  amax = NT == 1 ? aml : ggml_cuda_shfl(aml, t << sht, WARP_SIZE);
+        const float  d    = amax / 127.0f;
+        const int8_t q    = amax == 0.0f ? 0 : roundf(xi / d);
+        const int    sum  = warp_reduce_sum<QK8_1, true>((int) q);
+
+        block_q8_1 & yb = ys[t*(EXT_HCF_K/QK8_1) + warp];
+        yb.qs[lane] = q;
+        if (lane == 0) {
+            yb.ds = make_half2(d, d * sum);
+        }
+    }
+
+    if (blockIdx.x == 0 && threadIdx.x < hc*ncols) {
+        inject[threadIdx.x] = scale * raw_inj[(threadIdx.x/hc)*ld_inj + threadIdx.x%hc] + bias;
+    }
+
+    __syncthreads();
+
+    const int kbx = lane / (QI8_0/VDR_Q8_0_Q8_1_MMVQ);
+    const int kqs = VDR_Q8_0_Q8_1_MMVQ * (lane % (QI8_0/VDR_Q8_0_Q8_1_MMVQ));
+
+    float g[NP];
+#pragma unroll
+    for (int j = NV; j < NP; ++j) {
+        g[j] = 0.0f;
+    }
+#pragma unroll
+    for (int ih = 0; ih < hc; ++ih) {
+        const char * row = wu + ((int64_t) ih*n_embd + i0)*wu_nb1;
+#pragma unroll
+        for (int t = 0; t < ncols; ++t) {
+            float tmp = 0.0f;
+            tmp += vec_dot_q8_0_q8_1(row, &ys[t*(EXT_HCF_K/QK8_1) + kbx], kbx, kqs);
+            g[t*hc + ih] = tmp;
+        }
+    }
+    const float gl = localai_ext_hc_few_tr_reduce<NP>(g, lane);
+
+    // DSV4_HC_PRE<gated>: lane t writes token t, with its 4 gates from the lanes that hold them
+    const int tl = lane < ncols ? lane : ncols - 1;
+    float gt[hc];
+#pragma unroll
+    for (int ih = 0; ih < hc; ++ih) {
+        gt[ih] = ggml_cuda_shfl(gl, (tl*hc + ih) << sh, WARP_SIZE);
+    }
+    if (lane < ncols) {
+        float sum = 0.0f;
+#pragma unroll
+        for (int ih = 0; ih < hc; ++ih) {
+            const float xv = xn[((int64_t) lane*hc + ih)*n_embd + i0];
+            const float wv = 1.0f / (1.0f + expf(-gt[ih]));
+            sum += xv * wv;
+        }
+        mixed[(int64_t) lane*n_embd + i0] = scale * sum;
+    }
+}
+
 // The path where hc_up does not take the mat-vec. SCALE and SILU of the low-rank rows (localai_ext_hc_lo of
 // localai-ext-hc.cu, the expressions of scale.cu and unary.cu) and the SCALE of the inject rows.
 static __global__ void localai_ext_hc_few_lo(
@@ -383,6 +519,16 @@ static bool localai_ext_hc_few_pair_on(const int device) {
                          ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10);
 }
 
+// the gate kernel with its warp sums reduced together (localai_ext_hc_few_tr): LLAMA_LOCALAI_EXT_HC_FEW_TR=1 on every
+// NVIDIA GPU that runs the node, 0 off, unset the devices of localai_dev::auto_ext_hc_few_tr
+static bool localai_ext_hc_few_tr_on(const int device) {
+    static const int mode = localai_ext::hc_few_tr_mode();
+    if (mode == 0 || device < 0 || device >= ggml_cuda_info().device_count) {
+        return false;
+    }
+    return mode == 1 || localai_dev::auto_ext_hc_few_tr(localai_dev_props(device));
+}
+
 static int localai_ext_hc_few_device(const ggml_tensor * op) {
     // the device of the node is the one of its weights; a weight in no buffer yet (test-backend-ops asks before it
     // allocates) has no device but the current one
@@ -398,6 +544,11 @@ template <int ncols>
 static void localai_ext_hc_few_gate_launch(const float * raw_lo, const float * raw_inj, float * inject, const ggml_tensor * wu,
         const float * xn, float * mixed, const int n_embd, const int ld_lo, const int ld_inj, const float scale, cudaStream_t stream) {
     const ggml_cuda_kernel_launch_params lp(dim3((unsigned) (n_embd/EXT_HCF_TI), 1, 1), dim3(EXT_HCF_TI*WARP_SIZE, 1, 1), 0, stream);
+    if (localai_ext_hc_few_tr_on(ggml_cuda_get_device())) {
+        ggml_cuda_kernel_launch(localai_ext_hc_few_gate_tr<ncols>, lp, raw_lo, raw_inj, inject, (const char *) wu->data, (int64_t) wu->nb[1],
+            xn, mixed, n_embd, ld_lo, ld_inj, scale, 0.0f);
+        return;
+    }
     ggml_cuda_kernel_launch(localai_ext_hc_few_gate<ncols>, lp, raw_lo, raw_inj, inject, (const char *) wu->data, (int64_t) wu->nb[1],
         xn, mixed, n_embd, ld_lo, ld_inj, scale, 0.0f);
 }
@@ -530,6 +681,13 @@ const char * localai_ext_cuda_hc_few_switch_state(const int device) {
     return localai_ext_hc_few_device_ok(device, false) ? "on" : "off";
 }
 
+const char * localai_ext_cuda_hc_few_tr_switch_state(const int device) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+        return "not_used";
+    }
+    return localai_ext_hc_few_tr_on(device) ? "on" : "off";
+}
+
 const char * localai_ext_cuda_hc_few_pair_switch_state(const int device) {
     if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
         return "not_used";
@@ -557,6 +715,11 @@ bool localai_ext_cuda_hc_few_allowed(const int device, const ggml_tensor * op) {
 }
 
 const char * localai_ext_cuda_hc_few_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const char * localai_ext_cuda_hc_few_tr_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
 }

@@ -464,6 +464,18 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt speed of Qwen4 models with localai_ext_qsa_pick: the attention over the selected blocks takes the end of each list from the selection, where it scanned the whole mask, most of which is padding, to find it, and the mask past that end is filled without reading the selection. The mask has the same values and the attention reads the same blocks, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor): a prompt of 16K tokens takes 0.4% less time at a microbatch of 4,096 and 1.0% less at 8,192 on DGX Spark, and 0.2% less on Jetson Thor, than with localai_ext_qsa_pick and localai_ext_qsa_score. On runs it on every NVIDIA GPU that runs localai_ext_qsa_pick. Off scans the whole mask. Discrete GPUs scan the whole mask unless the option is on, because none was measured.",
 	},
 	{
+		Row:    RowReplies,
+		Option: "localai_ext_q8_few", Env: "LLAMA_LOCALAI_EXT_Q8_FEW",
+		Patch: "ggml-ext/core/localai-ext-q8-few.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "Reply speed for steps of 1 to 16 tokens (one token of a reply, or the check of up to 15 drafted tokens): the matrix-vector and few-row matrix kernels quantise their input to 8 bits before each matmul, so an input that several matmuls read (the layer input of Qwen4 feeds up to eight projections) was quantised once per matmul. Now the first matmul keeps its quantised copy and the next matmuls of the same step read it. They read the bits that their own quantiser would write, so the output is bit-identical (same logits and same greedy text). On Jetson Thor, with localai_ext_hc_few_tr on, a step of 1 to 8 tokens was up to 0.8% faster and no step was slower in two rounds. Automatic runs it on NVIDIA GPUs that share memory with the CPU (DGX Spark, Jetson Thor). On runs it on every NVIDIA GPU. Off quantises the input for each matmul. Discrete GPUs keep the upstream path unless the option is on, because none was measured.",
+	},
+	{
+		Row:    RowReplies,
+		Option: "localai_ext_hc_few_tr", Env: "LLAMA_LOCALAI_EXT_HC_FEW_TR",
+		Patch: "ggml-ext/core/localai-ext-hc-few-tr.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "Reply speed of Qwen4 models with localai_ext_hc_few, for steps of 1 to 8 tokens: the gate kernel of the hyper-connection mix adds 4 dot products per token over the 32 lanes of a warp, and it added them one after the other with 5 shuffles each (80 shuffles for 4 tokens). Now it adds them together, each lane passing half of its values on at each step (16 shuffles for 4 tokens). Each sum is still made of the same additions in the same order, so the output is bit-identical (same logits and same greedy text). On Jetson Thor a step of 8 tokens was 4.4% to 4.9% faster and a step of 4 tokens 1.7% to 3.6% faster. With localai_ext_q8_few, 8 served streams on DGX Spark went from 182.4 to 185.4 tok/s in all (1.7% faster) and one stream from 61.8 to 62.0 tok/s. Automatic runs it on NVIDIA GPUs that share memory with the CPU (DGX Spark, Jetson Thor). On runs it on every NVIDIA GPU that runs localai_ext_hc_few. Off adds the sums one after the other. Discrete GPUs keep the older kernel unless the option is on, because none was measured.",
+	},
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,

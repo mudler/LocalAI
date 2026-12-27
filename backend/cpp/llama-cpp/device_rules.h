@@ -133,6 +133,14 @@ inline bool auto_ext_ffn_post(const props & d) {
 inline bool auto_ext_hc_few(const props & d) {
     return nvidia_unified_op_tested(d); // Orin: op tests only
 }
+// extension localai_ext_q8_few (bit-identical: one q8_1 image of an input for the matmuls of a short step that read it)
+inline bool auto_ext_q8_few(const props & d) {
+    return nvidia_unified_measured(d);
+}
+// extension localai_ext_hc_few_tr (bit-identical: the warp sums of the gate kernel of localai.hc.few reduced together)
+inline bool auto_ext_hc_few_tr(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
 inline bool auto_ext_gdn(const props & d) {
     return nvidia_unified_measured(d);

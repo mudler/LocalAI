@@ -147,6 +147,30 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/mmq-few.cu before \
         '        src1_q.alloc(int64_t(ne12)*ne13*nunits*ncg*MMQ_FEW_Q8_1_INT4);' \
         '        if (ctx.glue_q8 != nullptr && ctx.glue_src1 == src1 && src0->type == GGML_TYPE_Q8_0 && x_scale_d == nullptr) { launch_mul_mat_q_few_switch_ncg<GGML_TYPE_Q8_0>(src0, src1, dst, (const int4 *) ctx.glue_q8, nullptr, x_scale_d, nullptr, 0, ncg, stream); return; } // LocalAI ext: the image of localai.hc.few'
+    # H13: one q8_1 image of an input for the matmuls of a short step that read it (localai-ext-q8-few.cu): the mat-vec and
+    # few-row MMQ ask the extension for the image of their src1 before they quantise it; the slots are forgotten at the start
+    # of a graph and freed with the context
+    hook ggml/src/ggml-cuda/mmvq.cu after \
+        '#include "mmvq.cuh"' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/mmvq.cu before \
+        '    if (src1_q8_1_d == nullptr) {' \
+        '    if (src1_q8_1_d == nullptr && ids == nullptr) { src1_q8_1_d = localai_ext_q8_few_mmvq(ctx, src1, ne10_padded); } // LocalAI ext: one image of an input'
+    hook ggml/src/ggml-cuda/mmq-few.cu after \
+        '#include "mmq-few.cuh"' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/mmq-few.cu before \
+        '        quantize_mmq_few_q8_1_cuda(src1->data, src1->type, src1_q.get(), mmq_few_ds_layout(src0->type), src0->type == GGML_TYPE_NVFP4,' \
+        '        if (src0->type == GGML_TYPE_Q8_0 && x_scale_d == nullptr) { if (const void * localai_q = localai_ext_q8_few_mmq(ctx, src1, (int) mmq_few_ds_layout(src0->type), size_t(ne12)*ne13*nunits*ncg*MMQ_FEW_Q8_1_INT4*sizeof(int4))) { launch_mul_mat_q_few_switch_ncg<GGML_TYPE_Q8_0>(src0, src1, dst, (const int4 *) localai_q, nullptr, x_scale_d, nullptr, 0, ncg, stream); return; } } // LocalAI ext: one image of an input'
+    hook ggml/src/ggml-cuda/ggml-cuda.cu after \
+        '    cuda_ctx->q8_keep.valid = false; // LocalAI 0125: a tensor of the last graph may have the address of one of this graph' \
+        '    localai_ext_q8_few_graph_begin(cuda_ctx); // LocalAI ext:'
+    hook ggml/src/ggml-cuda/ggml-cuda.cu after \
+        '    localai_pf_free(localai_pf); // LocalAI 0134' \
+        '    localai_ext_q8_few_free(this); // LocalAI ext:'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu before \
+        '            // 0010 and 0012: NVIDIA only, the same test as their hooks in mmq.cuh and fattn.cu;' \
+        '            localai_report_switch(out, first, "localai_ext_q8_few", localai_ext_cuda_q8_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_tr", localai_ext_cuda_hc_few_tr_switch_state(id)); // LocalAI ext: one image of an input'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -176,6 +200,9 @@ localai_ext_test_hooks() {
 LOCALAI_EXT_FILES='
 cuda/localai-ext-hc.cu ggml/src/ggml-cuda/localai-ext-hc.cu
 cuda/localai-ext-hc-few.cu ggml/src/ggml-cuda/localai-ext-hc-few.cu
+cuda/localai-ext-q8-few.cu ggml/src/ggml-cuda/localai-ext-q8-few.cu
+core/localai-ext-hc-few-tr.h ggml/src/localai-ext/localai-ext-hc-few-tr.h
+core/localai-ext-q8-few.h ggml/src/localai-ext/localai-ext-q8-few.h
 cuda/localai-ext-hc-gate-tile.cu ggml/src/ggml-cuda/localai-ext-hc-gate-tile.cu
 cuda/localai-ext-hc-gate-tile.cuh ggml/src/ggml-cuda/localai-ext-hc-gate-tile.cuh
 cuda/localai-ext-rows16.cu ggml/src/ggml-cuda/localai-ext-rows16.cu

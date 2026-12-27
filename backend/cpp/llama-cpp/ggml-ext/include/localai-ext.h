@@ -53,6 +53,7 @@ void localai_ext_cuda_hc_few(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
 bool localai_ext_cuda_hc_few_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_hc_few_switch_state(int device);
 const char * localai_ext_cuda_hc_few_pair_switch_state(int device); // the pair of localai.hc.few (patch 0341)
+const char * localai_ext_cuda_hc_few_tr_switch_state(int device);   // the gate kernel of localai.hc.few, its warp sums reduced together
 
 // ---- CUDA (cuda/localai-ext-gdn.cu): localai.gdn, the prompt chain of a gated delta net layer
 bool localai_ext_cuda_gdn_supported(const ggml_tensor * op);
@@ -80,6 +81,14 @@ bool localai_ext_link_check(const ggml_tensor * op);  // true for a plain node; 
 bool localai_ext_link_device_ok(int device);           // the switch LLAMA_LOCALAI_EXT_HC_LINK for this device
 void localai_ext_cuda_link_run(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 const char * localai_ext_cuda_hc_link_switch_state(int device);
+// ---- CUDA (cuda/localai-ext-q8-few.cu): one q8_1 image of an input for the matmuls of a short step that read it. Called
+// by hook lines where mmvq.cu and mmq-few.cu quantise src1: the slot with the image (written now, or by an earlier matmul
+// of this graph), or nullptr for the upstream path. layout is the mmq_q8_1_ds_layout of the few-row image.
+const void * localai_ext_q8_few_mmvq(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, int64_t ne10_padded);
+const void * localai_ext_q8_few_mmq(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, int layout, size_t nbytes);
+void localai_ext_q8_few_graph_begin(ggml_backend_cuda_context * ctx); // forget the images of the last graph
+void localai_ext_q8_few_free(ggml_backend_cuda_context * ctx);        // the context goes
+const char * localai_ext_cuda_q8_few_switch_state(int device);
 
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
