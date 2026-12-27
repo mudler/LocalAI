@@ -59,6 +59,9 @@ type LibraryCall struct {
 	Name    string   `json:"name,omitempty"`
 	Format  string   `json:"format,omitempty"`
 	Mirrors []string `json:"mirrors,omitempty"`
+	// MirrorsSet says an update changes the mirrors, so an empty list clears
+	// them. Without it an update with a URL leaves the mirrors alone.
+	MirrorsSet bool `json:"mirrorsSet,omitempty"`
 	// Issuer and Identity pin the signer of an oci:// add-on library (add
 	// only). IdentityRegex and SourceRepository are the pattern form of the
 	// signer; see library.AddRequest.
@@ -112,6 +115,7 @@ const (
 	LibraryExists     = "exists"
 	LibraryDuplicate  = "duplicate"
 	LibraryInvalid    = "invalid"
+	LibraryFixed      = "fixed"
 	LibraryBadRequest = "bad_request"
 	LibraryInternal   = "internal"
 )

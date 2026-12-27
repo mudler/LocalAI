@@ -87,7 +87,16 @@ func (o *libraryOwner) run(ctx context.Context, c gateway.LibraryCall) (any, err
 	case gateway.LibraryAdd:
 		return o.admin.Add(ctx, library.AddRequest{Kind: c.Kind, URL: c.URL, ID: c.ID, Name: c.Name, Format: c.Format, Mirrors: c.Mirrors, Issuer: c.Issuer, Identity: c.Identity, IdentityRegex: c.IdentityRegex, SourceRepository: c.SourceRepository})
 	case gateway.LibraryUpdate:
-		return o.admin.SetMirrors(ctx, c.ID, c.Mirrors)
+		req := library.UpdateRequest{}
+		if c.URL != "" {
+			req.URL = &c.URL
+		}
+		// A caller that predates the flag sends only mirrors, and means to
+		// replace them.
+		if c.MirrorsSet || c.URL == "" {
+			req.Mirrors = &c.Mirrors
+		}
+		return o.admin.Update(ctx, c.ID, req)
 	case gateway.LibraryEnable:
 		return o.admin.SetEnabled(ctx, c.ID, true)
 	case gateway.LibraryDisable:
@@ -141,6 +150,8 @@ func ownerLibraryError(err error) error {
 		return &gateway.LibraryError{Type: gateway.LibraryBadRequest, Message: bad.Message}
 	case errors.Is(err, catalog.ErrNotFound):
 		return &gateway.LibraryError{Type: gateway.LibraryNotFound, Message: err.Error()}
+	case errors.Is(err, catalog.ErrFixed):
+		return &gateway.LibraryError{Type: gateway.LibraryFixed, Message: err.Error()}
 	case errors.Is(err, library.ErrDuplicate):
 		return &gateway.LibraryError{Type: gateway.LibraryDuplicate, Message: err.Error()}
 	case errors.Is(err, catalog.ErrExists):

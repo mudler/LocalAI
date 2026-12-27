@@ -34,6 +34,8 @@ func fromLibraryError(le *gateway.LibraryError) error {
 		return &remoteError{catalog.ErrExists, le.Message}
 	case gateway.LibraryDuplicate:
 		return &remoteError{library.ErrDuplicate, le.Message}
+	case gateway.LibraryFixed:
+		return &remoteError{catalog.ErrFixed, le.Message}
 	case gateway.LibraryInvalid:
 		return &remoteError{catalog.ErrInvalid, le.Message}
 	case gateway.LibraryBadRequest:
@@ -189,8 +191,15 @@ func (r remoteLibrary) Add(ctx context.Context, req library.AddRequest) (library
 	return in, err
 }
 
-func (r remoteLibrary) SetMirrors(ctx context.Context, id string, mirrors []string) (*library.Info, error) {
-	in, err := call[*library.Info](r, ctx, gateway.LibraryCall{Op: gateway.LibraryUpdate, ID: id, Mirrors: mirrors})
+func (r remoteLibrary) Update(ctx context.Context, id string, req library.UpdateRequest) (*library.Info, error) {
+	c := gateway.LibraryCall{Op: gateway.LibraryUpdate, ID: id}
+	if req.URL != nil {
+		c.URL = *req.URL
+	}
+	if req.Mirrors != nil {
+		c.Mirrors, c.MirrorsSet = *req.Mirrors, true
+	}
+	in, err := call[*library.Info](r, ctx, c)
 	if err == nil {
 		r.changed(ctx)
 	}

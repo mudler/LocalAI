@@ -67,6 +67,13 @@ func (r AddRequest) policy() catalog.VerificationPolicy {
 	return catalog.VerificationPolicy{Issuer: r.Issuer, Identity: r.Identity, IdentityRegex: r.IdentityRegex, SourceRepository: r.SourceRepository}
 }
 
+// UpdateRequest is the change of a source. A nil field is left as it is. An
+// empty Mirrors list clears the mirrors.
+type UpdateRequest struct {
+	URL     *string   `json:"url,omitempty"`
+	Mirrors *[]string `json:"mirrors,omitempty"`
+}
+
 // RemoveResult says what a removal did.
 type RemoveResult struct {
 	ID        string `json:"id"`
@@ -83,9 +90,10 @@ type Admin interface {
 	// version gives an Unchanged listing without sources.
 	List(ctx context.Context, known string) (Listing, error)
 	Add(ctx context.Context, req AddRequest) (Info, error)
-	// SetMirrors replaces the mirrors of a source. A nil Info means the
-	// change was stored but the source is not listed any more.
-	SetMirrors(ctx context.Context, id string, mirrors []string) (*Info, error)
+	// Update changes the URL and the mirrors of a source; a nil field stays
+	// as it is. A nil Info means the change was stored but the source is not
+	// listed any more.
+	Update(ctx context.Context, id string, req UpdateRequest) (*Info, error)
 	SetEnabled(ctx context.Context, id string, enabled bool) (*Info, error)
 	Remove(ctx context.Context, id string) (RemoveResult, error)
 }
@@ -261,23 +269,65 @@ func (a LocalAdmin) Add(_ context.Context, req AddRequest) (Info, error) {
 	return Info{Kind: src.Kind, ID: src.ID, Name: src.Name, URL: src.URL, Enabled: true}, nil
 }
 
-func (a LocalAdmin) SetMirrors(_ context.Context, id string, mirrors []string) (*Info, error) {
+func (a LocalAdmin) Update(_ context.Context, id string, req UpdateRequest) (*Info, error) {
+	if req.URL == nil && req.Mirrors == nil {
+		return nil, badRequest("nothing to change: set url or mirrors")
+	}
 	store, err := a.open()
 	if err != nil {
 		return nil, err
 	}
-	kind := ""
-	if in := info(store, id); in != nil {
-		kind = string(in.Kind)
+	cur := info(store, id)
+	if cur == nil || cur.Removed {
+		return nil, fmt.Errorf("%w: %q", catalog.ErrNotFound, id)
 	}
-	clean, err := CleanMirrors(kind, mirrors)
+	var ch catalog.SourceChange
+	if req.Mirrors != nil {
+		clean, err := CleanMirrors(string(cur.Kind), *req.Mirrors)
+		if err != nil {
+			return nil, err
+		}
+		ch.Mirrors = &clean
+	}
+	if req.URL != nil {
+		u := strings.TrimSpace(*req.URL)
+		if u == "" {
+			return nil, badRequest("url must not be empty")
+		}
+		if u != cur.URL {
+			if cur.Fixed {
+				// Refuse before any other check, so the answer is the same
+				// whatever the new address is.
+				return nil, fmt.Errorf("%w: %q", catalog.ErrFixed, id)
+			}
+			var policy catalog.VerificationPolicy
+			if cur.Policy != nil {
+				policy = *cur.Policy
+			}
+			// The same checks as an add: the scheme of the address, and a
+			// pinned signer, which only an oci:// add-on library can have.
+			if _, err := checkPolicy(cur.Kind, u, cur.Format, policy); err != nil {
+				return nil, err
+			}
+			if cur.Kind == catalog.KindAddon && cur.Format == "" && plainLoopbackHTTP(u) {
+				return nil, badRequest("an add-on library on this machine over plain http cannot be used: its packages are refused unless they come over https. Serve it over https")
+			}
+		}
+		ch.URL = &u
+	}
+	oldURL, moved, err := store.Update(id, ch)
 	if err != nil {
+		if errors.Is(err, catalog.ErrExists) {
+			return nil, fmt.Errorf("%w: %v", ErrDuplicate, err)
+		}
 		return nil, err
 	}
-	if err := store.SetMirrors(id, clean); err != nil {
-		return nil, err
+	if moved {
+		// The gallery readers still list the old address; name it so it goes.
+		a.applied(oldURL)
+	} else {
+		a.applied()
 	}
-	a.applied()
 	return info(store, id), nil
 }
 

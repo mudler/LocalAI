@@ -48,8 +48,11 @@ type addLibrarySourceRequest struct {
 	SourceRepository string `json:"source_repository,omitempty"`
 }
 
+// updateLibrarySourceRequest holds the fields a PUT changes. A field that is
+// absent stays as it is; an empty mirrors list clears them.
 type updateLibrarySourceRequest struct {
-	Mirrors []string `json:"mirrors"`
+	URL     *string   `json:"url"`
+	Mirrors *[]string `json:"mirrors"`
 }
 
 func librarySourceError(c echo.Context, code int, message string) error {
@@ -73,6 +76,8 @@ func storeError(c echo.Context, err error, id string) error {
 		return nil
 	case errors.Is(err, catalog.ErrNotFound):
 		return librarySourceError(c, http.StatusNotFound, "no source with id "+id)
+	case errors.Is(err, catalog.ErrFixed):
+		return librarySourceError(c, http.StatusConflict, "this source is fixed: it was approved with a signed package, so its url cannot be changed")
 	case errors.Is(err, catalog.ErrExists), errors.Is(err, library.ErrDuplicate):
 		return librarySourceError(c, http.StatusConflict, err.Error())
 	case errors.Is(err, catalog.ErrInvalid):
@@ -101,8 +106,8 @@ func (e LibrarySourcesEndpoints) List() echo.HandlerFunc {
 }
 
 // Update godoc
-// @Summary Change the mirrors of a library source
-// @Description Replaces the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.
+// @Summary Change a library source
+// @Description Changes the url and the mirrors of a source; a field that is absent stays as it is, and at least one must be set. A new url is checked as an add checks it (400), is refused when another source of the same kind has it (409), and drops what was fetched from the old address; the source is read again from the new one. The url of a fixed source (approved with a signed package) cannot be changed (409). Mirrors replace the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.
 // @Tags library
 // @Accept json
 // @Produce json
@@ -117,7 +122,7 @@ func (e LibrarySourcesEndpoints) Update() echo.HandlerFunc {
 		if err := c.Bind(&req); err != nil {
 			return librarySourceError(c, http.StatusBadRequest, "the request is not valid JSON")
 		}
-		in, err := e.Admin.SetMirrors(c.Request().Context(), id, req.Mirrors)
+		in, err := e.Admin.Update(c.Request().Context(), id, library.UpdateRequest{URL: req.URL, Mirrors: req.Mirrors})
 		if err != nil {
 			return storeError(c, err, id)
 		}

@@ -310,4 +310,83 @@ var _ = Describe("Library source routes", func() {
 		Expect(call(auth.RoleAdmin, http.MethodPut, "/api/library/sources/nope", `{"mirrors":[]}`).Code).To(Equal(http.StatusNotFound))
 		Expect(find("localai-backends")).NotTo(HaveKey("mirrors"))
 	})
+
+	Describe("PUT a new url", func() {
+		put := func(id, body string) *httptest.ResponseRecorder {
+			return call(auth.RoleAdmin, http.MethodPut, "/api/library/sources/"+id, body)
+		}
+		BeforeEach(func() {
+			Expect(store.AddUser(catalog.Source{ID: "lib", Name: "Lib", URL: "https://a.example/index.yaml", Enabled: true})).To(Succeed())
+			Expect(store.AddUser(catalog.Source{ID: "gal", Name: "Gal", URL: "https://g.example/g.yaml", Enabled: true, Kind: catalog.KindModel, Format: catalog.FormatGallery, Mirrors: []string{"https://m.example/g.yaml"}})).To(Succeed())
+			Expect(store.AddUser(catalog.Source{ID: "pinned", Name: "Pinned", URL: "https://p.example/index.yaml", Enabled: true, Fixed: true})).To(Succeed())
+		})
+
+		It("stores the url, returns the source and drops the old address from the readers", func() {
+			rec := put("lib", `{"url":" https://b.example/index.yaml "}`)
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			var in map[string]any
+			Expect(json.Unmarshal(rec.Body.Bytes(), &in)).To(Succeed())
+			Expect(in).To(HaveKeyWithValue("url", "https://b.example/index.yaml"))
+			Expect(in).To(HaveKeyWithValue("name", "Lib"))
+			Expect(find("lib")["url"]).To(Equal("https://b.example/index.yaml"))
+			Expect(dropped).To(ConsistOf("https://a.example/index.yaml"))
+			Expect(applied).To(BeNumerically(">", 0))
+			// It survives a restart.
+			reopened, err := library.Open(dir, true, false)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(library.URLOf(reopened, "lib")).To(Equal("https://b.example/index.yaml"))
+		})
+
+		It("leaves the fields that are not in the request as they are", func() {
+			Expect(put("gal", `{"url":"https://h.example/g.yaml"}`).Code).To(Equal(http.StatusOK))
+			Expect(find("gal")["mirrors"]).To(Equal([]any{"https://m.example/g.yaml"}))
+			Expect(put("gal", `{"mirrors":[]}`).Code).To(Equal(http.StatusOK))
+			Expect(find("gal")["url"]).To(Equal("https://h.example/g.yaml"))
+			Expect(find("gal")).NotTo(HaveKey("mirrors"))
+			Expect(find("gal")["name"]).To(Equal("Gal"))
+			Expect(find("gal")["enabled"]).To(BeTrue())
+			Expect(dropped).To(ConsistOf("https://g.example/g.yaml"), "only the url change names a dropped address")
+		})
+
+		It("changes the url and the mirrors together, or neither", func() {
+			Expect(put("gal", `{"url":"https://h.example/g.yaml","mirrors":["https://m2.example/g.yaml"]}`).Code).To(Equal(http.StatusOK))
+			Expect(find("gal")["url"]).To(Equal("https://h.example/g.yaml"))
+			Expect(find("gal")["mirrors"]).To(Equal([]any{"https://m2.example/g.yaml"}))
+			Expect(put("gal", `{"url":"https://i.example/g.yaml","mirrors":["ftp://x"]}`).Code).To(Equal(http.StatusBadRequest))
+			Expect(find("gal")["url"]).To(Equal("https://h.example/g.yaml"))
+		})
+
+		DescribeTable("refuses a request that cannot be applied",
+			func(id, body string, code int) {
+				before := find(id)
+				rec := put(id, body)
+				Expect(rec.Code).To(Equal(code), rec.Body.String())
+				Expect(rec.Body.String()).To(ContainSubstring(`"message"`))
+				Expect(find(id)).To(Equal(before), "a refused change stores nothing")
+				Expect(dropped).To(BeEmpty())
+			},
+			Entry("a scheme the source cannot read", "lib", `{"url":"ftp://x.example/index.yaml"}`, http.StatusBadRequest),
+			Entry("a path for a library index", "lib", `{"url":"/etc/index.yaml"}`, http.StatusBadRequest),
+			Entry("an empty url", "lib", `{"url":""}`, http.StatusBadRequest),
+			Entry("a blank url", "lib", `{"url":"  "}`, http.StatusBadRequest),
+			Entry("an add-on library on this machine over plain http", "lib", `{"url":"http://127.0.0.1:9/index.yaml"}`, http.StatusBadRequest),
+			Entry("nothing to change", "lib", `{}`, http.StatusBadRequest),
+			Entry("a body that is not JSON", "lib", `[`, http.StatusBadRequest),
+			Entry("the address of another source of the kind", "lib", `{"url":"https://p.example/index.yaml"}`, http.StatusConflict),
+			Entry("a fixed source", "pinned", `{"url":"https://other.example/index.yaml"}`, http.StatusConflict),
+			Entry("an unknown id", "nope", `{"url":"https://b.example/index.yaml"}`, http.StatusNotFound),
+		)
+
+		It("says why a fixed source cannot move, and still takes its own address", func() {
+			rec := put("pinned", `{"url":"https://other.example/index.yaml"}`)
+			Expect(rec.Body.String()).To(ContainSubstring("fixed"))
+			Expect(put("pinned", `{"url":"https://p.example/index.yaml"}`).Code).To(Equal(http.StatusOK))
+			Expect(dropped).To(BeEmpty())
+		})
+
+		It("does not let a user who is not an administrator change it", func() {
+			Expect(call(auth.RoleUser, http.MethodPut, "/api/library/sources/lib", `{"url":"https://b.example/index.yaml"}`).Code).To(Equal(http.StatusForbidden))
+			Expect(find("lib")["url"]).To(Equal("https://a.example/index.yaml"))
+		})
+	})
 })
