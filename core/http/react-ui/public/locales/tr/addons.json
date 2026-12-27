@@ -55,6 +55,10 @@
     "confirm": "Onayla",
     "cancel": "İptal",
     "close": "Kapat",
+    "done": {
+      "applied": "Tamam. Değişiklik uygulandı.",
+      "cancelled": "Değişiklik iptal edildi."
+    },
     "states": {
       "pending": "Kararın bekleniyor",
       "applied": "Uygulandı",

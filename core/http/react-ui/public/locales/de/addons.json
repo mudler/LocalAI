@@ -55,6 +55,10 @@
     "confirm": "Bestätigen",
     "cancel": "Abbrechen",
     "close": "Schließen",
+    "done": {
+      "applied": "Erledigt. Die Änderung wurde angewendet.",
+      "cancelled": "Die Änderung wurde abgebrochen."
+    },
     "states": {
       "pending": "Wartet auf deine Entscheidung",
       "applied": "Angewendet",

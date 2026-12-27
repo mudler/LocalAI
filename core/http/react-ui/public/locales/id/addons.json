@@ -55,6 +55,10 @@
     "confirm": "Konfirmasi",
     "cancel": "Batal",
     "close": "Tutup",
+    "done": {
+      "applied": "Selesai. Perubahan sudah diterapkan.",
+      "cancelled": "Perubahan dibatalkan."
+    },
     "states": {
       "pending": "Menunggu keputusan Anda",
       "applied": "Diterapkan",

@@ -1,5 +1,5 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addonsApi } from '../utils/addonsClient'
 import { RegistryContext } from './registryContext'
@@ -18,6 +18,15 @@ import SlotBoundary from './SlotBoundary'
 // callback, no digest, nothing that could decide. A confirmation names the
 // proposal in X-LocalAI-Confirm and carries the digest that was displayed; the
 // server accepts it only from the proposer's own browser session.
+//
+// When the person's own click settles the proposal (applied or cancelled), the
+// frame stops drawing the card and the facts, says the outcome in one line and
+// closes by itself after a short moment; the person can close it at once. A
+// proposal that was already settled when the frame opened stays as it was
+// read, so the person can look at the outcome.
+export const DONE_CLOSE_MS = 2500
+const DONE_STATES = ['applied', 'cancelled']
+
 export default function ApprovalFrame({ addonId, proposalId, onClose }) {
   const { t, i18n } = useTranslation('addons')
   const registry = useContext(RegistryContext)
@@ -25,8 +34,11 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
   const [phase, setPhase] = useState('loading')
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  // The outcome of a decision made in this frame, or '' while none was made.
+  const [done, setDone] = useState('')
 
   useEffect(() => {
+    setDone('')
     const controller = new AbortController()
     setPhase('loading')
     addonsApi.call(`/api/addons/proposals/${encodeURIComponent(proposalId)}`, { signal: controller.signal })
@@ -47,6 +59,20 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
     return () => clearTimeout(timer)
   }, [state.expiresAt, state.expired])
 
+  // The frame closes itself a moment after the person's decision, so a
+  // finished approval does not stay on screen with the card of a change that
+  // already happened.
+  // The close function may change with every render of the dialog, so the
+  // timer reads the latest one and is not restarted by it.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  const canClose = Boolean(onClose)
+  useEffect(() => {
+    if (!done || !canClose) return undefined
+    const timer = setTimeout(() => closeRef.current?.(), DONE_CLOSE_MS)
+    return () => clearTimeout(timer)
+  }, [done, canClose])
+
   const send = useCallback(async (call) => {
     if (!call || busy) return
     setBusy(true)
@@ -55,6 +81,7 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
       if (next && next.id === proposalId) {
         setProposal(next)
         announceProposalSettled(next)
+        if (DONE_STATES.includes(next.state)) setDone(next.state)
       }
       setPhase('ready')
     } catch {
@@ -82,7 +109,17 @@ export default function ApprovalFrame({ addonId, proposalId, onClose }) {
       {phase === 'loading' && <p role="status">{t('approval.loading')}</p>}
       {phase === 'failed' && <p role="alert">{t('approval.failed')}</p>}
       {phase === 'rejected' && <p role="alert">{t('approval.rejected')}</p>}
-      {proposal && (
+      {proposal && done && (
+        <>
+          <p className="ao-approval__done" role="status" data-testid="approval-done" data-outcome={done}>{t(`approval.done.${done}`)}</p>
+          {onClose && (
+            <div className="ao-approval__foot">
+              <button type="button" className="dk-btn dk-btn--secondary" data-testid="approval-done-close" onClick={onClose}>{t('approval.close')}</button>
+            </div>
+          )}
+        </>
+      )}
+      {proposal && !done && (
         <>
           <dl className="ao-approval__facts">
             <div><dt>{t('approval.changes')}</dt><dd data-testid="approval-count">{state.count}</dd></div>

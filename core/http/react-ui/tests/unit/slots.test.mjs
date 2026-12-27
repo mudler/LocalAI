@@ -269,7 +269,7 @@ test('slots: the approval frame decides from the stored proposal and never from 
   assert.equal(confirmCall({ ...proposal, id: '../x' }), null)
   // The renderer gets data only: no function, no digest and no way to decide.
   const props = rendererProps(proposal)
-  assert.deepEqual(Object.keys(props).sort(), ['arguments', 'effects', 'proposalId', 'tool'])
+  assert.deepEqual(Object.keys(props).sort(), ['arguments', 'effects', 'proposalId', 'resourceId', 'tool'])
   assert.equal(Object.isFrozen(props), true)
   assert.equal(Object.values(props).some(v => typeof v === 'function'), false)
   assert.equal(JSON.stringify(props).includes('sha256:aa'), false)

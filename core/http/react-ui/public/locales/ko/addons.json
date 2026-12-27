@@ -55,6 +55,10 @@
     "confirm": "확인",
     "cancel": "취소",
     "close": "닫기",
+    "done": {
+      "applied": "완료되었습니다. 변경이 적용되었습니다.",
+      "cancelled": "변경이 취소되었습니다."
+    },
     "states": {
       "pending": "결정을 기다리는 중",
       "applied": "적용됨",

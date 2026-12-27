@@ -622,8 +622,14 @@ only add-ons that you trust.
 A proposal of an add-on is shown in a frame the host owns. The frame loads the stored
 proposal, shows who asks, how many changes it has, when it expires and its state, and draws
 the `approval-card` component declared for the tool inside it. The component receives
-plain data (`proposalId`, `tool`, `effects`, `arguments`). It gets no callback and no
-digest. Confirm and Cancel are the frame's buttons. A confirmation sends the
+plain data: `proposalId`, `tool`, `resourceId` (the resource the call works on, or an
+empty string), `effects` and `arguments`. The host takes the resource out of the tool
+arguments when it binds a call, so the frame puts the stored value back: `arguments`
+holds the arguments of the call, `tool`, and `resourceId` when the call has one. The
+component gets no callback and no digest. Confirm and Cancel are the frame's buttons.
+When the person's own click applies or cancels the proposal, the frame replaces the card
+with one line that says the outcome and closes by itself after a short moment; a
+proposal that was already settled when the frame opened stays on screen. A confirmation sends the
 `X-LocalAI-Confirm` header and the digest that was displayed, and the server accepts it only
 from the proposer's own browser session, as in [Proposals and confirmation]({{% relref "/addons/contract-reference/proposals-and-resources#proposals-and-confirmation" %}}).
 An add-on asks for the frame with `sdk.approvals.present(proposalId)`. The proposal must

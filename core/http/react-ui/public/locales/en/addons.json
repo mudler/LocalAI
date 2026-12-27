@@ -55,6 +55,10 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "close": "Close",
+    "done": {
+      "applied": "Done. The change was applied.",
+      "cancelled": "The change was cancelled."
+    },
     "states": {
       "pending": "Waiting for your decision",
       "applied": "Applied",

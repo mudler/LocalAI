@@ -55,6 +55,10 @@
     "confirm": "确认",
     "cancel": "取消",
     "close": "关闭",
+    "done": {
+      "applied": "已完成。更改已应用。",
+      "cancelled": "更改已取消。"
+    },
     "states": {
       "pending": "等待你的决定",
       "applied": "已应用",

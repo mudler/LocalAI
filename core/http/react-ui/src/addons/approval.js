@@ -48,13 +48,29 @@ const detach = (value) => {
 
 // What the declared approval-card component receives: plain data copies of
 // the stored proposal's details.
+//
+//   proposalId  the proposal's identifier
+//   tool        the tool the proposal calls
+//   resourceId  the resource the call works on ('' when it has none)
+//   effects     { count, sample }
+//   arguments   the arguments of the call, plus `tool`, plus `resourceId` when
+//               the call has one
+//
+// The host takes the resource out of the arguments when it binds a call (the
+// add-on never reads it from there) and stores it on the proposal. A card
+// reads the resource from `resourceId` or from `arguments.resourceId`; both
+// hold the host's stored value, so the card needs no other source for it.
 export function rendererProps(proposal) {
   const s = approvalState(proposal)
+  const resourceId = proposal && typeof proposal.resourceId === 'string' ? proposal.resourceId : ''
+  let args = detach(proposal && proposal.arguments)
+  if (resourceId && args && typeof args === 'object' && !Array.isArray(args)) args = { ...args, resourceId }
   return Object.freeze({
     proposalId: String(proposal && proposal.id),
     tool: s.tool,
+    resourceId,
     effects: Object.freeze({ count: s.count, sample: detach(proposal && proposal.effects && proposal.effects.sample) }),
-    arguments: detach(proposal && proposal.arguments),
+    arguments: args,
   })
 }
 

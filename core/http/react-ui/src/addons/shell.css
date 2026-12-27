@@ -113,6 +113,7 @@
 .ao-approval__facts dt { color: var(--dk-muted); font-size: var(--fs-meta); }
 .ao-approval__facts dd { margin: 0; font-size: var(--fs-small); }
 .ao-approval__body { min-width: 0; padding: var(--dk-space-3); border: 1px solid var(--dk-edge); border-radius: var(--r-md); background: var(--dk-inset); overflow-x: auto; }
+.ao-approval__done { margin: 0; font-weight: 600; }
 .ao-approval__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--dk-space-2); }
 /* The proposal card drawn inline in a chat thread. */
 .ao-pcard { padding: var(--dk-space-3); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-surface, transparent); max-width: 40rem; }

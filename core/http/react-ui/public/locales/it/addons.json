@@ -55,6 +55,10 @@
     "confirm": "Conferma",
     "cancel": "Annulla",
     "close": "Chiudi",
+    "done": {
+      "applied": "Fatto. La modifica è stata applicata.",
+      "cancelled": "La modifica è stata annullata."
+    },
     "states": {
       "pending": "In attesa della tua decisione",
       "applied": "Applicata",
