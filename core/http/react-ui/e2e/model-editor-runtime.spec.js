@@ -362,7 +362,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 27 + 29 + 3)
+    expect(written).toHaveLength(1 + 27 + 29 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -483,7 +483,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const option of ['localai_mmq_group', 'localai_gdn_mma', 'localai_mmq_stream_k_order', 'localai_fa_ncols2', 'localai_moe_group_small', 'localai_split_gate', 'localai_mmvq_geom']) {
       await expect(field(page, `options-${option}-`), option).toHaveText('Default (Auto)')
     }
-    await expect(field(page, 'options-localai_split_gate-field')).toContainText('NVIDIA Ampere')
+    await expect(field(page, 'options-localai_split_gate-field')).toContainText('No effect any more')
     await expect(field(page, 'options-localai_moe_group_small-field')).toContainText('MXFP4')
     // The variable shows with the other technical names.
     await expect(field(page, 'options-localai_metal_moe_fewrow-env')).toBeHidden()
@@ -577,7 +577,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await expect(page.getByTestId('rt-speed-larger_than_memory-set')).toContainText('Larger than memory')
     await expect(level(page, 'larger_than_memory', 'max')).toHaveCount(0)
-    await expect(stepsOn(page, 'larger_than_memory')).toHaveText('Automatic: 3 steps on for this hardware.')
+    await expect(stepsOn(page, 'larger_than_memory')).toHaveText('Automatic: 4 steps on for this hardware.')
   })
 
   test('a card keeps the prompts row for the longer prompt chunk, the one step that is not tied to a vendor', async ({ page }) => {
