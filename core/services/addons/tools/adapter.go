@@ -325,8 +325,10 @@ const CodeResourceUnreachable = "resource_unreachable"
 // ResourceUnreachableNote is what the model is told when a resource cannot be used.
 const ResourceUnreachableNote = "That resource does not exist or the person has no access to it. Nothing was changed. Ask which resource to use, or ask them to choose one; do not guess an ID and do not repeat the call."
 
-// SelectNote is what the model is told when no resource is selected.
-const SelectNote = "No resource is selected for this conversation. Ask the person to choose one with the Select action of the add-on in the chat, or to give its ID. Do not guess an ID."
+// SelectNote is what the model is told, in English, when no resource is
+// selected and the add-on declares no listing. The result of a call carries
+// the note in the language of the request (see selectNote).
+var SelectNote = hostmsg.In(hostmsg.English).T("note.select", "noun", "resource", "arg", contract.ResourceArgument)
 
 // ProposalRef is what a model and a chat learn of a stored proposal. The
 // approval card reads the authoritative record from the host by ID; model
@@ -1216,9 +1218,15 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 			return ToolResult{}, ErrInvalidArguments
 		}
 		id, err := sel.ResolveSelection(ctx, actor, conversationID, app.ID)
+		if errors.Is(err, gateway.ErrNotSelected) {
+			// A person with exactly one resource of the kind needs not choose.
+			if only, ok := t.soleResource(ctx, actor, app); ok {
+				id, err = only, nil
+			} else {
+				return ToolResult{Kind: ResultError, Tool: name, Code: CodeSelectResource, Note: selectNote(ctx, app, t.listToolName(app))}, nil
+			}
+		}
 		switch {
-		case errors.Is(err, gateway.ErrNotSelected):
-			return ToolResult{Kind: ResultError, Tool: name, Code: CodeSelectResource, Note: SelectNote}, nil
 		case err != nil:
 			// A revoked, deleted or foreign reference is the denial of an
 			// unknown resource, so the model reads the same words as for a

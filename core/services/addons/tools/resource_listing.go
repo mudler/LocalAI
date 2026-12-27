@@ -157,3 +157,33 @@ func (t *ToolAdapter) listResources(ctx context.Context, actor contract.Actor, a
 	}
 	return readResult(name, contract.Result{Payload: payload})
 }
+
+// listToolName is the name of the listing tool of an add-on, or "" when it
+// declares none or this adapter cannot serve it.
+func (t *ToolAdapter) listToolName(a apps.App) string {
+	l, ok := t.listingOf(a)
+	if !ok {
+		return ""
+	}
+	return ToolName(a.ID, l.Tool)
+}
+
+// soleResource returns the resource of the add-on when the person has exactly
+// one that this call may use: the listing of the add-on, cut to the list of the
+// agent of the chat. It says false for none, several, a list cut short or a
+// listing that failed, and the caller then tells the model to look or ask.
+// The choice is not stored: the person's selection stays what they made.
+func (t *ToolAdapter) soleResource(ctx context.Context, actor contract.Actor, a apps.App) (string, bool) {
+	if _, ok := t.listingOf(a); !ok {
+		return "", false
+	}
+	rows, truncated, err := t.listRows(ctx, actor, a)
+	if err != nil || truncated {
+		return "", false
+	}
+	rows = limitRows(ctx, a.Resources != nil && a.Resources.AgentScoped, a.ID, rows, func(r listedResource) string { return r.ResourceID }, func(r *listedResource) { r.Role = "viewer" })
+	if len(rows) != 1 {
+		return "", false
+	}
+	return rows[0].ResourceID, true
+}

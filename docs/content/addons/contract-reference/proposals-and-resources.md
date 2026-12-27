@@ -478,8 +478,15 @@ people or conversations, not part of the chat history and not sent to the model.
   deleted, that was edited in the store or that belongs to another person gets the denial of
   an unknown resource: the result of kind `error` with code `resource_unreachable`, from the
   owner and from every frontend. The reference stays and works again if the grant does.
-- With no selection the tool call returns a result of kind `error` and code
-  `select_resource`: no operation runs and the model is told to ask the person to choose.
+- With no selection the host first looks at what the person has. When the add-on declares a
+  resource listing (`capabilities.resources.list`) and the listing, cut to the resources the
+  agent of the chat may use, holds exactly one resource, the call uses it. The choice is not
+  stored as the selection, so the next call looks again, and a listing that fails or is cut
+  short never defaults. Otherwise (several, none, or no listing) the tool call returns a
+  result of kind `error` and code `select_resource`: no operation runs. Its note tells the
+  model to call the listing tool of the add-on and call again with the resource it needs, and
+  to ask the person only when the listing holds several or none. The note is in the language of
+  the request (see `request.language`) and uses the noun of the add-on in that language.
 - A refusal the model can act on is a result of kind `error`, never a raw error string.
   The codes are `invalid_request` (the add-on refused the call; a `message` carries its
   reason when it gave one, such as a missing training engine: the first line of the add-on's

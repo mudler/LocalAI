@@ -4,6 +4,7 @@ package tools
 import (
 	"context"
 
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -50,4 +51,20 @@ func HeldNote(ctx context.Context, surface, hold string) string {
 		return v.T("note.held_messaging", "why", why, "addons", v.T("ui.addons"))
 	}
 	return v.T("note.held_web", "why", why, "review", v.T("ui.review"))
+}
+
+// selectNote tells the model that no resource is selected and what to do:
+// call the listing tool of the add-on and retry, and ask the person only when
+// the list holds several resources or none. listTool is the name of that
+// tool, or empty when the add-on declares no listing.
+func selectNote(ctx context.Context, a apps.App, listTool string) string {
+	v := voiceFor(ctx)
+	noun := "resource"
+	if a.Resources != nil && a.Resources.Noun != "" {
+		noun, _ = contract.ResolveResourceNouns(a.Resources.Noun, a.Resources.NounPlural, a.ResourceTexts, contract.LanguageFrom(ctx))
+	}
+	if listTool == "" {
+		return v.T("note.select", "noun", noun, "arg", contract.ResourceArgument)
+	}
+	return v.T("note.select_list", "noun", noun, "list", listTool, "arg", contract.ResourceArgument)
 }
