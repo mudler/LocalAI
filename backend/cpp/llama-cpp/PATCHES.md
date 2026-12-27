@@ -7942,6 +7942,23 @@ and NemoChonk gives the same hashes as the build without the node (the node is n
 the node needs 512 tokens or more, so a reply step keeps the upstream graph. In `test-backend-ops` the node takes 1.20 ms
 for 4,096 tokens and 0.61 ms for 2,048 tokens of one layer on Jetson Thor.
 
+NVIDIA GB10 (DGX Spark, GPU clock capped at 2,190 MHz, so absolute times are above those of a stock unit), the same model,
+one slot, three alternated rounds:
+
+| | node off | node on | |
+|---|---|---|---|
+| prompt of 4K tokens, microbatch 2,048 | 1026.0 ms | 974.6 ms | 5.0% faster |
+| prompt of 16K tokens, microbatch 2,048 | 4024.3 ms | 3833.3 ms | 4.7% faster |
+| prompt of 4K tokens, microbatch 4,096 | 967.1 ms | 917.4 ms | 5.1% faster |
+| prompt of 16K tokens, microbatch 4,096 | 3834.2 ms | 3661.4 ms | 4.5% faster |
+
+Every round was faster at 4K and 16K, and the logits and greedy text are the same with the node off and on. A prompt of
+512 tokens is the same within noise at microbatch 2,048 (212.9 and 213.0 ms); at microbatch 4,096 one round of 220.1 ms
+puts the mean at 216.4 against 213.2 ms. The GDN chain of a 16K prompt (the same kernels as above; nsys, scaled from
+36,864 tokens) goes from 441.8 to 268.0 ms at microbatch 4,096 and from 425.1 to 261.0 ms at microbatch 2,048 (39% less).
+In `test-backend-ops` the node takes 0.60 ms for 4,096 tokens and 0.31 ms for 2,048 tokens of one layer on GB10;
+`LOCALAI_GDN_EXACT` 10/10, `LOCALAI_GDN` 3/3, `GATED_DELTA_NET` 109/109 and `SSM_CONV` 77/77 pass there.
+
 Discrete GPUs (RTX 5090, RTX PRO 6000 and others): not measured. With the switch unset the node is off there, so the
 upstream graph is kept. To add a device, measure it against the upstream graph and add it to
 `localai_ext_gdn_auto_device`.
