@@ -91,3 +91,70 @@ ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tenso
     }
     return sel;
 }
+
+static ggml_tensor * localai_ext_qsa_score_refuse(const char * why, const int il) {
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.qsa.score not used: %s (layer %d)\n", __func__, why, il);
+    } else if (localai_ext::trace()) {
+        LLAMA_LOG_INFO("%s: localai.qsa.score not used in layer %d: %s\n", __func__, il, why);
+    }
+    return nullptr;
+}
+
+ggml_tensor * localai_ext_build_qsa_score(const llm_graph_context & g, ggml_tensor * score, const int64_t n_group, const int il) {
+    // 1. the switch: LLAMA_LOCALAI_EXT_QSA_SCORE (0 off, 1 on for every NVIDIA GPU, unset Automatic)
+    const int mode = localai_ext::qsa_score_mode();
+    if (mode == 0 || score == nullptr || score->op != GGML_OP_LIGHTNING_INDEXER) {
+        return nullptr;
+    }
+
+    // 2. the model and the layer, a prompt batch (the grouped selection: row lists of 2 or more tokens)
+    if (g.model.arch != LLM_ARCH_QWEN4EXP || il < 0 || il >= g.n_layer || g.model.no_alloc() || n_group < 2) {
+        return nullptr;
+    }
+
+    // 3. the device of the layer, through the backend; the shapes are checked there
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return localai_ext_qsa_score_refuse("the layer runs on the CPU", il);
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_qsa_allowed_fn allowed = reg ? (localai_ext_qsa_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return localai_ext_qsa_score_refuse("the backend does not provide the op", il);
+    }
+
+    ggml_tensor * q = score->src[0];
+    ggml_tensor * k = score->src[1];
+    ggml_tensor * w = score->src[2];
+    ggml_tensor * m = score->src[3];
+    if (q == nullptr || k == nullptr || w == nullptr || m == nullptr) {
+        return nullptr;
+    }
+    const int flags = mode == 1 ? LOCALAI_EXT_QSA_FORCE : 0;
+    {
+        ggml_init_params ip = {};
+        ip.mem_size   = 2*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return nullptr;
+        }
+        const bool ok = allowed(dev, localai_ext_qsa_score_new(sctx, q, k, w, m, flags));
+        ggml_free(sctx);
+        if (!ok) {
+            return localai_ext_qsa_score_refuse("the device does not take these shapes, or it is not one where the switch is on", il);
+        }
+    }
+
+    ggml_tensor * out = localai_ext_qsa_score_new(g.ctx0, q, k, w, m, flags);
+    g.cb(out, "indexer_score", il);
+
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.qsa.score used (%lld blocks, %lld tokens in the first batch)\n", __func__,
+                (long long) k->ne[2], (long long) q->ne[2]);
+    }
+    return out;
+}

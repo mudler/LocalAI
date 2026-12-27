@@ -81,3 +81,6 @@ ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tenso
         ggml_tensor * extra, int64_t n_top, int64_t n_kv, int64_t n_res, int64_t n_group, ggml_type type_mask,
         ggml_tensor ** sel_rows, int il);
 
+// localai.qsa.score (localai-ext-qsa.cpp) for the block scores of a prompt batch of qwen4exp (build_qsa_mask, the grouped
+// path), in place of the ggml_lightning_indexer node `score`. Returns the node, or null: the caller keeps `score`.
+ggml_tensor * localai_ext_build_qsa_score(const llm_graph_context & g, ggml_tensor * score, int64_t n_group, int il);

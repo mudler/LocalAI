@@ -80,6 +80,9 @@ A second set of files is derived from a later commit of the same project:
   `ggml-ext/`), as a source of the idea only (release v0.11.0, its per-partition select and union kernels): each
   row of block scores read once and selected in shared memory, and the kept blocks emitted in block order through a
   mark per block. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.qsa.score` (`LLAMA_LOCALAI_EXT_QSA_SCORE`, `ggml-ext/`), as a
+  source of the idea only (release v0.11.0, its windowed block scores): the scores that the causal mask hides are not
+  computed. No Basalt code is copied.
 
 ## PrismML llama.cpp fork
 

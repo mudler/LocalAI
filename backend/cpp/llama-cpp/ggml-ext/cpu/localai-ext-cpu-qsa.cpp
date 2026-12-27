@@ -122,7 +122,45 @@ static void localai_ext_cpu_qsa_mask(const ggml_compute_params * params, ggml_te
     }
 }
 
+// localai.qsa.score: the expressions of the tile kernel of ggml_lightning_indexer, in their order
+static void localai_ext_cpu_qsa_score(const ggml_compute_params * params, ggml_tensor * dst) {
+    const ggml_tensor * q = dst->src[0];
+    const ggml_tensor * k = dst->src[1];
+    const ggml_tensor * w = dst->src[2];
+    const ggml_tensor * m = dst->src[3];
+    const int64_t D = q->ne[0], H = q->ne[1], T = q->ne[2], n_pool = k->ne[2];
+
+    std::vector<float> kr(D);
+    for (int64_t p = params->ith; p < n_pool; p += params->nth) {
+        const char * krow = (const char *) k->data + p*k->nb[2];
+        for (int64_t c = 0; c < D; ++c) {
+            const float v = k->type == GGML_TYPE_F16 ? ggml_fp16_to_fp32(((const ggml_fp16_t *) krow)[c]) : ((const float *) krow)[c];
+            kr[c] = ggml_fp16_to_fp32(ggml_fp32_to_fp16(v)); // the keys are rounded to half
+        }
+        for (int64_t t = 0; t < T; ++t) {
+            const float mv = ggml_fp16_to_fp32(*(const ggml_fp16_t *) ((const char *) m->data + t*m->nb[1] + p*m->nb[0]));
+            float * out = (float *) ((char *) dst->data + t*dst->nb[1] + p*dst->nb[0]);
+            if (mv == -INFINITY) {
+                *out = -INFINITY;
+                continue;
+            }
+            float score = 0.0f;
+            for (int64_t h = 0; h < H; ++h) {
+                const float * qr = (const float *) ((const char *) q->data + h*q->nb[1] + t*q->nb[2]);
+                float a = 0.0f;
+                for (int64_t c = 0; c < D; ++c) {
+                    a = std::fma(kr[c], qr[c], a);
+                }
+                const float wv = *(const float *) ((const char *) w->data + t*w->nb[1] + h*w->nb[0]);
+                score = std::fma(std::max(a, 0.0f), wv, score);
+            }
+            *out = score + mv;
+        }
+    }
+}
+
 // the entries of this file in the table of internal ops of the CPU backend (localai-ext-cpu-table.cpp)
 #define LOCALAI_EXT_CPU_OP_ENTRIES_QSA \
     { LOCALAI_EXT_OP_QSA_PICK, localai_ext_cpu_qsa_pick }, \
-    { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cpu_qsa_mask },
+    { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cpu_qsa_mask }, \
+    { LOCALAI_EXT_OP_QSA_SCORE, localai_ext_cpu_qsa_score },

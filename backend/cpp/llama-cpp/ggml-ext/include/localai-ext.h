@@ -66,6 +66,11 @@ bool localai_ext_cuda_qsa_mask_supported(const ggml_tensor * op);
 void localai_ext_cuda_qsa_mask(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 bool localai_ext_cuda_qsa_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_qsa_pick_switch_state(int device);
+// ---- CUDA (cuda/localai-ext-qsa-score.cu): localai.qsa.score, the block scores of the sparse attention
+bool localai_ext_cuda_qsa_score_supported(const ggml_tensor * op);
+void localai_ext_cuda_qsa_score(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_qsa_score_allowed(int device, const ggml_tensor * op);
+const char * localai_ext_cuda_qsa_score_switch_state(int device);
 
 // ---- CUDA (cuda/localai-ext-hc-link.cu): the linked form of localai.hc.post and localai.ffn.post (localai-ext-hc-link.h)
 bool localai_ext_link_check(const ggml_tensor * op);  // true for a plain node; for a linked one, what the kernel needs
@@ -86,7 +91,8 @@ const char * localai_ext_cuda_hc_link_switch_state(int device);
     { LOCALAI_EXT_OP_HC_FEW,   localai_ext_cuda_hc_few_supported,   localai_ext_cuda_hc_few   }, \
     { LOCALAI_EXT_OP_GDN,      localai_ext_cuda_gdn_supported,      localai_ext_cuda_gdn      }, \
     { LOCALAI_EXT_OP_QSA_PICK, localai_ext_cuda_qsa_pick_supported, localai_ext_cuda_qsa_pick }, \
-    { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cuda_qsa_mask_supported, localai_ext_cuda_qsa_mask },
+    { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cuda_qsa_mask_supported, localai_ext_cuda_qsa_mask }, \
+    { LOCALAI_EXT_OP_QSA_SCORE, localai_ext_cuda_qsa_score_supported, localai_ext_cuda_qsa_score },
 
 // may the model builder emit this op on this device: the structure the kernels take, and the switch
 // (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed", which

@@ -39,6 +39,8 @@ words of upstream's own parameters are not touched.
 | `localai.ffn.post` | qwen4exp | The end of the feed-forward block: the weighted sum of the experts, the shared-expert tail and the stream update. Reads and writes F32 or 16-bit rows. |
 | `localai.moe.sum` | qwen4exp | The weighted sum of the experts (`build_moe_ffn`), as the input of `localai.ffn.post`. |
 | `localai.qsa.pick`, `localai.qsa.mask` | qwen4exp | The top-k of the block scores of a prompt batch and the two row-list nodes of the sparse attention (`build_qsa_mask`): the cell lists of the groups and the mask of each token over its group's list. |
+| `localai.qsa.score` | the block scores of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_SCORE` |
+| `localai.qsa.score` | qwen4exp | The lightning indexer scores of the blocks for a prompt batch (`build_qsa_mask`). |
 
 `localai.hc.post` and `localai.ffn.post` have a linked form (the hc link, `core/localai-ext-hc-link.h`): the update also
 writes the q8_1 image and the row scales of the norm of the next mix, and that `localai.hc.pre` node starts at its matmuls.

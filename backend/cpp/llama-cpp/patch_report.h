@@ -180,6 +180,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_gdn",             report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_link",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_pick",        report_rule::cuda           }, // ggml-ext
+        { "localai_ext_qsa_score",       report_rule::cuda           }, // ggml-ext
         { "localai_int8_dense_wide",     report_rule::cuda           }, // 0146
         { "localai_int8_dense_band",     report_rule::cuda           }, // 0342
         { "localai_ext_rows16",          report_rule::cuda           }, // ggml-ext

@@ -10,6 +10,10 @@
 //                           The scores are coarse, so that a row has many ties at its threshold (at 0 and elsewhere), and
 //                           each row sees only the blocks before its position, so that the first rows have fewer live
 //                           blocks than picks.
+//   LOCALAI_QSA_SCORE_EXACT localai.qsa.score and ggml_lightning_indexer (4 heads of 128, its tile kernel) in one graph:
+//                           the same bits, and the node of the backend gives the scores of the CPU reference. The mask is
+//                           causal over the blocks, so whole tiles are hidden.
+//   LOCALAI_QSA_SCORE, LOCALAI_QSA_SCORE_UP  perf cases of the node and of the upstream node, the shapes of a 16K prompt.
 //   LOCALAI_QSA_PICK, LOCALAI_QSA_PICK_UP  perf cases (test-backend-ops perf -o LOCALAI_QSA_PICK): the two nodes, and the
 //                           upstream nodes, for the shapes of a 16K prompt in batches of 2048, 4096 and 8192 tokens.
 
@@ -177,11 +181,98 @@ struct test_localai_qsa_pick : public test_case {
 };
 
 
+struct test_localai_qsa_score : public test_case {
+    const int64_t   n_pool;
+    const int64_t   n_tokens;
+    const ggml_type type_k;
+    const int       mode; // 0 exact, 1 the node, 2 the upstream node
+
+    std::string op_desc(ggml_tensor * t) override {
+        GGML_UNUSED(t);
+        return mode == 0 ? "LOCALAI_QSA_SCORE_EXACT" : mode == 1 ? "LOCALAI_QSA_SCORE" : "LOCALAI_QSA_SCORE_UP";
+    }
+
+    std::string vars() override {
+        return VARS_TO_STR3(n_pool, n_tokens, type_k);
+    }
+
+    bool run_whole_graph() override { return true; }
+    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; }
+
+    double err(const float * a, const float * b, size_t n) override {
+        if (mode != 0) {
+            return test_case::err(a, b, n);
+        }
+        const size_t half = n / 2;
+        size_t bad = 0;
+        size_t first = half;
+        for (size_t i = 0; i < half; i++) {
+            const bool d = memcmp(&a[i], &a[half + i], sizeof(float)) != 0 || memcmp(&a[i], &b[i], sizeof(float)) != 0;
+            bad += d;
+            first = d && first == half ? i : first;
+        }
+        if (first < half) {
+            printf("[first difference at %zu of %zu: node %g, upstream %g, CPU node %g] ", first, half, a[first], a[half + first], b[first]);
+        }
+        return (double) bad / (double) half;
+    }
+
+    test_localai_qsa_score(int64_t n_pool, int64_t n_tokens, ggml_type type_k = GGML_TYPE_F32, int mode = 0)
+        : n_pool(n_pool), n_tokens(n_tokens), type_k(type_k), mode(mode) {}
+
+    void initialize_tensors(ggml_context * ctx) override {
+        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+            const std::string name = ggml_get_name(t);
+            if (name == "mask") {
+                // token i sees the blocks up to (i + 1)*n_pool/n_tokens, the others are -inf
+                std::vector<ggml_fp16_t> v(n_pool*n_tokens);
+                for (int64_t i1 = 0; i1 < n_tokens; ++i1) {
+                    // perf: the last batch of a prompt of n_pool*4 tokens, token i1 sees the blocks up to its position
+                    const int64_t seen = mode == 0 ? (i1 + 1)*n_pool/n_tokens : (n_pool*4 - n_tokens + i1)/4;
+                    for (int64_t p = 0; p < n_pool; ++p) {
+                        v[i1*n_pool + p] = ggml_fp32_to_fp16(p <= seen ? 0.0f : -INFINITY);
+                    }
+                }
+                ggml_backend_tensor_set(t, v.data(), 0, v.size()*sizeof(ggml_fp16_t));
+            } else if (name == "w") {
+                init_tensor_uniform(t, 0.05f, 0.1f);
+            } else {
+                init_tensor_uniform(t);
+            }
+        }
+    }
+
+    ggml_tensor * build_graph(ggml_context * ctx) override {
+        ggml_tensor * q = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 128, 4, n_tokens);
+        ggml_set_name(q, "q");
+        ggml_tensor * k = ggml_new_tensor_3d(ctx, type_k, 128, 1, n_pool);
+        ggml_set_name(k, "k");
+        ggml_tensor * w = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, n_tokens);
+        ggml_set_name(w, "w");
+        ggml_tensor * mask = ggml_new_tensor_2d(ctx, GGML_TYPE_F16, n_pool, n_tokens);
+        ggml_set_name(mask, "mask");
+
+        ggml_tensor * out;
+        if (mode == 1) {
+            out = localai_ext_qsa_score_new(ctx, q, k, w, mask, LOCALAI_EXT_QSA_FORCE);
+        } else if (mode == 2) {
+            out = ggml_lightning_indexer(ctx, q, k, w, mask);
+        } else {
+            ggml_tensor * a = localai_ext_qsa_score_new(ctx, q, k, w, mask, LOCALAI_EXT_QSA_FORCE);
+            ggml_tensor * b = ggml_lightning_indexer(ctx, q, k, w, mask);
+            out = ggml_concat(ctx, ggml_reshape_1d(ctx, a, ggml_nelements(a)), ggml_reshape_1d(ctx, b, ggml_nelements(b)), 0);
+        }
+        ggml_set_name(out, "out");
+        return out;
+    }
+};
+
 // the shapes of a 16K prompt at its last batch: 4096 blocks of 4 cells, 512 picks, batches of 2048, 4096 and 8192 tokens
 static void localai_ext_register_qsa_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
     for (int64_t n_tokens : { 2048, 4096, 8192 }) {
         for (int mode : { 1, 2 }) {
             test_cases.emplace_back(new test_localai_qsa_pick(4096, n_tokens, 512, 8, mode));
+            test_cases.emplace_back(new test_localai_qsa_score(4096, n_tokens, GGML_TYPE_F32, mode));
         }
     }
 }
@@ -199,4 +290,13 @@ static void localai_ext_register_qsa_tests(std::vector<std::unique_ptr<test_case
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 64));
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 512, 4));
 
+    // the score: from the 8 tokens of the upstream tile kernel up, tiles that are not full, F32 and F16 keys
+    for (ggml_type type_k : { GGML_TYPE_F32, GGML_TYPE_F16 }) {
+        for (int64_t n_tokens : { 8, 9, 33, 100, 512 }) {
+            for (int64_t n_pool : { 1, 77, 128, 300, 1031 }) {
+                test_cases.emplace_back(new test_localai_qsa_score(n_pool, n_tokens, type_k));
+            }
+        }
+    }
+    test_cases.emplace_back(new test_localai_qsa_score(4096, 256));
 }

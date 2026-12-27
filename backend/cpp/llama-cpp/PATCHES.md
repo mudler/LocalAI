@@ -136,6 +136,7 @@ description. `patch` ignores all of it.
 | `ggml-ext/core/localai-ext-gdn.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operation `localai.gdn`, CUDA (sm_90 and newer), prompt batches of 512 to 16384 tokens and up to 4 sequences of the gated delta net layers of Qwen4 (16 q/k heads and 32 value heads of 128, a convolution of width 4). `build_layer_attn_linear` of qwen4exp (hook H12) emits one node in place of the convolution with its window and store (0109), the SiLU, the two L2 norms of q and k and `GATED_DELTA_NET` (0128): one kernel reads the raw qkv rows once and writes the BF16 q/k packets, the gates and solves of the chunks and the value rows as BF16, then the recurrence of 0128 reads them. The F32 output of the convolution and of the norms is never written. Each value has the expressions of the kernel it replaces, in the same order, so the output and both states have the same bits as the upstream nodes where those run the kernels of 0109 and 0128. Automatic when unset: on for NVIDIA GB10 and Jetson Thor while 0109 and 0128 are on there. `LLAMA_LOCALAI_EXT_GDN=0` (`localai_ext_gdn:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_GDN=1` (`localai_ext_gdn:true`) runs it on every NVIDIA GPU of compute capability 9.0 or newer. Rules below. |
 | `ggml-ext/core/localai-ext-hc-link.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), the linked form of `localai.hc.post` and `localai.ffn.post`, CUDA, prompt batches of 32 tokens or more of qwen4exp where `localai.hc.pre` runs. The node that writes the hyper-connection streams after a block also computes the RMS norm of each stream row, the 8-bit image (q8_1, the MMQ layout) and the row scales that the next `localai.hc.pre` reads, in one buffer that the allocator owns; the next mix takes that node as an extra source and skips its quantise kernel, so the streams are not read again for the norm. Each value has the expressions of the kernels it replaces, so the output has the same bits. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU, compute capability 11.0 or newer (`auto_ext_hc_link`). `LLAMA_LOCALAI_EXT_HC_LINK=0` (`localai_ext_hc_link:false`) keeps the quantise kernel in the mix, `LLAMA_LOCALAI_EXT_HC_LINK=1` (`localai_ext_hc_link:true`) runs it on every NVIDIA GPU. Rules below. |
 | `ggml-ext/core/localai-ext-qsa.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operations `localai.qsa.pick` and `localai.qsa.mask`, CUDA, the block selection of the sparse attention of a qwen4exp (Qwen4) prompt batch. `build_qsa_mask` (hook H13) emits one node for the top-k of the block scores and the cell lists of the groups of 8 tokens, and one node for the mask of each token over its group's list, in place of `ggml_top_k` and the two `ggml_internal_top_k_rows` nodes. The selected blocks are those of the upstream radix select, ties included, so the output has the same bits; the node refuses the shapes where upstream sorts. Automatic when unset: the rule `auto_ext_qsa_pick` of `device_rules.h`, NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (GB10 and Jetson Thor). `LLAMA_LOCALAI_EXT_QSA_PICK=0` (`localai_ext_qsa_pick:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_QSA_PICK=1` (`localai_ext_qsa_pick:true`) runs them on every NVIDIA GPU. Rules below. |
+| `ggml-ext/core/localai-ext-qsa-score.h` | The ggml extension, its operation `localai.qsa.score`, CUDA: the lightning indexer scores of a qwen4exp prompt batch of 8 tokens or more (4 heads of 128, hook H14), 128 blocks against 32 tokens per CUDA block, with the tiles that the causal mask hides skipped. It computes the expressions of the upstream tile kernel in their order, so the output has the same bits. Automatic when unset: the rule `auto_ext_qsa_score` of `device_rules.h`, the device class of `localai.qsa.pick`. `LLAMA_LOCALAI_EXT_QSA_SCORE=0` (`localai_ext_qsa_score:false`) keeps the upstream kernel, `LLAMA_LOCALAI_EXT_QSA_SCORE=1` (`localai_ext_qsa_score:true`) runs it on every NVIDIA GPU. Rules below. |
 | `0325-gguf-split-readers.patch` | `common/`, all backends and all hosts. Every reader of tensor headers opens all shards of a split GGUF (`gguf_shards.h`): the expert facts of the MoE streaming fit (0083), the resident expert check (0110) and the MTP head detection of a draft model. `params.model.get_paths()` lists only the first shard of a model that is loaded by its name. Unit test `gguf_shards_check`. |
 | `0326-moe-fit-tiers-placement.patch` | `common/`, all backends. When the MoE cache that the fit reserved itself (not the user) and the host tier do not fit next to the experts on the GPU, the streaming fit (0083) fits the placement again with the shortfall added to the margin. The rule is `tiers_over` in `moe_stream_policy.h` (unit tested). A cache size set by the user is not changed. |
 | `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
@@ -7062,6 +7063,7 @@ first reason only).
 | H11 | `ctx.glue_q8` in `ggml_cuda_mul_mat_q_few` (`mmq-few.cu`), before the allocation of the q8_1 image of a plain `MUL_MAT` | Few-row MMQ of a Q8_0 weight reads the image that `localai.hc.few` wrote, when the glue fields of 0125 name its src1 (a tensor of the adapter, never a graph tensor). |
 | H12 | `localai_ext_build_gdn` in `build_layer_attn_linear` (`models/qwen4exp.cpp`), after the views of the conv and state rows of the layer | A prompt batch of a GDN layer of Qwen4 runs `localai.gdn` from the raw qkv rows to the core output; the gated norm and the output projection after it are the upstream nodes. |
 | H13 | `localai_ext_build_qsa_pick` in `build_qsa_mask` (`models/qwen4exp.cpp`), after `n_sel_rows` | The builder asks for `localai.qsa.pick` and `localai.qsa.mask` before the upstream top-k and row lists enter the graph. |
+| H14 | `localai_ext_build_qsa_score` in `build_qsa_mask` (`models/qwen4exp.cpp`), after `indexer_score` | The builder asks for `localai.qsa.score` in place of the lightning indexer node of a prompt batch. |
 
 `ggml-ext/hooks/apply-hooks.sh` inserts the lines and `check-hooks.sh` checks that each is present once, next to
 its anchor, and that the lines of `build_hc_mix` the node reproduces are unchanged; both
@@ -8224,6 +8226,49 @@ upstream graph is kept.
 
 Models: qwen4exp only (the builder hook is in `build_qsa_mask`). DeepSeek V3.2 and V4, NemoChonk and the other models
 with a lightning indexer keep `ggml_top_k` and their own selection: the node is not in their graph.
+
+## Rules for `localai.qsa.score` (the block scores of a Qwen4 prompt, `localai_ext_qsa_score`)
+
+Scope: the name and the constructor in `ggml-ext/core/localai-ext-qsa.h`, `ggml-ext/cuda/localai-ext-qsa-score.cu` (the
+kernel), the CPU reference in `ggml-ext/cpu/localai-ext-cpu-qsa.cpp`, the builder `localai_ext_build_qsa_score` in
+`ggml-ext/builder/localai-ext-qsa.cpp` (hook H14 in `build_qsa_mask` of `models/qwen4exp.cpp`), the test cases in
+`ggml-ext/tests/localai-ext-qsa-cases.inc` and one line of the patch report. No patch of the series changes.
+
+Idea: skipping the scores that the causal mask hides, so that the score of a prompt batch costs its visible part, comes
+from Basalt (MIT, https://github.com/jesdga95/basalt, v0.11.0, its windowed block scores). An idea only, no code of it.
+Basalt scores in BF16 on tensor cores; this node keeps the float arithmetic of the upstream kernel, so it keeps the bits.
+
+What it replaces. For a prompt batch of 8 tokens or more, `ggml_lightning_indexer` with 4 heads of 128 runs the tile
+kernel of `lightning-indexer.cu`: a block of 256 threads scores 64 blocks against 8 tokens, each thread 2 blocks of one
+token, so a thread reads 6 values of shared memory for 16 products, and it scores every block against every token, the
+blocks that the causal mask hides too. `localai.qsa.score` scores 128 blocks against 32 tokens per block of 256 threads:
+each thread holds 4 blocks of 4 tokens for the 4 heads in registers, so it reads 24 values of shared memory for 256
+products, and the tokens of a warp are the same, so the query reads are broadcasts. The block first reads its tile of the
+mask; when all of it is -inf it writes -inf and stops.
+
+Exactness: EXACT. Every score has the expressions of the tile kernel in their order: the keys rounded to half, the
+products of each head summed over the 128 dimensions with one `fmaf` per element in the order of the dimensions, the
+rectified heads weighted and summed in head order, the mask added last. A score of a masked tile is -inf, which the
+upstream kernel also writes when the inputs are finite (with a NaN input upstream writes NaN; neither is a pick). Test:
+`LOCALAI_QSA_SCORE_EXACT` (1 to 4,096 blocks, 8 to 512 tokens, F32 and F16 keys, a causal mask) puts the node and the
+upstream node in one graph and requires the same bits, and the CPU reference gives the same values.
+
+Switch: `LLAMA_LOCALAI_EXT_QSA_SCORE`, `localai_ext_qsa_score`. Unset: the rule `auto_ext_qsa_score` of `device_rules.h`, NVIDIA GPUs that share memory with
+the CPU at compute capability 11.0 or newer (measured on GB10 and Jetson Thor). `1`: every
+NVIDIA GPU. `0`: the upstream kernel.
+
+Measured as for `localai_ext_qsa_pick`, with it on. The node at the shapes of the last microbatch of a 16K prompt (4,096
+blocks, 4,096 tokens): 1.29 ms instead of 2.65 ms on DGX Spark (51% less time), 4.37 ms instead of 5.89 ms on Jetson Thor
+(26% less). A 16K prompt at a microbatch of 4,096: 3,595 ms instead of 3,630 ms with `localai_ext_qsa_pick` alone on DGX
+Spark (1.0% less time), 7,409 ms instead of 7,446 ms on Jetson Thor (0.5% less); at 2,048 and 8,192 on DGX Spark 1.0% less
+time each. A 4K prompt and decode stay within the spread between runs. The greedy text is the same as upstream on both
+devices, at every microbatch.
+
+Discrete GPUs: not measured; with the switch unset the node is off there.
+
+Models: qwen4exp only. The 4-head tile kernel also serves other models with a 4-head indexer; they keep it, because the
+builder hook is in the graph of qwen4exp. Decode and the verification of drafted tokens (row lists of 1 token) keep the
+upstream kernels.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 
