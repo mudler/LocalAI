@@ -283,8 +283,9 @@ jobs:
       - name: Upload ${{ inputs.backend }}.tar
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ inputs.backend }}-tar
+          name: backend-tar${{ inputs.tag-suffix }}
           path: backend-images/${{ inputs.backend }}.tar
+          if-no-files-found: error
 
   darwin-backend-publish:
     needs: darwin-backend-build
@@ -294,8 +295,48 @@ jobs:
       - name: Download ${{ inputs.backend }}.tar
         uses: actions/download-artifact@v8
         with:
-          name: ${{ inputs.backend }}-tar
+          name: backend-tar${{ inputs.tag-suffix }}
           path: .
+
+      - name: Verify image platform
+        env:
+          BACKEND: ${{ inputs.backend }}
+          TAG_SUFFIX: ${{ inputs.tag-suffix }}
+          EXPECTED_OS: darwin
+        run: |
+          python3 - <<'PY'
+          import json, os, posixpath, sys, tarfile
+
+          tar_path = f"{os.environ['BACKEND']}.tar"
+          expected_os = os.environ["EXPECTED_OS"]
+          tag_suffix = os.environ["TAG_SUFFIX"]
+          expected_arch = (
+              "arm64" if "-arm64-" in tag_suffix
+              else "amd64" if "-amd64-" in tag_suffix
+              else None
+          )
+          with tarfile.open(tar_path, "r") as tf:
+              members = {posixpath.normpath(m.name): m for m in tf.getmembers()}
+              manifest_member = members.get("manifest.json")
+              if manifest_member is None or not manifest_member.isfile():
+                  sys.exit(f"{tar_path}: missing manifest.json")
+              manifest = json.load(tf.extractfile(manifest_member))
+              if not isinstance(manifest, list) or len(manifest) != 1 or not isinstance(manifest[0], dict) or not manifest[0].get("Config"):
+                  sys.exit(f"{tar_path}: unexpected manifest.json structure: {manifest!r}")
+              cfg_name = posixpath.normpath(manifest[0]["Config"])
+              cfg_member = members.get(cfg_name)
+              if cfg_member is None or not cfg_member.isfile():
+                  sys.exit(f"{tar_path}: missing config blob {cfg_name}")
+              cfg = json.load(tf.extractfile(cfg_member))
+          got_os = cfg.get("os")
+          got_arch = cfg.get("architecture")
+          if got_os != expected_os or (expected_arch and got_arch != expected_arch):
+              sys.exit(
+                  f"{tar_path}: platform mismatch for {tag_suffix}: "
+                  f"got {got_os}/{got_arch}, expected {expected_os}/{expected_arch or '*'}"
+              )
+          print(f"Verified {tar_path}: {got_os}/{got_arch} matches {tag_suffix}")
+          PY
 
       - name: Install crane
         run: |
