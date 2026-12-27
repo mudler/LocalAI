@@ -360,7 +360,12 @@ func (r *DepthAnythingCpp) runExports(imgPath, dstDir string, exports []string) 
 			return nil, fmt.Errorf("depth-anything-cpp: mkdir export dir: %w", err)
 		}
 		dstDir = tmp
-	} else if err := os.MkdirAll(dstDir, 0o750); err != nil {
+	} else if !filepath.IsAbs(dstDir) {
+		// LocalAI core always sends an absolute, already confined path. A
+		// relative one must not be resolved against whatever the working
+		// directory happens to be.
+		return nil, fmt.Errorf("depth-anything-cpp: export dst must be an absolute path")
+	} else if err := os.MkdirAll(filepath.Clean(dstDir), 0o750); err != nil {
 		return nil, fmt.Errorf("depth-anything-cpp: mkdir %s: %w", dstDir, err)
 	}
 

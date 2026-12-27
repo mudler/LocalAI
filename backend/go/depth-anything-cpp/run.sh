@@ -4,7 +4,8 @@ set -ex
 # Get the absolute current dir where the script is located
 CURDIR=$(dirname "$(realpath "$0")")
 
-cd /
+# Never run from "/": a relative path must not resolve against the root.
+cd "$CURDIR"
 
 echo "CPU info:"
 if [ "$(uname)" != "Darwin" ]; then
