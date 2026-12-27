@@ -4704,6 +4704,12 @@ definitions:
         items:
           $ref: '#/definitions/galleryop.NodeProgress'
         type: array
+      pausable:
+        description: |-
+          Pausable is true for an install that a pause would keep and a resume
+          continue. Admission sets it and it holds while the operation can be
+          cancelled.
+        type: boolean
       phase:
         type: string
       processed:
@@ -7115,6 +7121,14 @@ definitions:
       last_seen:
         type: string
       version:
+        type: string
+    type: object
+  localai.ResumeOperationResponse:
+    properties:
+      jobID:
+        description: JobID is the new job of the install.
+        type: string
+      message:
         type: string
     type: object
   localai.SearchSourcesRequest:
@@ -24768,10 +24782,12 @@ definitions:
     enum:
     - manual
     - auto
+    - assistant
     type: string
     x-enum-varnames:
     - SourceManual
     - SourceAuto
+    - SourceAssistant
   upgraderun.StartItem:
     properties:
       expected_to:
@@ -42485,6 +42501,34 @@ paths:
       summary: Mark notifications read.
       tags:
       - notifications
+  /api/operations/{jobID}/resume:
+    post:
+      description: Starts a paused install again under a new job, with the request
+        it was started with. The download goes on from the part that is still on the
+        disk of the frontend that runs it, or starts again when there is none. Paused
+        installs are in the "paused" list of GET /api/operations. Administrators only.
+      parameters:
+      - description: jobID of the paused install
+        in: path
+        name: jobID
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/localai.ResumeOperationResponse'
+        "409":
+          description: the install is not paused (any more)
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Resume a paused model install.
+      tags:
+      - operations
   /api/p2p/device/session:
     post:
       consumes:

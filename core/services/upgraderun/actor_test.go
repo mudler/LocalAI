@@ -85,6 +85,23 @@ var _ = Describe("The actor of a run in the context of its checks", func() {
 		Expect(addons.seen()[checksBefore:]).To(HaveEach(Equal("bob")))
 	})
 
+	It("keeps that the Assistant started a run, and refuses a source it does not know", func() {
+		h, err := upgraderuntest.NewHarness(GinkgoT().TempDir(), upgraderuntest.Options{})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(h.Service.Close)
+		ctx := context.Background()
+		h.Addons.Add(Candidate{Kind: KindAddon, Name: "notes", To: "d2"})
+		items := []StartItem{{Kind: KindAddon, Name: "notes"}}
+		_, err = h.Service.Start(ctx, "bob", StartRequest{Source: "someone", Items: items})
+		Expect(CodeOf(err)).To(Equal(CodeInvalid))
+		run, err := h.Service.Start(ctx, "bob", StartRequest{Source: SourceAssistant, Items: items})
+		Expect(err).NotTo(HaveOccurred())
+		stored, err := h.Service.Get(ctx, run.ID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(stored.Source).To(Equal(SourceAssistant))
+		Expect(stored.Actor).To(Equal("bob"))
+	})
+
 	It("makes the retry of an automatic run a manual run of the administrator who retries", func() {
 		h, err := upgraderuntest.NewHarness(GinkgoT().TempDir(), upgraderuntest.Options{})
 		Expect(err).NotTo(HaveOccurred())

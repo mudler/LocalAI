@@ -11,6 +11,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/plugins/content"
 	"github.com/mudler/LocalAI/core/services/plugins/fetch"
@@ -60,12 +61,22 @@ type pluginQueue struct{ g *galleryop.GalleryService }
 
 func (q pluginQueue) Enqueue(j plugins.Job) {
 	q.g.EnqueuePluginOp(galleryop.PluginOp{
-		ID: j.ID, PluginID: j.PluginID, Update: j.Update, By: j.By,
+		ID: j.ID, PluginID: j.PluginID, Update: j.Update, By: j.By, Origin: pluginOrigin(j),
 		Run: func(ctx context.Context, progress func(*galleryop.OpStatus)) error {
 			progress(&galleryop.OpStatus{Message: "installing", Phase: "installing", Cancellable: true})
 			return j.Run(ctx)
 		},
 	})
+}
+
+// pluginOrigin is who asked for a plugin job. On a server without accounts the
+// caller has no account to name.
+func pluginOrigin(j plugins.Job) galleryop.Origin {
+	o := galleryop.Origin{Source: galleryop.Source(j.Via), UserID: j.By}
+	if o.UserID == notify.AnonymousPrincipal {
+		o.UserID = ""
+	}
+	return o
 }
 
 // newPluginsService builds the Plugins service. It reads the settings of cfg

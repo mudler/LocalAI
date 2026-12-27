@@ -47,6 +47,16 @@ type Job struct {
 	Version  string
 	// Upgrade marks the job as the upgrade of an installed backend.
 	Upgrade bool
+	// InRun marks the job as part of an upgrade run, and Origin says who asked
+	// (galleryop.ManagementOp).
+	InRun  bool
+	Origin galleryop.Origin
+}
+
+// JobChanges keeps a job in the change log. A JobStatus that implements it
+// (the gallery service does) records the jobs.
+type JobChanges interface {
+	StartChange(c galleryop.Change)
 }
 
 // JobRunner runs library installs as jobs with a status. Every path that
@@ -103,6 +113,13 @@ func (r *JobRunner) Start(ctx context.Context, status JobStatus, job Job) (strin
 	cancels, cancellable := status.(JobCancels)
 	if cancellable {
 		cancels.StoreCancellation(id, cancel)
+	}
+	if log, ok := status.(JobChanges); ok {
+		action := galleryop.ActionInstall
+		if job.Upgrade {
+			action = galleryop.ActionUpgrade
+		}
+		log.StartChange(galleryop.Change{JobID: id, Kind: galleryop.ChangeBackend, Action: action, Element: job.Backend, Origin: job.Origin, InRun: job.InRun})
 	}
 	post := func(op *galleryop.OpStatus) {
 		op.GalleryElementName = job.Backend

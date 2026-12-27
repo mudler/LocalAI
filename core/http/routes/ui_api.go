@@ -5,6 +5,7 @@ import "os"
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -23,9 +24,11 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/nodes"
@@ -275,6 +278,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				"isPlugin":    isPlugin,
 				"isQueued":    isQueued,
 				"cancellable": isCancellable,
+				"pausable":    isCancellable && status != nil && status.Pausable,
 				"message":     message,
 			}
 			// Only attach nodeID when this op was node-scoped: an empty string
@@ -463,9 +467,17 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			return cmp.Compare(a["id"].(string), b["id"].(string))
 		})
 
-		return c.JSON(200, map[string]any{
-			"operations": operations,
-		})
+		// The paused installs have a list of their own: they do not run, and a
+		// client that knows only the operations must not wait for them.
+		paused, err := galleryService.PausedOperations()
+		if err != nil {
+			xlog.Warn("Could not list the paused installs", "error", err)
+		}
+		res := map[string]any{"operations": operations}
+		if len(paused) > 0 {
+			res["paused"] = paused
+		}
+		return c.JSON(200, res)
 	}, adminMiddleware)
 
 	// Cancel operation endpoint (admin only)
@@ -473,7 +485,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		jobID := c.Param("jobID")
 		xlog.Debug("API request to cancel operation", "jobID", jobID)
 
-		err := galleryService.CancelOperation(jobID)
+		// A paused install does not run: it only leaves the paused list.
+		err := galleryService.DropPaused(jobID)
+		if errors.Is(err, distributed.ErrChangeNotPaused) {
+			err = galleryService.CancelOperation(jobID)
+		}
 		if err != nil {
 			xlog.Error("Failed to cancel operation", "error", err, "jobID", jobID)
 			return c.JSON(http.StatusBadRequest, map[string]any{
@@ -490,8 +506,10 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 		})
 	}, adminMiddleware)
 
-	// Pause operation endpoint (admin only). Unlike cancel, pause preserves a
-	// partial download so submitting the same install later resumes it.
+	// Pause a model install (admin only). Unlike cancel, pause keeps the
+	// partial download and the request: the install moves to the paused list
+	// and resume goes on with it. GalleryService.PauseOperation says which
+	// operations are refused.
 	app.POST("/api/operations/:jobID/pause", func(c echo.Context) error {
 		jobID := c.Param("jobID")
 		xlog.Debug("API request to pause operation", "jobID", jobID)
@@ -507,6 +525,8 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 			"message": "Operation paused",
 		})
 	}, adminMiddleware)
+
+	app.POST("/api/operations/:jobID/resume", localai.ResumeOperationEndpoint(galleryService, opcache), adminMiddleware)
 
 	// Dismiss a failed operation (acknowledge the error and remove it from the list)
 	app.POST("/api/operations/:jobID/dismiss", func(c echo.Context) error {
@@ -551,6 +571,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		req.ID = uid
+		req.Origin = changeorigin.Of(c)
 		req.Context, req.CancelFunc, req.PauseFunc = ctx, cancelFunc, pauseFunc
 		galleryService.StoreCancellationActions(uid, cancelFunc, pauseFunc)
 		galleryService.EnqueueModelOp(req)
@@ -565,9 +586,11 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 	// endpoint is polled once a second by every open tab, so the record does
 	// not ride along with it.
 	app.GET("/api/operations/history", func(c echo.Context) error {
-		return c.JSON(200, map[string]any{
-			"operations": opcache.History(),
-		})
+		res := map[string]any{"operations": opcache.History()}
+		if keep := galleryService.ChangeRetention(); keep != nil {
+			res["retention"] = keep
+		}
+		return c.JSON(200, res)
 	}, adminMiddleware)
 
 	// Clear the record. Live operations and undismissed failures are untouched.
@@ -1299,6 +1322,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			GalleryElementName: galleryID,
 			Variant:            variant,
@@ -1350,6 +1374,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			Delete:             true,
 			GalleryElementName: galleryName,
@@ -1735,6 +1760,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			GalleryElementName: backendID,
 			Galleries:          appConfig.BackendGalleries,
@@ -1798,6 +1824,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			GalleryElementName: req.Name, // May be empty, will be derived during installation
 			Galleries:          appConfig.BackendGalleries,
@@ -1848,6 +1875,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			Delete:             true,
 			GalleryElementName: backendName,
@@ -1917,7 +1945,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		// Use the gallery service's backend manager, which in distributed mode
 		// fans out deletion to worker nodes via NATS.
-		if err := galleryService.DeleteBackend(backendName); err != nil {
+		if err := galleryService.RecordChange(galleryop.Change{
+			Kind: galleryop.ChangeBackend, Action: galleryop.ActionRemove, Element: backendName, Origin: changeorigin.Of(c),
+		}, func() error { return galleryService.DeleteBackend(backendName) }); err != nil {
 			xlog.Error("Failed to delete backend", "error", err, "backendName", backendName)
 			return c.JSON(http.StatusInternalServerError, map[string]any{
 				"error": err.Error(),
@@ -1995,6 +2025,7 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 
 		ctx, cancelFunc, pauseFunc := galleryop.NewUserCancellableContext(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 uid,
 			GalleryElementName: backendName,
 			Galleries:          appConfig.BackendGalleries,

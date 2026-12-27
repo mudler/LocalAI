@@ -98,7 +98,7 @@ type ModelRecommendations struct {
 type ModelHost interface {
 	JobReader
 	Recommend(ctx context.Context) (ModelRecommendations, error)
-	InstallModel(ctx context.Context, id string) (string, error)
+	InstallModel(ctx context.Context, addonID, id string) (string, error)
 }
 
 // recommendTimeout covers the header reads of one recommendation.
@@ -123,7 +123,9 @@ func RegisterModels(b *Broker, host ModelHost, audit InstanceAudit, jobs *Instan
 		}
 		return json.Marshal(out)
 	}
-	begin := func(ctx context.Context, _, id string) (string, error) { return host.InstallModel(ctx, id) }
+	begin := func(ctx context.Context, addonID, id string) (string, error) {
+		return host.InstallModel(ctx, addonID, id)
+	}
 	var reader JobReader
 	if host != nil {
 		reader = host
@@ -173,7 +175,7 @@ type BackendList struct {
 type BackendHost interface {
 	JobReader
 	ListBackends(ctx context.Context) (BackendList, error)
-	InstallBackend(ctx context.Context, name string) (string, error)
+	InstallBackend(ctx context.Context, addonID, name string) (string, error)
 	// UpgradeBackend is told the add-on for the record of the upgrade run.
 	UpgradeBackend(ctx context.Context, addonID, name string) (string, error)
 }
@@ -197,7 +199,9 @@ func RegisterBackends(b *Broker, host BackendHost, audit InstanceAudit, jobs *In
 		}
 		return json.Marshal(out)
 	}
-	install := func(ctx context.Context, _, name string) (string, error) { return host.InstallBackend(ctx, name) }
+	install := func(ctx context.Context, addonID, name string) (string, error) {
+		return host.InstallBackend(ctx, addonID, name)
+	}
 	upgrade := func(ctx context.Context, addonID, name string) (string, error) {
 		return host.UpgradeBackend(ctx, addonID, name)
 	}

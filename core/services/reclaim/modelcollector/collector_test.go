@@ -51,7 +51,7 @@ var _ = Describe("models collector", func() {
 			SystemState: state, Configs: loader, Usage: usage,
 			Loaded: func() []string { return loaded },
 			Busy:   func(n string) bool { return busy[n] },
-			Delete: func(n string) error {
+			Delete: func(_ context.Context, n string) error {
 				deleted = append(deleted, n)
 				return gallery.DeleteModelFromSystem(state, n)
 			},
@@ -178,7 +178,7 @@ var _ = Describe("models collector", func() {
 		reload()
 		col = modelcollector.New(modelcollector.Options{
 			SystemState: state, Configs: loader, Usage: usage,
-			Delete: func(n string) error {
+			Delete: func(_ context.Context, n string) error {
 				return &gallery.IncompleteDeleteError{Model: n, Errs: []error{errors.New("remove /models/a/w.gguf: permission denied")}}
 			},
 			Now: func() time.Time { return base },
@@ -244,7 +244,7 @@ var _ = Describe("models collector", func() {
 		install("a", 10, 0, "")
 		reload()
 		col = modelcollector.New(modelcollector.Options{
-			SystemState: state, Configs: loader, Delete: func(string) error { return nil },
+			SystemState: state, Configs: loader, Delete: func(context.Context, string) error { return nil },
 			Now: func() time.Time { return base },
 		})
 		items, err := col.Items(ctx)

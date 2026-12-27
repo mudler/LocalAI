@@ -15,7 +15,7 @@ type fakeBackends struct{ fakeJobs }
 func (f *fakeBackends) ListBackends(context.Context) (BackendList, error) {
 	return BackendList{Backends: []BackendEntry{{Name: "llama-cpp", Installed: true, Version: "1", Available: "2"}}}, f.err
 }
-func (f *fakeBackends) InstallBackend(_ context.Context, name string) (string, error) {
+func (f *fakeBackends) InstallBackend(_ context.Context, _, name string) (string, error) {
 	return f.start("install " + name)
 }
 func (f *fakeBackends) UpgradeBackend(_ context.Context, addonID, name string) (string, error) {

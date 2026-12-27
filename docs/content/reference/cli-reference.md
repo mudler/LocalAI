@@ -116,8 +116,8 @@ appends `localai-UID/backend-runtime`; the default base is `TMPDIR`.
 | `--lru-eviction-max-retries` | `30` | Maximum number of retries when waiting for busy models to become idle before eviction | `$LOCALAI_LRU_EVICTION_MAX_RETRIES`, `$LRU_EVICTION_MAX_RETRIES` |
 | `--lru-eviction-retry-interval` | `1s` | Interval between retries when waiting for busy models to become idle (e.g., `1s`, `2s`) | `$LOCALAI_LRU_EVICTION_RETRY_INTERVAL`, `$LRU_EVICTION_RETRY_INTERVAL` |
 | `--model-swap` | `true` | Unload the least recently used idle model to make room for another. With `--no-model-swap` the request waits for the LRU retry window, then gets 503 with Retry-After | `$LOCALAI_MODEL_SWAP`, `$MODEL_SWAP` |
-| `--upgrade-run-keep` | `200` | Most finished [upgrade runs]({{% relref "/models/upgrade-runs#retention" %}}) kept; the oldest beyond it are removed. `-1` keeps any number | `$LOCALAI_UPGRADE_RUN_KEEP` |
-| `--upgrade-run-retention-days` | `30` | Days to keep finished upgrade runs. `-1` keeps them forever | `$LOCALAI_UPGRADE_RUN_RETENTION_DAYS` |
+| `--upgrade-run-keep` | `200` | Most finished [upgrade runs]({{% relref "/models/upgrade-runs#retention" %}}), and most other changes of the change log, kept; the oldest beyond it are removed. `-1` keeps any number | `$LOCALAI_UPGRADE_RUN_KEEP` |
+| `--upgrade-run-retention-days` | `30` | Days to keep finished upgrade runs and the other changes of the change log. `-1` keeps them forever | `$LOCALAI_UPGRADE_RUN_RETENTION_DAYS` |
 | `--worker-history-retention-days` | `7` | Days to keep the 5-minute worker history, 1 to 90 | `$LOCALAI_WORKER_HISTORY_RETENTION_DAYS` |
 | `--worker-history-daily-retention-days` | `90` | Days to keep the daily worker history, 1 to 90 | `$LOCALAI_WORKER_HISTORY_DAILY_RETENTION_DAYS` |
 | `--model-load-failure-cooldown` | `10s` | After a model load fails, refuse new load attempts for that model for this long (HTTP 503 + `Retry-After`) so a client polling a broken model doesn't respawn a crashing backend every request. Doubles per consecutive failure up to 5m; reset on success. `0` disables | `$LOCALAI_MODEL_LOAD_FAILURE_COOLDOWN`, `$MODEL_LOAD_FAILURE_COOLDOWN` |

@@ -13,7 +13,9 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
+	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
+	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
@@ -21,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
@@ -30,7 +33,7 @@ import (
 // unconditional: with a never-read gallery channel and a pre-cancelled
 // ctx, InstallModel must surface ctx.Err() instead of blocking forever.
 // The same guarantee covers ImportModelURI, DeleteModel, InstallBackend,
-// UpgradeBackend — they all share sendModelOp / sendBackendOp.
+// UpgradeBackend — they all share queueModelOp / queueBackendOp.
 var _ = Describe("inproc.Client cancellation", func() {
 	It("InstallModel returns context.Canceled when the gallery channel is never drained", func() {
 		gs := &galleryop.GalleryService{
@@ -56,6 +59,48 @@ var _ = Describe("inproc.Client cancellation", func() {
 		var err error
 		Eventually(done, time.Second).Should(Receive(&err))
 		Expect(errors.Is(err, context.Canceled)).To(BeTrue(), "got: %v", err)
+	})
+})
+
+var _ = Describe("inproc.Client gallery operations", func() {
+	It("records the Assistant as the source and lists the operation", func() {
+		dir := GinkgoT().TempDir()
+		state, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).NotTo(HaveOccurred())
+		cfg := &config.ApplicationConfig{SystemState: state}
+		db, err := sqlitedb.Open(filepath.Join(dir, "log.db"), &gorm.Config{})
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(func() {
+			if raw, err := db.DB(); err == nil {
+				_ = raw.Close()
+			}
+		})
+		store, err := distributed.NewChangeLogStore(db)
+		Expect(err).NotTo(HaveOccurred())
+		gs := galleryop.NewGalleryService(cfg, nil)
+		gs.SetChangeLog(store)
+		listed := map[string]string{}
+		c := &Client{AppConfig: cfg, SystemState: state, Gallery: gs, ConfigLoader: config.NewModelConfigLoader(dir),
+			GalleryJobs: func(element, jobID string, _ bool) { listed[element] = jobID }}
+
+		ctx := localaitools.WithUser(context.Background(), &auth.User{ID: "u1"})
+		id, err := c.InstallModel(ctx, localaitools.InstallModelRequest{ModelName: "qwen"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(gs.GetStatus(id).IsQueued()).To(BeTrue())
+		_, err = c.InstallBackend(ctx, localaitools.InstallBackendRequest{BackendName: "piper"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(c.DeleteModel(ctx, "old")).To(Succeed())
+		Expect(listed).To(HaveLen(3))
+		for _, job := range listed {
+			Expect(gs.CancelOperation(job)).To(Succeed())
+		}
+		recs, err := store.Finished()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(recs).To(HaveLen(3))
+		for _, r := range recs {
+			Expect(r.Source).To(BeEquivalentTo(galleryop.SourceAssistant))
+			Expect(r.UserID).To(Equal("u1"))
+		}
 	})
 })
 

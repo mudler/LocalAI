@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	managerpkg "github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/galleryop"
@@ -124,7 +125,7 @@ func queueOne(ctx context.Context, g *gateway.Gateway, s settings, a contract.Ac
 		s.opcache.Set(galleryop.AddonOpKey(item.AddonID), jobID)
 	}
 	s.queue.EnqueueAddonOp(galleryop.AddonOp{
-		ID: jobID, AddonID: item.AddonID, Upgrade: item.Action == "upgrade",
+		ID: jobID, AddonID: item.AddonID, Upgrade: item.Action == "upgrade", Origin: changeorigin.OfAddonActor(a),
 		Run: func(ctx context.Context, progress func(*galleryop.OpStatus)) error {
 			ctx = managerpkg.WithInstallProgress(ctx, func(p managerpkg.InstallProgress) { progress(installStatus(p)) })
 			raw, err := g.HostGrants(ctx, a, call(gateway.HostGrantsRunQueued))

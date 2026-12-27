@@ -9,20 +9,21 @@ import (
 	"github.com/mudler/xlog"
 )
 
-// DefaultHistorySize bounds the in-memory record of finished operations. The
-// Changes page is a "what just happened" view, not an audit log: 50 entries
-// covers a full onboarding session and costs a few kilobytes. Durable history
-// belongs in distributed.GalleryStore, which already persists terminal status.
+// DefaultHistorySize bounds the in-memory record of finished operations, which
+// answers only when the change log (distributed.ChangeLogStore) cannot.
 const DefaultHistorySize = 50
 
 // OpRecord is a finished operation. Field names match the JSON the Activity
 // page consumes, so the handler can return the slice unwrapped.
 type OpRecord struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	JobID       string `json:"jobID"`
-	IsBackend   bool   `json:"isBackend"`
-	NodeID      string `json:"nodeID,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	JobID     string `json:"jobID"`
+	IsBackend bool   `json:"isBackend"`
+	NodeID    string `json:"nodeID,omitempty"`
+	// IsAddon and IsPlugin tell an add-on or a plugin from a model.
+	IsAddon     bool   `json:"isAddon,omitempty"`
+	IsPlugin    bool   `json:"isPlugin,omitempty"`
 	TaskType    string `json:"taskType"`
 	Outcome     string `json:"outcome"`
 	Error       string `json:"error,omitempty"`
@@ -31,7 +32,21 @@ type OpRecord struct {
 	Unconfirmed bool   `json:"unconfirmed,omitempty"` // the outcome of a backend upgrade is not known
 	// Warnings are what the operation noted without failing, such as a GGUF
 	// scan finding. Only the in-memory record carries them.
-	Warnings   []string  `json:"warnings,omitempty"`
+	Warnings []string `json:"warnings,omitempty"`
+	// FromVersion and ToVersion are the versions before and after, and Source
+	// and UserID say who asked. Each is empty when the server does not know it,
+	// as for every operation from before the change log.
+	FromVersion string `json:"fromVersion,omitempty"`
+	ToVersion   string `json:"toVersion,omitempty"`
+	Source      Source `json:"source,omitempty"`
+	UserID      string `json:"userID,omitempty"`
+	// InRun is an operation of an upgrade run, which keeps it too.
+	InRun bool `json:"inRun,omitempty"`
+	// WasPaused is an install that was paused, so its time is not its length.
+	WasPaused bool `json:"wasPaused,omitempty"`
+	// Imported is an install from a URL or a config: its name is in no gallery,
+	// so it cannot be asked for again by it.
+	Imported   bool      `json:"imported,omitempty"`
 	StartedAt  time.Time `json:"startedAt"`
 	FinishedAt time.Time `json:"finishedAt"`
 }

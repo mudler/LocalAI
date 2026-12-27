@@ -70,7 +70,7 @@ var _ = Describe("model deletion skips unrelated preload", func() {
 		Expect(ok).To(BeFalse())
 
 		// Synchronous DeleteModelNow path.
-		Expect(svc.DeleteModelNow("remote-proxy-2")).To(Succeed())
+		Expect(svc.DeleteModelNow(context.Background(), "remote-proxy-2")).To(Succeed())
 		Expect(filepath.Join(dir, "remote-proxy-2.yaml")).NotTo(BeAnExistingFile())
 		_, ok = loader.GetModelConfig("remote-proxy-2")
 		Expect(ok).To(BeFalse())
@@ -103,7 +103,7 @@ var _ = Describe("model deletion skips unrelated preload", func() {
 		svc.SetModelManager(&realDeletingManager{state: appConfig.SystemState})
 		svc.configLoader, svc.systemState = loader, appConfig.SystemState
 
-		Expect(svc.DeleteModelNow("doomed")).To(Succeed())
+		Expect(svc.DeleteModelNow(context.Background(), "doomed")).To(Succeed())
 		_, doomedExists := loader.GetModelConfig("doomed")
 		Expect(doomedExists).To(BeFalse())
 

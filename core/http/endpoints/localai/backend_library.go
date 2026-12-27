@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/addons/backendlib"
@@ -78,7 +79,7 @@ func InstallBackendFromLibraryEndpoint(installs LibraryInstallJobs, jobs Backend
 		// The request ends before the install does: the job keeps the values
 		// of the request (the actor the owner checks) and drops its
 		// cancellation.
-		id, err := installs.Start(c.Request().Context(), jobs, backendlib.Job{SourceID: in.SourceID, Backend: in.Name, Version: in.Version})
+		id, err := installs.Start(c.Request().Context(), jobs, backendlib.Job{SourceID: in.SourceID, Backend: in.Name, Version: in.Version, Origin: changeorigin.Of(c)})
 		switch {
 		case errors.Is(err, backendlib.ErrInstalling):
 			return libraryError(c, http.StatusConflict, err.Error())

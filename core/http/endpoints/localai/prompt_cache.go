@@ -7,6 +7,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/diskreclaim"
@@ -151,7 +152,7 @@ func PromptCacheReclaimEndpoint(app *application.Application) echo.HandlerFunc {
 			return promptCacheError(c, http.StatusNotImplemented,
 				"the reclaimer runs on each node by itself; it cannot be started from here for a worker or while the disk prompt cache is off")
 		}
-		rep, err := node.ReclaimNow(c.Request().Context(), dryRun)
+		rep, err := node.ReclaimNow(changeorigin.Context(c), dryRun)
 		switch {
 		case errors.Is(err, diskreclaim.ErrDisabled):
 			return promptCacheError(c, http.StatusConflict, "the reclaimer is switched off (prompt_cache_disk_reclaim)")

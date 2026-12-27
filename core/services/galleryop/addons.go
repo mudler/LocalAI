@@ -38,6 +38,8 @@ type AddonOp struct {
 	// InRun is true for an upgrade that an upgrade run started
 	// (ManagementOp.InRun).
 	InRun bool
+	// Origin says who asked (ManagementOp.Origin).
+	Origin Origin
 	// Context is the operation context; CancelFunc cancels it. EnqueueAddonOp
 	// makes them when Context is nil.
 	Context    context.Context
@@ -67,7 +69,8 @@ func (g *GalleryService) EnqueueAddonOp(op AddonOp) {
 	if op.CancelFunc != nil {
 		g.storeCancellation(op.ID, op.CancelFunc, op.CancelFunc)
 	}
-	g.markQueued(op.ID, op.AddonID, false, op.Upgrade)
+	g.StartChange(Change{JobID: op.ID, Kind: ChangeAddon, Action: installOrUpgrade(op.Upgrade), Element: op.AddonID, Origin: op.Origin, InRun: op.InRun})
+	g.markQueued(op.ID, op.AddonID, false, op.Upgrade, false)
 	abandon := func() {
 		g.abandonQueued(op.ID, op.AddonID)
 		g.abandonAddonOp(op)
@@ -192,6 +195,13 @@ func (e *AddonAttentionError) Error() string {
 func IsAddonAttention(err error) bool {
 	var a *AddonAttentionError
 	return errors.As(err, &a) || (err != nil && strings.HasPrefix(err.Error(), addonAttentionPrefix))
+}
+
+func installOrUpgrade(upgrade bool) string {
+	if upgrade {
+		return ActionUpgrade
+	}
+	return ActionInstall
 }
 
 // addonOpType is the operation type of the record in the gallery store.

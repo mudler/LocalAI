@@ -1,6 +1,7 @@
 package galleryop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -49,8 +50,29 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 		g.requested[op.ID] = op.Req.Name
 		g.Unlock()
 	}
+	if op.ModelUpgrade != nil && op.Origin == (Origin{}) {
+		op.Origin = op.ModelUpgrade.Origin
+	}
+	if op.Context == nil && op.ID != "" {
+		// Queued operations say that they can be cancelled; this is what
+		// makes it true.
+		op.Context, op.CancelFunc, op.PauseFunc = NewUserCancellableContext(context.Background())
+		g.storeCancellation(op.ID, op.CancelFunc, op.PauseFunc)
+	}
 	g.rememberInstallRequest(op)
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
+	if !op.resumed {
+		c := changeOf(&op, ChangeModel)
+		c.InstalledAs = op.Req.Name
+		if c.Element == "" {
+			// An install from the URL of a model file, by the API.
+			c.Element, c.Imported = cmp.Or(op.Req.Name, op.Req.URL), true
+		}
+		if op.GalleryElement != nil && op.GalleryElement.Name != "" {
+			c.InstalledAs = op.GalleryElement.Name
+		}
+		g.StartChange(c)
+	}
+	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade, pausable(&op, g.changeStore()))
 	go func() {
 		select {
 		case g.ModelGalleryChannel <- op:
@@ -64,7 +86,12 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 // Same rationale — see that comment.
 func (g *GalleryService) EnqueueBackendOp(op ManagementOp[gallery.GalleryBackend, any]) {
 	resolveBrandNames(&op)
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade)
+	if op.Context == nil && op.ID != "" {
+		op.Context, op.CancelFunc, op.PauseFunc = NewUserCancellableContext(context.Background())
+		g.storeCancellation(op.ID, op.CancelFunc, op.PauseFunc)
+	}
+	g.StartChange(changeOf(&op, ChangeBackend))
+	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade, false)
 	go func() {
 		select {
 		case g.BackendGalleryChannel <- op:
@@ -97,7 +124,7 @@ func enqueueContext(ctx context.Context) context.Context {
 // becomes impossible, because DeleteModel and DeleteBackend take no context.
 // Reporting a queued removal as uncancellable hid the Cancel button in the one
 // window where it would have worked.
-func (g *GalleryService) markQueued(id, elementName string, deletion, upgrade bool) {
+func (g *GalleryService) markQueued(id, elementName string, deletion, upgrade, pausable bool) {
 	if id == "" {
 		return
 	}
@@ -108,6 +135,7 @@ func (g *GalleryService) markQueued(id, elementName string, deletion, upgrade bo
 		Deletion:           deletion,
 		Upgrade:            upgrade,
 		Cancellable:        true,
+		Pausable:           pausable,
 	})
 }
 

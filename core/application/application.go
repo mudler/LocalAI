@@ -19,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	addonendpoints "github.com/mudler/LocalAI/core/http/endpoints/addons"
 	mcpTools "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/library"
@@ -442,6 +443,8 @@ type Application struct {
 	// opCache is the cache of /api/operations the HTTP layer built; see
 	// SetOperationCache.
 	opCache atomic.Pointer[galleryop.OpCache]
+	// changeLogStop ends the upkeep of the change log; nil without one.
+	changeLogStop func()
 
 	// LocalAI Assistant in-process MCP server. nil until initialised in start() after galleryService, and
 	// when that initialisation fails.
@@ -1149,6 +1152,7 @@ func (a *Application) Shutdown() error {
 		a.stopFailoverDistributed()
 		a.stopClusterSettings()
 		a.stopUpgradeRuns()
+		a.stopChangeLog()
 		// Before the database of a cluster closes: it writes what is left.
 		a.stopWorkerHistory()
 		a.distributed.Shutdown()
@@ -1282,6 +1286,15 @@ func (a *Application) start() (startErr error) {
 			c.Set(galleryop.PluginOpKey(pluginID), jobID)
 		}
 	}
+	assistantClient.GalleryJobs = func(element, jobID string, backend bool) {
+		switch c := a.operationCache(); {
+		case c == nil:
+		case backend:
+			c.SetBackend(element, jobID)
+		default:
+			c.Set(element, jobID)
+		}
+	}
 	// The client tools reach the API in memory, as the acting user, with
 	// the transport the chats use. The provider is built before the
 	// assistant but is read at each call.
@@ -1295,7 +1308,7 @@ func (a *Application) start() (startErr error) {
 		return a.studioVisionModel("")
 	}
 	if a.backendLibrary != nil {
-		assistantClient.BackendLibrary = libraryInstallNoProgress{in: a.backendLibrary, jobs: a.LibraryJobs}
+		assistantClient.BackendLibrary = libraryInstallNoProgress{in: a.backendLibrary, jobs: a.LibraryJobs, gallery: a.GalleryService}
 	}
 	assistantClient.UpdatesChecker = func() localaiInproc.BackendUpdatesSource {
 		if a.upgradeChecker == nil {
@@ -1526,9 +1539,16 @@ func (a *Application) startAddons() error {
 	if err != nil {
 		return err
 	}
-	m.SetPackageChanged(func(id string) {
+	m.SetPackageChanged(func(ch addons.PackageChange) {
 		if cache := a.operationCache(); cache != nil {
-			cache.ResolveAddonFailure(id)
+			cache.ResolveAddonFailure(ch.AddonID)
+		}
+		if gs := a.GalleryService(); gs != nil {
+			action := ch.Action
+			if action == "uninstall" {
+				action = galleryop.ActionRemove
+			}
+			gs.NoteAddonChange(ch.AddonID, action, ch.From, ch.To, changeorigin.OfAddonActor(ch.Actor))
 		}
 	})
 	if c.RequireVerifiedManualFiles {
@@ -1744,10 +1764,16 @@ func startLibraryRefresh(ctx context.Context, refresh func(context.Context) erro
 type libraryInstallNoProgress struct {
 	in   *backendlib.Installer
 	jobs func() *backendlib.JobRunner
+	// gallery keeps the change log; the install itself has no operation.
+	gallery func() *galleryop.GalleryService
 }
 
 func (l libraryInstallNoProgress) Install(ctx context.Context, sourceID, backend, version string) error {
-	return l.jobs().Run(ctx, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version})
+	return l.gallery().RecordChange(galleryop.Change{
+		Kind: galleryop.ChangeBackend, Action: galleryop.ActionInstall, Element: backend, Origin: galleryop.OriginFrom(ctx, galleryop.Origin{}),
+	}, func() error {
+		return l.jobs().Run(ctx, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version})
+	})
 }
 
 func (l libraryInstallNoProgress) Updates(ctx context.Context) ([]localaitools.BackendLibraryUpdate, error) {

@@ -60,7 +60,7 @@ func (c *Client) StartUpgradeRun(ctx context.Context, req localaitools.UpgradeRu
 	if svc == nil {
 		return nil, errUpgradeRunsOff
 	}
-	sr := upgraderun.StartRequest{Source: upgraderun.SourceManual}
+	sr := upgraderun.StartRequest{Source: upgraderun.SourceAssistant}
 	for _, it := range req.Items {
 		sr.Items = append(sr.Items, upgraderun.StartItem{Kind: upgraderun.Kind(it.Kind), Name: it.Name, ExpectedTo: it.ExpectedTo})
 	}
@@ -150,7 +150,7 @@ func (c *Client) upgradeOneViaRun(ctx context.Context, kind upgraderun.Kind, nam
 	if svc == nil {
 		return "", false, nil
 	}
-	run, item, err := svc.StartOne(ctx, c.runActor(ctx), upgraderun.StartItem{Kind: kind, Name: name}, upgraderun.SourceManual, 0)
+	run, item, err := svc.StartOne(ctx, c.runActor(ctx), upgraderun.StartItem{Kind: kind, Name: name}, upgraderun.SourceAssistant, 0)
 	switch upgraderun.CodeOf(err) {
 	case "":
 	case upgraderun.CodeNoUpdate, upgraderun.CodeSourceUnchecked, upgraderun.CodeStale:

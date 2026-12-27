@@ -513,6 +513,9 @@ func New(opts ...config.AppOption) (*Application, error) {
 		}
 	}
 
+	// Before anything installs or deletes.
+	application.startChangeLog()
+
 	// Storage reclaim deletes through the gallery service, whose model manager
 	// the distributed wiring above may have replaced.
 	application.startStorageReclaim()
@@ -1026,6 +1029,7 @@ func workspaceStartupCleanup(ctx context.Context, options *config.ApplicationCon
 			// path, opened before the later steps that can still fail. Left
 			// open, Windows cannot remove it.
 			a.stopUpgradeRuns()
+			a.stopChangeLog()
 			a.stopWorkerHistory()
 		}
 	}

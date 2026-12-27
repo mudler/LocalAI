@@ -71,6 +71,9 @@ type Source string
 const (
 	SourceManual Source = "manual"
 	SourceAuto   Source = "auto"
+	// SourceAssistant is a run a tool of the LocalAI Assistant started for a
+	// person. It behaves as a manual one.
+	SourceAssistant Source = "assistant"
 )
 
 // RunState is the state of a run.

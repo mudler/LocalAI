@@ -93,7 +93,7 @@ var _ = Describe("Model update routes", func() {
 		Expect(resp.JobID).To(Equal(resp.ID))
 		Expect(resp.StatusURL).To(HaveSuffix("models/jobs/" + resp.ID))
 		Eventually(rec.done).Should(Receive(Equal("tiny")))
-		Expect(rec.opts[0]).To(Equal(galleryop.ModelUpgradeOptions{ConfigOnly: true, Choices: map[string]string{"context_size": "mine"}}))
+		Expect(rec.opts[0]).To(Equal(galleryop.ModelUpgradeOptions{ConfigOnly: true, Choices: map[string]string{"context_size": "mine"}, Origin: galleryop.Origin{Source: galleryop.SourcePerson}}))
 	})
 
 	It("answers 404 for a model that is not installed", func() {

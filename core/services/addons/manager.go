@@ -242,7 +242,7 @@ type Manager struct {
 	candidates map[string]candidateGeneration
 	// credentialSync follows the journal with the managed credentials.
 	credentialSync func(map[string]managedcreds.Installed)
-	packageChanged func(string)
+	packageChanged func(PackageChange)
 	// uploads holds the zip files waiting for an install. Nil means the owner
 	// does not install from a file.
 	uploads atomic.Pointer[uploads.Store]
@@ -277,9 +277,20 @@ func (m *Manager) hostAuthority() hostops.Authority {
 	return hostops.NewStaticAuthority(nil)
 }
 
+// PackageChange is a committed install, upgrade or uninstall of an add-on.
+// From and To are the versions before and after; the one that does not exist
+// is empty.
+type PackageChange struct {
+	AddonID string
+	Action  string
+	From    string
+	To      string
+	Actor   contract.Actor
+}
+
 // SetPackageChanged registers the observer of committed package changes.
 // Replaying a receipt or changing the runtime state leaves the package alone.
-func (m *Manager) SetPackageChanged(f func(string)) {
+func (m *Manager) SetPackageChanged(f func(PackageChange)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.packageChanged = f
@@ -663,6 +674,10 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	defer func() { m.executing = "" }()
 	next := copyStatus(m.journal.Addons[cmd.AddonID])
 	baseGeneration := next.Generation
+	before := ""
+	if r, ok := currentReceipt(next); ok && next.Installed {
+		before = r.Manifest.Version
+	}
 	// release is the candidate an explicit upgrade resolved at execution.
 	var release *catalog.Release
 	switch cmd.Action {
@@ -1236,7 +1251,11 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 	case "install", "upgrade", "uninstall":
 		m.syncSkills(ctx, cmd.AddonID)
 		if changed := m.packageChanged; changed != nil {
-			m.outsideState("package-changed", func() { changed(cmd.AddonID) })
+			ch := PackageChange{AddonID: cmd.AddonID, Action: cmd.Action, From: before, Actor: actor}
+			if r, ok := currentReceipt(m.journal.Addons[cmd.AddonID]); ok && cmd.Action != "uninstall" {
+				ch.To = r.Manifest.Version
+			}
+			m.outsideState("package-changed", func() { changed(ch) })
 		}
 	}
 	if manual == nil && cmd.SourceID == zipformat.SourceID && (cmd.Action == "install" || cmd.Action == "upgrade") {

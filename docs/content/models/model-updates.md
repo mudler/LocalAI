@@ -190,9 +190,10 @@ You can cancel or pause an upgrade only in the first two phases. After the
 model stops, the upgrade runs to its end (confirmed or rolled back), and
 LocalAI refuses a cancel or a pause: `POST /api/operations/{id}/cancel` and
 `/pause` answer `400` with the reason. A cancel removes the partial downloads.
-A pause keeps them, so the next upgrade to the same version resumes them. If
-the gallery changed in between, the resumed file fails its checksum and the
-upgrade fails; run it again.
+A pause, which only the API has, keeps them, so the next upgrade to the same
+version resumes them; the upgrade itself ends as cancelled. If the gallery
+changed in between, the resumed file fails its checksum and the upgrade fails;
+run it again.
 
 If the server stops during an upgrade, it ends the upgrade at the next start
 (in a cluster, another frontend ends it within minutes; see

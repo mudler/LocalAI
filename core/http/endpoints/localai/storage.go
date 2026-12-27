@@ -6,6 +6,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 )
 
@@ -123,7 +124,7 @@ func StorageReclaimEndpoint(r reclaim.Reclaimer) echo.HandlerFunc {
 		if dryRun {
 			view, err = reclaim.Preview(c.Request().Context(), r, cat, reclaim.PreviewOptions{Incoming: req.IncomingBytes, Items: req.IncludeItems})
 		} else {
-			view, err = reclaim.Run(c.Request().Context(), r, cat, false)
+			view, err = reclaim.Run(changeorigin.Context(c), r, cat, false)
 		}
 		var limitErr *reclaim.StorageLimitError
 		switch {
