@@ -12,6 +12,32 @@ def parse_options(options):
     return parsed
 
 
+# The generation settings a request may override. text_encoder_repo is not one of
+# them: upstream loads its tokenizer with trust_remote_code, so only the model
+# configuration may choose it.
+REQUEST_PARAMS = frozenset(
+    {
+        "pipeline",
+        "tiling",
+        "image_strength",
+        "end_image_strength",
+        "scheduler",
+        "shift",
+        "trim_first_frames",
+    }
+)
+
+
+def merge_request_params(options, params):
+    """Overlay the params of a request on the options of the model."""
+    if "text_encoder_repo" in params:
+        raise ValueError(
+            "params.text_encoder_repo is not supported, set it in the options of the model"
+        )
+    allowed = {key: value for key, value in params.items() if key in REQUEST_PARAMS}
+    return {**options, **allowed}
+
+
 def classify_model(model):
     normalized = model.rstrip("/").lower()
     name = os.path.basename(normalized)

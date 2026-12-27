@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mlx_video_utils import (  # noqa: E402
     build_generation_command,
     classify_model,
+    merge_request_params,
     parse_options,
 )
 
@@ -50,6 +51,15 @@ class MLXVideoUtilsTest(unittest.TestCase):
         self.assertEqual(command[command.index("--pipeline") + 1], "dev")
         self.assertEqual(command[command.index("--cfg-scale") + 1], "3.5")
         self.assertIn("--end-image", command)
+
+    def test_request_params_override_generation_settings_only(self):
+        options = {"text_encoder_repo": "org/encoder", "pipeline": "dev"}
+        self.assertEqual(
+            merge_request_params(options, {"pipeline": "distilled", "unknown": "x"}),
+            {"text_encoder_repo": "org/encoder", "pipeline": "distilled"},
+        )
+        with self.assertRaisesRegex(ValueError, "text_encoder_repo"):
+            merge_request_params(options, {"text_encoder_repo": "org/other"})
 
     def test_maps_wan_request_and_rejects_unsupported_audio(self):
         command = build_generation_command(

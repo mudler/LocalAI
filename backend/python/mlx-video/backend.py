@@ -14,7 +14,12 @@ import grpc
 
 import backend_pb2
 import backend_pb2_grpc
-from mlx_video_utils import build_generation_command, classify_model, parse_options
+from mlx_video_utils import (
+    build_generation_command,
+    classify_model,
+    merge_request_params,
+    parse_options,
+)
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "common"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "common"))
@@ -103,7 +108,7 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
                 seed=request.seed,
                 steps=request.step,
                 cfg_scale=request.cfg_scale,
-                params={**self.options, **dict(request.params)},
+                params=merge_request_params(self.options, request.params),
             )
             os.makedirs(
                 os.path.dirname(request.dst) or ".", mode=0o750, exist_ok=True

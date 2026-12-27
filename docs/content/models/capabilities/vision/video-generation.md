@@ -30,7 +30,9 @@ The backend accepts text-to-video and start-image conditioning through `/video`.
 LTX-2 also accepts an `end_image`. Converted Wan2.1/Wan2.2 checkpoints must be
 configured as a local model directory and do not support `end_image`. Useful
 backend-specific `params` include `pipeline` and `tiling` for LTX-2, and
-`scheduler`, `shift`, and `tiling` for Wan.
+`scheduler`, `shift`, and `tiling` for Wan. The text encoder of LTX-2 is a
+setting of the model, not of a request: set `text_encoder_repo:<repository>` in
+its `options`.
 
 ## API
 
