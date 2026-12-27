@@ -27,7 +27,7 @@ function load(path, extra = {}) {
   return exports
 }
 const PrepProgress = load('../../src/components/chat/PrepProgress.jsx', { '../../utils/modelLedger': { cssVars: vars => vars } })
-const exports = load('../../src/components/chat/ActivityFold.jsx', { './PrepProgress': PrepProgress })
+const exports = load('../../src/components/chat/ActivityFold.jsx', { './PrepProgress': PrepProgress, '../../addons/useAddonRegistry': { useAddonTitle: () => '' } })
 const render = state => renderToStaticMarkup(React.createElement(exports.StreamingFlow, { live: state }))
 
 test('a grouped search invocation shows progress only inside its row, then resumes normal execution', () => {
@@ -47,4 +47,15 @@ test('a grouped search invocation shows progress only inside its row, then resum
   state = live.toolEnd(state, { name: 'search', call_id: 'two', ok: false })
   update({ message: 'Indexing documents', percent: 99 })
   assert.doesNotMatch(render(state), /role="progressbar"/)
+})
+
+test('the step line of a confirmed add-on call reads as words, not as the raw tool id and the host word', () => {
+  let state = live.emptyLive()
+  state = live.toolStart(state, { name: 'addon__business__document-issue', summary: 'confirmed', call_id: 'a' })
+  const html = render(state)
+  assert.doesNotMatch(html, /addon__business__document-issue/)
+  assert.match(html, /document issue/)
+  // The host's word goes through the translator (the test translator answers with the key).
+  assert.match(html, /steps\.confirmed/)
+  assert.doesNotMatch(html, />confirmed</)
 })

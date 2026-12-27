@@ -7,7 +7,7 @@
 // fields the host sets decide what is drawn; the arguments of the call (a
 // command) are shown as text only.
 
-import { toolArg, toolVerb } from './toolLabels.js'
+import { CONFIRMED_SUMMARY, toolArg, toolVerb } from './toolLabels.js'
 import { validProposalId } from '../addons/slots.js'
 
 const NAME = /^addon__([a-z][a-z0-9-]{0,63})__([a-z][a-z0-9-]{0,63})$/
@@ -117,7 +117,7 @@ export const NO_CHANGE_SET = 'the add-on keeps no change set for it'
 
 // The summary a confirmed result is stored with (see RecordOutputResult): it
 // carries no arguments, so the call keeps the words of the entry it confirms.
-const CONFIRMED = 'confirmed'
+const CONFIRMED = CONFIRMED_SUMMARY
 
 // The add-on changes of a run of tool lines, one group per add-on in the order
 // the add-ons first acted. entries: [{ text, duration }] (duration in ms, or

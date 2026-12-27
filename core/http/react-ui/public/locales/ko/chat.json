@@ -524,6 +524,7 @@
     "minutes": "{{min}}분 {{sec}}초",
     "tool": "도구",
     "input": "입력",
+    "confirmed": "확인됨",
     "showLess": "간단히 보기",
     "running": "실행 중",
     "failed": "실패",

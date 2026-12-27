@@ -524,6 +524,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Strumento",
     "input": "Input",
+    "confirmed": "confermato",
     "showLess": "Mostra meno",
     "running": "In corso",
     "failed": "Non riuscito",

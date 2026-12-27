@@ -524,6 +524,7 @@
     "minutes": "{{min}} mnt {{sec}} dtk",
     "tool": "Alat",
     "input": "Masukan",
+    "confirmed": "dikonfirmasi",
     "showLess": "Tampilkan lebih sedikit",
     "running": "Berjalan",
     "failed": "Gagal",

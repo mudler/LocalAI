@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  toolVerb, toolArg, toolResult, toolLabel, formatBytes, formatDuration, runTimes,
+  toolVerb, toolArg, toolResult, toolLabel, formatBytes, formatDuration, runTimes, addonToolParts, CONFIRMED_SUMMARY,
 } from '../../src/utils/toolLabels.js'
 
 test('tool labels: a verb from the words of the tool name', () => {
@@ -112,4 +112,24 @@ test('tool labels: the web tools say what they did on the web', () => {
   assert.equal(read.file, false)
   assert.equal(read.result, null)
   assert.equal(toolLabel('web_fetch', 'not a url', '').arg, 'not a url')
+})
+
+test('tool labels: an add-on tool reads as its words, and the host word "confirmed" is a flag', () => {
+  assert.deepEqual(addonToolParts('addon__business__document-issue'), { addonId: 'business', tool: 'document issue' })
+  assert.equal(addonToolParts('read_file'), null)
+  const held = toolLabel('addon__business__document-issue', CONFIRMED_SUMMARY, '')
+  assert.equal(held.verb, 'used')
+  assert.equal(held.tool, 'document issue')
+  assert.equal(held.addonId, 'business')
+  assert.equal(held.confirmed, true)
+  assert.equal(held.arg, '', 'the host word is not shown as an argument')
+  // A real summary of an add-on call is kept as it is.
+  const call = toolLabel('addon__business__document-issue', 'invoice 12', '')
+  assert.equal(call.confirmed, false)
+  assert.equal(call.arg, 'invoice 12')
+  // Only an add-on tool has a confirmed result: any other tool keeps its summary.
+  const plain = toolLabel('read_file', 'confirmed', '')
+  assert.equal(plain.confirmed, false)
+  assert.equal(plain.addonId, '')
+  assert.equal(plain.tool, 'read_file')
 })

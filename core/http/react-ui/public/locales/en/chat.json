@@ -633,6 +633,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Tool",
     "input": "Input",
+    "confirmed": "confirmed",
     "showLess": "Show less",
     "running": "Running",
     "failed": "Failed",

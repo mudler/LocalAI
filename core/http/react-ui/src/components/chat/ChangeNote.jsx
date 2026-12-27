@@ -147,7 +147,8 @@ function Call({ call, chatId, withUndo, withReview }) {
   const c = call.change
   const waiting = c.kind === 'proposed'
   const state = waiting ? 'waiting' : call.failed ? 'failed' : 'done'
-  const what = call.arg || c.tool
+  // The words of the tool name, as the step line reads them.
+  const what = call.arg || String(c.tool || '').replace(/-+/g, ' ')
   return (
     <li className="cx-ccard__call" data-testid="addon-change-call" data-state={state}>
       <div className="cx-ccard__row">
@@ -325,10 +326,12 @@ export function ReviewChange({ change, t }) {
 // eslint-disable-next-line no-unused-vars -- used as JSX above
 function RefusalNote({ text, t }) {
   const r = toolRefusal(text)
+  // The add-on is named by the title the person sees, not by its id.
+  const title = useAddonTitle(r?.addonId || '')
   if (!r) return null
   return (
     <div className="cx-change cx-change--refused" role="note" data-testid="tool-refusal" data-code={r.code}>
-      {t(`tool.refused.${r.code}`, { addon: r.addonId || t('tool.refused.anAddon') })}
+      {t(`tool.refused.${r.code}`, { addon: title || r.addonId || t('tool.refused.anAddon') })}
       {r.message && r.code !== 'invalid_request' ? ` ${t('tool.refused.said', { message: r.message })}` : ''}
       {r.code === 'invalid_request' ? ` ${r.message}` : ''}
     </div>

@@ -517,6 +517,7 @@
     "minutes": "{{min}} min {{sec}} s",
     "tool": "Outil",
     "input": "Entrée",
+    "confirmed": "confirmé",
     "showLess": "Afficher moins",
     "running": "En cours",
     "failed": "Échec",

@@ -633,6 +633,7 @@
     "minutes": "{{min}} 分 {{sec}} 秒",
     "tool": "工具",
     "input": "输入",
+    "confirmed": "已确认",
     "showLess": "收起",
     "running": "运行中",
     "failed": "失败",

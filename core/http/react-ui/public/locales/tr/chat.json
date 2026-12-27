@@ -633,6 +633,7 @@
     "minutes": "{{min}} dk {{sec}} sn",
     "tool": "Araç",
     "input": "Girdi",
+    "confirmed": "onaylandı",
     "showLess": "Daha az göster",
     "running": "Çalışıyor",
     "failed": "Başarısız",

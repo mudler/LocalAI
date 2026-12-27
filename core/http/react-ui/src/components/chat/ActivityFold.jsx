@@ -85,7 +85,7 @@ function heldLabel(label, text) {
 // A label as plain text, for the fold line.
 function labelText(label, t) {
   const verb = t(`steps.verb.${label.verb}`)
-  return [verb, label.verb === 'used' ? label.tool : '', label.arg].filter(Boolean).join(' ')
+  return [verb, label.verb === 'used' ? label.tool : '', label.arg, label.confirmed ? t('steps.confirmed') : ''].filter(Boolean).join(' ')
 }
 
 // The line of a fold: what the run was, and a chevron. The live turn draws it
@@ -125,10 +125,15 @@ function FoldFrame({ summary, open, live, working, onToggle, icon, children, id,
 // eslint-disable-next-line no-unused-vars
 function ToolText({ label, working = false }) {
   const { t } = useTranslation('chat')
+  // An add-on tool names its add-on by the title the person sees on the
+  // Add-ons page, not by the id inside the tool name.
+  const addonTitle = useAddonTitle(label.addonId || '')
+  const toolName = label.addonId && label.tool ? `${addonTitle || label.addonId} · ${label.tool}` : label.tool
   return (
     <>
       <b className="cx-step__verb">{t(`steps.verb.${label.verb}`)}</b>
-      {label.verb === 'used' && <code className="cx-step__tool">{label.tool || t('activity.tool')}</code>}
+      {label.verb === 'used' && <code className="cx-step__tool">{toolName || t('activity.tool')}</code>}
+      {label.confirmed && <span className="cx-step__arg">{t('steps.confirmed')}</span>}
       {label.arg && (label.file ? (
         // The file a step saved opens in the Files pane. The step line is not
         // a button when it holds this one (see Step), so they do not nest.
@@ -172,11 +177,14 @@ function Output({ text }) {
 // eslint-disable-next-line no-unused-vars
 function ToolDetail({ name, summary, output }) {
   const { t } = useTranslation('chat')
+  // The host's own word for a confirmed result is said in the person's
+  // language; any other input is shown as it was stored.
+  const confirmed = toolLabel(name, summary, '').confirmed
   return (
     <>
       <dl className="cx-step__facts">
         <div><dt>{t('steps.tool')}</dt><dd><code>{name || t('activity.tool')}</code></dd></div>
-        {summary && <div><dt>{t('steps.input')}</dt><dd><code>{summary}</code></dd></div>}
+        {summary && <div><dt>{t('steps.input')}</dt><dd>{confirmed ? t('steps.confirmed') : <code>{summary}</code>}</dd></div>}
       </dl>
       {output && <Output text={output} />}
     </>
