@@ -52,7 +52,7 @@ func systemTotalMemory() uint64 {
 // GetSystemRAMInfo returns real-time system RAM usage
 func GetSystemRAMInfo() (*SystemRAMInfo, error) {
 	total := systemTotalMemory()
-	available := memory.AvailableMemory()
+	available := availableMemory(total)
 
 	// AvailableMemory (MemAvailable) is virtualized by lxcfs, so in edge
 	// cases it can exceed our corrected total; clamp to avoid an unsigned

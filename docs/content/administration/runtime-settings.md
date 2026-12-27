@@ -104,6 +104,8 @@ In distributed mode the settings of **Models in memory** are cluster settings: t
 | `memory_reclaimer_*` | Unload when this machine's memory passes the threshold | Unload on each node whose memory passes its threshold, and keep `(1 - threshold)` of the node's memory free when placing a model. Per node (threshold): a threshold set for one node also turns the reclaimer on there; `0.90` on unified-memory nodes when the cluster names no reclaimer setting |
 | `vram_budget` (GPU memory budget) | Cap of this machine | Cap of each worker that sets none of its own. Per node |
 
+On macOS, LocalAI counts the file cache as available memory, except for a reserve of up to one eighth of the RAM. macOS can swap before it gives up all of the cache. The memory in use that LocalAI reports can thus differ from **Memory Used** in Activity Monitor.
+
 The busy watchdog (`watchdog_busy_*`) still acts only on the backends that a frontend starts itself. In distributed mode a frontend's own watchdog handles only the backends it started; the replicas on the workers are the cluster's to unload.
 
 ### Disk Prompt Cache Settings
