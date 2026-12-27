@@ -1,0 +1,134 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+MoE streaming read-ahead: read the experts the next layer will use.
+0084 picks the experts a layer read most often since the load, and with room
+left in the slot also experts the device tier of the cache holds, which nobody
+reads from the slot. Pick by a moving average of the last micro-batches, and
+only experts that were read. A model that skips its last layers for most of a
+prompt (0344) goes from its last K/V source layer back to the first layer: read
+ahead for the layer that came next the last time. The file bytes are the same,
+so the result is the same.
+Switch: LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0 picks as 0084 does.
+
+--- a/src/localai-moe-stream.cpp
++++ b/src/localai-moe-stream.cpp
+@@ -46,6 +46,7 @@ struct config {
+     mode   prefetch     = mode::automatic;
+     int    pf_threads   = 6;
+     size_t pf_bytes     = 384u << 20; // all prefetch slots together; fit_stream takes it from the tiers
++    bool   pf_recent    = true; // patches/0345: pick by the last reads, and only experts that were read
+ };
+ 
+ long env_long(const char * value, long def, long lo, long hi) {
+@@ -89,6 +90,7 @@ const config & cfg() {
+         }
+         c.pf_threads = (int) env_long(getenv("LLAMA_LOCALAI_MOE_PREFETCH_THREADS"), c.pf_threads, 1, 64);
+         c.pf_bytes   = (size_t) env_long(getenv("LLAMA_LOCALAI_MOE_PREFETCH_MIB"), (long) (c.pf_bytes >> 20), 0, 1 << 20) << 20;
++        c.pf_recent  = env_long(getenv("LLAMA_LOCALAI_MOE_PREFETCH_RECENT"), 1, 0, 1) != 0;
+         return c;
+     }();
+     return c;
+@@ -375,6 +377,7 @@ struct prefetcher {
+     std::map<const ggml_tensor *, std::vector<uint32_t>> uses; // per tensor: how often each expert was read
+     std::map<std::string, pf_slot> slots;
+     std::map<const ggml_tensor *, const ggml_tensor *> next_of; // cache of next_tensor()
++    std::map<int, int> follows; // patches/0345: the layer that came after each layer the last time
+     std::unique_ptr<io_pool> pool;
+     std::thread thread;
+     bool stop = false;
+@@ -487,6 +490,8 @@ struct prefetcher {
+         next_of.clear();
+         held.clear();
+         uses.clear();
++        follows.clear();
++        last_il = -1;
+     }
+ };
+ 
+@@ -652,6 +657,9 @@ void note_layer_start(const pending_upload & p) {
+         const double c = now_s() - P.last_end;
+         P.compute_s = P.compute_s > 0.0 ? 0.7 * P.compute_s + 0.3 * c : c;
+     }
++    if (P.last_il >= 0) {
++        P.follows[P.last_il] = il;
++    }
+     P.last_il   = il;
+     P.cur_kinds = 1;
+ }
+@@ -679,6 +687,24 @@ const ggml_tensor * next_tensor(prefetcher & P, const llama_model & model, const
+     return next;
+ }
+ 
++// patches/0345: the tensor the read-ahead reads after src. A model that skips its last
++// layers for most of a prompt goes back to the first one: follow what it did last time.
++const ggml_tensor * following_tensor(prefetcher & P, const llama_model & model, const ggml_tensor * src) {
++    const ggml_tensor * next = next_tensor(P, model, src);
++    int il = 0;
++    std::string kind;
++    if (!cfg().pf_recent || next == nullptr || !split_layer_name(src->name, il, kind)) {
++        return next;
++    }
++    const auto it = P.follows.find(il);
++    if (it == P.follows.end() || it->second > il) {
++        return next;
++    }
++    const ggml_tensor * t = model.get_tensor(("blk." + std::to_string(it->second) + "." + kind).c_str());
++    const llama_moe_cache_source * so = t ? model.moe_cache_source(t) : nullptr;
++    return so != nullptr && so->file != nullptr && so->stride == t->nb[2] ? t : next;
++}
++
+ // counts the experts a layer read (the ones it used that are not in the device tier of
+ // the cache), to pick what to read ahead next time
+ void note_uses(const pending_upload & p, const std::vector<read_req> & reqs) {
+@@ -688,6 +714,10 @@ void note_uses(const pending_upload & p, const std::vector<read_req> & reqs) {
+     std::lock_guard<std::mutex> lock(P.mutex);
+     std::vector<uint32_t> & u = P.uses[p.src];
+     u.resize(n, 0);
++    std::vector<uint32_t> before;
++    if (cfg().pf_recent) {
++        before = u;
++    }
+     for (const read_req & r : reqs) {
+         for (int64_t e = r.dst_off / stride; e < n && (uint64_t) e * stride < r.dst_off + r.size; ++e) {
+             const uint64_t a = std::max<uint64_t>(r.dst_off, e * stride), b = std::min<uint64_t>(r.dst_off + r.size, (e + 1) * stride);
+@@ -696,6 +726,10 @@ void note_uses(const pending_upload & p, const std::vector<read_req> & reqs) {
+             }
+         }
+     }
++    // patches/0345: a moving average, 256 for an expert that every ubatch reads
++    for (size_t e = 0; e < before.size(); ++e) {
++        u[e] = before[e] - before[e] / 4 + (u[e] > before[e] ? 64 : 0);
++    }
+ }
+ 
+ // copies the parts of the ranges that the slot holds; returns the parts the caller
+@@ -783,7 +817,7 @@ void prefetch_next(engine & e, const pending_upload & p) {
+     P.start();
+     std::unique_lock<std::mutex> lock(P.mutex);
+     const bool last = P.cur_kinds >= P.kinds;
+-    const ggml_tensor * next = next_tensor(P, *p.model, p.src);
++    const ggml_tensor * next = following_tensor(P, *p.model, p.src);
+     if (next != nullptr) {
+         const uint64_t stride = next->nb[2];
+         const int64_t  n      = next->ne[2];
+@@ -800,14 +834,18 @@ void prefetch_next(engine & e, const pending_upload & p) {
+                 budget = std::min<uint64_t>(budget, (uint64_t) (0.9 * P.compute_s * P.read_bps / std::max(1, P.kinds)));
+             }
+         }
+-        const int64_t n_pick = (int64_t) (budget / stride);
++        int64_t n_pick = (int64_t) (budget / stride);
++        auto ut = P.uses.find(next);
++        if (cfg().pf_recent && ut != P.uses.end()) {
++            // patches/0345: not the experts the device tier holds, nor the ones the layer stopped using
++            n_pick = std::min<int64_t>(n_pick, std::count_if(ut->second.begin(), ut->second.end(), [](uint32_t v) { return v >= 32; }));
++        }
+         if (n_pick > 0) {
+             // the experts this layer read most often first
+             std::vector<int64_t> order(n);
+             for (int64_t i = 0; i < n; ++i) {
+                 order[i] = i;
+             }
+-            auto ut = P.uses.find(next);
+             if (ut != P.uses.end() && n_pick < n) {
+                 const std::vector<uint32_t> & u = ut->second;
+                 std::stable_sort(order.begin(), order.end(), [&](int64_t a, int64_t b) {

@@ -269,6 +269,12 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(prompt_chunk_test PRIVATE cxx_std_17)
     add_test(NAME prompt_chunk_test COMMAND prompt_chunk_test)
 
+    # Prompt sweep of patches/0344 (standard library only).
+    add_executable(prompt_sweep_test prompt_sweep_test.cpp prompt_sweep.h)
+    target_include_directories(prompt_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(prompt_sweep_test PRIVATE cxx_std_17)
+    add_test(NAME prompt_sweep_test COMMAND prompt_sweep_test)
+
     add_executable(model_load_error_test model_load_error_test.cpp model_load_error.h)
     target_include_directories(model_load_error_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(model_load_error_test PRIVATE cxx_std_17)

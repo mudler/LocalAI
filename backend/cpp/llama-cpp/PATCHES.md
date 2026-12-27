@@ -153,6 +153,8 @@ description. `patch` ignores all of it.
 | `0341-cuda-mmq-few-pair.patch` | CUDA, few-row MMQ: `ggml_cuda_mul_mat_q_few_pair`, two Q8_0 matrices with the same rows (the down and inject projections of the hyper-connection mix of Qwen4) in one launch on one q8_1 image. The blocks past the rows of the first matrix read the second one; each row has the bits of the launch of its own matrix. Only the ggml extension calls it (`localai.hc.few`, switch `localai_ext_hc_few_pair`); the patch has no switch and changes nothing by itself. HIP and MUSA return false. Rules in the section of `localai.hc.few`. |
 | `0342-cuda-int8-dense-band.patch` | CUDA, the int8 GEMM of 0122, prompt batches whose int8 image of the activation (tokens x K bytes) is larger than 0.55 of the L2 cache of the device: the grid takes the tokens in bands that fit in a third of L2, and each band walks every weight tile before the next band starts, so the activation is read from L2 and not again from memory for every weight tile. The L2 size is read from the device at run time. Below that size the grid keeps the order of 0122. The output is bit-identical. Automatic when unset: on for every NVIDIA GPU where 0122 runs. `LLAMA_LOCALAI_INT8_DENSE_BAND=1` (`localai_int8_dense_band:true`) turns it on, `LLAMA_LOCALAI_INT8_DENSE_BAND=0` (`localai_int8_dense_band:false`) turns it off. Rules below. |
 | `0343-nemochonk-sparse-fa.patch` | Pass the 2048-entry NemoChonk indexer bound to Flash Attention. The backend chooses the kernel. See the checks below. |
+| `0344-prompt-sweep.patch` | `common/`, `tools/server/`, DeepSeek V4.1 with a MoE cache: after the memory fit the logical batch grows to 16384 tokens, the micro-batch stays. llama.cpp skips the layers after the last K/V source layer in every micro-batch of a call but the last, and one micro-batch per call left nothing to skip. A request that is alone gets the long call. Same output: the checkpoint cuts near the end of a prompt stay where the short batch puts them. On by default. `LLAMA_LOCALAI_PROMPT_SWEEP=0`, or the model option `localai_prompt_sweep:false`, keeps one micro-batch per call; a number sets the size. The sizes are in `prompt_sweep.h` (unit test `prompt_sweep_test.cpp`). Rules below. |
+| `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. Rules below. |
@@ -3782,6 +3784,7 @@ the switches without a GPU test:
 | 0082 `localai_moe_stream` | any GPU (it acts only when a MoE model is streamed) |
 | 0084 `localai_moe_prefetch` | any GPU (it acts only when a MoE model is streamed) |
 | 0091 `localai_moe_cache_preload` | any GPU (it acts only with a MoE cache) |
+| 0344 `localai_prompt_sweep` | any GPU (it acts only for DeepSeek V4.1 with a MoE cache) |
 
 A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
 so those switches are left out and the editor shows the plain default.
@@ -10194,3 +10197,56 @@ At 4096 tokens it went from 41.00 to 39.93. All 11 sets of 128 generated
 IDs matched. Draft counts or acceptances differed at five depths.
 These are single observations with MTP enabled. Repeat in alternating
 order to estimate variability.
+
+## Rules for 0344 and 0345 (the prompt sweep of DeepSeek V4.1, and its read-ahead)
+
+Why. DeepSeek V4.1 reads its compressed K/V from source layers; the last one is layer 20 of 40. The layers after it
+matter only for the attention window before the last token of a `llama_decode` call, and `models/deepseek41.cpp`
+skips them for every micro-batch of the call that has no such token. The server gave one micro-batch per call, so
+every micro-batch ran 19 more layers for 128 rows, and read their experts from the disk.
+
+What it does. `common_init_result` raises `n_batch` after the memory fit (`localai_prompt_sweep::batch_size`):
+16384 tokens, capped by the context, a multiple of `n_ubatch`, never below the batch that was set. `n_outputs_max`
+stays at the old batch, so the output buffer does not grow. `params.n_batch` keeps the short size, and the server
+uses it when more than one slot has a task (`step_batch`).
+
+### Invariants
+
+- Only `deepseek41` with `moe_cache_size > 0`, no embeddings, and no draft or MTP context (it follows the target one
+  micro-batch at a time).
+- The checkpoint cuts near the end of a prompt use the short batch, so the last micro-batches have the same sizes
+  with and without the long call. With the cut at the long batch it moved by 4 tokens, the micro-batch before it had
+  2048 tokens and not 2044, and 3 of 9 greedy answers of the real model changed on CUDA. The cause is not proven.
+  Rounding that depends on the micro-batch size fits: a 14-layer test model shows no difference on Metal, and at most
+  3e-13 (NMSE) on CUDA. With the cut at the short batch the test model gives the same logits, bit for bit.
+- A cut that falls less than 256 tokens after a micro-batch boundary (a user message near the end of a chat) can
+  still see other rows than with one micro-batch per call. This is the batch size dependence that upstream documents
+  in `llm_graph_input_dsv41::set_input`.
+- One call cannot be interrupted: a cancel, a progress line or a new request waits for it.
+
+0345 changes which experts 0084 reads ahead, not what they hold. A layer counts its reads in a moving average (256
+for an expert that every micro-batch reads); experts below 32 are not read ahead, so neither are the ones the device
+tier holds. `follows` keeps the layer that came next the last time, but only when the jump goes back: after layer 20
+of a skipping micro-batch the first layer is next, not layer 21.
+
+### Measured
+
+DGX Spark (GB10, clocks capped, so the absolute numbers are below a stock machine), DeepSeek V4.1 Flash 1214 in
+IQ2_XXS, 64 GiB MoE cache, context 131072, one request at a time, prompt cache cold. Tokens per second, off -> on
+for both patches together. The 123,433-token prompt ran 1 time per load, the 4,967-token prompt 1 to 3 times.
+
+| `n_ubatch` | loads off / on | 123,433 tokens | 4,967 tokens | generation | read from disk, 123k prompt |
+|---|---|---|---|---|---|
+| 2048 (default) | 2 / 2 | 253 -> 350 | 192 -> 215 | 13.5 -> 13.6 | 1571 -> 1100 GiB |
+| 4096 (`localai_prompt_chunk`) | 1 / 2 | 382 -> 461 | 250 -> 253 | 13.2 -> 13.2 | 855 -> 652 GiB |
+
+- Greedy text is the same in all 21 requests of each on/off pair, and the top logits of 48 tokens after a
+  19,801-token prompt are equal, bit for bit.
+- In an earlier run, 0345 on top of 0344 gave 347 -> 350 at 2048 (one load each, inside the noise). It raises the
+  share of experts that the read-ahead had ready.
+- `LLAMA_LOCALAI_MOE_PREFETCH_MIB=1536` (384 by default) with micro-batches of 4096 read the long prompt at 502, not
+  461, but the first 4,967-token prompt after the load at 184, not 216. One run; not a default. At 2048 it gave
+  nothing.
+- 32768 tokens per call were about 5% faster, but one call then takes over a minute. 8192-token micro-batches were
+  not run: the estimate leaves too little free memory on 128 GB.
+- Not measured: a GPU with its own memory, more than one request at a time, other DeepSeek V4.1 weights.

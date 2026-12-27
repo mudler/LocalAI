@@ -146,6 +146,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_moe_stream",           report_rule::any_gpu        }, // 0082 and 0083
         { "localai_moe_prefetch",         report_rule::any_gpu        }, // 0084
         { "localai_moe_cache_preload",    report_rule::any_gpu        }, // 0091
+        { "localai_prompt_sweep",         report_rule::any_gpu        }, // 0344
         { "localai_mmq_fused_iq",         report_rule::cuda           }, // 0092
         { "localai_fa_q4_0_rows",        report_rule::cuda           }, // 0094
         { "localai_ngram_auto",           report_rule::every_backend  }, // 0093

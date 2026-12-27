@@ -1,0 +1,88 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Prompt sweep: longer llama_decode calls for DeepSeek V4.1 with a MoE cache.
+The layers after the last K/V source layer are needed only for the attention
+window before the last token of a llama_decode call, and llama.cpp skips them
+in every other micro-batch of the call. The server gave one micro-batch per
+call, so each micro-batch still ran all the layers for a few rows, and read
+their experts from disk. After the memory fit the logical batch grows to 16384
+tokens; the micro-batch and the compute buffer stay as they are. A request that
+is alone gets the long call, with other requests at work the server keeps the
+batch it had. The checkpoint cuts near the end of a prompt stay where the short
+batch puts them, so the last micro-batches keep their sizes: with a cut 4 tokens
+earlier, greedy answers of the real model changed on CUDA. The sizes are in
+prompt_sweep.h.
+Switch: LLAMA_LOCALAI_PROMPT_SWEEP (unset or 1 on, 0 off, or a token count).
+
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "build-info.h"
+ #include "common.h"
++#include "prompt_sweep.h" // LocalAI: patches/0344
+ #include "localai-fit-auto.h" // LocalAI: fit_stream (patches/0061)
+ #include "../src/localai-moe-stream.h" // LocalAI: MoE cache preload (patches/0091)
+ 
+@@ -1910,6 +1911,30 @@ common_init_result::common_init_result(common_params & params, bool model_only)
+         cparams.n_samplers = pimpl->samplers_seq_config.size();
+     }
+ 
++    // LocalAI: patches/0344, longer llama_decode calls for a model that skips its last layers for most of a prompt
++    {
++        const auto & types = params.speculative.types;
++        char arch[64] = "";
++        llama_model_meta_val_str(model, "general.architecture", arch, sizeof(arch));
++        localai_prompt_sweep::input in;
++        in.env        = std::getenv("LLAMA_LOCALAI_PROMPT_SWEEP");
++        in.arch       = arch;
++        in.moe_cache  = cparams.moe_cache_size > 0;
++        in.embeddings = cparams.embeddings;
++        in.drafter    = params.speculative.has_dft() ||
++            std::find(types.begin(), types.end(), COMMON_SPECULATIVE_TYPE_DRAFT_MTP) != types.end();
++        in.n_ctx      = cparams.n_ctx;
++        in.n_batch    = cparams.n_batch;
++        in.n_ubatch   = cparams.n_ubatch == 0 ? cparams.n_batch : cparams.n_ubatch;
++        const uint32_t n_batch = localai_prompt_sweep::batch_size(in);
++        if (n_batch != cparams.n_batch) {
++            LOG_INF("prompt sweep: %u prompt tokens per call in micro-batches of %u\n", n_batch, in.n_ubatch);
++            // 0 is n_batch: the outputs do not grow with the call
++            cparams.n_outputs_max = cparams.n_outputs_max == 0 ? cparams.n_batch : cparams.n_outputs_max;
++            cparams.n_batch       = n_batch;
++        }
++    }
++
+     llama_context * lctx = llama_init_from_model(model, cparams);
+     if (lctx == NULL) {
+         COM_ERR("failed to create context with model '%s'\n", params.model.path.c_str());
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -2,6 +2,7 @@
+ #include "mtp_lookup.h" // LocalAI: optional history proposals for automatic MTP
+ #include "serving_policy.h" // LocalAI paged serving, see backend/cpp/llama-cpp/PATCHES.md in LocalAI
+ #include "draft_policy.h" // LocalAI: adaptive draft length (spec_adaptive)
++#include "prompt_sweep.h" // LocalAI: patches/0344
+ #include "ngram_gate.h"   // LocalAI: n-gram drafting by default, with a self-off rule (ngram_auto)
+ #include "hostprof.h"    // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ #include "draft_vocab_policy.h" // LocalAI: draft vocabulary trim guard (spec_vocab_trim auto)
+@@ -5618,7 +5619,9 @@ private:
+         }
+ 
+         // process in chunks of params.n_batch
+-        int32_t n_batch  = llama_n_batch(ctx_tgt);
++        // LocalAI: patches/0344, the long call of a prompt sweep only for a request that is alone
++        int32_t n_batch  = localai_prompt_sweep::step_batch(llama_n_batch(ctx_tgt), params_base.n_batch,
++            (int32_t) std::count_if(slots.begin(), slots.end(), [](const server_slot & s) { return s.is_processing(); }));
+         int32_t n_ubatch = llama_n_ubatch(ctx_tgt);
+ 
+         auto & alora_scale       = batch.alora_scale;
+@@ -6338,7 +6341,8 @@ private:
+ 
+                             bool should_break = false;
+                             for (int offset : checkpoint_offsets) {
+-                                const int n_last = std::min(n_batch, offset);
++                                // LocalAI: patches/0344, the same cut with and without the long call: the output depends on it
++                                const int n_last = std::min({ n_batch, params_base.n_batch, offset });
+                                 if (slot.task->n_tokens() == slot.prompt.n_tokens() + n_last) {
+                                     should_break = true;
+                                     break;

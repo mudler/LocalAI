@@ -69,6 +69,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_MOE_STREAM_UBATCH_FIRST":  "whether fit_stream lets the prompt ubatch take up to 1 GiB of the device tier before it lowers the ubatch (auto: on Apple silicon), for A/B tests",
 	"LLAMA_LOCALAI_MOE_PREFETCH_MIB":         "the memory of the read-ahead slots of MoE streaming, which fit_stream takes from the device tier, for tuning",
 	"LLAMA_LOCALAI_MOE_PREFETCH_THREADS":     "the number of read-ahead threads of MoE streaming, for tuning",
+	"LLAMA_LOCALAI_MOE_PREFETCH_RECENT":      "picks the experts to read ahead as 0084 did (0345: 0), for A/B tests; the switch of 0084 turns the read-ahead off",
 	"LLAMA_LOCALAI_DISK_ASYNC_READ":          "backend-only switch of 0100 (0 reads the disk prompt cache on the server loop again); there is no model option",
 	"LLAMA_LOCALAI_HC_POST":                  "backend-only A/B switch of 0116 (the gated residual update with the norm of the next mix); unset follows localai_hc_norm (0097)",
 	"LLAMA_LOCALAI_HC_GATE":                  "backend-only A/B switch of 0117 (the gate of a mix computed inside the DSV4_HC_PRE); unset follows localai_hc_norm (0097)",
@@ -130,6 +131,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_moe_stream":           "LLAMA_LOCALAI_MOE_STREAM",
 			"localai_moe_prefetch":         "LLAMA_LOCALAI_MOE_PREFETCH",
 			"localai_moe_cache_preload":    "LLAMA_LOCALAI_MOE_CACHE_PRELOAD",
+			"localai_prompt_sweep":         "LLAMA_LOCALAI_PROMPT_SWEEP",
 			"localai_mmq_fused_iq":         "LLAMA_LOCALAI_MMQ_FUSED_IQ",
 			"localai_fa_q4_0_rows":         "LLAMA_LOCALAI_FA_Q4_0_ROWS",
 			"localai_ngram_auto":           "LLAMA_LOCALAI_NGRAM_AUTO",
@@ -419,7 +421,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 					"localai_ngram_auto", "localai_mtp_lookup", "localai_expert_pf", "localai_moe_groups", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_q1_mmvq", "localai_ext_hc_few_pair",
 					"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mmq_few_dense", "localai_mmq_few_short", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_gpu_sample_temp",
 				},
-				"larger_than_memory": {"localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload"},
+				"larger_than_memory": {"localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload", "localai_prompt_sweep"},
 			}
 			for id, options := range want {
 				got := []string{}
@@ -452,7 +454,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		It("keeps the switches the notes show as exact marked exact", func() {
 			for _, option := range []string{
 				"localai_pdl_stage", "localai_fast_sample", "localai_graph_arenas", "localai_split_gate", "localai_small_k_inclusive",
-				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload",
+				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload", "localai_prompt_sweep",
 				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_few_pair",
 				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_gdn_close_split", "localai_int8_dense_band",
 			} {

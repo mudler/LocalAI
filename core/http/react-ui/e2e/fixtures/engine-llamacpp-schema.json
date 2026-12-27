@@ -2186,6 +2186,19 @@
       "hardware": "Any GPU, for mixture-of-experts models with a MoE cache"
     },
     {
+      "key": "localai_prompt_sweep",
+      "target": "option",
+      "path": "options",
+      "option": "localai_prompt_sweep",
+      "type": "bool",
+      "default": "on",
+      "doc": "DeepSeek V4.1 needs its last layers only near the end of each call that reads a prompt. A call now takes 16384 prompt tokens in the same micro-batches, so these layers run once per call and read fewer experts from the disk. On GB10 with a 64 GiB MoE cache, a 123,000-token prompt went from 253 to 350 tokens per second and a 5,000-token prompt ran 1.12x faster, with the same output. A request that arrives while another one reads its prompt waits for the call to end. Off reads one micro-batch per call.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_PROMPT_SWEEP",
+      "hardware": "Any GPU, for DeepSeek V4.1 models with a MoE cache"
+    },
+    {
       "key": "localai_mmq_fused_iq",
       "target": "option",
       "path": "options",
@@ -3725,6 +3738,9 @@
         },
         {
           "key": "localai_moe_cache_preload"
+        },
+        {
+          "key": "localai_prompt_sweep"
         }
       ],
       "needs": "disk"

@@ -91,6 +91,8 @@ cp -r moe_stream_io.h llama.cpp/src/
 cp -r moe_stream_policy.h llama.cpp/common/
 cp -r resident_expert_fit.h llama.cpp/common/
 cp -r engram_fit.h llama.cpp/common/
+## Logical batch of a model that skips its last layers (patches/0344).
+cp -r prompt_sweep.h llama.cpp/common/
 cp -r engram_metadata.h llama.cpp/common/
 ## Shard list of a split GGUF (patches/0325): the patches include it from common/.
 cp -r gguf_shards.h llama.cpp/common/

@@ -162,7 +162,7 @@ test('speed rows: a file in the older form of Maximum keeps its values until ano
 
 test('speed rows: a saved file keeps its meaning, as the old patch profiles wrote it', () => {
   const all = schema.items.filter(i => i.group === 'localai_patches' && !i.maxOfRow)
-  assert.equal(all.length, 65)
+  assert.equal(all.length, 66)
   // The two options of Maximum are in the group too, each marked with its row.
   assert.deepEqual(schema.items.filter(i => i.maxOfRow).map(i => [i.option, i.maxOfRow]), [['localai_maximum_prompts', 'prompts'], ['localai_maximum_replies', 'replies']])
   // Upstream llama.cpp wrote every switch false: every row reads Off, and the hardware-only ones are in the Advanced fold.
@@ -194,7 +194,7 @@ const GB10 = readEngineDefaults({
     switches: [
       ...optionsOf(prompts).map((o, i) => sw(o, i < 3 ? 'on' : 'off')),
       ...optionsOf(replies).map(o => sw(o, 'not_used')),
-      sw('localai_moe_stream', 'not_used'), sw('localai_moe_prefetch', 'not_used'), sw('localai_moe_cache_preload', 'not_used'),
+      sw('localai_moe_stream', 'not_used'), sw('localai_moe_prefetch', 'not_used'), sw('localai_moe_cache_preload', 'not_used'), sw('localai_prompt_sweep', 'not_used'),
     ],
   },
 })
@@ -271,7 +271,7 @@ test('speed rows: a row is drawn only where it applies to the model', () => {
 test('speed rows: the Advanced fold lists every switch once, grouped by row, the hardware-only ones last', () => {
   const groups = advancedGroups(schema)
   assert.deepEqual(groups.map(g => g.row), ['prompts', 'replies', 'larger_than_memory', null])
-  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 65)
+  assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 66)
   // The options of Maximum are no single switches: only the level of their row writes them.
   assert.ok(!groups.flatMap(g => g.items).some(i => i.maxOfRow))
   assert.deepEqual(groups[3].items.map(i => i.option).sort(), [
@@ -374,7 +374,7 @@ test('speed rows: each row counts only its own switches, also when two rows have
       switches: [
         ...optionsOf(prompts).map((o, i) => sw(o, i < promptsOn ? 'on' : 'off')),
         ...optionsOf(replies).map((o, i) => sw(o, i < repliesOn ? 'on' : 'off')),
-        sw('localai_moe_stream', 'not_used'), sw('localai_moe_prefetch', 'not_used'), sw('localai_moe_cache_preload', 'not_used'),
+        sw('localai_moe_stream', 'not_used'), sw('localai_moe_prefetch', 'not_used'), sw('localai_moe_cache_preload', 'not_used'), sw('localai_prompt_sweep', 'not_used'),
       ],
     },
   })

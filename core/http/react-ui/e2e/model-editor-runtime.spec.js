@@ -298,7 +298,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 42 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (65)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (66)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -428,6 +428,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_moe_stream: 'Any GPU, for mixture-of-experts models that run partly from disk',
       localai_moe_prefetch: 'Any GPU, for mixture-of-experts models that run partly from disk',
       localai_moe_cache_preload: 'Any GPU, for mixture-of-experts models with a MoE cache',
+      localai_prompt_sweep: 'Any GPU, for DeepSeek V4.1 models with a MoE cache',
       localai_mmq_fused_iq: 'NVIDIA CUDA, Turing and newer',
       localai_fa_q4_0_rows: 'NVIDIA CUDA',
       localai_ngram_auto: 'Every backend, for models with no draft model and no MTP',

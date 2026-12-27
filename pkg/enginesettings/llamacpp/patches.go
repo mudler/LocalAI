@@ -228,6 +228,12 @@ var PatchSwitches = []PatchSwitch{
 			"device, so the first prompts do not read them from the model file. On GB10, with a 47 GB MoE model streamed under a 31 GiB budget, the first short prompt answered in 0.72 s instead of 2.15 s and the first 6K-token prompt in 6.6 s instead of 7.8 s, for 3 s more load time, with the same output; later prompts and decode did not change. Off leaves the cache empty at load.",
 	},
 	{
+		Row:    RowLargerThanMemory,
+		Option: "localai_prompt_sweep", Env: "LLAMA_LOCALAI_PROMPT_SWEEP",
+		Patch: "0344-prompt-sweep.patch", Default: PatchOn, Hardware: "Any GPU, for DeepSeek V4.1 models with a MoE cache",
+		Doc: "DeepSeek V4.1 needs its last layers only near the end of each call that reads a prompt. A call now takes 16384 prompt tokens in the same micro-batches, so these layers run once per call and read fewer experts from the disk. On GB10 with a 64 GiB MoE cache, a 123,000-token prompt went from 253 to 350 tokens per second and a 5,000-token prompt ran 1.12x faster, with the same output. A request that arrives while another one reads its prompt waits for the call to end. Off reads one micro-batch per call.",
+	},
+	{
 		Row: RowPrompts, ChangesOutput: true,
 		Quality: "The last digits can differ from the unfused path, the size of a ubatch change; no KL figure is recorded.",
 		Option:  "localai_mmq_fused_iq", Env: "LLAMA_LOCALAI_MMQ_FUSED_IQ",

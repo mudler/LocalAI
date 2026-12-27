@@ -93,6 +93,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_stream") == "on");
         EXPECT(state_of(r, "localai_moe_prefetch") == "on");
         EXPECT(state_of(r, "localai_moe_cache_preload") == "on");
+        EXPECT(state_of(r, "localai_prompt_sweep") == "on");
         EXPECT(state_of(r, "localai_mmq_fused_iq") == "on");
         EXPECT(state_of(r, "localai_fa_q4_0_rows") == "on");
         EXPECT(state_of(r, "localai_ngram_auto") == "on");
@@ -272,6 +273,7 @@ int main() {
         EXPECT(state_of(r, "localai_moe_stream") == "not_used");
         EXPECT(state_of(r, "localai_moe_prefetch") == "not_used");
         EXPECT(state_of(r, "localai_moe_cache_preload") == "not_used");
+        EXPECT(state_of(r, "localai_prompt_sweep") == "not_used");
         EXPECT(state_of(r, "localai_drop_page_cache") == "not_used");
     }
 
