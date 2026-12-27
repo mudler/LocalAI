@@ -290,7 +290,7 @@ test.describe('Runtime tuning: speed rows', () => {
     }
     // Nothing is loaded: the lines count the steps of the schema, and one line says how to learn more.
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 27 steps, each on the hardware where it measured faster.')
-    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 29 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 30 steps, each on the hardware where it measured faster.')
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     // The row for models that run partly from disk waits for a model that does.
     await expect(page.getByTestId('rt-speed-larger_than_memory')).toHaveCount(0)
@@ -298,7 +298,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 42 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (66)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (67)')
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -362,7 +362,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 27 + 29 + 4)
+    expect(written).toHaveLength(1 + 27 + 30 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -470,6 +470,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_mtp_wide: 'Every backend with native MTP',
       localai_mtp_one_stream: 'DGX Spark (GB10), a model with its MTP head inside the file',
       localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',
+      localai_mtp_len_tune: 'NVIDIA GPU with its own memory, a model with its MTP head inside the file',
       localai_softcap_relu_sqr: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_mxfp4_gb10: 'NVIDIA GB10',
       localai_mmq_few_dense: 'NVIDIA Thor',

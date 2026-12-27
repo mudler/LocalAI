@@ -3200,6 +3200,25 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
                 }
             }
+            // MTP head, a discrete NVIDIA card: the draft length is measured on the machine (draft_policy.h,
+            // mode_params::len_tune) and one stream takes the same path as several, a drafter that never rests.
+            // The unified-memory parts keep the fixed lengths measured on them (mtp_policy above). A length the
+            // user set (spec_n_max, a flag) stays, and so does a value of the caller or of localai_mtp_len_tune; so does
+            // LLAMA_LOCALAI_MTP_FIXED, which names the policy for every device.
+            if (mtp_only && by_default && request->ngpulayers() != 0 && request->draftmodel().empty()) {
+                if (spec_n_max_set) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_LEN_TUNE", "0");
+                } else if (!mtp_fixed_env && mtp_policy == serving_policy::mtp_draft::controller && localai_dev::auto_mtp_len_tune(localai_load_gpus())) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_LEN_TUNE", "1");
+                }
+                const char * lt = std::getenv("LLAMA_LOCALAI_SPEC_LEN_TUNE");
+                if (lt != nullptr && !strcmp(lt, "1")) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1");
+                    // the guard of the draft vocabulary compares the shortlist and the full head on the same replies
+                    localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
+                    SRV_INF("%s", "spec_mode: the draft length of the MTP head is measured on this machine (localai_mtp_len_tune)\n");
+                }
+            }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the

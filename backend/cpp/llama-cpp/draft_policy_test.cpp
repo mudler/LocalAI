@@ -955,6 +955,146 @@ static void test_multi_takes_the_users_length() {
     EXPECT(lose.draft_steps < 0.15 * lose.steps, "the user's length is still kept only while it pays");
 }
 
+
+// Measured draft length: a step costs base + per_token * length microseconds, every drafted position is
+// accepted with probability `acc` (given the one before). The policy has to settle near the length with the
+// most tokens a second, and a stream count above one gets its own length.
+struct tune_sim {
+    int    n = 1;
+    double base = 30000.0, per_token = 2500.0, acc = 0.8;
+    uint64_t rng = 12345;
+    double tokens = 0.0, us = 0.0;
+    std::vector<int> lens;
+    double u() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / 9007199254740992.0;
+    }
+    double rate(int len) const {
+        double e = 0.0, c = 1.0;
+        for (int j = 0; j < len; ++j) {
+            c *= acc;
+            e += c;
+        }
+        return (1.0 + e) / (base + per_token * len);
+    }
+    int best(int cap) const {
+        int b = 1;
+        for (int l = 1; l <= cap; ++l) {
+            if (rate(l) > rate(b)) {
+                b = l;
+            }
+        }
+        return b;
+    }
+};
+
+static void run_tune(policy & pol, tune_sim & m, int steps, int cap = 8) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, cap, 100 });
+    }
+    for (int s = 0; s < steps; ++s) {
+        const auto k = pol.plan(in);
+        const int len = k[0];
+        const double t = m.base + m.per_token * len;
+        pol.observe_step((int64_t) t, m.n + m.n * len, true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            int a = 0;
+            while (a < k[i] && m.u() < m.acc) {
+                ++a;
+            }
+            if (k[i] > 0) {
+                pol.observe_accept(i, k[i], a, nullptr);
+            }
+            got += a;
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.lens.push_back(len);
+    }
+}
+
+static mode_params tuning() {
+    mode_params mp = waking_multi();
+    mp.len_tune = true;
+    mp.multi_streams = 1;
+    mp.multi_len = 3;
+    return mp;
+}
+
+static double tail_mean(const std::vector<int> & v, size_t n) {
+    double s = 0.0;
+    for (size_t i = v.size() - n; i < v.size(); ++i) {
+        s += v[i];
+    }
+    return s / (double) n;
+}
+
+static void test_tune_finds_the_best_length() {
+    for (const double acc : { 0.45, 0.65, 0.8, 0.92 }) {
+        for (const double per_token : { 800.0, 2500.0, 6000.0 }) {
+            tune_sim m;
+            m.acc = acc;
+            m.per_token = per_token;
+            policy pol(params(), true, tuning());
+            run_tune(pol, m, 12000);
+            // the speed of the last 4000 steps against the best fixed length
+            tune_sim chk = m;
+            const int b = m.best(8);
+            double r = 0.0;
+            for (size_t i = m.lens.size() - 4000; i < m.lens.size(); ++i) {
+                r += m.rate(m.lens[i]);
+            }
+            r /= 4000.0;
+            if (std::getenv("DPT_DEBUG")) {
+                std::fprintf(stderr, "tune acc %.2f per_token %.0f: best %d, tail mean length %.2f, speed %.3f of best\n",
+                             acc, per_token, b, tail_mean(m.lens, 4000), r / chk.rate(b));
+            }
+            EXPECT(r > 0.97 * chk.rate(b), "the measured length is within 3% of the best fixed length");
+        }
+    }
+}
+
+static void test_tune_follows_the_text() {
+    tune_sim m;
+    m.acc = 0.9;
+    m.per_token = 1500.0;
+    policy pol(params(), true, tuning());
+    run_tune(pol, m, 8000);
+    EXPECT(tail_mean(m.lens, 2000) >= 4.5, "long drafts while the acceptance is high");
+    m.acc = 0.5;
+    m.lens.clear();
+    run_tune(pol, m, 12000);
+    double r = 0.0;
+    for (size_t k = m.lens.size() - 2000; k < m.lens.size(); ++k) {
+        r += m.rate(m.lens[k]);
+    }
+    EXPECT(r / 2000.0 > 0.97 * m.rate(m.best(8)), "a length near the best one after the acceptance falls");
+}
+
+static void test_tune_many_streams_and_off() {
+    tune_sim m;
+    m.n = 4;
+    m.acc = 0.7;
+    m.per_token = 4000.0;
+    policy pol(params(), true, tuning());
+    run_tune(pol, m, 10000);
+    const int b = m.best(8);
+    EXPECT(std::abs(tail_mean(m.lens, 3000) - b) <= 1.2, "four streams settle near their best length");
+    // without the switch the length stays the fixed one
+    mode_params off = waking_multi();
+    off.multi_streams = 1;
+    tune_sim fix;
+    policy p2(params(), true, off);
+    run_tune(p2, fix, 3000);
+    int most = 0;
+    for (const int l : fix.lens) {
+        most = std::max(most, l);
+    }
+    EXPECT(most == 3, "no tuning without the switch");
+}
+
 static void test_multi_fixed_from_two_streams() {
     mode_params mp = waking_multi();
     mp.multi_len = 2;
@@ -1123,6 +1263,9 @@ int main() {
     test_multi_fixed_few_streams_length();
     test_multi_fixed_from_one_stream();
     test_multi_takes_the_users_length();
+    test_tune_finds_the_best_length();
+    test_tune_follows_the_text();
+    test_tune_many_streams_and_off();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

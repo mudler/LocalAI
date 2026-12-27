@@ -168,6 +168,22 @@ inline bool auto_gpu_sample_temp(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
 
+// localai_mtp_len_tune (draft_policy.h, same output: drafting only changes how many tokens the model checks at once):
+// the draft length of an MTP head is measured on the machine instead of fixed. On for a load whose every GPU is an
+// NVIDIA card with its own memory. The unified-memory NVIDIA parts (Jetson Thor, GB10) keep the fixed lengths that
+// were measured on them; other vendors keep the controller of automatic mode.
+inline bool auto_mtp_len_tune(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!is_nvidia(d) || d.shares_cpu_memory) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // ---- the Maximum level of a speed row
 //
 // The model editor's Maximum level writes one option per row (localai_maximum_prompts, localai_maximum_replies)

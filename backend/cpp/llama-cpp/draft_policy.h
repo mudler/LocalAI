@@ -341,6 +341,13 @@ inline int32_t env_int_or(const char * name, int32_t def) {
     return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
 }
 
+// LLAMA_LOCALAI_SPEC_LEN_TUNE=1 (set by the LocalAI server for its MTP default on a discrete NVIDIA card): the
+// many-stream path measures its draft length instead of using a fixed one (mode_params::len_tune).
+inline bool len_tune_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_LEN_TUNE");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
 // The floor draft of automatic mode (LLAMA_LOCALAI_SPEC_FLOOR): 1 to 3 is its length, anything else,
 // or no value, turns it off. Read at each construction of mode_params.
 inline int32_t floor_len_from_env() {
@@ -393,6 +400,19 @@ struct mode_params {
                                   // draft in the step). Measured on the GB10 and Thor with length 2.
     int32_t multi_few_len = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", 0);      // multi_fixed, few streams: this length (0 = multi_len)
     int32_t multi_few_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS", 4); // "few" is up to this many streams
+    // Measured draft length of the many-stream path (LLAMA_LOCALAI_SPEC_LEN_TUNE=1). The path starts at
+    // multi_len and, every tune_every windows, drafts one window at the next longer and one at the next
+    // shorter length. The step time of each length is a running average of its own steps (it depends on the
+    // hardware, not on the text); the acceptance of each draft position comes from the counts of all the
+    // verified drafts. The length with the most predicted tokens per second takes over when it predicts
+    // tune_margin more than the current one. No length is ever drafted beyond tune_max or the longest
+    // allowed draft.
+    bool    len_tune      = len_tune_from_env();
+    int32_t tune_every    = 24;   // steady windows between two probes of the neighbouring lengths
+    int32_t tune_max      = 8;
+    int32_t tune_fresh    = 192;  // windows for which the step time of a neighbouring length is kept without a probe
+    double  tune_margin   = 1.03;
+    double  tune_decay    = 0.99; // weight of the past verified drafts in the acceptance counts, per verified draft
     int32_t multi_window  = 16;   // steps with drafts measured before the verdict
     int32_t multi_probe   = 8;    // steps without drafts measured for the plain step time
     int32_t multi_backoff_min = 32;   // plain steps after a lost verdict, doubled each time
@@ -1060,6 +1080,14 @@ public:
         int64_t since_probe = 0;
         bool    fixed_noted = false; // multi_fixed: the first fixed plan was logged
         double  ratio = 0.0;       // last verdict: tokens per second with drafts over without
+        // measured draft length (mode_params::len_tune)
+        int32_t len   = 0;         // the length of the steady windows (0: not started)
+        int32_t run   = 0;         // the length of a probe window now (0: a steady window)
+        int32_t stage = 0;         // 0 steady, 1 the longer probe is next or running, 2 the shorter one
+        int32_t since = 0;         // steady windows since the last probe
+        bool    probe_up = false, probe_down = false; // the probes this round needs
+        std::vector<int32_t> age;  // windows since the step time of each length was measured
+        curve   t;                 // step time (drafter and decode) by draft length
     };
     // Many-stream path of automatic mode (see mode_params::multi_streams): a fixed short draft for every
     // slot that may draft, kept while its measured break-even holds. The drafter keeps processing the
@@ -1107,9 +1135,17 @@ public:
             last.multi_kind = 2; // the plain step time is measured before the first verdict
             return out;
         }
-        const int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
-                                 ? mode_par.multi_few_len : mode_par.multi_len;
+        int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
+                           ? mode_par.multi_few_len : mode_par.multi_len;
+        if (mode_par.len_tune && !mode_par.multi_fixed) {
+            if (m.len <= 0) {
+                m.len   = std::max<int32_t>(1, std::min(want, tune_cap()));
+                m.since = std::max<int32_t>(0, mode_par.tune_every - 2); // the first probes come early
+            }
+            want = m.run > 0 ? m.run : m.len;
+        }
         const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
+        last.multi_len = len;
         if (mode_par.multi_fixed && !m.fixed_noted && multi_events < 16) {
             char nb[160];
             m.fixed_noted = true;
@@ -1143,7 +1179,17 @@ public:
             m.acc += mp.acc;
             m.slotsteps += (double) mp.slots;
             m.since_probe++;
-            if (m.n >= mode_par.multi_window) {
+            if (mode_par.len_tune && mp.len > 0) {
+                m.t.add(mp.len, mp.us, par.cost_alpha); // the step time of this length, from every step
+            }
+            if (m.n >= mode_par.multi_window && mode_par.len_tune && m.run > 0) {
+                // a probe window of another length: it feeds the step time curve only, not the verdict
+                m.n = 0; m.us = m.acc = m.slotsteps = 0.0;
+                tune_probe_done(m);
+            } else if (m.n >= mode_par.multi_window) {
+                if (mode_par.len_tune) {
+                    tune_steady_done(m);
+                }
                 const double t = m.us / m.n;
                 const double a = m.slotsteps > 0.0 ? m.acc / m.slotsteps : 0.0;
                 m.td = m.have_td ? m.td + 0.5 * (t - m.td) : t;
@@ -1179,6 +1225,121 @@ public:
                 }
             }
         }
+    }
+
+    // ---- measured draft length (mode_params::len_tune)
+
+    int32_t tune_cap() const {
+        return std::max<int32_t>(1, std::min(mode_par.tune_max, ceiling_seen > 0 ? ceiling_seen : mode_par.tune_max));
+    }
+
+    // Predicted tokens per slot and microsecond of drafts of `len` tokens: (1 + accepted tokens expected at
+    // this length) over the measured step time of this length. 0 when the length was never measured.
+    double tune_rate(const multi_state & m, int32_t len) const {
+        if (len <= 0 || !m.t.known(len)) {
+            return 0.0;
+        }
+        double e = 0.0;
+        for (const double x : cumulative(conditional(tune_counts, len, nullptr, par.prior, par.prior_weight))) {
+            e += x;
+        }
+        return (1.0 + e) / m.t.v[len];
+    }
+
+    // A steady window ended: after tune_every of them the neighbouring lengths are looked at. A neighbour whose
+    // step time was measured lately costs no probe: the shorter one is judged from the counts and its step
+    // time at once, the longer one is probed only when the counts, read with the acceptance of its extra
+    // position as high as that of the last one, predict it faster (a probe also teaches that acceptance).
+    void tune_steady_done(multi_state & m) {
+        if (m.stage != 0) {
+            return;
+        }
+        if (m.age.size() < 32) {
+            m.age.assign(32, 1 << 20);
+        }
+        for (auto & a : m.age) {
+            a = std::min<int32_t>(a + 1, 1 << 20);
+        }
+        if (m.len > 0 && m.len < (int32_t) m.age.size()) {
+            m.age[m.len] = 0;
+        }
+        if (++m.since < mode_par.tune_every) {
+            return;
+        }
+        m.since = 0;
+        const int32_t cap  = tune_cap();
+        const double  bar  = tune_rate(m, m.len) * mode_par.tune_margin;
+        const auto fresh = [&](int32_t l) { return l >= 1 && l < (int32_t) m.age.size() && m.t.known(l) && m.age[l] < mode_par.tune_fresh; };
+        m.probe_up   = m.len + 1 <= cap && (!fresh(m.len + 1) || tune_rate(m, m.len + 1) > bar);
+        m.probe_down = false;
+        if (m.len - 1 >= 1) {
+            if (!fresh(m.len - 1)) {
+                m.probe_down = true;
+            } else if (tune_rate(m, m.len - 1) > bar) {
+                tune_move(m, m.len - 1);
+                return;
+            }
+        }
+        if (m.probe_up || m.probe_down) {
+            m.stage = 1;
+            tune_next_probe(m);
+        }
+    }
+
+    void tune_move(multi_state & m, int32_t best) {
+        if (multi_events < 32) {
+            char nb[200];
+            multi_events++;
+            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: draft length %d -> %d (predicted %.2f -> %.2f tokens a ms and slot, step %.1f -> %.1f ms)\n",
+                          (int) mp.slots, (int) m.len, (int) best, tune_rate(m, m.len) * 1000.0, tune_rate(m, best) * 1000.0,
+                          m.t.v[m.len] / 1000.0, m.t.v[best] / 1000.0);
+            multi_event += nb;
+        }
+        m.len = best;
+        // the verdict measures the new length from its next window
+        m.have_td = m.have_a = false;
+        m.since = std::max<int32_t>(0, mode_par.tune_every - 2); // look again soon: it may go further
+    }
+
+    // The length of the next probe window, or the decision when the probes are done.
+    void tune_next_probe(multi_state & m) {
+        const int32_t cap = tune_cap();
+        m.len = std::min(m.len, cap);
+        while (m.stage == 1 || m.stage == 2) {
+            const bool wanted = m.stage == 1 ? m.probe_up : m.probe_down;
+            const int32_t cand = m.stage == 1 ? m.len + 1 : m.len - 1;
+            if (wanted && cand >= 1 && cand <= cap) {
+                m.run = cand;
+                return;
+            }
+            m.stage++;
+        }
+        m.run = 0;
+        m.stage = 0;
+        m.probe_up = m.probe_down = false;
+        // the best predicted length of the measured neighbours takes over
+        int32_t best = m.len;
+        double  best_rate = tune_rate(m, m.len);
+        const double bar = best_rate * mode_par.tune_margin;
+        for (int32_t cand : { m.len + 1, m.len - 1 }) {
+            const double r = cand >= 1 && cand <= cap ? tune_rate(m, cand) : 0.0;
+            if (r > bar && r > best_rate) {
+                best = cand;
+                best_rate = r;
+            }
+        }
+        if (best != m.len) {
+            tune_move(m, best);
+        }
+    }
+
+    void tune_probe_done(multi_state & m) {
+        if (m.run >= 1 && m.run < (int32_t) m.age.size()) {
+            m.age[m.run] = 0;
+        }
+        m.run = 0;
+        m.stage++;
+        tune_next_probe(m);
     }
 
     void multi_verdict(multi_state & m, int32_t key_b, int32_t slots) {
@@ -1242,6 +1403,7 @@ public:
             mp.us   = clean && us > 0 ? last.mode_us + (double) us : 0.0;
             mp.key  = last.multi_key;
             mp.slots = last.n_base;
+            mp.len   = last.multi_len;
         }
         if (last.mode_step) {
             modes.observe(last.mode_us + (double) us, clean, (double) last.drafted, (double) last.planned);
@@ -1286,6 +1448,10 @@ public:
         st.counts.add(n_draft, n_accepted);
         global.decay(par.decay_global);
         global.add(n_draft, n_accepted);
+        if (mode_par.len_tune) {
+            tune_counts.decay(mode_par.tune_decay);
+            tune_counts.add(n_draft, n_accepted);
+        }
         if (p) {
             for (int32_t i = 0; i < std::min(n_accepted + 1, n_draft); ++i) {
                 calib.add(p[i], i < n_accepted, par.decay_calib);
@@ -1410,12 +1576,13 @@ private:
         double  mode_us   = 0.0;   // drafter time of this step
         int     multi_kind = 0;    // many-stream path: 1 a step with drafts, 2 a step without, -1 a wake step
         int32_t multi_key = 0;
+        int32_t multi_len = 0;     // many-stream path: the length of the draft of this step
     };
 
     struct {
         int     kind = 0;          // the last many-stream step: 1 with drafts, 2 without
         double  us = 0.0, acc = 0.0;
-        int32_t key = 0, slots = 0;
+        int32_t key = 0, slots = 0, len = 0;
     } mp;
     std::map<int32_t, multi_state> multi_;
     int32_t multi_wake_left = 0;
@@ -1432,6 +1599,7 @@ private:
     int32_t  ceiling_seen = 0; // longest cap seen: the limit the arms are cut from
     std::vector<slot_state> slots;
     accept_counts global;
+    accept_counts tune_counts; // verified drafts of the many-stream path with a measured length (slower decay)
     calibration calib;
     std::map<int32_t, curve> step_cost;  // by slot bucket and context bucket
     std::map<int32_t, curve> draft_cost; // by slot bucket

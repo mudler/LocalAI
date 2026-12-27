@@ -143,6 +143,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_rows16",        per_device(old_thor_or_gb10), per_device(auto_ext_rows16) },
         { "localai_yield_park",        old_unified_load, auto_yield_park },
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
+        { "localai_mtp_len_tune",      [](const std::vector<props> &) { return false; }, auto_mtp_len_tune },
     };
     static bool filled = false;
     if (!filled) {
@@ -182,6 +183,13 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         }
         c[{ "localai_prefill_fusion", "discrete NVIDIA cc 11.0 (hypothetical)" }] = disc;
         // the bit-identical switches whose op tests pass on Jetson AGX Orin: floor 8.0 with shared memory
+        // the measured draft length is new: on for a discrete NVIDIA load, where fixed 3 and fixed 4 beat automatic mode
+        // and stock llama.cpp by 4% to 16% (RTX 5090, Qwen4-35B-A3B NVFP4 MTP, 3 rounds)
+        for (const device_class & dc : classes()) {
+            if (!dc.gpus.empty() && auto_mtp_len_tune(dc.gpus)) {
+                c[{ "localai_mtp_len_tune", dc.name }] = "discrete NVIDIA card: the draft length is measured on the machine (RTX 5090, MTP, 3 rounds)";
+            }
+        }
         const char * orin = "bit-identical, checked on Orin by op tests, no end-to-end speed measurement";
         for (const char * o : { "localai_qkv_conv", "localai_prefill_fusion", "localai_softcap_relu_sqr", "localai_ext_hc_pre",
                                 "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few" }) {

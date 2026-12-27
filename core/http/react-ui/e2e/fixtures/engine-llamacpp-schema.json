@@ -2784,6 +2784,19 @@
       "hardware": "DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file"
     },
     {
+      "key": "localai_mtp_len_tune",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_len_tune",
+      "type": "bool",
+      "default": "auto",
+      "doc": "A model with a multi-token prediction (MTP) head inside its file: the number of tokens the drafter proposes in a step is measured on your machine instead of fixed. The server times its steps at the current length and, now and then, at one token longer and one shorter, follows how many draft tokens the model accepts at each position, and moves to the length with the most predicted tokens per second. A single request also drafts the way several requests do, without resting the drafter, and the guard of the draft vocabulary compares its two heads on the same replies. The model verifies every draft token, so the output does not change. Qwen4-35B-A3B NVFP4 on an RTX 5090, one request, 3 rounds: decoding 18% faster than stock llama.cpp MTP with a 512-token prompt and 13% faster with a 4K prompt, where the earlier Automatic mode was 8% and 3% slower. With 4 and 8 requests it is equal to stock llama.cpp MTP or faster. Automatic turns it on when every GPU of the load is an NVIDIA card with its own memory, for a model with its MTP head inside the file and no draft length set; Jetson Thor and DGX Spark keep their fixed lengths and other GPUs keep automatic mode. false goes back to automatic mode.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SPEC_LEN_TUNE",
+      "hardware": "NVIDIA GPU with its own memory, a model with its MTP head inside the file"
+    },
+    {
       "key": "localai_prompt_chunk",
       "target": "option",
       "path": "options",
@@ -3713,6 +3726,9 @@
         },
         {
           "key": "localai_mtp_vocab_paired"
+        },
+        {
+          "key": "localai_mtp_len_tune"
         },
         {
           "key": "localai_gpu_sample_temp",
