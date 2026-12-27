@@ -52,10 +52,11 @@ describe('server launch', () => {
 
   it('passes the API key and user variables in the environment, never on the command line', () => {
     const key = 'lai-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
-    const l = buildServerLaunch(cfg, '/d', { PATH: '/usr/bin', API_KEY: 'stray' }, undefined, { apiKey: key, env: { HF_TOKEN: 'tok-123456789', PATH: '/evil' } })
+    const l = buildServerLaunch(cfg, '/d', { PATH: '/usr/bin', API_KEY: 'stray' }, undefined, { apiKey: key, env: { HF_TOKEN: 'tok-123456789', PATH: '/extra/bin' } })
     expect(l.env.LOCALAI_API_KEY).toBe(key)
     expect(l.env.HF_TOKEN).toBe('tok-123456789')
-    expect(l.env.PATH).toBe('/usr/bin')
+    // A user PATH extends the inherited one (macOS may append Homebrew after it).
+    expect(l.env.PATH?.startsWith('/extra/bin:/usr/bin')).toBe(true)
     expect(l.env.API_KEY).toBeUndefined()
     expect(l.args.join(' ')).not.toContain(key)
     expect(l.args.join(' ')).not.toContain('tok-123456789')
@@ -78,7 +79,8 @@ describe('environment variable names', () => {
     expect(envNameProblem('A-B')).toBe('format')
     expect(envNameProblem('')).toBe('length')
     expect(envNameProblem('A'.repeat(129))).toBe('length')
-    for (const n of ['ELECTRON_RUN_AS_NODE', 'APPDIR', 'APPIMAGE', 'LD_LIBRARY_PATH', 'ARGV0', 'PATH', 'LOCALAI_API_KEY', 'API_KEY', 'LOCALAI_ADDRESS', 'LOCALAI_BASE_PATH', 'LOCALAI_CREDENTIALS_FILE', 'ELECTRON_X', 'APPIMAGE_X']) {
+    expect(envNameProblem('PATH')).toBeUndefined()
+    for (const n of ['ELECTRON_RUN_AS_NODE', 'APPDIR', 'APPIMAGE', 'LD_LIBRARY_PATH', 'ARGV0', 'LOCALAI_API_KEY', 'API_KEY', 'LOCALAI_ADDRESS', 'LOCALAI_BASE_PATH', 'LOCALAI_CREDENTIALS_FILE', 'ELECTRON_X', 'APPIMAGE_X']) {
       expect(envNameProblem(n), n).toBe('controlled')
     }
   })

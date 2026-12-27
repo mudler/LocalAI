@@ -397,7 +397,7 @@ describe('settings', () => {
 
     // A name the launcher controls is refused before anything is sent.
     fireEvent.click(screen.getByRole('button', { name: 'Add variable' }))
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'PATH' } })
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'LOCALAI_API_KEY' } })
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: '/x' } })
     expect((screen.getByLabelText('Value') as HTMLInputElement).type).toBe('password')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))

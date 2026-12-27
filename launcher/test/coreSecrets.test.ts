@@ -241,7 +241,7 @@ describe('environment variables', () => {
   it('refuses names the launcher controls and reports reasons', async () => {
     const { core } = makeCore({ safeStorage: fakeSafe() })
     await core.init()
-    for (const [n, reason] of [['PATH', 'name-controlled'], ['LD_LIBRARY_PATH', 'name-controlled'], ['ELECTRON_RUN_AS_NODE', 'name-controlled'], ['APPIMAGE', 'name-controlled'], ['LOCALAI_API_KEY', 'name-controlled'], ['1A', 'name-format']] as const) {
+    for (const [n, reason] of [['LD_LIBRARY_PATH', 'name-controlled'], ['ELECTRON_RUN_AS_NODE', 'name-controlled'], ['APPIMAGE', 'name-controlled'], ['LOCALAI_API_KEY', 'name-controlled'], ['1A', 'name-format']] as const) {
       expect(await core.setEnvVar(n, 'x'), n).toEqual({ ok: false, reason })
     }
     expect(core.envVarsView().vars).toEqual([])

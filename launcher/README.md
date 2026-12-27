@@ -687,11 +687,16 @@ most 200 variables. Refused names: the variables the launcher strips
 (`ELECTRON_*`, `APPDIR`, `APPIMAGE*`, `ARGV0`, `OWD`, `LD_LIBRARY_PATH`,
 `LD_PRELOAD`, `NODE_OPTIONS`, `GSETTINGS_SCHEMA_DIR`, `CHROME_*`) and the ones
 it sets itself (`LOCALAI_API_KEY`, `API_KEY`, `LOCALAI_ADDRESS`, `ADDRESS`,
-`PATH`, `LOCALAI_BASE_PATH`). `LOCALAI_BASE_PATH` is the data folder (the
+`LOCALAI_BASE_PATH`). `LOCALAI_BASE_PATH` is the data folder (the
 parent of the models folder), so the server never picks a base folder of its
-own from the current folder. PATH: the server gets the system PATH unchanged, because a user
-value would replace the search path of the server and of every backend it
-starts; change the system PATH instead. An inherited `API_KEY` or
+own from the current folder. PATH: a `PATH` you set extends the system PATH
+and does not replace it. The server gets your folders first, then the
+inherited ones, then, on macOS, the Homebrew folders that exist
+(`/opt/homebrew/bin`, `/opt/homebrew/sbin`, `/usr/local/bin`,
+`/usr/local/sbin`), without duplicates. The Homebrew folders are added even
+when you set no `PATH`, because an app started from the Dock gets only
+`/usr/bin:/bin:/usr/sbin:/sbin` and would not find tools such as `ffmpeg`.
+Nothing is added on Linux and Windows. An inherited `API_KEY` or
 `LOCALAI_API_KEY` of the desktop session is dropped too. A name of this kind
 in an old config is listed as "Not passed".
 

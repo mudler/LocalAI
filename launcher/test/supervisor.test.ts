@@ -106,19 +106,20 @@ describe('buildChildEnv', () => {
       LD_LIBRARY_PATH: '/tmp/.mount_x/usr/lib',
       APPIMAGE_EXTRACT_AND_RUN: '1',
       NODE_OPTIONS: '--inspect',
-    })
+    }, {}, {}, 'linux')
     expect(env).toEqual({ PATH: '/usr/bin', HOME: '/home/x' })
   })
 
   it('applies explicit extra variables on top', () => {
-    expect(buildChildEnv({ A: '1' }, { A: '2', B: '3' })).toEqual({ A: '2', B: '3' })
+    expect(buildChildEnv({ A: '1' }, { A: '2', B: '3' }, {}, 'linux')).toEqual({ A: '2', B: '3' })
   })
 
   it('never lets a user variable replace a stripped or launcher-controlled one', () => {
     const env = buildChildEnv(
       { PATH: '/usr/bin', API_KEY: 'from-the-desktop', LOCALAI_API_KEY: 'inherited', ADDRESS: 'x' },
-      { PATH: '/evil', LD_LIBRARY_PATH: '/evil', ELECTRON_RUN_AS_NODE: '1', LOCALAI_API_KEY: 'user', 'BAD NAME': '1', OK: '1' },
+      { LD_LIBRARY_PATH: '/evil', ELECTRON_RUN_AS_NODE: '1', LOCALAI_API_KEY: 'user', 'BAD NAME': '1', OK: '1' },
       { LOCALAI_API_KEY: 'launcher' },
+      'linux',
     )
     expect(env).toEqual({ PATH: '/usr/bin', OK: '1', LOCALAI_API_KEY: 'launcher' })
   })

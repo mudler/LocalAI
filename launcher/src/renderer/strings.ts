@@ -704,7 +704,7 @@ export const S = {
     backends: 'Backends folder',
     backendsNote: 'Where LocalAI keeps backends',
     env: 'Environment variables',
-    envNote: 'Passed to the server when it starts. Values are kept as secrets and never shown again.',
+    envNote: 'Passed to the server when it starts. Values are kept as secrets and never shown again. A PATH you set adds folders in front of the system PATH; it does not replace it. On macOS the Homebrew folders are added at the end.',
     envName: 'Name',
     envValue: 'Value',
     envAdd: 'Add variable',

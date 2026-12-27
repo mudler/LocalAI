@@ -39,12 +39,11 @@ export const STRIPPED_PREFIXES: readonly string[] = ['ELECTRON_', 'APPIMAGE_', '
  * the registry credentials. A value the user sets in the system environment is
  * passed on unchanged and the launcher's file is not used.
  *
- * PATH: the server gets the PATH of the system, unchanged. A user value would
- * replace the search path of the server and every backend it starts, which
- * breaks them in ways that are hard to see, so PATH is refused here. Change
- * the system PATH instead.
+ * PATH is not controlled. A user PATH extends the inherited one: its folders
+ * come first, then the inherited ones, then (on macOS) the Homebrew folders.
+ * See buildSearchPath in main/childEnv.ts.
  */
-export const CONTROLLED_VARS: readonly string[] = ['LOCALAI_API_KEY', 'API_KEY', 'LOCALAI_ADDRESS', 'ADDRESS', 'PATH', 'LOCALAI_BASE_PATH', 'LOCALAI_CREDENTIALS_FILE']
+export const CONTROLLED_VARS: readonly string[] = ['LOCALAI_API_KEY', 'API_KEY', 'LOCALAI_ADDRESS', 'ADDRESS', 'LOCALAI_BASE_PATH', 'LOCALAI_CREDENTIALS_FILE']
 
 /** Names the server's API key may be under in an old config. */
 export const API_KEY_VARS: readonly string[] = ['LOCALAI_API_KEY', 'API_KEY']

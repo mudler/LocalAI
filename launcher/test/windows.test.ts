@@ -252,8 +252,8 @@ describe('server environment on Windows', () => {
   })
 
   it('refuses a user variable that is a controlled name in another case', () => {
-    expect(buildChildEnv({}, { path: 'x', api_key: 'y', localai_address: 'z' }, {}, 'win32')).toEqual({})
-    expect(envNameProblem('Path', true)).toBe('controlled')
+    expect(buildChildEnv({}, { api_key: 'y', localai_address: 'z' }, {}, 'win32')).toEqual({})
+    expect(envNameProblem('Api_Key', true)).toBe('controlled')
     expect(envNameProblem('appimage', true)).toBe('controlled')
   })
 
