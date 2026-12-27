@@ -166,7 +166,7 @@
     "reload": "Tentar de novo",
     "noneTitle": "{{name}} não tem nenhum nó para atualizar",
     "noneBody": "Nenhuma atualização está listada para este backend em nenhum nó. Ele pode estar atualizado em todos ou ter acabado de ser atualizado.",
-    "back": "Voltar para Atualizações",
+    "back": "Voltar para Alterações",
     "supporting_one": "A versão {{version}} está disponível. {{nodes}} a têm instalada, e {{count}} deles precisa da atualização.",
     "supporting_other": "A versão {{version}} está disponível. {{nodes}} a têm instalada, e {{count}} deles precisam da atualização.",
     "supportingDrift_one": "Os nós não têm todos o mesmo build. {{count}} de {{nodes}} difere do cluster.",

@@ -166,7 +166,7 @@
     "reload": "重试",
     "noneTitle": "{{name}} 没有需要更新的节点",
     "noneBody": "此后端在任何节点上都没有列出的更新。它可能在各处都是最新的，或刚刚更新过。",
-    "back": "返回更新",
+    "back": "返回变更",
     "supporting_one": "版本 {{version}} 可用。{{nodes}}已安装，其中 {{count}} 个需要更新。",
     "supporting_other": "版本 {{version}} 可用。{{nodes}}已安装，其中 {{count}} 个需要更新。",
     "supportingDrift_one": "各节点的构建不一致。{{nodes}}中有 {{count}} 个与集群不同。",

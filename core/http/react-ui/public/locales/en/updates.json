@@ -166,7 +166,7 @@
     "reload": "Try again",
     "noneTitle": "{{name}} has no node to update",
     "noneBody": "No update is listed for this backend on any node. It may be up to date everywhere, or it was just updated.",
-    "back": "Back to Updates",
+    "back": "Back to Changes",
     "supporting_one": "Version {{version}} is available. {{nodes}} have it installed, and {{count}} of them needs the update.",
     "supporting_other": "Version {{version}} is available. {{nodes}} have it installed, and {{count}} of them need the update.",
     "supportingDrift_one": "The nodes do not all have the same build. {{count}} of {{nodes}} differs from the cluster.",

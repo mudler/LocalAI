@@ -166,7 +166,7 @@
     "reload": "Reintentar",
     "noneTitle": "{{name}} no tiene ningún nodo que actualizar",
     "noneBody": "No hay ninguna actualización listada para este backend en ningún nodo. Puede estar al día en todos o acabar de actualizarse.",
-    "back": "Volver a Actualizaciones",
+    "back": "Volver a Cambios",
     "supporting_one": "La versión {{version}} está disponible. {{nodes}} lo tienen instalado, y {{count}} de ellos necesita la actualización.",
     "supporting_other": "La versión {{version}} está disponible. {{nodes}} lo tienen instalado, y {{count}} de ellos necesitan la actualización.",
     "supportingDrift_one": "Los nodos no tienen todos la misma compilación. {{count}} de {{nodes}} difiere del clúster.",

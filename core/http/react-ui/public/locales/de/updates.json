@@ -166,7 +166,7 @@
     "reload": "Erneut versuchen",
     "noneTitle": "{{name}} hat keinen Knoten zum Aktualisieren",
     "noneBody": "Für dieses Backend ist auf keinem Knoten ein Update gelistet. Es ist vielleicht überall aktuell oder wurde gerade aktualisiert.",
-    "back": "Zurück zu Updates",
+    "back": "Zurück zu Änderungen",
     "supporting_one": "Version {{version}} ist verfügbar. Auf {{nodes}} ist es installiert, und {{count}} davon braucht das Update.",
     "supporting_other": "Version {{version}} ist verfügbar. Auf {{nodes}} ist es installiert, und {{count}} davon brauchen das Update.",
     "supportingDrift_one": "Die Knoten haben nicht alle denselben Build. {{count}} von {{nodes}} weicht vom Cluster ab.",

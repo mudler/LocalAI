@@ -166,7 +166,7 @@
     "reload": "Yeniden dene",
     "noneTitle": "{{name}} için güncellenecek düğüm yok",
     "noneBody": "Bu backend için hiçbir düğümde listelenmiş güncelleme yok. Her yerde güncel olabilir ya da az önce güncellenmiş olabilir.",
-    "back": "Güncellemeler'e dön",
+    "back": "Değişiklikler'e dön",
     "supporting_one": "{{version}} sürümü mevcut. {{nodes}} üzerinde kurulu ve bunların {{count}} tanesinin güncellemeye ihtiyacı var.",
     "supporting_other": "{{version}} sürümü mevcut. {{nodes}} üzerinde kurulu ve bunların {{count}} tanesinin güncellemeye ihtiyacı var.",
     "supportingDrift_one": "Düğümlerin hepsinde aynı derleme yok. {{nodes}} içinden {{count}} tanesi kümeden farklı.",
