@@ -18,6 +18,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/grpc/base"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/utils"
 )
 
@@ -40,6 +41,8 @@ type SDGGML struct {
 	vaeTiling    vaeTiling
 	// videoPartition is "fl2va", "ref2va" or "" (unknown) for MiniMax-H3.
 	videoPartition string
+	// loraRules says which LoRA files a prompt may name.
+	loraRules promptmarkers.Rules
 }
 
 var (
@@ -202,6 +205,35 @@ func detectVideoPartition(modelFile string, options []string) string {
 	return ""
 }
 
+// loraRulesFor mirrors how load_model in gosd.cpp picks the LoRA directory: the
+// lora_dir option, relative to the models directory, or that directory itself.
+func loraRulesFor(modelPath string, options []string) promptmarkers.Rules {
+	rules := promptmarkers.Rules{LoraDir: modelPath, Roots: []string{modelPath}, RefuseFiles: true}
+	for _, op := range options {
+		if name, dir, ok := strings.Cut(op, ":"); ok && name == "lora_dir" {
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(modelPath, dir)
+			}
+			rules.LoraDir = dir
+		}
+	}
+	return rules
+}
+
+// checkPrompts refuses a prompt with a marker that names a file outside the
+// model directory. gosd.cpp ignores such a marker too; the error here tells the
+// caller about it.
+func (sd *SDGGML) checkPrompts(prompts ...string) error {
+	rules := sd.loraRules
+	rules.RefuseFiles = true
+	for _, prompt := range prompts {
+		if err := rules.Check(prompt); err != nil {
+			return status.Errorf(codes.InvalidArgument, "stablediffusion-ggml: %v", err)
+		}
+	}
+	return nil
+}
+
 // videoReferences is every reference input of a request, from the reference
 // fields and from the single audio field, in the order they are passed to
 // stable-diffusion.cpp.
@@ -347,6 +379,7 @@ func (sd *SDGGML) Load(opts *pb.ModelOptions) error {
 	sd.threads = int(opts.Threads)
 
 	modelPath := opts.ModelPath
+	sd.loraRules = loraRulesFor(modelPath, opts.Options)
 
 	modelFile := opts.ModelFile
 	modelPathC := modelPath
@@ -447,6 +480,10 @@ func watchCancel(ctx context.Context) func() {
 // present at request time.
 func (sd *SDGGML) GenerateImage(ctx context.Context, opts *pb.GenerateImageRequest) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if err := sd.checkPrompts(opts.PositivePrompt, opts.NegativePrompt); err != nil {
 		return err
 	}
 
@@ -570,6 +607,9 @@ func (sd *SDGGML) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 		}
 	}
 
+	if err := sd.checkPrompts(opts.Prompt, opts.NegativePrompt); err != nil {
+		return err
+	}
 	if err := checkVideoRequestParams(opts.Params); err != nil {
 		return err
 	}

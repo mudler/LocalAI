@@ -12,6 +12,9 @@ import (
 )
 
 func ImageGeneration(ctx context.Context, height, width, step, seed int, positive_prompt, negative_prompt, src, dst string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig, refImages []string) (func() error, error) {
+	if err := checkPromptMarkers(modelConfig, appConfig, positive_prompt, negative_prompt); err != nil {
+		return nil, err
+	}
 
 	// model.WithContext(ctx) overrides the app-context default set in
 	// ModelOptions so distributed routing decisions reach the request's

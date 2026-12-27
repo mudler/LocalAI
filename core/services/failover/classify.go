@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"google.golang.org/grpc/codes"
 	grpcstatus "google.golang.org/grpc/status"
@@ -38,7 +39,7 @@ func IsRetryable(err error, status int) bool {
 		return false
 	}
 	// The request itself is wrong: no target would take it, and none is broken.
-	if errors.Is(err, utils.ErrInvalidModelName) {
+	if errors.Is(err, utils.ErrInvalidModelName) || errors.Is(err, promptmarkers.ErrRefused) {
 		return false
 	}
 	if status != 0 {

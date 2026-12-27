@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/utils"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -24,6 +25,7 @@ var _ = DescribeTable("IsRetryable",
 	Entry("held 501", nil, http.StatusNotImplemented, false),
 	Entry("client cancel", context.Canceled, 0, false),
 	Entry("wrapped client cancel", fmt.Errorf("predict: %w", context.Canceled), 0, false),
+	Entry("refused prompt marker", fmt.Errorf("image: %w", promptmarkers.ErrRefused), 0, false),
 	Entry("invalid model name", fmt.Errorf("load: %w", utils.ErrInvalidModelName), 0, false),
 	Entry("deadline", context.DeadlineExceeded, 0, true),
 	Entry("echo 502", echo.NewHTTPError(http.StatusBadGateway, "x"), 0, true),

@@ -50,6 +50,9 @@ func refVideosToProto(in []VideoReferenceOptions) []*proto.VideoReference {
 }
 
 func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
+	if err := checkPromptMarkers(modelConfig, appConfig, options.Prompt, options.NegativePrompt); err != nil {
+		return nil, err
+	}
 	opts := ModelOptions(modelConfig, appConfig)
 	inferenceModel, err := loader.Load(opts...)
 	if err != nil {

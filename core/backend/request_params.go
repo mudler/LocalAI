@@ -4,8 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 )
 
 // ErrInvalidRequestParam reports an entry of a request's params that a client
@@ -109,4 +113,36 @@ func namesPath(value string) bool {
 			strings.HasPrefix(strings.ToLower(entry), "file:") ||
 			slices.Contains(strings.Split(entry, "/"), "..")
 	})
+}
+
+// checkPromptMarkers refuses a prompt with a marker that names a file outside
+// the model directory. The backend repeats the check: in a cluster it reads its
+// own disk, not this one.
+func checkPromptMarkers(cfg config.ModelConfig, appConfig *config.ApplicationConfig, prompts ...string) error {
+	models := ""
+	if appConfig != nil && appConfig.SystemState != nil {
+		models = appConfig.SystemState.Model.ModelsPath
+	}
+	rules := promptmarkers.Rules{Roots: []string{models}}
+	// An empty name selects stablediffusion-ggml for images and video.
+	if cfg.Backend == "" || strings.Contains(cfg.Backend, "stablediffusion") {
+		rules.RefuseFiles = true
+		rules.LoraDir = models
+	}
+	for _, option := range cfg.Options {
+		name, dir, _ := strings.Cut(option, ":")
+		if dir = strings.TrimSpace(dir); dir == "" || name != "lora_dir" && name != "video_lora_dir" {
+			continue
+		}
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(models, dir)
+		}
+		rules.LoraDir = dir
+	}
+	for _, prompt := range prompts {
+		if err := rules.Check(prompt); err != nil {
+			return err
+		}
+	}
+	return nil
 }

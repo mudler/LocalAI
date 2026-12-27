@@ -105,6 +105,16 @@ options:
 `vae_decode_only` is still accepted for backwards compatibility but is now a no-op: upstream removed the flag and the model decides automatically.
 {{% /callout %}}
 
+#### LoRA in the prompt
+
+A prompt selects a LoRA with `<lora:NAME:WEIGHT>`, for example `<lora:watercolor:0.8>`. `NAME` is the file with or without its extension, relative to the directory in the `lora_dir` option of the model. That directory is relative to the models directory, or an absolute path that you choose. Without the option it is the models directory.
+
+- `NAME` cannot be an absolute path, and cannot contain `..` or a backslash.
+- The file must be in the models directory or in `lora_dir`, after links are followed.
+- The markers `<image:...>` and `<embedding:...>` are refused in a prompt. Send images in the image fields of the request, and use an embedding by its name.
+
+A request that breaks these rules gets a 400.
+
 #### VAE tiling
 
 Sampling runs in a small latent space, but the final VAE decode expands it to full resolution and needs one large compute buffer. At 1024x1024 that buffer can exceed 8 GB, which is enough to fail on a GPU that has plenty of memory overall:

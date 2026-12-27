@@ -38,6 +38,7 @@ import (
 	_ "image/png"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/xlog"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -82,6 +83,7 @@ var videoRequestParams = []string{"noise_aug", "crf"}
 // parameters.model; every other artifact comes from the options.
 func (v *VllmCpp) loadVideo(opts *pb.ModelOptions, dit string) error {
 	vo := &v.opts.video
+	v.modelsDir = opts.ModelPath
 
 	// Relative option paths resolve against LocalAI's models directory, which
 	// is where the gallery lands the five H3 files.
@@ -227,6 +229,9 @@ func (v *VllmCpp) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 	}
 	refs, err := gatherVideoReferences(opts)
 	if err != nil {
+		return err
+	}
+	if err := v.checkPrompt(opts.GetPrompt()); err != nil {
 		return err
 	}
 	if err := checkPartitionConditioning(vo.partition, opts, refs); err != nil {
@@ -653,6 +658,17 @@ func stageReferenceFrames(ffmpegPath, dir, outDir string) (string, error) {
 		}
 	}
 	return outDir, nil
+}
+
+// checkPrompt refuses a LoRA tag that names a file outside the LoRA directory
+// and the models directory. The engine itself opens an absolute path, and
+// follows a link out of the LoRA directory.
+func (v *VllmCpp) checkPrompt(prompt string) error {
+	rules := promptmarkers.Rules{LoraDir: v.opts.video.loraDir, Roots: []string{v.modelsDir}}
+	if err := rules.Check(prompt); err != nil {
+		return status.Errorf(codes.InvalidArgument, "vllm-cpp: %v", err)
+	}
+	return nil
 }
 
 // imageDimensions reads geometry from a staged upload, PPM included (the Go

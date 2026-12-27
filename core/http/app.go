@@ -19,6 +19,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/clientip"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/utils"
 
 	corebackend "github.com/mudler/LocalAI/core/backend"
@@ -130,10 +131,11 @@ func applyModelLoadCooldown(err error, code int, c echo.Context) int {
 // is upgraded: the switch of the files takes seconds, not minutes.
 const modelUpgradeRetryAfter = "10"
 
-// applyInvalidRequestValue maps a model name outside the models directory to
-// 400. Code below the handlers finds it.
+// applyInvalidRequestValue maps a model name outside the models directory and a
+// prompt marker that a request may not use to 400. Code below the handlers
+// finds them.
 func applyInvalidRequestValue(err error, code int) int {
-	if errors.Is(err, utils.ErrInvalidModelName) {
+	if errors.Is(err, utils.ErrInvalidModelName) || errors.Is(err, promptmarkers.ErrRefused) {
 		return http.StatusBadRequest
 	}
 	return code

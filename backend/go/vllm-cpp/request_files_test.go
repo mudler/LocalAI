@@ -14,10 +14,10 @@ import (
 
 var _ = Describe("Files named by a video request", func() {
 	var (
-		v                   *VllmCpp
-		called              bool
-		image, frame, audio string
-		clip, still         string
+		v                          *VllmCpp
+		called                     bool
+		image, frame, audio        string
+		models, loras, clip, still string
 	)
 
 	BeforeEach(func() {
@@ -37,12 +37,13 @@ var _ = Describe("Files named by a video request", func() {
 		}
 		vllmLastError = func() string { return "stub" }
 
-		clip = GinkgoT().TempDir()
+		models, loras, clip = GinkgoT().TempDir(), GinkgoT().TempDir(), GinkgoT().TempDir()
 		still = filepath.Join(clip, "0000.png")
 		Expect(os.WriteFile(still, []byte("P6\n2 2\n255\nfirst"), 0o600)).To(Succeed())
 		Expect(os.WriteFile(filepath.Join(clip, "0001.png"), []byte("P6\n2 2\n255\nsecond"), 0o600)).To(Succeed())
-		v = &VllmCpp{videoEngine: 1}
+		v = &VllmCpp{videoEngine: 1, modelsDir: models}
 		v.opts.video.partition = partitionRef2VA
+		v.opts.video.loraDir = loras
 	})
 
 	generate := func(req *pb.GenerateVideoRequest) error {
@@ -81,5 +82,16 @@ var _ = Describe("Files named by a video request", func() {
 		refused(generate(&pb.GenerateVideoRequest{RefImages: []string{still, still}}))
 		refused(generate(&pb.GenerateVideoRequest{Audio: "/a.wav", RefAudios: []string{"/b.wav"}}))
 		refused(generate(&pb.GenerateVideoRequest{RefVideos: []*pb.VideoReference{{FramesDir: clip, Audio: "/a.wav"}}}))
+	})
+
+	It("lets a prompt name only a LoRA of the LoRA directory", func() {
+		outside := filepath.Join(GinkgoT().TempDir(), "o.safetensors")
+		Expect(os.WriteFile(outside, nil, 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(loras, "in.safetensors"), nil, 0o600)).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(loras, "link.safetensors"))).To(Succeed())
+		for _, name := range []string{outside, "../o", "link", "LINK"} {
+			refused(generate(&pb.GenerateVideoRequest{Prompt: "x <lora:" + name + ":1>"}))
+		}
+		Expect(generate(&pb.GenerateVideoRequest{Prompt: "x <lora:in:1>"})).To(MatchError(ContainSubstring("stub")))
 	})
 })

@@ -69,6 +69,8 @@ The request body is JSON with the following fields:
 
 `params` cannot name a file or a repository. A key such as `ref_image`, `video` or `multi_reference_cond`, a key that ends in `_path`, `_file`, `_dir`, `_repo` or `_gguf`, and a value that is an absolute path or contains a `..` segment are refused with a 400, for administrators too. Free text (such as `prompt`, `instruction`, `style`, `lyrics`, `abc`, `context`, `keywords`, and keys that end in `_text`) is not checked for paths. Send media in `start_image`, `end_image`, `audio`, `ref_images`, `ref_videos` and `ref_audios`; `ref_images` and `ref_videos` replace `params.ref_image` and `params.ref_video`.
 
+A prompt can select a LoRA with `<lora:NAME:WEIGHT>` on the backends that support it. The [rules for the name]({{% relref "/models/capabilities/vision/image-generation" %}}#lora-in-the-prompt) are the ones of image generation.
+
 ### Response
 
 Returns an OpenAI-compatible JSON response:

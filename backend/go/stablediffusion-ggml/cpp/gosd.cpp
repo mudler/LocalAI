@@ -108,6 +108,8 @@ static std::vector<sd_lora_t> lora_vec;
 static std::vector<std::string> lora_strings;
 // Storage for lora_dir path
 static std::string lora_dir_path;
+// The models directory. A LoRA of a prompt must be in it or in lora_dir_path.
+static std::string model_root_path;
 
 // Build embeddings vector from directory, similar to upstream CLI
 static void build_embedding_vec(const char* embedding_dir) {
@@ -224,6 +226,50 @@ static bool is_absolute_path(const std::string& p) {
 #endif
 }
 
+// A prompt names a LoRA relative to the LoRA directory. This refuses the names
+// that say another place; path_is_inside then checks where the file really is.
+static bool is_relative_lora_name(const std::string& name) {
+    if (is_absolute_path(name) || name.find('\\') != std::string::npos) {
+        return false;
+    }
+    for (const auto& part : std::filesystem::path(name)) {
+        if (part == "..") {
+            return false;
+        }
+    }
+    return true;
+}
+
+// path_is_inside compares the real paths, with every link followed.
+static bool path_is_inside(const std::filesystem::path& path, const std::string& dir) {
+    if (dir.empty()) {
+        return false;
+    }
+    std::error_code ec;
+    const std::filesystem::path real_dir = std::filesystem::canonical(dir, ec);
+    if (ec) {
+        return false;
+    }
+    const std::filesystem::path real_path = std::filesystem::canonical(path, ec);
+    if (ec) {
+        return false;
+    }
+    return std::mismatch(real_dir.begin(), real_dir.end(), real_path.begin(), real_path.end()).first == real_dir.end();
+}
+
+// stable-diffusion.cpp opens the path of an <image:...> or <embedding:...>
+// marker. Requests give images in their own fields and use embeddings by name,
+// so such a marker in a prompt stays plain text. This runs after the LoRA tags
+// are cut out, because the text around one can form a new marker.
+static void disable_file_markers(std::string& prompt) {
+    for (const std::string marker : {"<image:", "<embedding:"}) {
+        for (size_t pos = prompt.find(marker); pos != std::string::npos; pos = prompt.find(marker, pos)) {
+            fprintf(stderr, "WARNING: ignoring the %s...> marker of a prompt\n", marker.c_str());
+            prompt.insert(pos + 1, " ");
+        }
+    }
+}
+
 // Parse LoRAs from prompt string (e.g., "<lora:name:1.0>" or "<lora:name>")
 // Returns a vector of LoRA info and the cleaned prompt with LoRA tags removed
 // Matches upstream implementation more closely
@@ -273,8 +319,11 @@ static std::pair<std::vector<sd_lora_t>, std::string> parse_loras_from_prompt(co
         }
 
         std::filesystem::path final_path;
-        if (is_absolute_path(raw_path)) {
-            final_path = raw_path;
+        if (!is_relative_lora_name(raw_path)) {
+            fprintf(stderr, "WARNING: ignoring a LoRA that is not named relative to the LoRA directory: %s\n", raw_path.c_str());
+            tmp = m.suffix().str();
+            cleaned_prompt = std::regex_replace(cleaned_prompt, re, "", std::regex_constants::format_first_only);
+            continue;
         } else {
             // Try name-based lookup first
             auto it = discovered_lora_map.find(raw_path);
@@ -319,6 +368,13 @@ static std::pair<std::vector<sd_lora_t>, std::string> parse_loras_from_prompt(co
                 cleaned_prompt = std::regex_replace(cleaned_prompt, re, "", std::regex_constants::format_first_only);
                 continue;
             }
+        }
+
+        if (!path_is_inside(final_path, lora_dir) && !path_is_inside(final_path, model_root_path)) {
+            fprintf(stderr, "WARNING: ignoring a LoRA outside the model directory: %s\n", raw_path.c_str());
+            tmp = m.suffix().str();
+            cleaned_prompt = std::regex_replace(cleaned_prompt, re, "", std::regex_constants::format_first_only);
+            continue;
         }
 
         // Normalize path (matches upstream)
@@ -455,6 +511,7 @@ int load_model(const char *model, char *model_path, char* options[], int threads
     const char *tensor_type_rules = "";
     const char *tokenizer_path = "";
     char *lora_dir = model_path;
+    model_root_path = model_path ? model_path : "";
 
     // Upstream backend/parameter placement specs (see docs/.../stablediffusion).
     // Empty means "leave at upstream default" (nullptr).
@@ -779,6 +836,8 @@ void sd_img_gen_params_set_prompts(gosd_img_gen_params_t *params, const char *pr
         fprintf(stderr, "Note: Found %zu LoRAs in negative prompt (may not be supported)\n", neg_loras.size());
     }
 
+    disable_file_markers(cleaned_prompt);
+    disable_file_markers(cleaned_negative);
     params->prompt = cleaned_prompt;
     params->negative_prompt = cleaned_negative;
     params->loras = lora_vec;
@@ -1019,6 +1078,8 @@ void sd_vid_gen_params_set_prompts(gosd_vid_gen_params_t *params, const char *pr
 
     auto [neg_loras, cleaned_negative] = parse_loras_from_prompt(negative_prompt_str, lora_dir_to_use);
 
+    disable_file_markers(cleaned_prompt);
+    disable_file_markers(cleaned_negative);
     params->prompt = cleaned_prompt;
     params->negative_prompt = cleaned_negative;
     params->loras = lora_vec;

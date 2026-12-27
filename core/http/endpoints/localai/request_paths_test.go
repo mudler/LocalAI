@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -15,11 +16,13 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/elevenlabs"
 	. "github.com/mudler/LocalAI/core/http/endpoints/localai"
+	"github.com/mudler/LocalAI/core/http/endpoints/openai"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/pkg/grpc"
 	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/system"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -32,6 +35,7 @@ type paramsRecorder struct {
 	grpc.Backend
 	calls  int
 	params map[string]string
+	prompt string
 }
 
 func (b *paramsRecorder) record(params map[string]string) {
@@ -42,6 +46,12 @@ func (b *paramsRecorder) HealthCheck(context.Context) (bool, error) { return tru
 func (b *paramsRecorder) IsBusy() bool                              { return false }
 func (b *paramsRecorder) GenerateVideo(_ context.Context, r *proto.GenerateVideoRequest, _ ...grpcLib.CallOption) (*proto.Result, error) {
 	b.record(r.Params)
+	b.prompt = r.Prompt
+	return &proto.Result{Success: true}, nil
+}
+func (b *paramsRecorder) GenerateImage(_ context.Context, r *proto.GenerateImageRequest, _ ...grpcLib.CallOption) (*proto.Result, error) {
+	b.record(nil)
+	b.prompt = r.PositivePrompt
 	return &proto.Result{Success: true}, nil
 }
 func (b *paramsRecorder) TTS(_ context.Context, r *proto.TTSRequest, _ ...grpcLib.CallOption) (*proto.Result, error) {
@@ -74,6 +84,7 @@ var _ = Describe("Request values that name files", func() {
 		Expect(err).NotTo(HaveOccurred())
 		appConfig = config.NewApplicationConfig(config.WithSystemState(state))
 		appConfig.GeneratedContentDir = GinkgoT().TempDir()
+		Expect(os.MkdirAll(filepath.Join(appConfig.GeneratedContentDir, "images"), 0o750)).To(Succeed())
 		rec = &paramsRecorder{}
 		role = auth.RoleUser
 		cfg = &config.ModelConfig{Name: "m", Backend: "stub"}
@@ -172,5 +183,24 @@ var _ = Describe("Request values that name files", func() {
 			&schema.Model3DAnimationRequest{})
 		refused(err)
 		Expect(err).To(MatchError(backend.ErrInvalidRequestParam))
+	})
+
+	It("refuses prompt markers that name a file", func() {
+		seed := 1
+		cfg.Seed = &seed
+		cfg.Backend = model.StableDiffusionGGMLBackend
+		image := func(prompt string) error {
+			cfg.PromptStrings = []string{prompt}
+			return call(openai.ImageEndpoint(nil, ml, appConfig), `{"model":"m","size":"64x64"}`, &schema.OpenAIRequest{})
+		}
+		for _, prompt := range []string{"x <lora:/srv/a:1>", "x <lora:../a:1>", "x <image:a.png>", "x|<embedding:a.pt>"} {
+			Expect(image(prompt)).To(MatchError(promptmarkers.ErrRefused), prompt)
+		}
+		Expect(call(VideoEndpoint(nil, ml, appConfig), `{"model":"m","prompt":"x <lora:/srv/a:1>"}`, &schema.VideoRequest{})).To(MatchError(promptmarkers.ErrRefused))
+		Expect(rec.calls).To(BeZero())
+		Expect(filepath.Glob(filepath.Join(appConfig.GeneratedContentDir, "images", "*"))).To(BeEmpty())
+
+		Expect(image("x <lora:style:0.8>")).To(Succeed())
+		Expect(rec.prompt).To(Equal("x <lora:style:0.8>"))
 	})
 })
