@@ -1,0 +1,73 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: reuse each key tile across 16 queries on GB10 for long
+512-token prefills. Keep one warp per token and stage two heads at
+a time to bound shared memory. See PATCHES.md for the dispatch test.
+
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-li-prefill.h
+@@ -0,0 +1,7 @@
++// SPDX-License-Identifier: MIT
++#pragma once
++
++// Keep the wider tile on the measured GB10 prefill shape.
++constexpr bool localai_li_wide_prefill(bool gb10, int dim, int heads, int batch, int kv, bool f16) {
++    return gb10 && dim == 128 && heads == 4 && batch == 512 && kv >= 16384 && f16;
++}
+--- a/ggml/src/ggml-cuda/lightning-indexer.cu
++++ b/ggml/src/ggml-cuda/lightning-indexer.cu
+@@ -1,4 +1,5 @@
+ #include "common-arch.cuh"
++#include "localai-li-prefill.h"
+ #include "common-context.cuh"
+ #include "common-reduce.cuh"
+ #include "common-math.cuh"
+@@ -362,7 +363,9 @@
+     constexpr int KEY_LANES         = THREADS_PER_BLOCK / TOKENS_PER_BLOCK;
+     constexpr int KEYS_PER_THREAD   = K_VECS_PER_BLOCK / KEY_LANES;
+     constexpr int N_EMBD_H2         = N_EMBD / 2;
+-    constexpr int HEADS_PER_PASS    = N_HEAD < LIGHTNING_INDEXER_TILE_HEADS_PER_PASS ? N_HEAD : LIGHTNING_INDEXER_TILE_HEADS_PER_PASS;
++    // LocalAI: stage the same number of queries when doubling the token tile.
++    constexpr int HEADS_PER_PASS    = TOKENS_PER_BLOCK == 16 ? 2 :
++        N_HEAD < LIGHTNING_INDEXER_TILE_HEADS_PER_PASS ? N_HEAD : LIGHTNING_INDEXER_TILE_HEADS_PER_PASS;
+
+     static_assert(THREADS_PER_BLOCK % TOKENS_PER_BLOCK == 0, "threads must cover the token tile");
+     static_assert(K_VECS_PER_BLOCK % KEY_LANES == 0, "key lanes must cover the key tile");
+@@ -526,7 +529,7 @@
+         size_t nbm1, size_t nbm2, size_t nbm3,
+         int64_t nem3,
+         ggml_type type_K) {
+-    constexpr int WARPS_PER_BLOCK  = 8;
++    constexpr int WARPS_PER_BLOCK  = TOKENS_PER_BLOCK == 16 ? 16 : 8;
+     constexpr int K_VECS_PER_BLOCK = 64;
+
+     dim3 block(32, WARPS_PER_BLOCK);
+@@ -548,7 +551,14 @@
+             nem3);                                                                                           \
+         break;
+
+-    switch (type_K) {
++    // LocalAI: only FP16 keys use the wider tile.
++    if constexpr (TOKENS_PER_BLOCK == 16) {
++        switch (type_K) {
++            LIGHTNING_INDEXER_TILE_DISPATCH(GGML_TYPE_F16)
++            default:
++                GGML_ABORT("unexpected key type");
++        }
++    } else switch (type_K) {
+         LIGHTNING_INDEXER_TILE_DISPATCH(GGML_TYPE_F16)
+         LIGHTNING_INDEXER_TILE_DISPATCH(GGML_TYPE_Q4_0)
+         LIGHTNING_INDEXER_TILE_DISPATCH(GGML_TYPE_Q4_1)
+@@ -727,6 +737,12 @@
+             LIGHTNING_INDEXER_CASE(lightning_indexer_kernel_vec, 128, 16, k, GGML_TYPE_F32)
+             GGML_ABORT("fatal error");
+         }
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    } else if (localai_li_wide_prefill(cc == GGML_CUDA_CC_GB10, n_embd, n_head, n_batch, n_kv, k->type == GGML_TYPE_F16)) {
++        launch_lightning_indexer_tile<16>(
++            ctx, q_d, k_d, w_d, m_d, dst_d, n_stream, n_batch, n_kv,
++            nb1, nb2, nb3, nbq1, nbq2, nbq3, nbk1, nbk2, nbk3, nbw1, nbw2, nbw3, nbm1, nbm2, nbm3, nem3, k->type);
++#endif
+     } else if (n_embd == 128 && n_head == 4 && (n_batch >= LIGHTNING_INDEXER_TILE_TOKENS ||
+             // LocalAI: 5 to 7 tokens join the 8-token tile only with the switch on
+             (n_batch > LIGHTNING_INDEXER_TILE_TOKENS_SMALL && localai_li_small_tile_enabled(ctx.device)))) {
