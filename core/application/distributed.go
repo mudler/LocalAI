@@ -619,6 +619,7 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		Unloader:         remoteUnloader,
 		ModelCleanup:     modelCleanup,
 		FileStager:       fileStager,
+		InputRoots:       stagedInputRoots(cfg),
 		ClientFactory:    clientFactory,
 		GalleriesJSON:    routerGalleriesJSON,
 		AuthToken:        routerAuthToken,

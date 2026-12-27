@@ -355,6 +355,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 		Unloader:              remoteUnloader,
 		ModelCleanup:          modelCleanup,
 		FileStager:            fileStager,
+		InputRoots:            stagedInputRoots(cfg),
 		ClientFactory:         clientFactory,
 		GalleriesJSON:         galleriesJSON,
 		AuthToken:             dataPlaneToken,

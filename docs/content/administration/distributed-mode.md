@@ -806,6 +806,8 @@ Workers reserve local capacity before accepting per-request audio, image, and ot
 
 Set both capacity variables to positive byte counts when a worker needs fixed limits. Leaving either value at zero selects its filesystem-based default. These settings apply only below the two `ephemeral` roots; model, data, and configuration files are excluded.
 
+The frontend sends an input file to a worker only from the directories where it keeps request inputs: its temporary directory, the generated content directory, the models directory and the clips of saved voice profiles. A file elsewhere is refused with an `InvalidArgument` error. A voice path in a model configuration, or one that an administrator sends as `voice`, can be in any directory.
+
 ### Worker Health Probes
 
 The worker's HTTP server (base port - 1, default 50050) exposes two unauthenticated probes:

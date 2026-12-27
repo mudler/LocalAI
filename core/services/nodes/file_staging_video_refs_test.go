@@ -33,7 +33,7 @@ var _ = Describe("FileStagingClient video references", func() {
 	BeforeEach(func() {
 		backend = &capturingVideoBackend{}
 		stager = &lifecycleStager{}
-		client = NewFileStagingClient(backend, stager, "worker-1")
+		client = NewFileStagingClient(backend, stager, "worker-1", "/data/generated")
 	})
 
 	localPaths := func() []string {

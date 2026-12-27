@@ -39,6 +39,7 @@ type FileStagingClient struct {
 	grpc.Backend // embedded for pass-through of non-staging methods
 	stager       FileStager
 	nodeID       string
+	inputRoots   []string
 
 	mu              sync.RWMutex
 	remoteModelPath string // set during LoadModel from staged ModelPath
@@ -80,12 +81,15 @@ func (f *FileStagingClient) stageTTSReferences(ctx context.Context, lifecycle *s
 	return nil
 }
 
-// NewFileStagingClient creates a new file staging wrapper.
-func NewFileStagingClient(inner grpc.Backend, stager FileStager, nodeID string) *FileStagingClient {
+// NewFileStagingClient creates a new file staging wrapper. inputRoots are the
+// directories whose files may be sent to the node as request inputs, in
+// addition to the temporary directory of this process.
+func NewFileStagingClient(inner grpc.Backend, stager FileStager, nodeID string, inputRoots ...string) *FileStagingClient {
 	return &FileStagingClient{
-		Backend: inner,
-		stager:  stager,
-		nodeID:  nodeID,
+		Backend:    inner,
+		stager:     stager,
+		nodeID:     nodeID,
+		inputRoots: inputRoots,
 	}
 }
 
@@ -138,8 +142,24 @@ func (l *stagedInputLifecycle) release() {
 	}
 }
 
-// stageInputFile uploads a local file to the remote node via the FileStager.
+// stageInputFile uploads a request input to the remote node via the FileStager.
+// Only a file below the input roots, or one that the operator chose (see
+// WithOperatorInput), is sent.
 func (f *FileStagingClient) stageInputFile(
+	ctx context.Context,
+	lifecycle *stagedInputLifecycle,
+	localPath,
+	category string,
+) (string, error) {
+	localPath, err := f.resolveInput(ctx, localPath)
+	if err != nil {
+		return "", err
+	}
+	return f.uploadInputFile(ctx, lifecycle, localPath, category)
+}
+
+// uploadInputFile is stageInputFile without the check of the location.
+func (f *FileStagingClient) uploadInputFile(
 	ctx context.Context,
 	lifecycle *stagedInputLifecycle,
 	localPath,
@@ -621,8 +641,10 @@ func (f *FileStagingClient) TTS(ctx context.Context, in *pb.TTSRequest, opts ...
 	}
 	// Voice may be a named backend speaker or a request-scoped reference WAV.
 	// Only path-shaped values are staged; speaker IDs pass through unchanged.
+	// The location is not checked: the model configuration may name any file,
+	// and the endpoints accept a path as voice only from an administrator.
 	if in.Voice != "" && isFilePath(in.Voice) {
-		backendPath, err := f.stageInputFile(ctx, lifecycle, in.Voice, "inputs")
+		backendPath, err := f.uploadInputFile(ctx, lifecycle, in.Voice, "inputs")
 		if err != nil {
 			return nil, fmt.Errorf("staging TTS voice reference: %w", err)
 		}
@@ -664,12 +686,12 @@ func (f *FileStagingClient) TTSStream(ctx context.Context, in *pb.TTSRequest, fn
 	defer lifecycle.release()
 	in = proto.Clone(in).(*pb.TTSRequest)
 
-	// Translate model path from frontend to remote worker path (same as TTS above)
+	// Model path and voice are handled as in TTS above.
 	if in.Model != "" && isFilePath(in.Model) {
 		in.Model = f.translateModelPath(in.Model)
 	}
 	if in.Voice != "" && isFilePath(in.Voice) {
-		backendPath, err := f.stageInputFile(ctx, lifecycle, in.Voice, "inputs")
+		backendPath, err := f.uploadInputFile(ctx, lifecycle, in.Voice, "inputs")
 		if err != nil {
 			return fmt.Errorf("staging streaming TTS voice reference: %w", err)
 		}
@@ -1038,7 +1060,7 @@ func (f *FileStagingClient) stagePathSlice(
 		if isFilePath(p) {
 			backendPath, err := f.stageInputFile(ctx, lifecycle, p, category)
 			if err != nil {
-				return nil, fmt.Errorf("staging %q: %w", p, err)
+				return nil, fmt.Errorf("staging input %d: %w", i, err)
 			}
 			result[i] = backendPath
 		} else {
@@ -1047,6 +1069,9 @@ func (f *FileStagingClient) stagePathSlice(
 	}
 	return result, nil
 }
+
+// maxPathLength is PATH_MAX on Linux, the longest of the supported systems.
+const maxPathLength = 4096
 
 // isFilePath checks if a string looks like a local file path (not base64 or URL).
 func isFilePath(s string) bool {
@@ -1064,6 +1089,10 @@ func isFilePath(s string) bool {
 	// Raw JPEG base64 begins with /9j because every JPEG starts with the
 	// FF D8 FF marker. Do not mistake that leading slash for an absolute path.
 	if isRawJPEGBase64(s) {
+		return false
+	}
+	// The slash is part of the base64 alphabet: a longer text is inline data.
+	if len(s) >= maxPathLength {
 		return false
 	}
 	// Starts with / (absolute path) or contains path separator
@@ -1109,12 +1138,12 @@ func (f *FileStagingClient) TTSLive(ctx context.Context, in *pb.TTSRequest, text
 	defer lifecycle.release()
 	in = proto.Clone(in).(*pb.TTSRequest)
 
-	// Translate model path from frontend to remote worker path (same as TTS above)
+	// Model path and voice are handled as in TTS above.
 	if in.Model != "" && isFilePath(in.Model) {
 		in.Model = f.translateModelPath(in.Model)
 	}
 	if in.Voice != "" && isFilePath(in.Voice) {
-		backendPath, err := f.stageInputFile(ctx, lifecycle, in.Voice, "inputs")
+		backendPath, err := f.uploadInputFile(ctx, lifecycle, in.Voice, "inputs")
 		if err != nil {
 			return fmt.Errorf("staging streaming TTS voice reference: %w", err)
 		}

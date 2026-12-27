@@ -48,8 +48,11 @@ type SmartRouterOptions struct {
 	Unloader NodeCommandSender
 	// ModelCleanup performs acknowledged exact-process cleanup when a load
 	// finishes after its configuration revision became stale.
-	ModelCleanup  *ModelCleanupService
-	FileStager    FileStager
+	ModelCleanup *ModelCleanupService
+	FileStager   FileStager
+	// InputRoots are the directories whose files the staging client may send to
+	// a node as request inputs. See NewFileStagingClient.
+	InputRoots    []string
 	GalleriesJSON string
 	AuthToken     string
 	ClientFactory BackendClientFactory // optional; defaults to tokenClientFactory
@@ -209,7 +212,8 @@ type SmartRouter struct {
 	registry         ModelRouter
 	unloader         NodeCommandSender // optional, for NATS-driven load/unload
 	modelCleanup     *ModelCleanupService
-	fileStager       FileStager           // optional, for distributed file transfer
+	fileStager       FileStager // optional, for distributed file transfer
+	inputRoots       []string
 	galleriesJSON    string               // backend gallery config for dynamic installation
 	clientFactory    BackendClientFactory // creates gRPC backend clients
 	db               *gorm.DB             // for advisory locks during routing
@@ -334,6 +338,7 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		unloader:            opts.Unloader,
 		modelCleanup:        opts.ModelCleanup,
 		fileStager:          opts.FileStager,
+		inputRoots:          opts.InputRoots,
 		galleriesJSON:       opts.GalleriesJSON,
 		clientFactory:       factory,
 		db:                  opts.DB,
@@ -371,6 +376,9 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 
 // Unloader returns the remote unloader adapter for external use.
 func (r *SmartRouter) Unloader() NodeCommandSender { return r.unloader }
+
+// InputRoots returns the directories whose files a request may send to a worker.
+func (r *SmartRouter) InputRoots() []string { return slices.Clone(r.inputRoots) }
 
 // StagingTracker returns the staging progress tracker for UI visibility.
 func (r *SmartRouter) StagingTracker() *StagingTracker { return r.stagingTracker }
@@ -2218,7 +2226,7 @@ func (r *SmartRouter) buildClientForAddr(node *BackendNode, addr string, paralle
 
 	// Wrap with file staging if configured
 	if r.fileStager != nil {
-		return NewFileStagingClient(client, r.fileStager, node.ID)
+		return NewFileStagingClient(client, r.fileStager, node.ID, r.inputRoots...)
 	}
 	return client
 }

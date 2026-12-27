@@ -3,6 +3,7 @@ package nodes
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -142,6 +143,16 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 
 	It("still recognizes an invalid JPEG-like base64 string as a path", func() {
 		Expect(isFilePath("/9j/not-a-jpeg")).To(BeTrue())
+	})
+
+	It("does not take inline data that starts with a slash for a path", func(ctx SpecContext) {
+		Expect(isFilePath("/" + strings.Repeat("v", 4099))).To(BeFalse())
+
+		// A shorter one reads as a path. Its content stays out of the error.
+		client := NewFileStagingClient(&lifecycleBackend{}, &lifecycleStager{}, "worker-1")
+		_, err := client.Predict(ctx, &pb.PredictOptions{Audios: []string{"/" + strings.Repeat("v", 999)}})
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).NotTo(ContainSubstring("vvvv"))
 	})
 
 	It("releases every staged key and preserves caller requests", func(ctx SpecContext) {
