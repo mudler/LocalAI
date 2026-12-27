@@ -7,6 +7,13 @@ import (
 )
 
 func TranscriptionResponse(tr *TranscriptionResult, resFmt TranscriptionResponseFormatType) string {
+	// Some backends return the text without segments (llama-cpp audio
+	// models, localai-proxy with a plain JSON upstream). The plain-text
+	// format is built from the segments, so it would come back empty.
+	if resFmt == TranscriptionResponseFormatText && len(tr.Segments) == 0 {
+		return strings.TrimSpace(tr.Text)
+	}
+
 	var out string
 	if resFmt == TranscriptionResponseFormatLrc {
 		out = "[by:LocalAI]\n[re:LocalAI]\n"
