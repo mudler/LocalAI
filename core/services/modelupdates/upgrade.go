@@ -565,7 +565,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 		return false, err
 	}
 
-	staged, err := u.stageList(sc, plan.Gallery)
+	staged, err := u.stageList(name, sc, plan.Gallery)
 	if err != nil {
 		return false, err
 	}
@@ -683,12 +683,13 @@ func (u *Upgrader) relErr(err error) error {
 }
 
 // stageList works out the files the upgrade downloads, writes or retires.
-func (u *Upgrader) stageList(sc *gallery.ModelConfig, cfg *gallery.ModelConfig) ([]gallery.StagedFile, error) {
+func (u *Upgrader) stageList(name string, sc *gallery.ModelConfig, cfg *gallery.ModelConfig) ([]gallery.StagedFile, error) {
 	old := managedIndex(sc.Managed)
 	suffix := ".prev-" + digest8(sc.Origin.EntryDigest)
 	seen := map[string]bool{}
 	var out []gallery.StagedFile
 	var noChecksum []string
+	inUse := gallery.FilesInUse(u.SystemState, name)
 	for _, f := range cfg.Files {
 		if err := utils.VerifyPath(f.Filename, u.modelsPath()); err != nil {
 			return nil, &ErrRefused{Reason: fmt.Sprintf("the file %q is outside the models directory", f.Filename)}
@@ -702,6 +703,15 @@ func (u *Upgrader) stageList(sc *gallery.ModelConfig, cfg *gallery.ModelConfig) 
 		if !known && f.SHA256 == "" && u.fs().Exists(live) {
 			// Present and not verifiable: the install would keep it too.
 			continue
+		}
+		// A file this model did not own, or shares with another, may already
+		// hold the new bytes: another model that uses it was installed or
+		// upgraded first. Nothing to replace then. Hashing costs less than
+		// the download, and only here would the record not answer.
+		if f.SHA256 != "" && (!known || len(inUse[f.Filename]) > 0) && u.fs().Exists(live) {
+			if sum, err := downloader.CalculateSHA(live); err == nil && strings.EqualFold(sum, f.SHA256) {
+				continue
+			}
 		}
 		role := gallery.FileRole(f.Filename)
 		if f.SHA256 == "" && role != gallery.RoleTemplate && role != gallery.RoleArtifact {
@@ -735,7 +745,9 @@ func (u *Upgrader) stageList(sc *gallery.ModelConfig, cfg *gallery.ModelConfig) 
 		out = append(out, s)
 	}
 	for _, m := range droppedManaged(sc.Managed, seen) {
-		if !u.fs().Exists(filepath.Join(u.modelsPath(), m.Path)) {
+		// A dropped file that another model uses stays where it is. This
+		// model only stops listing it.
+		if len(inUse[m.Path]) > 0 || !u.fs().Exists(filepath.Join(u.modelsPath(), m.Path)) {
 			continue
 		}
 		out = append(out, gallery.StagedFile{Path: m.Path, Prev: m.Path + suffix, Role: m.Role, Retire: true})

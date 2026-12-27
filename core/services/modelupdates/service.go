@@ -293,11 +293,15 @@ func managedIndex(managed []gallery.ManagedFile) map[string]gallery.ManagedFile 
 	return out
 }
 
-// sameManaged is the one rule for "the update does not change this file":
-// the same checksum (hex, any case) and the same source. A template has no
-// source, so only its content hash counts.
+// sameManaged is the one rule for "the update does not change this file".
+// The checksum (hex, any case) says what the bytes are, so a gallery that
+// moves a file to another address changes nothing. Without a checksum, only
+// the source can tell two versions apart.
 func sameManaged(prev, cur gallery.ManagedFile) bool {
-	return strings.EqualFold(prev.SHA256, cur.SHA256) && prev.URI == cur.URI
+	if prev.SHA256 != "" || cur.SHA256 != "" {
+		return strings.EqualFold(prev.SHA256, cur.SHA256)
+	}
+	return prev.URI == cur.URI
 }
 
 // droppedManaged returns the files a model owns whose path is not in listed,
