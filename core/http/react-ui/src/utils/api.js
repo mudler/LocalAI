@@ -342,8 +342,13 @@ export const chatsApi = {
     return handleResponse(res)
   },
   // A waiting message is edited in a text field, so the words are typed.
-  editPending: (id, pid, text) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
+  // hold: the hold of the editor (holdPending), which the change ends.
+  editPending: (id, pid, text, hold) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'PATCH', body: JSON.stringify({ text, hold: hold || undefined }), headers: { 'Content-Type': 'application/json', ...TYPED } }),
   cancelPending: (id, pid) => fetchJSON(API_CONFIG.endpoints.chatPending(id, pid), { method: 'DELETE' }),
+  // Keeps a waiting message from the model while it is edited. Answers
+  // { hold, expires_in, message }; the same hold again renews it.
+  holdPending: (id, pid, hold) => postJSON(API_CONFIG.endpoints.chatPendingHold(id, pid), { hold: hold || undefined }, { headers: { 'Content-Type': 'application/json', ...TYPED } }),
+  releasePending: (id, pid, hold, { keepalive = false } = {}) => fetchJSON(API_CONFIG.endpoints.chatPendingHold(id, pid) + q({ hold }), { method: 'DELETE', keepalive }),
   sendNow: (id) => postJSON(API_CONFIG.endpoints.chatSendNow(id), {}),
   // Takes a chat out of the line of its agent, which has no free place.
   stopWaiting: (id) => postJSON(API_CONFIG.endpoints.chatStopWaiting(id), {}),

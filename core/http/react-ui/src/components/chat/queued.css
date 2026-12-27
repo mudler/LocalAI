@@ -1,0 +1,120 @@
+/* The messages that wait for the model, at the end of the thread. A dashed edge
+   says that the model has not read them. */
+.cx-queued {
+  --queued-edge: color-mix(in srgb, var(--dk-control-edge) 70%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 10px;
+}
+.cx-queued__list { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.cx-queued__row { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+/* The buttons are left of the bubble and after it in the reading order. */
+.cx-queued__item { display: flex; flex-direction: row-reverse; align-items: center; gap: var(--sp-1); max-width: min(664px, 96%); min-width: 0; }
+.cx-queued__bubble {
+  min-width: 0;
+  max-width: none;
+  background: color-mix(in srgb, var(--dk-card) 55%, transparent);
+  box-shadow: none;
+  outline: 1.5px dashed var(--queued-edge);
+  outline-offset: -1.5px;
+  color: var(--color-text-secondary);
+}
+.cx-queued__bubble .cx-atts { align-items: flex-start; max-width: 100%; }
+.cx-queued__text + .cx-atts,
+.cx-queued__more + .cx-atts { margin-top: var(--sp-2); }
+.cx-queued__text[data-clamp] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+.cx-queued__more { display: block; margin-top: var(--sp-1); }
+.cx-queued__acts { display: flex; flex: none; }
+.cx-queued__row[data-sending] { opacity: .6; }
+.cx-queued__note { display: inline-flex; align-items: center; gap: 6px; color: var(--dk-muted); font-size: var(--fs-meta); }
+.cx-queued__note .lai-icon { width: 12px; height: 12px; }
+
+/* The older messages of a long queue, as the top sheet of a small stack. */
+.cx-queued__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: 7px 14px;
+  border: 0;
+  border-radius: var(--r-xl) var(--r-xl) var(--r-sm) var(--r-xl);
+  background: color-mix(in srgb, var(--dk-card) 55%, var(--dk-canvas));
+  outline: 1.5px dashed var(--queued-edge);
+  outline-offset: -1.5px;
+  box-shadow: 0 -5px 0 -1px var(--dk-canvas), 0 -6px 0 -1px var(--queued-edge);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cx-queued__fold:hover { color: var(--dk-text); }
+.cx-queued__fold:focus-visible { outline: 2px solid var(--dk-accent); outline-offset: 2px; }
+.cx-queued__fold .lai-icon { width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease-out); }
+.cx-queued__fold[aria-expanded="true"] .lai-icon { transform: rotate(90deg); }
+
+/* What the group waits for. */
+.cx-queued__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px var(--sp-3);
+  padding-top: 2px;
+  color: var(--dk-muted);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* The icon is part of the first line: text that wraps does not push it away. */
+.cx-queued__status { min-width: 0; text-wrap: balance; }
+.cx-queued__status .lai-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -.15em; }
+.cx-queued__foot[data-hold] .cx-queued__status { color: var(--dk-warn-text); font-weight: 500; }
+.cx-queued__foot .cx-queued__also { color: var(--dk-muted); font-weight: 400; }
+
+/* The editor, in the place of the message. */
+.cx-queued__edit { width: min(600px, 96%); box-sizing: border-box; }
+.cx-queued__ta { width: 100%; max-height: 40vh; min-height: 0; box-sizing: border-box; overflow-y: auto; resize: none; }
+.cx-queued__edit .cx-atts { align-items: flex-start; max-width: 100%; margin-top: var(--sp-2); }
+.cx-queued__edit .cx-help--err { margin: var(--sp-2) 0 0; }
+.cx-queued__editfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-2); }
+.cx-queued__editfoot .cx-queued__note { flex: 1 1 160px; }
+
+/* What became of an edit that came too late. */
+.cx-queued-notice { background: var(--dk-warn-wash); color: var(--dk-text); }
+.cx-queued-notice__body { min-width: 0; }
+.cx-queued-notice__body p { margin: 0; }
+.cx-queued-notice__text { max-height: 7.5em; margin: var(--sp-2) 0 0; padding-left: var(--sp-3); overflow: auto; border-left: 2px solid var(--dk-control-edge); color: var(--color-text-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cx-queued-notice__acts { display: flex; flex: none; gap: var(--sp-3); }
+
+@media (max-width: 640px) {
+  .cx-queued__item { max-width: 100%; }
+  .cx-queued__acts .cx-icobtn { width: 36px; height: 36px; }
+  .cx-queued__edit { width: 100%; }
+  .cx-queued-notice { flex-direction: column; }
+}
+
+/* The model takes a message: it stays where it is, and its edge turns solid. */
+.cx-msg[data-taken] { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cx-queued__row { animation: homeRise var(--dur-base) var(--ease-out) both; }
+  .cx-msg[data-taken] .cx-bubble { position: relative; transition: background 420ms var(--ease-out), color 420ms var(--ease-out), box-shadow 420ms var(--ease-out); }
+  .cx-msg[data-taken] .cx-bubble::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    outline: 1.5px dashed var(--dk-control-edge);
+    outline-offset: -1.5px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 420ms var(--ease-out);
+  }
+  @starting-style {
+    .cx-msg[data-taken] .cx-bubble { background: color-mix(in srgb, var(--dk-card) 55%, transparent); box-shadow: inset 0 0 0 1px transparent; color: var(--color-text-secondary); }
+    .cx-msg[data-taken] .cx-bubble::after { opacity: .7; }
+  }
+}

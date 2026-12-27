@@ -1246,14 +1246,5 @@
     "dismiss": "Pas maintenant",
     "done": "{{imported}} importés, {{skipped}} ignorés, {{failed}} échoués.",
     "failed": "Les anciens chats n'ont pas pu être importés : {{message}}"
-  },
-  "wait": {
-    "agent": "<b>En attente :</b> {{going}} des {{limit}} exécutions de cet agent sont actives. La vôtre commence quand l'une se termine.",
-    "server": "<b>En attente :</b> {{going}} des {{limit}} exécutions d'agent sur ce serveur sont actives. La vôtre commence quand l'une se termine.",
-    "next": "Suivant dans la file. En attente depuis {{since}}.",
-    "place": "Place {{place}} dans la file. En attente depuis {{since}}.",
-    "stop": "Arrêter l'attente",
-    "placeholder": "Votre message est en file. Vous pouvez encore écrire ; il est envoyé après celui-ci.",
-    "lapsed": "Non démarré : il a attendu {{minutes}} minutes une exécution libre de cet agent et a abandonné. Votre message est conservé."
   }
 }

@@ -52,6 +52,11 @@ function newChatsApi(page, initial) {
         }
         return route.fulfill({ json: { ok: true } })
       })
+      await page.route('**/api/chats/c1/pending/*/hold*', route => {
+        const req = route.request()
+        const pid = new URL(req.url()).pathname.split('/').at(-2)
+        return route.fulfill({ json: req.method() === 'DELETE' ? { released: true } : { hold: 'h1', expires_in: 90, message: state.pending.find(p => p.id === pid) } })
+      })
       await page.route('**/api/chats/c1/stop', route => {
         record('POST', route.request().url())
         state.running = false
@@ -83,7 +88,7 @@ test.describe('Chats page with a stubbed API', () => {
     await api.install()
     await page.goto('/app/chats/c1')
 
-    await expect(page.getByTestId('pending-list')).toContainText('2 messages waiting')
+    await expect(page.getByTestId('pending-list')).toContainText('2 queued')
     await expect(page.getByTestId('pending-row')).toHaveText([/use euros/, /add delivery time/])
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Send now' })).toBeHidden() // only after a stop
@@ -95,11 +100,11 @@ test.describe('Chats page with a stubbed API', () => {
     await page.goto('/app/chats/c1')
 
     await page.getByTestId('pending-row').nth(1).getByRole('button', { name: 'Edit' }).click()
-    await page.getByRole('textbox', { name: 'Edit' }).fill('add delivery time in days')
+    await page.getByRole('textbox', { name: 'Edit the queued message' }).fill('add delivery time in days')
     await page.getByRole('button', { name: 'Save' }).click()
 
     await expect(page.getByTestId('pending-row').nth(1)).toContainText('add delivery time in days')
-    expect(api.state.calls.find(c => c.method === 'PATCH')).toMatchObject({ body: { text: 'add delivery time in days' } })
+    expect(api.state.calls.find(c => c.method === 'PATCH')).toMatchObject({ body: { text: 'add delivery time in days', hold: 'h1' } })
   })
 
   // Unchanged text shows Resend and still re-runs from that line: skipping the
@@ -124,15 +129,15 @@ test.describe('Chats page with a stubbed API', () => {
     })
   })
 
-  test('cancels a waiting message', async ({ page }) => {
+  test('removes a waiting message', async ({ page }) => {
     const api = newChatsApi(page)
     await api.install()
     await page.goto('/app/chats/c1')
 
-    await page.getByTestId('pending-row').first().getByRole('button', { name: 'Cancel' }).click()
+    await page.getByTestId('pending-row').first().getByRole('button', { name: 'Remove' }).click()
 
     await expect(page.getByTestId('pending-row')).toHaveCount(1)
-    await expect(page.getByTestId('pending-list')).toContainText('1 message waiting')
+    await expect(page.getByTestId('pending-list')).toContainText('Queued · goes in at the next step')
     expect(api.state.calls.some(c => c.method === 'DELETE' && c.url.endsWith('/pending/p1'))).toBe(true)
   })
 
@@ -144,7 +149,7 @@ test.describe('Chats page with a stubbed API', () => {
     await page.getByRole('button', { name: 'Stop' }).click()
 
     await expect(page.getByRole('button', { name: 'Stop' })).toBeHidden()
-    await expect(page.getByTestId('pending-list')).toContainText('You stopped the turn')
+    await expect(page.getByTestId('pending-list')).toContainText('2 on hold: you stopped the turn')
     await expect(page.getByTestId('pending-row')).toHaveCount(2) // nothing started by itself
     expect(api.state.calls.filter(c => c.url.endsWith('/send-now'))).toHaveLength(0)
 

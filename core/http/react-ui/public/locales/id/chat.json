@@ -1249,14 +1249,5 @@
     "dismiss": "Nanti saja",
     "done": "Mengimpor {{imported}}, melewati {{skipped}}, gagal {{failed}}.",
     "failed": "Chat lama tidak dapat diimpor: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>Menunggu:</b> {{going}} dari {{limit}} jalannya agen ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
-    "server": "<b>Menunggu:</b> {{going}} dari {{limit}} jalanan agen di server ini sedang aktif. Milik Anda dimulai saat salah satu selesai.",
-    "next": "Sedang dalam antrean. Menunggu sejak {{since}}.",
-    "place": "Posisi {{place}} dalam antrean. Menunggu sejak {{since}}.",
-    "stop": "Berhenti menunggu",
-    "placeholder": "Pesan Anda sedang dalam antrean. Anda masih dapat menulis; pesan itu dikirim setelah pesan ini.",
-    "lapsed": "Tidak dimulai: telah menunggu {{minutes}} menit untuk jalanan agen yang bebas dan menyerah. Pesan Anda tetap tersimpan."
   }
 }

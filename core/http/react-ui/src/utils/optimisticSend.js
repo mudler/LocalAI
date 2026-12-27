@@ -7,7 +7,9 @@ let counter = 0
 // An entry of a send. chatId is null for the first message of a new chat,
 // until the chat exists. base is how many messages of the person the
 // transcript had when it was sent: the server's copy is the one after them.
-export function newOptimistic({ chatId, text, files = [], base = 0 }) {
+// queued: the message goes behind a turn or behind messages that wait, so the
+// queue draws it (QueuedMessages) and the transcript does not.
+export function newOptimistic({ chatId, text, files = [], base = 0, queued = false }) {
   counter += 1
   return {
     key: `m-sending-${counter}`,
@@ -15,6 +17,7 @@ export function newOptimistic({ chatId, text, files = [], base = 0 }) {
     text,
     files: files.map(f => ({ name: f.name, size: f.size || 0, type: f.type || '' })),
     base,
+    queued,
     seq: 0, // the line of the transcript that took the row, once it has one
     status: 'sending', // 'sending', then 'sent' or 'failed'
   }
@@ -31,6 +34,12 @@ export function adoptedSeq(entry, list) {
   return lines.length > entry.base ? lines[entry.base].seq : 0
 }
 
+// The message that the queue draws until the server's copy waits in it, or null.
+export function queuedOptimistic(entry, messages, chatId) {
+  if (!entry?.queued || entry.status !== 'sending' || entry.chatId !== chatId || adoptedSeq(entry, messages)) return null
+  return entry
+}
+
 // The transcript with the message in it: the entry's own line while the
 // server has none, the server's line with the entry's row key after.
 export function withOptimistic(messages, entry, chatId) {
@@ -40,7 +49,7 @@ export function withOptimistic(messages, entry, chatId) {
   if (seq) {
     return list.map(m => (m.seq === seq && m.role === 'user' ? { ...m, rowKey: entry.key, sending: false } : m))
   }
-  if (entry.status === 'sent') return list
+  if (entry.status === 'sent' || entry.queued) return list
   return [...list, {
     seq: 0,
     turn: 0,

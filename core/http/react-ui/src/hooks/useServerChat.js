@@ -15,12 +15,14 @@ import { PROPOSAL_SETTLED } from '../utils/proposalSettled'
 // Every event kind the server sends. EventSource needs one listener per name.
 const EVENT_KINDS = [
   'turn_start', 'text', 'reasoning', 'tool_start', 'tool_progress', 'tool_end', 'checkpoint',
-  'turn_end', 'error', 'pending_delivered', 'sub_agent_started', 'sub_agent_done', 'compacted',
+  'turn_end', 'error', 'pending_delivered', 'pending', 'sub_agent_started', 'sub_agent_done', 'compacted',
   'usage', 'trigger_proposed', 'files', 'host_exec_consent', 'egress_consent', 'egress_card',
   'inference_started', 'inference_routed', 'inference_finished',
   'paused', 'loops', 'cleared', 'goal', 'dock', 'posted', 'resync', 'handover',
 ]
 
+// One list for every render without waiting messages: useTakenLines compares it.
+const NO_PENDING = Object.freeze([])
 // How long a message that was not sent takes to leave (the fade in chat.css).
 const RETRACT_MS = 240
 const RECONNECT_MS = 1000 // first wait; it doubles up to 30 s
@@ -112,6 +114,9 @@ export function useServerChat({ seed = null } = {}) {
   const seedRef = useRef(seed)
   // Whether the last read of the open chat said a turn runs.
   const runningRef = useRef(false)
+  // Whether a message sent now goes behind a turn or behind waiting messages.
+  const queuesRef = useRef(false)
+  queuesRef.current = Boolean(detail?.running || detail?.pending?.length)
   const attemptRef = useRef(0)
   // The id of the last event of the open chat's stream, {chat, id}: a reconnect asks for what follows it.
   const lastEventRef = useRef(null)
@@ -338,6 +343,8 @@ export function useServerChat({ seed = null } = {}) {
           .then((card) => { if (activeRef.current === id) setLive(l => cardResult(l, seq, card)) })
       },
       pending_delivered: () => refreshChat(id),
+      // A waiting message is being edited, was changed or was removed.
+      pending: () => refreshDetail(id),
       // The server cannot give the events that were missed: read the record.
       resync: () => { track('resync'); refreshChat(id) },
       // A compaction during a turn is the chat's own and shows as a note; one
@@ -561,7 +568,7 @@ export function useServerChat({ seed = null } = {}) {
   // it before the chat exists; send() then finds the entry.
   const showSending = useCallback((id, text, attached = []) => {
     const base = messagesRef.current.filter(m => m.role === 'user').length
-    const entry = newOptimistic({ chatId: id, text, files: attached, base: id ? base : 0 })
+    const entry = newOptimistic({ chatId: id, text, files: attached, base: id ? base : 0, queued: Boolean(id && queuesRef.current) })
     sendingRef.current = entry
     setSending(entry)
   }, [])
@@ -592,6 +599,8 @@ export function useServerChat({ seed = null } = {}) {
         const res = await chatsApi.send(id, text, attached, command, options)
         // Another chat may be open by now: its state is not this chat's.
         if (res.started && activeRef.current === id) setDetail(d => (d ? { ...d, running: true } : d))
+        // Only the server knows whether it went to the model or waits.
+        setSending(o => (o && o.key === entry.key ? { ...o, queued: !res.started } : o))
         await refreshChat(id)
         // A message that waits for a running turn shows in the waiting list.
         if (sendingRef.current?.key === entry.key) sendingRef.current = null
@@ -617,8 +626,10 @@ export function useServerChat({ seed = null } = {}) {
     await refreshDetail(id)
   }, [refreshDetail, setError])
 
-  const editPending = useCallback((id, pid, text) => act(id, () => chatsApi.editPending(id, pid, text)), [act])
-  const cancelPending = useCallback((id, pid) => act(id, () => chatsApi.cancelPending(id, pid)), [act])
+  // The last goes first: with the first of them gone, a turn could take the rest.
+  const cancelPending = useCallback((id, pids) => act(id, async () => {
+    for (const pid of [pids].flat().reverse()) await chatsApi.cancelPending(id, pid)
+  }), [act])
   const stop = useCallback((id) => {
     if (activeRef.current === id) track('stop')
     return act(id, () => chatsApi.stop(id))
@@ -769,7 +780,7 @@ export function useServerChat({ seed = null } = {}) {
     willResume: Boolean(detail?.will_resume),
     resumeAttempts: detail?.resume_attempts || 0,
     refreshChat,
-    pending: detail?.pending || [],
+    pending: detail?.pending || NO_PENDING,
     // Where the chat stands in the line of its agent, null when it is not in line.
     waiting: detail?.waiting || null,
     goal: detail?.goal || null,
@@ -781,7 +792,7 @@ export function useServerChat({ seed = null } = {}) {
     // reload shows the card again. Null when none waits.
     hostConsent: detail?.host_consent ? { chatId: detail.id, id: detail.host_consent.id, command: detail.host_consent.command || '', job: !!detail.host_consent.job } : null,
     sending, showSending, dropSending,
-    select, createChat, send, editPending, cancelPending, stop, sendNow, stopWaiting, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
+    select, createChat, send, cancelPending, stop, sendNow, stopWaiting, startLoop, setLoopState, stopLoop, stopLoops, stopJob, remove, rename, update, setProject, setPulled, regenerate, resume, editMessage, refreshList, compact, clear,
     setGoal, clearGoal, resumeGoal, pauseGoal,
     clearError: () => setError(''),
   }

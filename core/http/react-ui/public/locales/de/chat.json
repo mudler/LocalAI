@@ -1249,14 +1249,5 @@
     "dismiss": "Nicht jetzt",
     "done": "{{imported}} importiert, {{skipped}} übersprungen, {{failed}} fehlgeschlagen.",
     "failed": "Die alten Chats konnten nicht importiert werden: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Läufen dieses Agenten sind aktiv. Ihr Lauf startet, sobald einer endet.",
-    "server": "<b>Warteschlange:</b> {{going}} von {{limit}} möglichen Agentenläufen auf diesem Server sind aktiv. Ihr Lauf startet, sobald einer endet.",
-    "next": "Als Nächstes in der Warteschlange. Wartet seit {{since}}.",
-    "place": "Platz {{place}} in der Warteschlange. Wartet seit {{since}}.",
-    "stop": "Warten beenden",
-    "placeholder": "Ihre Nachricht steht in der Warteschlange. Sie können weiterhin schreiben; sie wird nach dieser Nachricht gesendet.",
-    "lapsed": "Nicht gestartet. Nach {{minutes}} Minuten war noch kein Platz für einen weiteren Lauf dieses Agenten frei. Ihre Nachricht bleibt erhalten."
   }
 }

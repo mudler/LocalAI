@@ -219,7 +219,7 @@ test.describe('Chat drafts belong to one chat', () => {
     await expect(composer(page)).toHaveValue('this one fails')
   })
 
-  test('the waiting messages of a chat show only in that chat and can be cancelled there', async ({ page }) => {
+  test('the waiting messages of a chat show only in that chat and can be removed there', async ({ page }) => {
     const api = twoChats(page)
     api.state.c1.pending = [{ id: 'p1', text: 'use euros', seq: 1 }]
     await api.install()
@@ -236,7 +236,7 @@ test.describe('Chat drafts belong to one chat', () => {
     await expect(page.getByTestId('pending-list')).toHaveCount(0)
 
     await openChat(page, 'Quotes')
-    await page.getByTestId('pending-row').getByRole('button', { name: 'Cancel' }).click()
+    await page.getByTestId('pending-row').getByRole('button', { name: 'Remove' }).click()
     await expect(page.getByTestId('pending-list')).toHaveCount(0)
     expect(cancelled).toBe('/api/chats/c1/pending/p1')
   })

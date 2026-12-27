@@ -1561,22 +1561,6 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 .cx-goal-line[data-tone="warn"] .cx-goal-line__icon,
 .cx-goal-line[data-tone="warn"] .cx-goal-line__label { color: var(--dk-warn-text); }
 .cx-goal-line[data-kind="continue"] .cx-goal-line__label { color: var(--dk-muted); font-weight: 500; }
-.cx-pending {
-  margin: 0 0 8px;
-  padding: 10px 12px;
-  border-radius: var(--dk-radius-2);
-  box-shadow: inset 0 0 0 1px var(--color-border-divider);
-  background: var(--color-bg-secondary);
-  font-size: var(--fs-small);
-}
-.cx-pending__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--color-text-secondary); font-weight: 600; }
-.cx-pending__why { margin: 6px 0 0; color: var(--dk-muted); }
-.cx-pending__row { display: flex; align-items: center; gap: 12px; padding: 6px 0 0; }
-/* The words and, under them, the files of one waiting message. */
-.cx-pending__body { flex: 1; min-width: 0; }
-.cx-pending__body .cx-atts { align-items: flex-start; margin-top: var(--sp-2); max-width: none; }
-.cx-pending__text { min-width: 0; overflow: hidden; color: var(--dk-text); text-overflow: ellipsis; white-space: nowrap; }
-.cx-pending__edit { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--color-border-divider); border-radius: var(--r-sm); background: var(--color-bg-primary); color: var(--dk-text); font: inherit; }
 .cx-pending__acts { display: flex; flex: none; gap: 10px; }
 /* The tray over the message box: one card for what goes on by itself in the
    chat, with a row for each wait, loop and job. A line is one hit area: the
@@ -2302,7 +2286,3 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 }
 .cx-incognito-note .lai-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; color: var(--dk-accent-text); }
 .cx-incognito-note__title { font-weight: 600; color: var(--dk-accent-text); }
-
-/* The chat waits in the line of its agent. */
-.cx-queue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.cx-queue__place { color: var(--dk-muted); }

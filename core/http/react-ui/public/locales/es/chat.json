@@ -1253,14 +1253,5 @@
     "dismiss": "Ahora no",
     "done": "Se han importado {{imported}}, se han omitido {{skipped}}, se ha producido un error en {{failed}}.",
     "failed": "No se han podido importar los chats antiguos: {{message}}"
-  },
-  "wait": {
-    "agent": "<b>En espera:</b> {{going}} de {{limit}} ejecuciones de este agente están activas. La tuya empieza cuando termine una.",
-    "server": "<b>En espera:</b> {{going}} de {{limit}} ejecuciones de agente en este servidor están activas. La tuya empieza cuando termine una.",
-    "next": "Siguiente en la cola. En espera desde {{since}}.",
-    "place": "Posición {{place}} en la cola. En espera desde {{since}}.",
-    "stop": "Dejar de esperar",
-    "placeholder": "Tu mensaje está en la cola. Puedes seguir escribiendo; se envía después de este.",
-    "lapsed": "No se ha iniciado: esperó {{minutes}} minutos una ejecución libre de este agente y ha abandonado. Tu mensaje se conserva."
   }
 }

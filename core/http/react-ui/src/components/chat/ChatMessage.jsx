@@ -157,7 +157,7 @@ function Who({ model, warm, identity, at }) {
 // replaces your message and runs the chat again from it, Regenerate answers the
 // last message again, and Branch copies the chat up to the message into a new one.
 function ChatMessage({
-  msg, isLast, model, warm, busy, activityItems, proposalItems, actions, conversationId, canRegenerate, proposalTick, identity, files, onOpenFile,
+  msg, isLast, model, warm, busy, activityItems, proposalItems, actions, conversationId, canRegenerate, proposalTick, identity, files, onOpenFile, taken,
 }) {
   const { t } = useTranslation('chat')
   const isUser = msg.role === 'user'
@@ -230,6 +230,7 @@ function ChatMessage({
       data-last={isLast || undefined}
       data-handoff={msg.handoff || undefined}
       data-settled={msg.settled || undefined}
+      data-taken={taken || undefined}
       data-sending={msg.sending || undefined}
       data-failed={msg.failed || undefined}
       tabIndex={0}

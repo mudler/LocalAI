@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newOptimistic, adoptedSeq, withOptimistic } from '../../src/utils/optimisticSend.js'
+import { newOptimistic, adoptedSeq, queuedOptimistic, withOptimistic } from '../../src/utils/optimisticSend.js'
 
 const history = [
   { seq: 1, role: 'user', text: 'one' },
@@ -54,4 +54,17 @@ test('optimistic send: a message that failed stays as a fading line, with its fi
   assert.equal(line.failed, true)
   assert.equal(line.sending, false)
   assert.equal(line.attachments[0].name, 'a.txt')
+})
+
+test('optimistic send: a message that goes behind a turn is drawn by the queue, not by the transcript', () => {
+  const entry = newOptimistic({ chatId: 'c1', text: 'later', base: 1, queued: true })
+  assert.deepEqual(withOptimistic(history, entry, 'c1'), history)
+  assert.equal(queuedOptimistic(entry, history, 'c1'), entry)
+  assert.equal(queuedOptimistic(entry, history, 'c2'), null)
+  assert.equal(queuedOptimistic({ ...entry, status: 'sent' }, history, 'c1'), null)
+  assert.equal(queuedOptimistic({ ...entry, queued: false }, history, 'c1'), null)
+  // The turn took it at once: the transcript has it.
+  const server = [...history, { seq: 3, role: 'user', text: 'later' }]
+  assert.equal(queuedOptimistic(entry, server, 'c1'), null)
+  assert.equal(withOptimistic(server, entry, 'c1')[2].rowKey, entry.key)
 })
