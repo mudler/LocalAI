@@ -73,6 +73,9 @@ A second set of files is derived from a later commit of the same project:
   source of the idea only (release v0.11.0, its prompt kernels for GDN layers): the convolution, the norm
   of q and k and the prepare packets of a gated delta net layer in one kernel, with no F32 rows between
   them. No Basalt code is copied.
+- Also used by: the linked stream update of the ggml extension (`LLAMA_LOCALAI_EXT_HC_LINK`, `ggml-ext/`),
+  as a source of the idea only (release v0.11.0): the input of the next hyper-connection mix written in
+  the epilogue of the step that updates the streams. No Basalt code is copied.
 
 ## PrismML llama.cpp fork
 

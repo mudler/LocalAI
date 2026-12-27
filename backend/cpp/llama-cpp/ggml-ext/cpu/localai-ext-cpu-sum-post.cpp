@@ -47,7 +47,7 @@ static void localai_ext_cpu_ffn_post(const ggml_compute_params * params, ggml_te
     const ggml_tensor * shexp = dst->src[3];
     const ggml_tensor * g     = dst->src[4];
     const ggml_tensor * ws_t  = reduce ? dst->src[5] : nullptr;
-    const ggml_tensor * ss_t  = reduce ? dst->src[6] : nullptr;
+    const ggml_tensor * ss_t  = reduce && (p.flags & LOCALAI_EXT_FFN_POST_ESCALE) ? dst->src[6] : nullptr; // a linked node has the next norm weight after the sources
     GGML_ASSERT(ggml_is_contiguous(base) && ggml_is_contiguous(res) && ggml_is_contiguous(inj) && ggml_is_contiguous(shexp) &&
         ggml_is_contiguous(g) && ggml_is_contiguous(dst));
 

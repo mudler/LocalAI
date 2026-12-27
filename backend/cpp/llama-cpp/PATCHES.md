@@ -134,6 +134,7 @@ description. `patch` ignores all of it.
 | `ggml-ext/core/localai-ext-hc-few.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operation `localai.hc.few`, CUDA, steps of 1 to 16 tokens (a decoding step, or the verification of up to 15 drafted tokens) of the hyper-connection mix of Qwen4 with the split layout (the public NVFP4 file of Qwen4-35B-A3B). `build_hc_mix` (hook H3, the builder of `localai.hc.pre`) emits one node in place of the eleven upstream kernels of the mix: the norm, one q8_1 image of the normalised stream that the upstream matmul kernels of the down and inject weights both read, and up to 8 tokens one kernel for the scale, the SiLU, the gate product, the sigmoid and the mix of the streams. It computes the expressions of the upstream kernels in their order, so the output has the same bits at every width. Automatic when unset: on for NVIDIA GB10 and Jetson Thor. `LLAMA_LOCALAI_EXT_HC_FEW=0` (`localai_ext_hc_few:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_HC_FEW=1` (`localai_ext_hc_few:true`) runs it on every NVIDIA GPU. Rules below. |
 | `ggml-ext/core/localai-ext-hc-few-pair.h` | The ggml extension, the pair of `localai.hc.few`: where the down and inject matmuls of the node take few-row MMQ (3 tokens and more on GB10, 4 and more on Jetson Thor), one launch of `ggml_cuda_mul_mat_q_few_pair` (0341) runs both on the one image of the node. The output is bit-identical. Automatic when unset: on for NVIDIA GB10 only (off on Jetson Thor, where a step of 4 tokens was 0.9% slower). `LLAMA_LOCALAI_EXT_HC_FEW_PAIR=0` (`localai_ext_hc_few_pair:false`) keeps two launches, `LLAMA_LOCALAI_EXT_HC_FEW_PAIR=1` (`localai_ext_hc_few_pair:true`) runs the pair on every NVIDIA GPU that runs the node. Rules in the section of `localai.hc.few`. |
 | `ggml-ext/core/localai-ext-gdn.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), its operation `localai.gdn`, CUDA (sm_90 and newer), prompt batches of 512 to 16384 tokens and up to 4 sequences of the gated delta net layers of Qwen4 (16 q/k heads and 32 value heads of 128, a convolution of width 4). `build_layer_attn_linear` of qwen4exp (hook H12) emits one node in place of the convolution with its window and store (0109), the SiLU, the two L2 norms of q and k and `GATED_DELTA_NET` (0128): one kernel reads the raw qkv rows once and writes the BF16 q/k packets, the gates and solves of the chunks and the value rows as BF16, then the recurrence of 0128 reads them. The F32 output of the convolution and of the norms is never written. Each value has the expressions of the kernel it replaces, in the same order, so the output and both states have the same bits as the upstream nodes where those run the kernels of 0109 and 0128. Automatic when unset: on for NVIDIA GB10 and Jetson Thor while 0109 and 0128 are on there. `LLAMA_LOCALAI_EXT_GDN=0` (`localai_ext_gdn:false`) builds the upstream nodes, `LLAMA_LOCALAI_EXT_GDN=1` (`localai_ext_gdn:true`) runs it on every NVIDIA GPU of compute capability 9.0 or newer. Rules below. |
+| `ggml-ext/core/localai-ext-hc-link.h` | The ggml extension (`ggml-ext/`, our own source files, not a patch), the linked form of `localai.hc.post` and `localai.ffn.post`, CUDA, prompt batches of 32 tokens or more of qwen4exp where `localai.hc.pre` runs. The node that writes the hyper-connection streams after a block also computes the RMS norm of each stream row, the 8-bit image (q8_1, the MMQ layout) and the row scales that the next `localai.hc.pre` reads, in one buffer that the allocator owns; the next mix takes that node as an extra source and skips its quantise kernel, so the streams are not read again for the norm. Each value has the expressions of the kernels it replaces, so the output has the same bits. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU, compute capability 11.0 or newer (`auto_ext_hc_link`). `LLAMA_LOCALAI_EXT_HC_LINK=0` (`localai_ext_hc_link:false`) keeps the quantise kernel in the mix, `LLAMA_LOCALAI_EXT_HC_LINK=1` (`localai_ext_hc_link:true`) runs it on every NVIDIA GPU. Rules below. |
 | `0325-gguf-split-readers.patch` | `common/`, all backends and all hosts. Every reader of tensor headers opens all shards of a split GGUF (`gguf_shards.h`): the expert facts of the MoE streaming fit (0083), the resident expert check (0110) and the MTP head detection of a draft model. `params.model.get_paths()` lists only the first shard of a model that is loaded by its name. Unit test `gguf_shards_check`. |
 | `0326-moe-fit-tiers-placement.patch` | `common/`, all backends. When the MoE cache that the fit reserved itself (not the user) and the host tier do not fit next to the experts on the GPU, the streaming fit (0083) fits the placement again with the shortfall added to the margin. The rule is `tiers_over` in `moe_stream_policy.h` (unit tested). A cache size set by the user is not changed. |
 | `0327-cuda-gdn-close-split.patch` | CUDA, the close of a gated delta net layer (`RMS_NORM`, `MUL`, `SIGMOID` of the gate, `MUL`, the `MUL_MAT` of `ssm_out`) in a file that keeps `attn_gate` as a tensor of its own (the public NVFP4 file of Qwen4-35B-A3B), prompt batches: `graph_optimize` moves the norm next to the gate so that the fusion of 0125 matches, and when `ssm_out` takes the int8 path of 0122 one kernel writes the int8 image and the per-token scales of that path. The output is bit-identical. Automatic when unset: on for Jetson Thor and GB10, off elsewhere; needs 0125 on. `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=1` (`localai_gdn_close_split:true`) turns it on for every NVIDIA GPU, `LLAMA_LOCALAI_GDN_CLOSE_SPLIT=0` (`localai_gdn_close_split:false`) turns it off. Rules below. |
@@ -8091,6 +8092,84 @@ upstream graph is kept. To add a device, measure it against the upstream graph a
 Not done: the output of the core goes to memory in F32 for the gated norm (`localai_gdn_close_i8` of 0327 computes its
 int8 scale over all 32 heads of a token, so it cannot run inside a per-head recurrence); the qkvz rows are F32 (their
 writer is the int8 projection of 0146).
+
+## Rules for the linked stream update (`localai.hc.post` and `localai.ffn.post` that prepare the next mix, `localai_ext_hc_link`)
+
+Scope: `ggml-ext/core/localai-ext-hc-link.h` (the flags, the switches, the buffer layout, the constructor),
+`ggml-ext/cuda/localai-ext-hc-link.cu` (the checks, the device choice and the kernel), the builder
+`ggml-ext/builder/localai-ext-hc-link.cpp`, the test cases `ggml-ext/tests/localai-ext-hc-link-cases.inc` and one entry
+in the report line of hook H5. Small changes in the files of the nodes it links: the checks and the dispatch of
+`localai.hc.post` (`localai-ext-rows16.cu`) and `localai.ffn.post` (`localai-ext-ffn-post.cu`), the check and the run of
+`localai.hc.pre` (`localai-ext-hc.cu`, which reads the linked buffer and skips its quantise kernel), the builders of the
+three nodes, and the CPU reference of `localai.ffn.post`, which now reads the expert scale only when its flag is set
+(a linked node has more sources). No patch of the series changes.
+
+Idea: Basalt (MIT, https://github.com/jesdga95/basalt, v0.11.0) writes the input of the next hyper-connection mix in
+the epilogue of the step that updates the streams. An idea only, no code of it. Basalt keeps its own arithmetic; this
+node keeps the arithmetic of the kernels of the series, so it keeps the bits.
+
+What it replaces. A half layer of qwen4exp ends with the stream update (`localai.hc.post`, or `localai.ffn.post` after
+the feed-forward block), which writes the four 16-bit streams of each token. The next `localai.hc.pre` then reads the
+streams again in `localai_ext_hc_quantize`: the RMS norm of each stream row, the product with the norm weight, the q8_1
+image that its down and inject products read, and the row scales. The linked node does that work in the kernel of the
+update, on the values it holds in registers, and writes the image and the scales next to the streams. The next mix
+takes the update node as an extra source (`src[5]`, flag `LOCALAI_EXT_HC_PRE_LINKED`) and skips its quantise kernel.
+
+Ownership. The linked node is one 1D tensor of the row type that the allocator owns, with the streams at offset 0, the
+image at the next 256 bytes and the row scales after it (`localai_ext_link_layout`). The model sees a 3D view at offset
+0; the next mix reads the rest through its extra source, so the allocator keeps the buffer until the mix ran. Nothing
+else holds a pointer into it.
+
+Exactness: EXACT. One block per token with `n_embd/4` threads, the expressions of the update kernel and of
+`localai_ext_hc_quantize` in the same order, the block sum in the shape of `block_reduce` (one barrier for the four row
+sums), the column count as a value read at run time (as in the quantise kernel, so fast math does not fold it), and the
+16-bit stream rounded before the norm reads it back. Tests: `LOCALAI_HC_LINK_EXACT` puts the linked graph and the plain
+graph in one run and requires the same bits for the streams and the output of the next mix (2,048 and 4,096 tokens,
+the three forms: `localai.hc.post`, `localai.ffn.post` with the sum and with the reduce form, F32 and F16 rows);
+`LOCALAI_HC_LINK` compares with the CPU reference. On Jetson Thor:
+`LOCALAI_HC_LINK_EXACT` 33/33 (also with the gate tile off, with the MMA gate on and off, and with 1,024 tokens per block of
+the gate tile), `LOCALAI_HC_LINK` 12/12; `LOCALAI_HC_PRE_EXACT` 68/68, `LOCALAI_HC_PRE` 8/8, `LOCALAI_HC_PRE_ROWS16` 12/12,
+`LOCALAI_HC_POST` 19/19, `LOCALAI_HC_POST_EXACT` 5/5, `LOCALAI_FFN_POST` 36/36 and `LOCALAI_FFN_POST_EXACT` 36/36 still pass.
+
+The builder keeps the plain update for: a next layer that is not a `localai.hc.pre` node (the last layer, a PLE layer,
+a tap, a control vector), weights of another type or layout, a device that refuses the node, and the switch at `0`.
+The device refuses it on a GPU that is not NVIDIA and, with the switch unset, below compute capability 11.0 or on a GPU
+with its own memory. HIP and MUSA builds have no update nodes, so the link is not built there.
+
+Switch: `LLAMA_LOCALAI_EXT_HC_LINK`, `localai_ext_hc_link`. Unset: on for NVIDIA GPUs that share memory with the CPU,
+compute capability 11.0 or newer (`auto_ext_hc_link`). `1`: every NVIDIA GPU. `0`: the quantise kernel stays in the mix.
+
+Measured. Jetson Thor, Qwen4 35B-A3B NVFP4, one slot, microbatch 4,096 unless noted, two alternated rounds:
+
+| | link off | link on | |
+|---|---|---|---|
+| prompt of 512 tokens | 455.1 ms | 448.5 ms | 1.5% faster |
+| prompt of 4K tokens | 1865.0 ms | 1815.9 ms | 2.6% faster |
+| prompt of 16K tokens | 7502.6 ms | 7368.5 ms | 1.8% faster |
+| prompt of 512 tokens, microbatch 2,048 | 456.4 ms | 450.1 ms | 1.4% faster |
+| prompt of 4K tokens, microbatch 2,048 | 2083.6 ms | 2046.6 ms | 1.8% faster |
+| prompt of 16K tokens, microbatch 2,048 | 8419.5 ms | 8281.4 ms | 1.6% faster |
+
+Every round was faster, and the logits and greedy text are the same with the link off and on at 4K and 16K, at both
+microbatch sizes. In an nsys trace of the speed run at microbatch 4,096 (one 16K and one 4K prompt and the warm-up), the
+kernels of the stream update and of the quantise step take 959.6 ms with the link against 1,325.2 ms without it (28%
+less): the quantise kernel (483.5 ms) is gone, and the update kernels take 959.6 ms against 841.7 ms. The total kernel
+time is 2.0% less. At microbatch 2,048 the same kernels take 938.1 ms against 1,279.5 ms (27% less) and the total is
+1.6% less. Decode is not touched: `localai.hc.pre` needs 32 tokens or more, so a reply step keeps its graph.
+
+Discrete GPUs (RTX 5090, RTX PRO 6000 and others): not measured. With the switch unset the link is off there. To add a
+device, measure it against the plain update and widen `auto_ext_hc_link`.
+
+`LLAMA_LOCALAI_EXT_HC_LINK_INJECT=1` (no model option) is a numerics test: the linked node also computes the four inject
+rows of the next mix in F32, from the normalised values before the 8-bit rounding, so the next mix skips its inject
+product. The output changes (its own logits and text hashes). On Jetson Thor it is 0.4% faster than the link at 4K and
+0.7% at 16K (1808.2 and 7314.7 ms). Against the exact build its KLD is 0.0134 at 4K and 0.0152 at 16K, and the top token
+is the same for 96.1% and 96.4% of the tokens; that error comes on top of the error of the quantised file. For a gain
+under 1% it stays off.
+
+Not done: the down and inject products of the mix still read the image in two MMQ launches (a single pass over the
+image would save most of their time, but its summation order differs from stream-k, so it changes bits);
+the gate tile could write the q8_1 blocks of the mixed rows that the block input quantisers read again.
 
 ## Rules for 0128 (NInfer chunked GDN kernels for prompts)
 

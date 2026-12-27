@@ -95,6 +95,15 @@ ggml_tensor * localai_ext_rows_for_cvec(const llm_graph_context & g, ggml_tensor
 
 bool localai_ext_build_hc_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
         ggml_tensor * inject, const int il, ggml_tensor ** out) {
+    if (!localai_ext_build_hc_post_node(g, residual, block_out, inject, il, out)) {
+        return false;
+    }
+    *out = localai_ext_build_hc_link(g, *out, inject, il); // the linked form when the next mix reads it (localai-ext-hc-link.cpp)
+    return true;
+}
+
+bool localai_ext_build_hc_post_node(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
+        ggml_tensor * inject, const int il, ggml_tensor ** out) {
     // 1. the switch, the model (other models reuse build_hc_combine and read the residual with ops of their own), the layer
     if (localai_ext::hc_post_mode() == 0 || !localai_ext_rows_layer_ok(g, il) || g.model.arch != LLM_ARCH_QWEN4EXP) {
         return false;

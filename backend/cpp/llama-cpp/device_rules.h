@@ -137,6 +137,10 @@ inline bool auto_ext_hc_few(const props & d) {
 inline bool auto_ext_gdn(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_hc_link (bit-identical; acts only where localai.hc.post or localai.ffn.post runs)
+inline bool auto_ext_hc_link(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

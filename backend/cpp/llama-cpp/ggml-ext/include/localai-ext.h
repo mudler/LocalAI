@@ -60,6 +60,12 @@ void localai_ext_cuda_gdn(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 bool localai_ext_cuda_gdn_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_gdn_switch_state(int device);
 
+// ---- CUDA (cuda/localai-ext-hc-link.cu): the linked form of localai.hc.post and localai.ffn.post (localai-ext-hc-link.h)
+bool localai_ext_link_check(const ggml_tensor * op);  // true for a plain node; for a linked one, what the kernel needs
+bool localai_ext_link_device_ok(int device);           // the switch LLAMA_LOCALAI_EXT_HC_LINK for this device
+void localai_ext_cuda_link_run(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+const char * localai_ext_cuda_hc_link_switch_state(int device);
+
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
     { LOCALAI_EXT_OP_HC_PRE,   localai_ext_cuda_hc_pre_supported,   localai_ext_cuda_hc_pre   }, \

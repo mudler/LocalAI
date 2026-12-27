@@ -163,14 +163,16 @@ static bool localai_ext_ffn_post_check(const ggml_tensor * op) {
     const ggml_tensor * base = op->src[0], * res = op->src[1], * inj = op->src[2], * shexp = op->src[3], * g = op->src[4];
     const bool reduce    = (p.flags & LOCALAI_EXT_FFN_POST_REDUCE) != 0;
     const bool has_scale = (p.flags & LOCALAI_EXT_FFN_POST_ESCALE) != 0;
-    const int  n_src     = !reduce ? 5 : has_scale ? 7 : 6;
+    const bool link      = (p.flags & LOCALAI_EXT_POST_LINK) != 0; // the linked form: one more source, a packed result
+    const bool linj      = link && (p.flags & LOCALAI_EXT_POST_LINK_INJECT) != 0; // and w_inject with the inject step
+    const int  n_src     = (!reduce ? 5 : has_scale ? 7 : 6) + (link ? 1 : 0) + (linj ? 1 : 0);
     for (int i = 0; i < GGML_MAX_SRC; ++i) {
         if ((op->src[i] != nullptr) != (i < n_src)) {
             return false;
         }
     }
     const bool rows16 = localai_ext_is_row16(op) || localai_ext_is_row16(res);
-    if (p.version != LOCALAI_EXT_PARAMS_VERSION || p.variant != (rows16 ? 1 : 0) || (has_scale && !reduce)) {
+    if (p.version != LOCALAI_EXT_PARAMS_VERSION || p.variant != (rows16 ? 1 : 0) || (has_scale && !reduce) || !localai_ext_link_check(op)) {
         return false;
     }
     const int64_t n_embd = res->ne[0];
@@ -181,7 +183,7 @@ static bool localai_ext_ffn_post_check(const ggml_tensor * op) {
             !ggml_is_contiguous(op) || hc < 1 || hc > 64 || T < 32 || n_embd % 16 != 0 || (res->view_offs % 16) != 0 || (op->view_offs % 16) != 0) {
         return false;
     }
-    if (op->ne[0] != n_embd || op->ne[1] != hc || op->ne[2] != T || op->ne[3] != 1 || ((op->flags & GGML_TENSOR_FLAG_OUTPUT) && op->type != GGML_TYPE_F32)) {
+    if (!link && (op->ne[0] != n_embd || op->ne[1] != hc || op->ne[2] != T || op->ne[3] != 1 || ((op->flags & GGML_TENSOR_FLAG_OUTPUT) && op->type != GGML_TYPE_F32))) {
         return false;
     }
     if (!localai_ext_f32_contig(inj) || inj->ne[0] != hc || inj->ne[1] != T || inj->ne[2] != 1) {
@@ -215,7 +217,7 @@ static void localai_ext_ffn_post_run(ggml_backend_cuda_context & ctx, ggml_tenso
     const int64_t T      = res->ne[2];
     const int64_t n      = (int64_t) (n_embd/4) * T;
     const float * weights = reduce ? (const float *) dst->src[5]->data : nullptr;
-    const float * escale  = reduce && dst->src[6] != nullptr ? (const float *) dst->src[6]->data : nullptr;
+    const float * escale  = reduce && (p.flags & LOCALAI_EXT_FFN_POST_ESCALE) ? (const float *) dst->src[6]->data : nullptr;
 
     const ggml_cuda_kernel_launch_params lp((unsigned) ((n + 255)/256), 256, 0, ctx.stream());
     if (reduce) {
@@ -267,10 +269,14 @@ void localai_ext_cuda_ffn_post(ggml_backend_cuda_context & ctx, ggml_tensor * ds
     GGML_ASSERT(ggml_cuda_is_aligned(dst->src[0], 16) && ggml_cuda_is_aligned(dst->src[3], 16) &&
         ggml_cuda_is_aligned(dst->src[1], in16 ? 8 : 16) && ggml_cuda_is_aligned(dst, out16 ? 8 : 16));
     if (localai_ext::trace()) {
-        fprintf(stderr, "localai-ext: ffn.post fired T=%lld n_embd=%d hc=%d %s rows %s to %s\n", (long long) dst->ne[2], (int) dst->ne[0],
-            (int) dst->ne[1], reduce ? "reduce" : "sum", in16 ? "16" : "32", out16 ? "16" : "32");
+        fprintf(stderr, "localai-ext: ffn.post fired T=%lld n_embd=%d hc=%d %s rows %s to %s\n", (long long) dst->src[1]->ne[2], (int) dst->src[1]->ne[0],
+            (int) dst->src[1]->ne[1], reduce ? "reduce" : "sum", in16 ? "16" : "32", out16 ? "16" : "32");
     }
     localai_ext_ffn_post_fired[1].fetch_add(1);
+    if (localai_ext_get_params(dst).flags & LOCALAI_EXT_POST_LINK) {
+        localai_ext_cuda_link_run(ctx, dst); // localai-ext-hc-link.cu
+        return;
+    }
     if (in16 && out16) {
         localai_ext_ffn_post_run<half, half>(ctx, dst, reduce);
     } else if (in16) {
@@ -303,6 +309,9 @@ bool localai_ext_cuda_ffn_post_allowed(const int device, const ggml_tensor * op)
         return false;
     }
     if (strcmp(id, LOCALAI_EXT_OP_FFN_POST) == 0) {
+        if ((localai_ext_get_params(op).flags & LOCALAI_EXT_POST_LINK) && !localai_ext_link_device_ok(device)) {
+            return false;
+        }
         return localai_ext_ffn_post_check(op);
     }
     if (strcmp(id, LOCALAI_EXT_OP_MOE_SUM) == 0) {

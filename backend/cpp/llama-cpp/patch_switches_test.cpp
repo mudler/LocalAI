@@ -83,6 +83,7 @@ int main() {
         { "localai_ext_hc_few",           "LLAMA_LOCALAI_EXT_HC_FEW",           "ggml-ext" },
         { "localai_ext_hc_few_pair",      "LLAMA_LOCALAI_EXT_HC_FEW_PAIR",      "ggml-ext" },
         { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN",              "ggml-ext" },
+        { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK",          "ggml-ext" },
         { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE",      "0146" },
         { "localai_int8_dense_band",      "LLAMA_LOCALAI_INT8_DENSE_BAND",      "0342" },
         { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16",           "ggml-ext" },

@@ -34,6 +34,19 @@ ggml_tensor * localai_ext_rows_for_cvec(const llm_graph_context & g, ggml_tensor
 bool localai_ext_build_hc_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
         ggml_tensor * inject, int il, ggml_tensor ** out);
 
+// the same node without its linked form: the builder of localai.ffn.post starts from it
+bool localai_ext_build_hc_post_node(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
+        ggml_tensor * inject, int il, ggml_tensor ** out);
+
+// ---- the hc link (LLAMA_LOCALAI_EXT_HC_LINK), localai-ext-hc-link.cpp: an update node `post` (localai.hc.post or
+// localai.ffn.post) in its linked form, which also writes the int8 image and the row scales of the next mix. Returns the
+// stream view of the linked node, or `post` itself when the link does not apply.
+ggml_tensor * localai_ext_build_hc_link(const llm_graph_context & g, ggml_tensor * post, ggml_tensor * inject, int il);
+
+// would localai.hc.pre take this mix (the decision of localai_ext_build_hc_pre without a log line or a node)
+bool localai_ext_hc_pre_would_build(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
+        ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject, float eps, int il);
+
 // localai.sm.read and localai.sm.write for the streams of a nemochonk layer: the weighted sum of the streams (F32), or
 // the new streams (16-bit rows). They return null when the node is not emitted.
 ggml_tensor * localai_ext_build_sm_read(const llm_graph_context & g, ggml_tensor * w, ggml_tensor * streams, int il);

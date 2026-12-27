@@ -2609,6 +2609,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_ext_hc_link",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_hc_link",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt speed of Qwen4 models where localai_ext_hc_pre runs, for batches of 32 tokens or more: the step that writes the hyper-connection streams after a block (localai_ext_hc_post or localai_ext_ffn_post) also computes the norm and the 8-bit copy of the streams that the next mix reads, so the next mix does not read the streams again. The output is bit-identical. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer: on Jetson Thor a prompt of 4K tokens is 2.6% faster and one of 16K tokens 1.8% faster. On runs it on every NVIDIA GPU. Off keeps the norm in the next mix. Discrete GPUs keep it off unless the option is on, because none was measured.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_HC_LINK",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_q1_mmvq",
       "target": "option",
       "path": "options",
@@ -3593,6 +3606,9 @@
         },
         {
           "key": "localai_ext_gdn"
+        },
+        {
+          "key": "localai_ext_hc_link"
         },
         {
           "key": "localai_prefill_fusion"

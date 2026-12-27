@@ -77,10 +77,18 @@ static bool localai_ext_hc_post_check(const ggml_tensor * op) {
     const ggml_tensor * x   = op->src[0];
     const ggml_tensor * res = op->src[1];
     const ggml_tensor * inj = op->src[2];
-    if (x == nullptr || res == nullptr || inj == nullptr || op->src[3] != nullptr) {
+    const localai_ext_params p = localai_ext_get_params(op);
+    // the linked form (localai-ext-hc-link.h) has the norm weight of the next mix as src[3] and a packed result
+    // (and w_inject of the next mix as src[4] with the inject step)
+    const bool link = (p.flags & LOCALAI_EXT_POST_LINK) != 0;
+    const bool linj = link && (p.flags & LOCALAI_EXT_POST_LINK_INJECT) != 0;
+    if (x == nullptr || res == nullptr || inj == nullptr || (op->src[3] != nullptr) != link || (op->src[4] != nullptr) != linj ||
+            op->src[5] != nullptr) {
         return false;
     }
-    const localai_ext_params p = localai_ext_get_params(op);
+    if ((p.flags & ~(LOCALAI_EXT_POST_LINK | LOCALAI_EXT_POST_LINK_INJECT)) != 0 || (!link && p.flags != 0) || !localai_ext_link_check(op)) {
+        return false;
+    }
     const bool rows16 = localai_ext_is_row16(op) || localai_ext_is_row16(res);
     if (p.version != LOCALAI_EXT_PARAMS_VERSION || p.variant != (rows16 ? 1 : 0)) {
         return false;
@@ -93,7 +101,7 @@ static bool localai_ext_hc_post_check(const ggml_tensor * op) {
             !ggml_is_contiguous(op) || hc < 1 || hc > 64 || T < 32 || n_embd % 16 != 0 || (res->view_offs % 16) != 0 || (op->view_offs % 16) != 0) {
         return false;
     }
-    if (op->ne[0] != n_embd || op->ne[1] != hc || op->ne[2] != T || op->ne[3] != 1 || !localai_ext_rows_output_ok(op)) {
+    if (!link && (op->ne[0] != n_embd || op->ne[1] != hc || op->ne[2] != T || op->ne[3] != 1 || !localai_ext_rows_output_ok(op))) {
         return false;
     }
     if (x->type != GGML_TYPE_F32 || x->ne[0] != n_embd || x->ne[1] != T || x->ne[2] != 1 || x->ne[3] != 1 || !ggml_is_contiguous(x) ||
@@ -150,10 +158,14 @@ void localai_ext_cuda_hc_post(ggml_backend_cuda_context & ctx, ggml_tensor * dst
     // the kernels load and store four values at a time
     GGML_ASSERT(ggml_cuda_is_aligned(dst->src[0], 16) && ggml_cuda_is_aligned(dst->src[1], in16 ? 8 : 16) && ggml_cuda_is_aligned(dst, out16 ? 8 : 16));
     if (localai_ext::trace()) {
-        fprintf(stderr, "localai-ext: hc.post fired T=%lld n_embd=%d hc=%d rows %s to %s\n", (long long) dst->ne[2], (int) dst->ne[0],
-            (int) dst->ne[1], in16 ? "16" : "32", out16 ? "16" : "32");
+        fprintf(stderr, "localai-ext: hc.post fired T=%lld n_embd=%d hc=%d rows %s to %s\n", (long long) dst->src[1]->ne[2], (int) dst->src[1]->ne[0],
+            (int) dst->src[1]->ne[1], in16 ? "16" : "32", out16 ? "16" : "32");
     }
     localai_ext_rows_fired[0].fetch_add(1);
+    if (localai_ext_get_params(dst).flags & LOCALAI_EXT_POST_LINK) {
+        localai_ext_cuda_link_run(ctx, dst); // localai-ext-hc-link.cu
+        return;
+    }
     if (in16 && out16) {
         localai_ext_hc_post_run<half, half>(ctx, dst);
     } else if (in16) {
@@ -437,6 +449,9 @@ bool localai_ext_rows_allowed(const int device, const ggml_tensor * op) {
         }
         // F32 rows: the switch of the node. 16-bit rows on a side (variant 1): the switch of the rows decides, and the
         // switch of the node only when it is 0 (so a device can take the rows where the F32 node alone gains nothing).
+        if ((localai_ext_get_params(op).flags & LOCALAI_EXT_POST_LINK) && !localai_ext_link_device_ok(device)) {
+            return false;
+        }
         if (localai_ext_get_params(op).variant == 0) {
             return localai_ext_hc_post_device_ok(device);
         }

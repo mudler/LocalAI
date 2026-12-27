@@ -428,9 +428,10 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_pre_mma(
 
 // ggml_scale (scale.cu: scale*x + bias, the bias an argument, so the compiler cannot drop it) and ggml_silu (unary.cu) of
 // the low-rank rows, in one pass. Merged layout: row r < n_lo of a token is a low-rank row, the next hc rows are the
-// inject rows. Split layout: the inject rows are in their own buffer, already written, and scaled in place.
+// inject rows. Split layout: the inject rows are in their own buffer, already written, and scaled in place (or read
+// from inject_src, the raw rows of the inject step of a linked update, localai-ext-hc-link.h).
 static __global__ void localai_ext_hc_lo(
-        const float * raw, float * lo, float * inject, const int n_lo, const int hc, const int64_t n_tokens,
+        const float * raw, float * lo, float * inject, const float * inject_src, const int n_lo, const int hc, const int64_t n_tokens,
         const int64_t raw_stride, const bool merged, const float scale, const float bias) {
     ggml_cuda_pdl_lc();
     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
@@ -449,7 +450,7 @@ static __global__ void localai_ext_hc_lo(
     } else {
         const int j = r - n_lo;
         float * d = inject + t*hc + j;
-        const float v = merged ? raw[t*raw_stride + r] : *d;
+        const float v = merged ? raw[t*raw_stride + r] : inject_src[t*hc + j];
         *d = scale * v + bias;
     }
 }
@@ -557,6 +558,23 @@ static bool localai_ext_hc_pre_check(const ggml_tensor * op, const int device) {
         return false;
     }
     if (n_lo < 1 || p.scale != 1.0f/(float) hc || (op->flags & GGML_TENSOR_FLAG_OUTPUT)) {
+        return false;
+    }
+    // the linked form (localai-ext-hc-link.h): src[5] is the update node that wrote x, the image and the row scales of
+    // this norm (the same weight and epsilon, the same row type); x is its stream view
+    if (p.flags & LOCALAI_EXT_HC_PRE_LINKED) {
+        const ggml_tensor * link = op->src[5];
+        // the inject step: the update computed the inject rows with this w_inject, and this node skips its matmul
+        const bool inj = (p.flags & LOCALAI_EXT_HC_PRE_LINK_INJECT) != 0;
+        if (link != nullptr && (inj != localai_ext_link_has_inject(link) || (inj && localai_ext_link_inject_w(link) != wi))) {
+            return false;
+        }
+        if (!split || link == nullptr || op->src[6] != nullptr || localai_ext_link_source(x) != link || localai_ext_link_norm(link) != wn ||
+                localai_ext_get_params(link).eps != p.eps || link->type != x->type || link->src[1] == nullptr ||
+                link->src[1]->ne[0] != n_embd || link->src[1]->ne[1] != hc || link->src[1]->ne[2] != T || !localai_ext_link_check(link)) {
+            return false;
+        }
+    } else if (op->src[5] != nullptr || (p.flags & LOCALAI_EXT_HC_PRE_LINK_INJECT)) {
         return false;
     }
 
@@ -693,24 +711,42 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
 
     if (localai_ext::trace()) {
         const bool kernel = localai_ext_hc_gate_is_kernel(wu, n_lo, hc, n_embd);
-        fprintf(stderr, "localai-ext: hc.pre fired %s T=%lld n_embd=%d hc=%d n_lo=%d gate=%s%s%s\n", split ? "split" : "merged",
+        fprintf(stderr, "localai-ext: hc.pre fired %s T=%lld n_embd=%d hc=%d n_lo=%d gate=%s%s%s%s\n", split ? "split" : "merged",
             (long long) T, n_embd, hc, n_lo, kernel ? "kernel" : "matmul",
             kernel && localai_ext_hc_gate_tile_use(ctx.device, T, p.variant == 1) ? " tile" :
-            kernel && localai_ext_hc_gate_use_mma(ctx.device, T) ? " mma" : "", p.variant == 1 ? " rows16" : "");
+            kernel && localai_ext_hc_gate_use_mma(ctx.device, T) ? " mma" : "", p.variant == 1 ? " rows16" : "",
+            (p.flags & LOCALAI_EXT_HC_PRE_LINK_INJECT) ? " linked inject" : (p.flags & LOCALAI_EXT_HC_PRE_LINKED) ? " linked" : "");
     }
     localai_ext_hc_pre_fired[split ? 0 : 1].fetch_add(1);
 
-    // 1. the norm and the q8_1 image of xn, as one pass; the row scales stay for the last kernel
+    // 1. the norm and the q8_1 image of xn, as one pass; the row scales stay for the last kernel. A linked node finds both
+    // in the buffer of the update node that wrote x (localai-ext-hc-link.cu computed them with the same expressions).
+    const bool linked = (p.flags & LOCALAI_EXT_HC_PRE_LINKED) != 0;
     const size_t q8_bytes = (size_t) (hc*n_embd/QK8_1_MMQ) * T * sizeof(block_q8_1_mmq) + 65536;
-    ggml_cuda_pool_alloc<char>  q8(ctx.pool(), q8_bytes);
-    ggml_cuda_pool_alloc<float> scales(ctx.pool(), (size_t) hc*T);
-    localai_ext_hc_quantize_run((const X *) x->data, (const float *) wn->data, q8.get(), scales.get(), n_embd, hc, T, p.eps, stream);
+    ggml_cuda_pool_alloc<char>  q8_own;
+    ggml_cuda_pool_alloc<float> scales_own;
+    void *  q8_ptr     = nullptr;
+    float * scales_ptr = nullptr;
+    const float * inject_src = inject; // the split inject rows: written by the matmul below, or by the inject step
+    const bool link_inject = linked && (p.flags & LOCALAI_EXT_HC_PRE_LINK_INJECT) != 0;
+    if (linked) {
+        const localai_ext_link_layout l = localai_ext_link_layout_of(n_embd, hc, T, ggml_type_size(dst->src[5]->type));
+        q8_ptr     = (char *) dst->src[5]->data + l.image;
+        scales_ptr = (float *) ((char *) dst->src[5]->data + l.scales);
+        if (link_inject) {
+            inject_src = (const float *) ((char *) dst->src[5]->data + l.inject);
+        }
+    } else {
+        q8_ptr     = q8_own.alloc(ctx.pool(), q8_bytes);
+        scales_ptr = scales_own.alloc(ctx.pool(), (size_t) hc*T);
+        localai_ext_hc_quantize_run((const X *) x->data, (const float *) wn->data, q8_ptr, scales_ptr, n_embd, hc, T, p.eps, stream);
+    }
 
     // 2. the matmuls of the down (and inject) rows on the image: the upstream MMQ kernel, the shapes of the upstream nodes
     ggml_cuda_pool_alloc<float> raw(ctx.pool(), (size_t) n_rows*T);
-    localai_ext_adapter::mul_mat_q_image(ctx, wd, q8.get(), (int64_t) hc*n_embd, T, raw.get(), n_rows);
-    if (split) {
-        localai_ext_adapter::mul_mat_q_image(ctx, wi, q8.get(), (int64_t) hc*n_embd, T, inject, hc);
+    localai_ext_adapter::mul_mat_q_image(ctx, wd, q8_ptr, (int64_t) hc*n_embd, T, raw.get(), n_rows);
+    if (split && !link_inject) {
+        localai_ext_adapter::mul_mat_q_image(ctx, wi, q8_ptr, (int64_t) hc*n_embd, T, inject, hc);
     }
 
     // 3. scale and SiLU of the low-rank rows, scale of the inject rows
@@ -718,7 +754,7 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
     {
         const int64_t n = (int64_t) (n_lo + hc)*T;
         const ggml_cuda_kernel_launch_params lp((unsigned) ((n + 255)/256), 256, 0, stream);
-        ggml_cuda_kernel_launch(localai_ext_hc_lo, lp, (const float *) raw.get(), lo.get(), inject, n_lo, hc, T,
+        ggml_cuda_kernel_launch(localai_ext_hc_lo, lp, (const float *) raw.get(), lo.get(), inject, inject_src, n_lo, hc, T,
             (int64_t) n_rows, !split, p.scale, 0.0f);
         CUDA_CHECK(cudaGetLastError());
     }
@@ -731,20 +767,20 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
         localai_ext_adapter::quantize_image(ctx, lo.get(), gq.get(), wu->type, n_lo, T);
 
         if (localai_ext_hc_gate_tile_use(ctx.device, T, p.variant == 1)) {
-            localai_ext_hc_gate_tile((const X *) x->data, (const float *) wn->data, (const float *) scales.get(),
+            localai_ext_hc_gate_tile((const X *) x->data, (const float *) wn->data, (const float *) scales_ptr,
                 (const char *) wu->data, (int64_t) wu->nb[1], gq.get(), mixed, n_embd, T, p.scale, stream);
         } else if (localai_ext_hc_gate_use_mma(ctx.device, T)) {
             const dim3 grid((unsigned) ((T + EXT_HCM_SEG - 1)/EXT_HCM_SEG), (unsigned) (n_embd/EXT_HCM_TI), 1);
             const ggml_cuda_kernel_launch_params gate_params(grid, dim3(32, 8, 1), 0, stream);
             ggml_cuda_kernel_launch(localai_ext_hc_gate_pre_mma<X>, gate_params,
-                (const X *) x->data, (const float *) wn->data, (const float *) scales.get(),
+                (const X *) x->data, (const float *) wn->data, (const float *) scales_ptr,
                 (const char *) wu->data, (int64_t) wu->nb[1], (const block_q8_1_mmq *) gq.get(), mixed,
                 n_embd, T, (int64_t) 1, (int64_t) n_embd, p.scale);
         } else {
             const dim3 grid((unsigned) ((T + EXT_HCG_TT - 1)/EXT_HCG_TT), (unsigned) (n_embd/EXT_HCG_TI), 1);
             const ggml_cuda_kernel_launch_params gate_params(grid, dim3(256, 1, 1), 0, stream);
             ggml_cuda_kernel_launch(localai_ext_hc_gate_pre<X>, gate_params,
-                (const X *) x->data, (const float *) wn->data, (const float *) scales.get(),
+                (const X *) x->data, (const float *) wn->data, (const float *) scales_ptr,
                 (const char *) wu->data, (int64_t) wu->nb[1], (const block_q8_1_mmq *) gq.get(), mixed,
                 n_embd, T, (int64_t) 1, (int64_t) n_embd, p.scale);
         }
@@ -757,7 +793,7 @@ static void localai_ext_hc_pre_run(ggml_backend_cuda_context & ctx, ggml_tensor 
         const int64_t nr = (int64_t) n_embd*T;
         const ggml_cuda_kernel_launch_params lp((unsigned) ((nr + block_size - 1)/block_size), block_size, 0, stream);
         ggml_cuda_kernel_launch(localai_ext_hc_norm_pre<X>, lp,
-            (const X *) x->data, (const float *) wn->data, (const float *) scales.get(), (const float *) gate.get(), mixed,
+            (const X *) x->data, (const float *) wn->data, (const float *) scales_ptr, (const float *) gate.get(), mixed,
             (int64_t) n_embd, (int64_t) hc, T, (int64_t) 1, (int64_t) n_embd, (int64_t) n_embd*hc, (int64_t) 1, (int64_t) n_embd, p.scale);
         CUDA_CHECK(cudaGetLastError());
     }

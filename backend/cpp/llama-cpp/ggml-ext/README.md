@@ -39,6 +39,23 @@ words of upstream's own parameters are not touched.
 | `localai.ffn.post` | qwen4exp | The end of the feed-forward block: the weighted sum of the experts, the shared-expert tail and the stream update. Reads and writes F32 or 16-bit rows. |
 | `localai.moe.sum` | qwen4exp | The weighted sum of the experts (`build_moe_ffn`), as the input of `localai.ffn.post`. |
 
+`localai.hc.post` and `localai.ffn.post` have a linked form (the hc link, `core/localai-ext-hc-link.h`): the update also
+writes the q8_1 image and the row scales of the norm of the next mix, and that `localai.hc.pre` node starts at its matmuls.
+
+## Nodes that pass a buffer to a later node
+
+The hc link is the first case of a node whose result another node of a later layer half reads in a format of the
+extension. The rules:
+
+- The buffer is the result tensor of the writer, so the ggml allocator owns it like any other tensor (no side
+  allocation, nothing that outlives the graph). The writer's result is a 1-D tensor of the row type, large enough for
+  the packed parts; the model sees a view of its first part with the shape of the plain result.
+- The reader names the writer as a source (`src[5]` of `localai.hc.pre`), so the allocator keeps the buffer alive until
+  the reader ran, and the scheduler puts both on the same backend. The reader checks that its input is the view of the
+  writer and that the writer used the same weights and parameters; otherwise it refuses, and the builder does not link.
+- The builder of the writer predicts the reader. A wrong prediction costs the unused part of the buffer, never a wrong
+  value: the reader takes the link only when it matches.
+
 ## 16-bit rows
 
 A tensor of rows that one operation of the extension writes and another reads (a residual stream) can be
@@ -101,6 +118,7 @@ that bumps the pin or changes the series.
 | `localai.hc.pre` | norm, low-rank gate and stream mix of a hyper-connection layer (`build_hc_mix`) | CUDA | `LLAMA_LOCALAI_EXT_HC_PRE`, `LLAMA_LOCALAI_EXT_HC_GATE_MMA` |
 | `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
 | `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
+| linked `localai.hc.post`, `localai.ffn.post` | the update and the norm and int8 image of the next `localai.hc.pre` (the hc link), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_HC_LINK`, `LLAMA_LOCALAI_EXT_HC_LINK_INJECT` |
 
 `localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
 kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up
@@ -115,6 +133,7 @@ the node in every layer or in none.
 The idea of fusing the norm, the low-rank gate and the stream mix of a hyper-connection layer comes
 from Basalt (MIT), and so does the idea of a residual stream kept in 16 bits between the kernels of a
 prompt, and the idea of folding the weighted sum of the experts into the next read of the streams
-(`localai.ffn.post`). No code of it is used. The tensor-core kernel of `localai.moe.fp4` and the sort of its routes
+(`localai.ffn.post`), and the idea of reading the streams for the next mix in the pass that writes them (the hc link).
+No code of it is used. The tensor-core kernel of `localai.moe.fp4` and the sort of its routes
 are a port of NInfer (Apache-2.0); the two derived files keep the licence header and say what was
 changed. See `THIRD_PARTY_NOTICES.md`.
