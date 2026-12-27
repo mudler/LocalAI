@@ -28,6 +28,9 @@ sets the image size of one band in KiB, and the start size with it (tests).
 The patch report of 0090 gets a row localai_int8_dense_band. The test
 test-int8-dense-band prints an output hash and the time of each case.
 
+The HIP build compiles the same header, so vendors/hip.h maps the attribute of
+the L2 size. The bands do not run on AMD GPUs.
+
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
 index 747d200..50e03ba 100644
 --- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
@@ -171,3 +174,14 @@ index a7a9026..72bc398 100644
              // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
              {
                  std::string detail;
+diff --git a/ggml/src/ggml-cuda/vendors/hip.h b/ggml/src/ggml-cuda/vendors/hip.h
+--- a/ggml/src/ggml-cuda/vendors/hip.h
++++ b/ggml/src/ggml-cuda/vendors/hip.h
+@@ -50,6 +50,7 @@
+ #define cublasStatus_t hipblasStatus_t
+ #define cublasOperation_t hipblasOperation_t
+ #define cudaDevAttrCooperativeLaunch hipDeviceAttributeCooperativeLaunch
++#define cudaDevAttrL2CacheSize hipDeviceAttributeL2CacheSize
+ #define cudaDeviceCanAccessPeer hipDeviceCanAccessPeer
+ #define cudaDeviceDisablePeerAccess hipDeviceDisablePeerAccess
+ #define cudaDeviceEnablePeerAccess hipDeviceEnablePeerAccess
