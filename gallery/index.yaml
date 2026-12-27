@@ -82719,14 +82719,17 @@
     memory, where it used about 86 GiB of GPU memory. The cache sizes are fixed:
     on a machine with less memory, lower moe_cache_mib and context_size.
 
-    The entry also turns on speed switches of the Maximum level
-    (localai_prompt_chunk, localai_moe_groups, localai_mmvq_geom,
-    localai_int8_dense and localai_int8_dense_wide). They can change the output
-    slightly, and the size of that change was not measured on DeepSeek. On a
-    128 GB DGX Spark with capped clocks, with these switches the reading speed of
-    a 123k-token prompt went from 247 to 372 tokens per second, and of a 5k-token
-    prompt from 186 to 243. Generation speed was about unchanged. These are
-    single runs. Remove these options to get the default settings.
+    The entry also sets the Maximum level of the Faster prompts row
+    (localai_maximum_prompts). It turns on the prompt steps of that level on the
+    hardware where they were measured. They can change the output slightly, and
+    the size of that change was not measured on DeepSeek. On a 128 GB DGX Spark
+    with capped clocks, with five switches set by hand (a longer prompt chunk,
+    grouped expert products, the matrix-vector geometry and two int8 dense
+    steps) the reading speed of a 123k-token prompt went from 247 to 372 tokens
+    per second, and of a 5k-token prompt from 186 to 243. Generation speed was
+    about unchanged. The option above sets only the steps of the prompts row, so
+    the gain on your machine can differ. These are single runs. Remove this
+    option to get the default settings.
   license: mit
   urls:
     - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
@@ -82778,11 +82781,7 @@
       - cpu_moe:true
       - moe_cache_mib:65536
       - moe_cache_host_mib:2048
-      - localai_prompt_chunk:true
-      - localai_moe_groups:true
-      - localai_mmvq_geom:true
-      - localai_int8_dense:true
-      - localai_int8_dense_wide:true
+      - localai_maximum_prompts:true
     parameters:
       min_p: 0
       model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS/DeepSeek-V4.1-Flash-1214-Atomic-IQ2_XXS-00001-of-00007.gguf
