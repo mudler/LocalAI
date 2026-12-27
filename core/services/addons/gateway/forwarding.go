@@ -80,7 +80,12 @@ type ForwardedRequest struct {
 	// covered by the signature, and the owner restores it. Omitted when there
 	// is none.
 	Requester *contract.Requester `json:"requester,omitempty"`
-	Signature []byte              `json:"signature"`
+	// Language is the language of the person of the call (see
+	// contract.WithLanguage). It is covered by the signature, and the owner
+	// restores it, so its client writes it in the request as it would for a
+	// call made on the owner itself. Omitted when it is not known.
+	Language  string `json:"language,omitempty"`
+	Signature []byte `json:"signature"`
 }
 
 // Binding returns the chat binding of the request. Call it only on a request
@@ -152,6 +157,11 @@ func (v *ForwardVerifier) verify(ctx context.Context, peer PeerIdentity, message
 	}
 	if !contract.ValidRequester(message.Requester) {
 		return denied()
+	}
+	if message.Language != "" {
+		if l, ok := contract.CleanLanguage(message.Language); !ok || l != message.Language {
+			return denied()
+		}
 	}
 	a := message.Actor
 	if a.UserID == "" || a.CredentialID == "" || len(a.UserID) > 256 || len(a.CredentialID) > 256 || (a.Mode != "named-user" && a.Mode != "local-owner") || v.Revalidate == nil {

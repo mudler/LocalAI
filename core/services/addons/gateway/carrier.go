@@ -347,6 +347,9 @@ func (c *Carrier) OwnerHandler(g *Gateway) (http.Handler, error) {
 		if m.Requester != nil {
 			r = r.WithContext(contract.WithRequester(r.Context(), *m.Requester))
 		}
+		if m.Language != "" {
+			r = r.WithContext(contract.WithLanguage(r.Context(), m.Language))
+		}
 		var wire wireRequest
 		if decode(bytes.NewReader(m.Body), &wire) != nil || wire.Request.OperationID != m.OperationID || (wire.Relay != nil && wire.Relay.Request.OperationID != m.OperationID) {
 			http.Error(w, "invalid binding", 400)
@@ -973,6 +976,7 @@ func (c *Carrier) sendCtx(ctx context.Context, a contract.Actor, wire wireReques
 		}
 		m.Requester = &r
 	}
+	m.Language = contract.LanguageFrom(ctx)
 	m.Sign(c.config.SigningKey)
 	b, _ := json.Marshal(m)
 	req, e := http.NewRequestWithContext(ctx, "POST", c.config.OwnerAddress+path, bytes.NewReader(b))

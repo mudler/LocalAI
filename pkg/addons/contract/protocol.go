@@ -79,6 +79,15 @@ type Request struct {
 	// request a caller sends. Absent means the owner, or nobody (a run that
 	// started by itself).
 	Requester *Requester `json:"requester,omitempty" swaggerignore:"true"`
+	// Language is the language of the person the call works for, as a BCP 47
+	// tag such as "it" or "pt-BR" (see RequestLanguage for where the host
+	// takes it from). An add-on writes the words that reach the person in
+	// it, such as an undo summary, a refusal or the text of a card, and falls
+	// back to its own default for a tag it has no words for (MatchLanguage
+	// picks the nearest). The host sets it alone, and only for an add-on that
+	// declares LanguageFeatureLevel or higher; it is dropped from any request
+	// a caller sends. Absent means the host does not know the language.
+	Language string `json:"language,omitempty" swaggerignore:"true"`
 }
 type Authority struct {
 	Actor     Actor     `json:"actor"`

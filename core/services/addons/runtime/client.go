@@ -167,7 +167,11 @@ func (c *Client) withHostFields(ctx context.Context, e *contract.Envelope) {
 	e.Request.Privacy = ""
 	e.Request.AgentLimit = nil
 	e.Request.Requester = nil
+	e.Request.Language = ""
 	e.Request.IdempotencyKey = ""
+	if l := contract.LanguageFrom(ctx); l != "" && c.featureLevel >= contract.LanguageFeatureLevel {
+		e.Request.Language = l
+	}
 	if k := contract.IdempotencyKeyFrom(ctx); k != "" && c.featureLevel >= contract.ActionsFeatureLevel && contract.ValidIdempotencyKey(k) {
 		e.Request.IdempotencyKey = k
 	}

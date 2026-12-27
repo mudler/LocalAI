@@ -3,6 +3,7 @@ import HttpBackend from 'i18next-http-backend'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 import { apiUrl } from '../utils/basePath'
+import { setRequestLanguage } from '../utils/requestLanguage'
 
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', flag: 'EN' },
@@ -88,6 +89,8 @@ i18n
 
 i18n.on('languageChanged', (lng) => {
   document.documentElement.setAttribute('lang', lng)
+  // The server writes the notes an add-on tool gets in this language.
+  setRequestLanguage(lng)
 })
 
 export function setAppName(name) {

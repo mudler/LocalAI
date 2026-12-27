@@ -211,7 +211,9 @@ func (r VersionRange) isHostAPI() bool {
 // ConnectorPlacesFeatureLevel.
 // Level 42: Request.Requester. Not a manifest field, see
 // RequesterFeatureLevel.
-const HostFeatureLevel uint64 = 42
+// Level 43: Request.Language. Not a manifest field, see
+// LanguageFeatureLevel.
+const HostFeatureLevel uint64 = 43
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.

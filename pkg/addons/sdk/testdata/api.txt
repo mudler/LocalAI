@@ -563,6 +563,7 @@ contract: field Request.Privacy string "json:\"privacy,omitempty\" swaggerignore
 contract: field Request.AgentLimit *contract.AgentLimit "json:\"agentLimit,omitempty\" swaggerignore:\"true\""
 contract: field Request.IdempotencyKey string "json:\"idempotencyKey,omitempty\" swaggerignore:\"true\""
 contract: field Request.Requester *contract.Requester "json:\"requester,omitempty\" swaggerignore:\"true\""
+contract: field Request.Language string "json:\"language,omitempty\" swaggerignore:\"true\""
 contract: method (Request) KeepsContent() bool
 contract: type ResourceTools struct
 contract: field ResourceTools.Noun string "json:\"noun,omitempty\""

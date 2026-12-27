@@ -733,3 +733,41 @@ of a tool in such a chat, the request envelope carries `requester`:
   a trigger or a timer that nobody else set up. Absent means that nobody else is involved.
 - The host sets the field and drops any value a caller sent. An add-on below level 42 never
   sees it. In distributed mode the frontend sends it in the signed message to the owner.
+
+## The language of the person (feature level 43)
+
+A person reads the words of an add-on in their own language: the summary of an undo, a
+refusal, the text of a card. The request envelope carries `language` so that the add-on can
+write them:
+
+```json
+{"request": {"language": "it"}}
+```
+
+- `language` is a BCP 47 tag such as `it` or `pt-BR`, as the manifest tags of
+  [`i18n`]({{% relref "/addons/contract-reference/manifest" %}}) are. The host sends the
+  canonical case: the language in lower case, a script in title case, a region in upper case.
+  `contract.MatchLanguage(tag, available)` picks the nearest of the languages an add-on has
+  words for; English and an unknown language fall to the add-on's own default.
+- It is a hint for words and never authority. It changes no permission, no digest and no
+  result of a call that has no words in it.
+- **Where it comes from, in this order.**
+  1. The web UI sends the language of its interface with each request in the header
+     `X-LocalAI-Language`. A call that the request makes (a chat turn, the confirmation of a
+     change, an undo) carries it.
+  2. Without it, the first language of the `Accept-Language` header, by quality. The
+     wildcard and a malformed value say nothing.
+  3. A run that nobody started at that moment (a trigger, a job, the worker of an add-on)
+     has no request. It uses the language the same account last used in the web UI, which
+     the service remembers per process for 30 days. After a restart, or on another frontend
+     of a cluster that did not see the person, the field is absent.
+  4. A chat of a messaging app uses the language of its connection: the reply language it is
+     set to, else the interface language of the owner, else the language the sender writes in.
+- The field is absent when none of these knows the language. An add-on then uses its default
+  and never guesses from the text of the call.
+- The host sets the field and drops any value a caller sent. An add-on below level 43 never
+  sees it, because the strict request reader of an older SDK refuses a field it does not know:
+  declare `featureLevel: 43` in the manifest to receive it. In distributed mode the frontend
+  sends it in the signed message to the owner.
+- In Go, the field is `contract.Request.Language`. Because it is a plain string, an add-on
+  that ignores it keeps working unchanged.

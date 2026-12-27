@@ -501,6 +501,9 @@ type Service struct {
 	addonViews addonRunViews
 	// incognito holds the incognito chats and their privacy levels.
 	incognito *store.Incognito
+	// uiLang is the language of the web UI of each chat and account, for the
+	// add-on tool calls of a run that has no request (see addonlanguage.go).
+	uiLang uiLanguages
 	// traces holds one lock per chat for the writes of its trace. Per instance
 	// by design: one process runs a chat's turn and so sends its reports, and
 	// the store itself refuses a report of a removed turn.
@@ -1551,6 +1554,7 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
 		return SendResult{}, err
 	}
+	s.noteUILanguage(ctx, p, conv)
 	unlock := s.lock(key(p, conv))
 	defer unlock()
 	// A message held for an edit keeps its place: this one waits behind it, and

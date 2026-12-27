@@ -505,6 +505,10 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// before every route middleware that keeps something (traces, usage).
 	e.Use(httpMiddleware.Incognito(application.ApplicationConfig(), application.AuthDB() != nil))
 
+	// The language of the person, for the add-on tool calls the request makes
+	// (contract.RequestLanguage). It is a hint for words and decides nothing.
+	e.Use(httpMiddleware.RequestLanguage())
+
 	// Feature and model access control (after auth middleware, before routes)
 	if application.AuthDB() != nil {
 		e.Use(auth.RequireRouteFeature(application.AuthDB()))

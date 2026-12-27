@@ -81,6 +81,9 @@ func (s *Service) outcomeRun(rec session.ChatRecord, a workspace.Actor, d AddonT
 		if r, ok := s.requesterOf(ctx, rec); ok {
 			ctx = contract.WithRequester(ctx, r)
 		}
+		if l := s.addonLanguage(ctx, rec); l != "" {
+			ctx = contract.WithLanguage(ctx, l)
+		}
 		start := s.now()
 		text, err := run(ctx, args)
 		held := out.HeldProposal()

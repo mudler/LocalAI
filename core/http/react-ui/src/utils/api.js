@@ -10,6 +10,7 @@ import { createFolderSharesApi } from './folderSharesApi'
 import { createPageSharesApi } from './pageSharesApi'
 import { reportUnauthorized } from './sessionEvents'
 import { INCOGNITO_HEADER, forgetIncognitoChat, incognitoChatLevel, incognitoHeaders } from './incognito'
+import { languageHeaders } from './requestLanguage'
 
 const enc = encodeURIComponent
 // The mark of words a person typed (TypedHeader of the chat routes).
@@ -63,7 +64,7 @@ async function fetchJSON(endpoint, options = {}) {
     ...options,
   }
   // While an incognito chat is open, every request carries its level.
-  init.headers = incognitoHeaders(init.headers)
+  init.headers = languageHeaders(incognitoHeaders(init.headers))
   const response = await fetch(apiUrl(endpoint), init)
   return handleResponse(response)
 }
@@ -338,7 +339,7 @@ export const chatsApi = {
     form.append('text', text)
     Object.entries(cmd).forEach(([k, v]) => form.append(k, v))
     files.forEach(f => form.append('files', f, f.name))
-    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: incognitoHeaders(mark) })
+    const res = await fetch(apiUrl(API_CONFIG.endpoints.chatMessages(id)), { method: 'POST', body: form, headers: languageHeaders(incognitoHeaders(mark)) })
     return handleResponse(res)
   },
   // A waiting message is edited in a text field, so the words are typed.
