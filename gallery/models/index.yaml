@@ -100057,9 +100057,14 @@
 
     The entry also sets the Maximum level of the Faster prompts row
     (localai_maximum_prompts). It turns on the prompt steps of that level on the
-    hardware where they were measured. They can change the output slightly, and
-    the size of that change was not measured on DeepSeek. Remove this option to
-    get the default settings.
+    hardware where they were measured. They can change the output slightly, about
+    as much as changing the batch size does. With this model on a DGX Spark, at
+    contexts of 4K and 16K tokens (not at 131072), the mean KL divergence from the
+    default settings was 0.0058 with Maximum. The default settings with a prompt
+    micro-batch of 1024 instead of 2048 gave 0.0057. On prompts, the change comes
+    from the larger micro-batch (4096). This was measured with the prompt switches
+    of that level set by hand, not through the single option. Remove this option
+    to get the default settings.
 
     With a llama-cpp backend that has the prompt sweep (localai_prompt_sweep, on
     by default), long prompts are read faster with the same output. On a 128 GB
