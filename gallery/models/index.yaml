@@ -100058,14 +100058,19 @@
     The entry also sets the Maximum level of the Faster prompts row
     (localai_maximum_prompts). It turns on the prompt steps of that level on the
     hardware where they were measured. They can change the output slightly, and
-    the size of that change was not measured on DeepSeek. On a 128 GB DGX Spark
-    with capped clocks, with five switches set by hand (a longer prompt chunk,
-    grouped expert products, the matrix-vector geometry and two int8 dense
-    steps) the reading speed of a 123k-token prompt went from 247 to 372 tokens
-    per second, and of a 5k-token prompt from 186 to 243. Generation speed was
-    about unchanged. The option above sets only the steps of the prompts row, so
-    the gain on your machine can differ. These are single runs. Remove this
-    option to get the default settings.
+    the size of that change was not measured on DeepSeek. Remove this option to
+    get the default settings.
+
+    With a llama-cpp backend that has the prompt sweep (localai_prompt_sweep, on
+    by default), long prompts are read faster with the same output. On a 128 GB
+    DGX Spark with capped clocks, a 123k-token prompt went from 382 to 461 tokens
+    per second with prompt batches of 4096 tokens, as this entry uses there. With
+    the default settings it went from 253 to 350. A 5k-token prompt was read at
+    about 250 tokens per second with this entry's batch size, almost the same
+    with and without the sweep. Generation stayed at about 13 tokens per second.
+    These are one or two runs per setting, with one request at a time. They were
+    not taken with this exact set of options. While one request reads a long
+    prompt, a new request can wait for up to about 40 seconds.
   license: mit
   urls:
     - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
