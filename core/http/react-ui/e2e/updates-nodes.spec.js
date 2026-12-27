@@ -151,7 +151,7 @@ test.describe('Updates: the nodes of a backend', () => {
     await setup(page, { nodes: { a: NODE('a', 'gpu-a', '0.9.7', []), b: NODE('b', 'gpu-b', '0.9.7', []) } })
     await page.goto('/app/updates/backend/llama-cpp')
     await expect(page.getByText('llama-cpp has no node to update')).toBeVisible()
-    await page.getByRole('link', { name: 'Back to Updates' }).click()
+    await page.getByRole('link', { name: 'Back to Changes' }).click()
     await expect(page).toHaveURL(/\/app\/changes$/)
   })
 })
