@@ -181,6 +181,11 @@ func (f *fakeClient) ImportModelURI(_ context.Context, req ImportModelURIRequest
 	return &ImportModelURIResponse{JobID: "fake-import-job"}, nil
 }
 
+func (f *fakeClient) InstallModelFile(_ context.Context, req InstallModelFileRequest) (*InstallModelFileResponse, error) {
+	f.record("InstallModelFile", req)
+	return &InstallModelFileResponse{Path: req.Path, Bytes: 10, SHA256: "abc"}, nil
+}
+
 func (f *fakeClient) EditModelConfig(_ context.Context, name string, patch map[string]any) error {
 	f.record("EditModelConfig", []any{name, patch})
 	if f.editModelConfig != nil {

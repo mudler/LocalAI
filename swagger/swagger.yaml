@@ -6653,6 +6653,35 @@ definitions:
           $ref: '#/definitions/gallery.Variant'
         type: array
     type: object
+  localai.InstallModelFileRequest:
+    properties:
+      max_bytes:
+        description: MaxBytes caps the size of the file. Default 2 GiB, at most 8
+          GiB.
+        type: integer
+      overwrite:
+        description: Overwrite replaces an existing file.
+        type: boolean
+      path:
+        description: Path is the target, relative to the models directory.
+        type: string
+      sha256:
+        description: SHA256 is the expected hex digest of the file. Optional.
+        type: string
+      uri:
+        description: URI is an https URL of the file (a Hugging Face resolve URL is
+          one).
+        type: string
+    type: object
+  localai.InstallModelFileResponse:
+    properties:
+      bytes:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+    type: object
   localai.JoinCommands:
     properties:
       docker:
@@ -40938,6 +40967,50 @@ paths:
           schema:
             $ref: '#/definitions/schema.RemovedRouteResponse'
       summary: 'Removed: rewrite a model config from the gallery'
+      tags:
+      - models
+  /api/models/files:
+    post:
+      description: Fetches a file such as a LoRA adapter (.safetensors) from an https
+        URL on a public host into a path under the models directory. The path must
+        be relative, must not contain "..", and must end in a weight extension (.safetensors,
+        .gguf, .bin, .pt, .pth, .ckpt, .onnx). An existing file is not replaced unless
+        overwrite is true. The size is checked against max_bytes (default 2 GiB, at
+        most 8 GiB) before and after the download. The call returns when the download
+        ends.
+      parameters:
+      - description: Source and target
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/localai.InstallModelFileRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/localai.InstallModelFileResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Download one weight file into the models directory
       tags:
       - models
   /api/models/recommended:

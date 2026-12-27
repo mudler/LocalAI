@@ -19,6 +19,7 @@ const (
 	routeModelsRemoteEstimate   = "/api/models/remote/estimate"
 	routeModelsGall             = "/models/galleries"
 	routeModelsImport           = "/models/import-uri"
+	routeModelsFiles            = "/api/models/files"
 	routeModelImport            = "/models/import"
 	routeAliases                = "/api/aliases"
 	routeModelsReload           = "/models/reload"

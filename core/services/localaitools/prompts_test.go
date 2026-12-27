@@ -79,8 +79,13 @@ var _ = Describe("SystemPrompt assembler", func() {
 // mutating tool; the measured size went from 4,784 to 4,803 bytes.
 // set_node_storage_limits and reclaim_node_storage then joined the same rule;
 // a sentence that states no rule left the safety prompt to make room. The
-// studio package has a copy of this value; keep the two in step.
-const compactBudgetBytes = 4820
+// 4,820 to 4,940: install_model_file joined safety rule 1, and the recipe
+// install_image_lora is listed with its name and one line; the measured size
+// went to 4,929 bytes. The tool writes a file, so rule 1 must name it, and the
+// recipe holds the steps (it replaces a longer prompt text the model would
+// otherwise need on every turn).
+// The studio package has a copy of this value; keep the two in step.
+const compactBudgetBytes = 4940
 
 var _ = Describe("admin recipes", func() {
 	skillName := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)

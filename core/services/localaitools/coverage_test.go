@@ -82,6 +82,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolInstallModel:             "POST /models/apply",
 	ToolSetUserAddons:            "PUT /api/auth/admin/users/:id/addons",
 	ToolImportModelURI:           "POST /models/import-uri",
+	ToolInstallModelFile:         "POST /api/models/files",
 	ToolDeleteModel:              "POST /models/delete/:name",
 	ToolEditModelConfig:          "PATCH /api/models/config-json/:name",
 	ToolReloadModels:             "POST /models/reload",

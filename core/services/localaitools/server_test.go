@@ -195,6 +195,7 @@ var _ = Describe("Tool dispatch", func() {
 		{ToolDeleteScheduling, DeleteSchedulingRequest{ModelName: "qwen"}, "DeleteScheduling"},
 		{ToolInstallModel, InstallModelRequest{ModelName: "test/foo"}, "InstallModel"},
 		{ToolImportModelURI, ImportModelURIRequest{URI: "Qwen/Qwen3-4B-GGUF"}, "ImportModelURI"},
+		{ToolInstallModelFile, InstallModelFileRequest{URI: "https://huggingface.co/o/r/resolve/main/l.safetensors", Path: "loras/l.safetensors"}, "InstallModelFile"},
 		{ToolDeleteModel, map[string]any{"name": "foo"}, "DeleteModel"},
 		{ToolInstallBackend, InstallBackendRequest{BackendName: "llama-cpp"}, "InstallBackend"},
 		{ToolInstallLibraryBackend, InstallLibraryBackendRequest{SourceID: "official", Name: "demo", Version: "1.0.0"}, "InstallLibraryBackend"},
@@ -381,6 +382,11 @@ var _ = Describe("Argument validation", func() {
 	// generated input schema marks name as required), not our handler.
 	cases := []validationCase{
 		{"install_model rejects empty model_name", ToolInstallModel, InstallModelRequest{}, "model_name is required"},
+		{"install_model_file requires a uri", ToolInstallModelFile, InstallModelFileRequest{Path: "loras/l.safetensors"}, "uri is required"},
+		{"install_model_file rejects http", ToolInstallModelFile, InstallModelFileRequest{URI: "http://example.com/l.safetensors", Path: "loras/l.safetensors"}, "must use https"},
+		{"install_model_file rejects an absolute path", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.safetensors", Path: "/etc/l.safetensors"}, "not absolute"},
+		{"install_model_file rejects a parent segment", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.safetensors", Path: "../l.safetensors"}, "must not contain .."},
+		{"install_model_file rejects a config file", ToolInstallModelFile, InstallModelFileRequest{URI: "https://example.com/l.yaml", Path: "evil.yaml"}, "must end in one of"},
 		{"delete_model rejects missing name (schema)", ToolDeleteModel, map[string]any{}, "missing properties"},
 		{"toggle_model_state rejects unknown action", ToolToggleModelState, map[string]any{"name": "foo", "action": "noop"}, "action must be one of"},
 		{"edit_model_config rejects empty patch", ToolEditModelConfig, map[string]any{"name": "foo", "patch": map[string]any{}}, "patch is required"},

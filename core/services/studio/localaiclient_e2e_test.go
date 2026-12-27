@@ -1065,7 +1065,10 @@ var _ = Describe("the LocalAI client tools of the chats, end to end", func() {
 		// from 9,900 to 10,400 with the model argument of 19 client tools ("Omit
 		// for default. Prefer one loaded (list_models)."), the same hint that
 		// moved clientBudgetBytes from 11,250 to 11,700 in the localaitools specs.
-		const compactBudget, clientBudget = 4820, 10400
+		// The compact budget went from 4820 to 4940 with compactBudgetBytes when
+		// install_model_file joined safety rule 1 and the recipe install_image_lora
+		// was listed (4,929 bytes).
+		const compactBudget, clientBudget = 4940, 10400
 
 		It("keeps an administrator's turn under the admin budgets and the client group under its own", func() {
 			r := newE2ERig(scriptCall)

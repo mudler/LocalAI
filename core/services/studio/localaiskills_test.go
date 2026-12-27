@@ -191,7 +191,10 @@ func recipeNames() []string {
 // to 10,685 bytes.
 // 10,700 to 10,720: reclaim_storage joined safety rule 1, which must name
 // every mutating tool; the measured size went from 10,685 to 10,704 bytes.
-const adminTurnPromptBudget = 10720
+// 10,720 to 10,960: install_model_file joined safety rule 1 and the recipe
+// install_image_lora is listed in the compact prompt and in the index; the
+// measured size is 10,941 bytes.
+const adminTurnPromptBudget = 10960
 
 var _ = Describe("the admin recipes as skills", func() {
 	ctx := context.Background()

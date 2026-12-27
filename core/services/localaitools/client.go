@@ -55,6 +55,10 @@ type LocalAIClient interface {
 	// that load-status reports. It never cancels a replacement attempt.
 	CancelModelLoad(ctx context.Context, model, jobID string) (LoadCancelResult, error)
 	ImportModelURI(ctx context.Context, req ImportModelURIRequest) (*ImportModelURIResponse, error)
+	// InstallModelFile fetches one weight file (for example a LoRA adapter)
+	// from an https URL into a relative path under the models directory. It
+	// runs to completion before it returns.
+	InstallModelFile(ctx context.Context, req InstallModelFileRequest) (*InstallModelFileResponse, error)
 
 	// ---- Model aliases ----
 	// SetAlias creates the alias `name` pointing at `target`, or swaps an

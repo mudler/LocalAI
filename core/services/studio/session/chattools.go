@@ -120,8 +120,10 @@ const (
 	maxNoteLen = 400
 	// maxPromptLen is how much of a Prompt the model gets. The full admin
 	// prompt of an assistant that has no compact one carries every recipe
-	// inline and is over 32 KiB, so the limit leaves room above it.
-	maxPromptLen = 48 << 10
+	// inline and is over 32 KiB, so the limit leaves room above it. It was
+	// 48 KiB until the recipe install_image_lora took the inline prompt to
+	// about 50 KiB with the lines every chat adds.
+	maxPromptLen = 56 << 10
 	// noteChatToolsFailed is the note when the product's hook failed.
 	noteChatToolsFailed = "connector tools are unavailable this turn."
 )

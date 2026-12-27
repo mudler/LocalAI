@@ -380,6 +380,22 @@ type ImportModelURIResponse struct {
 	Hint                string   `json:"hint,omitempty"`
 }
 
+// InstallModelFileRequest is the input for install_model_file.
+type InstallModelFileRequest struct {
+	URI       string `json:"uri"                 jsonschema:"https URL of the file. A Hugging Face resolve URL works, for example https://huggingface.co/owner/repo/resolve/main/lora.safetensors."`
+	Path      string `json:"path"                jsonschema:"Target path relative to the models directory, for example loras/style.safetensors. Never absolute, never with ... Must end in .safetensors, .gguf, .bin, .pt, .pth, .ckpt or .onnx."`
+	SHA256    string `json:"sha256,omitempty"    jsonschema:"Optional expected SHA-256 of the file, 64 hex characters."`
+	MaxBytes  int64  `json:"max_bytes,omitempty" jsonschema:"Optional size cap in bytes. Default 2 GiB, at most 8 GiB."`
+	Overwrite bool   `json:"overwrite,omitempty" jsonschema:"Set true to replace an existing file. Default false: an existing file is an error."`
+}
+
+// InstallModelFileResponse is what install_model_file returns.
+type InstallModelFileResponse struct {
+	Path   string `json:"path"`
+	Bytes  int64  `json:"bytes"`
+	SHA256 string `json:"sha256"`
+}
+
 // Branding is the LLM-facing view of the instance's whitelabel settings.
 // Only the configurable text fields and the resolved asset URLs are
 // surfaced — the backing filenames on disk stay an implementation detail.

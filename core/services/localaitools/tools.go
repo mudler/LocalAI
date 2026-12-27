@@ -53,6 +53,7 @@ const (
 	ToolSetNodeStorageLimits     = "set_node_storage_limits"
 	ToolReclaimNodeStorage       = "reclaim_node_storage"
 	ToolImportModelURI           = "import_model_uri"
+	ToolInstallModelFile         = "install_model_file"
 	ToolDeleteModel              = "delete_model"
 	ToolEditModelConfig          = "edit_model_config"
 	ToolReloadModels             = "reload_models"
@@ -158,6 +159,7 @@ const DefaultServerName = "localai-admin"
 var mutatingToolNames = []string{
 	ToolInstallModel,
 	ToolImportModelURI,
+	ToolInstallModelFile,
 	ToolDeleteModel,
 	ToolEditModelConfig,
 	ToolReloadModels,

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
 	"github.com/mudler/LocalAI/pkg/web/webtools"
 )
@@ -138,6 +139,22 @@ func registerModelTools(s *mcp.Server, client LocalAIClient, opts Options) {
 			return errorResultf("uri is required"), nil, nil
 		}
 		resp, err := client.ImportModelURI(ctx, args)
+		if err != nil {
+			return errorResult(err), nil, nil
+		}
+		return jsonResult(resp), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        ToolInstallModelFile,
+		Description: "Download one weight file, such as a LoRA adapter, from an https URL into a relative path under the models directory. Waits for the download. Only weight extensions; no configs. Requires user confirmation per safety rule 1.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args InstallModelFileRequest) (*mcp.CallToolResult, any, error) {
+		if _, _, err := modeladmin.ValidateModelFileRequest(modeladmin.ModelFileRequest{
+			URI: args.URI, Path: args.Path, SHA256: args.SHA256, MaxBytes: args.MaxBytes,
+		}); err != nil {
+			return errorResult(err), nil, nil
+		}
+		resp, err := client.InstallModelFile(ctx, args)
 		if err != nil {
 			return errorResult(err), nil, nil
 		}

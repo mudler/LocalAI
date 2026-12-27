@@ -57,6 +57,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 
 - `set_user_addons` — Replace which add-ons one user may use: all of them, or only a list (empty means none).
 - `install_model` — Install a model from a gallery. Returns a job id; poll with `get_job_status`.
+- `install_model_file` — Download one weight file (a LoRA `.safetensors`, for example) from an https URL into a relative path under the models directory. Waits for the download; refuses absolute paths, `..`, config files and an existing target unless `overwrite` is true.
 - `import_model_uri` — Install a model from an arbitrary URI (HuggingFace, OCI, http(s), file://). May return `ambiguous_backend` when several backends apply; call again with `backend_preference` to disambiguate.
 - `delete_model` — Delete an installed model.
 - `install_backend` — Install a backend. Fails with "backend installation is disabled" on servers that manage backends outside LocalAI; report that rather than retrying.

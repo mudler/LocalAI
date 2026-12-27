@@ -408,6 +408,14 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 	return &localaitools.ImportModelURIResponse{JobID: raw.ID}, nil
 }
 
+func (c *Client) InstallModelFile(ctx context.Context, req localaitools.InstallModelFileRequest) (*localaitools.InstallModelFileResponse, error) {
+	var out localaitools.InstallModelFileResponse
+	if err := c.do(ctx, http.MethodPost, routeModelsFiles, req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (c *Client) DeleteModel(ctx context.Context, name string) error {
 	return c.do(ctx, http.MethodPost, routeModelDelete(name), nil, nil)
 }

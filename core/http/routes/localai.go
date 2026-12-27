@@ -188,6 +188,9 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 		// Custom model import endpoint
 		router.POST("/models/import", localai.ImportModelEndpoint(cl, galleryService, appConfig, opcache), adminMiddleware)
 
+		// Fetch one weight file (such as a LoRA adapter) into the models directory.
+		router.POST("/api/models/files", localai.InstallModelFileEndpoint(appConfig), adminMiddleware)
+
 		// URI model import endpoint
 		router.POST("/models/import-uri", localai.ImportModelURIEndpoint(cl, appConfig, galleryService, opcache), adminMiddleware)
 

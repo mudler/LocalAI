@@ -530,6 +530,21 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 	}, nil
 }
 
+// InstallModelFile downloads one weight file into the models directory. The
+// same code serves POST /api/models/files.
+func (c *Client) InstallModelFile(ctx context.Context, req localaitools.InstallModelFileRequest) (*localaitools.InstallModelFileResponse, error) {
+	if c.SystemState == nil {
+		return nil, errors.New("system state not available")
+	}
+	res, err := modeladmin.InstallModelFile(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileRequest{
+		URI: req.URI, Path: req.Path, SHA256: req.SHA256, MaxBytes: req.MaxBytes, Overwrite: req.Overwrite,
+	}, modeladmin.ModelFileFetcher{})
+	if err != nil {
+		return nil, err
+	}
+	return &localaitools.InstallModelFileResponse{Path: res.Path, Bytes: res.Bytes, SHA256: res.SHA256}, nil
+}
+
 func (c *Client) DeleteModel(ctx context.Context, name string) error {
 	if name == "" {
 		return errors.New("name is required")

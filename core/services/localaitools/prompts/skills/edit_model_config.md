@@ -13,4 +13,6 @@ Use this when the user wants to change a setting on an installed model (context 
 6. Call `reload_models` so the change takes effect.
 7. Verify by calling `get_model_config` again and reporting the new values.
 
+A patch merges maps but replaces a list as a whole. For a list such as `options`, take the current list from `get_model_config`, add or change your entry, and send the full list. Sending only the new entry deletes the others.
+
 Never call `edit_model_config` without showing the diff first.

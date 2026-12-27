@@ -54,6 +54,12 @@ Conventions:
 
 The skill `localai` (`core/services/studio/builtinskills/tree/localai/SKILL.md`) is the same idea for the client tools. `localaiskill_test.go` checks every tool and parameter in it against the schemas that `tools/list` serves, so update the skill when you change a client tool.
 
+## Tools that write files, and the LoRA recipe
+
+`install_model_file` (`POST /api/models/files`, code in `core/services/modeladmin/model_file.go`, shared by `inproc` and the REST handler) is the one tool that puts a file of the caller's choice into the models directory. Keep its limits when you touch it: https only, a public host (the probe goes through the external-only HTTP client, so a redirect to a private address fails), a relative target without `..` or dot segments, weight extensions only (a YAML or JSON file in the models directory is read as configuration, so it never arrives this way), a size cap checked before and after the download, no overwrite without the flag, and a check that a symbolic link does not lead out of the models directory. The tool waits for the download; it is for adapters, not base models (those go through `import_model_uri` or a gallery).
+
+Changing an image model's LoRA is a recipe (`prompts/skills/install_image_lora.md`), not a tool: the Assistant uses `edit_model_config`. Two facts the recipe depends on, both in `backend/go/stablediffusion-ggml/cpp/gosd.cpp`: the backend ignores `lora_adapter(s)` of the model config and reads the option `lora_dir:<folder>` (a relative folder is joined onto the models path), and the LoRA is picked per request by `<lora:name:weight>` in the prompt. `edit_model_config` deep-merges maps but replaces arrays whole (`core/services/modeladmin/config.go`), so a patch of `options` must hold the full list. If you change any of this, change the recipe, the page `docs/content/features/chats-and-agents/localai-assistant.md` and this section together.
+
 ## Code conventions
 
 These rules guard against the magic-literal drift that surfaced in the first audit. Do not re-introduce bare strings.
@@ -75,7 +81,7 @@ core/services/localaitools/
   server.go              # NewServer(client, opts) — registers tools
   tools.go               # Tool* name constants (single source of truth)
   capability.go          # Capability type + constants
-  tools_models.go        # gallery_search, install_model, import_model_uri, ...
+  tools_models.go        # gallery_search, install_model, import_model_uri, install_model_file, ...
   tools_backends.go
   tools_config.go
   tools_system.go

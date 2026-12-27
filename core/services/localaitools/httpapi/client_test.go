@@ -241,6 +241,38 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		})
 	})
 
+	Describe("InstallModelFile", func() {
+		It("posts the request to /api/models/files and decodes the result", func() {
+			var got map[string]any
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				Expect(r.Method).To(Equal(http.MethodPost))
+				Expect(r.URL.Path).To(Equal("/api/models/files"))
+				Expect(json.NewDecoder(r.Body).Decode(&got)).To(Succeed())
+				_, _ = w.Write([]byte(`{"path":"loras/a.safetensors","bytes":42,"sha256":"ff"}`))
+			}))
+			defer srv.Close()
+			out, err := New(srv.URL, "").InstallModelFile(ctx, localaitools.InstallModelFileRequest{
+				URI: "https://huggingface.co/o/r/resolve/main/a.safetensors", Path: "loras/a.safetensors", Overwrite: true,
+			})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(got["uri"]).To(Equal("https://huggingface.co/o/r/resolve/main/a.safetensors"))
+			Expect(got["path"]).To(Equal("loras/a.safetensors"))
+			Expect(got["overwrite"]).To(BeTrue())
+			Expect(out.Bytes).To(Equal(int64(42)))
+			Expect(out.Path).To(Equal("loras/a.safetensors"))
+		})
+
+		It("returns the server error", func() {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, `{"error":{"message":"model file already exists"}}`, http.StatusConflict)
+			}))
+			defer srv.Close()
+			_, err := New(srv.URL, "").InstallModelFile(ctx, localaitools.InstallModelFileRequest{URI: "https://x/a.safetensors", Path: "a.safetensors"})
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("already exists"))
+		})
+	})
+
 	Describe("SearchModels", func() {
 		It("sends the query and parses the response", func() {
 			var got url.Values
