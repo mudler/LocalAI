@@ -365,16 +365,12 @@ func normalizeGender(g string) string {
 }
 
 // materializeImage decodes a base64 image payload into a temp file and returns
-// its path plus a cleanup func. As a convenience for callers that already pass a
-// filesystem path (e.g. a test fixture), an existing path is used as-is with a
-// no-op cleanup. data: URI prefixes are stripped before decoding.
+// its path plus a cleanup func. data: URI prefixes are stripped before decoding.
+// The payload comes from a request, so it is never read as the path of a file.
 func materializeImage(src string) (path string, cleanup func(), err error) {
 	noop := func() {}
 	if src == "" {
 		return "", noop, errors.New("face-detect: empty image input")
-	}
-	if _, statErr := os.Stat(src); statErr == nil {
-		return src, noop, nil
 	}
 
 	payload := src
@@ -383,7 +379,7 @@ func materializeImage(src string) (path string, cleanup func(), err error) {
 	}
 	data, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(payload))
 	if decErr != nil || len(data) == 0 {
-		return "", noop, errors.New("face-detect: image is neither an existing path nor valid base64")
+		return "", noop, errors.New("face-detect: image is not valid base64")
 	}
 
 	tmp, createErr := os.CreateTemp("", "face-detect-*.img")

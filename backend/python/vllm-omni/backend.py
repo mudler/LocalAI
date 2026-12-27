@@ -100,41 +100,38 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             return "CustomVoice"
 
     def _load_image(self, image_path):
-        """Load an image from file path or base64 encoded data."""
+        """Load an image that the server staged as a file, or base64 data."""
         # Try file path first
         if os.path.exists(image_path):
             return Image.open(image_path)
-        # Try base64 decode
+        return self._decode_image(image_path)
+
+    # Chat media is base64 from the request. It is never read as a path.
+
+    def _decode_image(self, data):
+        """Load an image from base64 encoded data."""
         try:
-            image_data = base64.b64decode(image_path)
-            return Image.open(io.BytesIO(image_data))
-        except:
+            return Image.open(io.BytesIO(base64.b64decode(data)))
+        except Exception:
             return None
 
-    def _load_video(self, video_path):
-        """Load a video from file path or base64 encoded data."""
-        from vllm.assets.video import VideoAsset, video_to_ndarrays
-        if os.path.exists(video_path):
-            return video_to_ndarrays(video_path, num_frames=16)
-        # Try base64 decode
+    def _decode_video(self, data):
+        """Load a video from base64 encoded data."""
+        from vllm.assets.video import VideoAsset
         try:
-            with materialize_base64(video_path, suffix=".data") as path:
+            with materialize_base64(data, suffix=".data") as path:
                 return VideoAsset(name=path).np_ndarrays
-        except:
+        except Exception:
             return None
 
-    def _load_audio(self, audio_path):
-        """Load audio from file path or base64 encoded data."""
+    def _decode_audio(self, data):
+        """Load audio from base64 encoded data."""
         import librosa
-        if os.path.exists(audio_path):
-            audio_signal, sr = librosa.load(audio_path, sr=16000)
-            return (audio_signal.astype(np.float32), sr)
-        # Try base64 decode
         try:
-            with materialize_base64(audio_path, suffix=".wav") as path:
+            with materialize_base64(data, suffix=".wav") as path:
                 audio_signal, sr = librosa.load(path, sr=16000)
                 return (audio_signal.astype(np.float32), sr)
-        except:
+        except Exception:
             return None
 
     def Health(self, request, context):
@@ -516,8 +513,8 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             # Process images
             if request.Images:
                 image_data = []
-                for img_path in request.Images:
-                    img = self._load_image(img_path)
+                for data in request.Images:
+                    img = self._decode_image(data)
                     if img:
                         # Convert to format expected by vllm
                         from vllm.multimodal.image import convert_image_mode
@@ -529,8 +526,8 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             # Process videos
             if request.Videos:
                 video_data = []
-                for video_path in request.Videos:
-                    video = self._load_video(video_path)
+                for data in request.Videos:
+                    video = self._decode_video(data)
                     if video is not None:
                         video_data.append(video)
                 if video_data:
@@ -539,8 +536,8 @@ class BackendServicer(backend_pb2_grpc.BackendServicer):
             # Process audio
             if request.Audios:
                 audio_data = []
-                for audio_path in request.Audios:
-                    audio = self._load_audio(audio_path)
+                for data in request.Audios:
+                    audio = self._decode_audio(data)
                     if audio is not None:
                         audio_data.append(audio)
                 if audio_data:
