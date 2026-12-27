@@ -18,14 +18,14 @@ var ErrInvalidRequestParam = errors.New("invalid params")
 
 // fileParams are the params that some backend opens as a file or loads as a
 // model, and whose name does not end in one of fileParamSuffixes. The value is
-// the request field to use instead, if there is one.
+// what to do instead, if there is a request field for the file.
 var fileParams = map[string]string{
-	"ref_image":             "ref_images",
-	"ref_video":             "ref_videos",
+	"ref_image":             `use the "ref_images" field of the request`,
+	"ref_video":             `use the "ref_videos" field of the request`,
 	"src":                   "",
 	"video":                 "",
 	"reference_audio":       "",
-	"voice_samples":         "voice",
+	"voice_samples":         `use the "voice" field of the request`,
 	"source_audio":          "",
 	"continuation_audio":    "",
 	"target_voice":          "",
@@ -33,8 +33,8 @@ var fileParams = map[string]string{
 	"style_ref":             "",
 	"speaker_probabilities": "",
 	// JSON whose entries name audio files.
-	"multi_reference_cond": "voice",
-	"references":           "voice",
+	"multi_reference_cond": `use the "voice" field of the request`,
+	"references":           `use the "voice" field of the request`,
 	"pronunciations":       "",
 	"previous_takes":       "",
 	// Weights and libraries.
@@ -73,10 +73,10 @@ func CheckRequestParams(params map[string]string) error {
 		name := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(key)), "-", "_")
 		name = name[strings.LastIndex(name, ".")+1:]
 
-		field, isFile := fileParams[name]
+		advice, isFile := fileParams[name]
 		if isFile || slices.ContainsFunc(fileParamSuffixes, func(s string) bool { return strings.HasSuffix(name, s) }) {
-			if field != "" {
-				return fmt.Errorf("%w: %q is not accepted, use the %q field of the request", ErrInvalidRequestParam, key, field)
+			if advice != "" {
+				return fmt.Errorf("%w: %q is not accepted, %s", ErrInvalidRequestParam, key, advice)
 			}
 			return fmt.Errorf("%w: %q is not accepted, because it names a file", ErrInvalidRequestParam, key)
 		}
