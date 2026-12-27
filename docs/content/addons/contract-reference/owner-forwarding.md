@@ -771,3 +771,10 @@ write them:
   sends it in the signed message to the owner.
 - In Go, the field is `contract.Request.Language`. Because it is a plain string, an add-on
   that ignores it keeps working unchanged.
+
+The host also writes a few notes for the model in the language of the request: the note after
+a change that can be undone (it names the button as the interface shows it, for example
+`Annulla`), the note for a change that waits (it names the review button, for example
+`Controlla e conferma`) and the note for a change that cannot be undone. They are in the languages
+of the host message catalog (English, Italian, German, Spanish, French and Brazilian
+Portuguese); another language gets English. An add-on need not do anything for these.

@@ -290,5 +290,17 @@
   "handover.reason.agent_gone": "the agent no longer exists",
   "handover.reason.agent_paused": "the agent is paused",
   "handover.reason.parent_deleted": "the chat that started it was deleted",
-  "handover.reason.sender": "the person who started it may no longer use this connection"
+  "handover.reason.sender": "the person who started it may no longer use this connection",
+  "ui.undo": "Undo",
+  "ui.review": "Review and confirm",
+  "ui.addons": "Add-ons",
+  "note.applied": "The change was made. It cannot be undone: see the reason. Tell the person plainly what changed and that it cannot be undone.",
+  "note.undoable": "The change was made. The person can undo it with the button \"{undo}\" on this change in the chat; you cannot undo it. Tell the person plainly what changed and that they can undo it. Name the button exactly \"{undo}\", as written here.",
+  "note.proposal": "Nothing has been changed. A person must review and confirm this proposal in the approval card. Do not say the change was made.",
+  "note.why.ask": " because the connection is set to ask before it changes anything",
+  "note.why.always": " because this tool always asks first",
+  "note.held_web": "It is waiting{why} for the user to confirm: the change in this chat has a \"{review}\" button that shows what will change and lets the user confirm or cancel it. Tell the user in one sentence that the change is waiting for them and that they can review and confirm it with the \"{review}\" button on the change in this chat. Name the button exactly \"{review}\", as written here.",
+  "note.held_messaging": "It is waiting{why} for the owner, who can confirm or cancel it in the web UI, on the {addons} page, which lists every change that waits; it cannot be confirmed from this chat; the host did not ask for it here. Tell the sender in one sentence that the change is waiting for the owner.",
+  "note.proposed": "The add-on {addon} proposed a change ({action}, proposal {id}).{with} Nothing has been changed. {held} Do not say the change was made.",
+  "note.proposed_with": " It will be made {connection}; say which connection in your message."
 }

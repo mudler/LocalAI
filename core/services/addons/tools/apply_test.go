@@ -258,3 +258,73 @@ var _ = Describe("changes made at once for a chat", func() {
 		Expect(res.Applied).To(BeNil())
 	})
 })
+
+// The notes that a model reads follow the language of the request, and name
+// the controls of the interface as the person sees them.
+var _ = Describe("the notes of a change, in the language of the request", func() {
+	insert := tools.ToolName("tables", "rows-insert")
+	rows := args(`{"resourceId":"db-one","table":"t","rows":[{"a":1},{"a":2}]}`)
+
+	build := func(payload string) *tools.ToolAdapter {
+		base := &actFake{fake: &fake{list: newFake().list, proposal: gateway.Proposal{AddonID: "tables", ResourceID: "db-one", Action: "write", Digest: "d1",
+			State: gateway.ProposalPending, Effects: gateway.ProposalEffects{Count: 2, Sample: args(`[{"id":1}]`)}}}}
+		f := &applyFake{actFake: base, state: gateway.ProposalApplied}
+		if payload != "" {
+			f.payload = args(payload)
+		}
+		return tools.NewChatToolAdapter(f)
+	}
+	run := func(a *tools.ToolAdapter, lang string) tools.ToolResult {
+		ctx := context.Background()
+		if lang != "" {
+			ctx = contract.WithLanguage(ctx, lang)
+		}
+		res, err := a.ExecuteChat(ctx, member, tools.NewChatCall("bob", "conv1"), insert, rows)
+		Expect(err).NotTo(HaveOccurred())
+		return res
+	}
+	undoable := `{"inserted":2,"undo":{"id":"t-op-1","available":true,"summary":"Delete the 2 rows"}}`
+
+	It("names the Undo button with the word of the interface of each language", func() {
+		for lang, button := range map[string]string{"it": "«Annulla»", "de": "„Rückgängig“", "es": "«Deshacer»", "fr": "« Annuler »", "pt-BR": "«Desfazer»", "en": `"Undo"`} {
+			res := run(build(undoable), lang)
+			Expect(res.Applied.Undoable).To(BeTrue(), lang)
+			Expect(res.Note).To(ContainSubstring(button), lang)
+		}
+		it := run(build(undoable), "it").Note
+		Expect(it).NotTo(ContainSubstring("Undo"), "no English word of the interface is left in an Italian note")
+		Expect(it).To(ContainSubstring("tu non puoi annullarla"), "the model is still told the undo is the person's")
+	})
+
+	It("keeps the English note for English, for no language and for a language the catalog lacks", func() {
+		for _, lang := range []string{"", "en", "en-GB", "ja", "zh-CN"} {
+			Expect(run(build(undoable), lang).Note).To(Equal(tools.UndoableNote), lang)
+		}
+	})
+
+	It("says in the language of the request that a change cannot be undone", func() {
+		res := run(build(""), "it")
+		Expect(res.Applied.Undoable).To(BeFalse())
+		Expect(res.Note).To(ContainSubstring("non si può annullare"))
+		Expect(run(build(""), "").Note).To(Equal(tools.AppliedNote))
+	})
+
+	It("says in the language of the request that a proposal needs a person", func() {
+		a := build("")
+		base := &actFake{fake: &fake{list: newFake().list, proposal: gateway.Proposal{AddonID: "tables", ResourceID: "db-one", Action: "write", Digest: "d1", AwaitsPerson: true,
+			State: gateway.ProposalPending, Effects: gateway.ProposalEffects{Count: 2}}}}
+		a = tools.NewChatToolAdapter(&applyFake{actFake: base, state: gateway.ProposalApplied})
+		res := run(a, "it")
+		Expect(res.Kind).To(Equal(tools.ResultProposal))
+		Expect(res.Note).To(ContainSubstring("Non è cambiato nulla"))
+		Expect(run(a, "").Note).To(Equal(tools.ProposalNote))
+	})
+
+	It("writes the note of a chat output the person confirmed in the language of the request", func() {
+		payload := args(undoable)
+		it := tools.AppliedOutputResult(contract.WithLanguage(context.Background(), "it"), "tables", "rows-insert", "op1", "db-one", payload)
+		Expect(it).To(ContainSubstring("Annulla"))
+		en := tools.AppliedOutputResult(context.Background(), "tables", "rows-insert", "op1", "db-one", payload)
+		Expect(en).To(ContainSubstring(`\"Undo\"`))
+	})
+})

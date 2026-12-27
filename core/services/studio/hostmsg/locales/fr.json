@@ -290,5 +290,17 @@
   "handover.reason.agent_gone": "l’agent n’existe plus",
   "handover.reason.agent_paused": "l’agent est en pause",
   "handover.reason.parent_deleted": "la discussion qui l’a lancé a été supprimée",
-  "handover.reason.sender": "la personne qui l’a lancé ne peut plus utiliser cette connexion"
+  "handover.reason.sender": "la personne qui l’a lancé ne peut plus utiliser cette connexion",
+  "ui.undo": "Annuler",
+  "ui.review": "Vérifier et confirmer",
+  "ui.addons": "Modules",
+  "note.applied": "La modification a été faite. Elle ne peut pas être annulée : voir la raison. Dis clairement à la personne ce qui a changé et que ce n'est pas annulable.",
+  "note.undoable": "La modification a été faite. La personne peut l'annuler avec le bouton « {undo} » de cette modification dans le chat ; toi, tu ne peux pas l'annuler. Dis clairement à la personne ce qui a changé et qu'elle peut l'annuler. Nomme le bouton exactement « {undo} », comme écrit ici.",
+  "note.proposal": "Rien n'a été modifié. Une personne doit vérifier et confirmer cette proposition dans la carte d'approbation. Ne dis pas que la modification a été faite.",
+  "note.why.ask": ", parce que la connexion est réglée pour demander avant de modifier quoi que ce soit,",
+  "note.why.always": ", parce que cet outil demande toujours d'abord,",
+  "note.held_web": "Elle attend{why} que l'utilisateur la confirme : la modification dans ce chat a un bouton « {review} » qui montre ce qui va changer et permet de confirmer ou d'annuler. Dis à l'utilisateur en une phrase que la modification l'attend et qu'il peut la vérifier et la confirmer avec le bouton « {review} » de la modification dans ce chat. Nomme le bouton exactement « {review} », comme écrit ici.",
+  "note.held_messaging": "Elle attend{why} le propriétaire, qui peut la confirmer ou l'annuler dans l'interface web, sur la page « {addons} », qui liste chaque modification en attente ; elle ne peut pas être confirmée depuis ce chat ; l'hôte ne l'a pas demandée ici. Dis à l'expéditeur en une phrase que la modification attend le propriétaire.",
+  "note.proposed": "Le module {addon} a proposé une modification ({action}, proposition {id}).{with} Rien n'a été modifié. {held} Ne dis pas que la modification a été faite.",
+  "note.proposed_with": " Elle sera faite {connection} ; indique quelle connexion dans ton message."
 }

@@ -121,7 +121,7 @@ var _ = Describe("the studio add-ons", func() {
 		// entry the host notes in the chat (NoteApplied → RecordOutputResult),
 		// with the operation ID of the held change, so the card draws it as
 		// applied. tests/unit/chatchange.test.mjs reads both files.
-		confirmed := "addon__tracker__update-item: confirmed\n" + addontools.AppliedOutputResult("tracker", "update-item", res.Proposal.ID, res.Proposal.ResourceID, json.RawMessage(`{"ok":true}`))
+		confirmed := "addon__tracker__update-item: confirmed\n" + addontools.AppliedOutputResult(context.Background(), "tracker", "update-item", res.Proposal.ID, res.Proposal.ResourceID, json.RawMessage(`{"ok":true}`))
 		Expect(len(confirmed)).To(BeNumerically("<=", 2048+len("addon__tracker__update-item: confirmed\n")))
 		const confirmedFixture = "../http/react-ui/tests/unit/fixtures/held-change-confirmed-entry.txt"
 		if os.Getenv("UPDATE_FIXTURES") != "" {
@@ -151,6 +151,18 @@ var _ = Describe("the studio add-ons", func() {
 		Entry("messaging chat, a rule of the host", addontools.SurfaceMessaging, "held_by_host",
 			[]string{"waiting for the owner"}, []string{"because"}),
 	)
+
+	It("writes the sentence of a held change in the language of the request, with the words of the buttons", func() {
+		res := addontools.ToolResult{Kind: addontools.ResultProposal, Tool: "t", Proposal: &addontools.ProposalRef{ID: "p1", AddonID: "tracker", Action: "write", Hold: "write_mode_propose"}}
+		it := studioAddonText(contract.WithLanguage(context.Background(), "it"), res)
+		Expect(it).To(ContainSubstring("Controlla e conferma"), "the button of the Italian interface")
+		Expect(it).NotTo(ContainSubstring("Review and confirm"))
+		Expect(it).NotTo(ContainSubstring("Nothing has been changed"))
+		msg := addontools.WithSurface(contract.WithLanguage(context.Background(), "it"), addontools.SurfaceMessaging)
+		held := studioAddonText(msg, addontools.ToolResult{Kind: addontools.ResultProposal, Tool: "t", Proposal: &addontools.ProposalRef{ID: "p1", AddonID: "tracker", Action: "write", Hold: "approval_always"}})
+		Expect(held).To(ContainSubstring("Componenti aggiuntivi"), "the title of the Italian Add-ons page")
+		Expect(held).NotTo(ContainSubstring("Add-ons page"))
+	})
 
 	It("lets a chat credential confirm while session and key rules stay the same", func() {
 		named := confirmCredential(auth.AddonModeNamedUser)

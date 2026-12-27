@@ -180,11 +180,13 @@ var _ = Describe("the sentences the host writes to a chat", func() {
 				return true
 			})
 		}
-		// The package of the catalog speaks some keys itself (Voice.Join), and
-		// the add-on reminders speak theirs.
+		// The package of the catalog speaks some keys itself (Voice.Join), the
+		// add-on reminders speak theirs, and the notes that an add-on tool
+		// result gives the model are written where the result is made.
 		others, err := filepath.Glob("../addons/reminders/*.go")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(others).NotTo(BeEmpty())
+		others = append(others, "../addons/tools/notes.go", "../../application/addon_gateway.go")
 		for _, n := range append(others, "hostmsg/catalog.go") {
 			if strings.HasSuffix(n, "_test.go") {
 				continue

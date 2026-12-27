@@ -177,7 +177,7 @@ var _ = DescribeTable("reads the published path from the bounded report chat too
 		Expect(done.State).To(Equal(gateway.ProposalApplied))
 		tool, ok := gateway.NamedTool(done.Arguments)
 		Expect(ok).To(BeTrue())
-		wire = addontools.HeldOutputResult(done.AddonID, tool, done.ID, done.ResourceID, done.Receipt.Result.Payload)
+		wire = addontools.HeldOutputResult(ctx, done.AddonID, tool, done.ID, done.ResourceID, done.Receipt.Result.Payload)
 	}
 	Expect(len(wire)).To(BeNumerically("<=", 2048))
 	var doc struct {
@@ -260,7 +260,7 @@ var _ = It("routes an unbound browser approval to the proposing chat once across
 		o.Credentials = &bindingSource{mode: gateway.WritePropose, repos: []string{"owner@fixture"}, token: "owner:fixture"}
 		o.DeliverOutput = func(ctx context.Context, a contract.Actor, chat hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
 			Expect(chat).To(Equal(b))
-			err := chats.AppendOutputOnce(ctx, a.UserID, chat.ChatID, op, addontools.HeldOutputResult(addon, tool, op, resource, payload))
+			err := chats.AppendOutputOnce(ctx, a.UserID, chat.ChatID, op, addontools.HeldOutputResult(ctx, addon, tool, op, resource, payload))
 			if lost {
 				lost = false
 				Expect(err).NotTo(HaveOccurred())
@@ -434,7 +434,7 @@ var _ = DescribeTable("notes a held plain write confirmed in the browser in the 
 			if noteFails {
 				return io.ErrUnexpectedEOF
 			}
-			return chats.AppendOutputOnce(ctx, a.UserID, chat.ChatID, op, addontools.ToolName(addon, tool)+": confirmed\n"+addontools.AppliedOutputResult(addon, tool, op, resource, payload))
+			return chats.AppendOutputOnce(ctx, a.UserID, chat.ChatID, op, addontools.ToolName(addon, tool)+": confirmed\n"+addontools.AppliedOutputResult(ctx, addon, tool, op, resource, payload))
 		}
 	})
 	DeferCleanup(f.close)

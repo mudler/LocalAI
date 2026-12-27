@@ -121,7 +121,7 @@ var _ = Describe("a held write of an add-on in a messaging chat", func() {
 		setup()
 		path := "/workspace/output/0123456789abcdef0123456789abcdef/report.txt"
 		payload, _ := json.Marshal(map[string]any{"untrusted": true, "status": map[string]int{"rows": 7}, "files": []map[string]string{{"name": "report.txt", "path": path, "preview": strings.Repeat("preview", 600)}}})
-		sh.addons.outputResult = addontools.HeldOutputResult("reports", "generate", "op1", "resource", payload)
+		sh.addons.outputResult = addontools.HeldOutputResult(context.Background(), "reports", "generate", "op1", "resource", payload)
 		sayIn(asker, "open", 2)
 		reply := sayIn(paired, "yes", 1)[0]
 		Expect(reply).To(ContainSubstring(path))

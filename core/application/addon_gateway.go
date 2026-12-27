@@ -34,6 +34,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/files"
+	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/core/services/studio/session"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
@@ -561,14 +562,14 @@ func (a *Application) startAddonGateway() error {
 		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
 			return gateway.ErrForbidden
 		}
-		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.HeldOutputResult(addon, tool, op, resource, payload))
+		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.HeldOutputResult(ctx, addon, tool, op, resource, payload))
 	}
 	brokerOpts.NoteApplied = func(ctx context.Context, actor contract.Actor, b hostops.Binding, op, addon, tool, resource string, payload json.RawMessage) error {
 		svc := a.StudioService()
 		if svc == nil || !b.Valid() || addonWorkspacePrincipal(a.authDB != nil)(actor) != b.Principal {
 			return gateway.ErrForbidden
 		}
-		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.AppliedOutputResult(addon, tool, op, resource, payload))
+		return svc.RecordOutputResult(ctx, b.Principal, b.ChatID, op, addontools.AppliedOutputResult(ctx, addon, tool, op, resource, payload))
 	}
 	brokerOpts.SaveOutput = func(ctx context.Context, actor contract.Actor, b hostops.Binding, o contract.OutputDescription, src io.Reader) (string, error) {
 		svc := a.StudioService()
@@ -1510,7 +1511,7 @@ func (s *studioAddons) ConfirmHeld(ctx context.Context, user, id, digest string)
 		res.Undoable = n.Available
 		if p.ChatOutputs && res.Applied {
 			tool, _ := gateway.NamedTool(p.Arguments)
-			res.OutputResult = addontools.HeldOutputResult(p.AddonID, tool, p.ID, p.ResourceID, p.Receipt.Result.Payload)
+			res.OutputResult = addontools.HeldOutputResult(ctx, p.AddonID, tool, p.ID, p.ResourceID, p.Receipt.Result.Payload)
 			return res, nil
 		}
 		res.Link, res.ID = safeReceiptRef(p.Receipt.Result.Payload)
@@ -1594,9 +1595,10 @@ func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 		// A change that runs with a credential names the connection it will be
 		// made with, so the person, and the connector chat that relays this
 		// text, see it before they confirm.
+		v := hostmsg.In(contract.LanguageFrom(ctx))
 		with := ""
 		if res.Proposal.Connection != "" {
-			with = " It will be made " + res.Proposal.Connection + "; say which connection in your message."
+			with = v.T("note.proposed_with", "connection", res.Proposal.Connection)
 		}
 		// The sample of the effects (up to 4 KiB) stays with the stored
 		// proposal: the approval card shows it, and the model wrote the call.
@@ -1605,34 +1607,23 @@ func studioAddonText(ctx context.Context, res addontools.ToolResult) string {
 		ref := *res.Proposal
 		ref.Summary = nil
 		res.Proposal = &ref
-		res.Note = fmt.Sprintf("The add-on %s proposed a change (%s, proposal %s).%s Nothing has been changed. %s Do not say the change was made.",
-			res.Proposal.AddonID, res.Proposal.Action, res.Proposal.ID, with, heldSentence(addontools.SurfaceOf(ctx), res.Proposal.Hold))
+		res.Note = v.T("note.proposed", "addon", res.Proposal.AddonID, "action", res.Proposal.Action, "id", res.Proposal.ID,
+			"with", with, "held", heldSentence(ctx, addontools.SurfaceOf(ctx), res.Proposal.Hold))
 	}
 	return res.JSON()
 }
 
-// heldSentence says, for the model, why a change waits and who can confirm it.
-// A person at the web UI confirms it: in the web chat that made the call, the
-// held change has a Review and confirm button. This is the text for a change
-// the host did not ask for in a messaging chat: when the connection only asks
-// first and a paired sender can answer, the studio service asks in the chat
-// and tells the model so itself. What reaches this text in a messaging chat is
-// a tool that always asks, a chat nobody paired can answer in, or a chat with
-// too many waiting.
-func heldSentence(surface, hold string) string {
-	why := ""
-	switch hold {
-	case "write_mode_propose":
-		why = " because the connection is set to ask before it changes anything"
-	case "approval_always":
-		why = " because this tool always asks first"
-	}
-	if surface == addontools.SurfaceMessaging {
-		return "It is waiting" + why + " for the owner, who can confirm or cancel it in the web UI, on the Add-ons page, which lists every change that waits; it cannot be confirmed from this chat; the host did not ask for it here. " +
-			"Tell the sender in one sentence that the change is waiting for the owner."
-	}
-	return "It is waiting" + why + " for the user to confirm: the change in this chat has a Review and confirm button that shows what will change, with Confirm and Cancel. " +
-		"Tell the user in one sentence that the change is waiting for them and that they can review and confirm it on the change in this chat."
+// heldSentence says, for the model, why a change waits and who can confirm it,
+// in the language of the request (addontools.HeldNote). A person at the web UI
+// confirms it: in the web chat that made the call, the held change has a
+// review button that shows what will change, and the note names the button as
+// the interface shows it. This is the text for a change the host did not ask
+// for in a messaging chat: when the connection only asks first and a paired
+// sender can answer, the studio service asks in the chat and tells the model so
+// itself. What reaches this text in a messaging chat is a tool that always
+// asks, a chat nobody paired can answer in, or a chat with too many waiting.
+func heldSentence(ctx context.Context, surface, hold string) string {
+	return addontools.HeldNote(ctx, surface, hold)
 }
 
 // Resolve at call time: the connector service can start after the private gateway.

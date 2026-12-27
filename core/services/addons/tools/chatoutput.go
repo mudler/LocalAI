@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"context"
 	"encoding/json"
 
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
@@ -70,9 +71,9 @@ func fitOutputReceipt(result *ToolResult, payload json.RawMessage) {
 	fit(lo)
 }
 
-func HeldOutputResult(addon, tool, id, resource string, payload json.RawMessage) string {
+func HeldOutputResult(ctx context.Context, addon, tool, id, resource string, payload json.RawMessage) string {
 	r := ToolResult{Kind: ResultApplied, Tool: ToolName(addon, tool), Applied: &AppliedRef{ID: id, ResourceID: resource, AddonID: addon, Action: "write", ChatOutputs: true}}
-	r.Note = applyUndoNote(r.Applied, payload)
+	r.Note = applyUndoNote(ctx, r.Applied, payload)
 	fitOutputReceipt(&r, payload)
 	if r.Applied.Result == nil {
 		return ""
@@ -89,9 +90,9 @@ const ConfirmedNote = "The person confirmed this change in the web UI. "
 // a change made at once gives, with its undo, without the add-on's result. It
 // keeps the operation ID of the held change, so the card draws the operation
 // once, as applied. It fits the 2 KiB a chat keeps of a tool's output.
-func AppliedOutputResult(addon, tool, id, resource string, payload json.RawMessage) string {
+func AppliedOutputResult(ctx context.Context, addon, tool, id, resource string, payload json.RawMessage) string {
 	r := ToolResult{Kind: ResultApplied, Tool: ToolName(addon, tool), Applied: &AppliedRef{ID: id, ResourceID: resource, AddonID: addon, Action: "write", Count: 1}}
-	r.Note = ConfirmedNote + applyUndoNote(r.Applied, payload)
+	r.Note = ConfirmedNote + applyUndoNote(ctx, r.Applied, payload)
 	for len(r.JSON()) > 2048 && len(r.Applied.Undo) > 0 {
 		u := []rune(r.Applied.Undo)
 		r.Applied.Undo = string(u[:len(u)/2])

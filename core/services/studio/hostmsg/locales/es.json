@@ -290,5 +290,17 @@
   "handover.reason.agent_gone": "el agente ya no existe",
   "handover.reason.agent_paused": "el agente está en pausa",
   "handover.reason.parent_deleted": "se eliminó el chat que lo inició",
-  "handover.reason.sender": "la persona que lo inició ya no puede usar esta conexión"
+  "handover.reason.sender": "la persona que lo inició ya no puede usar esta conexión",
+  "ui.undo": "Deshacer",
+  "ui.review": "Revisar y confirmar",
+  "ui.addons": "Complementos",
+  "note.applied": "El cambio se hizo. No se puede deshacer: mira el motivo. Dile a la persona con claridad qué cambió y que no se puede deshacer.",
+  "note.undoable": "El cambio se hizo. La persona puede deshacerlo con el botón «{undo}» de este cambio en el chat; tú no puedes deshacerlo. Dile a la persona con claridad qué cambió y que puede deshacerlo. Llama al botón exactamente «{undo}», tal como está escrito aquí.",
+  "note.proposal": "No se ha cambiado nada. Una persona debe revisar y confirmar esta propuesta en la tarjeta de aprobación. No digas que el cambio se hizo.",
+  "note.why.ask": ", porque la conexión está configurada para preguntar antes de cambiar nada,",
+  "note.why.always": ", porque esta herramienta siempre pregunta primero,",
+  "note.held_web": "Está esperando{why} a que el usuario lo confirme: el cambio en este chat tiene un botón «{review}» que muestra qué va a cambiar y permite confirmar o cancelar. Dile al usuario en una frase que el cambio le espera y que puede revisarlo y confirmarlo con el botón «{review}» del cambio en este chat. Llama al botón exactamente «{review}», tal como está escrito aquí.",
+  "note.held_messaging": "Está esperando{why} al propietario, que puede confirmarlo o cancelarlo en la interfaz web, en la página «{addons}», que lista cada cambio en espera; no se puede confirmar desde este chat; el host no lo pidió aquí. Dile al remitente en una frase que el cambio espera al propietario.",
+  "note.proposed": "El complemento {addon} propuso un cambio ({action}, propuesta {id}).{with} No se ha cambiado nada. {held} No digas que el cambio se hizo.",
+  "note.proposed_with": " Se hará {connection}; indica qué conexión en tu mensaje."
 }
