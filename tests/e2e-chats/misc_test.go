@@ -20,7 +20,7 @@ var _ = Describe("Chats reasoning, compaction, switches and inbox", Ordered, fun
 	BeforeAll(func() {
 		in = newInstance()
 		in.writeModel("mock-autoparser", map[string]any{
-			"name": "mock-autoparser", "backend": "mock-backend", "parameters": map[string]any{"model": "mock-model.bin"},
+			"name": "mock-autoparser", "backend": "mock-backend", "context_size": testContext, "parameters": map[string]any{"model": "mock-model.bin"},
 			"function": map[string]any{"grammar": map[string]any{"disable": true}},
 		})
 		in.Start()
@@ -75,16 +75,27 @@ var _ = Describe("Chats reasoning, compaction, switches and inbox", Ordered, fun
 		Expect(len(texts(c.transcript(ch.ID), "user"))).To(BeNumerically(">=", 2))
 	})
 
-	It("leaves room for the conversation in an 8192 token window", func() {
+	It("refuses the default tools in an 8192 token window, and leaves room for the conversation without the tool groups", func() {
 		llm.Handle(func(fakeReq) fakeStep { return fakeStep{Text: "short"} })
+		full := c.create("fake-8k")
+		es := c.events(full.ID)
+		defer es.Close()
+		Expect(c.say(full.ID, "WINDOW-0 hello")).To(Equal("failed"))
+		es.Wait("turn_end")
+		Expect(es.Text("error")).To(ContainSubstring("above the 60% limit for this 8192-token context"))
+		Expect(llm.CountWith("WINDOW-0")).To(BeZero(), "a refused turn does not reach the model")
+
 		ch := c.create("fake-8k")
+		code, raw := c.do(http.MethodPut, "/api/chats/"+ch.ID+"/builtins", map[string][]string{"off": {
+			"web", "saved_agents", "triggers", "shell", "files", "media", "collections", "changes",
+			"projects", "memory", "subagents", "history", "localai_client", "localai_admin",
+		}})
+		Expect(code).To(Equal(http.StatusOK), string(raw))
 		for i := 0; i < 3; i++ {
-			c.say(ch.ID, "WINDOW-1 hello "+strings.Repeat("some more words to read ", 150))
+			Expect(c.say(ch.ID, "WINDOW-1 hello "+strings.Repeat("some more words to read ", 150))).To(Equal("done"))
 		}
 		// The loop warns when its tool schemas and prompt alone exceed the budget: compaction is then off.
-		if strings.Contains(in.Log(), "auto-compaction skipped: the tool schemas and system prompt alone exceed the context budget") {
-			Skip("known gap: G-CHATS-OVERHEAD (tool schemas and prompt take about 6700 tokens, so a chat on an 8192 token model can never compact)")
-		}
+		Expect(in.Log()).ToNot(ContainSubstring("auto-compaction skipped: the tool schemas and system prompt alone exceed the context budget"))
 	})
 
 	It("lists the tools of a chat and switches an add-on and a skill off for that chat only", func() {
@@ -124,24 +135,33 @@ var _ = Describe("Chats reasoning, compaction, switches and inbox", Ordered, fun
 		})
 
 		It("gives only the assistant chat the assistant tools", func() {
-			llm.Handle(func(fakeReq) fakeStep { return fakeStep{Text: "ok"} })
+			// The admin tools are many, so the chat loads them on demand: the
+			// model reads one with tool_describe.
+			llm.Handle(func(r fakeReq) fakeStep {
+				if strings.Contains(r.LastUser(), "ASSIST-ADMIN") && llm.CountWith("ASSIST-ADMIN") == 1 {
+					return fakeStep{Calls: []fakeCall{{Name: "tool_describe", Args: `{"name":"install_model"}`}}}
+				}
+				return fakeStep{Text: "ok"}
+			})
 			plain := c.create("fake")
-			c.say(plain.ID, "ASSIST-PLAIN")
+			Expect(c.say(plain.ID, "ASSIST-PLAIN")).To(Equal("done"))
 			var asst chatInfo
 			code, raw := c.do(http.MethodPost, "/api/chats", map[string]any{"model": "fake", "assistant": true})
 			Expect(code).To(Equal(http.StatusCreated), string(raw))
 			Expect(jsonInto(raw, &asst)).To(Succeed())
-			c.say(asst.ID, "ASSIST-ADMIN")
-			var plainTools, asstTools []string
+			es := c.events(asst.ID)
+			defer es.Close()
+			Expect(c.say(asst.ID, "ASSIST-ADMIN")).To(Equal("done"))
+			es.Wait("turn_end")
+
 			for _, r := range llm.Requests() {
 				if strings.Contains(r.Prompt(), "ASSIST-PLAIN") {
-					plainTools = r.Tools
-				}
-				if strings.Contains(r.Prompt(), "ASSIST-ADMIN") {
-					asstTools = r.Tools
+					// No bridge and no admin tool: a plain chat cannot reach it.
+					Expect(r.HasTool("tool_describe")).To(BeFalse())
+					Expect(r.HasTool("install_model")).To(BeFalse())
 				}
 			}
-			Expect(len(asstTools)).To(BeNumerically(">", len(plainTools)), "the assistant chat has the instance-management tools")
+			Expect(toolOutput(es, "tool_describe")).To(ContainSubstring(`"name":"install_model"`))
 		})
 	})
 

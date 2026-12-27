@@ -481,7 +481,10 @@ var _ = Describe("Chats lifecycle and turns", Ordered, func() {
 
 		It("runs a turn against a model installed without the proxy", func() {
 			ch := c.create("mock-model")
-			Expect(c.say(ch.ID, "hello mock")).To(BeElementOf("done", "failed"))
+			// The mock backend calls a tool on every step until the prompt
+			// holds "Weather in", its sign that a tool has answered.
+			Expect(c.say(ch.ID, "Weather in Rome, hello mock")).To(Equal("done"))
+			Expect(texts(c.transcript(ch.ID), "assistant")).To(ContainElement(ContainSubstring("Based on the tool results")))
 		})
 	})
 

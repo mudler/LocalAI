@@ -77,20 +77,6 @@ func (r fakeReq) AllUser() string {
 	return strings.Join(parts, "\n")
 }
 
-// ToolResults are the contents of the tool messages after the newest user message.
-func (r fakeReq) ToolResults() []string {
-	var out []string
-	for i := len(r.Messages) - 1; i >= 0; i-- {
-		if r.Messages[i].Role == "user" {
-			break
-		}
-		if r.Messages[i].Role == "tool" {
-			out = append([]string{r.Messages[i].Content}, out...)
-		}
-	}
-	return out
-}
-
 // HasTool says whether the model was offered a tool.
 func (r fakeReq) HasTool(name string) bool {
 	for _, t := range r.Tools {

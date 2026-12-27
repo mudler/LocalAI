@@ -2114,10 +2114,10 @@ func (s *Service) heartbeat(ctx context.Context, p, conv, runID string) {
 }
 
 // ReapStale ends the turns that have not beaten for olderThan and tells the
-// watchers of each. A frontend that died leaves such turns behind. In a cluster
-// one frontend runs this on a timer; a standalone process runs it once at
-// startup with a zero duration, because every claim then belongs to a process
-// that no longer exists.
+// watchers of each. A frontend that died leaves such turns behind. A server with
+// a database runs this on a timer, and in a cluster only one frontend does. The
+// database may be shared with another live process, so a claim is dead only
+// after its heartbeats stop. The JSON store ends its claims when it loads.
 func (s *Service) ReapStale(ctx context.Context, olderThan time.Duration) (int, error) {
 	reaped, err := s.d.Store.ReapTurns(ctx, olderThan)
 	for _, r := range reaped {

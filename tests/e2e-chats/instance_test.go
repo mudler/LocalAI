@@ -57,9 +57,15 @@ func (in *instance) writeModel(name string, cfg map[string]any) {
 	Expect(os.WriteFile(filepath.Join(in.models(), name+".yaml"), b, 0o644)).To(Succeed())
 }
 
+// testContext is the context window of the models of the suite. A model with no
+// context_size has 4096 tokens, and a turn is refused when the tool
+// definitions alone take more than 60% of the window. The default tools of a
+// chat take about 10000 tokens.
+const testContext = 32768
+
 func proxyModel(name, upstream string, extra map[string]any) map[string]any {
 	cfg := map[string]any{
-		"name": name, "backend": "cloud-proxy",
+		"name": name, "backend": "cloud-proxy", "context_size": testContext,
 		"parameters": map[string]any{"model": name + ".bin"},
 		"proxy": map[string]any{"mode": "translate", "provider": "openai",
 			"upstream_url": upstream + "/v1/chat/completions", "api_key_env": "E2E_CHATS_UPSTREAM_KEY"},
@@ -72,13 +78,13 @@ func proxyModel(name, upstream string, extra map[string]any) map[string]any {
 
 func (in *instance) writeModels() {
 	in.writeModel("fake", proxyModel("fake", llm.URL(), nil))
-	// A small window: the tool schemas and the prompt take about 6700 tokens of it, so long messages fill it quickly.
-	in.writeModel("fake-small", proxyModel("fake-small", llm.URL(), map[string]any{"context_size": 16384}))
+	// A small window: the tool schemas and the prompt take about half of it, so long messages fill it quickly.
+	in.writeModel("fake-small", proxyModel("fake-small", llm.URL(), map[string]any{"context_size": 20480}))
 	// A usual size for a local model.
 	in.writeModel("fake-8k", proxyModel("fake-8k", llm.URL(), map[string]any{"context_size": 8192}))
 	// Nothing listens on port 1: the backend is down.
 	in.writeModel("fake-down", proxyModel("fake-down", "http://127.0.0.1:1", nil))
-	in.writeModel("mock-model", map[string]any{"name": "mock-model", "backend": "mock-backend", "parameters": map[string]any{"model": "mock-model.bin"}})
+	in.writeModel("mock-model", map[string]any{"name": "mock-model", "backend": "mock-backend", "context_size": testContext, "parameters": map[string]any{"model": "mock-model.bin"}})
 }
 
 // Start launches the server and waits until it answers.

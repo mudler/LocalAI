@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -193,13 +194,16 @@ var _ = Describe("Chats files and workspace", Ordered, func() {
 			c.settled(ch.ID)
 			dirs := list("/Chats")
 			Expect(dirs).ToNot(BeEmpty())
-			var inChat []fileEntry
+			// The folder is named <creation date>-<title slug>.
+			folderName := regexp.MustCompile(`^/Chats/\d{4}-\d{2}-\d{2}-attach-1-read-it$`)
+			folder := ""
 			for _, d := range dirs {
-				if strings.HasSuffix(d.Path, "ATTACH-1 read it") {
-					inChat = list(d.Path)
+				if folderName.MatchString(d.Path) {
+					folder = d.Path
 				}
 			}
-			Expect(paths(inChat)).To(ContainElement(ContainSubstring("note.txt")))
+			Expect(folder).ToNot(BeEmpty(), "the chat's folder among %v", paths(dirs))
+			Expect(paths(list(folder))).To(ContainElement(folder + "/note.txt"))
 			var prompt string
 			for _, r := range llm.Requests() {
 				if strings.Contains(r.Prompt(), "ATTACH-1") {
@@ -207,7 +211,16 @@ var _ = Describe("Chats files and workspace", Ordered, func() {
 				}
 			}
 			Expect(prompt).To(ContainSubstring("note.txt"))
-			Expect(texts(c.transcript(ch.ID), "user")[0]).To(ContainSubstring("note.txt"))
+			var sent chatMsg
+			for _, m := range c.transcript(ch.ID) {
+				if m.Role == "user" {
+					sent = m
+				}
+			}
+			Expect(sent.Text).To(Equal("ATTACH-1 read it"))
+			Expect(sent.Attachments).To(HaveLen(1))
+			Expect(sent.Attachments[0].Name).To(Equal("note.txt"))
+			Expect(sent.Attachments[0].Path).To(Equal(folder + "/note.txt"))
 		})
 
 		It("keeps files sent while a turn runs and lets the message wait", func() {
@@ -228,7 +241,13 @@ var _ = Describe("Chats files and workspace", Ordered, func() {
 			gate.Unlock()
 			c.settled(ch.ID)
 			// The file was saved at once and the message that waited names it.
-			Expect(strings.Join(texts(c.transcript(ch.ID), "user"), "\n")).To(ContainSubstring("late.txt"))
+			var named []string
+			for _, m := range c.transcript(ch.ID) {
+				for _, a := range m.Attachments {
+					named = append(named, a.Name)
+				}
+			}
+			Expect(named).To(ContainElement("late.txt"))
 		})
 
 		It("refuses a message with neither text nor files", func() {
@@ -269,7 +288,9 @@ var _ = Describe("Chats files and workspace", Ordered, func() {
 			return out, byName
 		}
 		llm.Handle(func(r fakeReq) fakeStep {
-			if strings.Contains(r.LastUser(), "IDX-WRITE") && len(r.ToolResults()) == 0 {
+			// The loop sends the conversation as one flattened user message,
+			// so the tool result shows in no message of its own.
+			if strings.Contains(r.LastUser(), "IDX-WRITE") && llm.CountWith("IDX-WRITE") == 1 {
 				return fakeStep{Calls: []fakeCall{{Name: "write_file", Args: `{"path":"/idx/summary.md","content":"# summary"}`}}}
 			}
 			return fakeStep{Text: "ok"}
@@ -317,9 +338,9 @@ var _ = Describe("Chats files and workspace", Ordered, func() {
 		Expect(code).To(Equal(http.StatusOK), string(raw))
 		after, files := index(ch.ID)
 		moved := files["table.csv"]
-		Expect(moved.Path).To(HaveSuffix("Index renamed/table.csv"))
+		Expect(moved.Path).To(HaveSuffix("-index-renamed/table.csv"))
 		Expect(moved.Path).ToNot(Equal(table.Path))
-		Expect(after.FolderPath).To(HaveSuffix("Index renamed"))
+		Expect(after.FolderPath).To(HaveSuffix("-index-renamed"))
 		Expect(after.Stale).To(ConsistOf(strings.TrimSuffix(table.GuestPath, "table.csv")))
 		// The stored file is at the new path, and nothing is at the old one.
 		code, raw = c.do(http.MethodGet, "/api/chats/files/content?path="+url.QueryEscape(moved.Path), nil)

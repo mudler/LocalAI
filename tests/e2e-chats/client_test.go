@@ -102,6 +102,12 @@ type chatMsg struct {
 	Turn int    `json:"turn"`
 	Role string `json:"role"`
 	Text string `json:"text"`
+	// Attachments are the files of a user message. They are kept apart from
+	// Text, which holds only the words the user wrote.
+	Attachments []struct {
+		Path string `json:"path"`
+		Name string `json:"name"`
+	} `json:"attachments"`
 }
 
 // create starts a chat and fails the spec if the server refuses.
