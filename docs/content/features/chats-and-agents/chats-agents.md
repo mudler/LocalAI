@@ -1080,8 +1080,9 @@ downtime, a missed schedule runs once, not once for each missed time.
   sentence, whether it listens for messages (`listening`, and `enabled`, which has the same
   value), whether it has no agent and only holds a login for the tools of an add-on
   (`credentials_only`), whether its kind can receive a report (`can_receive_reports`), whether you
-  let it write in channels (`talkback_allowed`) and the channels you approved, with their ids and
-  labels. A connection with no agent is never `enabled` and is not switched off: read `status`
+  let it write in channels (`talkback_allowed`), the channels you approved, with their ids and
+  labels, and the resources you listed for it (`resources`, such as a repository or a mailbox
+  address). A connection with no agent is never `enabled` and is not switched off: read `status`
   and `can_receive_reports`, not `enabled`. It never returns a token, a sender list or pairing
   data. Add-ons that agents only use as a tool (a code
   host, a file store, a remote shell) cannot receive a report; the add-on manifest decides

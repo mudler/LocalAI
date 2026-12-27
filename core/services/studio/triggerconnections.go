@@ -20,7 +20,7 @@ const listConnectionsName = "list_connections"
 
 const listConnectionsDescription = "List the messaging connections that the user set up (a bot of a chat app, a mailbox) and say which of them a trigger can report to: " +
 	"id, kind, name, status (one sentence that says what the connection is), whether it listens for messages (listening), whether its kind can receive a report (can_receive_reports), " +
-	"whether the owner lets it write in channels (talkback_allowed) and the channels the owner approved for it (id and label). " +
+	"whether the owner lets it write in channels (talkback_allowed), the channels the owner approved for it (id and label) and the resources the owner listed for it (resources). " +
 	"Read status and can_receive_reports, not enabled: enabled only says that a bot answers messages, so it is false for a connection that holds a login for tools, such as a mailbox, which is not switched off. " +
 	"A connection of a service the agent only uses as a tool, such as a code host or a file store, cannot receive a report. " +
 	"Use it before you set delivery on propose_trigger or update_trigger, and never guess an id or a channel. It shows no credentials and nobody else's connections."
@@ -55,7 +55,11 @@ type connectionRow struct {
 	CanReceiveReport bool                `json:"can_receive_reports"`
 	TalkbackAllowed  bool                `json:"talkback_allowed"`
 	Channels         []connectionChannel `json:"channels,omitempty"`
-	Why              string              `json:"why,omitempty"`
+	// Resources are the resources (a mailbox address, a repository) that the
+	// owner listed for the connection, as the owner wrote them. They are what
+	// the tools of the add-on may reach with its login.
+	Resources []string `json:"resources,omitempty"`
+	Why       string   `json:"why,omitempty"`
 	// addon and reason are for the trigger form, not for the model.
 	addon, reason string
 }
@@ -205,7 +209,7 @@ func (h *Triggers) connectionRows(ctx context.Context, owner, agentID string) ([
 			return nil, err
 		}
 		row := connectionRow{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, Listening: b.Enabled, CredentialsOnly: b.CredentialsOnly(),
-			CanReceiveReport: conns.canReceiveReports(ctx, b), addon: b.AddonID}
+			CanReceiveReport: conns.canReceiveReports(ctx, b), addon: b.AddonID, Resources: connectors.ResourceKeys(b.Resources)}
 		row.Status = connectionStatus(b)
 		if k != nil {
 			row.KindTitle = k.Title

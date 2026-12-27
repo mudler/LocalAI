@@ -46,7 +46,7 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 		gate.set(contract.CapTalkbackChannels, true)
 		chatB = r.bind(studio.ConnectorInput{Kind: "chatty", Name: "Team chat", Token: "secret-token-1", Allow: []string{"11"}, Channels: channels})
 		sb, err := r.conns.CreateConnector(ctx, alice, studio.ConnectorInput{Kind: "servicey", Name: "Code host", Token: "secret-token-2",
-			ConfirmDuplicate: studio.DuplicateConfirmation})
+			ConfirmDuplicate: studio.DuplicateConfirmation, Resources: []string{"acme/widgets"}})
 		Expect(err).NotTo(HaveOccurred())
 		svcB = sb.Binding
 		agB, err := r.svc.SaveAgent(ctx, bob, agents.Agent{Name: "Other", Model: "m"})
@@ -85,6 +85,7 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 					Listening       bool
 					CredentialsOnly bool `json:"credentials_only"`
 					Status          string
+					Resources       []string
 					CanReceive      bool `json:"can_receive_reports"`
 					TalkbackAllowed bool `json:"talkback_allowed"`
 					Channels        []map[string]string
@@ -113,9 +114,11 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 			Expect(service.Listening).To(BeFalse())
 			Expect(service.CredentialsOnly).To(BeTrue())
 			Expect(service.Status).To(ContainSubstring("not switched off"))
+			Expect(service.Resources).To(Equal([]string{"acme/widgets"}), "the resources the owner listed")
 			Expect(chatty.Listening).To(BeTrue())
 			Expect(chatty.CredentialsOnly).To(BeFalse())
 			Expect(chatty.Status).To(HavePrefix("on:"))
+			Expect(chatty.Resources).To(BeEmpty())
 			Expect(service.Channels).To(BeEmpty())
 			Expect(service.Why).To(ContainSubstring("tool"))
 			Expect(out.Kinds).To(Equal([]string{"chatty"}))
