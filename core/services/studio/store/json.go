@@ -1017,7 +1017,7 @@ func undelivered(ps []Pending) []Pending {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
-	return out
+	return markHeld(out, time.Now())
 }
 
 func (s *jsonStore) Pending(_ context.Context, principal, id string) ([]Pending, error) {
@@ -1038,29 +1038,130 @@ func indexOf(ps []Pending, id string) int {
 	return -1
 }
 
-func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string, typed bool) error {
+// changePending gives change a copy of the messages of the chat and keeps the
+// copy when change says that it changed something.
+func (s *jsonStore) changePending(principal, id string, change func(ps []Pending) (bool, error)) error {
 	c, unlock, err := s.get(principal, id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	i := indexOf(c.Pending, pendingID)
-	if i < 0 {
-		return session.ErrNotFound
-	}
-	if c.Pending[i].Delivered {
-		return ErrDelivered
-	}
 	next := c.chatState
 	next.Pending = append([]Pending(nil), c.Pending...)
-	next.Pending[i].Text = text
-	next.Pending[i].Typed = next.Pending[i].Typed && typed
-	next.Pending[i].SetBy = nil
+	if changed, err := change(next.Pending); err != nil || !changed {
+		return err
+	}
 	if err := s.save(&next); err != nil {
 		return err
 	}
 	c.Pending = next.Pending
 	return nil
+}
+
+// editable finds a message that still waits and that no other hold keeps.
+func editable(ps []Pending, pendingID, hold string) (*Pending, error) {
+	i := indexOf(ps, pendingID)
+	switch {
+	case i < 0:
+		return nil, session.ErrNotFound
+	case ps[i].Delivered:
+		return nil, ErrDelivered
+	case ps[i].HeldBy != hold && ps[i].heldAt(time.Now()):
+		return nil, ErrHeld
+	}
+	return &ps[i], nil
+}
+
+func (s *jsonStore) EditPending(_ context.Context, principal, id, pendingID, text string, typed bool, hold string) error {
+	return s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		p, err := editable(ps, pendingID, hold)
+		if err != nil {
+			return false, err
+		}
+		p.Text, p.Typed, p.SetBy = text, p.Typed && typed, nil
+		p.HeldBy, p.HeldUntil = "", time.Time{}
+		return true, nil
+	})
+}
+
+func (s *jsonStore) HoldPending(_ context.Context, principal, id, pendingID, hold string, d time.Duration) (Pending, error) {
+	var out Pending
+	err := s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		p, err := editable(ps, pendingID, hold)
+		if err != nil {
+			return false, err
+		}
+		p.HeldBy, p.HeldUntil = hold, time.Now().UTC().Add(d)
+		out = *p
+		out.Held = true
+		return true, nil
+	})
+	return out, err
+}
+
+func (s *jsonStore) ReleasePending(_ context.Context, principal, id, pendingID, hold string) error {
+	return s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		i := indexOf(ps, pendingID)
+		if i < 0 || ps[i].HeldBy != hold {
+			return false, nil
+		}
+		ps[i].HeldBy, ps[i].HeldUntil = "", time.Time{}
+		return true, nil
+	})
+}
+
+func (s *jsonStore) OweStart(_ context.Context, principal, id string) (bool, error) {
+	owed := false
+	err := s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		now := time.Now()
+		owed = slices.ContainsFunc(ps, func(p Pending) bool { return !p.Delivered && p.heldAt(now) })
+		for i := range ps {
+			ps[i].StartOwed = ps[i].StartOwed || owed && !ps[i].Delivered
+		}
+		return owed, nil
+	})
+	return owed && err == nil, err
+}
+
+func (s *jsonStore) ForgetStart(_ context.Context, principal, id string) error {
+	return s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		changed := false
+		for i := range ps {
+			changed = changed || ps[i].StartOwed
+			ps[i].StartOwed = false
+		}
+		return changed, nil
+	})
+}
+
+// holdEnded says whether the message waits with a hold that lapsed.
+func holdEnded(p Pending, now time.Time) bool {
+	return !p.Delivered && p.HeldBy != "" && !p.heldAt(now)
+}
+
+func (s *jsonStore) HoldsEnded(context.Context) ([]ReapedTurn, error) {
+	var out []ReapedTurn
+	now := time.Now()
+	for _, c := range s.slots() {
+		c.mu.Lock()
+		if !c.gone && c.Run == "" && slices.ContainsFunc(c.Pending, func(p Pending) bool { return holdEnded(p, now) }) {
+			out = append(out, ReapedTurn{Principal: c.Rec.Principal, ChatID: c.Rec.ID})
+		}
+		c.mu.Unlock()
+	}
+	return out, nil
+}
+
+func (s *jsonStore) DropEndedHolds(_ context.Context, principal, id string) error {
+	return s.changePending(principal, id, func(ps []Pending) (bool, error) {
+		changed, now := false, time.Now()
+		for i := range ps {
+			if holdEnded(ps[i], now) {
+				ps[i].HeldBy, ps[i].HeldUntil, changed = "", time.Time{}, true
+			}
+		}
+		return changed, nil
+	})
 }
 
 func (s *jsonStore) CancelPending(_ context.Context, principal, id, pendingID string) error {
@@ -1091,24 +1192,20 @@ func (s *jsonStore) TakePending(_ context.Context, principal, id string) ([]Pend
 		return nil, err
 	}
 	defer unlock()
-	taken := undelivered(c.Pending)
+	taken := Takeable(undelivered(c.Pending))
 	if len(taken) == 0 {
 		return nil, nil
 	}
 	next := c.chatState
 	next.Pending = append([]Pending(nil), c.Pending...)
-	for i := range next.Pending {
-		if !next.Pending[i].Delivered {
-			next.Pending[i].Delivered, next.Pending[i].Unconfirmed = true, true
-		}
+	for i := range taken {
+		taken[i] = takenOf(taken[i])
+		next.Pending[indexOf(next.Pending, taken[i].ID)] = taken[i]
 	}
 	if err := s.save(&next); err != nil {
 		return nil, err
 	}
 	c.Pending = next.Pending
-	for i := range taken {
-		taken[i].Delivered, taken[i].Unconfirmed = true, true
-	}
 	return taken, nil
 }
 

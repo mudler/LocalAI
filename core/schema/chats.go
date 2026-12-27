@@ -884,6 +884,12 @@ type ChatsPending struct {
 	Text        string            `json:"text"`
 	Attachments []ChatsAttachment `json:"attachments,omitempty"`
 	Seq         int64             `json:"seq"`
+	// Held says that somebody edits the message now. The model takes neither it
+	// nor the messages after it until the edit ends.
+	Held bool `json:"held,omitempty"`
+	// StartsAfterEdit says that no turn runs and one starts by itself when the
+	// edit ends.
+	StartsAfterEdit bool `json:"starts_after_edit,omitempty"`
 }
 
 // ChatsAttachment is a file attached to one of your messages. The model gets
@@ -906,6 +912,31 @@ type ChatsAttachment struct {
 // ChatsPendingEdit changes the text of a waiting message.
 type ChatsPendingEdit struct {
 	Text string `json:"text"`
+	// Hold is the hold of the editor (POST .../hold). Saving ends it.
+	Hold string `json:"hold,omitempty"`
+}
+
+// ChatsPendingHoldRequest asks to hold a waiting message for an edit.
+type ChatsPendingHoldRequest struct {
+	// Hold is empty for a new hold, and the hold to renew otherwise.
+	Hold string `json:"hold,omitempty"`
+}
+
+// ChatsPendingHold is a hold on a waiting message.
+type ChatsPendingHold struct {
+	Hold string `json:"hold"`
+	// ExpiresIn is how many seconds the hold lasts from now. Renew it before.
+	ExpiresIn int `json:"expires_in"`
+	// Message is the message as it is now.
+	Message ChatsPending `json:"message"`
+}
+
+// ChatsSendNowResponse says what became of the waiting messages.
+type ChatsSendNowResponse struct {
+	Sent bool `json:"sent"`
+	// Held says that the first message is being edited: a turn starts from the
+	// messages when that edit ends.
+	Held bool `json:"held,omitempty"`
 }
 
 // ChatsMessage is one line of a conversation's transcript.

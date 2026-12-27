@@ -93,6 +93,11 @@ If a server stops in the middle of a model request, the turn ends as
 interrupted. A message you sent while that turn ran and that the request had
 already taken is waiting again, and "Send now" starts it.
 
+While a person edits a waiting message, a hold in the store keeps it from every
+frontend. The page renews the hold, and a hold that is not renewed ends after 90
+seconds. If the frontend that gave the hold is gone, another one starts the
+message within about 30 seconds after that.
+
 A sub-agent conversation is read-only: it runs with the tools its parent chose,
 and a message to it answers `409`.
 

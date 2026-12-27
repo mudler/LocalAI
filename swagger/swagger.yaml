@@ -17148,16 +17148,48 @@ definitions:
         items:
           $ref: '#/definitions/schema.ChatsAttachment'
         type: array
+      held:
+        description: |-
+          Held says that somebody edits the message now. The model takes neither it
+          nor the messages after it until the edit ends.
+        type: boolean
       id:
         type: string
       seq:
         type: integer
+      starts_after_edit:
+        description: |-
+          StartsAfterEdit says that no turn runs and one starts by itself when the
+          edit ends.
+        type: boolean
       text:
         type: string
     type: object
   schema.ChatsPendingEdit:
     properties:
+      hold:
+        description: Hold is the hold of the editor (POST .../hold). Saving ends it.
+        type: string
       text:
+        type: string
+    type: object
+  schema.ChatsPendingHold:
+    properties:
+      expires_in:
+        description: ExpiresIn is how many seconds the hold lasts from now. Renew
+          it before.
+        type: integer
+      hold:
+        type: string
+      message:
+        allOf:
+        - $ref: '#/definitions/schema.ChatsPending'
+        description: Message is the message as it is now.
+    type: object
+  schema.ChatsPendingHoldRequest:
+    properties:
+      hold:
+        description: Hold is empty for a new hold, and the hold to renew otherwise.
         type: string
     type: object
   schema.ChatsPlace:
@@ -17937,6 +17969,16 @@ definitions:
           Limited is set when the search stopped at one of its limits before it
           looked at every file below the path: a file that matches may be
           missing, so narrow the path or the query.
+        type: boolean
+    type: object
+  schema.ChatsSendNowResponse:
+    properties:
+      held:
+        description: |-
+          Held says that the first message is being edited: a turn starts from the
+          messages when that edit ends.
+        type: boolean
+      sent:
         type: boolean
     type: object
   schema.ChatsSendRequest:
@@ -31022,22 +31064,23 @@ paths:
   /api/chats/{id}/events:
     get:
       description: 'Server-sent events: text, reasoning, tool_start, tool_end, checkpoint,
-        turn_start, turn_end, error, pending_delivered, sub_agent_done, compacted
-        (the context was compacted, by the chat or by POST compact; before and after
-        are token counts), cleared (the context was cleared; read the transcript again),
-        paused (the tool loop reached its step limit, chats_max_iterations; steps
-        is the limit), goal (the chat''s goal changed; text is its state, empty when
-        cleared: read the chat again), files and loops (the loops of the chat changed;
-        read GET /api/chats/{id}/loops). The events of a running turn carry an id
-        ("<run>.<n>"). Send the last id back as the Last-Event-ID header or the after
-        query parameter to get the events you missed, then the live ones. A "resync"
-        event means the server cannot give them (the id is of another run, is too
-        old, or the server that runs the turn is gone or does not answer): read the
-        transcript, and go on from the id of the resync event. Without an id the stream
-        starts from now; read the transcript for what came before. The transcript
-        does not hold a tool call that still runs: such a stream (and one after a
-        resync) first gets the tool_start and the latest tool_progress of each running
-        call, with no id, so a start can arrive twice for one call_id.'
+        turn_start, turn_end, error, pending_delivered, pending (a waiting message
+        is being edited, was edited or was removed: read the chat again), sub_agent_done,
+        compacted (the context was compacted, by the chat or by POST compact; before
+        and after are token counts), cleared (the context was cleared; read the transcript
+        again), paused (the tool loop reached its step limit, chats_max_iterations;
+        steps is the limit), goal (the chat''s goal changed; text is its state, empty
+        when cleared: read the chat again), files and loops (the loops of the chat
+        changed; read GET /api/chats/{id}/loops). The events of a running turn carry
+        an id ("<run>.<n>"). Send the last id back as the Last-Event-ID header or
+        the after query parameter to get the events you missed, then the live ones.
+        A "resync" event means the server cannot give them (the id is of another run,
+        is too old, or the server that runs the turn is gone or does not answer):
+        read the transcript, and go on from the id of the resync event. Without an
+        id the stream starts from now; read the transcript for what came before. The
+        transcript does not hold a tool call that still runs: such a stream (and one
+        after a resync) first gets the tool_start and the latest tool_progress of
+        each running call, with no id, so a start can arrive twice for one call_id.'
       parameters:
       - description: conversation id
         in: path
@@ -31845,6 +31888,8 @@ paths:
       tags:
       - chats
     patch:
+      description: With hold (from POST .../hold) the change also ends that hold,
+        and a turn that the edit kept back starts.
       parameters:
       - description: conversation id
         in: path
@@ -31877,7 +31922,91 @@ paths:
           description: No such conversation, or it is another user's
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: The model has the message already, or it is being edited somewhere
+            else (message_held)
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
       summary: Edit a message that waits for the model.
+      tags:
+      - chats
+  /api/chats/{id}/pending/{pid}/hold:
+    delete:
+      description: Nothing happens when the hold ended already.
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: pending message id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: the hold to end
+        in: query
+        name: hold
+        required: true
+        type: string
+      responses:
+        "200":
+          description: released
+          schema:
+            additionalProperties:
+              type: boolean
+            type: object
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Release a message held for an edit.
+      tags:
+      - chats
+    post:
+      description: 'The model takes neither the message nor the ones sent after it
+        until the hold ends: save the edit with PATCH and the hold, or release it.
+        The hold lapses by itself after expires_in seconds; send its value again to
+        renew it. If the turn ends meanwhile, the next one starts when the hold ends.'
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: pending message id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: the hold to renew
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/schema.ChatsPendingHoldRequest'
+      responses:
+        "200":
+          description: The hold and the message as it is now
+          schema:
+            $ref: '#/definitions/schema.ChatsPendingHold'
+        "400":
+          description: The request is not valid
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such conversation or message, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: The model has the message already, or it is being edited somewhere
+            else (message_held)
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Hold a message that waits for the model while you edit it.
       tags:
       - chats
   /api/chats/{id}/plugins:
@@ -32161,8 +32290,9 @@ paths:
       - chats
   /api/chats/{id}/send-now:
     post:
-      description: After a stop or a failed turn the waiting messages stay put. This
-        starts a turn from them.
+      description: 'After a stop or a failed turn the waiting messages stay put. This
+        starts a turn from them. While the first of them is being edited (POST .../hold)
+        the answer is held: the turn starts when the edit ends.'
       parameters:
       - description: conversation id
         in: path
@@ -32171,11 +32301,9 @@ paths:
         type: string
       responses:
         "200":
-          description: sent
+          description: Whether they went, or wait for an edit
           schema:
-            additionalProperties:
-              type: boolean
-            type: object
+            $ref: '#/definitions/schema.ChatsSendNowResponse'
         "404":
           description: No such conversation, or it is another user's
           schema:

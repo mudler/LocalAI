@@ -114,10 +114,13 @@ The chat page (`/app/chats/<id>`) shows one chat.
   a system prompt, temperature, top P, top K, context size and reasoning
   effort. **Save settings** sends them all; they apply from the next turn.
 - **While the model works** you can keep typing and attach files. A message you
-  send waits over the message box and reaches the model at its next step;
-  edit or cancel it until then. `Esc` or **Stop** ends the turn; waiting
-  messages stay for **Send now**. `Up` in an empty box edits the last waiting
-  message, or puts your last message back in the box.
+  send waits at the end of the chat with a dashed edge, and the edge turns solid
+  when the model takes it at its next step. Edit or remove it until then. While
+  you edit a message, it and the messages after it wait for you. `Esc` or
+  **Stop** ends the turn; waiting messages stay on hold until you press
+  **Send now** or send another message, which takes them with it. `Up` in an
+  empty box edits the last waiting message, or puts your last message back in
+  the box.
 - **Drafts stay with their chat.** What you type or attach in a chat stays
   there when you open another chat, and comes back when you return; a new chat
   starts empty. The browser keeps the text of each draft (not the files)

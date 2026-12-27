@@ -112,7 +112,8 @@ var _ = Describe("a paused agent", func() {
 		idle(svc, alice, id)
 		Expect(turn(svc, alice, id).Last).To(Equal(store.TurnDone))
 		Consistently(func() int { return len(h.Sent(id)) }, 200*time.Millisecond).Should(BeNumerically("<=", 2))
-		Expect(svc.SendNow(ctx, alice, id)).To(Or(Succeed(), paused))
+		_, err = svc.SendNow(ctx, alice, id)
+		Expect(err).To(Or(BeNil(), paused))
 	})
 
 	It("refuses to start a chat for a trigger, a connection, an add-on, a job or an automation", func() {

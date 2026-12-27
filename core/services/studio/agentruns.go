@@ -232,6 +232,10 @@ func (s *Service) StopWaiting(ctx context.Context, user, conv string) error {
 	if _, err := s.getChatRaw(ctx, p, conv); err != nil {
 		return err
 	}
+	// An edit that kept the start back must not make up for it now.
+	if err := s.d.Store.ForgetStart(ctx, p, conv); err != nil {
+		return err
+	}
 	return s.d.Store.LeaveWaitLine(ctx, p, conv)
 }
 

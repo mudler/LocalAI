@@ -275,6 +275,8 @@ var _ = Describe("Chats endpoints", func() {
 		Entry("send", http.MethodPost, "/api/chats/c1/messages"),
 		Entry("edit pending", http.MethodPatch, "/api/chats/c1/pending/p1"),
 		Entry("cancel pending", http.MethodDelete, "/api/chats/c1/pending/p1"),
+		Entry("hold pending", http.MethodPost, "/api/chats/c1/pending/p1/hold"),
+		Entry("release pending", http.MethodDelete, "/api/chats/c1/pending/p1/hold?hold=h"),
 		Entry("send now", http.MethodPost, "/api/chats/c1/send-now"),
 		Entry("stop waiting", http.MethodPost, "/api/chats/c1/stop-waiting"),
 		Entry("stop", http.MethodPost, "/api/chats/c1/stop"),
@@ -342,6 +344,8 @@ var _ = Describe("Chats endpoints", func() {
 			{http.MethodPost, "/api/chats/" + id + "/messages"},
 			{http.MethodPatch, "/api/chats/" + id + "/pending/p1"},
 			{http.MethodDelete, "/api/chats/" + id + "/pending/p1"},
+			{http.MethodPost, "/api/chats/" + id + "/pending/p1/hold"},
+			{http.MethodDelete, "/api/chats/" + id + "/pending/p1/hold?hold=h"},
 			{http.MethodPost, "/api/chats/" + id + "/send-now"},
 			{http.MethodPost, "/api/chats/" + id + "/stop-waiting"},
 			{http.MethodPost, "/api/chats/" + id + "/stop"},
@@ -390,6 +394,56 @@ var _ = Describe("Chats endpoints", func() {
 			}
 		}
 		Expect(texts).To(Equal([]string{"start", "keep", "fixed"}))
+	})
+
+	It("holds a waiting message while it is edited", func() {
+		id := s.create("alice")
+		base := "/api/chats/" + id
+		s.do("alice", http.MethodPost, base+"/messages", map[string]any{"text": "start"})
+		Eventually(func() int { return len(s.harness.Sent()) }, 10*time.Second).Should(Equal(1))
+		a := decodeJSON(s.do("alice", http.MethodPost, base+"/messages", map[string]any{"text": "typo"}))["pending_id"].(string)
+		b := decodeJSON(s.do("alice", http.MethodPost, base+"/messages", map[string]any{"text": "after"}))["pending_id"].(string)
+		first := func() map[string]any { return s.detail("alice", id)["pending"].([]any)[0].(map[string]any) }
+		kind := func(rec *httptest.ResponseRecorder) any {
+			return decodeJSON(rec)["error"].(map[string]any)["type"]
+		}
+
+		rec := s.do("alice", http.MethodPost, base+"/pending/"+a+"/hold", nil)
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		held := decodeJSON(rec)
+		Expect(held["expires_in"]).To(BeNumerically("==", 90))
+		Expect(held["message"].(map[string]any)["text"]).To(Equal("typo"))
+		hold := held["hold"].(string)
+		Expect(hold).NotTo(BeEmpty())
+		Expect(first()["held"]).To(BeTrue())
+
+		By("keeping other editors out")
+		rec = s.do("alice", http.MethodPost, base+"/pending/"+a+"/hold", map[string]any{})
+		Expect(rec.Code).To(Equal(http.StatusConflict))
+		Expect(kind(rec)).To(Equal("message_held"))
+		rec = s.do("alice", http.MethodPatch, base+"/pending/"+a, map[string]any{"text": "x"})
+		Expect(kind(rec)).To(Equal("message_held"))
+		Expect(s.do("alice", http.MethodDelete, base+"/pending/"+a+"/hold", nil).Code).To(Equal(http.StatusBadRequest), "a release names its hold")
+		Expect(s.do("alice", http.MethodPost, base+"/pending/"+a+"/hold", map[string]any{"hold": strings.Repeat("h", 65)}).Code).To(Equal(http.StatusBadRequest))
+
+		By("renewing it")
+		Expect(decodeJSON(s.do("alice", http.MethodPost, base+"/pending/"+a+"/hold", map[string]any{"hold": hold}))["hold"]).To(Equal(hold))
+
+		By("ending the turn without the held message")
+		s.harness.Gate <- struct{}{}
+		Eventually(func() bool { return s.detail("alice", id)["running"].(bool) }, 10*time.Second).Should(BeFalse())
+		Eventually(func() any { return first()["starts_after_edit"] }, 10*time.Second).Should(BeTrue())
+		Expect(s.harness.Delivered()).To(BeEmpty())
+		now := decodeJSON(s.do("alice", http.MethodPost, base+"/send-now", nil))
+		Expect(now["sent"]).To(BeFalse())
+		Expect(now["held"]).To(BeTrue())
+
+		By("saving it")
+		Expect(s.do("alice", http.MethodPatch, base+"/pending/"+a, map[string]any{"text": "fixed", "hold": hold}).Code).To(Equal(http.StatusOK))
+		Eventually(s.harness.Sent, 10*time.Second).Should(Equal([]string{"start", "fixed\n\nafter"}))
+		rec = s.do("alice", http.MethodPost, base+"/pending/"+b+"/hold", nil)
+		Expect(rec.Code).To(Equal(http.StatusConflict))
+		Expect(kind(rec)).To(Equal("conflict"), "it was taken")
 	})
 
 	It("stops a turn and keeps the waiting messages for send-now", func() {

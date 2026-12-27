@@ -76,6 +76,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"POST", "/api/chats/:id/goal/resume", FeatureChats},
 	{"PATCH", "/api/chats/:id/pending/:pid", FeatureChats},
 	{"DELETE", "/api/chats/:id/pending/:pid", FeatureChats},
+	{"POST", "/api/chats/:id/pending/:pid/hold", FeatureChats},
+	{"DELETE", "/api/chats/:id/pending/:pid/hold", FeatureChats},
 	{"POST", "/api/chats/:id/send-now", FeatureChats},
 	{"POST", "/api/chats/:id/stop-waiting", FeatureChats},
 	{"POST", "/api/chats/:id/compact", FeatureChats},

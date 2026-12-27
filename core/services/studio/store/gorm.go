@@ -208,6 +208,10 @@ type pendingRow struct {
 	Typed bool
 	// SetBy is the JSON of Pending.SetBy; empty when there is none.
 	SetBy string `gorm:"type:text"`
+	// HeldBy, HeldUntil and StartOwed are as in Pending.
+	HeldBy    string `gorm:"size:64"`
+	HeldUntil time.Time
+	StartOwed bool
 }
 
 func (pendingRow) TableName() string { return "studio_pending" }
@@ -1251,7 +1255,8 @@ func toEntries(rows []entryRow) ([]session.Entry, error) {
 }
 
 func toPending(r pendingRow) Pending {
-	p := Pending{ID: r.ID, Text: r.Text, Seq: r.Seq, Delivered: r.Delivered, Unconfirmed: r.Unconfirmed, At: r.At, Typed: r.Typed}
+	p := Pending{ID: r.ID, Text: r.Text, Seq: r.Seq, Delivered: r.Delivered, Unconfirmed: r.Unconfirmed, At: r.At, Typed: r.Typed,
+		HeldBy: r.HeldBy, HeldUntil: r.HeldUntil, StartOwed: r.StartOwed}
 	if r.Sender != "" {
 		var sd session.Sender
 		if json.Unmarshal([]byte(r.Sender), &sd) == nil {
@@ -1352,11 +1357,26 @@ func (s *gormStore) Pending(ctx context.Context, principal, id string) ([]Pendin
 	if err := db.Where("chat_id = ? AND delivered = ?", id, false).Order("seq ASC").Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	return readPending(db, rows)
+}
+
+// readPending turns rows into messages with Held set. The clock is asked only
+// when a row has a hold.
+func readPending(db *gorm.DB, rows []pendingRow) ([]Pending, error) {
 	out := make([]Pending, 0, len(rows))
+	holds := false
 	for _, r := range rows {
 		out = append(out, toPending(r))
+		holds = holds || r.HeldBy != ""
 	}
-	return out, nil
+	if !holds {
+		return out, nil
+	}
+	now, err := dbNow(db)
+	if err != nil {
+		return nil, err
+	}
+	return markHeld(out, now), nil
 }
 
 // withChatLock runs f in a transaction that holds the chat's row lock.
@@ -1374,19 +1394,141 @@ func (s *gormStore) withChatLock(ctx context.Context, principal, id string, f fu
 	})
 }
 
-func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, text string, typed bool) error {
+// undeliveredRow reads a message that still waits, with the time of the store.
+func undeliveredRow(tx *gorm.DB, id, pendingID string) (pendingRow, time.Time, error) {
+	var row pendingRow
+	if err := tx.Where("chat_id = ? AND id = ?", id, pendingID).Take(&row).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return row, time.Time{}, session.ErrNotFound
+		}
+		return row, time.Time{}, err
+	}
+	if row.Delivered {
+		return row, time.Time{}, ErrDelivered
+	}
+	now, err := dbNow(tx)
+	return row, now, err
+}
+
+func (s *gormStore) EditPending(ctx context.Context, principal, id, pendingID, text string, typed bool, hold string) error {
 	return s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
-		var row pendingRow
-		if err := tx.Where("chat_id = ? AND id = ?", id, pendingID).Take(&row).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return session.ErrNotFound
-			}
+		row, now, err := undeliveredRow(tx, id, pendingID)
+		if err != nil {
 			return err
 		}
-		if row.Delivered {
-			return ErrDelivered
+		if row.HeldBy != hold && toPending(row).heldAt(now) {
+			return ErrHeld
 		}
-		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).Updates(map[string]any{"text": text, "typed": row.Typed && typed, "set_by": ""}).Error
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).
+			Updates(map[string]any{"text": text, "typed": row.Typed && typed, "set_by": "", "held_by": "", "held_until": time.Time{}}).Error
+	})
+}
+
+func (s *gormStore) HoldPending(ctx context.Context, principal, id, pendingID, hold string, d time.Duration) (Pending, error) {
+	var out Pending
+	err := s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
+		row, now, err := undeliveredRow(tx, id, pendingID)
+		if err != nil {
+			return err
+		}
+		if row.HeldBy != hold && toPending(row).heldAt(now) {
+			return ErrHeld
+		}
+		row.HeldBy, row.HeldUntil = hold, now.Add(d)
+		out = toPending(row)
+		out.Held = true
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ?", id, pendingID).
+			Updates(map[string]any{"held_by": row.HeldBy, "held_until": row.HeldUntil}).Error
+	})
+	return out, err
+}
+
+func (s *gormStore) ReleasePending(ctx context.Context, principal, id, pendingID, hold string) error {
+	return s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id = ? AND held_by = ?", id, pendingID, hold).
+			Updates(map[string]any{"held_by": "", "held_until": time.Time{}}).Error
+	})
+}
+
+func (s *gormStore) OweStart(ctx context.Context, principal, id string) (bool, error) {
+	owed := false
+	err := s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
+		var rows []pendingRow
+		if err := tx.Where("chat_id = ? AND delivered = ? AND held_by <> ?", id, false, "").Find(&rows).Error; err != nil {
+			return err
+		}
+		ps, err := readPending(tx, rows)
+		if err != nil || !slices.ContainsFunc(ps, func(p Pending) bool { return p.Held }) {
+			return err
+		}
+		owed = true
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND delivered = ?", id, false).Update("start_owed", true).Error
+	})
+	return owed && err == nil, err
+}
+
+func (s *gormStore) ForgetStart(ctx context.Context, principal, id string) error {
+	db := s.db.WithContext(ctx)
+	if err := s.owns(db, principal, id); err != nil {
+		return err
+	}
+	return db.Model(&pendingRow{}).Where("chat_id = ? AND start_owed = ?", id, true).Update("start_owed", false).Error
+}
+
+// endedHolds selects the undelivered messages whose hold lapsed at now, of all
+// chats when id is empty.
+func endedHolds(db *gorm.DB, id string) ([]Pending, []string, error) {
+	q := db.Where("delivered = ? AND held_by <> ?", false, "")
+	if id != "" {
+		q = q.Where("chat_id = ?", id)
+	}
+	var rows []pendingRow
+	if err := q.Find(&rows).Error; err != nil {
+		return nil, nil, err
+	}
+	all, err := readPending(db, rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	var ended []Pending
+	var chats []string
+	for i, p := range all {
+		if !p.Held {
+			ended, chats = append(ended, p), append(chats, rows[i].ChatID)
+		}
+	}
+	return ended, chats, nil
+}
+
+func (s *gormStore) HoldsEnded(ctx context.Context) ([]ReapedTurn, error) {
+	db := s.db.WithContext(ctx)
+	_, chats, err := endedHolds(db, "")
+	if err != nil || len(chats) == 0 {
+		return nil, err
+	}
+	var rows []chatRow
+	if err := db.Select("id", "principal").Where("(run_id = ? OR run_id IS NULL) AND id IN ?", "", chats).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	var out []ReapedTurn
+	for _, r := range rows {
+		out = append(out, ReapedTurn{Principal: r.Principal, ChatID: r.ID})
+	}
+	return out, nil
+}
+
+func (s *gormStore) DropEndedHolds(ctx context.Context, principal, id string) error {
+	return s.withChatLock(ctx, principal, id, func(tx *gorm.DB) error {
+		ended, _, err := endedHolds(tx, id)
+		if err != nil || len(ended) == 0 {
+			return err
+		}
+		ids := make([]string, len(ended))
+		for i, p := range ended {
+			ids[i] = p.ID
+		}
+		return tx.Model(&pendingRow{}).Where("chat_id = ? AND id IN ?", id, ids).
+			Updates(map[string]any{"held_by": "", "held_until": time.Time{}}).Error
 	})
 }
 
@@ -1413,17 +1555,21 @@ func (s *gormStore) TakePending(ctx context.Context, principal, id string) ([]Pe
 		if err := tx.Where("chat_id = ? AND delivered = ?", id, false).Order("seq ASC").Find(&rows).Error; err != nil {
 			return err
 		}
-		if len(rows) == 0 {
-			return nil
-		}
-		if err := tx.Model(&pendingRow{}).Where("chat_id = ? AND delivered = ?", id, false).
-			Updates(map[string]any{"delivered": true, "unconfirmed": true}).Error; err != nil {
+		waiting, err := readPending(tx, rows)
+		if err != nil {
 			return err
 		}
-		for _, r := range rows {
-			p := toPending(r)
-			p.Delivered, p.Unconfirmed = true, true
-			out = append(out, p)
+		taken := Takeable(waiting)
+		if len(taken) == 0 {
+			return nil
+		}
+		// Seq grows in the order of the rows, so it names the first ones.
+		if err := tx.Model(&pendingRow{}).Where("chat_id = ? AND delivered = ? AND seq <= ?", id, false, taken[len(taken)-1].Seq).
+			Updates(map[string]any{"delivered": true, "unconfirmed": true, "held_by": "", "held_until": time.Time{}, "start_owed": false}).Error; err != nil {
+			return err
+		}
+		for _, p := range taken {
+			out = append(out, takenOf(p))
 		}
 		return nil
 	})

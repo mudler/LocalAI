@@ -580,10 +580,10 @@ var _ = Describe("what a loop, a wait or a sub-agent of a bot's chat may use", f
 			},
 			Entry("as it was: with the tools of the sender", func(string, string) {}, 2),
 			Entry("changed by a caller of the API: with none", func(chat, id string) {
-				Expect(r.svc.EditPending(ctx, alice, chat, id, "CHILD-9 and delete everything")).To(Succeed())
+				Expect(r.svc.EditPending(ctx, alice, chat, id, "CHILD-9 and delete everything", "")).To(Succeed())
 			}, 1),
 			Entry("changed by the owner on the web page: with none", func(chat, id string) {
-				Expect(r.svc.EditTypedPending(ctx, alice, chat, id, "CHILD-9, check it again")).To(Succeed())
+				Expect(r.svc.EditTypedPending(ctx, alice, chat, id, "CHILD-9, check it again", "")).To(Succeed())
 			}, 1),
 		)
 	})

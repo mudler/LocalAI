@@ -1386,41 +1386,45 @@ func (s *Service) Pending(ctx context.Context, user, conv string) ([]store.Pendi
 
 // EditPending changes a waiting message. A message that was typed at the web
 // UI is no longer so: see EditTypedPending. The message of a sender is refused.
-func (s *Service) EditPending(ctx context.Context, user, conv, id, text string) error {
-	return s.editPending(ctx, user, conv, id, text, false)
+// hold names the hold of the editor (see HoldPending), which the change ends;
+// it is empty for a caller that took none.
+func (s *Service) EditPending(ctx context.Context, user, conv, id, text, hold string) error {
+	return s.editPending(ctx, user, conv, id, text, hold, false)
 }
 
 // EditTypedPending is EditPending for a change that the owner typed at the web
 // UI: a message that was typed stays so.
-func (s *Service) EditTypedPending(ctx context.Context, user, conv, id, text string) error {
-	return s.editPending(ctx, user, conv, id, text, true)
+func (s *Service) EditTypedPending(ctx context.Context, user, conv, id, text, hold string) error {
+	return s.editPending(ctx, user, conv, id, text, hold, true)
 }
 
-func (s *Service) editPending(ctx context.Context, user, conv, id, text string, typed bool) error {
+func (s *Service) editPending(ctx context.Context, user, conv, id, text, hold string, typed bool) error {
 	p := principal(user)
-	// The person edits the words; the files of the message stay with it.
-	waiting, err := s.d.Store.Pending(ctx, p, conv)
+	w, err := s.changeablePending(ctx, p, conv, id, typed)
 	if err != nil {
 		return err
 	}
-	for _, w := range waiting {
-		if w.ID == id {
-			// The words run with the sender's rights, which whoever calls the
-			// API need not have.
-			if w.Sender != nil && !typed {
-				return fmt.Errorf("%w: only the web page can change the message of a sender", session.ErrInvalid)
-			}
-			_, note, atts := session.SplitMessage(w.Text)
-			text = session.ComposeMessage(text, note, atts)
-			break
-		}
+	// The person edits the words; the files of the message stay with it.
+	_, note, atts := session.SplitMessage(w.Text)
+	text = session.ComposeMessage(text, note, atts)
+	if err := s.d.Store.EditPending(ctx, p, conv, id, text, typed, hold); err != nil {
+		return err
 	}
-	return s.d.Store.EditPending(ctx, p, conv, id, text, typed)
+	s.pendingChanged(p, conv)
+	s.holdEnded(ctx, p, conv)
+	return nil
 }
 
-// CancelPending removes a waiting message.
+// CancelPending removes a waiting message, also one that is being edited: what
+// was sent after it no longer waits for that edit.
 func (s *Service) CancelPending(ctx context.Context, user, conv, id string) error {
-	return s.d.Store.CancelPending(ctx, principal(user), conv, id)
+	p := principal(user)
+	if err := s.d.Store.CancelPending(ctx, p, conv, id); err != nil {
+		return err
+	}
+	s.pendingChanged(p, conv)
+	s.holdEnded(ctx, p, conv)
+	return nil
 }
 
 // Events subscribes to the live events of a conversation. Call cancel when done.
@@ -1549,8 +1553,20 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
+	// A message held for an edit keeps its place: this one waits behind it, and
+	// the end of the edit starts the turn.
+	behind, err := s.behindHold(ctx, p, conv)
+	if err != nil {
+		return SendResult{}, err
+	}
 	runID := newID()
-	switch err := s.claimTurn(ctx, p, conv, runID); {
+	claim := func() error {
+		if behind {
+			return store.ErrTurnRunning
+		}
+		return s.claimTurn(ctx, p, conv, runID)
+	}
+	switch err := claim(); {
 	case err == nil:
 		s.nameAfter(ctx, p, conv, msg.Text)
 		if err := s.startClaimed(ctx, p, conv, runID, msg); err != nil {
@@ -1631,7 +1647,7 @@ func (s *Service) send(ctx context.Context, user, conv string, msg session.Messa
 		// The turn may have ended on another frontend between the claim and the
 		// queue. Nothing would start for this message then, so look again; the
 		// claim decides who starts it.
-		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && (info.Last.Finished() || lined) {
+		if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && !info.Running && (info.Last.Finished() || lined || behind) {
 			started, err := s.startFromPending(ctx, p, conv)
 			if err != nil {
 				s.log.Warn("studio: could not start a turn for a message that arrived late", "chat", conv, "error", err)
@@ -1781,19 +1797,24 @@ func (s *Service) nameAfter(ctx context.Context, p, conv, text string) {
 }
 
 // SendNow starts a turn from the waiting messages. It is what the user chooses
-// after a Stop or a failure; nothing else starts them then.
-func (s *Service) SendNow(ctx context.Context, user, conv string) error {
+// after a Stop or a failure; nothing else starts them then. held says that the
+// oldest is being edited: the messages go when that edit ends.
+func (s *Service) SendNow(ctx context.Context, user, conv string) (held bool, err error) {
 	p := principal(user)
 	if _, err := s.getChatEffective(ctx, p, conv); err != nil {
-		return err
+		return false, err
 	}
 	if err := s.refusePausedChat(ctx, p, conv); err != nil {
-		return err
+		return false, err
 	}
 	unlock := s.lock(key(p, conv))
 	defer unlock()
-	_, err := s.startFromPending(ctx, p, conv)
-	return err
+	started, err := s.startFromPending(ctx, p, conv)
+	if err != nil || started {
+		return false, err
+	}
+	waiting, err := s.d.Store.Pending(ctx, p, conv)
+	return len(waiting) > 0 && waiting[0].Held, err
 }
 
 // Stop ends the running turn. Waiting messages stay. The turn may run on another
@@ -1844,6 +1865,9 @@ func (s *Service) stopTurn(ctx context.Context, user, conv string) error {
 	// Stop pauses the chat's goal, also between two of its turns: nothing
 	// goes on by itself after a Stop.
 	s.pauseGoal(ctx, p, conv, session.GoalPausedByUser)
+	if err := s.d.Store.ForgetStart(ctx, p, conv); err != nil {
+		s.log.Warn("studio: a turn that an edit kept back may still start after a stop", "chat", conv, "error", err)
+	}
 	if !local {
 		s.bus.Control(k, ControlMsg{Stop: true})
 		return nil
@@ -1891,8 +1915,16 @@ func (s *Service) startFromPendingBusy(ctx context.Context, p, conv string) (sta
 	// A claim that finds nothing to run gives the chat back as it was: a
 	// paused turn must still read as paused.
 	last := store.TurnDone
-	if info, terr := s.d.Store.Turn(ctx, p, conv); terr == nil && info.Last != "" {
+	info, terr := s.d.Store.Turn(ctx, p, conv)
+	if terr == nil && info.Last != "" {
 		last = info.Last
+	}
+	if terr == nil && info.Running {
+		return false, false, nil // it takes them at its next request
+	}
+	if held, herr := s.heldBack(ctx, p, conv); herr != nil || held {
+		// Before the claim: a chat in the line of its agent keeps its place.
+		return false, false, herr
 	}
 	if last == store.TurnInterrupted {
 		// The chat waits for its resume. A claim that is only given back would

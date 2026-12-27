@@ -25,6 +25,14 @@ func RetryTellEveryForTest(d time.Duration) (restore func()) {
 	return func() { retryTellEvery.set(old) }
 }
 
+// PendingHoldForTest sets how long a hold on a waiting message lasts, and
+// returns what puts it back.
+func PendingHoldForTest(d time.Duration) (restore func()) {
+	old := pendingHoldFor.get()
+	pendingHoldFor.set(d)
+	return func() { pendingHoldFor.set(old) }
+}
+
 // SetMCPBuildBudget sets how long a build waits for the MCP servers.
 func SetMCPBuildBudget(d time.Duration) { mcpBuildBudget = d }
 

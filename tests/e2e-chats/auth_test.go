@@ -103,6 +103,7 @@ var _ = Describe("Chats with authentication", Ordered, func() {
 		for _, r := range []struct{ method, path string }{
 			{http.MethodGet, ""}, {http.MethodDelete, ""}, {http.MethodGet, "/messages"}, {http.MethodPost, "/stop"},
 			{http.MethodPost, "/send-now"}, {http.MethodGet, "/events"}, {http.MethodDelete, "/pending/p1"},
+			{http.MethodPost, "/pending/p1/hold"}, {http.MethodDelete, "/pending/p1/hold"},
 			{http.MethodGet, "/tools"}, {http.MethodGet, "/addons"},
 		} {
 			code, raw := bob.do(r.method, "/api/chats/"+mine.ID+r.path, nil)

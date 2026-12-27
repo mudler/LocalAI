@@ -10,6 +10,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/studio/connsets"
@@ -22,6 +23,8 @@ import (
 var (
 	// ErrDelivered means the pending message was already taken for delivery.
 	ErrDelivered = errors.New("studio store: the message was already delivered")
+	// ErrHeld means another editor holds the pending message (see HoldPending).
+	ErrHeld = errors.New("studio store: the message is held by another editor")
 	// ErrTurnRunning means another turn holds the chat.
 	ErrTurnRunning = errors.New("studio store: a turn is already running")
 	// ErrAgentBusy means a claim passed a limit of runs at once: the agent's
@@ -90,6 +93,44 @@ type Pending struct {
 	// whichever process takes it can tell what its turn may use (see
 	// session.SetBy). An edit of the words removes it.
 	SetBy *session.SetBy
+	// Held says that a person edits the message now (see HoldPending): neither
+	// it nor what was sent after it is taken. Only a read sets it.
+	Held bool `json:"-"`
+	// HeldBy names the hold and HeldUntil is when it lapses, on the clock of
+	// the store. A hold that lapsed keeps both until HoldsEnded was dealt with.
+	HeldBy    string
+	HeldUntil time.Time
+	// StartOwed says that a turn would have started from this message had no
+	// hold stopped it: the end of the hold starts it (see OweStart).
+	StartOwed bool
+}
+
+// heldAt says whether the hold of the message is live at now.
+func (p Pending) heldAt(now time.Time) bool { return p.HeldBy != "" && p.HeldUntil.After(now) }
+
+// markHeld sets Held of each message, as it is at now.
+func markHeld(ps []Pending, now time.Time) []Pending {
+	for i := range ps {
+		ps[i].Held = ps[i].heldAt(now)
+	}
+	return ps
+}
+
+// takenOf is the message as TakePending returns it.
+func takenOf(p Pending) Pending {
+	p.Delivered, p.Unconfirmed = true, true
+	p.HeldBy, p.HeldUntil, p.StartOwed = "", time.Time{}, false
+	return p
+}
+
+// Takeable returns the waiting messages, in send order, that a turn may take:
+// those before the first held one. What was sent after a held message was
+// written with it in mind, so it does not overtake it.
+func Takeable(waiting []Pending) []Pending {
+	if i := slices.IndexFunc(waiting, func(p Pending) bool { return p.Held }); i >= 0 {
+		return waiting[:i]
+	}
+	return waiting
 }
 
 // TurnStatus is how a turn ended.
@@ -222,10 +263,36 @@ type Store interface {
 	// EditPending changes the text of an undelivered message. With typed false
 	// the message is no longer Typed; an edit never makes one Typed. An edit
 	// removes SetBy: the new words are not what was set up.
-	EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool) error
+	//
+	// hold names the hold of the editor (see HoldPending), empty for none. The
+	// change and the end of that hold are one step. ErrHeld means that another
+	// editor holds the message. A hold that lapsed does not refuse the change
+	// while the message still waits.
+	EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool, hold string) error
+	// HoldPending keeps an undelivered message, and those sent after it, from
+	// TakePending for d, on the clock of the store. The same hold again renews
+	// it. It returns the message, ErrHeld when another hold is live, and
+	// ErrDelivered when the message was taken.
+	HoldPending(ctx context.Context, principal, chatID, pendingID, hold string, d time.Duration) (Pending, error)
+	// ReleasePending ends the hold. It does nothing when the message has
+	// another hold or none, or is gone.
+	ReleasePending(ctx context.Context, principal, chatID, pendingID, hold string) error
+	// OweStart sets StartOwed on the undelivered messages, only when one of
+	// them is held, and reports whether it did. With false the hold ended
+	// meanwhile and the caller starts the turn itself.
+	OweStart(ctx context.Context, principal, chatID string) (bool, error)
+	// ForgetStart clears StartOwed: the messages wait for the person.
+	ForgetStart(ctx context.Context, principal, chatID string) error
+	// HoldsEnded lists the chats with no running turn that have an undelivered
+	// message whose hold lapsed. RunID is empty.
+	HoldsEnded(ctx context.Context) ([]ReapedTurn, error)
+	// DropEndedHolds removes the lapsed holds of the chat, so that HoldsEnded
+	// no longer lists it.
+	DropEndedHolds(ctx context.Context, principal, chatID string) error
 	// CancelPending removes an undelivered message.
 	CancelPending(ctx context.Context, principal, chatID, pendingID string) error
-	// TakePending marks every undelivered message delivered and returns them in
+	// TakePending marks the undelivered messages before the first held one (all
+	// of them when none is held, see Takeable) delivered and returns them in
 	// send order. A message is returned by one call only, however many callers
 	// race.
 	TakePending(ctx context.Context, principal, chatID string) ([]Pending, error)

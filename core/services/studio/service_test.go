@@ -157,14 +157,14 @@ var _ = Describe("service", func() {
 		b := sent(svc, alice, id, "typo")
 		c := sent(svc, alice, id, "drop")
 		ctx := context.Background()
-		Expect(svc.EditPending(ctx, alice, id, b.PendingID, "fixed")).To(Succeed())
+		Expect(svc.EditPending(ctx, alice, id, b.PendingID, "fixed", "")).To(Succeed())
 		Expect(svc.CancelPending(ctx, alice, id, c.PendingID)).To(Succeed())
 		h.Gate <- struct{}{}
 		until("the turn to end", func() bool { return !turn(svc, alice, id).Running })
 		d := h.Delivered()
 		Expect(d).To(HaveLen(1), "delivered = %v", d)
 		Expect(d[0]).To(Equal([]string{"keep", "fixed"}), "delivered = %v", d)
-		Expect(svc.EditPending(ctx, alice, id, a.PendingID, "late")).To(MatchError(store.ErrDelivered))
+		Expect(svc.EditPending(ctx, alice, id, a.PendingID, "late", "")).To(MatchError(store.ErrDelivered))
 	})
 
 	// A message that arrives after the last model request of a turn but before the
@@ -207,7 +207,7 @@ var _ = Describe("service", func() {
 		Expect(h.Sent()).To(HaveLen(1), "a turn started after Stop: %v", h.Sent())
 		got := pendingTexts(svc, alice, id)
 		Expect(got).To(Equal([]string{"z1", "z2"}), "pending after Stop = %v", got)
-		Expect(svc.SendNow(ctx, alice, id)).To(Succeed())
+		Expect(svc.SendNow(ctx, alice, id)).To(BeFalse())
 		until("the turn to start", func() bool { return len(h.Sent()) == 2 })
 		Expect(h.Sent()[1]).To(Equal("z1\n\nz2"), "SendNow started a turn with the messages joined in order")
 	})

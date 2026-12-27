@@ -123,7 +123,9 @@ func (s *Service) startElsewhere(ctx context.Context, p, conv string, ended sess
 			return
 		}
 		waiting, err := s.d.Store.Pending(ctx, p, conv)
-		if err != nil || len(elsewhere(waiting, ended)) == 0 {
+		// What is behind a message that is being edited starts when the edit
+		// ends (startOwed).
+		if err != nil || len(elsewhere(store.Takeable(waiting), ended)) == 0 {
 			return
 		}
 		info, err := s.d.Store.Turn(ctx, p, conv)

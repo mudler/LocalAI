@@ -215,11 +215,36 @@ curl -X PATCH  .../api/chats/3f1c.../pending/p2 -H 'Content-Type: application/js
 curl -X DELETE .../api/chats/3f1c.../pending/p2
 ```
 
+To let a person edit a waiting message, hold it first. The model takes neither
+the held message nor the messages after it until the hold ends:
+
+```bash
+curl -X POST .../api/chats/3f1c.../pending/p2/hold
+```
+
+```json
+{"hold": "9b2e...", "expires_in": 90, "message": {"id": "p2", "text": "Use euros.", "seq": 12, "held": true}}
+```
+
+- To save the edit, send `PATCH .../pending/p2` with `{"text": "...", "hold": "9b2e..."}`.
+  This also ends the hold.
+- To end the hold with no change, send `DELETE .../pending/p2/hold?hold=9b2e...`.
+- To keep the hold, send the `POST` again with `{"hold": "9b2e..."}` before
+  `expires_in` seconds pass. A hold that is not renewed ends by itself, and the
+  message goes as it is.
+
+If the turn ends while a message is held, the next turn starts when the hold
+ends. `starts_after_edit` on the message says so. A message that waited for you
+after a stop still waits for you after the edit. A second editor, or a `PATCH`
+without the hold, gets `409` with the type `message_held`. `DELETE` on the
+message always works.
+
 In the chat of a messaging bot, the message of a sender that waits runs with that
 sender's rights, so only the web page can change it: an API request gets `400`.
 
-Once a message has reached the model, both calls answer `409`. A
-`pending_delivered` event tells you when that happened.
+Once a message has reached the model, these calls answer `409` with the type
+`conflict`. A `pending_delivered` event tells you when that happened. A `pending`
+event says that a waiting message was held, changed or removed.
 
 If the turn ends normally before a waiting message was delivered, that message
 starts the next turn. After a **stop** or a **failed turn**, nothing starts by
@@ -229,6 +254,10 @@ itself: the messages stay, and you decide.
 curl -X POST .../api/chats/3f1c.../stop       # end the running turn
 curl -X POST .../api/chats/3f1c.../send-now   # start a turn from the waiting messages
 ```
+
+A new message also starts a turn, and the messages that wait go with it. While
+the first waiting message is held, `send-now` answers `{"sent": false, "held": true}`
+and the turn starts when the hold ends.
 
 When the chat's agent already has as many runs going as it may (see
 [Runs at once]({{% relref "/features/chats-and-agents/chats-agents#runs-at-once" %}})), a send answers

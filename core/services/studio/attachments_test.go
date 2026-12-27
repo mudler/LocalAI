@@ -103,7 +103,7 @@ var _ = Describe("attachments", func() {
 		until("the turn to start", func() bool { return len(h.Sent()) == 1 })
 		res, err := svc.SendWithFiles(context.Background(), alice, id, "and this", []session.Upload{upload("x.txt", "extra")})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(svc.EditPending(context.Background(), alice, id, res.PendingID, "this instead")).To(Succeed())
+		Expect(svc.EditPending(context.Background(), alice, id, res.PendingID, "this instead", "")).To(Succeed())
 		got := pendingTexts(svc, alice, id)
 		Expect(got).To(HaveLen(1))
 		Expect(got[0]).To(Equal("this instead\n\nThe user attached these files:\n- /workspace/home" + chatFolder(svc) + "/x.txt"))

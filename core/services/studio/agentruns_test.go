@@ -100,6 +100,42 @@ var _ = Describe("the runs at once of an agent", func() {
 		}
 	})
 
+	It("keeps the place in line of a chat whose message is being edited, and lets the others go", func() {
+		x := newLimitRig(0)
+		ag := saveAgent(x, 1)
+		a, b, c := chatOf(x, ag), chatOf(x, ag), chatOf(x, ag)
+		sent(x.svc, alice, a, "go")
+		m := sent(x.svc, alice, b, "typo").PendingID
+		sent(x.svc, alice, c, "go")
+		hold := holdMsg(x.svc, b, m)
+		close(x.hold)
+		idle(x.svc, alice, a)
+		until("the chat behind it to run", func() bool { return turn(x.svc, alice, c).Last == store.TurnDone })
+		w, err := x.svc.AgentWait(ctx, alice, b)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(w).NotTo(BeNil(), "the chat lost its place")
+		Expect(w.Place).To(Equal(1))
+		Expect(turn(x.svc, alice, b).Last).To(BeEmpty())
+		Expect(x.svc.EditPending(ctx, alice, b, m, "fixed", hold)).To(Succeed())
+		until("the edited message to run", func() bool { return turn(x.svc, alice, b).Last == store.TurnDone })
+		Expect(x.h.Sent(b)).To(Equal([]string{"fixed"}))
+	})
+
+	It("does not start after an edit what the person took out of the line", func() {
+		x := newLimitRig(0)
+		ag := saveAgent(x, 1)
+		a, b := chatOf(x, ag), chatOf(x, ag)
+		sent(x.svc, alice, a, "go")
+		m := sent(x.svc, alice, b, "typo").PendingID
+		hold := holdMsg(x.svc, b, m)
+		close(x.hold)
+		idle(x.svc, alice, a)
+		Expect(x.svc.StopWaiting(ctx, alice, b)).To(Succeed())
+		Expect(x.svc.EditPending(ctx, alice, b, m, "fixed", hold)).To(Succeed())
+		Consistently(func() bool { return turn(x.svc, alice, b).Running }, 200*time.Millisecond).Should(BeFalse())
+		Expect(pendingTexts(x.svc, alice, b)).To(Equal([]string{"fixed"}))
+	})
+
 	// hookedRig has an agent that runs one at a time, a running chat a whose
 	// turn ends when "first" is closed, and a chat b in line.
 	hookedRig := func() (x *limitRig, st *hookedStore, a, b string, endA func()) {

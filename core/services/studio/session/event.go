@@ -91,6 +91,10 @@ const (
 	// KindDock says that the chat's dock changed: a page was opened in it,
 	// here, in another tab or by the assistant. Read the chat again.
 	KindDock EventKind = "dock"
+	// KindPending says that the waiting messages changed other than by a
+	// delivery: one is held for an edit, was edited or was removed. Read the
+	// chat again.
+	KindPending EventKind = "pending"
 	// KindResync says that the stream cannot give what the client missed: the
 	// resume point is too old, of another run, or not known to this server.
 	// Read the transcript again. ID is the newest event the server knows of in

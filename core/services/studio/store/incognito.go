@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"sync"
 	"time"
@@ -245,8 +246,34 @@ func (s *Incognito) Pending(ctx context.Context, principal, chatID string) ([]Pe
 	return s.pick(chatID).Pending(ctx, principal, chatID)
 }
 
-func (s *Incognito) EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool) error {
-	return s.pick(chatID).EditPending(ctx, principal, chatID, pendingID, text, typed)
+func (s *Incognito) EditPending(ctx context.Context, principal, chatID, pendingID, text string, typed bool, hold string) error {
+	return s.pick(chatID).EditPending(ctx, principal, chatID, pendingID, text, typed, hold)
+}
+
+func (s *Incognito) HoldPending(ctx context.Context, principal, chatID, pendingID, hold string, d time.Duration) (Pending, error) {
+	return s.pick(chatID).HoldPending(ctx, principal, chatID, pendingID, hold, d)
+}
+
+func (s *Incognito) ReleasePending(ctx context.Context, principal, chatID, pendingID, hold string) error {
+	return s.pick(chatID).ReleasePending(ctx, principal, chatID, pendingID, hold)
+}
+
+func (s *Incognito) OweStart(ctx context.Context, principal, chatID string) (bool, error) {
+	return s.pick(chatID).OweStart(ctx, principal, chatID)
+}
+
+func (s *Incognito) ForgetStart(ctx context.Context, principal, chatID string) error {
+	return s.pick(chatID).ForgetStart(ctx, principal, chatID)
+}
+
+func (s *Incognito) HoldsEnded(ctx context.Context) ([]ReapedTurn, error) {
+	out, err := s.Store.HoldsEnded(ctx)
+	private, merr := s.mem.HoldsEnded(ctx)
+	return append(out, private...), errors.Join(err, merr)
+}
+
+func (s *Incognito) DropEndedHolds(ctx context.Context, principal, chatID string) error {
+	return s.pick(chatID).DropEndedHolds(ctx, principal, chatID)
 }
 
 func (s *Incognito) CancelPending(ctx context.Context, principal, chatID, pendingID string) error {

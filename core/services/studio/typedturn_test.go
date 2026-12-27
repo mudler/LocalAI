@@ -319,8 +319,8 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 		waiting, err := svc.Pending(ctx, alice, chat)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(waiting).To(HaveLen(1))
-		Expect(svc.EditPending(ctx, alice, chat, waiting[0].ID, "from a script")).To(MatchError(session.ErrInvalid))
-		Expect(svc.EditTypedPending(ctx, alice, chat, waiting[0].ID, "from the owner")).To(Succeed())
+		Expect(svc.EditPending(ctx, alice, chat, waiting[0].ID, "from a script", "")).To(MatchError(session.ErrInvalid))
+		Expect(svc.EditTypedPending(ctx, alice, chat, waiting[0].ID, "from the owner", "")).To(Succeed())
 		close(release)
 		finished(h, 1)
 		mu.Lock()
@@ -411,8 +411,8 @@ var _ = Describe("a message the owner types into a messaging chat", func() {
 			finished(h, 1)
 			Expect(outcomes(h, mcpServerTool)).To(Equal([]bool{offered}))
 		},
-		Entry("typed at the web UI", func(id, text string) error { return svc.EditTypedPending(ctx, alice, chat, id, text) }, true),
-		Entry("sent to the API without the mark", func(id, text string) error { return svc.EditPending(ctx, alice, chat, id, text) }, false),
+		Entry("typed at the web UI", func(id, text string) error { return svc.EditTypedPending(ctx, alice, chat, id, text, "") }, true),
+		Entry("sent to the API without the mark", func(id, text string) error { return svc.EditPending(ctx, alice, chat, id, text, "") }, false),
 	)
 
 	It("does not go on into a turn that the server starts", func() {

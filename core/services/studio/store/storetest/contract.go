@@ -848,9 +848,9 @@ func Run(newStore New) {
 		Expect(err).NotTo(HaveOccurred())
 		waiting, err := s.Pending(ctx(), "alice", "c1")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false)).To(Succeed())
-		Expect(s.EditPending(ctx(), "alice", "c1", waiting[2].ID, "my words", true)).To(Succeed())
-		Expect(s.EditPending(ctx(), "alice", "c1", plain.ID, "my words", true)).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false, "")).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[2].ID, "my words", true, "")).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", plain.ID, "my words", true, "")).To(Succeed())
 		typed := func(ps []store.Pending) []bool {
 			var out []bool
 			for _, p := range ps {
@@ -889,7 +889,7 @@ func Run(newStore New) {
 		}
 		waiting, err := s.Pending(ctx(), "alice", "c1")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false)).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", waiting[1].ID, "other words", false, "")).To(Succeed())
 		got, err := s.TakePending(ctx(), "alice", "c1")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got).To(HaveLen(2))
@@ -941,12 +941,131 @@ func Run(newStore New) {
 		a, _ := s.AddPending(ctx(), "alice", "c1", "keep")
 		b, _ := s.AddPending(ctx(), "alice", "c1", "drop")
 		c, _ := s.AddPending(ctx(), "alice", "c1", "typo")
-		Expect(s.EditPending(ctx(), "alice", "c1", c.ID, "fixed", false)).To(Succeed())
+		Expect(s.EditPending(ctx(), "alice", "c1", c.ID, "fixed", false, "")).To(Succeed())
 		Expect(s.CancelPending(ctx(), "alice", "c1", b.ID)).To(Succeed())
 		got, _ := s.TakePending(ctx(), "alice", "c1")
 		Expect(texts(got)).To(Equal([]string{"keep", "fixed"}), "taken")
-		Expect(s.EditPending(ctx(), "alice", "c1", a.ID, "late", false)).To(MatchError(store.ErrDelivered), "edit after take")
+		Expect(s.EditPending(ctx(), "alice", "c1", a.ID, "late", false, "")).To(MatchError(store.ErrDelivered), "edit after take")
 		Expect(s.CancelPending(ctx(), "alice", "c1", a.ID)).To(MatchError(store.ErrDelivered), "cancel after take")
+	})
+
+	Describe("a message held for an edit", func() {
+		queue := func(s store.Store, words ...string) []store.Pending {
+			chat(s, "c1", "alice")
+			for _, x := range words {
+				Expect(s.AddPending(ctx(), "alice", "c1", x)).Error().NotTo(HaveOccurred())
+			}
+			ps, err := s.Pending(ctx(), "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			return ps
+		}
+		waiting := func(s store.Store) []store.Pending {
+			ps, err := s.Pending(ctx(), "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			return ps
+		}
+		take := func(s store.Store) []string {
+			got, err := s.TakePending(ctx(), "alice", "c1")
+			Expect(err).NotTo(HaveOccurred())
+			for _, p := range got {
+				Expect(p.HeldBy).To(BeEmpty())
+				Expect(p.StartOwed).To(BeFalse())
+			}
+			return texts(got)
+		}
+
+		It("is not taken, and neither is what came after it", func() {
+			s := newStore()
+			ps := queue(s, "one", "two", "three")
+			m, err := s.HoldPending(ctx(), "alice", "c1", ps[1].ID, "h", time.Hour)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(m.Text).To(Equal("two"))
+			Expect(m.Held).To(BeTrue())
+			held := waiting(s)
+			Expect([]bool{held[0].Held, held[1].Held, held[2].Held}).To(Equal([]bool{false, true, false}))
+			Expect(take(s)).To(Equal([]string{"one"}))
+			Expect(take(s)).To(BeEmpty())
+			Expect(s.AddPending(ctx(), "alice", "c1", "four")).Error().NotTo(HaveOccurred())
+			Expect(take(s)).To(BeEmpty(), "a new message does not overtake it")
+
+			Expect(s.EditPending(ctx(), "alice", "c1", ps[1].ID, "TWO", false, "h")).To(Succeed())
+			Expect(take(s)).To(Equal([]string{"TWO", "three", "four"}))
+		})
+
+		It("goes on after a release, by its own hold only", func() {
+			s := newStore()
+			ps := queue(s, "one", "two")
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "h", time.Hour)).Error().NotTo(HaveOccurred())
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "other", time.Hour)).Error().To(MatchError(store.ErrHeld))
+			Expect(s.EditPending(ctx(), "alice", "c1", ps[0].ID, "x", false, "other")).To(MatchError(store.ErrHeld))
+			Expect(s.EditPending(ctx(), "alice", "c1", ps[0].ID, "x", false, "")).To(MatchError(store.ErrHeld))
+			Expect(s.ReleasePending(ctx(), "alice", "c1", ps[0].ID, "other")).To(Succeed())
+			Expect(take(s)).To(BeEmpty(), "another hold does not release it")
+			Expect(s.ReleasePending(ctx(), "alice", "c1", ps[0].ID, "h")).To(Succeed())
+			Expect(take(s)).To(Equal([]string{"one", "two"}))
+			Expect(s.ReleasePending(ctx(), "alice", "c1", ps[0].ID, "h")).To(Succeed(), "a late release")
+			Expect(s.ReleasePending(ctx(), "alice", "c1", "nope", "h")).To(Succeed())
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "h", time.Hour)).Error().To(MatchError(store.ErrDelivered))
+			Expect(s.HoldPending(ctx(), "alice", "c1", "nope", "h", time.Hour)).Error().To(MatchError(session.ErrNotFound))
+		})
+
+		It("can be removed, which frees what came after it", func() {
+			s := newStore()
+			ps := queue(s, "one", "two")
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "h", time.Hour)).Error().NotTo(HaveOccurred())
+			Expect(s.CancelPending(ctx(), "alice", "c1", ps[0].ID)).To(Succeed())
+			Expect(take(s)).To(Equal([]string{"two"}))
+		})
+
+		It("lapses unless it is renewed, and is listed until that was dealt with", func() {
+			s := newStore()
+			ps := queue(s, "one", "two")
+			hold := func(d time.Duration) {
+				Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "h", d)).Error().NotTo(HaveOccurred())
+			}
+			hold(time.Hour)
+			Expect(s.HoldsEnded(ctx())).To(BeEmpty())
+			hold(-time.Second) // a renewal replaces the time
+			Expect(waiting(s)[0].Held).To(BeFalse())
+			Expect(s.HoldsEnded(ctx())).To(Equal([]store.ReapedTurn{{Principal: "alice", ChatID: "c1"}}))
+			hold(time.Hour)
+			Expect(s.HoldsEnded(ctx())).To(BeEmpty(), "renewed late, while nobody took the message")
+			Expect(s.DropEndedHolds(ctx(), "alice", "c1")).To(Succeed())
+			Expect(waiting(s)[0].Held).To(BeTrue(), "a live hold stays")
+
+			hold(-time.Second)
+			Expect(s.ClaimTurn(ctx(), "alice", "c1", "r")).To(Succeed())
+			Expect(s.HoldsEnded(ctx())).To(BeEmpty(), "the running turn finds the message itself")
+			Expect(s.ReleaseTurn(ctx(), "alice", "c1", "r", store.TurnDone)).To(Succeed())
+			Expect(s.EditPending(ctx(), "alice", "c1", ps[1].ID, "TWO", false, "")).To(Succeed())
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "next", -time.Second)).Error().NotTo(HaveOccurred(), "a lapsed hold keeps nobody out")
+			Expect(s.DropEndedHolds(ctx(), "alice", "c1")).To(Succeed())
+			Expect(s.HoldsEnded(ctx())).To(BeEmpty())
+			Expect(take(s)).To(Equal([]string{"one", "TWO"}))
+		})
+
+		It("remembers that a turn is owed, only while something is held", func() {
+			s := newStore()
+			ps := queue(s, "one", "two")
+			Expect(s.OweStart(ctx(), "alice", "c1")).To(BeFalse())
+			Expect(waiting(s)[0].StartOwed).To(BeFalse())
+			Expect(s.HoldPending(ctx(), "alice", "c1", ps[0].ID, "h", time.Hour)).Error().NotTo(HaveOccurred())
+			Expect(s.OweStart(ctx(), "alice", "c1")).To(BeTrue())
+			Expect(s.CancelPending(ctx(), "alice", "c1", ps[0].ID)).To(Succeed())
+			Expect(waiting(s)[0].StartOwed).To(BeTrue(), "the message left knows it too")
+			Expect(s.ForgetStart(ctx(), "alice", "c1")).To(Succeed())
+			Expect(waiting(s)[0].StartOwed).To(BeFalse())
+		})
+
+		It("belongs to the owner of the chat", func() {
+			s := newStore()
+			ps := queue(s, "one")
+			Expect(s.HoldPending(ctx(), "bob", "c1", ps[0].ID, "h", time.Hour)).Error().To(MatchError(session.ErrNotFound))
+			Expect(s.ReleasePending(ctx(), "bob", "c1", ps[0].ID, "h")).To(MatchError(session.ErrNotFound))
+			Expect(s.OweStart(ctx(), "bob", "c1")).Error().To(MatchError(session.ErrNotFound))
+			Expect(s.ForgetStart(ctx(), "bob", "c1")).To(MatchError(session.ErrNotFound))
+			Expect(s.DropEndedHolds(ctx(), "bob", "c1")).To(MatchError(session.ErrNotFound))
+		})
 	})
 
 	It("restore puts taken messages back in their original order", func() {
@@ -1171,7 +1290,7 @@ func Run(newStore New) {
 		calls := map[string]error{}
 		_, calls["AddPending"] = s.AddPending(ctx(), "bob", "c1", "x")
 		_, calls["Pending"] = s.Pending(ctx(), "bob", "c1")
-		calls["EditPending"] = s.EditPending(ctx(), "bob", "c1", p.ID, "x", false)
+		calls["EditPending"] = s.EditPending(ctx(), "bob", "c1", p.ID, "x", false, "")
 		calls["CancelPending"] = s.CancelPending(ctx(), "bob", "c1", p.ID)
 		_, calls["TakePending"] = s.TakePending(ctx(), "bob", "c1")
 		calls["RestorePending"] = s.RestorePending(ctx(), "bob", "c1", []string{p.ID})

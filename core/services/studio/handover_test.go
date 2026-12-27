@@ -383,7 +383,7 @@ var _ = Describe("handover jobs", func() {
 		Entry("the owner, who writes again", "11", true, func(r *handoverRig, chat string) { say(r, chat, "go", "11") }),
 		Entry("another person, sent on request", "22", false, func(r *handoverRig, chat string) {
 			steps["wait for me"] = steps["go"]
-			Expect(r.svc.SendNow(ctx, alice, chat)).To(Succeed())
+			Expect(r.svc.SendNow(ctx, alice, chat)).To(BeFalse())
 		}),
 	)
 

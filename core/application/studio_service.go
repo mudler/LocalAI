@@ -350,6 +350,9 @@ func (a *Application) startStudioReaper(svc *studio.Service) {
 	// It also starts the runs that wait for a free place of an agent (runs at
 	// once), in case the end of a run on another frontend did not.
 	sweep := func() {
+		if _, err := svc.SweepHolds(ctx); err != nil {
+			xlog.Warn("Chats: could not go on with the messages of an edit that was left open", "error", err)
+		}
 		if _, err := svc.SweepWaitLine(ctx); err != nil {
 			xlog.Warn("Chats: could not start the runs that wait for an agent", "error", err)
 		}
