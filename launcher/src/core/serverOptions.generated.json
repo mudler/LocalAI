@@ -2841,7 +2841,7 @@
     "type": "int",
     "default": "200",
     "group": "backends",
-    "help": "Most finished upgrade runs kept; the oldest beyond it are removed (-1 keeps any number)"
+    "help": "Most finished upgrade runs, and most other changes of the change log, kept; the oldest beyond it are removed (-1 keeps any number)"
   },
   {
     "flag": "upgrade-run-retention-days",
@@ -2851,7 +2851,7 @@
     "type": "int",
     "default": "30",
     "group": "backends",
-    "help": "Days to keep finished upgrade runs (-1 keeps them forever)"
+    "help": "Days to keep finished upgrade runs and the other changes of the change log (-1 keeps them forever)"
   },
   {
     "flag": "upload-limit",
