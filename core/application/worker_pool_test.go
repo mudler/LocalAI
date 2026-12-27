@@ -8,6 +8,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/cluster"
+	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -95,6 +96,7 @@ var _ = Describe("The worker pool of a single-machine instance", func() {
 
 		It("opens a SQLite registry with no PostgreSQL and no NATS, and never leaves the data plane open", func() {
 			config.WithAcceptWorkers(cfg)
+			cfg.GeneratedContentDir = filepath.Join(cfg.DataPath, "generated")
 			pool, err := initWorkerPool(cfg, nil, nil)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(pool).ToNot(BeNil())
@@ -102,6 +104,7 @@ var _ = Describe("The worker pool of a single-machine instance", func() {
 
 			Expect(filepath.Join(cfg.DataPath, workerPoolDBFile)).To(BeAnExistingFile())
 			Expect(pool.db.Dialector.Name()).To(Equal("sqlite"))
+			Expect(pool.Router.InputRoots()).To(Equal([]string{cfg.GeneratedContentDir, filepath.Join(cfg.DataPath, voiceprofile.DirectoryName)}))
 
 			// The secret became the registration token, and the data plane
 			// token derives from it: neither is empty.

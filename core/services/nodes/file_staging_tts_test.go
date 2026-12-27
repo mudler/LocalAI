@@ -32,7 +32,7 @@ var _ = Describe("FileStagingClient TTS references", func() {
 	It("stages a reference WAV before non-streaming synthesis", func(ctx SpecContext) {
 		backend := &capturingTTSBackend{}
 		stager := &fakeFileStager{}
-		client := NewFileStagingClient(backend, stager, "worker-1")
+		client := NewFileStagingClient(backend, stager, "worker-1", "/data")
 		request := &pb.TTSRequest{Voice: "/data/voice-profiles/profile/reference.wav"}
 
 		_, err := client.TTS(ctx, request)
@@ -47,7 +47,7 @@ var _ = Describe("FileStagingClient TTS references", func() {
 	It("stages a reference WAV before streaming synthesis", func(ctx SpecContext) {
 		backend := &capturingTTSBackend{}
 		stager := &fakeFileStager{}
-		client := NewFileStagingClient(backend, stager, "worker-1")
+		client := NewFileStagingClient(backend, stager, "worker-1", "/data")
 		request := &pb.TTSRequest{Voice: "/data/reference.wav"}
 
 		Expect(client.TTSStream(ctx, request, func(*pb.Reply) {})).To(Succeed())
@@ -58,7 +58,7 @@ var _ = Describe("FileStagingClient TTS references", func() {
 	It("does not stage a named speaker", func(ctx SpecContext) {
 		backend := &capturingTTSBackend{}
 		stager := &fakeFileStager{}
-		client := NewFileStagingClient(backend, stager, "worker-1")
+		client := NewFileStagingClient(backend, stager, "worker-1", "/data")
 
 		_, err := client.TTS(ctx, &pb.TTSRequest{Voice: "serena"})
 		Expect(err).NotTo(HaveOccurred())
@@ -69,7 +69,7 @@ var _ = Describe("FileStagingClient TTS references", func() {
 	It("stages every multi-reference personality clip", func(ctx SpecContext) {
 		backend := &capturingTTSBackend{}
 		stager := &fakeFileStager{}
-		client := NewFileStagingClient(backend, stager, "worker-1")
+		client := NewFileStagingClient(backend, stager, "worker-1", "/data")
 		request := &pb.TTSRequest{Params: map[string]string{"multi_reference_cond": `[{"audio":"/data/one.wav","text":"one"},{"audio":"/data/two.wav","text":"two"}]`}}
 		_, err := client.TTS(ctx, request)
 		Expect(err).NotTo(HaveOccurred())

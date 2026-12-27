@@ -90,6 +90,9 @@ func Model3DAnimationEndpoint(ml *model.ModelLoader, appConfig *config.Applicati
 		if !ok || cfg == nil {
 			return echo.ErrBadRequest
 		}
+		if err := backend.CheckRequestParams(input.Params); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+		}
 		if err := validateAnimationRequest(input, cfg); err != nil {
 			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 		}

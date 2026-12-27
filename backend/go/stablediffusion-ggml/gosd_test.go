@@ -599,36 +599,15 @@ var _ = DescribeTable("detectVideoPartition",
 )
 
 var _ = Describe("MiniMax-H3 video conditioning", func() {
-	gather := func(opts *pb.GenerateVideoRequest, params map[string]string) videoReferences {
-		extra, err := parseVideoRequestParams(params)
-		Expect(err).ToNot(HaveOccurred())
-		refs, err := gatherVideoReferences(opts, extra)
-		Expect(err).ToNot(HaveOccurred())
-		return refs
-	}
-
-	It("maps ref_image and ref_video params and ignores unknown keys", func() {
-		extra, err := parseVideoRequestParams(map[string]string{"ref_image": " /tmp/a.png ", "ref_video": "/tmp/frames", "other": "1"})
-		Expect(err).ToNot(HaveOccurred())
-		Expect(extra.refImage).To(Equal("/tmp/a.png"))
-		Expect(extra.refVideo).To(Equal("/tmp/frames"))
-	})
-
-	It("keeps the phase 1 spellings: params.ref_image and audio", func() {
-		refs := gather(&pb.GenerateVideoRequest{Audio: "a.wav"}, map[string]string{"ref_image": "a.png"})
-		Expect(refs.images).To(Equal([]string{"a.png"}))
-		Expect(refs.audios).To(Equal([]string{"a.wav"}))
-		Expect(refs.videos).To(BeEmpty())
-	})
-
-	It("appends the repeated proto fields after the legacy ones", func() {
-		refs := gather(&pb.GenerateVideoRequest{
+	It("puts the single audio field before the reference fields", func() {
+		refs, err := gatherVideoReferences(&pb.GenerateVideoRequest{
 			Audio:     "a.wav",
 			RefImages: []string{"b.png", "c.png"},
 			RefAudios: []string{"d.wav"},
 			RefVideos: []*pb.VideoReference{{FramesDir: "/f1", Fps: 12, Audio: "v.wav"}, {FramesDir: "/f2"}},
-		}, map[string]string{"ref_image": "a.png"})
-		Expect(refs.images).To(Equal([]string{"a.png", "b.png", "c.png"}))
+		})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(refs.images).To(Equal([]string{"b.png", "c.png"}))
 		Expect(refs.audios).To(Equal([]string{"a.wav", "d.wav"}))
 		Expect(refs.videos).To(HaveLen(2))
 		Expect(refs.videos[0].GetFps()).To(Equal(int32(12)))
@@ -647,7 +626,7 @@ var _ = Describe("MiniMax-H3 video conditioning", func() {
 
 	DescribeTable("rejects references the hand-off cannot carry",
 		func(opts *pb.GenerateVideoRequest) {
-			_, err := gatherVideoReferences(opts, videoExtraParams{})
+			_, err := gatherVideoReferences(opts)
 			Expect(err).To(HaveOccurred())
 		},
 		Entry("empty image", &pb.GenerateVideoRequest{RefImages: []string{" "}}),

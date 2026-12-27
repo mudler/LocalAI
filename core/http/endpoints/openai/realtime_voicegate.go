@@ -8,6 +8,7 @@ import (
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/endpoints/openai/types"
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/voicerecognition"
 	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -116,7 +117,7 @@ func newVoiceGate(
 		verifyFn: func(ctx context.Context, uttWav, refWav string) (bool, error) {
 			var res *proto.VoiceVerifyResponse
 			err := sr.stageCall(ctx, config.PipelineStageVoiceRecognition, recCfg, func(c *config.ModelConfig, _ func()) (err error) {
-				res, err = backend.VoiceVerify(ctx, uttWav, refWav, cfg.Threshold, true, ml, appConfig, *c)
+				res, err = backend.VoiceVerify(nodes.WithOperatorInput(ctx, refWav), uttWav, refWav, cfg.Threshold, true, ml, appConfig, *c)
 				return err
 			})
 			if err != nil {
@@ -131,7 +132,7 @@ func newVoiceGate(
 			g.refAudios = cfg.References
 		} else {
 			for _, r := range cfg.References {
-				emb, err := g.embedFn(context.Background(), r.Audio)
+				emb, err := g.embedFn(nodes.WithOperatorInput(context.Background(), r.Audio), r.Audio)
 				if err != nil {
 					return nil, fmt.Errorf("voice_recognition: failed to embed reference %q: %w", r.Name, err)
 				}

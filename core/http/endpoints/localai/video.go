@@ -292,6 +292,10 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			return err
 		}
 
+		if err := backend.CheckRequestParams(input.Params); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+		}
+
 		stageInput := func(name, ref string) (string, error) {
 			path, err := stageVideoMedia(c.Request().Context(), appConfig.GeneratedContentDir, ref)
 			if err != nil {

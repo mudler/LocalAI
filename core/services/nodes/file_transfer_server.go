@@ -415,7 +415,11 @@ func releaseEphemeralStagingRequest(ctx context.Context, stagingDir, requestID s
 		}
 		for _, entry := range entries {
 			if entry.IsDir() {
-				releaseErrors = append(releaseErrors, fmt.Errorf("unexpected directory in ephemeral request %q", filepath.Join(requestDir, entry.Name())))
+				// Staged inputs are flat, so this is a directory a backend
+				// wrote its output into. RemoveAll does not follow links.
+				if err := os.RemoveAll(filepath.Join(requestDir, entry.Name())); err != nil {
+					releaseErrors = append(releaseErrors, fmt.Errorf("releasing directory %q: %w", entry.Name(), err))
+				}
 				continue
 			}
 			key := filepath.ToSlash(filepath.Join("ephemeral", category.Name(), requestID, entry.Name()))
@@ -423,6 +427,8 @@ func releaseEphemeralStagingRequest(ctx context.Context, stagingDir, requestID s
 				releaseErrors = append(releaseErrors, fmt.Errorf("releasing %q: %w", key, err))
 			}
 		}
+		// Gone already unless a directory was the last entry.
+		_ = os.Remove(requestDir)
 	}
 	return errors.Join(releaseErrors...)
 }

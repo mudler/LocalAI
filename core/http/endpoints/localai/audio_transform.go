@@ -196,6 +196,10 @@ func AudioTransformEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader,
 			}
 		}
 
+		if err := backend.CheckRequestParams(params); err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error()).SetInternal(err)
+		}
+
 		out, _, err := backend.ModelAudioTransform(c.Request().Context(), audioPath, referencePath, backend.AudioTransformOptions{
 			Params: params,
 		}, ml, appConfig, *cfg)
@@ -290,6 +294,10 @@ func AudioTransformStreamEndpoint(app *application.Application) echo.HandlerFunc
 			sendWSError(ws, "session.update missing model")
 			return nil
 		}
+		if err := backend.CheckRequestParams(ctrl.Params); err != nil {
+			sendWSError(ws, err.Error())
+			return nil
+		}
 
 		// The model is named in this message, after the global middlewares.
 		if d := auth.AuthorizeServedModel(c, ctrl.Model); d != nil {
@@ -378,6 +386,10 @@ func AudioTransformStreamEndpoint(app *application.Application) echo.HandlerFunc
 					}
 					switch ctrl.Type {
 					case schema.AudioTransformCtrlSessionUpdate:
+						if err := backend.CheckRequestParams(ctrl.Params); err != nil {
+							sendWSError(ws, err.Error())
+							continue
+						}
 						_ = stream.Send(buildConfigRequest(sampleFormat, &ctrl))
 					case schema.AudioTransformCtrlSessionClose:
 						_ = stream.CloseSend()

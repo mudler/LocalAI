@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/base64"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 
@@ -163,19 +164,14 @@ var _ = Describe("materializeImage", func() {
 		Expect(data).To(Equal([]byte("hello")))
 	})
 
-	It("uses an existing path as-is", func() {
-		tmp, err := os.CreateTemp("", "face-detect-fixture-*.bin")
-		Expect(err).ToNot(HaveOccurred())
-		defer func() { _ = os.Remove(tmp.Name()) }()
-		Expect(tmp.Close()).To(Succeed())
-
-		path, cleanup, err := materializeImage(tmp.Name())
-		Expect(err).ToNot(HaveOccurred())
-		defer cleanup()
-		Expect(path).To(Equal(tmp.Name()))
+	It("does not read the payload as the path of a file", func() {
+		path := filepath.Join(GinkgoT().TempDir(), "fixture.bin")
+		Expect(os.WriteFile(path, []byte("x"), 0o600)).To(Succeed())
+		_, _, err := materializeImage(path)
+		Expect(err).To(HaveOccurred())
 	})
 
-	It("errors on input that is neither a path nor base64", func() {
+	It("errors on input that is not base64", func() {
 		_, _, err := materializeImage("not base64!!!")
 		Expect(err).To(HaveOccurred())
 	})
@@ -189,6 +185,7 @@ var _ = Describe("FaceDetect end-to-end", Ordered, func() {
 		f         *FaceDetect
 		modelPath = os.Getenv("FACEDETECT_BACKEND_TEST_MODEL")
 		imagePath = os.Getenv("FACEDETECT_BACKEND_TEST_IMAGE")
+		image     string
 	)
 
 	BeforeAll(func() {
@@ -198,32 +195,35 @@ var _ = Describe("FaceDetect end-to-end", Ordered, func() {
 		if err := ensureLibLoaded(); err != nil {
 			Skip("libfacedetect.so not loadable: " + err.Error())
 		}
+		content, err := os.ReadFile(imagePath)
+		Expect(err).ToNot(HaveOccurred())
+		image = base64.StdEncoding.EncodeToString(content)
 		f = &FaceDetect{}
 		Expect(f.Load(&pb.ModelOptions{ModelFile: modelPath})).To(Succeed())
 	})
 
 	It("embeds the primary face in an image", func() {
-		emb, err := f.Embeddings(&pb.PredictOptions{Images: []string{imagePath}})
+		emb, err := f.Embeddings(&pb.PredictOptions{Images: []string{image}})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(emb).ToNot(BeEmpty())
 	})
 
 	It("detects at least one face", func() {
-		resp, err := f.Detect(&pb.DetectOptions{Src: imagePath})
+		resp, err := f.Detect(&pb.DetectOptions{Src: image})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resp.Detections).ToNot(BeEmpty())
 		Expect(resp.Detections[0].ClassName).To(Equal("face"))
 	})
 
 	It("verifies an image against itself as the same identity", func() {
-		resp, err := f.FaceVerify(&pb.FaceVerifyRequest{Img1: imagePath, Img2: imagePath})
+		resp, err := f.FaceVerify(&pb.FaceVerifyRequest{Img1: image, Img2: image})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resp.Verified).To(BeTrue())
 		Expect(resp.Distance).To(BeNumerically("<=", resp.Threshold))
 	})
 
 	It("analyzes age/gender for each face", func() {
-		resp, err := f.FaceAnalyze(&pb.FaceAnalyzeRequest{Img: imagePath})
+		resp, err := f.FaceAnalyze(&pb.FaceAnalyzeRequest{Img: image})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(resp.Faces).ToNot(BeEmpty())
 	})

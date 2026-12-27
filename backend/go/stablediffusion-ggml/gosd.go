@@ -18,6 +18,7 @@ import (
 
 	"github.com/mudler/LocalAI/pkg/grpc/base"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/LocalAI/pkg/utils"
 )
 
@@ -40,6 +41,8 @@ type SDGGML struct {
 	vaeTiling    vaeTiling
 	// videoPartition is "fl2va", "ref2va" or "" (unknown) for MiniMax-H3.
 	videoPartition string
+	// loraRules says which LoRA files a prompt may name.
+	loraRules promptmarkers.Rules
 }
 
 var (
@@ -202,15 +205,37 @@ func detectVideoPartition(modelFile string, options []string) string {
 	return ""
 }
 
-// videoExtraParams holds the per-request knobs that have no proto field.
-type videoExtraParams struct {
-	refImage string
-	// refVideo is a directory of frames; it is read at the backend default fps.
-	refVideo string
+// loraRulesFor mirrors how load_model in gosd.cpp picks the LoRA directory: the
+// lora_dir option, relative to the models directory, or that directory itself.
+func loraRulesFor(modelPath string, options []string) promptmarkers.Rules {
+	rules := promptmarkers.Rules{LoraDir: modelPath, Roots: []string{modelPath}, RefuseFiles: true}
+	for _, op := range options {
+		if name, dir, ok := strings.Cut(op, ":"); ok && name == "lora_dir" {
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(modelPath, dir)
+			}
+			rules.LoraDir = dir
+		}
+	}
+	return rules
 }
 
-// videoReferences is every reference input of a request, from the proto fields
-// and from the legacy params/audio spellings, in the order they are passed to
+// checkPrompts refuses a prompt with a marker that names a file outside the
+// model directory. gosd.cpp ignores such a marker too; the error here tells the
+// caller about it.
+func (sd *SDGGML) checkPrompts(prompts ...string) error {
+	rules := sd.loraRules
+	rules.RefuseFiles = true
+	for _, prompt := range prompts {
+		if err := rules.Check(prompt); err != nil {
+			return status.Errorf(codes.InvalidArgument, "stablediffusion-ggml: %v", err)
+		}
+	}
+	return nil
+}
+
+// videoReferences is every reference input of a request, from the reference
+// fields and from the single audio field, in the order they are passed to
 // stable-diffusion.cpp.
 type videoReferences struct {
 	images []string
@@ -222,19 +247,21 @@ func (r videoReferences) any() bool {
 	return len(r.images) > 0 || len(r.videos) > 0 || len(r.audios) > 0
 }
 
-// parseVideoRequestParams reads GenerateVideoRequest.Params. Unknown keys are
-// ignored, as before.
-func parseVideoRequestParams(params map[string]string) (videoExtraParams, error) {
-	var extra videoExtraParams
-	extra.refImage = strings.TrimSpace(params["ref_image"])
-	extra.refVideo = strings.TrimSpace(params["ref_video"])
-	return extra, nil
+// checkVideoRequestParams refuses the params keys that name a file of this
+// machine. The media of a request come in its reference fields, which the
+// server stages. Unknown keys are ignored.
+func checkVideoRequestParams(params map[string]string) error {
+	for key, field := range map[string]string{"ref_image": "ref_images", "ref_video": "ref_videos"} {
+		if strings.TrimSpace(params[key]) != "" {
+			return status.Errorf(codes.InvalidArgument, "stablediffusion-ggml: params.%s is not supported, use %s", key, field)
+		}
+	}
+	return nil
 }
 
-// gatherVideoReferences merges the repeated proto fields with params.ref_image,
-// params.ref_video and the single `audio` field, which stay valid. It rejects
-// entries the flattened hand-off to C++ cannot carry.
-func gatherVideoReferences(opts *pb.GenerateVideoRequest, extra videoExtraParams) (videoReferences, error) {
+// gatherVideoReferences merges the repeated proto fields with the single
+// `audio` field. It rejects entries the flattened hand-off to C++ cannot carry.
+func gatherVideoReferences(opts *pb.GenerateVideoRequest) (videoReferences, error) {
 	var refs videoReferences
 	clean := func(what, v string) (string, error) {
 		v = strings.TrimSpace(v)
@@ -246,18 +273,12 @@ func gatherVideoReferences(opts *pb.GenerateVideoRequest, extra videoExtraParams
 		}
 		return v, nil
 	}
-	if extra.refImage != "" {
-		refs.images = append(refs.images, extra.refImage)
-	}
 	for i, v := range opts.GetRefImages() {
 		path, err := clean(fmt.Sprintf("ref_images[%d]", i), v)
 		if err != nil {
 			return refs, err
 		}
 		refs.images = append(refs.images, path)
-	}
-	if extra.refVideo != "" {
-		refs.videos = append(refs.videos, &pb.VideoReference{FramesDir: extra.refVideo})
 	}
 	for i, v := range opts.GetRefVideos() {
 		what := fmt.Sprintf("ref_videos[%d]", i)
@@ -312,7 +333,7 @@ func checkPartitionConditioning(partition string, opts *pb.GenerateVideoRequest,
 
 	if hasKeyframe && hasReference {
 		return fmt.Errorf("stablediffusion-ggml: keyframes (start_image/end_image) and reference " +
-			"conditioning (ref_images/ref_videos/ref_audios/audio/params.ref_image/params.ref_video) cannot be used together")
+			"conditioning (ref_images/ref_videos/ref_audios/audio) cannot be used together")
 	}
 	if partition == partitionFL2VA && hasReference {
 		return fmt.Errorf("stablediffusion-ggml: the FL2VA checkpoint serves t2va and keyframes only; " +
@@ -358,6 +379,7 @@ func (sd *SDGGML) Load(opts *pb.ModelOptions) error {
 	sd.threads = int(opts.Threads)
 
 	modelPath := opts.ModelPath
+	sd.loraRules = loraRulesFor(modelPath, opts.Options)
 
 	modelFile := opts.ModelFile
 	modelPathC := modelPath
@@ -458,6 +480,10 @@ func watchCancel(ctx context.Context) func() {
 // present at request time.
 func (sd *SDGGML) GenerateImage(ctx context.Context, opts *pb.GenerateImageRequest) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	if err := sd.checkPrompts(opts.PositivePrompt, opts.NegativePrompt); err != nil {
 		return err
 	}
 
@@ -581,11 +607,13 @@ func (sd *SDGGML) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 		}
 	}
 
-	extra, err := parseVideoRequestParams(opts.Params)
-	if err != nil {
+	if err := sd.checkPrompts(opts.Prompt, opts.NegativePrompt); err != nil {
 		return err
 	}
-	refs, err := gatherVideoReferences(opts, extra)
+	if err := checkVideoRequestParams(opts.Params); err != nil {
+		return err
+	}
+	refs, err := gatherVideoReferences(opts)
 	if err != nil {
 		return err
 	}

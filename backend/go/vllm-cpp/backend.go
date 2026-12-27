@@ -41,6 +41,8 @@ type VllmCpp struct {
 	// the model directory. It must outlive the engine handle (the engine may
 	// reopen files through it), so it is removed in Free, not after Load.
 	overlayDir string
+	// modelsDir is the models directory. A prompt may name a LoRA in it.
+	modelsDir string
 }
 
 // Stream registry: the per-request bridge between the C token callback and

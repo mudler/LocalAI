@@ -2,6 +2,7 @@ package nodes
 
 import (
 	"path"
+	"path/filepath"
 	"strings"
 )
 
@@ -104,4 +105,15 @@ func cleanRemoteDir(dir string) string {
 		return trimmed + `\`
 	}
 	return trimmed
+}
+
+// remoteRel returns p relative to the worker directory dir, with forward
+// slashes. ok is false when p is not below dir.
+func remoteRel(dir, p string) (string, bool) {
+	slash := func(s string) string { return strings.ReplaceAll(s, `\`, "/") }
+	rel, ok := strings.CutPrefix(slash(p), strings.TrimRight(slash(dir), "/")+"/")
+	if !ok || rel != path.Clean(rel) || !filepath.IsLocal(filepath.FromSlash(rel)) {
+		return "", false
+	}
+	return rel, true
 }

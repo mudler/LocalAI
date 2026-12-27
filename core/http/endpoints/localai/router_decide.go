@@ -1,6 +1,7 @@
 package localai
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v4"
@@ -9,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/routing/router"
+	"github.com/mudler/LocalAI/pkg/utils"
 )
 
 // RouterDecideEndpoint exposes the routing classifier as a decision
@@ -52,6 +54,9 @@ func RouterDecideEndpoint(loader *config.ModelConfigLoader, appConfig *config.Ap
 		}
 
 		cfg, err := loader.LoadModelConfigFileByNameDefaultOptions(req.Router, appConfig)
+		if errors.Is(err, utils.ErrInvalidModelName) {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
 		if err != nil {
 			return echo.NewHTTPError(http.StatusInternalServerError, "failed to load model config: "+err.Error())
 		}

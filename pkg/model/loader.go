@@ -596,6 +596,9 @@ func (ml *ModelLoader) SetLRUEvictionRetrySettings(maxRetries int, retryInterval
 }
 
 func (ml *ModelLoader) ExistsInModelPath(s string) bool {
+	if utils.ValidateModelFile(s) != nil {
+		return false
+	}
 	return utils.ExistsInPath(ml.ModelPath, s)
 }
 
@@ -753,6 +756,9 @@ func (ml *ModelLoader) loadModelWithFileContext(ctx context.Context, modelID, mo
 	}
 	if modelFileName == "" {
 		modelFileName = modelName
+	}
+	if err := utils.ValidateModelFile(modelFileName); err != nil {
+		return nil, err
 	}
 	release, err := ml.operations.acquireContext(ctx, modelID, false)
 	if err != nil {

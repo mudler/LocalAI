@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/core/services/tunnel"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/testcontainers/testcontainers-go"
@@ -235,6 +236,7 @@ var _ = Describe("distributed startup", func() {
 		})
 
 		It("wires every seam, and broadcasts over NATS once it reaches the server", func() {
+			cfg.GeneratedContentDir = GinkgoT().TempDir()
 			svc, err := initDistributed(cfg, db, nil, nil)
 			Expect(err).ToNot(HaveOccurred())
 			DeferCleanup(svc.Shutdown)
@@ -248,6 +250,7 @@ var _ = Describe("distributed startup", func() {
 			Expect(svc.Replies).ToNot(BeNil())
 			Expect(svc.AgentControl).ToNot(BeNil())
 			Expect(svc.FileStager).ToNot(BeNil())
+			Expect(svc.Router.InputRoots()).To(Equal([]string{cfg.GeneratedContentDir, filepath.Join(cfg.DataPath, voiceprofile.DirectoryName)}))
 			Expect(svc.Unloader).ToNot(BeNil())
 			Expect(svc.WorkerHTTPDial).ToNot(BeNil())
 

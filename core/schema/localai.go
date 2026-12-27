@@ -437,7 +437,6 @@ type Detection struct {
 type DepthRequest struct {
 	BasicModelRequest
 	Image             string   `json:"image"`                        // URL or base64-encoded image to analyze
-	Dst               string   `json:"dst,omitempty"`                // optional output directory for exports (glb/colmap)
 	IncludeDepth      bool     `json:"include_depth,omitempty"`      // return the per-pixel depth map
 	IncludeConfidence bool     `json:"include_confidence,omitempty"` // return the per-pixel confidence map (DualDPT)
 	IncludePose       bool     `json:"include_pose,omitempty"`       // return camera extrinsics/intrinsics (DualDPT)
@@ -532,7 +531,7 @@ type DepthResponse struct {
 	NumPoints   int32     `json:"num_points,omitempty"`   // number of 3D points
 	Points      []float32 `json:"points,omitempty"`       // num_points*3 xyz, world space
 	PointColors string    `json:"point_colors,omitempty"` // base64-encoded num_points*3 uint8 rgb
-	ExportPaths []string  `json:"export_paths,omitempty"` // paths written for the requested exports
+	ExportURLs  []string  `json:"export_urls,omitempty"`  // one URL per requested export; a data URI when content may not be stored
 	IsMetric    bool      `json:"is_metric"`              // depth is in metric units
 }
 

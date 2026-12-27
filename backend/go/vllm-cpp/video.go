@@ -38,7 +38,10 @@ import (
 	_ "image/png"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/promptmarkers"
 	"github.com/mudler/xlog"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // vllm_video_model_params.device (vllm.h): no auto slot, unlike the text
@@ -71,15 +74,16 @@ const (
 )
 
 // videoRequestParams are the per-request `params` keys this backend accepts.
-// Unknown keys are an error rather than a silent drop: a misspelled reference
-// path would otherwise produce a perfectly successful render of the wrong
-// thing, hours later.
-var videoRequestParams = []string{"noise_aug", "ref_image", "ref_video", "crf"}
+// Unknown keys are an error rather than a silent drop: a misspelled key would
+// otherwise produce a perfectly successful render of the wrong thing, hours
+// later.
+var videoRequestParams = []string{"noise_aug", "crf"}
 
 // loadVideo opens the H3 checkpoint set. `dit` is the model config's
 // parameters.model; every other artifact comes from the options.
 func (v *VllmCpp) loadVideo(opts *pb.ModelOptions, dit string) error {
 	vo := &v.opts.video
+	v.modelsDir = opts.ModelPath
 
 	// Relative option paths resolve against LocalAI's models directory, which
 	// is where the gallery lands the five H3 files.
@@ -223,7 +227,14 @@ func (v *VllmCpp) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 	if err != nil {
 		return err
 	}
-	if err := checkPartitionConditioning(vo.partition, opts, extra); err != nil {
+	refs, err := gatherVideoReferences(opts)
+	if err != nil {
+		return err
+	}
+	if err := v.checkPrompt(opts.GetPrompt()); err != nil {
+		return err
+	}
+	if err := checkPartitionConditioning(vo.partition, opts, refs); err != nil {
 		return err
 	}
 	if opts.GetNegativePrompt() != "" {
@@ -238,6 +249,13 @@ func (v *VllmCpp) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 		return err
 	}
 	defer cleanup()
+	// A directory of its own: the engine writes its frames to workdir, under the
+	// same names as the frames of a reference video.
+	refsDir, err := os.MkdirTemp("", "vllm-cpp-refs-*")
+	if err != nil {
+		return fmt.Errorf("vllm-cpp: creating the reference directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(refsDir) }()
 
 	width, height := firstPositive(opts.GetWidth(), vo.width), firstPositive(opts.GetHeight(), vo.height)
 	frames := firstPositive(opts.GetNumFrames(), vo.numFrames)
@@ -281,6 +299,13 @@ func (v *VllmCpp) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 	}
 	vp.Width, vp.Height = truncateToGrid(width), truncateToGrid(height)
 
+	if refs.image, err = stageReferenceImage(vo.ffmpeg, refs.image, filepath.Join(refsDir, "image.ppm")); err != nil {
+		return err
+	}
+	if refs.video, err = stageReferenceFrames(vo.ffmpeg, refs.video, filepath.Join(refsDir, "video")); err != nil {
+		return err
+	}
+
 	var keep [][]byte
 	setStr := func(dst *uintptr, s string) {
 		if s == "" {
@@ -294,9 +319,9 @@ func (v *VllmCpp) GenerateVideo(opts *pb.GenerateVideoRequest) error {
 	setStr(&vp.OutputDir, workdir)
 	setStr(&vp.FirstFrame, first)
 	setStr(&vp.LastFrame, last)
-	setStr(&vp.RefImage, extra.refImage)
-	setStr(&vp.RefVideo, extra.refVideo)
-	setStr(&vp.RefAudio, opts.GetAudio())
+	setStr(&vp.RefImage, refs.image)
+	setStr(&vp.RefVideo, refs.video)
+	setStr(&vp.RefAudio, refs.audio)
 
 	xlog.Info("[vllm-cpp] GenerateVideo", "dst", dst, "workdir", workdir,
 		"width", vp.Width, "height", vp.Height, "frames", vp.NumFrames,
@@ -418,9 +443,48 @@ func (v *VllmCpp) videoWorkdir(dst string) (string, func(), error) {
 // videoExtraParams holds the per-request knobs that have no proto field.
 type videoExtraParams struct {
 	noiseAug float32
-	refImage string
-	refVideo string
 	crf      int32
+}
+
+// videoReferences is the reference conditioning of a request, as the files the
+// server staged for it. The engine takes one of each kind.
+type videoReferences struct {
+	image string
+	// video is a directory of image files, one per frame.
+	video string
+	audio string
+}
+
+func (r videoReferences) any() bool {
+	return r.image != "" || r.video != "" || r.audio != ""
+}
+
+func gatherVideoReferences(opts *pb.GenerateVideoRequest) (videoReferences, error) {
+	refs := videoReferences{audio: opts.GetAudio()}
+	audios := opts.GetRefAudios()
+	if refs.audio != "" {
+		audios = append([]string{refs.audio}, audios...)
+	}
+	if len(opts.GetRefImages()) > 1 || len(opts.GetRefVideos()) > 1 || len(audios) > 1 {
+		return refs, status.Error(codes.InvalidArgument, "vllm-cpp: the H3 pipeline takes at most one reference image, one reference video and one reference audio")
+	}
+	if len(opts.GetRefImages()) == 1 {
+		refs.image = opts.GetRefImages()[0]
+	}
+	if len(audios) == 1 {
+		refs.audio = audios[0]
+	}
+	if len(opts.GetRefVideos()) == 1 {
+		video := opts.GetRefVideos()[0]
+		if video.GetAudio() != "" {
+			return refs, status.Error(codes.InvalidArgument, "vllm-cpp: ref_videos[0].audio is not supported, use ref_audios")
+		}
+		if video.GetFps() != 0 {
+			xlog.Warn("[vllm-cpp] MiniMax-H3 has a fixed frame rate; ignoring the fps of the reference video")
+		}
+		refs.video = video.GetFramesDir()
+	}
+	return refs, nil
 }
 
 func parseVideoRequestParams(params map[string]string) (videoExtraParams, error) {
@@ -434,10 +498,8 @@ func parseVideoRequestParams(params map[string]string) (videoExtraParams, error)
 				return extra, fmt.Errorf("vllm-cpp: params.noise_aug must be a number, got %q", raw)
 			}
 			extra.noiseAug = float32(f)
-		case "ref_image":
-			extra.refImage = v
-		case "ref_video":
-			extra.refVideo = v
+		case "ref_image", "ref_video":
+			return extra, status.Errorf(codes.InvalidArgument, "vllm-cpp: params.%s is not supported, use %ss", k, k)
 		case "crf":
 			n, err := strconv.ParseInt(v, 10, 32)
 			if err != nil {
@@ -461,25 +523,25 @@ func parseVideoRequestParams(params map[string]string) (videoExtraParams, error)
 // hours, and returns a coloured lattice over the frame. The engine's own #77
 // guard covers a missing declaration; this covers a declaration that does not
 // match the request.
-func checkPartitionConditioning(partition string, opts *pb.GenerateVideoRequest, extra videoExtraParams) error {
+func checkPartitionConditioning(partition string, opts *pb.GenerateVideoRequest, refs videoReferences) error {
 	hasKeyframe := opts.GetStartImage() != "" || opts.GetEndImage() != ""
-	hasReference := extra.refImage != "" || extra.refVideo != "" || opts.GetAudio() != ""
+	hasReference := refs.any()
 
 	if hasKeyframe && hasReference {
 		return fmt.Errorf("vllm-cpp: fl2va keyframes (start_image/end_image) and ref2va reference " +
-			"conditioning (params.ref_image/params.ref_video/audio) are exclusive in the H3 pipeline")
+			"conditioning (ref_images/ref_videos/ref_audios/audio) are exclusive in the H3 pipeline")
 	}
 	switch partition {
 	case partitionFL2VA:
 		if hasReference {
 			return fmt.Errorf("vllm-cpp: the FL2VA checkpoint serves t2va and fl2va only - " +
-				"reference conditioning (params.ref_image/params.ref_video/audio) needs a ref2va DiT. " +
+				"reference conditioning (ref_images/ref_videos/ref_audios/audio) needs a ref2va DiT. " +
 				"Use start_image for first-frame conditioning instead")
 		}
 	case partitionRef2VA:
 		if hasKeyframe {
 			return fmt.Errorf("vllm-cpp: the Ref2VA checkpoint does not serve fl2va keyframes - " +
-				"pass the image as params.ref_image, or install the FL2VA checkpoint")
+				"pass the image in ref_images, or install the FL2VA checkpoint")
 		}
 	}
 	return nil
@@ -542,6 +604,71 @@ func stageKeyframe(ffmpegPath, src string, width, height int32, workdir, name st
 			name, err, strings.TrimSpace(string(output)))
 	}
 	return out, nil
+}
+
+// stageReferenceImage converts a staged reference image to the binary PPM that
+// the engine reads, at its own size. A P6 passes through untouched.
+func stageReferenceImage(ffmpegPath, src, out string) (string, error) {
+	if src == "" {
+		return "", nil
+	}
+	if _, _, err := ppmDimensions(src); err == nil {
+		return src, nil
+	}
+	ffmpegBin, err := resolveFfmpeg(ffmpegPath)
+	if err != nil {
+		return "", fmt.Errorf("converting a reference image to PPM: %w", err)
+	}
+	cmd := exec.Command(ffmpegBin, "-y", "-loglevel", "error", "-i", src, // #nosec G204 -- the binary is resolved, the rest are literals and staged paths
+		"-frames:v", "1", "-pix_fmt", "rgb24", "-f", "image2", "-update", "1", out)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("vllm-cpp: converting a reference image to PPM failed: %w (output: %s)",
+			err, strings.TrimSpace(string(output)))
+	}
+	return out, nil
+}
+
+// stageReferenceFrames makes the directory of frame_%06d.ppm files that the
+// engine reads as a reference video, from the frames in dir in name order.
+func stageReferenceFrames(ffmpegPath, dir, outDir string) (string, error) {
+	if dir == "" {
+		return "", nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", fmt.Errorf("vllm-cpp: reading the reference video: %w", err)
+	}
+	if len(entries) == 0 {
+		return "", status.Error(codes.InvalidArgument, "vllm-cpp: the reference video has no frames")
+	}
+	if err := os.Mkdir(outDir, 0o750); err != nil {
+		return "", fmt.Errorf("vllm-cpp: creating the reference video directory: %w", err)
+	}
+	for i, entry := range entries {
+		src := filepath.Join(dir, entry.Name())
+		out := filepath.Join(outDir, fmt.Sprintf("frame_%06d.ppm", i))
+		staged, err := stageReferenceImage(ffmpegPath, src, out)
+		if err != nil {
+			return "", err
+		}
+		if staged != out {
+			if err := os.Symlink(staged, out); err != nil {
+				return "", fmt.Errorf("vllm-cpp: staging a reference frame: %w", err)
+			}
+		}
+	}
+	return outDir, nil
+}
+
+// checkPrompt refuses a LoRA tag that names a file outside the LoRA directory
+// and the models directory. The engine itself opens an absolute path, and
+// follows a link out of the LoRA directory.
+func (v *VllmCpp) checkPrompt(prompt string) error {
+	rules := promptmarkers.Rules{LoraDir: v.opts.video.loraDir, Roots: []string{v.modelsDir}}
+	if err := rules.Check(prompt); err != nil {
+		return status.Errorf(codes.InvalidArgument, "vllm-cpp: %v", err)
+	}
+	return nil
 }
 
 // imageDimensions reads geometry from a staged upload, PPM included (the Go
@@ -685,7 +812,7 @@ func buildLoraExtras(adapters []string, scales []float32, singularAdapter string
 		}
 		suffix := ""
 		if i > 0 {
-			suffix = "_" + strconv.Itoa(i + 1)
+			suffix = "_" + strconv.Itoa(i+1)
 		}
 		keys = append(keys, "lora_path"+suffix)
 		values = append(values, path)

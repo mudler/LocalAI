@@ -175,8 +175,8 @@ type depthResult struct {
 
 // Predict runs depth+pose on the first supplied image and returns depth
 // statistics + camera pose as a JSON string. LocalAI wraps the string into the
-// Reply.Message of the gRPC response. The image in Images[0] may be a
-// filesystem path or a base64-encoded payload.
+// Reply.Message of the gRPC response. The image in Images[0] is a
+// base64-encoded payload.
 func (r *DepthAnythingCpp) Predict(opts *pb.PredictOptions) (string, error) {
 	imgs := opts.GetImages()
 	if len(imgs) == 0 {
@@ -360,6 +360,10 @@ func (r *DepthAnythingCpp) runExports(imgPath, dstDir string, exports []string) 
 			return nil, fmt.Errorf("depth-anything-cpp: mkdir export dir: %w", err)
 		}
 		dstDir = tmp
+	} else if !filepath.IsAbs(dstDir) {
+		// A relative path would resolve against wherever the backend happens
+		// to run, which is not where the caller looks for the files.
+		return nil, fmt.Errorf("depth-anything-cpp: export dst must be an absolute path")
 	} else if err := os.MkdirAll(dstDir, 0o750); err != nil {
 		return nil, fmt.Errorf("depth-anything-cpp: mkdir %s: %w", dstDir, err)
 	}
@@ -455,14 +459,11 @@ func (r *DepthAnythingCpp) lastError() string {
 	return CapiLastError(r.handle)
 }
 
-// materializeImage returns a filesystem path for an image argument that may be
-// either an existing path or a base64-encoded payload. When the input is
-// base64 it is decoded into a temp file; cleanup removes it (no-op for a path).
+// materializeImage decodes a base64 image payload into a temp file; cleanup
+// removes it. The payload comes from a request, so it is never read as the path
+// of a file.
 func materializeImage(arg string) (path string, cleanup func(), err error) {
 	cleanup = func() {}
-	if _, statErr := os.Stat(arg); statErr == nil {
-		return arg, cleanup, nil
-	}
 	// Strip an optional data URL prefix (data:image/...;base64,<payload>).
 	b64 := arg
 	if i := indexComma(b64); i >= 0 && hasDataPrefix(b64) {
@@ -470,7 +471,7 @@ func materializeImage(arg string) (path string, cleanup func(), err error) {
 	}
 	data, decErr := base64.StdEncoding.DecodeString(b64)
 	if decErr != nil {
-		return "", cleanup, fmt.Errorf("image is neither an existing path nor valid base64: %v", decErr)
+		return "", cleanup, fmt.Errorf("image is not valid base64: %v", decErr)
 	}
 	f, tErr := os.CreateTemp("", "depth-anything-*.img")
 	if tErr != nil {
