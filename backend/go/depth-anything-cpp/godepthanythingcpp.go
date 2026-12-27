@@ -360,6 +360,10 @@ func (r *DepthAnythingCpp) runExports(imgPath, dstDir string, exports []string) 
 			return nil, fmt.Errorf("depth-anything-cpp: mkdir export dir: %w", err)
 		}
 		dstDir = tmp
+	} else if !filepath.IsAbs(dstDir) {
+		// A relative path would resolve against wherever the backend happens
+		// to run, which is not where the caller looks for the files.
+		return nil, fmt.Errorf("depth-anything-cpp: export dst must be an absolute path")
 	} else if err := os.MkdirAll(dstDir, 0o750); err != nil {
 		return nil, fmt.Errorf("depth-anything-cpp: mkdir %s: %w", dstDir, err)
 	}
