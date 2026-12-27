@@ -159,6 +159,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_nvfp4_mmvq_geom":      "LLAMA_LOCALAI_NVFP4_MMVQ_GEOM",
 			"localai_ext_moe_few":          "LLAMA_LOCALAI_EXT_MOE_FEW",
 			"localai_ext_hc_few":           "LLAMA_LOCALAI_EXT_HC_FEW",
+			"localai_ext_gdn":              "LLAMA_LOCALAI_EXT_GDN",
 			"localai_q1_mmvq":              "LLAMA_LOCALAI_Q1_MMVQ",
 			"localai_ext_hc_few_pair":      "LLAMA_LOCALAI_EXT_HC_FEW_PAIR",
 			"localai_mxfp4_gb10":           "LLAMA_LOCALAI_MXFP4_GB10",
@@ -279,7 +280,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_prompt_chunk", "localai_gpu_sample_temp"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_prompt_chunk", "localai_gpu_sample_temp"}))
 		// The prompt chunk is Auto only with the NVFP4 expert node and one slot, and its text says so.
 		for _, s := range lc.PatchSwitches {
 			if s.Option == "localai_prompt_chunk" {
@@ -410,7 +411,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_ssm_conv_prefill", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_softcap_relu_sqr", "localai_prompt_chunk",
+					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_ssm_conv_prefill", "localai_ext_gdn", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_softcap_relu_sqr", "localai_prompt_chunk",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
@@ -452,7 +453,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			for _, option := range []string{
 				"localai_pdl_stage", "localai_fast_sample", "localai_graph_arenas", "localai_split_gate", "localai_small_k_inclusive",
 				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload",
-				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_hc_few_pair",
+				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_few_pair",
 				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_gdn_close_split", "localai_int8_dense_band",
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)

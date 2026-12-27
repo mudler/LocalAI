@@ -414,6 +414,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Reply speed of Qwen4 models whose hyper-connection mix stores its down and inject weights as two tensors (the layout of the public NVFP4 file), for steps of 1 to 16 tokens (one token of a reply, or the check of up to 15 drafted tokens): the norm, the down and inject matmuls, the gate and the stream mix run as one operation of four to six kernels where the upstream graph runs eleven, the normalised stream is quantised once for both matmuls, and up to 8 tokens the gate and the mix run in one kernel. Each value keeps the sums of the upstream kernels in their order, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor, where a step was 3% faster with 1 token, 4% with 2, 3% with 4 and 2% with 8 tokens on DGX Spark, and 2% to 11% faster on Thor; steps of 9 to 16 tokens were as fast as before. On runs it on every NVIDIA GPU. Off runs the upstream kernels. The RTX 5090 keeps the upstream kernels unless the option is on.",
 	},
 	{
+		Row:    RowPrompts,
+		Option: "localai_ext_gdn", Env: "LLAMA_LOCALAI_EXT_GDN",
+		Patch: "ggml-ext/core/localai-ext-gdn.h", Default: PatchAuto, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt speed of Qwen4 models in their linear attention layers, for batches of 512 to 16,384 tokens and up to 4 sequences: the convolution of the q, k and v channels, the SiLU, the norm of q and k and the preparation of the chunks of the delta rule run as one kernel, and the recurrence reads the values as BF16, the precision it already used, instead of F32. Each value keeps the expression and the order of the kernels it replaces, so the output is bit-identical (same logits and same greedy text on Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor while the prefill convolution and the NInfer delta rule are on: on Jetson Thor the chain takes 343 ms instead of 482 ms of a 16K prompt at a microbatch of 4,096, and a prompt of 4K or 16K tokens is 1.8% faster. On runs it on every NVIDIA GPU from Hopper on. Off runs the separate kernels. Discrete GPUs keep the separate kernels unless the option is on, because none was measured.",
+	},
+	{
 		Row: RowReplies, ChangesOutput: true,
 		Quality: "Mean KL 0.0002 against the kernels of the PrismML llama.cpp fork, the same top token at 99.2% (Bonsai 8B 1-bit, Jetson Thor).",
 		Option:  "localai_q1_mmvq", Env: "LLAMA_LOCALAI_Q1_MMVQ",

@@ -2583,6 +2583,19 @@
       "hardware": "NVIDIA CUDA"
     },
     {
+      "key": "localai_ext_gdn",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_gdn",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt speed of Qwen4 models in their linear attention layers, for batches of 512 to 16,384 tokens and up to 4 sequences: the convolution of the q, k and v channels, the SiLU, the norm of q and k and the preparation of the chunks of the delta rule run as one kernel, and the recurrence reads the values as BF16, the precision it already used, instead of F32. Each value keeps the expression and the order of the kernels it replaces, so the output is bit-identical (same logits and same greedy text on Jetson Thor). Auto runs it on DGX Spark (GB10) and Jetson Thor while the prefill convolution and the NInfer delta rule are on: on Jetson Thor the chain takes 343 ms instead of 482 ms of a 16K prompt at a microbatch of 4,096, and a prompt of 4K or 16K tokens is 1.8% faster. On runs it on every NVIDIA GPU from Hopper on. Off runs the separate kernels. Discrete GPUs keep the separate kernels unless the option is on, because none was measured.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_GDN",
+      "hardware": "NVIDIA CUDA"
+    },
+    {
       "key": "localai_q1_mmvq",
       "target": "option",
       "path": "options",
@@ -3514,6 +3527,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.020 at a 4K and 0.017 at a 16K context against the output with 32-bit streams, the same top token at 94.0% and 94.8% (Qwen4-35B-A3B); 0.0022 and 0.0020, 98.0% and 98.1% on NemoChonk Nano. On NVIDIA GB10: 0.071 and 0.060, 89.2% and 90.5% (Qwen4-35B-A3B); 0.036 and 0.032, 92.4% and 93.3% (NemoChonk Nano).",
           "maximum": true
+        },
+        {
+          "key": "localai_ext_gdn"
         },
         {
           "key": "localai_prefill_fusion"

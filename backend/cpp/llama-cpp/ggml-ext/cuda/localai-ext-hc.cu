@@ -632,6 +632,9 @@ bool localai_ext_cuda_hc_pre_allowed(const int device, const ggml_tensor * op) {
     if (id == nullptr) {
         return false;
     }
+    if (strcmp(id, LOCALAI_EXT_OP_GDN) == 0) {
+        return localai_ext_cuda_gdn_allowed(device, op); // localai-ext-gdn.cu
+    }
     if (strcmp(id, LOCALAI_EXT_OP_HC_PRE) != 0) {
         return localai_ext_rows_allowed(device, op); // the ops of localai-ext-rows16.cu
     }

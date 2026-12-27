@@ -21,7 +21,10 @@ patch credits the idea and this file has no entry.
   `src/ops/common`. The header of the `.cu` file lists every change: one merged file, FP32
   inputs and outputs with ggml strides, the head order remap, a sequence index in the grid,
   a producer that converts the value tile from FP32 to BF16, and the removal of the ragged,
-  BF16-state and normalising variants.
+  BF16-state and normalising variants. LocalAI also added a chain kernel for the ggml extension
+  operation `localai.gdn` (the convolution, the norm of q and k and the prepare packets in one
+  kernel, our own code around the shared prepare part) and a BF16 value input of the recurrence;
+  the header lists these changes too.
 
 A second set of files is derived from a later commit of the same project:
 
@@ -66,6 +69,10 @@ A second set of files is derived from a later commit of the same project:
   as a source of the idea only (release v0.11.0, its fused hyper-connection path): one quantised image
   of the input for every projection that reads it, and the gate and the stream mix in the epilogue of
   the gate product. No Basalt code is copied.
+- Also used by: the ggml extension operation `localai.gdn` (`LLAMA_LOCALAI_EXT_GDN`, `ggml-ext/`), as a
+  source of the idea only (release v0.11.0, its prompt kernels for GDN layers): the convolution, the norm
+  of q and k and the prepare packets of a gated delta net layer in one kernel, with no F32 rows between
+  them. No Basalt code is copied.
 
 ## PrismML llama.cpp fork
 

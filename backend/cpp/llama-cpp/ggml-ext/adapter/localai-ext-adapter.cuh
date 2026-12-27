@@ -30,6 +30,10 @@
 #include "mmvq.cuh"
 #include "unary.cuh"
 #include "vecdotq.cuh"
+// the kernels of the patch series that localai.gdn runs (0107, 0109, 0128)
+#include "localai-gdn-mma.cuh"
+#include "localai-gdn-ninfer.cuh"
+#include "localai-ssm-conv-policy.cuh"
 
 #include "../localai-ext/localai-ext.h"
 

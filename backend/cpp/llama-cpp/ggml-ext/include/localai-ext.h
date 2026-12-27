@@ -54,6 +54,12 @@ bool localai_ext_cuda_hc_few_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_hc_few_switch_state(int device);
 const char * localai_ext_cuda_hc_few_pair_switch_state(int device); // the pair of localai.hc.few (patch 0341)
 
+// ---- CUDA (cuda/localai-ext-gdn.cu): localai.gdn, the prompt chain of a gated delta net layer
+bool localai_ext_cuda_gdn_supported(const ggml_tensor * op);
+void localai_ext_cuda_gdn(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_gdn_allowed(int device, const ggml_tensor * op);
+const char * localai_ext_cuda_gdn_switch_state(int device);
+
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
     { LOCALAI_EXT_OP_HC_PRE,   localai_ext_cuda_hc_pre_supported,   localai_ext_cuda_hc_pre   }, \
@@ -64,7 +70,8 @@ const char * localai_ext_cuda_hc_few_pair_switch_state(int device); // the pair 
     { LOCALAI_EXT_OP_MOE_SUM,  localai_ext_cuda_moe_sum_supported,  localai_ext_cuda_moe_sum  }, \
     { LOCALAI_EXT_OP_FFN_POST, localai_ext_cuda_ffn_post_supported, localai_ext_cuda_ffn_post }, \
     { LOCALAI_EXT_OP_MOE_FEW,  localai_ext_cuda_moe_few_supported,  localai_ext_cuda_moe_few  }, \
-    { LOCALAI_EXT_OP_HC_FEW,   localai_ext_cuda_hc_few_supported,   localai_ext_cuda_hc_few   },
+    { LOCALAI_EXT_OP_HC_FEW,   localai_ext_cuda_hc_few_supported,   localai_ext_cuda_hc_few   }, \
+    { LOCALAI_EXT_OP_GDN,      localai_ext_cuda_gdn_supported,      localai_ext_cuda_gdn      },
 
 // may the model builder emit this op on this device: the structure the kernels take, and the switch
 // (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed", which

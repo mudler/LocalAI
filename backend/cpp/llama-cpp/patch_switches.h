@@ -78,6 +78,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_ext_moe_few",          "LLAMA_LOCALAI_EXT_MOE_FEW"          }, // ggml-ext, op localai.moe.few
     { "localai_ext_hc_few",           "LLAMA_LOCALAI_EXT_HC_FEW"           }, // ggml-ext, op localai.hc.few
     { "localai_ext_hc_few_pair",      "LLAMA_LOCALAI_EXT_HC_FEW_PAIR"      }, // ggml-ext, the pair of localai.hc.few (0341)
+    { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN"              }, // ggml-ext, op localai.gdn
     { "localai_int8_dense_wide",      "LLAMA_LOCALAI_INT8_DENSE_WIDE"      }, // patches/0146
     { "localai_int8_dense_band",      "LLAMA_LOCALAI_INT8_DENSE_BAND"      }, // patches/0342
     { "localai_ext_rows16",           "LLAMA_LOCALAI_EXT_ROWS16"           }, // ggml-ext, 16-bit rows between the extension ops

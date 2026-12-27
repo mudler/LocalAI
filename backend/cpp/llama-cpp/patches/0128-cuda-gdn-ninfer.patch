@@ -1,5 +1,5 @@
 Upstream-PR: none (LocalAI kernel)
-Adapted-by: Ettore Di Giacinto <mudler@localai.io> (kernels adapted from NInfer, github.com/Neroued/ninfer, commit 10fed7e83b7c, Apache-2.0, see localai-gdn-ninfer.LICENSE and THIRD_PARTY_NOTICES.md; the idea of folding the convolution into the qkv readers comes from Basalt, github.com/jesdga95/basalt, MIT, not implemented here)
+Adapted-by: Ettore Di Giacinto <mudler@localai.io> (kernels adapted from NInfer, github.com/Neroued/ninfer, commit 10fed7e83b7c, Apache-2.0, see localai-gdn-ninfer.LICENSE and THIRD_PARTY_NOTICES.md; the idea of folding the convolution into the qkv readers comes from Basalt, github.com/jesdga95/basalt, MIT, an idea only; the chain kernel of localai.gdn implements it)
 Rebase-note: the GDN MMA launcher is a template on the q,k,v type since upstream added the BF16 path; the NInfer kernels take only F32 and are skipped for BF16
 
 CUDA: chunked gated delta net for prompts with 16 q/k heads and 32 value heads (Qwen3.5 and
@@ -8,6 +8,10 @@ matrices once per chunk; a recurrence kernel with one producer warp and consumer
 the state of 8 value columns per warp in MMA accumulators. q, k and the value tile are BF16
 for the tensor cores, the state stays FP32. The output differs from the other GDN kernels in
 the last bits. Switch: LLAMA_LOCALAI_GDN_NINFER (auto, 1, 0).
+
+The file also holds the chain kernel of the ggml extension node localai.gdn (convolution, SiLU,
+q/k norm and prepare in one kernel, BF16 value rows for the recurrence). The node decides when
+it runs (LLAMA_LOCALAI_EXT_GDN); the paths above do not change.
 
 diff --git a/ggml/src/ggml-cuda/gated-delta-net-mma.cu b/ggml/src/ggml-cuda/gated-delta-net-mma.cu
 index 8fe2f1d53..021a49037 100644
@@ -279,12 +283,13 @@ index 000000000..261eeb9e9
 +   limitations under the License.
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
 new file mode 100644
-index 000000000..080da6943
+index 000000000..7bb09cc06
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
-@@ -0,0 +1,683 @@
+@@ -0,0 +1,913 @@
 +#include "common-arch.cuh"
 +#include "common-context.cuh"
++#include "common-reduce.cuh"
 +// Chunked gated delta net (GDN) kernels for prompt processing.
 +//
 +// Derived from NInfer, https://github.com/Neroued/ninfer, commit
@@ -313,9 +318,15 @@ index 000000000..080da6943
 +//     in-kernel q/k normalisation (the model graph normalises q and k before the op).
 +//   - The v tile has two mbarrier arrivals per lane (64 per stage): the cp.async completion of the
 +//     q/k and control packets, and an explicit arrival after the converted v tile is stored.
++//   - Added chain_prepare_kernel for the localai.gdn node of the LocalAI ggml extension: it computes
++//     the causal convolution, the SiLU and the q/k norm of the model graph from the raw qkv rows,
++//     then packs the chunk like the prepare kernel and writes the value rows as BF16. The gate and
++//     solve part of the prepare kernel is a device function that both kernels call. The recurrence
++//     takes the BF16 value rows through a template parameter.
 +
 +#include "localai-gdn-ninfer.cuh"
 +#include "gated-delta-net-mma.cuh"
++#include "unary.cuh"
 +
 +#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
 +
@@ -325,6 +336,7 @@ index 000000000..080da6943
 +#include <cmath>
 +#include <map>
 +#include <mutex>
++#include <type_traits>
 +#include <vector>
 +
 +namespace localai_gdn_ninfer {
@@ -474,68 +486,40 @@ index 000000000..080da6943
 +
 +// ----- prepare: Gram matrices, gates and the triangular solve of one chunk -----
 +
-+struct PrepareShared {
-+    QkChunk qk;
-+    float   kk[kChunk * kChunk];
-+    float   qk_dot[kChunk * kChunk];
-+    float   prefix[2][kChunk];
-+    float   beta[2][kChunk];
-+    float   lower[2][kChunk * kChunk];
++struct PrepareScratch {
++    float kk[kChunk * kChunk];
++    float qk_dot[kChunk * kChunk];
++    float prefix[2][kChunk];
++    float beta[2][kChunk];
++    float lower[2][kChunk * kChunk];
 +};
 +
-+__global__ __launch_bounds__(256, 2) void prepare_kernel(Args args, QkChunk * __restrict__ qk_workspace,
-+                                                         ControlChunk * __restrict__ control_workspace) {
-+    __shared__ PrepareShared sm;
-+    const int tid = threadIdx.x, lane = tid & 31;
-+    const int qh    = blockIdx.x % args.H_k;
-+    const int rest  = blockIdx.x / args.H_k;
-+    const int chunk = rest % args.chunks;
-+    const int seq   = rest / args.chunks;
-+    const int start = chunk * kChunk;
-+    const int length = min(kChunk, args.tokens - start);
-+    const int group = args.H / args.H_k;
-+    const int row = tid / 16, col = (tid % 16) * 8;
++struct PrepareShared {
++    QkChunk        qk;
++    PrepareScratch p;
++};
 +
-+    float q[8]{}, k[8]{};
-+    if (row < length) {
-+        const int64_t qo = (int64_t) (seq / args.rq3) * args.sq3 + (int64_t) (start + row) * args.sq2 + (int64_t) qh * args.sq1 + col;
-+        const float4 q0 = *reinterpret_cast<const float4 *>(args.q + qo);
-+        const float4 q1 = *reinterpret_cast<const float4 *>(args.q + qo + 4);
-+        const float4 k0 = *reinterpret_cast<const float4 *>(args.k + qo);
-+        const float4 k1 = *reinterpret_cast<const float4 *>(args.k + qo + 4);
-+        q[0] = q0.x; q[1] = q0.y; q[2] = q0.z; q[3] = q0.w; q[4] = q1.x; q[5] = q1.y; q[6] = q1.z; q[7] = q1.w;
-+        k[0] = k0.x; k[1] = k0.y; k[2] = k0.z; k[3] = k0.w; k[4] = k1.x; k[5] = k1.y; k[6] = k1.z; k[7] = k1.w;
-+    }
-+    // The graph normalises q and k before the op, so no scaling is needed here.
-+    uint4 qv, kv;
-+    auto * qw = reinterpret_cast<unsigned *>(&qv);
-+    auto * kw = reinterpret_cast<unsigned *>(&kv);
-+#pragma unroll
-+    for (int i = 0; i < 4; ++i) {
-+        qw[i] = pack_bf16x2(q[2 * i], q[2 * i + 1]);
-+        kw[i] = pack_bf16x2(k[2 * i], k[2 * i + 1]);
-+    }
++// The Gram matrices, the gates and the solve of one chunk from the BF16 q/k chunk in shared memory (block of 256
++// threads, after a barrier that follows the writes of qk). Shared by prepare_kernel and chain_prepare_kernel.
++__device__ __forceinline__ void prepare_control(const Args & args, const QkChunk & qk, PrepareScratch & sm,
++                                                ControlChunk * __restrict__ control_workspace, int qh, int chunk, int seq,
++                                                int start, int length) {
++    const int tid = threadIdx.x, lane = tid & 31;
++    const int group  = args.H / args.H_k;
 +    const int chunks = args.chunks;
-+    auto &    packet = qk_workspace[((int64_t) seq * args.H_k + qh) * chunks + chunk];
-+    const int idx    = vector_index(row, col);
-+    *reinterpret_cast<uint4 *>(sm.qk.q + idx) = qv;
-+    *reinterpret_cast<uint4 *>(sm.qk.k + idx) = kv;
-+    *reinterpret_cast<uint4 *>(packet.q + idx) = qv;
-+    *reinterpret_cast<uint4 *>(packet.k + idx) = kv;
-+    __syncthreads();
 +    // Form the two Gram matrices once per Q/K head, before applying any value-head gates.
 +    constexpr int tiles = kChunk / 16 * (kChunk / 8);
 +    for (int tile = tid / 32; tile < 2 * tiles; tile += 8) {
 +        const bool query = tile >= tiles;
 +        const int  r0    = (tile % tiles) / (kChunk / 8) * 16;
 +        const int  c0    = (tile % (kChunk / 8)) * 8;
-+        const auto * left = query ? sm.qk.q : sm.qk.k;
++        const auto * left = query ? qk.q : qk.k;
 +        float acc[4]{};
 +#pragma unroll
 +        for (int kk = 0; kk < kStateDim; kk += 16) {
 +            unsigned af[4], bf[2];
 +            ldmatrix_x4(af[0], af[1], af[2], af[3], smem_addr(left + vector_index(r0 + (lane & 15), kk + (lane >> 4) * 8)));
-+            ldmatrix_x2(bf[0], bf[1], smem_addr(sm.qk.k + vector_index(c0 + (lane & 7), kk + ((lane >> 3) & 1) * 8)));
++            ldmatrix_x2(bf[0], bf[1], smem_addr(qk.k + vector_index(c0 + (lane & 7), kk + ((lane >> 3) & 1) * 8)));
 +            mma_bf16(acc[0], acc[1], acc[2], acc[3], af[0], af[1], af[2], af[3], bf[0], bf[1]);
 +        }
 +#pragma unroll
@@ -595,6 +579,185 @@ index 000000000..080da6943
 +        }
 +        __syncthreads();
 +    }
++}
++
++__global__ __launch_bounds__(256, 2) void prepare_kernel(Args args, QkChunk * __restrict__ qk_workspace,
++                                                         ControlChunk * __restrict__ control_workspace) {
++    __shared__ PrepareShared sm;
++    const int tid = threadIdx.x;
++    const int qh    = blockIdx.x % args.H_k;
++    const int rest  = blockIdx.x / args.H_k;
++    const int chunk = rest % args.chunks;
++    const int seq   = rest / args.chunks;
++    const int start = chunk * kChunk;
++    const int length = min(kChunk, args.tokens - start);
++    const int row = tid / 16, col = (tid % 16) * 8;
++
++    float q[8]{}, k[8]{};
++    if (row < length) {
++        const int64_t qo = (int64_t) (seq / args.rq3) * args.sq3 + (int64_t) (start + row) * args.sq2 + (int64_t) qh * args.sq1 + col;
++        const float4 q0 = *reinterpret_cast<const float4 *>(args.q + qo);
++        const float4 q1 = *reinterpret_cast<const float4 *>(args.q + qo + 4);
++        const float4 k0 = *reinterpret_cast<const float4 *>(args.k + qo);
++        const float4 k1 = *reinterpret_cast<const float4 *>(args.k + qo + 4);
++        q[0] = q0.x; q[1] = q0.y; q[2] = q0.z; q[3] = q0.w; q[4] = q1.x; q[5] = q1.y; q[6] = q1.z; q[7] = q1.w;
++        k[0] = k0.x; k[1] = k0.y; k[2] = k0.z; k[3] = k0.w; k[4] = k1.x; k[5] = k1.y; k[6] = k1.z; k[7] = k1.w;
++    }
++    // The graph normalises q and k before the op, so no scaling is needed here.
++    uint4 qv, kv;
++    auto * qw = reinterpret_cast<unsigned *>(&qv);
++    auto * kw = reinterpret_cast<unsigned *>(&kv);
++#pragma unroll
++    for (int i = 0; i < 4; ++i) {
++        qw[i] = pack_bf16x2(q[2 * i], q[2 * i + 1]);
++        kw[i] = pack_bf16x2(k[2 * i], k[2 * i + 1]);
++    }
++    const int chunks = args.chunks;
++    auto &    packet = qk_workspace[((int64_t) seq * args.H_k + qh) * chunks + chunk];
++    const int idx    = vector_index(row, col);
++    *reinterpret_cast<uint4 *>(sm.qk.q + idx) = qv;
++    *reinterpret_cast<uint4 *>(sm.qk.k + idx) = kv;
++    *reinterpret_cast<uint4 *>(packet.q + idx) = qv;
++    *reinterpret_cast<uint4 *>(packet.k + idx) = kv;
++    __syncthreads();
++    prepare_control(args, sm.qk, sm.p, control_workspace, qh, chunk, seq, start, length);
++}
++
++// ----- the chain: convolution, SiLU, q/k norm and prepare in one kernel (LocalAI, the localai.gdn node) -----
++
++constexpr int kVHeads    = 2;                  // value heads per q/k head the chain takes (H = 2 H_k)
++constexpr int kHalfRows  = kChunk / 2;         // rows of a chunk per half of the block
++constexpr int kHalfLoads = kHalfRows + 3;      // the raw rows a half reads: its rows and the three before them
++
++struct ChainArgs {
++    Args          a;
++    const float * x;
++    int64_t       x_st, x_ss;
++    const float * conv_state;
++    int64_t       cs_ss;
++    float *       conv_store;
++    int64_t       st_ss;
++    const float * conv_w;
++    float         eps, qk_scale;
++};
++
++// channel of column `col` of the tile of q/k head qh: q, k, then the value heads qh and qh + H_k (ggml order)
++__device__ __forceinline__ int chain_channel(int col, int qh, int H_k) {
++    const int part = col / kStateDim, i = col % kStateDim;
++    const int key  = H_k * kStateDim;
++    return part == 0 ? qh * kStateDim + i : part == 1 ? key + qh * kStateDim + i : 2 * key + (qh + (part - 2) * H_k) * kStateDim + i;
++}
++
++// the convolution of 0109 (localai_ssm_conv::prefill), the same expressions in the same order, then the SiLU
++__device__ __forceinline__ float chain_conv(float a, float b, float d, float e, float4 taps) {
++    float sum = 0.0f;
++    sum += a*taps.x;
++    sum += b*taps.y;
++    sum += d*taps.z;
++    sum += e*taps.w;
++    sum += 0.0f;
++    return ggml_cuda_op_silu_single(sum);
++}
++
++// Block (q/k head, chunk, seq) of 256 threads. Warp w: half w / 4 of the rows of the chunk (8 rows), part w % 4 (q head,
++// k head, value head qh, value head qh + H_k); lane l: the channels 4l..4l+3 of that head, the lane layout of the float4
++// path of rms_norm_f32 with 32 threads, so the norm of a row is the same warp sum. The raw rows stay in registers.
++__global__ __launch_bounds__(256, 2) void chain_prepare_kernel(ChainArgs c, QkChunk * __restrict__ qk_workspace,
++                                                               ControlChunk * __restrict__ control_workspace,
++                                                               __nv_bfloat16 * __restrict__ v_out) {
++    __shared__ PrepareShared sm;
++    const Args & args = c.a;
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid / 32;
++    const int qh     = blockIdx.x % args.H_k;
++    const int rest   = blockIdx.x / args.H_k;
++    const int chunk  = rest % args.chunks;
++    const int seq    = rest / args.chunks;
++    const int start  = chunk * kChunk;
++    const int length = min(kChunk, args.tokens - start);
++    const int T      = args.tokens;
++    const int half   = warp / 4, part = warp % 4;
++    const int r0     = half * kHalfRows;
++    const int ch     = chain_channel(part * kStateDim + 4 * lane, qh, args.H_k);
++
++    // 1. the raw rows start + r0 - 3 .. start + r0 + 7 of the 4 channels; before the first token, the window of the state
++    float4 xv[kHalfLoads];
++#pragma unroll
++    for (int i = 0; i < kHalfLoads; ++i) {
++        const int t = start + r0 - 3 + i;
++        if (t >= 0 && t < T) {
++            xv[i] = *reinterpret_cast<const float4 *>(c.x + (int64_t) seq * c.x_ss + (int64_t) t * c.x_st + ch);
++        } else if (t < 0) {
++            const float * w = c.conv_state + (int64_t) seq * c.cs_ss + 3 * (int64_t) ch + (t + 3);
++            xv[i] = make_float4(w[0], w[3], w[6], w[9]);
++        } else {
++            xv[i] = make_float4(0.f, 0.f, 0.f, 0.f);
++        }
++    }
++    const float4 t0 = reinterpret_cast<const float4 *>(c.conv_w)[ch + 0];
++    const float4 t1 = reinterpret_cast<const float4 *>(c.conv_w)[ch + 1];
++    const float4 t2 = reinterpret_cast<const float4 *>(c.conv_w)[ch + 2];
++    const float4 t3 = reinterpret_cast<const float4 *>(c.conv_w)[ch + 3];
++
++    // 2. per row: the convolution and the SiLU; q and k: the norm with the expressions of rms_norm_f32 (do_scale), then the
++    //    BF16 pairs as prepare_kernel packs them; the value heads: the BF16 rounding of the recurrence producer
++#pragma unroll
++    for (int i = 0; i < kHalfRows; ++i) {
++        const int r = r0 + i;
++        float4 v;
++        v.x = chain_conv(xv[i].x, xv[i + 1].x, xv[i + 2].x, xv[i + 3].x, t0);
++        v.y = chain_conv(xv[i].y, xv[i + 1].y, xv[i + 2].y, xv[i + 3].y, t1);
++        v.z = chain_conv(xv[i].z, xv[i + 1].z, xv[i + 2].z, xv[i + 3].z, t2);
++        v.w = chain_conv(xv[i].w, xv[i + 1].w, xv[i + 2].w, xv[i + 3].w, t3);
++        if (part < 2) {
++            if (r < length) { // the same for the whole warp
++                float tmp = 0.0f;
++                tmp += v.x*v.x + v.y*v.y + v.z*v.z + v.w*v.w;
++                tmp = warp_reduce_sum(tmp);
++                const float scale = rsqrtf(tmp / kStateDim + c.eps);
++                v = make_float4(scale*v.x, scale*v.y, scale*v.z, scale*v.w);
++                v.x *= c.qk_scale;
++                v.y *= c.qk_scale;
++                v.z *= c.qk_scale;
++                v.w *= c.qk_scale;
++            } else {
++                v = make_float4(0.f, 0.f, 0.f, 0.f);
++            }
++            uint2 packed;
++            packed.x = pack_bf16x2(v.x, v.y);
++            packed.y = pack_bf16x2(v.z, v.w);
++            *reinterpret_cast<uint2 *>((part == 0 ? sm.qk.q : sm.qk.k) + vector_index(r, 4 * lane)) = packed;
++        } else if (r < length) {
++            uint2 packed;
++            packed.x = pack_bf16x2(v.x, v.y);
++            packed.y = pack_bf16x2(v.z, v.w);
++            const int hg = qh + (part - 2) * args.H_k;
++            *reinterpret_cast<uint2 *>(v_out + (((int64_t) seq * T + start + r) * args.H + hg) * kStateDim + 4 * lane) = packed;
++        }
++    }
++    __syncthreads();
++
++    // 3. the store of the new window: the last three tokens of each channel. The window of this block was read before the
++    //    barrier and no other block reads these entries of the state, so the store may be the state itself.
++    if (start == 0) {
++        for (int i = tid; i < 4 * kStateDim; i += 256) {
++            const int cc = chain_channel(i, qh, args.H_k);
++            const float * p = c.x + (int64_t) seq * c.x_ss + cc;
++            float * s = c.conv_store + (int64_t) seq * c.st_ss + 3 * (int64_t) cc;
++            s[0] = p[(int64_t) (T - 3) * c.x_st];
++            s[1] = p[(int64_t) (T - 2) * c.x_st];
++            s[2] = p[(int64_t) (T - 1) * c.x_st];
++        }
++    }
++
++    // 4. the q/k packet, then the gates, Gram and solve of prepare_kernel
++    {
++        auto * dst = reinterpret_cast<uint4 *>(qk_workspace + ((int64_t) seq * args.H_k + qh) * args.chunks + chunk);
++        const auto * src = reinterpret_cast<const uint4 *>(&sm.qk);
++        for (int i = tid; i < (int) (sizeof(QkChunk) / 16); i += 256) {
++            dst[i] = src[i];
++        }
++    }
++    prepare_control(args, sm.qk, sm.p, control_workspace, qh, chunk, seq, start, length);
 +}
 +
 +// ----- recurrence: one block per (sequence, value head, value stripe) -----
@@ -739,7 +902,9 @@ index 000000000..080da6943
 +    }
 +}
 +
-+template <int DV> __global__ __launch_bounds__(kThreads<DV>, (DV >= 32 ? 2 : 4)) void chunk_recurrence_kernel(
++// VT: the type of the value rows. float: the F32 v of the op, rounded to BF16 here; __nv_bfloat16: the rows of the
++// chain kernel, rounded there with the same instruction.
++template <int DV, typename VT = float> __global__ __launch_bounds__(kThreads<DV>, (DV >= 32 ? 2 : 4)) void chunk_recurrence_kernel(
 +    Args args, const QkChunk * __restrict__ qk_workspace, const ControlChunk * __restrict__ control_workspace) {
 +#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
 +    return;  // mbarrier.try_wait.parity and the cluster fence need sm_90; the host never launches this below compute capability 9.0
@@ -772,18 +937,24 @@ index 000000000..080da6943
 +    if (warp == consumers) {
 +        constexpr int vectors = kChunk * DV / 4;       // float4 vectors of one v tile
 +        constexpr int per_lane = (vectors + 31) / 32;  // vectors per lane
-+        float4 vreg[per_lane];
++        constexpr bool bf16_v = std::is_same_v<VT, __nv_bfloat16>;
++        using vec_t = std::conditional_t<bf16_v, uint2, float4>; // four values
++        vec_t vreg[per_lane];
 +        auto load_v = [&](int chunk) {
 +#pragma unroll
 +            for (int m = 0; m < per_lane; ++m) {
 +                const int i = lane + 32 * m;
-+                vreg[m]     = make_float4(0.f, 0.f, 0.f, 0.f);
++                if constexpr (bf16_v) {
++                    vreg[m] = make_uint2(0u, 0u);
++                } else {
++                    vreg[m] = make_float4(0.f, 0.f, 0.f, 0.f);
++                }
 +                if (i < vectors) {
 +                    const int row = i / (DV / 4), c4 = (i % (DV / 4)) * 4;
 +                    const int token = chunk * kChunk + row;
 +                    if (token < args.tokens) {
 +                        const int64_t off = (int64_t) seq * args.sv3 + (int64_t) token * args.sv2 + (int64_t) hg * args.sv1 + value_start + c4;
-+                        vreg[m] = *reinterpret_cast<const float4 *>(args.v + off);
++                        vreg[m] = *reinterpret_cast<const vec_t *>(reinterpret_cast<const VT *>(args.v) + off);
 +                    }
 +                }
 +            }
@@ -816,8 +987,12 @@ index 000000000..080da6943
 +                if (i < vectors) {
 +                    const int row = i / (DV / 4), c4 = (i % (DV / 4)) * 4;
 +                    uint2 packed;
-+                    packed.x = pack_bf16x2(vreg[m].x, vreg[m].y);
-+                    packed.y = pack_bf16x2(vreg[m].z, vreg[m].w);
++                    if constexpr (bf16_v) {
++                        packed = vreg[m];
++                    } else {
++                        packed.x = pack_bf16x2(vreg[m].x, vreg[m].y);
++                        packed.y = pack_bf16x2(vreg[m].z, vreg[m].w);
++                    }
 +                    *reinterpret_cast<uint2 *>(stage.value + row * DV + c4) = packed;
 +                }
 +            }
@@ -864,12 +1039,12 @@ index 000000000..080da6943
 +    return best;
 +}
 +
-+template <int DV> static void launch_recurrence(const Args & args, const QkChunk * qk, const ControlChunk * control,
++template <int DV, typename VT = float> static void launch_recurrence(const Args & args, const QkChunk * qk, const ControlChunk * control,
 +                                                cudaStream_t stream) {
 +    constexpr size_t shared_bytes = sizeof(RecurrenceShared<DV>);
 +    static_assert(shared_bytes <= 48 * 1024);
 +    const int64_t blocks = (int64_t) args.n_seqs * args.H * (kStateDim / DV);
-+    chunk_recurrence_kernel<DV><<<(unsigned) blocks, kThreads<DV>, shared_bytes, stream>>>(args, qk, control);
++    chunk_recurrence_kernel<DV, VT><<<(unsigned) blocks, kThreads<DV>, shared_bytes, stream>>>(args, qk, control);
 +}
 +
 +// A captured CUDA graph keeps the pointer of the workspace that it was captured with and uses it at every
@@ -884,6 +1059,41 @@ index 000000000..080da6943
 +
 +static std::mutex                                  g_ws_mutex;
 +static std::map<std::pair<int, cudaStream_t>, Workspace> g_ws;
++
++// The workspace of a stream with at least `need` bytes, or null when it cannot be allocated (or the capture state cannot be read).
++static char * workspace_for(int device, cudaStream_t stream, size_t need) {
++    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
++    if (cudaStreamIsCapturing(stream, &capture) != cudaSuccess) {
++        (void) cudaGetLastError();
++        return nullptr;
++    }
++    const bool capturing = capture != cudaStreamCaptureStatusNone;
++    std::lock_guard<std::mutex> lock(g_ws_mutex);
++    Workspace & w = g_ws[{ device, stream }];
++    if (w.size < need) {
++        // No stream synchronisation is possible during capture, and kernels queued before the capture can
++        // still read the buffer: keep it then, too. A kept buffer at least doubles the size, so all kept
++        // buffers of a stream together are smaller than the live one.
++        const bool   keep = w.ptr != nullptr && (w.captured || capturing);
++        const size_t size = keep ? std::max(need, 2 * w.size) : need;
++        char *       ptr  = nullptr;
++        if (cudaMalloc((void **) &ptr, size) != cudaSuccess) {
++            (void) cudaGetLastError();
++            return nullptr;
++        }
++        if (keep) {
++            w.kept.push_back(w.ptr);
++        } else if (w.ptr) {
++            (void) cudaStreamSynchronize(stream);
++            cudaFree(w.ptr);
++        }
++        w.ptr      = ptr;
++        w.size     = size;
++        w.captured = false;
++    }
++    w.captured = w.captured || capturing;
++    return w.ptr;
++}
 +
 +}  // namespace localai_gdn_ninfer
 +
@@ -903,45 +1113,14 @@ index 000000000..080da6943
 +}
 +
 +bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> & a, cudaStream_t stream) {
-+    cudaStreamCaptureStatus capture = cudaStreamCaptureStatusNone;
-+    if (cudaStreamIsCapturing(stream, &capture) != cudaSuccess) {
-+        (void) cudaGetLastError();
-+        return false;
-+    }
 +    // The same kernels run with and without a CUDA graph: a fallback during capture would give one prompt two
 +    // different results, because the other GDN kernels differ from these in the last bits.
-+    const bool capturing = capture != cudaStreamCaptureStatusNone;
 +    const int chunks = (int) ((a.n_tokens + kChunk - 1) / kChunk);
 +    const size_t qk_bytes      = (size_t) a.n_seqs * a.H_k * chunks * sizeof(QkChunk);
 +    const size_t control_bytes = (size_t) a.n_seqs * a.H * chunks * sizeof(ControlChunk);
-+    const size_t need          = qk_bytes + control_bytes;
-+    char * ws = nullptr;
-+    {
-+        std::lock_guard<std::mutex> lock(g_ws_mutex);
-+        Workspace & w = g_ws[{ device, stream }];
-+        if (w.size < need) {
-+            // No stream synchronisation is possible during capture, and kernels queued before the capture can
-+            // still read the buffer: keep it then, too. A kept buffer at least doubles the size, so all kept
-+            // buffers of a stream together are smaller than the live one.
-+            const bool   keep = w.ptr != nullptr && (w.captured || capturing);
-+            const size_t size = keep ? std::max(need, 2 * w.size) : need;
-+            char *       ptr  = nullptr;
-+            if (cudaMalloc((void **) &ptr, size) != cudaSuccess) {
-+                (void) cudaGetLastError();
-+                return false;
-+            }
-+            if (keep) {
-+                w.kept.push_back(w.ptr);
-+            } else if (w.ptr) {
-+                (void) cudaStreamSynchronize(stream);
-+                cudaFree(w.ptr);
-+            }
-+            w.ptr      = ptr;
-+            w.size     = size;
-+            w.captured = false;
-+        }
-+        w.captured = w.captured || capturing;
-+        ws         = w.ptr;
++    char * ws = workspace_for(device, stream, qk_bytes + control_bytes);
++    if (ws == nullptr) {
++        return false;
 +    }
 +    Args args = { a.q, a.k, a.v, a.g, a.beta, a.state, a.state_out, a.dst, (int) a.H, (int) a.H_k, (int) a.n_tokens,
 +                  (int) a.n_seqs, (int) a.rq3, chunks, a.sq1, a.sq2, a.sq3, a.sv1, a.sv2, a.sv3, a.sb1, a.sb2, a.sb3, a.scale };
@@ -960,18 +1139,73 @@ index 000000000..080da6943
 +    return true;
 +}
 +
++bool localai_gdn_ninfer_chain_shape_ok(const localai_gdn_chain_args & a) {
++    // the chain takes the q/k head layout of 0128 (16 q/k heads, 32 value heads, two per q/k head)
++    if (a.H_k != 16 || a.H != kVHeads * a.H_k || a.n_tokens < 64 || a.n_tokens > (1 << 24) || a.n_seqs <= 0 || a.n_seqs > 4096) {
++        return false;
++    }
++    // 16-byte loads of the rows and the taps
++    const uintptr_t p = (uintptr_t) a.x | (uintptr_t) a.conv_w;
++    return (p & 15) == 0 && ((a.x_st | a.x_ss) & 3) == 0 && a.x && a.conv_state && a.conv_store && a.conv_w && a.g && a.beta &&
++           a.state && a.state_out && a.out;
++}
++
++bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args & a, cudaStream_t stream) {
++    const int chunks = (a.n_tokens + kChunk - 1) / kChunk;
++    const size_t qk_bytes      = (size_t) a.n_seqs * a.H_k * chunks * sizeof(QkChunk);
++    const size_t control_bytes = (size_t) a.n_seqs * a.H * chunks * sizeof(ControlChunk);
++    const size_t v_bytes       = (size_t) a.n_seqs * a.n_tokens * a.H * kStateDim * sizeof(__nv_bfloat16);
++    char * ws = workspace_for(device, stream, qk_bytes + control_bytes + v_bytes);
++    if (ws == nullptr) {
++        return false;
++    }
++    auto * qk      = reinterpret_cast<QkChunk *>(ws);
++    auto * control = reinterpret_cast<ControlChunk *>(ws + qk_bytes);
++    auto * v       = reinterpret_cast<__nv_bfloat16 *>(ws + qk_bytes + control_bytes);
++
++    // the value rows of the chain: [seq][token][head][128] BF16
++    const int64_t sv1 = kStateDim, sv2 = (int64_t) a.H * kStateDim, sv3 = sv2 * a.n_tokens;
++    ChainArgs c = {};
++    c.a = { nullptr, nullptr, reinterpret_cast<const float *>(v), a.g, a.beta, a.state, a.state_out, a.out, a.H, a.H_k, a.n_tokens,
++            a.n_seqs, 1, chunks, 0, 0, 0, sv1, sv2, sv3, a.sb1, a.sb2, a.sb3, a.scale };
++    c.x          = a.x;
++    c.x_st       = a.x_st;
++    c.x_ss       = a.x_ss;
++    c.conv_state = a.conv_state;
++    c.cs_ss      = a.cs_ss;
++    c.conv_store = a.conv_store;
++    c.st_ss      = a.st_ss;
++    c.conv_w     = a.conv_w;
++    c.eps        = a.eps;
++    c.qk_scale   = a.qk_scale;
++
++    const int64_t blocks = (int64_t) a.H_k * chunks * a.n_seqs;
++    chain_prepare_kernel<<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    const int sm_count = ggml_cuda_info().devices[device].nsm;
++    switch (select_value_tile(a.H, a.n_tokens, a.n_seqs, chunks, sm_count)) {
++        case 64: launch_recurrence<64, __nv_bfloat16>(c.a, qk, control, stream); break;
++        case 32: launch_recurrence<32, __nv_bfloat16>(c.a, qk, control, stream); break;
++        case 16: launch_recurrence<16, __nv_bfloat16>(c.a, qk, control, stream); break;
++        default: launch_recurrence<8, __nv_bfloat16>(c.a, qk, control, stream); break;
++    }
++    CUDA_CHECK(cudaGetLastError());
++    return true;
++}
++
 +#else
 +
 +bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> &) { return false; }
 +bool localai_gdn_ninfer_launch(int, const ggml_cuda_gdn_mma_args<float> &, cudaStream_t) { return false; }
++bool localai_gdn_ninfer_chain_shape_ok(const localai_gdn_chain_args &) { return false; }
++bool localai_gdn_ninfer_chain_launch(int, const localai_gdn_chain_args &, cudaStream_t) { return false; }
 +
 +#endif
 diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
 new file mode 100644
-index 000000000..e5b2f88d2
+index 000000000..915a9ee7b
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,90 @@
 +#pragma once
 +
 +#include "common.cuh"
@@ -1031,6 +1265,37 @@ index 000000000..e5b2f88d2
 +bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> & args);
 +// Runs the two kernels, also while a CUDA graph is captured. Returns false (and runs nothing) when the workspace cannot be allocated.
 +bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> & args, cudaStream_t stream);
++
++// The whole prompt chain of a GDN layer from the raw qkv rows (the localai.gdn node of the LocalAI ggml extension, which
++// owns the decision): the causal convolution of width 4 with its state window and store, the SiLU, the L2 norm of q and k
++// (RMS norm with eps/128, then the factor 1/sqrt(128)), the prepare packets and the recurrence. One kernel replaces the
++// convolution (0109), the two norms and the prepare kernel; the value rows go to the recurrence as BF16, rounded as its
++// producer warp rounds the F32 rows. Every value has the expression of the kernel it replaces, so the output and the
++// states have the bits of that chain of kernels.
++struct localai_gdn_chain_args {
++    const float * x;          // qkv rows: channel c of token t of seq s at x[s*x_ss + t*x_st + c]; q, k, then v channels
++    int64_t       x_st, x_ss;
++    const float * conv_state; // the window: entry j (0..2) of channel c of seq s at conv_state[s*cs_ss + 3*c + j]
++    int64_t       cs_ss;
++    float *       conv_store; // the new window, same layout (may be conv_state itself)
++    int64_t       st_ss;
++    const float * conv_w;     // the 4 taps of channel c at conv_w[4*c]
++    const float * g;          // [1, H, T, S], strides in floats
++    const float * beta;
++    int64_t       sb1, sb2, sb3;
++    const float * state;      // [128, 128, H, S] contiguous, may be state_out itself
++    float *       state_out;
++    float *       out;        // [128, H, T, S] contiguous
++    int           H, H_k, n_tokens, n_seqs;
++    float         eps;        // the epsilon of the RMS norm of q and k (eps/128 of the model)
++    float         qk_scale;   // the factor after the norm (1/sqrt(128))
++    float         scale;      // the output factor of the recurrence (1/sqrt(128))
++};
++
++// True when the shape, the strides and the pointers suit the chain kernels.
++bool localai_gdn_ninfer_chain_shape_ok(const localai_gdn_chain_args & args);
++// Runs the chain, also while a CUDA graph is captured. Returns false (and runs nothing) when the workspace cannot be allocated.
++bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args & args, cudaStream_t stream);
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
 index c60eb80b5..4d770328d 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu

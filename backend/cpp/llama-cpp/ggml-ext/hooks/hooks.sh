@@ -41,6 +41,11 @@ localai_ext_hooks() {
 
     # H4: 16-bit rows (LLAMA_LOCALAI_EXT_ROWS16). qwen4exp: the stream update of build_hc_combine as a node that writes the
     # rows, and a cast in front of every upstream reader of the residual. nemochonk: the read and the write of the streams.
+    # H12: localai.gdn, the prompt chain of a gated delta net layer of qwen4exp from the raw qkv rows to the core output
+    # (localai-ext-gdn.cpp); the tail of the layer (the gated norm and the output projection) is the upstream tail
+    hook src/models/qwen4exp.cpp after \
+        '    ggml_tensor * ssm_states_all  = mctx_cur ? mctx_cur->get_s_l(il) : nullptr;' \
+        '    if (ggml_tensor * ext_attn = localai_ext_build_gdn(*this, inp, conv_states_all, ssm_states_all, qkv_mixed, model.layers[il].ssm_conv1d, gate, beta, num_k_heads, num_v_heads, head_v_dim, hparams.f_norm_rms_eps, il)) { ggml_tensor * ext_z = ggml_view_4d(ctx0, z, head_v_dim, num_v_heads, n_seq_tokens, n_seqs, ggml_row_size(z->type, head_v_dim), z->nb[1], z->nb[1] * n_seq_tokens, 0); ggml_tensor * ext_out = ggml_reshape_2d(ctx0, build_norm_gated(ext_attn, model.layers[il].ssm_norm, ext_z, il), head_v_dim * num_v_heads, n_seq_tokens * n_seqs); cb(ext_out, "final_output", il); cur = build_lora_mm(model.layers[il].ssm_out, ext_out); cb(cur, "linear_attn_out", il); return cur; } // LocalAI ext:'
     hook src/models/qwen4exp.cpp after \
         '    // the converter folded each gamma to (1 + w)' \
         '    x = localai_ext_rows_f32(*this, x); // LocalAI ext:'
@@ -104,7 +109,7 @@ localai_ext_hooks() {
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.' \
-        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few", localai_ext_cuda_hc_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_pair", localai_ext_cuda_hc_few_pair_switch_state(id)); // LocalAI ext:'
+        '            localai_report_switch(out, first, "localai_ext_hc_pre", localai_ext_cuda_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_gate_mma", localai_ext_cuda_gate_mma_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_post", localai_ext_cuda_hc_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_rows16", localai_ext_cuda_rows16_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_fp4", localai_ext_cuda_moe_fp4_switch_state(id)); localai_report_switch(out, first, "localai_ext_ffn_post", localai_ext_cuda_ffn_post_switch_state(id)); localai_report_switch(out, first, "localai_ext_moe_few", localai_ext_cuda_moe_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few", localai_ext_cuda_hc_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_pair", localai_ext_cuda_hc_few_pair_switch_state(id)); localai_report_switch(out, first, "localai_ext_gdn", localai_ext_cuda_gdn_switch_state(id)); // LocalAI ext:'
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            bool first = true;' \
         '            localai_report_switch(out, first, "localai_ext_hc_gate_tile", localai_ext_cuda_hc_gate_tile_switch_state(id)); // LocalAI ext: hc gate tile'
@@ -156,6 +161,9 @@ core/localai-ext-moe-few.h ggml/src/localai-ext/localai-ext-moe-few.h
 core/localai-ext-hc-few.h ggml/src/localai-ext/localai-ext-hc-few.h
 core/localai-ext-hc-few-pair.h ggml/src/localai-ext/localai-ext-hc-few-pair.h
 cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
+core/localai-ext-gdn.h ggml/src/localai-ext/localai-ext-gdn.h
+cuda/localai-ext-gdn.cu ggml/src/ggml-cuda/localai-ext-gdn.cu
+builder/localai-ext-gdn.cpp src/models/localai-ext-gdn.cpp
 builder/localai-ext-ffn-post.cpp src/models/localai-ext-ffn-post.cpp
 builder/localai-ext-moe.cpp src/models/localai-ext-moe.cpp
 adapter/localai-ext-adapter.cuh ggml/src/ggml-cuda/localai-ext-adapter.cuh
@@ -172,4 +180,5 @@ LOCALAI_EXT_TEST_FILES='
 tests/localai-ext-test-cases.inc tests/test-backend-ops/localai-ext-test-cases.inc
 tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.inc
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
+tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
 '

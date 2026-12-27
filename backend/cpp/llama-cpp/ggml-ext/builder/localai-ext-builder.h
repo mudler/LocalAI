@@ -51,3 +51,12 @@ ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor
 // localai-ext-ffn-post.cpp. Both return null when the node is not emitted.
 ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, int il);
 ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out, ggml_tensor * inject, int il);
+
+// localai.gdn for the prompt chain of a gated delta net layer of qwen4exp (build_layer_attn_linear), from the raw qkv rows
+// x [channels, T, S] to the core output [128, H, T, S], localai-ext-gdn.cpp. The node reads the state rows of the ubatch and
+// writes the new convolution window and the new state into the cells of the cache, as the upstream graph does. Returns
+// null, before it creates any node, when the node is not emitted.
+struct llm_graph_input_rs;
+ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
+        ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
+        int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il);

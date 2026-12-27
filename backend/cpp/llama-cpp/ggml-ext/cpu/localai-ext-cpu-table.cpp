@@ -5,6 +5,7 @@
 // prepare.sh puts the files of cpu/ together in name order, so this file, the last one, sees every list.
 
 #define LOCALAI_EXT_CPU_OP_ENTRIES \
+    LOCALAI_EXT_CPU_OP_ENTRIES_GDN \
     LOCALAI_EXT_CPU_OP_ENTRIES_HC \
     LOCALAI_EXT_CPU_OP_ENTRIES_MOE \
     LOCALAI_EXT_CPU_OP_ENTRIES_MOE_FEW \

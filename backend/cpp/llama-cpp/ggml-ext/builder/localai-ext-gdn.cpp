@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: MIT
+// Author: Ettore Di Giacinto <mudler@localai.io>
+//
+// The model builder side of localai.gdn: when the node is emitted for a gated delta net layer of qwen4exp, and the node
+// itself. The preconditions come in a fixed order (see README.md): the switch, the context, the batch, the shapes, the
+// weights, the device. Each one returns before a node of the graph is created, so on a refusal the graph is the upstream
+// graph node for node. The device answers through the backend (the proc address ggml_backend_localai_ext_allowed).
+
+#include "models.h"
+#include "llama-impl.h"
+
+#include "localai-ext-builder.h"
+#include "../../ggml/src/localai-ext/localai-ext.h"
+#include "../../ggml/src/localai-ext/localai-ext-switches.h"
+
+#include <atomic>
+#include <cmath>
+
+typedef bool (*localai_ext_allowed_fn)(ggml_backend_dev_t dev, const ggml_tensor * op);
+
+static ggml_tensor * localai_ext_gdn_refuse(const char * why, int il) {
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.gdn not used: %s (layer %d)\n", __func__, why, il);
+    } else if (localai_ext::trace()) {
+        LLAMA_LOG_INFO("%s: localai.gdn not used in layer %d: %s\n", __func__, il, why);
+    }
+    return nullptr;
+}
+
+ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
+        ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
+        int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il) {
+    // 1. the switch: LLAMA_LOCALAI_EXT_GDN (0 off, 1 on for every NVIDIA GPU with the kernels, unset Automatic)
+    const int mode = localai_ext::gdn_mode();
+    if (mode == 0 || il < 0) {
+        return nullptr;
+    }
+
+    // 2. the context: a memory, and neither the replay of pending tokens nor rollback snapshots of the recurrent rows
+    // (both take other graphs for the convolution and the state)
+    if (inp == nullptr || inp->mctx == nullptr || conv_states_all == nullptr || ssm_states_all == nullptr) {
+        return nullptr;
+    }
+    if (g.cparams.rs_replay || g.cparams.n_rs_seq != 0) {
+        return localai_ext_gdn_refuse("the context replays or snapshots the recurrent states", il);
+    }
+
+    // 3. the batch: a prompt batch in the range of the convolution kernel
+    const int64_t n_seq_tokens = g.ubatch.n_seq_tokens;
+    const int64_t n_seqs       = g.ubatch.n_seqs;
+    if (n_seq_tokens < LOCALAI_EXT_GDN_MIN_TOKENS || n_seq_tokens > LOCALAI_EXT_GDN_MAX_TOKENS || n_seqs < 1 ||
+            n_seqs > LOCALAI_EXT_GDN_MAX_SEQS) {
+        return nullptr;
+    }
+
+    // 4. the shapes: 16 q/k heads and 32 value heads of 128, a convolution of width 4 over all the channels, F32 rows
+    const int64_t channels = 2*n_k_heads*head_dim + n_v_heads*head_dim;
+    if (head_dim != 128 || n_k_heads != 16 || n_v_heads != 32 || conv_w->ne[0] != 4 || conv_w->ne[1] != channels ||
+            x->type != GGML_TYPE_F32 || x->ne[0] != channels || x->ne[1] != n_seq_tokens || x->ne[2] != n_seqs ||
+            conv_states_all->type != GGML_TYPE_F32 || ssm_states_all->type != GGML_TYPE_F32 ||
+            conv_states_all->ne[0] != 3*channels || ssm_states_all->ne[0] != head_dim*head_dim*n_v_heads ||
+            (int64_t) g.hparams.n_embd_s() != ssm_states_all->ne[0]) {
+        return localai_ext_gdn_refuse("the layer does not have the shape of the kernels", il);
+    }
+
+    // 5. plain weights: no adapter
+    if (g.loras != nullptr && !g.loras->empty()) {
+        return localai_ext_gdn_refuse("an adapter is active", il);
+    }
+
+    // 6. the device of the layer, through the backend
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return localai_ext_gdn_refuse("the layer runs on the CPU", il);
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_allowed_fn allowed = reg ? (localai_ext_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return localai_ext_gdn_refuse("the backend does not provide the op", il);
+    }
+    for (ggml_tensor * t : { conv_w, conv_states_all, ssm_states_all }) {
+        if (t->buffer == nullptr || !ggml_backend_dev_supports_buft(dev, ggml_backend_buffer_get_type(t->buffer))) {
+            return localai_ext_gdn_refuse("a weight or a state is not in a buffer of the device of the layer", il);
+        }
+    }
+
+    const float eps      = eps_norm/(float) head_dim; // as build_gdn_l2_norm passes it to the RMS norm
+    const float qk_scale = 1.0f/sqrtf((float) head_dim);
+    const int   flags    = mode == 1 ? LOCALAI_EXT_GDN_FORCE : 0;
+
+    // a prototype node of the real shapes in a scratch context, no data: may the backend run it on this device
+    {
+        ggml_init_params ip = {};
+        ip.mem_size   = 16*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return nullptr;
+        }
+        ggml_tensor * window = ggml_new_tensor_2d(sctx, GGML_TYPE_F32, 3*channels, n_seqs);
+        ggml_tensor * cell   = ggml_new_tensor_2d(sctx, GGML_TYPE_F32, 3*channels, n_seqs);
+        ggml_tensor * state  = ggml_new_tensor_4d(sctx, GGML_TYPE_F32, head_dim, head_dim, n_v_heads, n_seqs);
+        ggml_tensor * scell  = ggml_new_tensor_2d(sctx, GGML_TYPE_F32, head_dim*head_dim*n_v_heads, n_seqs);
+        ggml_tensor * proto  = localai_ext_gdn_new(sctx, x, window, cell, conv_w, gate, beta, state, scell, eps, qk_scale, flags);
+        const bool ok = allowed(dev, proto);
+        ggml_free(sctx);
+        if (!ok) {
+            return localai_ext_gdn_refuse("the device does not take these shapes, or it is not one where the switch is on", il);
+        }
+    }
+
+    // the state rows of the ubatch (the reads of the upstream graph: build_conv_state_at and build_rs), then the cells the
+    // upstream graph copies the new states into
+    ggml_context * ctx0 = g.ctx0;
+    const auto     head = inp->mctx->get_head();
+
+    ggml_tensor * window = g.build_rs(inp, conv_states_all, (int32_t) conv_states_all->ne[0], (int32_t) n_seqs);
+    g.cb(window, "conv_state_at", il);
+    ggml_tensor * state = g.build_rs(inp, ssm_states_all, (int32_t) ssm_states_all->ne[0], (int32_t) n_seqs);
+    state = ggml_reshape_4d(ctx0, state, head_dim, head_dim, n_v_heads, n_seqs);
+    g.cb(state, "state_predelta", il);
+
+    ggml_tensor * cell  = ggml_view_2d(ctx0, conv_states_all, conv_states_all->ne[0], n_seqs, conv_states_all->nb[1],
+            head*conv_states_all->nb[1]);
+    ggml_tensor * scell = ggml_view_2d(ctx0, ssm_states_all, ssm_states_all->ne[0], n_seqs, ssm_states_all->nb[1],
+            head*ssm_states_all->nb[1]);
+
+    ggml_tensor * out = localai_ext_gdn_new(ctx0, x, window, cell, conv_w, gate, beta, state, scell, eps, qk_scale, flags);
+    g.cb(out, "attn_output", il);
+    // the node writes both cells, and nothing reads its result before the norm; keep it in the graph in any case
+    ggml_build_forward_expand(g.gf, out);
+
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.gdn used (%d tokens, %d seqs in the first batch)\n", __func__, (int) n_seq_tokens, (int) n_seqs);
+    }
+    return out;
+}
