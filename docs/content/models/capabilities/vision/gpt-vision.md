@@ -33,6 +33,8 @@ Grammars and function tools can be used as well in conjunction with vision APIs:
      "messages": [{"role": "user", "content": [{"type":"text", "text": "Is there some grass in the image?"}, {"type": "image_url", "image_url": {"url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg" }}], "temperature": 0.9}]}'
 ```
 
+An image can also be a data URI (`data:image/png;base64,<data>`). A chat completion with an image, a video or an audio clip whose data is not valid base64 is refused with a 400. The Responses and realtime APIs skip such an item and log it.
+
 ### Setup
 
 Install a vision-capable model from the gallery, either from the **Models** page in the web UI or from the CLI:

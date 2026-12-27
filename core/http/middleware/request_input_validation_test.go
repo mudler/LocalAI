@@ -23,12 +23,14 @@ var _ = Describe("chat request input validation", func() {
 		mcl       *config.ModelConfigLoader
 		baseDir   string
 		modelsDir string
+		served    *schema.OpenAIRequest
 	)
 
 	BeforeEach(func() {
 		baseDir = GinkgoT().TempDir()
 		modelsDir = filepath.Join(baseDir, "models")
 		Expect(os.MkdirAll(filepath.Join(modelsDir, "team"), 0o755)).To(Succeed())
+		served = nil
 
 		ss := &system.SystemState{Model: system.Model{ModelsPath: modelsDir}}
 		appConfig := config.NewApplicationConfig()
@@ -38,6 +40,7 @@ var _ = Describe("chat request input validation", func() {
 		app = echo.New()
 		app.POST("/v1/chat/completions",
 			func(c echo.Context) error {
+				served, _ = c.Get(CONTEXT_LOCALS_KEY_LOCALAI_REQUEST).(*schema.OpenAIRequest)
 				return c.String(http.StatusOK, "ok")
 			},
 			re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.OpenAIRequest) }),
@@ -89,6 +92,40 @@ var _ = Describe("chat request input validation", func() {
 			}
 			_, exists := mcl.GetModelConfig("team/nested")
 			Expect(exists).To(BeTrue())
+		})
+	})
+
+	Describe("inline media", func() {
+		part := func(kind, value string) string {
+			if kind == "input_audio" {
+				return `[{"type":"input_audio","input_audio":{"data":"` + value + `","format":"wav"}}]`
+			}
+			return `[{"type":"` + kind + `","` + kind + `":{"url":"data:image/png;base64,` + value + `"}}]`
+		}
+		BeforeEach(func() { writeConfig(filepath.Join(modelsDir, "m.yaml"), "m") })
+
+		DescribeTable("refuses media that is not base64", func(kind string) {
+			file := filepath.Join(baseDir, "file.txt")
+			Expect(os.WriteFile(file, []byte("content"), 0o600)).To(Succeed())
+			for _, value := range []string{file, "/srv/data/ab"} {
+				rec := post("m", part(kind, value))
+				Expect(rec.Code).To(Equal(http.StatusBadRequest), rec.Body.String())
+				Expect(served).To(BeNil())
+			}
+		},
+			Entry("image", "image_url"),
+			Entry("video", "video_url"),
+			Entry("audio URL", "audio_url"),
+			Entry("input audio", "input_audio"),
+		)
+
+		It("passes valid media on as standard base64", func() {
+			Expect(post("m", part("image_url", "iVBORw0KGgo")).Code).To(Equal(http.StatusOK))
+			Expect(served.Messages[0].StringImages).To(Equal([]string{"iVBORw0KGgo="}))
+			for _, value := range []string{"UklGRg==", "data:audio/wav;base64,UklGRg"} {
+				Expect(post("m", part("input_audio", value)).Code).To(Equal(http.StatusOK))
+				Expect(served.Messages[0].StringAudios).To(Equal([]string{"UklGRg=="}))
+			}
 		})
 	})
 })
