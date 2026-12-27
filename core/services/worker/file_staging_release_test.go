@@ -474,3 +474,22 @@ var _ = Describe("Output files of finished requests", func() {
 		Expect(oldModel).To(BeAnExistingFile())
 	})
 })
+
+var _ = Describe("Release of a request that holds output directories", func() {
+	It("removes the directory with the request and follows no link out of it", func() {
+		skipWithoutExactRemoval()
+		cacheDir := canonicalWorkerTempDir()
+		outside := canonicalWorkerTempDir()
+		kept := filepath.Join(outside, "kept")
+		Expect(os.WriteFile(kept, []byte("x"), 0o600)).To(Succeed())
+		requestDir := filepath.Join(cacheDir, "ephemeral", "depth-exports", "request-id")
+		Expect(os.MkdirAll(filepath.Join(requestDir, "colmap"), 0o750)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(requestDir, "colmap", "cameras.bin"), []byte("x"), 0o600)).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(requestDir, "colmap", "link"))).To(Succeed())
+
+		Expect(releaseEphemeralCacheRequest(context.Background(), cacheDir, "request-id", nil)).To(Succeed())
+
+		Expect(requestDir).NotTo(BeAnExistingFile())
+		Expect(kept).To(BeAnExistingFile())
+	})
+})

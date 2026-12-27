@@ -905,9 +905,16 @@ func (h *HTTPFileStager) FetchRemote(ctx context.Context, nodeID, remotePath, lo
 	// remotePath is an absolute path on the worker (e.g. "/staging/localai-output-123.tmp"),
 	// so we use just the basename as the key. For model/data files the full
 	// relative key is already correct.
+	// A file a backend wrote into a request directory keeps that directory in
+	// its key.
 	key := remotePath
 	if !strings.HasPrefix(remotePath, storage.ModelKeyPrefix) && !strings.HasPrefix(remotePath, storage.DataKeyPrefix) {
-		key = remoteBase(remotePath)
+		slashed := strings.ReplaceAll(remotePath, `\`, "/")
+		if i := strings.LastIndex(slashed, "/ephemeral/"); i >= 0 && !IsOutputTempName(remoteBase(remotePath)) {
+			key = slashed[i+1:]
+		} else {
+			key = remoteBase(remotePath)
+		}
 	}
 	return h.FetchRemoteByKey(ctx, nodeID, key, localDst)
 }

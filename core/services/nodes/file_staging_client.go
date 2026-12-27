@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -197,6 +199,93 @@ func (f *FileStagingClient) retrieveOutputFile(ctx context.Context, backendPath,
 }
 
 // --- grpc.Backend overrides (methods with file staging logic) ---
+
+// depthExportAnchor is a placeholder file staged only to get a request directory on
+// the worker, which the depth backend then writes its exports into.
+const depthExportAnchor = ".export-anchor"
+
+// Depth brings the exports of a depth request back to the frontend. The
+// backend writes them, including a COLMAP directory, below in.Dst, so Dst is
+// rewritten to a per-request staging directory and everything found there is
+// fetched into the frontend directory under the same relative names.
+func (f *FileStagingClient) Depth(ctx context.Context, in *pb.DepthRequest, opts ...ggrpc.CallOption) (*pb.DepthResponse, error) {
+	frontendDir := in.Dst
+	if frontendDir == "" || len(in.Exports) == 0 {
+		return f.Backend.Depth(ctx, in, opts...)
+	}
+	lifecycle := f.newStagedInputLifecycle()
+	defer lifecycle.release()
+	in = proto.Clone(in).(*pb.DepthRequest)
+
+	anchorDir, err := os.MkdirTemp("", "depth-export-anchor-*")
+	if err != nil {
+		return nil, fmt.Errorf("preparing depth export directory: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(anchorDir) }()
+	anchor := filepath.Join(anchorDir, depthExportAnchor)
+	if err := os.WriteFile(anchor, []byte("\n"), 0o600); err != nil {
+		return nil, fmt.Errorf("preparing depth export directory: %w", err)
+	}
+	remoteAnchor, err := f.stageInputFile(ctx, lifecycle, anchor, "depth-exports")
+	if err != nil {
+		return nil, fmt.Errorf("allocating depth export directory: %w", err)
+	}
+	remoteDir := remoteDirOf(remoteAnchor)
+	keyDir := path.Dir(storage.EphemeralKey(lifecycle.requestID, "depth-exports", depthExportAnchor))
+	in.Dst = remoteDir
+
+	result, err := f.Backend.Depth(ctx, in, opts...)
+	if err != nil {
+		return result, err
+	}
+
+	remotePaths := result.GetExportPaths()
+	localPaths := make([]string, 0, len(remotePaths))
+	for _, remotePath := range remotePaths {
+		// The worker reports the path, so it must stay below the directory it
+		// was given before it names a file on either side.
+		rel, ok := remoteRel(remoteDir, remotePath)
+		if !ok {
+			return nil, fmt.Errorf("depth export %q is outside the export directory", remotePath)
+		}
+		localPath := filepath.Join(frontendDir, filepath.FromSlash(rel))
+		if err := f.retrieveDepthExport(ctx, keyDir+"/"+rel, remotePath, localPath); err != nil {
+			return nil, fmt.Errorf("retrieving depth export %q: %w", rel, err)
+		}
+		localPaths = append(localPaths, localPath)
+	}
+	result.ExportPaths = localPaths
+	return result, nil
+}
+
+// retrieveDepthExport fetches one export, which is a file or a directory.
+func (f *FileStagingClient) retrieveDepthExport(ctx context.Context, key, remotePath, localPath string) error {
+	files, listErr := f.stager.ListRemoteDir(ctx, f.nodeID, key)
+	// A plain file cannot be listed, or lists as itself (".").
+	if listErr != nil || len(files) == 0 || (len(files) == 1 && files[0] == ".") {
+		if err := f.retrieveOutputFile(ctx, remotePath, localPath); err != nil {
+			return err
+		}
+		// A directory fetched as a file arrives empty. No export is empty.
+		info, err := os.Stat(localPath)
+		if err != nil {
+			return err
+		}
+		if info.Size() == 0 {
+			return errors.Join(errors.New("fetched an empty file"), listErr)
+		}
+		return nil
+	}
+	for _, name := range files {
+		if !filepath.IsLocal(filepath.FromSlash(name)) {
+			return fmt.Errorf("invalid file name %q", name)
+		}
+		if err := f.retrieveOutputFile(ctx, remoteJoin(remotePath, name), filepath.Join(localPath, filepath.FromSlash(name))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func (f *FileStagingClient) LoadModel(ctx context.Context, in *pb.ModelOptions, opts ...ggrpc.CallOption) (*pb.Result, error) {
 	// Capture the remote ModelPath so TTS/TTSStream can translate model file paths.
