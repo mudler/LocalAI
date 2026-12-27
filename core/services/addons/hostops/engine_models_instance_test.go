@@ -42,7 +42,9 @@ type fakeModels struct{ fakeJobs }
 func (f *fakeModels) Recommend(context.Context) (ModelRecommendations, error) {
 	return ModelRecommendations{Tier: "cpu", Models: []ModelRecommendation{{ID: "small", Fit: "fits"}}}, f.err
 }
-func (f *fakeModels) InstallModel(_ context.Context, id string) (string, error) { return f.start(id) }
+func (f *fakeModels) InstallModel(_ context.Context, _, id string) (string, error) {
+	return f.start(id)
+}
 
 var _ = Describe("Model operations of the instance", func() {
 	ops := []string{OpModelsRecommend, OpModelsInstall, OpModelsStatus}

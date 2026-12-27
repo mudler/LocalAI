@@ -210,6 +210,9 @@
     "undo": "撤销",
     "pause": "暂停",
     "pauseLabel": "暂停 {{name}} 并保留已下载数据",
+    "resume": "继续",
+    "resumeLabel": "继续 {{name}}",
+    "resumeFailed": "无法继续：{{message}}",
     "retry": "重试",
     "retryLabel": "重试 {{name}}",
     "dismiss": "关闭",
@@ -239,7 +242,8 @@
       "failedStaging": "无法暂存模型",
       "upgrading": "正在更新{{kind}}",
       "failedUpgrade": "无法更新{{kind}}",
-      "needsReview": "需要你检查"
+      "needsReview": "需要你检查",
+      "paused": "已暂停"
     },
     "phase": {
       "resolving": "正在解析文件",
@@ -250,7 +254,7 @@
     },
     "browseModels": "浏览模型",
     "startAgain": "重新开始",
-    "startAgainTitle": "重新开始安装。已暂停的下载会从断点继续，已取消的下载会重新开始。",
+    "startAgainTitle": "重新开始安装。",
     "startedAgain": "已重新启动 {{name}}",
     "retryFailed": "重试失败：{{message}}",
     "upgradeVersions": "{{from}} 到 {{to}}",

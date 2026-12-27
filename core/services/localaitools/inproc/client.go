@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery/importers"
 	"github.com/mudler/LocalAI/core/gallery/remotemodel"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/cluster"
@@ -228,6 +229,9 @@ type Client struct {
 	// PluginJobs shows a queued plugin install in /api/operations. Nil
 	// leaves it out of that list; get_job_status still reads it.
 	PluginJobs func(pluginID, jobID string)
+	// GalleryJobs shows a queued model or backend operation in
+	// /api/operations. Nil leaves it out of the list.
+	GalleryJobs func(element, jobID string, backend bool)
 
 	// ModelSearch is the search host: the shared Searcher with the add-on
 	// sources and the enabled set of each person. It is read at each call,
@@ -448,7 +452,7 @@ func (c *Client) InstallModel(ctx context.Context, req localaitools.InstallModel
 		Galleries:        galleries,
 		BackendGalleries: c.AppConfig.BackendGalleries,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -521,7 +525,7 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 		GalleryElement:     &modelConfig,
 		BackendGalleries:   c.AppConfig.BackendGalleries,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return nil, err
 	}
 	return &localaitools.ImportModelURIResponse{
@@ -550,10 +554,11 @@ func (c *Client) DeleteModel(ctx context.Context, name string) error {
 		return errors.New("name is required")
 	}
 	op := galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
+		ID:                 uuid.NewString(),
 		Delete:             true,
 		GalleryElementName: name,
 	}
-	if err := sendModelOp(ctx, c.Gallery.ModelGalleryChannel, op); err != nil {
+	if err := c.queueModelOp(ctx, op); err != nil {
 		return err
 	}
 	c.ConfigLoader.RemoveModelConfig(name)
@@ -709,7 +714,7 @@ func (c *Client) InstallBackend(ctx context.Context, req localaitools.InstallBac
 		GalleryElementName: req.BackendName,
 		Galleries:          galleries,
 	}
-	if err := sendBackendOp(ctx, c.Gallery.BackendGalleryChannel, op); err != nil {
+	if err := c.queueBackendOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -779,7 +784,7 @@ func (c *Client) InstallLibraryBackend(ctx context.Context, req localaitools.Ins
 	if err := c.refuseIfRunActive(); err != nil {
 		return nil, err
 	}
-	if err := c.BackendLibrary.Install(ctx, req.SourceID, req.Name, req.Version); err != nil {
+	if err := c.BackendLibrary.Install(galleryop.WithOrigin(ctx, c.origin(ctx)), req.SourceID, req.Name, req.Version); err != nil {
 		return nil, err
 	}
 	return &localaitools.InstallLibraryBackendResult{Status: "installed", Name: req.Name, SourceID: req.SourceID}, nil
@@ -810,7 +815,7 @@ func (c *Client) UpgradeBackend(ctx context.Context, name string) (string, error
 		Galleries:          c.AppConfig.BackendGalleries,
 		Upgrade:            true,
 	}
-	if err := sendBackendOp(ctx, c.Gallery.BackendGalleryChannel, op); err != nil {
+	if err := c.queueBackendOp(ctx, op); err != nil {
 		return "", err
 	}
 	return id.String(), nil
@@ -854,7 +859,7 @@ func (c *Client) CheckModelUpdates(ctx context.Context) (*modelupdates.Snapshot,
 
 // queueModelUpgrade refuses what the REST route refuses (the same
 // modelupdates.CheckRequest) and queues the operation the same way.
-func (c *Client) queueModelUpgrade(name string, opts galleryop.ModelUpgradeOptions) (string, error) {
+func (c *Client) queueModelUpgrade(ctx context.Context, name string, opts galleryop.ModelUpgradeOptions) (string, error) {
 	if name == "" {
 		return "", errors.New("name is required")
 	}
@@ -865,6 +870,7 @@ func (c *Client) queueModelUpgrade(name string, opts galleryop.ModelUpgradeOptio
 	if err := modelupdates.CheckRequest(up, c.modelUpdates(), name, opts.Retry, opts.Choices); err != nil {
 		return "", err
 	}
+	opts.Origin = c.origin(ctx)
 	return c.Gallery.EnqueueModelUpgrade(name, opts)
 }
 
@@ -886,14 +892,14 @@ func (c *Client) UpgradeModel(ctx context.Context, name string, configOnly bool,
 	if err := c.refuseIfRunActive(); err != nil {
 		return "", err
 	}
-	return c.queueModelUpgrade(name, galleryop.ModelUpgradeOptions{ConfigOnly: configOnly, Choices: choices})
+	return c.queueModelUpgrade(ctx, name, galleryop.ModelUpgradeOptions{ConfigOnly: configOnly, Choices: choices})
 }
 
-func (c *Client) RetryModelUpgrade(_ context.Context, name string) (string, error) {
+func (c *Client) RetryModelUpgrade(ctx context.Context, name string) (string, error) {
 	if err := c.refuseIfRunActive(); err != nil {
 		return "", err
 	}
-	return c.queueModelUpgrade(name, galleryop.ModelUpgradeOptions{Retry: true})
+	return c.queueModelUpgrade(ctx, name, galleryop.ModelUpgradeOptions{Retry: true})
 }
 
 func (c *Client) RemoveOldModelVersion(ctx context.Context, name string) (*localaitools.ModelRemoveOldResult, error) {
@@ -1410,29 +1416,42 @@ func (c *Client) SetBranding(ctx context.Context, req localaitools.SetBrandingRe
 
 // ---- helpers ----
 
-// sendModelOp pushes op onto ch but bails if ctx is cancelled before the
-// gallery worker is ready to receive. Without the select the chat handler
-// goroutine would block forever when the worker is paused or the buffer is
-// full — the LLM keeps polling and the request goroutine leaks. When the
-// caller cancels we surface ctx.Err() so the LLM stops polling.
-func sendModelOp(ctx context.Context, ch chan galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig], op galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]) error {
-	select {
-	case ch <- op:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+// origin is who the change log names for a change a tool made: the Assistant,
+// for the account it acts for. A server without accounts has none to name.
+func (c *Client) origin(ctx context.Context) galleryop.Origin {
+	o := galleryop.Origin{Source: galleryop.SourceAssistant}
+	if u := localaitools.UserFromContext(ctx); u != nil && !c.SingleUser && u.ID != promptcache.LegacyAPIKeyUserID {
+		o.UserID = u.ID
 	}
+	return o
 }
 
-// sendBackendOp is the BackendGalleryChannel sibling of sendModelOp. Same
-// rationale — see that comment.
-func sendBackendOp(ctx context.Context, ch chan galleryop.ManagementOp[gallery.GalleryBackend, any], op galleryop.ManagementOp[gallery.GalleryBackend, any]) error {
-	select {
-	case ch <- op:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
+// queueModelOp admits op as the REST routes do: it has a status, can be
+// cancelled and shows in /api/operations. A call that was already cancelled
+// queues nothing.
+func (c *Client) queueModelOp(ctx context.Context, op galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+	op.Origin = c.origin(ctx)
+	if c.GalleryJobs != nil {
+		c.GalleryJobs(op.GalleryElementName, op.ID, false)
+	}
+	c.Gallery.EnqueueModelOp(op)
+	return nil
+}
+
+// queueBackendOp is the backend sibling of queueModelOp.
+func (c *Client) queueBackendOp(ctx context.Context, op galleryop.ManagementOp[gallery.GalleryBackend, any]) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	op.Origin = c.origin(ctx)
+	if c.GalleryJobs != nil {
+		c.GalleryJobs(op.GalleryElementName, op.ID, true)
+	}
+	c.Gallery.EnqueueBackendOp(op)
+	return nil
 }
 
 func filterGalleries(galleries []config.Gallery, name string) []config.Gallery {
@@ -2488,7 +2507,7 @@ func (c *Client) StorageReclaim(ctx context.Context, category string, dryRun boo
 		}
 		view, err = reclaim.Preview(ctx, c.Reclaim, cat, reclaim.PreviewOptions{Incoming: incoming})
 	} else {
-		view, err = reclaim.Run(ctx, c.Reclaim, cat, false)
+		view, err = reclaim.Run(galleryop.WithOrigin(ctx, c.origin(ctx)), c.Reclaim, cat, false)
 	}
 	if err != nil {
 		return nil, err

@@ -166,7 +166,7 @@
     "reload": "다시 시도",
     "noneTitle": "{{name}}에는 업데이트할 노드가 없습니다",
     "noneBody": "이 백엔드는 어느 노드에서도 업데이트가 나열되지 않았습니다. 모두 최신이거나 방금 업데이트되었을 수 있습니다.",
-    "back": "업데이트로 돌아가기",
+    "back": "변경 사항으로 돌아가기",
     "supporting_one": "{{version}} 버전을 사용할 수 있습니다. {{nodes}}에 설치되어 있고, 그중 {{count}}개에 업데이트가 필요합니다.",
     "supporting_other": "{{version}} 버전을 사용할 수 있습니다. {{nodes}}에 설치되어 있고, 그중 {{count}}개에 업데이트가 필요합니다.",
     "supportingDrift_one": "노드마다 빌드가 같지 않습니다. {{nodes}} 중 {{count}}개가 클러스터와 다릅니다.",

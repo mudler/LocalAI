@@ -22897,6 +22897,44 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/operations/{jobID}/resume": {
+            "post": {
+                "description": "Starts a paused install again under a new job, with the request it was started with. The download goes on from the part that is still on the disk of the frontend that runs it, or starts again when there is none. Paused installs are in the \"paused\" list of GET /api/operations. Administrators only.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Resume a paused model install.",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "jobID of the paused install",
+                        "name": "jobID",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.ResumeOperationResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "the install is not paused (any more)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/p2p/device/session": {
             "post": {
                 "description": "Served only on the P2P protocol /localai/http/1, and only to a paired device; the normal HTTP listener answers 404. The body carries the credential that the redeem of a sign-in invite returned, as JSON or as the form field \"credential\". The credential works only from the peer that redeemed the invite. When the device is an active sign-in device, the credential matches, the owner is active and still has the feature p2p_pair (admins always do), the answer sets the session cookie: a form post gets 303 to /, JSON gets 200 with the user. Every other case gets the same 403. After 5 wrong credentials from one peer in an hour the answer is 429.",
@@ -36105,6 +36143,10 @@ const docTemplate = `{
                         "$ref": "#/definitions/galleryop.NodeProgress"
                     }
                 },
+                "pausable": {
+                    "description": "Pausable is true for an install that a pause would keep and a resume\ncontinue. Admission sets it and it holds while the operation can be\ncancelled.",
+                    "type": "boolean"
+                },
                 "phase": {
                     "type": "string"
                 },
@@ -39288,6 +39330,18 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.ResumeOperationResponse": {
+            "type": "object",
+            "properties": {
+                "jobID": {
+                    "description": "JobID is the new job of the install.",
+                    "type": "string"
+                },
+                "message": {
                     "type": "string"
                 }
             }
@@ -62042,11 +62096,13 @@ const docTemplate = `{
             "type": "string",
             "enum": [
                 "manual",
-                "auto"
+                "auto",
+                "assistant"
             ],
             "x-enum-varnames": [
                 "SourceManual",
-                "SourceAuto"
+                "SourceAuto",
+                "SourceAssistant"
             ]
         },
         "upgraderun.StartItem": {

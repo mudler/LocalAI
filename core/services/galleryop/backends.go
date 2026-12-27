@@ -31,7 +31,7 @@ func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend,
 		if err == nil && dup != nil && dup.ID != op.ID {
 			g.UpdateStatus(op.ID, &OpStatus{
 				Processed: true,
-				Message:   fmt.Sprintf("already being processed by another instance (op %s)", dup.ID),
+				Message:   fmt.Sprintf(messageOtherInstance+" (op %s)", dup.ID),
 			})
 			return nil
 		}

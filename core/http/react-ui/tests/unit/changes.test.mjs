@@ -22,13 +22,34 @@ test('one list, newest first; a job of a run is not listed twice', () => {
   assert.deepEqual(entries[1].items.map(i => [i.kind, i.name, i.from, i.outcome]), [['backend', 'llama-cpp', '1', 'done'], ['addon', 'Notes', '1', 'rolled_back']])
 })
 
-test('user and versions are optional: a record says nothing of them, and a later one that does is read', () => {
+test('user and versions are optional: an old record says nothing of them', () => {
   const [plain] = historyEntries({ records: [record('m1')] })
   assert.equal(plain.who, null)
   assert.equal(plain.items[0].from, '')
   assert.equal(plain.items[0].to, '')
   assert.equal(historyEntries({ runs: [run({ actor: 'gone' })] })[0].who.name, '', 'an unknown person has no name')
-  assert.deepEqual(historyEntries({ runs: [run({ source: 'auto', actor: '' })] })[0].who, { kind: 'auto' })
+  assert.deepEqual(historyEntries({ runs: [run({ source: 'auto', actor: '' })] })[0].who, { kind: 'auto', name: '' })
+})
+
+test('a record tells who asked, by which way, and the versions', () => {
+  const userNames = new Map([['u1', 'Ada']])
+  const who = extra => historyEntries({ records: [record('m1', extra)], userNames })[0].who
+  assert.deepEqual(who({ source: 'person', userID: 'u1' }), { kind: 'person', name: 'Ada' })
+  assert.deepEqual(who({ source: 'assistant', userID: 'u1' }), { kind: 'assistant', name: 'Ada' })
+  assert.deepEqual(who({ source: 'api_key' }), { kind: 'api_key', name: '' })
+  assert.deepEqual(who({ source: 'addon', userID: 'notes' }), { kind: 'addon', name: 'notes' })
+  assert.equal(who({ source: 'something-new' }), null)
+  const [entry] = historyEntries({ records: [record('m1', { fromVersion: '1.0', toVersion: 'sha256:' + 'ab'.repeat(32) })] })
+  assert.deepEqual([entry.items[0].from, entry.items[0].to], ['1.0', 'abababababab'])
+  const runWho = extra => historyEntries({ runs: [run(extra)], userNames })[0].who
+  assert.deepEqual(runWho({ source: 'assistant' }), { kind: 'assistant', name: 'Ada' })
+  assert.deepEqual(runWho({ actor: 'addon:notes' }), { kind: 'addon', name: 'notes' })
+})
+
+test('what another list shows is not told twice, and an install that was paused has no duration', () => {
+  const records = [record('m1', { inRun: true }), record('m2', { outcome: 'failed' }), record('m3', { wasPaused: true })]
+  const entries = historyEntries({ records, operations: [{ jobID: 'm2', error: 'no space' }] })
+  assert.deepEqual(entries.map(e => [e.id, e.seconds]), [['job:m3', null]])
 })
 
 test('a run that still runs, or has no items, is not history', () => {
@@ -48,6 +69,7 @@ test('retry is offered only for what can be asked again, and only on the newest 
   assert.deepEqual(retry([failed('1', '2026-10-08T11:00:00Z', { isDeletion: true })]), [false])
   assert.deepEqual(retry([failed('1', '2026-10-08T11:00:00Z', { isAddon: true })]), [false])
   assert.deepEqual(retry([failed('1', '2026-10-08T11:00:00Z', { taskType: 'staging' })]), [false])
+  assert.deepEqual(retry([failed('1', '2026-10-08T11:00:00Z', { imported: true })]), [false])
 })
 
 test('filters leave the matching items of a run and nothing whose maker is unknown', () => {
@@ -56,6 +78,8 @@ test('filters leave the matching items of a run and nothing whose maker is unkno
   assert.deepEqual(filterEntries(entries, { problems: true }).map(e => e.id), ['run:r1'])
   assert.deepEqual(filterEntries(entries, { who: 'person' }).map(e => e.id), ['run:r1'])
   assert.deepEqual(filterEntries(entries, { who: 'auto' }), [])
+  const asked = historyEntries({ records: [record('m1', { source: 'assistant' }), record('m2', { source: 'person' })] })
+  assert.deepEqual(filterEntries(asked, { who: 'assistant' }).map(e => e.id), ['job:m1'])
 })
 
 test('days are local, the summary counts items of the last seven days', () => {

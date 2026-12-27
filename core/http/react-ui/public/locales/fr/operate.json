@@ -234,7 +234,8 @@
       "staging": "Préparation du modèle",
       "removing": "Suppression de {{kind}}",
       "failedRemoval": "Impossible de supprimer {{kind}}",
-      "failedStaging": "Impossible de préparer le modèle"
+      "failedStaging": "Impossible de préparer le modèle",
+      "paused": "En pause"
     },
     "upgradeVersions": "{{from}} vers {{to}}",
     "upgradeWaiting": "En attente du démarrage du service des modules. Prochaine vérification dans {{seconds}} s.",
@@ -296,11 +297,14 @@
     "timeLeft": "{{value}} restant",
     "pause": "Mettre en pause",
     "pauseLabel": "Suspendre {{name}} et conserver les données téléchargées",
+    "resume": "Reprendre",
+    "resumeLabel": "Reprendre {{name}}",
+    "resumeFailed": "Impossible de reprendre : {{message}}",
     "dismiss": "Ignorer",
     "nodeCount": "{{count}} nœuds",
     "browseModels": "Parcourir les modèles",
     "startAgain": "Redémarrer",
-    "startAgainTitle": "Relance l'installation. Un téléchargement suspendu reprend là où il s'est arrêté ; un annulé repart de zéro.",
+    "startAgainTitle": "Relance l'installation.",
     "startedAgain": "{{name}} relancé"
   },
   "overview": {

@@ -281,7 +281,9 @@ upgrade routes below queue their upgrade directly, as before.
 
 The server removes finished runs (`finished` or `cancelled`) and their items
 that ended more than 30 days ago, and keeps at most the newest 200 finished
-runs. A running run is never removed and does not count. Dismissing a run
+runs. A running run is never removed and does not count. The same limits apply to
+the [change log]({{% relref "/administration/activity#what-the-server-keeps" %}})
+of single changes. Dismissing a run
 only hides it; the retention removes it later.
 
 | Flag | Default | Environment variable |
@@ -323,7 +325,7 @@ a model upgrade included. An operation started
 outside a run (an install, a removal) still writes its own item when it ends.
 
 The live item has these params: `run`, `progress` (0 to 100 for the whole run),
-`done`, `total`, `source` (`manual` or `auto`), `updated`, `running` and
+`done`, `total`, `source` (`manual`, `auto` or `assistant`), `updated`, `running` and
 `queued`.
 
 ```json
@@ -558,7 +560,8 @@ curl -X POST http://localhost:8080/api/updates/runs \
 
 `job_id` is the operation of `/api/operations` that runs the item. `actor` is
 the id of the account that started the run (for a retry, the account that
-retried). An add-on item also has `title`,
+retried). `source` is `manual`, `auto`, or `assistant` for a run that the LocalAI
+Assistant started for that account; a start over HTTP is always `manual`. An add-on item also has `title`,
 and its `expected_to` is the digest it is pinned to. Empty fields are left out.
 
 ## The single upgrade routes

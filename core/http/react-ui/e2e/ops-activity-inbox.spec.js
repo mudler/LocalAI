@@ -21,12 +21,12 @@ const record = (id, over = {}) => ({
 })
 
 // The state the stubs answer from; a spec changes it and the next poll shows it.
-function makeOps({ operations = [], history = [] } = {}) {
-  return { operations, history, calls: [] }
+function makeOps({ operations = [], paused, history = [] } = {}) {
+  return { operations, paused, history, calls: [] }
 }
 
 async function stubOps(page, ops) {
-  await page.route('**/api/operations', (route) => route.fulfill({ json: { operations: ops.operations } }))
+  await page.route('**/api/operations', (route) => route.fulfill({ json: { operations: ops.operations, paused: ops.paused } }))
   await page.route('**/api/operations/history', (route) => route.fulfill({ json: { operations: ops.history } }))
   await page.route('**/api/operations/*/*', (route) => {
     ops.calls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
@@ -152,6 +152,25 @@ test.describe('Operations in the inbox: the Activity tab', () => {
     const body = panel.getByTestId('inbox-pane-activity')
     expect(await body.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
     expect(await body.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto')
+  })
+
+  test('a paused install is listed with Resume, and nothing counts it as running', async ({ page }) => {
+    await stubInbox(page, unreadInbox())
+    const ops = makeOps({ paused: [{ id: 'g@qwen3-14b', name: 'qwen3-14b', jobID: 'job-paused', progress: 40 }] })
+    await stubOps(page, ops)
+    await openPanel(page)
+    const panel = panelOf(page)
+    await panel.getByRole('tab', { name: 'Activity' }).click()
+    const row = panel.getByTestId('inbox-op')
+    await expect(row).toHaveCount(1)
+    await expect(row).toContainText('qwen3-14b')
+    await expect(panel.getByRole('heading', { name: /^Paused/ })).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Cancel qwen3-14b' })).toBeVisible()
+    // Both buttons are on one line.
+    const [resume, cancel] = [await row.getByTestId('inbox-op-resume').boundingBox(), await row.getByTestId('inbox-op-cancel').boundingBox()]
+    expect(cancel.y).toBeLessThan(resume.y + resume.height)
+    await row.getByTestId('inbox-op-resume').click()
+    await expect.poll(() => ops.calls).toEqual(['POST /api/operations/job-paused/resume'])
   })
 
   test('the panel opens on Notifications when nothing runs, and the tab can be picked', async ({ page }) => {

@@ -34,6 +34,7 @@ function useDetail(item) {
   const { source } = item
   if (source.phase === 'skipped') return { tone: 'warn', text: tu('run.detail.skippedWhy', { reason: upgradeFailureWords(source.error_key, ta, source.error || source.message, 'run').replace(/[.\s]+$/, '') }) }
   if (source.phase) return { tone: item.outcome === 'failed' ? 'error' : 'warn', text: failureText(source, item.name, tu, ta) }
+  if (source.errorKey === 'interrupted') return { tone: 'error', text: t('history.interrupted') }
   return source.error ? { tone: item.outcome === 'failed' ? 'error' : 'warn', text: source.error } : null
 }
 
@@ -78,7 +79,11 @@ export default function EntryRow({ entry, named = false, pending = false, locked
             <time dateTime={entry.at}>{words.time(entry.at)}</time>
             <Who who={entry.who} />
             {many && <span>{items.map(i => i.name).join(', ')}</span>}
-            {!many && item.from && item.to && <span className="uc-row__versions">{tu('row.versions', { from: item.from, to: item.to })}</span>}
+            {!many && (item.from || item.to) && (
+              <span className="uc-row__versions" data-testid="change-versions">
+                {item.from && item.to ? tu('row.versions', { from: item.from, to: item.to }) : t('history.version', { version: item.to || item.from })}
+              </span>
+            )}
             {!many && item.nodes > 1 && <span>{tu('row.nodes', { count: item.nodes })}</span>}
             {entry.seconds > 0 && <span>{t('history.took', { duration: words.duration(entry.seconds) })}</span>}
           </div>

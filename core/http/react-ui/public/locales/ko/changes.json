@@ -49,6 +49,8 @@
     "kindLabel": "종류별 필터",
     "whoLabel": "수행자별 필터",
     "took": "{{duration}} 걸림",
+    "version": "버전 {{version}}",
+    "interrupted": "작업이 끝나기 전에 서버가 중지되었습니다.",
     "resolved": "이후의 변경으로 대체되었습니다.",
     "emptyTitle": "아직 변경 사항이 없습니다",
     "emptyBody": "업데이트, 설치, 제거 작업이 끝나면 여기에 표시됩니다.",
@@ -57,10 +59,12 @@
     "error": "기록을 읽을 수 없습니다.",
     "missingRuns": "이 목록에 업데이트 실행이 빠져 있습니다.",
     "missingRecords": "이 목록에 설치 및 제거가 빠져 있습니다.",
-    "limitRuns": "업데이트 실행은 최신 200개까지 30일 동안 보관됩니다.",
-    "limitRecords": "설치 및 제거: 최근 50개만, 수행자와 버전은 표시되지 않습니다.",
-    "limitMemory": "{{appName}} 서버를 다시 시작하면 사라집니다.",
-    "whoNote": "서버는 설치나 제거를 누가 했는지 기록하지 않으므로 이 필터는 업데이트 실행만 표시합니다.",
+    "limitDays_one": "변경 내역은 {{count}}일 동안 보관됩니다.",
+    "limitDays_other": "변경 내역은 {{count}}일 동안 보관됩니다.",
+    "limitKeep": "최신 업데이트 실행 {{count}}개와 그 밖의 변경 {{count}}개까지만 보관됩니다.",
+    "limitUnknown": "이름이나 버전이 없는 항목은 서버가 알지 못하는 항목입니다.",
+    "limitMemory": "설치 및 제거: 최근 50개만 표시됩니다. {{appName}} 서버를 다시 시작하면 사라집니다.",
+    "whoNote": "일부 변경은 누가 했는지 서버가 알지 못합니다. 이 필터에서는 제외됩니다.",
     "runGone": "해당 업데이트 실행은 더 이상 기록에 없습니다."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "누구나",
     "person": "사용자",
-    "auto": "자동"
+    "assistant": "어시스턴트",
+    "api_key": "API 키",
+    "auto": "자동",
+    "addon": "애드온",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "업데이트 {{count}}건",

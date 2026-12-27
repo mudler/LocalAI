@@ -38,6 +38,13 @@ type GalleryService struct {
 	// import has no gallery entry to look up again. DeleteUUID forgets it.
 	installRequests map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]
 	cancellations   map[string]cancellationActions
+	// changeLog keeps the installs, removals and updates; nil keeps none.
+	// changes are the ones this process runs, by job. Distributed mode: the
+	// rows are the shared state, this map is per instance.
+	changeLog *distributed.ChangeLogStore
+	changes   map[string]Change
+	// changeRetention is what RunChangeLog was given.
+	changeRetention *ChangeRetention
 	// modelUpgrader runs model upgrade operations; nil until wired.
 	modelUpgrader ModelUpgrader
 	// modelLock is the cluster-wide lock of one model, taken around the
@@ -118,6 +125,7 @@ func NewGalleryService(appConfig *config.ApplicationConfig, ml *model.ModelLoade
 		requested:             make(map[string]string),
 		installRequests:       make(map[string]ManagementOp[gallery.GalleryModel, gallery.ModelConfig]),
 		cancellations:         make(map[string]cancellationActions),
+		changes:               make(map[string]Change),
 	}
 }
 
@@ -220,6 +228,9 @@ func (g *GalleryService) AddWarning(id, warning string) {
 }
 
 func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
+	if op != nil && op.Processed {
+		g.finishChange(s, op)
+	}
 	g.Lock()
 	if opWriteRejected(g.statuses[s], op) {
 		g.Unlock()
@@ -248,6 +259,10 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 			// Same for an upgrade: only admission knows it.
 			if !op.Upgrade {
 				op.Upgrade = prev.Upgrade
+			}
+			// And only admission knows whether an install can be paused.
+			if !op.Pausable {
+				op.Pausable = prev.Pausable
 			}
 			// Warnings are only ever added, never reset by a progress tick.
 			if len(op.Warnings) == 0 {
@@ -528,9 +543,10 @@ func (g *GalleryService) CancelOperation(id string) error {
 	return g.stopOperation(id, false)
 }
 
-// PauseOperation stops an in-progress download while preserving its partial
-// file. Re-submitting the same install resumes it through the downloader's
-// existing HTTP Range support.
+// PauseOperation stops a model install and keeps its partial file and its
+// request, so ResumeOperation can go on from there. A model upgrade ends as
+// cancelled and keeps its partial files for the next one. Any other operation
+// would start from zero, so it is refused and keeps running.
 func (g *GalleryService) PauseOperation(id string) error {
 	return g.stopOperation(id, true)
 }
@@ -551,9 +567,19 @@ func (g *GalleryService) stopOperation(id string, pause bool) error {
 		return fmt.Errorf("operation %q cannot be %s now: %w", id, stopWord(pause), ErrNotCancellable)
 	}
 
+	if status, ok := g.statuses[id]; pause && ok && !status.Processed && !status.Pausable && !g.keepsPartialUpgrade(id, status) {
+		g.Unlock()
+		return ErrNotPausable
+	}
+
 	actions, localExists := g.cancellations[id]
 	if localExists {
 		delete(g.cancellations, id)
+	}
+	request := g.installRequests[id]
+	var stopped OpStatus
+	if status, ok := g.statuses[id]; ok {
+		stopped = *status
 	}
 
 	nc := g.natsClient
@@ -589,6 +615,10 @@ func (g *GalleryService) stopOperation(id string, pause bool) error {
 		}
 	}
 
+	if localExists {
+		g.recordStop(id, pause, request, stopped)
+	}
+
 	// I/O and user-provided callback after Unlock — the cancel-wildcard
 	// subscriber loops back into applyCancel on this same replica, which
 	// would otherwise deadlock on g.Mutex.
@@ -606,6 +636,27 @@ func (g *GalleryService) stopOperation(id string, pause bool) error {
 	}
 
 	return nil
+}
+
+// keepsPartialUpgrade is true for a model upgrade. A pause ends it, and the
+// next upgrade to the same version goes on from the partial files; there is
+// nothing to resume. The caller holds the lock.
+func (g *GalleryService) keepsPartialUpgrade(id string, status *OpStatus) bool {
+	kind := g.changes[id].Kind
+	return status.Upgrade && (kind == ChangeModel || kind == "")
+}
+
+// recordStop keeps a stopped operation in the change log: a paused install
+// waits there to be resumed, anything else is over. The frontend that runs the
+// operation writes it.
+func (g *GalleryService) recordStop(id string, pause bool, request ManagementOp[gallery.GalleryModel, gallery.ModelConfig], stopped OpStatus) {
+	if pause && stopped.Pausable {
+		if err := g.pauseChange(id, request, stopped); err != nil {
+			xlog.Error("Could not keep a paused install", "op_id", id, "error", err)
+		}
+		return
+	}
+	g.finishChange(id, &OpStatus{Processed: true, Cancelled: true})
 }
 
 // applyCancel is the broadcast-side counterpart to CancelOperation. The
@@ -626,6 +677,11 @@ func (g *GalleryService) applyCancel(id string, pause bool) {
 	if hasCancel {
 		delete(g.cancellations, id)
 	}
+	request := g.installRequests[id]
+	var stopped OpStatus
+	if status, ok := g.statuses[id]; ok {
+		stopped = *status
+	}
 	if status, ok := g.statuses[id]; ok {
 		if status.Cancelled {
 			g.Unlock()
@@ -643,6 +699,10 @@ func (g *GalleryService) applyCancel(id string, pause bool) {
 		}
 	}
 	g.Unlock()
+
+	if hasCancel {
+		g.recordStop(id, pause, request, stopped)
+	}
 
 	// Invoke the cancel func after Unlock so a callback that touches
 	// GalleryService doesn't re-enter the mutex.
@@ -862,6 +922,7 @@ func (g *GalleryService) runModelOp(op *ManagementOp[gallery.GalleryModel, galle
 			xlog.Warn("Failed to create gallery operation record", "op_id", op.ID, "error", err)
 		}
 	}
+	g.noteVersionBefore(op.ID)
 	err := runOpHandler(func() error { return g.modelHandler(op, cl, systemState) })
 	if err != nil {
 		updateError(op.ID, err)
@@ -908,6 +969,7 @@ func (g *GalleryService) runBackendOp(op *ManagementOp[gallery.GalleryBackend, a
 			xlog.Warn("Failed to create gallery operation record", "op_id", op.ID, "error", err)
 		}
 	}
+	g.noteVersionBefore(op.ID)
 	err := runOpHandler(func() error { return g.backendHandler(op, systemState) })
 	if err != nil && op.Upgrade {
 		// A panic leaves the handler without its own code.
@@ -1239,7 +1301,10 @@ func stopWord(pause bool) string {
 //
 // A *gallery.IncompleteDeleteError means the model is gone but some files
 // could not be removed.
-func (g *GalleryService) DeleteModelNow(name string) error {
+//
+// ctx carries who asked (WithOrigin). Without it the server freed the space by
+// itself.
+func (g *GalleryService) DeleteModelNow(ctx context.Context, name string) error {
 	g.Lock()
 	cl, systemState := g.configLoader, g.systemState
 	g.Unlock()
@@ -1250,8 +1315,11 @@ func (g *GalleryService) DeleteModelNow(name string) error {
 		ID:                 uuid.NewString(),
 		GalleryElementName: name,
 		Delete:             true,
+		Origin:             OriginFrom(ctx, Origin{Source: SourceAuto}),
 	}
-	g.markQueued(op.ID, name, true, false)
+	g.StartChange(changeOf(op, ChangeModel))
+	g.noteVersionBefore(op.ID)
+	g.markQueued(op.ID, name, true, false, false)
 	err := runOpHandler(func() error { return g.modelHandler(op, cl, systemState) })
 	if err != nil {
 		g.UpdateStatus(op.ID, &OpStatus{Error: err, Processed: true, Message: "error: " + err.Error(), GalleryElementName: name})

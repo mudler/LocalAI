@@ -49,6 +49,8 @@
     "kindLabel": "Filter menurut jenis",
     "whoLabel": "Filter menurut pelaku",
     "took": "selama {{duration}}",
+    "version": "versi {{version}}",
+    "interrupted": "Server berhenti sebelum ini selesai.",
     "resolved": "Perubahan berikutnya menggantikan ini.",
     "emptyTitle": "Belum ada perubahan",
     "emptyBody": "Pembaruan, pemasangan, dan penghapusan tercantum di sini setelah selesai.",
@@ -57,10 +59,12 @@
     "error": "Tidak dapat membaca riwayat.",
     "missingRuns": "Proses pembaruan tidak ada dalam daftar ini.",
     "missingRecords": "Pemasangan dan penghapusan tidak ada dalam daftar ini.",
-    "limitRuns": "Proses pembaruan disimpan selama 30 hari, 200 terbaru.",
-    "limitRecords": "Pemasangan dan penghapusan: hanya 50 terakhir, tanpa pelaku dan versi.",
-    "limitMemory": "Data ini hilang saat {{appName}} dimulai ulang.",
-    "whoNote": "Server tidak mencatat siapa yang memasang atau menghapus sesuatu, jadi filter ini hanya menampilkan proses pembaruan.",
+    "limitDays_one": "Perubahan disimpan selama {{count}} hari.",
+    "limitDays_other": "Perubahan disimpan selama {{count}} hari.",
+    "limitKeep": "Paling banyak {{count}} proses pembaruan terbaru dan {{count}} perubahan lain disimpan.",
+    "limitUnknown": "Jika suatu entri tidak menampilkan nama atau versi, server tidak mengetahuinya.",
+    "limitMemory": "Pemasangan dan penghapusan: hanya 50 terakhir. Data ini hilang saat {{appName}} dimulai ulang.",
+    "whoNote": "Server tidak mengetahui siapa yang membuat beberapa perubahan. Filter ini tidak menampilkannya.",
     "runGone": "Proses pembaruan itu tidak lagi ada di riwayat."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Siapa saja",
     "person": "Orang",
-    "auto": "Otomatis"
+    "assistant": "Asisten",
+    "api_key": "Kunci API",
+    "auto": "Otomatis",
+    "addon": "Add-on",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} pembaruan",

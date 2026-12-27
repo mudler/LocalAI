@@ -100,7 +100,7 @@ func (a *Application) SetAddonRecommendations(f func(context.Context) (hostops.M
 
 // InstallModel queues the install that POST /models/apply queues, with the
 // name alone: no URL, override or file of the add-on.
-func (h addonInstance) InstallModel(ctx context.Context, name string) (string, error) {
+func (h addonInstance) InstallModel(ctx context.Context, addonID, name string) (string, error) {
 	gs, err := h.gallery()
 	if err != nil {
 		return "", err
@@ -133,6 +133,7 @@ func (h addonInstance) InstallModel(ctx context.Context, name string) (string, e
 	gs.EnqueueModelOp(galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
 		// The name of the catalogue, not what the add-on wrote.
 		ID: id, GalleryElementName: model.ID(), Galleries: c.Galleries, BackendGalleries: c.BackendGalleries,
+		Origin:  galleryop.Origin{Source: galleryop.SourceAddon, UserID: addonID},
 		Context: opCtx, CancelFunc: cancel, PauseFunc: pause,
 	})
 	return id, nil
@@ -268,7 +269,7 @@ func (h addonInstance) refuseWhileRun() error {
 }
 
 // InstallBackend queues the install of a backend of the configured galleries.
-func (h addonInstance) InstallBackend(_ context.Context, name string) (string, error) {
+func (h addonInstance) InstallBackend(_ context.Context, addonID, name string) (string, error) {
 	name = model.ResolveBrandName(name)
 	gs, err := h.gallery()
 	if err != nil {
@@ -292,15 +293,16 @@ func (h addonInstance) InstallBackend(_ context.Context, name string) (string, e
 	if err := h.backendTaken(name, backend, available); err != nil {
 		return "", err
 	}
-	return h.queueBackend(gs, name, false), nil
+	return h.queueBackend(gs, addonID, name, false), nil
 }
 
-func (h addonInstance) queueBackend(gs *galleryop.GalleryService, name string, upgrade bool) string {
+func (h addonInstance) queueBackend(gs *galleryop.GalleryService, addonID, name string, upgrade bool) string {
 	id := uuid.NewString()
 	opCtx, cancel, pause := galleryop.NewUserCancellableContext(context.Background())
 	gs.StoreCancellationActions(id, cancel, pause)
 	gs.EnqueueBackendOp(galleryop.ManagementOp[gallery.GalleryBackend, any]{
 		ID: id, GalleryElementName: name, Galleries: h.a.applicationConfig.BackendGalleries, Upgrade: upgrade,
+		Origin:  galleryop.Origin{Source: galleryop.SourceAddon, UserID: addonID},
 		Context: opCtx, CancelFunc: cancel, PauseFunc: pause,
 	})
 	return id
@@ -383,7 +385,7 @@ func (h addonInstance) UpgradeBackend(ctx context.Context, addonID, name string)
 			return "", err
 		}
 	}
-	return h.queueBackend(gs, name, true), nil
+	return h.queueBackend(gs, addonID, name, true), nil
 }
 
 // fromGallery reports whether the directory an upgrade of b would replace

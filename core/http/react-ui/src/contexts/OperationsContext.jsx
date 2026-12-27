@@ -22,6 +22,8 @@ const OperationsContext = createContext(null)
 // of the session.
 export function OperationsProvider({ children, pollInterval = 1000 }) {
   const [operations, setOperations] = useState([])
+  // Paused installs, in the shape of an operation that does not run.
+  const [paused, setPaused] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [history, setHistory] = useState([])
@@ -29,6 +31,8 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
   // of the poll, one second later, and an unread history must not look empty.
   const [historyError, setHistoryError] = useState(null)
   const [historyLoaded, setHistoryLoaded] = useState(false)
+  // How long the server keeps the history; null when it keeps none.
+  const [retention, setRetention] = useState(null)
   const { isAdmin, user, authEnabled, loading: authLoading } = useAuth()
   useEffect(() => {
     if (authLoading) return
@@ -37,6 +41,7 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
   }, [isAdmin, user?.id, authEnabled, authLoading])
   const intervalRef = useRef(null)
   const lastSerializedRef = useRef('[]')
+  const lastPausedRef = useRef('[]')
   const liveIDsRef = useRef(new Set())
   // History is fetched on demand, never on the poll interval: it only changes
   // when an operation finishes. The Changes page, the Overview and the inbox
@@ -46,6 +51,7 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
     try {
       const data = await operationsApi.history()
       setHistory(data?.operations || [])
+      setRetention(data?.retention || null)
       setHistoryError(null)
     } catch (err) {
       setHistoryError(err.message)
@@ -68,6 +74,12 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
         lastSerializedRef.current = serialized
         setOperations(ops)
       }
+      const waiting = (data?.paused || []).map((op) => ({ ...op, fullName: op.id, paused: true, taskType: 'installation', cancellable: true }))
+      const serializedPaused = serializeOps(waiting)
+      if (serializedPaused !== lastPausedRef.current) {
+        lastPausedRef.current = serializedPaused
+        setPaused(waiting)
+      }
 
       // An operation leaving the live list is the one moment the record can
       // have changed. Refetching here keeps the page correct without polling
@@ -76,7 +88,7 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
       // Tracked by identity rather than by count: during a batch install one
       // operation finishing in the same second another starts leaves the
       // length unchanged, and a count comparison would miss the completion.
-      const liveIDs = new Set(ops.map((op) => op.jobID || op.id))
+      const liveIDs = new Set([...ops, ...waiting].map((op) => op.jobID || op.id))
       let departed = false
       for (const id of liveIDsRef.current) {
         if (!liveIDs.has(id)) {
@@ -145,6 +157,15 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
     }
   }, [fetchOperations])
 
+  // Rejects when the server refuses, so the caller can say why nothing started.
+  const resumeOperation = useCallback(async (jobID) => {
+    try {
+      await operationsApi.resume(jobID)
+    } finally {
+      await fetchOperations()
+    }
+  }, [fetchOperations])
+
   // Takes the jobID, never the display id. /api/operations strips the
   // "node:<nodeID>:" prefix before emitting, so a local install and a
   // node-scoped install of the same backend arrive as two distinct jobs
@@ -178,17 +199,20 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
 
   const value = useMemo(() => ({
     operations: operationsWithEta,
+    paused,
     loading,
     error,
     history,
     historyError,
     historyLoaded,
+    retention,
     fetchHistory,
     cancelOperation,
     pauseOperation,
+    resumeOperation,
     dismissFailedOp,
     refetch: fetchOperations,
-  }), [operationsWithEta, loading, error, history, historyError, historyLoaded, fetchHistory, cancelOperation, pauseOperation, dismissFailedOp, fetchOperations])
+  }), [operationsWithEta, paused, loading, error, history, historyError, historyLoaded, retention, fetchHistory, cancelOperation, pauseOperation, resumeOperation, dismissFailedOp, fetchOperations])
 
   return <OperationsContext.Provider value={value}>{children}</OperationsContext.Provider>
 }

@@ -23,11 +23,11 @@ export function useChangeHistory({ feed, userNames }) {
       if (alive.current) setState(prev => ({ runs: prev.runs, loaded: true, error: runsUnavailable(e) ? '' : (e.message || String(e)) }))
     }
   }, [])
-  const { fetchHistory, history } = feed
+  const { fetchHistory, history, operations } = feed
   const refresh = useCallback(() => Promise.all([readRuns(), fetchHistory()]), [readRuns, fetchHistory])
   useEffect(() => { refresh() }, [refresh])
 
-  const entries = useMemo(() => historyEntries({ runs: state.runs, records: history, userNames }), [state.runs, history, userNames])
+  const entries = useMemo(() => historyEntries({ runs: state.runs, records: history, operations, userNames }), [state.runs, history, operations, userNames])
   return {
     runs: state.runs,
     entries,
@@ -35,6 +35,7 @@ export function useChangeHistory({ feed, userNames }) {
     runsLoaded: state.loaded,
     runsError: state.error,
     recordsError: feed.historyError || '',
+    retention: feed.retention,
     refresh,
   }
 }

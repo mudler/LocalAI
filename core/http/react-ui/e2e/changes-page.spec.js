@@ -7,14 +7,14 @@ const RUNNING = '/app/changes?tab=running'
 const HISTORY = '/app/changes?tab=history'
 const entry = (page, name) => page.getByTestId('change-entry').filter({ hasText: name })
 
-const stub = (page, { operations = [], history = [] } = {}) => Promise.all([
+const stub = (page, { operations = [], paused, history = [], retention } = {}) => Promise.all([
   page.route('**/api/operations', (route) => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ operations }),
+    body: JSON.stringify({ operations, paused }),
   })),
   page.route('**/api/operations/history', (route) => route.fulfill({
     contentType: 'application/json',
-    body: JSON.stringify({ operations: history }),
+    body: JSON.stringify({ operations: history, retention }),
   })),
   page.route(/\/api\/updates\/runs(\?.*)?$/, (route) => route.fulfill({ json: { runs: [] } })),
 ])
@@ -65,6 +65,7 @@ const download = (id, over = {}) => ({
   isQueued: false,
   isDeletion: false,
   cancellable: true,
+  pausable: true,
   phase: 'downloading',
   ...over,
 })
@@ -189,8 +190,8 @@ test('nothing running and nothing changed: each tab says so and names the next s
   await page.goto(HISTORY)
   await expect(page.getByTestId('history-empty')).toContainText('No changes yet')
   await expect(page.getByTestId('history-empty').getByRole('link', { name: 'Browse models' })).toHaveAttribute('href', '/app/models')
-  // What the server keeps is said, on a single server also that a restart loses it.
-  await expect(page.getByTestId('history-limits')).toContainText('the last 50 only, without who did them or the version. They are lost when')
+  // This server has no change log: what it lists is in its memory.
+  await expect(page.getByTestId('history-limits')).toContainText('the last 50 only. They are lost when')
 })
 
 test('fits a phone, with the actions under the name', async ({ page }) => {
@@ -204,20 +205,7 @@ test('fits a phone, with the actions under the name', async ({ page }) => {
 })
 
 test('pauses a model download without invoking destructive cancel', async ({ page }) => {
-  await stub(page, {
-    operations: [{
-      id: 'gemma-3-27b-it',
-      name: 'gemma-3-27b-it',
-      jobID: 'job-gemma',
-      progress: 22,
-      taskType: 'installation',
-      isBackend: false,
-      isQueued: false,
-      isDeletion: false,
-      cancellable: true,
-      phase: 'downloading',
-    }],
-  })
+  await stub(page, { operations: [download('gemma-3-27b-it', { jobID: 'job-gemma' })] })
 
   const requests = []
   await page.route('**/api/operations/job-gemma/pause', (route) => {
@@ -235,6 +223,77 @@ test('pauses a model download without invoking destructive cancel', async ({ pag
   await card.locator('.operation-card__pause').click()
 
   await expect.poll(() => requests).toEqual(['/api/operations/job-gemma/pause'])
+})
+
+test('offers no Pause for what the server could not go on with', async ({ page }) => {
+  await stub(page, { operations: [download('sherpa-onnx', { isBackend: true, pausable: undefined })] })
+  await page.goto(RUNNING)
+  const card = page.locator('.operation-card').filter({ hasText: 'sherpa-onnx' })
+  await expect(card.locator('.operation-card__cancel')).toBeVisible()
+  await expect(card.locator('.operation-card__pause')).toHaveCount(0)
+})
+
+const PAUSED = { id: 'g@qwen3-14b', name: 'qwen3-14b', jobID: 'job-paused', progress: 40, currentBytes: 4 * 1024 ** 3, totalBytes: 10 * 1024 ** 3, source: 'person', userID: 'u1', startedAt: '2026-07-28T13:40:00Z' }
+
+test('a paused install stays listed and Resume starts it', async ({ page }) => {
+  const state = { operations: [], paused: [PAUSED] }
+  await stub(page)
+  await page.route('**/api/operations', (route) => route.fulfill({ json: state }))
+  const calls = []
+  await page.route('**/api/operations/job-paused/*', (route) => {
+    calls.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
+    state.operations = [download('qwen3-14b', { id: 'g@qwen3-14b', jobID: 'job-resumed', progress: 41 })]
+    delete state.paused
+    return route.fulfill({ json: { jobID: 'job-resumed', message: 'Installation resumed' } })
+  })
+  await page.goto(RUNNING)
+  const card = page.locator('.operation-card').filter({ hasText: 'qwen3-14b' })
+  await expect(card).toHaveAttribute('data-state', 'paused')
+  await expect(card).toContainText('Paused')
+  await expect(card).toContainText('40%')
+  await expect(card.locator('.operation-card__pause')).toHaveCount(0)
+  await expect(card.locator('.operation-card__cancel')).toBeVisible()
+  await card.getByRole('button', { name: 'Resume qwen3-14b' }).click()
+  await expect.poll(() => calls).toEqual(['POST /api/operations/job-paused/resume'])
+  await expect(card).toHaveCount(1)
+  await expect(card).toHaveAttribute('data-state', 'running')
+})
+
+test('a Resume that the server refuses says why', async ({ page }) => {
+  await stub(page, { paused: [PAUSED] })
+  await page.route('**/api/operations/job-paused/resume', (route) => route.fulfill({ status: 409, json: { error: { code: 409, message: 'the install is not paused', type: 'resume_failed' } } }))
+  await page.goto(RUNNING)
+  await page.getByTestId('operation-resume').click()
+  await expect(page.getByText('Could not resume: the install is not paused').first()).toBeVisible()
+  await expect(page.getByTestId('operation-resume')).toBeEnabled()
+})
+
+test('a change says who asked, by which way, and the version', async ({ page }) => {
+  await stub(page, {
+    retention: { days: 30, keep: 200 },
+    history: [
+      { id: 'a', name: 'by-assistant', jobID: 'a', isBackend: false, taskType: 'installation', outcome: 'completed', source: 'assistant', userID: 'u1', finishedAt: '2026-07-28T13:44:00Z' },
+      { id: 'b', name: 'by-key', jobID: 'b', isBackend: true, taskType: 'installation', outcome: 'completed', source: 'api_key', toVersion: 'v1.2.0', finishedAt: '2026-07-28T13:43:00Z' },
+      { id: 'c', name: 'before', jobID: 'c', isBackend: true, taskType: 'upgrade', outcome: 'completed', fromVersion: 'v1', toVersion: 'v2', source: 'auto', finishedAt: '2026-07-28T13:42:00Z' },
+      { id: 'd', name: 'of-a-run', jobID: 'd', isBackend: true, taskType: 'upgrade', outcome: 'completed', inRun: true, finishedAt: '2026-07-28T13:41:00Z' },
+    ],
+  })
+  await page.goto(HISTORY)
+  await expect(page.getByTestId('change-entry')).toHaveCount(3)
+  await expect(entry(page, 'by-assistant').getByTestId('change-who')).toContainText('Assistant')
+  await expect(entry(page, 'by-key').getByTestId('change-who')).toHaveText('API key')
+  await expect(entry(page, 'by-key').getByTestId('change-versions')).toHaveText('version v1.2.0')
+  await expect(entry(page, 'before').getByTestId('change-versions')).toContainText('v2')
+  const limits = page.getByTestId('history-limits')
+  await expect(limits).toContainText('Changes are kept for 30 days.')
+  await expect(limits).toContainText('the newest 200 update runs')
+  await expect(limits).not.toContainText('restarts')
+  await expect(limits).not.toContainText('does not know')
+
+  await page.getByTestId('history-who-assistant').click()
+  await expect(page).toHaveURL(/who=assistant/)
+  await expect(page.getByTestId('change-entry')).toHaveCount(1)
+  await expect(entry(page, 'by-assistant')).toBeVisible()
 })
 
 test('separates an unacknowledged failure from the record', async ({ page }) => {
@@ -625,10 +684,10 @@ test('Only problems leaves the failures, in the address, and a source that canno
   await expect(page).toHaveURL(/problems=1/)
   await expect(page.getByTestId('change-entry')).toHaveCount(1)
   await expect(entry(page, 'bad')).toBeVisible()
-  // Who installed something is not recorded: the filter says why nothing is left.
+  // These entries say no who: the filter says why nothing is left.
   await page.getByTestId('history-who-person').click()
   await expect(page.getByTestId('history-none')).toBeVisible()
-  await expect(page.getByTestId('changes-history')).toContainText('The server does not record who installed or removed something')
+  await expect(page.getByTestId('changes-history')).toContainText('The server does not know who made some of the changes')
 })
 
 test('the addresses of the old pages keep the filter, the run and the tab', async ({ page }) => {

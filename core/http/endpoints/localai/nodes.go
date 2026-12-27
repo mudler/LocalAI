@@ -1,6 +1,7 @@
 package localai
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -26,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	p2papi "github.com/mudler/LocalAI/core/http/endpoints/p2p"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cluster"
@@ -1485,6 +1487,7 @@ func InstallBackendOnNodeEndpoint(_ nodes.NodeCommandSender, galleryService *gal
 
 		ctx, cancelFunc := context.WithCancel(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 jobID,
 			GalleryElementName: req.Backend,
 			Galleries:          galleries,
@@ -1559,6 +1562,7 @@ func UpgradeBackendOnNodeEndpoint(galleryService *galleryop.GalleryService, opca
 
 		ctx, cancelFunc := context.WithCancel(context.Background())
 		op := galleryop.ManagementOp[gallery.GalleryBackend, any]{
+			Origin:             changeorigin.Of(c),
 			ID:                 jobID,
 			GalleryElementName: req.Backend,
 			Galleries:          appConfig.BackendGalleries,
@@ -1580,7 +1584,7 @@ func UpgradeBackendOnNodeEndpoint(galleryService *galleryop.GalleryService, opca
 }
 
 // DeleteBackendOnNodeEndpoint deletes a backend from a worker node via NATS.
-func DeleteBackendOnNodeEndpoint(unloader nodes.NodeCommandSender) echo.HandlerFunc {
+func DeleteBackendOnNodeEndpoint(unloader nodes.NodeCommandSender, galleryService *galleryop.GalleryService) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		if unloader == nil {
 			return c.JSON(http.StatusServiceUnavailable, nodeError(http.StatusServiceUnavailable, "NATS not configured"))
@@ -1593,14 +1597,25 @@ func DeleteBackendOnNodeEndpoint(unloader nodes.NodeCommandSender) echo.HandlerF
 			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "backend name required"))
 		}
 		req.Backend = model.ResolveBrandName(req.Backend)
-		reply, err := unloader.DeleteBackend(nodeID, req.Backend)
+		message := ""
+		remove := func() error {
+			reply, err := unloader.DeleteBackend(nodeID, req.Backend)
+			if err != nil {
+				message = "failed to delete backend on node"
+				return err
+			}
+			if !reply.Success {
+				message = "backend deletion failed"
+				return errors.New(reply.Error)
+			}
+			return nil
+		}
+		err := galleryService.RecordChange(galleryop.Change{
+			Kind: galleryop.ChangeBackend, Action: galleryop.ActionRemove, Element: req.Backend, NodeID: nodeID, Origin: changeorigin.Of(c),
+		}, remove)
 		if err != nil {
 			xlog.Error("Failed to delete backend on node", "node", nodeID, "backend", req.Backend, "error", err)
-			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "failed to delete backend on node"))
-		}
-		if !reply.Success {
-			xlog.Error("Backend delete failed on node", "node", nodeID, "backend", req.Backend, "error", reply.Error)
-			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, "backend deletion failed"))
+			return c.JSON(http.StatusInternalServerError, nodeError(http.StatusInternalServerError, cmp.Or(message, "failed to delete backend on node")))
 		}
 		return c.JSON(http.StatusOK, map[string]string{"message": "backend deleted"})
 	}

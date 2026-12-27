@@ -145,7 +145,7 @@ them, up to six. When you show one worker you can also choose one replica.
 
 Installs run in the background. The strip at the top of the app follows the
 current one, and **Admin → Changes** lists everything in flight, what needs
-attention, and what has finished, and is where a running install is paused,
+attention, and what has finished, and is where a running install is
 cancelled or a failed one retried. See [Changes]({{% relref "/administration/activity" %}}).
 
 Each open row displays:

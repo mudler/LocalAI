@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	managerpkg "github.com/mudler/LocalAI/core/services/addons"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 
@@ -297,7 +298,7 @@ func enqueueRecordedUpgrade(g *gateway.Gateway, queue addonQueue, opcache addonO
 		opcache.Set(galleryop.AddonOpKey(id), jobID)
 	}
 	queue.EnqueueAddonOp(galleryop.AddonOp{
-		ID: jobID, AddonID: id, Upgrade: true, InRun: inRun,
+		ID: jobID, AddonID: id, Upgrade: true, InRun: inRun, Origin: changeorigin.OfAddonActor(a),
 		Run: func(ctx context.Context, progress func(*galleryop.OpStatus)) error {
 			ctx = managerpkg.WithInstallProgress(ctx, func(p managerpkg.InstallProgress) { progress(installStatus(p)) })
 			out, err := call(ctx, gateway.ActionUpdateRunQueued)

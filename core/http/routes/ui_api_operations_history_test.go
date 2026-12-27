@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 
 	"github.com/labstack/echo/v4"
 	. "github.com/onsi/ginkgo/v2"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/application"
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/routes"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/galleryop"
@@ -28,10 +30,13 @@ var _ = Describe("/api/operations/history", func() {
 		e       *echo.Echo
 		svc     *galleryop.GalleryService
 		opcache *galleryop.OpCache
+		appCfg  *config.ApplicationConfig
+		tmpDir  string
 	)
 
 	BeforeEach(func() {
-		tmpDir, err := os.MkdirTemp("", "ops-history-*")
+		var err error
+		tmpDir, err = os.MkdirTemp("", "ops-history-*")
 		Expect(err).NotTo(HaveOccurred())
 		DeferCleanup(func() {
 			Expect(os.RemoveAll(tmpDir)).To(Succeed())
@@ -39,9 +44,9 @@ var _ = Describe("/api/operations/history", func() {
 
 		// /api/operations resolves a live op's name against the backend gallery,
 		// which dereferences SystemState. A bare config would panic there.
-		appCfg := &config.ApplicationConfig{
+		appCfg = &config.ApplicationConfig{
 			SystemState: system.NewCapabilityState("default",
-				system.WithBackendPath(tmpDir), system.WithBackendSystemPath(tmpDir)),
+				system.WithBackendPath(tmpDir), system.WithBackendSystemPath(tmpDir), system.WithModelPath(filepath.Join(tmpDir, "models"))),
 		}
 		svc = galleryop.NewGalleryService(appCfg, nil)
 		opcache = galleryop.NewOpCache(svc)
@@ -136,5 +141,75 @@ var _ = Describe("/api/operations/history", func() {
 		Expect(json.Unmarshal(rec.Body.Bytes(), &envelope)).To(Succeed())
 		Expect(envelope).To(HaveLen(1))
 		Expect(envelope).To(HaveKey("operations"))
+	})
+
+	Describe("with a change log", func() {
+		post := func(path string) *httptest.ResponseRecorder {
+			rec := httptest.NewRecorder()
+			e.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, nil))
+			return rec
+		}
+		type operations struct {
+			Operations []struct {
+				JobID    string `json:"jobID"`
+				Pausable bool   `json:"pausable"`
+			} `json:"operations"`
+			Paused []galleryop.PausedOperation `json:"paused"`
+		}
+		list := func() operations {
+			GinkgoHelper()
+			var o operations
+			Expect(json.Unmarshal(get("/api/operations").Body.Bytes(), &o)).To(Succeed())
+			return o
+		}
+
+		BeforeEach(func() {
+			store, err := distributed.NewChangeLogStore(operationsDB())
+			Expect(err).NotTo(HaveOccurred())
+			svc.SetChangeLog(store)
+			// An install by name needs a gallery that lists the model.
+			index := filepath.Join(tmpDir, "models", "index.yaml")
+			Expect(os.MkdirAll(filepath.Dir(index), 0o750)).To(Succeed())
+			Expect(os.WriteFile(index, []byte("- name: qwen\n"), 0o600)).To(Succeed())
+			appCfg.Galleries = []config.Gallery{{Name: "g", URL: "file://" + index}}
+			// Nothing reads the queue: the install waits.
+			rec := post("/api/models/install/g@qwen")
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		})
+
+		It("keeps a paused install listed until it is resumed under a new job", func() {
+			job := list().Operations[0].JobID
+			Expect(list().Operations[0].Pausable).To(BeTrue())
+			Expect(post("/api/operations/" + job + "/pause").Code).To(Equal(http.StatusOK))
+			Expect(list().Operations).To(BeEmpty())
+			Expect(list().Paused).To(HaveLen(1))
+			Expect(list().Paused[0].Name).To(Equal("qwen"))
+
+			rec := post("/api/operations/" + job + "/resume")
+			Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+			Expect(list().Paused).To(BeEmpty())
+			Expect(list().Operations).To(HaveLen(1))
+			Expect(list().Operations[0].JobID).NotTo(Equal(job))
+			Expect(post("/api/operations/" + job + "/resume").Code).To(Equal(http.StatusConflict))
+		})
+
+		It("cancels a paused install and records who asked for it", func() {
+			job := list().Operations[0].JobID
+			Expect(post("/api/operations/" + job + "/pause").Code).To(Equal(http.StatusOK))
+			Expect(post("/api/operations/" + job + "/cancel").Code).To(Equal(http.StatusOK))
+			Expect(list().Paused).To(BeEmpty())
+			recs := opcache.History()
+			Expect(recs).To(HaveLen(1))
+			Expect(recs[0].Outcome).To(Equal("cancelled"))
+			Expect(recs[0].Source).To(Equal(galleryop.SourcePerson))
+			Expect(recs[0].UserID).To(BeEmpty(), "this server has no accounts")
+		})
+
+		It("refuses to pause a removal", func() {
+			svc.EnqueueModelOp(galleryop.ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{ID: "gone", GalleryElementName: "m", Delete: true})
+			rec := post("/api/operations/gone/pause")
+			Expect(rec.Code).To(Equal(http.StatusBadRequest))
+			Expect(rec.Body.String()).To(ContainSubstring("only the download of a model can be paused"))
+		})
 	})
 })

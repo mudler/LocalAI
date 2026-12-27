@@ -281,7 +281,7 @@ func (s autoAddonStarter) Start(ctx context.Context, actor string, it upgraderun
 	}
 	id := it.Name
 	q.EnqueueAddonOp(galleryop.AddonOp{
-		ID: jobID, AddonID: id, Upgrade: true, InRun: true,
+		ID: jobID, AddonID: id, Upgrade: true, InRun: true, Origin: galleryop.Origin{Source: galleryop.SourceAuto},
 		Run: func(ctx context.Context, _ func(*galleryop.OpStatus)) error {
 			r, ok := m.AutoUpgradeOne(ctx, id)
 			switch {

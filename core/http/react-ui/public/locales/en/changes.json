@@ -49,6 +49,8 @@
     "kindLabel": "Filter by kind",
     "whoLabel": "Filter by who",
     "took": "took {{duration}}",
+    "version": "version {{version}}",
+    "interrupted": "The server stopped before this ended.",
     "resolved": "A later change replaced this.",
     "emptyTitle": "No changes yet",
     "emptyBody": "Updates, installs and removals are listed here when they end.",
@@ -57,10 +59,12 @@
     "error": "Could not read the history.",
     "missingRuns": "Update runs are missing from this list.",
     "missingRecords": "Installs and removals are missing from this list.",
-    "limitRuns": "Update runs are kept for 30 days, the newest 200.",
-    "limitRecords": "Installs and removals: the last 50 only, without who did them or the version.",
-    "limitMemory": "They are lost when {{appName}} restarts.",
-    "whoNote": "The server does not record who installed or removed something, so this filter lists update runs only.",
+    "limitDays_one": "Changes are kept for {{count}} day.",
+    "limitDays_other": "Changes are kept for {{count}} days.",
+    "limitKeep": "At most the newest {{count}} update runs and {{count}} other changes are kept.",
+    "limitUnknown": "An entry without a name or a version is one the server does not know it for.",
+    "limitMemory": "Installs and removals: the last 50 only. They are lost when {{appName}} restarts.",
+    "whoNote": "The server does not know who made some of the changes. This filter leaves those out.",
     "runGone": "That update run is no longer in the history."
   },
   "kind": {
@@ -74,7 +78,11 @@
   "who": {
     "anyone": "Anyone",
     "person": "People",
-    "auto": "Automatic"
+    "assistant": "Assistant",
+    "api_key": "API key",
+    "auto": "Automatic",
+    "addon": "Add-on",
+    "for": "{{who}} ({{name}})"
   },
   "entry": {
     "updates_one": "{{count}} update",

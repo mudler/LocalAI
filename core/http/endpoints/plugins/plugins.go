@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/xlog"
 
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/http/changeorigin"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/notify"
@@ -114,9 +115,9 @@ func (h *Handlers) actor(c echo.Context) (plugins.Actor, bool) {
 			_ = apiError(c, http.StatusUnauthorized, "authentication_error", "Authentication required")
 			return plugins.Actor{}, false
 		}
-		return plugins.Actor{ID: notify.AnonymousPrincipal, Admin: true}, true
+		return plugins.Actor{ID: notify.AnonymousPrincipal, Admin: true, Via: string(changeorigin.Of(c).Source)}, true
 	}
-	return plugins.Actor{ID: u.ID, Admin: u.Role == auth.RoleAdmin}, true
+	return plugins.Actor{ID: u.ID, Admin: u.Role == auth.RoleAdmin, Via: string(changeorigin.Of(c).Source)}, true
 }
 
 // prepare returns the service and the caller, or answers and returns false.

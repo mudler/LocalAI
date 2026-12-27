@@ -38,7 +38,7 @@ type Options struct {
 	// Delete removes one model completely. It should be the gallery delete,
 	// so that the configuration loader, the other frontends and the usage
 	// record stay consistent.
-	Delete func(name string) error
+	Delete func(ctx context.Context, name string) error
 	// Now is the clock. The default is time.Now.
 	Now func() time.Time
 }
@@ -142,7 +142,7 @@ func (c *Collector) inUse(name string, pinned bool) string {
 // Delete removes the model and forgets its usage record. A model that is
 // already gone is not an error. A delete that leaves files behind returns the
 // *gallery.IncompleteDeleteError: the item is not counted as freed.
-func (c *Collector) Delete(_ context.Context, item reclaim.Item) error {
+func (c *Collector) Delete(ctx context.Context, item reclaim.Item) error {
 	cfg, ok := c.o.Configs.GetModelConfig(item.ID)
 	if !ok {
 		if c.o.Usage != nil {
@@ -154,7 +154,7 @@ func (c *Collector) Delete(_ context.Context, item reclaim.Item) error {
 	if why := c.inUse(item.ID, cfg.IsPinned()); why != "" {
 		return fmt.Errorf("model %q is %s: %w", item.ID, why, reclaim.ErrSkipped)
 	}
-	err := c.o.Delete(item.ID)
+	err := c.o.Delete(ctx, item.ID)
 	var incomplete *gallery.IncompleteDeleteError
 	if errors.As(err, &incomplete) {
 		// The configuration is gone, but files are left on disk. That is a

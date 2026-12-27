@@ -166,7 +166,7 @@
     "reload": "Réessayer",
     "noneTitle": "{{name}} n’a aucun nœud à mettre à jour",
     "noneBody": "Aucune mise à jour n’est listée pour ce backend sur aucun nœud. Il est peut-être à jour partout, ou vient d’être mis à jour.",
-    "back": "Retour aux mises à jour",
+    "back": "Retour aux modifications",
     "supporting_one": "La version {{version}} est disponible. {{nodes}} l’ont installée, et {{count}} d’entre eux a besoin de la mise à jour.",
     "supporting_other": "La version {{version}} est disponible. {{nodes}} l’ont installée, et {{count}} d’entre eux ont besoin de la mise à jour.",
     "supportingDrift_one": "Les nœuds n’ont pas tous le même build. {{count}} sur {{nodes}} diffère du cluster.",

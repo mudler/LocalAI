@@ -98,7 +98,7 @@ The address holds the tab and the filters, so you can bookmark or share a view:
 | --- | --- |
 | `/app/changes` | **Available** |
 | `/app/changes?tab=running` | **Running** |
-| `/app/changes?tab=history` | **History**. `kind=backend`, `model` or `addon`, `who=person` or `auto`, and `problems=1` set the filters. |
+| `/app/changes?tab=history` | **History**. `kind=backend`, `model` or `addon`, `who=person`, `assistant`, `api_key`, `auto` or `addon`, and `problems=1` set the filters. |
 | `/app/changes?run=<id>` | One update run: in **Running** while it runs, then in **History**. |
 
 The old addresses `/app/updates` and `/app/activity` lead here and keep their
@@ -117,6 +117,10 @@ observed to work one out. Every backend install, and every gallery model that
 lists its files directly, reports no phase and no byte counters; those cards
 show the installer's own status line instead, which names the file being
 fetched and its size.
+
+A model install that you pause stays in this list, after what runs, with
+**Resume** and **Cancel**. It stays there also after a restart (see
+[Pause and resume](#pause-and-resume)).
 
 Closing the page does not stop the work. A change that ends moves to
 **History**.
@@ -143,9 +147,18 @@ worker finishes.
 What ended, newest first, grouped by day. An update run is one entry that opens
 to show its items. Each entry says what changed, when it ended, how long it took
 and the outcome: done, failed, rolled back, not confirmed, skipped or cancelled.
-An update run also says who started it (a person, or **Automatic**) and the
-versions. For a single install or removal the server does not record these, so
-the entry leaves them out.
+It also says who asked for it and the version, when the server knows them:
+
+- a person, by name when the server has accounts;
+- **Assistant**: a tool call of the [LocalAI Assistant]({{% relref "/features/chats-and-agents/localai-assistant" %}}), with the name of the person who chatted;
+- **API key**: a request with a key instead of a browser session, with the name of the owner of the key when it has one;
+- **Automatic**: a scheduled update or cleanup of the server;
+- **Add-on**: an add-on that installed something for itself.
+
+The version is the one the gallery or the installed copy names. Many models have
+none, and the entry then leaves it out. In a cluster the version of a backend
+that picks its build for the hardware is not known either. Entries from before LocalAI recorded
+this have no name and no version.
 
 A line at the top counts the changes of the last 7 days. An update run of three
 backends counts as three changes.
@@ -156,14 +169,13 @@ backends counts as three changes.
   page, so a staging failure has to be read from the logs.
 - **Retry** on an entry runs a failed install or update again. On an update run
   it is **Retry failed**, and runs again only the items that can be tried again.
-- **Start again** on a cancelled install installs the same target again: a
-  download that was paused continues where it stopped, and one that was
-  cancelled starts over. The server does not record which of the two it was. A
-  cancelled removal has no such button.
+- **Start again** on a cancelled install installs the same target again. A
+  cancelled removal has no such button, and neither has a model that was
+  imported: no gallery lists it, so import it again.
 
 The filters are the kind (**All**, **Backends**, **Models**, **Add-ons**), who
-(**Anyone**, **People**, **Automatic**) and **Only problems**. **People** and
-**Automatic** list update runs only.
+(**Anyone**, **People**, **Assistant**, **API key**, **Automatic**, **Add-on**)
+and **Only problems**. A filter by who leaves out the entries that do not say who.
 
 Cluster staging is not recorded, so a staging run leaves no entry. A model that
 did not load is not a change: it is on the
@@ -211,19 +223,53 @@ with the `variant` you want rather than using **Retry**. See
 [Model Gallery]({{% relref "/models" %}}) for variants.
 {{% /callout %}}
 
+### Pause and resume
+
+**Pause** is on a model install that is queued or downloads. It keeps the part
+that is downloaded and the request (the variant and the settings you chose), and
+the install waits in **Running**. **Resume** starts it again. Other work has no
+**Pause**: a backend image, for example, would start from zero.
+
+- The download goes on from the part that is on the disk of the server, when the
+  origin supports HTTP Range requests. Otherwise that file starts again.
+- LocalAI removes partial downloads older than 24 hours when it starts. An
+  install that was paused longer than that can still be resumed after a restart,
+  but downloads everything again.
+- In [distributed mode]({{% relref "/administration/distributed-mode" %}}) any
+  frontend can resume it. If the frontends do not share the models directory,
+  one that does not have the partial file starts the download again.
+- Installing the same model again, or removing it, takes it out of the paused
+  list. **Cancel** does the same and records the install as cancelled. The
+  partial file then goes with the next cleanup of old partial downloads.
+
 ## What the server keeps
 
 - **Update runs** are kept for 30 days, the newest 200, also after a restart and
   after you dismiss their result (see
   [Upgrade runs]({{% relref "/models/upgrade-runs" %}})).
-- **Single installs and removals**: the last 50, without who did them or the
-  version. On a standalone server they are in memory, so a restart loses them.
-  In [distributed mode]({{% relref "/administration/distributed-mode" %}}) they
-  are in PostgreSQL: it is the same record on every replica and it survives
-  restarts.
+- **Single installs, updates and removals** of models, backends and add-ons are
+  in the change log, with who and the version. The same two settings limit it:
+  30 days and the newest 200, counted apart from the update runs. A paused
+  install is not removed by them.
 
-The page has no button that empties the history. The API can empty the record of
-the single operations (see below).
+The change log is in the database of the accounts when
+[authentication]({{% relref "/administration/authentication" %}}) is on, else in
+the SQLite file `change_log.db` under the data path. In
+[distributed mode]({{% relref "/administration/distributed-mode" %}}) it is in
+the shared PostgreSQL database: every frontend writes and shows the same log. The
+first start with the change log copies the operations that database already had,
+without who and version. A server with no database and no data path keeps the last
+50 in memory only, so a restart loses them, and it cannot pause an install.
+
+An operation that a stop of the server interrupted is recorded as failed, with
+the reason.
+
+Not in the change log: models that the start command or a configuration file
+installs, a backend that is installed because a model needs it (the entry of the
+model is the change), and removals of plugins.
+
+The page has no button that empties the history. The API can empty the change log
+(see below); the update runs stay.
 
 ## The sidebar count
 
@@ -239,16 +285,18 @@ Both surfaces are backed by these endpoints. All of them are admin-only when
 
 | Method   | Path                             | Description                                                              |
 | -------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `GET`    | `/api/operations`                | Running, queued and failed operations, least advanced first. `taskType` is `installation`, `upgrade`, `deletion` or `staging`. |
-| `POST`   | `/api/operations/{jobID}/cancel` | Cancel a queued operation, or a running install. Not a running removal.  |
-| `POST`   | `/api/operations/{jobID}/pause`  | Pause a queued operation or running download and preserve partial data.  |
+| `GET`    | `/api/operations`                | Running, queued and failed operations, least advanced first, and in `paused` the paused installs, if there are any. `pausable` is true for an operation that can be paused. `taskType` is `installation`, `upgrade`, `deletion` or `staging`. |
+| `POST`   | `/api/operations/{jobID}/cancel` | Cancel a queued operation, a running install or a paused one. Not a running removal. |
+| `POST`   | `/api/operations/{jobID}/pause`  | Pause a queued or running model install. Answers `400` for an operation that cannot be paused. |
+| `POST`   | `/api/operations/{jobID}/resume` | Start a paused install again. The answer has the new `jobID`; `409` means that it is not paused (any more). |
 | `POST`   | `/api/operations/{jobID}/dismiss`| Acknowledge a failed operation and move it into the record.               |
 | `GET`    | `/api/operations/history`        | List finished operations, newest first.                                   |
 | `DELETE` | `/api/operations/history`        | Clear the record. Live operations are untouched.                          |
 
-Pausing preserves the download's `.partial` file. Start the same model or
-backend installation again to resume from the saved bytes when the origin
-supports HTTP Range requests. Cancelling intentionally discards partial data.
+Pausing preserves the download's `.partial` file; cancelling a running install
+discards it. A [model upgrade]({{% relref "/models/model-updates" %}}) that is
+paused through the API ends as cancelled and keeps its partial files for the next
+upgrade to the same version; it is not in `paused`.
 
 Both `GET` endpoints wrap their list in an `operations` key rather than
 returning a bare array:
@@ -269,10 +317,13 @@ curl http://localhost:8080/api/operations/history \
       "isBackend": false,
       "taskType": "installation",
       "outcome": "completed",
+      "source": "person",
+      "userID": "2b1f7c0a-...",
       "startedAt": "2026-07-27T10:02:11.482913574Z",
       "finishedAt": "2026-07-27T10:03:23.117402881Z"
     }
-  ]
+  ],
+  "retention": { "days": 30, "keep": 200 }
 }
 ```
 
@@ -280,6 +331,14 @@ curl http://localhost:8080/api/operations/history \
 when the `outcome` is `failed`. The `outcome` is one of `completed`, `failed`
 or `cancelled`. The `taskType` is `installation`, `deletion` or, for a backend
 update, `upgrade`.
+
+`source` is `person`, `api_key`, `assistant`, `auto` or `addon`, and `userID` the
+account, or for `addon` the add-on. `fromVersion` and `toVersion` are the versions
+before and after. `inRun` marks an operation of an update run, `wasPaused` an
+install that was paused, so that its times are not how long it took, and
+`imported` an install that no gallery lists. A field that the server does not
+know is left out. `retention` has the limits of the change log (`0` is no limit);
+it is left out when the server has no change log.
 
 ```bash
 # Forget the record

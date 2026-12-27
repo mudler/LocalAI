@@ -98,19 +98,19 @@ var _ = Describe("Instance operations for add-ons", func() {
 
 	It("refuses installs that the deployment turned off", func() {
 		a.applicationConfig.DisableBackendInstall = true
-		_, err := host.InstallBackend(ctx, "any")
+		_, err := host.InstallBackend(ctx, "some-addon", "any")
 		Expect(err).To(MatchError(hostops.ErrConflict))
 		_, err = host.UpgradeBackend(ctx, "fixture-distro", "any")
 		Expect(err).To(MatchError(hostops.ErrConflict))
-		_, err = host.InstallModel(ctx, "needs-engine")
+		_, err = host.InstallModel(ctx, "some-addon", "needs-engine")
 		Expect(err).To(MatchError(hostops.ErrConflict))
 		Expect(host.ListBackends(ctx)).To(HaveField("InstallDisabled", true))
 
 		a.applicationConfig.DisableBackendInstall = false
 		a.applicationConfig.DisableGalleryEndpoint = true
 		for _, call := range []func() error{
-			func() error { _, err := host.InstallModel(ctx, "plain"); return err },
-			func() error { _, err := host.InstallBackend(ctx, "any"); return err },
+			func() error { _, err := host.InstallModel(ctx, "some-addon", "plain"); return err },
+			func() error { _, err := host.InstallBackend(ctx, "some-addon", "any"); return err },
 			func() error { _, err := host.UpgradeBackend(ctx, "fixture-distro", "any"); return err },
 			func() error { _, err := host.ListBackends(ctx); return err },
 			func() error { _, err := host.Recommend(ctx); return err },
@@ -120,14 +120,14 @@ var _ = Describe("Instance operations for add-ons", func() {
 	})
 
 	It("installs only what the configured galleries list", func() {
-		_, err := host.InstallModel(ctx, "unlisted")
+		_, err := host.InstallModel(ctx, "some-addon", "unlisted")
 		Expect(err).To(MatchError(hostops.ErrNotFound))
-		_, err = host.InstallBackend(ctx, "unlisted")
+		_, err = host.InstallBackend(ctx, "some-addon", "unlisted")
 		Expect(err).To(MatchError(hostops.ErrNotFound))
 		_, err = host.UpgradeBackend(ctx, "fixture-distro", "unlisted")
 		Expect(err).To(MatchError(hostops.ErrNotFound))
 
-		id, err := host.InstallModel(ctx, "plain")
+		id, err := host.InstallModel(ctx, "some-addon", "plain")
 		Expect(err).NotTo(HaveOccurred())
 		// Nothing works the queue here.
 		status, ok := host.JobStatus(id)
@@ -152,7 +152,7 @@ var _ = Describe("Instance operations for add-ons", func() {
 
 	It("answers nothing about installs before LocalAI has started", func() {
 		a.startupComplete.Store(false)
-		_, err := host.InstallModel(ctx, "plain")
+		_, err := host.InstallModel(ctx, "some-addon", "plain")
 		Expect(err).To(HaveOccurred())
 		Expect(err).NotTo(MatchError(hostops.ErrConflict))
 		_, ok := host.JobStatus("x")
@@ -178,26 +178,26 @@ var _ = Describe("Instance operations for add-ons", func() {
 			GinkgoHelper()
 			Eventually(func() hostops.JobStatus { s, _ := host.JobStatus(id); return s }, "20s").Should(HaveField("State", hostops.JobDone))
 		}
-		id, err := host.InstallModel(ctx, "configured")
+		id, err := host.InstallModel(ctx, "some-addon", "configured")
 		Expect(err).NotTo(HaveOccurred())
 		finished(id)
 
 		edited := []byte("name: configured\nbackend: engine\ncontext_size: 4096\n")
 		Expect(os.WriteFile(modelConfig(), edited, 0600)).To(Succeed())
-		id, err = host.InstallModel(ctx, "configured")
+		id, err = host.InstallModel(ctx, "some-addon", "configured")
 		if err == nil {
 			finished(id)
 		}
 		Expect(os.ReadFile(modelConfig())).To(Equal(edited))
 		refused(err, "already installed")
-		_, err = host.InstallModel(ctx, "test@configured")
+		_, err = host.InstallModel(ctx, "some-addon", "test@configured")
 		refused(err, "already installed")
 	})
 
 	DescribeTable("refuses to install a model whose name is taken",
 		func(take func()) {
 			take()
-			_, err := host.InstallModel(ctx, "configured")
+			_, err := host.InstallModel(ctx, "some-addon", "configured")
 			refused(err, "already")
 		},
 		Entry("a hand-written .yml file", func() {
@@ -234,17 +234,17 @@ var _ = Describe("Instance operations for add-ons", func() {
 	)
 
 	It("queues the name of the catalogue, whatever case the add-on writes", func() {
-		id, err := host.InstallModel(ctx, "Configured")
+		id, err := host.InstallModel(ctx, "some-addon", "Configured")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(a.galleryService.GetStatus(id).GalleryElementName).To(Equal("test@configured"))
-		_, err = host.InstallModel(ctx, "configured")
+		_, err = host.InstallModel(ctx, "some-addon", "configured")
 		refused(err, "already queued")
 	})
 
 	DescribeTable("refuses a backend install that would replace what is there",
 		func(name string, take func()) {
 			take()
-			_, err := host.InstallBackend(ctx, name)
+			_, err := host.InstallBackend(ctx, "some-addon", name)
 			refused(err, "already")
 		},
 		Entry("an installed backend of that name", "engine", func() { writeBackend(backendDir("engine"), "") }),
@@ -256,10 +256,10 @@ var _ = Describe("Instance operations for add-ons", func() {
 	)
 
 	It("refuses a backend install while an upgrade run is active", func() {
-		_, err := host.InstallBackend(ctx, "engine")
+		_, err := host.InstallBackend(ctx, "some-addon", "engine")
 		Expect(err).NotTo(HaveOccurred())
 		a.addonRunService = &stubRuns{active: &upgraderun.Error{Code: upgraderun.CodeRunActive}}
-		_, err = host.InstallBackend(ctx, "engine")
+		_, err = host.InstallBackend(ctx, "some-addon", "engine")
 		refused(err, "upgrade run")
 	})
 

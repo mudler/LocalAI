@@ -58,6 +58,9 @@ type Actor struct {
 	// HumanSurface is set for a request from a browser session that carries
 	// the confirmation header; an API key or an MCP call is not one.
 	HumanSurface bool
+	// Via is how the change was asked for, for the change log
+	// (galleryop.Source).
+	Via string
 }
 
 // Fetcher fetches marketplaces and plugins. *fetch.Fetcher implements it;

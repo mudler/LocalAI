@@ -5,6 +5,7 @@ export const API_CONFIG = {
     operationsHistory: '/api/operations/history',
     cancelOperation: (jobID) => `/api/operations/${jobID}/cancel`,
     pauseOperation: (jobID) => `/api/operations/${jobID}/pause`,
+    resumeOperation: (jobID) => `/api/operations/${jobID}/resume`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
     retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
 

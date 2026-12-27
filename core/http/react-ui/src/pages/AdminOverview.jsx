@@ -80,7 +80,7 @@ export default function AdminOverview() {
   const { fetchHistory } = feed
   useEffect(() => { fetchHistory() }, [fetchHistory])
   const upgrade = useUpgradeRun({ installed: updates?.addons?.installed, onEnded: () => updates?.refresh?.() })
-  const running = useRunning({ upgrade, feed, rows: updates?.rows, userNames })
+  const running = useRunning({ upgrade, feed, rows: updates?.rows, userNames, addToast })
 
   // What the run already does is not waiting for anyone.
   const inThisRun = useMemo(() => runKeys(running.list.run), [running.list.run])
@@ -153,7 +153,7 @@ export default function AdminOverview() {
     : headline.kind === 'unknown' ? t('status.headline.unknown', { sources: unreadNames })
       : headline.kind === 'partial' ? t('status.headline.partial', { count: headline.count })
         : firstRun ? t('status.headline.firstRun') : t(`status.headline.${headline.kind === 'looking' ? 'ok' : headline.kind}`, { count: headline.count })
-  const work = ready && running.count > 0 ? ` ${t('overview.running', { count: running.count })}` : ''
+  const work = ready && running.live > 0 ? ` ${t('overview.running', { count: running.live })}` : ''
   // A failed probe leaves the mode unknown; only a cluster has workers to miss.
   const cluster = distributed || Boolean(errors.nodes)
 
@@ -310,7 +310,7 @@ export default function AdminOverview() {
             {(errors.runs || feed.historyError) && (
               <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.recentFailed')} onRetry={() => { retry?.(); fetchHistory() }} testId="overview-recent-error" />
             )}
-            <RecentBody runs={summary?.runs} records={feed.history} userNames={userNames} failed={Boolean(errors.runs || feed.historyError)} tc={tc} t={t} />
+            <RecentBody runs={summary?.runs} records={feed.history} operations={feed.operations} userNames={userNames} failed={Boolean(errors.runs || feed.historyError)} tc={tc} t={t} />
           </section>
         </>
       )}
@@ -497,9 +497,9 @@ function TrafficBody({ t, traces }) {
 }
 
 // The last changes, one line each. The History tab has the rest.
-function RecentBody({ runs, records, userNames, failed, t, tc }) {
+function RecentBody({ runs, records, operations, userNames, failed, t, tc }) {
   const words = useTimeWords()
-  const days = useMemo(() => groupByDay(historyEntries({ runs, records, userNames })), [runs, records, userNames])
+  const days = useMemo(() => groupByDay(historyEntries({ runs, records, operations, userNames })), [runs, records, operations, userNames])
   const rows = days.flatMap(({ day, ago, entries }) => entries.map(entry => ({ entry, when: words.short({ day, ago, at: entry.at }) }))).slice(0, ROWS_SHOWN)
   if (rows.length === 0) return failed ? null : <p className="ov-empty" data-testid="overview-recent-none">{t('overview.recentNone')}</p>
   return (

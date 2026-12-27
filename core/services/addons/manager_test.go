@@ -254,8 +254,8 @@ var _ = Describe("designated owner lifecycle", func() {
 	It("reports each package change once and ignores runtime actions and replay", func() {
 		cfg, c, i := fixture()
 		m := open(cfg, c, i)
-		var changes []string
-		m.SetPackageChanged(func(id string) { changes = append(changes, id) })
+		var changes []PackageChange
+		m.SetPackageChanged(func(ch PackageChange) { changes = append(changes, ch) })
 		for n, action := range []string{"install", "disable", "upgrade", "uninstall"} {
 			cmd := command(fmt.Sprint(n), action)
 			_, err := m.Submit(ctx, actor, cmd)
@@ -263,7 +263,15 @@ var _ = Describe("designated owner lifecycle", func() {
 			_, err = m.Submit(ctx, actor, cmd)
 			Expect(err).NotTo(HaveOccurred())
 		}
-		Expect(changes).To(Equal([]string{"sample", "sample", "sample"}))
+		status, err := m.Status(ctx, "sample")
+		Expect(err).NotTo(HaveOccurred())
+		first, second := status.Generations[0].Receipt.Manifest.Version, status.Generations[1].Receipt.Manifest.Version
+		Expect(first).NotTo(BeEmpty())
+		Expect(changes).To(Equal([]PackageChange{
+			{AddonID: "sample", Action: "install", To: first, Actor: actor},
+			{AddonID: "sample", Action: "upgrade", From: first, To: second, Actor: actor},
+			{AddonID: "sample", Action: "uninstall", From: second, Actor: actor},
+		}))
 	})
 
 	It("keeps immutable history on successful upgrade and reinstallation", func() {

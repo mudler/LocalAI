@@ -1,6 +1,7 @@
 package galleryop
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 
@@ -25,7 +26,7 @@ var _ = Describe("DeleteModelNow", func() {
 		svc.SetModelManager(&realDeletingManager{state: appConfig.SystemState})
 		svc.configLoader, svc.systemState = loader, appConfig.SystemState
 
-		Expect(svc.DeleteModelNow("doomed")).To(Succeed())
+		Expect(svc.DeleteModelNow(context.Background(), "doomed")).To(Succeed())
 		Expect(cfg).NotTo(BeAnExistingFile())
 		Expect(weights).NotTo(BeAnExistingFile())
 		_, ok := loader.GetModelConfig("doomed")
@@ -34,6 +35,6 @@ var _ = Describe("DeleteModelNow", func() {
 
 	It("refuses to run before the service is started", func() {
 		svc := NewGalleryService(&config.ApplicationConfig{}, nil)
-		Expect(svc.DeleteModelNow("x")).To(MatchError(ContainSubstring("not started")))
+		Expect(svc.DeleteModelNow(context.Background(), "x")).To(MatchError(ContainSubstring("not started")))
 	})
 })

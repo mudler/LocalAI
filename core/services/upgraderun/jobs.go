@@ -271,7 +271,7 @@ func (s LibraryStarter) Start(ctx context.Context, _ string, it Item) (string, e
 	if s.Jobs == nil || s.Status == nil || sourceID == "" || backend == "" || version == "" {
 		return "", &StartError{ErrorKey: ErrKeyUnknown, Err: errors.New("the library install is not available")}
 	}
-	id, err := s.Jobs.Start(ctx, s.Status, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version, Upgrade: true})
+	id, err := s.Jobs.Start(ctx, s.Status, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version, Upgrade: true, InRun: true})
 	if errors.Is(err, backendlib.ErrInstalling) {
 		return "", &StartError{ErrorKey: ErrKeyUnknown, Retryable: true, Err: err}
 	}

@@ -210,6 +210,9 @@
     "undo": "Geri al",
     "pause": "Duraklat",
     "pauseLabel": "{{name}} işlemini duraklat ve indirilen veriyi sakla",
+    "resume": "Sürdür",
+    "resumeLabel": "{{name}} işlemini sürdür",
+    "resumeFailed": "Sürdürülemedi: {{message}}",
     "retry": "Yeniden dene",
     "retryLabel": "{{name}} işlemini yeniden dene",
     "dismiss": "Gizle",
@@ -239,7 +242,8 @@
       "failedStaging": "Model hazırlanamadı",
       "upgrading": "{{kind}} güncelleniyor",
       "failedUpgrade": "{{kind}} güncellenemedi",
-      "needsReview": "İncelemeni bekliyor"
+      "needsReview": "İncelemeni bekliyor",
+      "paused": "Duraklatıldı"
     },
     "phase": {
       "resolving": "Dosyalar çözümleniyor",
@@ -250,7 +254,7 @@
     },
     "browseModels": "Modellere göz at",
     "startAgain": "Yeniden başlat",
-    "startAgainTitle": "Kurulumu yeniden başlatır. Duraklatılmış bir indirme kaldığı yerden devam eder; iptal edilen baştan başlar.",
+    "startAgainTitle": "Kurulumu yeniden başlatır.",
     "startedAgain": "{{name}} yeniden başlatıldı",
     "retryFailed": "Yeniden deneme başarısız: {{message}}",
     "upgradeVersions": "{{from}} sürümünden {{to}} sürümüne",

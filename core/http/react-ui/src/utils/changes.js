@@ -7,8 +7,9 @@
 //
 //   at        when it ended, ISO
 //   seconds   how long it took; null when the server does not know
-//   who       { kind: 'person', name } or { kind: 'auto' }; null when the
-//             server does not record it. name is '' when it is not known.
+//   who       { kind, name }: who asked, null when the server does not know.
+//             kind is person, assistant, api_key, auto or addon; name is the
+//             account (for an add-on its id) and '' when it is not known
 //   item      { key, kind: 'backend'|'model'|'addon', action, name, from, to,
 //               outcome, retryable, resolved, nodes, source }
 //             from and to are '' when the server does not record them;
@@ -19,7 +20,7 @@
 import { countsAsAttention } from './upgradeRun.js'
 
 export const HISTORY_KINDS = ['all', 'backend', 'model', 'addon']
-export const HISTORY_WHO = ['anyone', 'person', 'auto']
+export const HISTORY_WHO = ['anyone', 'person', 'assistant', 'api_key', 'auto', 'addon']
 export const OUTCOMES = ['done', 'rolled_back', 'failed', 'unconfirmed', 'skipped', 'cancelled']
 export const SUMMARY_DAYS = 7
 
@@ -52,6 +53,27 @@ function actionOf(op) {
   return op.taskType === 'upgrade' ? 'update' : 'install'
 }
 
+// Who asked for a change, from the source and the account the server recorded.
+export function whoOf(source, userID, userNames) {
+  if (!HISTORY_WHO.slice(1).includes(source)) return null
+  if (source === 'auto') return { kind: 'auto', name: '' }
+  return { kind: source, name: source === 'addon' ? (userID || '') : (userNames.get(userID) || '') }
+}
+
+// Who started an update run. An add-on starts one under its own name.
+export function whoOfRun(run, userNames) {
+  const addon = /^addon:(.+)$/.exec(run.actor || '')
+  if (addon) return whoOf('addon', addon[1], userNames)
+  return whoOf(['auto', 'assistant'].includes(run.source) ? run.source : 'person', run.actor, userNames)
+}
+
+// A build without a version is known by its digest: its first characters tell
+// it from another one.
+export function shortVersion(version) {
+  const digest = /^(?:sha256:)?([0-9a-f]{40,})$/i.exec(version || '')
+  return digest ? digest[1].slice(0, 12) : (version || '')
+}
+
 function runEntry(run, userNames) {
   return {
     id: `run:${run.id}`,
@@ -59,14 +81,14 @@ function runEntry(run, userNames) {
     runId: run.id,
     at: run.finished_at || run.created_at,
     seconds: run.finished_at ? secondsBetween(run.created_at, run.finished_at) : null,
-    who: run.source === 'auto' ? { kind: 'auto' } : { kind: 'person', name: userNames.get(run.actor) || '' },
+    who: whoOfRun(run, userNames),
     items: (run.items || []).map(item => ({
       key: item.key,
       kind: RUN_KIND[item.kind] || 'backend',
       action: 'update',
       name: item.title || item.name,
-      from: item.from || '',
-      to: item.to || '',
+      from: shortVersion(item.from),
+      to: shortVersion(item.to),
       outcome: ITEM_OUTCOME[item.phase] || 'unconfirmed',
       problem: countsAsAttention(item),
       retryable: Boolean(item.retryable) && !item.resolved,
@@ -79,33 +101,34 @@ function runEntry(run, userNames) {
 
 function recordOutcome(rec) {
   if (rec.outcome === 'cancelled') return 'cancelled'
-  if (rec.outcome !== 'failed') return 'done'
   if (rec.unconfirmed) return 'unconfirmed'
+  if (rec.outcome !== 'failed') return 'done'
   return rec.rolledBack ? 'rolled_back' : 'failed'
 }
 
 // Whether the same work can be asked for again from its record. A removal is
-// not repeated by an install, the router starts a staging job, and an add-on
-// is reviewed on its own page.
+// not repeated by an install, the router starts a staging job, an add-on is
+// reviewed on its own page, and an import is in no gallery to install it from.
 function recordRetryable(rec) {
-  return ['failed', 'cancelled'].includes(rec.outcome) && opKind(rec) !== 'addon' && !['remove', 'stage'].includes(actionOf(rec))
+  return ['failed', 'cancelled'].includes(rec.outcome) && !rec.imported && opKind(rec) !== 'addon' && !['remove', 'stage'].includes(actionOf(rec))
 }
 
-function recordEntry(rec) {
+function recordEntry(rec, userNames) {
   const outcome = recordOutcome(rec)
   return {
     id: `job:${rec.jobID}`,
     type: 'single',
     at: rec.finishedAt,
-    seconds: secondsBetween(rec.startedAt, rec.finishedAt),
-    who: null,
+    // The time of an install that was paused is not how long it took.
+    seconds: rec.wasPaused ? null : secondsBetween(rec.startedAt, rec.finishedAt),
+    who: whoOf(rec.source, rec.userID, userNames),
     items: [{
       key: rec.jobID,
       kind: opKind(rec),
       action: actionOf(rec),
       name: rec.name || rec.id,
-      from: rec.fromVersion || '',
-      to: rec.toVersion || '',
+      from: shortVersion(rec.fromVersion),
+      to: shortVersion(rec.toVersion),
       outcome,
       problem: ['failed', 'rolled_back', 'unconfirmed'].includes(outcome),
       retryable: recordRetryable(rec),
@@ -137,17 +160,20 @@ export function outsideRun(operations, run) {
 }
 
 // Every finished change, newest first. `userNames` maps a user id to a name.
-export function historyEntries({ runs = [], records = [], userNames = new Map() } = {}) {
+// `operations` are the live ones: a failure that still waits for a person is
+// shown with its actions, not here once more. The records of an update run are
+// told by the run, or by nothing once the run was dropped.
+export function historyEntries({ runs = [], records = [], operations = [], userNames = new Map() } = {}) {
   const jobs = runJobs(runs)
-  const seen = new Set()
+  const seen = new Set(operations.map(op => op.jobID))
   const single = records.filter((rec) => {
-    if (inRun(rec, jobs) || seen.has(rec.jobID)) return false
+    if (rec.inRun || inRun(rec, jobs) || seen.has(rec.jobID)) return false
     seen.add(rec.jobID)
     return true
   })
   const entries = [
     ...runs.filter(run => run.state !== 'running' && (run.items || []).length > 0).map(run => runEntry(run, userNames)),
-    ...single.map(recordEntry),
+    ...single.map(rec => recordEntry(rec, userNames)),
   ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
   return withoutOldRetries(entries)
 }

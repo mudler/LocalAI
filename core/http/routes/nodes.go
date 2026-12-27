@@ -116,7 +116,7 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	// backend.install handler short-circuits when the backend already exists
 	// on disk; only the Upgrade op path force-reinstalls.
 	admin.POST("/:id/backends/upgrade", localai.UpgradeBackendOnNodeEndpoint(galleryService, opcache, appConfig, localai.NewBackendUpgradeGuard(galleryService, upgrades)), middleware.RequireBackendInstallEnabled(appConfig))
-	admin.POST("/:id/backends/delete", localai.DeleteBackendOnNodeEndpoint(unloader))
+	admin.POST("/:id/backends/delete", localai.DeleteBackendOnNodeEndpoint(unloader, galleryService))
 
 	// Model management on workers
 	admin.POST("/:id/models/unload", localai.UnloadModelOnNodeEndpoint(unloader, registry))

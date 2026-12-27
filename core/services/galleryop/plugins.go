@@ -36,6 +36,8 @@ type PluginOp struct {
 	// By is the user who started the change; the end of the change is told
 	// to them.
 	By string
+	// Origin says who asked (ManagementOp.Origin).
+	Origin Origin
 	// Context is the operation context; CancelFunc cancels it.
 	// EnqueuePluginOp makes them when Context is nil.
 	Context    context.Context
@@ -59,7 +61,8 @@ func (g *GalleryService) EnqueuePluginOp(op PluginOp) {
 	if op.CancelFunc != nil {
 		g.storeCancellation(op.ID, op.CancelFunc, op.CancelFunc)
 	}
-	g.markQueued(op.ID, op.PluginID, false, op.Update)
+	g.StartChange(Change{JobID: op.ID, Kind: ChangePlugin, Action: installOrUpgrade(op.Update), Element: op.PluginID, Origin: op.Origin})
+	g.markQueued(op.ID, op.PluginID, false, op.Update, false)
 	abandon := func() {
 		g.abandonQueued(op.ID, op.PluginID)
 		g.removeCancellation(op.ID)

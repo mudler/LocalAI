@@ -647,7 +647,7 @@ func (s *Service) Start(ctx context.Context, actor string, req StartRequest) (Ru
 	if req.Source == "" {
 		req.Source = SourceManual
 	}
-	if req.Source != SourceManual && req.Source != SourceAuto {
+	if req.Source != SourceManual && req.Source != SourceAuto && req.Source != SourceAssistant {
 		return Run{}, refuse(CodeInvalid, "", "unknown source %q", req.Source)
 	}
 	if err := s.RefuseIfActive(); err != nil {

@@ -166,7 +166,7 @@
     "reload": "Coba lagi",
     "noneTitle": "{{name}} tidak punya node untuk diperbarui",
     "noneBody": "Tidak ada pembaruan untuk backend ini di node mana pun. Mungkin sudah terbaru di semua node, atau baru saja diperbarui.",
-    "back": "Kembali ke Pembaruan",
+    "back": "Kembali ke Perubahan",
     "supporting_one": "Versi {{version}} tersedia. {{nodes}} memasangnya, dan {{count}} di antaranya perlu pembaruan.",
     "supporting_other": "Versi {{version}} tersedia. {{nodes}} memasangnya, dan {{count}} di antaranya perlu pembaruan.",
     "supportingDrift_one": "Node tidak semuanya memakai build yang sama. {{count}} dari {{nodes}} berbeda dari klaster.",
