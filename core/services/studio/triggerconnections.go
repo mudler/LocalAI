@@ -19,8 +19,10 @@ import (
 const listConnectionsName = "list_connections"
 
 const listConnectionsDescription = "List the messaging connections that the user set up (a bot of a chat app, a mailbox) and say which of them a trigger can report to: " +
-	"id, kind, name, whether it is on, whether its kind can receive a report (can_receive_reports), whether the owner lets it write in channels (talkback_allowed) " +
-	"and the channels the owner approved for it (id and label). A connection of a service the agent only uses as a tool, such as a code host or a file store, cannot receive a report. " +
+	"id, kind, name, status (one sentence that says what the connection is), whether it listens for messages (listening), whether its kind can receive a report (can_receive_reports), " +
+	"whether the owner lets it write in channels (talkback_allowed) and the channels the owner approved for it (id and label). " +
+	"Read status and can_receive_reports, not enabled: enabled only says that a bot answers messages, so it is false for a connection that holds a login for tools, such as a mailbox, which is not switched off. " +
+	"A connection of a service the agent only uses as a tool, such as a code host or a file store, cannot receive a report. " +
 	"Use it before you set delivery on propose_trigger or update_trigger, and never guess an id or a channel. It shows no credentials and nobody else's connections."
 
 const listConnectionsSchema = `{"type":"object","properties":{}}`
@@ -35,17 +37,41 @@ type connectionChannel struct {
 // token, no sender list and no pairing data, by construction: the fields are
 // copied one by one, never the binding.
 type connectionRow struct {
-	ID               string              `json:"id"`
-	Kind             string              `json:"kind"`
-	KindTitle        string              `json:"kind_title,omitempty"`
-	Name             string              `json:"name"`
-	Enabled          bool                `json:"enabled"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	KindTitle string `json:"kind_title,omitempty"`
+	Name      string `json:"name"`
+	// Enabled is kept for the callers that read it: it is true when the
+	// connection listens for messages and answers them. A connection that only
+	// holds a login for tools (see CredentialsOnly) can never have it, and it is
+	// not switched off. Status says that in a sentence, and Listening is the
+	// same value under a name that does not read as "on or off".
+	Enabled   bool `json:"enabled"`
+	Listening bool `json:"listening"`
+	// CredentialsOnly is true when the connection has no agent: it holds a login
+	// for the tools of an add-on and listens for nothing.
+	CredentialsOnly  bool                `json:"credentials_only"`
+	Status           string              `json:"status"`
 	CanReceiveReport bool                `json:"can_receive_reports"`
 	TalkbackAllowed  bool                `json:"talkback_allowed"`
 	Channels         []connectionChannel `json:"channels,omitempty"`
 	Why              string              `json:"why,omitempty"`
 	// addon and reason are for the trigger form, not for the model.
 	addon, reason string
+}
+
+// connectionStatus says in one sentence what a connection is, for the model.
+// The flag enabled cannot say it: a connection with no agent is never enabled
+// and is not off.
+func connectionStatus(b connectors.Binding) string {
+	switch {
+	case b.CredentialsOnly():
+		return "holds a login for the tools of its add-on; it does not listen for messages, so enabled is false by design and the connection is not switched off"
+	case b.Enabled:
+		return "on: the bot listens for messages and answers them"
+	default:
+		return "off: the owner switched this connection off"
+	}
 }
 
 // kindCanReceive says whether bindings of a kind can be the destination of a
@@ -178,7 +204,9 @@ func (h *Triggers) connectionRows(ctx context.Context, owner, agentID string) ([
 		case !errors.Is(err, connectors.ErrForbidden):
 			return nil, err
 		}
-		row := connectionRow{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, CanReceiveReport: conns.canReceiveReports(ctx, b), addon: b.AddonID}
+		row := connectionRow{ID: b.ID, Kind: b.Kind, Name: b.Name, Enabled: b.Enabled, Listening: b.Enabled, CredentialsOnly: b.CredentialsOnly(),
+			CanReceiveReport: conns.canReceiveReports(ctx, b), addon: b.AddonID}
+		row.Status = connectionStatus(b)
 		if k != nil {
 			row.KindTitle = k.Title
 		}

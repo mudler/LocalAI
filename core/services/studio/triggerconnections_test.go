@@ -68,6 +68,12 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 	}
 
 	Describe("list_connections", func() {
+		It("tells the model which field to read for a connection that holds only a login", func() {
+			setup()
+			c.call(r.trigRig, chat, "list_triggers", `{}`)
+			Expect(r.h.LastToolDescription("list_connections")).To(And(ContainSubstring("status"), ContainSubstring("not enabled"), ContainSubstring("can_receive_reports")))
+		})
+
 		It("lists the connections of the owner with their approved channels, and says which can receive reports", func() {
 			setup()
 			res := c.call(r.trigRig, chat, "list_connections", `{}`)
@@ -76,6 +82,9 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 				Connections []struct {
 					ID, Kind, Name  string
 					Enabled         bool
+					Listening       bool
+					CredentialsOnly bool `json:"credentials_only"`
+					Status          string
 					CanReceive      bool `json:"can_receive_reports"`
 					TalkbackAllowed bool `json:"talkback_allowed"`
 					Channels        []map[string]string
@@ -98,6 +107,15 @@ var _ = Describe("a trigger from a chat in Studio that reports to a connection",
 			Expect(chatty.Channels).To(Equal([]map[string]string{{"id": "G1", "label": "General"}}), "only the approved channel is offered")
 			service := out.Connections[byID[svcB.ID]]
 			Expect(service.CanReceive).To(BeFalse())
+			// A connection that only holds a login for tools is never enabled and
+			// is not off; the model must be able to tell the two apart.
+			Expect(service.Enabled).To(BeFalse(), "the old field keeps its meaning")
+			Expect(service.Listening).To(BeFalse())
+			Expect(service.CredentialsOnly).To(BeTrue())
+			Expect(service.Status).To(ContainSubstring("not switched off"))
+			Expect(chatty.Listening).To(BeTrue())
+			Expect(chatty.CredentialsOnly).To(BeFalse())
+			Expect(chatty.Status).To(HavePrefix("on:"))
 			Expect(service.Channels).To(BeEmpty())
 			Expect(service.Why).To(ContainSubstring("tool"))
 			Expect(out.Kinds).To(Equal([]string{"chatty"}))
