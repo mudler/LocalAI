@@ -129,8 +129,8 @@ has none. The Qwen options (`pack`, `pack_gguf`, `mmproj`, `vision_exe`, ...) do
 Meta Muse-Glimmer 1.5 30B (text and image input, tool calls, four reasoning levels) runs on a fourth engine program,
 `strata-glimmer`, with the same `--serve` line protocol (`GEN`, `T`, `DONE`, `STOP`, `QUIT`). Set `family:glimmer`. The image
 carries its packages in `engines-glimmer/`; the `strata-engine` launcher uses them when `STRATA_ENGINE_FAMILY=glimmer`, which
-the backend sets for this family. Upstream publishes no Linux Intel (SYCL) package for it, so on that image `engines-glimmer/`
-is empty and the launcher stops with a message that says so; the Makefile has no `STRATA_GLIMMER_*` pins for that target.
+the backend sets for this family. Since Strata v0.2.42 upstream publishes a Linux Intel (SYCL) package for it too, so every target has `STRATA_GLIMMER_*` pins.
+A build whose `engines-glimmer/` is empty makes the launcher stop with a message that says so.
 
 A Glimmer model is one GGUF (an ISTA-DASLab GSQ-RCO, Unsloth or Meta build) plus two optional files next to it: Meta's DFlash-2
 drafter (`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`, or the `-INT4-Q4_K` one for Meta's own build) and the vision projector
