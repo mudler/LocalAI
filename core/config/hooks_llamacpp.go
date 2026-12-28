@@ -33,6 +33,13 @@ func llamaCppDefaultsWithParser(cfg *ModelConfig, modelPath string, parse func(s
 		}
 	}()
 
+	// A failover chain has no model of its own. Its context_size is what a
+	// target without one inherits, so a default here would give a proxied
+	// target a window nobody configured.
+	if cfg.IsFailover() && cfg.ContextSize == nil {
+		return
+	}
+
 	// Default context size if not set, or if a context_size=-1 auto-max was
 	// requested but the GGUF could not be parsed, so guessGGUFFromFile never ran
 	// to resolve it. A negative value must never reach the backend.

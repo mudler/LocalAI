@@ -33,6 +33,8 @@ tokenizer vocabulary in the request path. Tool schemas and the configured maximu
 completion length are included in the context budget.
 
 - `trigger_at_ratio` selects the fraction of `context_size` that starts compression.
+  A `cloud-proxy` or `localai-proxy` model needs `context_size`. Without it, the
+  window is unknown and compression does not run.
 - `keep_tail_tokens` protects the newest part of the conversation from compression.
 - `max_summary_tokens` limits the generated summary.
 - `compressor_model` selects a secondary model. An empty value selects the primary model.

@@ -57,6 +57,11 @@ type AgentOptions struct {
 	ForceReasoning bool
 }
 
+// unknownWindowTokens is what nib itself plans compaction with when nothing
+// states a window. It refuses no request: the model's server still enforces
+// its real limit.
+const unknownWindowTokens = 128000
+
 // Model is the model one chat talks to.
 type Model struct {
 	LLM  cogito.LLM
@@ -135,6 +140,11 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 		llm, model, agentOpts = m.LLM, m.Name, m.Agent
 		if m.ContextTokens > 0 {
 			ctxTokens = m.ContextTokens
+		}
+		// The host serves the model, so nib has no endpoint to ask about it:
+		// with no window it would send the model name to nib's default vendor.
+		if ctxTokens == 0 {
+			ctxTokens = unknownWindowTokens
 		}
 		if m.ReasoningEffort != "" {
 			effort = m.ReasoningEffort

@@ -886,6 +886,11 @@ func modelTokenTrim(modelName string, deps ClassifierDeps) (router.Tokenizer, in
 		return nil, 0
 	}
 	ceiling := backend.EffectiveRequestContextSize(*cfg)
+	if ceiling == 0 {
+		// The window of a proxied model is unknown. Trimming a classifier
+		// probe refuses nothing, so keep the cautious default.
+		ceiling = backend.EffectiveContextSize(*cfg)
+	}
 	if b := backend.EffectiveBatchSize(*cfg); b < ceiling {
 		ceiling = b
 	}

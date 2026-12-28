@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	compressionservice "github.com/mudler/LocalAI/core/services/compression"
 	"github.com/mudler/LocalAI/pkg/tokens"
+	"github.com/mudler/xlog"
 )
 
 const contextKeyCompressionMetadata = "COMPRESSION_METADATA"
@@ -39,6 +40,12 @@ func CompressChatRequest(c echo.Context, compressor ChatCompressor) error {
 	input, ok := c.Get(CONTEXT_LOCALS_KEY_LOCALAI_REQUEST).(*schema.OpenAIRequest)
 	if !ok {
 		return echo.NewHTTPError(http.StatusBadRequest, "context compression requires a chat request")
+	}
+	// Compression fits a chat into the window. A proxied model without
+	// context_size has no known window, so the upstream decides.
+	if cfg.ContextWindowUnknown() {
+		xlog.Debug("context compression skipped: set context_size to the window of the upstream model", "model", cfg.Name)
+		return nil
 	}
 	contextSize := config.DefaultContextSize
 	if cfg.ContextSize != nil && *cfg.ContextSize > 0 {

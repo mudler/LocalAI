@@ -369,6 +369,31 @@ if `upstream_url` is not below that address, the model fails to load and gets
 no key. You cannot combine it with `api_key`, `api_key_env` or
 `api_key_file`: LocalAI refuses a config that sets both.
 
+## Context window
+
+LocalAI does not know the context window of a model that runs on another
+server. This applies to `cloud-proxy` and `localai-proxy` models. Set
+`context_size` to the window of the upstream model:
+
+```yaml
+name: claude-proxy
+backend: cloud-proxy
+context_size: 200000
+```
+
+When `context_size` is set, chats and clients use it as the window. When it is
+not set, the window is unknown:
+
+- Chats do not check the minimum window or the share of the window that tool
+  definitions take, and the context meter shows no limit. The upstream server
+  rejects a request that is too large.
+- `/v1/models/capabilities` reports no `context_size`.
+- [Context compression]({{% relref "/features/chats-and-agents/context-compression" %}})
+  does not run.
+
+The `--context-size` flag (`LOCALAI_CONTEXT_SIZE`) also sets `context_size`
+for proxy models that have none.
+
 ## Combining with the intelligent router
 
 A router model can spread traffic across local and cloud candidates. The

@@ -85,6 +85,14 @@ const (
 // IsFailover reports whether this config is a failover chain.
 func (c ModelConfig) IsFailover() bool { return c.Failover != nil }
 
+// ContextWindowUnknown reports whether the context window of the model is not
+// known here: a proxied model runs in a window its upstream chose, and
+// DefaultContextSize describes a local backend only. context_size is the way to
+// state the upstream's window.
+func (c ModelConfig) ContextWindowUnknown() bool {
+	return c.IsRemoteProxy() && (c.ContextSize == nil || *c.ContextSize <= 0)
+}
+
 // IsRemoteProxy reports whether the model is served by a remote upstream
 // through a proxy backend. Failover probes such a target over HTTP, and
 // `warm` has no effect on it.

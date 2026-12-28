@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -92,6 +93,32 @@ var _ = Describe("studio service at startup", func() {
 		// No context_size: the backend runs with its default window.
 		Expect(app.studioContextTokens("unset")).To(Equal(config.DefaultContextSize))
 		Expect(app.studioContextTokens("missing")).To(Equal(0))
+	})
+
+	It("does not know the window of a proxied model without context_size", func() {
+		app := newApp()
+		dir := GinkgoT().TempDir()
+		for name, body := range map[string]string{
+			"translate":   "backend: cloud-proxy\nproxy:\n  mode: translate\n  provider: openai\n  upstream_url: http://127.0.0.1:1/v1/chat/completions\n",
+			"passthrough": "backend: cloud-proxy\nproxy:\n  upstream_url: http://127.0.0.1:1/v1/chat/completions\n",
+			"localai":     "backend: localai-proxy\nproxy:\n  upstream_url: http://127.0.0.1:1\n",
+			"sized":       "backend: cloud-proxy\ncontext_size: 32768\nproxy:\n  upstream_url: http://127.0.0.1:1/v1/chat/completions\n",
+			"aliased":     "alias: translate\n",
+			// A chain head has no window of its own to give a proxied target.
+			"chain":       "failover:\n  targets:\n    - model: translate\n    - model: localai\n",
+			"mixed":       "failover:\n  targets:\n    - model: translate\n    - model: sized\n",
+			"sized-chain": "context_size: 16384\nfailover:\n  targets:\n    - model: translate\n    - model: localai\n",
+		} {
+			Expect(os.WriteFile(filepath.Join(dir, name+".yaml"), []byte("name: "+name+"\n"+body), 0o600)).To(Succeed())
+		}
+		Expect(app.ModelConfigLoader().LoadModelConfigsFromPath(dir, config.ModelPath(dir))).To(Succeed())
+
+		for _, name := range []string{"translate", "passthrough", "localai", "aliased", "chain"} {
+			Expect(app.studioContextTokens(name)).To(Equal(0), name)
+		}
+		Expect(app.studioContextTokens("sized")).To(Equal(32768))
+		Expect(app.studioContextTokens("mixed")).To(Equal(32768))
+		Expect(app.studioContextTokens("sized-chain")).To(Equal(16384))
 	})
 
 	It("reads the window of an alias from its target, not from the alias", func() {

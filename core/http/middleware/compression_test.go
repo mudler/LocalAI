@@ -76,6 +76,19 @@ var _ = Describe("Context compression middleware", func() {
 		}))
 		Expect(err).NotTo(HaveOccurred())
 	})
+
+	It("does not compress against a window it does not know", func() {
+		e := echo.New()
+		c := e.NewContext(httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil), httptest.NewRecorder())
+		c.Set(httpmiddleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{Name: "remote", Backend: "cloud-proxy", Proxy: config.ProxyConfig{Mode: config.ProxyModeTranslate}, Compression: config.CompressionConfig{Enabled: true}})
+		c.Set(httpmiddleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, &schema.OpenAIRequest{Messages: []schema.Message{{Role: "user", Content: "hello"}}})
+
+		err := httpmiddleware.CompressChatRequest(c, transformerFunc(func(_ context.Context, _ config.CompressionConfig, _ int, _ string, _ []schema.Message) ([]schema.Message, *compressionservice.Metadata, error) {
+			Fail("compressed against a guessed window")
+			return nil, nil, nil
+		}))
+		Expect(err).NotTo(HaveOccurred())
+	})
 })
 
 type wordCountAdapter struct{}
