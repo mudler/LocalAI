@@ -1706,7 +1706,18 @@
       "public package depends on the index alone",
       "removed index refuses retry",
       "source disabled for combined trust",
-      "source disabled for index-only"
+      "source disabled for index-only",
+      "a new address",
+      "the same address",
+      "a scheme that is not read",
+      "the address of another source of the kind",
+      "the address of a source of another kind",
+      "a fixed source",
+      "a fixed source with its own address",
+      "reports the old address and bumps the revision on a move",
+      "answers not found for an unknown or removed source",
+      "leaves the fields that are not in the change as they are",
+      "stores nothing when one of the two changes is refused"
     ],
     "report": ".cache/addons/logs/catalog.json"
   },
