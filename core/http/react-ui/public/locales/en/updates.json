@@ -129,7 +129,9 @@
     "queued": "Queued, waiting for a free slot",
     "nodesAction": "Nodes",
     "nodesNamed": "Show the nodes of {{name}}",
-    "heldBack": "Held back: this release did not start. Automatic updates skip it until a new release comes out. Update it here to try again."
+    "heldBack": "Held back: this release did not start. Automatic updates skip it until a new release comes out. Update it here to try again.",
+    "onHold": "On hold after a roll back: automatic updates skip it.",
+    "releaseFailed": "The hold was not released: {{message}}"
   },
   "bulk": {
     "start": "Update {{count}} ready",

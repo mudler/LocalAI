@@ -129,7 +129,9 @@
     "queued": "En cola, esperando un hueco libre",
     "nodesAction": "Nodos",
     "nodesNamed": "Mostrar los nodos de {{name}}",
-    "heldBack": "Retenida: esta versión no arrancó. Las actualizaciones automáticas la omiten hasta que salga una versión nueva. Actualícela aquí para volver a intentarlo."
+    "heldBack": "Retenida: esta versión no arrancó. Las actualizaciones automáticas la omiten hasta que salga una versión nueva. Actualícela aquí para volver a intentarlo.",
+    "onHold": "Retenido tras volver atrás: las actualizaciones automáticas lo omiten.",
+    "releaseFailed": "No se dejó de retener: {{message}}"
   },
   "bulk": {
     "start": "Actualizar {{count}} listas",

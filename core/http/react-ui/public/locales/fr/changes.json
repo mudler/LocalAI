@@ -104,6 +104,11 @@
       "done": "{{name}} supprimé",
       "failed": "{{name}} n’a pas été supprimé",
       "cancelled": "Suppression de {{name}} annulée"
+    },
+    "rollback": {
+      "done": "Retour en arrière de {{name}} effectué",
+      "failed": "{{name}} n’est pas revenu à la version précédente",
+      "cancelled": "Retour en arrière de {{name}} annulé"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} non confirmées",
     "skipped": "{{count}} ignorées",
     "cancelled": "{{count}} annulées"
+  },
+  "rollback": {
+    "title": "Revenir à la version précédente de {{name}} ?",
+    "undoTitle": "Annuler le retour en arrière de {{name}} ?",
+    "action": "Revenir en arrière",
+    "undo": "Annuler le retour",
+    "starting": "Démarrage",
+    "versions": "{{name}} passe de {{from}} à {{to}}.",
+    "versionsUnknown": "{{name}} passe à la version conservée.",
+    "what": {
+      "backend": "La version conservée est démarrée une fois pour vérification. Les modèles qui utilisent ce backend s’arrêtent et l’utiliseront à leur prochain chargement. Si elle ne démarre pas, rien ne change.",
+      "model": "Les réglages et les fichiers du modèle reviennent en arrière ensemble. Le modèle est arrêté pendant ce temps. Si la version conservée ne se charge pas, la version actuelle reste."
+    },
+    "download": "{{size}} doivent être téléchargés de nouveau : certains fichiers ne sont plus sur ce serveur.",
+    "downloadUnknown": "Certains fichiers ne sont plus sur ce serveur et doivent être téléchargés de nouveau. Leur taille n’est pas connue.",
+    "hold": "Cette version est ensuite bloquée : les mises à jour automatiques n’y touchent pas tant que vous ne la débloquez pas.",
+    "holdEnds": "Le blocage prend fin et les mises à jour fonctionnent comme avant le retour en arrière.",
+    "edited": "Les réglages de ce modèle ont été modifiés après ce changement. Ces modifications sont annulées.",
+    "nodesLeft": "Certains nœuds gardent leur version",
+    "node": {
+      "older_worker": "{{names}} : le worker est plus ancien que ce serveur et ne conserve aucune version précédente.",
+      "unreachable": "{{names}} : pas de réponse.",
+      "none": "{{names}} : aucune version précédente conservée."
+    },
+    "runActive": "Une mise à jour est en cours. Réessayez quand elle sera terminée.",
+    "refused": "Le retour en arrière n’a pas démarré : {{message}}",
+    "started": "Retour en arrière de {{name}}"
+  },
+  "kept": {
+    "title": "Versions précédentes",
+    "on": "Conserve la version qu’une mise à jour remplace",
+    "off": "Ne conserve pas les versions précédentes",
+    "total_one": "{{count}} version conservée, {{size}}",
+    "total_other": "{{count}} versions conservées, {{size}}",
+    "none": "Aucune n’est conservée pour l’instant.",
+    "show": "Les afficher",
+    "hide": "Les masquer",
+    "deleteAll": "Tout supprimer",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer la version précédente de {{name}}",
+    "deleteTitle": "Supprimer la version précédente de {{name}} ?",
+    "deleteBody": "Cela libère {{size}}. {{name}} reste installé tel quel et ne pourra plus revenir en arrière.",
+    "deleteAllTitle": "Supprimer toutes les versions précédentes ?",
+    "deleteAllBody": "Cela libère {{size}}. Ce qui est installé ne change pas, et aucun retour en arrière n’est possible avant une nouvelle mise à jour.",
+    "installed": "installée : {{version}}",
+    "error": "Impossible de lire les versions précédentes.",
+    "failed": "Cela n’a pas fonctionné : {{message}}",
+    "reason": {
+      "busy": "Une modification est en cours.",
+      "files_missing": "Certains fichiers ont disparu et ne peuvent plus être téléchargés.",
+      "files_shared": "Un autre modèle utilise ses fichiers.",
+      "backend_missing": "Le backend nécessaire n’est pas installé.",
+      "no_record": "Une ancienne version de LocalAI n’a conservé que les fichiers : le retour est impossible.",
+      "installs_disabled": "Les changements de backends sont désactivés sur ce serveur.",
+      "no_node": "Aucun nœud qui la conserve ne répond.",
+      "other": "Le retour est impossible pour l’instant."
+    }
   }
 }

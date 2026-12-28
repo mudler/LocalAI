@@ -243,7 +243,9 @@
       "upgrading": "{{kind}} güncelleniyor",
       "failedUpgrade": "{{kind}} güncellenemedi",
       "needsReview": "İncelemeni bekliyor",
-      "paused": "Duraklatıldı"
+      "paused": "Duraklatıldı",
+      "rollingBack": "{{kind}} geri döndürülüyor",
+      "failedRollback": "{{kind}} geri döndürülemedi"
     },
     "phase": {
       "resolving": "Dosyalar çözümleniyor",

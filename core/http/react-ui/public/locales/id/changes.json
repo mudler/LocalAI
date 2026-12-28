@@ -104,6 +104,11 @@
       "done": "{{name}} dihapus",
       "failed": "{{name}} tidak terhapus",
       "cancelled": "Penghapusan {{name}} dibatalkan"
+    },
+    "rollback": {
+      "done": "{{name}} dikembalikan atas permintaan",
+      "failed": "{{name}} tidak dikembalikan",
+      "cancelled": "Pengembalian {{name}} dibatalkan"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} belum terkonfirmasi",
     "skipped": "{{count}} dilewati",
     "cancelled": "{{count}} dibatalkan"
+  },
+  "rollback": {
+    "title": "Kembalikan {{name}} ke versi sebelumnya?",
+    "undoTitle": "Batalkan pengembalian {{name}}?",
+    "action": "Kembalikan",
+    "undo": "Batalkan pengembalian",
+    "starting": "Memulai",
+    "versions": "{{name}} beralih dari {{from}} ke {{to}}.",
+    "versionsUnknown": "{{name}} beralih ke versi yang disimpan.",
+    "what": {
+      "backend": "Build yang disimpan dijalankan sekali sebagai pemeriksaan. Model yang memakai backend ini berhenti, lalu memakai build itu saat dimuat lagi. Jika tidak berjalan, tidak ada yang berubah.",
+      "model": "Pengaturan dan file model dikembalikan bersamaan. Model berhenti selama perubahan. Jika versi yang disimpan tidak dapat dimuat, versi sekarang tetap dipakai."
+    },
+    "download": "{{size}} harus diunduh lagi: sebagian filenya sudah tidak ada di server ini.",
+    "downloadUnknown": "Sebagian filenya sudah tidak ada di server ini dan harus diunduh lagi. Ukurannya tidak diketahui.",
+    "hold": "Setelah itu versinya ditahan: pembaruan otomatis tidak mengubahnya sampai penahanan dilepas.",
+    "holdEnds": "Penahanan berakhir, dan pembaruan bekerja seperti sebelum pengembalian.",
+    "edited": "Pengaturan model ini diubah setelah perubahan tersebut. Suntingan itu dibatalkan.",
+    "nodesLeft": "Sebagian node tetap memakai versi yang ada",
+    "node": {
+      "older_worker": "{{names}}: worker lebih lama dari server ini dan tidak menyimpan versi sebelumnya.",
+      "unreachable": "{{names}}: tidak menjawab.",
+      "none": "{{names}}: tidak menyimpan versi sebelumnya."
+    },
+    "runActive": "Pembaruan sedang berjalan. Coba lagi setelah selesai.",
+    "refused": "Pengembalian tidak dimulai: {{message}}",
+    "started": "Mengembalikan {{name}}"
+  },
+  "kept": {
+    "title": "Versi sebelumnya",
+    "on": "Menyimpan versi yang diganti pembaruan",
+    "off": "Tidak menyimpan versi sebelumnya",
+    "total_one": "{{count}} versi disimpan, {{size}}",
+    "total_other": "{{count}} versi disimpan, {{size}}",
+    "none": "Saat ini tidak ada yang disimpan.",
+    "show": "Tampilkan",
+    "hide": "Sembunyikan",
+    "deleteAll": "Hapus semua",
+    "delete": "Hapus",
+    "deleteNamed": "Hapus versi sebelumnya dari {{name}}",
+    "deleteTitle": "Hapus versi sebelumnya dari {{name}}?",
+    "deleteBody": "Ini membebaskan {{size}}. {{name}} tetap terpasang apa adanya dan tidak dapat dikembalikan lagi.",
+    "deleteAllTitle": "Hapus semua versi sebelumnya?",
+    "deleteAllBody": "Ini membebaskan {{size}}. Yang terpasang tidak berubah, dan tidak ada yang dapat dikembalikan sampai ada pembaruan lagi.",
+    "installed": "terpasang sekarang: {{version}}",
+    "error": "Versi sebelumnya tidak dapat dibaca.",
+    "failed": "Tidak berhasil: {{message}}",
+    "reason": {
+      "busy": "Sedang diubah.",
+      "files_missing": "Sebagian filenya hilang dan tidak dapat diunduh lagi.",
+      "files_shared": "Model lain memakai filenya.",
+      "backend_missing": "Backend yang dibutuhkan tidak terpasang.",
+      "no_record": "Rilis LocalAI yang lebih lama hanya menyimpan filenya, jadi tidak dapat dikembalikan.",
+      "installs_disabled": "Perubahan backend dimatikan di server ini.",
+      "no_node": "Tidak ada node penyimpan yang menjawab.",
+      "other": "Saat ini tidak dapat dikembalikan."
+    }
   }
 }

@@ -129,7 +129,9 @@
     "queued": "Na fila, aguardando uma vaga livre",
     "nodesAction": "Nós",
     "nodesNamed": "Mostrar os nós de {{name}}",
-    "heldBack": "Retida: esta versão não iniciou. As atualizações automáticas a ignoram até sair uma nova versão. Atualize aqui para tentar de novo."
+    "heldBack": "Retida: esta versão não iniciou. As atualizações automáticas a ignoram até sair uma nova versão. Atualize aqui para tentar de novo.",
+    "onHold": "Retido após voltar à versão anterior: as atualizações automáticas o ignoram.",
+    "releaseFailed": "A retenção não foi liberada: {{message}}"
   },
   "bulk": {
     "start": "Atualizar {{count}} prontas",

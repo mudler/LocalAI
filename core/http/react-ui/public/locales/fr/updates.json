@@ -129,7 +129,9 @@
     "queued": "En file d'attente, en attente d'une place libre",
     "nodesAction": "Nœuds",
     "nodesNamed": "Afficher les nœuds de {{name}}",
-    "heldBack": "Retenue : cette version n’a pas démarré. Les mises à jour automatiques l’ignorent jusqu’à la sortie d’une nouvelle version. Mettez-la à jour ici pour réessayer."
+    "heldBack": "Retenue : cette version n’a pas démarré. Les mises à jour automatiques l’ignorent jusqu’à la sortie d’une nouvelle version. Mettez-la à jour ici pour réessayer.",
+    "onHold": "Bloqué après un retour en arrière : les mises à jour automatiques l’ignorent.",
+    "releaseFailed": "Le déblocage a échoué : {{message}}"
   },
   "bulk": {
     "start": "Mettre à jour {{count}} prêtes",

@@ -245,7 +245,9 @@
       "upgrading": "Updating {{kind}}",
       "failedUpgrade": "Couldn't update {{kind}}",
       "needsReview": "Needs your review",
-      "paused": "Paused"
+      "paused": "Paused",
+      "rollingBack": "Rolling back {{kind}}",
+      "failedRollback": "Couldn't roll back {{kind}}"
     },
     "phase": {
       "resolving": "Resolving files",

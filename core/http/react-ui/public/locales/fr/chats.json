@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} installé",
           "delete": "{{kind}} {{name}} supprimé",
-          "upgrade": "{{kind}} {{name}} mis à jour"
+          "upgrade": "{{kind}} {{name}} mis à jour",
+          "rollback": "{{kind}} {{name}} : revenu à la version précédente"
         },
         "failed": {
           "install": "{{kind}} {{name}}: échec de l'installation",
           "delete": "{{kind}} {{name}}: échec de la suppression",
-          "upgrade": "{{kind}} {{name}}: échec de la mise à jour"
+          "upgrade": "{{kind}} {{name}}: échec de la mise à jour",
+          "rollback": "{{kind}} {{name}}: échec du retour en arrière"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: installation annulée",
           "delete": "{{kind}} {{name}}: suppression annulée",
-          "upgrade": "{{kind}} {{name}}: mise à jour annulée"
+          "upgrade": "{{kind}} {{name}}: mise à jour annulée",
+          "rollback": "{{kind}} {{name}}: retour en arrière annulé"
         },
         "needsReview": {
           "install": "Le module {{name}} doit être vérifié pour être installé"
@@ -944,7 +947,8 @@
         "installing": "Installation de {{name}}",
         "upgrading": "Mise à jour de {{name}}",
         "removing": "Suppression de {{name}}",
-        "staging": "Transfert de {{name}}"
+        "staging": "Transfert de {{name}}",
+        "rollingBack": "Retour en arrière de {{name}}"
       },
       "failedTitle": {
         "installing": "Impossible d'installer {{name}}",
@@ -957,7 +961,8 @@
         "installed": "{{name}} installé",
         "upgraded": "{{name}} mis à jour",
         "removed": "{{name}} supprimé",
-        "staged": "{{name}} transféré"
+        "staged": "{{name}} transféré",
+        "rolledBack": "{{name}} revenu à la version précédente"
       }
     },
     "chatsOff": "Les chats sont désactivés",

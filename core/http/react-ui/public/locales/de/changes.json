@@ -104,6 +104,11 @@
       "done": "{{name}} entfernt",
       "failed": "{{name}} wurde nicht entfernt",
       "cancelled": "Entfernen von {{name}} abgebrochen"
+    },
+    "rollback": {
+      "done": "{{name}} auf Wunsch zurückgesetzt",
+      "failed": "{{name}} konnte nicht zurückgesetzt werden",
+      "cancelled": "Zurücksetzen von {{name}} abgebrochen"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} nicht bestätigt",
     "skipped": "{{count}} übersprungen",
     "cancelled": "{{count}} abgebrochen"
+  },
+  "rollback": {
+    "title": "{{name}} zurücksetzen?",
+    "undoTitle": "Zurücksetzen von {{name}} rückgängig machen?",
+    "action": "Zurücksetzen",
+    "undo": "Zurücksetzen rückgängig machen",
+    "starting": "Startet",
+    "versions": "{{name}} wechselt von {{from}} zu {{to}}.",
+    "versionsUnknown": "{{name}} wechselt zur aufbewahrten Version.",
+    "what": {
+      "backend": "Der aufbewahrte Build wird einmal zur Prüfung gestartet. Modelle, die dieses Backend nutzen, werden beendet und verwenden beim nächsten Laden den aufbewahrten Build. Startet er nicht, ändert sich nichts.",
+      "model": "Einstellungen und Dateien des Modells werden gemeinsam zurückgesetzt. Das Modell ist währenddessen beendet. Lädt die aufbewahrte Version nicht, bleibt die aktuelle."
+    },
+    "download": "{{size}} müssen erneut heruntergeladen werden: Einige Dateien sind nicht mehr auf diesem Server.",
+    "downloadUnknown": "Einige Dateien sind nicht mehr auf diesem Server und müssen erneut heruntergeladen werden. Ihre Größe ist nicht bekannt.",
+    "hold": "Danach wird diese Version gehalten: Automatische Aktualisierungen lassen sie in Ruhe, bis das Halten beendet wird.",
+    "holdEnds": "Das Halten endet, Aktualisierungen funktionieren wieder wie vor dem Zurücksetzen.",
+    "edited": "Die Einstellungen dieses Modells wurden nach dieser Änderung bearbeitet. Diese Bearbeitungen gehen verloren.",
+    "nodesLeft": "Einige Knoten behalten ihre Version",
+    "node": {
+      "older_worker": "{{names}}: Der Worker ist älter als dieser Server und bewahrt keine vorherige Version auf.",
+      "unreachable": "{{names}}: keine Antwort.",
+      "none": "{{names}}: bewahrt keine vorherige Version auf."
+    },
+    "runActive": "Eine Aktualisierung läuft. Versuchen Sie es erneut, wenn sie beendet ist.",
+    "refused": "Das Zurücksetzen wurde nicht gestartet: {{message}}",
+    "started": "{{name}} wird zurückgesetzt"
+  },
+  "kept": {
+    "title": "Vorherige Versionen",
+    "on": "Bewahrt die Version auf, die eine Aktualisierung ersetzt",
+    "off": "Bewahrt keine vorherigen Versionen auf",
+    "total_one": "{{count}} Version aufbewahrt, {{size}}",
+    "total_other": "{{count}} Versionen aufbewahrt, {{size}}",
+    "none": "Zurzeit ist keine aufbewahrt.",
+    "show": "Anzeigen",
+    "hide": "Ausblenden",
+    "deleteAll": "Alle löschen",
+    "delete": "Löschen",
+    "deleteNamed": "Vorherige Version von {{name}} löschen",
+    "deleteTitle": "Vorherige Version von {{name}} löschen?",
+    "deleteBody": "Das gibt {{size}} frei. {{name}} bleibt unverändert installiert und kann nicht mehr zurückgesetzt werden.",
+    "deleteAllTitle": "Alle vorherigen Versionen löschen?",
+    "deleteAllBody": "Das gibt {{size}} frei. Installiertes ändert sich nicht. Bis zur nächsten Aktualisierung kann nichts zurückgesetzt werden.",
+    "installed": "jetzt installiert: {{version}}",
+    "error": "Die vorherigen Versionen konnten nicht gelesen werden.",
+    "failed": "Das hat nicht funktioniert: {{message}}",
+    "reason": {
+      "busy": "Wird gerade geändert.",
+      "files_missing": "Einige Dateien fehlen und können nicht erneut heruntergeladen werden.",
+      "files_shared": "Ein anderes Modell verwendet die Dateien.",
+      "backend_missing": "Das benötigte Backend ist nicht installiert.",
+      "no_record": "Eine ältere Version von LocalAI hat nur die Dateien aufbewahrt, daher ist kein Zurücksetzen möglich.",
+      "installs_disabled": "Änderungen an Backends sind auf diesem Server deaktiviert.",
+      "no_node": "Kein Knoten, der sie aufbewahrt, antwortet.",
+      "other": "Zurücksetzen ist zurzeit nicht möglich."
+    }
   }
 }

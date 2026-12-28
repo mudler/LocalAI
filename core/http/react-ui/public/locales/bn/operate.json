@@ -243,7 +243,9 @@
       "upgrading": "{{kind}}আপডেট করা হচ্ছে",
       "failedUpgrade": "আপডেট করতে পারিনি {{kind}}",
       "needsReview": "আপনার পর্যালোচনা দরকার",
-      "paused": "বিরতি দেওয়া"
+      "paused": "বিরতি দেওয়া",
+      "rollingBack": "{{kind}} আগের সংস্করণে ফেরানো হচ্ছে",
+      "failedRollback": "{{kind}} আগের সংস্করণে ফেরানো যায়নি"
     },
     "phase": {
       "resolving": "ফাইলগুলো সমাধান করা",

@@ -129,7 +129,9 @@
     "queued": "Sırada, boş bir yuva bekleniyor",
     "nodesAction": "Düğümler",
     "nodesNamed": "{{name}} düğümlerini göster",
-    "heldBack": "Geri tutuldu: bu sürüm başlamadı. Otomatik güncellemeler yeni bir sürüm çıkana kadar bunu atlar. Yeniden denemek için burada güncelle."
+    "heldBack": "Geri tutuldu: bu sürüm başlamadı. Otomatik güncellemeler yeni bir sürüm çıkana kadar bunu atlar. Yeniden denemek için burada güncelle.",
+    "onHold": "Geri dönüşten sonra beklemede: otomatik güncellemeler onu atlar.",
+    "releaseFailed": "Bekleme bırakılamadı: {{message}}"
   },
   "bulk": {
     "start": "Hazır {{count}} öğeyi güncelle",

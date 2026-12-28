@@ -6,9 +6,12 @@ import { Button, Callout, EmptyState, LoadError, PageLoading, Segmented } from '
 import Icon from '../Icon'
 import OperationCard from '../OperationCard'
 import EntryRow from './EntryRow'
+import KeptVersions from './KeptVersions'
+import RollBackDialog from './RollBackDialog'
 import { countWords, useTimeWords } from './words'
 import { useOperationActions, isRetryable } from '../../hooks/useOperationActions'
 import { useRecordRetry } from '../../hooks/useRecordRetry'
+import { usePreviousVersions } from '../../hooks/usePreviousVersions'
 import { isAddonInstallOp } from '../../utils/addonQueue'
 import { updateRunsApi } from '../../utils/api'
 import { filterEntries, groupByDay, HISTORY_KINDS, HISTORY_WHO, opKind, summaryOf } from '../../utils/changes'
@@ -29,8 +32,10 @@ export default function HistoryTab({ history, failing, filters, setFilter, runId
   const actions = useOperationActions(addToast)
   const retryRecord = useRecordRetry(addToast)
   const [pending, setPending] = useState('')
+  const [rollingBack, setRollingBack] = useState(null)
   const { entries, loaded, runsError, recordsError, retention, refresh } = history
   const { kind, who, problems } = filters
+  const previous = usePreviousVersions(`${entries[0]?.id || ''}:${entries.length}`)
 
   const days = useMemo(() => groupByDay(filterEntries(entries, { kind, who, problems })), [entries, kind, who, problems])
   // A failed operation that waits does not say who started it, so a "who" filter
@@ -110,7 +115,7 @@ export default function HistoryTab({ history, failing, filters, setFilter, runId
             <h2 className="cg-day__title" id={id}>{name || date} {name && <span>{date}</span>}</h2>
             <ul className="uc-list cg-list">
               {group.entries.map(entry => (
-                <EntryRow key={entry.id} entry={entry} named={Boolean(runId) && entry.runId === runId} pending={pending === entry.id} locked={runActive} onRetry={onRetry} />
+                <EntryRow key={entry.id} entry={entry} named={Boolean(runId) && entry.runId === runId} pending={pending === entry.id} locked={runActive} onRetry={onRetry} rollbacks={previous.byChange} onRollBack={setRollingBack} />
               ))}
             </ul>
           </section>
@@ -123,6 +128,13 @@ export default function HistoryTab({ history, failing, filters, setFilter, runId
         <Icon name="info" aria-hidden="true" />
         <span>{limits.join(' ')}</span>
       </p>}
+      <KeptVersions previous={previous} onRollBack={setRollingBack} runActive={runActive} addToast={addToast} />
+      {rollingBack && (
+        <RollBackDialog
+          kept={rollingBack} onClose={() => setRollingBack(null)} onFailed={previous.refresh}
+          onStarted={() => { addToast?.(t('rollback.started', { name: rollingBack.name }), 'info'); setRollingBack(null) }}
+        />
+      )}
     </div>
   )
 }

@@ -64,6 +64,7 @@ function useDetail(row) {
       if (row.queued) return { tone: 'muted', text: t('row.queued') }
       return { tone: 'accent', text: row.phase ? t('row.updatingPhase', { phase: row.phase }) : t('row.updatingPlain') }
     case 'ready':
+      if (row.onHold) return { tone: 'muted', text: t('row.onHold') }
       if (row.heldBack) return { tone: 'warn', text: t('row.heldBack') }
       if (row.needsCheck) return { tone: 'muted', text: reasonText(row.availability, ta) }
       if (row.reason) return { tone: 'muted', text: row.reason }
@@ -78,7 +79,7 @@ function useDetail(row) {
 // words under the name. The row is one list item with one chip and at most one
 // button to act on it; Update opens the review of that row. A backend on several nodes adds a link to its per-node page, where each node can be
 // updated on its own.
-export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, onCheck, checking = false, locked = false, lockedReason = '', model = null }) {
+export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, onCheck, onRelease, checking = false, locked = false, lockedReason = '', model = null }) {
   const { t } = useTranslation('updates')
   const origin = useOrigin(row)
   const otherDetail = useDetail(row)
@@ -153,6 +154,9 @@ export default function UpdateRow({ row, onUpdate, onRetry, onReview, onCancel, 
       {isModel ? <ModelRowActions row={row} actions={model} locked={locked} /> : <div className="uc-row__acts">
         {hasNodeView(row) && (row.state === 'ready' || row.state === 'failed') && (
           <Button size="sm" variant="ghost" to={`/app/updates/backend/${encodeURIComponent(row.name)}`} aria-label={t('row.nodesNamed', { name: row.name })} data-testid="update-row-nodes">{t('row.nodesAction')}</Button>
+        )}
+        {row.state === 'ready' && row.onHold && onRelease && (
+          <Button size="sm" variant="ghost" icon="lock" onClick={() => onRelease(row)} aria-label={t('model.action.releaseNamed', { name: row.name })} data-testid="update-row-release">{t('model.action.release')}</Button>
         )}
         {row.state === 'ready' && row.startable && (
           <Button size="sm" disabled={locked} title={lockedReason || undefined} onClick={() => onUpdate(row)} aria-label={t('row.updateNamed', { name: row.name })}>{t('row.update')}</Button>

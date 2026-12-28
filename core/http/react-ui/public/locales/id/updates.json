@@ -129,7 +129,9 @@
     "queued": "Dalam antrean, menunggu slot kosong",
     "nodesAction": "Node",
     "nodesNamed": "Tampilkan node {{name}}",
-    "heldBack": "Ditahan: rilis ini tidak berjalan. Pembaruan otomatis melewatinya sampai ada rilis baru. Perbarui di sini untuk mencoba lagi."
+    "heldBack": "Ditahan: rilis ini tidak berjalan. Pembaruan otomatis melewatinya sampai ada rilis baru. Perbarui di sini untuk mencoba lagi.",
+    "onHold": "Ditahan setelah pengembalian: pembaruan otomatis melewatinya.",
+    "releaseFailed": "Penahanan tidak dilepas: {{message}}"
   },
   "bulk": {
     "start": "Perbarui {{count}} yang siap",

@@ -235,7 +235,9 @@
       "removing": "Eliminando {{kind}}",
       "failedRemoval": "No se pudo eliminar {{kind}}",
       "failedStaging": "No se pudo preparar el modelo",
-      "paused": "En pausa"
+      "paused": "En pausa",
+      "rollingBack": "Volviendo a la versión anterior: {{kind}}",
+      "failedRollback": "No se pudo volver a la versión anterior: {{kind}}"
     },
     "upgradeVersions": "{{from}} a {{to}}",
     "upgradeWaiting": "Esperando a que se inicie el servicio de complementos. Próxima comprobación en {{seconds}} s.",

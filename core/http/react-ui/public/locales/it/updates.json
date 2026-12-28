@@ -129,7 +129,9 @@
     "queued": "In coda, in attesa di uno slot libero",
     "nodesAction": "Nodi",
     "nodesNamed": "Mostra i nodi di {{name}}",
-    "heldBack": "Trattenuta: questa versione non si è avviata. Gli aggiornamenti automatici la saltano finché non esce una nuova versione. Aggiornala da qui per riprovare."
+    "heldBack": "Trattenuta: questa versione non si è avviata. Gli aggiornamenti automatici la saltano finché non esce una nuova versione. Aggiornala da qui per riprovare.",
+    "onHold": "Bloccato dopo un ritorno indietro: gli aggiornamenti automatici lo saltano.",
+    "releaseFailed": "Lo sblocco non è riuscito: {{message}}"
   },
   "bulk": {
     "start": "Aggiorna {{count}} pronti",

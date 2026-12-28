@@ -443,17 +443,20 @@
         "done": {
           "install": "{{kind}} {{name}} installed",
           "delete": "{{kind}} {{name}} removed",
-          "upgrade": "{{kind}} {{name}} upgraded"
+          "upgrade": "{{kind}} {{name}} upgraded",
+          "rollback": "{{kind}} {{name}} rolled back"
         },
         "failed": {
           "install": "{{kind}} {{name}}: install failed",
           "delete": "{{kind}} {{name}}: removal failed",
-          "upgrade": "{{kind}} {{name}}: upgrade failed"
+          "upgrade": "{{kind}} {{name}}: upgrade failed",
+          "rollback": "{{kind}} {{name}}: roll back failed"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: install cancelled",
           "delete": "{{kind}} {{name}}: removal cancelled",
-          "upgrade": "{{kind}} {{name}}: upgrade cancelled"
+          "upgrade": "{{kind}} {{name}}: upgrade cancelled",
+          "rollback": "{{kind}} {{name}}: roll back cancelled"
         },
         "needsReview": {
           "install": "Add-on {{name}} needs your review to install"
@@ -560,7 +563,8 @@
         "installing": "Installing {{name}}",
         "upgrading": "Updating {{name}}",
         "removing": "Removing {{name}}",
-        "staging": "Staging {{name}}"
+        "staging": "Staging {{name}}",
+        "rollingBack": "Rolling back {{name}}"
       },
       "failedTitle": {
         "installing": "Couldn't install {{name}}",
@@ -573,7 +577,8 @@
         "installed": "Installed {{name}}",
         "upgraded": "Updated {{name}}",
         "removed": "Removed {{name}}",
-        "staged": "Staged {{name}}"
+        "staged": "Staged {{name}}",
+        "rolledBack": "Rolled back {{name}}"
       }
     },
     "chatsOff": "Chats are off",

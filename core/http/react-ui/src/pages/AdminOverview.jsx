@@ -341,7 +341,7 @@ function CanStart({ rows }) {
   const ready = rows.filter(r => r.state === 'ready')
   if (ready.length === 0) return null
   // The automatic update skips a release that did not start before.
-  const own = ready.filter(r => r.covered && !r.heldBack)
+  const own = ready.filter(r => r.covered && !r.heldBack && !r.onHold)
   const mine = ready.filter(r => !own.includes(r))
   return (
     <p className="ov-foot" data-testid="overview-can-start">

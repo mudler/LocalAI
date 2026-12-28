@@ -8,6 +8,10 @@ export const API_CONFIG = {
     resumeOperation: (jobID) => `/api/operations/${jobID}/resume`,
     dismissOperation: (jobID) => `/api/operations/${jobID}/dismiss`,
     retryOperation: (jobID) => `/api/operations/${jobID}/retry`,
+    previousVersions: '/api/previous-versions',
+    previousVersion: (kind, name) => `/api/previous-versions/${kind}/${encodeURIComponent(name)}`,
+    rollBack: (kind, name) => `/api/previous-versions/${kind}/${encodeURIComponent(name)}/rollback`,
+    releaseBackendHold: (name) => `/api/backends/release-hold/${encodeURIComponent(name)}`,
 
     // Models gallery
     models: '/api/models',

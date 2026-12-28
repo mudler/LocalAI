@@ -36,6 +36,12 @@
 .cg-entry[data-named="true"] { background: color-mix(in srgb, var(--dk-accent-wash) 40%, var(--dk-card)); }
 .cg-page .ui-callout { margin-bottom: var(--sp-4); }
 
+/* ---- The previous versions the server keeps ---- */
+.cg-kept { margin-top: var(--sp-6); padding-top: var(--sp-4); border-top: 1px solid var(--dk-edge); }
+.cg-kept .cg-kept__line { margin-bottom: var(--sp-3); }
+.cg-rollback { display: flex; flex-direction: column; gap: var(--sp-3); }
+.cg-rollback p { margin: 0; }
+
 @media (max-width: 639px) {
   .cg-op .operation-card__main { grid-template-columns: 28px minmax(0, 1fr); padding: var(--sp-3); }
   .cg-kind__head { justify-content: flex-start; }

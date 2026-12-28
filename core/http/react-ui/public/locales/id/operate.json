@@ -235,7 +235,9 @@
       "removing": "Menghapus {{kind}}",
       "failedRemoval": "Tidak dapat menghapus {{kind}}",
       "failedStaging": "Tidak dapat menyiapkan model",
-      "paused": "Dijeda"
+      "paused": "Dijeda",
+      "rollingBack": "Mengembalikan {{kind}}",
+      "failedRollback": "Tidak dapat mengembalikan {{kind}}"
     },
     "upgradeVersions": "{{from}} ke {{to}}",
     "upgradeWaiting": "Menunggu layanan add-on dimulai. Pemeriksaan berikutnya dalam {{seconds}} dtk.",

@@ -235,7 +235,9 @@
       "removing": "Suppression de {{kind}}",
       "failedRemoval": "Impossible de supprimer {{kind}}",
       "failedStaging": "Impossible de préparer le modèle",
-      "paused": "En pause"
+      "paused": "En pause",
+      "rollingBack": "Retour à la version précédente : {{kind}}",
+      "failedRollback": "Échec du retour à la version précédente : {{kind}}"
     },
     "upgradeVersions": "{{from}} vers {{to}}",
     "upgradeWaiting": "En attente du démarrage du service des modules. Prochaine vérification dans {{seconds}} s.",

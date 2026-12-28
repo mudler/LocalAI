@@ -243,7 +243,9 @@
       "upgrading": "正在更新{{kind}}",
       "failedUpgrade": "无法更新{{kind}}",
       "needsReview": "需要你检查",
-      "paused": "已暂停"
+      "paused": "已暂停",
+      "rollingBack": "正在回退{{kind}}",
+      "failedRollback": "无法回退{{kind}}"
     },
     "phase": {
       "resolving": "正在解析文件",

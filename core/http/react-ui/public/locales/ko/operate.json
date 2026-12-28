@@ -235,7 +235,9 @@
       "removing": "{{kind}} 제거 중",
       "failedRemoval": "{{kind}} 제거하지 못함",
       "failedStaging": "모델 스테이징하지 못함",
-      "paused": "일시중지됨"
+      "paused": "일시중지됨",
+      "rollingBack": "{{kind}} 되돌리는 중",
+      "failedRollback": "{{kind}} 되돌리지 못함"
     },
     "upgradeVersions": "{{from}} → {{to}}",
     "upgradeWaiting": "애드온 서비스가 시작되기를 기다리는 중입니다. {{seconds}}초 후 다시 확인합니다.",

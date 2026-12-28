@@ -104,6 +104,11 @@
       "done": "Removed {{name}}",
       "failed": "{{name}} was not removed",
       "cancelled": "Removal of {{name}} cancelled"
+    },
+    "rollback": {
+      "done": "Rolled back {{name}}",
+      "failed": "{{name}} was not rolled back",
+      "cancelled": "Roll back of {{name}} cancelled"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} not confirmed",
     "skipped": "{{count}} skipped",
     "cancelled": "{{count}} cancelled"
+  },
+  "rollback": {
+    "title": "Roll back {{name}}?",
+    "undoTitle": "Undo the roll back of {{name}}?",
+    "action": "Roll back",
+    "undo": "Undo roll back",
+    "starting": "Starting",
+    "versions": "{{name}} goes from {{from}} to {{to}}.",
+    "versionsUnknown": "{{name}} goes to the version that is kept.",
+    "what": {
+      "backend": "The kept build is started once as a check. Models that run with this backend stop, and use the kept build when they load again. If it does not start, nothing changes.",
+      "model": "The settings and the files of the model change back together. The model stops while they change. If the kept version does not load, the current one stays."
+    },
+    "download": "{{size}} must be downloaded again: some of its files are no longer on this server.",
+    "downloadUnknown": "Some of its files are no longer on this server and must be downloaded again. Their size is not known.",
+    "hold": "It is then on hold: automatic updates leave it alone until you release the hold.",
+    "holdEnds": "Its hold ends, so updates work as they did before the roll back.",
+    "edited": "You changed the settings of this model after that change. Those edits are undone.",
+    "nodesLeft": "Some nodes keep the version they have",
+    "node": {
+      "older_worker": "{{names}}: the worker is older than this server and keeps no previous version.",
+      "unreachable": "{{names}}: did not answer.",
+      "none": "{{names}}: keeps no previous version."
+    },
+    "runActive": "An update run is running. Try again when it ends.",
+    "refused": "The roll back did not start: {{message}}",
+    "started": "Rolling back {{name}}"
+  },
+  "kept": {
+    "title": "Previous versions",
+    "on": "Keeps the version that an update replaces",
+    "off": "Does not keep previous versions",
+    "total_one": "{{count}} version kept, {{size}}",
+    "total_other": "{{count}} versions kept, {{size}}",
+    "none": "None is kept now.",
+    "show": "Show them",
+    "hide": "Hide them",
+    "deleteAll": "Delete all",
+    "delete": "Delete",
+    "deleteNamed": "Delete the previous version of {{name}}",
+    "deleteTitle": "Delete the previous version of {{name}}?",
+    "deleteBody": "This frees {{size}}. {{name}} stays installed as it is, and can no longer be rolled back.",
+    "deleteAllTitle": "Delete every previous version?",
+    "deleteAllBody": "This frees {{size}}. What is installed does not change, and nothing can be rolled back until something is updated again.",
+    "installed": "installed now: {{version}}",
+    "error": "Could not read the previous versions.",
+    "failed": "That did not work: {{message}}",
+    "reason": {
+      "busy": "It is being changed now.",
+      "files_missing": "Some of its files are gone and cannot be downloaded again.",
+      "files_shared": "Another model uses its files.",
+      "backend_missing": "The backend it needs is not installed.",
+      "no_record": "An older release kept only its files, so it cannot be put back.",
+      "installs_disabled": "Backend changes are turned off on this server.",
+      "no_node": "No node that keeps it answers.",
+      "other": "It cannot be put back now."
+    }
   }
 }

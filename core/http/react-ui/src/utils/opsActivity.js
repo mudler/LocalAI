@@ -75,6 +75,7 @@ export function verbOf(op) {
   if (op?.isDeletion) return 'removing'
   if (op?.taskType === 'staging') return 'staging'
   if (op?.taskType === 'upgrade') return 'upgrading'
+  if (op?.taskType === 'rollback') return 'rollingBack'
   return 'installing'
 }
 
@@ -164,7 +165,7 @@ export function canRetryOp(op) {
   // An upgrade of another tab or of before a reload has no entry in this
   // browser's store, which is what a retry of an add-on goes through.
   if (op?.isAddon && !String(op.jobID).startsWith('addon:')) return false
-  return Boolean(op?.error) && !op.isDeletion && op.taskType !== 'staging'
+  return Boolean(op?.error) && !op.isDeletion && !['staging', 'rollback'].includes(op.taskType)
 }
 
 // Cancel is offered while the operation can still be called off. An
@@ -200,6 +201,7 @@ export function recentTitle(rec, t) {
   if (rec?.taskType === 'deletion') kind = 'removed'
   else if (rec?.taskType === 'staging') kind = 'staged'
   else if (rec?.taskType === 'upgrade') kind = 'upgraded'
+  else if (rec?.taskType === 'rollback') kind = 'rolledBack'
   return t(`inbox.ops.recent.${kind}`, { name: nameOf(rec) })
 }
 
