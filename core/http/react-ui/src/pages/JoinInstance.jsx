@@ -9,7 +9,7 @@ import { Button, Callout, StatusChip, Switch } from '../components/ui'
 import { usePolling } from '../hooks/usePolling'
 import { instanceJoinApi } from '../utils/api'
 import { formatBytes } from '../utils/format'
-import { isIdle, joinBody, normaliseOffer, offerChanged, offerFields, stateTone, MAX_LOADS, MAX_PERCENT } from '../utils/instanceJoin'
+import { isIdle, joinBody, joinView, normaliseOffer, offerChanged, offerFields, stateTone, MAX_LOADS, MAX_PERCENT } from '../utils/instanceJoin'
 import '../components/swarm/addworker.css'
 
 // "Join another instance": this instance lends the compute of its backends to
@@ -209,12 +209,13 @@ function JoinedCard({ status, addToast, onChanged }) {
     return run('switch', () => instanceJoinApi.saveOffer(next))
   }
 
+  const view = joinView(status)
   return (
     <section className="aw-panel" data-testid="join-status">
       <div className="aw-invite">
         <div className="aw-invite__meta">
-          <StatusChip tone={stateTone(status.state)} dot testId="join-state">{t(`join.state.${status.state}`, { defaultValue: status.state })}</StatusChip>
-          {BUSY_STATES.includes(status.state) && <span className="aw-hint" role="status">{t(`join.stateNote.${status.state}`)}</span>}
+          <StatusChip tone={stateTone(view.state)} dot testId="join-state">{t(`join.state.${view.state}`, { defaultValue: view.state })}</StatusChip>
+          {BUSY_STATES.includes(view.state) && <span className="aw-hint" role="status">{t(`join.stateNote.${view.state}`)}</span>}
         </div>
         <dl className="aw-token__facts">
           {(status.name || status.url) && <Fact label={t('join.host.name')} testId="status-host-name">{status.name || status.url}</Fact>}
@@ -222,7 +223,7 @@ function JoinedCard({ status, addToast, onChanged }) {
           {status.node_name && <Fact label={t('join.machine.nodeName')} testId="status-node-name"><span className="dk-mono">{status.node_name}</span></Fact>}
           {status.since && <Fact label={t('join.since')}>{new Date(status.since).toLocaleString()}</Fact>}
         </dl>
-        {status.last_error && <Callout tone="error" role="alert" testId="join-last-error">{status.last_error}</Callout>}
+        {view.error && <Callout tone="error" role="alert" testId="join-last-error">{view.error}</Callout>}
       </div>
       <h2 className="aw-panel__title">{t('join.offerTitle')}</h2>
       <OfferFields fields={fields} onFields={setFields} errors={errors} onSwitch={toggle} switchBusy={busy === 'switch'} />

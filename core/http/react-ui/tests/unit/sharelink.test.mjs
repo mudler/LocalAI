@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isLoopbackAddress, shareLinkAddress, withShareLinkAddress } from '../../src/utils/shareLink.js'
+import { isLoopbackAddress, shareLinkAddress, withScheme, withShareLinkAddress } from '../../src/utils/shareLink.js'
 
 const link = `localai://join?v=1&u=${encodeURIComponent('http://127.0.0.1:8080')}&t=ljt_abc&e=1798453613&i=0b1c2d3e&n=${encodeURIComponent('my host')}`
 
@@ -38,4 +38,15 @@ test('share link: loopback addresses are found', () => {
   for (const address of ['http://192.0.2.10:8080', 'https://example.com', 'http://1270.0.0.1', 'example.com', '', undefined]) {
     assert.equal(isLoopbackAddress(address), false, String(address))
   }
+})
+
+test('share link: an address without a scheme gets http://', () => {
+  assert.equal(withScheme('192.168.1.5:8080'), 'http://192.168.1.5:8080')
+  assert.equal(withScheme(' host.example '), 'http://host.example')
+  assert.equal(withScheme('https://host.example'), 'https://host.example')
+  assert.equal(withScheme('HTTP://host.example'), 'HTTP://host.example')
+  assert.equal(withScheme(''), '')
+  const bare = withShareLinkAddress(link, 'lan-host:8080')
+  assert.equal(shareLinkAddress(bare), 'http://lan-host:8080')
+  assert.equal(shareLinkAddress(withShareLinkAddress(link, 'https://a.example')), 'https://a.example')
 })

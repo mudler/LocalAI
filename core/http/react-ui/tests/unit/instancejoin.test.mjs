@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { joinBody, isIdle, normaliseOffer, offerChanged, offerFields, stateTone, STATE_TONES } from '../../src/utils/instanceJoin.js'
+import { FIRST_CONNECT_GRACE_MS, joinBody, joinView, isIdle, normaliseOffer, offerChanged, offerFields, stateTone, STATE_TONES } from '../../src/utils/instanceJoin.js'
 
 const STATES = ['none', 'connecting', 'waiting_approval', 'connected', 'reconnecting', 'paused', 'stopping', 'ended', 'left']
 
@@ -54,4 +54,17 @@ test('instance join: an offer is changed when a field differs from the server', 
   assert.equal(offerChanged({ ...offerFields(held), max_loads: '3' }, held), true)
   assert.equal(offerChanged({ ...offerFields(held), enabled: false }, held), true)
   assert.equal(offerChanged({ ...offerFields(held), memory_percent: 'x' }, held), true)
+})
+
+test('instance join: the first connection shows as connecting, without an error', () => {
+  const joined = Date.parse('2026-12-28T10:00:00Z')
+  const status = (state, extra = {}) => ({ state, joined_at: '2026-12-28T10:00:00Z', last_error: 'tunnel: not attached yet', ...extra })
+  const soon = joined + 3000
+  assert.deepEqual(joinView(status('reconnecting'), soon), { state: 'connecting', error: '' })
+  assert.deepEqual(joinView(status('connecting'), soon), { state: 'connecting', error: '' })
+  const late = joined + FIRST_CONNECT_GRACE_MS + 1
+  assert.deepEqual(joinView(status('reconnecting'), late), { state: 'reconnecting', error: 'tunnel: not attached yet' })
+  assert.deepEqual(joinView(status('connected', { last_error: '' }), soon), { state: 'connected', error: '' })
+  assert.deepEqual(joinView(status('ended', { last_error: 'refused' }), soon), { state: 'ended', error: 'refused' })
+  assert.deepEqual(joinView({ state: 'reconnecting', last_error: 'x' }, soon), { state: 'reconnecting', error: 'x' })
 })

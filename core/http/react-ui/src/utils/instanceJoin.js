@@ -79,3 +79,22 @@ export function offerChanged(fields, offer) {
   const held = { ...DEFAULT_OFFER, ...(offer || {}) }
   return next.enabled !== held.enabled || next.max_loads !== held.max_loads || next.memory_percent !== held.memory_percent
 }
+
+// How long after the join a failed attempt still counts as the first
+// connection coming up. The worker reports `reconnecting` with an error
+// ("tunnel: not attached yet") while it opens its first tunnel; that is not a
+// failure until it lasts.
+export const FIRST_CONNECT_GRACE_MS = 30000
+
+// What the page shows for a status: { state, error }. Inside the grace period
+// of a join, `connecting` and `reconnecting` both read as `connecting` and
+// carry no error; after it the server's state and error show as they are.
+// `now` is a time in milliseconds.
+export function joinView(status, now = Date.now()) {
+  const state = status?.state
+  const error = status?.last_error || ''
+  const joined = status?.joined_at ? Date.parse(status.joined_at) : NaN
+  const early = Number.isFinite(joined) && now - joined < FIRST_CONNECT_GRACE_MS
+  if (early && (state === 'connecting' || state === 'reconnecting')) return { state: 'connecting', error: '' }
+  return { state, error }
+}
