@@ -66,7 +66,8 @@ var _ = DescribeTable("owner publication from a private index", func(privatePack
 	Expect(catalog.WriteIndex(&body, []catalog.Release{{ID: "sample", Name: "Sample", Version: "1.2.3", OS: "linux", Arch: "amd64", Artifact: artifact, Digest: digest.String()}})).To(Succeed())
 	url := catalog.PushLibraryForTest(srv.URL, "indexes/sample", catalog.LibraryArtifactType, body.String())
 	catalog.SignArtifactForTest(priv, url, identity, "")
-	dir := GinkgoT().TempDir()
+	dir, dirErr := filepath.EvalSymlinks(GinkgoT().TempDir())
+	Expect(dirErr).NotTo(HaveOccurred())
 	cfg := addons.OwnerConfig{InstanceID: "owner", OwnerID: "owner", OwnerAddress: "https://owner.example", StorageID: "disk", Root: filepath.Join(dir, "owner")}
 	s, err := catalog.NewSources(filepath.Join(dir, "sources.json"), admin, catalog.CredentialResolver{})
 	Expect(err).NotTo(HaveOccurred())

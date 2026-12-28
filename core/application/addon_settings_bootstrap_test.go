@@ -18,8 +18,18 @@ import (
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	"github.com/mudler/LocalAI/core/services/addons/hostsettings"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/onsi/gomega"
 )
+
+// ownerTempDir is a temporary folder with its links resolved. The owner takes
+// only a canonical root, which the CLI makes with system.ResolveLinks, and
+// TMPDIR can be behind a link (/var on macOS).
+func ownerTempDir() string {
+	dir, err := filepath.EvalSymlinks(GinkgoT().TempDir())
+	gomega.ExpectWithOffset(1, err).NotTo(gomega.HaveOccurred())
+	return dir
+}
 
 func runTestAddonSettingsAuthorityBootstrap() {
 	By("owner resource close order", func() {
@@ -28,7 +38,7 @@ func runTestAddonSettingsAuthorityBootstrap() {
 				g := gomega.NewWithT(GinkgoT())
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
-				root := filepath.Join(GinkgoT().TempDir(), "addons")
+				root := filepath.Join(ownerTempDir(), "addons")
 				transport, listen, err := gateway.NewLoopbackCarrierConfig(gateway.OwnerIdentity, GinkgoT().TempDir())
 				g.Expect(err).NotTo(gomega.HaveOccurred())
 				cfg := &config.ApplicationConfig{Context: ctx, DataPath: filepath.Dir(root)}
@@ -111,7 +121,7 @@ func runTestAddonSettingsAuthorityBootstrap() {
 	g := gomega.NewWithT(GinkgoT())
 	ctx := context.Background()
 	actor := contract.Actor{UserID: auth.AddonLocalOwnerID, CredentialID: auth.AddonLocalOwnerID, Mode: auth.AddonModeLocalOwner}
-	root := filepath.Join(GinkgoT().TempDir(), "addons")
+	root := filepath.Join(ownerTempDir(), "addons")
 	carrierRoots := map[string]string{}
 	start := func(root string, change func(*config.ApplicationConfig)) (*Application, context.CancelFunc, error) {
 		cfg := &config.ApplicationConfig{DataPath: filepath.Dir(root)}
@@ -159,22 +169,33 @@ func runTestAddonSettingsAuthorityBootstrap() {
 	g.Expect(again.Revision).To(gomega.Equal(s.Revision))
 	g.Expect(again.Policy).To(gomega.Equal(s.Policy))
 
-	fresh, _, err := start(filepath.Join(GinkgoT().TempDir(), "addons"), func(*config.ApplicationConfig) {})
+	fresh, _, err := start(filepath.Join(ownerTempDir(), "addons"), func(*config.ApplicationConfig) {})
 	g.Expect(err).NotTo(gomega.HaveOccurred())
 	defaults, err := fresh.AddonGateway().HostSettingsInternalSnapshot(ctx)
 	g.Expect(err).NotTo(gomega.HaveOccurred())
 	g.Expect(defaults.Policy.AllowPrivate).To(gomega.BeFalse())
 	g.Expect(defaults.Policy.Ceiling).To(gomega.BeElementOf("", "off"))
 
-	badRoot := filepath.Join(GinkgoT().TempDir(), "linked")
+	badRoot := filepath.Join(ownerTempDir(), "linked")
 	g.Expect(os.Symlink(filepath.Dir(root), badRoot)).To(gomega.Succeed())
 	_, _, err = start(filepath.Join(badRoot, "escape"), func(*config.ApplicationConfig) {})
 	g.Expect(err).To(gomega.HaveOccurred())
 	_, err = os.Stat(filepath.Join(badRoot, "escape", "host-settings.json"))
 	g.Expect(os.IsNotExist(err)).To(gomega.BeTrue())
+	By("a data folder behind a link starts once its root is resolved", func() {
+		g := gomega.NewWithT(GinkgoT())
+		base := ownerTempDir()
+		g.Expect(os.Mkdir(filepath.Join(base, "disk"), 0700)).To(gomega.Succeed())
+		g.Expect(os.Symlink("disk", filepath.Join(base, "data"))).To(gomega.Succeed())
+		root, err := system.ResolveLinks(filepath.Join(base, "data", "addons"))
+		g.Expect(err).NotTo(gomega.HaveOccurred())
+		_, _, err = start(root, func(*config.ApplicationConfig) {})
+		g.Expect(err).NotTo(gomega.HaveOccurred())
+		g.Expect(filepath.Join(base, "disk", "addons", "host-settings.json")).To(gomega.BeARegularFile())
+	})
 	By("dedicated owner requires selection", func() {
 		g := gomega.NewWithT(GinkgoT())
-		root := filepath.Join(GinkgoT().TempDir(), "addons")
+		root := filepath.Join(ownerTempDir(), "addons")
 		legacy := func(c *config.ApplicationConfig) { c.Addons.DedicatedOwner = true; c.ChatsEgressCeiling = "registries" }
 		_, _, err := start(root, legacy)
 		g.Expect(errors.Is(err, hostsettings.ErrMigrationRequired)).To(gomega.BeTrue())
@@ -188,7 +209,7 @@ func runTestAddonSettingsAuthorityBootstrap() {
 	})
 	By("dedicated fresh defaults and duplicate guard", func() {
 		g := gomega.NewWithT(GinkgoT())
-		root := filepath.Join(GinkgoT().TempDir(), "addons")
+		root := filepath.Join(ownerTempDir(), "addons")
 		owner, _, err := start(root, func(c *config.ApplicationConfig) { c.Addons.DedicatedOwner = true })
 		g.Expect(err).NotTo(gomega.HaveOccurred())
 		snap, err := owner.AddonGateway().HostSettingsInternalSnapshot(ctx)
@@ -201,7 +222,7 @@ func runTestAddonSettingsAuthorityBootstrap() {
 	})
 	By("corrupt store fails closed and releases guard", func() {
 		g := gomega.NewWithT(GinkgoT())
-		root := filepath.Join(GinkgoT().TempDir(), "addons")
+		root := filepath.Join(ownerTempDir(), "addons")
 		g.Expect(os.MkdirAll(root, 0700)).To(gomega.Succeed())
 		path := filepath.Join(root, "host-settings.json")
 		g.Expect(os.WriteFile(path, []byte("corrupt"), 0600)).To(gomega.Succeed())
@@ -218,7 +239,7 @@ func runTestAddonSettingsAuthorityBootstrap() {
 	})
 	By("frontend forwards without owner store", func() {
 		g := gomega.NewWithT(GinkgoT())
-		root := filepath.Join(GinkgoT().TempDir(), "absent")
+		root := filepath.Join(ownerTempDir(), "absent")
 		front, _, err := start(root, func(c *config.ApplicationConfig) {
 			c.Addons.InstanceID = "frontend"
 			c.Addons.Transport.InstanceID = "frontend"
