@@ -311,6 +311,10 @@ static size_t localai_ext_qsa_smem_bytes(const int64_t n_pool) {
     return (size_t) n_pool*sizeof(uint32_t) + (size_t) ((n_pool + 15)/16*16);
 }
 
+// The pick kernel also has static shared arrays (the histogram, the warp counts, the group ends). The limits of a
+// block count them with the dynamic part, so every comparison with a limit adds this bound of their size.
+static constexpr size_t EXT_QSA_SMEM_STATIC = 2048;
+
 // the shapes and types the kernels take
 static bool localai_ext_qsa_pick_check(const ggml_tensor * op, const int device) {
     const ggml_tensor * score  = op->src[0];
@@ -345,7 +349,7 @@ static bool localai_ext_qsa_pick_check(const ggml_tensor * op, const int device)
             return false;
         }
     }
-    return localai_ext_qsa_smem_bytes(n_pool) <= ggml_cuda_info().devices[device].smpbo;
+    return localai_ext_qsa_smem_bytes(n_pool) + EXT_QSA_SMEM_STATIC <= ggml_cuda_info().devices[device].smpbo;
 }
 
 bool localai_ext_cuda_qsa_pick_supported(const ggml_tensor * op) {
@@ -375,7 +379,8 @@ void localai_ext_cuda_qsa_pick(ggml_backend_cuda_context & ctx, ggml_tensor * ds
 
     const size_t smem = localai_ext_qsa_smem_bytes(n_pool);
     static std::atomic<size_t> smem_set[GGML_CUDA_MAX_DEVICES] = {};
-    if (smem > 48*1024 && smem_set[ctx.device].load() < smem) {
+    // without the attribute a block has 48 KiB of shared memory, static arrays included
+    if (smem + EXT_QSA_SMEM_STATIC > 48*1024 && smem_set[ctx.device].load() < smem) {
         CUDA_CHECK(cudaFuncSetAttribute(localai_ext_qsa_pick_kernel<EXT_QSA_NT>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem));
         smem_set[ctx.device].store(smem);
     }

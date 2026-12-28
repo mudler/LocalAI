@@ -348,6 +348,8 @@ static void localai_ext_register_qsa_tests(std::vector<std::unique_ptr<test_case
         }
     }
     test_cases.emplace_back(new test_localai_qsa_pick(16384, 128, 512));
+    // dynamic shared memory just under 48 KiB: with the static arrays the block needs the raised limit
+    test_cases.emplace_back(new test_localai_qsa_pick(9728, 128, 512));
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 64));
     test_cases.emplace_back(new test_localai_qsa_pick(2000, 333, 512, 4));
 
