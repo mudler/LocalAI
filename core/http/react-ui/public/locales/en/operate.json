@@ -135,8 +135,6 @@
   "machine": {
     "title": "This machine",
     "subtitle": "Models loaded on this LocalAI instance and the host capacity they draw on.",
-    "scaleOut": "Add a machine",
-    "hideScaleOut": "Hide setup",
     "hostOverview": "Host overview",
     "gpuMemory": "GPU memory",
     "gpuMemoryUsed": "GPU memory, {{used}} of {{total}} in use",
@@ -192,7 +190,8 @@
     "cpuNone": "CPU not reported",
     "viewLogs": "View logs",
     "stopModel": "Stop model…",
-    "stopping": "Stopping…"
+    "stopping": "Stopping…",
+    "poolUnavailable": "Workers are not available: {{reason}}"
   },
   "activity": {
     "hideNodes": "Hide per-node detail",

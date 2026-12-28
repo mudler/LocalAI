@@ -485,8 +485,6 @@
   "machine": {
     "title": "Mesin ini",
     "subtitle": "Model yang dimuat pada instance LocalAI ini dan kapasitas host yang digunakannya.",
-    "scaleOut": "Tambahkan mesin",
-    "hideScaleOut": "Sembunyikan penyiapan",
     "hostOverview": "Ikhtisar host",
     "gpuMemory": "Memori GPU",
     "gpuMemoryUsed": "Memori GPU, {{used}} dari {{total}} digunakan",
@@ -542,7 +540,8 @@
     "cpuNone": "CPU tidak dilaporkan",
     "viewLogs": "Lihat log",
     "stopModel": "Hentikan model…",
-    "stopping": "Menghentikan…"
+    "stopping": "Menghentikan…",
+    "poolUnavailable": "Worker tidak tersedia: {{reason}}"
   },
   "logs": {
     "title": "Log",

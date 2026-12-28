@@ -135,8 +135,6 @@
   "machine": {
     "title": "এই যন্ত্র",
     "subtitle": "এই LocalAI ইনস্ট্যান্সে লোড করা মডেলগুলো এবং সেগুলো যে হোস্ট ক্ষমতাই ব্যবহার করছে।",
-    "scaleOut": "একটি মেশিন যোগ করুন",
-    "hideScaleOut": "সেটআপ লুকান",
     "hostOverview": "হোস্টের সারসংক্ষেপ",
     "gpuMemory": "GPU মেমরি",
     "gpuMemoryUsed": "GPU মেমোরি, {{used}} ব্যবহারে {{total}}",
@@ -192,7 +190,8 @@
     "cpuNone": "CPU রিপোর্ট করা হয়নি",
     "viewLogs": "লগ দেখুন",
     "stopModel": "স্টপ মডেল…",
-    "stopping": "থামছে…"
+    "stopping": "থামছে…",
+    "poolUnavailable": "ওয়ার্কার উপলব্ধ নয়: {{reason}}"
   },
   "activity": {
     "hideNodes": "প্রতি নোডের বিস্তারিত লুকান",

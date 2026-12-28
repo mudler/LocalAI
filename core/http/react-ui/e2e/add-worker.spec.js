@@ -317,11 +317,11 @@ test.describe('Add worker: other ways in', () => {
     await expect(page.getByTestId('add-step-choose')).toBeVisible()
   })
 
-  test('a single install starts with turning distributed mode on, as text it can copy', async ({ page }) => {
+  test('a single install points to the documentation, with no command to copy', async ({ page }) => {
     await mockSwarm(page, { nodes: null, features: { distributed: false } })
     await page.goto('/app/nodes/add')
     await expect(page.getByRole('heading', { name: 'Turn on distributed mode first' })).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('command-block').first()).toContainText('local-ai run --distributed')
+    await expect(page.getByTestId('command-block')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'distributed mode documentation' })).toHaveAttribute('href', 'https://localai.io/features/distributed-mode/')
     await expect(page.getByTestId('add-step-choose')).toHaveCount(0)
   })

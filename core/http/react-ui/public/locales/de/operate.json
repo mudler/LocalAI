@@ -485,8 +485,6 @@
   "machine": {
     "title": "Dieser Rechner",
     "subtitle": "Modelle, geladen auf dieser LocalAI-Instanz, und die Host-Kapazität, auf die sie zugreifen.",
-    "scaleOut": "Eine Maschine hinzufügen",
-    "hideScaleOut": "Einrichtung ausblenden",
     "hostOverview": "Host-Übersicht",
     "gpuMemory": "GPU-Speicher",
     "gpuMemoryUsed": "GPU-Speicher, {{used}} von {{total}} belegt",
@@ -542,7 +540,8 @@
     "cpuNone": "CPU nicht gemeldet",
     "viewLogs": "Logs anzeigen",
     "stopModel": "Modell stoppen…",
-    "stopping": "Wird gestoppt…"
+    "stopping": "Wird gestoppt…",
+    "poolUnavailable": "Worker sind nicht verfügbar: {{reason}}"
   },
   "logs": {
     "title": "Logs",

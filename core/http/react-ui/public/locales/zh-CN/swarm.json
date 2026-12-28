@@ -313,11 +313,6 @@
     "backendDeleted": "后端「{{name}}」已删除",
     "loadFailed": "加载节点失败：{{message}}"
   },
-  "scale": {
-    "title": "未启用分布式模式",
-    "sub": "分布式模式将模型分布到工作机器上并路由请求。启用该模式启动 LocalAI，然后注册工作节点。",
-    "next": "设置工作节点"
-  },
   "command": {
     "copy": "复制",
     "done": "已复制",
@@ -805,6 +800,10 @@
     "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "noWorkers": "没有已连接的工作节点",
     "openWorkers": "打开工作节点",
-    "addWorker": "添加 worker"
+    "addWorker": "添加 worker",
+    "host": "在 LocalAI 进程内运行，不是 worker。",
+    "gpuMemory": "GPU 内存：已用 {{used}} / {{total}}",
+    "memory": "内存：已用 {{used}} / {{total}}",
+    "noReading": "暂无内存读数"
   }
 }

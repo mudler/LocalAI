@@ -4,7 +4,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { DRAINABLE_STATUSES, paginateNodes, runBounded, sortNodes } from '../utils/nodeFleet'
-import { DISTRIBUTED_COMMAND, attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
+import { attentionOf, isDown, memoryOf, updateTargets } from '../utils/swarm'
 import { chipCounts, isSplit, matchesChip, matchesQuery, rosterSummary, splitAsRow } from '../utils/workerRoster'
 import { useNodeList, usePhone, useReplicas } from '../hooks/useSwarm'
 import { useFleetHistory, useReadingClock } from '../hooks/useTelemetryHistory'
@@ -23,7 +23,6 @@ import AdminPage from '../components/admin/AdminPage'
 import AdminFilterBar from '../components/admin/AdminFilterBar'
 import LocalMachineView from '../components/nodes/LocalMachineView'
 import ClusterSheet from '../components/cluster/ClusterSheet'
-import CommandBlock from '../components/swarm/CommandBlock'
 import ConnectivityPill from '../components/swarm/ConnectivityPill'
 import FleetStrip from '../components/swarm/FleetStrip'
 import NodeMap from '../components/swarm/NodeMap'
@@ -243,7 +242,7 @@ export default function Nodes() {
 
   if (loadStatus === 'loading') return <div className="page sw-page"><PageLoading /></div>
   if (loadStatus === 'single') {
-    return <LocalMachineView addToast={addToast} scaleOut={<ScaleOut addToast={addToast} />} extra={<SplitWorkers addToast={addToast} />} />
+    return <LocalMachineView addToast={addToast} poolReason={features?.worker_pool_reason} extra={<SplitWorkers addToast={addToast} />} />
   }
   if (loadStatus === 'ready' && allRows.length === 0) {
     return (
@@ -251,7 +250,7 @@ export default function Nodes() {
         title={t('nodes.title')} action={cta} sheet={clusterSheet} data-testid="swarm-first-run"
         supporting={<ConnectivitySupporting text={tc('page.supportingEmpty')} settings={cluster.data} />}
       >
-        {pool && <ThisMachineLine settings={clusterSettings} />}
+        <ThisMachineLine settings={clusterSettings} />
         <EmptyState
           title={t('first.title')} body={pool ? t('first.poolSub') : t('first.sub')} icon="nodes"
           actions={<Button variant="primary" icon="plus" to="/app/nodes/add">{tc('page.add')}</Button>}
@@ -440,25 +439,5 @@ function ConnectivitySupporting({ text, settings }) {
       <span>{text}</span>
       <ConnectivityPill settings={settings} />
     </span>
-  )
-}
-
-// The way to more than one machine, shown from the single-node view on request:
-// distributed mode first, then the worker steps on their own page.
-function ScaleOut({ addToast }) {
-  const { t } = useTranslation('swarm')
-  return (
-    <div className="dk-card sw-scale" data-testid="scale-out">
-      <h2 className="sw-scale__title">{t('scale.title')}</h2>
-      <p className="sw-note">{t('scale.sub')}</p>
-      <CommandBlock command={DISTRIBUTED_COMMAND} label={t('scale.title')} addToast={addToast} />
-      <p className="sw-note sw-note--quiet">
-        {t('add.distributed.docs')}{' '}
-        <a className="dk-link" href="https://localai.io/features/distributed-mode/" target="_blank" rel="noopener noreferrer">{t('add.distributed.docsLink')}</a>
-      </p>
-      <div>
-        <Button to="/app/nodes/add">{t('scale.next')}</Button>
-      </div>
-    </div>
   )
 }

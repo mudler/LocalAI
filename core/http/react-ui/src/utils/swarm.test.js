@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import {
   attentionOf, eligibleNodes, leavePreview, matchesSelector, memoryOf, nodeState,
-  ruleKind, rulePlan, selectorOf, singleReplicaModels, updateTargets, workerCommand, DISTRIBUTED_COMMAND,
+  ruleKind, rulePlan, selectorOf, singleReplicaModels, updateTargets, workerCommand,
 } from './swarm.js'
 
 const GB = 1024 ** 3
@@ -193,5 +193,4 @@ test('builds join commands that carry no secret', () => {
   // cluster uses NATS, from the frontend it registers with.
   assert.doesNotMatch(docker, /NATS/i)
   assert.doesNotMatch(cli, /nats/i)
-  assert.doesNotMatch(DISTRIBUTED_COMMAND, /nats/i)
 })

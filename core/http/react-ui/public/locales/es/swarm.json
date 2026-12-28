@@ -496,7 +496,11 @@
     "workers_other": "{{healthy}} de {{count}} workers en buen estado",
     "noWorkers": "No hay ningún worker conectado",
     "openWorkers": "Abrir workers",
-    "addWorker": "Añadir un worker"
+    "addWorker": "Añadir un worker",
+    "host": "Se ejecuta dentro del proceso de LocalAI. No es un worker.",
+    "gpuMemory": "Memoria de GPU: {{used}} de {{total}} en uso",
+    "memory": "Memoria: {{used}} de {{total}} en uso",
+    "noReading": "Aún no hay lectura de memoria"
   },
   "attention": {
     "connection": "Problema de conexión",
@@ -679,11 +683,6 @@
     "unloaded": "Modelo «{{name}}» retirado de la memoria",
     "backendDeleted": "Backend \"{{name}}\" eliminado",
     "loadFailed": "Error al cargar el nodo: {{message}}"
-  },
-  "scale": {
-    "title": "El modo distribuido no está activado",
-    "sub": "El modo distribuido distribuye modelos entre las máquinas worker y enruta solicitudes entre ellas. Inicia LocalAI con él activado y luego registra un worker.",
-    "next": "Configurar un worker"
   },
   "command": {
     "copy": "Copiar",

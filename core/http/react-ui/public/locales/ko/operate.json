@@ -485,8 +485,6 @@
   "machine": {
     "title": "이 머신",
     "subtitle": "이 LocalAI 인스턴스에 로드된 모델과 사용하는 호스트 용량입니다.",
-    "scaleOut": "머신 추가",
-    "hideScaleOut": "설정 숨기기",
     "hostOverview": "호스트 개요",
     "gpuMemory": "GPU 메모리",
     "gpuMemoryUsed": "GPU 메모리, {{used}}/{{total}} 사용 중",
@@ -542,7 +540,8 @@
     "cpuNone": "CPU 보고되지 않음",
     "viewLogs": "로그 보기",
     "stopModel": "모델 중지…",
-    "stopping": "중지 중…"
+    "stopping": "중지 중…",
+    "poolUnavailable": "워커를 사용할 수 없습니다: {{reason}}"
   },
   "logs": {
     "title": "로그",

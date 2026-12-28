@@ -496,7 +496,11 @@
     "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
     "noWorkers": "Kein Worker ist verbunden",
     "openWorkers": "Worker öffnen",
-    "addWorker": "Worker hinzufügen"
+    "addWorker": "Worker hinzufügen",
+    "host": "Läuft im LocalAI-Prozess. Kein Worker.",
+    "gpuMemory": "GPU-Speicher: {{used}} von {{total}} belegt",
+    "memory": "Speicher: {{used}} von {{total}} belegt",
+    "noReading": "Noch keine Speichermessung"
   },
   "attention": {
     "connection": "Verbindungsproblem",
@@ -679,11 +683,6 @@
     "unloaded": "Modell „{{name}}“ entladen",
     "backendDeleted": "Backend „{{name}}\" gelöscht",
     "loadFailed": "Fehler beim Laden des Knotens: {{message}}"
-  },
-  "scale": {
-    "title": "Der Verteilungsmodus ist nicht aktiviert",
-    "sub": "Der Verteilungsmodus verteilt Modelle auf Worker-Maschinen und routet Anfragen darüber. Starten Sie LocalAI mit aktiviertem Verteilungsmodus und registrieren Sie dann einen Worker.",
-    "next": "Einen Worker einrichten"
   },
   "command": {
     "copy": "Kopieren",

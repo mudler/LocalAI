@@ -226,15 +226,13 @@ test.describe('This machine layout', () => {
     await expect(page.getByTestId('local-machine')).not.toContainText(/temperature|power draw/i)
   })
 
-  test('Add a machine opens the real setup, and closes it again', async ({ page }) => {
+  test('a default install shows no distributed-mode setup', async ({ page }) => {
     await mockSingleNode(page, [])
     await page.goto('/app/nodes')
-    const button = page.getByRole('button', { name: 'Add a machine' })
-    await expect(button).toHaveAttribute('aria-expanded', 'false', { timeout: 15_000 })
-    await button.click()
-    await expect(page.getByTestId('scale-out')).toContainText('Distributed mode is not enabled')
-    await page.getByRole('button', { name: 'Hide setup' }).click()
+    await expect(page.getByTestId('local-machine')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('button', { name: 'Add a machine' })).toHaveCount(0)
     await expect(page.getByTestId('scale-out')).toHaveCount(0)
+    await expect(page.getByText(/--distributed|Distributed mode is not enabled/)).toHaveCount(0)
   })
 
   test('fits a phone, with the running models as a table that keeps its actions', async ({ page }) => {

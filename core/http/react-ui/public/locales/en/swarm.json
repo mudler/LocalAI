@@ -313,11 +313,6 @@
     "backendDeleted": "Backend \"{{name}}\" deleted",
     "loadFailed": "Failed to load node: {{message}}"
   },
-  "scale": {
-    "title": "Distributed mode is not enabled",
-    "sub": "Distributed mode spreads models across worker machines and routes requests across them. Start LocalAI with it turned on, then register a worker.",
-    "next": "Set up a worker"
-  },
   "command": {
     "copy": "Copy",
     "done": "Copied",
@@ -805,6 +800,10 @@
     "workers_other": "{{healthy}} of {{count}} workers healthy",
     "noWorkers": "No worker is connected",
     "openWorkers": "Open workers",
-    "addWorker": "Add a worker"
+    "addWorker": "Add a worker",
+    "host": "Runs inside the LocalAI process. It is not a worker.",
+    "gpuMemory": "GPU memory: {{used}} of {{total}} in use",
+    "memory": "Memory: {{used}} of {{total}} in use",
+    "noReading": "No memory reading yet"
   }
 }

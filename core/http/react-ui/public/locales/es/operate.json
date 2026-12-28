@@ -485,8 +485,6 @@
   "machine": {
     "title": "Esta máquina",
     "subtitle": "Modelos cargados en esta instancia de LocalAI y la capacidad del host que utilizan.",
-    "scaleOut": "Añadir una máquina",
-    "hideScaleOut": "Ocultar configuración",
     "hostOverview": "Resumen del host",
     "gpuMemory": "Memoria de GPU",
     "gpuMemoryUsed": "Memoria de GPU, {{used}} de {{total}} en uso",
@@ -542,7 +540,8 @@
     "cpuNone": "CPU no informada",
     "viewLogs": "Ver registros",
     "stopModel": "Detener modelo…",
-    "stopping": "Deteniendo…"
+    "stopping": "Deteniendo…",
+    "poolUnavailable": "Los workers no están disponibles: {{reason}}"
   },
   "logs": {
     "title": "Registros",

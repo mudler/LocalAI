@@ -496,7 +496,11 @@
     "workers_other": "{{healthy}} dari {{count}} worker sehat",
     "noWorkers": "Tidak ada worker yang terhubung",
     "openWorkers": "Buka worker",
-    "addWorker": "Tambahkan worker"
+    "addWorker": "Tambahkan worker",
+    "host": "Berjalan di dalam proses LocalAI. Bukan worker.",
+    "gpuMemory": "Memori GPU: {{used}} dari {{total}} terpakai",
+    "memory": "Memori: {{used}} dari {{total}} terpakai",
+    "noReading": "Belum ada pembacaan memori"
   },
   "attention": {
     "connection": "Masalah koneksi",
@@ -679,11 +683,6 @@
     "unloaded": "Model \"{{name}}\" dibongkar",
     "backendDeleted": "Backend \"{{name}}\" dihapus",
     "loadFailed": "Gagal memuat node: {{message}}"
-  },
-  "scale": {
-    "title": "Mode terdistribusi tidak diaktifkan",
-    "sub": "Mode terdistribusi menyebar model ke seluruh mesin worker dan merutekan permintaan di antaranya. Mulai LocalAI dengan mengaktifkannya, lalu daftarkan worker.",
-    "next": "Menyiapkan worker"
   },
   "command": {
     "copy": "Salin",

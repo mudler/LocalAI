@@ -135,8 +135,6 @@
   "machine": {
     "title": "本机",
     "subtitle": "此 LocalAI 实例加载的模型及其占用的主机资源。",
-    "scaleOut": "添加机器",
-    "hideScaleOut": "隐藏设置",
     "hostOverview": "主机概览",
     "gpuMemory": "GPU 显存",
     "gpuMemoryUsed": "GPU 显存，已用 {{used}} / {{total}}",
@@ -192,7 +190,8 @@
     "cpuNone": "未报告 CPU",
     "viewLogs": "查看日志",
     "stopModel": "停止模型…",
-    "stopping": "正在停止…"
+    "stopping": "正在停止…",
+    "poolUnavailable": "Worker 不可用：{{reason}}"
   },
   "activity": {
     "hideNodes": "隐藏各节点详情",

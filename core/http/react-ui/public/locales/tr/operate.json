@@ -135,8 +135,6 @@
   "machine": {
     "title": "Bu makine",
     "subtitle": "Bu LocalAI örneğinde yüklü modeller ve kullandıkları ana makine kapasitesi.",
-    "scaleOut": "Makine ekle",
-    "hideScaleOut": "Kurulumu gizle",
     "hostOverview": "Ana makine özeti",
     "gpuMemory": "GPU belleği",
     "gpuMemoryUsed": "GPU belleği, {{used}} / {{total}} kullanımda",
@@ -192,7 +190,8 @@
     "cpuNone": "CPU bilgisi yok",
     "viewLogs": "Günlükleri gör",
     "stopModel": "Modeli durdur…",
-    "stopping": "Durduruluyor…"
+    "stopping": "Durduruluyor…",
+    "poolUnavailable": "Worker'lar kullanılamıyor: {{reason}}"
   },
   "activity": {
     "hideNodes": "Düğüm ayrıntısını gizle",

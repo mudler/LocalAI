@@ -485,8 +485,6 @@
   "machine": {
     "title": "Questa macchina",
     "subtitle": "Modelli caricati su questa istanza LocalAI e la capacità dell'host su cui gravitano.",
-    "scaleOut": "Aggiungi una macchina",
-    "hideScaleOut": "Nascondi configurazione",
     "hostOverview": "Panoramica host",
     "gpuMemory": "Memoria GPU",
     "gpuMemoryUsed": "Memoria GPU, {{used}} di {{total}} in uso",
@@ -542,7 +540,8 @@
     "cpuNone": "CPU non riportata",
     "viewLogs": "Visualizza log",
     "stopModel": "Ferma modello…",
-    "stopping": "Arresto in corso…"
+    "stopping": "Arresto in corso…",
+    "poolUnavailable": "I worker non sono disponibili: {{reason}}"
   },
   "logs": {
     "title": "Log",
