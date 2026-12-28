@@ -273,7 +273,7 @@ func handleMCPToolRequest(parent context.Context, req mcpRemote.MCPToolRequest) 
 	defer cancel()
 
 	// Create/cache named MCP sessions from the provided config
-	namedSessions, err := mcpTools.NamedSessionsFromMCPConfig(req.ModelName, req.RemoteServers, req.StdioServers, nil)
+	namedSessions, err := mcpTools.NamedSessionsFromMCPConfig(req.ModelName, req.RemoteServers, req.StdioServers, req.EnabledServers)
 	if err != nil {
 		return mcpRemote.MCPToolResponse{Error: fmt.Sprintf("session error: %v", err)}
 	}
@@ -300,7 +300,7 @@ func handleMCPDiscoveryRequest(parent context.Context, req mcpRemote.MCPDiscover
 	defer cancel()
 
 	// Create/cache named MCP sessions
-	namedSessions, err := mcpTools.NamedSessionsFromMCPConfig(req.ModelName, req.RemoteServers, req.StdioServers, nil)
+	namedSessions, err := mcpTools.NamedSessionsFromMCPConfig(req.ModelName, req.RemoteServers, req.StdioServers, req.EnabledServers)
 	if err != nil {
 		return mcpRemote.MCPDiscoveryResponse{Error: fmt.Sprintf("session error: %v", err)}
 	}

@@ -148,7 +148,7 @@ var _ = Describe("Add-on tools in the chat executors", func() {
 		// Even a caller that kept the info cannot run it.
 		_, e = mcpTools.ExecuteMCPToolCall(ctx, []mcpTools.MCPToolInfo{{ToolName: "addon__tables__rows-delete", Session: cs}}, "addon__tables__rows-delete", `{}`)
 		Expect(e).To(MatchError(mcpTools.ErrAddonToolsUnsupported))
-		_, e = mcpTools.ExecuteMCPToolCallRemote(ctx, nil, "m", mcpRemoteServers(), mcpStdioServers(), "addon__tables__rows-delete", `{}`)
+		_, e = mcpTools.ExecuteMCPToolCallRemote(ctx, nil, "m", mcpRemoteServers(), mcpStdioServers(), nil, "addon__tables__rows-delete", `{}`)
 		Expect(e).To(MatchError(mcpTools.ErrAddonToolsUnsupported))
 	})
 
