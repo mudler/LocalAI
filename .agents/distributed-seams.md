@@ -830,6 +830,17 @@ Rules:
 - The loader gets the same fused router as a distributed frontend
   (`nodes.NewFusedRouter`), with `local_inference` reporting `auto` unless the
   operator chose otherwise, so a pool with no worker loads on this machine.
+- `--accept-workers` is `auto` (the default), `true` or `false`. With `auto`
+  nothing is built at start (unless `workers.db` already exists), and
+  `Application.EnsureWorkers()` builds the pool at the first call that needs it,
+  under a mutex, without caching a failure. `Application.Workers()` and
+  `WorkerRegistry()` never build it. The routes are mounted by
+  `registerLazyWorkerRoutes` (`core/http/worker_routes.go`): a gate builds the
+  pool, then serves the request with the routes that `registerNodeRoutes`
+  mounted on a second router, so a route of the pool has one definition. A new
+  route of the node API, the join tokens or the tunnel needs no change there,
+  but a new path prefix does: add it to the gate. A read of the node API with no
+  pool is served from an empty in-memory registry and builds nothing.
 - The node registry specs run on SQLite with `make test-registry-sqlite`; the
   pool with real processes runs with `make test-e2e-worker-pool` (no
   container).

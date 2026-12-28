@@ -364,9 +364,13 @@ type Application struct {
 	distributed *DistributedServices
 
 	// workers is the worker pool of a single-machine instance
-	// (--accept-workers), nil without it. It is never set together with
-	// distributed.
-	workers *WorkerPool
+	// (--accept-workers), nil while it is not built: without the option, or
+	// in auto mode before the first call that needs it. It is never set
+	// together with distributed. The lazy build is in worker_pool_lazy.go.
+	workers      atomic.Pointer[WorkerPool]
+	workersMu    sync.Mutex
+	workersErr   error
+	workersClose bool
 
 	// failoverSync shares failover state between frontends; nil in
 	// standalone mode or when it could not start.
@@ -988,8 +992,11 @@ func (a *Application) Distributed() *DistributedServices {
 //
 // Code that must work with workers in both forms asks for the piece it needs
 // (WorkerRegistry, WorkerControl), not for the mode.
+//
+// It never builds the pool. In auto mode it is nil until EnsureWorkers built
+// the pool.
 func (a *Application) Workers() *WorkerPool {
-	return a.workers
+	return a.workers.Load()
 }
 
 // WorkerRegistry returns the registry of the workers, of distributed mode or
@@ -998,8 +1005,8 @@ func (a *Application) WorkerRegistry() *nodes.NodeRegistry {
 	switch {
 	case a.distributed != nil:
 		return a.distributed.Registry
-	case a.workers != nil:
-		return a.workers.Registry
+	case a.Workers() != nil:
+		return a.Workers().Registry
 	}
 	return nil
 }
@@ -1011,8 +1018,8 @@ func (a *Application) WorkerControl() nodes.NodeControl {
 	switch {
 	case a.distributed != nil:
 		return a.distributed.Unloader
-	case a.workers != nil:
-		return a.workers.Unloader
+	case a.Workers() != nil:
+		return a.Workers().Unloader
 	}
 	return nil
 }
@@ -1156,7 +1163,7 @@ func (a *Application) Shutdown() error {
 		// Before the database of a cluster closes: it writes what is left.
 		a.stopWorkerHistory()
 		a.distributed.Shutdown()
-		a.workers.Shutdown()
+		a.shutdownWorkers()
 		if a.modelLoader != nil {
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
 		}

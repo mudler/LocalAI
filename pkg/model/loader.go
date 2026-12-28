@@ -505,6 +505,13 @@ func (ml *ModelLoader) SetModelStore(s ModelStore) {
 	ml.store = s
 }
 
+// ModelStore returns the model store in use.
+func (ml *ModelLoader) ModelStore() ModelStore {
+	ml.mu.Lock()
+	defer ml.mu.Unlock()
+	return ml.store
+}
+
 func (ml *ModelLoader) GetWatchDog() *WatchDog {
 	ml.mu.Lock()
 	defer ml.mu.Unlock()

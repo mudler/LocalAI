@@ -185,13 +185,14 @@ func workerPoolSecret(cfg *config.ApplicationConfig) (string, error) {
 }
 
 // initWorkerPool builds the worker pool of a single-machine instance. It
-// returns nil when the pool is off, which is the default: then nothing here
-// runs, no file is created and no route gets a service.
+// returns nil when the pool is off: then nothing here runs, no file is created
+// and no route gets a service. In auto mode the caller decides when to build:
+// the call itself is the first thing that creates a file.
 //
 // It sets the registration token of the configuration to the secret of the
 // pool, so that everything that derives the data plane token reads one value.
 func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelConfigLoader, pinned nodes.PinnedModelResolver) (*WorkerPool, error) {
-	if !cfg.AcceptWorkers {
+	if !cfg.AcceptWorkers && !cfg.AcceptWorkersAuto {
 		return nil, nil
 	}
 	if err := cfg.ValidateWorkerPool(); err != nil {
@@ -459,8 +460,10 @@ func (a *Application) attachWorkerPool(pool *WorkerPool) {
 		pool.ModelAdapter.AsModelRouter(), placement, nodes.NoWorkerCanServe(pool.Registry)))
 	// The store lists the models of this process and the replicas on the
 	// workers, so shutdown, the model list and the watchdog see both.
+	// A pool that is built late finds models already loaded on this machine, so
+	// the store wraps the one in use and keeps them.
 	store := nodes.NewDistributedModelStore(
-		model.NewInMemoryModelStore(),
+		a.modelLoader.ModelStore(),
 		pool.Registry,
 		nodes.WithClientFactory(pool.Clients),
 	)

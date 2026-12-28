@@ -4,10 +4,10 @@
     "env": [
       "LOCALAI_ACCEPT_WORKERS"
     ],
-    "type": "bool",
-    "default": "false",
+    "type": "string",
+    "default": "auto",
     "group": "distributed",
-    "help": "Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. Not distributed mode (cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine"
+    "help": "Accept workers on a single-machine instance, with no PostgreSQL and no NATS: workers join with a join token and hold a tunnel to this instance, and their registry is a SQLite file in the data path. auto (the default): nothing is created at start, and the pool is built, with no restart, at the first join token, worker connection or Workers page; it stays off in distributed mode or with no writable data path. true: build the pool at start. false: never. Not distributed mode (true cannot be set with --distributed): this machine keeps its models and backends, and a model runs on a worker when one can serve it. With authentication off, a join token can be made only from this machine"
   },
   {
     "flag": "addon-host-blanket",

@@ -418,6 +418,12 @@ type ApplicationConfig struct {
 	// read it with WorkerPoolEnabled.
 	AcceptWorkers bool
 
+	// AcceptWorkersAuto is --accept-workers=auto, the default of the command
+	// line: the pool is not built at start, and is built at the first call
+	// that needs it (a join token, a worker that connects, the workers list).
+	// AcceptWorkers wins when both are set.
+	AcceptWorkersAuto bool
+
 	// LocalInference is the local_inference setting: disabled or auto. Empty
 	// means not chosen; read it with EffectiveLocalInference.
 	LocalInference string

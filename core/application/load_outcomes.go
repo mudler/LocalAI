@@ -22,8 +22,8 @@ func (a *Application) recordLoadOutcomes(ctx context.Context) error {
 	switch {
 	case a.distributed != nil:
 		bus, router = a.distributed.Broadcaster, a.distributed.Router
-	case a.workers != nil:
-		router = a.workers.Router
+	case a.Workers() != nil:
+		router = a.Workers().Router
 	}
 	outcomes, err := loadoutcome.New(ctx, bus)
 	if err != nil {
@@ -37,19 +37,26 @@ func (a *Application) recordLoadOutcomes(ctx context.Context) error {
 			StartedAt: time.Now().Add(-ev.Duration),
 		}, ev.Err)
 	})
-	if router != nil {
-		router.SetLoadOutcomeHook(func(ev nodes.LoadOutcomeEvent) {
-			outcomes.Record(loadoutcome.Outcome{
-				Model:     ev.Model,
-				NodeID:    ev.NodeID,
-				NodeName:  ev.NodeName,
-				Replica:   ev.Replica,
-				Backend:   ev.Backend,
-				StartedAt: ev.StartedAt,
-			}, ev.Err)
-		})
-	}
+	hookLoadOutcomes(outcomes, router)
 	return nil
+}
+
+// hookLoadOutcomes records the loads that the router sends to the workers. The
+// router of a worker pool that is built late gets it when it is built.
+func hookLoadOutcomes(outcomes *loadoutcome.Service, router *nodes.SmartRouter) {
+	if outcomes == nil || router == nil {
+		return
+	}
+	router.SetLoadOutcomeHook(func(ev nodes.LoadOutcomeEvent) {
+		outcomes.Record(loadoutcome.Outcome{
+			Model:     ev.Model,
+			NodeID:    ev.NodeID,
+			NodeName:  ev.NodeName,
+			Replica:   ev.Replica,
+			Backend:   ev.Backend,
+			StartedAt: ev.StartedAt,
+		}, ev.Err)
+	})
 }
 
 // LoadOutcomes returns the record of how the last load of each model ended.

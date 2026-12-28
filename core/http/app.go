@@ -31,16 +31,13 @@ import (
 	"github.com/mudler/LocalAI/core/http/routes"
 
 	"github.com/mudler/LocalAI/core/application"
-	clusterep "github.com/mudler/LocalAI/core/http/endpoints/cluster"
 	"github.com/mudler/LocalAI/core/schema"
-	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/distributed"
 	"github.com/mudler/LocalAI/core/services/finetune"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/quantization"
-	"github.com/mudler/LocalAI/core/services/tunnel"
 
 	"github.com/mudler/xlog"
 )
@@ -731,96 +728,14 @@ func API(application *application.Application) (*echo.Echo, error) {
 		routes.RegisterAddonsUnavailable(e, "/api/quantization")
 	}
 
-	// Node management routes (distributed mode)
-	distCfg := application.ApplicationConfig().Distributed
-	var registry *nodes.NodeRegistry
-	var remoteUnloader nodes.NodeCommandSender
-	var workerHTTPDial nodes.WorkerNetDialerFor
-	var tunnels *tunnel.Registry
-	var registerOpts []localai.RegisterOption
-	if d := application.Distributed(); d != nil {
-		registry = d.Registry
-		workerHTTPDial = d.WorkerHTTPDial
-		tunnels = d.Tunnels
-		registerOpts = append(registerOpts, localai.WithTunnelDisconnector(d))
-		registerOpts = append(registerOpts, localai.WithNATSHandover(d.NATS))
-		// A worker may register with a join token, and gets the data plane
-		// token in the answer, so it never needs the registration token.
-		registerOpts = append(registerOpts, localai.WithJoinTokens(d.JoinTokens, d.JoinLimiter))
-		registerOpts = append(registerOpts, localai.WithWorkerToken(distCfg.WorkerAuthToken()))
-		// Without accounts nothing else stands between the network and the
-		// workers, so a registration must carry a secret.
-		if application.ApplicationConfig().WorkerRegistrationNeedsSecret() {
-			registerOpts = append(registerOpts, localai.WithRegistrationSecret())
-		}
-		// A worker that joined with a worker invite registers over P2P with
-		// its peer ID, and opens its tunnel there.
-		registerOpts = append(registerOpts, localai.WithWorkerPeers(application))
-		// Backend nodes learn the model-split workers attached to them.
-		registerOpts = append(registerOpts, localai.WithSplitNodes(application))
-		// The storage reclaim of a worker asks about its staged models.
-		registerOpts = append(registerOpts, localai.WithStagedModels(application))
-		registerOpts = append(registerOpts, localai.WithNodeStorage(application.NodeStorage()))
-		// The node list shows the route state the health monitor judges by.
-		if d.Health != nil {
-			registerOpts = append(registerOpts, localai.WithRouteStates(d.Health.RouteJudge()))
-		}
-		p2pTunnels := clusterep.P2PTunnelServer{Registry: d.Registry, Tunnels: d.Tunnels}
-		application.ServeP2PTunnels(p2pTunnels.ServeConn)
-		if d.Router != nil {
-			remoteUnloader = d.Router.Unloader()
-		}
-	} else if p := application.Workers(); p != nil {
-		// The worker pool of a single-machine instance. Its workers hold a
-		// tunnel, so there is no NATS handover, and P2P workers are not wired
-		// to it.
-		registry = p.Registry
-		workerHTTPDial = p.WorkerHTTPDial
-		tunnels = p.Tunnels
-		remoteUnloader = p.Router.Unloader()
-		registerOpts = append(registerOpts,
-			localai.WithTunnelDisconnector(p),
-			localai.WithJoinTokens(p.JoinTokens, p.JoinLimiter),
-			localai.WithWorkerToken(distCfg.WorkerAuthToken()),
-			// On a pool a registration always proves who the worker is, with
-			// or without accounts: there is no open registration to keep.
-			localai.WithRegistrationSecret(),
-			localai.WithStagedModels(application),
-			localai.WithNodeStorage(application.NodeStorage()),
-			localai.WithRouteStates(p.Health.RouteJudge()),
-		)
-	}
-	natsCfg := distCfg.NatsAuthConfig()
-	routes.RegisterNodeSelfServiceRoutes(e, registry, distCfg.RegistrationToken, distCfg.AutoApproveNodes, application.AuthDB(), application.ApplicationConfig().Auth.APIKeyHMACSecret, natsCfg, registerOpts...)
-	var (
-		instances *cluster.Registry
-		onPeer    func(string, *tunnel.Session)
-	)
-	if d := application.Distributed(); d != nil {
-		instances = d.Instances
-		onPeer = d.PeerSessions.Accept
-	}
-	routes.RegisterClusterRoutes(e, registry, tunnels, instances, onPeer)
-	var clusterAdmin routes.ClusterAdmin
-	if d := application.Distributed(); d != nil {
-		clusterAdmin = routes.ClusterAdmin{Settings: d.Settings, NATS: d.NATS, State: d.NATS, JoinTokens: d.JoinTokens}
-	} else if p := application.Workers(); p != nil {
-		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens}
-		// Without accounts every caller is an administrator, so only a caller
-		// on this machine may make a join token.
-		if application.ApplicationConfig().WorkerAdmissionNeedsLocalOperator() {
-			clusterAdmin.MintGuard = httpMiddleware.RequireLocalOperator(routes.LocalOperatorJoinTokenMessage(application.ApplicationConfig().APIAddress))
-		}
-	}
-	routes.RegisterClusterAdminRoutes(e, adminMiddleware, clusterAdmin)
-	if d := application.Distributed(); d != nil {
-		routes.RegisterJoinScriptRoutes(e, d.JoinTokens, d.JoinLimiter)
-	} else if p := application.Workers(); p != nil {
-		routes.RegisterJoinScriptRoutes(e, p.JoinTokens, p.JoinLimiter)
+	// Node management routes: distributed mode, or the worker pool. The worker
+	// pool of the auto mode is built at the first call that needs it, so its
+	// routes are mounted now and reach the pool when it exists.
+	if application.Distributed() == nil && application.Workers() == nil && application.ApplicationConfig().WorkerPoolState() == config.WorkerPoolAuto {
+		registerLazyWorkerRoutes(e, application, adminMiddleware, opcache)
 	} else {
-		routes.RegisterJoinScriptRoutes(e, nil, nil)
+		registerNodeRoutes(e, application, adminMiddleware, opcache, application.Workers())
 	}
-	routes.RegisterNodeAdminRoutes(e, registry, remoteUnloader, application.GalleryService(), opcache, application.ApplicationConfig(), adminMiddleware, application.AuthDB(), application.ApplicationConfig().Auth.APIKeyHMACSecret, application.ApplicationConfig().Distributed.WorkerAuthToken(), natsCfg, workerHTTPDial, application.UpgradeChecker(), registerOpts...)
 
 	routes.RegisterOpenAIRoutes(e, requestExtractor, application)
 	routes.RegisterAnthropicRoutes(e, requestExtractor, application)

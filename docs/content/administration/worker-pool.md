@@ -22,19 +22,33 @@ It is not [distributed mode]({{% relref "/administration/distributed-mode" %}}).
 
 ## Turn it on
 
-Start LocalAI with `--accept-workers` (or `LOCALAI_ACCEPT_WORKERS=true`):
+You do not have to. A plain `local-ai run` accepts workers with no flag and no restart. The option `--accept-workers` (or `LOCALAI_ACCEPT_WORKERS`) has three values:
+
+| Value | What happens |
+|---|---|
+| `auto` (the default) | LocalAI creates nothing at start. It builds the worker pool the first time something needs it: a join token is made, a worker connects, or a call changes the workers. The WebUI then shows the **Workers** pages. |
+| `true` | LocalAI builds the pool at start, as in earlier versions. Use it to fail the start when the pool cannot run. |
+| `false` | LocalAI never builds the pool. The worker routes answer `404` or `503`. |
 
 ```bash
-local-ai run --accept-workers
+local-ai run                          # auto
+local-ai run --accept-workers=true    # build the pool at start
+local-ai run --accept-workers=false   # no pool
 ```
 
-The option is off by default. Without it, LocalAI has no worker registry, makes no secret, and the worker routes answer `404` or `503` as before. With it:
+Until the pool is built, LocalAI has no worker registry, makes no secret and creates no file. Reads of the workers list (the WebUI makes them on every page) answer an empty list and do not build the pool. Once the pool is built, it stays for the life of the process, and at the next start LocalAI builds it at once when it finds `workers.db` in the data path, so that workers that joined before can connect again.
+
+When the pool is built:
 
 - LocalAI keeps the registry of the workers, the join tokens and the model placement in `workers.db`, a SQLite file in the data path (`--data-path`).
-- LocalAI makes a secret at the first start and keeps it in `worker-pool-secret` in the data path, in a file that only its user can read. See [The secret of the pool](#the-secret-of-the-pool).
+- LocalAI makes a secret and keeps it in `worker-pool-secret` in the data path, in a file that only its user can read. See [The secret of the pool](#the-secret-of-the-pool).
 - No new port is opened. A worker connects to the API port of LocalAI and holds a WebSocket tunnel to it (`GET /api/cluster/connect`). LocalAI reaches the worker through that tunnel, so the worker needs no open port and can be behind NAT.
 
-`--accept-workers` needs a data path, and it cannot be set together with `--distributed`.
+The pool needs a data path. It cannot run together with `--distributed`: with `true` the start fails, and with `auto` the pool stays off. With `auto`, the pool also stays off when the data path cannot be written. `GET /api/features` tells the WebUI which case it is:
+
+- `worker_pool` is `true` when the pool is on, or when `auto` can start it.
+- `worker_pool_state` is `on` (built at start), `auto` (built when first needed) or `off`.
+- `worker_pool_reason` is a short text when the pool is off for a cause (`distributed mode has its own workers`, `no writable data path`), and when the last start of an `auto` pool failed. The details are in the server log. A failed start is not kept: the next call tries again, so you can fix the cause without a restart.
 
 ## Add a worker
 

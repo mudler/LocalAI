@@ -28,7 +28,7 @@ var _ = Describe("GET /api/features and the addons gate", func() {
 	var prepare func(*application.Application)
 	BeforeEach(func() { prepare = nil })
 
-	features := func(opts ...config.AppOption) map[string]bool {
+	features := func(opts ...config.AppOption) map[string]any {
 		dir, err := filepath.EvalSymlinks(GinkgoT().TempDir())
 		Expect(err).NotTo(HaveOccurred())
 		models, backends := filepath.Join(dir, "models"), filepath.Join(dir, "backends")
@@ -50,7 +50,7 @@ var _ = Describe("GET /api/features and the addons gate", func() {
 		w := httptest.NewRecorder()
 		e.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/features", nil))
 		Expect(w.Code).To(Equal(http.StatusOK))
-		var got map[string]bool
+		var got map[string]any
 		Expect(json.Unmarshal(w.Body.Bytes(), &got)).To(Succeed())
 		return got
 	}
@@ -117,6 +117,30 @@ var _ = Describe("GET /api/features and the addons gate", func() {
 	It("reports worker_pool only on an instance that accepts workers", func() {
 		Expect(features()).To(HaveKeyWithValue("worker_pool", false))
 		Expect(features(config.WithDataPath(GinkgoT().TempDir()), config.WithAcceptWorkers)).To(HaveKeyWithValue("worker_pool", true))
+	})
+
+	It("reports the worker pool as on in auto mode when it can start, and builds nothing", func() {
+		dir := GinkgoT().TempDir()
+		got := features(config.WithDataPath(filepath.Join(dir, "data")), config.WithAcceptWorkersAuto)
+		Expect(got).To(HaveKeyWithValue("worker_pool", true))
+		Expect(got).To(HaveKeyWithValue("worker_pool_state", "auto"))
+		Expect(got).To(HaveKeyWithValue("worker_pool_reason", ""))
+		Expect(filepath.Join(dir, "data", "workers.db")).ToNot(BeAnExistingFile())
+	})
+
+	It("reports the state of the worker pool with true and with no option", func() {
+		got := features(config.WithDataPath(GinkgoT().TempDir()), config.WithAcceptWorkers)
+		Expect(got).To(HaveKeyWithValue("worker_pool_state", "on"))
+		got = features()
+		Expect(got).To(HaveKeyWithValue("worker_pool", false))
+		Expect(got).To(HaveKeyWithValue("worker_pool_state", "off"))
+	})
+
+	It("keeps the worker pool off in auto mode with no data path, and says why", func() {
+		got := features(config.WithDataPath(""), config.WithAcceptWorkersAuto)
+		Expect(got).To(HaveKeyWithValue("worker_pool", false))
+		Expect(got).To(HaveKeyWithValue("worker_pool_state", "off"))
+		Expect(got).To(HaveKeyWithValue("worker_pool_reason", config.WorkerPoolReasonNoDataPath))
 	})
 
 	It("keeps worker_pool off in distributed mode, which has its own worker pages", func() {
