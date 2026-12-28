@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"mime"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -664,6 +665,22 @@ func (j *Jobs) supervise(job jobs.Job, events <-chan session.Event, cancel func(
 		delete(j.watch, job.ID)
 		j.mu.Unlock()
 	}()
+	// The watcher runs in its own goroutine, so a panic in it (or in a webhook
+	// it delivers) would end the process. It ends this one job instead: the
+	// stack goes to the log only and the record says the job failed.
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		j.log.Error("studio: the watcher of a job panicked", "job", job.ID, "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		ctx := context.Background()
+		if err := j.svc.Stop(ctx, job.Owner, job.ID); err != nil {
+			j.log.Warn("studio: could not stop a job whose watcher panicked", "job", job.ID, "error", err)
+		}
+		// finish records the end once: a job that ended before the panic keeps its record.
+		j.recordEnd(ctx, job, "stopped because of an internal error")
+	}()
 	end := j.svc.awaitTurn(job.Owner, job.ID, events, j.o.RunLimit, j.done)
 	errText := end.ErrText
 	switch end.How {
@@ -680,19 +697,29 @@ func (j *Jobs) supervise(job jobs.Job, events <-chan session.Event, cancel func(
 
 // finish records the end of a job and delivers its webhooks once.
 func (j *Jobs) finish(ctx context.Context, job jobs.Job, errText string) {
+	cur, ok := j.recordEnd(ctx, job, errText)
+	if !ok {
+		return
+	}
+	j.deliver(ctx, cur)
+}
+
+// recordEnd writes the end of a job when it has none. It returns the stored
+// record, and false when the job is gone or could not be written.
+func (j *Jobs) recordEnd(ctx context.Context, job jobs.Job, errText string) (jobs.Job, bool) {
 	cur, err := j.o.Store.GetJob(ctx, job.Owner, job.ID)
 	if err != nil {
-		return // deleted while it ran
+		return cur, false // deleted while it ran
 	}
 	if cur.Ended.IsZero() {
 		cur.Ended = j.o.Clock().UTC()
 		cur.Error = limitError(errText)
 		if err := j.o.Store.PutJob(ctx, cur); err != nil {
 			j.log.Warn("studio: could not record the end of a job", "job", job.ID, "error", err)
-			return
+			return cur, false
 		}
 	}
-	j.deliver(ctx, cur)
+	return cur, true
 }
 
 func limitError(s string) string {

@@ -41,6 +41,14 @@ func (f *fakeWebhooks) all() []studio.WebhookCall {
 	return append([]studio.WebhookCall(nil), f.calls...)
 }
 
+// panicWebhooks panics on its first call, as a bug in a sender would.
+type panicWebhooks struct{ fired sync.Once }
+
+func (p *panicWebhooks) Send(context.Context, studio.WebhookCall) error {
+	p.fired.Do(func() { panic("boom: webhook sender") })
+	return nil
+}
+
 type jobRig struct {
 	svc   *studio.Service
 	host  *studio.Jobs
@@ -210,6 +218,23 @@ var _ = Describe("jobsvc", func() {
 		info := r.wait(alice, job.ID)
 		Expect(info.Status).To(Equal(studio.JobCancelled), "job = %+v", info)
 		Expect(info.Error).To(ContainSubstring("took longer than"), "job = %+v", info)
+	})
+
+	It("a panic in the watcher of a job does not end the process or the other jobs", func() {
+		r := newJobRig(saySummary, func(o *studio.JobOptions) { o.Webhooks = &panicWebhooks{} })
+		hooked := r.task(studio.TaskInput{Name: "Hooked", Prompt: "Hi", Webhooks: []jobs.Webhook{{URL: "https://hooks.example.test/a"}}})
+		plain := r.task(studio.TaskInput{Name: "Plain", Prompt: "Hi"})
+		ctx := context.Background()
+		bad, err := r.host.Execute(ctx, alice, hooked.ID, studio.RunRequest{})
+		Expect(err).NotTo(HaveOccurred())
+		// The test binary would be gone if the panic were not recovered.
+		info := r.wait(alice, bad.ID)
+		Expect(info.Status).To(Equal(studio.JobCompleted), "the run itself had finished: job = %+v", info)
+		good, err := r.host.Execute(ctx, alice, plain.ID, studio.RunRequest{})
+		Expect(err).NotTo(HaveOccurred())
+		info = r.wait(alice, good.ID)
+		Expect(info.Status).To(Equal(studio.JobCompleted), "job = %+v", info)
+		Expect(info.Result).To(Equal("All caught up."), "job = %+v", info)
 	})
 
 	It("webhooks are called once when a job ends", func() {
