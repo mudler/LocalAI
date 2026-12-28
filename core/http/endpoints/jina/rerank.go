@@ -2,6 +2,7 @@ package jina
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -33,6 +34,17 @@ func JINARerankEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 		}
 
 		xlog.Debug("JINA Rerank Request received", "model", input.Model)
+
+		// Without a query or documents there is nothing to rank. llama-cpp
+		// refuses such a request as well, but its error reaches the client as
+		// a 500.
+		if strings.TrimSpace(input.Query) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "query is required")
+		}
+		if len(input.Documents) == 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "documents must be a non-empty array")
+		}
+
 		var requestTopN int32
 		docs := int32(len(input.Documents))
 		if input.TopN == nil { // omit top_n to get all
