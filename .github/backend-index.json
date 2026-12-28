@@ -301,10 +301,6 @@
       "path": "backend/go/whisper/",
       "os": ["linux", "darwin"]
     },
-    "whisper-medusa": {
-      "path": "backend/python/whisper-medusa/",
-      "os": ["linux"]
-    },
     "whisperx": {
       "path": "backend/python/whisperx/",
       "os": ["linux", "darwin"]
