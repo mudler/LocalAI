@@ -68,6 +68,14 @@ and opens again from any browser.
 - **The sidebar** has **New chat** at the top, which opens Home, and lists your
   most recent chats under **Recent**, with **All chats**. When the sidebar is
   collapsed, the **New chat** and **All chats** icons show.
+  Select the pin icon on a chat row to move it into **Pinned** at the top.
+  Select the icon again to unpin the chat. Pins are saved in this browser
+  for your account and shown while the chat is in the history loaded by
+  **All chats** (up to 200 personal chats).
+  To delete a recent chat and its messages, hover over its row or focus it
+  with the keyboard and select the trash icon. On touch screens the icon is
+  always visible in the drawer. Select **Undo** within six seconds to keep the
+  chat.
   There is no separate Chats entry: Home is where a chat starts.
 - **All chats** (`/app/chats/all`) is your chat history: open it from the
   sidebar or from **All chats** next to **Jump back in** on Home. Press `Ctrl+K`

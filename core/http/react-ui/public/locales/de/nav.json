@@ -117,6 +117,8 @@
   },
   "pinnedPages": "Angeheftete Seiten",
   "new": "Neu",
+  "pinChat": "{{title}} anheften",
+  "unpinChat": "{{title}} lösen",
   "recentChats": "Letzte Chats",
   "newChat": "Neuer Chat",
   "untitledChat": "Chat ohne Titel",
@@ -179,6 +181,7 @@
   "groups": {
     "workspace": "Arbeitsbereich",
     "build": "Erstellen",
+    "pinned": "Angeheftet",
     "recent": "Zuletzt"
   }
 }

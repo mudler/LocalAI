@@ -116,6 +116,8 @@
   },
   "pinnedPages": "পিন করা পৃষ্ঠাগুলি",
   "new": "নতুন",
+  "pinChat": "{{title}} পিন করুন",
+  "unpinChat": "{{title}} আনপিন করুন",
   "recentChats": "সাম্প্রতিক চ্যাটসমূহ",
   "newChat": "নতুন চ্যাট",
   "untitledChat": "শিরোনামহীন চ্যাট",
@@ -178,6 +180,7 @@
   "groups": {
     "workspace": "ওয়ার্কস্পেস",
     "build": "তৈরি",
+    "pinned": "পিন করা",
     "recent": "সাম্প্রতিক"
   }
 }

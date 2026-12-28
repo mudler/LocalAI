@@ -117,6 +117,8 @@
   },
   "pinnedPages": "고정된 페이지",
   "new": "새 기능",
+  "pinChat": "{{title}} 채팅 고정",
+  "unpinChat": "{{title}} 채팅 고정 해제",
   "recentChats": "최근 채팅",
   "newChat": "새 채팅",
   "untitledChat": "제목 없는 채팅",
@@ -179,6 +181,7 @@
   "groups": {
     "workspace": "작업 공간",
     "build": "만들기",
+    "pinned": "고정됨",
     "recent": "최근"
   }
 }

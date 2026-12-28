@@ -72,6 +72,27 @@
 .nav-start { flex: none; margin-left: auto; padding: 1px var(--sp-2); border-radius: var(--radius-full); font-size: var(--text-xs); color: var(--dk-accent-text); background: var(--color-bg-tertiary); white-space: nowrap; }
 .sidebar.collapsed .nav-start { display: none; }
 .nav-chat .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-chat-row { position: relative; }
+.sidebar-nav .sidebar-chat-row .nav-chat { padding-inline-end: calc(2 * var(--ctl-h-sm) + var(--spacing-sm)); }
+.sidebar-chat-row__action {
+  display: flex;
+  position: absolute;
+  inset-inline-end: var(--spacing-sm);
+  top: 50%;
+  transform: translateY(-50%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-chat-row:not(:hover):not(:focus-within) .sidebar-chat-row__action > :not([aria-pressed="true"]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (min-width: 640px) {
+  .sidebar.collapsed .sidebar-chat-row { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .sidebar:not(.open) .sidebar-chat-row { display: none; }
+}
 .nav-chat-all__badge {
   flex: none;
   min-width: 18px;

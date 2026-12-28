@@ -116,6 +116,8 @@
   },
   "pinnedPages": "已固定的页面",
   "new": "新",
+  "pinChat": "置顶对话「{{title}}」",
+  "unpinChat": "取消置顶对话「{{title}}」",
   "recentChats": "最近对话",
   "newChat": "新对话",
   "untitledChat": "未命名对话",
@@ -178,6 +180,7 @@
   "groups": {
     "workspace": "工作区",
     "build": "构建",
+    "pinned": "已置顶",
     "recent": "最近"
   }
 }

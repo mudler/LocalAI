@@ -102,7 +102,7 @@ function saveSectionState(state) {
 
 // features is the answer of /api/features, read once by App (the inbox needs it
 // too); null until it arrived.
-export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
+export default function Sidebar({ isOpen, onClose, features: featuresProp, addToast }) {
   const { t } = useTranslation('nav')
   // The user's own text for a few entries (ui.json strings).
   const uiString = useUiString()
@@ -370,7 +370,10 @@ export default function Sidebar({ isOpen, onClose, features: featuresProp }) {
 
           {/* Recent chats (with the New chat plus), and All chats. */}
           {chatsInSidebar && (
-            <SidebarChats onClose={onClose} collapsed={collapsed} newChatLabel={newChatLabel} />
+            <SidebarChats
+              key={user?.id || 'local'} userId={user?.id}
+              onClose={onClose} collapsed={collapsed} newChatLabel={newChatLabel} addToast={addToast}
+            />
           )}
           {!collapsed && <NavLegend />}
 

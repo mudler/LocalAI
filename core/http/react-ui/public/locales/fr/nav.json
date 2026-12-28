@@ -120,6 +120,8 @@
   },
   "pinnedPages": "Pages épinglées",
   "new": "Nouveau",
+  "pinChat": "Épingler la discussion {{title}}",
+  "unpinChat": "Désépingler la discussion {{title}}",
   "recentChats": "Conversations récentes",
   "newChat": "Nouvelle conversation",
   "untitledChat": "Conversation sans titre",
@@ -182,6 +184,7 @@
   "groups": {
     "workspace": "Espace de travail",
     "build": "Créer",
+    "pinned": "Épinglés",
     "recent": "Récents"
   }
 }

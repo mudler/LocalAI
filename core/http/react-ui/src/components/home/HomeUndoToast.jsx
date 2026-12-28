@@ -14,7 +14,8 @@ export default function HomeUndoToast({
   message, onUndo, onExpire, duration = 6000,
   undoLabel, dismissLabel, testId = 'home-undo-toast', dismissible = true,
 }) {
-  const { t } = useTranslation('home')
+  // The offer can open before Home's translations are loaded on other pages.
+  const { t } = useTranslation('home', { useSuspense: false })
   const ref = useRef(null)
   const left = useRef(duration)
   const startedAt = useRef(0)
@@ -54,9 +55,9 @@ export default function HomeUndoToast({
         onBlur={(e) => { if (!ref.current.contains(e.relatedTarget) && !timer.current) run() }}
       >
         <span className="dk-toast-text">{message}</span>
-        <button className="dk-toast-action" type="button" onClick={onUndo}>{undoLabel ?? t('jump.undo')}</button>
+        <button className="dk-toast-action" type="button" onClick={onUndo}>{undoLabel ?? t('jump.undo', 'Undo')}</button>
         {dismissible && (
-          <button className="dk-toast-close" type="button" aria-label={dismissLabel ?? t('jump.dismissToast')} onClick={() => expire.current()}>
+          <button className="dk-toast-close" type="button" aria-label={dismissLabel ?? t('jump.dismissToast', 'Dismiss')} onClick={() => expire.current()}>
             <Icon name="close" />
           </button>
         )}

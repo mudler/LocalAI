@@ -116,6 +116,8 @@
   },
   "pinnedPages": "Pinned pages",
   "new": "New",
+  "pinChat": "Pin chat {{title}}",
+  "unpinChat": "Unpin chat {{title}}",
   "recentChats": "Recent chats",
   "newChat": "New chat",
   "untitledChat": "Untitled chat",
@@ -178,6 +180,7 @@
   "groups": {
     "workspace": "Workspace",
     "build": "Build",
+    "pinned": "Pinned",
     "recent": "Recent"
   }
 }

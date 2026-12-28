@@ -8,6 +8,25 @@ export const CHAT_UNDO_MS = 6000
 // them out.
 export const pendingChatDeletes = new Set()
 
+// The sidebar and the page share the same place for the undo offer.
+let finishUndoOffer = null
+
+const DELETED = 'localai:chat-deleted'
+
+export function announceChatDeleted(id) {
+  window.dispatchEvent(new CustomEvent(DELETED, { detail: id }))
+}
+
+export function useChatDeleted(onDeleted) {
+  const callback = useRef(onDeleted)
+  callback.current = onDeleted
+  useEffect(() => {
+    const listener = (event) => callback.current(event.detail)
+    window.addEventListener(DELETED, listener)
+    return () => window.removeEventListener(DELETED, listener)
+  }, [])
+}
+
 // Deleting a chat is a request: the row is hidden at once and the server
 // deletes the chat when the undo offer ends (the toast's onExpire calls
 // commit), when another chat is deleted, or when the page goes away. Undo
@@ -23,9 +42,10 @@ export function useChatDelete({ remove, onFailed }) {
   const failedRef = useRef(onFailed)
   failedRef.current = onFailed
 
-  const commit = useCallback(() => {
+  const commit = useCallback(function commit() {
     const p = pendingRef.current
     if (!p) return
+    if (finishUndoOffer === commit) finishUndoOffer = null
     pendingRef.current = null
     setPending(null)
     Promise.resolve(removeRef.current(p.id))
@@ -38,19 +58,23 @@ export function useChatDelete({ remove, onFailed }) {
 
   // `item` is { id, name, ...anything the page wants back on Undo }.
   const request = useCallback((item) => {
-    commit()
+    if (pendingChatDeletes.has(item.id)) return false
+    finishUndoOffer?.()
     pendingChatDeletes.add(item.id)
     pendingRef.current = item
+    finishUndoOffer = commit
     setPending(item)
+    return true
   }, [commit])
 
   const undo = useCallback(() => {
     const p = pendingRef.current
     if (p) pendingChatDeletes.delete(p.id)
+    if (finishUndoOffer === commit) finishUndoOffer = null
     pendingRef.current = null
     setPending(null)
     return p
-  }, [])
+  }, [commit])
 
   return { pending, request, undo, commit }
 }

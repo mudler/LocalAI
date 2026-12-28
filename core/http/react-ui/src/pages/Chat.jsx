@@ -146,7 +146,7 @@ import { useIdentity, useUiString } from '../components/wellknown/Identity'
 import WorkspaceChangeNote from '../components/wellknown/WorkspaceChangeNote'
 import { turnChanges, describeChanges, liveTurns } from '../utils/changeNotes'
 import { usePages } from '../hooks/usePages'
-import { CHAT_UNDO_MS, useChatDelete } from '../hooks/useChatDelete'
+import { CHAT_UNDO_MS, useChatDelete, useChatDeleted } from '../hooks/useChatDelete'
 import { announceChats } from '../hooks/useRecentChats'
 import { readSidebarCollapsed } from '../utils/sidebarState'
 import './chat.css'
@@ -1072,10 +1072,18 @@ function ChatPage() {
   const pendingDelete = deletes.pending
   const commitDelete = deletes.commit
 
+  useChatDeleted((id) => {
+    drafts.clear(id)
+    pane.forget(id)
+    if (routeId === id) navigate('/app/chats', { replace: true, state: NEW_CHAT })
+    chat.refreshList()
+  })
+
   const requestDelete = (c) => {
     const wasActive = c.id === activeId
-    deletes.request({ id: c.id, name: c.name || c.title || tc('list.untitled'), wasActive })
-    if (wasActive) navigate('/app/chats', { state: NEW_CHAT })
+    if (deletes.request({ id: c.id, name: c.name || c.title || tc('list.untitled'), wasActive }) && wasActive) {
+      navigate('/app/chats', { state: NEW_CHAT })
+    }
   }
   const undoDelete = () => {
     const pending = deletes.undo()
