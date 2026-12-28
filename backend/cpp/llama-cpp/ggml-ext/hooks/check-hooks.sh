@@ -143,6 +143,17 @@ need src/models/qwen4exp.cpp 'output = build_recurrent_attn(inp, ssm_states_all,
 need src/models/qwen4exp.cpp 'ggml_tensor * attn_out_norm = build_norm_gated(output, model.layers[il].ssm_norm, z_2d, il);'
 need src/models/qwen4exp.cpp 'cur = build_lora_mm(model.layers[il].ssm_out, final_output);'
 need src/models/models.h 'return ggml_scale(ctx, ggml_rms_norm(ctx, x, eps/n), 1.0f/sqrtf(n));'
+# localai.gdn in a context with rollback by replay: the layout of its conv history, the ubatch that stays pending, the
+# window after the kept tokens, and the memory context members the builder and its reuse guard read
+need src/llama-cparams.h 'bool     rs_replay;'
+need src/models/delta-net-base.cpp 'const int64_t n_hist       = n_conv + cparams.n_rs_seq + 1;'
+need src/models/delta-net-base.cpp 'return n_seq_tokens >= 2 && n_seq_tokens <= (int64_t) cparams.n_rs_seq + 1;'
+need src/llama-graph.cpp 'cols[s*n_conv + c] = n_rep + c;'
+need src/llama-memory-recurrent.h 'class llama_memory_recurrent_context : public llama_memory_context_i {'
+need src/llama-memory-recurrent.h 'uint32_t get_rs_rep(int i) const;'
+need src/llama-memory-hybrid.h 'class llama_memory_hybrid_context : public llama_memory_context_i {'
+need src/llama-memory-hybrid.h 'const llama_memory_recurrent_context * get_recr() const;'
+need src/llama-graph.h 'llm_graph_input_i * add_input(llm_graph_input_ptr input);'
 need src/models/delta-net-base.cpp 'kv_head * hparams.n_embd_s() * ggml_element_size(ssm_states_all))));'
 need src/llama-graph.cpp 'const size_t cell_offs = mctx_cur->get_head()*row_size + offs;'
 need ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh 'out[i*channels] = ggml_cuda_op_silu_single(sum);'
@@ -248,6 +259,8 @@ for f in "$EXT"/cuda/*.cu "$EXT"/cuda/*.cuh "$EXT"/builder/*.cpp "$EXT"/builder/
         inc=${inc%%\"*}
         case "$inc" in
             localai-ext-*|../localai-ext/*|../../ggml/src/localai-ext/*|models.h|llama-impl.h|ggml.h) ;;
+            # the memory contexts, for localai.gdn in a replay context only: the members it reads are pinned in part 2
+            llama-memory-recurrent.h|llama-memory-hybrid.h) [ "$(basename "$f")" = localai-ext-gdn.cpp ] || fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
             *) fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
         esac
     done < <(grep -E '^[[:space:]]*#[[:space:]]*include[[:space:]]*"' "$f")

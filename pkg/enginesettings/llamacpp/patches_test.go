@@ -163,6 +163,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ext_moe_few":          "LLAMA_LOCALAI_EXT_MOE_FEW",
 			"localai_ext_hc_few":           "LLAMA_LOCALAI_EXT_HC_FEW",
 			"localai_ext_gdn":              "LLAMA_LOCALAI_EXT_GDN",
+			"localai_ext_gdn_replay":       "LLAMA_LOCALAI_EXT_GDN_REPLAY",
 			"localai_ext_hc_link":          "LLAMA_LOCALAI_EXT_HC_LINK",
 			"localai_q1_mmvq":              "LLAMA_LOCALAI_Q1_MMVQ",
 			"localai_ext_hc_few_pair":      "LLAMA_LOCALAI_EXT_HC_FEW_PAIR",
@@ -426,7 +427,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_ssm_conv_prefill", "localai_ext_gdn", "localai_ext_hc_link", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_moe_down", "localai_softcap_relu_sqr", "localai_prompt_chunk", "localai_prompt_chunk_slots",
+					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_ssm_conv_prefill", "localai_ext_gdn", "localai_ext_gdn_replay", "localai_ext_hc_link", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_moe_down", "localai_softcap_relu_sqr", "localai_prompt_chunk", "localai_prompt_chunk_slots",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
@@ -471,6 +472,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_half",
 				"localai_ext_moe_down",
 				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_draft_window_price", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_gdn_close_split", "localai_int8_dense_band",
+				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_gdn_replay", "localai_ext_hc_link", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr",
+				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_gdn_close_split", "localai_int8_dense_band",
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
 			}

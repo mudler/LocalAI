@@ -26,6 +26,7 @@
 //                         that is not unified-memory)
 //   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,
 //                         which grpc-server.cpp sets on NVIDIA Thor for an MTP head in the model file
+//   ggml-ext gdn_replay   every backend (it acts only where localai.gdn runs, in a context with a drafter)
 //   draft_policy.h, draft_vocab_policy.h (mtp_one_stream, mtp_vocab_paired)
 //                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a GB10
 //                         load with an MTP head in the model file (mtp_one_stream false writes 2)
@@ -185,6 +186,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_moe_down",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_moe_half",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_gdn",             report_rule::cuda           }, // ggml-ext
+        { "localai_ext_gdn_replay",      report_rule::every_backend  }, // ggml-ext, localai.gdn in a replay context
         { "localai_ext_hc_link",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_pick",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_score",       report_rule::cuda           }, // ggml-ext

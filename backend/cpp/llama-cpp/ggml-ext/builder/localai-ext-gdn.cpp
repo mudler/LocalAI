@@ -8,6 +8,8 @@
 
 #include "models.h"
 #include "llama-impl.h"
+#include "llama-memory-hybrid.h"
+#include "llama-memory-recurrent.h"
 
 #include "localai-ext-builder.h"
 #include "../../ggml/src/localai-ext/localai-ext.h"
@@ -15,6 +17,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <memory>
 
 typedef bool (*localai_ext_allowed_fn)(ggml_backend_dev_t dev, const ggml_tensor * op);
 
@@ -28,6 +31,43 @@ static ggml_tensor * localai_ext_gdn_refuse(const char * why, int il) {
     return nullptr;
 }
 
+// The recurrent memory context of a graph: the context itself, or the recurrent part of a hybrid one.
+static const llama_memory_recurrent_context * localai_ext_gdn_recr(const llama_memory_context_i * mctx) {
+    if (const auto * r = dynamic_cast<const llama_memory_recurrent_context *>(mctx)) {
+        return r;
+    }
+    if (const auto * h = dynamic_cast<const llama_memory_hybrid_context *>(mctx)) {
+        return h->get_recr();
+    }
+    return nullptr;
+}
+
+// No sequence of the ubatch replays pending tokens (the last ubatch was not a check of drafts, or none was kept).
+static bool localai_ext_gdn_no_replay(const llama_memory_recurrent_context * recr, int64_t n_seqs) {
+    if (recr == nullptr) {
+        return false;
+    }
+    for (int64_t s = 0; s < n_seqs; ++s) {
+        if (recr->get_rs_rep((int) s) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// A graph built with localai.gdn in a replay context has no node for the replay of pending tokens, so it can be used
+// again only for a ubatch that replays none. This input sets nothing; it only refuses the reuse.
+class localai_ext_gdn_replay_guard : public llm_graph_input_i {
+public:
+    void set_input(const llama_ubatch * ubatch) override {
+        GGML_UNUSED(ubatch);
+    }
+
+    bool can_reuse(const llm_graph_params & params) override {
+        return localai_ext_gdn_no_replay(localai_ext_gdn_recr(params.mctx), params.ubatch.n_seqs);
+    }
+};
+
 ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
         ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
         int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il) {
@@ -37,13 +77,32 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
         return nullptr;
     }
 
-    // 2. the context: a memory, and neither the replay of pending tokens nor rollback snapshots of the recurrent rows
-    // (both take other graphs for the convolution and the state)
+    // 2. the context: a memory, and no rollback snapshots of the recurrent rows (they take other graphs for the
+    // convolution and the state). A context that rolls back by replay (rs_replay, the target of a drafter) takes the node
+    // for a ubatch that replays no pending token and is too long to stay pending itself: the replay of nothing and the
+    // plain chain are the same values, and only the layout of the conv history differs (built below).
     if (inp == nullptr || inp->mctx == nullptr || conv_states_all == nullptr || ssm_states_all == nullptr) {
         return nullptr;
     }
-    if (g.cparams.rs_replay || g.cparams.n_rs_seq != 0) {
-        return localai_ext_gdn_refuse("the context replays or snapshots the recurrent states", il);
+    const bool replay = g.cparams.rs_replay;
+    if (g.cparams.n_rs_seq != 0 && !replay) {
+        return localai_ext_gdn_refuse("the context snapshots the recurrent states", il);
+    }
+    // the conv history of a replay row: [channels, window + pending] (build_conv_state_replay)
+    const int64_t n_hist = replay ? 3 + (int64_t) g.cparams.n_rs_seq + 1 : 3;
+    if (replay) {
+        if (!localai_ext::gdn_replay_on()) {
+            return localai_ext_gdn_refuse("the context replays the recurrent states (localai_ext_gdn_replay off)", il);
+        }
+        if (!inp->has_rep || g.ubatch.n_seq_tokens <= (int64_t) g.cparams.n_rs_seq + 1) {
+            return nullptr;
+        }
+        if (!localai_ext_gdn_no_replay(inp->mctx, g.ubatch.n_seqs)) {
+            if (localai_ext::trace()) {
+                LLAMA_LOG_INFO("%s: localai.gdn not used in layer %d: the ubatch replays pending tokens\n", __func__, il);
+            }
+            return nullptr;
+        }
     }
 
     // 3. the batch: a prompt batch in the range of the convolution kernel
@@ -59,7 +118,7 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
     if (head_dim != 128 || n_k_heads != 16 || n_v_heads != 32 || conv_w->ne[0] != 4 || conv_w->ne[1] != channels ||
             x->type != GGML_TYPE_F32 || x->ne[0] != channels || x->ne[1] != n_seq_tokens || x->ne[2] != n_seqs ||
             conv_states_all->type != GGML_TYPE_F32 || ssm_states_all->type != GGML_TYPE_F32 ||
-            conv_states_all->ne[0] != 3*channels || ssm_states_all->ne[0] != head_dim*head_dim*n_v_heads ||
+            conv_states_all->ne[0] != n_hist*channels || ssm_states_all->ne[0] != head_dim*head_dim*n_v_heads ||
             (int64_t) g.hparams.n_embd_s() != ssm_states_all->ne[0]) {
         return localai_ext_gdn_refuse("the layer does not have the shape of the kernels", il);
     }
@@ -121,8 +180,34 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
     state = ggml_reshape_4d(ctx0, state, head_dim, head_dim, n_v_heads, n_seqs);
     g.cb(state, "state_predelta", il);
 
-    ggml_tensor * cell  = ggml_view_2d(ctx0, conv_states_all, conv_states_all->ne[0], n_seqs, conv_states_all->nb[1],
-            head*conv_states_all->nb[1]);
+    ggml_tensor * cell = nullptr;
+    if (replay) {
+        // the window is the first 3 columns of the history (no token is replayed), channels first: the node reads it
+        // as entry j of channel c at 3*c + j, so it gets a transposed copy (3*channels floats a sequence)
+        ggml_tensor * hist = ggml_reshape_3d(ctx0, window, channels, n_hist, n_seqs);
+        ggml_tensor * wcol = ggml_view_3d(ctx0, hist, channels, 3, n_seqs, hist->nb[1], hist->nb[2], 0);
+        window = ggml_reshape_2d(ctx0, ggml_cont(ctx0, ggml_permute(ctx0, wcol, 1, 0, 2, 3)), 3*channels, n_seqs);
+        g.cb(window, "conv_state_at", il);
+        ggml_build_forward_expand(g.gf, window); // read before the history is written below
+        // the node writes its new window into a scratch copy; the history gets the last 3 columns of x, the values the
+        // replay graph commits for a ubatch this long. Built from the window columns, so that the write into the history
+        // comes after the read of it
+        cell = ggml_cont(ctx0, window);
+        ggml_tensor * x3   = ggml_view_3d(ctx0, x, channels, 3, n_seqs, x->nb[1], x->nb[2], (n_seq_tokens - 3)*x->nb[1]);
+        ggml_tensor * cols = ggml_concat(ctx0, wcol, x3, 1);
+        ggml_tensor * tail = ggml_view_3d(ctx0, cols, channels, 3, n_seqs, cols->nb[1], cols->nb[2], 3*cols->nb[1]);
+        ggml_tensor * hall = ggml_reshape_3d(ctx0, conv_states_all, channels, n_hist, conv_states_all->ne[1]);
+        ggml_tensor * hdst = ggml_view_3d(ctx0, hall, channels, 3, n_seqs, hall->nb[1], hall->nb[2], head*hall->nb[2]);
+        ggml_build_forward_expand(g.gf, ggml_cpy(ctx0, tail, hdst));
+        g.res->add_input(std::make_unique<localai_ext_gdn_replay_guard>());
+        // the replay inputs stay in the graph, so they are allocated and set_input_rep can write them, even when no
+        // layer of the graph reads them
+        ggml_build_forward_expand(g.gf, inp->rep_n);
+        ggml_build_forward_expand(g.gf, inp->rep_cols);
+    } else {
+        cell = ggml_view_2d(ctx0, conv_states_all, conv_states_all->ne[0], n_seqs, conv_states_all->nb[1],
+                head*conv_states_all->nb[1]);
+    }
     ggml_tensor * scell = ggml_view_2d(ctx0, ssm_states_all, ssm_states_all->ne[0], n_seqs, ssm_states_all->nb[1],
             head*ssm_states_all->nb[1]);
 

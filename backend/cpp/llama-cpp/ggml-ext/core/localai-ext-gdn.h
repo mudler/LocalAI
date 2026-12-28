@@ -76,4 +76,15 @@ static inline int gdn_mode() {
     }();
     return mode;
 }
+
+// The switch of localai.gdn in a context that rolls back drafted tokens by replay (rs_replay, a context with a drafter):
+// LLAMA_LOCALAI_EXT_GDN_REPLAY, unset or 1 on, 0 off. On: a prompt batch with no pending token to replay runs the node
+// where localai.gdn runs without a drafter. The model option localai_ext_gdn_replay writes the variable. Read once.
+static inline bool gdn_replay_on() {
+    static const bool on = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_GDN_REPLAY");
+        return v == nullptr || *v == '\0' || std::atoi(v) != 0;
+    }();
+    return on;
+}
 } // namespace localai_ext

@@ -2609,6 +2609,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_ext_gdn_replay",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_gdn_replay",
+      "type": "bool",
+      "default": "on",
+      "doc": "Prompt speed of Qwen4 models with a drafter loaded (MTP, a draft model or n-gram drafting). A context that can take back drafted tokens keeps the inputs of short batches so that it can replay them, and localai_ext_gdn did not run in such a context, so every prompt took the separate kernels. Now a prompt batch that replays no kept token, and is too long to be kept itself, runs localai.gdn as it does without a drafter: the window of the convolution is read from the history of the context and its new columns are written back there. The values are the same, so the output does not change. It acts only where localai_ext_gdn runs. Off runs the separate kernels in such a context, as before.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_GDN_REPLAY",
+      "hardware": "Where localai_ext_gdn runs"
+    },
+    {
       "key": "localai_ext_hc_link",
       "target": "option",
       "path": "options",
@@ -3725,6 +3738,9 @@
         },
         {
           "key": "localai_ext_gdn"
+        },
+        {
+          "key": "localai_ext_gdn_replay"
         },
         {
           "key": "localai_ext_hc_link"
