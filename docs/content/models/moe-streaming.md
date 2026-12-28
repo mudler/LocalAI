@@ -139,7 +139,8 @@ With MoE streaming on, it then does these steps:
 4. It raises the prompt batch to 4096 tokens, never above the context size
    and never below the batch that is set.
 5. When the tiers do not leave room for that batch, it makes the device tier
-   smaller, and then the batch.
+   smaller, and then the batch. A size that you set with `moe_cache_mib` does
+   not change in these steps: only the batch gets smaller.
 
 On Apple silicon the device tier can give up to 1 GiB before the batch gets
 smaller, because there the batch counts more than the tier for prompts. On a
@@ -238,7 +239,8 @@ change, and the text was the same.
 Under `fit_stream` the read-ahead does not add memory: the 384 MiB come out
 of the device tier. On the DGX Spark and the Thor they are pinned host
 memory, so the process RSS grows by 0.4 GiB while the GPU memory drops by the
-same amount. With tiers set by hand (`moe_cache_mib`), the 384 MiB come on top.
+same amount. With a size set by hand (`moe_cache_mib`), the 384 MiB come on top,
+and `fit_stream` turns the read-ahead off when they do not fit.
 
 ## Limits
 

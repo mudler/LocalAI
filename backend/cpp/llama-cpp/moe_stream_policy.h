@@ -264,6 +264,35 @@ inline bool ubatch_first_pays(uint32_t n_ubatch, uint32_t cfg_ubatch) {
     return n_ubatch > cfg_ubatch;
 }
 
+// patches/0351: only a device tier that fit_stream reserved itself is sized again. A size that the user
+// set (moe_cache_mib) is kept exactly: it does not grow to `want` and nothing is taken out of it.
+inline int64_t grown_device_tier(bool fit_reserved, int64_t tier, int64_t want) {
+    return fit_reserved ? std::max(tier, want) : tier;
+}
+
+// the floor of the fit loop: a user size is its own floor, so only the ubatch gets smaller
+inline int64_t device_tier_floor(bool fit_reserved, int64_t tier, int64_t reserved_floor) {
+    return fit_reserved ? reserved_floor : tier;
+}
+
+// patches/0084 reads ahead into `slots` bytes. They come out of a reserved tier while one token's experts
+// stay. Next to a user size they come on top, and read-ahead goes off when that is over the budget.
+struct read_ahead_room {
+    int64_t dev_tier = 0;
+    bool    on       = false;
+};
+
+inline read_ahead_room place_read_ahead(bool fit_reserved, int64_t dev_tier, int64_t slots, int64_t over_with_slots,
+                                        int64_t min_tier) {
+    if (!fit_reserved) {
+        return { dev_tier, over_with_slots <= 0 };
+    }
+    if (dev_tier - slots >= min_tier) {
+        return { dev_tier - slots, true };
+    }
+    return { dev_tier, false };
+}
+
 // One step of the fit loop when the device tier and the compute buffer of the
 // ubatch are `over` bytes too large: a smaller device tier while it stays at
 // the floor or above, else half the ubatch (not below the configured one) and

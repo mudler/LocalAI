@@ -231,6 +231,36 @@ static void test_ubatch_first() {
     CHECK(s.batch.n_ubatch == 4096);
 }
 
+// patches/0351: a device tier that the user set keeps its size
+static void test_user_tier() {
+    CHECK(grown_device_tier(true, 4 * GiB, 80 * GiB) == 80 * GiB);
+    CHECK(grown_device_tier(true, 4 * GiB, 0) == 4 * GiB);
+    CHECK(grown_device_tier(false, 64 * GiB, 80 * GiB) == 64 * GiB);
+    CHECK(grown_device_tier(false, 512 * MiB, 80 * GiB) == 512 * MiB);
+
+    CHECK(device_tier_floor(true, 4 * GiB, 3 * GiB) == 3 * GiB);
+    CHECK(device_tier_floor(false, 4 * GiB, 3 * GiB) == 4 * GiB);
+    CHECK(device_tier_floor(false, 512 * MiB, 1 * GiB) == 512 * MiB);
+    // over the budget: only the ubatch gives way, also for a size that is no tier step
+    const int64_t user = 4 * GiB + 100 * MiB;
+    over_step s = shrink_for_over(user, 2 * GiB, device_tier_floor(false, user, 3 * GiB),
+                                  batch_choice{ 4096, 4096, true }, 2048, 512, 32768);
+    CHECK(s.dev_tier == user);
+    CHECK(s.batch.n_ubatch == 2048);
+    s = shrink_for_over(user, 2 * GiB, user, batch_choice{ 2048, 512, false }, 2048, 512, 32768);
+    CHECK(s.dev_tier == user);
+
+    const int64_t slots = 384 * MiB;
+    read_ahead_room r = place_read_ahead(true, 4 * GiB, slots, 0, 1 * GiB);
+    CHECK(r.on && r.dev_tier == 4 * GiB - slots);
+    r = place_read_ahead(true, 1 * GiB, slots, 0, 1 * GiB);
+    CHECK(!r.on && r.dev_tier == 1 * GiB);
+    r = place_read_ahead(false, 4 * GiB, slots, 0, 1 * GiB);
+    CHECK(r.on && r.dev_tier == 4 * GiB);
+    r = place_read_ahead(false, 4 * GiB, slots, 1, 1 * GiB);
+    CHECK(!r.on && r.dev_tier == 4 * GiB);
+}
+
 // patches/0326: experts resident on the device leave no room for the tiers
 static void test_tiers_over() {
     model_facts f = big_moe(true);
@@ -247,6 +277,7 @@ static void test_tiers_over() {
 
 int main() {
     test_tiers_over();
+    test_user_tier();
     test_minimums();
     test_host_tier();
     test_device_tier();
