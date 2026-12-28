@@ -21,7 +21,8 @@ files, so set `context_size` if you need a longer window than the default.
 A machine with 128 GB of memory that the CPU and the GPU share needs these
 options. Without them, the automatic memory fit leaves too little free memory
 and the model can run out of it. The gallery entry
-`deepseek-v4.1-flash-1214-atomic-iq2_xxs` sets the same ones:
+`deepseek-v4.1-flash-1214-antirez-iq2_xxs` installs the 2-bit 1214 file with
+them:
 
 ```yaml
 options:

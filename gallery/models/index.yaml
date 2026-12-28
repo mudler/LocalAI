@@ -100143,6 +100143,88 @@
       template:
         use_tokenizer_template: true
 - kind: model
+  id: deepseek-v4.1-flash-1214-antirez-iq2_xxs
+  name: deepseek-v4.1-flash-1214-antirez-iq2_xxs
+  version: 0.0.0-gallery.33f6f9abf03b
+  description: |
+    DeepSeek-V4.1-Flash-1214 is a mixture-of-experts model for reasoning, coding
+    and agent work. This is the 2-bit GGUF file that antirez publishes for the ds4
+    engine. Here it runs on the llama-cpp backend.
+
+    It does not load with the llama-cpp backend of LocalAI 5.3.1 or older. Use a
+    newer release, or install the llama-cpp-development backend. Development
+    backends from 28 December 2026 or later have the support, and some platforms get
+    it later than others. With an older backend the model fails to load.
+
+    The download is one file of 366 GB. 203 GB of it is the Engram lookup table,
+    which stays on disk and is read row by row. The experts are streamed from disk
+    too, so use a fast local SSD.
+
+    The settings are for a machine with 128 GB of memory shared by CPU and GPU: a
+    64 GiB expert cache on the GPU, a 2 GiB cache in host memory, and a context of
+    131072 tokens. They were tested on a 128 GB DGX Spark with capped clocks, where
+    at least 18 GiB of memory stayed free. Smaller machines were not tested.
+
+    Measured there with this entry, one request at a time: a 123k-token prompt was
+    read at 380 tokens per second (one run), a 5k-token prompt at 194 to 225. Text
+    was generated at 7 to 11 tokens per second, and at 6.5 after the 123k-token
+    prompt. Chat, tool calls and finding a fact in the 123k-token prompt worked.
+
+    The entry sets localai_maximum_prompts, which reads long prompts faster and can
+    change the output slightly. The size of that change was not measured with this
+    file. Remove the option to get the default settings.
+
+    Compared with deepseek-v4.1-flash-1214-atomic-iq2_xxs (214 GB), this file is
+    larger. It keeps the Engram table in the FP8 format of the original model, where
+    the other one has it in 2 bits. The output, attention and shared-expert layers
+    are Q8_0. The other experts are IQ2_XXS, with Q2_K for the down projections in
+    all layers. Which of the two gives better answers was not measured. This entry
+    has no image input.
+  license: mit
+  urls:
+    - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+    - https://huggingface.co/antirez/deepseek-v4.1-flash-gguf
+  tags:
+    - llm
+    - gguf
+    - deepseek
+    - moe
+    - reasoning
+  icon: https://github.com/deepseek-ai/DeepSeek-V2/blob/main/figures/logo.svg
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: llama-cpp/models/DeepSeek-V4.1-Flash-1214-antirez-IQ2_XXS/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
+        sha256: 72090daaef7e4337a7a2800cb9cc5a4293feadac97215a7bae8746ee4bc474c9
+        uri: https://huggingface.co/antirez/deepseek-v4.1-flash-gguf/resolve/430c6440ef58ddb561e43d8e7b13ecc0e4a8cc2a/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
+    overrides:
+      backend: llama-cpp
+      context_size: 131072
+      function:
+        automatic_tool_parsing_fallback: true
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      options:
+        - use_jinja:true
+        - cpu_moe:true
+        - moe_cache_mib:65536
+        - moe_cache_host_mib:2048
+        - localai_maximum_prompts:true
+      parameters:
+        min_p: 0
+        model: llama-cpp/models/DeepSeek-V4.1-Flash-1214-antirez-IQ2_XXS/DeepSeek-V4.1-Flash-1214-IQ2_XXS-Q2_K-imatrix.gguf
+        repeat_penalty: 1
+        temperature: 1
+        top_p: 1
+      template:
+        use_tokenizer_template: true
+- kind: model
   id: deepseek-v4.1-flash-1214-uncensored-gsq-rco
   name: deepseek-v4.1-flash-1214-uncensored-gsq-rco
   version: 0.0.0-gallery.598b04cece72
