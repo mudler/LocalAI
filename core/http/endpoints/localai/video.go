@@ -18,6 +18,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/schema"
 
 	"github.com/mudler/LocalAI/core/backend"
@@ -404,6 +405,7 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 
 		fn, err := backend.VideoGeneration(
 			backend.VideoGenerationOptions{
+				Privacy:        privacy.FromContext(c.Request().Context()),
 				Height:         height,
 				Width:          width,
 				Prompt:         input.Prompt,

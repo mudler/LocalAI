@@ -70,7 +70,7 @@ func (ml *ModelLoader) CheckBackendStart(ctx context.Context, id, runFile string
 	}
 	address := fmt.Sprintf("127.0.0.1:%d", port)
 
-	proc, err := ml.StartProcess(runFile, id, address, nil)
+	proc, err := ml.StartCheckProcess(runFile, id, address, nil)
 	if err != nil {
 		if proc != nil {
 			ml.CleanupProcessRuntime(proc)

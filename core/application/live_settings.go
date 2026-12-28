@@ -112,6 +112,9 @@ func (a *Application) applyLiveSettings(settings config.RuntimeSettings, base Li
 		a.ModelLoader().SetBackendLoggingEnabled(*settings.EnableBackendLogging)
 		xlog.Info("Updated backend logging setting", "enableBackendLogging", *settings.EnableBackendLogging)
 	}
+	if settings.BackendLogsPersist != nil || settings.BackendLogsMaxSizeMB != nil || settings.BackendLogsRetentionDays != nil {
+		a.configureBackendLogs()
+	}
 	if settings.ForceEvictionWhenBusy != nil {
 		if wd := a.ModelLoader().GetWatchDog(); wd != nil {
 			wd.SetForceEvictionWhenBusy(*settings.ForceEvictionWhenBusy)

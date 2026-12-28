@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/trace"
 	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	model "github.com/mudler/LocalAI/pkg/model"
@@ -39,6 +40,8 @@ type VideoGenerationOptions struct {
 	CFGScale       float32
 	Step           int32
 	Params         map[string]string
+	// Privacy is the incognito level of the request.
+	Privacy privacy.Level
 }
 
 func refVideosToProto(in []VideoReferenceOptions) []*proto.VideoReference {
@@ -61,8 +64,10 @@ func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, 
 	}
 
 	fn := func() error {
+		ctx := privacy.WithLevel(appConfig.Context, options.Privacy)
+		defer hideOutputFor(ctx, loader, modelConfig)()
 		_, err := inferenceModel.GenerateVideo(
-			appConfig.Context,
+			ctx,
 			&proto.GenerateVideoRequest{
 				// See the ModelIdentity note in image.go: this is the value
 				// ModelOptions passed to LoadModel a few lines above.

@@ -105,9 +105,9 @@ LocalAI keeps no earlier version of a backend once an upgrade has finished, so
 there is no size column and no rollback after the fact.
 
 **Admin → Logs** (`/app/backend-logs`) shows what each model printed, and why a
-model did not start. The list on the left has three groups: models that did not
-start, models that are loaded, and models that are not loaded but whose output
-is still kept. On a cluster the list includes the logs of every worker. The log
+model did not start or crashed. The list on the left has four groups: models that
+did not start, models whose backend crashed, models that are loaded, and models
+that are not loaded but whose output is still kept. On a cluster the list includes the logs of every worker. The log
 page of a worker and the **Logs** tab of a model use the same viewer.
 
 - **Problems** and **Errors** keep only the lines that report one. The level
@@ -136,6 +136,62 @@ what to try next. That a load failed comes from the server, not from the text of
 the log (see [Outcomes of model loads]({{% relref "/administration/distributed-mode" %}}#outcomes-of-model-loads)).
 A backend that fails before it starts a process has no log, so you see only the
 error of the server.
+
+#### How a process ended
+
+The log shows a row where a backend process started and where it ended:
+
+- **Crashed**: the process ended with an error code, or a signal ended it, and
+  LocalAI did not stop it. The row gives the exit code or the signal. LocalAI does
+  not know who sent a signal. The kernel also uses `SIGKILL` when the memory runs
+  out, so look at the log of the system when you see it.
+- **Stopped**: LocalAI stopped the process, and the row says why: an unload, the
+  idle or busy watchdog, memory, the limit of loaded models, a model group, room
+  on a worker, a failed load, a new version of the backend, or a shutdown.
+- **Ended by itself** with exit code 0, or **asked to end from outside LocalAI**
+  with a signal such as `SIGTERM`.
+- **How it ended is not known**: LocalAI itself ended without a shutdown, so
+  nobody saw the end of the process.
+
+**Earlier run** marks a process that a newer one replaced. The list next to the
+search shows the lines of one earlier process alone. When a model crashed and nothing
+runs in its place, the viewer shows how the process ended, the last error that it
+printed and **Load again**. The Overview page lists the crash under
+[Needs you]({{% relref "/administration/overview#needs-you" %}}).
+
+The name of a signal needs Linux 6.15 or later. On other systems the row says only
+that a signal ended the process. There are no such rows for a backend that LocalAI
+does not start as a process, such as an external gRPC address.
+
+#### Where the logs are kept
+
+LocalAI stores what the backends print, and the records of their processes, so that
+both survive a restart:
+
+| Where | Directory |
+|---|---|
+| The server | `<data path>/backend-logs` |
+| A worker | `<data path>/worker-backend-logs/<hash of the node name>`, or under `<models path>/../data` when the worker has no `--data-path` |
+
+- The files are at most 100 MiB in total and are deleted after 7 days. The oldest
+  lines go first. Change this with `--backend-logs-max-size-mb` and
+  `--backend-logs-retention-days`, or on the Settings page for the server.
+- A line longer than 16 KiB is cut in the file.
+- A backend can print prompts, answers and tokens. Only the operating system user
+  that runs LocalAI can read the files, and the API and the page are for
+  administrators only. The lines are not encrypted.
+- The output of a [zero-retention request]({{% relref "/features/chats-and-agents/incognito" %}})
+  is not stored.
+- `--no-backend-logs-persist`, or **Keep backend logs on disk** in the settings,
+  keeps the logs in memory only and deletes what was stored.
+- After a restart the viewer shows the last lines of each model, as before it.
+- In a container, put the data path on a volume. Without one, a new container
+  starts with no logs.
+
+`GET /api/backend-runs` lists the processes (administrators only), and
+`GET /api/backend-logs/{model}?run={id}` returns the last stored lines of one of them.
+When the disk is full or not writable the logs stay in memory, and the Logs page
+says so.
 
 A model that runs on several workers has a button for each worker, with its
 state. **All** shows the lines of all of them together. Their order is

@@ -25,6 +25,7 @@ func ModelTTSLive(ctx context.Context, text <-chan string, voice, language strin
 		return err
 	}
 	defer release()
+	defer hideOutputFor(ctx, loader, cfg)()
 	req := newTTSRequest("", cfg.Model, voice, "", language, "", params, cfg.Model)
 	return live.TTSLive(ctx, req, text, onAudio)
 }

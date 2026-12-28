@@ -56,6 +56,7 @@ func ModelSoundDetection(ctx context.Context, req SoundDetectionRequest, ml *mod
 		return nil, err
 	}
 
+	defer hideOutputFor(ctx, ml, modelConfig)()
 	r, err := m.SoundDetection(ctx, req.toProto(modelConfig.Model))
 	if err != nil {
 		return nil, err

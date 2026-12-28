@@ -204,6 +204,7 @@ type ApplicationConfig struct {
 	TracingMaxItems              int
 	TracingMaxBodyBytes          int // Per-body cap for captured request/response bodies; 0 disables the cap
 	EnableBackendLogging         bool
+	BackendLogs                  BackendLogsConfig
 	GeneratedContentDir          string
 
 	UploadDir string
@@ -1188,6 +1189,28 @@ func WithAutomationsPollInterval(d time.Duration) AppOption {
 // (LOCALAI_AUTOMATIONS_SKIP_APPROVALS).
 func WithAutomationsSkipApprovals(v bool) AppOption {
 	return func(o *ApplicationConfig) { o.AutomationsSkipApprovals = v }
+}
+
+// BackendLogsConfig says how the logs of the backends are stored. The zero value
+// stores them with the default limits.
+type BackendLogsConfig struct {
+	PersistDisabled bool
+	MaxSizeMB       int
+	RetentionDays   int
+}
+
+// Bounds of backend_logs_max_size_mb and backend_logs_retention_days.
+const (
+	MaxBackendLogsSizeMB        = 100_000
+	MaxBackendLogsRetentionDays = 365
+)
+
+// WithBackendLogs sets how the logs of the backends are stored. A limit of 0
+// keeps its default.
+func WithBackendLogs(persist bool, maxSizeMB, retentionDays int) AppOption {
+	return func(o *ApplicationConfig) {
+		o.BackendLogs = BackendLogsConfig{PersistDisabled: !persist, MaxSizeMB: maxSizeMB, RetentionDays: retentionDays}
+	}
 }
 
 func WithKeepPreviousVersions(v bool) AppOption {

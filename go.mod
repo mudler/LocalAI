@@ -31,7 +31,6 @@ require (
 	github.com/google/go-containerregistry v0.21.6
 	github.com/google/uuid v1.6.0
 	github.com/gpustack/gguf-parser-go v0.26.3
-	github.com/hpcloud/tail v1.0.0
 	github.com/jackc/pgx/v5 v5.9.2
 	github.com/jaypipes/ghw v0.24.0
 	github.com/joho/godotenv v1.5.1
@@ -550,8 +549,6 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	gonum.org/v1/gonum v0.17.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
-	gopkg.in/fsnotify.v1 v1.4.7 // indirect
-	gopkg.in/tomb.v1 v1.0.0-20141024135613-dd632973f1e7 // indirect
 	howett.net/plist v1.0.2-0.20250314012144-ee69052608d9 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
 )

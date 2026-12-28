@@ -87,6 +87,7 @@ func Model3DAnimation(ctx context.Context, request *proto.Animate3DRequest, load
 	}
 	phaseStart = time.Now()
 	request.ModelIdentity = modelConfig.Model
+	defer hideOutputFor(ctx, loader, modelConfig)()
 	result, err := inferenceModel.Animate3D(ctx, request)
 	if entry != nil {
 		entry.Data["inference_ms"] = time.Since(phaseStart).Milliseconds()

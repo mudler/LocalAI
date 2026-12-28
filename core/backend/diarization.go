@@ -97,6 +97,7 @@ func ModelDiarization(ctx context.Context, req DiarizationRequest, ml *model.Mod
 		threads = uint32(*modelConfig.Threads)
 	}
 
+	defer hideOutputFor(ctx, ml, modelConfig)()
 	req.KnownVoices = compatiblePortableVoices(ctx, m, req.KnownVoices)
 	r, err := m.Diarize(ctx, req.toProto(threads, modelConfig.Model))
 	if err != nil {

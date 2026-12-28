@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/emirpasic/gods/v2/queues/circularbuffer"
@@ -54,6 +55,9 @@ type BackendLogLine struct {
 	Timestamp time.Time `json:"timestamp"`
 	Stream    string    `json:"stream"` // "stdout" or "stderr"
 	Text      string    `json:"text"`
+	// Run is the ID of the process that printed the line (BackendRun). An older
+	// worker does not send it.
+	Run string `json:"run,omitempty"`
 }
 
 // backendLogBuffer wraps a circular buffer for a single model's logs
@@ -71,6 +75,18 @@ type BackendLogStore struct {
 	mu       sync.RWMutex // protects the buffers map only
 	buffers  map[string]*backendLogBuffer
 	maxLines int
+
+	// disk keeps a copy for the next start. nil when persistence is off.
+	disk      atomic.Pointer[logDisk]
+	persistMu sync.Mutex // orders changes of disk
+
+	runsMu        sync.Mutex
+	runs          []BackendRun // in the order of their start
+	onRunsChanged func()
+
+	// hidden holds, by process, who hides its output and until when.
+	hiddenMu sync.Mutex
+	hidden   map[string]map[string]time.Time
 }
 
 // NewBackendLogStore creates a new BackendLogStore with a maximum number of
@@ -110,10 +126,20 @@ func (s *BackendLogStore) getOrCreateBuffer(modelID string) *backendLogBuffer {
 // AppendLine adds a log line for the given model. The buffer is lazily created.
 // All active subscribers for this model are notified (non-blocking).
 func (s *BackendLogStore) AppendLine(modelID, stream, text string) {
+	s.AppendRunLine("", modelID, stream, text)
+}
+
+// AppendRunLine is AppendLine for a line of a recorded process. Only these lines
+// are stored on the disk: the check of a new backend build has no record.
+func (s *BackendLogStore) AppendRunLine(run, modelID, stream, text string) {
 	line := BackendLogLine{
 		Timestamp: time.Now(),
 		Stream:    stream,
 		Text:      text,
+		Run:       run,
+	}
+	if disk := s.disk.Load(); disk != nil && run != "" {
+		disk.append(modelID, line)
 	}
 
 	buf := s.getOrCreateBuffer(modelID)
@@ -183,6 +209,24 @@ func (s *BackendLogStore) GetLines(modelID string) []BackendLogLine {
 	return merged
 }
 
+// GetRunLines returns the last lines of one process. The disk holds more than
+// the memory, so an earlier process of a busy model can still be read.
+func (s *BackendLogStore) GetRunLines(modelID, run string) []BackendLogLine {
+	if disk := s.disk.Load(); disk != nil {
+		match := func(process string) bool { return matchesProcess(process, modelID) }
+		for _, lines := range disk.readLines(match, run, s.maxLines) {
+			return lines // one process has one key
+		}
+	}
+	lines := []BackendLogLine{}
+	for _, l := range s.GetLines(modelID) {
+		if l.Run == run {
+			lines = append(lines, l)
+		}
+	}
+	return lines
+}
+
 // ListModels returns a sorted list of model IDs that have log buffers.
 // Replica suffixes (`#N`) are stripped and the result is deduplicated, so
 // callers see one entry per loaded model regardless of replica count.
@@ -206,8 +250,12 @@ func (s *BackendLogStore) ListModels() []string {
 	return models
 }
 
-// Clear removes all log lines for a model but keeps the buffer entry.
+// Clear removes all log lines for a model, also the stored ones, but keeps the
+// buffer entry.
 func (s *BackendLogStore) Clear(modelID string) {
+	if disk := s.disk.Load(); disk != nil {
+		disk.clear(func(process string) bool { return process == modelID })
+	}
 	s.mu.RLock()
 	buf, ok := s.buffers[modelID]
 	s.mu.RUnlock()

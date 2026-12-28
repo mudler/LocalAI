@@ -183,6 +183,7 @@ func ModelTranscriptionStream(ctx context.Context, req TranscriptionRequest, ml 
 	}
 	defer release()
 
+	defer hideOutputFor(ctx, ml, modelConfig)()
 	return transcriptionModel.AudioTranscriptionStream(ctx, pbReq, func(chunk *proto.TranscriptStreamResponse) {
 		if chunk == nil {
 			return

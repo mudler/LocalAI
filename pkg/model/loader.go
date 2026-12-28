@@ -134,8 +134,11 @@ type ModelLoader struct {
 	// *process.Process pointer. The exit-watcher goroutine in startProcess
 	// consults it to decide whether an exit is an expected stop or a crash —
 	// the exit code can't, since a child killed by our own SIGTERM/SIGKILL
-	// reports -1, indistinguishable from a signal-induced crash.
+	// reports -1, indistinguishable from a signal-induced crash. The value is
+	// the StopReason.
 	stoppingProcs sync.Map
+	// shuttingDown is set once LocalAI was told to end.
+	shuttingDown atomic.Bool
 	// processRuntimes keeps the owned state/scratch directory alive until the
 	// loader has consumed any exit diagnostics. The exit watcher removes the
 	// potentially large scratch contents immediately.
@@ -1005,7 +1008,12 @@ func (ml *ModelLoader) ShutdownModelForce(modelName string) error {
 // ShutdownModelAtAddress ignores stale watchdog evictions after a reload.
 // Address validation and teardown share the same lifecycle lock as loading.
 func (ml *ModelLoader) ShutdownModelAtAddress(modelName, address string, force bool) error {
-	ctx, cancel := context.WithTimeout(context.Background(), gracefulShutdownTimeout)
+	return ml.ShutdownModelAtAddressFor(modelName, address, force, StopUnload)
+}
+
+// ShutdownModelAtAddressFor is ShutdownModelAtAddress that records why.
+func (ml *ModelLoader) ShutdownModelAtAddressFor(modelName, address string, force bool, reason StopReason) error {
+	ctx, cancel := context.WithTimeout(withStopReason(context.Background(), reason), gracefulShutdownTimeout)
 	defer cancel()
 	release, err := ml.operations.acquireContext(ctx, modelName, true)
 	if err != nil {
@@ -1030,7 +1038,7 @@ func (ml *ModelLoader) ShutdownModelAtAddress(modelName, address string, force b
 	}
 	err = ml.deleteProcess(ctx, modelName, force)
 	if errors.Is(err, ErrModelBusy) && !force && forceBackendShutdown {
-		forceCtx, forceCancel := context.WithTimeout(context.Background(), forcedShutdownTimeout)
+		forceCtx, forceCancel := context.WithTimeout(withStopReason(context.Background(), reason), forcedShutdownTimeout)
 		defer forceCancel()
 		return ml.deleteProcess(forceCtx, modelName, true)
 	}
@@ -1175,7 +1183,7 @@ func (ml *ModelLoader) retireLocalCopy(modelID string, local *Model) {
 			return
 		}
 		xlog.Info("A worker serves the model again, stopping the copy on this machine", "model", modelID)
-		if err := ml.deleteLocalProcess(ctx, modelID); err != nil {
+		if err := ml.deleteLocalProcess(withStopReason(ctx, StopWorkerServes), modelID); err != nil {
 			xlog.Warn("Could not stop the local copy of a model", "model", modelID, "error", err)
 		}
 	}()

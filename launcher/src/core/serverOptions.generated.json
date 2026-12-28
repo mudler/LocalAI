@@ -607,6 +607,39 @@
     "help": "NATS round-trip timeout for backend.install requests sent to worker nodes (default 15m). Increase for slow links pulling multi-GB images."
   },
   {
+    "flag": "backend-logs-max-size-mb",
+    "env": [
+      "LOCALAI_BACKEND_LOGS_MAX_SIZE_MB"
+    ],
+    "type": "int",
+    "default": "100",
+    "group": "api",
+    "help": "Most disk space of the stored backend logs, in MiB. The oldest go first",
+    "runtimeKey": "backend_logs_max_size_mb"
+  },
+  {
+    "flag": "backend-logs-persist",
+    "env": [
+      "LOCALAI_BACKEND_LOGS_PERSIST"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "api",
+    "help": "Store the output of the backends under <data-path>/backend-logs, so it survives a restart. Only the user of the server can read the files. With --no-backend-logs-persist the logs stay in memory and what was stored is deleted. Also a runtime setting",
+    "runtimeKey": "backend_logs_persist"
+  },
+  {
+    "flag": "backend-logs-retention-days",
+    "env": [
+      "LOCALAI_BACKEND_LOGS_RETENTION_DAYS"
+    ],
+    "type": "int",
+    "default": "7",
+    "group": "api",
+    "help": "Days to keep the stored backend logs",
+    "runtimeKey": "backend_logs_retention_days"
+  },
+  {
     "flag": "backend-upgrade-timeout",
     "env": [
       "LOCALAI_NATS_BACKEND_UPGRADE_TIMEOUT"

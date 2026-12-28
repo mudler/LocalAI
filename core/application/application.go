@@ -1174,7 +1174,9 @@ func (a *Application) Shutdown() error {
 		a.distributed.Shutdown()
 		a.shutdownWorkers()
 		if a.modelLoader != nil {
+			a.modelLoader.NoteShutdown()
 			err = errors.Join(err, a.modelLoader.StopAllGRPC())
+			a.modelLoader.BackendLogs().Close()
 		}
 		if a.voiceProfileStore != nil {
 			if closeErr := a.voiceProfileStore.Close(); err == nil {

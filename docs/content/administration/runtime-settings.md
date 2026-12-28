@@ -22,7 +22,7 @@ Open **Admin → Settings** in the web UI (`/app/settings`). The page lists ever
 | Speed and defaults | Default threads, default context size, artifact download concurrency, F16 |
 | Backends and galleries | Automatic backend upgrades, development backends, gallery loading on boot, the persistent VRAM cache, the model and backend gallery lists |
 | Access and security | CORS and allowed origins, CSRF protection, shared API keys, whether MCP connectors may reach private networks |
-| Debugging and traces | Verbose debug logging, API traces and their limits, backend logging |
+| Debugging and traces | Verbose debug logging, API traces and their limits, backend logging and how long it is stored |
 | Chats and collections | The collections service (Knowledge in the sidebar), the helper models of the chats, the response store TTL, shared pages (`shared_pages_enabled`: the pages of shared folders; see [Pages]({{% relref "/features/pages-and-home/pages" %}})), the pages that people share (`user_page_shares_enabled`), the page area of Home (`home_page_area_enabled`), the offers from the assistant |
 | Tools | The built-in chat tools (web search, web pages, LocalAI client and admin tools), commands on this machine and their network limits, limits for steps, goals, loops and triggers |
 | Swarm and sharing | The disk headroom check of distributed mode |
@@ -143,6 +143,7 @@ Each frontend keeps these settings for its own disk, in its own `runtime_setting
 ### Debug and Logging
 
 - **Debug Mode**: Enable debug logging (deprecated, use log-level instead)
+- **Backend logs on disk** (`backend_logs_persist`, default `true`, `backend_logs_max_size_mb`, default 100, 1 to 100000, and `backend_logs_retention_days`, default 7, 1 to 365): whether what the backends of this server print is stored in the data directory, and its limits. Turning it off deletes what was stored. A worker has its own options. See [Where the logs are kept]({{% relref "/models/backends#where-the-logs-are-kept" %}})
 - **Worker history** (`worker_history_retention_days`, default 7, and `worker_history_daily_retention_days`, default 90, each 1 to 90, one value for the cluster): how long the 5-minute and the daily rows of the [stored history]({{% relref "/administration/distributed-mode#stored-history" %}}) are kept. The cleanup runs once an hour.
 
 ### API Security

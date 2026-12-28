@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -343,6 +344,36 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig) bool { return o.EnableBackendLogging },
 		func(o *ApplicationConfig, v bool) { o.EnableBackendLogging = v },
 		fromFileAlways()),
+	field("backend_logs_persist",
+		func(s *RuntimeSettings) **bool { return &s.BackendLogsPersist },
+		func(o *ApplicationConfig) bool { return !o.BackendLogs.PersistDisabled },
+		func(o *ApplicationConfig, v bool) { o.BackendLogs.PersistDisabled = !v }),
+	withApply(field("backend_logs_max_size_mb",
+		func(s *RuntimeSettings) **int { return &s.BackendLogsMaxSizeMB },
+		func(o *ApplicationConfig) int { return cmp.Or(o.BackendLogs.MaxSizeMB, model.DefaultLogMaxSizeMB) },
+		func(o *ApplicationConfig, v int) { o.BackendLogs.MaxSizeMB = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BackendLogsMaxSizeMB; v < 1 || v > MaxBackendLogsSizeMB {
+				xlog.Warn("invalid backend_logs_max_size_mb in runtime settings", "value", v)
+				return false
+			}
+			o.BackendLogs.MaxSizeMB = *s.BackendLogsMaxSizeMB
+			return true
+		}),
+	withApply(field("backend_logs_retention_days",
+		func(s *RuntimeSettings) **int { return &s.BackendLogsRetentionDays },
+		func(o *ApplicationConfig) int {
+			return cmp.Or(o.BackendLogs.RetentionDays, model.DefaultLogRetentionDays)
+		},
+		func(o *ApplicationConfig, v int) { o.BackendLogs.RetentionDays = v }),
+		func(o *ApplicationConfig, s *RuntimeSettings) bool {
+			if v := *s.BackendLogsRetentionDays; v < 1 || v > MaxBackendLogsRetentionDays {
+				xlog.Warn("invalid backend_logs_retention_days in runtime settings", "value", v)
+				return false
+			}
+			o.BackendLogs.RetentionDays = *s.BackendLogsRetentionDays
+			return true
+		}),
 
 	// Security / CORS. The "csrf" wire field carries DisableCSRF (historic
 	// naming kept for API compatibility).
