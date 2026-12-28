@@ -23,13 +23,21 @@ The backend runs on Linux (x86_64 and arm64) and macOS. It does not run on Windo
 
 ## Installing
 
-Install the backend:
+Install a model from the model gallery. LocalAI installs the backend with it.
+
+```bash
+local-ai models install tinyasr-en-es-it-pt
+```
+
+The gallery has one model for each pack, named `tinyasr-<pack>`. A pack with one
+language sets it as the `language` option; for the other models, send `language` with each
+request.
+
+You can also add a model by hand or with an import. Then install the backend first:
 
 ```bash
 local-ai backends install tinyasr
 ```
-
-Then add a model, by hand or with an import.
 
 ### Configure a model by hand
 
@@ -115,7 +123,8 @@ end of an utterance, which `semantic_vad` turn detection uses.
 
 ## Models and language codes
 
-A pack is the file `<pack>.tzf.gz` in the `models` folder of the model repository.
+The gallery name of a pack is `tinyasr-<pack>`, and its file is `<pack>.tzf.gz` in the
+`models` folder of the model repository.
 
 | Pack | Language codes |
 |---|---|
