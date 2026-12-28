@@ -86,7 +86,7 @@ in **Settings > Tools**. Then the search uses SearXNG alone; list it with the
 keyless engines (`searxng,duckduckgo,brave_html`) to fall back to them when
 SearXNG does not answer. The instance must allow the JSON format: add `json`
 to `search.formats` in its `settings.yml`. The [Web add-on](#the-web-add-on)
-adds providers with a key (Brave Search API, Tavily, Google, Sofya, SerpApi) and Keenable, which also works without one.
+adds providers with a key (Brave Search API, Tavily, Google, Sofya, SerpApi, SearchApi) and Keenable, which also works without one.
 
 **Privacy.** The query of each search goes to the engine that answers it, and
 to each engine before it that failed. The engines see the address of the
@@ -240,7 +240,7 @@ The Web add-on is an optional add-on of the official library (`web`). It replace
 `web_search` and `web_fetch` while it is installed, running and on for the chat. It adds:
 
 - search providers that need a key: Brave Search, Tavily, Google Programmable Search,
-  Sofya and SerpApi, plus Keenable, which takes an optional key, SearXNG and the keyless
+  Sofya, SerpApi and SearchApi, plus Keenable, which takes an optional key, SearXNG and the keyless
   pages of the built-in tool;
 - an order of providers: when one fails (it refuses the key, its key reached its limit, it
   is down or does not answer in 8 seconds), the next one is tried;
@@ -271,6 +271,7 @@ skipped.
 | Keenable | Nothing, or an optional API key | `X-API-Key` header with a key; without one, the `X-Keenable-Title` header names LocalAI |
 | Sofya | An API key, made on the [Sofya dashboard](https://sofya.co/dashboard) | `Authorization: Bearer` header |
 | SerpApi | A [SerpApi API key](https://serpapi.com/dashboard), with an optional engine name | `api_key` query parameter over HTTPS |
+| SearchApi | An API key, made on the [SearchApi dashboard](https://www.searchapi.io/) | `Authorization: Bearer` header |
 | SearXNG | The address of your instance (it must allow the JSON format) | no key |
 | Search without a key | nothing | no key |
 
@@ -287,6 +288,11 @@ key, turn on **Use SerpApi**, and save. Leave **SerpApi engine** blank to use `g
 or enter an engine such as `search_index` or `google_news`. Choose an engine that
 accepts a search query and returns organic or news results. The add-on enables
 SafeSearch for `google` and passes freshness to `google` and `google_news`.
+SearchApi is not in the default order either: an administrator sets its key and adds it. It
+answers with Google's web results ([documentation](https://www.searchapi.io/docs/google)),
+with SafeSearch on and the freshness of the search as Google's time period. Some of its links
+are a `google.com/goto` redirect rather than the page's address; the result keeps the link
+Google gave and names the site in its snippet.
 Installing the add-on only to read PDF files does not make search worse. Take Search
 without a key out of the order to never use the keyless pages.
 

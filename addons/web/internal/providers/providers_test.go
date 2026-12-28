@@ -364,6 +364,96 @@ var _ = Describe("SerpApi", func() {
 	)
 })
 
+var _ = Describe("SearchApi", func() {
+	const searchAPIKey = "searchapi_live_test"
+
+	// A Google answer as SearchApi returns it: the rows carry the favicon and
+	// a thumbnail as inline images, and blocks beside the organic results
+	// (videos, related questions) carry more. Only the text of the organic
+	// rows must reach a result.
+	const answer = `{"search_metadata":{"id":"search_1","status":"Success","engine":"google"},
+		"search_parameters":{"engine":"google","q":"local ai site:github.com"},
+		"inline_videos":[{"title":"LocalAI in 5 minutes","link":"https://www.youtube.com/watch?v=video","thumbnail":"data:image/jpeg;base64,/9j/VIDEO"}],
+		"organic_results":[
+			{"position":1,"title":"<b>LocalAI</b> &amp; friends","link":"https://github.com/mudler/LocalAI","domain":"github.com","snippet":"Run\nmodels locally.","favicon":"data:image/png;base64,iVBORw0KGgoFAVICON","thumbnail":"data:image/jpeg;base64,/9j/THUMB"},
+			{"position":2,"title":"Docs","link":"https://www.google.com/goto?url=aHR0cHM6Ly9sb2NhbGFpLmlv&id=2","domain":"localai.io","snippet":"The documentation.","favicon":"data:image/png;base64,iVBORw0KGgoFAVICON2"},
+			{"position":3,"title":"","link":"https://example.org/x","domain":"example.org","snippet":"No title.","favicon":"data:image/png;base64,iVBORw0KGgoFAVICON3"},
+			{"position":4,"title":"dup","link":"https://github.com/mudler/LocalAI","domain":"github.com","snippet":"Again."},
+			{"position":5,"title":"bad","link":"javascript:alert(1)","snippet":""},
+			{"position":6,"title":"Fourth","link":"https://example.org/y","domain":"example.org","snippet":"The fourth valid row."}],
+		"related_questions":[{"question":"What is LocalAI?","answer":"A free alternative.","thumbnail":"data:image/png;base64,iVBORw0KGgoRELATED"}]}`
+
+	It("sends the key as a bearer token, asks Google for the query with site, safe search and freshness, and reads only the text of the results", func() {
+		srv, got := fake(200, answer)
+		p, err := providers.NewSearchAPI(srv.URL+"/api/v1/search", searchAPIKey)
+		Expect(err).NotTo(HaveOccurred())
+		res, err := p.Search(context.Background(), q)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{
+			{Title: "LocalAI & friends", URL: "https://github.com/mudler/LocalAI", Snippet: "Run models locally."},
+			{Title: "Docs", URL: "https://www.google.com/goto?url=aHR0cHM6Ly9sb2NhbGFpLmlv&id=2", Snippet: "(localai.io) The documentation."},
+			{Title: "example.org", URL: "https://example.org/x", Snippet: "No title."},
+		}), "three results: the count is applied here, Google takes none")
+		raw, err := json.Marshal(res)
+		Expect(err).NotTo(HaveOccurred())
+		for _, s := range []string{"data:image", "favicon", "thumbnail", "base64", "youtube", "What is LocalAI"} {
+			Expect(string(raw)).NotTo(ContainSubstring(s), s)
+		}
+		Expect(got.method).To(Equal(http.MethodGet))
+		Expect(got.path).To(Equal("/api/v1/search"))
+		Expect(got.header.Get("Authorization")).To(Equal("Bearer " + searchAPIKey))
+		Expect(got.query).To(Equal(map[string][]string{
+			"engine": {"google"}, "q": {"local ai site:github.com"}, "safe": {"active"}, "time_period": {"last_week"},
+		}))
+		Expect(p.Name()).To(Equal("searchapi"))
+		Expect(p.Host()).To(Equal("127.0.0.1"))
+	})
+
+	It("leaves out the freshness and the site that the search does not set", func() {
+		srv, got := fake(200, `{"search_metadata":{"status":"Success"},"organic_results":[{"title":"LocalAI","link":"https://localai.io/","domain":"localai.io","snippet":"Run models."}]}`)
+		p, err := providers.NewSearchAPI(srv.URL+"/api/v1/search", searchAPIKey)
+		Expect(err).NotTo(HaveOccurred())
+		res, err := p.Search(context.Background(), search.Query{Text: "local ai", MaxResults: 5})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(res).To(Equal([]search.Result{{Title: "LocalAI", URL: "https://localai.io/", Snippet: "Run models."}}))
+		Expect(got.query["q"]).To(Equal([]string{"local ai"}))
+		Expect(got.query).NotTo(HaveKey("time_period"))
+		Expect(got.query).NotTo(HaveKey("num"))
+	})
+
+	DescribeTable("reads a search that ran and found nothing as no results, not as a failure",
+		func(body string) {
+			srv, _ := fake(200, body)
+			p, err := providers.NewSearchAPI(srv.URL+"/api/v1/search", searchAPIKey)
+			Expect(err).NotTo(HaveOccurred())
+			res, err := p.Search(context.Background(), q)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res).To(BeEmpty())
+		},
+		Entry("Google's own sentence", `{"search_metadata":{"status":"Success"},"error":"Google didn't return any results."}`),
+		Entry("a success without organic results", `{"search_metadata":{"status":"Success"},"search_parameters":{"engine":"google"}}`),
+		Entry("an empty list", `{"search_metadata":{"status":"Success"},"organic_results":[]}`),
+	)
+
+	DescribeTable("says what went wrong without the key, the body or the provider's sentence",
+		func(status int, body, want string) {
+			srv, _ := fake(status, body)
+			p, err := providers.NewSearchAPI(srv.URL+"/api/v1/search", searchAPIKey)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = p.Search(context.Background(), q)
+			Expect(errors.Is(err, search.ErrProvider)).To(BeTrue())
+			Expect(err.Error()).To(ContainSubstring(want))
+			Expect(err.Error()).NotTo(ContainSubstring(searchAPIKey))
+			Expect(err.Error()).NotTo(ContainSubstring("detail-text"))
+		},
+		Entry("a refused key", 401, `{"error":"Invalid API key. detail-text `+searchAPIKey+`"}`, "SearchApi refused the key (401)"),
+		Entry("too many requests", 429, `{"error":"detail-text"}`, "SearchApi says the key reached its limit (429)"),
+		Entry("a server error", 503, `{"error":"detail-text"}`, "SearchApi answered 503"),
+		Entry("a search that did not run, in a 200", 200, `{"search_metadata":{"status":"Error"},"error":"detail-text"}`, "SearchApi could not run the search"),
+		Entry("an answer with neither results nor a status", 200, `{"images_results":[{"title":"detail-text"}]}`, "not the JSON it documents"),
+	)
+})
+
 var _ = Describe("the keyed providers", func() {
 	build := map[string]func(endpoint string) (search.Provider, error){
 		"brave":  func(e string) (search.Provider, error) { return providers.NewBrave(e, key) },
@@ -372,8 +462,9 @@ var _ = Describe("the keyed providers", func() {
 		"keenable": func(e string) (search.Provider, error) {
 			return providers.NewKeenable(e, key)
 		},
-		"sofya":   func(e string) (search.Provider, error) { return providers.NewSofya(e, key) },
-		"serpapi": func(e string) (search.Provider, error) { return providers.NewSerpAPI(e, key, "") },
+		"sofya":     func(e string) (search.Provider, error) { return providers.NewSofya(e, key) },
+		"serpapi":   func(e string) (search.Provider, error) { return providers.NewSerpAPI(e, key, "") },
+		"searchapi": func(e string) (search.Provider, error) { return providers.NewSearchAPI(e, key) },
 	}
 
 	It("refuse a missing or malformed key", func() {
@@ -387,6 +478,8 @@ var _ = Describe("the keyed providers", func() {
 			_, err = providers.NewSofya(providers.SofyaEndpoint, k)
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 			_, err = providers.NewSerpAPI(providers.SerpAPIEndpoint, k, "")
+			Expect(err).To(MatchError(providers.ErrNoKey), k)
+			_, err = providers.NewSearchAPI(providers.SearchAPIEndpoint, k)
 			Expect(err).To(MatchError(providers.ErrNoKey), k)
 		}
 	})

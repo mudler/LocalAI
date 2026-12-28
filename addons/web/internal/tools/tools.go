@@ -67,7 +67,7 @@ type Admin interface {
 
 // Endpoints are the addresses of the providers. Tests point them at fakes.
 type Endpoints struct {
-	Brave, Tavily, Google, Keenable, Sofya, SerpAPI string
+	Brave, Tavily, Google, Keenable, Sofya, SerpAPI, SearchAPI string
 	// Keyless are the result pages of the keyless chain.
 	Keyless search.KeylessEndpoints
 }
@@ -77,7 +77,8 @@ func DefaultEndpoints() Endpoints {
 	return Endpoints{
 		Brave: providers.BraveEndpoint, Tavily: providers.TavilyEndpoint, Google: providers.GoogleEndpoint,
 		Keenable: providers.KeenableEndpoint, Sofya: providers.SofyaEndpoint, SerpAPI: providers.SerpAPIEndpoint,
-		Keyless: search.DefaultKeylessEndpoints(),
+		SearchAPI: providers.SearchAPIEndpoint,
+		Keyless:   search.DefaultKeylessEndpoints(),
 	}
 }
 
@@ -154,6 +155,8 @@ func (r *runtime) build(s settings.Settings) []search.Provider {
 			p, err = providers.NewSofya(r.o.Endpoints.Sofya, s.Keys[n])
 		case providers.SerpAPI:
 			p, err = providers.NewSerpAPI(r.o.Endpoints.SerpAPI, s.Keys[n], s.SerpAPIEngine)
+		case providers.SearchAPI:
+			p, err = providers.NewSearchAPI(r.o.Endpoints.SearchAPI, s.Keys[n])
 		case providers.SearXNG:
 			p, err = search.NewSearXNG(s.SearXNGURL)
 		case providers.DuckDuckGo:

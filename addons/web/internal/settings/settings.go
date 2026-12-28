@@ -48,7 +48,7 @@ type Settings struct {
 // administrator adds them with their keys.
 func Defaults() Settings {
 	return Settings{Order: slices.DeleteFunc(slices.Clone(providers.Names), func(n string) bool {
-		return n == providers.Keenable || n == providers.Sofya || n == providers.SerpAPI
+		return n == providers.Keenable || n == providers.Sofya || n == providers.SerpAPI || n == providers.SearchAPI
 	})}
 }
 
@@ -62,7 +62,7 @@ func (s Settings) clone() Settings {
 // missing.
 func (s Settings) Ready(name string) (bool, string) {
 	switch name {
-	case providers.Brave, providers.Tavily, providers.Sofya, providers.SerpAPI:
+	case providers.Brave, providers.Tavily, providers.Sofya, providers.SerpAPI, providers.SearchAPI:
 		if s.Keys[name] == "" {
 			return false, "no key"
 		}

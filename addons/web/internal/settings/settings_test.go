@@ -71,6 +71,28 @@ var _ = Describe("Store", func() {
 		Expect(s.View().Providers[4].Ready).To(BeFalse())
 	})
 
+	It("skips SearchApi until its key is set, and takes and clears the key", func() {
+		const searchAPIKey = "searchapi_live_test"
+		s, _ := settings.Open(dir)
+		Expect(s.Apply(settings.Change{Order: []string{"searchapi", "duckduckgo"}})).To(Succeed())
+		Expect(s.View().Providers[6]).To(Equal(settings.ProviderView{Name: "searchapi", Keyed: true, Missing: "no key"}))
+		Expect(s.Apply(settings.Change{Keys: map[string]string{"searchapi": searchAPIKey}})).To(Succeed())
+		Expect(s.View().Providers[6]).To(Equal(settings.ProviderView{Name: "searchapi", Keyed: true, KeySet: true, Ready: true}))
+		raw, _ := json.Marshal(s.View())
+		Expect(string(raw)).NotTo(ContainSubstring(searchAPIKey))
+
+		again, err := settings.Open(dir)
+		Expect(err).NotTo(HaveOccurred())
+		got, _ := again.Get()
+		Expect(got.Keys["searchapi"]).To(Equal(searchAPIKey))
+		Expect(got.Order).To(Equal([]string{"searchapi", "duckduckgo"}))
+
+		Expect(s.Apply(settings.Change{Clear: []string{"searchapi"}})).To(Succeed())
+		got, _ = s.Get()
+		Expect(got.Keys).To(BeEmpty())
+		Expect(s.View().Providers[6].Ready).To(BeFalse())
+	})
+
 	It("saves a key in a private file and never shows it", func() {
 		s, _ := settings.Open(dir)
 		Expect(s.Apply(settings.Change{Keys: map[string]string{"brave": key}, Order: []string{"brave", "duckduckgo"}})).To(Succeed())

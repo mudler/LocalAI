@@ -36,7 +36,9 @@ const (
 	Keenable = "keenable"
 	Sofya    = "sofya"
 	SerpAPI  = "serpapi"
-	SearXNG  = "searxng"
+	// SearchAPI answers with Google's web results.
+	SearchAPI = "searchapi"
+	SearXNG   = "searxng"
 	// DuckDuckGo is the keyless entry. Its name stays for the saved
 	// settings; it stands for the whole keyless chain of the built-in
 	// search (DuckDuckGo, then the Brave Search and Bing pages).
@@ -45,12 +47,12 @@ const (
 
 // Names lists every provider, in the default order: the keyed ones first,
 // then SearXNG, then the keyless chain, which needs nothing.
-var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SerpAPI, SearXNG, DuckDuckGo}
+var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SerpAPI, SearchAPI, SearXNG, DuckDuckGo}
 
 // Keyed reports whether the provider takes a key. Keenable takes one but
 // also works without it.
 func Keyed(name string) bool {
-	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya || name == SerpAPI
+	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya || name == SerpAPI || name == SearchAPI
 }
 
 // maxBody bounds the answer of a provider.
