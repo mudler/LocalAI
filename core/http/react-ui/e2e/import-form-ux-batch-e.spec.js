@@ -28,7 +28,7 @@ const MOCK_BACKENDS = [
   { name: 'longcat-video', modality: 'video', auto_detect: true, installed: false },
   { name: 'sentencetransformers', modality: 'embeddings', auto_detect: true, installed: true },
   { name: 'rerankers', modality: 'reranker', auto_detect: true, installed: true },
-  { name: 'rfdetr', modality: 'detection', auto_detect: true, installed: true },
+  { name: 'rfdetr-cpp', modality: 'detection', auto_detect: true, installed: true },
   { name: 'silero-vad', modality: 'vad', auto_detect: true, installed: true },
 ]
 

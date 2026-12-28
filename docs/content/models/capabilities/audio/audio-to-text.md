@@ -4,7 +4,7 @@ title = "Audio to Text"
 weight = 10
 description = "Transcribe audio to text with the OpenAI-compatible transcription API."
 keywords = ["transcription","speech to text","whisper","asr"]
-aliases = ["/features/audio-to-text/"]
+aliases = ["/features/audio-to-text/", "/features/whisper-medusa/", "/models/engines/whisper-medusa/"]
 +++
 
 Audio to text models are models that can generate text from an audio file.
@@ -12,7 +12,6 @@ Audio to text models are models that can generate text from an audio file.
 The transcription endpoint allows to convert audio files to text. The endpoint supports multiple backends:
 - **[whisper.cpp](https://github.com/ggerganov/whisper.cpp)**: A C++ library for audio transcription (default)
 - **moonshine**: Ultra-fast transcription engine optimized for low-end devices
-- **faster-whisper**: Fast Whisper implementation with CTranslate2
 - **WhisperX**: Whisper transcription with word alignment and optional speaker diarization. Set `HF_TOKEN` and pass `diarize=true` to load WhisperX's gated pyannote diarization pipeline.
 - **[parakeet-cpp](https://github.com/mudler/parakeet.cpp)**: A C++/ggml port of NVIDIA NeMo Parakeet (FastConformer TDT/CTC/RNNT/hybrid). Runs quantized GGUFs on CPU or GPU, emits word-level timestamps, and supports cache-aware streaming (the `realtime_eou` model surfaces end-of-utterance events). The same backend also loads Nemotron-3-Diarization (`/v1/audio/diarization`) and CED sound models (`/v1/audio/classification`), and can attach either as a companion to a transcription model.
 - **llama-cpp**: Route transcription to any multimodal-audio GGUF model served by the `llama-cpp` backend (e.g. [Qwen3-ASR](https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF), Voxtral, Qwen2-Audio). Under the hood the request is converted into a chat completion with the audio attached via the model's audio encoder - the same path the upstream llama.cpp server uses. Set `backend: llama-cpp` in the model YAML and point `mmproj` at the matching audio encoder.
@@ -46,23 +45,6 @@ with the model name, response, status, and elapsed time. The captured request
 body contains metadata marked `multipart upload omitted`; API traces do not
 store the uploaded audio. Response capture follows the configured trace size
 limit. Backend traces have their own payload capture behavior.
-
-### faster-whisper request options
-
-With a faster-whisper model, the transcription endpoint accepts these form fields:
-
-- `language`: the source language code, such as `it`. An empty value or `auto` enables language detection.
-- `translate`: set to `true` to translate speech into English.
-- `prompt`: text passed as the initial prompt, such as names or domain vocabulary.
-- `temperature`: a positive value selects the sampling temperature. Zero keeps faster-whisper's default fallback schedule.
-
-For example:
-
-```bash
-curl http://localhost:8080/v1/audio/transcriptions \
-  -F file="@speech.wav" -F model="<FASTER_WHISPER_MODEL>" \
-  -F language="it" -F translate="true" -F prompt="LocalAI"
-```
 
 ## Example
 

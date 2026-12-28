@@ -115,8 +115,6 @@ var defaultImporters = []Importer{
 	// ASR (Batch 1)
 	&WhisperImporter{},
 	&MoonshineImporter{},
-	&NemoImporter{},
-	&FasterWhisperImporter{},
 	&QwenASRImporter{},
 	&FunASRImporter{},
 	// ParakeetCppImporter matches only parakeet GGUFs (<arch>-<size>-<quant>.gguf);
@@ -136,7 +134,6 @@ var defaultImporters = []Importer{
 	&KittenTTSImporter{},
 	&ChatterboxImporter{},
 	&VibeVoiceCppImporter{},
-	&CoquiImporter{},
 	// Image/Video (Batch 3)
 	&StableDiffusionGGMLImporter{},
 	// Trellis2CppImporter (TRELLIS.2 image-to-3D, native C++/ggml port) must

@@ -32,7 +32,7 @@ var _ = Describe("Direct model URLs for single-file backends", func() {
 		Entry("vllm", "vllm", false),
 		Entry("transformers", "transformers", false),
 		Entry("diffusers", "diffusers", false),
-		Entry("faster-whisper", "faster-whisper", false),
+		Entry("whisperx", "whisperx", false),
 	)
 
 	validate := func(backend, model string) (bool, error) {

@@ -496,12 +496,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:     []string{UsecaseTranscript},
 		Description:         "OpenAI Whisper — speech recognition and voice activity detection",
 	},
-	"faster-whisper": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
-		PossibleUsecases: []string{UsecaseTranscript},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "CTranslate2-accelerated Whisper for faster transcription",
-	},
 	"whisperx": {
 		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
 		PossibleUsecases: []string{UsecaseTranscript},
@@ -513,12 +507,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		PossibleUsecases: []string{UsecaseTranscript},
 		DefaultUsecases:  []string{UsecaseTranscript},
 		Description:      "Moonshine speech recognition",
-	},
-	"nemo": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
-		PossibleUsecases: []string{UsecaseTranscript},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "NVIDIA NeMo speech recognition",
 	},
 	// parakeet-cpp loads three model kinds, picked from the GGUF: an ASR model
 	// transcribes (and labels speakers when a diarization_model companion is
@@ -648,13 +636,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		PossibleUsecases: []string{UsecaseTTS},
 		DefaultUsecases:  []string{UsecaseTTS},
 		Description:      "Kokoro TTS",
-	},
-	"coqui": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "Coqui TTS — multi-speaker neural synthesis",
 	},
 	"kitten-tts": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
@@ -799,12 +780,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		PossibleUsecases: []string{UsecaseRerank},
 		DefaultUsecases:  []string{UsecaseRerank},
 		Description:      "Cross-encoder reranking models",
-	},
-	"rfdetr": {
-		GRPCMethods:      []GRPCMethod{MethodDetect},
-		PossibleUsecases: []string{UsecaseDetection},
-		DefaultUsecases:  []string{UsecaseDetection},
-		Description:      "RF-DETR object detection",
 	},
 	"rfdetr-cpp": {
 		LoadsLocalModelFile: true,
@@ -1166,8 +1141,6 @@ func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 		// Realtime 0.5B consumes a precomputed .gguf voice prompt; the 1.5B
 		// path consumes raw WAV references per request.
 		supported = strings.Contains(identity, "1.5b")
-	case "coqui":
-		supported = strings.Contains(identity, "xtts") || strings.Contains(identity, "your_tts")
 	case "crispasr":
 		supported = strings.Contains(identity, "f5-tts") || strings.Contains(identity, "f5_tts")
 	case "llama-cpp":

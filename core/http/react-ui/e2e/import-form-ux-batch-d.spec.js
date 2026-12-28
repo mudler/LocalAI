@@ -17,7 +17,7 @@ const MOCK_BACKENDS = [
   { name: 'transformers', modality: 'text', auto_detect: true, installed: true },
   { name: 'sentencetransformers', modality: 'embeddings', auto_detect: true, installed: true },
   { name: 'rerankers', modality: 'reranker', auto_detect: true, installed: true },
-  { name: 'rfdetr', modality: 'detection', auto_detect: true, installed: true },
+  { name: 'rfdetr-cpp', modality: 'detection', auto_detect: true, installed: true },
   { name: 'piper', modality: 'tts', auto_detect: true, installed: true },
   { name: 'diffusers', modality: 'image', auto_detect: true, installed: true },
 ]
@@ -91,7 +91,7 @@ test.describe('Import form UX — Batch D (progressive disclosure)', () => {
     await expect(quantizationsInput(page)).toBeVisible()
     await expect(mmprojInput(page)).toBeVisible()
     // Model Type is scoped to transformers / sentencetransformers / rerankers
-    // / rfdetr — llama-cpp doesn't consume it.
+    // — llama-cpp doesn't consume it.
     await expect(modelTypeInput(page)).toHaveCount(0)
   })
 

@@ -1,7 +1,7 @@
 +++
 disableToc = false
 title = "Engines"
-description = "Backends that have their own page: llama.cpp, vllm.cpp, RKLLM, Strata, colibri, ds4, audio.cpp, NeMo-Speech.cpp and Whisper-Medusa."
+description = "Backends that have their own page: llama.cpp, vllm.cpp, RKLLM, Strata, colibri, ds4, audio.cpp and NeMo-Speech.cpp."
 icon = "memory"
 weight = 85
 devbuild = "feature"

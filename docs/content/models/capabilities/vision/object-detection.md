@@ -93,49 +93,7 @@ Each detection includes:
 
 ## Backends
 
-### RF-DETR Backend
-
-The RF-DETR backend is implemented as a Python-based gRPC service that integrates seamlessly with LocalAI. It provides object detection capabilities using the RF-DETR model architecture and supports multiple hardware configurations:
-
-- **CPU**: Optimized for CPU inference
-- **NVIDIA GPU**: CUDA acceleration for NVIDIA GPUs
-- **Intel GPU**: Intel oneAPI optimization
-- **AMD GPU**: ROCm acceleration for AMD GPUs
-- **NVIDIA Jetson**: Optimized for ARM64 NVIDIA Jetson devices
-
-#### Setup
-
-1. **Using the Model Gallery (Recommended)**
-
-   The easiest way to get started is using the model gallery. The `rfdetr-base` model is available in the official LocalAI gallery:
-
-   ```bash
-   # Install and run the rfdetr-base model
-   local-ai run rfdetr-base
-   ```
-
-   You can also install it through the web interface by navigating to the Models section and searching for "rfdetr-base".
-
-2. **Manual Configuration**
-
-   Create a model configuration file in your `models` directory:
-
-   ```yaml
-   name: rfdetr
-   backend: rfdetr
-   parameters:
-     model: rfdetr-base
-   ```
-
-#### Available Models
-
-Currently, the following model is available in the [Model Gallery]({{%relref "/models" %}}):
-
-- **rfdetr-base**: Base model with balanced performance and accuracy
-
-You can browse and install this model through the LocalAI web interface or using the command line.
-
-### RF-DETR Native Backend (rfdetr-cpp)
+### RF-DETR Backend (rfdetr-cpp)
 
 The `rfdetr-cpp` backend is a native C++/ggml implementation of RF-DETR
 inference based on [rf-detr.cpp](https://github.com/localai-org/rf-detr.cpp). It
@@ -143,12 +101,17 @@ runs as a Go gRPC service that dlopens a per-CPU-variant shared library, so
 there is no Python runtime on the inference path - startup is fast and the
 binary is self-contained.
 
-Compared to the Python `rfdetr` backend, the native backend:
+The backend:
 
 - Has no Python or PyTorch dependency at inference time
 - Loads quantized GGUF models (F32, F16, Q8_0, Q4_K) for smaller footprint
 - Supports both detection and segmentation variants of RF-DETR
 - Returns segmentation masks as PNG bytes in `Detection.mask`
+
+The `rfdetr-base` gallery model installs the Base model on this backend
+(`local-ai run rfdetr-base`). A model configuration with `backend: rfdetr`, the
+name of the Python backend that this one replaced, runs on `rfdetr-cpp`, but
+the model must be a GGUF file: install one of the gallery models below.
 
 #### Setup
 
@@ -329,8 +292,7 @@ local-ai run --debug rfdetr-base
 
 LocalAI includes a dedicated **object-detection** category for models and backends that specialize in identifying and locating objects within images. This category currently includes:
 
-- **RF-DETR**: Real-time transformer-based object detection (Python backend)
-- **rfdetr-cpp**: Native C++/ggml RF-DETR for detection + segmentation
+- **rfdetr-cpp**: Native C++/ggml RF-DETR for real-time detection + segmentation
 - **sam3-cpp**: SAM 3/2/EdgeTAM image segmentation
 
 You can filter models by the `object-detection` tag in the model gallery to find all available object detection models.

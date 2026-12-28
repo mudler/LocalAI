@@ -16,8 +16,8 @@ SPECS = ['core/http/react-ui/e2e/' + p for p in ('agents-edit.spec.js', 'ui-qual
 GUEST = 'addons/sandbox/images/guest/python-requirements.txt'
 PINS = ['backend/python/' + p for p in (
     'sglang/requirements-cpu.txt', 'sglang/requirements-cublas12.txt',
-    'vllm-omni/requirements-cublas12.txt', 'whisper-medusa/requirements-cpu.txt',
-    'whisper-medusa/requirements-cublas12.txt', 'whisper-medusa/requirements.txt')]
+    'vllm-omni/requirements-cublas12.txt', 'transformers/requirements-cpu.txt',
+    'transformers/requirements-cublas12.txt', 'transformers/requirements.txt')]
 
 
 @cache

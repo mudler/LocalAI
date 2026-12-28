@@ -18,8 +18,6 @@ The Python backends use a unified build system based on `libbackend.sh` that pro
 - **mlx** - Apple Silicon optimized ML framework
 
 ### Audio & Speech
-- **coqui** - Coqui TTS models
-- **faster-whisper** - Fast Whisper speech recognition
 - **funasr** - Local multilingual transcription with FunASR and SenseVoice
 - **kitten-tts** - Lightweight TTS
 - **mlx-audio** - Apple Silicon audio processing
@@ -30,7 +28,6 @@ The Python backends use a unified build system based on `libbackend.sh` that pro
 - **diffusers** - Stable Diffusion and image generation
 - **longcat-video** - CUDA video and speech-driven avatar generation with LongCat-Video
 - **mlx-vlm** - Vision-language models for Apple Silicon
-- **rfdetr** - Object detection models
 
 ### Specialized
 

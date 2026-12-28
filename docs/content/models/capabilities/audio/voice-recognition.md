@@ -577,7 +577,7 @@ The clip you test with is sent to the model on the server and is not kept. Analy
 - [Face Recognition]({{% relref "/models/capabilities/vision/face-recognition" %}}) - the image analog;
   the two share a registry design.
 - [Audio to Text]({{% relref "/models/capabilities/audio/audio-to-text" %}}) - transcription (Whisper,
-  Voxtral, faster-whisper). Runs in addition to, not instead of,
+  Voxtral). Runs in addition to, not instead of,
   voice recognition.
 - [Stores]({{% relref "/api/stores" %}}) - the generic vector store powering
   both the face and voice 1:N recognition pipelines.

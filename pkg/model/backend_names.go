@@ -29,15 +29,30 @@ func ResolveBrandName(name string) string {
 // backend, its development channel and the hardware builds.
 var retiredBackends = func() map[string]string {
 	names := map[string]string{}
+	retire := func(successor string, hardware []string, backends ...string) {
+		for _, h := range hardware {
+			for _, b := range backends {
+				names[h+b] = successor
+				names[h+b+"-development"] = successor
+			}
+		}
+	}
 	// Bonsai, a llama.cpp fork for 1-bit and ternary weights.
-	for _, hardware := range []string{
+	retire(LLamaCPP, []string{
 		"", "cpu-", "cuda12-", "cuda13-", "rocm-", "vulkan-",
 		"intel-sycl-f16-", "intel-sycl-f32-",
 		"nvidia-l4t-arm64-", "cuda13-nvidia-l4t-arm64-",
-	} {
-		names[hardware+"bonsai"] = LLamaCPP
-		names[hardware+"bonsai-development"] = LLamaCPP
+	}, "bonsai")
+	// The Python builds of backends that have a native replacement. The
+	// names resolve to the native backend, but the weights do not carry
+	// over: the native backends load GGUF or ONNX files, so a model that
+	// pointed at a PyTorch or NeMo checkpoint has to be installed again.
+	pythonHardware := []string{
+		"", "cpu-", "cuda12-", "cuda13-", "rocm-", "intel-", "metal-",
+		"nvidia-l4t-", "nvidia-l4t-arm64-", "cuda13-nvidia-l4t-arm64-",
 	}
+	retire("rfdetr-cpp", pythonHardware, "rfdetr")
+	retire("parakeet-cpp", pythonHardware, "nemo")
 	return names
 }()
 

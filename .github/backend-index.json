@@ -29,10 +29,6 @@
       "path": "backend/go/colibri/",
       "os": ["linux", "darwin"]
     },
-    "coqui": {
-      "path": "backend/python/coqui/",
-      "os": ["linux", "darwin"]
-    },
     "crispasr": {
       "path": "backend/go/crispasr/",
       "os": ["linux", "darwin"]
@@ -56,10 +52,6 @@
     "faster-qwen3-tts": {
       "path": "backend/python/faster-qwen3-tts/",
       "os": ["linux"]
-    },
-    "faster-whisper": {
-      "path": "backend/python/faster-whisper/",
-      "os": ["linux", "darwin"]
     },
     "fish-speech": {
       "path": "backend/python/fish-speech/",
@@ -161,10 +153,6 @@
       "path": "backend/go/moss-tts-cpp/",
       "os": ["linux", "darwin"]
     },
-    "nemo": {
-      "path": "backend/python/nemo/",
-      "os": ["linux", "darwin"]
-    },
     "nemo-speech-cpp": {
       "path": "backend/go/nemo-speech-cpp/",
       "os": ["linux", "darwin"]
@@ -209,10 +197,6 @@
       "path": "backend/python/rerankers/",
       "os": ["linux", "darwin"]
     },
-    "rfdetr": {
-      "path": "backend/python/rfdetr/",
-      "os": ["linux", "darwin"]
-    },
     "rfdetr-cpp": {
       "path": "backend/go/rfdetr-cpp/",
       "os": ["linux", "darwin"]
@@ -252,10 +236,6 @@
     "timestral-cpp": {
       "path": "backend/go/timestral-cpp/",
       "os": ["linux", "darwin"]
-    },
-    "tinygrad": {
-      "path": "backend/python/tinygrad/",
-      "os": ["linux"]
     },
     "transformers": {
       "path": "backend/python/transformers/",
@@ -304,10 +284,6 @@
     "whisper": {
       "path": "backend/go/whisper/",
       "os": ["linux", "darwin"]
-    },
-    "whisper-medusa": {
-      "path": "backend/python/whisper-medusa/",
-      "os": ["linux"]
     },
     "whisperx": {
       "path": "backend/python/whisperx/",
