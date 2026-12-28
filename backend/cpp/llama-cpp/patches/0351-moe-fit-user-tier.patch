@@ -1,0 +1,64 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Keep the MoE cache size that the user sets when fit_stream sizes the tiers.
+
+The streaming fit (0083) sizes the device tier with std::max(cache, room), so
+moe_cache_mib without moe_cache_host_mib was only a minimum: 65536 MiB became
+90496 MiB on unified memory. Only a cache that the fit reserved itself
+(moe_cache_auto) is sized again now. A user size also keeps its value in the
+ubatch loop (0089), and the read-ahead slots (0084) come on top of it, or
+read-ahead goes off when they do not fit. The rules are grown_device_tier,
+device_tier_floor and place_read_ahead in moe_stream_policy.h (unit tested).
+
+diff --git a/common/localai-moe-stream-fit.cpp b/common/localai-moe-stream-fit.cpp
+index 45740df10..9743161ae 100644
+--- a/common/localai-moe-stream-fit.cpp
++++ b/common/localai-moe-stream-fit.cpp
+@@ -445,7 +445,7 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     if (u.n_dev == 1) {
+         const int64_t want = lms::device_tier_bytes(f, u.dev_free, u.dev_used, margin,
+             ram_avail < 0 ? INT64_MAX / 2 : left0, host.bytes);
+-        dev_tier = std::max(dev_tier, want);
++        dev_tier = lms::grown_device_tier(r.moe_cache_auto, dev_tier, want); // LocalAI: patches/0351
+     }
+ 
+     // prompts: read each expert once per layer and ubatch, so a large ubatch reads less
+@@ -469,8 +469,10 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     // configured ubatch, the smaller tier buys nothing and the fit runs again with the reserved tier as floor
+     bool ub_first_set = false, ub_first_auto = true;
+     localai_ubatch_first_mode(ub_first_set, ub_first_auto);
+-    bool          ub_first   = lms::ubatch_first_on(ub_first_set, ub_first_auto, f);
+-    int64_t       tier_floor = lms::ubatch_tier_floor(f, int64_t(saved_c.moe_cache_size), ub_first);
++    // LocalAI: patches/0351, a user size is its own floor: no ubatch first
++    bool          ub_first   = r.moe_cache_auto && lms::ubatch_first_on(ub_first_set, ub_first_auto, f);
++    int64_t       tier_floor = lms::device_tier_floor(r.moe_cache_auto, int64_t(saved_c.moe_cache_size),
++        lms::ubatch_tier_floor(f, int64_t(saved_c.moe_cache_size), ub_first));
+     const int64_t dev_tier0  = dev_tier;
+     const lms::batch_choice b0 = b;
+     auto fit_compute = [&]() {
+@@ -508,14 +510,21 @@ bool localai_moe_stream_fit(common_params & params, llama_model_params & mparams
+     // of slots read prompts 1.14x to 1.21x faster than a 4096 MiB tier without)
+     std::string pf_reason;
+     if (const int64_t pf = int64_t(localai_moe_stream_prefetch_bytes()); pf > 0 && u.n_dev == 1) {
+-        const int64_t t = dev_tier - pf;
+-        if (t >= lms::min_device_tier(f)) {
+-            dev_tier = t;
++        // LocalAI: patches/0351, the slots do not come out of a user size
++        int64_t over = 0;
++        if (!r.moe_cache_auto) {
++            const usage v = measure();
++            over = !v.ok ? 1 : lms::tiers_over(f, v.dev_free, v.dev_used, dev_tier + pf, margin, ram_avail,
++                LOCALAI_RAM_MARGIN + (mapped ? LOCALAI_MAPPED_PAGE_CACHE : 0), v.host_used, host.bytes);
++        }
++        const lms::read_ahead_room room = lms::place_read_ahead(r.moe_cache_auto, dev_tier, pf, over, lms::min_device_tier(f));
++        if (room.on) {
++            dev_tier = room.dev_tier;
+             apply(dev_tier, b);
+             pf_reason = ", prompt read-ahead " + std::to_string(pf / lms::MiB) + " MiB";
+         } else {
+             localai_moe_stream_set_prefetch_bytes(0);
+-            pf_reason = ", prompt read-ahead off (no room in the device tier)";
++            pf_reason = ", prompt read-ahead off (no room " + std::string(r.moe_cache_auto ? "in" : "next to") + " the device tier)";
+         }
+     }
+ 
