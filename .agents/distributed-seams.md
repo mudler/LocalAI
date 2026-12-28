@@ -841,9 +841,22 @@ Rules:
   route of the node API, the join tokens or the tunnel needs no change there,
   but a new path prefix does: add it to the gate. A read of the node API with no
   pool is served from an empty in-memory registry and builds nothing.
+- An instance can join another one as a worker with a share link
+  (`core/services/instancejoin`). The joining instance runs the worker of
+  `local-ai worker` in its own process with `worker.Serve`, which leaves alone
+  what the process owns: no signal handler, no `os.Setenv` (the data plane
+  token goes through `ModelLoader.SetBackendEnv`, and there is no model split,
+  which writes the environment), no process-wide GPU budget, no sweep of the
+  backends directory, and no delete, upgrade or roll back of a backend, because
+  the directory is the server's. Keep it so: a new step of `worker.run` that
+  touches process state must be skipped when `opts.embedded` is set. The join
+  is per instance (state in `<data path>/joined`), not shared, and a
+  distributed instance cannot join. The loop checks use the instance ID in
+  `<data path>/instance-id.txt` and the `node.instance` label
+  (`WithLoopGuard` on the registration).
 - The node registry specs run on SQLite with `make test-registry-sqlite`; the
   pool with real processes runs with `make test-e2e-worker-pool` (no
-  container).
+  container), and so does the join of an instance (label `InstanceJoin`).
 
 ## Open items
 

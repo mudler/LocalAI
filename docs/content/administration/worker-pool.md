@@ -3,7 +3,7 @@ disableToc = false
 title = "Workers on a single machine"
 weight = 131
 description = "Let a single-machine LocalAI accept workers, with no PostgreSQL and no NATS."
-keywords = ["workers","worker pool","sqlite","join token","tunnel","single machine"]
+keywords = ["workers","worker pool","sqlite","join token","tunnel","single machine","share link","join another instance"]
 devbuild = "install"
 +++
 
@@ -92,6 +92,87 @@ With authentication off, LocalAI makes a token and approves a worker only for a 
 
 After it joined, the worker holds its own credential, so it needs no token when it restarts.
 
+## Join another instance
+
+A LocalAI instance can join another one as a worker with a **share link**, with no `local-ai worker` command. The instance that joins keeps serving its own users. It lends only the compute of its backends: its chats, agents, files and accounts stay on it.
+
+In this section, **A** is the instance that takes the worker, and **B** is the instance that joins.
+
+### Make the link on A
+
+Open **Workers** and select **Add worker**. Next to the commands, the page shows a **Share link**: `localai://join?...`. It carries the address of A, a join token and the ID of A. Like the token, it is good for 10 minutes and one machine.
+
+The link uses the address you opened the page with. If you opened it at `http://127.0.0.1:8080`, the link works only when B runs on the same machine, and the page warns you. Change the address on the page to one that B can reach, or set `LOCALAI_BASE_URL`.
+
+With the API, the answer of `POST /api/cluster/join-tokens` holds the link in `share_link`, when the token allows the `websocket` connection. As the token, it is shown once and never in the list of tokens.
+
+### Join on B
+
+Open **Workers** on B and select **Join another instance**. Paste the link and select **Check link**. B checks that the link has not expired and that the join makes no loop, then shows what it will offer. Choose the offer before you join:
+
+| Setting | What it does |
+|---|---|
+| Offer this machine's backends | Off keeps the join but runs no worker: A drains B and places nothing on it. |
+| Models of the other instance loaded at once | The models of A that B keeps loaded (`max_active_backends` of the node). `0` is no limit. |
+| Share of GPU memory | The part of the GPU memory of B that A may place models in (the VRAM budget of the node). `0` is no limit. |
+
+Select **Join**. B runs a worker inside its own process. The worker registers with A, holds a WebSocket tunnel to it, and appears on A as a normal node with the name you gave (the host name of B by default) and the label `node.instance`. Approval, drain and placement rules on A do not change: unless the token was made with `auto_approve`, an administrator of A approves the node.
+
+The page of B shows the state of the join: `connecting`, `waiting_approval`, `connected`, `reconnecting`, `paused`, `ended` or `left`, with the last error. Change the offer at any time: a pause stops the worker and A drains B; new limits start the worker again.
+
+With the API (an administrator of B):
+
+```bash
+# check the link and see what B will offer
+curl -s -X POST http://127.0.0.1:8080/api/instance-join/preview \
+  -H 'Content-Type: application/json' -d '{"link":"localai://join?..."}'
+
+# join, with the offer
+curl -s -X POST http://127.0.0.1:8080/api/instance-join -H 'Content-Type: application/json' \
+  -d '{"link":"localai://join?...","node_name":"gpu-box","offer":{"enabled":true,"max_loads":1,"memory_percent":80}}'
+
+curl -s http://127.0.0.1:8080/api/instance-join                       # the state
+curl -s -X PUT http://127.0.0.1:8080/api/instance-join/offer \
+  -H 'Content-Type: application/json' -d '{"enabled":false}'          # pause
+curl -s -X DELETE http://127.0.0.1:8080/api/instance-join             # leave
+```
+
+The join needs the offer: B does not choose one for you.
+
+### What B shares and what it keeps
+
+- **The backends of B.** A model that A places on B runs on the backends installed on B, from the backends directory of B. When B does not have the backend, A asks B to install it from the backend galleries, as it asks any worker. A cannot delete, upgrade or roll back a backend of B: B manages its own backends.
+- **A directory of its own for the models of A.** The model files that A sends go to `<data path of B>/joined/models`, not to the models directory of B. B does not list them, and A never sees the models of B.
+- **Nothing else.** The chats, agents, files, accounts and settings of B stay on B. The models of B load on B as before: B never sends its own work to A.
+
+The worker of B holds only an outbound tunnel. Its backends and its file server listen on loopback, on free ports, so B opens no new port to the network.
+
+### Restart and leave
+
+B keeps the join in `<data path>/joined/join.json` (mode `0600`). After the first registration the token is spent and dropped from the file: the worker keeps its own credential in the same directory, as `local-ai worker` does, and B joins again with it after a restart.
+
+**Leave** stops the worker: B drains its node on A and deregisters, as any worker that stops, so A stops placing models on B within one heartbeat. Then B removes the join directory, with the credential and the models that A sent. To join again, make a new link on A.
+
+The join ends without a **Leave** when A refuses B (for example a spent or expired token, or a node that A removed) or asks B to stop. B then shows `ended` with the reason and does not try again; select **Leave** and join with a new link.
+
+### Loops
+
+Two instances must not serve each other's models. LocalAI refuses a loop on both sides:
+
+- B refuses a link to itself, and a link to an instance that is already a worker of B.
+- A refuses a worker that is A itself, or the instance that A has joined.
+
+Each instance keeps its ID in `<data path>/instance-id.txt`. The link carries the ID of A, and the worker of B reports the ID of B in its `node.instance` label.
+
+### Who may join
+
+- **With authentication on**, only an administrator of B may check a link, join, change the offer and leave.
+- **With authentication off**, B answers these calls only for a request made on its own machine, with the same check as for join tokens (see [Who may admit a worker](#who-may-admit-a-worker)). A join lends the compute of B and lets A install backends on it.
+
+The link and the token never appear in a log or in an answer, other than the answer that makes the link on A.
+
+B cannot join when it runs in distributed mode or has no data path: the routes answer `503`. B joins one instance at a time.
+
 ## Who may admit a worker
 
 A worker that is admitted receives the requests of your users, so LocalAI is strict about the two steps that admit one: making a join token, and approving the worker that joined with it.
@@ -139,7 +220,7 @@ LocalAI asks the pool on every request, not only at the first load. When a worke
 ## Limits
 
 - **One frontend.** Do not start two LocalAI processes on one data path. The tunnels and their bookkeeping are in the memory of one process.
-- **WebSocket tunnel only.** Workers on NATS and workers over P2P need distributed mode.
+- **WebSocket tunnel only.** Workers on NATS and workers over P2P need distributed mode. A share link also joins over the WebSocket tunnel only.
 - **No cluster settings API.** `GET` and `PUT /api/cluster/settings` answer `503`. Use `auto_approve` on a token in place of the `join_auto_approve` setting.
 - **Backend workers only.** Agent workers and chat workers need distributed mode.
 - **After a restart of LocalAI**, the workers connect again by themselves. Until a worker is back, its models are not reachable.
