@@ -29383,20 +29383,16 @@
     - parakeet
     - cpu
     - gpu
+  files:
+    - filename: parakeet-cpp/tdt-0.6b-v3-f16.gguf
+      sha256: 8ba47343e1e919895aca90e099150a01ed203ee0942d8ed31e27295efc5abb22
+      uri: huggingface://mudler/parakeet-cpp-gguf/tdt-0.6b-v3-f16.gguf
   overrides:
-    artifacts:
-      - name: model
-        source:
-          allow_patterns:
-            - '*.nemo'
-          repo: nvidia/parakeet-tdt-0.6b-v3
-          type: huggingface
-        target: model
-    backend: nemo
+    backend: parakeet-cpp
     known_usecases:
       - transcript
     parameters:
-      model: nvidia/parakeet-tdt-0.6b-v3
+      model: parakeet-cpp/tdt-0.6b-v3-f16.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: voxtral-mini-4b-realtime
   description: |

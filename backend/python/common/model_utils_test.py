@@ -49,7 +49,6 @@ class MigratedBackendSourceTest(unittest.TestCase):
             "diffusers",
             "qwen-asr",
             "fish-speech",
-            "nemo",
             "voxcpm",
             "vllm",
             "vllm-omni",

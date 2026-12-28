@@ -153,10 +153,6 @@
       "path": "backend/go/moss-tts-cpp/",
       "os": ["linux", "darwin"]
     },
-    "nemo": {
-      "path": "backend/python/nemo/",
-      "os": ["linux", "darwin"]
-    },
     "nemo-speech-cpp": {
       "path": "backend/go/nemo-speech-cpp/",
       "os": ["linux", "darwin"]

@@ -508,12 +508,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:  []string{UsecaseTranscript},
 		Description:      "Moonshine speech recognition",
 	},
-	"nemo": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
-		PossibleUsecases: []string{UsecaseTranscript},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "NVIDIA NeMo speech recognition",
-	},
 	// parakeet-cpp loads three model kinds, picked from the GGUF: an ASR model
 	// transcribes (and labels speakers when a diarization_model companion is
 	// attached), a Nemotron-3-Diarization model answers Diarize, and a CED model

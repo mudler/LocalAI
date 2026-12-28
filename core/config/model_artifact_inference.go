@@ -20,7 +20,7 @@ import (
 var managedArtifactBackends = map[string]struct{}{
 	"transformers": {}, "huggingface-embeddings": {}, "sentencetransformers": {},
 	"transformers-musicgen": {}, "mamba": {}, "diffusers": {}, "qwen-asr": {},
-	"fish-speech": {}, "nemo": {}, "voxcpm": {},
+	"fish-speech": {}, "voxcpm": {},
 	"vllm": {}, "vllm-omni": {}, "sglang": {},
 	"longcat-video": {},
 }

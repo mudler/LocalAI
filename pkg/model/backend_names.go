@@ -52,6 +52,7 @@ var retiredBackends = func() map[string]string {
 		"nvidia-l4t-", "nvidia-l4t-arm64-", "cuda13-nvidia-l4t-arm64-",
 	}
 	retire("rfdetr-cpp", pythonHardware, "rfdetr")
+	retire("parakeet-cpp", pythonHardware, "nemo")
 	return names
 }()
 
