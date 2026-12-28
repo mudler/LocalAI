@@ -258,6 +258,16 @@ int main() {
         EXPECT(state_of(unset, "localai_mtp_len_tune") == "off");
     }
 
+    // The window price of the draft length: off unless the variable is "1" (the server writes it for a GPU MTP load).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "1"}}));
+        EXPECT(state_of(on, "localai_draft_window_price") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "0"}}));
+        EXPECT(state_of(off, "localai_draft_window_price") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_window_price") == "off");
+    }
+
     // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
     {
         const auto gb10 = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));

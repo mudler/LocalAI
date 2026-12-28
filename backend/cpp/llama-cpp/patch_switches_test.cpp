@@ -109,6 +109,7 @@ int main() {
         { "localai_mtp_one_stream",       "LLAMA_LOCALAI_SPEC_MULTI_STREAMS",   "draft_policy.h" },
         { "localai_mtp_vocab_paired",     "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",    "draft_vocab_policy.h" },
         { "localai_mtp_len_tune",         "LLAMA_LOCALAI_SPEC_LEN_TUNE",        "draft_policy.h" },
+        { "localai_draft_window_price",   "LLAMA_LOCALAI_SPEC_WINDOW_PRICE",    "draft_policy.h" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

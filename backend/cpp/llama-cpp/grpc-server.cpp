@@ -3230,6 +3230,17 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     SRV_INF("%s", "spec_mode: the draft length of the MTP head is measured on this machine (localai_mtp_len_tune)\n");
                 }
             }
+            // localai_draft_window_price (draft_policy.h, mode_params::window_price) is opt-in: on an RTX 5090 it decoded
+            // 3% to 13% slower than the measured length in every cell, so no rule turns it on.
+            if (mtp_only && by_default && request->ngpulayers() != 0 && request->draftmodel().empty()) {
+                if (spec_n_max_set) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "0"); // a length the user set stays
+                }
+                const char * wp = std::getenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE");
+                if (wp != nullptr && !strcmp(wp, "1")) {
+                    SRV_INF("%s", "spec_mode: the draft length of each round is priced on this machine (localai_draft_window_price)\n");
+                }
+            }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the

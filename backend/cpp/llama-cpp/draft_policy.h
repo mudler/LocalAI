@@ -348,6 +348,21 @@ inline bool len_tune_from_env() {
     return v != nullptr && v[0] == '1' && v[1] == '\0';
 }
 
+// LLAMA_LOCALAI_SPEC_WINDOW_PRICE=1 (set by the LocalAI server for an MTP head inside the model file): the
+// many-stream path prices the draft length of every round (mode_params::window_price).
+inline bool window_price_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
+// LLAMA_LOCALAI_SPEC_PENDING_REST=1 restores the old reading of a step in which every slot still holds a draft
+// to verify: it counted as a rest of the drafter (and cost a wake of 32 plain steps), although the drafter
+// processes that batch. Read at each construction of mode_params.
+inline bool pending_rest_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_PENDING_REST");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
 // The floor draft of automatic mode (LLAMA_LOCALAI_SPEC_FLOOR): 1 to 3 is its length, anything else,
 // or no value, turns it off. Read at each construction of mode_params.
 inline int32_t floor_len_from_env() {
@@ -419,6 +434,34 @@ struct mode_params {
     int32_t multi_backoff_max = 512;  // up to this many
     int32_t multi_refresh = 1024; // drafting steps after which the plain step time is measured again
     double  multi_margin  = 1.03; // drafts must beat plain decoding by this much
+    // Window price (LLAMA_LOCALAI_SPEC_WINDOW_PRICE=1): the many-stream path picks the draft length of each round,
+    // the same for every slot of the round, as the length with the most expected tokens per measured microsecond:
+    //     (1 + sum over the positions j < k of the chance that positions 0..j are all accepted) / step time of k.
+    // The chance of each position comes from the verified drafts of all slots, with a short memory (wp_decay),
+    // so the length follows the text from round to round; the step time of each length is measured on the
+    // machine (drafter and verify, a running average per number of streams). A length is only chosen once it
+    // was timed: a neighbour of the best length is probed for wp_probe rounds now and then. One length for all
+    // the slots of a round: llama.cpp cuts the batch of a recurrent or hybrid model into ubatches of equal
+    // length per sequence, so slots of different lengths cost extra passes (GB10, Qwen4-35B-A3B, 4 streams:
+    // rounds of 13 to 15 rows took 109 to 115 ms against 53 ms for 16 rows of equal length).
+    // It replaces the fixed length (multi_fixed, multi_few_len) and the measured length (len_tune), and keeps
+    // that length as its floor: every wp_check_every priced rounds, wp_check_len rounds draft the length the
+    // path would have drafted without it; when those rounds are faster by wp_check_margin twice in a row, the
+    // number of streams goes back to that length for wp_off_min rounds (doubled each time).
+    bool    window_price  = window_price_from_env();
+    double  wp_decay      = 0.98; // weight of the past verified drafts in the chance of each position, per verified draft
+    int32_t wp_explore    = 32;   // rounds between two looks at the neighbouring lengths
+    int32_t wp_probe      = 4;    // rounds of a probe of a neighbouring length
+    int32_t wp_warm       = 2;    // first rounds of a length that are not timed (a new batch shape builds its graph)
+    int32_t wp_stale      = 512;  // rounds after which the step time of a neighbouring length is measured again
+    double  wp_reach      = 0.95; // a longer neighbour never timed is probed when its estimate is within this of the best
+    int32_t wp_check_every = 384; // priced rounds between two checks against the floor length
+    int32_t wp_check_len  = 16;   // rounds of a check
+    double  wp_check_margin = 1.03; // a check is lost when the floor length was this much faster
+    double  wp_recent     = 0.97; // weight of the past priced rounds in the speed a check is compared with, per round
+    int32_t wp_off_min    = 2048; // rounds at the floor length after two lost checks,
+    int32_t wp_off_max    = 32768; // doubled each time up to this
+    bool    pending_rest  = pending_rest_from_env(); // the old reading of a step of pending drafts (a rest)
 };
 
 // The arms of automatic mode: 0 plain decoding, 1 drafts of the ceiling
@@ -590,10 +633,20 @@ public:
         cur_rest   = true;
         cur_wake   = false;
         cur_sample = false;
+        rested_before = rested;
+        wake_before   = wake_left;
         if (par.wake > 0) {
             rested    = true;
             wake_left = 0;
         }
+    }
+
+    // The step of the last rest_paused() was not a rest: the drafter processed its batch (every slot still
+    // held a draft to verify, so the server ran the drafter). The state before that step comes back.
+    void undo_rest() {
+        cur_rest  = false;
+        rested    = rested_before;
+        wake_left = wake_before;
     }
 
     // The result of the sample of the last step: a sample that was accepted whole may mean the text
@@ -818,6 +871,8 @@ private:
     bool     cur_rest   = false;
     bool     cur_wake   = false;
     bool     rested     = false; // the drafter skipped batches since it last processed one
+    bool     rested_before = false; // rested and wake_left before the last rest_paused()
+    int32_t  wake_before   = 0;
     int32_t  wake_left  = 0;
     int32_t  trial_left = 0;
     uint64_t n_switches = 0;
@@ -922,6 +977,7 @@ public:
                 mp.kind        = 0;
                 last.mode_free = true;
                 last.idle      = true;
+                last.paused    = true;
                 stats.idle++;
                 modes.rest_paused();
                 return out;
@@ -1088,12 +1144,44 @@ public:
         bool    probe_up = false, probe_down = false; // the probes this round needs
         std::vector<int32_t> age;  // windows since the step time of each length was measured
         curve   t;                 // step time (drafter and decode) by draft length
+        // window price (mode_params::window_price)
+        int32_t wp_floor   = 0;    // the length drafted without the window price (0: not started)
+        int32_t wp_best    = 0;    // the priced length of the last round
+        int64_t wp_round   = 0;    // rounds of this number of streams
+        int64_t wp_at[33]  = {};   // round at which each length last ran (0: never)
+        uint8_t wp_seen[33] = {};  // rounds of each length seen; the first wp_warm are not timed
+        int32_t wp_since   = 0;    // rounds since the last look at the neighbours
+        bool    wp_up      = true; // the next look goes to the longer neighbour first
+        int32_t wp_probe_left = 0, wp_probe_len = 0;
+        int32_t wp_since_check = 0;
+        int32_t wp_check_left  = 0;
+        double  wp_ptok = 0.0, wp_pus = 0.0; // priced rounds, recent (decayed) tokens and microseconds
+        double  wp_ctok = 0.0, wp_cus = 0.0; // the rounds of the current check
+        int32_t wp_lost    = 0;    // checks lost in a row
+        int32_t wp_off_left = 0;   // rounds left at the floor length after lost checks
+        int32_t wp_off_next = 0;   // the next such pause
+        int     wp_phase   = 0;    // the current round: 1 priced, 2 a check, 3 off
     };
     // Many-stream path of automatic mode (see mode_params::multi_streams): a fixed short draft for every
     // slot that may draft, kept while its measured break-even holds. The drafter keeps processing the
     // batches in the plain steps (it never rests), so a switch back to drafting needs no wake.
     std::vector<int32_t> plan_multi(const std::vector<slot_in> & in, std::vector<int32_t> & out) {
         multi_fold();
+        // Every stream is a new request and the drafter read their prompts (no prompt went by while it
+        // rested): it holds everything these streams decode, so a rest at the end of the earlier requests
+        // (their last plain steps) needs no wake. On the GB10 (Qwen4-35B-A3B, 4 streams) that wake made a
+        // quarter of the rounds plain. One stream already does this (mode_controller::new_request).
+        bool all_new = rest_fix();
+        for (const auto & s : in) {
+            all_new = all_new && new_task(s);
+        }
+        if (all_new) {
+            if (modes.rested_now() && !prompt_missed) {
+                modes.woken();
+                stats.pending++;
+            }
+            prompt_missed = false;
+        }
         for (const auto & s : in) {
             slot(s.id, s.task);
         }
@@ -1137,7 +1225,10 @@ public:
         }
         int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
                            ? mode_par.multi_few_len : mode_par.multi_len;
-        if (mode_par.len_tune && !mode_par.multi_fixed) {
+        const bool wp = wp_on((int32_t) in.size());
+        if (wp) {
+            want = wp_len(m, want, (int32_t) in.size());
+        } else if (mode_par.len_tune && !mode_par.multi_fixed) {
             if (m.len <= 0) {
                 m.len   = std::max<int32_t>(1, std::min(want, tune_cap()));
                 m.since = std::max<int32_t>(0, mode_par.tune_every - 2); // the first probes come early
@@ -1146,11 +1237,15 @@ public:
         }
         const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
         last.multi_len = len;
-        if (mode_par.multi_fixed && !m.fixed_noted && multi_events < 16) {
+        if ((mode_par.multi_fixed || wp) && !m.fixed_noted && multi_events < 16) {
             char nb[160];
             m.fixed_noted = true;
             multi_events++;
-            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: fixed drafts of %d, no probes, no verdicts\n", (int) in.size(), (int) len);
+            if (wp) {
+                std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: window price, floor drafts of %d\n", (int) in.size(), (int) m.wp_floor);
+            } else {
+                std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: fixed drafts of %d, no probes, no verdicts\n", (int) in.size(), (int) len);
+            }
             multi_event += nb;
         }
         for (size_t i = 0; i < in.size(); ++i) {
@@ -1169,6 +1264,10 @@ public:
     void multi_fold() {
         const int kind = mp.kind;
         mp.kind = 0;
+        const bool wp = wp_on((int32_t) mp.slots);
+        if (wp && kind == 1 && mp.us > 0.0) {
+            wp_fold(multi_[mp.key]);
+        }
         if (mode_par.multi_fixed || kind == 0 || kind == -1 || mp.us <= 0.0) {
             return;
         }
@@ -1179,15 +1278,15 @@ public:
             m.acc += mp.acc;
             m.slotsteps += (double) mp.slots;
             m.since_probe++;
-            if (mode_par.len_tune && mp.len > 0) {
+            if (mode_par.len_tune && !wp && mp.len > 0) {
                 m.t.add(mp.len, mp.us, par.cost_alpha); // the step time of this length, from every step
             }
-            if (m.n >= mode_par.multi_window && mode_par.len_tune && m.run > 0) {
+            if (m.n >= mode_par.multi_window && mode_par.len_tune && !wp && m.run > 0) {
                 // a probe window of another length: it feeds the step time curve only, not the verdict
                 m.n = 0; m.us = m.acc = m.slotsteps = 0.0;
                 tune_probe_done(m);
             } else if (m.n >= mode_par.multi_window) {
-                if (mode_par.len_tune) {
+                if (mode_par.len_tune && !wp) {
                     tune_steady_done(m);
                 }
                 const double t = m.us / m.n;
@@ -1222,6 +1321,170 @@ public:
                 if (m.probing && m.probe_left == 0 && m.have_td) {
                     m.probing = false;
                     multi_verdict(m, mp.key, mp.slots);
+                }
+            }
+        }
+    }
+
+    // ---- window price (mode_params::window_price)
+
+    // Expected tokens per slot and microsecond of a round with drafts of `len`: (1 + expected accepted drafts)
+    // over the measured step time of that length. 0 when the length was never timed at this number of streams.
+    // The window price acts from 2 streams: at one stream the verify pass is most of the round and a priced
+    // window was predicted under 1% faster than a fixed length (GB10 replay), so one stream keeps its length.
+    // The two rest fixes (a step of pending drafts and new requests whose prompts the drafter read are not
+    // rests) act where the many-stream path drafts a fixed length and wakes for 32 plain steps after a rest.
+    // With the measured length (NVIDIA cards with their own memory) the same fixes measured 1% to 4% slower at
+    // 4 and 8 streams on an RTX 5090, so that path keeps the old reading.
+    bool rest_fix() const {
+        return mode_par.multi_fixed && !mode_par.pending_rest;
+    }
+
+    bool wp_on(int32_t n_slots) const {
+        return mode_par.window_price && n_slots >= 2;
+    }
+
+    double wp_rate(const multi_state & m, int32_t len, const std::vector<double> & cum) const {
+        if (len <= 0 || !m.t.known(len) || m.t.v[len] <= 0.0) {
+            return 0.0;
+        }
+        double e = 0.0;
+        for (int32_t j = 0; j < len && j < (int32_t) cum.size(); ++j) {
+            e += cum[j];
+        }
+        return (1.0 + e) / m.t.v[len];
+    }
+
+    // The draft length of this round for every slot. `floor_len` is the length the path drafts without the
+    // window price; it is the start, the length of the checks and the fallback.
+    int32_t wp_len(multi_state & m, int32_t floor_len, int32_t n_slots) {
+        const int32_t cap = std::min<int32_t>(tune_cap(), 32);
+        floor_len = std::clamp<int32_t>(floor_len, 1, cap);
+        if (m.wp_floor != floor_len) {
+            if (m.wp_floor == 0) {
+                m.wp_since = std::max<int32_t>(0, mode_par.wp_explore - 4); // the first look comes early
+            }
+            m.wp_floor = floor_len;
+        }
+        m.wp_round++;
+        int32_t len = floor_len;
+        if (m.wp_off_left > 0) {
+            // two checks were lost: the floor length for a while, then the price again
+            m.wp_off_left--;
+            m.wp_phase = 3;
+        } else if (m.wp_check_left > 0) {
+            m.wp_check_left--;
+            m.wp_phase = 2;
+        } else if (m.wp_probe_left > 0) {
+            m.wp_probe_left--;
+            m.wp_phase = 1;
+            len = m.wp_probe_len;
+        } else {
+            m.wp_phase = 1;
+            const std::vector<double> cum = cumulative(conditional(wp_counts, cap + 1, nullptr, par.prior, par.prior_weight));
+            int32_t best = floor_len;
+            double  best_rate = wp_rate(m, floor_len, cum);
+            for (int32_t l = 1; l <= cap; ++l) {
+                const double r = wp_rate(m, l, cum);
+                if (r > best_rate) {
+                    best = l;
+                    best_rate = r;
+                }
+            }
+            len = best;
+            if (++m.wp_since >= mode_par.wp_explore && best_rate > 0.0) {
+                // a look at the neighbours: one never timed or timed long ago is probed for a few rounds. A
+                // longer one never timed only when its estimate (the step time extrapolated from the measured
+                // lengths) comes within wp_reach of the best: drafting it costs real time.
+                m.wp_since = 0;
+                for (int pass = 0; pass < 2; ++pass) {
+                    const bool up = (pass == 0) == m.wp_up;
+                    const int32_t c = up ? best + 1 : best - 1;
+                    if (c < 1 || c > cap) {
+                        continue;
+                    }
+                    const bool stale = m.wp_at[c] == 0 || m.wp_round - m.wp_at[c] > mode_par.wp_stale;
+                    if (!stale) {
+                        continue;
+                    }
+                    if (up && !m.t.known(c)) {
+                        const double t = m.t.step_at(c, par.cost_slope);
+                        double e = 0.0;
+                        for (int32_t j = 0; j < c && j < (int32_t) cum.size(); ++j) {
+                            e += cum[j];
+                        }
+                        if (t <= 0.0 || (1.0 + e) / t < mode_par.wp_reach * best_rate) {
+                            continue;
+                        }
+                    }
+                    m.wp_probe_len  = c;
+                    m.wp_probe_left = std::max<int32_t>(0, mode_par.wp_probe - 1);
+                    len = c;
+                    break;
+                }
+                m.wp_up = !m.wp_up;
+            }
+            if (len != m.wp_best && m.wp_probe_left == 0 && len == best && wp_events < 32) {
+                char nb[200];
+                wp_events++;
+                std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: window price drafts %d (predicted %.2f tokens a ms and slot, step %.1f ms)\n",
+                              (int) n_slots, (int) best, best_rate * 1000.0, m.t.known(best) ? m.t.v[best] / 1000.0 : 0.0);
+                multi_event += nb;
+            }
+            if (len == best) {
+                m.wp_best = best;
+            }
+            if (++m.wp_since_check >= mode_par.wp_check_every && mode_par.wp_check_len > 0) {
+                m.wp_since_check = 0;
+                m.wp_check_left  = mode_par.wp_check_len;
+                m.wp_ctok = m.wp_cus = 0.0;
+            }
+        }
+        len = std::clamp<int32_t>(len, 1, cap);
+        m.wp_at[len] = m.wp_round;
+        last.wp_phase = m.wp_phase;
+        stats.wp_len[std::min<int32_t>(len, 8)]++;
+        return len;
+    }
+
+    // A round of the window price was timed (mp): its step time feeds the time of its length; priced rounds
+    // and checks feed the comparison with the floor length.
+    void wp_fold(multi_state & m) {
+        if (mp.len > 0 && mp.len <= 32) {
+            // The first rounds of a length build the graph of a new batch shape: a step of several times the
+            // real one would price the length out until it is stale. They are not timed, and one slow round
+            // later (a prompt of another slot, a stall) counts at most twice the time measured so far.
+            if (m.wp_seen[mp.len] < mode_par.wp_warm) {
+                m.wp_seen[mp.len]++;
+            } else {
+                const double us = m.t.known(mp.len) ? std::min<double>(mp.us, 2.0 * m.t.v[mp.len]) : mp.us;
+                m.t.add(mp.len, us, par.cost_alpha);
+            }
+        }
+        const double tok = (double) mp.slots + mp.acc;
+        if (mp.wp == 1) {
+            m.wp_ptok = m.wp_ptok * mode_par.wp_recent + tok;
+            m.wp_pus  = m.wp_pus  * mode_par.wp_recent + mp.us;
+        } else if (mp.wp == 2) {
+            m.wp_ctok += tok;
+            m.wp_cus  += mp.us;
+            if (m.wp_check_left == 0 && m.wp_cus > 0.0 && m.wp_pus > 0.0) {
+                const double floor_rate = m.wp_ctok / m.wp_cus;
+                const double price_rate = m.wp_ptok / m.wp_pus;
+                const bool lost = floor_rate > mode_par.wp_check_margin * price_rate;
+                m.wp_lost = lost ? m.wp_lost + 1 : 0;
+                if (m.wp_lost >= 2) {
+                    m.wp_lost = 0;
+                    m.wp_off_next = m.wp_off_next <= 0 ? mode_par.wp_off_min : std::min(m.wp_off_next * 2, mode_par.wp_off_max);
+                    m.wp_off_left = m.wp_off_next;
+                    m.wp_ptok = m.wp_pus = 0.0;
+                    if (wp_off_events < 16) {
+                        char nb[200];
+                        wp_off_events++;
+                        std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: window price off for %d rounds (drafts of %d: %.2f against %.2f tokens a ms)\n",
+                                      (int) mp.slots, (int) m.wp_off_left, (int) m.wp_floor, floor_rate * 1000.0, price_rate * 1000.0);
+                        multi_event += nb;
+                    }
                 }
             }
         }
@@ -1395,6 +1658,15 @@ public:
             return;
         }
         last.valid = false;
+        if (last.paused && clean && n_tokens > last.n_base && rest_fix()) {
+            // no slot could draft because every slot still held a draft: the batch carried those drafts, so the
+            // server ran the drafter on it (it rests only on a batch without drafts). Not a rest, no wake. On the
+            // GB10 (Qwen4-35B-A3B, 4 streams) such steps after each new prompt cost 25% of the rounds in plain steps.
+            modes.undo_rest();
+            last.idle = false;
+            stats.idle--;
+            stats.pending++;
+        }
         if (!clean && last.idle) {
             prompt_missed = true; // prompt tokens went by while the drafter rested
         }
@@ -1404,6 +1676,7 @@ public:
             mp.key  = last.multi_key;
             mp.slots = last.n_base;
             mp.len   = last.multi_len;
+            mp.wp    = last.wp_phase;
         }
         if (last.mode_step) {
             modes.observe(last.mode_us + (double) us, clean, (double) last.drafted, (double) last.planned);
@@ -1451,6 +1724,10 @@ public:
         if (mode_par.len_tune) {
             tune_counts.decay(mode_par.tune_decay);
             tune_counts.add(n_draft, n_accepted);
+        }
+        if (mode_par.window_price) {
+            wp_counts.decay(mode_par.wp_decay);
+            wp_counts.add(n_draft, n_accepted);
         }
         if (p) {
             for (int32_t i = 0; i < std::min(n_accepted + 1, n_draft); ++i) {
@@ -1523,8 +1800,23 @@ public:
                       (unsigned long long) stats.margin_off, (unsigned long long) stats.fallbacks,
                       (unsigned long long) stats.probes, (unsigned long long) stats.idle,
                       (unsigned long long) modes.switches());
+        std::string out = ev + buf;
+        if (stats.pending > 0 || mode_par.window_price) {
+            std::snprintf(buf, sizeof(buf), "spec_adaptive: %llu rests were not counted (pending drafts, or prompts the drafter read)", (unsigned long long) stats.pending);
+            out += buf;
+            if (mode_par.window_price) {
+                out += "; window price rounds by draft length:";
+                for (int l = 1; l <= 8; ++l) {
+                    if (stats.wp_len[l] > 0) {
+                        std::snprintf(buf, sizeof(buf), " %d%s:%llu", l, l == 8 ? "+" : "", (unsigned long long) stats.wp_len[l]);
+                        out += buf;
+                    }
+                }
+            }
+            out += "\n";
+        }
         stats = {};
-        return ev + buf;
+        return out;
     }
 
     // Inspection, for tests and logs.
@@ -1566,6 +1858,7 @@ private:
         double  draft_us  = 0.0;
         bool    mode_step = false; // automatic mode measured this step
         bool    mode_free = false; // no stream could draft: plain whatever the mode
+        bool    paused    = false; // automatic mode: no stream could draft, booked as a rest of the drafter
         bool    idle      = false; // automatic mode chose plain decoding with the drafter idle
         bool    sample    = false; // automatic mode: one stream drafts a sample in plain decoding
         bool    floor     = false; // automatic mode: the floor arm drafts in this step
@@ -1577,12 +1870,14 @@ private:
         int     multi_kind = 0;    // many-stream path: 1 a step with drafts, 2 a step without, -1 a wake step
         int32_t multi_key = 0;
         int32_t multi_len = 0;     // many-stream path: the length of the draft of this step
+        int     wp_phase  = 0;     // window price: 1 a priced round, 2 a check at the floor length, 3 off
     };
 
     struct {
         int     kind = 0;          // the last many-stream step: 1 with drafts, 2 without
         double  us = 0.0, acc = 0.0;
         int32_t key = 0, slots = 0, len = 0;
+        int     wp = 0;            // the window price phase of that step (multi_state::wp_phase)
     } mp;
     std::map<int32_t, multi_state> multi_;
     int32_t multi_wake_left = 0;
@@ -1590,6 +1885,8 @@ private:
     bool multi_last_pays = true;
     bool prompt_missed = false; // automatic mode: a prompt was read while the drafter rested
     int multi_events = 0;
+    int wp_events = 0;     // window price: log lines of a new priced length
+    int wp_off_events = 0; // window price: log lines of a fallback to the floor length
 
     params par;
     bool automatic = false;
@@ -1600,12 +1897,14 @@ private:
     std::vector<slot_state> slots;
     accept_counts global;
     accept_counts tune_counts; // verified drafts of the many-stream path with a measured length (slower decay)
+    accept_counts wp_counts;   // verified drafts for the window price (short memory)
     calibration calib;
     std::map<int32_t, curve> step_cost;  // by slot bucket and context bucket
     std::map<int32_t, curve> draft_cost; // by slot bucket
     step_plan last;
     struct {
-        uint64_t plans = 0, slots = 0, tokens = 0, margin_off = 0, fallbacks = 0, probes = 0, idle = 0;
+        uint64_t plans = 0, slots = 0, tokens = 0, margin_off = 0, fallbacks = 0, probes = 0, idle = 0, pending = 0;
+        uint64_t wp_len[9] = {};   // window price: rounds by draft length (the last entry: 8 or more)
     } stats;
 
     static int32_t key(int32_t sb, int32_t cb) {

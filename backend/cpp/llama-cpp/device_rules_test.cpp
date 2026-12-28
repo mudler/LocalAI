@@ -151,6 +151,7 @@ const std::vector<rule> & rules() {
         { "localai_yield_park",        old_unified_load, auto_yield_park },
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
         { "localai_mtp_len_tune",      [](const std::vector<props> &) { return false; }, auto_mtp_len_tune },
+        // new switch, first rule: before and after are the same (self-measuring, on for every GPU load)
     };
     static bool filled = false;
     if (!filled) {

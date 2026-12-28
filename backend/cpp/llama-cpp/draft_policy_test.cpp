@@ -1214,6 +1214,322 @@ static void test_short_mtp_group() {
     EXPECT(!group.pause({}, get), "empty batch");
 }
 
+// ---- pending drafts are not rests
+
+// A step in which no slot may draft because every slot still holds a draft to verify: the batch carries
+// those drafts (more tokens than slots), so the drafter processes it and no wake follows. A real pause
+// (a batch of one token per slot) still rests the drafter.
+static void test_new_requests_after_a_rest_draft_at_once() {
+    // the last steps of the earlier requests rest the drafter (no slot may draft, one token each); the next
+    // requests arrive together and the drafter reads their prompts: they draft at once, without a wake
+    for (const int variant : { 0, 1, 2 }) {
+        // 0: the fix; 1: LLAMA_LOCALAI_SPEC_PENDING_REST=1; 2: the measured length path, which keeps the old reading
+        const bool old_reading = variant != 0;
+        mode_params mp = waking_multi();
+        mp.multi_fixed   = variant != 2;
+        mp.multi_streams = 1;
+        mp.multi_len     = 3;
+        mp.pending_rest  = variant == 1;
+        policy pol(params(), true, mp);
+        std::vector<slot_in> in, next, pending;
+        for (int i = 0; i < 4; ++i) {
+            in.push_back({ i, 1, 6, 100 });
+            next.push_back({ i, 2, 6, 100 });
+            pending.push_back({ i, 2, 0, 100 });
+        }
+        for (int s = 0; s < 50; ++s) {
+            const auto k = pol.plan(in);
+            pol.observe_step(50000, 4 + 4 * k[0], true);
+            for (int i = 0; i < 4; ++i) {
+                pol.observe_accept(i, k[i], 2, nullptr);
+            }
+        }
+        pol.plan({ { 0, 1, 0, 100 } }); // the last token of the last request: a real rest
+        pol.observe_step(40000, 1, true);
+        pol.plan(pending);                // the first step after the prompts: every slot holds its draft
+        pol.observe_step(50000, 16, true);
+        const auto k = pol.plan(next);
+        if (old_reading) {
+            EXPECT(k[0] == 0, "the old reading: new requests wait for a wake");
+        } else {
+            EXPECT(k[0] == 3, "new requests whose prompts the drafter read draft at once");
+        }
+        pol.observe_step(50000, 4 + 4 * k[0], true);
+    }
+}
+
+static void test_pending_drafts_are_not_rests() {
+    for (const bool old_reading : { false, true }) {
+        mode_params mp = waking_multi();
+        mp.multi_fixed  = true;
+        mp.multi_len    = 3;
+        mp.pending_rest = old_reading;
+        policy pol(params(), true, mp);
+        std::vector<slot_in> in, pending;
+        for (int i = 0; i < 4; ++i) {
+            in.push_back({ i, 1, 6, 100 });
+            pending.push_back({ i, 1, 0, 100 });
+        }
+        for (int s = 0; s < 50; ++s) {
+            const auto k = pol.plan(in);
+            pol.observe_step(50000, 4 + 4 * k[0], true);
+            for (int i = 0; i < 4; ++i) {
+                pol.observe_accept(i, k[i], 2, nullptr);
+            }
+        }
+        pol.plan(pending);
+        pol.observe_step(50000, 16, true); // four slots, each with its draft of 3
+        const auto k = pol.plan(in);
+        if (old_reading) {
+            EXPECT(k[0] == 0, "the old reading: a wake after the step of pending drafts");
+        } else {
+            EXPECT(k[0] == 3, "pending drafts: the next round drafts at once");
+        }
+        pol.observe_step(50000, 4 + 4 * k[0], true);
+    }
+    mode_params mp = waking_multi();
+    mp.multi_fixed = true;
+    policy pol(params(), true, mp);
+    std::vector<slot_in> in = { { 0, 1, 6, 100 }, { 1, 1, 6, 100 } };
+    for (int s = 0; s < 20; ++s) {
+        const auto k = pol.plan(in);
+        pol.observe_step(40000, 2 + 2 * k[0], true);
+    }
+    pol.plan({ { 0, 1, 0, 100 }, { 1, 1, 0, 100 } });
+    EXPECT(pol.idle(), "a pause rests the drafter");
+    pol.observe_step(30000, 2, true); // plain batch: the drafter skipped it
+    int plain = 0;
+    for (int s = 0; s < 40; ++s) {
+        const auto k = pol.plan(in);
+        if (k[0] > 0) {
+            break;
+        }
+        plain++;
+        pol.observe_step(30000, 2, true);
+    }
+    EXPECT(plain == mp.wake, "a real pause still wakes the drafter before it drafts");
+}
+
+// ---- window price
+
+// n streams; a round of drafts of `len` costs base + row * n * len + draft * len microseconds; drafted position
+// j is accepted (given the one before) with chance acc(j). `rate(len)` is the true speed of a fixed length.
+struct wp_sim {
+    int    n = 4;
+    double base = 28000.0, row = 1600.0, draft = 1500.0;
+    std::vector<double> acc = { 0.8, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75 };
+    double hard_long = -1.0; // >= 0: rounds longer than the floor accept every position with this chance (a trap)
+    int    floor_len = 3;
+    double warm = 1.0;       // the first 2 rounds of each length cost this many times more (a new graph)
+    int    seen[33] = {};
+    uint64_t rng = 99;
+    double tokens = 0.0, us = 0.0;
+    std::vector<int> lens;
+    double u() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / 9007199254740992.0;
+    }
+    double cost(int len) const { return base + row * n * len + draft * len; }
+    double rate(int len) const {
+        double e = 0.0, c = 1.0;
+        for (int j = 0; j < len; ++j) {
+            c *= acc[std::min<size_t>(j, acc.size() - 1)];
+            e += c;
+        }
+        return n * (1.0 + e) / cost(len);
+    }
+    int best(int cap) const {
+        int b = 1;
+        for (int l = 1; l <= cap; ++l) {
+            if (rate(l) > rate(b)) {
+                b = l;
+            }
+        }
+        return b;
+    }
+};
+
+static mode_params pricing(int floor_len = 3) {
+    mode_params mp = waking_multi();
+    mp.multi_fixed   = true;
+    mp.multi_streams = 1;
+    mp.multi_len     = floor_len;
+    mp.window_price  = true;
+    return mp;
+}
+
+static void run_wp(policy & pol, wp_sim & m, int rounds, int cap = 8) {
+    std::vector<slot_in> in;
+    for (int i = 0; i < m.n; ++i) {
+        in.push_back({ i, 1, cap, 100 });
+    }
+    for (int s = 0; s < rounds; ++s) {
+        const auto k = pol.plan(in);
+        const int len = k[0];
+        const double t = m.cost(len) * (m.seen[std::min(len, 32)]++ < 2 ? m.warm : 1.0);
+        pol.observe_step((int64_t) t, m.n + m.n * len, true);
+        double got = 0.0;
+        for (int i = 0; i < m.n; ++i) {
+            int a = 0;
+            while (a < k[i]) {
+                const double q = m.hard_long >= 0.0 && len > m.floor_len ? m.hard_long : m.acc[std::min<size_t>(a, m.acc.size() - 1)];
+                if (m.u() >= q) {
+                    break;
+                }
+                ++a;
+            }
+            if (k[i] > 0) {
+                pol.observe_accept(i, k[i], a, nullptr);
+            }
+            got += a;
+        }
+        m.tokens += m.n + got;
+        m.us += t;
+        m.lens.push_back(len);
+    }
+}
+
+static void test_wp_finds_the_best_length() {
+    for (const int n : { 2, 4, 8 }) {
+        for (const double a : { 0.45, 0.65, 0.8, 0.92 }) {
+            for (const double row : { 600.0, 1600.0, 3000.0 }) {
+                wp_sim m;
+                m.n = n;
+                m.row = row;
+                m.acc.assign(8, a);
+                policy pol(params(), true, pricing());
+                run_wp(pol, m, 6000);
+                double r = 0.0;
+                for (size_t i = m.lens.size() - 3000; i < m.lens.size(); ++i) {
+                    r += m.rate(m.lens[i]);
+                }
+                r /= 3000.0;
+                const int b = m.best(8);
+                if (std::getenv("DPT_DEBUG")) {
+                    std::fprintf(stderr, "wp n %d acc %.2f row %.0f: best %d, tail mean length %.2f, speed %.3f of best, %.3f of floor 3\n",
+                                 n, a, row, b, tail_mean(m.lens, 3000), r / m.rate(b), r / m.rate(3));
+                }
+                EXPECT(r > 0.95 * m.rate(b), "the priced length is within 5% of the best fixed length");
+                EXPECT(r > 0.99 * m.rate(3), "never below the floor length by more than 1%");
+            }
+        }
+    }
+}
+
+static void test_wp_follows_the_text() {
+    // the text alternates every 300 rounds between one that accepts much and one that accepts little: the price
+    // follows it within a few rounds and beats every fixed length
+    wp_sim m;
+    m.n = 4;
+    policy pol(params(), true, pricing());
+    std::vector<slot_in> in;
+    double best_fixed = 0.0;
+    wp_sim hi = m, lo = m;
+    hi.acc.assign(8, 0.92);
+    lo.acc.assign(8, 0.45);
+    for (int l = 1; l <= 8; ++l) {
+        best_fixed = std::max(best_fixed, 2.0 / (1.0 / hi.rate(l) + 1.0 / lo.rate(l)));
+    }
+    for (int phase = 0; phase < 20; ++phase) {
+        m.acc = phase % 2 ? lo.acc : hi.acc;
+        run_wp(pol, m, 300);
+    }
+    // the speed over the run (time weighted) against the best fixed length on the same mix
+    EXPECT(m.tokens / m.us > 1.05 * best_fixed, "the per-round length beats the best fixed length by 5% on a changing text");
+}
+
+static void test_wp_guard_falls_back_to_the_floor() {
+    // a trap: rounds longer than the floor accept little, the floor rounds much, so the pooled counts mislead the
+    // price. The checks against the floor length catch it and the path drafts the floor.
+    wp_sim m;
+    m.n = 4;
+    m.row = 300.0;
+    m.draft = 300.0;
+    m.acc.assign(8, 0.95);
+    m.hard_long = 0.05;
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 20000);
+    wp_sim floor_only = m;
+    double r_floor = floor_only.rate(3);
+    double r = 0.0;
+    for (size_t i = m.lens.size() - 5000; i < m.lens.size(); ++i) {
+        r += m.lens[i] > 3 ? 0.0 : 1.0;
+    }
+    if (std::getenv("DPT_DEBUG")) {
+        std::fprintf(stderr, "wp trap: speed %.3f of the floor, %.2f of the last 5000 rounds at the floor or shorter\n",
+                     (m.tokens / m.us) / r_floor, r / 5000.0);
+    }
+    EXPECT(r / 5000.0 > 0.8, "the floor length after lost checks");
+    EXPECT(m.tokens / m.us > 0.85 * r_floor, "the trap costs at most 15% over the whole run");
+    const std::string log = pol.report(1);
+    EXPECT(log.find("window price off") != std::string::npos, "the fallback is logged");
+}
+
+static void test_wp_off_keeps_the_fixed_length() {
+    mode_params mp = pricing();
+    mp.window_price = false;
+    wp_sim m;
+    m.acc.assign(8, 0.92);
+    policy pol(params(), true, mp);
+    run_wp(pol, m, 500);
+    int most = 0;
+    for (const int l : m.lens) {
+        most = std::max(most, l);
+    }
+    EXPECT(most == 3, "without the switch the fixed length stays");
+    setenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "1", 1);
+    EXPECT(mode_params().window_price, "the variable turns it on");
+    setenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "0", 1);
+    EXPECT(!mode_params().window_price, "0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_WINDOW_PRICE");
+    EXPECT(!mode_params().window_price, "off when unset");
+}
+
+static void test_wp_one_stream_keeps_its_length() {
+    // one stream: the verify pass is most of the round, so the price stays out and the floor length runs
+    wp_sim m;
+    m.n = 1;
+    m.acc.assign(8, 0.92);
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 600);
+    bool all3 = true;
+    for (const int l : m.lens) {
+        all3 = all3 && l == 3;
+    }
+    EXPECT(all3, "one stream drafts the floor length with the switch on");
+}
+
+static void test_wp_new_shapes_are_not_timed() {
+    // the first rounds of each length cost 6 times more (the graph of a new batch shape): the price still finds a
+    // length within 5% of the best, because those rounds are not timed
+    wp_sim m;
+    m.n = 4;
+    m.acc.assign(8, 0.9);
+    m.row = 600.0;
+    m.warm = 6.0;
+    policy pol(params(), true, pricing());
+    run_wp(pol, m, 4000);
+    double r = 0.0;
+    for (size_t i = m.lens.size() - 2000; i < m.lens.size(); ++i) {
+        r += m.rate(m.lens[i]);
+    }
+    r /= 2000.0;
+    EXPECT(r > 0.95 * m.rate(m.best(8)), "new shapes do not price a length out");
+}
+
+static void test_wp_respects_caps() {
+    // a slot near the end of its reply has a smaller cap: it drafts at most that; the length never passes the ceiling
+    policy pol(params(), true, pricing());
+    std::vector<slot_in> in = { { 0, 1, 2, 100 }, { 1, 1, 5, 100 } };
+    for (int s = 0; s < 400; ++s) {
+        const auto k = pol.plan(in);
+        EXPECT(k[0] <= 2 && k[1] <= 5, "caps bound the draft");
+        pol.observe_step(30000 + 2000 * k[1], 2 + k[0] + k[1], true);
+        pol.observe_accept(0, k[0], k[0], nullptr);
+        pol.observe_accept(1, k[1], k[1], nullptr);
+    }
+}
+
 int main() {
     test_short_mtp_group();
     test_counts();
@@ -1266,6 +1582,15 @@ int main() {
     test_tune_finds_the_best_length();
     test_tune_follows_the_text();
     test_tune_many_streams_and_off();
+    test_pending_drafts_are_not_rests();
+    test_new_requests_after_a_rest_draft_at_once();
+    test_wp_finds_the_best_length();
+    test_wp_follows_the_text();
+    test_wp_guard_falls_back_to_the_floor();
+    test_wp_off_keeps_the_fixed_length();
+    test_wp_one_stream_keeps_its_length();
+    test_wp_new_shapes_are_not_timed();
+    test_wp_respects_caps();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
