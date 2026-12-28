@@ -488,9 +488,9 @@
   },
   "localMachine": {
     "name": "Mesin ini",
-    "running_one": "menjalankan {{count}} model sekarang.",
-    "running_other": "menjalankan {{count}} model sekarang.",
-    "idle": "tidak menjalankan model sekarang.",
+    "loaded": "Dimuat: {{names}}",
+    "idle": "Tidak ada model yang dimuat",
+    "chip": "Dalam proses ini",
     "rule": "Mesin ini memuat model hanya saat tidak ada worker yang dapat melayaninya.",
     "workers_one": "{{healthy}} dari {{count}} worker sehat",
     "workers_other": "{{healthy}} dari {{count}} worker sehat",

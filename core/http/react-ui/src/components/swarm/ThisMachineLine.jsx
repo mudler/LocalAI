@@ -5,6 +5,10 @@ import { useLocalMachine } from '../../hooks/useLocalMachine'
 import { runsLocally } from '../../utils/localPlacement'
 import { formatBytes } from '../nodes/nodeStatus'
 import { thisMachineRow } from './thisMachineRow'
+import { cssVars } from '../../utils/modelLedger'
+import { NO_VALUE } from '../../utils/nodeTelemetry'
+import { Tag } from '../ui'
+import Figure from './Figure'
 import Icon from '../Icon'
 
 // The frontend itself, as the first row of the workers roster. It is drawn by
@@ -17,32 +21,39 @@ import Icon from '../Icon'
 //             already holds it; read here when absent
 export function ThisMachineRowView({ row, runs }) {
   const { t } = useTranslation('swarm')
-  const { memory, modelCount, modelNames } = row
-  const memoryText = memory
-    ? t(memory.kind === 'gpu' ? 'localMachine.gpuMemory' : 'localMachine.memory', { used: formatBytes(memory.used), total: formatBytes(memory.total) })
-    : t('localMachine.noReading')
+  const { memory, percent, modelCount, modelNames } = row
+  const level = percent >= 90 ? ' dk-meter-seg--error' : percent >= 75 ? ' dk-meter-seg--warn' : ''
+  const memoryName = t(memory?.kind === 'gpu' ? 'localMachine.gpuMemory' : 'localMachine.memory', { used: memory ? formatBytes(memory.used) : '', total: memory ? formatBytes(memory.total) : '' })
   return (
     <section className="wk-machine-row" data-testid="this-machine-line" aria-label={t('localMachine.name')}>
-      <Icon name="server" />
+      <span className="wk-machine-row__icon"><Icon name="server" /></span>
       <div className="wk-machine-row__body">
         <p className="wk-machine-row__title">
-          <strong>{t('localMachine.name')}</strong>{' '}
-          <span className="wk-machine-row__host">{t('localMachine.host')}</span>
+          <strong>{t('localMachine.name')}</strong>
+          <Tag title={t('localMachine.host')} testId="this-machine-chip">{t('localMachine.chip')}</Tag>
         </p>
-        <p className="wk-machine-row__meta">
-          <span data-testid="this-machine-models">
-            {modelCount === 0 ? t('localMachine.idle') : t('localMachine.running', { count: modelCount })}
-          </span>
-          {modelNames.length > 0 && <span className="wk-machine-row__names">{modelNames.join(', ')}</span>}
-          <span data-testid="this-machine-memory">{memoryText}</span>
+        <p className="wk-machine-row__status" data-testid="this-machine-models" data-idle={modelCount === 0 || undefined}>
+          {modelCount === 0 ? t('localMachine.idle') : t('localMachine.loaded', { names: modelNames.join(', ') })}
         </p>
         {runs && (
-          <p className="wk-machine-row__meta">
+          <p className="wk-machine-row__hint">
             {t('localMachine.rule')}{' '}
             <Link className="dk-link" to="/app/settings?group=swarm#settings-field-local_inference">{t('eviction.change')}</Link>
           </p>
         )}
       </div>
+      <span className="wk-machine-row__mem" data-testid="this-machine-memory">
+        <Figure
+          label={t('table.memoryShort')} value={memory ? `${formatBytes(memory.used)} / ${formatBytes(memory.total)}` : NO_VALUE}
+          sub={memory ? '' : t('localMachine.noReading')}
+        />
+        <span
+          className="dk-meter wk-meter"
+          {...(memory ? { role: 'img', 'aria-label': memoryName } : { 'aria-hidden': true })}
+        >
+          {memory && <span className={`dk-meter-seg${level}`} style={cssVars({ '--dk-w': `${percent}%` })} />}
+        </span>
+      </span>
     </section>
   )
 }

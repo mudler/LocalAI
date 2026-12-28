@@ -792,9 +792,9 @@
   },
   "localMachine": {
     "name": "本机",
-    "running_one": "当前运行 {{count}} 个模型。",
-    "running_other": "当前运行 {{count}} 个模型。",
-    "idle": "当前未运行模型。",
+    "loaded": "已加载：{{names}}",
+    "idle": "未加载模型",
+    "chip": "进程内",
     "rule": "仅当没有工作节点能够提供模型时，本机才加载模型。",
     "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
     "workers_other": "{{count}} 个工作节点中 {{healthy}} 个健康",

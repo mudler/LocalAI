@@ -8,13 +8,14 @@ import { memoryOf } from '../../utils/swarm.js'
 // utils/localHost.js).
 //
 // The frontend is not a node of the registry, so the row has no id, no state
-// to change and no action. `memory` is the GPU memory when the host reports any
+// to change and no action. `percent` is its use in whole percent. `memory` is the GPU memory when the host reports any
 // and system memory otherwise; it is null while no reading exists.
 export function thisMachineRow({ resources, rows } = {}) {
   const memory = memoryOf(hostAsNode(resources) || {})
   const models = ownModels(rows)
   return {
     memory,
+    percent: memory ? Math.round(memory.usagePercent) : null,
     modelCount: models.length,
     modelNames: models.map(model => model.model_name),
     actions: [],

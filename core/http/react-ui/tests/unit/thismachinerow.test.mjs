@@ -15,6 +15,7 @@ test('this machine row: GPU memory and loaded models come from the host readings
   assert.equal(row.memory.kind, 'gpu')
   assert.equal(row.memory.total, 24 * GB)
   assert.equal(row.memory.used, 16 * GB)
+  assert.equal(row.percent, 67)
   assert.equal(row.modelCount, 1)
   assert.deepEqual(row.modelNames, ['alpha'])
 })
@@ -29,6 +30,7 @@ test('this machine row: falls back to system memory without a GPU', () => {
 test('this machine row: no readings give no memory, and no actions ever', () => {
   const row = thisMachineRow({})
   assert.equal(row.memory, null)
+  assert.equal(row.percent, null)
   assert.equal(row.modelCount, 0)
   assert.deepEqual(row.actions, [])
 })

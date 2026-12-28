@@ -488,9 +488,9 @@
   },
   "localMachine": {
     "name": "Diese Maschine",
-    "running_one": "führt jetzt {{count}} Modell aus.",
-    "running_other": "führt jetzt {{count}} Modelle aus.",
-    "idle": "führt jetzt kein Modell aus.",
+    "loaded": "Geladen: {{names}}",
+    "idle": "Kein Modell geladen",
+    "chip": "Im selben Prozess",
     "rule": "Sie lädt ein Modell nur, wenn kein Worker es bedienen kann.",
     "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
     "workers_other": "{{healthy}} von {{count}} Workern fehlerfrei",
