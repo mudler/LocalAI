@@ -284,6 +284,33 @@ int main(int argc, char ** argv) {
             }
         }
     }
+    // The free memory for an allocation: the kernel estimate counts only on a device that shares the memory of the CPU.
+    {
+        const char * text = "MemTotal:       125000000 kB\nMemFree:          900000 kB\nMemAvailable:   80000000 kB\nHugePages_Total:       0\n";
+        const size_t gib = (size_t) 1 << 30;
+        props shared     = nvidia(1210, true, 48, 24, true);
+        props own        = nvidia(1200, false, 170, 96, true);
+        const struct {
+            const char * what;
+            size_t       got, want;
+        } cases[] = {
+            { "MemAvailable in bytes", meminfo_available_bytes(text), (size_t) 80000000 * 1024 },
+            { "no MemAvailable line", meminfo_available_bytes("MemTotal: 1 kB\nMemFree: 1 kB\n"), 0 },
+            { "last line without a newline", meminfo_available_bytes("MemFree: 1 kB\nMemAvailable: 2048 kB"), (size_t) 2048 * 1024 },
+            { "reserved huge pages", meminfo_available_bytes("MemAvailable: 2048 kB\nHugePages_Total:    512\n"), 0 },
+            { "null text", meminfo_available_bytes(nullptr), 0 },
+            { "shared memory takes the larger estimate", free_memory_for_allocation(shared, gib / 2, 70 * gib), 70 * gib },
+            { "shared memory keeps a larger driver value", free_memory_for_allocation(shared, 90 * gib, 70 * gib), 90 * gib },
+            { "shared memory without an estimate", free_memory_for_allocation(shared, gib / 2, 0), gib / 2 },
+            { "own memory keeps the driver value", free_memory_for_allocation(own, gib / 2, 70 * gib), gib / 2 },
+        };
+        for (const auto & c : cases) {
+            if (c.got != c.want) {
+                std::fprintf(stderr, "FAIL: free memory, %s: got %zu, want %zu\n", c.what, c.got, c.want);
+                failures++;
+            }
+        }
+    }
     if (failures) {
         std::fprintf(stderr, "device_rules_test: %d failure(s)\n", failures);
         return 1;

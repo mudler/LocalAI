@@ -20,6 +20,8 @@
 // Header only, standard library only, no CUDA: the unit test builds without a GPU.
 
 #include <cstddef>
+#include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace localai_dev {
@@ -287,6 +289,46 @@ inline bool max_admits(const max_rule & r, const std::vector<props> & gpus) {
         }
     }
     return true;
+}
+
+// ---- the memory a device can take now
+
+// A GPU that shares the memory of the CPU can also take the pages that the kernel gives back on demand (the file
+// cache). The free memory that the driver reports leaves these pages out, so after a large file was read it is far
+// below what an allocation can get. `meminfo` is the text of /proc/meminfo. Returns the MemAvailable line in bytes.
+// Returns 0 when the line is missing, and when huge pages are reserved: the estimate of the kernel does not describe
+// that pool.
+inline size_t meminfo_available_bytes(const char * meminfo) {
+    if (meminfo == nullptr) {
+        return 0;
+    }
+    unsigned long long available_kb = 0;
+    unsigned long long huge_pages   = 0;
+    bool have_available = false;
+    for (const char * line = meminfo; *line != '\0';) {
+        unsigned long long v = 0;
+        if (std::sscanf(line, "MemAvailable: %llu kB", &v) == 1) {
+            available_kb   = v;
+            have_available = true;
+        } else if (std::sscanf(line, "HugePages_Total: %llu", &v) == 1) {
+            huge_pages = v;
+        }
+        const char * next = std::strchr(line, '\n');
+        if (next == nullptr) {
+            break;
+        }
+        line = next + 1;
+    }
+    if (!have_available || huge_pages != 0) {
+        return 0;
+    }
+    return (size_t) available_kb * 1024;
+}
+
+// The free memory a rule may count on for a new allocation: the value of the driver, or the estimate of the kernel
+// when the device shares the memory of the CPU and that estimate is larger.
+inline size_t free_memory_for_allocation(const props & d, const size_t driver_free, const size_t kernel_available) {
+    return d.shares_cpu_memory && kernel_available > driver_free ? kernel_available : driver_free;
 }
 
 } // namespace localai_dev

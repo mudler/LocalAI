@@ -15,6 +15,7 @@
 #include "localai-device-rules.h"
 
 #include <array>
+#include <cstdio>
 
 static inline const localai_dev::props & localai_dev_props(const int device) {
     static const std::array<localai_dev::props, GGML_CUDA_MAX_DEVICES> all = [] {
@@ -85,4 +86,30 @@ static inline size_t localai_dev_free_vram(const int device) {
     }
     (void) cudaSetDevice(prev);
     return ok ? free_b : 0;
+}
+
+// The memory the current CUDA device can take for a new allocation now, for a check that runs while the model works.
+// `device` is the ggml-cuda device that is current. A device that shares the memory of the CPU counts the pages the
+// kernel gives back on demand (device_rules.h, free_memory_for_allocation); with count_reclaimable false the value
+// is the one of the driver. 0 when the driver cannot be read.
+static inline size_t localai_dev_free_for_allocation(const int device, const bool count_reclaimable) {
+    size_t free_b = 0, total_b = 0;
+    if (cudaMemGetInfo(&free_b, &total_b) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return 0;
+    }
+    if (!count_reclaimable || !localai_dev_props(device).shares_cpu_memory) {
+        return free_b;
+    }
+    size_t available = 0;
+#if defined(__linux__)
+    if (FILE * f = fopen("/proc/meminfo", "r")) {
+        char text[8192];
+        const size_t n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[n]   = '\0';
+        available = localai_dev::meminfo_available_bytes(text);
+    }
+#endif
+    return localai_dev::free_memory_for_allocation(localai_dev_props(device), free_b, available);
 }

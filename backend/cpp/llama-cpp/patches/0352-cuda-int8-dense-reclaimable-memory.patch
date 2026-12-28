@@ -1,0 +1,94 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: count reclaimable memory before the int8 rows of a dense weight are
+built on a GPU that shares the memory of the CPU.
+
+The int8 dense path of 0122 builds the int8 rows of a weight the first time
+the weight is used, and only when the device has the bytes of the rows plus
+1 GiB free. It read the free memory from the driver. On a GPU that shares the
+memory of the CPU (GB10, Jetson) the driver leaves the file cache out of that
+value. After a model file was read, the cache can hold most of the memory, the
+driver then reports less than 1 GiB free, and the check fails although an
+allocation would get the memory. The weights whose rows were not built yet
+stay on MMQ, with no message. In a trace of a 16K prompt on GB10 with a full
+file cache, the rows of blocks 8 to 22 were built and blocks 23 to 39 stayed
+on MMQ (attn_qkv 2.22 ms per call on MMQ against 1.15 ms on the int8 path).
+
+The check now reads the free memory through localai_dev_free_for_allocation
+(localai-device-props.cuh): the value of the driver, or the MemAvailable line
+of /proc/meminfo when the device shares the memory of the CPU and that value
+is larger. The memory report of the backend uses the same line at load. A GPU
+with its own memory keeps the value of the driver. When the check fails, the
+first failure writes one warning with the name of the weight and the sizes.
+
+The output of a run changes only where the old check failed: those weights
+now take the int8 path that the switch documents.
+
+LLAMA_LOCALAI_INT8_DENSE_FREE=driver, read once, restores the value of the
+driver alone (tests). No model option.
+
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -7,6 +7,7 @@
+ 
+ #include <algorithm>
+ #include <cstdlib>
++#include <cstring>
+ 
+ #define LOCALAI_INT8_DENSE_CC_THOR        1100
+ #define LOCALAI_INT8_DENSE_CC_GB10        1210
+@@ -102,6 +103,17 @@
+     }();
+     return on;
+ }
++
++// LocalAI 0352: the free memory that the build of the int8 rows checks. A GPU that shares the memory of the CPU counts the
++// pages the kernel gives back on demand (localai_dev_free_for_allocation), as the memory report of the backend does at load.
++// LLAMA_LOCALAI_INT8_DENSE_FREE=driver, read once, restores the value of the driver alone (tests).
++static bool localai_int8_dense_count_reclaimable() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_FREE");
++        return env == nullptr || strcmp(env, "driver") != 0;
++    }();
++    return on;
++}
+ 
+ // LocalAI 0342: token bands of the int8 GEMM. The grid runs the token tiles of one weight tile one after the other, so each
+ // weight tile reads the whole int8 image of the activation (T x K bytes) again. While that image stays in L2 the reads hit
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -27,10 +27,12 @@
+ #include "common.cuh"
+ #include "convert.cuh"
+ #include "localai-int8-dense-policy.cuh"
++#include "localai-device-props.cuh"
+ 
+ #include <cstdlib>
+ #include <cstdio>
+ #include <cstring>
++#include <atomic>
+ #include <mutex>
+ #include <unordered_map>
+ 
+@@ -319,8 +321,16 @@
+                 return false;
+             }
+         }
+-        size_t free_b = 0, total_b = 0;
+-        if (cudaMemGetInfo(&free_b, &total_b) != cudaSuccess || free_b < bytes + ((size_t) 1 << 30)) {
++        // LocalAI 0352: on a device that shares the memory of the CPU the driver leaves the file cache out of its free
++        // memory, so after a model file was read the check failed with most of the memory still available, and the
++        // weights that came later stayed on MMQ.
++        const size_t free_b = localai_dev_free_for_allocation(ctx.device, localai_int8_dense_count_reclaimable());
++        if (free_b < bytes + ((size_t) 1 << 30)) {
++            static std::atomic<bool> told{false};
++            if (!told.exchange(true)) {
++                GGML_LOG_WARN("%s: %s and the dense weights after it stay on MMQ: %zu MiB of memory are free, the int8 rows need %zu MiB and 1024 MiB of margin\n",
++                    __func__, src0->name, free_b >> 20, bytes >> 20);
++            }
+             return false;
+         }
+         if (cudaMalloc(&w.q, (size_t) N * K) != cudaSuccess) {
