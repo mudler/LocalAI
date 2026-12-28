@@ -93,6 +93,14 @@ func (f *fakeJobHost) StartJob(_ context.Context, s hostexec.JobSpec) (bgjob.Inf
 	return j.Info(), nil
 }
 
+// sandboxOf is the sandbox chat that job id was asked to run in. StartJob writes the map from the job's
+// goroutine, so a spec reads it under the lock.
+func (f *fakeJobHost) sandboxOf(id string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.sandbox[id]
+}
+
 func (f *fakeJobHost) proc(id string) *jobProc {
 	f.mu.Lock()
 	defer f.mu.Unlock()

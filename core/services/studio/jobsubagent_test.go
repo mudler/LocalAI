@@ -226,7 +226,7 @@ var _ = Describe("background jobs of sub-agents", func() {
 			in := g.infos()[0]
 			Expect(in.Chat).To(Equal(child))
 			Expect(in.Parent).To(Equal(g.parent))
-			Expect(g.host.sandbox[in.ID]).To(Equal(g.parent), "the process runs in the parent's sandbox")
+			Expect(g.host.sandboxOf(in.ID)).To(Equal(g.parent), "the process runs in the parent's sandbox")
 			until("the stub", func() bool {
 				rec, err := g.r.svc.Get(ctx, alice, child)
 				return err == nil && len(rec.Jobs) == 1
