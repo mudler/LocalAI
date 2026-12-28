@@ -42,6 +42,24 @@ func embeddingItem(embeddings []float32, index int, encodingFormat string) schem
 	return schema.Item{Embedding: embeddings, Index: index, Object: "embedding"}
 }
 
+// requestContextErr returns the cancellation/deadline error if either the
+// request-scoped LocalAI context or the underlying HTTP request context is done.
+// Checking both avoids the goroutine scheduling race in middleware/request.go
+// when the client disconnects.
+func requestContextErr(c echo.Context, input *schema.OpenAIRequest) error {
+	if input != nil && input.Context != nil {
+		if err := input.Context.Err(); err != nil {
+			return err
+		}
+	}
+	if c != nil && c.Request() != nil {
+		if err := c.Request().Context().Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // EmbeddingsEndpoint is the OpenAI Embeddings API endpoint https://platform.openai.com/docs/api-reference/embeddings
 // LocalAI extensions: a chat conversation can be embedded by sending
 // `messages` (mutually exclusive with `input`; one conversation per request,
@@ -96,6 +114,9 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 		promptTokens := 0
 
 		for i, s := range modelConfig.InputToken {
+			if err := requestContextErr(c, input); err != nil {
+				return err
+			}
 			// get the model function to call for the result
 			embedFn, err := backend.ModelEmbedding(input.Context, "", s, ml, *modelConfig, appConfig)
 			if err != nil {
@@ -114,6 +135,9 @@ func EmbeddingsEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 		}
 
 		for i, s := range modelConfig.InputStrings {
+			if err := requestContextErr(c, input); err != nil {
+				return err
+			}
 			// get the model function to call for the result
 			embedFn, err := backend.ModelEmbedding(input.Context, s, []int{}, ml, *modelConfig, appConfig)
 			if err != nil {
