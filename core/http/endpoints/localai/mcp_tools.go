@@ -55,7 +55,7 @@ func MCPServersEndpoint(cl *config.ModelConfigLoader, appConfig *config.Applicat
 		// In distributed mode, route discovery through NATS to an agent worker
 		// that can actually connect to the MCP servers.
 		if agentControl != nil {
-			resp, err := mcpTools.DiscoverMCPToolsRemote(c.Request().Context(), agentControl, cfg.MCPSessionKey(), remote, stdio)
+			resp, err := mcpTools.DiscoverMCPToolsRemote(c.Request().Context(), agentControl, cfg.MCPSessionKey(), remote, stdio, nil)
 			if err != nil {
 				return c.JSON(http.StatusOK, map[string]any{
 					"model":   modelName,
@@ -112,7 +112,7 @@ func MCPServersEndpointFromMiddleware(agentControl mcpTools.AgentControl) echo.H
 
 		// In distributed mode, route discovery through NATS to an agent worker.
 		if agentControl != nil {
-			resp, err := mcpTools.DiscoverMCPToolsRemote(c.Request().Context(), agentControl, cfg.MCPSessionKey(), remote, stdio)
+			resp, err := mcpTools.DiscoverMCPToolsRemote(c.Request().Context(), agentControl, cfg.MCPSessionKey(), remote, stdio, nil)
 			if err != nil {
 				return c.JSON(http.StatusOK, map[string]any{
 					"model":   cfg.Name,

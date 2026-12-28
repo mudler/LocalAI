@@ -2032,6 +2032,8 @@ MCP servers configured in model configs work in distributed mode. The frontend r
 - **MCP discovery** (`GET /v1/mcp/servers/:model`): routed to agent workers which create sessions and return server info
 - **MCP tool execution** (during `/v1/chat/completions`): tool calls are routed to agent workers by request and reply
 
+The servers that a request or a saved agent selects also apply on the agent worker. When two servers of a model offer a tool of the same name, the call goes to the selected one. Update the agent workers together with the frontends: with an agent worker of an older version, a tool that a server outside the selection also offers can be missing from the chat.
+
 ## vLLM Multi-Node (Data-Parallel)
 
 A single vLLM model can span multiple GPU nodes via data parallelism: the head node serves the OpenAI API and runs the local DP ranks, follower nodes run vanilla `vllm serve --headless` and speak ZMQ directly to the head. LocalAI's role is starting the follower processes and surfacing them in the admin UI; the cross-rank tensor traffic is vLLM's own.

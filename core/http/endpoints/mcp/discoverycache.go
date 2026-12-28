@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,8 +53,10 @@ func (c *DiscoveryCache) now() time.Time {
 func (c *DiscoveryCache) discover(ctx context.Context, control AgentControl, model string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
 ) (*mcpRemote.MCPDiscoveryResponse, error) {
-	raw, err := json.Marshal([]any{model, remote, stdio})
+	enabledServers = slices.Sorted(slices.Values(enabledServers))
+	raw, err := json.Marshal([]any{model, remote, stdio, enabledServers})
 	if err != nil {
 		return nil, err
 	}
@@ -71,10 +74,13 @@ func (c *DiscoveryCache) discover(ctx context.Context, control AgentControl, mod
 	if e == nil {
 		e = &discovery{done: make(chan struct{})}
 		c.entries[key] = e
-		names := append(sortedKeys(remote.Servers), sortedKeys(stdio.Servers)...)
+		names := enabledServers
+		if len(names) == 0 {
+			names = append(sortedKeys(remote.Servers), sortedKeys(stdio.Servers)...)
+		}
 		done := buildtrace.Start(ctx, "mcp:"+strings.Join(names, ","))
 		go func(ctx context.Context) {
-			resp, err := DiscoverMCPToolsRemote(ctx, control, model, remote, stdio)
+			resp, err := DiscoverMCPToolsRemote(ctx, control, model, remote, stdio, enabledServers)
 			done()
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -121,8 +127,8 @@ func (c *DiscoveryCache) NewToolExecutor(ctx context.Context, control AgentContr
 	if control == nil {
 		return NewToolExecutor(ctx, nil, model, remote, stdio, enabledServers)
 	}
-	e := &DistributedToolExecutor{agentControl: control, modelName: model, remote: remote, stdio: stdio}
-	resp, err := c.discover(ctx, control, model, remote, stdio)
+	e := &DistributedToolExecutor{agentControl: control, modelName: model, remote: remote, stdio: stdio, enabled: enabledServers}
+	resp, err := c.discover(ctx, control, model, remote, stdio, enabledServers)
 	if err != nil {
 		xlog.Error("Failed to discover MCP tools (distributed)", "error", err)
 	} else if resp != nil {

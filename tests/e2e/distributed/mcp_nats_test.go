@@ -54,6 +54,7 @@ var _ = Describe("MCP NATS Routing", Label("Distributed"), func() {
 				"test-model",
 				config.MCPGenericConfig[config.MCPRemoteServers]{},
 				config.MCPGenericConfig[config.MCPSTDIOServers]{},
+				nil,
 				"weather",
 				`{"city": "London"}`,
 			)
@@ -79,6 +80,7 @@ var _ = Describe("MCP NATS Routing", Label("Distributed"), func() {
 				"test-model",
 				config.MCPGenericConfig[config.MCPRemoteServers]{},
 				config.MCPGenericConfig[config.MCPSTDIOServers]{},
+				nil,
 				"unknown",
 				"{}",
 			)
@@ -118,6 +120,7 @@ var _ = Describe("MCP NATS Routing", Label("Distributed"), func() {
 				"discovery-model",
 				config.MCPGenericConfig[config.MCPRemoteServers]{},
 				config.MCPGenericConfig[config.MCPSTDIOServers]{},
+				nil,
 			)
 			Expect(err).ToNot(HaveOccurred())
 			Expect(result.Servers).To(HaveLen(2))

@@ -16,6 +16,10 @@ type MCPToolRequest struct {
 	Arguments     map[string]any                                   `json:"arguments,omitempty"`
 	RemoteServers config.MCPGenericConfig[config.MCPRemoteServers] `json:"remote_servers"`
 	StdioServers  config.MCPGenericConfig[config.MCPSTDIOServers]  `json:"stdio_servers"`
+	// EnabledServers names the servers the caller may use; empty means all of
+	// them. RemoteServers and StdioServers always hold the whole configuration
+	// of the model, because the worker keeps one set of sessions per model.
+	EnabledServers []string `json:"enabled_servers,omitempty"`
 }
 
 // ToolHandler serves one MCP tool request on an agent worker. It returns no
@@ -39,6 +43,10 @@ type MCPDiscoveryRequest struct {
 	ModelName     string                                           `json:"model_name"`
 	RemoteServers config.MCPGenericConfig[config.MCPRemoteServers] `json:"remote_servers"`
 	StdioServers  config.MCPGenericConfig[config.MCPSTDIOServers]  `json:"stdio_servers"`
+	// EnabledServers names the servers the caller may use; empty means all of
+	// them. RemoteServers and StdioServers always hold the whole configuration
+	// of the model, because the worker keeps one set of sessions per model.
+	EnabledServers []string `json:"enabled_servers,omitempty"`
 }
 
 // MCPDiscoveryResponse is the NATS reply for an MCP discovery request.

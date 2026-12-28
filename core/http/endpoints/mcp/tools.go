@@ -418,12 +418,14 @@ func ExecuteMCPToolCall(ctx context.Context, tools []MCPToolInfo, toolName strin
 
 // ExecuteMCPToolCallRemote routes an MCP tool execution request to an agent worker.
 // Used in distributed mode when the frontend doesn't hold MCP sessions locally.
+// Only the servers of enabledServers are asked (all of them when it is empty).
 func ExecuteMCPToolCallRemote(
 	ctx context.Context,
 	agentControl AgentControl,
 	modelName string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
 	toolName, arguments string,
 ) (string, error) {
 	if addontools.IsToolName(toolName) {
@@ -441,11 +443,12 @@ func ExecuteMCPToolCallRemote(
 	}
 
 	req := mcpRemote.MCPToolRequest{
-		ModelName:     modelName,
-		ToolName:      toolName,
-		Arguments:     args,
-		RemoteServers: remote,
-		StdioServers:  stdio,
+		ModelName:      modelName,
+		ToolName:       toolName,
+		Arguments:      args,
+		RemoteServers:  remote,
+		StdioServers:   stdio,
+		EnabledServers: enabledServers,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, config.DefaultMCPToolTimeout)
@@ -461,22 +464,25 @@ func ExecuteMCPToolCallRemote(
 }
 
 // DiscoverMCPToolsRemote routes an MCP discovery request to an agent worker.
-// Returns server info and tool function schemas from the remote worker.
+// Returns server info and tool function schemas from the remote worker, for the
+// servers of enabledServers (all of them when it is empty).
 func DiscoverMCPToolsRemote(
 	ctx context.Context,
 	agentControl AgentControl,
 	modelName string,
 	remote config.MCPGenericConfig[config.MCPRemoteServers],
 	stdio config.MCPGenericConfig[config.MCPSTDIOServers],
+	enabledServers []string,
 ) (*mcpRemote.MCPDiscoveryResponse, error) {
 	if agentControl == nil {
 		return nil, fmt.Errorf("agent control not configured for distributed MCP")
 	}
 
 	req := mcpRemote.MCPDiscoveryRequest{
-		ModelName:     modelName,
-		RemoteServers: remote,
-		StdioServers:  stdio,
+		ModelName:      modelName,
+		RemoteServers:  remote,
+		StdioServers:   stdio,
+		EnabledServers: enabledServers,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, config.DefaultMCPDiscoveryTimeout)
