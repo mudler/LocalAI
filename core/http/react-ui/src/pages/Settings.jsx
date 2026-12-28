@@ -396,7 +396,7 @@ export default function Settings() {
     && !(clusterOn && f.category === 'models')
     && !(f.cluster && !clusterOn && !poolOn)
   const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
-  const fields = fieldsForInstall(FIELDS, { pool: poolOn, distributed: clusterOn })
+  const fields = fieldsForInstall(FIELDS, { distributed: clusterOn })
   const withDefaults = fields.filter(f => hasDefault(f) && onPage(f))
   const changedFromDefault = withDefaults.filter(f => isChanged(f, settings)).length
   // The Add-ons group always exists: it holds the add-on settings of the host
