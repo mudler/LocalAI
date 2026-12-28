@@ -43,9 +43,12 @@ done
 # The patches include LocalAI headers from src/, common/ and tools/server/.
 # prepare.sh copies them there for the real build; run its copy lines, so
 # that this script has no second list to keep in step.
-sed -n -E 's#^cp -r ([a-z_]+\.h) (llama\.cpp/(src|common|tools/server)/)$#\1 \2#p' "$HERE/prepare.sh" |
-    while read -r header dir; do
-        cp "$HERE/$header" "$dir"
+# A line may copy several headers (cp -r a.h b.h llama.cpp/src/).
+sed -n -E 's#^cp -r (([a-z_0-9]+\.h )+)(llama\.cpp/(src|common|tools/server)/)$#\3 \1#p' "$HERE/prepare.sh" |
+    while read -r dir headers; do
+        for header in $headers; do
+            cp "$HERE/$header" "$dir"
+        done
     done
 
 # llama.cpp as a subproject, plus the check linked to llama-common
