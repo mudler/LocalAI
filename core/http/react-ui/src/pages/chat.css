@@ -2014,6 +2014,21 @@ a.cx-node:hover, a.cx-node:focus-visible { text-decoration: underline; text-unde
 @media (max-width: 639px) { .cx-row-item__origin { max-width: 6.5em; } }
 .cx-origin-banner { margin: 8px 16px 0; justify-content: flex-start; flex-wrap: wrap; }
 .cx-origin-banner .cx-link { margin-left: auto; }
+.cx-focus-hint {
+  position: fixed;
+  top: var(--sp-3);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  width: fit-content;
+  max-width: min(var(--cx-width, 760px), calc(100vw - 32px));
+  align-items: center;
+  box-shadow: var(--dk-shadow-float);
+}
+.cx-focus-hint__link { margin-left: var(--sp-2); color: var(--dk-warn-text); font-size: inherit; }
+.cx-focus-hint__link:hover { color: var(--dk-text); }
+.cx-focus-hint .ui-callout__actions { margin-left: calc(50px - var(--sp-3)); }
+@media (max-width: 640px) { .cx-focus-hint .ui-callout__actions { margin-left: 0; } }
 
 /* The shell and page-transition already supply a viewport-height column.
    Carry the remaining height down to one scroll pane, not the document. */

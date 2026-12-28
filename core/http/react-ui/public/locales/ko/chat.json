@@ -159,7 +159,9 @@
     "notAChat": "이 파일은 채팅 내보내기 파일이 아닙니다.",
     "imported": "\"{{title}}\"을(를) 가져왔습니다.",
     "importFailed": "채팅을 가져올 수 없습니다: {{message}}",
-    "modelChanged": "다음 턴에서 {{model}}을(를) 사용합니다."
+    "modelChanged": "다음 턴에서 {{model}}을(를) 사용합니다.",
+    "focusModeAutoCollapsed": "집중 모드로 사이드바가 자동 접힘되었습니다.",
+    "dontShowAgain": "다시 보지 않기"
   },
   "menu": {
     "trigger": "채팅",

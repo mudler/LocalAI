@@ -152,7 +152,9 @@
     "imported": "আমদানি করা \"{{title}}\"।",
     "importFailed": "চ্যাটটি আমদানি করা যায়নি: {{message}}",
     "modelChanged": "পরবর্তী টার্নে {{model}}ব্যবহার করা হয়।",
-    "windowSet": "{{model}} এর কনটেক্সট উইন্ডো এখন {{window}} টোকেন।"
+    "windowSet": "{{model}} এর কনটেক্সট উইন্ডো এখন {{window}} টোকেন।",
+    "focusModeAutoCollapsed": "ফোকাস মোডে সাইডবার স্বয়ংক্রিয়ভাবে গুটিয়ে গেছে।",
+    "dontShowAgain": "আর দেখাবেন না"
   },
   "menu": {
     "trigger": "চ্যাটস",

@@ -152,7 +152,9 @@
     "notAChat": "Ce fichier n'est pas une exportation de conversation.",
     "imported": "« {{title}} » importé.",
     "importFailed": "La conversation n'a pas pu être importée : {{message}}",
-    "modelChanged": "Le prochain tour utilise {{model}}."
+    "modelChanged": "Le prochain tour utilise {{model}}.",
+    "focusModeAutoCollapsed": "Le mode concentration a réduit la barre latérale.",
+    "dontShowAgain": "Ne plus afficher"
   },
   "menu": {
     "trigger": "Conversations",

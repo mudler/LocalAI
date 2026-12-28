@@ -152,7 +152,9 @@
     "imported": "已导入「{{title}}」。",
     "importFailed": "无法导入聊天：{{message}}",
     "modelChanged": "下一轮将使用 {{model}}。",
-    "windowSet": "{{model}} 的上下文窗口现在是 {{window}} 个 token。"
+    "windowSet": "{{model}} 的上下文窗口现在是 {{window}} 个 token。",
+    "focusModeAutoCollapsed": "专注模式已自动收起侧边栏",
+    "dontShowAgain": "不再提示"
   },
   "menu": {
     "trigger": "聊天",

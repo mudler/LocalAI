@@ -152,7 +152,9 @@
     "imported": "\"{{title}}\" içe aktarıldı.",
     "importFailed": "Sohbet içe aktarılamadı: {{message}}",
     "modelChanged": "Sonraki tur {{model}} modelini kullanır.",
-    "windowSet": "{{model}} modelinin bağlam penceresi artık {{window}} token."
+    "windowSet": "{{model}} modelinin bağlam penceresi artık {{window}} token.",
+    "focusModeAutoCollapsed": "Odak modu kenar çubuğunu daralttı.",
+    "dontShowAgain": "Bir daha gösterme"
   },
   "menu": {
     "trigger": "Sohbetler",

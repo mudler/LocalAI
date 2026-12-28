@@ -159,7 +159,9 @@
     "notAChat": "Este archivo no es una exportación de chat.",
     "imported": "Se importó \"{{title}}\".",
     "importFailed": "No se pudo importar el chat: {{message}}",
-    "modelChanged": "El siguiente turno usa {{model}}."
+    "modelChanged": "El siguiente turno usa {{model}}.",
+    "focusModeAutoCollapsed": "El modo enfoque ocultó la barra lateral.",
+    "dontShowAgain": "No mostrar de nuevo"
   },
   "menu": {
     "trigger": "Chats",
