@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -185,6 +186,29 @@ var _ = Describe("add-on items of upgrade runs", Label("updates"), func() {
 		Expect(it.Phase).To(Equal(upgraderun.PhaseFailed))
 		Expect(it.ErrorKey).To(Equal("incompatible"))
 		Expect(it.JobID).To(BeEmpty())
+		Expect(s.generation()).To(Equal(uint64(1)))
+	})
+
+	It("says that an add-on item waits for an approval, not that its download failed", func() {
+		_, candidate := offer(catalog.Requirements{})
+		// Under a lock, a library that moved needs a person to look at it.
+		s.manager.LockHostGrants()
+		Expect(s.sources.Save(context.Background(), s.owner, catalog.Source{ID: "test", Name: "Test", URL: strings.Replace(s.library.URL, "127.0.0.1", "localhost", 1) + "/library.yaml", Enabled: true, AllowLoopbackHTTP: true})).To(Succeed())
+		_, err := s.sources.Refresh(context.Background(), "test")
+		Expect(err).NotTo(HaveOccurred())
+		run, err := h.Service.Start(context.Background(), principal(alice(RunConfirmID)),
+			upgraderun.StartRequest{Items: []upgraderun.StartItem{{Kind: upgraderun.KindAddon, Name: "notes", ExpectedTo: candidate}}})
+		Expect(err).NotTo(HaveOccurred())
+		var it upgraderun.Item
+		Eventually(func() bool {
+			got, err := h.Service.Get(context.Background(), run.ID)
+			Expect(err).NotTo(HaveOccurred())
+			it = *got.Item("addon:notes")
+			return it.Phase.Terminal()
+		}, 10*time.Second, 20*time.Millisecond).Should(BeTrue())
+		Expect(it.Phase).To(Equal(upgraderun.PhaseFailed))
+		Expect(it.ErrorKey).To(Equal("approval_required"), it.Error)
+		Expect(it.Retryable).To(BeFalse())
 		Expect(s.generation()).To(Equal(uint64(1)))
 	})
 

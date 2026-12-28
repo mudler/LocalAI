@@ -409,6 +409,32 @@ func (r PackageReceipt) SameSigner(next PackageReceipt) bool {
 		a.IdentityRegex == b.IdentityRegex && a.SourceRepository == b.SourceRepository)
 }
 
+// officialSigner reports whether r came from the official library and its
+// verified signature is the one of the shipped packaging workflow. The library
+// ID and address alone are not enough: an administrator sets the signer of a
+// library.
+func (r PackageReceipt) officialSigner() bool {
+	p := r.Policy
+	return catalog.IsOfficialPackage(r.SourceID, r.SourceURL, r.Verification) && p != nil && p.RequireSignature &&
+		p.Issuer == catalog.OfficialLibrary().Policy.Issuer && p.IdentityRegex == "" && p.SourceRepository == "" &&
+		catalog.IsOfficialSigner(p.Identity)
+}
+
+// SameOfficialLibrary reports whether r and next are packages of the official
+// library, although its address and signer may name different LocalAI releases.
+// next must carry the official signature. Releases before 5.2.0 did not record
+// the signer in the receipt, so an installed package of the official library
+// without one is accepted as r.
+func (r PackageReceipt) SameOfficialLibrary(next PackageReceipt) bool {
+	if !next.officialSigner() {
+		return false
+	}
+	if r.Policy == nil {
+		return catalog.IsOfficialPackage(r.SourceID, r.SourceURL, r.Verification)
+	}
+	return r.officialSigner()
+}
+
 // LibraryIdentity names the library and signer a privileged host grant is bound
 // to. The preinstall file and a receipt go through it, so there is one notion
 // to compare. It is empty, and so matches nothing, without an exact issuer and

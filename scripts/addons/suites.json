@@ -2261,7 +2261,18 @@
       "on failed backup",
       "during startup without recovery",
       "counts from the first version of the unbroken run up to the installed one",
-      "reports each package change once and ignores runtime actions and replay"
+      "reports each package change once and ignores runtime actions and replay",
+      "the official library of the next release is the same library",
+      "a third-party library that moved is not",
+      "a third-party library that changed its signer is not",
+      "a library named official with another signer is not",
+      "a library named official at another address is not",
+      "written by 5.1.x, which did not record the signer",
+      "signed by another signer",
+      "unsigned",
+      "replaced by a package with no recorded signer",
+      "replaced by a package of another issuer",
+      "replaced by a package signed by a pattern"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2958,7 +2969,9 @@
           "gives a frontend the typed refusal of a preview for an older host or another SDK range",
           "is covered by the signature, and refused when it is not valid",
           "is covered by the signature, and refused when it is not a tag",
-          "is dropped from a request a caller sends"
+          "is dropped from a request a caller sends",
+          "an approval is needed",
+          "the policy blocks an operation"
         ]
       },
       {
@@ -3361,7 +3374,8 @@
           "answers 503 without a connector service",
           "admin pins",
           "dismissals",
-          "refuses more than eight admin pins"
+          "refuses more than eight admin pins",
+          "says that an add-on item waits for an approval, not that its download failed"
         ]
       },
       {

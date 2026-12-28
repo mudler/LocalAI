@@ -291,8 +291,13 @@ func (s autoAddonStarter) Start(ctx context.Context, actor string, it upgraderun
 			case r.SkippedAsFailure:
 				return errors.New("this release failed before and is not tried again until the library lists another one")
 			case r.HeldForApproval:
-				return fmt.Errorf("held: the new release needs host access that nobody approved; approve the upgrade of %s on its page", id)
+				return fmt.Errorf("held: the new release needs host access that nobody approved; approve the upgrade of %s on its page (approval_required)", id)
 			case r.Err != nil:
+				// The run reads the error key from the end of the text.
+				var refusal *addons.HostRequirementsRefusal
+				if errors.As(r.Err, &refusal) {
+					return fmt.Errorf("%w (%s)", r.Err, refusal.Code())
+				}
 				return r.Err
 			}
 			return nil

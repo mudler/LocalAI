@@ -18,6 +18,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/services/addons/gateway"
 	_ "github.com/mudler/LocalAI/core/services/addons/updates" // the status documented by swagger
+	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"gorm.io/gorm"
 )
@@ -310,7 +311,13 @@ func enqueueRecordedUpgrade(g *gateway.Gateway, queue addonQueue, opcache addonO
 				return errors.New("the upgrade failed")
 			}
 			if env.Error != nil {
-				return errors.New(env.Error.Message)
+				// An upgrade run reads the error key from the end of the
+				// text. The generic type says nothing, so the run then names
+				// the step that failed.
+				if env.Error.Type == upgraderun.ErrKeyUpgradeFailed {
+					return errors.New(env.Error.Message)
+				}
+				return fmt.Errorf("%s (%s)", env.Error.Message, env.Error.Type)
 			}
 			var st managerpkg.OperationStatus
 			if json.Unmarshal(env.Data, &st) == nil && st.Phase == "failed" {

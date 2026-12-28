@@ -633,9 +633,9 @@ func (s *Sources) publishReleases(result RefreshResult, releases []Release, skip
 	return result
 }
 
-// indexTransport replaces the transport of the index fetch in tests, so a
+// IndexTransport replaces the transport of the index fetch in tests, so a
 // redirect to an allowed host can be served in process. Nil in production.
-var indexTransport http.RoundTripper
+var IndexTransport http.RoundTripper
 
 // fetchHTTP reads the index of an http(s) library.
 func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
@@ -655,8 +655,8 @@ func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
 		}
 	}
 	opts := []httpclient.Option{httpclient.WithRedirectHosts(ReleaseAssetHosts...)}
-	if indexTransport != nil {
-		opts = append(opts, httpclient.WithTransport(indexTransport))
+	if IndexTransport != nil {
+		opts = append(opts, httpclient.WithTransport(IndexTransport))
 	}
 	response, e := httpclient.NewWithTimeout(30*time.Second, opts...).Do(req)
 	if e != nil {

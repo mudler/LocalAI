@@ -3,11 +3,13 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -269,6 +271,16 @@ var _ = Describe("the automatic passes as upgrade runs", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(q.errs[0]).To(MatchError(ContainSubstring("held")))
 			Expect(q.errs[0]).To(MatchError(ContainSubstring("nobody approved")))
+			// The run reads the error key from the end of the text.
+			Expect(q.errs[0]).To(MatchError(HaveSuffix("(approval_required)")))
+		})
+
+		It("names a release the policy blocks", func() {
+			refusal := &addons.HostRequirementsRefusal{Summary: hostops.RequestSummary{DeniedRequired: []string{"models.install"}}}
+			o := &fakeAddonOwner{one: map[string]addons.AutoUpgradeResult{"sample": {AddonID: "sample", Err: fmt.Errorf("%w: %w", addons.ErrOperationFailed, refusal)}}}
+			q := &runNow{}
+			_, _ = start(o, q).Start(autoCtx(), "system:auto-upgrade", it)
+			Expect(q.errs[0]).To(MatchError(HaveSuffix("(blocked_by_policy)")))
 		})
 
 		It("does not try again a release that failed", func() {

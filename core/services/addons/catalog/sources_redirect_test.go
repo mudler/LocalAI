@@ -35,7 +35,7 @@ var _ = Describe("library index behind a release download redirect", func() {
 			_ = WriteIndex(w, []Release{release()})
 		}))
 		DeferCleanup(asset.Close)
-		indexTransport = &http.Transport{
+		IndexTransport = &http.Transport{
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // test server certificate
 			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 				if addr == assetHost+":443" {
@@ -44,7 +44,7 @@ var _ = Describe("library index behind a release download redirect", func() {
 				return (&net.Dialer{}).DialContext(ctx, network, addr)
 			},
 		}
-		DeferCleanup(func() { indexTransport = nil })
+		DeferCleanup(func() { IndexTransport = nil })
 	})
 
 	// releaseDownload answers like github.com/<owner>/<repo>/releases/download:

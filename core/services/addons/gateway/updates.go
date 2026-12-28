@@ -84,6 +84,12 @@ func updateOutcome(e error) (*UpdateFailure, bool) {
 			return &UpdateFailure{Type: code, Message: message, Status: http.StatusForbidden}, true
 		}
 	}
+	// A refusal for host access is also a failed operation. Name it, so the
+	// administrator learns that an approval or the policy stopped the update.
+	var refusal *addons.HostRequirementsRefusal
+	if errors.As(e, &refusal) {
+		return &UpdateFailure{Type: refusal.Code(), Message: refusal.Error(), Status: http.StatusForbidden}, true
+	}
 	for _, f := range updateFailures {
 		if errors.Is(e, f.err) {
 			return &UpdateFailure{Type: f.kind, Message: f.message, Status: f.status}, true
