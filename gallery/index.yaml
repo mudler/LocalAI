@@ -30459,7 +30459,7 @@
     - sherpa-onnx
   files:
     - filename: kokoro-int8-multi-lang-v1_0.tar.bz2
-      sha256: 72c347230107ef8a31098ec4d468a605244beef5f1ed00db97efa13518800653
+      sha256: 986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7
       uri: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2
   overrides:
     known_usecases:
@@ -62119,7 +62119,7 @@
     - gguf
   files:
     - filename: vibevoice-realtime-0.5b-q4_k.gguf
-      sha256: 483e1922a9077e3fc66b7947a4d6fee3dfd8edc30afde3410efa5bb386bc0392
+      sha256: 86bbd0f8d1e2df80117d0a79447193804643bf9204037849a971af983d9c7fcd
       uri: huggingface://cstr/vibevoice-realtime-0.5b-GGUF/vibevoice-realtime-0.5b-q4_k.gguf
   overrides:
     backend: crispasr
