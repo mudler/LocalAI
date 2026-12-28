@@ -16,6 +16,7 @@ import BrandName from '../components/BrandName'
 // eslint-disable-next-line no-unused-vars
 import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
+import { useChatDeleted } from '../hooks/useChatDelete'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
 import { errorKey as sandboxProfileErrorKey } from '../utils/chatSandboxProfile'
 import { useDraftReach } from '../hooks/useChatReach'
@@ -329,6 +330,7 @@ export default function Home() {
   const [conversations, setConversations] = useState([])
   // How many chats the server listed, undefined until it answered.
   const [chatCount, setChatCount] = useState(undefined)
+  const [chatListRevision, setChatListRevision] = useState(0)
   const textareaRef = useRef(null)
   const composeRef = useRef(null)
   // Send moves the composer into the new chat (useComposerTransition).
@@ -703,6 +705,8 @@ export default function Home() {
 
   // ----- Conversations -----------------------------------------------------
 
+  useChatDeleted(() => setChatListRevision(revision => revision + 1))
+
   // The newest chats the server keeps. The widget shows five and the resume
   // list shows eight before "Show more", so ask for enough to fill them; the
   // list is best effort, a server without chats leaves the strip empty.
@@ -710,12 +714,13 @@ export default function Home() {
     let live = true
     chatsApi.list(20, 'chat', 'person').then(r => {
       if (!live) return
-      setConversations(resumeItems(r.conversations))
-      setChatCount(resumeItems(r.conversations).length)
+      const items = resumeItems(r.conversations)
+      setConversations(items)
+      setChatCount(items.length)
       setChatServer({ files: r.files !== false, filesReason: r.files_reason || '', persistent: r.persistent !== false, imageModel: r.image_model || '', incognito: r.incognito || null })
     }).catch(() => { if (live) setConversations([]) })
     return () => { live = false }
-  }, [])
+  }, [chatListRevision])
 
   const resumeConversation = useCallback((conv) => navigate(`/app/chats/${encodeURIComponent(conv.id)}`), [navigate])
   // home.json: its sections and widgets, which the Customise panel changes

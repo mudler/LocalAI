@@ -10,3 +10,16 @@ export const readSidebarCollapsed = () => readStored(COLLAPSED, ['localai_sideba
 export const writeSidebarCollapsed = (collapsed) => writeStored(COLLAPSED, String(collapsed))
 export const readSidebarSections = () => readStored(SECTIONS, ['localai_sidebar_sections'])
 export const writeSidebarSections = (state) => writeStored(SECTIONS, JSON.stringify(state))
+
+export const sidebarChatPinsKey = (userId) => userId
+  ? `sidebar.chatPins.account.${encodeURIComponent(userId)}`
+  : 'sidebar.chatPins.local'
+
+export function parseSidebarChatPins(value) {
+  try {
+    const ids = JSON.parse(value)
+    return Array.isArray(ids) ? [...new Set(ids.filter(id => typeof id === 'string' && id))] : []
+  } catch {
+    return []
+  }
+}

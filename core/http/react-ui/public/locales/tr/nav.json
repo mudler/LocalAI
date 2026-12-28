@@ -116,6 +116,8 @@
   },
   "pinnedPages": "Sabitlenmiş sayfalar",
   "new": "Yeni",
+  "pinChat": "{{title}} sohbetini sabitle",
+  "unpinChat": "{{title}} sohbetinin sabitlemesini kaldır",
   "recentChats": "Son sohbetler",
   "newChat": "Yeni sohbet",
   "untitledChat": "Adsız sohbet",
@@ -178,6 +180,7 @@
   "groups": {
     "workspace": "Çalışma alanı",
     "build": "Oluştur",
+    "pinned": "Sabitlenenler",
     "recent": "Son kullanılanlar"
   }
 }

@@ -117,6 +117,8 @@
   },
   "pinnedPages": "Pagine fissate",
   "new": "Nuovo",
+  "pinChat": "Fissa la chat {{title}}",
+  "unpinChat": "Rimuovi la chat {{title}} dalle fissate",
   "recentChats": "Chat recenti",
   "newChat": "Nuova chat",
   "untitledChat": "Chat senza titolo",
@@ -179,6 +181,7 @@
   "groups": {
     "workspace": "Area di lavoro",
     "build": "Crea",
+    "pinned": "Fissate",
     "recent": "Recenti"
   }
 }

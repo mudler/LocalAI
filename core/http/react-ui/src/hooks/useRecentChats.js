@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { chatNotificationsApi, chatsApi } from '../utils/api'
 import { menuChats } from '../utils/chatThread'
 import { orderRecentChats } from '../utils/groupRecentChats'
 import { needsYouIds } from '../utils/originChats'
-import { pendingChatDeletes } from './useChatDelete'
+import { pendingChatDeletes, useChatDeleted } from './useChatDelete'
 import { usePolling } from './usePolling'
 
 // How often the sidebar asks again while a chat it lists is still running. A
@@ -31,37 +31,53 @@ export function newestChats(chats, limit) {
 // own area (All chats, second tab). It reads
 // GET /api/chats?limit=N&kind=chat&origin=person when it starts and whenever `key` changes
 // (the sidebar passes the route), and takes the announcements in between.
+// With pins it uses the same history window as All chats so a pin stays
+// visible when its chat drops out of Recent.
 // A failed read keeps what is shown: the list is a shortcut, not a record.
-export function useRecentChats(enabled, limit, key) {
+export function useRecentChats(enabled, limit, key, pins) {
   const [chats, setChats] = useState([])
+  const read = useRef(0)
+  const fetchLimit = pins.length ? 200 : limit
+
+  const reload = useCallback(async () => {
+    const request = ++read.current
+    try {
+      const r = await chatsApi.list(fetchLimit, 'chat', 'person')
+      if (read.current === request) {
+        setChats(menuChats((r?.conversations || []).filter(c => c.kind !== 'subagent')).filter(c => !c.origin))
+      }
+    } catch { /* keeps what is shown; the next tick asks again */ }
+  }, [fetchLimit])
 
   useEffect(() => {
     if (!enabled) { setChats([]); return undefined }
-    let live = true
-    chatsApi.list(limit, 'chat', 'person')
-      .then((r) => { if (live) setChats(newestChats(menuChats((r?.conversations || []).filter(c => c.kind !== 'subagent' && !pendingChatDeletes.has(c.id))).filter(c => !c.origin), limit)) })
-      .catch(() => {})
-    return () => { live = false }
-  }, [enabled, limit, key])
+    reload()
+    return () => { read.current++ }
+  }, [enabled, key, reload])
+
+  useChatDeleted((id) => {
+    if (!enabled) return
+    setChats(previous => previous.filter(c => c.id !== id))
+    reload()
+  })
 
   // While a listed chat runs, read the list again until none does: its turn
   // can end with no other event reaching the sidebar.
-  const anyRunning = chats.some(c => c.running)
-  usePolling(async () => {
-    try {
-      const r = await chatsApi.list(limit, 'chat', 'person')
-      setChats(newestChats(menuChats((r?.conversations || []).filter(c => c.kind !== 'subagent' && !pendingChatDeletes.has(c.id))).filter(c => !c.origin), limit))
-    } catch { /* keeps what is shown; the next tick asks again */ }
-  }, RUNNING_POLL_MS, { enabled: enabled && anyRunning, immediate: false })
+  const available = chats.filter(c => !pendingChatDeletes.has(c.id))
+  const byId = new Map(available.map(c => [c.id, c]))
+  const pinned = pins.map(id => byId.get(id)).filter(Boolean)
+  const recent = newestChats(available.filter(c => !pins.includes(c.id)), limit)
+  const anyRunning = [...pinned, ...recent].some(c => c.running)
+  usePolling(reload, RUNNING_POLL_MS, { enabled: enabled && anyRunning, immediate: false })
 
   useEffect(() => {
     if (!enabled) return undefined
-    const onList = (e) => setChats(newestChats((e.detail || []).filter(c => !c.origin), limit))
+    const onList = (e) => setChats((e.detail || []).filter(c => !c.origin))
     window.addEventListener(EVENT, onList)
     return () => window.removeEventListener(EVENT, onList)
-  }, [enabled, limit])
+  }, [enabled])
 
-  return chats
+  return { pinned, recent }
 }
 
 // The chats that a trigger, a connector, a job or a page started, and what

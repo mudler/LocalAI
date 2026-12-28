@@ -153,7 +153,7 @@ export default function App() {
         <AppearanceSync />
         <SoundSync />
         <SetupAfterApproval enabled={isAdmin && Boolean(features) && features.addons !== false} />
-        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} />
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} features={features} addToast={addToast} />
         <main className="main-content" {...(sidebarOpen ? { 'aria-hidden': 'true', inert: '' } : {})}>
           {!isTranscript && !/^\/app\/?$/.test(location.pathname) && <BackgroundLayer bgKey="pageBackground" testId="page-bg" />}
           {/* Mobile header — primary actions reachable without opening the

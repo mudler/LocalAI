@@ -10,7 +10,7 @@ import { copyToClipboard } from '../utils/clipboard'
 import { chatAddress, noFilters } from '../utils/chatSearch'
 import { CAP_CHAT } from '../utils/capabilities'
 import { useModels } from '../hooks/useModels'
-import { CHAT_UNDO_MS, useChatDelete } from '../hooks/useChatDelete'
+import { CHAT_UNDO_MS, useChatDelete, useChatDeleted } from '../hooks/useChatDelete'
 import { announceChats } from '../hooks/useRecentChats'
 import { useOriginContext } from '../hooks/useOriginContext'
 import { attention, needsYouIds, readTab, writeTab } from '../utils/originChats'
@@ -86,6 +86,7 @@ export default function AllChats() {
   }, [])
   useEffect(() => { load() }, [load])
   const refresh = useCallback(() => load(true), [load])
+  useChatDeleted(refresh)
 
   const deletes = useChatDelete({
     remove: (id) => chatsApi.delete(id).finally(refresh),
