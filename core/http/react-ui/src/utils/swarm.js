@@ -9,6 +9,7 @@
 // instead of guessing.
 
 import { capacityReading, summarizeFleet, vramReading } from './nodeFleet.js'
+import { planEntries } from './nodeUpdates.js'
 
 // ---- State ------------------------------------------------------------------
 
@@ -201,40 +202,27 @@ export function singleReplicaModels(rows, nodes) {
 
 // ---- Backend updates ------------------------------------------------------------
 
-// The (backend, node) pairs a bulk update touches. `upgrades` is the map from
-// GET /api/backends/upgrades: each entry names a backend with a newer version,
-// and `node_drift` the nodes that differ from the cluster majority. With no
-// drift reported, every healthy backend node (or the selected ones) takes the
-// update. Agent workers install no backends.
-export function updateTargets({ upgrades, nodes, selectedIds }) {
-  const list = Object.values(upgrades || {}).filter(u => u?.backend_name && u.available_version)
+// The plan of a bulk update from the Nodes pages: for each backend that can be
+// updated now, the selected workers that have it and are behind or differ.
+// `rows` are the rows of the Changes page (utils/updates.backendRows) and
+// `items` the read model they come from, which knows the version each node
+// reports. planEntries decides which nodes need the update, so these pages and
+// Changes agree. Only healthy backend workers of the live roster take part:
+// agent workers install no backends.
+export function updateTargets({ rows, items, nodes, selectedIds }) {
+  // A row with no `to` names no build to move to (the nodes only disagree).
+  const itemIds = new Set((rows || [])
+    .filter(r => r.kind === 'gallery' && (r.state === 'ready' || r.state === 'blocked') && r.to)
+    .map(r => r.id))
   const pool = (nodes || []).filter(n => isPlaceable(n) && (!selectedIds || selectedIds.size === 0 || selectedIds.has(n.id)))
-  const poolIds = new Set(pool.map(n => n.id))
-  const pairs = []
-  for (const u of list) {
-    const drift = (u.node_drift || []).map(d => d.node_id).filter(id => poolIds.has(id))
-    const ids = drift.length > 0 ? drift : pool.map(n => n.id)
-    ids.forEach(id => pairs.push({ backend: u.backend_name, nodeId: id }))
-  }
+  const nameOf = new Map(pool.map(n => [n.id, n.name || n.id]))
+  const entries = planEntries(items, { itemIds, nodeIds: new Set(nameOf.keys()) })
+    .map(e => ({ ...e, nodeName: nameOf.get(e.nodeId) }))
   return {
-    pairs,
-    backends: [...new Set(pairs.map(p => p.backend))],
-    nodeIds: [...new Set(pairs.map(p => p.nodeId))],
+    entries,
+    backends: [...new Set(entries.map(e => e.backend))],
+    nodeIds: [...new Set(entries.map(e => e.nodeId))],
   }
-}
-
-// The (backend, node) pairs of the update of one worker. When the cluster
-// reports which nodes drifted from the majority, a node that did not drift has
-// nothing to update, so the pairs of a backend that names other nodes are left
-// out.
-export function updateTargetsForNode({ upgrades, nodes, nodeId }) {
-  const targets = updateTargets({ upgrades, nodes, selectedIds: new Set([nodeId]) })
-  const drift = new Map(Object.values(upgrades || {}).filter(u => u?.backend_name).map(u => [u.backend_name, (u.node_drift || []).map(d => d.node_id)]))
-  const pairs = targets.pairs.filter(pair => {
-    const named = drift.get(pair.backend) || []
-    return named.length === 0 || named.includes(nodeId)
-  })
-  return { ...targets, pairs, backends: [...new Set(pairs.map(p => p.backend))], nodeIds: [...new Set(pairs.map(p => p.nodeId))] }
 }
 
 // ---- Adding a node -------------------------------------------------------------

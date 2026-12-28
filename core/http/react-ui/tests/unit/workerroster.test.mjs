@@ -96,17 +96,20 @@ test('roster: the summary counts online, models, requests in flight and what nee
   assert.deepEqual([fallback.loaded, fallback.hosts], [2, 1])
 })
 
-test('update: one worker offers an update only for a backend that drifted on it', async () => {
-  const { updateTargetsForNode } = await import('../../src/utils/swarm.js')
+test('update: one worker offers an update only for the backends it has and is behind on', async () => {
+  const { updateTargets } = await import('../../src/utils/swarm.js')
   const nodes = [
     { id: 'a', status: 'healthy', node_type: 'backend' },
     { id: 'b', status: 'healthy', node_type: 'backend' },
   ]
-  const upgrades = {
-    llama: { backend_name: 'llama', available_version: '2', node_drift: [{ node_id: 'a' }] },
-    whisper: { backend_name: 'whisper', available_version: '3' },
-  }
-  assert.deepEqual(updateTargetsForNode({ upgrades, nodes, nodeId: 'a' }).pairs, [{ backend: 'llama', nodeId: 'a' }, { backend: 'whisper', nodeId: 'a' }])
-  assert.deepEqual(updateTargetsForNode({ upgrades, nodes, nodeId: 'b' }).pairs, [{ backend: 'whisper', nodeId: 'b' }])
-  assert.deepEqual(updateTargetsForNode({ upgrades: {}, nodes, nodeId: 'b' }).pairs, [])
+  const item = (name, on) => ({ id: `gallery:${name}`, kind: 'gallery', name, state: 'update', installedVersion: '1', availableVersion: '2', nodes: on })
+  const items = [
+    item('llama', [{ nodeId: 'a', version: '0', drift: true }, { nodeId: 'b', version: '2' }]),
+    item('whisper', [{ nodeId: 'a', version: '1' }, { nodeId: 'b', version: '1' }]),
+    item('metal-vllm-cpp', [{ nodeId: 'a', version: '1' }]),
+  ]
+  const rows = items.map(i => ({ id: i.id, kind: 'gallery', state: 'ready', to: 'v2' }))
+  const of = id => updateTargets({ rows, items, nodes, selectedIds: new Set([id]) }).backends
+  assert.deepEqual(of('a'), ['llama', 'metal-vllm-cpp', 'whisper'])
+  assert.deepEqual(of('b'), ['whisper'])
 })

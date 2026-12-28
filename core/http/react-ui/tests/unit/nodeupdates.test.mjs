@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  entriesFromPairs, entryOf, hasNodeView, isClusterRow, nodeConfirmed, nodeStateOf, nodeView, planEntries, planTotals, stopKind,
+  entryOf, hasNodeView, isClusterRow, nodeConfirmed, nodeStateOf, nodeView, planEntries, planTotals, stopKind,
 } from '../../src/utils/nodeUpdates.js'
 import { runNodeRow, confirmNodeUpdated } from '../../src/utils/updateRun.js'
 import { beginRun, runSequential } from '../../src/utils/bulkUpgrade.js'
@@ -75,24 +75,6 @@ test('totals and the words: an empty model list is "none recorded", not "none st
   assert.equal(stopKind(planTotals([entries[0]])), 'known')
   assert.equal(stopKind(planTotals([entries[1]])), 'none')
   assert.equal(stopKind(planTotals([])), 'none')
-})
-
-test('pairs of the Nodes page get the version and the models the read model knows', () => {
-  const nodes = [{ id: 'a', name: 'alpha' }, { id: 'z', name: 'zeta' }]
-  const out = entriesFromPairs({
-    pairs: [{ backend: 'llama-cpp', nodeId: 'a' }, { backend: 'llama-cpp', nodeId: 'z' }],
-    items: [item()],
-    nodes,
-    upgrades: { 'llama-cpp': { available_version: '0.9.7' } },
-  })
-  assert.equal(out[0].nodeName, 'alpha')
-  assert.deepEqual(out[0].models, ['qwen3-coder', 'gemma-3'])
-  assert.equal(out[0].from, 'v0.9.4')
-  // Unknown to the read model: a line with no models named and the target version.
-  assert.equal(out[1].nodeName, 'zeta')
-  assert.deepEqual(out[1].models, [])
-  assert.equal(out[1].to, 'v0.9.7')
-  assert.equal(out[1].itemId, 'gallery:llama-cpp')
 })
 
 const ok = { gallery: { state: 'ok' } }
