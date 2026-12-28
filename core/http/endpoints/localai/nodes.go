@@ -235,6 +235,17 @@ type registerOptions struct {
 	workerToken string
 	// secretRequired refuses a registration that proves nothing.
 	secretRequired bool
+	// loopGuard refuses a worker that would make a loop (WithLoopGuard).
+	loopGuard func(labels map[string]string) error
+}
+
+// WithLoopGuard refuses the registration of a worker for which guard returns
+// an error, with 409 and that error. A LocalAI instance that joins as a worker
+// says which instance it is in its labels, and the guard refuses the instance
+// itself and the instance that this one joined: the two would serve each
+// other's models in a loop. The check runs before a join token is spent.
+func WithLoopGuard(guard func(labels map[string]string) error) RegisterOption {
+	return func(o *registerOptions) { o.loopGuard = guard }
 }
 
 // WithRegistrationSecret makes a registration prove who the worker is: a join
@@ -357,6 +368,11 @@ func RegisterNodeEndpoint(registry *nodes.NodeRegistry, expectedToken string, au
 		var req RegisterNodeRequest
 		if err := c.Bind(&req); err != nil {
 			return c.JSON(http.StatusBadRequest, nodeError(http.StatusBadRequest, "invalid request body"))
+		}
+		if opts.loopGuard != nil {
+			if err := opts.loopGuard(req.Labels); err != nil {
+				return c.JSON(http.StatusConflict, nodeError(http.StatusConflict, err.Error()))
+			}
 		}
 
 		// A worker that joined with a worker invite proves who it is with its

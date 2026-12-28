@@ -50,6 +50,9 @@ type ClusterAdmin struct {
 	// makes a join token. A worker pool with authentication off sets it to the
 	// local operator check: every caller is an administrator there.
 	MintGuard echo.MiddlewareFunc
+	// ShareLink, when set, writes the share link of a minted join token
+	// (worker pool only).
+	ShareLink localai.ShareLinkFunc
 }
 
 // ClusterJoinTokensPath is the admin API of the join tokens of workers.
@@ -82,7 +85,7 @@ func RegisterClusterAdminRoutes(e *echo.Echo, adminMw echo.MiddlewareFunc, admin
 		if admin.MintGuard != nil {
 			mintMw = append(mintMw, admin.MintGuard)
 		}
-		e.POST(ClusterJoinTokensPath, localai.MintJoinTokenEndpoint(admin.JoinTokens, admin.Settings), mintMw...)
+		e.POST(ClusterJoinTokensPath, localai.MintJoinTokenEndpoint(admin.JoinTokens, admin.Settings, admin.ShareLink), mintMw...)
 		e.GET(ClusterJoinTokensPath, localai.ListJoinTokensEndpoint(admin.JoinTokens), adminMw)
 		e.DELETE(ClusterJoinTokensPath+"/:id", localai.RevokeJoinTokenEndpoint(admin.JoinTokens), adminMw)
 	}

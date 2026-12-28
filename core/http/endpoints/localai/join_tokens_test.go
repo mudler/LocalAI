@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/services/cluster"
@@ -43,7 +45,7 @@ var _ = Describe("The admin API of join tokens", func() {
 		Expect(err).ToNot(HaveOccurred())
 		settings = &memorySettings{m: map[string]string{}}
 		e = echo.New()
-		e.POST("/api/cluster/join-tokens", MintJoinTokenEndpoint(store, settings))
+		e.POST("/api/cluster/join-tokens", MintJoinTokenEndpoint(store, settings, nil))
 		e.GET("/api/cluster/join-tokens", ListJoinTokensEndpoint(store))
 		e.DELETE("/api/cluster/join-tokens/:id", RevokeJoinTokenEndpoint(store))
 	})
@@ -66,6 +68,28 @@ var _ = Describe("The admin API of join tokens", func() {
 		Expect(out.Commands.Docker).To(ContainSubstring("LOCALAI_REGISTER_TO='http://example.com'"))
 		Expect(out.Commands.DockerCompose).To(ContainSubstring("LOCALAI_JOIN_TOKEN: \"" + out.Token + "\""))
 		Expect(out.Commands.Manual).To(ContainSubstring("local-ai worker"))
+	})
+
+	It("adds the share link on a worker pool, for a token that allows the websocket", func() {
+		e.POST("/api/pool/join-tokens", MintJoinTokenEndpoint(store, settings, func(base, token string, expires time.Time) string {
+			return "localai://join?u=" + base + "&t=" + token + "&e=" + strconv.FormatInt(expires.Unix(), 10)
+		}))
+		rec := do(http.MethodPost, "/api/pool/join-tokens", `{"routes":["websocket"]}`, nil)
+		Expect(rec.Code).To(Equal(http.StatusCreated))
+		var out MintJoinTokenResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &out)).To(Succeed())
+		Expect(out.ShareLink).To(Equal("localai://join?u=http://example.com/&t=" + out.Token + "&e=" + strconv.FormatInt(out.ExpiresAt.Unix(), 10)))
+
+		rec = do(http.MethodPost, "/api/pool/join-tokens", `{"routes":["nats"]}`, nil)
+		var natsOnly MintJoinTokenResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &natsOnly)).To(Succeed())
+		Expect(natsOnly.ShareLink).To(BeEmpty(), "a token for NATS only cannot carry a worker on a tunnel")
+
+		rec = do(http.MethodPost, "/api/cluster/join-tokens", `{}`, nil)
+		Expect(rec.Body.String()).ToNot(ContainSubstring("share_link"), "a frontend with no share link answers without one")
+
+		list := do(http.MethodGet, "/api/cluster/join-tokens", "", nil)
+		Expect(list.Body.String()).ToNot(ContainSubstring("localai://"), "the list shows a share link")
 	})
 
 	It("does not show the secret again in the list", func() {

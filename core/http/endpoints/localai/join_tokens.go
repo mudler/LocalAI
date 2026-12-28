@@ -78,7 +78,15 @@ type MintJoinTokenResponse struct {
 	Token string `json:"token"`
 	// Commands are ready to copy, one for each way to run a worker.
 	Commands JoinCommands `json:"commands"`
+	// ShareLink carries the token to another LocalAI instance, which joins as
+	// a worker on its Join another instance page with no command. It is set
+	// on a worker pool, for a token that allows the websocket connection.
+	ShareLink string `json:"share_link,omitempty"`
 }
+
+// ShareLinkFunc writes the share link of a join token: the base URL of this
+// instance, the token and its expiry.
+type ShareLinkFunc func(baseURL, token string, expires time.Time) string
 
 func joinError(c echo.Context, status int, msg string) error {
 	return c.JSON(status, map[string]string{"error": msg})
@@ -87,7 +95,7 @@ func joinError(c echo.Context, status int, msg string) error {
 // MintJoinTokenEndpoint mints a join token.
 //
 // @Summary Mint a join token for a worker
-// @Description Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend; it is the only time the plain token is shown. Admin only.
+// @Description Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend. On a worker pool it also carries share_link, a localai://join link that another LocalAI instance pastes on its Join another instance page to join as a worker. It is the only time the plain token is shown. Admin only.
 // @Tags Nodes
 // @Param request body localai.MintJoinTokenRequest true "token options"
 // @Success 201 {object} localai.MintJoinTokenResponse
@@ -95,7 +103,7 @@ func joinError(c echo.Context, status int, msg string) error {
 // @Failure 403 {object} map[string]string "Worker pool with authentication off: the request was not made on the machine that runs LocalAI"
 // @Failure 503 {object} map[string]string "Neither distributed mode nor the worker pool is enabled"
 // @Router /api/cluster/join-tokens [post]
-func MintJoinTokenEndpoint(tokens JoinTokens, settings ClusterSettings) echo.HandlerFunc {
+func MintJoinTokenEndpoint(tokens JoinTokens, settings ClusterSettings, shareLink ShareLinkFunc) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		var req MintJoinTokenRequest
 		if err := c.Bind(&req); err != nil {
@@ -130,12 +138,17 @@ func MintJoinTokenEndpoint(tokens JoinTokens, settings ClusterSettings) echo.Han
 		}
 		xlog.Info("Join token minted", "id", row.ID, "by", by, "uses", row.MaxUses, "expires_at", row.ExpiresAt, "auto_approve", row.AutoApprove)
 		routes := row.AllowedRoutes()
-		c.Response().Header().Set("Cache-Control", "no-store")
-		return c.JSON(http.StatusCreated, MintJoinTokenResponse{
+		base := middleware.BaseURL(c)
+		out := MintJoinTokenResponse{
 			JoinTokenView: joinTokenView(*row, time.Now()),
 			Token:         token,
-			Commands:      BuildJoinCommands(middleware.BaseURL(c), token, routes),
-		})
+			Commands:      BuildJoinCommands(base, token, routes),
+		}
+		if shareLink != nil && row.Allows(cluster.JoinRouteWebSocket) {
+			out.ShareLink = shareLink(base, token, row.ExpiresAt)
+		}
+		c.Response().Header().Set("Cache-Control", "no-store")
+		return c.JSON(http.StatusCreated, out)
 	}
 }
 
