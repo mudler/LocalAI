@@ -197,6 +197,12 @@ inline bool auto_gpu_sample_temp(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
 
+// localai_gpu_sample_penalty (backend_sampling.h; a near tie can break the other way with a repeat penalty): the same
+// load rule as the temperature chain, and no drafting
+inline bool auto_gpu_sample_penalty(const std::vector<props> & gpus) {
+    return load_shares_cpu_memory(gpus);
+}
+
 // localai_mtp_len_tune (draft_policy.h, same output: drafting only changes how many tokens the model checks at once):
 // the draft length of an MTP head is measured on the machine instead of fixed. On for a load whose every GPU is an
 // NVIDIA card with its own memory. The unified-memory NVIDIA parts (Jetson Thor, GB10) keep the fixed lengths that

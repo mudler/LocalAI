@@ -150,6 +150,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_hc_link",       per_device(old_thor_or_gb10), per_device(auto_ext_hc_link) },
         { "localai_yield_park",        old_unified_load, auto_yield_park },
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
+        { "localai_gpu_sample_penalty", old_unified_load, auto_gpu_sample_penalty },
         { "localai_mtp_len_tune",      [](const std::vector<props> &) { return false; }, auto_mtp_len_tune },
         // new switch, first rule: before and after are the same (self-measuring, on for every GPU load)
     };
@@ -174,6 +175,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
     static std::map<std::pair<std::string, std::string>, std::string> c = {
         { { "localai_yield_park",      "discrete NVIDIA cc 12.1 (hypothetical)" }, no_arch },
         { { "localai_gpu_sample_temp", "discrete NVIDIA cc 12.1 (hypothetical)" }, no_arch },
+        { { "localai_gpu_sample_penalty", "discrete NVIDIA cc 12.1 (hypothetical)" }, no_arch },
     };
     static bool filled = false;
     if (!filled) {

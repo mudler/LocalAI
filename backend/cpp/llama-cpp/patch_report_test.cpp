@@ -280,6 +280,14 @@ int main() {
         EXPECT(state_of(card_on, "localai_gpu_sample_temp") == "on");
         const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({}));
         EXPECT(state_of(cpu, "localai_gpu_sample_temp") == "not_used");
+        // Penalties on the backend: the same rule.
+        EXPECT(state_of(gb10, "localai_gpu_sample_penalty") == "on");
+        const auto pen_off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_PENALTY", "0"}}));
+        EXPECT(state_of(pen_off, "localai_gpu_sample_penalty") == "off");
+        EXPECT(state_of(card, "localai_gpu_sample_penalty") == "off");
+        const auto pen_on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, nullptr, {}, env_of({{"LLAMA_LOCALAI_GPU_SAMPLE_PENALTY", "1"}}));
+        EXPECT(state_of(pen_on, "localai_gpu_sample_penalty") == "on");
+        EXPECT(state_of(cpu, "localai_gpu_sample_penalty") == "not_used");
     }
 
     // Metal: shared memory, the Metal patches on, the CUDA ones not used.

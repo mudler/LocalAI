@@ -182,6 +182,52 @@ int main() {
         check(use_backend_sampling(on, sampled, 2), "temperature limit 2, two requests");
         check(!use_backend_sampling(on, sampled, 3), "temperature limit 2, three requests");
     }
+    // A penalty chain (localai_gpu_sample_penalty).
+    {
+        check(!backend_sampling_penalty_window_ok(0), "window 0 keeps the host chain");
+        check(!backend_sampling_penalty_window_ok(-1), "window -1 (the context) keeps the host chain");
+        check(backend_sampling_penalty_window_ok(64), "window 64 runs on the backend");
+        check(backend_sampling_penalty_window_ok(backend_sampling_penalty_max_last_n), "window at the limit runs");
+        check(!backend_sampling_penalty_window_ok(backend_sampling_penalty_max_last_n + 1), "window above the limit keeps the host");
+        backend_sampling_chain p;
+        p.penalties = true;
+        p.penalty_last_n = 64;
+        check(!backend_sampling_penalty_chain(p), "a penalty without a pick is no chain");
+        p.greedy_pick = true;
+        check(backend_sampling_penalty_chain(p), "greedy pick with a penalty");
+        check(!backend_sampling_greedy_chain(p), "a penalty is not a plain greedy chain");
+        p.greedy_pick = false;
+        p.temperature_pick = true;
+        check(backend_sampling_penalty_chain(p), "temperature pick with a penalty");
+        check(!backend_sampling_temperature_chain(p), "a penalty is not a plain temperature chain");
+        backend_sampling_chain wide = p;
+        wide.penalty_last_n = 4096;
+        check(!backend_sampling_penalty_chain(wide), "a wide window keeps the host chain");
+        for (bool backend_sampling_chain::* field : {&backend_sampling_chain::dry, &backend_sampling_chain::xtc,
+                 &backend_sampling_chain::typical, &backend_sampling_chain::top_n_sigma, &backend_sampling_chain::mirostat,
+                 &backend_sampling_chain::adaptive_p, &backend_sampling_chain::logit_bias, &backend_sampling_chain::probabilities}) {
+            backend_sampling_chain c = p;
+            c.*field = true;
+            check(!backend_sampling_penalty_chain(c), "another sampler the backend does not run keeps the host path");
+        }
+        backend_sampling_request req;
+        req.penalty_chain = true;
+        backend_sampling_model off = gpu;
+        off.greedy_only = true;
+        check(!use_backend_sampling(off, req, 1), "penalty chain, switch off: host path");
+        backend_sampling_model on = off;
+        on.penalty_chain = true;
+        check(use_backend_sampling(on, req, 1), "penalty chain, one request");
+        check(use_backend_sampling(on, req, 8), "penalty chain at the limit");
+        check(!use_backend_sampling(on, req, 9), "penalty chain above the limit");
+        backend_sampling_request gram = req;
+        gram.grammar = true;
+        check(!use_backend_sampling(on, gram, 1), "penalty chain with a grammar");
+        check(!use_backend_sampling(cpu, req, 1), "penalty chain on a CPU-only model");
+    }
+    check(!backend_sampling_penalty_switch("0", true), "penalty switch 0 turns it off");
+    check(backend_sampling_penalty_switch(nullptr, true), "penalty switch unset: the hardware default");
+    check(backend_sampling_penalty_switch("1", false), "penalty switch 1 turns it on everywhere");
     check(backend_sampling_temperature_switch(nullptr, true), "unset: the hardware default (on)");
     check(!backend_sampling_temperature_switch(nullptr, false), "unset: the hardware default (off)");
     check(backend_sampling_temperature_switch("", true), "empty: the hardware default");

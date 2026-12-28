@@ -169,7 +169,7 @@ description. `patch` ignores all of it.
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. A second switch, `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS` (`localai_prompt_chunk_slots`, header only, same file), is automatic when unset and on: with several slots the Automatic rule then also applies, and the longer chunk runs only in steps where no slot decodes (a step with decoding slots holds the batch of 2048 the load had before the chunk); `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=0` (`localai_prompt_chunk_slots:false`) keeps the earlier behaviour (Automatic needs one slot, an explicit chunk runs in every step), `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=1` (`localai_prompt_chunk_slots:true`) is the default. It does nothing unless `localai_prompt_chunk` gives a longer chunk, and it is not a Maximum switch. Rules below. |
-| `backend_sampling.h` | The backend (`grpc-server.cpp`, no patch), replies with a temperature above 0: the token of a plain chain (temperature, top-k, top-p, min-p, a seeded draw) is picked on the GPU by the backend sampler of upstream llama.cpp, so the step does not copy the logits row to the host and does not sample there. **Changes the output** in rare seeded draws (the GPU adds in another order; the distribution is the same). Auto: on when the GPU shares its memory with the CPU and the model does not draft, off elsewhere; `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=0` (`localai_gpu_sample_temp:false`) turns it off and `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=1` (`localai_gpu_sample_temp:true`) turns it on for every GPU. A request with a penalty, DRY, XTC, typical-p, Mirostat, top-n-sigma, adaptive-p, a logit bias, token probabilities or a grammar keeps the host chain, as do more than 8 requests at once. The rules and the figures are in "Rules for the temperature chain". |
+| `backend_sampling.h` | The backend (`grpc-server.cpp`, no patch), replies with a temperature above 0: the token of a plain chain (temperature, top-k, top-p, min-p, a seeded draw) is picked on the GPU by the backend sampler of upstream llama.cpp, so the step does not copy the logits row to the host and does not sample there. **Changes the output** in rare seeded draws (the GPU adds in another order; the distribution is the same). Auto: on when the GPU shares its memory with the CPU and the model does not draft, off elsewhere; `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=0` (`localai_gpu_sample_temp:false`) turns it off and `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=1` (`localai_gpu_sample_temp:true`) turns it on for every GPU. A request with a penalty, DRY, XTC, typical-p, Mirostat, top-n-sigma, adaptive-p, a logit bias, token probabilities or a grammar keeps the host chain, as do more than 8 requests at once. The rules and the figures are in "Rules for the temperature chain". A second switch of the same file, `LLAMA_LOCALAI_GPU_SAMPLE_PENALTY=0` (`localai_gpu_sample_penalty:false`), lets a greedy or temperature chain with a repeat, frequency or presence penalty (window of 1 to 1024 tokens) use the same backend sampler; Auto: on under the same rule, `LLAMA_LOCALAI_GPU_SAMPLE_PENALTY=1` (`localai_gpu_sample_penalty:true`) turns it on for every GPU. Rules in "Rules for penalties on the backend". |
 | `draft_policy.h` | The backend (`grpc-server.cpp`, no patch), a model with its MTP head inside the file and no draft length set, one request at a time: the drafter drafts a fixed 3 tokens at every step with p_min 0, with no arms, no rests and no confidence cut, as it already does for several requests ("Rules for 0017"). The model verifies every draft token, so the output is the same. Auto: on for NVIDIA GB10, off elsewhere; `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=1` (`localai_mtp_one_stream:true`) turns it on for any load and `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2` (`localai_mtp_one_stream:false`) goes back to the earlier behaviour (the path starts at 2 streams); 0 turns the whole multi-stream path off, which no option writes. GB10, Qwen4-35B-A3B NVFP4, one request: documents +22%, conversation +42%, structured text +11%, prose +8%; 4 and 8 requests -3% to +7%. Discrete GPUs, Thor and block drafters are unchanged by this switch. A second switch of the same file, `LLAMA_LOCALAI_SPEC_LEN_TUNE=1` (`localai_mtp_len_tune:true`), measures the draft length instead of fixing it (see "Measured MTP draft length" below); auto: on when every GPU of the load is an NVIDIA card with its own memory and the model has its MTP head inside the file and no draft length set; `LLAMA_LOCALAI_SPEC_LEN_TUNE=0` (`localai_mtp_len_tune:false`) goes back to automatic mode. A third switch, `LLAMA_LOCALAI_SPEC_WINDOW_PRICE=1` (`localai_draft_window_price:true`), prices the draft length of every round of the many-stream path from the measured step time of each length and the chance of each draft position, the same length for every slot of the round, with the length the path drafts without it as a checked floor (see "Window price of the MTP draft length" below); off by default (it measured slower on an RTX 5090); it acts from 2 streams, and a length the user set turns it off. `LLAMA_LOCALAI_SPEC_WINDOW_PRICE=0` (`localai_draft_window_price:false`) keeps the fixed or measured length. On the fixed-length path (GB10, Thor) new requests whose prompts the drafter read, and a step in which every slot still holds a draft to verify, no longer count as a rest of the drafter (no wake of 32 plain steps); see "No false rests of the drafter" below. `LLAMA_LOCALAI_SPEC_PENDING_REST=1`, env only, restores the old reading. The figures are in "Rules for 0017". |
 | `draft_vocab_policy.h` | The backend (`grpc-server.cpp`, no patch), the guard of the draft vocabulary of an MTP head: paired probes compare the shortlist and the full head on the same replies instead of alternating windows. The model verifies every draft token, so the output is the same. Auto: on for NVIDIA GB10 with the one-stream drafts and, without the variable, wherever `localai_mtp_wide` is on (Jetson Thor); `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1` (`localai_mtp_vocab_paired:true`) forces them on and `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0` (`localai_mtp_vocab_paired:false`) keeps the windows. Paired probes alone: +9% to +18% at one stream on three kinds of text on GB10. The rules are in "Rules for 0018 and 0019 (draft vocabulary trim)". |
 
@@ -224,7 +224,7 @@ after a change. A difference without a written reason fails the test, and so
 does any change on the devices a switch was measured on. Change a rule only
 with a measurement in this file on the class of device it admits. These
 switches ask the rules: 0096, 0097 (through 0124), 0134, 0154, 0320, 0322,
-0327, 0251 (`localai_yield_park`), `localai_gpu_sample_temp` and the
+0327, 0251 (`localai_yield_park`), `localai_gpu_sample_temp`, `localai_gpu_sample_penalty` and the
 extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_tile`,
 `localai_ext_ffn_post`, `localai_ext_hc_few`, `localai_ext_gdn` and `localai_ext_rows16`.
 
@@ -247,7 +247,7 @@ no end-to-end speed run of them, so an Orin user gets them on by default with
 no speed measurement; the output does not change. `localai_hc_norm` and
 `localai_gdn_close_split` stay at 11.0: their op tests abort in
 `cublasCreate` on that board, with the switch on and off. The load rule of
-`localai_yield_park`, `localai_gpu_sample_temp` and the other unified-memory
+`localai_yield_park`, `localai_gpu_sample_temp`, `localai_gpu_sample_penalty` and the other unified-memory
 defaults of `grpc-server.cpp` is "every GPU of the load shares memory with the
 CPU". It is unchanged, and it already covers Jetson AGX Orin, AMD APUs such as
 Strix Halo and integrated GPUs under Vulkan, where these defaults were not
@@ -10449,9 +10449,72 @@ nothing to compare against and nothing to turn off.
   first in the chain and the list was built from the logits row), the patch visits the tokens of the window and indexes
   the candidate. Each token gets the same operations as before (`penalize`, one function for both paths), so the logits
   are bit-identical. Any other list (filtered, sorted, another size) takes the earlier loop.
+- Discrete GPUs: the patch changes only host code, runs the same operations on the same values, and does nothing for a
+  request without a penalty. It cannot make a discrete card slower or change its output, so it has no Automatic rule
+  and no device exception.
+- No switch, by the precedent of the other host fixes with the same output (0232, 0332): there is nothing to compare
+  against, and turning it off would only bring back the slow loop.
 - Every request with a penalty and a repeat window runs this, on every backend, whether the penalty runs on the host or
   not: a model that drafts, a window above 1024 tokens or a chain the backend sampler does not run keep the host chain
   and get the fix.
+
+## Rules for penalties on the backend (`localai_gpu_sample_penalty`, `backend_sampling.h`)
+
+What it does. A greedy or temperature chain with a repeat, frequency or presence penalty and a window of 1 to 1024
+tokens used to keep the host chain, so every step copied the logits row of the whole vocabulary to the host and ran
+the penalty and the pick there. Several model families send a presence penalty by default, so this is a common request.
+With the switch on, the backend sampler of upstream llama.cpp (the `penalties` sampler, which takes the window as inputs
+of the step) applies the penalty and picks the token. The host still counts the window tokens, so the state is the
+same. The chain stays on the host for DRY, XTC, typical-p, Mirostat, top-n-sigma, adaptive-p, a logit bias, token
+probabilities, a grammar, a window of 0 or above 1024 tokens (or -1), more than 8 requests at once and a model that
+drafts (the penalty sampler refuses a batch with several output rows per request).
+
+Rules.
+- Auto: on when every GPU of the load shares its memory with the CPU (`load_shares_cpu_memory`), the same rule as
+  `localai_gpu_sample_temp`; `LLAMA_LOCALAI_GPU_SAMPLE_PENALTY=1` turns it on for every GPU and `=0` turns it off. It
+  is off on a card with its own memory, where this switch was not measured.
+- A presence or frequency penalty gives the host token (the device adds the same terms). A repeat penalty multiplies
+  by the inverse where the host divides, so a near tie can break the other way, rarely. Seeded draws change like the
+  temperature chain (the device adds in another order; the distribution is the same).
+- Do not widen the window limit or the 8-request limit without a measurement. A larger window costs a larger input
+  per step.
+
+Measured (NVIDIA GB10, clocks 2190 MHz during the runs, Qwen4-35B-A3B NVFP4, 512-token prompts, 64 new tokens, mean
+tokens per second of one request, 8 requests per cell, both arms with the host loop of 0349, so the difference is what
+the switch adds on top of 0349):
+
+| Request | Streams | Host chain | Device chain | Difference |
+|---|---|---|---|---|
+| greedy, presence 1.5, window 64 | 1 | 58.88 | 60.37 | 2.5% faster |
+| greedy, presence 1.5, window 64 | 4 | 34.59 | 37.07 | 7.2% faster |
+| T 0.7, top-k 20, top-p 0.8, presence 1.5 | 1 | 58.76 | 61.66 | 4.9% faster |
+| T 0.7, top-k 20, top-p 0.8, presence 1.5 | 4 | 34.57 | 37.59 | 8.7% faster |
+
+Plain greedy without a penalty is 61.94 tokens per second at 1 stream and 37.34 at 4 streams on the same server, so the
+device chain is within 3% of a request with no penalty. The host work per step, from `LLAMA_LOCALAI_HOSTPROF`: the host
+chain took 0.5 ms per row at 1 stream and 2.0 ms per step with 4 rows; the device chain takes 0.007 ms and 0.02 ms.
+With the host loop of master (before 0349) the same switch was 16% and 41% faster at 1 and 4 streams (51.89 to 60.37 and
+26.25 to 37.07). At 1 stream the replies of the 8 requests were the same text with the switch on and off (8 of 8, for
+greedy and for temperature 0.7 with a seed).
+
+Measured (Jetson Thor, the same cells and builds):
+
+| Request | Streams | Host chain | Device chain | Difference |
+|---|---|---|---|---|
+| greedy, presence 1.5, window 64 | 1 | 52.72 | 54.41 | 3.2% faster |
+| greedy, presence 1.5, window 64 | 4 | 30.11 | 32.96 | 9.5% faster |
+| T 0.7, top-k 20, top-p 0.8, presence 1.5 | 1 | 52.70 | 54.37 | 3.2% faster |
+| T 0.7, top-k 20, top-p 0.8, presence 1.5 | 4 | 30.21 | 32.69 | 8.2% faster |
+
+Plain greedy with no penalty on that build: 54.80 and 33.20. The host work per step with the device chain is 0.1 ms
+at 1 stream and 0.12 ms with 4 rows, against 0.8 ms and 2.9 ms on the host chain. A repeat penalty 1.1 with a frequency
+penalty 0.2 (window 64) gave the same: 52.74 to 54.59 (3.5% faster) at 1 stream and 30.27 to 33.27 (9.9% faster) at 4. Two
+builds with the same code differed by 0.3% and 1.9% in these cells.
+
+Equality. Replies of 4 streams are not a valid check: two runs of one build gave the same text in 1 of 8 replies at 4
+streams on the Jetson Thor (MTP drafting, same code), because the order of the sums follows the batch composition. The 1
+stream cells are the check. With the switch on and off the 8 replies of each cell were the same text, for presence
+1.5 and for temperature 0.7 with a seed on both devices, and for repeat 1.1 with frequency 0.2 on the Thor.
 
 ## Rules for 0328 to 0339 (the 1-bit and ternary Bonsai models)
 

@@ -582,6 +582,13 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "backend_sampling.h", Default: PatchAuto, Hardware: "GPU that shares memory with the CPU",
 		Doc: "Replies with a temperature above 0 and the usual filters (top-k, top-p, min-p): the GPU picks the token, so a step no longer copies the logits of the whole vocabulary to the CPU and samples there. On Jetson Thor that CPU work cost 0.7 ms per step for one request and 2.9 ms for four; the GPU does it in under 0.1 ms. Reply speed at temperature 1.0 was 3 percent faster with one request and 7 percent faster with four, the same as at temperature 0. A request with a penalty, a grammar, a logit bias, XTC, typical-p, Mirostat, DRY, top-n-sigma or token probabilities keeps the CPU path, as do more than 8 requests at once and a model that drafts (MTP or a draft model). The seeded token can differ from the CPU token in a few draws, because the GPU adds in another order; the distribution is the same. On by default when every GPU of the load shares its memory with the CPU. It was measured on DGX Spark and Jetson Thor; the same rule also covers Jetson Orin, AMD APUs and integrated GPUs under Vulkan, where it was not measured. Off elsewhere.",
 	},
+	{
+		Row: RowReplies, ChangesOutput: true,
+		Quality: "A presence or frequency penalty gives the CPU token. A repeat penalty is applied as a multiplication by the inverse where the CPU divides, so in a rare near tie the other token can win. Qwen4-35B-A3B on NVIDIA GB10, Jetson Thor.",
+		Option:  "localai_gpu_sample_penalty", Env: "LLAMA_LOCALAI_GPU_SAMPLE_PENALTY",
+		Patch: "backend_sampling.h", Default: PatchAuto, Hardware: "GPU that shares memory with the CPU",
+		Doc: "Replies with a repeat, frequency or presence penalty and a penalty window of 1 to 1024 tokens (several model families set a presence penalty by default): the GPU applies the penalty and picks the token, so a step no longer copies the logits of the whole vocabulary to the CPU and samples there. A request with DRY, XTC, typical-p, Mirostat, top-n-sigma, a logit bias, a grammar or token probabilities keeps the CPU path, as do a larger window, more than 8 requests at once and a model that drafts (MTP or a draft model). A presence or frequency penalty gives the same token as the CPU; with a repeat penalty the GPU multiplies by the inverse where the CPU divides, so in a rare near tie the other token can win. On by default when every GPU of the load shares its memory with the CPU. It was measured on NVIDIA GB10, Jetson Thor; the same rule also covers Jetson Orin, AMD APUs and integrated GPUs under Vulkan, where it was not measured. Off elsewhere.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

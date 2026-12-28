@@ -106,6 +106,7 @@ int main() {
         { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK",         "grpc-server" },
         { "localai_prompt_chunk_slots",   "LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS",   "grpc-server" },
         { "localai_gpu_sample_temp",      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP",      "grpc-server" },
+        { "localai_gpu_sample_penalty",   "LLAMA_LOCALAI_GPU_SAMPLE_PENALTY",   "grpc-server" },
         { "localai_mtp_one_stream",       "LLAMA_LOCALAI_SPEC_MULTI_STREAMS",   "draft_policy.h" },
         { "localai_mtp_vocab_paired",     "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",    "draft_vocab_policy.h" },
         { "localai_mtp_len_tune",         "LLAMA_LOCALAI_SPEC_LEN_TUNE",        "draft_policy.h" },

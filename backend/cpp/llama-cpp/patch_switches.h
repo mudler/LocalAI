@@ -107,6 +107,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK"         }, // grpc-server.cpp, prompt_chunk.h (no patch)
     { "localai_prompt_chunk_slots",   "LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS"   }, // grpc-server.cpp, prompt_chunk.h (no patch)
     { "localai_gpu_sample_temp",      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP"      }, // grpc-server.cpp, backend_sampling.h (no patch)
+    { "localai_gpu_sample_penalty",   "LLAMA_LOCALAI_GPU_SAMPLE_PENALTY"   }, // grpc-server.cpp, backend_sampling.h (no patch)
 };
 
 // find_patch_switch returns the switch of a model option name, or nullptr.

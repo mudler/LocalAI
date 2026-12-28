@@ -307,15 +307,22 @@ static void configure_backend_sampling(const common_params & params) {
     for (const auto t : params.speculative.types) {
         speculative = speculative || t != COMMON_SPECULATIVE_TYPE_NONE;
     }
-    const bool greedy_default = localai_gpu_unified_memory() && llama_grpc::backend_sampling_default_allowed(speculative);
+    const bool sampling_allowed = llama_grpc::backend_sampling_default_allowed(speculative);
+    const bool greedy_default = localai_gpu_unified_memory() && sampling_allowed;
     // localai_gpu_sample_temp: a plain temperature chain on the backend too.
     // Unset, it follows the greedy default (unified-memory GPUs, no drafting); "1"
     // asks for it on any GPU, "0" keeps every temperature request on the CPU.
     const bool temperature_default = llama_grpc::backend_sampling_temperature_switch(
         llama_grpc::backend_sampling_temperature_env(),
-        localai_dev::auto_gpu_sample_temp(localai_load_gpus()) && llama_grpc::backend_sampling_default_allowed(speculative));
+        localai_dev::auto_gpu_sample_temp(localai_load_gpus()) && sampling_allowed);
     backend_sampling_auto_model.temperature_chain = temperature_default;
-    if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default)) {
+    // localai_gpu_sample_penalty: a greedy or temperature chain with a repeat, frequency or presence penalty on the
+    // backend too. The backend penalty sampler does not run for a model that drafts (a verify step has several
+    // output rows per request), so a drafting model keeps the host chain for these requests.
+    const bool penalty_default = !speculative && llama_grpc::backend_sampling_penalty_switch(
+        llama_grpc::backend_sampling_penalty_env(), localai_dev::auto_gpu_sample_penalty(localai_load_gpus()));
+    backend_sampling_auto_model.penalty_chain = penalty_default;
+    if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default || penalty_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;
         backend_sampling_auto_model.greedy_requests = greedy_default;
@@ -354,6 +361,9 @@ static void configure_backend_sampling(const common_params & params) {
             backend_sampling_auto_model.tensor_split ? "yes" : "no",
             backend_sampling_auto_model.min_slots, backend_sampling_auto_model.greedy_max_slots,
             backend_sampling_auto_model.temperature_chain ? ", temperature chains too" : "");
+    if (backend_sampling_auto_model.penalty_chain) {
+        LOG_INF("backend_sampling: penalty chains too (window up to %d)\n", llama_grpc::backend_sampling_penalty_max_last_n);
+    }
 }
 
 // apply_backend_sampling sets the backend_sampling flag of one task under
@@ -392,6 +402,7 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     // temperature is one of the samplers (common_sampler_init adds dist otherwise).
     chain.temperature_pick = !chain.greedy_pick && s.temp > 0.0f && s.dynatemp_range == 0.0f && !s.samplers.empty();
     chain.penalties     = s.penalty_last_n != 0 && (s.penalty_repeat != 1.0f || s.penalty_freq != 0.0f || s.penalty_present != 0.0f);
+    chain.penalty_last_n = s.penalty_last_n;
     chain.dry           = s.dry_multiplier != 0.0f;
     chain.xtc           = s.xtc_probability > 0.0f;
     chain.typical       = llama_grpc::backend_sampling_typical_active(s.typ_p);
@@ -409,6 +420,7 @@ static void apply_backend_sampling(TaskParams & p, int n_parallel) {
     chain.probabilities = s.n_probs > 0;
     req.greedy_chain = llama_grpc::backend_sampling_greedy_chain(chain);
     req.temperature_chain = llama_grpc::backend_sampling_temperature_chain(chain);
+    req.penalty_chain = llama_grpc::backend_sampling_penalty_chain(chain);
     if (std::getenv("LLAMA_LOCALAI_HOSTPROF")) {
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 3) {

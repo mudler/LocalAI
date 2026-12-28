@@ -67,6 +67,13 @@ constexpr int backend_sampling_default_greedy_max_slots = 8;
 // of each slot, and both grow with the number of slots a step batches.
 constexpr int backend_sampling_default_temperature_max_slots = 8;
 
+// The largest penalty window (repeat_last_n) the backend runs. The backend
+// penalty sampler takes the counts of the window from the host as two small
+// arrays on every step, so a bounded window keeps that copy and the sort of
+// the entries small. A larger window, or the whole context (-1), keeps the host
+// chain.
+constexpr int backend_sampling_penalty_max_last_n = 1024;
+
 // The chain of a request is greedy when the last sampler picks the maximum
 // (temperature 0, or top-k 1) and no probabilities are asked for.
 // backend_sampling_chain is the part of a request's sampling settings the
@@ -75,6 +82,7 @@ struct backend_sampling_chain {
     bool greedy_pick      = false; // the chain ends in a greedy pick
     bool temperature_pick = false; // the chain ends in a draw from the distribution (temperature above 0)
     bool penalties        = false; // repeat, frequency or presence penalty
+    int  penalty_last_n   = 0;     // the window of the penalties (repeat_last_n), when penalties is true
     bool dry              = false; // DRY repetition penalty
     bool xtc              = false; // XTC sampler
     bool typical          = false; // typical-p below 1
@@ -96,10 +104,10 @@ inline bool backend_sampling_bans_only(const std::vector<float> & biases) {
 
 // backend_sampling_default_allowed is false when the model drafts (MTP or a
 // draft model). A verify step puts several rows of one request in a batch, and
-// the backend sampler of the default policy does not handle them: with MTP on,
-// the GB10 and the Thor aborted with an illegal memory access in the second
-// 512-token request. Such a model keeps the host path unless the option says
-// otherwise (backend_sampling:on or auto).
+// the backend sampler of the default policy did not handle them in an early
+// test: with MTP on, the GB10 and the Thor aborted with an illegal memory access
+// in the second 512-token request. Such a model keeps the host path unless the
+// option says otherwise (backend_sampling:on or auto).
 inline bool backend_sampling_default_allowed(bool speculative) {
     return !speculative;
 }
@@ -119,6 +127,13 @@ inline bool backend_sampling_temperature_switch(const char * env, bool automatic
     std::string v(env);
     std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return !(v == "0" || v == "false" || v == "off" || v == "no" || v == "disabled");
+}
+
+// The same for localai_gpu_sample_penalty (LLAMA_LOCALAI_GPU_SAMPLE_PENALTY): the model option writes the
+// variable before the model loads, and the value is read the same way.
+inline const char * backend_sampling_penalty_env() { return std::getenv("LLAMA_LOCALAI_GPU_SAMPLE_PENALTY"); }
+inline bool backend_sampling_penalty_switch(const char * env, bool automatic_default) {
+    return backend_sampling_temperature_switch(env, automatic_default);
 }
 
 // backend_sampling_typical_active is true when a typical-p value filters tokens.
@@ -149,6 +164,26 @@ inline bool backend_sampling_temperature_chain(const backend_sampling_chain & c)
            !c.mirostat && !c.adaptive_p && !c.logit_bias && !c.probabilities;
 }
 
+// backend_sampling_penalty_window_ok is true when the window of a penalty
+// request is one the backend sampler runs: at least 1 token and at most
+// backend_sampling_penalty_max_last_n.
+inline bool backend_sampling_penalty_window_ok(int last_n) {
+    return last_n > 0 && last_n <= backend_sampling_penalty_max_last_n;
+}
+
+// backend_sampling_penalty_chain is true when the chain of the request is a
+// greedy or a plain temperature chain with a repeat, frequency or presence
+// penalty and a window the backend runs (localai_gpu_sample_penalty). Every
+// other sampler the backend cannot run keeps the host path. The backend
+// penalty sampler gives the penalised logits the host gives: it adds the same
+// terms, but it multiplies by the inverse of the repeat penalty where the
+// host divides, so with a repeat penalty a near tie can break the other way.
+inline bool backend_sampling_penalty_chain(const backend_sampling_chain & c) {
+    return c.penalties && backend_sampling_penalty_window_ok(c.penalty_last_n) &&
+           (c.greedy_pick || c.temperature_pick) && !c.dry && !c.xtc && !c.typical && !c.top_n_sigma &&
+           !c.mirostat && !c.adaptive_p && !c.logit_bias && !c.probabilities;
+}
+
 // backend_sampling_model is what backend_sampling:auto knows about the loaded
 // model.
 struct backend_sampling_model {
@@ -169,6 +204,10 @@ struct backend_sampling_model {
     // is sampled on the backend as well, up to temperature_max_slots requests.
     bool temperature_chain = false;
     int  temperature_max_slots = backend_sampling_default_temperature_max_slots;
+    // localai_gpu_sample_penalty: a greedy or plain temperature chain with a
+    // penalty is sampled on the backend as well, up to temperature_max_slots
+    // requests.
+    bool penalty_chain = false;
 };
 
 // backend_sampling_request is what backend_sampling:auto knows about a request.
@@ -181,6 +220,7 @@ struct backend_sampling_request {
     bool pre_sampling_probs = false; // logprobs taken before sampling
     bool greedy_chain       = false; // backend_sampling_greedy_chain() of the request
     bool temperature_chain  = false; // backend_sampling_temperature_chain() of the request
+    bool penalty_chain      = false; // backend_sampling_penalty_chain() of the request
 };
 
 // use_backend_sampling is the decision of backend_sampling:auto for one
@@ -201,6 +241,9 @@ inline bool use_backend_sampling(const backend_sampling_model & model,
         return true;
     }
     if (request.temperature_chain && model.temperature_chain && active_slots <= model.temperature_max_slots) {
+        return true;
+    }
+    if (request.penalty_chain && model.penalty_chain && active_slots <= model.temperature_max_slots) {
         return true;
     }
     return !model.greedy_only && active_slots >= std::max(1, model.min_slots);
