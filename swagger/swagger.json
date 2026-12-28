@@ -6370,6 +6370,12 @@
                         "name": "modelId",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of one process (see /api/backend-runs). Returns the last stored lines of that process",
+                        "name": "run",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -6404,6 +6410,66 @@
                 "responses": {
                     "204": {
                         "description": "Logs cleared"
+                    }
+                }
+            }
+        },
+        "/api/backend-runs": {
+            "get": {
+                "description": "Returns one entry for each recorded process of a backend: when it started, whether it runs, and how it ended. \"crashed\" is an error code or a signal that LocalAI did not send. \"stopped\" is a stop by LocalAI, with the reason. \"unknown\" means that nobody saw the end. Backends that LocalAI does not start as a process, such as an external gRPC address, have no entry. The records of a worker are its last report, also when it is offline.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "List the processes of the backends",
+                "responses": {
+                    "200": {
+                        "description": "Processes, the newest first",
+                        "schema": {
+                            "$ref": "#/definitions/localai.BackendRunsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/backend-runs/dismiss": {
+            "post": {
+                "description": "Marks a crashed process as dismissed for every administrator. The next crash of the model is a new process, and shows again.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitoring"
+                ],
+                "summary": "Dismiss the crash of a backend",
+                "parameters": [
+                    {
+                        "description": "The crashed process",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.DismissBackendRunRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Dismissed"
+                    },
+                    "400": {
+                        "description": "Bad request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No crashed process with this ID",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
                     }
                 }
             }
@@ -22049,6 +22115,49 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/hosttelemetry.Summary"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/nodes/{id}/backend-logs/{modelId}/last-known": {
+            "get": {
+                "description": "Returns the lines that this frontend last relayed from the worker to a viewer, and when. Use it when the worker does not answer. It is not complete: it holds up to 500 lines, nothing that the backend printed later, and nothing of a log that nobody opened on this frontend since it started. Admin only.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Read the last known log of a model on a worker",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Node ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Model ID",
+                        "name": "modelId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/nodes.LastLog"
+                        }
+                    },
+                    "404": {
+                        "description": "This frontend has no lines of this log",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
                         }
                     }
                 }
@@ -38870,6 +38979,156 @@
                 }
             }
         },
+        "localai.BackendRunEntry": {
+            "type": "object",
+            "properties": {
+                "backend": {
+                    "description": "Backend is the name of the directory that the backend runs from.",
+                    "type": "string"
+                },
+                "dismissed": {
+                    "description": "Dismissed is set when an administrator put the crash aside.",
+                    "type": "boolean"
+                },
+                "earlier": {
+                    "description": "Earlier marks a process of an earlier run of this server or worker.",
+                    "type": "boolean"
+                },
+                "ended_at": {
+                    "description": "EndedAt is absent while the process runs, and when nobody saw its end.",
+                    "type": "string"
+                },
+                "exit_code": {
+                    "description": "ExitCode is absent for a process that a signal ended.",
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "model_removed": {
+                    "description": "ModelRemoved says that no model with this name exists any more.",
+                    "type": "boolean"
+                },
+                "node_id": {
+                    "description": "NodeID is empty for a process that this server itself started.",
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "process": {
+                    "description": "Process is the key of the log of the process: the model ID, with\n\"#\u003creplica\u003e\" on a worker.",
+                    "type": "string"
+                },
+                "replica": {
+                    "type": "integer"
+                },
+                "signal": {
+                    "type": "string"
+                },
+                "signaled": {
+                    "description": "Signaled says that a signal ended the process. Signal is its name, and is\nempty when the operating system does not tell it.",
+                    "type": "boolean"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "running",
+                        "stopped",
+                        "crashed",
+                        "exited",
+                        "unknown"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.RunStatus"
+                        }
+                    ]
+                },
+                "stop_reason": {
+                    "description": "StopReason is set when LocalAI ended the process.",
+                    "enum": [
+                        "unload",
+                        "idle",
+                        "busy",
+                        "memory",
+                        "limit",
+                        "group",
+                        "evicted",
+                        "failed_load",
+                        "replaced",
+                        "backend_change",
+                        "worker_serves",
+                        "shutdown"
+                    ],
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.StopReason"
+                        }
+                    ]
+                }
+            }
+        },
+        "localai.BackendRunWorker": {
+            "type": "object",
+            "properties": {
+                "current": {
+                    "description": "Current is true when the report is the state of now: the worker answers\nand its last report is recent.",
+                    "type": "boolean"
+                },
+                "last_logs": {
+                    "description": "LastLogs names the models whose log this frontend relayed, and when it\nlast read each one.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "reported_at": {
+                    "description": "ReportedAt is when the worker last reported its processes. Absent for a\nworker that never did, such as one of an older version.",
+                    "type": "string"
+                }
+            }
+        },
+        "localai.BackendRunsResponse": {
+            "type": "object",
+            "properties": {
+                "runs": {
+                    "description": "Runs holds the processes, the newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.BackendRunEntry"
+                    }
+                },
+                "storage": {
+                    "description": "Storage says whether the logs of this server survive a restart.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/model.LogStorage"
+                        }
+                    ]
+                },
+                "workers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.BackendRunWorker"
+                    }
+                }
+            }
+        },
         "localai.BrandingResponse": {
             "type": "object",
             "properties": {
@@ -38967,6 +39226,18 @@
                     "items": {
                         "$ref": "#/definitions/localai.ReplicaView"
                     }
+                }
+            }
+        },
+        "localai.DismissBackendRunRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "node_id": {
+                    "description": "NodeID is empty for a process that this server itself started.",
+                    "type": "string"
                 }
             }
         },
@@ -40380,6 +40651,10 @@
         "model.BackendLogLine": {
             "type": "object",
             "properties": {
+                "run": {
+                    "description": "Run is the ID of the process that printed the line (BackendRun). An older\nworker does not send it.",
+                    "type": "string"
+                },
                 "stream": {
                     "description": "\"stdout\" or \"stderr\"",
                     "type": "string"
@@ -40391,6 +40666,76 @@
                     "type": "string"
                 }
             }
+        },
+        "model.LogStorage": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "description": "Error is why the last write failed. The log in memory is not affected.",
+                    "type": "string"
+                },
+                "max_size_mb": {
+                    "type": "integer"
+                },
+                "persisted": {
+                    "description": "Persisted is false when a restart loses the logs.",
+                    "type": "boolean"
+                },
+                "retention_days": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "model.RunStatus": {
+            "type": "string",
+            "enum": [
+                "running",
+                "stopped",
+                "crashed",
+                "exited",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "RunRunning",
+                "RunStopped",
+                "RunCrashed",
+                "RunExited",
+                "RunUnknown"
+            ]
+        },
+        "model.StopReason": {
+            "type": "string",
+            "enum": [
+                "unload",
+                "idle",
+                "busy",
+                "memory",
+                "limit",
+                "group",
+                "evicted",
+                "failed_load",
+                "replaced",
+                "backend_change",
+                "worker_serves",
+                "shutdown"
+            ],
+            "x-enum-varnames": [
+                "StopUnload",
+                "StopIdle",
+                "StopBusy",
+                "StopMemory",
+                "StopLimit",
+                "StopGroup",
+                "StopEvicted",
+                "StopFailedLoad",
+                "StopReplaced",
+                "StopBackendChange",
+                "StopWorkerServes",
+                "StopShutdown"
+            ]
         },
         "modeladmin.VRAMRequest": {
             "type": "object",
@@ -41133,6 +41478,21 @@
                     }
                 },
                 "vram_budget": {
+                    "type": "string"
+                }
+            }
+        },
+        "nodes.LastLog": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.BackendLogLine"
+                    }
+                },
+                "read_at": {
+                    "description": "ReadAt is when the frontend last got lines from the worker. What the\nbackend printed after it is not here.",
                     "type": "string"
                 }
             }

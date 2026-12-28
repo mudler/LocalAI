@@ -15,6 +15,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 // --- Fakes ---
@@ -256,7 +257,16 @@ var _ = Describe("RemoteUnloaderAdapter", func() {
 
 			var payload workerctl.BackendStopRequest
 			Expect(json.Unmarshal(mc.requestCalls[0].Data, &payload)).To(Succeed())
-			Expect(payload).To(Equal(workerctl.BackendStopRequest{Backend: "llama", Force: true}))
+			Expect(payload).To(Equal(workerctl.BackendStopRequest{Backend: "llama", Force: true, Reason: string(model.StopUnload)}))
+		})
+
+		It("tells the worker why the server unloads the model", func() {
+			node := NodeModel{NodeID: "node-1", ModelName: "llama", Address: "10.0.0.1:1", UnloadReason: model.StopEvicted}
+			mc.requestReply, _ = json.Marshal(workerctl.ModelUnloadReply{Success: true})
+			Expect(adapter.UnloadReplica("node-1", node)).To(Succeed())
+			var payload workerctl.ModelUnloadRequest
+			Expect(json.Unmarshal(mc.requestCalls[len(mc.requestCalls)-1].Data, &payload)).To(Succeed())
+			Expect(payload.Reason).To(Equal(string(model.StopEvicted)))
 		})
 	})
 

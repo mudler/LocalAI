@@ -11,6 +11,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	"github.com/mudler/LocalAI/pkg/model"
 )
 
 var _ = Describe("Worker shutdown", func() {
@@ -131,7 +132,7 @@ var _ = Describe("Worker shutdown", func() {
 		// stopAllBackends leaves no process behind.
 		_, err := s.startBackend("m#0", "b", "/bin/sleep")
 		Expect(err).To(MatchError(errWorkerShuttingDown))
-		Expect(s.stopAllBackends(true)).To(BeEmpty())
+		Expect(s.stopAllBackends(true, model.StopUnload)).To(BeEmpty())
 		Expect(s.processes).To(BeEmpty())
 	})
 

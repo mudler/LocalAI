@@ -45,7 +45,7 @@ Everything of **Memory off**, and also:
 | Chat store | The transcript is kept only in the memory of the server, until the chat ends. |
 | Traces | No API trace and no backend trace is recorded. |
 | Usage | The usage row keeps user, model, token counts and time, with the `incognito` flag. It has no response metadata. Quotas and usage reports keep working. |
-| Logs | The lines that print prompts, messages, tool arguments and answers show `[redacted: zero-retention]`, at every log level. While the request runs on a backend, the server writes `[redacted: zero-retention request in progress]` in place of each line of that backend's output, in its log and in the backend logs page. |
+| Logs | The lines that print prompts, messages, tool arguments and answers show `[redacted: zero-retention]`, at every log level. While the request runs on a backend, the server writes `[redacted: zero-retention request in progress]` in place of each line of that backend's output, in its log, in the backend logs page and in the stored backend logs. On a cluster the frontend asks the worker that runs the backend to do the same; a worker that cannot be asked can record the output, and the server logs a warning. |
 | Router cache | The embedding cache of a router model is read but gets no new entry. |
 | Open Responses | The response is not stored. `previous_response_id` is refused: send the whole conversation instead. |
 | Prompt cache | The `prompt_cache_path` of the model is not read or written for this request, and the backend is told not to keep any prompt cache on disk. The [disk prompt cache]({{%relref "/models/disk-prompt-cache" %}}) keeps the state of the request in RAM only and never writes it. |

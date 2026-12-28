@@ -71,11 +71,15 @@ func ListBackendLogsEndpoint(ml *model.ModelLoader) echo.HandlerFunc {
 // @Tags monitoring
 // @Produce json
 // @Param modelId path string true "Model ID"
+// @Param run query string false "ID of one process (see /api/backend-runs). Returns the last stored lines of that process"
 // @Success 200 {array} model.BackendLogLine "Log lines"
 // @Router /api/backend-logs/{modelId} [get]
 func GetBackendLogsEndpoint(ml *model.ModelLoader) echo.HandlerFunc {
 	return func(c echo.Context) error {
 		modelID := c.Param("modelId")
+		if run := c.QueryParam("run"); run != "" {
+			return c.JSON(200, ml.BackendLogs().GetRunLines(modelID, run))
+		}
 		return c.JSON(200, ml.BackendLogs().GetLines(modelID))
 	}
 }

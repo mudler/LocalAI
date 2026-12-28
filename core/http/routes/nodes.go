@@ -125,6 +125,7 @@ func RegisterNodeAdminRoutes(e *echo.Echo, registry *nodes.NodeRegistry, unloade
 	// Backend log streaming (proxied from worker HTTP server)
 	admin.GET("/:id/backend-logs", localai.NodeBackendLogsListEndpoint(registry, registrationToken, workerHTTPDial))
 	admin.GET("/:id/backend-logs/:modelId", localai.NodeBackendLogsLinesEndpoint(registry, registrationToken, workerHTTPDial))
+	admin.GET("/:id/backend-logs/:modelId/last-known", localai.NodeLastBackendLogEndpoint(registry))
 
 	// Label management
 	admin.GET("/:id/labels", localai.GetNodeLabelsEndpoint(registry))

@@ -1376,6 +1376,10 @@ func registerBackendLogHandlers(mux *http.ServeMux, token string, logStore *mode
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if process, ok := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/v1/backend-logs/"), hideOutputSuffix); ok && r.Method == http.MethodPost {
+			hideBackendOutput(w, r, logStore, process)
+			return
+		}
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -1399,7 +1403,11 @@ func registerBackendLogHandlers(mux *http.ServeMux, token string, logStore *mode
 		// REST: return buffered lines
 		modelID, _ := url.PathUnescape(rest)
 		w.Header().Set("Content-Type", "application/json")
-		if err := json.NewEncoder(w).Encode(logStore.GetLines(modelID)); err != nil {
+		lines := logStore.GetLines
+		if run := r.URL.Query().Get("run"); run != "" {
+			lines = func(id string) []model.BackendLogLine { return logStore.GetRunLines(id, run) }
+		}
+		if err := json.NewEncoder(w).Encode(lines(modelID)); err != nil {
 			xlog.Warn("Failed to encode backend-logs lines", "model", modelID, "error", err)
 		}
 	})

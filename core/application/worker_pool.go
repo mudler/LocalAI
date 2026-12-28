@@ -353,6 +353,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 	}
 
 	modelCleanup := nodes.NewModelCleanupService(registry, remoteUnloader)
+	workerHTTPDial := carrier.NewRoutedWorkerDialer(routes)
 	router := nodes.NewSmartRouter(registry, nodes.SmartRouterOptions{
 		Unloader:              remoteUnloader,
 		ModelCleanup:          modelCleanup,
@@ -365,6 +366,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 		ConflictResolver:      conflictResolver,
 		PinnedResolver:        pinnedResolver,
 		ModelFiles:            modelFiles,
+		OutputHider:           nodes.NewOutputHider(workerHTTPDial, dataPlaneToken),
 		SharedModels:          cfg.Distributed.SharedModels,
 		CarrierWeights:        settingsStore.CarrierWeights,
 		DiskHeadroomEnabled:   func() bool { return !cfg.Distributed.DiskHeadroomDisabled },
@@ -424,7 +426,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 		Unloader:       remoteUnloader,
 		ModelCleanup:   modelCleanup,
 		Clients:        clientFactory,
-		WorkerHTTPDial: carrier.NewRoutedWorkerDialer(routes),
+		WorkerHTTPDial: workerHTTPDial,
 		db:             db,
 		store:          store,
 		bus:            broadcaster,

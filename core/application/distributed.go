@@ -628,6 +628,7 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		ConflictResolver: conflictResolver,
 		PinnedResolver:   pinnedResolver,
 		ModelFiles:       modelFiles,
+		OutputHider:      nodes.NewOutputHider(workerHTTPDial, routerAuthToken),
 		PrefixProvider:   prefixProvider,
 		PrefixConfig:     prefixCfg,
 		Pressure:         pressure,

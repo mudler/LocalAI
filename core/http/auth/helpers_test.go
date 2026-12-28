@@ -166,6 +166,8 @@ func newAdminTestApp(db *gorm.DB, appConfig *config.ApplicationConfig) *echo.Ech
 	e.POST("/api/traces/clear", ok, adminMw)
 	e.GET("/api/load-outcomes", ok, adminMw)
 	e.POST("/api/load-outcomes/dismiss", ok, adminMw)
+	e.GET("/api/backend-runs", ok, adminMw)
+	e.POST("/api/backend-runs/dismiss", ok, adminMw)
 	e.GET("/api/backend-logs", ok, adminMw)
 	e.GET("/api/backend-logs/:modelId", ok, adminMw)
 

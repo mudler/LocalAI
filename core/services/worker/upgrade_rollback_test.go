@@ -76,7 +76,7 @@ var _ = Describe("Worker upgrade of a backend whose new build fails", func() {
 			minPort:     43000, maxPort: 44000, nextPort: 43000,
 		}
 		DeferCleanup(func() {
-			sup.stopAllBackends(true)
+			sup.stopAllBackends(true, model.StopUnload)
 			Eventually(func() []int { return backendtest.LivePIDs(pidDir) }, "10s", "100ms").Should(BeEmpty(), "a backend process was left running")
 		})
 	})

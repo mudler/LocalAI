@@ -239,7 +239,7 @@ func (s *backendSupervisor) expireOperations(now time.Time) {
 		}
 		xlog.Warn("Killing a load operation that was not renewed or passed its deadline",
 			"operation", v.op.id, "processKey", v.key)
-		if err := s.stopBackendExactBP(v.key, v.bp, true); err != nil {
+		if err := s.stopBackendExactBP(v.key, v.bp, true, model.StopFailedLoad); err != nil {
 			xlog.Error("Failed to kill expired load operation", "operation", v.op.id, "processKey", v.key, "error", err)
 		}
 	}

@@ -221,6 +221,7 @@ func StopOperationAcked(ctx context.Context, stopper LoadOperationStopper, nodeI
 		ExpectedAddress: addr,
 		OperationID:     ref.Generation,
 		Force:           true,
+		Reason:          string(model.StopFailedLoad),
 	})
 	if err != nil {
 		xlog.Warn("Stopping the load operation failed", "node", nodeID, "model", ref.TrackingKey, "error", err)

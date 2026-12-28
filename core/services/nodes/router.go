@@ -74,6 +74,9 @@ type SmartRouterOptions struct {
 	// first; this is how staging learns about the rest, such as the other
 	// shards of a split GGUF. nil stages the path fields alone.
 	ModelFiles func(modelName string) []string
+	// OutputHider keeps the output of a backend out of the logs of its worker
+	// during a zero-retention request. nil hides nothing.
+	OutputHider *OutputHider
 	// PrefixProvider, when set, enables prefix-cache-aware routing: requests
 	// carrying a prompt prefix chain (distributedhdr.PrefixChain) are biased
 	// toward the node that already holds the longest matching prefix, subject
@@ -231,6 +234,8 @@ type SmartRouter struct {
 	// modelFiles resolves a model's declared files (see
 	// SmartRouterOptions.ModelFiles). nil stages the path fields alone.
 	modelFiles func(modelName string) []string
+	// outputHider: see SmartRouterOptions.OutputHider.
+	outputHider *OutputHider
 	// prefixProvider is the prefix-cache routing seam (nil disables it; see
 	// SmartRouterOptions.PrefixProvider). prefixConfig holds the global policy
 	// and thresholds.
@@ -346,6 +351,7 @@ func NewSmartRouter(registry ModelRouter, opts SmartRouterOptions) *SmartRouter 
 		conflictResolver:    opts.ConflictResolver,
 		pinnedResolver:      opts.PinnedResolver,
 		modelFiles:          opts.ModelFiles,
+		outputHider:         opts.OutputHider,
 		probeCache:          newProbeCache(probeCacheTTL),
 		prefixProvider:      opts.PrefixProvider,
 		prefixConfig:        opts.PrefixConfig,
@@ -1163,8 +1169,16 @@ func (r *SmartRouter) tryWarmPath(ctx context.Context, att *routeAttempt) *Route
 	r.registry.TouchNodeModel(ctx, node.ID, att.trackingKey, replicaIdx)
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: node.ID, Replica: replicaIdx})
 	grpcClient := r.buildClientForAddr(node, modelAddr, att.parallel)
-	tracked := NewInFlightTrackingClient(grpcClient, r.registry, node.ID, att.trackingKey, replicaIdx)
+	tracked := r.trackedClient(grpcClient, node, att.trackingKey, replicaIdx)
 	return r.newRouteResult(node, att.trackingKey, replicaIdx, grpcClient, tracked)
+}
+
+func (r *SmartRouter) trackedClient(client grpc.Backend, node *BackendNode, trackingKey string, replica int) *InFlightTrackingClient {
+	tracked := NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
+	tracked.HideOutput(func(ctx context.Context) func() {
+		return r.outputHider.Hide(ctx, node, model.BackendProcessKey(trackingKey, replica))
+	})
+	return tracked
 }
 
 // lockWarmReplica locks the loaded replica the warm path routes to, or
@@ -1240,7 +1254,7 @@ func (r *SmartRouter) coldLoad(ctx context.Context, att *routeAttempt, initialIn
 	// assignment so subsequent requests with the same prefix prefer it.
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: result.Node.ID, Replica: result.ReplicaIndex})
 
-	tracked := NewInFlightTrackingClient(result.Client, r.registry, result.Node.ID, att.trackingKey, result.ReplicaIndex)
+	tracked := r.trackedClient(result.Client, result.Node, att.trackingKey, result.ReplicaIndex)
 	return r.newRouteResult(result.Node, att.trackingKey, result.ReplicaIndex, result.Client, tracked), nil
 }
 
@@ -2918,6 +2932,7 @@ func (r *SmartRouter) evictLRUAndFreeNodeFrom(ctx context.Context, candidateNode
 
 			// Unload outside the transaction (NATS call)
 			if r.unloader != nil {
+				lru.UnloadReason = model.StopEvicted
 				if uerr := r.unloader.UnloadReplica(lru.NodeID, lru); uerr != nil {
 					xlog.Warn("eviction unload failed (model already removed from registry)", "error", uerr)
 				}
