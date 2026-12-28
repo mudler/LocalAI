@@ -137,6 +137,13 @@ DFlash, EAGLE3, then MTP. A drafter is paired only with a model from the same
 repository, and only on the `llama-cpp` backend. The import form has no field
 for `drafter_quantizations`; add it with a custom preference.
 
+The `stablediffusion-ggml` importer also reads `quantizations` (for example
+`q8_0` or `q4_0,q5_0`) for a Hugging Face repository. A token must match whole.
+When none matches, or the preference is empty, it takes a `q4_k` file, then a
+`q8_0` file, then the first `.gguf` file. It does not take a text encoder or a
+VAE as the model while the repository has another `.gguf` file, and it does not
+download these companion files.
+
 The source format check does not contact the source or validate it as a model.
 An HTTPS URL can point to a web page rather than model weights.
 

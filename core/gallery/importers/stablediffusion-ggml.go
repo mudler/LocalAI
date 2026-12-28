@@ -140,7 +140,8 @@ func (i *StableDiffusionGGMLImporter) Import(details Details) (gallery.ModelConf
 		})
 		model = filepath.Base(details.URI)
 	case details.HuggingFace != nil && hasGGUF(details.HuggingFace.Files):
-		chosen := pickSDGGUF(details.HuggingFace.Files)
+		quantizations, _ := preferencesMap["quantizations"].(string)
+		chosen := pickSDGGUF(details.HuggingFace.Files, splitPrefs(quantizations))
 		if chosen != nil {
 			cfg.Files = append(cfg.Files, gallery.File{
 				URI:      chosen.URL,
@@ -188,33 +189,60 @@ func hasGGUF(files []hfapi.ModelFile) bool {
 	return false
 }
 
-// pickSDGGUF selects the best .gguf file for a SD/FLUX repo. Preference
-// order: Q4_K, then Q8_0, then the first .gguf in the tree. Quantisation
-// naming follows leejet/stable-diffusion.cpp and city96's FLUX mirrors.
-func pickSDGGUF(files []hfapi.ModelFile) *hfapi.ModelFile {
-	var q4k, q8, first *hfapi.ModelFile
+// sdComponentPrefixes start the file names of text encoders and VAEs, which
+// some repositories ship next to the diffusion model in the same quantizations.
+var sdComponentPrefixes = []string{"clip_l", "clip_g", "clip-l", "clip-g", "t5", "t5xxl", "umt5", "vae", "ae"}
+
+// isSDComponent reports whether the file is a text encoder or a VAE. Only the
+// start of the name counts: a full model can carry "vae" later in its name.
+func isSDComponent(name string) bool {
+	lower := strings.ToLower(name)
+	for _, prefix := range sdComponentPrefixes {
+		if strings.HasPrefix(lower, prefix) && quantTokenMatches(lower, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// pickSDGGUF selects the .gguf file of a SD/FLUX repo to load as the model. The
+// requested quantizations are tried in order. Without a request, or when none
+// matches, the order is Q4_K, Q8_0, then the first .gguf in the tree.
+// Quantisation naming follows leejet/stable-diffusion.cpp and city96's FLUX
+// mirrors. Text encoders and VAEs are picked only when there is nothing else.
+func pickSDGGUF(files []hfapi.ModelFile, quantizations []string) *hfapi.ModelFile {
+	var models, components []*hfapi.ModelFile
 	for idx := range files {
 		f := &files[idx]
-		if !strings.HasSuffix(strings.ToLower(f.Path), ".gguf") {
-			continue
-		}
-		if first == nil {
-			first = f
-		}
-		lower := strings.ToLower(filepath.Base(f.Path))
-		if q4k == nil && strings.Contains(lower, "q4_k") {
-			q4k = f
-		}
-		if q8 == nil && strings.Contains(lower, "q8_0") {
-			q8 = f
+		switch {
+		case !strings.HasSuffix(strings.ToLower(f.Path), ".gguf"):
+		case isSDComponent(filepath.Base(f.Path)):
+			components = append(components, f)
+		default:
+			models = append(models, f)
 		}
 	}
-	switch {
-	case q4k != nil:
-		return q4k
-	case q8 != nil:
-		return q8
-	default:
-		return first
+	if len(models) == 0 {
+		models = components
 	}
+	if len(models) == 0 {
+		return nil
+	}
+
+	for _, quantization := range quantizations {
+		for _, f := range models {
+			if QuantMatches(filepath.Base(f.Path), quantization) {
+				return f
+			}
+		}
+	}
+
+	for _, fallback := range []string{"q4_k", "q8_0"} {
+		for _, f := range models {
+			if strings.Contains(strings.ToLower(filepath.Base(f.Path)), fallback) {
+				return f
+			}
+		}
+	}
+	return models[0]
 }
