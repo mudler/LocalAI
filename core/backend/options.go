@@ -619,6 +619,13 @@ func grpcModelOpts(c config.ModelConfig, modelPath string) *pb.ModelOptions {
 			RequestTimeoutSeconds: int32(c.Proxy.RequestTimeoutSeconds),
 			CachePrompt:           c.Proxy.CachePrompt,
 		}
+		// Older cloud-proxy binaries must reject this mode at load time.
+		// The rotating access token travels only on the Forward request.
+		if c.Backend == model.CloudProxyBackend && c.Proxy.OAuth == config.ProxyProviderOpenAI {
+			opts.Proxy.Mode = "openai-oauth"
+			opts.Proxy.Provider = config.ProxyProviderOpenAI
+			opts.Proxy.UpstreamUrl = config.OpenAIResponsesURL
+		}
 		// localai-proxy calls a LocalAI that knows the model by name, so an
 		// unset upstream_model means this config's name, the same derivation
 		// failover.UpstreamModel uses. Not for cloud-proxy: its translate mode

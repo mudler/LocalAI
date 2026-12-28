@@ -82,6 +82,27 @@ var _ = Describe("Cloud proxy OAuth", func() {
 		Expect(err).To(HaveOccurred())
 	})
 
+	It("keeps mode unset for OAuth and defaults ordinary proxies to passthrough", func() {
+		cfg := ModelConfig{Name: "cloud", Backend: "cloud-proxy", Proxy: ProxyConfig{OAuth: "openai"}}
+		cfg.SetDefaults()
+		Expect(cfg.Proxy.Mode).To(BeEmpty())
+		Expect(cfg.IsCloudProxyBackendPassthrough()).To(BeFalse())
+		Expect(cfg.UsesCloudProxyForward()).To(BeTrue())
+		_, err := cfg.Validate()
+		Expect(err).NotTo(HaveOccurred())
+		for _, mode := range []string{ProxyModePassthrough, ProxyModeTranslate} {
+			cfg.Proxy.Mode = mode
+			cfg.SetDefaults()
+			_, err = cfg.Validate()
+			Expect(err).To(MatchError(ContainSubstring("omit proxy.mode")))
+		}
+		cfg.Proxy = ProxyConfig{}
+		cfg.SetDefaults()
+		Expect(cfg.Proxy.Mode).To(Equal(ProxyModePassthrough))
+		Expect(cfg.IsCloudProxyBackendPassthrough()).To(BeTrue())
+		Expect(cfg.UsesCloudProxyForward()).To(BeTrue())
+	})
+
 	It("rejects conflicting credentials, unsupported providers and alternate destinations", func() {
 		for _, p := range []ProxyConfig{
 			{OAuth: "other"}, {OAuth: "openai", Provider: "anthropic"},

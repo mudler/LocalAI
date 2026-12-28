@@ -308,7 +308,8 @@ type MITMModelConfig struct {
 }
 
 // @Description Cloud proxy configuration. The cloud-proxy backend
-// forwards a model's traffic to an external provider. Two modes:
+// forwards a model's traffic to an external provider. OAuth selects the
+// adapter automatically. Without OAuth, choose one of two modes:
 //
 //   - mode: passthrough — client and upstream must speak the same wire
 //     format; the backend ships the raw request body to the upstream
@@ -323,11 +324,12 @@ type MITMModelConfig struct {
 type ProxyConfig struct {
 	// UpstreamURL is the full POST endpoint, e.g.
 	// https://api.openai.com/v1/chat/completions or
-	// https://api.anthropic.com/v1/messages. Required.
+	// https://api.anthropic.com/v1/messages. Optional with OAuth.
 	UpstreamURL string `yaml:"upstream_url,omitempty" json:"upstream_url,omitempty"`
 
 	// Mode selects passthrough (wire-perfect) or translate (full
-	// control via internal proto). Empty defaults to passthrough.
+	// control via internal proto). Omit it for OAuth, which selects
+	// its own adapter. Otherwise it defaults to passthrough.
 	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
 
 	// Provider identifies the upstream's wire format for translate
@@ -382,8 +384,7 @@ type ProxyConfig struct {
 	Remote string `yaml:"remote,omitempty" json:"remote,omitempty"`
 }
 
-// Proxy mode names. Validate() normalises an empty Mode to
-// ProxyModePassthrough so downstream code only sees concrete values.
+// Proxy mode names for models without OAuth.
 const (
 	ProxyModePassthrough = "passthrough"
 	ProxyModeTranslate   = "translate"
@@ -426,8 +427,8 @@ func (p ProxyConfig) validateCredentialSources() error {
 		if p.Provider != "" && p.Provider != ProxyProviderOpenAI {
 			return errors.New("proxy: OpenAI OAuth requires the OpenAI provider")
 		}
-		if p.Mode != "" && p.Mode != ProxyModePassthrough {
-			return errors.New("proxy: OpenAI OAuth handles chat requests in passthrough mode")
+		if p.Mode != "" {
+			return errors.New("proxy: omit proxy.mode when proxy.oauth is set. OpenAI OAuth converts Chat Completions to Responses automatically")
 		}
 		switch p.UpstreamURL {
 		case "", OpenAIResponsesURL, "https://api.openai.com/v1/chat/completions":
@@ -479,10 +480,15 @@ func (p ProxyConfig) ResolveAPIKey(envLookup func(string) string) (string, error
 // passthrough (SetDefaults normalises it, but Validate accepts empty
 // too — handlers should not rely on a particular call order).
 func (c *ModelConfig) IsCloudProxyBackendPassthrough() bool {
-	if c.Backend != model.CloudProxyBackend {
-		return false
-	}
-	return c.Proxy.Mode == "" || c.Proxy.Mode == ProxyModePassthrough
+	return c.Backend == model.CloudProxyBackend && c.Proxy.OAuth == "" &&
+		(c.Proxy.Mode == "" || c.Proxy.Mode == ProxyModePassthrough)
+}
+
+// UsesCloudProxyForward distinguishes the Forward RPC from Predict.
+// OAuth uses Forward for chat but the backend translates the wire format.
+func (c *ModelConfig) UsesCloudProxyForward() bool {
+	return c.IsCloudProxyBackendPassthrough() ||
+		(c.Backend == model.CloudProxyBackend && c.Proxy.OAuth != "")
 }
 
 // @Description Intelligent routing configuration. When a model declares
@@ -2167,11 +2173,8 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 	// JSON does not pass through UnmarshalYAML.
 	cfg.Backend = model.ResolveModelBackend(cfg.Backend)
 
-	// Cloud-proxy: normalise empty Mode so downstream consumers
-	// switch on two concrete values only. Validate accepts empty too,
-	// but SetDefaults is the chokepoint that runs before any
-	// inference path reads cfg.Proxy.Mode.
-	if cfg.Proxy.Mode == "" {
+	// OAuth selects its own adapter and must keep mode unset across reloads.
+	if cfg.Proxy.Mode == "" && cfg.Proxy.OAuth == "" {
 		cfg.Proxy.Mode = ProxyModePassthrough
 	}
 
@@ -2318,6 +2321,9 @@ func (c *ModelConfig) Validate() (bool, error) {
 		}
 	}
 	if c.Compression.Enabled {
+		if c.Proxy.OAuth != "" {
+			return false, fmt.Errorf("compression: cloud-proxy OAuth is unsupported")
+		}
 		if c.IsCloudProxyBackendPassthrough() {
 			return false, fmt.Errorf("compression: cloud-proxy passthrough is unsupported; configure proxy mode translate")
 		}

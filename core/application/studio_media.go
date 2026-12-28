@@ -64,7 +64,7 @@ func chooseVisionModel(setting, chatModel string, all []config.ModelConfig, load
 		return localaitools.FirstPreferLoaded(names, loaded), false
 	}
 	for i := range all {
-		if chatModel != "" && all[i].Name == chatModel && all[i].IsCloudProxyBackendPassthrough() {
+		if chatModel != "" && all[i].Name == chatModel && all[i].UsesCloudProxyForward() {
 			return chatModel, true
 		}
 	}

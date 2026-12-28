@@ -3,21 +3,21 @@
 package cloudproxy
 
 import (
-	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
-	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/cloudproxy/modelauth"
-	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/model"
 )
 
 const authorizationKey = "localai.cloudModelAuthorization"
+
+var errAuthorizationRejected = errors.New("OpenAI authorization rejected")
 
 func WithAuthorization(service *modelauth.Service) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -28,27 +28,53 @@ func WithAuthorization(service *modelauth.Service) echo.MiddlewareFunc {
 	}
 }
 
-func needsAuthorization(c echo.Context, name string) error {
+func Authorization(c echo.Context) *modelauth.Service {
+	service, _ := c.Get(authorizationKey).(*modelauth.Service)
+	return service
+}
+
+func NeedsAuthorization(c echo.Context, name string) error {
 	c.Response().Header().Set(model.CloudAuthorizationHeader, name)
 	return c.JSON(http.StatusPreconditionRequired, map[string]any{"error": map[string]string{"code": "cloud_authorization", "message": "The model administrator must connect OpenAI on the Authorization tab."}})
 }
 
-var responsesClient = httpclient.New(httpclient.WithExternalOnly())
+// AuthorizedChat supplies a request-scoped token. Only the frontend has
+// access to the refresh token and the administrator's registration.
+func AuthorizedChat(c echo.Context, cfg *config.ModelConfig, body []byte, loader *model.ModelLoader, appConfig *config.ApplicationConfig) error {
+	err := authorizedForward(c.Request().Context(), Authorization(c), cfg, body, loader, appConfig, "/v1/chat/completions", relayHTTP(c, streaming(body)))
+	if errors.Is(err, modelauth.ErrConnect) {
+		return NeedsAuthorization(c, cfg.Name)
+	}
+	return err
+}
 
-// The frontend terminates this login. Never copy a token, the incoming
-// Authorization header or user-controlled headers into a model load or trace.
-func AuthorizedChat(c echo.Context, cfg *config.ModelConfig, in *schema.OpenAIRequest) error {
-	service, _ := c.Get(authorizationKey).(*modelauth.Service)
+// AuthorizedResponses returns the native event stream to the Responses
+// handler, which owns the local response ID, history and client transport.
+func AuthorizedResponses(ctx context.Context, service *modelauth.Service, cfg *config.ModelConfig, body []byte, loader *model.ModelLoader, appConfig *config.ApplicationConfig, consume func(io.Reader) error) error {
+	return authorizedForward(ctx, service, cfg, body, loader, appConfig, "/v1/responses", func(status int, _ string, r io.Reader) error {
+		switch status {
+		case http.StatusOK:
+			return consume(r)
+		case http.StatusBadRequest:
+			return echo.NewHTTPError(status, "Unsupported ChatGPT Responses input or tools")
+		case http.StatusTooManyRequests:
+			return echo.NewHTTPError(status, "ChatGPT usage limit reached")
+		default:
+			return echo.NewHTTPError(http.StatusBadGateway, "OpenAI refused the inference request")
+		}
+	})
+}
+
+func authorizedForward(ctx context.Context, service *modelauth.Service, cfg *config.ModelConfig, body []byte, loader *model.ModelLoader, appConfig *config.ApplicationConfig, path string, relay forwardRelay) error {
 	if service == nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "Cloud authorization unavailable")
 	}
-	if cfg.Proxy.OAuth != config.ProxyProviderOpenAI || !cfg.IsCloudProxyBackendPassthrough() {
+	if cfg.Proxy.OAuth != config.ProxyProviderOpenAI || cfg.Backend != model.CloudProxyBackend {
 		return echo.ErrBadRequest
 	}
 	if _, err := cfg.Proxy.ResolveAPIKey(nil); err != nil {
 		return echo.ErrBadRequest
 	}
-	ctx := c.Request().Context()
 	if secs := cfg.Proxy.RequestTimeoutSeconds; secs > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, time.Duration(secs)*time.Second)
@@ -56,39 +82,18 @@ func AuthorizedChat(c echo.Context, cfg *config.ModelConfig, in *schema.OpenAIRe
 	}
 	token, err := service.Token(ctx, cfg.Name)
 	if errors.Is(err, modelauth.ErrConnect) {
-		return needsAuthorization(c, cfg.Name)
+		return modelauth.ErrConnect
 	}
 	if err != nil {
 		return echo.NewHTTPError(http.StatusServiceUnavailable, "Could not read or renew the OpenAI authorization")
 	}
-	body, err := responsesBody(in, cfg.Proxy.UpstreamModel)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Unsupported ChatGPT request")
+	if token == "" {
+		return modelauth.ErrConnect
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, config.OpenAIResponsesURL, bytes.NewReader(body))
-	if err != nil {
-		return echo.ErrInternalServerError
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "text/event-stream")
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := responsesClient.Do(req)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadGateway, "OpenAI request failed")
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusUnauthorized {
+	err = forwardViaBackend(ctx, cfg, body, loader, appConfig, token, path, relay)
+	if errors.Is(err, errAuthorizationRejected) {
 		service.Reject(ctx, cfg.Name, token)
-		return needsAuthorization(c, cfg.Name)
+		return modelauth.ErrConnect
 	}
-	if resp.StatusCode != http.StatusOK {
-		if resp.StatusCode == http.StatusTooManyRequests {
-			return echo.NewHTTPError(resp.StatusCode, "ChatGPT usage limit reached")
-		}
-		return echo.NewHTTPError(http.StatusBadGateway, "OpenAI refused the inference request")
-	}
-	if err := writeChatResponse(c, in, resp); err != nil {
-		return echo.NewHTTPError(http.StatusBadGateway, "OpenAI response interrupted")
-	}
-	return nil
+	return err
 }

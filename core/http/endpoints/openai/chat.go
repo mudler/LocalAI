@@ -385,12 +385,9 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		// proxy backend, which does the outbound HTTP. Request-side PII
 		// redaction already ran in the middleware; the response is
 		// forwarded unmodified.
-		if config.IsCloudProxyBackendPassthrough() {
+		if config.UsesCloudProxyForward() {
 			if err := middleware.CompressChatRequest(c, compressor); err != nil {
 				return err
-			}
-			if config.Proxy.OAuth != "" {
-				return cloudproxy.AuthorizedChat(c, config, input)
 			}
 			return forwardCloudProxyOpenAIViaBackend(c, config, input, ml, startupOptions)
 		}
@@ -1473,6 +1470,9 @@ func forwardCloudProxyOpenAIViaBackend(c echo.Context, cfg *config.ModelConfig, 
 	body, err := json.Marshal(input)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "cloudproxy: marshal request: "+err.Error())
+	}
+	if cfg.Proxy.OAuth != "" {
+		return cloudproxy.AuthorizedChat(c, cfg, body, ml, appConfig)
 	}
 	return cloudproxy.ForwardViaBackend(c, cfg, body, ml, appConfig)
 }

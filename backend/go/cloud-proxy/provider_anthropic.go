@@ -376,6 +376,7 @@ type openAITool struct {
 	Function struct {
 		Name        string          `json:"name"`
 		Description string          `json:"description"`
+		Strict      bool            `json:"strict,omitempty"`
 		Parameters  json.RawMessage `json:"parameters"`
 	} `json:"function"`
 }

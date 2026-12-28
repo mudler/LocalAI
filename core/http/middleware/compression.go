@@ -34,6 +34,9 @@ func CompressChatRequest(c echo.Context, compressor ChatCompressor) error {
 	if !ok || cfg == nil || !cfg.Compression.Enabled {
 		return nil
 	}
+	if cfg.Proxy.OAuth != "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "context compression is not supported by cloud-proxy OAuth models")
+	}
 	if cfg.IsCloudProxyBackendPassthrough() {
 		return echo.NewHTTPError(http.StatusBadRequest, "context compression is not supported by cloud-proxy passthrough models; configure translate mode or a local compressor model")
 	}

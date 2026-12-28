@@ -1280,7 +1280,7 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 		"proxy.oauth": {
 			Section:     "proxy",
 			Label:       "Proxy OAuth",
-			Description: "Sign in with ChatGPT on the Authorization tab after saving. If configured, remove proxy.api_key, proxy.api_key_env, proxy.api_key_file and proxy.remote first.",
+			Description: "OpenAI OAuth supports Responses and converts Chat Completions automatically. Selecting it removes Proxy Mode. Remove any proxy API key or remote settings, save and sign in on the Authorization tab.",
 			Component:   "select",
 			Options:     []FieldOption{{Value: "", Label: "Off"}, {Value: "openai", Label: "OpenAI"}},
 			Order:       211,

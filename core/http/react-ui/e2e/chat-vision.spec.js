@@ -17,6 +17,8 @@ const PROXY_METADATA = {
     { path: 'name', yaml_key: 'name', go_type: 'string', ui_type: 'string', section: 'general', label: 'Model Name', component: 'input', order: 0 },
     { path: 'backend', yaml_key: 'backend', go_type: 'string', ui_type: 'string', section: 'general', label: 'Backend', component: 'input', order: 1 },
     { path: 'known_usecases', yaml_key: 'known_usecases', go_type: '[]string', ui_type: '[]string', section: 'general', label: 'Known Usecases', component: 'string-list', order: 2 },
+    { path: 'proxy.mode', yaml_key: 'mode', go_type: 'string', ui_type: 'string', section: 'proxy', label: 'Proxy Mode', component: 'select', options: [{ value: 'passthrough', label: 'passthrough' }] },
+    { path: 'proxy.oauth', yaml_key: 'oauth', go_type: 'string', ui_type: 'string', section: 'proxy', label: 'Proxy OAuth', component: 'select', options: [{ value: '', label: 'Off' }, { value: 'openai', label: 'OpenAI' }] },
     { path: 'proxy.upstream_url', yaml_key: 'upstream_url', go_type: 'string', ui_type: 'string', section: 'proxy', label: 'Proxy Upstream URL', component: 'input', order: 210 },
   ],
 }
@@ -33,6 +35,18 @@ async function mockEditor(page, yaml) {
   })
   return patches
 }
+
+test('OpenAI OAuth removes the saved proxy mode in the same patch', async ({ page }) => {
+  const patches = await mockEditor(page, 'name: cloud\nbackend: cloud-proxy\nproxy:\n  mode: passthrough\n  oauth: ""\n')
+  await page.goto('/app/model-editor/cloud')
+  await expect(page.getByText('Proxy Mode', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Select...', exact: true }).click({ timeout: 5000 })
+  await page.getByText('OpenAI', { exact: true }).click({ timeout: 5000 })
+  await expect(page.getByText('Proxy Mode', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Save Changes' }).click()
+  await expect.poll(() => patches.length).toBe(1)
+  expect(patches[0].proxy).toEqual({ oauth: 'openai', mode: null })
+})
 
 test.describe('Cloud-proxy model: can look at images', () => {
   test('the switch writes vision into known_usecases', async ({ page }) => {

@@ -44,6 +44,10 @@ type OpenResponsesRequest struct {
 	Metadata           map[string]string `json:"metadata,omitempty"`
 	PreviousResponseID string            `json:"previous_response_id,omitempty"`
 
+	// Preserve the native Responses text configuration (including JSON schema)
+	// for cloud models alongside the legacy text_format request field.
+	Text json.RawMessage `json:"text,omitempty"`
+
 	// Additional parameters from spec
 	TextFormat        any      `json:"text_format,omitempty"`         // TextResponseFormat or JsonSchemaResponseFormatParam
 	ServiceTier       string   `json:"service_tier,omitempty"`        // "auto"|"default"|priority hint

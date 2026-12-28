@@ -157,6 +157,15 @@ var _ = Describe("grpcModelOpts Proxy options", func() {
 		Expect(grpcModelOpts(cfg, "/tmp/models").Proxy.UpstreamModel).To(BeEmpty())
 	})
 
+	It("loads OAuth with a pinned endpoint and no cached credential", func() {
+		threads := 1
+		cfg := config.ModelConfig{Threads: &threads, Backend: "cloud-proxy", Proxy: config.ProxyConfig{OAuth: "openai"}}
+		p := grpcModelOpts(cfg, "/tmp/models").Proxy
+		Expect(p.Mode).To(Equal("openai-oauth"))
+		Expect(p.UpstreamUrl).To(Equal(config.OpenAIResponsesURL))
+		Expect(p.ApiKey).To(BeEmpty())
+	})
+
 	It("leaves Proxy nil for a backend that is not a proxy", func() {
 		threads := 1
 		opts := grpcModelOpts(config.ModelConfig{Threads: &threads, Backend: "llama-cpp"}, "/tmp/models")

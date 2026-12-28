@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -18,6 +19,8 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/cloudproxy"
+	"github.com/mudler/LocalAI/core/services/cloudproxy/modelauth"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/routing/pii"
 	"github.com/mudler/LocalAI/core/templates"
@@ -46,6 +49,7 @@ var wsUpgrader = websocket.Upgrader{
 // lockedConn wraps a websocket connection with a mutex for safe concurrent writes
 type lockedConn struct {
 	*websocket.Conn
+	cloudAuth *modelauth.Service
 	sync.Mutex
 }
 
@@ -96,7 +100,7 @@ func WebSocketEndpoint(application *application.Application) echo.HandlerFunc {
 		ws.SetReadDeadline(deadline)
 		ws.SetWriteDeadline(deadline)
 
-		conn := &lockedConn{Conn: ws}
+		conn := &lockedConn{Conn: ws, cloudAuth: application.CloudAuth()}
 
 		// Context for cancelling in-flight work when the connection closes
 		connCtx, connCancel := context.WithDeadline(context.Background(), deadline)
@@ -296,14 +300,14 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 	// generation. A stored response cannot depend on connection-local history,
 	// because that private ancestor disappears when this socket disconnects.
 	var messages []schema.Message
+	var history []chainEntry
 	if input.PreviousResponseID != "" {
-		previousMessages, usedConnectionLocal, err := resolvePreviousResponseMessagesFromSources(
+		chainEntries, usedConnectionLocal, err := previousChain(
 			[]previousResponseStoreSource{
 				{store: connectionStore, connectionLocal: true},
 				{store: globalStore},
 			},
 			input.PreviousResponseID,
-			cfg,
 			owner,
 		)
 		if err != nil {
@@ -318,7 +322,14 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 			failEvent("invalid_store_transition", "store=true cannot persist a response that depends on connection-local store=false history; use store=false or start a new stored chain", "store")
 			return
 		}
-		messages = previousMessages
+		history = chainEntries
+		if cfg.Proxy.OAuth == "" {
+			messages, err = chainMessages(history, cfg, owner)
+			if err != nil {
+				fail("invalid_request", err.Error(), "previous_response_id")
+				return
+			}
+		}
 	}
 
 	// Codex uses generate=false to prewarm the Responses WebSocket with the
@@ -360,6 +371,30 @@ func handleWSResponseCreate(connCtx context.Context, conn *lockedConn, connectio
 			if err := writeWSForwardingFailure(conn, release, responseID, createdAt, lastSequence, input, shouldStore, forwardErr); err != nil {
 				xlog.Debug("WebSocket Responses: failed to write forwarding failure", "response_id", responseID, "error", err)
 			}
+		}
+		return
+	}
+
+	if cfg.Proxy.OAuth != "" {
+		body, err := cloudBody(input, history, owner)
+		if err != nil {
+			fail("invalid_request", err.Error(), "input")
+			return
+		}
+		input.Stream = true
+		turn := cloudTurn{id: responseID, owner: owner, input: input, store: store, persist: shouldStore}
+		err = cloudproxy.AuthorizedResponses(reqCtx, conn.cloudAuth, cfg, body, ml, appConfig, func(r io.Reader) error {
+			return turn.consume(r, func(_ string, data json.RawMessage, terminal bool) error {
+				if terminal {
+					return conn.writeTerminalJSON(data, release)
+				}
+				return conn.writeJSON(data)
+			})
+		})
+		if errors.Is(err, modelauth.ErrConnect) {
+			fail("cloud_authorization", "The model administrator must connect OpenAI on the Authorization tab.", "model")
+		} else if err != nil {
+			fail("server_error", "Cloud response failed", "model")
 		}
 		return
 	}

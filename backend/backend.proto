@@ -1769,6 +1769,9 @@ message ForwardRequest {
   string method = 2;                        // usually "POST"
   repeated ForwardHeader headers = 3;
   bytes body_chunk = 4;
+  // Per-request credential for the cloud-proxy OpenAI Responses adapter.
+  // Never log, persist, or forward as a generic HTTP header.
+  string openai_access_token = 5;
 }
 
 // ForwardReply is a streamed HTTP response from the upstream. First
