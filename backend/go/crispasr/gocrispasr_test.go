@@ -50,6 +50,14 @@ func ensureLibLoaded() {
 		purego.RegisterLibFunc(&CppGetSegmentText, gosd, "get_segment_text")
 		purego.RegisterLibFunc(&CppGetSegmentStart, gosd, "get_segment_t0")
 		purego.RegisterLibFunc(&CppGetSegmentEnd, gosd, "get_segment_t1")
+		purego.RegisterLibFunc(&CppGetWordCount, gosd, "get_word_count")
+		purego.RegisterLibFunc(&CppGetWordText, gosd, "get_word_text")
+		purego.RegisterLibFunc(&CppGetWordT0, gosd, "get_word_t0")
+		purego.RegisterLibFunc(&CppGetWordT1, gosd, "get_word_t1")
+		purego.RegisterLibFunc(&CppGetParakeetWordCount, gosd, "get_parakeet_word_count")
+		purego.RegisterLibFunc(&CppGetParakeetWordText, gosd, "get_parakeet_word_text")
+		purego.RegisterLibFunc(&CppGetParakeetWordT0, gosd, "get_parakeet_word_t0")
+		purego.RegisterLibFunc(&CppGetParakeetWordT1, gosd, "get_parakeet_word_t1")
 		purego.RegisterLibFunc(&CppGetBackend, gosd, "get_backend")
 		purego.RegisterLibFunc(&CppSetAbort, gosd, "set_abort")
 		purego.RegisterLibFunc(&CppTTSSynthesize, gosd, "tts_synthesize")
@@ -119,6 +127,37 @@ var _ = Describe("CrispASR", func() {
 			})
 			Expect(err).ToNot(HaveOccurred(), "post-cancel transcription failed")
 			Expect(res.Text).ToNot(BeEmpty(), "post-cancel transcription returned empty text")
+		})
+	})
+
+	Context("AudioTranscription prompt", func() {
+		// Needs a VibeVoice-ASR or Qwen3-ASR model and a clip with a term that
+		// it only spells correctly when the prompt mentions it.
+		It("uses the prompt of a request and forgets it for the next one", func() {
+			modelPath, audioPath := fixturesOrSkip()
+			prompt := os.Getenv("CRISPASR_PROMPT")
+			term := strings.ToLower(os.Getenv("CRISPASR_PROMPT_TERM"))
+			if prompt == "" || term == "" {
+				Skip("set CRISPASR_PROMPT and CRISPASR_PROMPT_TERM to run this spec")
+			}
+			ensureLibLoaded()
+
+			w := &CrispASR{}
+			Expect(w.Load(&pb.ModelOptions{ModelFile: modelPath})).To(Succeed())
+			transcribe := func(prompt string) string {
+				res, err := w.AudioTranscription(context.Background(), &pb.TranscriptRequest{
+					Dst:     audioPath,
+					Threads: 4,
+					Prompt:  prompt,
+				})
+				Expect(err).ToNot(HaveOccurred())
+				return res.Text
+			}
+
+			before := transcribe("")
+			Expect(strings.ToLower(before)).ToNot(ContainSubstring(term), "the clip must need the prompt")
+			Expect(strings.ToLower(transcribe(prompt))).To(ContainSubstring(term))
+			Expect(transcribe("")).To(Equal(before), "the prompt leaked into the next request")
 		})
 	})
 
