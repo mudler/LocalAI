@@ -191,6 +191,21 @@ inline bool load_shares_cpu_memory(const std::vector<props> & gpus) {
     return true;
 }
 
+// 0350 localai_mtp_prompt_lite (same output): on for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU,
+// compute capability 11.0 or newer. Measured faster there; on a discrete card the MTP block of a prompt costs little
+// and the 512-token cell was a little slower, so it stays off there.
+inline bool auto_mtp_prompt_lite(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!nvidia_unified_at_least(d, 1100)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // 0251 localai_yield_park (same output): on for a load whose GPUs share the memory of the CPU
 inline bool auto_yield_park(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);

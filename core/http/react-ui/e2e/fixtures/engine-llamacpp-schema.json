@@ -2826,12 +2826,12 @@
       "path": "options",
       "option": "localai_mtp_prompt_lite",
       "type": "bool",
-      "default": "off",
-      "doc": "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Off by default: on a GPU with its own memory the block costs little and a short prompt was a little slower. On turns it on for every load.",
+      "default": "auto",
+      "doc": "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Automatic turns it on when every GPU of the load is an NVIDIA GPU that shares its memory with the CPU, compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor). On a GPU with its own memory the block costs little and a short prompt was a little slower, so Automatic keeps it off there. Off runs the whole block, as before.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MTP_PROMPT_LITE",
-      "hardware": "Every backend"
+      "hardware": "Every backend; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
       "key": "localai_softcap_relu_sqr",

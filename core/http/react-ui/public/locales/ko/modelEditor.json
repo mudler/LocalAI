@@ -889,7 +889,7 @@
             "options_localai_yield_park": "응답의 각 단계가 조금 더 일찍 시작됩니다. 결과는 바뀌지 않습니다. GPU가 CPU와 메모리를 공유하면 기본으로 켜집니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_kpool_reuse": "Qwen4 응답이 조금 더 빨리 옵니다. 결과는 바뀌지 않습니다.",
             "options_localai_kv_pad": "병렬 요청이 여러 개일 때 응답의 느린 단계가 줄어듭니다. 결과는 바뀌지 않습니다.",
-            "options_localai_mtp_prompt_lite": "MTP 드래프터가 있는 모델은 긴 프롬프트에서 응답을 더 빨리 시작합니다. 결과는 바뀌지 않습니다.",
+            "options_localai_mtp_prompt_lite": "MTP 드래프터가 있는 모델은 긴 프롬프트에서 응답을 더 빨리 시작합니다. 결과는 바뀌지 않습니다. GPU가 CPU와 메모리를 공유하면 기본으로 켜집니다 (DGX Spark와 Jetson Thor에서 측정).",
             "options_localai_mtp_wide": "MTP 헤드가 있는 모델이 Jetson Thor에서 한 번에 요청 하나일 때 더 빠르게 응답합니다. 모델이 모든 초안 토큰을 검증합니다. 자동 모드는 그곳에서만 사용합니다.",
             "options_localai_mtp_one_stream": "파일 안에 MTP 헤드가 있는 모델은 DGX Spark에서 한 번에 요청 하나일 때 더 빠르게 응답합니다. 초안기가 매 단계에서 3개 토큰을 제안합니다. 모델이 모든 초안 토큰을 검증합니다. 자동은 그곳에서만 사용합니다.",
             "options_localai_mtp_vocab_paired": "초안 어휘 감시는 짧은 목록과 전체 헤드를 같은 응답에서 비교합니다. 모델이 모든 초안 토큰을 검증합니다. 자동은 DGX Spark와 Jetson Thor에서 사용합니다.",

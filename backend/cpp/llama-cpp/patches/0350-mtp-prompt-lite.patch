@@ -18,7 +18,9 @@ before it built its graph. The wait now comes right before the compute,
 so the graph is built while the target decode still runs.
 
 Off in the library: LLAMA_LOCALAI_MTP_PROMPT_LITE=1
-(localai_mtp_prompt_lite:true) turns it on. The development selector LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS ("graph",
+(localai_mtp_prompt_lite:true) turns it on. The LocalAI server turns it
+on for a load of NVIDIA GPUs that share the CPU memory, 11.0 or newer.
+The development selector LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS ("graph",
 "wait") turns on one part.
 
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp

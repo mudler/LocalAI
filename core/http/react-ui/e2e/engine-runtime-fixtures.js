@@ -68,7 +68,6 @@ export const sw = (option, state, set_by = 'default', detail) => ({ option: `loc
 const switches = (state, ...options) => options.map(option => sw(option, state))
 const common = [
   ...switches('on', 'prompt_chunk_slots', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'prompt_sweep', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse', 'kv_pad', 'ext_gdn_replay'),
-  sw('mtp_prompt_lite', 'off'),
   ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
 ]
 const nvidia = [
@@ -77,7 +76,7 @@ const nvidia = [
 ]
 const integrated = [
   ...nvidia,
-  ...switches('on', 'yield_park', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group', 'ssm_conv_prefill'),
+  ...switches('on', 'yield_park', 'mtp_prompt_lite', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'li_small_tile', 'hc_norm', 'mmq_group', 'ssm_conv_prefill'),
 ]
 export const GB10_DEFAULTS = {
   devices: [{ name: 'NVIDIA GB10', backend: 'CUDA', memory: 'shared', generation: 'sm_121' }],
@@ -96,7 +95,7 @@ export const DISCRETE_DEFAULTS = {
   devices: [{ name: 'AMD Radeon RX 7900 XTX', backend: 'ROCm', memory: 'separate', generation: 'gfx1100' }],
   switches: [
     ...common,
-    ...switches('off', 'yield_park', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'moe_group_small', 'mmvq_geom', 'li_small_tile', 'ext_moe_fp4', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
+    ...switches('off', 'yield_park', 'mtp_prompt_lite', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'moe_group_small', 'mmvq_geom', 'li_small_tile', 'ext_moe_fp4', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
     ...switches('not_used', 'mmq_stream_k_order', 'fa_ncols2', 'pdl_stage', 'mmq_few_start', 'drop_page_cache',
       'split_gate', 'small_k_inclusive', 'hc_norm', 'mmq_fused_iq', 'fa_q4_0_rows', 'mmq_group', 'gdn_mma', 'ssm_conv_prefill', 'direct_pack', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'int8_dense_band', 'ext_rows16', 'nvfp4_mmvq_geom', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short'),
   ],
@@ -105,7 +104,7 @@ export const NVIDIA_DEFAULTS = {
   devices: [{ name: 'NVIDIA RTX 4090', backend: 'CUDA', memory: 'separate', generation: 'sm_89' }],
   switches: [
     ...nvidia,
-    ...switches('off', 'yield_park', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
+    ...switches('off', 'yield_park', 'mtp_prompt_lite', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'prompt_chunk', 'gpu_sample_temp', 'gpu_sample_penalty', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'small_k_inclusive',
       'mmvq_geom', 'li_small_tile', 'hc_norm', 'mmq_group', 'expert_pf', 'moe_groups', 'int8_dense', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_gate_tile', 'ext_hc_post', 'ext_ffn_post', 'int8_dense_wide', 'int8_dense_band', 'ext_rows16', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'ext_hc_few_pair', 'q1_mmvq', 'mxfp4_gb10', 'softcap_relu_sqr', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
     ...switches('not_used', 'mmq_few_dense', 'mmq_few_short', 'pdl_stage', 'mmq_few_start', 'drop_page_cache', 'ssm_conv_prefill', 'direct_pack', 'ext_moe_fp4'),
   ],

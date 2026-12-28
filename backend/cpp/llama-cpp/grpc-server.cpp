@@ -1359,6 +1359,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     if (localai_dev::auto_yield_park(localai_load_gpus())) {
         localai_default_env("LLAMA_LOCALAI_YIELD_PARK", "1");
     }
+    // 0350 (an MTP catch-up ubatch runs only the nodes that fill the cells of the MTP block) is off in the library.
+    // It was measured faster on GB10 and Thor and gave nothing on a discrete card, so it is on for such a load only.
+    // localai_mtp_prompt_lite and a variable of the caller are kept.
+    if (localai_dev::auto_mtp_prompt_lite(localai_load_gpus())) {
+        localai_default_env("LLAMA_LOCALAI_MTP_PROMPT_LITE", "1");
+    }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
 

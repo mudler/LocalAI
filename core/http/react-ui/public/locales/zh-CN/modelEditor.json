@@ -925,7 +925,7 @@
             "options_localai_yield_park": "回复的每一步都会稍早开始。结果不变。当 GPU 与 CPU 共享内存时默认开启（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_kpool_reuse": "Qwen4 的回复会稍快一些。结果不变。",
             "options_localai_kv_pad": "多个并行请求的回复慢步更少。结果不变。",
-            "options_localai_mtp_prompt_lite": "带 MTP 草稿器的模型处理长提示词时，回复开始得更早。结果不变。",
+            "options_localai_mtp_prompt_lite": "带 MTP 草稿器的模型处理长提示词时，回复开始得更早。结果不变。当 GPU 与 CPU 共享内存时默认开启（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_mtp_wide": "带 MTP 头的模型在 Jetson Thor 上一次一个请求时回复更快。模型会验证每个草稿词元。自动模式只在那里使用。",
             "options_localai_mtp_one_stream": "MTP 头在文件内的模型，在 DGX Spark 上一次一个请求时回复更快：起草器每一步起草 3 个词元。模型会验证每个草稿词元。自动模式只在那里使用。",
             "options_localai_mtp_vocab_paired": "草稿词表守卫在相同的回复上比较短列表和完整头。模型会验证每个草稿词元。自动模式在 DGX Spark 和 Jetson Thor 上使用。",

@@ -22,7 +22,8 @@
 //   0251 yield_park       every backend (server loop); off unless its variable is 1, which
 //                         grpc-server.cpp sets for a unified-memory load
 //   0253 kpool_reuse      every backend (it acts only on a model with a pooled indexer)
-//   0350 mtp_prompt_lite  every backend (an MTP draft context); off unless its variable is 1
+//   0350 mtp_prompt_lite  every backend (an MTP draft context); off unless its variable is 1, which grpc-server.cpp
+//                         sets for a load of NVIDIA GPUs that share the CPU memory, 11.0 or newer
 //   0310 kv_pad           every backend (pads for several decoding sequences; grpc-server.cpp sets 0 for a load
 //                         that is not unified-memory)
 //   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,

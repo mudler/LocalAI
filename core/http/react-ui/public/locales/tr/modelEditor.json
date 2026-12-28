@@ -925,7 +925,7 @@
             "options_localai_yield_park": "Bir yanıtın her adımı biraz daha erken başlar. Sonuç değişmez. GPU belleğini CPU ile paylaştığında varsayılan olarak açıktır (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_kpool_reuse": "Qwen4 yanıtları biraz daha hızlı gelir. Sonuç değişmez.",
             "options_localai_kv_pad": "Birden çok paralel isteğin yanıtlarında daha az yavaş adım olur. Sonuç değişmez.",
-            "options_localai_mtp_prompt_lite": "MTP taslakçısı olan modellerde uzun istemler yanıta daha erken başlar. Sonuç değişmez.",
+            "options_localai_mtp_prompt_lite": "MTP taslakçısı olan modellerde uzun istemler yanıta daha erken başlar. Sonuç değişmez. GPU belleğini CPU ile paylaştığında varsayılan olarak açıktır (DGX Spark ve Jetson Thor'da ölçüldü).",
             "options_localai_mtp_wide": "MTP başlığı olan modeller Jetson Thor'da tek istekle daha hızlı yanıt verir. Model her taslak belirtecini doğrular. Otomatik mod bunu yalnızca orada kullanır.",
             "options_localai_mtp_one_stream": "MTP başlığı dosyanın içinde olan modeller DGX Spark'ta tek seferde bir istekle daha hızlı yanıt verir: taslakçı her adımda 3 belirteç önerir. Model her taslak belirtecini doğrular. Otomatik bunu yalnızca orada kullanır.",
             "options_localai_mtp_vocab_paired": "Taslak sözcük dağarcığı bekçisi kısa listeyi ve tam başlığı aynı yanıtlarda karşılaştırır. Model her taslak belirtecini doğrular. Otomatik bunu DGX Spark'ta ve Jetson Thor'da kullanır.",

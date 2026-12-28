@@ -164,7 +164,7 @@ description. `patch` ignores all of it.
 | `0344-prompt-sweep.patch` | `common/`, `tools/server/`, DeepSeek V4.1 with a MoE cache: after the memory fit the logical batch grows to 16384 tokens, the micro-batch stays. llama.cpp skips the layers after the last K/V source layer in every micro-batch of a call but the last, and one micro-batch per call left nothing to skip. A request that is alone gets the long call. Same output: the checkpoint cuts near the end of a prompt stay where the short batch puts them. On by default. `LLAMA_LOCALAI_PROMPT_SWEEP=0`, or the model option `localai_prompt_sweep:false`, keeps one micro-batch per call; a number sets the size. The sizes are in `prompt_sweep.h` (unit test `prompt_sweep_test.cpp`). Rules below. |
 | `0346-cuda-gb10-indexer-prefill.patch` | CUDA GB10 Lightning Indexer reuses a key tile across 16 tokens for long 512-token batches. See the dispatch and numerical checks below. |
 | `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
-| `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off by default: `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
+| `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off in the library. Automatic when unset: the server turns it on for a load whose GPUs are all NVIDIA GPUs that share the CPU memory, compute capability 11.0 or newer (DGX Spark, Jetson Thor); a discrete card keeps the whole block. `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on everywhere, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -9518,6 +9518,8 @@ load of integrated GPU devices only (Thor, Jetson).
 - 0250: `LLAMA_LOCALAI_RESULT_BATCH=0`, each result is sent at once. 0253: `LLAMA_LOCALAI_KPOOL_REUSE=0`, new pool
   state vectors for every batch. Both are host-only and on in the library; they are measured on GB10 and Thor.
 - 0251 (yield park) is off in the library and set on for unified-memory loads only. 0252 is a counter, off by default.
+  0350 (the MTP catch-up graph) is off in the library and set on for a load of NVIDIA GPUs that share the CPU
+  memory, 11.0 or newer (`auto_mtp_prompt_lite`).
   The hc gate kernel (`localai_ext_hc_gate_mma`) is automatic on Thor only for batches of 1024 tokens or more.
   The stream update node (`localai_ext_hc_post`) is automatic on Thor only. The 16-bit rows (`localai_ext_rows16`)
   are automatic on Thor and GB10; a discrete card keeps the upstream nodes and F32 streams.
@@ -11013,16 +11015,38 @@ attention, the feed-forward network with its experts, the norm and the head.
 
 ### Switch
 
-`LLAMA_LOCALAI_MTP_PROMPT_LITE`, `localai_mtp_prompt_lite`. Off by default. `1` turns it on, `0` or unset keeps the
-whole block and the early wait. It is not automatic on any device yet: the RTX 5090 numbers below do not admit a
-discrete card, and the GPUs that share the CPU memory, where the MTP block of a prompt costs more, are not measured
-with the switch yet. `LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS` (`graph`, `wait`, or both) is a development selector
+`LLAMA_LOCALAI_MTP_PROMPT_LITE`, `localai_mtp_prompt_lite`. Off in the library. Automatic when unset:
+`grpc-server.cpp` sets it to 1 for a load whose GPUs are all NVIDIA GPUs that share the CPU memory, compute
+capability 11.0 or newer (`auto_mtp_prompt_lite` in `device_rules.h`). `1` turns it on everywhere, `0` keeps the whole
+block and the early wait. `LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS` (`graph`, `wait`, or both) is a development selector
 for A/B tests of one part; it is not a switch of the table.
 
 ### Measured
 
 Qwen4 35B-A3B NVFP4 with its MTP head, one request, `parallel:8`, microbatch 2,048, prompt cache off, greedy. Each
 number is the median first-token time of 2 prompts per round, after a warm pass over the same prompts.
+
+DGX Spark (GB10, GPU clock capped at 2,184 to 2,190 MHz during the run, so absolute times are above those of a stock
+unit) and Jetson Thor, 2 alternated rounds, 4 samples per cell. "m0": MTP with both `localai_ext_gdn_replay` and 0350
+off; "gdn replay": `localai_ext_gdn_replay` on; "both": both on; "no drafter": the same load without MTP.
+
+| prompt | device | no drafter | m0 | gdn replay | 0350 only | both |
+|---|---|---|---|---|---|---|
+| 512 tokens | GB10 | 237.0 ms | 243.5 ms | 243.9 ms | 238.6 ms | 238.7 ms |
+| 4K tokens | GB10 | 981.4 ms | 1084.3 ms | 1039.3 ms | 1062.2 ms | 1017.8 ms |
+| 16K tokens | GB10 | 3737.9 ms | 4320.5 ms | 4103.4 ms | 4188.4 ms | 3962.1 ms |
+| 512 tokens | Thor | 470.5 ms | 484.2 ms | 481.8 ms | 482.4 ms | 480.6 ms |
+| 4K tokens | Thor | 2066.1 ms | 2208.8 ms | 2186.2 ms | 2165.2 ms | 2136.0 ms |
+| 16K tokens | Thor | 8215.1 ms | 8997.7 ms | 8835.2 ms | 8756.2 ms | 8599.2 ms |
+
+- With both switches on, the MTP head costs 224 ms at 16K on GB10, not 583 ms (358 ms less), and 384 ms on Thor, not
+  783 ms (399 ms less). 0350 on top of the gdn replay was faster in every round at 4K and 16K on both devices, and faster or the same at 512.
+- An nsys trace of one 16K prompt on GB10: the stream of the MTP context takes 64 ms with 0350, not 216 ms; the target
+  stream takes 3,621 ms with the gdn replay, not 3,820 ms (3,554 ms without a drafter). The GPU idle time stays about
+  260 ms with or without the deferred wait (144 ms without a drafter), so the wait alone is inside the noise.
+- Greedy text, draft lines and the hash of the MTP cells and of the last target row are the same with both switches
+  off and on, at 512, 4K and 16K tokens (2 prompts each), on GB10 and on Thor, and in an off-off control run.
+  Decode speed is the same within 3%, in both directions.
 
 RTX 5090 (one card, max SM clock 3,105 MHz, 575 W, CUDA 13.2; `localai.gdn` does not run on a discrete card by
 default), 4 alternated rounds, 8 samples per cell:
@@ -11034,7 +11058,7 @@ default), 4 alternated rounds, 8 samples per cell:
 | 16K tokens | 1186.1 ms | 1165.1 ms | 21 ms (about 1.8%) faster, every round |
 
 On this card the MTP block of a 16K prompt costs about 160 ms in all (1023 ms without the drafter), and a 512-token
-prompt was a little slower, so the switch stays off on a discrete card.
+prompt was a little slower, so Automatic keeps the switch off on a discrete card.
 
 Exactness: with the adaptive prefill budget off (`prefill_budget:0`; it sizes the ubatches by measured time, so two
 runs of one arm split differently), the RTX 5090 gave the same greedy text (128 tokens), the same draft acceptance

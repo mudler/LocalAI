@@ -889,7 +889,7 @@
             "options_localai_yield_park": "Ogni passo di una risposta parte un po' prima. Il risultato non cambia. Attivo per impostazione predefinita quando la GPU condivide la memoria con la CPU (misurato su DGX Spark e Jetson Thor).",
             "options_localai_kpool_reuse": "Le risposte di Qwen4 arrivano un po' più in fretta. Il risultato non cambia.",
             "options_localai_kv_pad": "Le risposte con più richieste in parallelo hanno meno passi lenti. Il risultato non cambia.",
-            "options_localai_mtp_prompt_lite": "I prompt lunghi con un drafter MTP iniziano la risposta prima. Il risultato non cambia.",
+            "options_localai_mtp_prompt_lite": "I prompt lunghi con un drafter MTP iniziano la risposta prima. Il risultato non cambia. Attivo per impostazione predefinita quando la GPU condivide la memoria con la CPU (misurato su DGX Spark e Jetson Thor).",
             "options_localai_mtp_wide": "I modelli con una testa MTP rispondono più in fretta su Jetson Thor con una richiesta alla volta. Il modello verifica ogni token di bozza. In modalità automatica viene usato solo lì.",
             "options_localai_mtp_one_stream": "I modelli con una testa MTP nel file rispondono più in fretta su una DGX Spark con una richiesta alla volta: il redattore propone 3 token a ogni passo. Il modello verifica ogni token della bozza. Automatico lo usa solo lì.",
             "options_localai_mtp_vocab_paired": "La guardia del vocabolario di bozza confronta la breve lista e la testa completa sulle stesse risposte. Il modello verifica ogni token della bozza. Automatico la usa su DGX Spark e Jetson Thor.",
