@@ -119,7 +119,7 @@ In addition to `file` and `model`, the endpoint accepts the following multipart 
 | Field | Description |
 |---|---|
 | `language` | ISO-639-1 language hint (e.g. `en`). Passed through to the backend. |
-| `prompt` | Optional context hint to bias the decoder. |
+| `prompt` | Optional context hint to bias the decoder, such as names, terms or earlier text. Backends that cannot use it ignore it. The `crispasr` backend uses it for VibeVoice-ASR and Qwen3-ASR only. |
 | `temperature` | Sampling temperature (float). Honored by backends that support it. |
 | `timestamp_granularities[]` | Multi-value form field: `word` and/or `segment`. Honored when the backend produces the requested granularity. |
 | `response_format` | One of `json` (default for backwards-compat), `verbose_json`, `text`, `srt`, `vtt`, `lrc`. |
