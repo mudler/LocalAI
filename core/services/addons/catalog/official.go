@@ -160,6 +160,33 @@ const (
 	OfficialModelLibraryURL = "https://raw.githubusercontent.com/mudler/LocalAI/master/gallery/models/index.yaml"
 )
 
+const (
+	// OfficialModelLibraryMirrorURL and OfficialBackendLibraryMirrorURL serve
+	// the same bytes as the two library files above from the LocalAI index
+	// mirror, so a start does not depend on GitHub raw being up. Each answer is
+	// the library file unchanged, so the mirror adds no trust of its own: the
+	// sha256 of model files, the signature policy of the backend images and
+	// the digests in the entries are checked as they are for the GitHub copy.
+	OfficialModelLibraryMirrorURL   = "https://index.localai.io/model-library"
+	OfficialBackendLibraryMirrorURL = "https://index.localai.io/backend-library"
+)
+
+// OfficialIndexMirrors maps the address of an official library index to the
+// addresses that serve the same file and are tried before it, in order. Only
+// the two official defaults are listed. The key stays the identity of the
+// source (a saved source, its receipts and its cache are named by it); only
+// the order of the fetch changes. It is a variable so a test can serve the
+// addresses it needs.
+var OfficialIndexMirrors = map[string][]string{
+	OfficialModelLibraryURL:   {OfficialModelLibraryMirrorURL},
+	OfficialBackendLibraryURL: {OfficialBackendLibraryMirrorURL},
+}
+
+// PreferredIndexMirrors returns the mirrors to try before url, or nil when url
+// is not an address of an official library index. A source an admin pointed at
+// another address, or a source that sends a credential, is never given one.
+func PreferredIndexMirrors(url string) []string { return OfficialIndexMirrors[url] }
+
 // OfficialModelLibrary is the library of the models of the model gallery. It
 // has no signature policy of its own; the sha256 of each model file is checked
 // on install.

@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	"github.com/mudler/LocalAI/pkg/xsync"
 	"github.com/mudler/xlog"
@@ -69,6 +71,28 @@ func galleryCandidates(g config.Gallery) []string {
 		}
 		seen[candidate] = struct{}{}
 		out = append(out, candidate)
+	}
+	return out
+}
+
+// indexCandidates returns the URLs a fetch of the gallery's index tries. For
+// the official library indexes the index mirror comes first and the gallery's
+// own URL after it, then the gallery's own mirrors. Any other gallery is tried
+// as galleryCandidates orders it. galleryCandidates itself stays as it is: it
+// also names where relative entry URLs resolve and where siblings are read.
+func indexCandidates(g config.Gallery) []string {
+	preferred := catalog.PreferredIndexMirrors(g.URL)
+	if len(preferred) == 0 {
+		return galleryCandidates(g)
+	}
+	seen := map[string]struct{}{}
+	var out []string
+	for _, c := range append(slices.Clone(preferred), galleryCandidates(g)...) {
+		if _, dup := seen[c]; dup {
+			continue
+		}
+		seen[c] = struct{}{}
+		out = append(out, c)
 	}
 	return out
 }
@@ -268,7 +292,7 @@ func persistGalleryIndex(basePath, url string, policy *config.GalleryVerificatio
 // path is returned as the source. Nothing else in the chain helps a machine
 // that has no network at all.
 func fetchGalleryIndex(ctx context.Context, g config.Gallery, basePath string, requireIntegrity bool) ([]byte, string, error) {
-	candidates := verifiableCandidates(g, galleryCandidates(g), requireIntegrity)
+	candidates := verifiableCandidates(g, indexCandidates(g), requireIntegrity)
 	if len(candidates) == 0 {
 		return nil, "", fmt.Errorf("gallery %q has no URL", g.Name)
 	}
@@ -286,6 +310,13 @@ func fetchGalleryIndex(ctx context.Context, g config.Gallery, basePath string, r
 	var lastErr error
 	var refused *galleryVerificationError
 	for _, candidate := range attempt {
+		// A candidate that is not the last one the gallery lists must answer
+		// with a document that looks like an index: a mirror that is up but
+		// serves an error page or an empty file would otherwise stop the walk
+		// before the source behind it, and the next offline start would find
+		// nothing worth caching. The last candidate is kept as before, so a
+		// gallery that is empty on purpose still lists nothing.
+		last := candidate == candidates[len(candidates)-1]
 		attemptCtx, cancel := context.WithTimeout(ctx, galleryFetchTimeout)
 
 		var body []byte
@@ -309,6 +340,9 @@ func fetchGalleryIndex(ctx context.Context, g config.Gallery, basePath string, r
 		}
 		cancel()
 
+		if err == nil && !last && !isUsableGalleryIndex(body) {
+			err = fmt.Errorf("the answer is not a gallery index (%d bytes)", len(body))
+		}
 		if err == nil {
 			// A source that answers is usable again immediately; leaving the
 			// record behind would keep a recovered host skipped.

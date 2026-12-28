@@ -1310,6 +1310,14 @@ use the Sources tab with this URL and the policy above:
 https://raw.githubusercontent.com/mudler/LocalAI/master/gallery/backends/index.yaml
 ```
 
+LocalAI reads this index from the index mirror, `https://index.localai.io/backend-library`,
+first and from the URL above second. The mirror serves the same file. If it is down, or
+answers with something that is not a valid index, LocalAI reads GitHub. The mirror changes
+nothing about trust: the index is not signed, the entries pin the image digests, and each
+image must still carry the signature the policy above asks for. A source saved with the
+GitHub URL keeps working with no change to the stored record. A source whose URL you
+changed, or that uses a credential, is read from its own URL only.
+
 The library is the source of truth. To add or change a backend, change the library; see
 [Backends]({{% relref "/models/backends#the-backend-library-and-the-generated-gallery" %}}).
 The digests are never edited by hand. Pin them again after the backend images are rebuilt;

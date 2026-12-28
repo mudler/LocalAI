@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/services/addons/catalog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gopkg.in/yaml.v3"
@@ -673,5 +674,109 @@ var _ = Describe("the last known good gallery index", func() {
 
 		_, err = os.Stat(galleryCachePath(base, g.URL, nil))
 		Expect(err).To(HaveOccurred(), "an HTML page was written as the last known good gallery index")
+	})
+})
+
+// The two official library indexes are read from the index mirror first and
+// from their own address second. The table that names the mirror of an
+// address is a variable, so the specs name a test server as the mirror of
+// another.
+var _ = Describe("fetchGalleryIndex with the index mirror of an official library", func() {
+	const index = "- kind: model\n  id: demo\n"
+	BeforeEach(resetGalleryFailures)
+
+	mirrorOf := func(primary, mirror string) {
+		saved := catalog.OfficialIndexMirrors
+		catalog.OfficialIndexMirrors = map[string][]string{primary: {mirror}}
+		DeferCleanup(func() { catalog.OfficialIndexMirrors = saved })
+	}
+
+	It("reads the mirror first and leaves the primary alone while it answers", func() {
+		primary, primaryHits := countingServer(http.StatusOK, "- name: from-primary\n")
+		mirror, mirrorHits := countingServer(http.StatusOK, index)
+		mirrorOf(primary.URL, mirror.URL)
+
+		body, served, err := fetchGalleryIndex(context.Background(), config.Gallery{URL: primary.URL, Library: true}, tempModelsDir(), false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(served).To(Equal(mirror.URL))
+		Expect(string(body)).To(Equal(index))
+		Expect(mirrorHits.Load()).To(BeEquivalentTo(1))
+		Expect(primaryHits.Load()).To(BeZero(), "the primary was read although the mirror answered")
+	})
+
+	DescribeTable("uses the primary when the mirror cannot serve an index", func(status int, body string) {
+		primary, primaryHits := countingServer(http.StatusOK, index)
+		mirror, mirrorHits := countingServer(status, body)
+		mirrorOf(primary.URL, mirror.URL)
+
+		got, served, err := fetchGalleryIndex(context.Background(), config.Gallery{URL: primary.URL, Library: true}, tempModelsDir(), false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(served).To(Equal(primary.URL))
+		Expect(string(got)).To(Equal(index))
+		Expect(mirrorHits.Load()).To(BeEquivalentTo(1))
+		Expect(primaryHits.Load()).To(BeEquivalentTo(1))
+	},
+		Entry("an error status", http.StatusServiceUnavailable, "down"),
+		Entry("an empty body", http.StatusOK, ""),
+		Entry("an error page with status 200", http.StatusOK, "<html>maintenance</html>"),
+		Entry("an empty list", http.StatusOK, "[]\n"),
+	)
+
+	It("serves the last good copy when the mirror and the primary are both down", func() {
+		primary, _ := countingServer(http.StatusOK, "unused")
+		mirror, _ := countingServer(http.StatusOK, index)
+		mirrorOf(primary.URL, mirror.URL)
+		g := config.Gallery{URL: primary.URL, Library: true}
+		basePath := tempModelsDir()
+
+		_, _, err := fetchGalleryIndex(context.Background(), g, basePath, false)
+		Expect(err).ToNot(HaveOccurred())
+
+		down, _ := countingServer(http.StatusInternalServerError, "down")
+		downMirror, _ := countingServer(http.StatusInternalServerError, "down")
+		// The copy is named by the gallery's own URL, which a mirror-served
+		// fetch refreshed, so point the same name at servers that are down.
+		cached, err := os.ReadFile(galleryCachePath(basePath, g.URL, nil))
+		Expect(err).ToNot(HaveOccurred(), "the mirror-served index was not kept as the last good copy")
+		Expect(os.WriteFile(galleryCachePath(basePath, down.URL, nil), cached, 0o600)).To(Succeed())
+		mirrorOf(down.URL, downMirror.URL)
+
+		body, served, err := fetchGalleryIndex(context.Background(), config.Gallery{URL: down.URL, Library: true}, basePath, false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(body)).To(Equal(index))
+		Expect(served).To(Equal(galleryCachePath(basePath, down.URL, nil)))
+	})
+
+	It("does not keep an unusable mirror answer as the last good copy", func() {
+		primary, _ := countingServer(http.StatusInternalServerError, "down")
+		mirror, _ := countingServer(http.StatusOK, "<html>maintenance</html>")
+		mirrorOf(primary.URL, mirror.URL)
+		basePath := tempModelsDir()
+
+		_, _, err := fetchGalleryIndex(context.Background(), config.Gallery{URL: primary.URL, Library: true}, basePath, false)
+		Expect(err).To(HaveOccurred(), "an error page was taken for the index")
+		_, statErr := os.Stat(galleryCachePath(basePath, primary.URL, nil))
+		Expect(os.IsNotExist(statErr)).To(BeTrue())
+	})
+
+	It("keeps a gallery with one URL as it was", func() {
+		primary, primaryHits := countingServer(http.StatusOK, index)
+		other, otherHits := countingServer(http.StatusOK, index)
+		mirrorOf("https://example.invalid/other", other.URL)
+
+		_, served, err := fetchGalleryIndex(context.Background(), config.Gallery{URL: primary.URL}, tempModelsDir(), false)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(served).To(Equal(primary.URL))
+		Expect(primaryHits.Load()).To(BeEquivalentTo(1))
+		Expect(otherHits.Load()).To(BeZero())
+	})
+
+	It("names the two official defaults and no other address", func() {
+		Expect(indexCandidates(config.Gallery{URL: catalog.OfficialModelLibraryURL, Library: true})).
+			To(Equal([]string{catalog.OfficialModelLibraryMirrorURL, catalog.OfficialModelLibraryURL}))
+		Expect(indexCandidates(config.Gallery{URL: catalog.OfficialBackendLibraryURL, Library: true, Mirrors: []string{"https://own.example/b"}})).
+			To(Equal([]string{catalog.OfficialBackendLibraryMirrorURL, catalog.OfficialBackendLibraryURL, "https://own.example/b"}))
+		Expect(indexCandidates(config.Gallery{URL: "https://own.example/b", Mirrors: []string{"https://own.example/c"}})).
+			To(Equal([]string{"https://own.example/b", "https://own.example/c"}))
 	})
 })

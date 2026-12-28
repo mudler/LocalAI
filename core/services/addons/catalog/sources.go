@@ -688,13 +688,120 @@ func (s *Sources) fetch(ctx context.Context, src Source) ([]Release, IndexResult
 	if isOCISource(src) {
 		data, match, e = s.fetchOCI(ctx, src)
 	} else {
-		data, e = s.fetchHTTP(ctx, src)
+		return s.fetchHTTPCandidates(ctx, src)
 	}
 	if e != nil {
 		return nil, IndexResult{}, nil, e
 	}
 	rows, idx, err := parseFetchedIndex(src, data, match)
 	return rows, idx, match, err
+}
+
+// indexMirrorFailureCooldown keeps an index mirror that just failed out of the
+// rotation, so a refresh does not wait on a dead host each time.
+const indexMirrorFailureCooldown = 10 * time.Minute
+
+// indexMirrorTimeout bounds one attempt at a candidate that has another one
+// behind it, so a mirror that hangs cannot use up the deadline of the refresh
+// before the source behind it is tried.
+var indexMirrorTimeout = 10 * time.Second
+
+var indexMirrorFailures = struct {
+	sync.Mutex
+	at map[string]time.Time
+}{at: map[string]time.Time{}}
+
+func indexMirrorCooling(u string) bool {
+	indexMirrorFailures.Lock()
+	defer indexMirrorFailures.Unlock()
+	at, ok := indexMirrorFailures.at[u]
+	if ok && time.Since(at) >= indexMirrorFailureCooldown {
+		delete(indexMirrorFailures.at, u)
+		return false
+	}
+	return ok
+}
+
+func markIndexMirror(u string, failed bool) {
+	indexMirrorFailures.Lock()
+	defer indexMirrorFailures.Unlock()
+	if failed {
+		indexMirrorFailures.at[u] = time.Now()
+	} else {
+		delete(indexMirrorFailures.at, u)
+	}
+}
+
+// indexCandidates is the addresses a refresh of an http(s) library tries, in
+// order: the mirrors of an official index (see PreferredIndexMirrors), the URL
+// of the source, then the mirrors the source lists. A source that sends a
+// credential, and an add-on library, are read at their URL only, as before.
+func indexCandidates(src Source) []string {
+	if src.AuthReference != "" {
+		return []string{src.URL}
+	}
+	out := append([]string{}, PreferredIndexMirrors(src.URL)...)
+	out = append(out, src.URL)
+	if src.Kind == KindModel || src.Kind == KindBackend {
+		out = append(out, src.Mirrors...)
+	}
+	seen := map[string]bool{}
+	uniq := out[:0]
+	for _, u := range out {
+		if u != "" && !seen[u] {
+			seen[u] = true
+			uniq = append(uniq, u)
+		}
+	}
+	return uniq
+}
+
+// fetchHTTPCandidates reads and checks the index of an http(s) library from
+// the first candidate that serves a valid one. A candidate that fails, or
+// serves a document the index rules refuse, is passed over for the next; the
+// error of the last one is returned when none serves. The document is checked
+// as the source's own, whichever address served it, so a mirror is held to the
+// same rules as the URL it backs up and the entries are stamped with the URL.
+func (s *Sources) fetchHTTPCandidates(ctx context.Context, src Source) ([]Release, IndexResult, *cosignverify.PublisherMatch, error) {
+	all := indexCandidates(src)
+	try := make([]string, 0, len(all))
+	for _, u := range all {
+		if !indexMirrorCooling(u) {
+			try = append(try, u)
+		}
+	}
+	if len(try) == 0 {
+		try = all
+	}
+	var lastErr error
+	for i, u := range try {
+		attemptCtx, cancel := ctx, context.CancelFunc(func() {})
+		if i < len(try)-1 {
+			attemptCtx, cancel = context.WithTimeout(ctx, indexMirrorTimeout)
+		}
+		from := src
+		from.URL = u
+		data, e := s.fetchHTTP(attemptCtx, from)
+		cancel()
+		var rows []Release
+		var idx IndexResult
+		if e == nil {
+			rows, idx, e = parseFetchedIndex(src, data, nil)
+		}
+		if e == nil {
+			markIndexMirror(u, false)
+			return rows, idx, nil, nil
+		}
+		lastErr = e
+		if ctx.Err() != nil {
+			break
+		}
+		if len(all) > 1 {
+			markIndexMirror(u, true)
+			xlog.Warn("library index address failed, trying the next one", "source", src.ID, "error", e)
+		}
+	}
+	return nil, IndexResult{}, nil, lastErr
 }
 
 func parseFetchedIndex(src Source, data []byte, match *cosignverify.PublisherMatch) ([]Release, IndexResult, error) {
