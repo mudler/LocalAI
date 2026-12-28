@@ -2262,9 +2262,6 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 	}
 	delete(s.runs, k)
 	s.mu.Unlock()
-	if r.end != nil {
-		r.end()
-	}
 	// Another frontend may run the next turn, so nothing of this chat is kept in
 	// memory past its turn, and is saved before the claim is given up: the next turn here loads the record again.
 	if err := chat.Close(); err != nil {
@@ -2292,6 +2289,11 @@ func (s *Service) finishTurn(chat *session.Chat, p, conv string, ring *eventRing
 		status = store.TurnPaused
 	}
 	err := s.releaseTurn(ctx, p, conv, r.id, status)
+	// Only now: end releases the admission of a shared agent, and a revocation
+	// that waits for it must find the turn recorded as over.
+	if r.end != nil {
+		r.end()
+	}
 	if err != nil {
 		s.log.Warn("studio: could not release the turn", "chat", conv, "error", err)
 		// The turn is over all the same, and a parent may wait for it. If the
