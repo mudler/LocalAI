@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 
 // Package providers holds the search providers of the Web add-on that need a
-// key: Brave Search, Tavily, Google Programmable Search and Sofya, and Keenable,
-// whose key is optional (without one it uses Keenable's keyless endpoint,
-// limited per IP). Each implements
+// key: Brave Search, Tavily, Google Programmable Search, Sofya and SearchApi,
+// and Keenable, whose key is optional (without one it uses Keenable's keyless
+// endpoint, limited per IP). Each implements
 // search.Provider of pkg/web/search, next to the keyless DuckDuckGo and
 // SearXNG providers that the built-in web_search uses.
 //
@@ -39,7 +39,9 @@ const (
 	// Keenable takes a key but does not need one.
 	Keenable = "keenable"
 	Sofya    = "sofya"
-	SearXNG  = "searxng"
+	// SearchAPI answers with Google's web results.
+	SearchAPI = "searchapi"
+	SearXNG   = "searxng"
 	// DuckDuckGo is the keyless entry. Its name stays for the saved
 	// settings; it stands for the whole keyless chain of the built-in
 	// search (DuckDuckGo, then the Brave Search and Bing pages).
@@ -48,12 +50,12 @@ const (
 
 // Names lists every provider, in the default order: the keyed ones first,
 // then SearXNG, then the keyless chain, which needs nothing.
-var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SearXNG, DuckDuckGo}
+var Names = []string{Brave, Tavily, Google, Keenable, Sofya, SearchAPI, SearXNG, DuckDuckGo}
 
 // Keyed reports whether the provider takes a key. Keenable takes one but
 // also works without it.
 func Keyed(name string) bool {
-	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya
+	return name == Brave || name == Tavily || name == Google || name == Keenable || name == Sofya || name == SearchAPI
 }
 
 // maxBody bounds the answer of a provider.

@@ -86,7 +86,7 @@ in **Settings > Tools**. Then the search uses SearXNG alone; list it with the
 keyless engines (`searxng,duckduckgo,brave_html`) to fall back to them when
 SearXNG does not answer. The instance must allow the JSON format: add `json`
 to `search.formats` in its `settings.yml`. The [Web add-on](#the-web-add-on)
-adds providers with a key (Brave Search API, Tavily, Google, Sofya) and Keenable, which also works without one.
+adds providers with a key (Brave Search API, Tavily, Google, Sofya, SearchApi) and Keenable, which also works without one.
 
 **Privacy.** The query of each search goes to the engine that answers it, and
 to each engine before it that failed. The engines see the address of the
@@ -239,9 +239,9 @@ and `builtins[].providers` (the provider of each tool). **Settings > Tools** sho
 The Web add-on is an optional add-on of the official library (`web`). It replaces both
 `web_search` and `web_fetch` while it is installed, running and on for the chat. It adds:
 
-- search providers that need a key: Brave Search, Tavily, Google Programmable Search and
-  Sofya, and Keenable, which takes a key but also works without one, next to SearXNG and the
-  keyless pages of the built-in tool;
+- search providers that need a key: Brave Search, Tavily, Google Programmable Search,
+  Sofya and SearchApi, and Keenable, which takes a key but also works without one, next to
+  SearXNG and the keyless pages of the built-in tool;
 - an order of providers: when one fails (it refuses the key, its key reached its limit, it
   is down or does not answer in 8 seconds), the next one is tried;
 - the text of PDF files in `web_fetch`.
@@ -258,7 +258,7 @@ Settings > Tools, with the same choice, and those rows on Settings > Tools link 
 ### Providers
 
 An administrator sets the providers on the **Settings** tab of the Web add-on's page
-on the Add-ons page (the Web page links to it). The tab lists the seven providers in the
+on the Add-ons page (the Web page links to it). The tab lists the eight providers in the
 order they are tried; a switch takes a provider in or out of the order, and Up and Down
 move it. A provider without what it needs is
 skipped.
@@ -270,6 +270,7 @@ skipped.
 | Google Programmable Search | An API key of the Custom Search JSON API and the search engine ID (`cx`) | `X-Goog-Api-Key` header |
 | Keenable | Nothing, or an optional API key | `X-API-Key` header with a key; without one, the `X-Keenable-Title` header names LocalAI |
 | Sofya | An API key, made on the [Sofya dashboard](https://sofya.co/dashboard) | `Authorization: Bearer` header |
+| SearchApi | An API key, made on the [SearchApi dashboard](https://www.searchapi.io/) | `Authorization: Bearer` header |
 | SearXNG | The address of your instance (it must allow the JSON format) | no key |
 | Search without a key | nothing | no key |
 
@@ -282,6 +283,11 @@ Keenable is not in the default order: an administrator adds it. Without a key it
 keyless Keenable endpoint, which Keenable limits per IP address, and your queries go to
 Keenable.
 Sofya is not in the default order either: an administrator sets its key and adds it.
+SearchApi is not in the default order either: an administrator sets its key and adds it. It
+answers with Google's web results ([documentation](https://www.searchapi.io/docs/google)),
+with SafeSearch on and the freshness of the search as Google's time period. Some of its links
+are a `google.com/goto` redirect rather than the page's address; the result keeps the link
+Google gave and names the site in its snippet.
 Installing the add-on only to read PDF files does not make search worse. Take Search
 without a key out of the order to never use the keyless pages.
 

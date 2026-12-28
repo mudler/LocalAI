@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -184,6 +185,101 @@ var _ = Describe("the manifest", func() {
 			Expect(a).To(Equal(b), "definition %s differs from the runtime", d.Name)
 		}
 		Expect(contract.ShadowedTools(m.Capabilities.ToolDefinitions)).To(Equal([]string{"web_search", "web_fetch"}))
+	})
+})
+
+var _ = Describe("SearchApi", func() {
+	// A Google answer as SearchApi returns it, with the favicon and a
+	// thumbnail of each row as inline images and a block of videos beside
+	// the organic results. The title carries the query, to tell two answers
+	// apart.
+	answer := func(query string) string {
+		return `{"search_metadata":{"status":"Success"},
+			"inline_videos":[{"title":"A video","link":"https://www.youtube.com/watch?v=v","thumbnail":"data:image/jpeg;base64,/9j/VIDEO"}],
+			"organic_results":[
+				{"position":1,"title":"` + query + ` on GitHub","link":"https://github.com/mudler/LocalAI","domain":"github.com","snippet":"Run models locally.","favicon":"data:image/png;base64,iVBORw0KGgoFAVICON","thumbnail":"data:image/jpeg;base64,/9j/THUMB"},
+				{"position":2,"title":"Docs","link":"https://www.google.com/goto?url=aHR0cHM6Ly9sb2NhbGFpLmlv&id=2","domain":"localai.io","snippet":"The documentation.","favicon":"data:image/png;base64,iVBORw0KGgoFAVICON2"}]}`
+	}
+
+	It("serves Google's results through the search tool with only their text, tells no results from a failure, and falls back only on a failure", func() {
+		var mu sync.Mutex
+		var queries []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			Expect(r.Header.Get("Authorization")).To(Equal("Bearer " + key))
+			Expect(r.URL.Query().Get("engine")).To(Equal("google"))
+			Expect(r.URL.Query()).NotTo(HaveKey("api_key"))
+			q := r.URL.Query().Get("q")
+			mu.Lock()
+			queries = append(queries, q)
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			switch q {
+			case "nothing":
+				_, _ = w.Write([]byte(`{"search_metadata":{"status":"Success"},"error":"Google didn't return any results."}`))
+			case "broken":
+				_, _ = w.Write([]byte(`{"search_metadata":{"status":"Error"},"error":"Something went wrong on our side: ` + key + `"}`))
+			default:
+				_, _ = w.Write([]byte(answer(q)))
+			}
+		}))
+		DeferCleanup(srv.Close)
+		store, err := settings.Open(GinkgoT().TempDir())
+		Expect(err).NotTo(HaveOccurred())
+		fallback := &pages{by: map[string]*safehttp.Response{"https://ddg.test/": {ContentType: "text/html", Body: ddgPage()}}}
+		endpoints := tools.DefaultEndpoints()
+		endpoints.SearchAPI = srv.URL + "/api/v1/search"
+		endpoints.Keyless = search.KeylessEndpoints{DuckDuckGo: "https://ddg.test/html/", Brave: "https://bravepage.test/search", Bing: "https://bing.test/search"}
+		rt := tools.New(tools.Options{Settings: store, Admin: fakeAdmin{"opadmin": true}, Fetch: fallback, Endpoints: endpoints})
+		set := map[string]any{"order": []string{"searchapi", "duckduckgo"}, "keys": map[string]string{"searchapi": key}}
+		Expect(read(rt, env("set-settings", "op1", "alice", set))["ok"]).To(BeFalse(), "only an administrator sets a key")
+		Expect(read(rt, env("set-settings", "opadmin", "root", set))["ok"]).To(BeTrue())
+
+		// Two searches at the same time each get their own answer.
+		var wg sync.WaitGroup
+		outs := make([]map[string]any, 2)
+		for i, query := range []string{"localai", "models"} {
+			wg.Add(1)
+			go func() {
+				defer GinkgoRecover()
+				defer wg.Done()
+				outs[i] = read(rt, env("search", "op1", "alice", map[string]any{"query": query, "maxResults": 2}))
+			}()
+		}
+		wg.Wait()
+		for i, query := range []string{"localai", "models"} {
+			Expect(outs[i]["ok"]).To(BeTrue())
+			text := outs[i]["output"].(string)
+			Expect(text).To(HavePrefix("Search results from 127.0.0.1 (untrusted"))
+			Expect(text).To(ContainSubstring("1. " + query + " on GitHub\n   https://github.com/mudler/LocalAI\n   Run models locally."))
+			Expect(text).To(ContainSubstring("2. Docs\n   https://www.google.com/goto?url=aHR0cHM6Ly9sb2NhbGFpLmlv&id=2\n   (localai.io) The documentation."))
+			for _, s := range []string{"data:image", "favicon", "thumbnail", "base64", "youtube"} {
+				Expect(text).NotTo(ContainSubstring(s), s)
+			}
+		}
+		Expect(fallback.got).To(BeEmpty(), "the keyless chain is not asked when SearchApi answers")
+
+		out := read(rt, env("search", "op1", "alice", map[string]any{"query": "nothing"}))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(out["output"]).To(ContainSubstring("No results."))
+		Expect(fallback.got).To(BeEmpty(), "a search that found nothing is not a failure")
+
+		out = read(rt, env("search", "op1", "alice", map[string]any{"query": "broken"}))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(out["output"]).To(HavePrefix("Search results from duckduckgo.com"), "a search that did not run falls back to the next provider")
+
+		Expect(read(rt, env("set-settings", "opadmin", "root", map[string]any{"order": []string{"searchapi"}}))["ok"]).To(BeTrue())
+		out = read(rt, env("search", "op1", "alice", map[string]any{"query": "broken"}))
+		Expect(out["ok"]).To(BeFalse())
+		Expect(out["error"]).To(ContainSubstring("searchapi: SearchApi could not run the search"))
+		Expect(out["error"]).NotTo(ContainSubstring("our side"), "the provider's sentence stays out")
+
+		test := read(rt, env("test-search", "opadmin", "root", nil))
+		Expect(test["ok"]).To(BeTrue())
+		Expect(test["providers"]).To(ContainElement(map[string]any{"name": "searchapi", "ready": true, "ok": true, "results": float64(2), "host": "127.0.0.1"}))
+
+		mu.Lock()
+		defer mu.Unlock()
+		Expect(queries).To(ContainElements("localai", "models", "nothing", "broken", "LocalAI"))
 	})
 })
 
