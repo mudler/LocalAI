@@ -48,7 +48,11 @@ func (u *Upgrader) Recover(ctx context.Context, act func(*gallery.Journal) bool)
 func (u *Upgrader) recoverOne(ctx context.Context, name string, sc *gallery.ModelConfig) error {
 	r := &upgradeRun{u: u, name: name, sc: sc}
 	phase := sc.Upgrade.Phase
-	cause := fmt.Errorf("the upgrade was interrupted in the %s phase (a restart or a stopped frontend)", phase)
+	what, suffix := "upgrade", "the old version was put back"
+	if sc.Upgrade.Rollback {
+		what, suffix = "roll back", "the version from before it was put back"
+	}
+	cause := fmt.Errorf("the %s was interrupted in the %s phase (a restart or a stopped frontend)", what, phase)
 	xlog.Warn("Ending an interrupted model upgrade", "model", name, "phase", phase)
 	if !touchesFiles(phase) {
 		u.removeStaged(r, false)
@@ -63,7 +67,7 @@ func (u *Upgrader) recoverOne(ctx context.Context, name string, sc *gallery.Mode
 			return err
 		}
 	}
-	restoreErr, advanceErr := u.finishRollback(ctx, r, cause, "the old version was put back")
+	restoreErr, advanceErr := u.finishRollback(ctx, r, cause, suffix)
 	return errors.Join(restoreErr, advanceErr)
 }
 

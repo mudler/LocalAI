@@ -1318,6 +1318,7 @@ func (a *Application) start() (startErr error) {
 	}
 	assistantClient.ModelUpdatesService = a.ModelUpdates
 	assistantClient.ModelUpgrader = a.ModelUpgrader
+	assistantClient.PreviousVersions = a.PreviousVersions
 	assistantClient.UpgradeRunService = a.UpgradeRuns
 	// The same early refusal as the backend upgrade routes.
 	assistantClient.BackendUpgradeGuard = func() *backendupdates.UpgradeGuard {
@@ -1686,6 +1687,7 @@ func (a *Application) startAddons() error {
 		a.backendLibrary = &backendlib.Installer{
 			Catalog: cat, SystemState: a.applicationConfig.SystemState, ModelLoader: a.modelLoader,
 			MaxBytes: c.BackendMaxBytes, RequireIntegrity: a.applicationConfig.RequireBackendIntegrity,
+			KeepPrevious: a.keepsPreviousHere,
 		}
 	}
 	a.addonManager = m

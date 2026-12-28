@@ -333,7 +333,11 @@ func (g *GalleryService) modelUpgradeHandler(op *ManagementOp[gallery.GalleryMod
 	if op.ModelUpgrade != nil {
 		opts = *op.ModelUpgrade
 	}
-	g.UpdateStatus(op.ID, &OpStatus{Message: fmt.Sprintf("upgrading model: %s", op.GalleryElementName), Upgrade: true,
+	message := "upgrading model: %s"
+	if op.Rollback {
+		message = "rolling back model: %s"
+	}
+	g.UpdateStatus(op.ID, &OpStatus{Message: fmt.Sprintf(message, op.GalleryElementName), Upgrade: true,
 		GalleryElementName: op.GalleryElementName, Cancellable: true})
 	err := upgrader.UpgradeModel(ctx, op.ID, op.GalleryElementName, opts, func(s *OpStatus) {
 		s.Upgrade = true

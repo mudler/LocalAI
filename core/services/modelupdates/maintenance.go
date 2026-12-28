@@ -56,7 +56,8 @@ func (u *Upgrader) RemoveOldVersion(ctx context.Context, name string) (RemoveOld
 	return res, nil
 }
 
-// RemoveOld deletes the files a confirmed upgrade kept (the old version). It
+// RemoveOld deletes the files a confirmed upgrade kept (the old version) and
+// the config kept with them, so the model cannot be rolled back anymore. It
 // refuses while an upgrade of the model runs (its load check included) and
 // when no confirmed upgrade kept files. A kept file that another model uses
 // now is not deleted: it stays listed, and the error names it. It returns the
@@ -93,7 +94,7 @@ func (u *Upgrader) removeOld(ctx context.Context, name string) (RemoveOldResult,
 		}
 		return RemoveOldResult{}, ErrNoOldVersion
 	}
-	if j.Phase != gallery.PhaseConfirmed || len(j.RetainedFiles) == 0 {
+	if sc.Kept == nil && (j.Phase != gallery.PhaseConfirmed || len(j.RetainedFiles) == 0) {
 		return RemoveOldResult{}, ErrNoOldVersion
 	}
 	inUse := gallery.FilesInUse(u.SystemState, name)
@@ -118,6 +119,7 @@ func (u *Upgrader) removeOld(ctx context.Context, name string) (RemoveOldResult,
 		removed = append(removed, rel)
 	}
 	j.RetainedFiles = kept
+	sc.Kept = nil
 	j.UpdatedAt = u.now()
 	if err := gallery.WriteSidecar(u.modelsPath(), name, sc); err != nil {
 		errs = append(errs, err)
@@ -234,7 +236,7 @@ func (u *Upgrader) preconditions(name string, retry bool) (*gallery.ModelConfig,
 	if sc.Hold {
 		return nil, ErrHeld
 	}
-	if retry && (j == nil || j.Kind != gallery.JournalUpgrade || (j.Phase != gallery.PhaseFailed && j.Phase != gallery.PhaseRolledBack)) {
+	if retry && (j == nil || j.Rollback || j.Kind != gallery.JournalUpgrade || (j.Phase != gallery.PhaseFailed && j.Phase != gallery.PhaseRolledBack)) {
 		return nil, ErrNothingFailed
 	}
 	return sc, nil

@@ -107,6 +107,8 @@ type LocalBackendManager struct {
 	modelLoader             *model.ModelLoader
 	backendGalleries        []config.Gallery
 	requireBackendIntegrity bool
+	// keepPrevious says whether an update keeps the build it replaces.
+	keepPrevious func() bool
 }
 
 // NewLocalBackendManager creates a LocalBackendManager from the application config.
@@ -116,6 +118,7 @@ func NewLocalBackendManager(appConfig *config.ApplicationConfig, ml *model.Model
 		modelLoader:             ml,
 		backendGalleries:        appConfig.BackendGalleries,
 		requireBackendIntegrity: appConfig.RequireBackendIntegrity,
+		keepPrevious:            func() bool { return appConfig.KeepPreviousVersions },
 	}
 }
 
@@ -138,6 +141,9 @@ func (b *LocalBackendManager) UpgradeBackend(ctx context.Context, op *Management
 	var opts []gallery.UpgradeOption
 	if op.ID == "" {
 		opts = append(opts, gallery.WithSkipIfBackendBusy())
+	}
+	if b.keepPrevious() {
+		opts = append(opts, gallery.WithKeepReplaced(op.ID))
 	}
 	return gallery.UpgradeBackend(
 		ctx, b.systemState, b.modelLoader, b.backendGalleries,

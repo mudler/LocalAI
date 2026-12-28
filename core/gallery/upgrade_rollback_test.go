@@ -126,6 +126,153 @@ var _ = Describe("Rollback of a backend upgrade whose new build fails", func() {
 		Expect(entries).To(HaveLen(1), "the new build was started once, by the check")
 	})
 
+	Describe("the previous build", func() {
+		keepUpgrade := func(change string) error {
+			return UpgradeBackend(context.Background(), systemState, ml, galleries, name, nil, false, WithKeepReplaced(change))
+		}
+		rollBack := func(change string) error {
+			return RollBackBackend(context.Background(), systemState, ml, name, WithUpgradeOf(change, true))
+		}
+		kept := func() *PreviousVersion {
+			GinkgoHelper()
+			list, err := ListPreviousBackends(systemState)
+			Expect(err).NotTo(HaveOccurred())
+			if len(list) == 0 {
+				return nil
+			}
+			Expect(list).To(HaveLen(1), "one previous version")
+			v := list[0].Summary()
+			return &v
+		}
+		held := func() []string {
+			list, err := ListSystemBackends(systemState)
+			Expect(err).NotTo(HaveOccurred())
+			return HeldBackends(list)
+		}
+		installedNames := func() []string {
+			list, err := ListSystemBackends(systemState)
+			Expect(err).NotTo(HaveOccurred())
+			var names []string
+			for n := range list {
+				names = append(names, n)
+			}
+			return names
+		}
+
+		It("is kept by an upgrade, and a roll back and its undo swap the two builds", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			v := kept()
+			Expect(v).NotTo(BeNil())
+			Expect(v.Name).To(Equal(name))
+			Expect(v.Current).To(Equal("2.0.0"))
+			Expect(v.Version).To(Equal("1.0.0"))
+			Expect(v.ChangeID).To(Equal("op-1"))
+			Expect(v.Size).To(BeNumerically(">", 0))
+			Expect(v.ReplacedAt).To(BeTemporally("~", time.Now(), time.Minute))
+			Expect(installedNames()).To(ConsistOf(name), "the kept build is not a backend")
+
+			Expect(rollBack("op-2")).To(Succeed())
+			Expect(installedVersion()).To(Equal("v1"))
+			Expect(installedMetadata()).To(Equal("1.0.0"))
+			Expect(held()).To(ConsistOf(name))
+			expectRegistered()
+			v = kept()
+			Expect(v.Version).To(Equal("2.0.0"))
+			Expect(v.ChangeID).To(Equal("op-2"))
+			Expect(v.Newer).To(BeTrue())
+			Expect(v.Held).To(BeTrue())
+
+			Expect(rollBack("op-3")).To(Succeed())
+			Expect(installedVersion()).To(Equal("v2"))
+			Expect(held()).To(BeEmpty(), "undoing the roll back ends the hold")
+			Expect(kept().Version).To(Equal("1.0.0"))
+			expectNoProcess()
+		})
+
+		It("reports a held backend as held in the update check, and an update ends the hold", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			Expect(rollBack("op-2")).To(Succeed())
+			infos, err := CheckBackendUpgrades(context.Background(), galleries, systemState)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(infos).To(HaveKey(name))
+			Expect(infos[name].Held).To(BeTrue())
+
+			Expect(ReleaseBackendHold(context.Background(), systemState, name)).To(Succeed())
+			Expect(held()).To(BeEmpty())
+			Expect(rollBack("op-3")).To(Succeed())
+			Expect(rollBack("op-4")).To(Succeed())
+			Expect(held()).To(ConsistOf(name))
+			Expect(keepUpgrade("op-5")).To(Succeed())
+			Expect(installedVersion()).To(Equal("v2"))
+			Expect(held()).To(BeEmpty())
+		})
+
+		It("stays kept, and the installed build stays, when it does not start", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			newUpgradeStartCheck = func(*model.ModelLoader, string) StartCheck {
+				return func(context.Context, string) error { return errors.New("no driver") }
+			}
+			err := rollBack("op-2")
+			Expect(err).To(MatchError(ContainSubstring("no driver")))
+			Expect(UpgradeCodeOf(err)).To(Equal(UpgradeFailureStart))
+			Expect(UpgradeRolledBack(err)).To(BeTrue())
+			Expect(installedVersion()).To(Equal("v2"))
+			Expect(held()).To(BeEmpty())
+			Expect(kept().ChangeID).To(Equal("op-1"))
+			expectNoLeftovers()
+			expectRegistered()
+		})
+
+		It("is the one of the last upgrade only", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			passStartCheck()
+			src := filepath.Join(dir, "v3-source")
+			Expect(backendtest.WriteBuild(src, backendtest.Serve, "v3", pidDir)).To(Succeed())
+			data, err := yaml.Marshal([]GalleryBackend{{Metadata: Metadata{Name: name}, URI: src, Version: "3.0.0"}})
+			Expect(err).NotTo(HaveOccurred())
+			file := filepath.Join(backends, "gallery3.yaml")
+			Expect(os.WriteFile(file, data, 0o600)).To(Succeed())
+			galleries = []config.Gallery{{Name: "test3", URL: "file://" + file}}
+			Expect(keepUpgrade("op-2")).To(Succeed())
+			Expect(kept().Version).To(Equal("2.0.0"))
+			Expect(upgrade(context.Background())).To(Succeed())
+			Expect(kept()).To(BeNil(), "an upgrade that keeps nothing removes the older one too")
+		})
+
+		It("goes with the backend, and can be deleted", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			Expect(ForgetPreviousBackend(context.Background(), systemState, name)).To(Succeed())
+			Expect(kept()).To(BeNil())
+			Expect(installedVersion()).To(Equal("v2"))
+			err := rollBack("op-2")
+			Expect(err).To(MatchError(ErrNoPreviousVersion))
+			Expect(UpgradeCodeOf(err)).To(Equal(UpgradeFailureNoPrevious))
+
+			Expect(keepUpgrade("op-3")).To(Succeed())
+			Expect(kept()).NotTo(BeNil())
+			Expect(DeleteBackendFromSystem(systemState, name)).To(Succeed())
+			Expect(filepath.Join(backends, name+previousSuffix)).NotTo(BeADirectory())
+		})
+
+		It("is put back in order at start after a crash in a roll back", func() {
+			publish(backendtest.Serve)
+			Expect(keepUpgrade("op-1")).To(Succeed())
+			live := filepath.Join(backends, name)
+			// The swap was done and the check never ended.
+			Expect(os.Rename(live, live+".backup")).To(Succeed())
+			Expect(os.Rename(live+previousSuffix, live)).To(Succeed())
+			SweepSwapLeftovers(systemState)
+			Expect(installedVersion()).To(Equal("v2"))
+			Expect(kept().ChangeID).To(Equal("op-1"))
+			expectNoLeftovers()
+		})
+	})
+
 	It("keeps the previous build until the check passes", func() {
 		publish(backendtest.Serve)
 		var sawBackup bool

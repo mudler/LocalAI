@@ -187,6 +187,9 @@ func RegisterUIAPIRoutes(app *echo.Echo, cl *config.ModelConfigLoader, ml *model
 				if status.Upgrade {
 					taskType = galleryop.TaskUpgrade
 				}
+				if status.Rollback {
+					taskType = galleryop.TaskRollback
+				}
 				// Admission publishes a "queued" status before the op reaches
 				// the worker, so a queued op HAS a status: the phase is the
 				// only truthful signal. Reading "queued" off a missing status

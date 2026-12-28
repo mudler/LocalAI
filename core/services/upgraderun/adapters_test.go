@@ -290,6 +290,25 @@ var _ = Describe("Starters", func() {
 		Expect(q.names).To(Equal([]string{"m"}))
 	})
 
+	It("skips a rolled-back backend in an automatic run, and starts it for a person", func() {
+		held := func(name string) bool { return name == "llama" || name == "whisper" }
+		q := &fakeEnqueuer{}
+		gal := GalleryBackendStarter{Gallery: q, Held: held}
+		lib := LibraryStarter{Jobs: &backendlib.JobRunner{Install: (&fakeInstaller{}).Install}, Status: &fakeStatusWriter{}, Held: held}
+		auto := WithSource(ctx, SourceAuto)
+		var se *StartError
+		_, err := gal.Start(auto, "system", Item{Kind: KindGallery, Name: "llama"})
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.Skip).To(BeTrue())
+		Expect(se.ErrorKey).To(Equal(ErrKeyHeld))
+		_, err = lib.Start(auto, "system", Item{Kind: KindLibrary, Name: "lib/whisper", ExpectedTo: "0.2"})
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.ErrorKey).To(Equal(ErrKeyHeld))
+		_, err = gal.Start(WithSource(ctx, SourceManual), "admin", Item{Kind: KindGallery, Name: "llama"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(q.ops).To(HaveLen(1))
+	})
+
 	It("hands the digests of an add-on to the add-on upgrader", func() {
 		u := &fakeAddonUpgrader{}
 		id, err := AddonStarter{Upgrader: u}.Start(ctx, "admin", Item{Kind: KindAddon, Name: "notes", From: "sha256:old", ExpectedTo: "sha256:new"})

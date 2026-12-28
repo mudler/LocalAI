@@ -493,6 +493,7 @@ func (a *Application) startAddonGateway() error {
 		a.backendLibrary = &backendlib.Installer{
 			Remote: remoteBackends{a}, SystemState: a.applicationConfig.SystemState, ModelLoader: a.modelLoader,
 			MaxBytes: cfg.BackendMaxBytes, RequireIntegrity: a.applicationConfig.RequireBackendIntegrity,
+			KeepPrevious: a.keepsPreviousHere,
 		}
 		go a.runLibraryRefresh(a.applicationConfig.Context)
 		// A frontend shows the branding layer of the owner, from memory.

@@ -505,6 +505,7 @@ func (d *DistributedBackendManager) ListBackends() (gallery.SystemBackends, erro
 				Digest:      b.Digest,
 				URI:         b.URI,
 				InstalledAt: b.InstalledAt,
+				Held:        b.Held,
 			}
 			entry, exists := result[b.Name]
 			if !exists {
@@ -787,7 +788,7 @@ func knownUpgradeCode(code gallery.UpgradeFailureCode) bool {
 	switch code {
 	case gallery.UpgradeFailureDownload, gallery.UpgradeFailureVerify, gallery.UpgradeFailureSwap,
 		gallery.UpgradeFailureStart, gallery.UpgradeFailureNotInstalled, gallery.UpgradeFailureNoUpdate,
-		gallery.UpgradeFailureStale, gallery.UpgradeFailureUnknown:
+		gallery.UpgradeFailureStale, gallery.UpgradeFailureNoPrevious, gallery.UpgradeFailureUnknown:
 		return true
 	}
 	return false

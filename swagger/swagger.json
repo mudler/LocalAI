@@ -6499,6 +6499,38 @@
                 }
             }
         },
+        "/api/backends/release-hold/{name}": {
+            "post": {
+                "description": "A roll back holds a backend at its version: automatic updates leave it alone. This ends the hold. A model has the same with PUT /api/models/{name}/hold.",
+                "tags": [
+                    "backends"
+                ],
+                "summary": "Let the automatic updates move a rolled-back backend again",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Installed backend name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Released",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ReleaseBackendHoldResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not installed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/branding": {
             "get": {
                 "description": "Returns the configured instance name, tagline, and asset URLs. Public — no authentication required.",
@@ -20374,7 +20406,7 @@
         },
         "/api/library/sources/{id}": {
             "put": {
-                "description": "Replaces the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.",
+                "description": "Changes the url and the mirrors of a source; a field that is absent stays as it is, and at least one must be set. A new url is checked as an add checks it (400), is refused when another source of the same kind has it (409), and drops what was fetched from the old address; the source is read again from the new one. The url of a fixed source (approved with a signed package) cannot be changed (409). Mirrors replace the mirrors of a model or backend source; an empty list clears them. Each mirror is an http(s), github:, oci:// or file:// address. Administrators only.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20384,7 +20416,7 @@
                 "tags": [
                     "library"
                 ],
-                "summary": "Change the mirrors of a library source",
+                "summary": "Change a library source",
                 "parameters": [
                     {
                         "type": "string",
@@ -25687,6 +25719,134 @@
                         "description": "No such marketplace",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/previous-versions": {
+            "get": {
+                "description": "LocalAI keeps one previous version of each backend and each model: the build, or the config and the replaced files, that the last update replaced. Each item says whether the server can roll back to it now (available, else reason), the operation that replaced it (change_id, the jobID of GET /api/operations/history), its disk space, whether files must be downloaded again (download, download_size) and whether edits of the model config are lost (config_edited). On a cluster, nodes lists each worker with its state: ready, none (keeps no previous version), older_worker (runs a release without roll backs) or unreachable. total_size is the disk space of all of them.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "List the previous versions kept for a roll back",
+                "responses": {
+                    "200": {
+                        "description": "The kept versions",
+                        "schema": {
+                            "$ref": "#/definitions/previousversions.List"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Frees the disk space of all of them. The installed versions do not change, and nothing can be rolled back until the next update. To keep none from now on, set keep_previous_versions to false in the settings.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Delete every previous version that is kept",
+                "responses": {
+                    "200": {
+                        "description": "How many were deleted; error says that some were not",
+                        "schema": {
+                            "$ref": "#/definitions/schema.DeletePreviousVersionsResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/previous-versions/{kind}/{name}": {
+            "delete": {
+                "description": "Frees the disk space of the kept version. The installed version does not change, and it can no longer be rolled back.",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Delete the previous version kept of a backend or a model",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "backend or model",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Installed name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted; error names the workers that did not answer",
+                        "schema": {
+                            "$ref": "#/definitions/schema.DeletePreviousVersionsResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Nothing is kept",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "409": {
+                        "description": "A change of it runs, or a file is shared",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/previous-versions/{kind}/{name}/rollback": {
+            "post": {
+                "description": "Queues the roll back to the version listed by GET /api/previous-versions and returns its operation. A backend goes back to the build kept on disk, without a download; the build is started once as a check, and the models that run with it are stopped, so their next load uses it. A model goes back to its config and files of before the update, and is loaded once as a check. When the check fails, the current version stays. The version that is replaced is kept in its turn. The backend or model is then held: automatic updates leave it alone until it is updated by hand or the hold is released. On a cluster only the ready nodes change; the others are named in the warnings of the operation. Refused with 409 when it cannot work now (code is the reason) or an upgrade run runs (code run_active).",
+                "tags": [
+                    "operations"
+                ],
+                "summary": "Roll back a backend or a model to its previous version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "backend or model",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Installed name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Operation",
+                        "schema": {
+                            "$ref": "#/definitions/schema.RollBackResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Unknown kind",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not installed, or no previous version is kept (code no_previous)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
+                        }
+                    },
+                    "409": {
+                        "description": "It cannot be rolled back now",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ModelUpgradeError"
                         }
                     }
                 }
@@ -33000,6 +33160,10 @@
                 "digest": {
                     "type": "string"
                 },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version.",
+                    "type": "boolean"
+                },
                 "installedDigest": {
                     "type": "string"
                 },
@@ -33048,6 +33212,10 @@
                 },
                 "driftNodes": {
                     "type": "integer"
+                },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version: the\nautomatic update leaves it alone until a person updates it or releases\nthe hold.",
+                    "type": "boolean"
                 },
                 "heldBack": {
                     "description": "HeldBack is true when the automatic update does not take this\nrelease: the same release already rolled back, or failed because it\ndoes not work here, in a recent upgrade run. A manual update still\ncan. It goes away when the gallery lists another release.",
@@ -34531,14 +34699,14 @@
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -36018,6 +36186,10 @@
                 "backend_name": {
                     "type": "string"
                 },
+                "held": {
+                    "description": "Held is true when a roll back holds the backend at its version, here or\non a node: the automatic updates leave it alone.",
+                    "type": "boolean"
+                },
                 "installed_digest": {
                     "type": "string"
                 },
@@ -36049,6 +36221,111 @@
             "properties": {
                 "model": {
                     "description": "Model is the name of a gallery entry that declares no variants of its own.",
+                    "type": "string"
+                }
+            }
+        },
+        "galleryop.KeptNode": {
+            "type": "object",
+            "properties": {
+                "current": {
+                    "type": "string"
+                },
+                "held": {
+                    "type": "boolean"
+                },
+                "node_id": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "description": "State is ready, none, older_worker or unreachable. A roll back changes\nonly the ready nodes.",
+                    "type": "string",
+                    "enum": [
+                        "ready",
+                        "none",
+                        "older_worker",
+                        "unreachable"
+                    ]
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "galleryop.KeptVersion": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is true when the server can roll back to it now. Reason says\nwhy not: busy, files_missing, files_shared, backend_missing, no_record,\ninstalls_disabled or no_node.",
+                    "type": "boolean"
+                },
+                "change_id": {
+                    "type": "string"
+                },
+                "config_edited": {
+                    "description": "ConfigEdited is true when the model config was edited after the change:\nthe roll back undoes these edits.",
+                    "type": "boolean"
+                },
+                "current": {
+                    "description": "Current is the version that runs, Version the kept one: a version, or a\ndigest when there is no version. Empty when it is not known.",
+                    "type": "string"
+                },
+                "download": {
+                    "description": "Download is true when files of a model must be downloaded again.\nDownloadSize is their size in bytes.",
+                    "type": "boolean"
+                },
+                "download_size": {
+                    "type": "integer"
+                },
+                "held": {
+                    "description": "Held is true when the automatic updates leave the running version alone.",
+                    "type": "boolean"
+                },
+                "kind": {
+                    "description": "Kind is model or backend.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "newer": {
+                    "description": "Newer is true when the kept version is the newer one of the two: a roll\nback replaced it.",
+                    "type": "boolean"
+                },
+                "nodes": {
+                    "description": "Nodes is what each node of a cluster keeps, for a backend. Empty on a\nsingle server.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/galleryop.KeptNode"
+                    }
+                },
+                "reason": {
+                    "type": "string",
+                    "enum": [
+                        "busy",
+                        "files_missing",
+                        "files_shared",
+                        "backend_missing",
+                        "no_record",
+                        "installs_disabled",
+                        "no_node"
+                    ]
+                },
+                "replaced_at": {
+                    "description": "ReplacedAt is when the kept version was replaced, and ChangeID the\nchange that did it.",
+                    "type": "string"
+                },
+                "size": {
+                    "description": "Size is what the kept version uses on the disk, in bytes.",
+                    "type": "integer"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -36152,6 +36429,10 @@
                 },
                 "progress": {
                     "type": "number"
+                },
+                "rollback": {
+                    "description": "Rollback is true if the operation goes back to the previous version.",
+                    "type": "boolean"
                 },
                 "rolled_back": {
                     "description": "RolledBack is true for a failed backend upgrade (or forced install)\nwhose new build did not start and whose previous build was put back:\nthe backend still runs the version it ran before. On a cluster it is\ntrue when every node that failed rolled back.",
@@ -40454,6 +40735,10 @@
                         "type": "string"
                     }
                 },
+                "rollback": {
+                    "description": "Rollback is a roll back to the version before, not an upgrade.",
+                    "type": "boolean"
+                },
                 "running": {
                     "type": "boolean"
                 },
@@ -43098,6 +43383,32 @@
                 },
                 "token": {
                     "type": "string"
+                }
+            }
+        },
+        "previousversions.List": {
+            "type": "object",
+            "properties": {
+                "errors": {
+                    "description": "Errors say what could not be listed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/galleryop.KeptVersion"
+                    }
+                },
+                "keep": {
+                    "description": "Keep is the setting keep_previous_versions. The versions kept before it\nwas turned off stay until the next update or until they are deleted.",
+                    "type": "boolean"
+                },
+                "total_size": {
+                    "description": "TotalSize is the disk space of all of them, in bytes.",
+                    "type": "integer"
                 }
             }
         },
@@ -56473,6 +56784,17 @@
                 }
             }
         },
+        "schema.DeletePreviousVersionsResponse": {
+            "type": "object",
+            "properties": {
+                "deleted": {
+                    "type": "integer"
+                },
+                "error": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.DepthRequest": {
             "type": "object",
             "properties": {
@@ -60108,6 +60430,14 @@
                 }
             }
         },
+        "schema.ReleaseBackendHoldResponse": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "schema.RemovedRouteResponse": {
             "type": "object",
             "properties": {
@@ -60115,6 +60445,20 @@
                     "type": "string"
                 },
                 "replacement": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.RollBackResponse": {
+            "type": "object",
+            "properties": {
+                "jobID": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 }
             }

@@ -58,7 +58,7 @@ func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend,
 	// here on that only holds for an install or an upgrade, both of which take
 	// ctx. DeleteBackend takes no context and cannot be interrupted, so a Cancel
 	// button on a running removal is one the server cannot honour.
-	g.UpdateStatus(op.ID, &OpStatus{Message: fmt.Sprintf("processing backend: %s", op.GalleryElementName), Progress: 0, Cancellable: !op.Delete})
+	g.UpdateStatus(op.ID, &OpStatus{Message: fmt.Sprintf("processing backend: %s", op.GalleryElementName), Progress: 0, Cancellable: !op.Delete && !op.Rollback})
 	legacyCoalescer := newLegacyProgressCoalescer(250*time.Millisecond, func(update legacyProgressUpdate) {
 		status := &OpStatus{Message: fmt.Sprintf(processingMessage, update.fileName, update.total, update.current), FileName: update.fileName, Progress: update.percentage, TotalFileSize: update.total, DownloadedFileSize: update.current, Cancellable: true}
 		if currentBytes, ok := parseDisplayedBytes(update.current); ok {
@@ -92,7 +92,12 @@ func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend,
 	}
 
 	var err error
-	if op.Upgrade {
+	if op.Rollback {
+		err = g.rollBackBackend(ctx, op)
+	} else if op.Upgrade && op.Origin.Source == SourceAuto && g.HeldBackend(op.GalleryElementName) {
+		// Rolled back after the automatic update listed it.
+		err = gallery.WithUpgradeCode(gallery.UpgradeFailureNoUpdate, fmt.Errorf("backend %q is held at its version since a roll back", op.GalleryElementName))
+	} else if op.Upgrade {
 		err = g.backendManager.UpgradeBackend(ctx, op, progressCallback)
 	} else if op.Delete {
 		err = g.backendManager.DeleteBackend(op.GalleryElementName)
@@ -164,6 +169,8 @@ func (g *GalleryService) backendHandler(op *ManagementOp[gallery.GalleryBackend,
 	switch {
 	case op.Delete:
 		opName = "delete"
+	case op.Rollback:
+		opName = "rollback"
 	case op.Upgrade:
 		opName = "upgrade"
 	}

@@ -20,6 +20,7 @@ const (
 	ToolListBackendLibraryUpdates = "list_backend_library_updates"
 	ToolBackendUpdates            = "backend_updates"
 	ToolModelUpdates              = "model_updates"
+	ToolListPreviousVersions      = "list_previous_versions"
 	ToolUpgradeRunStatus          = "upgrade_run_status"
 	ToolSystemInfo                = "system_info"
 	ToolListNodes                 = "list_nodes"
@@ -62,6 +63,7 @@ const (
 	ToolInstallBackend           = "install_backend"
 	ToolUpgradeBackend           = "upgrade_backend"
 	ToolUpgradeModel             = "upgrade_model"
+	ToolRollBack                 = "roll_back"
 	ToolUpgradeRunStart          = "upgrade_run_start"
 	ToolUpgradeRunCancel         = "upgrade_run_cancel"
 	ToolInstallLibraryBackend    = "install_library_backend"
@@ -168,6 +170,7 @@ var mutatingToolNames = []string{
 	ToolInstallBackend,
 	ToolUpgradeBackend,
 	ToolUpgradeModel,
+	ToolRollBack,
 	ToolUpgradeRunStart,
 	ToolUpgradeRunCancel,
 	ToolInstallLibraryBackend,

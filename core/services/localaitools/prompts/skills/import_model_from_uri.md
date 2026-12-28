@@ -1,5 +1,5 @@
 ---
-description: Install a model from a HuggingFace link, an OCI reference, a file path or an HTTP URL.
+description: Install a model from a HuggingFace link, an OCI reference, a path or a URL.
 ---
 # Skill: Import a model from a URI
 

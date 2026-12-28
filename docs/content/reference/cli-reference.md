@@ -116,6 +116,7 @@ appends `localai-UID/backend-runtime`; the default base is `TMPDIR`.
 | `--lru-eviction-max-retries` | `30` | Maximum number of retries when waiting for busy models to become idle before eviction | `$LOCALAI_LRU_EVICTION_MAX_RETRIES`, `$LRU_EVICTION_MAX_RETRIES` |
 | `--lru-eviction-retry-interval` | `1s` | Interval between retries when waiting for busy models to become idle (e.g., `1s`, `2s`) | `$LOCALAI_LRU_EVICTION_RETRY_INTERVAL`, `$LRU_EVICTION_RETRY_INTERVAL` |
 | `--model-swap` | `true` | Unload the least recently used idle model to make room for another. With `--no-model-swap` the request waits for the LRU retry window, then gets 503 with Retry-After | `$LOCALAI_MODEL_SWAP`, `$MODEL_SWAP` |
+| `--keep-previous-versions` | `true` | Keep the version that an update replaces, one of each backend and model, so it can be [rolled back]({{% relref "/administration/activity#roll-back" %}}). It uses disk space. Also a runtime setting | `$LOCALAI_KEEP_PREVIOUS_VERSIONS` |
 | `--upgrade-run-keep` | `200` | Most finished [upgrade runs]({{% relref "/models/upgrade-runs#retention" %}}), and most other changes of the change log, kept; the oldest beyond it are removed. `-1` keeps any number | `$LOCALAI_UPGRADE_RUN_KEEP` |
 | `--upgrade-run-retention-days` | `30` | Days to keep finished upgrade runs and the other changes of the change log. `-1` keeps them forever | `$LOCALAI_UPGRADE_RUN_RETENTION_DAYS` |
 | `--worker-history-retention-days` | `7` | Days to keep the 5-minute worker history, 1 to 90 | `$LOCALAI_WORKER_HISTORY_RETENTION_DAYS` |

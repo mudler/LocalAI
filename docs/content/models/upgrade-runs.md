@@ -386,6 +386,8 @@ by default.
   nothing is written. The Changes page shows a held-back backend as
   "Held back: this release did not start", and `GET /api/backends/updates`
   marks it with `heldBack: true`.
+- **A backend that was rolled back is left out** until a person updates it or
+  releases its hold. `GET /api/backends/updates` marks it with `held: true`.
 - **One run at a time.** When a run is already running, the pass does not
   start another and does not write anything. It tries again every minute,
   and at the latest at the next scheduled pass, which lists the same items

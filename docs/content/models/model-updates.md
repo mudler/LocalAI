@@ -236,8 +236,7 @@ runs, LocalAI does not overwrite it:
 ### A failed load and the rollback
 
 If the new version does not load, LocalAI puts the old version back: the old
-configuration (from a copy that it keeps in its record of the model while the
-check runs), the old files, and the old record. It then loads the old version
+configuration (from a copy in its record of the model), the old files, and the old record. It then loads the old version
 again if the model was loaded. The state of the model is `failed`. The row and
 the notification show the error. Fix the cause, or wait for a new gallery
 entry, and press **Retry**. A retry uses the same options and choices and aims
@@ -248,14 +247,44 @@ files before you retry.
 
 ### The old version stays
 
-After a confirmed upgrade, the old files stay on disk as `.prev-<digest8>`
-files. The row says "Old version kept" and has **Remove old version**. That
-action deletes those files after a confirmation and cannot be undone. It does
-not change the model configuration. A file that another model uses is not
+After a confirmed upgrade, LocalAI keeps the old configuration and the files
+that the upgrade replaced (as `.prev-<digest8>` files), so you can go back. Files
+that did not change are not copied. The row says "Old version kept" and has
+**Remove old version**. That action deletes the kept version after a
+confirmation and cannot be undone. A file that another model uses is not
 deleted.
 
-The old configuration is not kept after the load check passes. The old
-*files* are.
+One previous version is kept. The next confirmed upgrade deletes the files of
+the one before. With `keep_previous_versions` off, a confirmed upgrade deletes
+the files it replaced at once.
+
+### Going back to the previous version
+
+**Roll back** in the
+[history of the Changes page]({{% relref "/administration/activity#roll-back" %}})
+puts the configuration and the files of before the last upgrade back. It runs
+like an upgrade: the model stops while the files change, the old version loads
+as a check, and if it does not load the current version is put back.
+
+- Kept files are used from the disk. If one is gone, it is downloaded again from
+  the address of the old version, and the dialog says so with the size. This is
+  offered only when the address still answers and is not one that the new
+  version uses for other content. A downloaded file must have the old sha256.
+- The configuration returns to what it was before the upgrade, with your edits
+  of that time. An edit that you made after the upgrade is undone, and the dialog
+  warns about it. `pinned` and `disabled` keep their current value.
+- The model is then held (see [Hold this version](#hold-this-version)). Going
+  forward again restores the hold it had before.
+
+A roll back is not offered when:
+
+| `reason` | Why |
+|---|---|
+| `files_missing` | A file is gone and cannot be downloaded again. |
+| `files_shared` | Another model uses a file that would change. |
+| `backend_missing` | The backend of the old version is not installed. |
+| `no_record` | An older release of LocalAI upgraded the model. It kept the files and not the configuration, so they can only be removed. |
+| `busy` | An upgrade of the model runs. |
 
 ## Hold this version
 
@@ -278,13 +307,12 @@ A hold only says "do not offer me an update". Both can be set on the same model.
 
 ## Known limits
 
-- There is no way back to an earlier version after the upgrade is confirmed.
-  Rollback happens only when the new version fails its load check. The old
-  files stay until you remove them, but LocalAI does not restore them for you.
+- You can go back one version only, the one that the last upgrade replaced.
 - A Hugging Face artifact snapshot (a model that the gallery points at a
   Hugging Face repository) is not part of the staged files. An upgrade does not
   keep the old snapshot, does not roll it back, and **Remove old version** does
-  not delete it.
+  not delete it. You can go back to it only while the old snapshot is still in
+  the models directory, and its size is not in the size of the kept versions.
 - An upgrade is refused when the new version needs a backend that is not
   installed. Install the backend first.
 - The new weights need a sha256 in the gallery entry. Without one, the upgrade

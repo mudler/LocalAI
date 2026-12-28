@@ -70,7 +70,7 @@ func (g *GalleryService) EnqueueAddonOp(op AddonOp) {
 		g.storeCancellation(op.ID, op.CancelFunc, op.CancelFunc)
 	}
 	g.StartChange(Change{JobID: op.ID, Kind: ChangeAddon, Action: installOrUpgrade(op.Upgrade), Element: op.AddonID, Origin: op.Origin, InRun: op.InRun})
-	g.markQueued(op.ID, op.AddonID, false, op.Upgrade, false)
+	g.markQueued(op.ID, op.AddonID, OpStatus{Upgrade: op.Upgrade})
 	abandon := func() {
 		g.abandonQueued(op.ID, op.AddonID)
 		g.abandonAddonOp(op)

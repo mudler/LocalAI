@@ -545,7 +545,13 @@ func InstallBackend(ctx context.Context, systemState *system.SystemState, modelL
 	}
 
 	// Atomic swap: move any existing install aside, move the staged dir into
-	// place, and roll the old one back if the final rename fails.
+	// place, and roll the old one back if the final rename fails. An upgrade or
+	// a roll back of the same directory waits.
+	release, err := backendOperations.acquire(ctx, backendPath, false)
+	if err != nil {
+		return err
+	}
+	defer release()
 	replaced := false
 	if _, statErr := os.Stat(backendPath); statErr == nil {
 		if err := os.Rename(backendPath, backupPath); err != nil {
@@ -581,7 +587,9 @@ func InstallBackend(ctx context.Context, systemState *system.SystemState, modelL
 		}
 		return err
 	}
-	if err := os.RemoveAll(backupPath); err != nil {
+	if replaced && options.upgrade {
+		settleReplacedBuild(backendPath, backupPath, options.keep)
+	} else if err := os.RemoveAll(backupPath); err != nil {
 		xlog.Warn("Could not remove the replaced build after the install", "path", filepath.Base(backupPath), "error", err)
 	}
 	return nil
@@ -675,7 +683,9 @@ func DeleteBackendFromSystem(systemState *system.SystemState, name string) error
 		// kept failing and every subsequent install short-circuited because
 		// the stale meta metadata made ListSystemBackends.Exists(name) true.
 		if _, statErr := os.Stat(concreteDirectory); statErr == nil {
-			os.RemoveAll(concreteDirectory)
+			if err := removeBackendDirectory(concreteDirectory); err != nil {
+				return err
+			}
 		} else if os.IsNotExist(statErr) {
 			xlog.Warn("Concrete backend referenced by meta not found — removing orphaned meta only",
 				"meta", name, "concrete", metadata.MetaBackendFor)
@@ -685,7 +695,7 @@ func DeleteBackendFromSystem(systemState *system.SystemState, name string) error
 		return os.RemoveAll(backendDirectory)
 	}
 
-	if err := os.RemoveAll(backendDirectory); err != nil {
+	if err := removeBackendDirectory(backendDirectory); err != nil {
 		return err
 	}
 	// A meta that points at the removed concrete has nothing left to run.
@@ -850,6 +860,8 @@ type NodeBackendRef struct {
 	Digest      string `json:"digest,omitempty"`
 	URI         string `json:"uri,omitempty"`
 	InstalledAt string `json:"installed_at,omitempty"`
+	// Held is true when a roll back holds the backend at its version there.
+	Held bool `json:"held,omitempty"`
 }
 
 type SystemBackends map[string]SystemBackend

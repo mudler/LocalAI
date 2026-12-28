@@ -164,6 +164,7 @@ func (a *Application) upgradeRunOptions(store *distributed.UpgradeRunStore, bus 
 			Gallery:   gs,
 			OpCache:   opCacheSetter{a},
 			Galleries: func() []config.Gallery { return a.ApplicationConfig().BackendGalleries },
+			Held:      gs.HeldBackend,
 		},
 		upgraderun.KindModel: upgraderun.ModelStarter{
 			Gallery:  gs,
@@ -177,7 +178,7 @@ func (a *Application) upgradeRunOptions(store *distributed.UpgradeRunStore, bus 
 		},
 	}
 	if a.BackendLibrary() != nil {
-		starters[upgraderun.KindLibrary] = libraryRunStarter{jobs: a.LibraryJobs, status: gs}
+		starters[upgraderun.KindLibrary] = libraryRunStarter{jobs: a.LibraryJobs, status: gs, held: gs.HeldBackend}
 	}
 	checkers := []upgraderun.Checker{
 		upgraderun.BackendChecker{Snapshots: backendSnapshots{a}},
@@ -293,6 +294,7 @@ func (m modelSnapshots) CheckNow(ctx context.Context) modelupdates.Snapshot {
 type libraryRunStarter struct {
 	jobs   func() *backendlib.JobRunner
 	status backendlib.JobStatus
+	held   func(name string) bool
 }
 
 func (s libraryRunStarter) Start(ctx context.Context, actor string, it upgraderun.Item) (string, error) {
@@ -303,7 +305,7 @@ func (s libraryRunStarter) Start(ctx context.Context, actor string, it upgraderu
 	if r := s.jobs(); r != nil {
 		jobs = r
 	}
-	return upgraderun.LibraryStarter{Jobs: jobs, Status: s.status}.Start(ctx, actor, it)
+	return upgraderun.LibraryStarter{Jobs: jobs, Status: s.status, Held: s.held}.Start(ctx, actor, it)
 }
 
 // autoUpgrader is the add-on owner for the automatic upgrade, or nil.

@@ -1475,6 +1475,17 @@
     "help": "Unique instance ID for distributed mode (auto-generated UUID if empty)"
   },
   {
+    "flag": "keep-previous-versions",
+    "env": [
+      "LOCALAI_KEEP_PREVIOUS_VERSIONS"
+    ],
+    "type": "bool",
+    "default": "true",
+    "group": "backends",
+    "help": "Keep the version that an update replaces, one of each backend and model, so it can be rolled back. Also a runtime setting",
+    "runtimeKey": "keep_previous_versions"
+  },
+  {
     "flag": "legacy-navigation",
     "env": [
       "LOCALAI_LEGACY_NAVIGATION"

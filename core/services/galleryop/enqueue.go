@@ -72,7 +72,9 @@ func (g *GalleryService) EnqueueModelOp(op ManagementOp[gallery.GalleryModel, ga
 		}
 		g.StartChange(c)
 	}
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade, pausable(&op, g.changeStore()))
+	g.markQueued(op.ID, op.GalleryElementName, OpStatus{
+		Deletion: op.Delete, Upgrade: op.Upgrade, Rollback: op.Rollback, Pausable: pausable(&op, g.changeStore()),
+	})
 	go func() {
 		select {
 		case g.ModelGalleryChannel <- op:
@@ -91,7 +93,7 @@ func (g *GalleryService) EnqueueBackendOp(op ManagementOp[gallery.GalleryBackend
 		g.storeCancellation(op.ID, op.CancelFunc, op.PauseFunc)
 	}
 	g.StartChange(changeOf(&op, ChangeBackend))
-	g.markQueued(op.ID, op.GalleryElementName, op.Delete, op.Upgrade, false)
+	g.markQueued(op.ID, op.GalleryElementName, OpStatus{Deletion: op.Delete, Upgrade: op.Upgrade, Rollback: op.Rollback})
 	go func() {
 		select {
 		case g.BackendGalleryChannel <- op:
@@ -124,19 +126,15 @@ func enqueueContext(ctx context.Context) context.Context {
 // becomes impossible, because DeleteModel and DeleteBackend take no context.
 // Reporting a queued removal as uncancellable hid the Cancel button in the one
 // window where it would have worked.
-func (g *GalleryService) markQueued(id, elementName string, deletion, upgrade, pausable bool) {
+//
+// st says what the operation is: a removal, an upgrade, a roll back, and
+// whether it can be paused.
+func (g *GalleryService) markQueued(id, elementName string, st OpStatus) {
 	if id == "" {
 		return
 	}
-	g.UpdateStatus(id, &OpStatus{
-		Message:            PhaseQueued,
-		Phase:              PhaseQueued,
-		GalleryElementName: elementName,
-		Deletion:           deletion,
-		Upgrade:            upgrade,
-		Cancellable:        true,
-		Pausable:           pausable,
-	})
+	st.Message, st.Phase, st.GalleryElementName, st.Cancellable = PhaseQueued, PhaseQueued, elementName, true
+	g.UpdateStatus(id, &st)
 }
 
 // abandonQueued turns a queued operation that the worker never accepted into a
@@ -179,7 +177,7 @@ func (g *GalleryService) EnqueueModelUpgrade(name string, opts ModelUpgradeOptio
 	ctx, cancel, pause := NewUserCancellableContext(context.Background())
 	g.StoreCancellationActions(uid, cancel, pause)
 	g.EnqueueModelOp(ManagementOp[gallery.GalleryModel, gallery.ModelConfig]{
-		ID: uid, GalleryElementName: name, Upgrade: true, InRun: opts.InRun, Context: ctx, CancelFunc: cancel, PauseFunc: pause,
+		ID: uid, GalleryElementName: name, Upgrade: true, Rollback: opts.Rollback, InRun: opts.InRun, Context: ctx, CancelFunc: cancel, PauseFunc: pause,
 		ModelUpgrade: &opts,
 	})
 	return uid, nil

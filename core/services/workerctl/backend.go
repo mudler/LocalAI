@@ -2,6 +2,7 @@ package workerctl
 
 import (
 	"encoding/json"
+	"time"
 	"unicode/utf8"
 
 	"github.com/mudler/LocalAI/pkg/sanitize"
@@ -99,6 +100,43 @@ type BackendUpgradeRequest struct {
 	// install-progress subject is reused rather than minting a new one; that adds no new
 	// NATS permission or rolling-update compat surface). Empty on legacy callers.
 	OpID string `json:"op_id,omitempty"`
+	// KeepPrevious asks the worker to keep the build it replaces, as the only
+	// one, for backend.previous. A frontend older than this field sends
+	// nothing, and the worker then keeps none.
+	KeepPrevious bool `json:"keep_previous,omitempty"`
+}
+
+// The actions of backend.previous.
+const (
+	// PreviousRollBack puts the kept build back.
+	PreviousRollBack = "rollback"
+	// PreviousForget removes the kept build.
+	PreviousForget = "forget"
+	// PreviousRelease ends the hold a roll back put on the installed build.
+	PreviousRelease = "release"
+)
+
+// BackendPreviousRequest is the payload of a backend.previous control request:
+// it acts on the previous build that the worker keeps of a backend. A frontend
+// sends it only to a worker whose backend.list says KeepsPrevious.
+type BackendPreviousRequest struct {
+	// Backend is the installed backend, by the name backend.list gives it.
+	Backend string `json:"backend"`
+	// Action is rollback, forget or release.
+	Action string `json:"action"`
+	// OpID is the operation that asks.
+	OpID string `json:"op_id,omitempty"`
+}
+
+// PreviousBuild is the previous build that a worker keeps of a backend.
+type PreviousBuild struct {
+	Version    string    `json:"version,omitempty"`
+	Digest     string    `json:"digest,omitempty"`
+	ReplacedAt time.Time `json:"replaced_at"`
+	// ChangeID is the operation that replaced it.
+	ChangeID string `json:"change_id,omitempty"`
+	Newer    bool   `json:"newer,omitempty"`
+	Size     int64  `json:"size,omitempty"`
 }
 
 // BackendUpgradeReply is the answer of backend.upgrade. It advertises no
@@ -158,6 +196,10 @@ type BackendListRequest struct{}
 type BackendListReply struct {
 	Backends []NodeBackendInfo `json:"backends"`
 	Error    string            `json:"error,omitempty"`
+	// KeepsPrevious says that this worker can keep the build an upgrade
+	// replaces, and serves backend.previous. A worker older than this field
+	// does neither.
+	KeepsPrevious bool `json:"keeps_previous,omitempty"`
 }
 
 // NodeBackendInfo describes a backend installed on a worker node.
@@ -179,6 +221,10 @@ type NodeBackendInfo struct {
 	Version string `json:"version,omitempty"`
 	URI     string `json:"uri,omitempty"`
 	Digest  string `json:"digest,omitempty"`
+	// Held is true when a roll back holds the backend at this build.
+	Held bool `json:"held,omitempty"`
+	// Previous is the build the worker keeps for a roll back, nil when none.
+	Previous *PreviousBuild `json:"previous,omitempty"`
 }
 
 // BackendStopRequest controls worker-side process shutdown. Force skips the

@@ -21,6 +21,13 @@ func (a *Application) diskReclaimSources(o *config.ApplicationConfig) []diskrecl
 	}
 }
 
+// keepsPreviousHere reports whether a library install on this host keeps the
+// build it replaces. In a cluster it does not: a roll back there acts on the
+// workers, and nothing could bring this build back.
+func (a *Application) keepsPreviousHere() bool {
+	return a.applicationConfig.KeepPreviousVersions && a.galleryService != nil && !a.galleryService.ClusterBackends()
+}
+
 // backendInUse reports that a model that is loaded or loading runs this
 // backend, or that an install or upgrade of it is unfinished. The match is
 // loose on purpose (a variant such as "cuda12-llama-cpp" belongs to

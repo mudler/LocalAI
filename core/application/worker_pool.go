@@ -273,6 +273,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 		Registry:       registry,
 		InstallTimeout: cfg.Distributed.BackendInstallTimeoutOrDefault(),
 		UpgradeTimeout: cfg.Distributed.BackendUpgradeTimeoutOrDefault(),
+		KeepPrevious:   func() bool { return cfg.KeepPreviousVersions },
 		Token:          dataPlaneToken,
 		FileManager:    fileMgr,
 		ExpectedSHA256: managedFileSHA256(cfg),

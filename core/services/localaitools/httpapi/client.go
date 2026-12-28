@@ -26,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -702,6 +703,37 @@ func (c *Client) SetModelHold(ctx context.Context, name string, hold bool) (*loc
 		return nil, err
 	}
 	return &localaitools.ModelHoldResult{Name: resp.Name, Hold: resp.Hold}, nil
+}
+
+func (c *Client) ListPreviousVersions(ctx context.Context) (*previousversions.List, error) {
+	var out previousversions.List
+	if err := c.do(ctx, http.MethodGet, routePreviousVersions, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) RollBack(ctx context.Context, kind, name string) (string, error) {
+	var out schema.RollBackResponse
+	if err := c.do(ctx, http.MethodPost, routePreviousVersion(kind, name)+"/rollback", nil, &out); err != nil {
+		return "", err
+	}
+	return out.JobID, nil
+}
+
+func (c *Client) DeletePreviousVersion(ctx context.Context, kind, name string) error {
+	var out schema.DeletePreviousVersionsResponse
+	if err := c.do(ctx, http.MethodDelete, routePreviousVersion(kind, name), nil, &out); err != nil {
+		return err
+	}
+	if out.Error != "" {
+		return errors.New(out.Error)
+	}
+	return nil
+}
+
+func (c *Client) ReleaseBackendHold(ctx context.Context, name string) error {
+	return c.do(ctx, http.MethodPost, routeBackendReleaseHold(name), nil, nil)
 }
 
 func (c *Client) AdoptModel(ctx context.Context, name, galleryName, entry string) (*localaitools.ModelAdoptResult, error) {

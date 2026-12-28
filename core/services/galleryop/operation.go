@@ -79,6 +79,11 @@ type ManagementOp[T any, E any] struct {
 	// ModelUpgrade holds the options; the gallery service hands the op to
 	// its ModelUpgrader.
 	Upgrade bool
+	// Rollback goes back to the previous version that is kept. Upgrade is set
+	// too: a roll back fails, and is never cleaned up after, like an upgrade.
+	Rollback bool
+	// RollbackTo is the version a roll back goes back to, for the history.
+	RollbackTo string
 
 	// InRun is true for an operation that an upgrade run started. The run
 	// writes its own rows in the inbox, so OnOpFinished reports the end of
@@ -109,6 +114,8 @@ type ModelUpgradeOptions struct {
 	Choices map[string]string `json:"choices,omitempty"`
 	// Retry runs a failed upgrade again.
 	Retry bool `json:"retry,omitempty"`
+	// Rollback goes back to the previous version that is kept.
+	Rollback bool `json:"-"`
 	// InRun marks the upgrade as one of an upgrade run (ManagementOp.InRun).
 	InRun bool `json:"-"`
 	// Origin says who asked (ManagementOp.Origin).
@@ -129,7 +136,9 @@ type OpStatus struct {
 	// Upgrade is true if the operation re-installs a backend to move it to a
 	// newer build. Without it an upgrade reads as an install: the UI needs the
 	// difference for its wording and for what Retry has to call.
-	Upgrade  bool   `json:"upgrade,omitempty"`
+	Upgrade bool `json:"upgrade,omitempty"`
+	// Rollback is true if the operation goes back to the previous version.
+	Rollback bool   `json:"rollback,omitempty"`
 	FileName string `json:"file_name"`
 	// FileIndex and FileCount place the file being downloaded in the files of
 	// the operation: file FileIndex (from 1) of FileCount. FileCount is 0 when
@@ -194,6 +203,7 @@ type OpStatus struct {
 type opStatusWire struct {
 	Deletion           bool                  `json:"deletion"`
 	Upgrade            bool                  `json:"upgrade,omitempty"`
+	Rollback           bool                  `json:"rollback,omitempty"`
 	FileName           string                `json:"file_name"`
 	FileIndex          int                   `json:"file_index,omitempty"`
 	FileCount          int                   `json:"file_count,omitempty"`
@@ -222,6 +232,7 @@ func (o OpStatus) MarshalJSON() ([]byte, error) {
 	w := opStatusWire{
 		Deletion:           o.Deletion,
 		Upgrade:            o.Upgrade,
+		Rollback:           o.Rollback,
 		FileName:           o.FileName,
 		FileIndex:          o.FileIndex,
 		FileCount:          o.FileCount,
@@ -257,6 +268,7 @@ func (o *OpStatus) UnmarshalJSON(data []byte) error {
 	}
 	o.Deletion = w.Deletion
 	o.Upgrade = w.Upgrade
+	o.Rollback = w.Rollback
 	o.FileName = w.FileName
 	o.FileIndex = w.FileIndex
 	o.FileCount = w.FileCount
@@ -659,6 +671,8 @@ func (m *OpCache) recordTerminal(jobID string, src terminalSource) {
 	if status != nil {
 		if status.Deletion {
 			rec.TaskType = "deletion"
+		} else if status.Rollback {
+			rec.TaskType = TaskRollback
 		} else if status.Upgrade {
 			rec.TaskType = TaskUpgrade
 		}

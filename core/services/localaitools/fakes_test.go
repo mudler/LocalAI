@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/backendupdates"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/pkg/vram"
 )
 
@@ -319,6 +320,26 @@ func (f *fakeClient) RetryModelUpgrade(_ context.Context, name string) (string, 
 func (f *fakeClient) RemoveOldModelVersion(_ context.Context, name string) (*ModelRemoveOldResult, error) {
 	f.record("RemoveOldModelVersion", name)
 	return &ModelRemoveOldResult{Name: name, Removed: []string{}}, nil
+}
+
+func (f *fakeClient) ListPreviousVersions(context.Context) (*previousversions.List, error) {
+	f.record("ListPreviousVersions", nil)
+	return &previousversions.List{}, nil
+}
+
+func (f *fakeClient) RollBack(_ context.Context, kind, name string) (string, error) {
+	f.record("RollBack", kind+"/"+name)
+	return "job", nil
+}
+
+func (f *fakeClient) DeletePreviousVersion(_ context.Context, kind, name string) error {
+	f.record("DeletePreviousVersion", kind+"/"+name)
+	return nil
+}
+
+func (f *fakeClient) ReleaseBackendHold(_ context.Context, name string) error {
+	f.record("ReleaseBackendHold", name)
+	return nil
 }
 
 func (f *fakeClient) SetModelHold(_ context.Context, name string, hold bool) (*ModelHoldResult, error) {

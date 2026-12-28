@@ -166,4 +166,6 @@ type UpgradeStatus struct {
 	// Note says how the upgrade ran when that differs from what was asked
 	// (a canary strategy runs as stop and start until canary is available).
 	Note string `json:"note,omitempty"`
+	// Rollback is a roll back to the version before, not an upgrade.
+	Rollback bool `json:"rollback,omitempty"`
 }

@@ -1,5 +1,5 @@
 ---
-description: Upgrade, retry, hold or adopt a model; remove its old files.
+description: Upgrade, retry, hold or adopt a model.
 ---
 # Skill: Upgrade a model
 
@@ -10,6 +10,6 @@ Use this when the user asks whether a model has an update, to upgrade or update 
 3. For an `edited` model, ask for each conflicting key whether to keep the user's value (`mine`) or take the gallery's (`gallery`). Without a choice for every conflicting key the upgrade is refused.
 4. Summarise what will happen and wait for confirmation (safety rule 1): the model stops, the new files download beside the old ones, the new version loads as a check, and a failed check puts the old version back. Then call `upgrade_model` with `action` `upgrade` (or `config_only` when the user wants only the config and templates), `name` and `choices`.
 5. Poll `get_job_status` with the returned `job_id` until done and report the outcome. On failure, quote the error and offer `action` `retry`.
-6. After a confirmed upgrade, say that the old files stay on disk until removed, and offer `action` `remove_old` (confirm first).
+6. After a confirmed upgrade, say that the previous version is kept, so `roll_back` can go back to it, and that `action` `remove_old` frees its disk space (confirm first).
 7. To keep a model at its version, confirm, then call `action` `hold`; `unhold` releases it.
 8. A model in state `unknown` with reason `legacy-sidecar` was installed by an earlier release, which did not record its origin. Offer to track it: confirm, then call `action` `adopt`. Its config on disk does not change. If the answer lists candidates (`gallery@entry`), ask which one and call `adopt` again with `gallery` (and `entry`). Then run `model_updates` with `action` `check`.

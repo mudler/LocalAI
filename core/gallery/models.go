@@ -89,6 +89,8 @@ type ModelConfig struct {
 	// the model as held and offers no update. A reinstall keeps it.
 	Hold    bool     `yaml:"hold,omitempty"`
 	Upgrade *Journal `yaml:"upgrade,omitempty"`
+	// Kept is the version before the last confirmed upgrade or roll back.
+	Kept *KeptModel `yaml:"kept,omitempty"`
 }
 
 // clearSidecarState drops the version 2 fields, which a gallery base config
@@ -100,6 +102,7 @@ func (c *ModelConfig) clearSidecarState() {
 	c.Managed = nil
 	c.Hold = false
 	c.Upgrade = nil
+	c.Kept = nil
 }
 
 type File struct {

@@ -41,6 +41,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/nodes/prefixcache"
 	"github.com/mudler/LocalAI/core/services/plugins"
+	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
@@ -94,6 +95,9 @@ type Client struct {
 	// They are read at each call: both start after the client is built.
 	ModelUpdatesService func() *modelupdates.Service
 	ModelUpgrader       func() *modelupdates.Upgrader
+	// PreviousVersions returns the service of the kept versions. Read at each
+	// call.
+	PreviousVersions func() *previousversions.Service
 	// UpgradeRunService returns the service of the upgrade runs, or nil when the
 	// server keeps none. Read at each call: it starts after the client.
 	UpgradeRunService func() *upgraderun.Service
@@ -946,6 +950,48 @@ func (c *Client) SetModelHold(ctx context.Context, name string, hold bool) (*loc
 		return nil, err
 	}
 	return &localaitools.ModelHoldResult{Name: name, Hold: hold}, nil
+}
+
+// ---- Previous versions ----
+
+func (c *Client) previousVersions() (*previousversions.Service, error) {
+	if c.PreviousVersions == nil {
+		return nil, errors.New("previous versions are not available on this server")
+	}
+	return c.PreviousVersions(), nil
+}
+
+func (c *Client) ListPreviousVersions(ctx context.Context) (*previousversions.List, error) {
+	s, err := c.previousVersions()
+	if err != nil {
+		return nil, err
+	}
+	list := s.List(ctx)
+	return &list, nil
+}
+
+func (c *Client) RollBack(ctx context.Context, kind, name string) (string, error) {
+	s, err := c.previousVersions()
+	if err != nil {
+		return "", err
+	}
+	return s.RollBack(ctx, kind, name, c.origin(ctx))
+}
+
+func (c *Client) DeletePreviousVersion(ctx context.Context, kind, name string) error {
+	s, err := c.previousVersions()
+	if err != nil {
+		return err
+	}
+	return s.Delete(ctx, kind, name)
+}
+
+func (c *Client) ReleaseBackendHold(ctx context.Context, name string) error {
+	s, err := c.previousVersions()
+	if err != nil {
+		return err
+	}
+	return s.ReleaseBackendHold(ctx, name)
 }
 
 // ---- System ----

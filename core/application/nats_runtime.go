@@ -194,6 +194,7 @@ func (rt *natsRuntime) directRoutes(fileMgr *storage.FileManager) (*carrier.Work
 		Registry:       rt.registry,
 		InstallTimeout: d.BackendInstallTimeoutOrDefault(),
 		UpgradeTimeout: d.BackendUpgradeTimeoutOrDefault(),
+		KeepPrevious:   func() bool { return rt.cfg.KeepPreviousVersions },
 		Token:          d.WorkerAuthToken(),
 		S3Staging:      d.StorageURL != "",
 		FileManager:    fileMgr,

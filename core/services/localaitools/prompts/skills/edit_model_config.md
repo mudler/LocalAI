@@ -1,5 +1,5 @@
 ---
-description: Change a setting of an installed model, such as context size or parameters.
+description: Change a setting of an installed model, such as context size.
 ---
 # Skill: Safely edit a model config
 

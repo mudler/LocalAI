@@ -46,6 +46,20 @@ type BackendInstallOption func(*backendInstallOptions)
 
 type backendInstallOptions struct {
 	startCheck StartCheck
+	upgrade    bool
+	keep       *KeptBuild
+}
+
+// WithUpgradeOf marks an install that moves an installed backend to another
+// version. With keep the build it replaces is kept for RollBackBackend, as the
+// only one; without it no previous build is left. changeID is the operation.
+func WithUpgradeOf(changeID string, keep bool) BackendInstallOption {
+	return func(o *backendInstallOptions) {
+		o.upgrade = true
+		if keep {
+			o.keep = &KeptBuild{ChangeID: changeID}
+		}
+	}
 }
 
 // WithStartCheck makes an install that replaces an installed build keep the

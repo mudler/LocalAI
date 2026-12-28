@@ -170,9 +170,25 @@ type GalleryBackendStarter struct {
 	Gallery   BackendEnqueuer
 	OpCache   OpCacheSetter
 	Galleries func() []config.Gallery
+	// Held reports whether a roll back holds a backend at its version. The
+	// automatic update skips it, also when the roll back came after the run
+	// listed it; a person may still update it. Nil holds none.
+	Held func(name string) bool
 }
 
-func (s GalleryBackendStarter) Start(_ context.Context, _ string, it Item) (string, error) {
+// heldFromAuto is the refusal of an item of an automatic run that a roll back
+// holds, or nil.
+func heldFromAuto(ctx context.Context, held func(string) bool, name string) error {
+	if held == nil || SourceFrom(ctx) != SourceAuto || !held(name) {
+		return nil
+	}
+	return &StartError{ErrorKey: ErrKeyHeld, Skip: true, Err: errors.New("the backend was rolled back and is held at its version")}
+}
+
+func (s GalleryBackendStarter) Start(ctx context.Context, _ string, it Item) (string, error) {
+	if err := heldFromAuto(ctx, s.Held, it.Name); err != nil {
+		return "", err
+	}
 	uid := uuid.NewString()
 	if s.OpCache != nil {
 		s.OpCache.SetBackend(it.Name, uid)
@@ -181,11 +197,11 @@ func (s GalleryBackendStarter) Start(_ context.Context, _ string, it Item) (stri
 	if s.Galleries != nil {
 		galleries = s.Galleries()
 	}
-	ctx, cancel, pause := galleryop.NewUserCancellableContext(context.Background())
+	opCtx, cancel, pause := galleryop.NewUserCancellableContext(context.Background())
 	s.Gallery.StoreCancellationActions(uid, cancel, pause)
 	s.Gallery.EnqueueBackendOp(galleryop.ManagementOp[gallery.GalleryBackend, any]{
 		ID: uid, GalleryElementName: it.Name, Galleries: galleries, Upgrade: true, InRun: true,
-		Context: ctx, CancelFunc: cancel, PauseFunc: pause,
+		Context: opCtx, CancelFunc: cancel, PauseFunc: pause,
 	})
 	return uid, nil
 }
@@ -258,6 +274,8 @@ type LibraryJobs interface {
 type LibraryStarter struct {
 	Jobs   LibraryJobs
 	Status backendlib.JobStatus
+	// Held is GalleryBackendStarter.Held.
+	Held func(name string) bool
 }
 
 func (s LibraryStarter) Start(ctx context.Context, _ string, it Item) (string, error) {
@@ -270,6 +288,9 @@ func (s LibraryStarter) Start(ctx context.Context, _ string, it Item) (string, e
 	}
 	if s.Jobs == nil || s.Status == nil || sourceID == "" || backend == "" || version == "" {
 		return "", &StartError{ErrorKey: ErrKeyUnknown, Err: errors.New("the library install is not available")}
+	}
+	if err := heldFromAuto(ctx, s.Held, backend); err != nil {
+		return "", err
 	}
 	id, err := s.Jobs.Start(ctx, s.Status, backendlib.Job{SourceID: sourceID, Backend: backend, Version: version, Upgrade: true, InRun: true})
 	if errors.Is(err, backendlib.ErrInstalling) {

@@ -414,6 +414,7 @@ func (s *Service) item(name string, cf *checkFile) (Item, bool) {
 	it.Gallery, it.EntryName, it.InstalledDigest, it.Held = sc.Origin.Gallery, sc.Origin.EntryName, sc.Origin.EntryDigest, sc.Hold
 	if j := sc.Upgrade; j != nil && j.Kind == gallery.JournalUpgrade {
 		it.Upgrade = upgradeStatus(j)
+		it.Upgrade.RemovableOld = it.Upgrade.RemovableOld || sc.Kept != nil && j.Terminal()
 	}
 	r, checked := cf.Models[name]
 	if checked {
@@ -423,7 +424,9 @@ func (s *Service) item(name string, cf *checkFile) (Item, bool) {
 	case sc.Hold:
 		it.State = StateHeld
 		return it, true
-	case it.Upgrade != nil && (it.Upgrade.Phase == gallery.PhaseFailed || it.Upgrade.Phase == gallery.PhaseRolledBack) &&
+	// A roll back that failed changed nothing, and an upgrade cannot retry it:
+	// the history tells it.
+	case it.Upgrade != nil && !it.Upgrade.Rollback && (it.Upgrade.Phase == gallery.PhaseFailed || it.Upgrade.Phase == gallery.PhaseRolledBack) &&
 		(!checked || r.AvailableDigest != sc.Origin.EntryDigest):
 		it.State = StateFailed
 		return it, true
@@ -479,6 +482,7 @@ func upgradeStatus(j *gallery.Journal) *UpgradeStatus {
 		RetainedFiles: j.RetainedFiles, UpdatedAt: j.UpdatedAt, Running: !j.Terminal(),
 		RemovableOld: j.Phase == gallery.PhaseConfirmed && len(j.RetainedFiles) > 0,
 		Note:         j.Note,
+		Rollback:     j.Rollback,
 	}
 }
 
