@@ -787,12 +787,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:  []string{UsecaseRerank},
 		Description:      "Cross-encoder reranking models",
 	},
-	"rfdetr": {
-		GRPCMethods:      []GRPCMethod{MethodDetect},
-		PossibleUsecases: []string{UsecaseDetection},
-		DefaultUsecases:  []string{UsecaseDetection},
-		Description:      "RF-DETR object detection",
-	},
 	"rfdetr-cpp": {
 		LoadsLocalModelFile: true,
 		GRPCMethods:         []GRPCMethod{MethodDetect},

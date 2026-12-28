@@ -2919,7 +2919,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	nonTextGenBackends := []string{
 		"whisper", "piper", "kokoro",
 		"diffusers", "stablediffusion", "stablediffusion-ggml",
-		"rerankers", "silero-vad", "rfdetr", "insightface", "speaker-recognition",
+		"rerankers", "silero-vad", "rfdetr-cpp", "insightface", "speaker-recognition",
 		"transformers-musicgen", "acestep-cpp", "timestral-cpp",
 	}
 
@@ -3016,7 +3016,7 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_DETECTION) == FLAG_DETECTION {
-		detectionBackends := []string{"rfdetr", "sam3-cpp", "insightface"}
+		detectionBackends := []string{"rfdetr-cpp", "sam3-cpp", "insightface"}
 		if !slices.Contains(detectionBackends, backend) {
 			return false
 		}

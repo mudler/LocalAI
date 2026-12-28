@@ -14,22 +14,23 @@ var _ = Describe("RFDetrImporter", func() {
 	Context("Importer interface metadata", func() {
 		It("exposes name/modality/autodetect", func() {
 			imp := &importers.RFDetrImporter{}
-			Expect(imp.Name()).To(Equal("rfdetr"))
+			Expect(imp.Name()).To(Equal("rfdetr-cpp"))
 			Expect(imp.Modality()).To(Equal("detection"))
 			Expect(imp.AutoDetects()).To(BeTrue())
 		})
 	})
 
 	Context("Match", func() {
-		It("matches when backend preference is rfdetr", func() {
+		It("matches when backend preference is rfdetr-cpp or the old rfdetr", func() {
 			imp := &importers.RFDetrImporter{}
-			preferences := json.RawMessage(`{"backend": "rfdetr"}`)
-			details := importers.Details{
-				URI:         "https://example.com/some-model",
-				Preferences: preferences,
-			}
+			for _, backend := range []string{"rfdetr", "rfdetr-cpp"} {
+				details := importers.Details{
+					URI:         "https://example.com/some-model",
+					Preferences: json.RawMessage(`{"backend": "` + backend + `"}`),
+				}
 
-			Expect(imp.Match(details)).To(BeTrue())
+				Expect(imp.Match(details)).To(BeTrue(), backend)
+			}
 		})
 
 		It("matches when the repo name contains 'rf-detr' (case-insensitive)", func() {
@@ -93,7 +94,7 @@ var _ = Describe("RFDetrImporter", func() {
 	})
 
 	Context("Import", func() {
-		It("produces a YAML with backend rfdetr and the repo as the model", func() {
+		It("produces a YAML with backend rfdetr-cpp and the repo as the model", func() {
 			imp := &importers.RFDetrImporter{}
 			details := importers.Details{
 				URI: "https://huggingface.co/roboflow/rf-detr-base",
@@ -106,7 +107,7 @@ var _ = Describe("RFDetrImporter", func() {
 			modelConfig, err := imp.Import(details)
 
 			Expect(err).ToNot(HaveOccurred())
-			Expect(modelConfig.ConfigFile).To(ContainSubstring("backend: rfdetr"), fmt.Sprintf("Model config: %+v", modelConfig))
+			Expect(modelConfig.ConfigFile).To(ContainSubstring("backend: rfdetr-cpp"), fmt.Sprintf("Model config: %+v", modelConfig))
 			Expect(modelConfig.ConfigFile).To(ContainSubstring("roboflow/rf-detr-base"), fmt.Sprintf("Model config: %+v", modelConfig))
 		})
 
@@ -130,14 +131,15 @@ var _ = Describe("RFDetrImporter", func() {
 		})
 	})
 
-	// Table-driven coverage of the GGUF auto-routing path between the
-	// Python rfdetr backend (HF transformer repos) and the native
-	// rfdetr-cpp backend (GGUF repos like mudler/rfdetr-cpp-*).
+	// Table-driven coverage of the backend choice. Every RF-DETR repo goes
+	// to the native rfdetr-cpp backend, which loads GGUF repos like
+	// mudler/rfdetr-cpp-*; the name of the removed Python backend, rfdetr,
+	// is still accepted as a preference and resolves to the native one.
 	//
 	// Cases are kept offline-deterministic by injecting Details directly
 	// rather than going through DiscoverModelConfig (which would hit live HF).
 	// The live HF cross-check lives in its own Context below.
-	Context("GGUF auto-routing (offline)", func() {
+	Context("backend choice (offline)", func() {
 		hfFile := func(path string) hfapi.ModelFile {
 			return hfapi.ModelFile{Path: path}
 		}
@@ -170,25 +172,23 @@ var _ = Describe("RFDetrImporter", func() {
 				expectBackend: "backend: rfdetr-cpp",
 			},
 			{
-				name:           "transformer repo without GGUF stays on the Python rfdetr backend",
-				uri:            "https://huggingface.co/roboflow/rf-detr-base",
-				modelID:        "roboflow/rf-detr-base",
-				files:          []hfapi.ModelFile{hfFile("config.json"), hfFile("pytorch_model.bin")},
-				prefs:          "",
-				expectBackend:  "backend: rfdetr\n",
-				rejectBackends: []string{"backend: rfdetr-cpp"},
+				name:          "transformer repo without GGUF also routes to rfdetr-cpp",
+				uri:           "https://huggingface.co/roboflow/rf-detr-base",
+				modelID:       "roboflow/rf-detr-base",
+				files:         []hfapi.ModelFile{hfFile("config.json"), hfFile("pytorch_model.bin")},
+				prefs:         "",
+				expectBackend: "backend: rfdetr-cpp",
 			},
 			{
-				name:           "explicit preferences.backend=rfdetr overrides GGUF auto-detect",
-				uri:            "https://huggingface.co/mudler/rfdetr-cpp-nano",
-				modelID:        "mudler/rfdetr-cpp-nano",
-				files:          []hfapi.ModelFile{hfFile("rfdetr-nano-q8_0.gguf")},
-				prefs:          `{"backend": "rfdetr"}`,
-				expectBackend:  "backend: rfdetr\n",
-				rejectBackends: []string{"backend: rfdetr-cpp"},
+				name:          "preferences.backend=rfdetr, the removed Python backend, resolves to rfdetr-cpp",
+				uri:           "https://huggingface.co/mudler/rfdetr-cpp-nano",
+				modelID:       "mudler/rfdetr-cpp-nano",
+				files:         []hfapi.ModelFile{hfFile("rfdetr-nano-q8_0.gguf")},
+				prefs:         `{"backend": "rfdetr"}`,
+				expectBackend: "backend: rfdetr-cpp",
 			},
 			{
-				name:          "explicit preferences.backend=rfdetr-cpp wins on non-GGUF transformer repo",
+				name:          "explicit preferences.backend=rfdetr-cpp on a non-GGUF transformer repo",
 				uri:           "https://huggingface.co/roboflow/rf-detr-base",
 				modelID:       "roboflow/rf-detr-base",
 				files:         []hfapi.ModelFile{hfFile("config.json")},

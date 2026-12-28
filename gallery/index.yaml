@@ -38480,13 +38480,16 @@
     - rfdetr
     - gpu
     - cpu
-  size: 116MB
+  files:
+    - filename: rfdetr-base-f16.gguf
+      sha256: 8a68b21a90478564bcbb758557069a618d96e25e7c358207fd85ba45b90faf52
+      uri: huggingface://mudler/rfdetr-cpp-base/rfdetr-base-f16.gguf
   overrides:
-    backend: rfdetr
+    backend: rfdetr-cpp
     known_usecases:
       - detection
     parameters:
-      model: rfdetr-base
+      model: rfdetr-base-f16.gguf
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: rfdetr-cpp-nano
   description: |

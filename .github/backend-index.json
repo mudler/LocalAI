@@ -201,10 +201,6 @@
       "path": "backend/python/rerankers/",
       "os": ["linux", "darwin"]
     },
-    "rfdetr": {
-      "path": "backend/python/rfdetr/",
-      "os": ["linux", "darwin"]
-    },
     "rfdetr-cpp": {
       "path": "backend/go/rfdetr-cpp/",
       "os": ["linux", "darwin"]

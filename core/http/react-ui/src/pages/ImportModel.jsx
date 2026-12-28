@@ -285,7 +285,7 @@ export default function ImportModel() {
   }, [prefs.backend])
   const showModelType = useMemo(() => {
     if (!prefs.backend) return true
-    return ['transformers', 'sentencetransformers', 'rerankers', 'rfdetr'].includes(prefs.backend)
+    return ['transformers', 'sentencetransformers', 'rerankers'].includes(prefs.backend)
   }, [prefs.backend])
 
   const updatePref = (key, value) => setPrefs(p => ({ ...p, [key]: value }))

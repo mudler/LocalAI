@@ -48,7 +48,7 @@ The backend system provides language-specific Dockerfiles that handle the build 
 - **diffusers**: Stable Diffusion models
 - **longcat-video**: CUDA text/image-to-video and speech-driven avatar generation
 - **Audio**: funasr, kitten-tts
-- **Vision**: mlx-vlm, rfdetr
+- **Vision**: mlx-vlm
 - **Specialized**: rerankers, chatterbox, kokoro
 
 #### Go Backends (`go/`)
