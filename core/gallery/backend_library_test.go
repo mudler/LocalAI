@@ -17,9 +17,10 @@ const (
 	realBackendLibrary  = "../../gallery/backends/index.yaml"
 	backendLibraryGolds = "testdata/backend_library"
 	// The gallery before the library became the source, kept as the golden
-	// input: 1077 entries, five of them twins of another entry's name.
-	goldenGalleryEntries = 1077
-	goldenGalleryNames   = 1072
+	// input: 910 entries, four of them twins of another entry's name. The
+	// backends removed from the library since the cutover are removed from it.
+	goldenGalleryEntries = 910
+	goldenGalleryNames   = 906
 )
 
 func loadRealBackendLibrary(t *testing.T) []catalog.Release {
