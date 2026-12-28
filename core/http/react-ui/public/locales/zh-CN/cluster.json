@@ -104,7 +104,8 @@
     },
     "reason": "需要关注的原因",
     "anyReason": "任何原因",
-    "more": "更多操作"
+    "more": "更多操作",
+    "join": "加入另一个实例"
   },
   "pill": {
     "frontends_one": "{{count}} 个前端",
@@ -484,5 +485,71 @@
     "alt": "{{name}}，每天一根柱，{{total}} 天中 {{n}} 天有数据",
     "altEmpty": "{{name}}，此范围内无数据",
     "speedShort": "平均速度"
+  },
+  "shareLink": {
+    "title": "分享链接",
+    "note": "在另一个 LocalAI 实例的“加入另一个实例”页面粘贴此链接。链接有效期 10 分钟,仅限一台机器使用。",
+    "address": "另一个实例使用的地址",
+    "loopback": "此地址仅在两个实例运行于同一台机器时有效。请填写另一台机器可以访问的地址。"
+  },
+  "join": {
+    "title": "加入另一个实例",
+    "supporting": "此实例把其后端的算力借给另一个 LocalAI 实例。聊天、智能体、文件和账户仍保留在这里。",
+    "back": "返回工作节点",
+    "loadFailed": "无法读取加入状态。",
+    "failed": "请求失败。",
+    "link": {
+      "label": "分享链接",
+      "hint": "在另一个实例的“添加工作节点”页面生成链接。链接是机密,不会被保存。"
+    },
+    "check": "检查链接",
+    "offerTitle": "这台机器将提供什么",
+    "submit": "加入",
+    "joined": "正在加入另一个实例",
+    "saved": "已保存",
+    "left": "已离开另一个实例",
+    "host": {
+      "name": "另一个实例",
+      "url": "地址",
+      "expires": "链接到期时间",
+      "loopback": "此链接指向另一个实例所在机器上的地址,仅在两个实例运行于同一台机器时有效。"
+    },
+    "machine": {
+      "gpu": "GPU",
+      "vram": "GPU 内存",
+      "ram": "内存",
+      "unified": "内存类型",
+      "unifiedYes": "CPU 与 GPU 共享",
+      "nodeName": "这台机器的名称"
+    },
+    "offer": {
+      "enabled": "提供这台机器的后端",
+      "maxLoads": "另一个实例同时加载的模型数",
+      "maxLoadsHint": "0 表示不限制。最多 {{max}}。",
+      "memory": "另一个实例可使用的 GPU 内存比例 (%)",
+      "memoryHint": "0 表示不限制。最多 {{max}}。"
+    },
+    "since": "开始于",
+    "save": "保存",
+    "leave": "离开",
+    "leaveTitle": "离开另一个实例?",
+    "leaveMessage": "这台机器将停止提供后端。另一个实例在此运行的模型会被卸载。要再次加入,需要新的链接。",
+    "state": {
+      "none": "未加入",
+      "connecting": "连接中",
+      "waiting_approval": "等待批准",
+      "connected": "已连接",
+      "reconnecting": "重新连接中",
+      "paused": "已暂停",
+      "stopping": "正在停止",
+      "ended": "已结束",
+      "left": "已离开"
+    },
+    "stateNote": {
+      "connecting": "正在建立连接。",
+      "waiting_approval": "另一个实例的管理员必须批准这台机器。",
+      "reconnecting": "连接已断开,正在重试。",
+      "stopping": "正在关闭连接。"
+    }
   }
 }

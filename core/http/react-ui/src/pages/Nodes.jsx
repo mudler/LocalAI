@@ -229,6 +229,7 @@ export default function Nodes() {
     <>
       {!pool && <Button icon="settings" onClick={() => setClusterOpen(true)} data-testid="cluster-settings-open">{tc('sheet.title')}</Button>}
       <Button variant="primary" icon="plus" to="/app/nodes/add" data-testid="add-worker">{tc('page.add')}</Button>
+      <Button icon="share" to="/app/nodes/join" data-testid="join-instance">{tc('page.join')}</Button>
       {m.split.distributed && (
         <ActionMenu
           buttonIconOnly buttonIcon="more-vertical" align="end" buttonTestId="workers-more"

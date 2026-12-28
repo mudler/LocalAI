@@ -19,6 +19,7 @@ import InviteRelayConsent from '../p2p/InviteRelayConsent'
 import CommandBlock from './CommandBlock'
 import LocalOperatorRefusal from './LocalOperatorRefusal'
 import ConnectionChips from './ConnectionChips'
+import ShareLinkPanel from './ShareLinkPanel'
 import NodeState from './NodeState'
 
 const WAY_ICON = { nats: 'bolt', websocket: 'globe', p2p: 'share' }
@@ -273,6 +274,7 @@ export function CommandStep({ settings, ways, token, invite, uses, onUses, ttl, 
           <TokenPanel token={token} uses={uses} onUses={onUses} ttl={ttl} onTtl={onTtl} expired={expired} revealed={revealed} onReveal={() => setRevealed(value => !value)} addToast={addToast} />
         </div>
       )}
+      {needsToken(ways) && minted?.share_link && <ShareLinkPanel key={minted.id} link={minted.share_link} expired={expired} addToast={addToast} />}
       {needsInvite(ways) && <InvitePanel invite={invite} addToast={addToast} />}
 
       <div className="aw-foot aw-foot--split">

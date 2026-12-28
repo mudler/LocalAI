@@ -104,7 +104,8 @@
     },
     "reason": "Attention requise pour",
     "anyReason": "Toute raison",
-    "more": "Autres actions"
+    "more": "Autres actions",
+    "join": "Join another instance"
   },
   "pill": {
     "frontends_one": "{{count}} frontend",
@@ -484,5 +485,71 @@
     "alt": "{{name}}, une barre par jour, {{n}} jours sur {{total}} avec données",
     "altEmpty": "{{name}}, aucune donnée sur cette période",
     "speedShort": "Vitesse moyenne"
+  },
+  "shareLink": {
+    "title": "Share link",
+    "note": "Paste this link on the Join another instance page of the other LocalAI instance. It is good for 10 minutes and one machine.",
+    "address": "Address the other instance uses",
+    "loopback": "This address works only when both instances run on this machine. Give an address that the other machine can reach."
+  },
+  "join": {
+    "title": "Join another instance",
+    "supporting": "This instance lends the compute of its backends to another LocalAI instance. Its chats, agents, files and accounts stay here.",
+    "back": "Back to workers",
+    "loadFailed": "Could not read the join status.",
+    "failed": "The request failed.",
+    "link": {
+      "label": "Share link",
+      "hint": "Make the link on the other instance, on its Add worker page. The link is a secret: it is not saved."
+    },
+    "check": "Check link",
+    "offerTitle": "What this machine will offer",
+    "submit": "Join",
+    "joined": "Joining the other instance",
+    "saved": "Offer saved",
+    "left": "Left the other instance",
+    "host": {
+      "name": "Other instance",
+      "url": "Address",
+      "expires": "Link expires",
+      "loopback": "This link points to an address on the machine of the other instance. It works only when both instances run on the same machine."
+    },
+    "machine": {
+      "gpu": "GPU",
+      "vram": "GPU memory",
+      "ram": "Memory",
+      "unified": "Memory type",
+      "unifiedYes": "Shared by CPU and GPU",
+      "nodeName": "Name of this machine"
+    },
+    "offer": {
+      "enabled": "Offer this machine's backends",
+      "maxLoads": "Models of the other instance loaded at once",
+      "maxLoadsHint": "0 means no limit. Up to {{max}}.",
+      "memory": "Share of GPU memory the other instance may use (%)",
+      "memoryHint": "0 means no limit. Up to {{max}}."
+    },
+    "since": "Since",
+    "save": "Save",
+    "leave": "Leave",
+    "leaveTitle": "Leave the other instance?",
+    "leaveMessage": "This machine stops lending its backends. Models of the other instance that run here are unloaded. To join again, you need a new link.",
+    "state": {
+      "none": "Not joined",
+      "connecting": "Connecting",
+      "waiting_approval": "Waiting for approval",
+      "connected": "Connected",
+      "reconnecting": "Reconnecting",
+      "paused": "Paused",
+      "stopping": "Stopping",
+      "ended": "Ended",
+      "left": "Left"
+    },
+    "stateNote": {
+      "connecting": "Opening the connection.",
+      "waiting_approval": "An admin of the other instance must approve this machine.",
+      "reconnecting": "The connection dropped. Trying again.",
+      "stopping": "Closing the connection."
+    }
   }
 }

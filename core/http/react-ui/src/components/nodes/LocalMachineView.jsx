@@ -14,7 +14,7 @@ import { useChartWindow } from '../../hooks/useChartWindow'
 import LiveThroughput from '../swarm/LiveThroughput'
 import WindowPicker from '../swarm/WindowPicker'
 import DaysHistory from '../swarm/DaysHistory'
-import { Tabs, TabPanel } from '../ui'
+import { Button, Tabs, TabPanel } from '../ui'
 import { FigureRow, MachineBand, rateFigures } from '../swarm/MachineBand'
 import { summarizeFleet } from '../../utils/nodeFleet'
 import '../../pages/operate.css'
@@ -65,6 +65,7 @@ export default function LocalMachineView({ addToast, poolReason, extra }) {
           <h1 className="op-status__title">{t('machine.title')}</h1>
           <p className="op-status__sub">{t('machine.subtitle')}</p>
         </div>
+        <Button icon="share" to="/app/nodes/join" data-testid="join-instance">{tc('page.join')}</Button>
       </header>
       {poolReason && <p className="op-status__sub" data-testid="pool-reason">{t('machine.poolUnavailable', { reason: poolReason })}</p>}
       <Tabs

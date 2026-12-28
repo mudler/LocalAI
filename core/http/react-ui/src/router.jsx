@@ -119,6 +119,7 @@ const NodeDetail = page(null, () => import('./pages/NodeDetail'))
 const SplitWorkerDetail = page(null, () => import('./pages/SplitWorkerDetail'))
 // eslint-disable-next-line no-unused-vars
 const AddNode = page(null, () => import('./pages/AddNode'))
+const JoinInstance = page(null, () => import('./pages/JoinInstance'))
 const NotFound = page(null, () => import('./pages/NotFound'))
 // The UI primitives in every state: a reference for developers and the
 // fixture of e2e/ui-primitives.spec.js. Admin only and not in the navigation.
@@ -371,6 +372,7 @@ const appChildren = [
       { path: 'p2p/groups', element: <Admin><P2PGroups /></Admin> },
       { path: 'nodes', element: <Admin><Nodes /></Admin> },
       { path: 'nodes/add', element: <Admin><AddNode /></Admin> },
+      { path: 'nodes/join', element: <Admin><JoinInstance /></Admin> },
       { path: 'nodes/split/:id', element: <Admin><SplitWorkerDetail /></Admin> },
       { path: 'nodes/:id', element: <Admin><NodeDetail /></Admin> },
       { path: 'scheduling', element: <Admin><Placement view="rules" /></Admin> },

@@ -1579,6 +1579,22 @@ export const clusterApi = {
   revokeJoinToken: (id) => fetchJSON(API_CONFIG.endpoints.clusterJoinToken(id), { method: 'DELETE' }),
 }
 
+// This instance joining another one as a worker through a share link. Admin
+// only. The link is a credential: it travels in the body of a request and
+// nowhere else.
+//   status()          -> { state, url?, name?, node_name?, offer?, last_error?, since }; 503: cannot join
+//   preview(link)     -> { host, machine, offer }
+//   join(body)        -> status; body: { link, node_name, offer }
+//   saveOffer(offer)  -> status; 404 when not joined
+//   leave()           -> status ("left"); 404 when not joined
+export const instanceJoinApi = {
+  status: () => fetchJSON(API_CONFIG.endpoints.instanceJoin),
+  preview: (link) => postJSON(API_CONFIG.endpoints.instanceJoinPreview, { link }),
+  join: (body) => postJSON(API_CONFIG.endpoints.instanceJoin, body),
+  saveOffer: (offer) => fetchJSON(API_CONFIG.endpoints.instanceJoinOffer, { method: 'PUT', body: JSON.stringify(offer) }),
+  leave: () => fetchJSON(API_CONFIG.endpoints.instanceJoin, { method: 'DELETE' }),
+}
+
 export const nodesApi = {
   // The storage reclaim of one worker. A field set to null removes its
   // override; dry_run false deletes.
