@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -38,15 +39,87 @@ import (
 // Run starts the distributed backend worker: registers with the frontend,
 // holds the routes its operator gave it (NATS, the tunnel, or both), and blocks
 // on signals.
-func Run(ctx *cliContext.Context, cfg *Config) error {
-	xlog.Info("Starting worker", "advertise", cfg.advertiseAddr(), "basePort", cfg.effectiveBasePort())
-	// Before any detection (system state, registration, heartbeats), so the
-	// total the frontend sees is the operator's.
-	xsysinfo.SetWorkerGPUSelectionBudget(cfg.VRAMBudget)
-	defer xsysinfo.SetWorkerGPUSelectionBudget("")
-	xsysinfo.ApplyVRAMTotalSetting(cfg.VRAMTotal)
+func Run(_ *cliContext.Context, cfg *Config) error {
+	return run(context.Background(), cfg, ServeOptions{})
+}
+
+// Serve runs the worker inside a LocalAI server process, until ctx ends or
+// the frontend asks the worker to stop. It returns ErrStoppedByFrontend in
+// the second case, and the refusal of the frontend when the frontend refuses
+// the registration (see RegistrationRefused).
+//
+// It is the code of Run with what a process owns left out, because the
+// process belongs to the server: no signal handler, no change of the
+// environment of the process (the data plane token and the addresses of
+// model-split workers), and no change of the process-wide GPU selection
+// budget or VRAM total. The backends directory is the one of the server, so
+// the worker does not clean it at start, and it refuses to delete, upgrade or
+// roll back a backend there: the server manages its own backends. It joins
+// over a websocket tunnel only.
+func Serve(ctx context.Context, cfg *Config, opts ServeOptions) error {
+	opts.embedded = true
+	return run(ctx, cfg, opts)
+}
+
+// ServeOptions changes how Serve runs.
+type ServeOptions struct {
+	// Status, when set, receives the phase of the worker each time it
+	// changes, with the error that keeps it there (nil when there is none).
+	Status func(Phase, error)
+
+	embedded bool
+}
+
+// Phase is the state of a worker that Serve runs.
+type Phase string
+
+const (
+	// PhaseRegistering: the worker registers with the frontend.
+	PhaseRegistering Phase = "registering"
+	// PhaseWaitingApproval: the frontend holds the node until an admin
+	// approves it.
+	PhaseWaitingApproval Phase = "waiting_approval"
+	// PhaseConnected: at least one route to the frontend is connected.
+	PhaseConnected Phase = "connected"
+	// PhaseReconnecting: no route is connected, and the worker tries again.
+	PhaseReconnecting Phase = "reconnecting"
+	// PhaseStopping: the worker drains and leaves.
+	PhaseStopping Phase = "stopping"
+)
+
+// ErrStoppedByFrontend is returned by Serve when the frontend asked the worker
+// to stop (the node.stop verb).
+var ErrStoppedByFrontend = errors.New("the other instance asked this machine to stop")
+
+func (o ServeOptions) report(p Phase, err error) {
+	if o.Status != nil {
+		o.Status(p, err)
+	}
+}
+
+func run(parent context.Context, cfg *Config, opts ServeOptions) error {
+	xlog.Info("Starting worker", "advertise", cfg.advertiseAddr(), "basePort", cfg.effectiveBasePort(), "embedded", opts.embedded)
+	cfg.embedded = opts.embedded
+	if !opts.embedded {
+		// Before any detection (system state, registration, heartbeats), so the
+		// total the frontend sees is the operator's.
+		xsysinfo.SetWorkerGPUSelectionBudget(cfg.VRAMBudget)
+		defer xsysinfo.SetWorkerGPUSelectionBudget("")
+		xsysinfo.ApplyVRAMTotalSetting(cfg.VRAMTotal)
+	}
 	if err := cfg.validateFrontend(); err != nil {
 		return err
+	}
+	if opts.embedded && cfg.Join != "" {
+		return errors.New("a worker inside a server joins over a websocket tunnel only, not with a P2P invite")
+	}
+	if opts.embedded {
+		// The directory of the worker is its own, under the data path of the
+		// server, and nothing else makes it. The file server refuses an
+		// upload into a models directory that does not exist.
+		if err := os.MkdirAll(cfg.ModelsPath, 0o750); err != nil {
+			return fmt.Errorf("creating the models directory of the worker: %w", err)
+		}
 	}
 
 	if err := cfg.validateReclaim(); err != nil {
@@ -70,7 +143,13 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	ml := model.NewModelLoader(systemState)
 	ml.SetBackendLoggingEnabled(true)
 
-	if err := registerInstalledBackends(systemState, ml); err != nil {
+	if opts.embedded {
+		// The server swept the directory at its own start, and an install of
+		// the server may run now: a sweep would take its files.
+		if err := gallery.RegisterBackends(systemState, ml); err != nil {
+			return fmt.Errorf("registering installed backends: %w", err)
+		}
+	} else if err := registerInstalledBackends(systemState, ml); err != nil {
 		return err
 	}
 
@@ -135,7 +214,7 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 
 	// Context cancelled on shutdown — used by registration waits, heartbeat, and
 	// other background goroutines.
-	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
+	shutdownCtx, shutdownCancel := context.WithCancel(parent)
 	defer shutdownCancel()
 
 	// The disk tier of the prompt cache. This worker owns its files: they
@@ -188,18 +267,51 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	// only (see the route holder below), so that a route that waits, for an
 	// approval or for a frontend, holds back no other route, and so that the
 	// refresh of the NATS credential never mints a new tunnel token.
-	idMgr := workerregistry.NewCredentialManager(registerFor(regClient, registrationBody), false)
+	opts.report(PhaseRegistering, nil)
+	identityRegister := registerFor(regClient, registrationBody)
+	// A frontend that refuses the worker (a spent join token, a loop) refuses
+	// it again on every try. The CLI worker keeps trying, as it always did; a
+	// worker inside a server stops and says why.
+	var refused error
+	if opts.embedded {
+		inner := identityRegister
+		identityRegister = func(ctx context.Context) (*workerregistry.RegisterResponse, error) {
+			res, err := inner(ctx)
+			if err != nil {
+				var r *workerregistry.RegistrationRefused
+				if errors.As(err, &r) && r.Permanent() {
+					refused = r
+					shutdownCancel()
+				}
+				opts.report(PhaseRegistering, err)
+			}
+			return res, err
+		}
+	}
+	idMgr := workerregistry.NewCredentialManager(identityRegister, false)
 	res, regErr := idMgr.Acquire(shutdownCtx)
+	if refused != nil {
+		return refused
+	}
 	if regErr != nil {
+		if parent.Err() != nil {
+			return nil
+		}
 		return fmt.Errorf("failed to register with frontend: %w", regErr)
 	}
 	nodeID := res.ID
 	xlog.Info("Registered with frontend", "nodeID", nodeID, "frontend", cfg.RegisterTo, "routes", routes)
+	if res.Status == "pending" {
+		opts.report(PhaseWaitingApproval, nil)
+	}
 	// The data plane token guards the file server and the backends of this
 	// worker, and each of them reads it once, when it starts. A frontend gives
 	// it to an approved node only, so a node that waits for approval waits
 	// here: nothing of the worker listens before it has the token.
-	tokenCtx, stopTokenWait := signal.NotifyContext(shutdownCtx, os.Interrupt, syscall.SIGTERM)
+	tokenCtx, stopTokenWait := shutdownCtx, context.CancelFunc(func() {})
+	if !opts.embedded {
+		tokenCtx, stopTokenWait = signal.NotifyContext(shutdownCtx, os.Interrupt, syscall.SIGTERM)
+	}
 	cfg.dataToken, err = regClient.AwaitWorkerToken(tokenCtx, registerFor(regClient, registrationBody),
 		workerctl.WorkerAuthToken(cfg.RegistrationToken), workerregistry.WorkerTokenWait{})
 	stopTokenWait()
@@ -299,13 +411,43 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	basePort := cfg.effectiveBasePort()
 	// Buffered so NATS stop handler can send without blocking
 	sigCh := make(chan os.Signal, 1)
-	// NotifyTermination also covers a stop request from the Windows service
-	// manager, which is not a signal.
-	signals.NotifyTermination(sigCh)
+	// stopByServer closes when the server that runs this worker stops it, as
+	// opposed to a stop of the frontend over the node.stop verb.
+	stopByServer := make(chan struct{})
+	if opts.embedded {
+		go func() {
+			select {
+			case <-parent.Done():
+				close(stopByServer)
+				select {
+				case sigCh <- syscall.SIGTERM:
+				default:
+				}
+			case <-shutdownCtx.Done():
+			}
+		}()
+	} else {
+		// NotifyTermination also covers a stop request from the Windows service
+		// manager, which is not a signal.
+		signals.NotifyTermination(sigCh)
+	}
 
 	// Set the data plane token once before any backends are started
 	if cfg.dataToken != "" {
-		if err := os.Setenv(grpc.AuthTokenEnvVar, cfg.dataToken); err != nil {
+		if opts.embedded {
+			// The environment of the process is the server's, and its own
+			// backends must not take this token: the backends of this worker
+			// get it in their own environment.
+			token := cfg.dataToken
+			ml.SetBackendEnv(func() map[string]string {
+				env := maps.Clone(promptCacheNode.BackendEnv())
+				if env == nil {
+					env = map[string]string{}
+				}
+				env[grpc.AuthTokenEnvVar] = token
+				return env
+			})
+		} else if err := os.Setenv(grpc.AuthTokenEnvVar, cfg.dataToken); err != nil {
 			nodes.ShutdownFileTransferServer(httpServer)
 			return fmt.Errorf("setting backend authentication token: %w", err)
 		}
@@ -416,35 +558,46 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	go held.Run(shutdownCtx)
 
 	// Model-split workers attached to this node: the backends it starts read
-	// their addresses from the environment, as on a standalone server.
+	// their addresses from the environment, as on a standalone server. A
+	// worker inside a server has no split: the environment is the server's,
+	// and its own backends would read the addresses too.
 	splitDone := make(chan struct{})
-	split := newSplitNode(splitConfig{
-		Sync: func(ctx context.Context, rep workerctl.SplitReport) (*workerctl.SplitAssignment, error) {
-			return regClient.SplitSync(ctx, nodeID, rep)
-		},
-		Interval: heartbeatInterval,
-		Join:     cfg.join,
-		NewHost:  cfg.splitHost,
-		OnLlama: func(addrs []string) {
-			if err := splitenv.SetLlama(addrs); err != nil {
-				xlog.Error("Could not set the llama.cpp RPC servers", "error", err)
-			}
-		},
-		OnMLX: func(hostfile []string) {
-			if err := splitenv.SetMLX(dataDir, hostfile); err != nil {
-				xlog.Error("Could not write the MLX hostfile", "error", err)
-			}
-		},
-	})
-	go func() {
-		defer close(splitDone)
-		split.run(shutdownCtx)
-	}()
+	if opts.embedded {
+		close(splitDone)
+	} else {
+		split := newSplitNode(splitConfig{
+			Sync: func(ctx context.Context, rep workerctl.SplitReport) (*workerctl.SplitAssignment, error) {
+				return regClient.SplitSync(ctx, nodeID, rep)
+			},
+			Interval: heartbeatInterval,
+			Join:     cfg.join,
+			NewHost:  cfg.splitHost,
+			OnLlama: func(addrs []string) {
+				if err := splitenv.SetLlama(addrs); err != nil {
+					xlog.Error("Could not set the llama.cpp RPC servers", "error", err)
+				}
+			},
+			OnMLX: func(hostfile []string) {
+				if err := splitenv.SetMLX(dataDir, hostfile); err != nil {
+					xlog.Error("Could not write the MLX hostfile", "error", err)
+				}
+			},
+		})
+		go func() {
+			defer close(splitDone)
+			split.run(shutdownCtx)
+		}()
+	}
+
+	if opts.Status != nil {
+		go reportRoutes(shutdownCtx, held, opts)
+	}
 
 	xlog.Info("Worker ready, waiting for backend.install events")
 	<-sigCh
 
 	xlog.Info("Shutting down worker")
+	opts.report(PhaseStopping, nil)
 	// Refuse new loads and abort the running ones first, while the routes
 	// still carry the frontend's stops: a load that the frontend is waiting
 	// for is then released in seconds, not after its stop window.
@@ -468,7 +621,42 @@ func Run(ctx *cliContext.Context, cfg *Config) error {
 	})
 	supervisor.stopAllBackends(false)
 	nodes.ShutdownFileTransferServer(httpServer)
+	if opts.embedded {
+		select {
+		case <-stopByServer:
+		default:
+			return ErrStoppedByFrontend
+		}
+	}
 	return nil
+}
+
+// reportRoutes tells the status callback whether a route to the frontend is
+// connected, each time that changes.
+func reportRoutes(ctx context.Context, held *RouteHolder, opts ServeOptions) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	var last Phase
+	var lastErr string
+	for {
+		phase, err := PhaseConnected, held.Ready()
+		if err != nil {
+			phase = PhaseReconnecting
+		}
+		msg := ""
+		if err != nil {
+			msg = err.Error()
+		}
+		if phase != last || msg != lastErr {
+			last, lastErr = phase, msg
+			opts.report(phase, err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // registerInstalledBackends cleans what a crash in the middle of a backend

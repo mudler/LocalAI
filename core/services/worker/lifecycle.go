@@ -229,6 +229,9 @@ func (s *backendSupervisor) serveUpgrade(_ context.Context, req workerctl.Backen
 	if s.shuttingDown.Load() {
 		return workerctl.BackendUpgradeReply{Success: false, Error: workerctl.ErrWorkerShuttingDownMsg}
 	}
+	if s.sharesBackends() {
+		return workerctl.BackendUpgradeReply{Success: false, Error: errSharedBackendsMsg}
+	}
 	release := s.lockBackend(req.Backend)
 	defer release()
 	downloadCb, flush := s.downloadProgress(req.OpID, req.Backend, progress)
@@ -252,6 +255,9 @@ func (s *backendSupervisor) servePrevious(ctx context.Context, req workerctl.Bac
 	xlog.Info("Received backend.previous", "backend", req.Backend, "action", req.Action)
 	if s.shuttingDown.Load() {
 		return workerctl.BackendUpgradeReply{Success: false, Error: workerctl.ErrWorkerShuttingDownMsg}
+	}
+	if s.sharesBackends() {
+		return workerctl.BackendUpgradeReply{Success: false, Error: errSharedBackendsMsg}
 	}
 	release := s.lockBackend(req.Backend)
 	defer release()
@@ -394,10 +400,22 @@ func decodeBackendStop(data []byte) (workerctl.BackendStopRequest, error) {
 	return req, nil
 }
 
+// errSharedBackendsMsg is the answer of a worker inside a server to a delete,
+// an upgrade or a roll back of a backend. The backends directory is the one of
+// the server, whose own models run from it: the server manages it.
+const errSharedBackendsMsg = "this worker runs inside another LocalAI instance and uses its backends: delete, upgrade or roll back the backend on that instance"
+
+// sharesBackends reports whether the backends directory belongs to the server
+// that runs this worker (Serve).
+func (s *backendSupervisor) sharesBackends() bool { return s.cfg != nil && s.cfg.embedded }
+
 // deleteBackend answers backend.delete: stop the backend process if running,
 // then remove its files from disk.
 func (s *backendSupervisor) deleteBackend(_ context.Context, req workerctl.BackendDeleteRequest) workerctl.BackendDeleteReply {
 	xlog.Info("Received NATS backend.delete event", "backend", req.Backend)
+	if s.sharesBackends() {
+		return workerctl.BackendDeleteReply{Success: false, Error: errSharedBackendsMsg}
+	}
 
 	// Resolve the backend's identity (concrete name + alias) BEFORE touching
 	// the filesystem: DeleteBackendFromSystem removes the metadata.json that

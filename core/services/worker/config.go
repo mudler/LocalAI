@@ -167,6 +167,10 @@ type Config struct {
 	// join is the P2P side of a worker that started with --join. Run sets it.
 	join *p2pJoin
 
+	// embedded is set by Serve: the worker runs inside a LocalAI server and
+	// shares its backends directory.
+	embedded bool
+
 	// dataToken is the bearer token between the frontends and this worker for the
 	// data plane (the gRPC calls to its backends and its file transfer server). Run
 	// sets it after registration: the frontend hands it over, or it is derived
