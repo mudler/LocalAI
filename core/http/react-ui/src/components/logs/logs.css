@@ -25,6 +25,7 @@
 .lp-item__name { font-size: var(--fs-small); line-height: 20px; overflow-wrap: anywhere; }
 .lp-item__sub { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
 .lp-item__when { font-size: var(--fs-meta); line-height: 20px; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
+.lp-kept { margin: 0; padding: 0 var(--sp-2); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--dk-muted); }
 .lp-none { margin: 0; padding: 0 var(--sp-2); font-size: var(--fs-small); color: var(--dk-muted); }
 
 /* ---- Head ---------------------------------------------------------------- */
@@ -46,7 +47,7 @@
 .lw-chip:disabled { opacity: .5; cursor: not-allowed; }
 .lw-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .lw-chip .lai-icon { width: 13px; height: 13px; color: var(--dk-muted); }
-.lw-chip[data-state="failed"] .lai-icon, .lw-chip[data-state="failed"] .lw-chip__state { color: var(--dk-error-text); }
+.lw-chip:is([data-state="failed"], [data-state="crashed"]) :is(.lai-icon, .lw-chip__state) { color: var(--dk-error-text); }
 .lw-chip[data-state="loaded"] .lai-icon { color: var(--dk-ok-text); }
 .lw-chip__state { color: var(--dk-muted); }
 .lw-note { margin: 0; font-size: var(--fs-small); color: var(--dk-muted); }
@@ -72,6 +73,7 @@ button.lv-why__line:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .lx-bar .lx-find { flex: 1 1 200px; max-width: 320px; }
 .lx-hits { display: inline-flex; align-items: center; }
 .lx-hits__n { padding-inline-end: var(--sp-1); font-size: var(--fs-meta); color: var(--dk-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lx-run { flex: 0 1 190px; min-width: 0; }
 .lx-view { margin-inline-start: auto; }
 .lx-follow { min-width: 112px; }
 .lx-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-5); font-size: var(--fs-small); color: var(--dk-muted); }
@@ -113,6 +115,12 @@ button.lv-why__line:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .lx-row__more:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .lx-row__more .lai-icon { width: 12px; height: 12px; }
 .lx-row__note { font: 12px/20px var(--font-sans); }
+.lx-event { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-2); margin: var(--sp-1) 0; padding: var(--sp-1) var(--sp-4) var(--sp-1) 5px; border-block: 1px solid var(--dk-edge); background: color-mix(in srgb, var(--dk-inset) 45%, transparent); font: 12px/20px var(--font-sans); color: var(--dk-muted); }
+.lx-event .lai-icon { width: 13px; height: 13px; }
+.lx-event__text { font-weight: 500; color: var(--dk-text); }
+.lx-event[data-status="crashed"] { background: var(--dk-error-wash); }
+.lx-event[data-status="crashed"] :is(.lx-event__text, .lai-icon) { color: var(--dk-error-text); }
+.lx-event time { font-variant-numeric: tabular-nums; }
 .lx-day { padding: var(--sp-1) var(--sp-4) var(--sp-1) 24px; font: 500 12px/20px var(--font-sans); color: var(--dk-muted); }
 .lx-new { position: absolute; inset-inline: 0; bottom: 14px; display: flex; justify-content: center; pointer-events: none; }
 .lx-new > * { pointer-events: auto; }
@@ -134,6 +142,7 @@ button.lv-why__line:focus-visible { outline: none; box-shadow: var(--focus-ring)
   .lw-chip { flex: none; min-height: 40px; }
   .lx-bar .lx-find { flex: 1 1 calc(100% - 60px); max-width: none; }
   .lx-view { order: 1; margin: 0; }
+  .lx-run { order: 2; flex-basis: 100%; }
   .lx-hits { order: 2; flex-basis: 100%; }
   .lx-levels { order: 3; }
   .lx-follow { order: 4; min-width: 0; margin-inline-start: auto; }

@@ -83,6 +83,8 @@ export const API_CONFIG = {
     clearBackendTraces: '/api/backend-traces/clear',
 
     // Backend Logs
+    backendRuns: '/api/backend-runs',
+    dismissBackendRun: '/api/backend-runs/dismiss',
     loadOutcomes: '/api/load-outcomes',
     dismissLoadOutcome: '/api/load-outcomes/dismiss',
     backendLogs: '/api/backend-logs',

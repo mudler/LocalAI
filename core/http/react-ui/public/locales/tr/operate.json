@@ -43,7 +43,11 @@
     "updateHeld": "{{name}} {{version}} yeni erişim istiyor",
     "updateHeldBody": "Güncelleme yanıtınızı bekliyor.",
     "runAttention_one": "{{count}} güncelleme tamamlanmadı",
-    "runAttention_other": "{{count}} güncelleme tamamlanmadı"
+    "runAttention_other": "{{count}} güncelleme tamamlanmadı",
+    "crashed": "{{name}} çöktü",
+    "crashedOn": "{{name}}, {{worker}} üzerinde çöktü",
+    "crashedRepeated_one": "{{name}} son bir saatte {{count}} kez çöktü",
+    "crashedRepeated_other": "{{name}} son bir saatte {{count}} kez çöktü"
   },
   "capacity": {
     "unavailable": "Bu ana makine kapasite bilgisi vermiyor.",
@@ -483,7 +487,7 @@
     "supportingCluster": "Her modelin her worker'da yazdıkları ve bir modelin neden başlamadığı.",
     "listFailed": "Günlükler yüklenemedi.",
     "noProcessesTitle": "Hiçbir model bir şey yazmadı",
-    "noProcessesBody": "Günlük, bir model yüklendiğinde başlar. Sunucu durana kadar onu saklar.",
+    "noProcessesBody": "Günlük, bir model yüklendiğinde başlar.",
     "noProcessesLink": "Yüklü modelleri aç",
     "find": "Model bul",
     "findNone": "Bu adda bir günlük yok.",
@@ -491,14 +495,16 @@
     "group": {
       "failed": "Başlamadı",
       "loaded": "Yüklendi",
-      "stopped": "Yüklü değil, çıktı saklandı"
+      "stopped": "Yüklü değil, çıktı saklandı",
+      "crashed": "Çöktü"
     },
     "state": {
       "failed": "Başlamadı",
       "loaded": "Yüklendi",
       "stopped": "Durduruldu",
       "idle": "Yüklü değil",
-      "offline": "Yanıt vermiyor"
+      "offline": "Yanıt vermiyor",
+      "crashed": "Çöktü"
     },
     "thisServer": "Bu sunucu",
     "workers_one": "{{count}} worker",
@@ -518,7 +524,7 @@
     "offlineTitle_other": "{{workers}} yanıt vermiyor",
     "offlineBody": "Bir worker kendi günlüğünü saklar. Worker geri geldiğinde okuyabilirsiniz.",
     "noneTitle": "Bu modelden çıktı yok",
-    "noneBody": "{{model}} sunucu başladığından beri bir şey yazmadı.",
+    "noneBody": "Sunucuda {{model}} çıktısı yok.",
     "failure": {
       "label": "Neden başlamadı",
       "title": "{{model}} başlamadı ({{time}})",
@@ -533,7 +539,8 @@
       "worker": "Worker'ı aç",
       "machine": "Bu makineyi aç",
       "reported": "Bildirilen hata: {{message}}",
-      "noReason": "Sunucu nedenini bilmiyor."
+      "noReason": "Sunucu nedenini bilmiyor.",
+      "process": "Backend süreci: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Model GPU belleğine sığmıyor gibi görünüyor. Başka bir modeli bellekten kaldırın ya da daha küçük bir varyant veya daha kısa bir bağlam kullanın.",
@@ -612,7 +619,59 @@
     "clearing": "Günlük temizleniyor",
     "clearNow": "Şimdi temizle",
     "cleared": "Günlükler temizlendi",
-    "clearFailed": "Temizlenemedi: {{message}}"
+    "clearFailed": "Temizlenemedi: {{message}}",
+    "offlineReport": "Worker süreçlerini en son {{time}} saatinde bildirdi.",
+    "lastKnown": "Canlı değil: bunlar bu sunucunun {{worker}} üzerinden {{time}} saatinde okuduğu son satırlar. Modelin sonradan yazdıkları burada yok.",
+    "unread": "Bu günlük okunamadı.",
+    "storage": {
+      "kept_one": "Günlükler bu sunucunun diskinde {{count}} gün kalır, en fazla {{size}} MiB.",
+      "kept_other": "Günlükler bu sunucunun diskinde {{count}} gün kalır, en fazla {{size}} MiB.",
+      "memory": "Günlükler yalnızca bellekte. Sunucu yeniden başlarsa kaybolur.",
+      "workers": "Her worker kendi modellerinin günlüklerini saklar. Ne kadar süreyle saklanacağını kendi seçenekleri belirler.",
+      "error": "Günlükler kaydedilemedi: {{message}}. Sunucu yeniden başlarsa kaybolabilir."
+    },
+    "crash": {
+      "label": "Nasıl çöktü",
+      "title": "{{model}} çöktü ({{time}})",
+      "titleOn": "{{model}}, {{worker}} üzerinde çöktü ({{time}})",
+      "crashedCode": "Backend süreci {{code}} çıkış koduyla sona erdi. LocalAI onu durdurmadı.",
+      "crashedSignalName": "{{signal}} backend sürecini sonlandırdı. Bu sinyali LocalAI göndermedi.",
+      "crashedSignal": "Bir sinyal backend sürecini sonlandırdı. Sinyali LocalAI göndermedi.",
+      "crashed": "Backend süreci bir hatayla sona erdi. LocalAI onu durdurmadı.",
+      "lastError": "Yazdığı son hata:",
+      "load": "Yeniden yükle"
+    },
+    "run": {
+      "pick": "Süreç",
+      "all": "Son satırların tümü",
+      "noLines": "Bu sürecin saklanan satırı yok.",
+      "earlier": "Önceki çalışma",
+      "started": "Süreç başladı",
+      "running": "Çalışıyor",
+      "crashed": "Çöktü",
+      "crashedCode": "Çöktü, çıkış kodu {{code}}",
+      "crashedSignalName": "Çöktü, {{signal}}",
+      "crashedSignal": "Çöktü, bir sinyal sonlandırdı",
+      "exited": "Kendiliğinden sona erdi, çıkış kodu 0",
+      "exitedSignal": "LocalAI dışından sonlandırılması istendi, {{signal}}",
+      "unknown": "Nasıl sona erdiği bilinmiyor",
+      "lastReport": "Worker'ın son bildiriminde çalışıyordu. Sonrası bilinmiyor.",
+      "stopped": {
+        "unload": "Durduruldu: model bellekten kaldırıldı",
+        "idle": "Durduruldu: model boştaydı",
+        "busy": "Durduruldu: model çok uzun süre meşguldü",
+        "memory": "Bellek boşaltmak için durduruldu",
+        "limit": "Durduruldu: çok fazla model yüklüydü",
+        "group": "Grubundaki başka bir model için durduruldu",
+        "evicted": "Worker üzerinde yer açmak için durduruldu",
+        "failed_load": "Durduruldu: yükleme başarısız oldu",
+        "replaced": "Durduruldu: yerini yeni bir süreç aldı",
+        "backend_change": "Backend'i değiştirmek için durduruldu",
+        "worker_serves": "Durduruldu: modeli bir worker çalıştırıyor",
+        "shutdown": "Durduruldu: LocalAI kapandı",
+        "other": "LocalAI durdurdu"
+      }
+    }
   },
   "overview": {
     "title": "Genel Bakış",
@@ -651,7 +710,8 @@
       "updates": "güncellemeler",
       "users": "kayıtlar",
       "loads": "model yüklemeleri",
-      "runs": "güncelleme çalıştırmaları"
+      "runs": "güncelleme çalıştırmaları",
+      "crashes": "backend süreçleri"
     },
     "openLog": "Günlüğü aç",
     "dismissFailed": "Kapatılamadı: {{message}}",

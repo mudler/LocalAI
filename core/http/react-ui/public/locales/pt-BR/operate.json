@@ -346,7 +346,8 @@
       "updates": "atualizações",
       "users": "cadastros",
       "loads": "carregamentos de modelos",
-      "runs": "execuções de atualização"
+      "runs": "execuções de atualização",
+      "crashes": "processos dos backends"
     },
     "openLog": "Abrir log",
     "dismissFailed": "Não foi possível dispensar: {{message}}",
@@ -419,7 +420,11 @@
     "updateHeld": "{{name}} {{version}} pede novos acessos",
     "updateHeldBody": "A atualização aguarda sua resposta.",
     "runAttention_one": "{{count}} atualização não terminou",
-    "runAttention_other": "{{count}} atualizações não terminaram"
+    "runAttention_other": "{{count}} atualizações não terminaram",
+    "crashed": "{{name}} falhou",
+    "crashedOn": "{{name}} falhou em {{worker}}",
+    "crashedRepeated_one": "{{name}} falhou {{count}} vez na última hora",
+    "crashedRepeated_other": "{{name}} falhou {{count}} vezes na última hora"
   },
   "running": {
     "none": "Nada está em execução.",
@@ -549,7 +554,7 @@
     "supportingCluster": "O que cada modelo imprime, em cada worker, e por que um modelo não iniciou.",
     "listFailed": "Não foi possível carregar os logs.",
     "noProcessesTitle": "Nenhum modelo imprimiu nada",
-    "noProcessesBody": "Um log começa quando um modelo é carregado. O servidor o mantém até parar.",
+    "noProcessesBody": "Um log começa quando um modelo é carregado.",
     "noProcessesLink": "Abrir modelos instalados",
     "find": "Encontrar um modelo",
     "findNone": "Nenhum log tem esse nome.",
@@ -557,14 +562,16 @@
     "group": {
       "failed": "Não iniciaram",
       "loaded": "Carregados",
-      "stopped": "Não carregados, saída mantida"
+      "stopped": "Não carregados, saída mantida",
+      "crashed": "Com falha no processo"
     },
     "state": {
       "failed": "Não iniciou",
       "loaded": "Carregado",
       "stopped": "Parado",
       "idle": "Não carregado",
-      "offline": "Não responde"
+      "offline": "Não responde",
+      "crashed": "O processo falhou"
     },
     "thisServer": "Este servidor",
     "workers_one": "{{count}} worker",
@@ -584,7 +591,7 @@
     "offlineTitle_other": "{{workers}} não estão respondendo",
     "offlineBody": "Um worker mantém seu próprio log. Você pode lê-lo quando o worker voltar.",
     "noneTitle": "Nenhuma saída deste modelo",
-    "noneBody": "{{model}} não imprimiu nada desde que o servidor iniciou.",
+    "noneBody": "O servidor não tem saída de {{model}}.",
     "failure": {
       "label": "Por que não iniciou",
       "title": "{{model}} não iniciou ({{time}})",
@@ -599,7 +606,8 @@
       "worker": "Abrir worker",
       "machine": "Abrir Esta máquina",
       "reported": "Erro informado: {{message}}",
-      "noReason": "O servidor não sabe o motivo."
+      "noReason": "O servidor não sabe o motivo.",
+      "process": "Processo do backend: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Parece que o modelo não cabe na memória da GPU. Descarregue outro modelo, ou use uma variante menor ou um contexto mais curto.",
@@ -678,6 +686,58 @@
     "clearing": "Limpando o log",
     "clearNow": "Limpar agora",
     "cleared": "Logs limpos",
-    "clearFailed": "Falha ao limpar: {{message}}"
+    "clearFailed": "Falha ao limpar: {{message}}",
+    "offlineReport": "O worker informou seus processos pela última vez às {{time}}.",
+    "lastKnown": "Não é ao vivo: estas são as últimas linhas que este servidor leu de {{worker}}, às {{time}}. O que o modelo imprimiu depois não está aqui.",
+    "unread": "Não foi possível ler este log.",
+    "storage": {
+      "kept_one": "Os logs ficam no disco deste servidor por {{count}} dia, no máximo {{size}} MiB.",
+      "kept_other": "Os logs ficam no disco deste servidor por {{count}} dias, no máximo {{size}} MiB.",
+      "memory": "Os logs estão apenas na memória. Reiniciar o servidor os apaga.",
+      "workers": "Cada worker guarda os logs dos seus modelos. As opções dele definem por quanto tempo.",
+      "error": "Não foi possível salvar os logs: {{message}}. Reiniciar o servidor pode apagá-los."
+    },
+    "crash": {
+      "label": "Como falhou",
+      "title": "{{model}} falhou ({{time}})",
+      "titleOn": "{{model}} falhou em {{worker}} ({{time}})",
+      "crashedCode": "O processo do backend terminou com o código de saída {{code}}. O LocalAI não o parou.",
+      "crashedSignalName": "{{signal}} encerrou o processo do backend. O LocalAI não enviou esse sinal.",
+      "crashedSignal": "Um sinal encerrou o processo do backend. O LocalAI não o enviou.",
+      "crashed": "O processo do backend terminou com um erro. O LocalAI não o parou.",
+      "lastError": "O último erro que ele imprimiu:",
+      "load": "Carregar de novo"
+    },
+    "run": {
+      "pick": "Processo",
+      "all": "Todas as linhas recentes",
+      "noLines": "Nenhuma linha deste processo foi mantida.",
+      "earlier": "Execução anterior",
+      "started": "Processo iniciado",
+      "running": "Em execução",
+      "crashed": "Falha",
+      "crashedCode": "Falha, código de saída {{code}}",
+      "crashedSignalName": "Falha, {{signal}}",
+      "crashedSignal": "Falha, encerrado por um sinal",
+      "exited": "Terminou sozinho, código de saída 0",
+      "exitedSignal": "Encerrado a pedido de algo fora do LocalAI, {{signal}}",
+      "unknown": "Não se sabe como terminou",
+      "lastReport": "Estava em execução no último relato do worker. O que veio depois não se sabe.",
+      "stopped": {
+        "unload": "Parado: o modelo foi descarregado",
+        "idle": "Parado: o modelo estava ocioso",
+        "busy": "Parado: o modelo ficou ocupado por tempo demais",
+        "memory": "Parado para liberar memória",
+        "limit": "Parado: havia modelos demais carregados",
+        "group": "Parado por outro modelo do seu grupo",
+        "evicted": "Parado para abrir espaço no worker",
+        "failed_load": "Parado: o carregamento falhou",
+        "replaced": "Parado: um novo processo o substituiu",
+        "backend_change": "Parado para trocar o backend",
+        "worker_serves": "Parado: um worker executa o modelo",
+        "shutdown": "Parado: o LocalAI foi desligado",
+        "other": "Parado pelo LocalAI"
+      }
+    }
   }
 }

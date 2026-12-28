@@ -157,6 +157,8 @@ export async function mockReadModel(page, upgrades = {}, answer = (route, body) 
 //   installed    GET /backends
 //   models       GET /api/models/capabilities
 //   outcomes     GET /api/load-outcomes
+//   runs         GET /api/backend-runs, the processes of the backends
+//   runWorkers   the workers of that answer
 //   nodeModels   GET /api/nodes/models
 //   delayMs      holds every answer, for a loading state
 //   hold         a promise that holds every answer until it settles; a loading
@@ -176,6 +178,8 @@ export async function mockOperate(page, {
   installed = INSTALLED,
   models = MODEL_CAPS,
   outcomes = [],
+  runs = [],
+  runWorkers = [],
   nodeModels = [],
   delayMs = 0,
   hold = null,
@@ -212,6 +216,7 @@ export async function mockOperate(page, {
   })
   await page.route('**/api/models/capabilities', route => answer(route, models))
   await page.route('**/api/load-outcomes', route => answer(route, { outcomes }))
+  await page.route('**/api/backend-runs', route => answer(route, { runs, workers: runWorkers, storage: { persisted: true, max_size_mb: 100, retention_days: 7, used_bytes: 0 } }))
   await page.route('**/api/nodes/models', route => answer(route, nodeModels))
   await page.route(/\/api\/nodes\/[^/]+\/backend-logs$/, route => answer(route, []))
   await page.route('**/api/backend-logs', route => answer(route, ['qwen3-8b-instruct', 'whisper-large-v3']))

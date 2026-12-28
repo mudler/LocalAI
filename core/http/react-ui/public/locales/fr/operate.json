@@ -346,7 +346,8 @@
       "updates": "mises à jour",
       "users": "inscriptions",
       "loads": "chargements de modèles",
-      "runs": "exécutions de mise à jour"
+      "runs": "exécutions de mise à jour",
+      "crashes": "processus des backends"
     },
     "openLog": "Ouvrir le journal",
     "dismissFailed": "Impossible d'ignorer : {{message}}",
@@ -419,7 +420,11 @@
     "updateHeld": "{{name}} {{version}} demande de nouveaux accès",
     "updateHeldBody": "La mise à jour attend votre réponse.",
     "runAttention_one": "{{count}} mise à jour n’a pas abouti",
-    "runAttention_other": "{{count}} mises à jour n’ont pas abouti"
+    "runAttention_other": "{{count}} mises à jour n’ont pas abouti",
+    "crashed": "{{name}} a planté",
+    "crashedOn": "{{name}} a planté sur {{worker}}",
+    "crashedRepeated_one": "{{name}} a planté {{count}} fois au cours de la dernière heure",
+    "crashedRepeated_other": "{{name}} a planté {{count}} fois au cours de la dernière heure"
   },
   "running": {
     "none": "Rien ne fonctionne.",
@@ -549,7 +554,7 @@
     "supportingCluster": "Ce que chaque modèle affiche, sur chaque worker, et pourquoi un modèle n'a pas démarré.",
     "listFailed": "Impossible de charger les journaux.",
     "noProcessesTitle": "Aucun modèle n'a rien affiché",
-    "noProcessesBody": "Un journal commence quand un modèle se charge. Le serveur le garde jusqu'à son arrêt.",
+    "noProcessesBody": "Un journal commence quand un modèle se charge.",
     "noProcessesLink": "Ouvrir les modèles installés",
     "find": "Trouver un modèle",
     "findNone": "Aucun journal ne porte ce nom.",
@@ -557,14 +562,16 @@
     "group": {
       "failed": "Non démarrés",
       "loaded": "Chargés",
-      "stopped": "Non chargés, sortie conservée"
+      "stopped": "Non chargés, sortie conservée",
+      "crashed": "Plantés"
     },
     "state": {
       "failed": "Non démarré",
       "loaded": "Chargé",
       "stopped": "Arrêté",
       "idle": "Non chargé",
-      "offline": "Ne répond pas"
+      "offline": "Ne répond pas",
+      "crashed": "Planté"
     },
     "thisServer": "Ce serveur",
     "workers_one": "{{count}} worker",
@@ -584,7 +591,7 @@
     "offlineTitle_other": "{{workers}} ne répondent pas",
     "offlineBody": "Un worker garde son propre journal. Vous pourrez le lire quand le worker sera de retour.",
     "noneTitle": "Aucune sortie de ce modèle",
-    "noneBody": "{{model}} n'a rien affiché depuis le démarrage du serveur.",
+    "noneBody": "Le serveur n'a aucune sortie de {{model}}.",
     "failure": {
       "label": "Pourquoi il n'a pas démarré",
       "title": "{{model}} n'a pas démarré ({{time}})",
@@ -599,7 +606,8 @@
       "worker": "Ouvrir le worker",
       "machine": "Ouvrir Cette machine",
       "reported": "Erreur signalée : {{message}}",
-      "noReason": "Le serveur n'en connaît pas la raison."
+      "noReason": "Le serveur n'en connaît pas la raison.",
+      "process": "Processus du backend : {{ending}}"
     },
     "cause": {
       "gpuMemory": "Il semble que le modèle ne tienne pas dans la mémoire du GPU. Déchargez un autre modèle, ou utilisez une variante plus petite ou un contexte plus court.",
@@ -678,6 +686,58 @@
     "clearing": "Suppression du journal",
     "clearNow": "Supprimer maintenant",
     "cleared": "Journaux supprimés",
-    "clearFailed": "Échec de l'effacement : {{message}}"
+    "clearFailed": "Échec de l'effacement : {{message}}",
+    "offlineReport": "Le worker a signalé ses processus pour la dernière fois à {{time}}.",
+    "lastKnown": "Pas en direct : ce sont les dernières lignes que ce serveur a lues de {{worker}}, à {{time}}. Ce que le modèle a affiché ensuite n'est pas ici.",
+    "unread": "Impossible de lire ce journal.",
+    "storage": {
+      "kept_one": "Les journaux restent sur le disque de ce serveur pendant {{count}} jour, {{size}} Mio au plus.",
+      "kept_other": "Les journaux restent sur le disque de ce serveur pendant {{count}} jours, {{size}} Mio au plus.",
+      "memory": "Les journaux sont en mémoire uniquement. Un redémarrage du serveur les efface.",
+      "workers": "Chaque worker conserve les journaux de ses modèles. Ses propres options fixent la durée.",
+      "error": "Impossible d'enregistrer les journaux : {{message}}. Un redémarrage du serveur peut les effacer."
+    },
+    "crash": {
+      "label": "Comment il a planté",
+      "title": "{{model}} a planté ({{time}})",
+      "titleOn": "{{model}} a planté sur {{worker}} ({{time}})",
+      "crashedCode": "Le processus du backend s'est terminé avec le code de sortie {{code}}. LocalAI ne l'a pas arrêté.",
+      "crashedSignalName": "{{signal}} a mis fin au processus du backend. LocalAI n'a pas envoyé ce signal.",
+      "crashedSignal": "Un signal a mis fin au processus du backend. LocalAI ne l'a pas envoyé.",
+      "crashed": "Le processus du backend s'est terminé avec une erreur. LocalAI ne l'a pas arrêté.",
+      "lastError": "La dernière erreur affichée :",
+      "load": "Recharger"
+    },
+    "run": {
+      "pick": "Processus",
+      "all": "Toutes les lignes récentes",
+      "noLines": "Aucune ligne de ce processus n'est conservée.",
+      "earlier": "Exécution précédente",
+      "started": "Processus démarré",
+      "running": "En cours",
+      "crashed": "Planté",
+      "crashedCode": "Planté, code de sortie {{code}}",
+      "crashedSignalName": "Planté, {{signal}}",
+      "crashedSignal": "Planté, terminé par un signal",
+      "exited": "Terminé de lui-même, code de sortie 0",
+      "exitedSignal": "Terminé à la demande d'un élément extérieur à LocalAI, {{signal}}",
+      "unknown": "On ne sait pas comment il s'est terminé",
+      "lastReport": "Il tournait au dernier signalement du worker. La suite n'est pas connue.",
+      "stopped": {
+        "unload": "Arrêté : le modèle a été déchargé",
+        "idle": "Arrêté : le modèle était inactif",
+        "busy": "Arrêté : le modèle était occupé trop longtemps",
+        "memory": "Arrêté pour libérer de la mémoire",
+        "limit": "Arrêté : trop de modèles étaient chargés",
+        "group": "Arrêté pour un autre modèle de son groupe",
+        "evicted": "Arrêté pour faire de la place sur le worker",
+        "failed_load": "Arrêté : le chargement a échoué",
+        "replaced": "Arrêté : un nouveau processus l'a remplacé",
+        "backend_change": "Arrêté pour changer le backend",
+        "worker_serves": "Arrêté : un worker exécute le modèle",
+        "shutdown": "Arrêté : LocalAI s'est arrêté",
+        "other": "Arrêté par LocalAI"
+      }
+    }
   }
 }

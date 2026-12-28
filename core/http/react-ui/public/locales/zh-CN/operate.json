@@ -43,7 +43,11 @@
     "updateHeld": "{{name}} {{version}} 请求新的访问权限",
     "updateHeldBody": "更新正在等待您的答复。",
     "runAttention_one": "{{count}} 项更新未完成",
-    "runAttention_other": "{{count}} 项更新未完成"
+    "runAttention_other": "{{count}} 项更新未完成",
+    "crashed": "{{name}} 已崩溃",
+    "crashedOn": "{{name}} 在 {{worker}} 上崩溃",
+    "crashedRepeated_one": "{{name}} 在过去一小时内崩溃了 {{count}} 次",
+    "crashedRepeated_other": "{{name}} 在过去一小时内崩溃了 {{count}} 次"
   },
   "capacity": {
     "unavailable": "此主机未报告容量。",
@@ -483,7 +487,7 @@
     "supportingCluster": "每个模型在各工作节点上的输出，以及模型未能启动的原因。",
     "listFailed": "无法加载日志。",
     "noProcessesTitle": "还没有模型输出任何内容",
-    "noProcessesBody": "模型加载时开始记录日志。服务器会保留日志，直到服务器停止。",
+    "noProcessesBody": "模型加载时开始记录日志。",
     "noProcessesLink": "打开已安装的模型",
     "find": "查找模型",
     "findNone": "没有该名称的日志。",
@@ -491,14 +495,16 @@
     "group": {
       "failed": "未能启动",
       "loaded": "已加载",
-      "stopped": "未加载，保留输出"
+      "stopped": "未加载，保留输出",
+      "crashed": "已崩溃"
     },
     "state": {
       "failed": "未能启动",
       "loaded": "已加载",
       "stopped": "已停止",
       "idle": "未加载",
-      "offline": "未响应"
+      "offline": "未响应",
+      "crashed": "已崩溃"
     },
     "thisServer": "本服务器",
     "workers_one": "{{count}} 个工作节点",
@@ -518,7 +524,7 @@
     "offlineTitle_other": "{{workers}} 未响应",
     "offlineBody": "工作节点自行保存日志。工作节点恢复后即可查看。",
     "noneTitle": "此模型没有输出",
-    "noneBody": "自服务器启动以来，{{model}} 没有输出任何内容。",
+    "noneBody": "服务器没有 {{model}} 的输出。",
     "failure": {
       "label": "未能启动的原因",
       "title": "{{model}} 未能启动（{{time}}）",
@@ -533,7 +539,8 @@
       "worker": "打开工作节点",
       "machine": "打开本机",
       "reported": "报告的错误：{{message}}",
-      "noReason": "服务器没有给出原因。"
+      "noReason": "服务器没有给出原因。",
+      "process": "后端进程：{{ending}}"
     },
     "cause": {
       "gpuMemory": "模型似乎超出了 GPU 显存。请卸载其他模型，或使用更小的变体或更短的上下文。",
@@ -612,7 +619,59 @@
     "clearing": "正在清空日志",
     "clearNow": "立即清空",
     "cleared": "日志已清空",
-    "clearFailed": "清空失败：{{message}}"
+    "clearFailed": "清空失败：{{message}}",
+    "offlineReport": "工作节点上次报告其进程的时间是 {{time}}。",
+    "lastKnown": "非实时：这是本服务器在 {{time}} 从 {{worker}} 读取的最后几行。模型之后的输出不在这里。",
+    "unread": "无法读取此日志。",
+    "storage": {
+      "kept_one": "日志在本服务器的磁盘上保留 {{count}} 天，最多 {{size}} MiB。",
+      "kept_other": "日志在本服务器的磁盘上保留 {{count}} 天，最多 {{size}} MiB。",
+      "memory": "日志仅保存在内存中。服务器重启后会丢失。",
+      "workers": "每个工作节点保存自己模型的日志，保存时长由其自身选项决定。",
+      "error": "无法保存日志：{{message}}。服务器重启后日志可能会丢失。"
+    },
+    "crash": {
+      "label": "崩溃情况",
+      "title": "{{model}} 已崩溃（{{time}}）",
+      "titleOn": "{{model}} 在 {{worker}} 上崩溃（{{time}}）",
+      "crashedCode": "后端进程以退出码 {{code}} 结束。不是 LocalAI 停止的。",
+      "crashedSignalName": "{{signal}} 结束了后端进程。该信号不是 LocalAI 发送的。",
+      "crashedSignal": "一个信号结束了后端进程。该信号不是 LocalAI 发送的。",
+      "crashed": "后端进程因错误结束。不是 LocalAI 停止的。",
+      "lastError": "它输出的最后一个错误：",
+      "load": "重新加载"
+    },
+    "run": {
+      "pick": "进程",
+      "all": "全部最近的行",
+      "noLines": "没有保留此进程的任何行。",
+      "earlier": "之前的运行",
+      "started": "进程已启动",
+      "running": "正在运行",
+      "crashed": "已崩溃",
+      "crashedCode": "已崩溃，退出码 {{code}}",
+      "crashedSignalName": "已崩溃，{{signal}}",
+      "crashedSignal": "已崩溃，被信号终止",
+      "exited": "自行结束，退出码 0",
+      "exitedSignal": "LocalAI 之外的程序要求其结束，{{signal}}",
+      "unknown": "不清楚它是如何结束的",
+      "lastReport": "工作节点上次报告时它正在运行。之后的情况未知。",
+      "stopped": {
+        "unload": "已停止：模型已卸载",
+        "idle": "已停止：模型处于空闲状态",
+        "busy": "已停止：模型忙碌时间过长",
+        "memory": "为释放内存而停止",
+        "limit": "已停止：加载的模型过多",
+        "group": "为同组的另一个模型而停止",
+        "evicted": "为在工作节点上腾出空间而停止",
+        "failed_load": "已停止：加载失败",
+        "replaced": "已停止：被新进程取代",
+        "backend_change": "为更换后端而停止",
+        "worker_serves": "已停止：由工作节点运行该模型",
+        "shutdown": "已停止：LocalAI 已关闭",
+        "other": "由 LocalAI 停止"
+      }
+    }
   },
   "overview": {
     "title": "概览",
@@ -651,7 +710,8 @@
       "updates": "更新",
       "users": "注册申请",
       "loads": "模型加载",
-      "runs": "更新记录"
+      "runs": "更新记录",
+      "crashes": "后端进程"
     },
     "openLog": "打开日志",
     "dismissFailed": "无法忽略：{{message}}",

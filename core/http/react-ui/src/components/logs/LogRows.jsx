@@ -1,5 +1,6 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { memo } from 'react'
+import { endingText } from '../../utils/backendRuns'
 import Icon from '../Icon'
 import { clockOf, CUT, shownText } from '../../utils/logLines'
 
@@ -18,9 +19,28 @@ function Marked({ text, query }) {
   return out
 }
 
+const EVENT_ICON = { crashed: 'alert-circle', stopped: 'stop', exited: 'stop', unknown: 'circle' }
+
+// A process started or ended here.
+function EventRow({ event, t, worker }) {
+  const { kind, run, earlier, ms } = event
+  const clock = clockOf(ms)
+  const lost = kind === 'end' && !run.ended_at && run.node_id
+  return (
+    <div className="lx-event" data-log-event={kind} data-status={kind === 'end' ? run.status : undefined}>
+      <Icon name={kind === 'start' ? 'play' : EVENT_ICON[run.status] || 'circle'} />
+      {earlier && kind === 'start' && <span className="lx-event__earlier">{t('logs.run.earlier')}</span>}
+      <span className="lx-event__text">{kind === 'start' ? t('logs.run.started') : lost ? t('logs.run.lastReport') : endingText(t, run)}</span>
+      {worker && <span>{worker}</span>}
+      {(kind === 'start' || run.ended_at) && <time dateTime={kind === 'start' ? run.started_at : run.ended_at}>{clock.time}</time>}
+    </div>
+  )
+}
+
 // One line, or a run of similar lines in one row.
 const Row = memo(function Row({ row, t, query, times, ownTimes, streams, worker, current, marked, sameTime, onLink, onToggle }) {
   if (row.type === 'day') return <div className="lx-day">{new Date(`${row.day}T12:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}</div>
+  if (row.type === 'event') return <EventRow event={row.event} t={t} worker={worker} />
   const { line } = row
   const fold = row.type === 'fold'
   const clock = clockOf(line.ms)
@@ -82,7 +102,7 @@ const Chunk = memo(function Chunk({ rows, before, currentSeq, markSeq, nameOf, .
         const same = time !== '' && time === last
         last = time
         const seq = row.type === 'line' ? row.line.seq : 0
-        return <Row key={row.key} row={row} sameTime={same} current={seq !== 0 && seq === currentSeq} marked={seq !== 0 && seq === markSeq} worker={row.line && nameOf ? nameOf(row.line) : ''} {...rest} />
+        return <Row key={row.key} row={row} sameTime={same} current={seq !== 0 && seq === currentSeq} marked={seq !== 0 && seq === markSeq} worker={nameOf && (row.line || row.event) ? nameOf(row.line || row.event) : ''} {...rest} />
       })}
     </div>
   )
@@ -97,7 +117,7 @@ const Chunk = memo(function Chunk({ rows, before, currentSeq, markSeq, nameOf, .
   return true
 })
 
-const sameRow = (a, b) => a === b || (a.key === b.key && a.type === b.type && a.line === b.line && a.open === b.open && a.long === b.long && a.lines?.length === b.lines?.length)
+const sameRow = (a, b) => a === b || (a.key === b.key && a.type === b.type && a.line === b.line && a.event === b.event && a.open === b.open && a.long === b.long && a.lines?.length === b.lines?.length)
 
 export default function LogRows({ rows, ...rest }) {
   const chunks = []

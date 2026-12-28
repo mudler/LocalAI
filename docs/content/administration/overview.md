@@ -26,6 +26,12 @@ row has the button that deals with it:
   **Try again** is not there while another worker has the model loaded: the
   cluster tries the failed worker again when it needs one more copy.
   The row gives the same likely reason as the log page
+- a model whose backend crashed, with **Open log**, **Load again** and
+  **Dismiss**. The row says how the process ended. It is there while nothing runs
+  in place of the crashed process, and also when the model crashed three times or
+  more in the last hour. A crash that ended a load is told by the failed load, and
+  a stop by LocalAI is not a crash. See
+  [How a process ended]({{% relref "/models/backends#how-a-process-ended" %}})
 - an operation that failed, with **Retry** and **Dismiss**
 - an update run in which an update did not finish, with **Review**, which opens
   the run in the History of Changes, and **Dismiss**

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, useMemo } from 'react'
-import { adminUsersApi, backendsApi, loadOutcomesApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi, updateRunsApi } from '../utils/api'
+import { adminUsersApi, backendRunsApi, backendsApi, loadOutcomesApi, modelsApi, nodesApi, resourcesApi, systemApi, tracesApi, updateRunsApi } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
 import { useOperations } from '../hooks/useOperations'
@@ -10,6 +10,7 @@ import { runsUnavailable } from '../utils/upgradeRun'
 import { inRun, outsideRun, runJobs, runsNeedingYou } from '../utils/changes'
 import { appendSample, capacityOf } from '../utils/operateStatus'
 import { failedLoads } from '../utils/logModels'
+import { crashesNeedingYou } from '../utils/backendRuns'
 
 // The state of the installation, assembled once for everything in the Operate
 // console: the rail's per-item signals and the overview's attention list.
@@ -46,7 +47,7 @@ async function settle(source, promise, fallback, errors) {
 
 // The sources of "Needs you". When one of them is unread, the list is not
 // known to be complete.
-const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users', 'loads', 'runs']
+const NEEDS_SOURCES = ['nodes', 'operations', 'updates', 'users', 'loads', 'crashes', 'runs']
 
 // The newest runs, for what needs a person and for the recent changes.
 const RUNS = 20
@@ -70,6 +71,8 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   const [replicas, setReplicas] = useState(null)
   // The models whose last load failed, with how many workers run them.
   const [loads, setLoads] = useState([])
+  // The models whose backend crashed and does not run again, or crashes again and again.
+  const [crashes, setCrashes] = useState([])
   const { authEnabled, isAdmin } = useAuth()
   // The models this process holds in memory, for the Status page's capacity
   // row. Null until read, and on a cluster controller, whose models live on
@@ -110,7 +113,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       unknown = Boolean(answer.error)
       if (unknown) failed.nodes = answer.error.message
     }
-    const [n, r, tr, bi, mi, sys, us, outcomes, ru, reps] = await Promise.all([
+    const [n, r, tr, bi, mi, sys, us, outcomes, processes, ru, reps] = await Promise.all([
       cluster ? settle('nodes', nodesApi.list(), [], failed) : Promise.resolve([]),
       settle('resources', resourcesApi.get(), null, failed),
       settle('traces', tracesApi.summary(), null, failed),
@@ -121,6 +124,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
       authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
       settle('loads', loadOutcomesApi.list(), [], failed),
+      settle('crashes', backendRunsApi.list(), null, failed),
       settle('runs', readRuns(), { runs: [] }, failed),
       cluster ? settle('replicas', nodesApi.allModels(), null, failed) : Promise.resolve(null),
     ])
@@ -128,6 +132,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     setReplicas(replicaList)
     // The replicas also say on how many workers a failing model runs.
     setLoads(failedLoads(outcomes, replicaList || []))
+    setCrashes(crashesNeedingYou(processes?.runs || [], outcomes))
     setRuns(Array.isArray(ru?.runs) ? ru.runs : [])
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
@@ -193,6 +198,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         detail: op.error,
       })),
       ...loads.map(load => ({ id: `load:${load.model}`, kind: 'load-failed', ...load })),
+      ...crashes.map(crash => ({ id: `crash:${crash.model}`, kind: 'backend-crashed', ...crash })),
       ...(pendingUsers.length > 0 ? [{
         id: 'signups',
         kind: 'signups-waiting',
@@ -251,7 +257,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         pendingUsers: pendingUsers.length || null,
       },
     }
-  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userNames, runs, replicas, loads])
+  }, [upgrades, updateRows, updates, nodes, resources, resourcesLoaded, operations, operationsError, operationsLoading, updatesError, errors, retry, traces, installed, running, loadedModels, samples, ready, refetch, distributed, distributedLoading, modeUnknown, pendingUsers, userNames, runs, replicas, loads, crashes])
 
   return (
     <OperateSummaryContext.Provider value={value}>

@@ -9,7 +9,7 @@ import { useUpgradeRun } from '../hooks/useUpgradeRun'
 import { useOperationActions, isRetryable } from '../hooks/useOperationActions'
 import { retryLoad } from '../utils/retryLoad'
 import { reasonText } from '../utils/loadFailure'
-import { adminUsersApi, loadOutcomesApi, updateRunsApi } from '../utils/api'
+import { adminUsersApi, backendRunsApi, loadOutcomesApi, updateRunsApi } from '../utils/api'
 import { useLoadReasons } from '../hooks/useLoadReasons'
 import { modelLogsOn } from '../utils/entityLinks'
 import { isFirstRun, MEMORY_WARN, statusHeadline } from '../utils/operateStatus'
@@ -17,6 +17,7 @@ import { formatBytes } from '../utils/format'
 import { cssVars, gbLabel } from '../utils/modelLedger'
 import { runKeys } from '../utils/upgradeRun'
 import { countOutcomes, groupByDay, historyEntries, worstOutcome } from '../utils/changes'
+import { crashText } from '../components/logs/LogCrash'
 import AdminPage from '../components/admin/AdminPage'
 import RunningList from '../components/changes/RunningList'
 import CancelUndo from '../components/changes/CancelUndo'
@@ -41,7 +42,7 @@ const NO_NAMES = new Map()
 const names = (t, list) => [...list.slice(0, NAMES_SHOWN), ...(list.length > NAMES_SHOWN ? [t('overview.more', { count: list.length - NAMES_SHOWN })] : [])].join(', ')
 const person = u => u.name || u.email
 // What is down first, then what failed, then what waits for an answer.
-const RANK = { 'node-unhealthy': 0, 'load-failed': 1, 'operation-failed': 2, 'run-attention': 3, 'update-held': 4, 'signups-waiting': 5 }
+const RANK = { 'node-unhealthy': 0, 'load-failed': 1, 'backend-crashed': 2, 'operation-failed': 3, 'run-attention': 4, 'update-held': 5, 'signups-waiting': 6 }
 const LOOK = {
   'signups-waiting': { tone: 'warn', icon: 'users' },
   'update-held': { tone: 'warn', icon: 'lock' },
@@ -134,6 +135,12 @@ export default function AdminOverview() {
       if (err.status !== 404 && err.status !== 409) addToast?.(t('overview.dismissFailed', { message: err.message }), 'error')
     }
   })
+  const dismissCrash = (item) => run(item.id, async () => {
+    // 404: the server no longer has the record. The refresh drops the row.
+    const answers = await Promise.allSettled(item.crashes.map(r => backendRunsApi.dismiss(r)))
+    const failed = answers.find(a => a.status === 'rejected' && a.reason?.status !== 404)
+    if (failed) addToast?.(t('overview.dismissFailed', { message: failed.reason.message }), 'error')
+  })
   // The failed jobs of the run go with it, or each would come back as a
   // failure of its own.
   const dismissRun = (item) => run(item.id, async () => {
@@ -207,12 +214,14 @@ export default function AdminOverview() {
                         {item.kind === 'operation-failed' && t('needs.operationFailed', { name: item.name })}
                         {item.kind === 'node-unhealthy' && t('needs.nodeUnhealthy', { name: item.name })}
                         {item.kind === 'load-failed' && loadTitle(t, item)}
+                        {item.kind === 'backend-crashed' && crashTitle(t, item)}
                         {item.kind === 'update-held' && t('needs.updateHeld', { name: item.name, version: item.version })}
                         {item.kind === 'run-attention' && t('needs.runAttention', { count: item.count })}
                         {item.kind === 'signups-waiting' && t('overview.signups', { count: item.count })}
                       </strong>
-                      <span className={['load-failed', 'operation-failed'].includes(item.kind) ? 'ov-row__error' : undefined}>
+                      <span className={['load-failed', 'backend-crashed', 'operation-failed'].includes(item.kind) ? 'ov-row__error' : undefined}>
                         {item.kind === 'load-failed' && reasons[item.id] && reasonText(t, reasons[item.id])}
+                        {item.kind === 'backend-crashed' && crashText(t, item.run)}
                         {item.kind === 'update-held' && t('needs.updateHeldBody')}
                         {item.kind === 'run-attention' && names(t, item.names)}
                         {item.kind === 'signups-waiting' && names(t, item.users.map(person))}
@@ -229,6 +238,13 @@ export default function AdminOverview() {
                           {/* A load is answered by the worker that has the model, so it retries nothing. */}
                           {item.outcomes.length >= item.wanted && <Button size="sm" variant="ghost" busy={pending.has(item.id)} onClick={() => tryAgain(item)}>{t('logs.failure.retry')}</Button>}
                           <Button size="sm" variant="ghost" disabled={pending.has(item.id)} onClick={() => dismissLoad(item)}>{t('activity.dismiss')}</Button>
+                        </>
+                      )}
+                      {item.kind === 'backend-crashed' && (
+                        <>
+                          <Button size="sm" to={modelLogsOn(item.model, item.run.node_id)} data-testid="overview-open-crash">{t('overview.openLog')}</Button>
+                          {item.down && <Button size="sm" variant="ghost" busy={pending.has(item.id)} onClick={() => tryAgain(item)}>{t('logs.crash.load')}</Button>}
+                          <Button size="sm" variant="ghost" disabled={pending.has(item.id)} onClick={() => dismissCrash(item)}>{t('activity.dismiss')}</Button>
                         </>
                       )}
                       {item.kind === 'operation-failed' && op && (
@@ -318,6 +334,9 @@ export default function AdminOverview() {
     </AdminPage>
   )
 }
+
+const crashTitle = (t, { model, run, repeated }) => (repeated ? t('needs.crashedRepeated', { name: model, count: repeated })
+  : run.node_name ? t('needs.crashedOn', { name: model, worker: run.node_name }) : t('needs.crashed', { name: model }))
 
 function CardHead({ id, title, to, link }) {
   return (

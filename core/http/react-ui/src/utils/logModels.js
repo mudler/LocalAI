@@ -4,21 +4,40 @@
 //
 // A state is only what the server said:
 //   failed    the last load ended with an error and no copy runs there
+//   crashed   its last process crashed and no copy runs there
 //   loaded    a copy runs
-//   stopped   it loaded since the server started and does not run now
-//   idle      it does not run, and the server has no record of a load
+//   offline   its worker does not answer, so what it does now is not known
+//   stopped   it ran before and does not run now
+//   idle      it is not loaded, and the server has no record that it stopped
+
+import { newestFirst, nodeOf } from './backendRuns.js'
 
 export const LOCAL = '' // the key of this server among the workers
 
 const OFFLINE = new Set(['unhealthy', 'offline', 'down', 'error'])
-const RANK = { failed: 0, loaded: 1, stopped: 2, idle: 3 }
+const RANK = { failed: 0, crashed: 1, loaded: 2, offline: 3, stopped: 4, idle: 5 }
 
 export const isOffline = node => node?.healthy === false || OFFLINE.has(String(node?.status || '').toLowerCase())
 
-function stateOf({ loaded, outcome }) {
-  if (loaded) return 'loaded'
-  if (outcome?.status === 'failed') return 'failed'
-  return outcome ? 'stopped' : 'idle'
+function stateOf({ nodeId, offline, loaded, seenAt, outcome, runs }) {
+  const last = runs[0]
+  const running = runs.some(r => r.status === 'running')
+  const crashed = last?.status === 'crashed' && !running
+  // A model stays in the list until somebody sees that its process is gone. The
+  // report of a worker can be older than its list, so the crash must be the newer.
+  const gone = crashed && (nodeId === LOCAL || Date.parse(last.ended_at) > Date.parse(seenAt))
+  if (loaded && !gone) return 'loaded'
+  const failedAt = outcome?.status === 'failed' ? Date.parse(outcome.ended_at) : NaN
+  // A load that a crash ended is a failed load.
+  if (failedAt && !(last && Date.parse(last.started_at) > failedAt)) return 'failed'
+  if (crashed) return 'crashed'
+  // The outcomes are gone after a restart of the server, the records are not.
+  if (!outcome && last?.stop_reason === 'failed_load') return 'failed'
+  if (offline) return 'offline'
+  // A worker keeps the process of a model that did not load. And how a process
+  // ended is not always known.
+  if (running || last?.status === 'unknown') return 'idle'
+  return outcome || last ? 'stopped' : 'idle'
 }
 
 //   nodes        the workers; [] on a single server
@@ -27,15 +46,17 @@ function stateOf({ loaded, outcome }) {
 //   localLogs    the models this server has output of
 //   localLoaded  [{ id, backend }] the models this server itself runs
 //   outcomes     how the last loads ended
-export function buildLogModels({ nodes = [], nodeModels = [], nodeLogs = {}, localLogs = [], localLoaded = [], outcomes = [] }) {
+//   runs         the answer of GET /api/backend-runs, or null
+export function buildLogModels({ nodes = [], nodeModels = [], nodeLogs = {}, localLogs = [], localLoaded = [], outcomes = [], runs = null }) {
   const models = new Map()
   const names = new Map(nodes.map(n => [n.id, n]))
+  const reports = new Map((runs?.workers || []).map(w => [w.node_id, w]))
   const copy = (model, nodeId, nodeName) => {
     if (!models.has(model)) models.set(model, new Map())
     const copies = models.get(model)
     if (!copies.has(nodeId)) {
       const node = names.get(nodeId)
-      copies.set(nodeId, { nodeId, name: node?.name || nodeName || nodeId, offline: isOffline(node), replicas: [], hasLog: false, loaded: false, backend: '', outcome: null })
+      copies.set(nodeId, { nodeId, name: node?.name || nodeName || nodeId, offline: isOffline(node), replicas: [], hasLog: false, loaded: false, backend: '', outcome: null, runs: [], reportedAt: reports.get(nodeId)?.reported_at || null, current: nodeId === LOCAL || Boolean(reports.get(nodeId)?.current) })
     }
     return copies.get(nodeId)
   }
@@ -46,6 +67,7 @@ export function buildLogModels({ nodes = [], nodeModels = [], nodeLogs = {}, loc
     const c = copy(m.model_name, m.node_id)
     c.replicas.push(m.replica_index ?? 0)
     c.loaded = true
+    c.seenAt = [c.seenAt, m.updated_at].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)
     c.backend ||= m.backend_type || ''
   }
   for (const o of outcomes) {
@@ -53,6 +75,15 @@ export function buildLogModels({ nodes = [], nodeModels = [], nodeLogs = {}, loc
     c.outcome = o
     c.backend ||= o.backend || ''
   }
+  for (const r of newestFirst(runs?.runs || [])) {
+    // The records of a deleted model stay with its log, and make no entry.
+    if (r.model_removed && !models.get(r.model)?.has(nodeOf(r))) continue
+    const c = copy(r.model, nodeOf(r), r.node_name)
+    c.runs.push(r)
+    c.backend ||= r.backend || ''
+  }
+  // A log that this server read before its worker stopped answering.
+  for (const w of runs?.workers || []) for (const id of Object.keys(w.last_logs || {})) copy(id.replace(/#\d+$/, ''), w.node_id, w.node_name).hasLog = true
   return [...models].map(([id, copies]) => {
     const list = [...copies.values()]
     for (const c of list) {
@@ -68,11 +99,13 @@ export function buildLogModels({ nodes = [], nodeModels = [], nodeLogs = {}, loc
       copies: list,
       failed,
       loaded,
+      crashed: count('crashed'),
+      runs: list.flatMap(c => c.runs),
       // Where the model runs or was meant to run. An old log does not count.
       wanted: failed + loaded,
       state: list.map(c => c.state).sort((a, b) => RANK[a] - RANK[b])[0],
       backend: list.find(c => c.backend)?.backend || '',
-      endedAt: list.map(c => c.outcome?.ended_at || '').sort().at(-1) || '',
+      endedAt: list.flatMap(c => [c.outcome?.ended_at, ['crashed', 'failed'].includes(c.state) ? c.runs[0]?.ended_at : '']).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) || '',
     }
   }).sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
 }
@@ -103,7 +136,9 @@ export function groupLogModels(models, find = '') {
   const runs = m => m.loaded > 0
   return [
     { id: 'failed', models: list.filter(m => m.state === 'failed' && !runs(m)).sort((a, b) => b.endedAt.localeCompare(a.endedAt)) },
-    { id: 'loaded', models: list.filter(runs).sort((a, b) => (b.failed > 0) - (a.failed > 0)) },
+    { id: 'crashed', models: list.filter(m => m.state === 'crashed' && !runs(m)).sort((a, b) => b.endedAt.localeCompare(a.endedAt)) },
+    { id: 'loaded', models: list.filter(runs).sort((a, b) => (b.failed + b.crashed > 0) - (a.failed + a.crashed > 0)) },
+    { id: 'offline', models: list.filter(m => m.state === 'offline') },
     { id: 'stopped', models: list.filter(m => m.state === 'stopped' || m.state === 'idle') },
   ].filter(g => g.models.length > 0)
 }
@@ -120,7 +155,7 @@ export function shownCopies(copies, picked = []) {
   const chosen = copies.filter(c => picked.includes(c.nodeId)).slice(0, MAX_STREAMS)
   if (chosen.length > 0) return chosen
   if (copies.length <= MAX_STREAMS) return copies
-  const failed = copies.filter(c => c.state === 'failed').slice(0, MAX_STREAMS)
+  const failed = copies.filter(c => c.state === 'failed' || c.state === 'crashed').slice(0, MAX_STREAMS)
   return failed.length > 0 ? failed : copies.slice(0, 1)
 }
 

@@ -346,7 +346,8 @@
       "updates": "Updates",
       "users": "Registrierungen",
       "loads": "Modell-Ladevorgänge",
-      "runs": "Update-Läufe"
+      "runs": "Update-Läufe",
+      "crashes": "Backend-Prozesse"
     },
     "openLog": "Log öffnen",
     "dismissFailed": "Konnte nicht verworfen werden: {{message}}",
@@ -419,7 +420,11 @@
     "updateHeld": "{{name}} {{version}} verlangt neue Zugriffe",
     "updateHeldBody": "Das Update wartet auf Ihre Antwort.",
     "runAttention_one": "{{count}} Update wurde nicht abgeschlossen",
-    "runAttention_other": "{{count}} Updates wurden nicht abgeschlossen"
+    "runAttention_other": "{{count}} Updates wurden nicht abgeschlossen",
+    "crashed": "{{name}} ist abgestürzt",
+    "crashedOn": "{{name}} ist auf {{worker}} abgestürzt",
+    "crashedRepeated_one": "{{name}} ist in der letzten Stunde {{count}}-mal abgestürzt",
+    "crashedRepeated_other": "{{name}} ist in der letzten Stunde {{count}}-mal abgestürzt"
   },
   "running": {
     "none": "Es läuft nichts.",
@@ -549,7 +554,7 @@
     "supportingCluster": "Was jedes Modell auf jedem Worker ausgibt und warum ein Modell nicht gestartet ist.",
     "listFailed": "Die Logs konnten nicht geladen werden.",
     "noProcessesTitle": "Noch kein Modell hat etwas ausgegeben",
-    "noProcessesBody": "Ein Log beginnt, wenn ein Modell geladen wird. Der Server behält es, bis er stoppt.",
+    "noProcessesBody": "Ein Log beginnt, wenn ein Modell geladen wird.",
     "noProcessesLink": "Installierte Modelle öffnen",
     "find": "Modell suchen",
     "findNone": "Kein Log hat diesen Namen.",
@@ -557,14 +562,16 @@
     "group": {
       "failed": "Nicht gestartet",
       "loaded": "Geladen",
-      "stopped": "Nicht geladen, Ausgabe behalten"
+      "stopped": "Nicht geladen, Ausgabe behalten",
+      "crashed": "Abgestürzt"
     },
     "state": {
       "failed": "Nicht gestartet",
       "loaded": "Geladen",
       "stopped": "Gestoppt",
       "idle": "Nicht geladen",
-      "offline": "Antwortet nicht"
+      "offline": "Antwortet nicht",
+      "crashed": "Abgestürzt"
     },
     "thisServer": "Dieser Server",
     "workers_one": "{{count}} Worker",
@@ -584,7 +591,7 @@
     "offlineTitle_other": "{{workers}} antworten nicht",
     "offlineBody": "Ein Worker behält sein eigenes Log. Sie können es lesen, wenn der Worker wieder da ist.",
     "noneTitle": "Keine Ausgabe von diesem Modell",
-    "noneBody": "{{model}} hat seit dem Start des Servers nichts ausgegeben.",
+    "noneBody": "Der Server hat keine Ausgabe von {{model}}.",
     "failure": {
       "label": "Warum es nicht gestartet ist",
       "title": "{{model}} ist nicht gestartet ({{time}})",
@@ -599,7 +606,8 @@
       "worker": "Worker öffnen",
       "machine": "Diese Maschine öffnen",
       "reported": "Gemeldeter Fehler: {{message}}",
-      "noReason": "Der Server kennt keinen Grund dafür."
+      "noReason": "Der Server kennt keinen Grund dafür.",
+      "process": "Backend-Prozess: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Anscheinend passt das Modell nicht in den GPU-Speicher. Entladen Sie ein anderes Modell oder nutzen Sie eine kleinere Variante oder einen kürzeren Kontext.",
@@ -678,6 +686,58 @@
     "clearing": "Protokoll wird gelöscht",
     "clearNow": "Jetzt löschen",
     "cleared": "Protokoll gelöscht",
-    "clearFailed": "Löschen fehlgeschlagen: {{message}}"
+    "clearFailed": "Löschen fehlgeschlagen: {{message}}",
+    "offlineReport": "Der Worker hat seine Prozesse zuletzt um {{time}} gemeldet.",
+    "lastKnown": "Nicht live: Dies sind die letzten Zeilen, die dieser Server von {{worker}} gelesen hat, um {{time}}. Spätere Ausgaben des Modells fehlen hier.",
+    "unread": "Dieses Log konnte nicht gelesen werden.",
+    "storage": {
+      "kept_one": "Logs bleiben {{count}} Tag auf der Festplatte dieses Servers, höchstens {{size}} MiB.",
+      "kept_other": "Logs bleiben {{count}} Tage auf der Festplatte dieses Servers, höchstens {{size}} MiB.",
+      "memory": "Logs liegen nur im Arbeitsspeicher. Ein Neustart des Servers löscht sie.",
+      "workers": "Jeder Worker behält die Logs seiner Modelle. Seine eigenen Optionen legen fest, wie lange.",
+      "error": "Die Logs konnten nicht gespeichert werden: {{message}}. Ein Neustart des Servers kann sie löschen."
+    },
+    "crash": {
+      "label": "Wie es abgestürzt ist",
+      "title": "{{model}} ist abgestürzt ({{time}})",
+      "titleOn": "{{model}} ist auf {{worker}} abgestürzt ({{time}})",
+      "crashedCode": "Der Backend-Prozess endete mit Exit-Code {{code}}. LocalAI hat ihn nicht gestoppt.",
+      "crashedSignalName": "{{signal}} hat den Backend-Prozess beendet. LocalAI hat dieses Signal nicht gesendet.",
+      "crashedSignal": "Ein Signal hat den Backend-Prozess beendet. LocalAI hat es nicht gesendet.",
+      "crashed": "Der Backend-Prozess endete mit einem Fehler. LocalAI hat ihn nicht gestoppt.",
+      "lastError": "Der letzte Fehler, den er ausgegeben hat:",
+      "load": "Erneut laden"
+    },
+    "run": {
+      "pick": "Prozess",
+      "all": "Alle letzten Zeilen",
+      "noLines": "Von diesem Prozess sind keine Zeilen gespeichert.",
+      "earlier": "Früherer Lauf",
+      "started": "Prozess gestartet",
+      "running": "Läuft",
+      "crashed": "Abgestürzt",
+      "crashedCode": "Abgestürzt, Exit-Code {{code}}",
+      "crashedSignalName": "Abgestürzt, {{signal}}",
+      "crashedSignal": "Abgestürzt, durch ein Signal beendet",
+      "exited": "Von selbst beendet, Exit-Code 0",
+      "exitedSignal": "Von außerhalb von LocalAI zum Beenden aufgefordert, {{signal}}",
+      "unknown": "Wie er endete, ist nicht bekannt",
+      "lastReport": "Er lief bei der letzten Meldung des Workers. Was danach war, ist nicht bekannt.",
+      "stopped": {
+        "unload": "Gestoppt: Das Modell wurde entladen",
+        "idle": "Gestoppt: Das Modell war untätig",
+        "busy": "Gestoppt: Das Modell war zu lange beschäftigt",
+        "memory": "Gestoppt, um Speicher freizugeben",
+        "limit": "Gestoppt: Zu viele Modelle waren geladen",
+        "group": "Gestoppt für ein anderes Modell seiner Gruppe",
+        "evicted": "Gestoppt, um Platz auf dem Worker zu schaffen",
+        "failed_load": "Gestoppt: Das Laden ist fehlgeschlagen",
+        "replaced": "Gestoppt: Ein neuer Prozess hat ihn ersetzt",
+        "backend_change": "Gestoppt, um das Backend zu ändern",
+        "worker_serves": "Gestoppt: Ein Worker führt das Modell aus",
+        "shutdown": "Gestoppt: LocalAI wurde beendet",
+        "other": "Von LocalAI gestoppt"
+      }
+    }
   }
 }
