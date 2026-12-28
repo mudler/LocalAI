@@ -72,7 +72,11 @@ describe('server launch', () => {
     const l = buildServerLaunch(c, '/d', { PATH: '/usr/bin', APPIMAGE: '/x.AppImage', ELECTRON_RUN_AS_NODE: '1', LD_LIBRARY_PATH: '/tmp/.mount/usr/lib' }, undefined, {
       env: { LOCALAI_THREADS: '4' },
     })
-    expect(l.env).toEqual({ PATH: '/usr/bin', LOCALAI_THREADS: '4', LOCALAI_BASE_PATH: '/d', LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH: 'true' })
+    // On macOS the launcher appends the Homebrew folders that exist on the
+    // machine to PATH, so only the start of PATH is the same everywhere.
+    const { PATH, ...rest } = l.env
+    expect(PATH.split(':')[0]).toBe('/usr/bin')
+    expect(rest).toEqual({ LOCALAI_THREADS: '4', LOCALAI_BASE_PATH: '/d', LOCALAI_ADDON_HOST_UI_GRANTS_WITHOUT_AUTH: 'true' })
   })
 
   it('preserves a host grants opt-out from the environment or Settings', () => {
