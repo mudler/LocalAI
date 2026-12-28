@@ -65,8 +65,8 @@ var _ = Describe("InferenceDefaults", func() {
 		It("matches lfm2 with non-standard params", func() {
 			family := config.MatchModelFamily("lfm2-7b")
 			Expect(family).ToNot(BeNil())
-			Expect(family["temperature"]).To(Equal(0.1))
-			Expect(family["top_p"]).To(Equal(0.1))
+			Expect(family["temperature"]).To(Equal(0.3))
+			Expect(family["top_p"]).To(Equal(0.95))
 			Expect(family["min_p"]).To(Equal(0.15))
 			Expect(family["repeat_penalty"]).To(Equal(1.05))
 		})
