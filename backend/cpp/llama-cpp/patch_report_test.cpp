@@ -86,6 +86,7 @@ int main() {
         EXPECT(state_of(r, "localai_yield_park") == "off"); // off by default
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
         EXPECT(state_of(r, "localai_kv_pad") == "on");
+        EXPECT(state_of(r, "localai_mtp_prompt_lite") == "off"); // off by default
         EXPECT(state_of(r, "localai_ext_gdn_replay") == "on");
         EXPECT(state_of(r, "localai_mtp_wide") == "off"); // off by default
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");
@@ -329,6 +330,7 @@ int main() {
         EXPECT(find_switch(r, "localai_yield_park")->value("set_by", std::string()) == "model");
         EXPECT(state_of(r, "localai_result_batch") == "off");
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
+        EXPECT(state_of(r, "localai_mtp_prompt_lite") == "off");
         EXPECT(state_of(r, "localai_ext_gdn_replay") == "on");
         EXPECT(state_of(r, "localai_fast_sample") == "off");
         EXPECT(find_switch(r, "localai_fast_sample")->value("set_by", std::string()) == "model");

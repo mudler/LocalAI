@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 125 patches through `0349-sampler-penalties-by-count.patch` in filename order.
+applies all 126 patches through `0350-mtp-prompt-lite.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -164,6 +164,7 @@ description. `patch` ignores all of it.
 | `0344-prompt-sweep.patch` | `common/`, `tools/server/`, DeepSeek V4.1 with a MoE cache: after the memory fit the logical batch grows to 16384 tokens, the micro-batch stays. llama.cpp skips the layers after the last K/V source layer in every micro-batch of a call but the last, and one micro-batch per call left nothing to skip. A request that is alone gets the long call. Same output: the checkpoint cuts near the end of a prompt stay where the short batch puts them. On by default. `LLAMA_LOCALAI_PROMPT_SWEEP=0`, or the model option `localai_prompt_sweep:false`, keeps one micro-batch per call; a number sets the size. The sizes are in `prompt_sweep.h` (unit test `prompt_sweep_test.cpp`). Rules below. |
 | `0346-cuda-gb10-indexer-prefill.patch` | CUDA GB10 Lightning Indexer reuses a key tile across 16 tokens for long 512-token batches. See the dispatch and numerical checks below. |
 | `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
+| `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off by default: `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -10982,3 +10983,60 @@ file of the same model, it lists the keys that differ. Against a llama.cpp conve
 `ple.head_offsets` (see above), `attention.compress_ratios` (40 entries and not 43: the MTP layers are left out),
 `add_bos_token` (the file's own value is kept), `padding_token_id` and `clean_spaces` (not in the file, the defaults apply) and
 the text of the chat template. `engram_metadata_check` covers the size of the tables.
+
+## Rules for 0350 (the MTP catch-up ubatch runs only what the cells need)
+
+A model with an MTP head drafts with a second context on the same weights (`LLAMA_CONTEXT_TYPE_MTP`, graph type
+`LLM_GRAPH_TYPE_DECODER_MTP`). While the target reads a prompt, and after each check of drafted tokens, that context
+decodes the same tokens with no output row (`n_outputs == 0`): the catch-up. Only its K/V cells and, for a model with
+an indexer, its indexer cells are read later, by the draft steps. The catch-up ran the whole block: the query, the
+attention, the feed-forward network with its experts, the norm and the head.
+
+### Invariants
+
+- The prune runs after `set_outputs`, in `llama_model::build_graph`, and only for the graph type and context type of
+  the MTP draft context, with no output row and no embedding read-out (`embeddings`, unmasked `embeddings_nextn`,
+  `embeddings_nextn_dev`, `embeddings_layer_inp`). A draft step has output rows and keeps the whole graph.
+- A node writes memory when its result is a view of a tensor that has a buffer at build time and does not hold
+  weights: the copies and `set_rows` into the K/V, the indexer cells and any recurrent state. A reverse sweep over
+  the nodes, which are in topological order, keeps every node such a write depends on. Every other node becomes
+  `GGML_OP_NONE` in place, so the nodes keep their order and their use counts, the scheduler and the backends pick
+  the same kernels for the kept nodes, and the cells get the same bits. A graph with no memory write is left as is.
+  For Qwen4 35B-A3B a catch-up runs 60 of 209 nodes (4 memory writes).
+- Graph reuse compares `n_outputs`, so a pruned graph is never reused for a draft step, and the reverse.
+- The wait for the target rows of `ctx_state_src` (the event `ev_h_nextn_written`, or a full synchronize) moves from
+  the start of `decode` to `process_ubatch`, right before `graph_compute`. The graph of the catch-up is built while
+  the target decode still runs; nothing reads the rows before the compute.
+- The prune does not look at the architecture: every model whose MTP block builds with `LLM_GRAPH_TYPE_DECODER_MTP`
+  (Qwen4, NemoChonk, Nemotron-H MoE, GLM DSA and others) takes it. Measured on Qwen4 only. A separate draft model and
+  n-gram drafting are not touched.
+
+### Switch
+
+`LLAMA_LOCALAI_MTP_PROMPT_LITE`, `localai_mtp_prompt_lite`. Off by default. `1` turns it on, `0` or unset keeps the
+whole block and the early wait. It is not automatic on any device yet: the RTX 5090 numbers below do not admit a
+discrete card, and the GPUs that share the CPU memory, where the MTP block of a prompt costs more, are not measured
+with the switch yet. `LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS` (`graph`, `wait`, or both) is a development selector
+for A/B tests of one part; it is not a switch of the table.
+
+### Measured
+
+Qwen4 35B-A3B NVFP4 with its MTP head, one request, `parallel:8`, microbatch 2,048, prompt cache off, greedy. Each
+number is the median first-token time of 2 prompts per round, after a warm pass over the same prompts.
+
+RTX 5090 (one card, max SM clock 3,105 MHz, 575 W, CUDA 13.2; `localai.gdn` does not run on a discrete card by
+default), 4 alternated rounds, 8 samples per cell:
+
+| prompt | MTP, whole block | 0350 on | |
+|---|---|---|---|
+| 512 tokens | 75.1 ms | 76.6 ms | 1.5 ms slower, 3 of 4 rounds slower |
+| 4K tokens | 311.2 ms | 311.3 ms | the same |
+| 16K tokens | 1186.1 ms | 1165.1 ms | 21 ms (about 1.8%) faster, every round |
+
+On this card the MTP block of a 16K prompt costs about 160 ms in all (1023 ms without the drafter), and a 512-token
+prompt was a little slower, so the switch stays off on a discrete card.
+
+Exactness: with the adaptive prefill budget off (`prefill_budget:0`; it sizes the ubatches by measured time, so two
+runs of one arm split differently), the RTX 5090 gave the same greedy text (128 tokens), the same draft acceptance
+lines and the same hash of the MTP K/V cells and of the last target row after each prompt, at 512, 4K and 16K tokens
+(2 prompts each), with the switch off and on, and in an off-off control run.

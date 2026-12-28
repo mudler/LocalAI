@@ -478,6 +478,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_gpu_sample_penalty: 'GPU that shares memory with the CPU',
       localai_kpool_reuse: 'Every backend',
       localai_kv_pad: 'Every backend',
+      localai_mtp_prompt_lite: 'Every backend',
       localai_mtp_wide: 'Every backend with native MTP',
       localai_mtp_one_stream: 'DGX Spark (GB10), a model with its MTP head inside the file',
       localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',
@@ -706,7 +707,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Default (On)')
-    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 33 steps')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 34 steps')
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
   })
 })

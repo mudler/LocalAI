@@ -544,6 +544,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "With several parallel requests, the window that each step attends over is rounded up to a multiple of 256 cells, and the pool list of a Qwen4 indexer to 64 pools. Eight requests cross one of these roundings every 32 steps, and the server then builds the step again and runs it once without its captured graph: a step of +40 ms on a 55 ms step. The roundings now grow with the number of parallel requests (up to 2048 cells), so this happens about every 128 steps. The padded cells are masked, so the output is the same. One request keeps the upstream rounding. On by default on a GPU that shares its memory with the CPU (DGX Spark, Jetson Thor), where it was measured; every other load keeps the upstream rounding until it is measured there. Off uses the upstream rounding.",
 	},
 	{
+		Row:    RowPrompts,
+		Option: "localai_mtp_prompt_lite", Env: "LLAMA_LOCALAI_MTP_PROMPT_LITE",
+		Patch: "0350-mtp-prompt-lite.patch", Default: PatchOff, Hardware: "Every backend",
+		Doc: "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Off by default: on a GPU with its own memory the block costs little and a short prompt was a little slower. On turns it on for every load.",
+	},
+	{
 		Row:    RowReplies,
 		Option: "localai_mtp_wide", Env: "LLAMA_LOCALAI_MTP_WIDE",
 		Patch: "0311-mtp-wide.patch", Default: PatchAuto, Hardware: "Every backend with native MTP",

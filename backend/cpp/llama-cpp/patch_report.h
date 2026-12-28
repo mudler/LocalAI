@@ -22,6 +22,7 @@
 //   0251 yield_park       every backend (server loop); off unless its variable is 1, which
 //                         grpc-server.cpp sets for a unified-memory load
 //   0253 kpool_reuse      every backend (it acts only on a model with a pooled indexer)
+//   0350 mtp_prompt_lite  every backend (an MTP draft context); off unless its variable is 1
 //   0310 kv_pad           every backend (pads for several decoding sequences; grpc-server.cpp sets 0 for a load
 //                         that is not unified-memory)
 //   0311 mtp_wide         every backend (automatic MTP drafting at one stream); off unless its variable is 1,
@@ -201,6 +202,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_yield_park",          report_rule::every_backend_opt_in }, // 0251
         { "localai_kpool_reuse",         report_rule::every_backend  }, // 0253
         { "localai_kv_pad",              report_rule::every_backend  }, // 0310
+        { "localai_mtp_prompt_lite",     report_rule::every_backend_opt_in }, // 0350
         { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
         { "localai_mtp_one_stream",      report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a GB10 MTP load)
         { "localai_mtp_vocab_paired",    report_rule::every_backend_opt_in }, // draft_vocab_policy.h

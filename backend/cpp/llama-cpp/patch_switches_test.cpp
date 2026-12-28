@@ -102,6 +102,7 @@ int main() {
         { "localai_yield_park",           "LLAMA_LOCALAI_YIELD_PARK",           "0251" },
         { "localai_kpool_reuse",          "LLAMA_LOCALAI_KPOOL_REUSE",          "0253" },
         { "localai_kv_pad",               "LLAMA_LOCALAI_KV_PAD",               "0310" },
+        { "localai_mtp_prompt_lite",      "LLAMA_LOCALAI_MTP_PROMPT_LITE",      "0350" },
         { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE",        "0155" },
         { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT",        "0156" },
         { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE",             "0311" },

@@ -1,0 +1,194 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+A catch-up ubatch of an MTP draft context computes only what its cache
+needs. While the target reads a prompt, and after each check of drafted
+tokens, the MTP draft context decodes the same tokens with no output row:
+it is there only to leave the K/V and indexer cells of the MTP block
+behind, which the later draft steps read. It ran the whole block: the
+query, the attention, the feed-forward network and its experts, and the
+head. After the graph is built, every node that no write into the memory
+of the context depends on is set to GGML_OP_NONE in place, so the kept
+nodes keep their order and use counts, the backends pick the same kernels
+and the cells hold the same bits. The graph is pruned only for an MTP
+draft context with no output and no embedding read-out; graph reuse
+compares n_outputs, so a pruned graph is never reused for a draft step.
+
+The decode of such a context also waited on the host for the target rows
+before it built its graph. The wait now comes right before the compute,
+so the graph is built while the target decode still runs.
+
+Off in the library: LLAMA_LOCALAI_MTP_PROMPT_LITE=1
+(localai_mtp_prompt_lite:true) turns it on. The development selector LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS ("graph",
+"wait") turns on one part.
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 922cff8..8369a6a 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -191,6 +191,17 @@ static bool localai_sync_once() {
+     return on;
+ }
+ 
++// LocalAI: localai_mtp_prompt_lite (LLAMA_LOCALAI_MTP_PROMPT_LITE, 1 = on, unset or 0 = off), see llama-model.cpp.
++// LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS (development: "graph", "wait" or "graph,wait") selects the parts.
++static bool localai_mtp_prompt_lite_wait() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_MTP_PROMPT_LITE");
++        const char * p = getenv("LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS");
++        return (v != nullptr && atoi(v) != 0) && (p == nullptr || strstr(p, "wait") != nullptr);
++    }();
++    return on;
++}
++
+ llama_context::llama_context(
+         const llama_model & model,
+               llama_context_params params) :
+@@ -2333,6 +2344,19 @@ llm_graph_result * llama_context::process_ubatch(const llama_ubatch & ubatch, ll
+         ctxprof::mark(ctxprof::CT_INPUTS); // LocalAI: hostprof
+     }
+ 
++    // LocalAI: localai_mtp_prompt_lite, the wait for the target rows that decode() deferred
++    if (state_wait_src != nullptr) {
++        llama_context * src = state_wait_src;
++        state_wait_src = nullptr;
++        if (src == cparams.ctx_state_src) {
++            if (src->ev_h_nextn_written_recorded) {
++                ggml_backend_event_synchronize(src->ev_h_nextn_written.get());
++            } else {
++                src->synchronize();
++            }
++        }
++    }
++
+     ctxprof::lap(-1); // LocalAI: hostprof
+     const auto status = graph_compute(res->get_gf(), ubatch.n_tokens > 1, sched_ub);
+     if (ctxprof::on()) {
+@@ -2887,7 +2911,11 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+     ggml_backend_t  state_backend = nullptr;
+     if (state_src) {
+         state_backend = backend_from_dev(state_src->h_nextn_dev_dev);
+-        if (state_src->ev_h_nextn_written_recorded) {
++        if (localai_mtp_prompt_lite_wait()) {
++            // LocalAI: localai_mtp_prompt_lite. Wait right before the compute (process_ubatch), so the graph of the
++            // catch-up is built while the target decode still runs.
++            state_wait_src = state_src;
++        } else if (state_src->ev_h_nextn_written_recorded) {
+             ggml_backend_event_synchronize(state_src->ev_h_nextn_written.get());
+         } else {
+             state_src->synchronize();
+diff --git a/src/llama-context.h b/src/llama-context.h
+index bc0009a..d768b54 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -564,6 +564,8 @@ private:
+     ggml_backend_event_ptr  ev_h_nextn_read;
+     bool ev_h_nextn_written_recorded = false;
+     bool ev_h_nextn_read_recorded    = false;
++    // LocalAI: localai_mtp_prompt_lite, the context whose h_nextn rows the next compute waits for
++    llama_context * state_wait_src = nullptr;
+ 
+     // reduced draft LM head, nullptr = full LM head
+     std::unique_ptr<llama_vocab_subset>  vocab_subset;
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 10c55eb..df591e9 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -35,6 +35,7 @@
+ #include <sstream>
+ #include <stdexcept>
+ #include <string>
++#include <unordered_set>
+ #include <vector>
+ 
+ static llama_model * llama_model_mapping(llm_arch arch, const llama_model_params & params) {
+@@ -3314,6 +3315,81 @@ llama_model::memory_layers llama_model::get_memory_layers_trunk() const {
+     return res;
+ }
+ 
++// LocalAI: localai_mtp_prompt_lite (LLAMA_LOCALAI_MTP_PROMPT_LITE, 1 = on, unset or 0 = off).
++// A catch-up ubatch of an MTP draft context returns no row: the prompt rows and the kept rows of a checked draft
++// are there only to leave the K/V and indexer cells of the MTP block behind, which the later draft steps read.
++// Every node that no write into the memory of the context depends on (the query, the attention, the FFN and its
++// experts, the head) is set to GGML_OP_NONE in place. The kept nodes keep their order and their use counts, so
++// the backends pick the same kernels for them and the cells hold the same bits.
++static bool localai_mtp_prompt_lite_enabled() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_MTP_PROMPT_LITE");
++        const char * p = getenv("LLAMA_LOCALAI_MTP_PROMPT_LITE_PARTS");
++        return (v != nullptr && atoi(v) != 0) && (p == nullptr || strstr(p, "graph") != nullptr);
++    }();
++    return on;
++}
++
++static void localai_mtp_prompt_lite(const llm_graph_params & params, ggml_cgraph * gf) {
++    const auto & cp = params.cparams;
++    if (params.gtype != LLM_GRAPH_TYPE_DECODER_MTP || cp.ctx_type != LLAMA_CONTEXT_TYPE_MTP || params.n_outputs != 0 ||
++            (cp.embeddings_nextn && !cp.embeddings_nextn_masked) || cp.embeddings || cp.embeddings_nextn_dev ||
++            std::any_of(cp.embeddings_layer_inp.begin(), cp.embeddings_layer_inp.end(), [](bool on) { return on; }) ||
++            !localai_mtp_prompt_lite_enabled()) {
++        return;
++    }
++
++    // a node that writes memory: its result is a view of a tensor that has a buffer at build time and holds no weights
++    const auto writes_memory = [](const ggml_tensor * t) {
++        if (t->op == GGML_OP_NONE || t->op == GGML_OP_VIEW || t->op == GGML_OP_RESHAPE || t->op == GGML_OP_PERMUTE ||
++                t->op == GGML_OP_TRANSPOSE || t->view_src == nullptr) {
++            return false;
++        }
++        const ggml_tensor * base = t->view_src;
++        while (base->view_src) {
++            base = base->view_src;
++        }
++        return base->buffer != nullptr && ggml_backend_buffer_get_usage(base->buffer) != GGML_BACKEND_BUFFER_USAGE_WEIGHTS;
++    };
++
++    const int n_nodes = ggml_graph_n_nodes(gf);
++    std::unordered_set<const ggml_tensor *> keep;
++    int n_writes = 0;
++    // the nodes are in topological order, so every user of a node comes after it
++    for (int i = n_nodes - 1; i >= 0; --i) {
++        ggml_tensor * t = ggml_graph_node(gf, i);
++        if (writes_memory(t)) {
++            keep.insert(t);
++            n_writes++;
++        }
++        if (keep.count(t)) {
++            for (int j = 0; j < GGML_MAX_SRC; ++j) {
++                if (t->src[j]) {
++                    keep.insert(t->src[j]);
++                }
++            }
++        }
++    }
++    if (n_writes == 0) {
++        return;
++    }
++
++    int n_off = 0;
++    for (int i = 0; i < n_nodes; ++i) {
++        ggml_tensor * t = ggml_graph_node(gf, i);
++        if (!keep.count(t) && t->op != GGML_OP_NONE) {
++            t->op = GGML_OP_NONE;
++            n_off++;
++        }
++    }
++
++    static bool logged = false;
++    if (!logged) {
++        logged = true;
++        LLAMA_LOG_INFO("%s: an MTP catch-up ubatch runs %d of %d nodes (%d memory writes)\n", __func__, n_nodes - n_off, n_nodes, n_writes);
++    }
++}
++
+ ggml_cgraph * llama_model::build_graph(const llm_graph_params & params) const {
+     std::unique_ptr<llm_graph_context> llm = build_arch_graph(params);
+ 
+@@ -3338,6 +3414,8 @@ ggml_cgraph * llama_model::build_graph(const llm_graph_params & params) const {
+ 
+     llm->res->set_outputs(params);
+ 
++    localai_mtp_prompt_lite(params, llm->res->get_gf()); // LocalAI: localai_mtp_prompt_lite
++
+     return llm->res->get_gf();
+ }
+ 

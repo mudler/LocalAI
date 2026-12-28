@@ -2821,6 +2821,19 @@
       "hardware": "Every backend"
     },
     {
+      "key": "localai_mtp_prompt_lite",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_prompt_lite",
+      "type": "bool",
+      "default": "off",
+      "doc": "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Off by default: on a GPU with its own memory the block costs little and a short prompt was a little slower. On turns it on for every load.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MTP_PROMPT_LITE",
+      "hardware": "Every backend"
+    },
+    {
       "key": "localai_softcap_relu_sqr",
       "target": "option",
       "path": "options",
@@ -3794,6 +3807,9 @@
           "key": "localai_prompt_chunk_slots",
           "changes_output": true,
           "quality": "Only where localai_prompt_chunk gives a longer chunk: prompts read in a step next to decoding slots use the batch of the load before the chunk, so their output is that of a load without the chunk; prompts read alone use the chunk (see localai_prompt_chunk)."
+        },
+        {
+          "key": "localai_mtp_prompt_lite"
         }
       ],
       "quality": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
