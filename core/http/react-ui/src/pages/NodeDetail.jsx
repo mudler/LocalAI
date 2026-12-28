@@ -4,7 +4,7 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { capacityReading, nodeLifecycleAction, vramReading } from '../utils/nodeFleet'
-import { attentionOf, isDown, leavePreview, memoryOf, shortPeer, updateTargetsForNode } from '../utils/swarm'
+import { attentionOf, isDown, leavePreview, memoryOf, shortPeer, updateTargets } from '../utils/swarm'
 import { nodeConnections } from '../utils/workerRoster'
 import { weightsInForce } from '../utils/connectionWeights'
 import { hardwareOf, statusOf } from '../utils/workerStatus'
@@ -17,10 +17,9 @@ import WindowPicker from '../components/swarm/WindowPicker'
 import DaysHistory from '../components/swarm/DaysHistory'
 import { useClusterSettings } from '../hooks/useClusterSettings'
 import { useAuth } from '../context/AuthContext'
-import { useOperateSummary } from '../contexts/OperateSummaryContext'
 import { LIVE_POLL_MS, NO_VALUE, readNodeList, readTelemetry } from '../utils/nodeTelemetry'
 import { useUpdates } from '../contexts/UpdatesContext'
-import { entriesFromPairs, entryOf } from '../utils/nodeUpdates'
+import { entryOf } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import PageLoading from '../components/PageLoading'
 import { Button, StatusChip, Tabs } from '../components/ui'
@@ -61,7 +60,6 @@ export default function NodeDetail() {
   const { t: tu } = useTranslation('updates')
   const { t: tc } = useTranslation('cluster')
   const { isAdmin } = useAuth()
-  const operate = useOperateSummary()
   const weights = useClusterSettings()
   const updates = useUpdates()
   const [updatePlan, setUpdatePlan] = useState(null)
@@ -253,10 +251,9 @@ export default function NodeDetail() {
     else next.set('tab', value)
     return next
   }, { replace: true })
-  const updatePairs = updateTargetsForNode({ upgrades: operate?.upgrades, nodes: cluster.nodes || [node], nodeId: node.id }).pairs
-  const planUpdates = () => setUpdatePlan(entriesFromPairs({
-    pairs: updatePairs, items: updates?.snapshot ? updates.snapshot.items : [], nodes: cluster.nodes || [node], upgrades: operate?.upgrades,
-  }))
+  const nodeUpdates = updateTargets({
+    rows: updates?.rows, items: updates?.snapshot?.items, nodes: cluster.nodes || [node], selectedIds: new Set([node.id]),
+  }).entries
   const connections = nodeConnections(node)
   const inForce = weightsInForce(weights.data)
 
@@ -303,7 +300,7 @@ export default function NodeDetail() {
           {action === 'approve' && <Button variant="primary" icon="check" onClick={approve}>{t('actions.approve')}</Button>}
           {action === 'drain' && <Button icon="pause" onClick={() => setDialog('drain')}>{t('actions.drain')}</Button>}
           {action === 'resume' && <Button icon="play" onClick={resume}>{t('actions.resume')}</Button>}
-          {updatePairs.length > 0 && <Button icon="arrow-up" onClick={planUpdates} data-testid="detail-update">{tc('inspector.update')}</Button>}
+          {nodeUpdates.length > 0 && <Button icon="arrow-up" onClick={() => setUpdatePlan(nodeUpdates)} data-testid="detail-update">{tc('inspector.update')}</Button>}
           <Button variant="danger-ghost" icon="trash" onClick={() => { setTyped(''); setDialog('remove') }}>{t('actions.remove')}</Button>
         </div>
       </header>

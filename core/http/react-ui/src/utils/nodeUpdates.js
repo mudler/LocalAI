@@ -151,39 +151,6 @@ export function nodeConfirmed(entry, snapshot) {
   return 'unchanged'
 }
 
-// The plan of the Nodes page's bulk update. The page picks the (backend,
-// node) pairs (utils/swarm.updateTargets); this gives each pair its line, with
-// the version the node reports and the models it names when the read model
-// knows the node. A pair the read model does not know still gets a line, with
-// no models named: that reads as "none recorded", never as "none stop".
-export function entriesFromPairs({ pairs, items, nodes, upgrades }) {
-  const nameOf = new Map((nodes || []).map(n => [n.id, n.name || n.id]))
-  const out = []
-  for (const pair of pairs || []) {
-    const item = (items || []).find(i => i.kind === 'gallery' && i.name === pair.backend)
-    const node = item && (item.nodes || []).find(n => n.nodeId === pair.nodeId)
-    if (item && node) {
-      out.push({ ...entryOf(item, node), nodeName: nameOf.get(pair.nodeId) || node.nodeName || pair.nodeId, state: 'behind' })
-      continue
-    }
-    const u = upgrades && upgrades[pair.backend]
-    out.push({
-      key: `${pair.backend}@${pair.nodeId}`,
-      itemId: `gallery:${pair.backend}`,
-      backend: pair.backend,
-      nodeId: pair.nodeId,
-      nodeName: nameOf.get(pair.nodeId) || pair.nodeId,
-      from: '',
-      to: versionLabel(u && u.available_version),
-      toVersion: (u && u.available_version) || '',
-      toDigest: '',
-      models: [],
-      state: 'behind',
-    })
-  }
-  return out
-}
-
 // A backend row that nodes report. An update of it reaches every worker that
 // has it, and a worker stops the running models of the backend first, so it
 // never starts without the confirmation of the node dialog.

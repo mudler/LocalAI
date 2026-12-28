@@ -117,58 +117,66 @@ test('finds the models that run on a single replica', () => {
   assert.deepEqual(singleReplicaModels(rows, nodes), ['one'])
 })
 
-test('a bulk update goes to the nodes that drifted, or to every healthy backend node', () => {
+// A backend of the read model and the row the Changes page makes of it.
+const update = (name, nodes, extra = {}) => ({
+  id: `gallery:${name}`, kind: 'gallery', name, state: 'update', installedVersion: '1', availableVersion: '2', nodes, ...extra,
+})
+const on = (nodeId, version = '1', extra = {}) => ({ nodeId, version, ...extra })
+const plan = (items, nodes, selected, rowExtra = {}) => updateTargets({
+  rows: items.map(i => ({ id: i.id, kind: i.kind, state: 'ready', to: i.availableVersion || i.availableDigest || '', ...rowExtra })),
+  items,
+  nodes,
+  selectedIds: selected && new Set(selected),
+})
+const keys = targets => targets.entries.map(e => e.key)
+
+test('a bulk update goes to the healthy backend nodes that have the backend', () => {
   const nodes = [node('a'), node('b'), node('c', { node_type: 'agent' }), node('d', { status: 'offline' })]
-  const withDrift = { x: { backend_name: 'x', available_version: '2', node_drift: [{ node_id: 'b' }] } }
-  assert.deepEqual(updateTargets({ upgrades: withDrift, nodes }).nodeIds, ['b'])
-  const noDrift = { x: { backend_name: 'x', available_version: '2' } }
-  assert.deepEqual(updateTargets({ upgrades: noDrift, nodes }).nodeIds, ['a', 'b'])
-  assert.deepEqual(updateTargets({ upgrades: noDrift, nodes, selectedIds: new Set(['a']) }).nodeIds, ['a'])
-  assert.deepEqual(updateTargets({ upgrades: { y: { backend_name: 'y' } }, nodes }).pairs, [])
+  const items = [update('x', [on('a'), on('b'), on('c'), on('d')])]
+  assert.deepEqual(plan(items, nodes).nodeIds, ['a', 'b'])
+  assert.deepEqual(plan(items, nodes, []).nodeIds, ['a', 'b'])
+  assert.deepEqual(plan(items, nodes, ['a']).nodeIds, ['a'])
+  assert.deepEqual(plan([update('y', [])], nodes).entries, [])
+  assert.deepEqual(plan([update('y', undefined)], nodes).entries, [])
 })
 
-test('a bulk update targets only workers reporting that backend and never widens past non-empty drift', () => {
-  const nodes = [node('mac'), node('linux1'), node('linux2'), node('linux3'), node('linux4')]
-  const mixed = {
-    'metal-vllm-cpp': {
-      backend_name: 'metal-vllm-cpp',
-      available_version: 'sha256:abcdef123456',
-      nodes: [{ node_id: 'mac' }],
-    },
-  }
-  assert.deepEqual(updateTargets({ upgrades: mixed, nodes }).pairs, [
-    { backend: 'metal-vllm-cpp', nodeId: 'mac' },
-  ])
-  assert.deepEqual(
-    updateTargets({ upgrades: mixed, nodes, selectedIds: new Set(['linux1', 'linux2']) }).pairs,
-    [],
-  )
-  assert.deepEqual(
-    updateTargets({ upgrades: { x: { backend_name: 'x', available_version: '2', nodes: [] } }, nodes }).pairs,
-    [],
-  )
+test('a bulk update never targets a platform that lacks the backend', () => {
+  const nodes = [node('mac'), node('linux1'), node('linux2')]
+  const items = [
+    update('cuda12-vllm-cpp', [on('linux1'), on('linux2')]),
+    update('metal-vllm-cpp', [on('mac')]),
+  ]
+  assert.deepEqual(keys(plan(items, nodes)), ['cuda12-vllm-cpp@linux1', 'cuda12-vllm-cpp@linux2', 'metal-vllm-cpp@mac'])
+  assert.deepEqual(keys(plan(items, nodes, ['mac'])), ['metal-vllm-cpp@mac'])
+  assert.deepEqual(keys(plan([items[1]], nodes, ['linux1', 'linux2'])), [])
+})
 
-  const drifted = {
-    'vllm-cpp': {
-      backend_name: 'vllm-cpp',
-      available_version: '2',
-      nodes: [{ node_id: 'mac' }, { node_id: 'linux1' }],
-      node_drift: [{ node_id: 'mac' }],
-    },
-    'ghost-drift': {
-      backend_name: 'ghost-drift',
-      available_version: '2',
-      nodes: [{ node_id: 'linux1' }],
-      node_drift: [{ node_id: 'mac' }],
-    },
-  }
-  assert.deepEqual(
-    updateTargets({ upgrades: drifted, nodes, selectedIds: new Set(['linux1']) }).pairs,
-    [],
-  )
-  assert.deepEqual(updateTargets({ upgrades: drifted, nodes }).pairs, [
-    { backend: 'vllm-cpp', nodeId: 'mac' },
-  ])
+test('a release that coincides with drift reaches every node that is behind', () => {
+  const nodes = [node('a'), node('b'), node('c'), node('d')]
+  const items = [update('x', [on('a'), on('b'), on('c', '0', { drift: true })])]
+  assert.deepEqual(plan(items, nodes).nodeIds, ['a', 'b', 'c'])
+  assert.deepEqual(plan(items, nodes, ['a', 'd']).nodeIds, ['a'])
+})
+
+test('a bulk update leaves out the nodes that are up to date', () => {
+  const nodes = [node('a'), node('b'), node('c')]
+  const drift = update('x', [on('a', '2'), on('b', '2'), on('c', '1', { drift: true })], { state: 'drift', installedVersion: '2' })
+  assert.deepEqual(plan([drift], nodes).nodeIds, ['c'])
+  assert.deepEqual(plan([drift], nodes, ['a']).entries, [])
+  const digests = update('y', [{ nodeId: 'a', digest: 'sha256:new' }, { nodeId: 'b', digest: 'sha256:old' }], {
+    installedVersion: '', availableVersion: '', availableDigest: 'sha256:new',
+  })
+  assert.deepEqual(plan([digests], nodes).nodeIds, ['b'])
+})
+
+test('a bulk update takes only the backends that can be updated now and name a build', () => {
+  const nodes = [node('a', { name: 'alpha' })]
+  const items = [update('x', [on('a')])]
+  assert.equal(plan(items, nodes).entries[0].nodeName, 'alpha')
+  assert.deepEqual(plan(items, nodes, null, { state: 'blocked' }).nodeIds, ['a'])
+  for (const state of ['updating', 'failed']) assert.deepEqual(plan(items, nodes, null, { state }).entries, [])
+  const unnamed = update('z', [on('a')], { state: 'drift', installedVersion: '', availableVersion: '' })
+  assert.deepEqual(plan([unnamed], nodes).entries, [])
 })
 
 test('builds join commands that carry no secret', () => {

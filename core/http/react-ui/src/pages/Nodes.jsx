@@ -15,7 +15,6 @@ import { useSplitManagement } from '../hooks/useSplitManagement'
 import { useOperateSummary } from '../contexts/OperateSummaryContext'
 import { clusterEviction, evictionCounts } from '../components/nodes/nodeEviction'
 import { useUpdates } from '../contexts/UpdatesContext'
-import { entriesFromPairs } from '../utils/nodeUpdates'
 import NodeUpdateDialog from '../components/updates/NodeUpdateDialog'
 import { Button, Callout, EmptyState, Segmented, PageLoading } from '../components/ui'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -216,22 +215,16 @@ export default function Nodes() {
     })()
   }
 
-  const targets = useMemo(
-    () => updateTargets({ upgrades: summary?.upgrades, nodes, selectedIds }),
-    [summary?.upgrades, nodes, selectedIds],
-  )
   // Every update asks first: a worker stops the running models of a backend
   // before it installs the new one. The dialog names them, then runs the
   // nodes one after another and shows each result.
   const updates = useUpdates()
+  const targets = useMemo(
+    () => updateTargets({ rows: updates?.rows, items: updates?.snapshot?.items, nodes, selectedIds }),
+    [updates?.rows, updates?.snapshot, nodes, selectedIds],
+  )
   const [updatePlan, setUpdatePlan] = useState(null)
-  const planFor = pairs => setUpdatePlan(entriesFromPairs({
-    pairs,
-    items: updates && updates.snapshot ? updates.snapshot.items : [],
-    nodes,
-    upgrades: summary?.upgrades,
-  }))
-  const updateBackends = () => { if (targets.pairs.length > 0) planFor(targets.pairs) }
+  const updateBackends = () => { if (targets.entries.length > 0) setUpdatePlan(targets.entries) }
 
   const cta = (
     <>
@@ -308,7 +301,7 @@ export default function Nodes() {
             { id: 'history', label: tc('history.tab') },
           ]}
         />
-        {targets.pairs.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
+        {targets.entries.length > 0 && <Button size="sm" icon="arrow-up" onClick={updateBackends} data-testid="bulk-update">{updateLabel}</Button>}
       </div>
 
       {shownView !== 'history' && (
