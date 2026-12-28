@@ -140,7 +140,6 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 		fn = func() ([]float32, int, error) {
 			predictOptions := gRPCPredictOpts(modelConfig, loader.ModelPath)
 			withRequestPriority(ctx, predictOptions)
-			defer hideOutputFor(ctx, loader, modelConfig)()
 			// The call outlives the request, but keeps its privacy.
 			callCtx := privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx))
 			if len(tokens) > 0 {

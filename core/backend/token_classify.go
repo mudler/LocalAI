@@ -115,7 +115,6 @@ func ModelTokenClassify(text string, opts TokenClassifyOptions, loader *model.Mo
 			traceID = trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceTokenClassify, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(text, 200)})
 		}
 		defer trace.CancelBackendTrace(traceID)
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		resp, err := inferenceModel.TokenClassify(ctx, &pb.TokenClassifyRequest{
 			ModelIdentity: modelConfig.Model,
 			Text:          text,

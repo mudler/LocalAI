@@ -702,6 +702,9 @@ func realtimeVoiceViewer(c echo.Context) voiceprofile.Viewer {
 
 func Realtime(application *application.Application) echo.HandlerFunc {
 	return func(c echo.Context) error {
+		if refused, err := refuseZeroRetentionRealtime(c); refused {
+			return err
+		}
 		// The handshake is where a paired client names its model, so the list
 		// of its key is enforced here, before the upgrade, and not only by the
 		// middleware that read the request first.

@@ -187,6 +187,7 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 			xlog.Debug("GRPC Service Started")
 
 			client = NewModel(modelID, serverAddress, process)
+			client.guard = ml.hideOutputOf(modelID)
 		} else {
 			xlog.Debug("external backend is a uri")
 			// address

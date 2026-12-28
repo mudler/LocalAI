@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -50,6 +51,9 @@ type Client struct {
 
 	// conns holds the connection that calls share. See connCache.
 	conns connCache
+
+	// guard runs around each call that can carry content. See GuardCalls.
+	guard atomic.Pointer[CallGuard]
 
 	sync.Mutex
 	opMutex sync.Mutex
@@ -110,6 +114,8 @@ func (c *Client) dial(extra ...grpc.DialOption) (*grpc.ClientConn, error) {
 			grpc.MaxCallRecvMsgSize(maxGRPCMessageSize),
 			grpc.MaxCallSendMsgSize(maxGRPCMessageSize),
 		),
+		grpc.WithChainUnaryInterceptor(c.guardUnary),
+		grpc.WithChainStreamInterceptor(c.guardStream),
 	}
 	if c.token != "" {
 		opts = append(opts, grpc.WithPerRPCCredentials(bearerToken{token: c.token}))

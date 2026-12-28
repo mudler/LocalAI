@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/trace"
 	grpcpkg "github.com/mudler/LocalAI/pkg/grpc"
@@ -211,7 +212,7 @@ func (m *MotionEndpoints) Create(c echo.Context) error {
 			m.mu.Unlock()
 		}
 	}()
-	ctx, cancel := context.WithCancel(m.app.ApplicationConfig().Context)
+	ctx, cancel := context.WithCancel(privacy.WithLevel(m.app.ApplicationConfig().Context, privacy.FromContext(c.Request().Context())))
 	defer func() {
 		if !success {
 			cancel()
@@ -262,7 +263,7 @@ func (m *MotionEndpoints) Create(c echo.Context) error {
 	s.last.Store(time.Now().UnixNano())
 	if conf := m.app.ApplicationConfig(); conf.EnableTracing {
 		trace.InitBackendTracingIfEnabled(conf.TracingMaxItems, conf.TracingMaxBodyBytes)
-		s.traceID = trace.BeginBackendTrace(trace.BackendTrace{Timestamp: s.started, Type: trace.BackendTraceMotion, ModelName: s.model, Backend: s.engine, Summary: "motion: " + s.profile})
+		s.traceID = trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: s.started, Type: trace.BackendTraceMotion, ModelName: s.model, Backend: s.engine, Summary: "motion: " + s.profile})
 	}
 	m.mu.Lock()
 	m.sessions[s.id] = s

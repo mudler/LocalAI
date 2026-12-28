@@ -90,7 +90,6 @@ func Rerank(ctx context.Context, request *proto.RerankRequest, loader *model.Mod
 	// construction (#10952).
 	request.ModelIdentity = modelConfig.Model
 
-	defer hideOutputFor(ctx, loader, modelConfig)()
 	res, err := rerankModel.Rerank(ctx, request)
 
 	if appConfig.EnableTracing {

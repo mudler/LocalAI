@@ -29,6 +29,7 @@ var (
 	anthropicBaseURL  string
 	ollamaBaseURL     string
 	tmpDir            string
+	backendTempDir    string
 	backendPath       string
 	modelsPath        string
 	configPath        string
@@ -804,6 +805,13 @@ var _ = BeforeSuite(func() {
 	// Create application instance (GeneratedContentDir so sound-generation/TTS can write files the handler sends)
 	generatedDir := filepath.Join(tmpDir, "generated")
 	Expect(os.MkdirAll(generatedDir, 0750)).To(Succeed())
+	// The mock backend prints what it receives, so that the incognito specs see
+	// whether the output of a backend is kept.
+	Expect(os.Setenv("MOCK_BACKEND_PRINT_REQUESTS", "1")).To(Succeed())
+	// The backends keep their raw output below this directory.
+	backendTempDir = filepath.Join(tmpDir, "backend-tmp")
+	Expect(os.MkdirAll(backendTempDir, 0o750)).To(Succeed())
+	Expect(os.Setenv("LOCALAI_BACKEND_TEMP_DIR", backendTempDir)).To(Succeed())
 	localAIApp, err = localaiapp.New(
 		config.WithContext(appCtx),
 		config.WithSystemState(systemState),

@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/mudler/xlog"
 )
 
 const (
@@ -18,7 +20,11 @@ const (
 // followOutput gives emit each line that a process writes to the file at path,
 // until ended closes and the file is read to its end. The last lines of a
 // process that crashes say why, so they must not get lost.
-func followOutput(path string, ended <-chan struct{}, emit func(line string)) error {
+//
+// Output that is read while hidden returns true must not stay on the disk
+// either: the file is emptied as soon as it is read to its end. The process
+// appends, so it goes on at the start of the empty file.
+func followOutput(path string, ended <-chan struct{}, hidden func() bool, emit func(line string)) error {
 	// #nosec G304 -- the output file of a process that this package started.
 	f, err := os.Open(path)
 	if err != nil {
@@ -32,9 +38,24 @@ func followOutput(path string, ended <-chan struct{}, emit func(line string)) er
 		emit(strings.TrimRight(partial.String(), "\r\n"))
 		partial.Reset()
 	}
+	secret := false // the file holds output that was read while hidden
+	remove := func() {
+		if !secret {
+			return
+		}
+		if err := os.Truncate(path, 0); err != nil {
+			xlog.Warn("Could not remove the hidden output of a backend from its output file", "path", path, "error", err)
+			return
+		}
+		secret = false
+		if _, err := f.Seek(0, io.SeekStart); err == nil {
+			r.Reset(f)
+		}
+	}
 	last := false
 	for {
 		chunk, err := r.ReadSlice('\n')
+		secret = secret || (len(chunk) > 0 && hidden())
 		partial.Write(chunk)
 		switch {
 		case err == nil || partial.Len() >= maxOutputLine:
@@ -46,8 +67,10 @@ func followOutput(path string, ended <-chan struct{}, emit func(line string)) er
 			if partial.Len() > 0 {
 				flush()
 			}
+			remove()
 			return nil
 		default:
+			remove()
 			select {
 			case <-ended:
 				last = true // one more read takes what came before the end

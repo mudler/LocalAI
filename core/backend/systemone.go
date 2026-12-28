@@ -50,7 +50,6 @@ func ModelSystemOne(requestJSON string, loader *model.ModelLoader, modelConfig c
 			})
 		}
 		defer trace.CancelBackendTrace(traceID)
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		resp, err := b.Score(ctx, &pb.ScoreRequest{
 			Prompt:        requestJSON,
 			QuestionType:  "systemone",

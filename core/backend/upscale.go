@@ -25,7 +25,6 @@ func ImageUpscale(ctx context.Context, src, dst string, scale int, loader *model
 			return err
 		}
 		defer release()
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		result, err := inferenceModel.UpscaleImage(
 			ctx,
 			&proto.UpscaleImageRequest{

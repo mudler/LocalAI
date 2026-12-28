@@ -56,6 +56,7 @@ func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, 
 	if err := checkPromptMarkers(modelConfig, appConfig, options.Prompt, options.NegativePrompt); err != nil {
 		return nil, err
 	}
+	ctx := privacy.WithLevel(appConfig.Context, options.Privacy)
 	opts := ModelOptions(modelConfig, appConfig)
 	inferenceModel, err := loader.Load(opts...)
 	if err != nil {
@@ -64,8 +65,6 @@ func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, 
 	}
 
 	fn := func() error {
-		ctx := privacy.WithLevel(appConfig.Context, options.Privacy)
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		_, err := inferenceModel.GenerateVideo(
 			ctx,
 			&proto.GenerateVideoRequest{
@@ -118,7 +117,7 @@ func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, 
 		originalFn := fn
 		fn = func() error {
 			startTime := time.Now()
-			traceID := trace.BeginBackendTrace(trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceVideoGeneration, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(options.Prompt, 200)})
+			traceID := trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceVideoGeneration, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(options.Prompt, 200)})
 			defer trace.CancelBackendTrace(traceID)
 			err := originalFn()
 			duration := time.Since(startTime)
@@ -128,7 +127,7 @@ func VideoGeneration(options VideoGenerationOptions, loader *model.ModelLoader, 
 				errStr = err.Error()
 			}
 
-			trace.RecordBackendTrace(trace.BackendTrace{
+			trace.RecordBackendTraceFor(ctx, trace.BackendTrace{
 				ID:        traceID,
 				Timestamp: startTime,
 				Duration:  duration,

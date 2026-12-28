@@ -1,8 +1,12 @@
 package model
 
 import (
+	"context"
 	"sync"
 	"time"
+
+	"github.com/mudler/LocalAI/core/privacy"
+	"github.com/mudler/LocalAI/pkg/grpc"
 )
 
 // HiddenOutputLine is what the server logs, and keeps in the backend logs,
@@ -49,15 +53,33 @@ func (ml *ModelLoader) HideBackendOutput(modelID string) (release func()) {
 	}
 }
 
+// hideOutputOf is the guard of the calls to the backend of modelID: it hides the
+// output while a request that may not leave content runs. It belongs to the
+// client and not to the callers, so a new kind of call cannot forget it. The
+// context of the call must carry the privacy level of its request.
+func (ml *ModelLoader) hideOutputOf(modelID string) grpc.CallGuard {
+	return func(ctx context.Context) func() {
+		if privacy.Allows(ctx, privacy.StoreContent) {
+			return func() {}
+		}
+		return ml.HideBackendOutput(modelID)
+	}
+}
+
 // outputLine is the line of a backend's output as the server may log it.
 func (ml *ModelLoader) outputLine(modelID, line string) string {
-	h := &ml.hiddenOutput
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.count[modelID] > 0 || ml.backendLogs.OutputHidden(modelID) {
+	if ml.outputHidden(modelID) {
 		return HiddenOutputLine
 	}
 	return line
+}
+
+// outputHidden reports whether a request hides the output of modelID now.
+func (ml *ModelLoader) outputHidden(modelID string) bool {
+	h := &ml.hiddenOutput
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.count[modelID] > 0 || ml.backendLogs.OutputHidden(modelID)
 }
 
 // maxHideLease bounds a lease, so a server that is gone does not hide the

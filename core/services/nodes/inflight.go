@@ -39,10 +39,6 @@ type InFlightTrackingClient struct {
 
 	firstOnce       sync.Once // guards onFirstComplete
 	onFirstComplete func()    // called once after the first tracked inference call completes
-
-	// hideOutput keeps what the backend prints during a call out of the logs of
-	// the worker, when the request of ctx may not leave content. Optional.
-	hideOutput func(ctx context.Context) (release func())
 }
 
 // Compile-time contract: *InFlightTrackingClient must implement the FULL backend
@@ -81,22 +77,12 @@ func (c *InFlightTrackingClient) OnFirstComplete(fn func()) {
 	c.onFirstComplete = fn
 }
 
-// HideOutput sets what hides the output of the backend during a call.
-func (c *InFlightTrackingClient) HideOutput(hide func(ctx context.Context) (release func())) {
-	c.hideOutput = hide
-}
-
 func (c *InFlightTrackingClient) track(ctx context.Context) func() {
-	showOutput := func() {}
-	if c.hideOutput != nil {
-		showOutput = c.hideOutput(ctx)
-	}
 	if err := c.registry.IncrementInFlight(ctx, c.nodeID, c.modelName, c.replicaIndex); err != nil {
 		xlog.Warn("Failed to increment in-flight counter", "node", c.nodeID, "model", c.modelName, "replica", c.replicaIndex, "error", err)
-		return showOutput
+		return func() {}
 	}
 	return func() {
-		showOutput()
 		decCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := c.registry.DecrementInFlight(decCtx, c.nodeID, c.modelName, c.replicaIndex); err != nil {

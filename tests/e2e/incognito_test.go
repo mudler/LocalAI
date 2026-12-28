@@ -60,7 +60,40 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 		Eventually(func() bool { return chatsIdle(id) }, 60*time.Second, 200*time.Millisecond).Should(BeTrue())
 		places := sentinelPlaces(sentinel, logs)
 		Expect(places).To(ContainElement(ContainSubstring(".trace")), "the trace of the chat is kept and scanned")
+		Eventually(func() []string { return sentinelPlaces(sentinel, logs) }, 10*time.Second, 200*time.Millisecond).Should(And(
+			ContainElement(ContainSubstring("backend-logs")),
+			ContainElement(ContainSubstring(backendTempDir)),
+		), "the mock backend prints the request: its log and its raw output are scanned")
 	})
+
+	// The client of the backend hides the output, so this holds for every call.
+	// The table takes calls that no chat makes.
+	DescribeTable("the backend output of a zero-retention call is not kept",
+		func(path string, body func(text string) map[string]any) {
+			url := strings.TrimSuffix(apiURL, "/v1") + path
+			// Control: at the normal level the output is found on disk.
+			normal := newSentinel("CALL")
+			code, out := incognitoDo(http.MethodPost, url, body(normal), "")
+			Expect(code).To(Equal(http.StatusOK), string(out))
+			Eventually(func() []string { return sentinelPlaces(normal, logs) }, 10*time.Second, 200*time.Millisecond).Should(And(
+				ContainElement(ContainSubstring("backend-logs")),
+				ContainElement(ContainSubstring(backendTempDir)),
+			))
+
+			sentinel := newSentinel("ZCALL")
+			code, out = incognitoDo(http.MethodPost, url, body(sentinel), privacy.NameZeroRetention)
+			Expect(code).To(Equal(http.StatusOK), string(out))
+			// The raw output is emptied a moment after it is written.
+			Eventually(func() []string { return sentinelPlaces(sentinel, logs) }, 5*time.Second, 200*time.Millisecond).Should(BeEmpty())
+			Consistently(func() []string { return sentinelPlaces(sentinel, logs) }, 3*time.Second, 500*time.Millisecond).Should(BeEmpty())
+		},
+		Entry("tokenize", "/v1/tokenize", func(t string) map[string]any { return map[string]any{"model": "mock-model", "content": t} }),
+		Entry("embeddings", "/v1/embeddings", func(t string) map[string]any { return map[string]any{"model": "mock-model", "input": t} }),
+		Entry("rerank", "/v1/rerank", func(t string) map[string]any {
+			return map[string]any{"model": "mock-model", "query": t, "documents": []string{"a", "b"}, "top_n": 1}
+		}),
+		Entry("speech", "/v1/audio/speech", func(t string) map[string]any { return map[string]any{"model": "mock-model", "input": t} }),
+	)
 
 	DescribeTable("a zero-retention chat leaves the sentinel nowhere and keeps the usage counter",
 		func(withAgent bool) {
@@ -80,7 +113,7 @@ var _ = Describe("Incognito chats keep nothing", Label("Chats", "Incognito"), fu
 			_, list := chatsDo(http.MethodGet, chatsBase()+"?limit=200", nil)
 			Expect(string(list)).NotTo(ContainSubstring(id))
 
-			Expect(sentinelPlaces(sentinel, logs)).To(BeEmpty())
+			Eventually(func() []string { return sentinelPlaces(sentinel, logs) }, 5*time.Second, 200*time.Millisecond).Should(BeEmpty())
 			Eventually(usageRequests, 10*time.Second, 200*time.Millisecond).Should(BeNumerically(">", before), "the usage counter of the request is kept")
 
 			// Discarding the chat ends it.
@@ -366,7 +399,7 @@ func tracesContain(text string) bool {
 func sentinelPlaces(text string, logs *logCapture) []string {
 	var found []string
 	cfg := localAIApp.ApplicationConfig()
-	roots := []string{cfg.DataPath, cfg.GeneratedContentDir, modelsPath}
+	roots := []string{cfg.DataPath, cfg.GeneratedContentDir, modelsPath, backendTempDir}
 	for _, root := range roots {
 		if root == "" {
 			continue

@@ -113,7 +113,6 @@ func ModelScore(prompt string, candidates []string, opts ScoreOptions, loader *m
 			traceID = trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceScore, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(prompt, 200)})
 		}
 		defer trace.CancelBackendTrace(traceID)
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		resp, err := b.Score(ctx, &pb.ScoreRequest{
 			ModelIdentity:        modelConfig.Model,
 			Prompt:               prompt,

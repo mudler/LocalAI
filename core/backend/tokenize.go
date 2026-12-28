@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/trace"
 	"github.com/mudler/LocalAI/pkg/grpc"
@@ -25,12 +26,8 @@ func tokenizeTokenCount(resp *pb.TokenizationResponse) int {
 	return len(resp.Tokens)
 }
 
-func ModelTokenize(s string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (schema.TokenizeResponse, error) {
-	return ModelTokenizeCtx(context.Background(), s, loader, modelConfig, appConfig)
-}
-
-// ModelTokenizeCtx is ModelTokenize for the request of ctx: a zero-retention
-// request leaves no trace with its text.
+// ModelTokenizeCtx tokenizes s for the request of ctx: a zero-retention request
+// leaves no trace with its text.
 func ModelTokenizeCtx(ctx context.Context, s string, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (schema.TokenizeResponse, error) {
 
 	var inferenceModel grpc.Backend
@@ -61,7 +58,7 @@ func ModelTokenizeCtx(ctx context.Context, s string, loader *model.ModelLoader, 
 	defer trace.CancelBackendTrace(traceID)
 
 	// tokenize the string
-	resp, err := inferenceModel.TokenizeString(appConfig.Context, predictOptions)
+	resp, err := inferenceModel.TokenizeString(privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx)), predictOptions)
 
 	if appConfig.EnableTracing {
 		errStr := ""

@@ -29,7 +29,6 @@ func ImageGeneration(ctx context.Context, height, width, step, seed int, positiv
 	}
 
 	fn := func() error {
-		defer hideOutputFor(ctx, loader, modelConfig)()
 		_, err := inferenceModel.GenerateImage(
 			ctx,
 			&proto.GenerateImageRequest{

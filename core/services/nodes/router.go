@@ -1174,11 +1174,13 @@ func (r *SmartRouter) tryWarmPath(ctx context.Context, att *routeAttempt) *Route
 }
 
 func (r *SmartRouter) trackedClient(client grpc.Backend, node *BackendNode, trackingKey string, replica int) *InFlightTrackingClient {
-	tracked := NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
-	tracked.HideOutput(func(ctx context.Context) func() {
+	// The worker does not see which requests may leave no content.
+	if !grpc.GuardCalls(client, func(ctx context.Context) func() {
 		return r.outputHider.Hide(ctx, node, model.BackendProcessKey(trackingKey, replica))
-	})
-	return tracked
+	}) {
+		xlog.Error("The output of a backend cannot be hidden during a zero-retention request", "node", node.Name, "model", trackingKey)
+	}
+	return NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
 }
 
 // lockWarmReplica locks the loaded replica the warm path routes to, or

@@ -77,7 +77,6 @@ func ModelTranscription(ctx context.Context, audio, language string, translate, 
 }
 
 func ModelTranscriptionWithOptions(ctx context.Context, req TranscriptionRequest, ml *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (*schema.TranscriptionResult, error) {
-	defer hideOutputFor(ctx, ml, modelConfig)()
 	transcriptionModel, err := loadTranscriptionModel(ctx, ml, modelConfig, appConfig)
 	if err != nil {
 		return nil, err
@@ -183,7 +182,6 @@ func ModelTranscriptionStream(ctx context.Context, req TranscriptionRequest, ml 
 	}
 	defer release()
 
-	defer hideOutputFor(ctx, ml, modelConfig)()
 	return transcriptionModel.AudioTranscriptionStream(ctx, pbReq, func(chunk *proto.TranscriptStreamResponse) {
 		if chunk == nil {
 			return

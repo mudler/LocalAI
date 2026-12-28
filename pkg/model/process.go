@@ -333,6 +333,12 @@ func (ml *ModelLoader) launchProcess(record bool, grpcProcess, id string, server
 	}
 
 	env := backendTempEnvironment(os.Environ(), runtime.tempDir)
+	// Python buffers what it prints to a file. A line would then come out long
+	// after the request that made it, when its output is no longer hidden, and
+	// the last lines before a crash would be lost.
+	if os.Getenv("PYTHONUNBUFFERED") == "" {
+		env = append(env, "PYTHONUNBUFFERED=1")
+	}
 	// Vulkan backends are self-contained: they bundle their own loader and
 	// Mesa driver .so files in lib/ plus the matching ICD manifests in
 	// vulkan/icd.d/. Add those manifests to the loader's search so it doesn't rely on
@@ -425,7 +431,7 @@ func (ml *ModelLoader) launchProcess(record bool, grpcProcess, id string, server
 	var output sync.WaitGroup
 	follow := func(stream, path string) {
 		output.Go(func() {
-			err := followOutput(path, grpcControlProcess.Done(), func(line string) {
+			err := followOutput(path, grpcControlProcess.Done(), func() bool { return ml.outputHidden(id) }, func(line string) {
 				text := ml.outputLine(id, line)
 				xlog.Debug("GRPC "+stream, "id", strings.Join([]string{id, serverAddress}, "-"), "line", text)
 				if ml.backendLoggingEnabled.Load() {
@@ -488,7 +494,7 @@ func (ml *ModelLoader) launchProcess(record bool, grpcProcess, id string, server
 			// A stop we didn't initiate — a SIGSEGV from a missing shared
 			// library, a Python ImportError, an OOM kill, an unexpected self-exit.
 			if diagnostic := lastNonEmptyLine(grpcControlProcess.StderrPath(), startupStderrTailBytes); diagnostic != "" {
-				fields = append(fields, "stderr", diagnostic)
+				fields = append(fields, "stderr", ml.outputLine(id, diagnostic))
 			}
 			xlog.Warn("Backend process exited unexpectedly", fields...)
 		}

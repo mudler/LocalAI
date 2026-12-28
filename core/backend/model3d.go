@@ -1,10 +1,12 @@
 package backend
 
 import (
+	"context"
 	"maps"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/trace"
 	"github.com/mudler/LocalAI/pkg/grpc/proto"
 	model "github.com/mudler/LocalAI/pkg/model"
@@ -25,7 +27,10 @@ type Model3DGenerationOptions struct {
 	Params       map[string]string
 }
 
-func Model3DGeneration(options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
+// Model3DGeneration prepares a 3D generation for the request of ctx. The call
+// outlives the request, but keeps its privacy level.
+func Model3DGeneration(ctx context.Context, options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
+	ctx = privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx))
 	opts := ModelOptions(modelConfig, appConfig)
 	inferenceModel, err := loader.Load(opts...)
 	if err != nil {
@@ -35,7 +40,7 @@ func Model3DGeneration(options Model3DGenerationOptions, loader *model.ModelLoad
 
 	fn := func() error {
 		_, err := inferenceModel.Generate3D(
-			appConfig.Context,
+			ctx,
 			&proto.Generate3DRequest{
 				Src:          options.Image,
 				Dst:          options.Destination,
@@ -77,7 +82,7 @@ func Model3DGeneration(options Model3DGenerationOptions, loader *model.ModelLoad
 		originalFn := fn
 		fn = func() error {
 			startTime := time.Now()
-			traceID := trace.BeginBackendTrace(trace.BackendTrace{Timestamp: startTime, Type: traceType, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(traceSummary, 200)})
+			traceID := trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: traceType, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: trace.TruncateString(traceSummary, 200)})
 			defer trace.CancelBackendTrace(traceID)
 			err := originalFn()
 			duration := time.Since(startTime)
@@ -87,7 +92,7 @@ func Model3DGeneration(options Model3DGenerationOptions, loader *model.ModelLoad
 				errStr = err.Error()
 			}
 
-			trace.RecordBackendTrace(trace.BackendTrace{
+			trace.RecordBackendTraceFor(ctx, trace.BackendTrace{
 				ID:        traceID,
 				Timestamp: startTime,
 				Duration:  duration,

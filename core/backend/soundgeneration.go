@@ -140,7 +140,6 @@ func SoundGeneration(
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
-	defer hideOutputFor(ctx, loader, modelConfig)()
 	res, err := soundGenModel.SoundGeneration(ctx, req)
 
 	if appConfig.EnableTracing {
