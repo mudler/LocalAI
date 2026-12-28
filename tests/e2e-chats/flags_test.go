@@ -71,7 +71,7 @@ var _ = Describe("Options and removed routes", func() {
 		Expect(code).To(Equal(http.StatusNotFound), string(raw))
 		Expect(collectionsEnabled(c)).To(BeTrue())
 		Expect(in.Log()).To(ContainSubstring("Chats are turned off"))
-		var features map[string]bool
+		var features map[string]any
 		Expect(c.get("/api/features", &features)).To(Equal(http.StatusOK))
 		Expect(features).To(And(HaveKeyWithValue("chats", false), HaveKeyWithValue("triggers", false), HaveKeyWithValue("connectors", false), HaveKeyWithValue("agent_jobs", false)))
 	})
