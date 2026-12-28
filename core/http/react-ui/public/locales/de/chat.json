@@ -159,7 +159,9 @@
     "notAChat": "Diese Datei ist kein Chat-Export.",
     "imported": "\"{{title}}\" importiert.",
     "importFailed": "Der Chat konnte nicht importiert werden: {{message}}",
-    "modelChanged": "Der nächste Turn verwendet {{model}}."
+    "modelChanged": "Der nächste Turn verwendet {{model}}.",
+    "focusModeAutoCollapsed": "Fokusmodus hat die Seitenleiste eingeklappt.",
+    "dontShowAgain": "Nicht mehr anzeigen"
   },
   "menu": {
     "trigger": "Chats",

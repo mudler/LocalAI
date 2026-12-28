@@ -113,6 +113,10 @@ The chat page (`/app/chats/<id>`) shows one chat.
 - **Chat settings** (the sliders icon in the header) holds the [settings]({{% relref "/features/chats-and-agents/chats-api#settings-rename-and-model-change" %}}):
   a system prompt, temperature, top P, top K, context size and reasoning
   effort. **Save settings** sends them all; they apply from the next turn.
+  On desktop, a notice appears when focus mode automatically collapses the
+  sidebar. Use its **Chat settings** link to find the focus mode switch, the
+  close icon to dismiss the current notice, or **Don't show again** to hide
+  future notices in this browser.
 - **While the model works** you can keep typing and attach files. A message you
   send waits at the end of the chat with a dashed edge, and the edge turns solid
   when the model takes it at its next step. Edit or remove it until then. While

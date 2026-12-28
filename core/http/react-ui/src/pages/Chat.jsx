@@ -1,5 +1,6 @@
 import { scrollBehavior } from '../utils/motion'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useOutletContext, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { fromState } from '../utils/editorNav'
@@ -149,6 +150,10 @@ import { usePages } from '../hooks/usePages'
 import { CHAT_UNDO_MS, useChatDelete } from '../hooks/useChatDelete'
 import { announceChats } from '../hooks/useRecentChats'
 import { readSidebarCollapsed } from '../utils/sidebarState'
+// eslint-disable-next-line no-unused-vars
+import Callout from '../components/ui/Callout'
+// eslint-disable-next-line no-unused-vars
+import Button from '../components/ui/Button'
 import './chat.css'
 import './chats.css'
 
@@ -156,6 +161,7 @@ import './chats.css'
 const HEADER_PULLED = 2
 
 const FOCUS_MODE_KEY = 'localai_chat_focus_mode'
+const FOCUS_HINT_SEEN_KEY = 'localai_chat_focus_hint_dismissed'
 
 // The streamed answer is Markdown, and parsing and sanitising it costs the
 // whole text: 90 ms is below the eye's sense of lag and turns a token storm
@@ -589,8 +595,14 @@ function ChatPage() {
   })
   const focusActive = focusModeEnabled && hasThread && !focusOverride
   const prevAppCollapseRef = useRef(null)
+  const [showFocusHint, setShowFocusHint] = useState(false)
+  const dismissFocusHint = useCallback(() => {
+    setShowFocusHint(false)
+    try { localStorage.setItem(FOCUS_HINT_SEEN_KEY, 'true') } catch { /* private mode */ }
+  }, [])
   const toggleFocusMode = (next) => {
     setFocusModeEnabled(next)
+    if (!next) dismissFocusHint()
     try { localStorage.setItem(FOCUS_MODE_KEY, String(next)) } catch { /* private mode */ }
   }
 
@@ -674,6 +686,12 @@ function ChatPage() {
     if (focusActive) {
       if (prevAppCollapseRef.current === null) {
         prevAppCollapseRef.current = readSidebarCollapsed()
+        const isDesktop = typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches
+        if (isDesktop && !prevAppCollapseRef.current) {
+          let seen = false
+          try { seen = localStorage.getItem(FOCUS_HINT_SEEN_KEY) === 'true' } catch { /* private mode */ }
+          if (!seen) setShowFocusHint(true)
+        }
       }
       window.dispatchEvent(new CustomEvent('sidebar-collapse', { detail: { collapsed: true } }))
     } else if (prevAppCollapseRef.current !== null) {
@@ -1645,6 +1663,47 @@ function ChatPage() {
             </p>
           )
         })()}
+
+        {showFocusHint && focusActive && createPortal(
+          <Callout
+            tone="warn"
+            role="status"
+            className="cx-focus-hint"
+            testId="focus-mode-hint"
+            actions={(
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={dismissFocusHint}
+                  data-testid="focus-hint-dismiss"
+                >
+                  {t('toasts.dontShowAgain')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="close"
+                  aria-label={t('header.close')}
+                  title={t('header.close')}
+                  onClick={() => setShowFocusHint(false)}
+                  data-testid="focus-hint-close"
+                />
+              </>
+            )}
+          >
+            <span>{t('toasts.focusModeAutoCollapsed')}</span>
+            <button
+              type="button"
+              className="cx-link cx-focus-hint__link"
+              onClick={() => { setShowFocusHint(false); setShowSettings(true) }}
+              data-testid="focus-hint-settings"
+            >
+              {t('header.chatSettings')}
+            </button>
+          </Callout>,
+          document.body,
+        )}
 
         <div className="cx-stage">
           <div className="cx-body" ref={messagesRef}>

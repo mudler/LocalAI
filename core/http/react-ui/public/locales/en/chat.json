@@ -152,7 +152,9 @@
     "imported": "Imported \"{{title}}\".",
     "importFailed": "The chat could not be imported: {{message}}",
     "modelChanged": "The next turn uses {{model}}.",
-    "windowSet": "The context window of {{model}} is now {{window}} tokens."
+    "windowSet": "The context window of {{model}} is now {{window}} tokens.",
+    "focusModeAutoCollapsed": "Focus mode collapsed the sidebar.",
+    "dontShowAgain": "Don't show again"
   },
   "menu": {
     "trigger": "Chats",
