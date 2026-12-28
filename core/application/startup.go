@@ -507,6 +507,10 @@ func New(opts ...config.AppOption) (*Application, error) {
 		}
 	}
 
+	// The join of this instance to another one as a worker, after the pool:
+	// its loop check reads the workers of the pool.
+	application.startInstanceJoin()
+
 	// Before anything installs or deletes.
 	application.startChangeLog()
 

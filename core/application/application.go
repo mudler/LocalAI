@@ -54,6 +54,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover/distsync"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/hosthistory"
+	"github.com/mudler/LocalAI/core/services/instancejoin"
 	"github.com/mudler/LocalAI/core/services/loadoutcome"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
 	localaiInproc "github.com/mudler/LocalAI/core/services/localaitools/inproc"
@@ -371,6 +372,11 @@ type Application struct {
 	workersMu    sync.Mutex
 	workersErr   error
 	workersClose bool
+
+	// instanceJoin is the join of this instance to another one as a worker
+	// (instance_join.go); nil when this instance cannot join.
+	instanceJoin     *instancejoin.Manager
+	instanceIdentity string
 
 	// failoverSync shares failover state between frontends; nil in
 	// standalone mode or when it could not start.
@@ -1162,6 +1168,9 @@ func (a *Application) Shutdown() error {
 		a.stopChangeLog()
 		// Before the database of a cluster closes: it writes what is left.
 		a.stopWorkerHistory()
+		// Before the backends of this process stop: the worker of a join
+		// drains its node on the other instance first.
+		a.stopInstanceJoin()
 		a.distributed.Shutdown()
 		a.shutdownWorkers()
 		if a.modelLoader != nil {

@@ -18853,7 +18853,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend; it is the only time the plain token is shown. Admin only.",
+                "description": "Mints a random join token that lets a worker register with the cluster. It is good for 10 minutes and one use unless the request says otherwise (up to 24 hours and 100 uses, for Kubernetes or Compose), it can limit the connections of the worker (nats, websocket; P2P workers use their own invite), and a worker that uses it waits for an admin approval unless auto_approve is true (the default comes from the cluster setting join_auto_approve, off unless set). The server keeps only a hash of the token. The response carries the plain token and ready-to-copy commands for each way to run a worker (install script, Windows, docker, docker compose, kubernetes, manual), built from the external URL of this frontend. On a worker pool it also carries share_link, a localai://join link that another LocalAI instance pastes on its Join another instance page to join as a worker. It is the only time the plain token is shown. Admin only.",
                 "tags": [
                     "Nodes"
                 ],
@@ -20283,6 +20283,192 @@ const docTemplate = `{
                         "schema": {
                             "type": "object",
                             "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "/api/instance-join": {
+            "get": {
+                "description": "Returns whether this instance joined another LocalAI instance as a worker, and the state: none, connecting, waiting_approval, connected, reconnecting, paused, stopping, ended or left, with the last error. It never shows the share link or the token. Admin only.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "The join of this instance to another one",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "503": {
+                        "description": "This instance cannot join another one",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Redeems a share link of another LocalAI instance: this instance runs a worker in its own process, which registers with the other instance and holds a websocket tunnel to it. This instance keeps serving its own users; only the compute of its backends is shared. The offer is required: enabled (off keeps the join paused), max_loads (models of the other instance loaded at once, 0 is no cap) and memory_percent (share of the GPU memory, 0 is no cap). The join is kept in the data path and comes back after a restart. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Join another instance as a worker",
+                "parameters": [
+                    {
+                        "description": "share link and offer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a share link, an expired one, or no offer",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The link makes a loop, or this instance joined another one already",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Stops the worker of the join: the other instance drains this node and it deregisters, as any worker that stops. Then the join, the own credential of the node and the models that the other instance staged here are removed. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Leave the instance that this instance joined",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "404": {
+                        "description": "This instance joined no other instance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/instance-join/offer": {
+            "put": {
+                "description": "Changes the offer: enabled off pauses it (the worker stops and the other instance drains this node, the join is kept), on resumes it; a change of max_loads or memory_percent starts the worker again with the new limits. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Change what this instance offers to the instance it joined",
+                "parameters": [
+                    {
+                        "description": "offer",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/instancejoin.Status"
+                        }
+                    },
+                    "400": {
+                        "description": "A limit is out of range",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "This instance joined no other instance",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/instance-join/preview": {
+            "post": {
+                "description": "Reads a share link of another instance, checks its expiry and that it makes no loop (a link to this instance, or to an instance that is a worker of this one), and returns the instance it leads to, what this machine has to offer and the offer that the form starts from. It does not contact the other instance and spends nothing. Admin only; with authentication off, only from this machine.",
+                "tags": [
+                    "Nodes"
+                ],
+                "summary": "Check a share link before joining",
+                "parameters": [
+                    {
+                        "description": "share link",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinPreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.InstanceJoinPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "Not a share link, or an expired one",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The link makes a loop",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 }
@@ -34702,14 +34888,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -38463,6 +38649,80 @@ const docTemplate = `{
                 }
             }
         },
+        "instancejoin.Offer": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled is off when the admin paused the offer: the worker is stopped\nand the other instance drains this node, and the join is kept.",
+                    "type": "boolean"
+                },
+                "max_loads": {
+                    "description": "MaxLoads caps the models of the other instance loaded here at once.\n0 is no cap.",
+                    "type": "integer"
+                },
+                "memory_percent": {
+                    "description": "MemoryPercent caps the share of the GPU memory of this machine that the\nother instance may place models in (the VRAM budget of the node). 0 is\nno cap.",
+                    "type": "integer"
+                }
+            }
+        },
+        "instancejoin.State": {
+            "type": "string",
+            "enum": [
+                "none",
+                "connecting",
+                "waiting_approval",
+                "connected",
+                "reconnecting",
+                "paused",
+                "stopping",
+                "ended",
+                "left"
+            ],
+            "x-enum-varnames": [
+                "StateNone",
+                "StateConnecting",
+                "StateWaitingApproval",
+                "StateConnected",
+                "StateReconnecting",
+                "StatePaused",
+                "StateStopping",
+                "StateEnded",
+                "StateLeft"
+            ]
+        },
+        "instancejoin.Status": {
+            "type": "object",
+            "properties": {
+                "instance": {
+                    "type": "string"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "offer": {
+                    "$ref": "#/definitions/instancejoin.Offer"
+                },
+                "since": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/instancejoin.State"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "library.Info": {
             "type": "object",
             "properties": {
@@ -39023,6 +39283,95 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.InstanceJoinHost": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "instance": {
+                    "type": "string"
+                },
+                "loopback": {
+                    "description": "Loopback says that the address names the machine of the other\ninstance only: the link works only when both run on one machine.",
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstanceJoinMachine": {
+            "type": "object",
+            "properties": {
+                "gpu_vendor": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "type": "string"
+                },
+                "total_ram": {
+                    "type": "integer"
+                },
+                "total_vram": {
+                    "type": "integer"
+                },
+                "unified_memory": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "localai.InstanceJoinPreview": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "$ref": "#/definitions/localai.InstanceJoinHost"
+                },
+                "machine": {
+                    "$ref": "#/definitions/localai.InstanceJoinMachine"
+                },
+                "offer": {
+                    "description": "Offer is the offer that the form starts from. The admin confirms it,\nor changes it, before the join.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    ]
+                }
+            }
+        },
+        "localai.InstanceJoinPreviewRequest": {
+            "type": "object",
+            "properties": {
+                "link": {
+                    "description": "Link is the share link that the other instance made.",
+                    "type": "string"
+                }
+            }
+        },
+        "localai.InstanceJoinRequest": {
+            "type": "object",
+            "properties": {
+                "link": {
+                    "type": "string"
+                },
+                "node_name": {
+                    "description": "NodeName is the name of this instance on the other one. Empty is the\nhost name of this machine.",
+                    "type": "string"
+                },
+                "offer": {
+                    "description": "Offer is what this instance lends. It is required: the admin chooses\nit at the first join.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/instancejoin.Offer"
+                        }
+                    ]
+                }
+            }
+        },
         "localai.JoinCommands": {
             "type": "object",
             "properties": {
@@ -39202,6 +39551,10 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                },
+                "share_link": {
+                    "description": "ShareLink carries the token to another LocalAI instance, which joins as\na worker on its Join another instance page with no command. It is set\non a worker pool, for a token that allows the websocket connection.",
+                    "type": "string"
                 },
                 "state": {
                     "description": "unused, partly_used, used_up, expired or revoked",

@@ -736,6 +736,7 @@ func API(application *application.Application) (*echo.Echo, error) {
 	} else {
 		registerNodeRoutes(e, application, adminMiddleware, opcache, application.Workers())
 	}
+	registerInstanceJoinRoutes(e, application, adminMiddleware)
 
 	routes.RegisterOpenAIRoutes(e, requestExtractor, application)
 	routes.RegisterAnthropicRoutes(e, requestExtractor, application)

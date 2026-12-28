@@ -2,7 +2,10 @@ package http
 
 import (
 	"net/http"
+	"os"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
@@ -13,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/routes"
 	"github.com/mudler/LocalAI/core/services/cluster"
 	"github.com/mudler/LocalAI/core/services/galleryop"
+	"github.com/mudler/LocalAI/core/services/instancejoin"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/tunnel"
 	"github.com/mudler/LocalAI/pkg/natsauth"
@@ -78,6 +82,12 @@ func registerNodeRoutes(e *echo.Echo, app *application.Application, adminMiddlew
 			localai.WithStagedModels(app),
 			localai.WithNodeStorage(app.NodeStorage()),
 			localai.WithRouteStates(p.Health.RouteJudge()),
+			// Another LocalAI instance may join as a worker with a share
+			// link. Refuse this instance itself and the instance that this
+			// one joined: the two would serve each other in a loop.
+			localai.WithLoopGuard(func(labels map[string]string) error {
+				return app.InstanceJoin().RefuseWorker(labels[instancejoin.LabelInstance])
+			}),
 		)
 	}
 	natsCfg := distCfg.NatsAuthConfig()
@@ -95,7 +105,7 @@ func registerNodeRoutes(e *echo.Echo, app *application.Application, adminMiddlew
 	if d := app.Distributed(); d != nil {
 		clusterAdmin = routes.ClusterAdmin{Settings: d.Settings, NATS: d.NATS, State: d.NATS, JoinTokens: d.JoinTokens}
 	} else if p := pool; p != nil {
-		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens}
+		clusterAdmin = routes.ClusterAdmin{Settings: p.Settings, JoinTokens: p.JoinTokens, ShareLink: shareLinkOf(app)}
 		// Without accounts every caller is an administrator, so only a caller
 		// on this machine may make a join token.
 		if app.ApplicationConfig().WorkerAdmissionNeedsLocalOperator() {
@@ -111,6 +121,49 @@ func registerNodeRoutes(e *echo.Echo, app *application.Application, adminMiddlew
 		routes.RegisterJoinScriptRoutes(e, nil, nil)
 	}
 	routes.RegisterNodeAdminRoutes(e, registry, remoteUnloader, app.GalleryService(), opcache, app.ApplicationConfig(), adminMiddleware, app.AuthDB(), app.ApplicationConfig().Auth.APIKeyHMACSecret, app.ApplicationConfig().Distributed.WorkerAuthToken(), natsCfg, workerHTTPDial, app.UpgradeChecker(), registerOpts...)
+}
+
+// registerInstanceJoinRoutes mounts the routes of the join of this instance
+// to another one (Join another instance). With authentication off, only a
+// caller on this machine may read a link or change the join, as only such a
+// caller may make a join token on a worker pool.
+func registerInstanceJoinRoutes(e *echo.Echo, app *application.Application, adminMiddleware echo.MiddlewareFunc) {
+	r := routes.InstanceJoinRoutes{NodeName: func() string {
+		name, _ := os.Hostname()
+		return name
+	}}
+	// A nil *Manager in the interface would not be nil: keep the interface
+	// empty on an instance that cannot join.
+	if j := app.InstanceJoin(); j != nil {
+		r.Joiner = j
+	}
+	if !app.ApplicationConfig().Auth.Enabled {
+		r.LocalOnly = httpMiddleware.RequireLocalOperator(routes.LocalOperatorInstanceJoinMessage(app.ApplicationConfig().APIAddress))
+	}
+	routes.RegisterInstanceJoinRoutes(e, adminMiddleware, r)
+}
+
+// shareLinkOf writes the share link of a join token of the worker pool: what
+// another LocalAI instance pastes to join this one as a worker. It is nil on
+// an instance that has no identity, which writes no link.
+func shareLinkOf(app *application.Application) localai.ShareLinkFunc {
+	self := app.InstanceIdentity()
+	if self == "" {
+		return nil
+	}
+	name, _ := os.Hostname()
+	if len(name) > 64 {
+		name = name[:64]
+	}
+	return func(baseURL, token string, expires time.Time) string {
+		return instancejoin.Link{
+			URL:      strings.TrimRight(baseURL, "/"),
+			Token:    token,
+			Expires:  expires,
+			Instance: self,
+			Name:     name,
+		}.String()
+	}
 }
 
 // registerLazyWorkerRoutes mounts the routes of the workers for an instance

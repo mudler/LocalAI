@@ -190,6 +190,14 @@ var adminRoutesWithoutTool = map[string]string{
 	"POST /api/cluster/join-tokens":       "the token is a credential shown once: a person mints it and passes it on",
 	"GET /api/cluster/join-tokens":        "the list of join tokens is read on the Nodes page; minting stays a person's act",
 	"DELETE /api/cluster/join-tokens/:id": "revoking a join token is done on the Nodes page next to the list",
+	// Joining another instance redeems a share link, which carries a join
+	// token, and lends the compute of this machine: a person's act on the
+	// Join another instance page, like the token it redeems.
+	"GET /api/instance-join":          "the state of the join is read on the Join another instance page",
+	"POST /api/instance-join/preview": "the share link is a credential: it must not pass through a chat",
+	"POST /api/instance-join":         "the share link is a credential, and lending this machine is a person's choice",
+	"PUT /api/instance-join/offer":    "the offer of this machine is chosen by a person on the Join another instance page",
+	"DELETE /api/instance-join":       "leaving is a click on the Join another instance page, next to the state",
 	// P2P: an invite link and a relay claim code are credentials that must
 	// not pass through a chat; a new identity unpairs every device; the
 	// relay admin and the mode are set on the Swarm, P2P page.
