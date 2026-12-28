@@ -49,8 +49,7 @@ The images are large because each engine package carries its own GPU runtime lib
 (CUDA, ROCm or oneAPI). The ROCm image carries four engines, one per GPU family. Each image
 also carries the same set of engines for Tencent Hy4-Flash, for Inkling 2 Mini and for Muse-Glimmer 1.5 30B, which run on their own
 engine programs (`strata-hy4`, `strata-inkling` and `strata-glimmer`) and have their own packages; the launcher picks the one
-that matches the card, as it does for the Qwen engine. Upstream publishes the Hy4-Flash and Inkling engines for the same targets as above.
-It publishes no Linux Intel (SYCL) engine for Muse-Glimmer, so the `intel-strata` image holds none: a Muse-Glimmer model there stops at load with a message that says so.
+that matches the card, as it does for the Qwen engine. Upstream publishes the Hy4-Flash, Inkling and Muse-Glimmer engines for the same targets as above.
 
 ## Licensing
 
