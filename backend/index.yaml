@@ -26472,3 +26472,111 @@
   uri: quay.io/go-skynet/local-ai-backends:master-gpu-vulkan-avatarforcing-cpp
   mirrors:
     - localai/localai-backends:master-gpu-vulkan-avatarforcing-cpp
+- name: tinyasr
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+- name: tinyasr-development
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr-development
+    metal: metal-tinyasr-development
+- name: cpu-tinyasr
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-tinyasr
+  mirrors:
+    - localai/localai-backends:latest-cpu-tinyasr
+- name: cpu-tinyasr-development
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-tinyasr
+  mirrors:
+    - localai/localai-backends:master-cpu-tinyasr
+- name: metal-tinyasr
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  uri: quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-tinyasr
+  mirrors:
+    - localai/localai-backends:latest-metal-darwin-arm64-tinyasr
+- name: metal-tinyasr-development
+  license: gpl-3.0-or-later
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-tinyasr
+  mirrors:
+    - localai/localai-backends:master-metal-darwin-arm64-tinyasr

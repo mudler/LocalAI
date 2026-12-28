@@ -237,6 +237,10 @@
       "path": "backend/go/timestral-cpp/",
       "os": ["linux", "darwin"]
     },
+    "tinyasr": {
+      "path": "backend/go/tinyasr/",
+      "os": ["linux", "darwin"]
+    },
     "transformers": {
       "path": "backend/python/transformers/",
       "os": ["linux", "darwin"]

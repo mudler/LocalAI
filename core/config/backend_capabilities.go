@@ -746,6 +746,14 @@ var BackendCapabilities = map[string]BackendCapability{
 		Description:         "CrispASR GGUF runtime — speech recognition, VAD, and model-dependent TTS",
 	},
 
+	"tinyasr": {
+		LoadsLocalModelFile: true,
+		GRPCMethods:         []GRPCMethod{MethodAudioTranscription},
+		PossibleUsecases:    []string{UsecaseTranscript},
+		DefaultUsecases:     []string{UsecaseTranscript},
+		Description:         "TinyASR — small multilingual CPU speech recognition, one explicit language per request",
+	},
+
 	// --- Sound generation backends ---
 	"acestep-cpp": {
 		LoadsLocalModelFile: true,
