@@ -113,6 +113,37 @@ type StagedFile struct {
 	Content string `yaml:"content,omitempty" json:"-"`
 	// Retire is set for an old file the new version no longer lists.
 	Retire bool `yaml:"retire,omitempty" json:"retire,omitempty"`
+	// Keep is set when Next is the kept copy of an earlier version instead of
+	// a download: it is never deleted, and an undo moves it back to Next.
+	Keep bool `yaml:"keep,omitempty" json:"keep,omitempty"`
+}
+
+// KeptModel is the previous version kept of a model, for a roll back: its
+// config and its gallery file, and where its replaced files are.
+type KeptModel struct {
+	// ReplacedAt is when the version was replaced, and ChangeID the operation
+	// that did it.
+	ReplacedAt time.Time `yaml:"replaced_at"`
+	ChangeID   string    `yaml:"change_id,omitempty"`
+	// Newer is a version that a roll back replaced: the newer one of the
+	// two.
+	Newer bool `yaml:"newer,omitempty"`
+	// Previous is the version: its origin, config and gallery file.
+	Previous Previous `yaml:"previous"`
+	// NextConfigSHA256 is the hash of the config that replaced it, which
+	// tells whether the config was edited since.
+	NextConfigSHA256 string `yaml:"next_config_sha256,omitempty"`
+	// Files are the replaced files, moved aside. A file that both versions
+	// share is not listed.
+	Files []KeptFile `yaml:"files,omitempty"`
+}
+
+// KeptFile is one replaced file: its place in the version it belongs to, and
+// where its copy is now. Both are relative to the models directory.
+type KeptFile struct {
+	Path string `yaml:"path"`
+	Copy string `yaml:"copy"`
+	Size int64  `yaml:"size"`
 }
 
 // Previous is what a rollback restores: the origin, the managed files and the
@@ -150,6 +181,11 @@ type Journal struct {
 	// a crash, a config with this hash means the commit wrote it.
 	ToConfigSHA256 string `yaml:"to_config_sha256,omitempty" json:"to_config_sha256,omitempty"`
 	ConfigOnly     bool   `yaml:"config_only,omitempty" json:"config_only,omitempty"`
+	// Rollback is an upgrade that goes back to the kept version.
+	Rollback bool `yaml:"rollback,omitempty" json:"rollback,omitempty"`
+	// EndHold is an upgrade by hand of a held model, which ends the hold once
+	// it is confirmed. A retry of it does the same.
+	EndHold bool `yaml:"end_hold,omitempty" json:"end_hold,omitempty"`
 	// Choices are the keep-mine (mine) or take-gallery (gallery) choices for
 	// the keys a person edited, by dotted key.
 	Choices map[string]string `yaml:"choices,omitempty" json:"choices,omitempty"`

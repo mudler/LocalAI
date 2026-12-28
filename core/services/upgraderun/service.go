@@ -818,7 +818,11 @@ func (s *Service) Retry(ctx context.Context, actor, runID string) (Run, error) {
 	var req StartRequest
 	for _, it := range run.Items {
 		if it.RetryEligible() {
-			req.Items = append(req.Items, StartItem{Kind: it.Kind, Name: it.Name})
+			si := StartItem{Kind: it.Kind, Name: it.Name}
+			if it.Extra[ExtraEndHold] == "true" {
+				si.Extra = map[string]string{ExtraEndHold: "true"}
+			}
+			req.Items = append(req.Items, si)
 		}
 	}
 	if len(req.Items) == 0 {

@@ -16,6 +16,15 @@ type UpgradeOption func(*upgradeOptions)
 
 type upgradeOptions struct {
 	skipIfBusy bool
+	keep       *KeptBuild
+}
+
+// WithKeepReplaced makes UpgradeBackend keep the build it replaces, so that
+// RollBackBackend can put it back. changeID is the operation that upgrades.
+func WithKeepReplaced(changeID string) UpgradeOption {
+	return func(options *upgradeOptions) {
+		options.keep = &KeptBuild{ChangeID: changeID}
+	}
 }
 
 // WithSkipIfBackendBusy makes UpgradeBackend return

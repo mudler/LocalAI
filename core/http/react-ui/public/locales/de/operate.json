@@ -235,7 +235,9 @@
       "removing": "{{kind}} wird entfernt",
       "failedRemoval": "{{kind}} konnte nicht entfernt werden",
       "failedStaging": "Modell konnte nicht vorbereitet werden",
-      "paused": "Pausiert"
+      "paused": "Pausiert",
+      "rollingBack": "{{kind}} wird zurückgesetzt",
+      "failedRollback": "{{kind}} konnte nicht zurückgesetzt werden"
     },
     "upgradeVersions": "{{from}} auf {{to}}",
     "upgradeWaiting": "Wartet auf den Start des Add-on-Dienstes. Nächste Prüfung in {{seconds}} s.",

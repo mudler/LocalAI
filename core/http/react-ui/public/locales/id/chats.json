@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} terinstal",
           "delete": "{{kind}} {{name}} dihapus",
-          "upgrade": "{{kind}} {{name}} diperbarui"
+          "upgrade": "{{kind}} {{name}} diperbarui",
+          "rollback": "{{kind}} {{name}} dikembalikan"
         },
         "failed": {
           "install": "{{kind}} {{name}}: instalasi gagal",
           "delete": "{{kind}} {{name}}: penghapusan gagal",
-          "upgrade": "{{kind}} {{name}}: pembaruan gagal"
+          "upgrade": "{{kind}} {{name}}: pembaruan gagal",
+          "rollback": "{{kind}} {{name}}: pengembalian gagal"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: instalasi dibatalkan",
           "delete": "{{kind}} {{name}}: penghapusan dibatalkan",
-          "upgrade": "{{kind}} {{name}}: pembaruan dibatalkan"
+          "upgrade": "{{kind}} {{name}}: pembaruan dibatalkan",
+          "rollback": "{{kind}} {{name}}: pengembalian dibatalkan"
         },
         "needsReview": {
           "install": "Add-on {{name}} perlu ditinjau agar bisa dipasang"
@@ -944,7 +947,8 @@
         "installing": "Memasang {{name}}",
         "upgrading": "Memperbarui {{name}}",
         "removing": "Menghapus {{name}}",
-        "staging": "Mentransfer {{name}}"
+        "staging": "Mentransfer {{name}}",
+        "rollingBack": "Mengembalikan {{name}}"
       },
       "failedTitle": {
         "installing": "Gagal memasang {{name}}",
@@ -957,7 +961,8 @@
         "installed": "{{name}} terpasang",
         "upgraded": "{{name}} diperbarui",
         "removed": "{{name}} dihapus",
-        "staged": "{{name}} ditransfer"
+        "staged": "{{name}} ditransfer",
+        "rolledBack": "{{name}} dikembalikan"
       }
     },
     "chatsOff": "Chats nonaktif",

@@ -30,6 +30,8 @@ func (n *natsControlServer) subject(v controlVerb) (string, error) {
 		return messaging.SubjectNodeBackendDelete(n.nodeID), nil
 	case verbBackendList:
 		return messaging.SubjectNodeBackendList(n.nodeID), nil
+	case verbBackendPrevious:
+		return messaging.SubjectNodeBackendPrevious(n.nodeID), nil
 	case verbModelsRunning:
 		return messaging.SubjectNodeModelsRunning(n.nodeID), nil
 	case verbModelUnload:

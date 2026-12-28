@@ -36,6 +36,9 @@ type UpgradeInfo struct {
 	// has, so a view of one backend can show the nodes that are current too.
 	// Empty in single-node mode.
 	Nodes []NodeVersionInfo `json:"nodes,omitempty"`
+	// Held is true when a roll back holds the backend at its version, here or
+	// on a node: the automatic updates leave it alone.
+	Held bool `json:"held,omitempty"`
 }
 
 // NodeVersionInfo is the version a node reports for one backend.
@@ -237,6 +240,12 @@ func CheckUpgradesAgainst(ctx context.Context, galleries []config.Gallery, syste
 		}
 	}
 
+	for _, name := range HeldBackends(installedBackends) {
+		if info, ok := result[name]; ok {
+			info.Held = true
+			result[name] = info
+		}
+	}
 	return result, nil
 }
 
@@ -457,7 +466,7 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 		}
 	}
 
-	if err := settleUpgrade(ctx, systemState, modelLoader, backendName, backendPath, backupPath, newMetadata); err != nil {
+	if err := settleUpgrade(ctx, systemState, modelLoader, backendName, backendPath, backupPath, newMetadata, options.keep); err != nil {
 		return err
 	}
 
@@ -467,7 +476,8 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 
 // settleUpgrade runs the steps after the swap: it writes the metadata of the
 // new build, checks that the new build starts from its final path, registers
-// the backends again and only then removes the previous build. When a step
+// the backends again and only then keeps the previous build for a roll back,
+// or removes it when keep is nil. When a step
 // fails, the previous build and its metadata are put back and registered,
 // and the error says whether that worked.
 //
@@ -475,7 +485,7 @@ func UpgradeBackend(ctx context.Context, systemState *system.SystemState, modelL
 // upgrade reported success with stale metadata; both now roll back like a
 // build that does not start, with the code swap (the new build could not be
 // put in place completely).
-func settleUpgrade(ctx context.Context, systemState *system.SystemState, modelLoader *model.ModelLoader, backendName, backendPath, backupPath string, newMetadata *BackendMetadata) error {
+func settleUpgrade(ctx context.Context, systemState *system.SystemState, modelLoader *model.ModelLoader, backendName, backendPath, backupPath string, newMetadata *BackendMetadata, keep *KeptBuild) error {
 	rollback := func(code UpgradeFailureCode, cause error) error {
 		return rollbackSwap(ctx, systemState, modelLoader, code, cause, backendPath, backupPath)
 	}
@@ -496,9 +506,7 @@ func settleUpgrade(ctx context.Context, systemState *system.SystemState, modelLo
 		return rollback(UpgradeFailureSwap, fmt.Errorf("failed to register backends after upgrade: %w", err))
 	}
 
-	if err := os.RemoveAll(backupPath); err != nil {
-		xlog.Warn("Could not remove the previous build after the upgrade", "path", backupPath, "error", err)
-	}
+	settleReplacedBuild(backendPath, backupPath, keep)
 	return nil
 }
 

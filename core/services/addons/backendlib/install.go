@@ -100,6 +100,9 @@ type Installer struct {
 	// (--require-backend-integrity): an entry whose library does not require a
 	// signature is refused.
 	RequireIntegrity bool
+	// KeepPrevious says whether the build that an update replaces is kept for a
+	// roll back. Nil keeps none.
+	KeepPrevious func() bool
 	// install is the gallery install; tests replace it.
 	install func(context.Context, *system.SystemState, *model.ModelLoader, *gallery.GalleryBackend, func(string, string, string, float64), bool) error
 	// lookup resolves an image reference to the manifest digest for a platform.
@@ -147,6 +150,20 @@ func (p Progress) step(s string) {
 	if p.Step != nil {
 		p.Step(s)
 	}
+}
+
+type changeKey struct{}
+
+// WithChangeID returns ctx carrying the operation an install belongs to, which
+// the build it replaces records.
+func WithChangeID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, changeKey{}, id)
+}
+
+// ChangeIDFrom returns the operation WithChangeID stored, or "".
+func ChangeIDFrom(ctx context.Context) string {
+	id, _ := ctx.Value(changeKey{}).(string)
+	return id
 }
 
 // Install resolves the backend entry and installs it. version is the version
@@ -210,7 +227,8 @@ func (i *Installer) installPlan(ctx context.Context, p Plan, progress Progress) 
 	install := i.install
 	if install == nil {
 		install = func(ctx context.Context, st *system.SystemState, ml *model.ModelLoader, gb *gallery.GalleryBackend, status func(string, string, string, float64), requireIntegrity bool) error {
-			return gallery.InstallBackend(ctx, st, ml, gb, status, requireIntegrity)
+			return gallery.InstallBackend(ctx, st, ml, gb, status, requireIntegrity,
+				gallery.WithUpgradeOf(ChangeIDFrom(ctx), i.KeepPrevious != nil && i.KeepPrevious()))
 		}
 	}
 	gb := &gallery.GalleryBackend{URI: p.URI, Version: p.Version, Alias: p.Alias, Library: p.Library, MaxBytes: i.limit(), Mirrors: p.Mirrors}

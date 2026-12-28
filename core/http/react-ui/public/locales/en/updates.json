@@ -129,7 +129,9 @@
     "queued": "Queued, waiting for a free slot",
     "nodesAction": "Nodes",
     "nodesNamed": "Show the nodes of {{name}}",
-    "heldBack": "Held back: this release did not start. Automatic updates skip it until a new release comes out. Update it here to try again."
+    "heldBack": "Held back: this release did not start. Automatic updates skip it until a new release comes out. Update it here to try again.",
+    "onHold": "On hold after a roll back: automatic updates skip it.",
+    "releaseFailed": "The hold was not released: {{message}}"
   },
   "bulk": {
     "start": "Update {{count}} ready",
@@ -358,7 +360,7 @@
       "title": "Updates",
       "current": "Up to date",
       "open": "Open Changes",
-      "holdHint": "Offer no update for this model until you turn this off."
+      "holdHint": "Bulk updates leave this model alone until you turn this off or upgrade it yourself."
     },
     "adopt": {
       "title": "Adopt {{name}}",
@@ -431,6 +433,8 @@
     "cancel": "Cancel",
     "singleTitle": "Update {{name}}?",
     "singleLoading": "Update",
+    "holdRollback": "It is on hold because it was rolled back. Updating it now ends the hold.",
+    "holdPerson": "You put it on hold at this version. Updating it now ends the hold.",
     "singleNote": "The old version stays until the new one is running.",
     "risk": {
       "stopsModels_one": "Stops {{count}} loaded model while it switches",

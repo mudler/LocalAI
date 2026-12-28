@@ -238,6 +238,16 @@ test.describe('Changes page: models', () => {
     await expect(row).toHaveAttribute('data-state', 'ready')
   })
 
+  test('a rolled-back model is upgraded from its own row, which ends the hold', async ({ page }) => {
+    const state = await setup(page, [modelItem('qwen3-8b', 'held', { held: true, heldByRollback: true, changedFiles: modelFiles() })])
+    await page.goto('/app/changes')
+    await rowOf(page, 'qwen3-8b').getByTestId('model-upgrade').click()
+    const box = dialog(page)
+    await expect(box.getByTestId('update-hold-note')).toHaveText('It is on hold because it was rolled back. Updating it now ends the hold.')
+    await box.getByTestId('model-upgrade-confirm').click()
+    await expect.poll(() => state.modelCalls).toEqual([{ action: 'upgrade', name: 'qwen3-8b', body: { end_hold: true } }])
+  })
+
   test('Check now checks the model gallery too, and each kind has its row', async ({ page }) => {
     const state = await setup(page, [modelItem('kokoro', 'up-to-date')], {
       snapshot: snapshotOf([galleryItem('whisper', '1.7.2', '1.8.0')]),

@@ -1014,6 +1014,17 @@ export const operationsApi = {
   history: () => fetchJSON(API_CONFIG.endpoints.operationsHistory),
 }
 
+// The one previous version the server keeps of each backend and model (admin),
+// and the roll back to it. rollBack answers { jobID, kind, name }; a 409 says
+// in err.body.code why it cannot work now.
+export const previousVersionsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.previousVersions),
+  rollBack: (kind, name) => postJSON(API_CONFIG.endpoints.rollBack(kind, name), {}),
+  remove: (kind, name) => fetchJSON(API_CONFIG.endpoints.previousVersion(kind, name), { method: 'DELETE' }),
+  removeAll: () => fetchJSON(API_CONFIG.endpoints.previousVersions, { method: 'DELETE' }),
+  releaseBackendHold: (name) => postJSON(API_CONFIG.endpoints.releaseBackendHold(name), {}),
+}
+
 // Settings API
 export const settingsApi = {
   get: () => fetchJSON(API_CONFIG.endpoints.settings),

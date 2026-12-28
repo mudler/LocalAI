@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ADOPT_NEEDS_INPUT, adoptBody, adoptCandidates, adoptOutcome, adoptSummary, canAdopt, entriesOfGallery, mapLimit, parseGalleryEntry, canHold, conflictKeys, fileSummary, missingChoices, modelIndicator, modelRow, modelRows, modelRowsByName,
+  ADOPT_NEEDS_INPUT, adoptBody, adoptCandidates, adoptOutcome, adoptSummary, canAdopt, canUpgrade, entriesOfGallery, mapLimit, parseGalleryEntry, canHold, conflictKeys, fileSummary, missingChoices, modelIndicator, modelRow, modelRows, modelRowsByName,
   modelSource, opForModel, upgradeBody, valueText,
 } from '../../src/utils/modelUpdates.js'
 import {
@@ -141,6 +141,18 @@ test('upgrade choices: every conflicting key needs mine or gallery, and only tho
   )
   // config_only is sent only for an update that downloads nothing.
   assert.deepEqual(upgradeBody({ ...it, configOnly: false, editedKeys: [] }, { configOnly: true }), {})
+})
+
+test('a held model is upgraded only from its own row, and that ends the hold', () => {
+  const held = item('m', 'held', { held: true, heldByRollback: true })
+  const row = modelRow(held)
+  assert.equal(row.state, 'on-hold')
+  assert.equal(row.heldByRollback, true)
+  assert.equal(canUpgrade(row), true)
+  assert.equal(needsPersonRows([row]).length, 0)
+  assert.deepEqual(upgradeBody(held), { end_hold: true })
+  assert.equal(canUpgrade(modelRow({ ...held, availableDigest: D1 })), false)
+  assert.deepEqual(upgradeBody(item('n', 'update-available')), {})
 })
 
 test('upgrade files and values: counts by change, files without a checksum, values as text', () => {

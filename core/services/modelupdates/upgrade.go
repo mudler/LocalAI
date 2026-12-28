@@ -165,6 +165,9 @@ type Request struct {
 	// Retry runs a failed upgrade again with its choices; it fails when the
 	// last upgrade did not fail.
 	Retry bool
+	// EndHold upgrades a model that is held, and ends its hold once the new
+	// version is confirmed. A failed upgrade leaves the hold.
+	EndHold bool
 	// InRun marks an upgrade that an upgrade run started. The result carries
 	// the mark, so the notifier leaves the end to the rows of the run.
 	InRun bool
@@ -179,9 +182,9 @@ var (
 	ErrUpToDate      = errors.New("the model is up to date")
 	ErrNothingFailed = errors.New("the last upgrade of this model did not fail; there is nothing to retry")
 	ErrNotFound      = errors.New("the model is not installed")
-	// ErrHeld refuses an upgrade or a retry of a held model. The server
-	// enforces the hold; the UI only hides the button.
-	ErrHeld = errors.New("the model is held at its installed version; release the hold before you upgrade it")
+	// ErrHeld refuses an upgrade of a held model that does not say that it
+	// ends the hold (Request.EndHold).
+	ErrHeld = errors.New("the model is held at its installed version; release the hold, or upgrade it with end_hold to end the hold")
 	// ErrConfigChanged ends an upgrade whose model config was edited after
 	// the upgrade read it: the merged config would drop the edit. Nothing of
 	// the upgrade is applied and the edit stays; run the upgrade again.
@@ -231,6 +234,9 @@ type Upgrader struct {
 	// (a hold, the end of an upgrade), so the digest notification follows at
 	// once instead of at the next check. Nil does nothing.
 	Changed func(name string)
+	// KeepPrevious says whether a confirmed upgrade keeps the version it
+	// replaced. Nil keeps it.
+	KeepPrevious func() bool
 	// Lock is the cluster-wide lock of one model (an advisory lock in
 	// distributed mode). An upgrade holds it from its start to its end, so
 	// two frontends never upgrade one model at once, and a journal whose lock
@@ -248,6 +254,7 @@ type Upgrader struct {
 
 	mu       sync.Mutex
 	releases map[string]func()
+	remote   map[string]remoteSize
 }
 
 func (u *Upgrader) modelsPath() string { return u.SystemState.Model.ModelsPath }
@@ -384,6 +391,7 @@ func (r *upgradeRun) advanceLocked(ev Event, change func(j *gallery.Journal)) (P
 	if err != nil {
 		return Progress{}, err
 	}
+	rollback := r.j().Rollback
 	// A failed write must leave the journal in memory as it was on disk:
 	// the failure path then moves from the phase that really was written
 	// (to failed) and not from one that never was (to rolling-back, a phase
@@ -409,7 +417,7 @@ func (r *upgradeRun) advanceLocked(ev Event, change func(j *gallery.Journal)) (P
 		}
 		return Progress{}, fmt.Errorf("write the upgrade journal: %w", err)
 	}
-	msg := phaseMessage(next)
+	msg := phaseMessage(next, rollback)
 	if note := r.j().Note; note != "" && !r.j().Terminal() {
 		msg += " (" + note + ")"
 	}
@@ -428,7 +436,25 @@ func (r *upgradeRun) write() error {
 	return r.u.writeSidecar(r.name, r.sc)
 }
 
-func phaseMessage(phase string) string {
+func phaseMessage(phase string, rollback bool) string {
+	if rollback {
+		switch phase {
+		case gallery.PhasePreflight:
+			return "checking that the previous version can come back"
+		case gallery.PhaseStaging:
+			return "getting the files of the previous version"
+		case gallery.PhaseCommitting:
+			return "switching to the previous version"
+		case gallery.PhaseLoading:
+			return "loading the previous version"
+		case gallery.PhaseRollingBack:
+			return "the previous version did not start; keeping the current version"
+		case gallery.PhaseRolledBack:
+			return "the roll back failed; the current version stays"
+		case gallery.PhaseFailed:
+			return "the roll back failed"
+		}
+	}
 	switch phase {
 	case gallery.PhasePreflight:
 		return "checking that the upgrade can run"
@@ -503,7 +529,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 	}
 	defer unlock()
 
-	sc, err := u.preconditions(name, req.Retry)
+	sc, err := u.preconditions(name, req.Retry, req.EndHold)
 	if err != nil {
 		return false, err
 	}
@@ -517,6 +543,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 		if !req.ConfigOnly {
 			req.ConfigOnly = prevJournal.ConfigOnly
 		}
+		req.EndHold = req.EndHold || prevJournal.EndHold
 	}
 
 	// Fresh, not the per-process index cache: in a cluster the check that
@@ -565,7 +592,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 		return false, err
 	}
 
-	staged, err := u.stageList(name, sc, plan.Gallery)
+	staged, err := u.stageList(name, sc, plan.Gallery, false)
 	if err != nil {
 		return false, err
 	}
@@ -582,13 +609,63 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 	}
 
 	to := &gallery.Previous{Origin: inst.Origin, ConfigSHA256: gallery.SHA256Hex(finalYAML), Managed: gallery.ManagedFiles(plan.Gallery)}
-	to.Origin.InstalledAt = u.now()
 	if plan.WriteConfig {
 		// What the gallery writes, without the person's edits: the next
 		// check compares the config on disk with it, so the kept edits
 		// still read as edits.
 		to.Origin.ConfigYAML = string(plan.ConfigYAML)
 	}
+	return u.apply(ctx, change{
+		req: req, sc: sc, gallery: plan.Gallery, to: to, hold: sc.Hold && !req.EndHold, heldByRollback: sc.HeldByRollback && !req.EndHold, disk: disk, finalYAML: finalYAML, staged: staged,
+		attempts: attempts, backend: plan.Model.Backend,
+		// The artifact is materialized during the staging phase. The resolved
+		// spec changes the config the upgrade writes, so the journal and the
+		// gallery file take the new hash.
+		bind: func(ctx context.Context, next *gallery.ModelConfig) ([]byte, error) {
+			applied, err := gallery.BindPlanArtifact(ctx, u.SystemState, plan, u.InstallOptions...)
+			if err != nil || !applied {
+				return nil, err
+			}
+			bound, err := finalConfig()
+			if err != nil {
+				return nil, err
+			}
+			sum := gallery.SHA256Hex(bound)
+			to.ConfigSHA256, to.Origin.ConfigYAML = sum, string(plan.ConfigYAML)
+			next.ConfigSHA256, next.Origin.ConfigYAML = sum, string(plan.ConfigYAML)
+			return bound, nil
+		},
+	})
+}
+
+// change is a planned change of a model to another version: an upgrade, or a
+// roll back to the kept version.
+type change struct {
+	req Request
+	// sc is the gallery file now, gallery what the new version installs and
+	// to its origin, config hash and files.
+	sc, gallery *gallery.ModelConfig
+	to          *gallery.Previous
+	hold        bool
+	// heldByRollback says that a roll back is why hold is set.
+	heldByRollback bool
+	rollback       bool
+	// disk is the config the change was planned from, finalYAML the one it
+	// writes.
+	disk, finalYAML []byte
+	staged          []gallery.StagedFile
+	attempts        int
+	backend         string
+	// bind, when set, runs at the end of the staging phase and returns the
+	// config to write instead of finalYAML, or nil.
+	bind func(ctx context.Context, next *gallery.ModelConfig) ([]byte, error)
+}
+
+// apply writes the journal of a change and runs it. The caller holds the lock
+// of the model. started is true once the journal exists.
+func (u *Upgrader) apply(ctx context.Context, c change) (started bool, err error) {
+	name, sc, to := c.req.Name, c.sc, c.to
+	to.Origin.InstalledAt = u.now()
 	oldSidecar := *sc
 	oldSidecar.Upgrade = nil
 	oldSidecarYAML, err := yaml.Marshal(&oldSidecar)
@@ -597,26 +674,27 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 	}
 	previous := &gallery.Previous{
 		Origin: sc.Origin, ConfigSHA256: sc.ConfigSHA256, Managed: sc.Managed,
-		ConfigYAML: base64.StdEncoding.EncodeToString(disk), HadConfig: true,
+		ConfigYAML: base64.StdEncoding.EncodeToString(c.disk), HadConfig: true,
 		Sidecar: base64.StdEncoding.EncodeToString(oldSidecarYAML), HadSidecar: true,
 	}
 	// The gallery file of the new version: the new gallery config with the
 	// version 2 fields set here, never taken from a base config.
-	next := *plan.Gallery
-	next.Version, next.Origin, next.ConfigSHA256, next.Managed, next.Hold = gallery.SidecarVersion, to.Origin, to.ConfigSHA256, to.Managed, sc.Hold
-	run := &upgradeRun{u: u, name: name, sc: sc, req: req, next: &next, planConfigSHA256: gallery.SHA256Hex(disk), prevJournal: prevJournal}
+	next := *c.gallery
+	next.Version, next.Origin, next.ConfigSHA256, next.Managed, next.Hold = gallery.SidecarVersion, to.Origin, to.ConfigSHA256, to.Managed, c.hold
+	next.HeldByRollback, next.Kept = c.heldByRollback, sc.Kept
+	run := &upgradeRun{u: u, name: name, sc: sc, req: c.req, next: &next, planConfigSHA256: gallery.SHA256Hex(c.disk), prevJournal: sc.Upgrade}
 	var carried []string
-	if prevJournal != nil {
+	if sc.Upgrade != nil {
 		// Old files of an earlier upgrade that nobody removed yet stay
 		// listed, or they would be forgotten on disk.
-		carried = slices.Clone(prevJournal.RetainedFiles)
+		carried = slices.Clone(sc.Upgrade.RetainedFiles)
 	}
 	now := u.now()
 	sc.Upgrade = &gallery.Journal{
-		Kind: gallery.JournalUpgrade, Phase: "", OpID: req.OpID, Instance: u.Instance,
-		StartedAt: now, FromEntryDigest: sc.Origin.EntryDigest, ToEntryDigest: inst.Origin.EntryDigest,
-		ToConfigSHA256: to.ConfigSHA256, ConfigOnly: req.ConfigOnly, Choices: req.Choices,
-		Files: staged, To: to, Previous: previous, Attempts: attempts, RetainedFiles: carried,
+		Kind: gallery.JournalUpgrade, Phase: "", OpID: c.req.OpID, Instance: u.Instance, Rollback: c.rollback,
+		StartedAt: now, FromEntryDigest: sc.Origin.EntryDigest, ToEntryDigest: to.Origin.EntryDigest,
+		ToConfigSHA256: to.ConfigSHA256, ConfigOnly: c.req.ConfigOnly, EndHold: c.req.EndHold, Choices: c.req.Choices,
+		Files: c.staged, To: to, Previous: previous, Attempts: c.attempts, RetainedFiles: carried,
 	}
 	if err := run.advance(EvStart, nil); err != nil {
 		return false, err
@@ -625,25 +703,14 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 	go run.heartbeat(stop)
 	defer close(stop)
 
-	// bind materializes the artifact during the staging phase. The resolved
-	// spec changes the config the upgrade writes, so the journal and the
-	// gallery file take the new hash.
-	bind := func(ctx context.Context) ([]byte, error) {
-		applied, err := gallery.BindPlanArtifact(ctx, u.SystemState, plan, u.InstallOptions...)
-		if err != nil || !applied {
-			return nil, err
-		}
-		bound, err := finalConfig()
-		if err != nil {
-			return nil, err
-		}
-		sum := gallery.SHA256Hex(bound)
-		to.ConfigSHA256, to.Origin.ConfigYAML = sum, string(plan.ConfigYAML)
-		next.ConfigSHA256, next.Origin.ConfigYAML = sum, string(plan.ConfigYAML)
-		return bound, nil
+	var bind func(context.Context) ([]byte, error)
+	if c.bind != nil {
+		bind = func(ctx context.Context) ([]byte, error) { return c.bind(ctx, &next) }
 	}
-	err = u.drive(ctx, run, plan.Model.Backend, finalYAML, bind)
-	u.notify(context.WithoutCancel(ctx), run, err)
+	err = u.drive(ctx, run, c.backend, c.finalYAML, bind)
+	if !c.rollback {
+		u.notify(context.WithoutCancel(ctx), run, err)
+	}
 	u.changed(name)
 	return true, err
 }
@@ -683,13 +750,16 @@ func (u *Upgrader) relErr(err error) error {
 }
 
 // stageList works out the files the upgrade downloads, writes or retires.
-func (u *Upgrader) stageList(name string, sc *gallery.ModelConfig, cfg *gallery.ModelConfig) ([]gallery.StagedFile, error) {
+// rollback is a change back to the kept version, which may use a kept file
+// that has no checksum.
+func (u *Upgrader) stageList(name string, sc *gallery.ModelConfig, cfg *gallery.ModelConfig, rollback bool) ([]gallery.StagedFile, error) {
 	old := managedIndex(sc.Managed)
 	suffix := ".prev-" + digest8(sc.Origin.EntryDigest)
 	seen := map[string]bool{}
 	var out []gallery.StagedFile
 	var noChecksum []string
 	inUse := gallery.FilesInUse(u.SystemState, name)
+	kept := u.keptCopies(sc.Kept)
 	for _, f := range cfg.Files {
 		if err := utils.VerifyPath(f.Filename, u.modelsPath()); err != nil {
 			return nil, &ErrRefused{Reason: fmt.Sprintf("the file %q is outside the models directory", f.Filename)}
@@ -714,6 +784,15 @@ func (u *Upgrader) stageList(name string, sc *gallery.ModelConfig, cfg *gallery.
 			}
 		}
 		role := gallery.FileRole(f.Filename)
+		// The kept version may have this very file: no download then.
+		if c, ok := kept[f.Filename]; ok && strings.EqualFold(c.sha256, f.SHA256) && (f.SHA256 != "" || rollback) {
+			s := gallery.StagedFile{Path: f.Filename, Next: c.path, Keep: true, SHA256: f.SHA256, Role: role}
+			if u.fs().Exists(live) {
+				s.Prev = f.Filename + suffix
+			}
+			out = append(out, s)
+			continue
+		}
 		if f.SHA256 == "" && role != gallery.RoleTemplate && role != gallery.RoleArtifact {
 			noChecksum = append(noChecksum, f.Filename)
 			continue
@@ -799,7 +878,7 @@ func (u *Upgrader) drive(ctx context.Context, r *upgradeRun, backend string, fin
 	// report is refused; one that arrived before it ends the upgrade now,
 	// with nothing changed. The rest runs on a context a cancel does not
 	// reach, so the rollback cannot fail on it.
-	r.report(Progress{Phase: gallery.PhaseUnloading, Message: phaseMessage(gallery.PhaseUnloading)})
+	r.report(Progress{Phase: gallery.PhaseUnloading, Message: phaseMessage(gallery.PhaseUnloading, r.j().Rollback)})
 	if err := ctx.Err(); err != nil {
 		return u.failBeforeCommit(ctx, r, err)
 	}
@@ -877,11 +956,17 @@ func (u *Upgrader) drive(ctx context.Context, r *upgradeRun, backend string, fin
 		}
 	}
 	u.syncConfigHash(r)
-	return r.advance(EvOK, func(j *gallery.Journal) { // -> confirmed
+	kept := u.keptModel(r.j(), r.sc.Kept)
+	if err := r.advance(EvOK, func(j *gallery.Journal) { // -> confirmed
+		r.sc.Kept = kept
 		j.RetainedFiles = append(j.RetainedFiles, retained...)
 		j.Error = ""
 		j.Previous, j.To, j.Files = nil, nil, nil
-	})
+	}); err != nil {
+		return err
+	}
+	u.dropOlder(r.name)
+	return nil
 }
 
 // blockLoads refuses the loads of the model while its files change, when the
@@ -941,7 +1026,7 @@ func (u *Upgrader) preflight(ctx context.Context, r *upgradeRun, backend string)
 	}
 	var tasks []downloader.FileTask
 	for _, f := range r.j().Files {
-		if f.Next == "" || f.Content != "" {
+		if f.Next == "" || f.Keep || f.Content != "" {
 			continue
 		}
 		tasks = append(tasks, downloader.FileTask{URI: downloader.URI(f.URI)})
@@ -993,7 +1078,7 @@ func (u *Upgrader) freeSpace(path string) (uint64, error) {
 func (u *Upgrader) stage(ctx context.Context, r *upgradeRun) error {
 	var tasks []downloader.FileTask
 	for _, f := range r.j().Files {
-		if f.Next == "" {
+		if f.Next == "" || f.Keep {
 			continue
 		}
 		if f.Role == gallery.RoleTemplate && f.URI == "" {
@@ -1026,7 +1111,7 @@ func (u *Upgrader) stage(ctx context.Context, r *upgradeRun) error {
 		}
 	}
 	err := download(ctx, tasks, func(file, current, total string, percent float64) {
-		r.report(Progress{Phase: gallery.PhaseStaging, Message: phaseMessage(gallery.PhaseStaging), FileName: file, Current: current, Total: total, Percent: percent})
+		r.report(Progress{Phase: gallery.PhaseStaging, Message: phaseMessage(gallery.PhaseStaging, r.j().Rollback), FileName: file, Current: current, Total: total, Percent: percent})
 	})
 	workers.Wait()
 	return err
@@ -1052,7 +1137,9 @@ func workerCommitList(j *gallery.Journal) []WorkerFile {
 		switch {
 		case f.Next != "" && f.URI != "":
 			out = append(out, WorkerFile{Path: f.Path, URI: f.URI, SHA256: f.SHA256})
-		case f.Retire:
+		case f.Retire, f.Keep:
+			// The workers have no kept copies: they drop the file, and the
+			// next load sends the one of the frontend.
 			out = append(out, WorkerFile{Path: f.Path})
 		}
 	}
@@ -1173,7 +1260,7 @@ func (u *Upgrader) failBeforeCommit(ctx context.Context, r *upgradeRun, cause er
 // reuses them. A file without a checksum could not be verified and goes.
 func (u *Upgrader) removeStaged(r *upgradeRun, keepPartial bool) {
 	for _, f := range r.j().Files {
-		if f.Next == "" {
+		if f.Next == "" || f.Keep {
 			continue
 		}
 		var paths []string
@@ -1274,6 +1361,14 @@ func (u *Upgrader) restore(ctx context.Context, r *upgradeRun) error {
 			}
 		}
 		for _, f := range j.Files {
+			// A kept copy that the commit put in place goes back to where it
+			// is kept.
+			if f.Keep && !fs.Exists(u.path(f.Next)) && fs.Exists(u.path(f.Path)) {
+				if err := fs.Rename(u.path(f.Path), u.path(f.Next)); err != nil {
+					errs = append(errs, fmt.Errorf("keep the previous %s: %w", f.Path, err))
+					continue
+				}
+			}
 			switch {
 			case f.Prev != "" && fs.Exists(u.path(f.Prev)):
 				if err := fs.Remove(u.path(f.Path)); err != nil {
@@ -1309,7 +1404,12 @@ func (u *Upgrader) restore(ctx context.Context, r *upgradeRun) error {
 			errs = append(errs, fmt.Errorf("decode the old gallery file: %w", err))
 		} else {
 			r.mu.Lock()
-			old.Upgrade, old.Hold = j, r.sc.Hold
+			old.Upgrade = j
+			// An upgrade that was to end the hold did not: the old record
+			// still has it.
+			if !j.Rollback && !j.EndHold {
+				old.Hold, old.HeldByRollback = r.sc.Hold, r.sc.HeldByRollback
+			}
 			r.sc = &old
 			r.mu.Unlock()
 		}
@@ -1367,9 +1467,10 @@ func (u *Upgrader) notify(ctx context.Context, r *upgradeRun, err error) {
 
 // Validate checks, without the galleries, that an upgrade (or a retry) of a
 // model can be queued: the model is installed with a recorded origin, is not
-// held, and no upgrade of it runs. The upgrade itself checks again.
-func (u *Upgrader) Validate(name string, retry bool) error {
-	_, err := u.preconditions(name, retry)
+// held (unless endHold), and no upgrade of it runs. The upgrade itself checks
+// again.
+func (u *Upgrader) Validate(name string, retry, endHold bool) error {
+	_, err := u.preconditions(name, retry, endHold)
 	return err
 }
 
@@ -1381,17 +1482,17 @@ var ErrBadChoice = errors.New("a choice must be " + ChoiceMine + " or " + Choice
 // upgrade without a choice for an edited key the update changes
 // (*ErrNeedsChoices, read from the last check of svc; nil svc skips it). The
 // REST route and the assistant both call it.
-func CheckRequest(up *Upgrader, svc *Service, name string, retry bool, choices map[string]string) error {
-	for key, choice := range choices {
+func CheckRequest(up *Upgrader, svc *Service, req Request) error {
+	for key, choice := range req.Choices {
 		if choice != ChoiceMine && choice != ChoiceGallery {
 			return fmt.Errorf("%w (key %q)", ErrBadChoice, key)
 		}
 	}
-	if err := up.Validate(name, retry); err != nil {
+	if err := up.Validate(req.Name, req.Retry, req.EndHold); err != nil {
 		return err
 	}
-	if !retry && svc != nil {
-		if missing := svc.MissingChoices(name, choices); len(missing) > 0 {
+	if !req.Retry && svc != nil {
+		if missing := svc.MissingChoices(req.Name, req.Choices); len(missing) > 0 {
 			return &ErrNeedsChoices{Keys: missing}
 		}
 	}

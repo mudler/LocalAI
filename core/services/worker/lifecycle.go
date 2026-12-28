@@ -42,6 +42,10 @@ func (s *backendSupervisor) registerLifecycleVerbs(srv controlServer) error {
 			return srv.handle(verbBackendList, unary(ignoreBody[workerctl.BackendListRequest], refuseNever[workerctl.BackendListReply], s.backendList))
 		},
 		func() error {
+			// A roll back starts the build it puts back, which can take a while.
+			return srv.handleConcurrent(verbBackendPrevious, unary(decodeJSON[workerctl.BackendPreviousRequest], refuseUpgrade, s.servePrevious))
+		},
+		func() error {
 			return srv.handle(verbModelsRunning, unary(ignoreBody[workerctl.ModelsRunningRequest], refuseNever[workerctl.ModelsRunningReply], s.modelsRunning))
 		},
 		func() error {
@@ -242,6 +246,35 @@ func (s *backendSupervisor) serveUpgrade(_ context.Context, req workerctl.Backen
 	return reply
 }
 
+// servePrevious answers backend.previous: roll a backend back to the build this
+// worker keeps, remove that build, or end the hold of a roll back.
+func (s *backendSupervisor) servePrevious(ctx context.Context, req workerctl.BackendPreviousRequest) workerctl.BackendUpgradeReply {
+	xlog.Info("Received backend.previous", "backend", req.Backend, "action", req.Action)
+	if s.shuttingDown.Load() {
+		return workerctl.BackendUpgradeReply{Success: false, Error: workerctl.ErrWorkerShuttingDownMsg}
+	}
+	release := s.lockBackend(req.Backend)
+	defer release()
+	var out upgradeOutcome
+	var err error
+	switch req.Action {
+	case workerctl.PreviousRollBack:
+		// The answer of a requester that left changes nothing: a roll back
+		// that started ends.
+		out, err = s.rollBackBackend(context.WithoutCancel(ctx), req)
+	case workerctl.PreviousForget:
+		err = gallery.ForgetPreviousBackend(ctx, s.systemState, req.Backend)
+	case workerctl.PreviousRelease:
+		err = gallery.ReleaseBackendHold(ctx, s.systemState, req.Backend)
+	default:
+		err = fmt.Errorf("unknown action %q", req.Action)
+	}
+	if err != nil {
+		xlog.Error("Failed to act on the previous build of a backend", "backend", req.Backend, "action", req.Action, "error", err)
+	}
+	return upgradeReply(out, err)
+}
+
 // upgradeReply builds the answer of backend.upgrade from what the upgrade did
 // and its error. The stopped keys are reported on every outcome: their ports
 // are recycled whatever happened, so the controller drops those rows.
@@ -435,6 +468,17 @@ func (s *backendSupervisor) backendList(_ context.Context, _ workerctl.BackendLi
 		return workerctl.BackendListReply{Error: err.Error()}
 	}
 
+	previous := map[string]*workerctl.PreviousBuild{}
+	kept, err := gallery.ListPreviousBackends(s.systemState)
+	if err != nil {
+		xlog.Warn("Could not list the previous builds of the backends", "error", err)
+	}
+	for _, p := range kept {
+		md, k := p.Previous, p.Previous.Kept
+		previous[p.Backend] = &workerctl.PreviousBuild{Version: md.Version, Digest: md.Digest, ReplacedAt: k.ReplacedAt,
+			ChangeID: k.ChangeID, Newer: k.Newer, Size: k.Size}
+	}
+
 	var infos []workerctl.NodeBackendInfo
 	for name, b := range backends {
 		// Drop synthetic alias rows: ListSystemBackends emits an entry
@@ -461,11 +505,15 @@ func (s *backendSupervisor) backendList(_ context.Context, _ workerctl.BackendLi
 			info.Version = b.Metadata.Version
 			info.URI = b.Metadata.URI
 			info.Digest = b.Metadata.Digest
+			info.Held = b.Metadata.Held
+		}
+		if !b.IsMeta && !b.IsSystem {
+			info.Previous = previous[name]
 		}
 		infos = append(infos, info)
 	}
 
-	return workerctl.BackendListReply{Backends: infos}
+	return workerctl.BackendListReply{Backends: infos, KeepsPrevious: true}
 }
 
 // unloadTargets returns the gRPC addresses a model.unload request must free.

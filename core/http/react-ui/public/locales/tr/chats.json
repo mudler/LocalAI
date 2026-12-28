@@ -443,17 +443,20 @@
         "done": {
           "install": "{{kind}} {{name}} kuruldu",
           "delete": "{{kind}} {{name}} kaldırıldı",
-          "upgrade": "{{kind}} {{name}} yükseltildi"
+          "upgrade": "{{kind}} {{name}} yükseltildi",
+          "rollback": "{{kind}} {{name}} geri döndürüldü"
         },
         "failed": {
           "install": "{{kind}} {{name}}: kurulum başarısız",
           "delete": "{{kind}} {{name}}: kaldırma başarısız",
-          "upgrade": "{{kind}} {{name}}: yükseltme başarısız"
+          "upgrade": "{{kind}} {{name}}: yükseltme başarısız",
+          "rollback": "{{kind}} {{name}}: geri dönüş başarısız"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: kurulum iptal edildi",
           "delete": "{{kind}} {{name}}: kaldırma iptal edildi",
-          "upgrade": "{{kind}} {{name}}: yükseltme iptal edildi"
+          "upgrade": "{{kind}} {{name}}: yükseltme iptal edildi",
+          "rollback": "{{kind}} {{name}}: geri dönüş iptal edildi"
         },
         "needsReview": {
           "install": "{{name}} eklentisinin kurulması için incelemen gerekiyor"
@@ -560,7 +563,8 @@
         "installing": "{{name}} kuruluyor",
         "upgrading": "{{name}} güncelleniyor",
         "removing": "{{name}} kaldırılıyor",
-        "staging": "{{name}} hazırlanıyor"
+        "staging": "{{name}} hazırlanıyor",
+        "rollingBack": "{{name}} geri döndürülüyor"
       },
       "failedTitle": {
         "installing": "{{name}} kurulamadı",
@@ -573,7 +577,8 @@
         "installed": "{{name}} kuruldu",
         "upgraded": "{{name}} güncellendi",
         "removed": "{{name}} kaldırıldı",
-        "staged": "{{name}} hazırlandı"
+        "staged": "{{name}} hazırlandı",
+        "rolledBack": "{{name}} geri döndürüldü"
       }
     },
     "chatsOff": "Sohbetler kapalı",

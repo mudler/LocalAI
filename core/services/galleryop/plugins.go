@@ -62,7 +62,7 @@ func (g *GalleryService) EnqueuePluginOp(op PluginOp) {
 		g.storeCancellation(op.ID, op.CancelFunc, op.CancelFunc)
 	}
 	g.StartChange(Change{JobID: op.ID, Kind: ChangePlugin, Action: installOrUpgrade(op.Update), Element: op.PluginID, Origin: op.Origin})
-	g.markQueued(op.ID, op.PluginID, false, op.Update, false)
+	g.markQueued(op.ID, op.PluginID, OpStatus{Upgrade: op.Update})
 	abandon := func() {
 		g.abandonQueued(op.ID, op.PluginID)
 		g.removeCancellation(op.ID)

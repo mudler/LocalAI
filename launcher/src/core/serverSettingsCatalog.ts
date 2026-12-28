@@ -68,6 +68,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'smtptls', category: 'signin', type: 'enum', section: 'email-for-invites-and-password-reset', options: ['starttls', 'tls', 'none'] },
   { flag: 'hf-token', category: 'models', type: 'secret' },
   { flag: 'auto-upgrade-backends', category: 'models', type: 'bool' },
+  { flag: 'keep-previous-versions', category: 'models', type: 'bool' },
   { flag: 'load-to-memory', category: 'models', type: 'list', example: 'qwen3-8b' },
   { flag: 'galleries', category: 'models', type: 'json', section: 'catalogues' },
   { flag: 'backend-galleries', category: 'models', type: 'json', section: 'catalogues' },

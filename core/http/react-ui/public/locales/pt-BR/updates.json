@@ -129,7 +129,9 @@
     "queued": "Na fila, aguardando uma vaga livre",
     "nodesAction": "Nós",
     "nodesNamed": "Mostrar os nós de {{name}}",
-    "heldBack": "Retida: esta versão não iniciou. As atualizações automáticas a ignoram até sair uma nova versão. Atualize aqui para tentar de novo."
+    "heldBack": "Retida: esta versão não iniciou. As atualizações automáticas a ignoram até sair uma nova versão. Atualize aqui para tentar de novo.",
+    "onHold": "Retido após voltar à versão anterior: as atualizações automáticas o ignoram.",
+    "releaseFailed": "A retenção não foi liberada: {{message}}"
   },
   "bulk": {
     "start": "Atualizar {{count}} prontas",
@@ -358,7 +360,7 @@
       "title": "Atualizações",
       "current": "Em dia",
       "open": "Abrir Alterações",
-      "holdHint": "Não oferecer atualizações para este modelo até você desligar isto."
+      "holdHint": "As atualizações em lote ignoram este modelo até você desligar isto ou atualizá-lo por conta própria."
     },
     "adopt": {
       "title": "Adotar {{name}}",
@@ -431,6 +433,8 @@
     "cancel": "Cancelar",
     "singleTitle": "Atualizar {{name}}?",
     "singleLoading": "Atualizar",
+    "holdRollback": "Está retido porque voltou à versão anterior. Atualizá-lo agora encerra a retenção.",
+    "holdPerson": "Você o reteve nesta versão. Atualizá-lo agora encerra a retenção.",
     "singleNote": "A versão antiga fica até a nova estar em execução.",
     "risk": {
       "stopsModels_one": "Para {{count}} modelo carregado durante a troca",

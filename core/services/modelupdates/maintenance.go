@@ -56,7 +56,8 @@ func (u *Upgrader) RemoveOldVersion(ctx context.Context, name string) (RemoveOld
 	return res, nil
 }
 
-// RemoveOld deletes the files a confirmed upgrade kept (the old version). It
+// RemoveOld deletes the files a confirmed upgrade kept (the old version) and
+// the config kept with them, so the model cannot be rolled back anymore. It
 // refuses while an upgrade of the model runs (its load check included) and
 // when no confirmed upgrade kept files. A kept file that another model uses
 // now is not deleted: it stays listed, and the error names it. It returns the
@@ -93,7 +94,7 @@ func (u *Upgrader) removeOld(ctx context.Context, name string) (RemoveOldResult,
 		}
 		return RemoveOldResult{}, ErrNoOldVersion
 	}
-	if j.Phase != gallery.PhaseConfirmed || len(j.RetainedFiles) == 0 {
+	if sc.Kept == nil && (j.Phase != gallery.PhaseConfirmed || len(j.RetainedFiles) == 0) {
 		return RemoveOldResult{}, ErrNoOldVersion
 	}
 	inUse := gallery.FilesInUse(u.SystemState, name)
@@ -118,6 +119,7 @@ func (u *Upgrader) removeOld(ctx context.Context, name string) (RemoveOldResult,
 		removed = append(removed, rel)
 	}
 	j.RetainedFiles = kept
+	sc.Kept = nil
 	j.UpdatedAt = u.now()
 	if err := gallery.WriteSidecar(u.modelsPath(), name, sc); err != nil {
 		errs = append(errs, err)
@@ -171,7 +173,11 @@ func (u *Upgrader) SetHold(ctx context.Context, name string, hold bool) error {
 	if sc.Hold == hold {
 		return nil
 	}
-	sc.Hold = hold
+	sc.Hold, sc.HeldByRollback = hold, false
+	if sc.Upgrade != nil {
+		// A retry of an earlier upgrade does not end a hold set after it.
+		sc.Upgrade.EndHold = false
+	}
 	if err := gallery.WriteSidecar(u.modelsPath(), name, sc); err != nil {
 		return err
 	}
@@ -217,9 +223,10 @@ func (u *Upgrader) readUpgradable(name string) (*gallery.ModelConfig, error) {
 
 // preconditions reads the gallery file of a model an upgrade (or a retry)
 // would change and refuses what cannot run: no recorded origin, an upgrade
-// of it that runs, a hold, or a retry without a failed upgrade. Upgrade
-// calls it under the model lock; Validate calls it to refuse early.
-func (u *Upgrader) preconditions(name string, retry bool) (*gallery.ModelConfig, error) {
+// of it that runs, a hold that the request does not end, or a retry without a
+// failed upgrade. Upgrade calls it under the model lock; Validate calls it to
+// refuse early.
+func (u *Upgrader) preconditions(name string, retry, endHold bool) (*gallery.ModelConfig, error) {
 	sc, err := u.readUpgradable(name)
 	if err != nil {
 		return nil, err
@@ -231,10 +238,10 @@ func (u *Upgrader) preconditions(name string, retry bool) (*gallery.ModelConfig,
 	// Read under the model lock, which SetHold takes too: a hold set on any
 	// frontend before this point stops the upgrade, and none can be set
 	// until it ends.
-	if sc.Hold {
+	if sc.Hold && !endHold && (!retry || j == nil || !j.EndHold) {
 		return nil, ErrHeld
 	}
-	if retry && (j == nil || j.Kind != gallery.JournalUpgrade || (j.Phase != gallery.PhaseFailed && j.Phase != gallery.PhaseRolledBack)) {
+	if retry && (j == nil || j.Rollback || j.Kind != gallery.JournalUpgrade || (j.Phase != gallery.PhaseFailed && j.Phase != gallery.PhaseRolledBack)) {
 		return nil, ErrNothingFailed
 	}
 	return sc, nil

@@ -416,6 +416,7 @@ export const S = {
     smtptls: { label: 'Mail encryption', help: '', options: { starttls: 'STARTTLS', tls: 'TLS', none: 'None' } },
     'hf-token': { label: 'Hugging Face token', help: 'For gated or private models.' },
     'auto-upgrade-backends': { label: 'Update engines automatically', help: 'Engines are the programs that run models.' },
+    'keep-previous-versions': { label: 'Keep the previous version of engines and models', help: 'You can go back to it after an update. It uses disk space.' },
     'load-to-memory': { label: 'Load at start', help: 'Models kept ready before the first request.' },
     galleries: { label: 'Model catalogues', help: 'Where the model gallery is read from.', defaultText: 'official gallery' },
     'backend-galleries': { label: 'Engine catalogues', help: 'Where engines are downloaded from.', defaultText: 'official gallery' },

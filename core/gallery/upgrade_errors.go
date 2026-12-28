@@ -31,6 +31,9 @@ const (
 	// UpgradeFailureStale: the build that the caller asked for is no longer
 	// the one that is available.
 	UpgradeFailureStale UpgradeFailureCode = "stale"
+	// UpgradeFailureNoPrevious: a roll back found no previous build to go back
+	// to.
+	UpgradeFailureNoPrevious UpgradeFailureCode = "no_previous"
 	// UpgradeFailureUnknown: the upgrade failed for a reason that has no code
 	// of its own.
 	UpgradeFailureUnknown UpgradeFailureCode = "unknown"

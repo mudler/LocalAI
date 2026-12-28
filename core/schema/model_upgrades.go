@@ -10,6 +10,10 @@ type ModelUpgradeRequest struct {
 	// edit or "gallery" to take the new value, by dotted key. The upgrade is
 	// refused while a conflict has no choice.
 	Choices map[string]string `json:"choices,omitempty"`
+	// EndHold upgrades a model that is held (held of GET /api/models/updates)
+	// and ends its hold once the new version runs. Without it a held model is
+	// refused.
+	EndHold bool `json:"end_hold,omitempty"`
 }
 
 // ModelUpgradeResponse is the answer of the upgrade and retry routes: the

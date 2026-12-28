@@ -464,6 +464,13 @@ without counting a failed attempt. There is no fallback to a forced install; an
 old worker must be upgraded with the frontend. A 404 is a plain error for every
 other verb.
 
+`backend.previous` (roll back, forget or release the previous build a worker
+keeps) is sent only to a worker whose `backend.list` answers
+`keeps_previous: true`. An older worker has no route for it, which would read as
+a node that went away, so the frontend names that node as `older_worker` and does
+not ask it. `backend.upgrade` carries `keep_previous`; a worker keeps a build only
+when the frontend asks.
+
 ## Agent RPC
 
 `AgentControl` carries MCP tool and discovery requests to one agent worker. A

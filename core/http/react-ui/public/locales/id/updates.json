@@ -129,7 +129,9 @@
     "queued": "Dalam antrean, menunggu slot kosong",
     "nodesAction": "Node",
     "nodesNamed": "Tampilkan node {{name}}",
-    "heldBack": "Ditahan: rilis ini tidak berjalan. Pembaruan otomatis melewatinya sampai ada rilis baru. Perbarui di sini untuk mencoba lagi."
+    "heldBack": "Ditahan: rilis ini tidak berjalan. Pembaruan otomatis melewatinya sampai ada rilis baru. Perbarui di sini untuk mencoba lagi.",
+    "onHold": "Ditahan setelah pengembalian: pembaruan otomatis melewatinya.",
+    "releaseFailed": "Penahanan tidak dilepas: {{message}}"
   },
   "bulk": {
     "start": "Perbarui {{count}} yang siap",
@@ -358,7 +360,7 @@
       "title": "Pembaruan",
       "current": "Terbaru",
       "open": "Buka Perubahan",
-      "holdHint": "Jangan tawarkan pembaruan untuk model ini sampai Anda mematikan ini."
+      "holdHint": "Pembaruan massal melewati model ini sampai Anda mematikan ini atau memperbaruinya sendiri."
     },
     "adopt": {
       "title": "Adopsi {{name}}",
@@ -431,6 +433,8 @@
     "cancel": "Batal",
     "singleTitle": "Perbarui {{name}}?",
     "singleLoading": "Perbarui",
+    "holdRollback": "Ini ditahan karena telah dikembalikan ke versi sebelumnya. Memperbaruinya sekarang mengakhiri penahanan.",
+    "holdPerson": "Anda menahannya di versi ini. Memperbaruinya sekarang mengakhiri penahanan.",
     "singleNote": "Versi lama tetap ada sampai versi baru berjalan.",
     "risk": {
       "stopsModels_one": "Menghentikan {{count}} model yang dimuat selama peralihan",

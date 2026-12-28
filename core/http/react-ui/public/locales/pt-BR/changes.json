@@ -104,6 +104,11 @@
       "done": "{{name}} removido",
       "failed": "{{name}} não foi removido",
       "cancelled": "Remoção de {{name}} cancelada"
+    },
+    "rollback": {
+      "done": "{{name}} voltou a pedido",
+      "failed": "{{name}} não voltou à versão anterior",
+      "cancelled": "Volta de {{name}} cancelada"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} não confirmadas",
     "skipped": "{{count}} ignoradas",
     "cancelled": "{{count}} canceladas"
+  },
+  "rollback": {
+    "title": "Voltar à versão anterior de {{name}}?",
+    "undoTitle": "Desfazer a volta de {{name}}?",
+    "action": "Voltar à anterior",
+    "undo": "Desfazer a volta",
+    "starting": "Iniciando",
+    "versions": "{{name}} passa de {{from}} para {{to}}.",
+    "versionsUnknown": "{{name}} passa para a versão guardada.",
+    "what": {
+      "backend": "A versão guardada é iniciada uma vez como verificação. Os modelos que usam este backend param e usarão a versão guardada quando forem carregados de novo. Se ela não iniciar, nada muda.",
+      "model": "As configurações e os arquivos do modelo voltam juntos. O modelo para enquanto eles mudam. Se a versão guardada não carregar, a atual permanece."
+    },
+    "download": "É preciso baixar {{size}} de novo: alguns arquivos não estão mais neste servidor.",
+    "downloadUnknown": "Alguns arquivos não estão mais neste servidor e precisam ser baixados de novo. O tamanho não é conhecido.",
+    "hold": "Depois disso ele fica retido: as atualizações automáticas não mexem nele até você mesmo atualizá-lo ou liberar a retenção.",
+    "holdEnds": "A retenção termina e as atualizações funcionam como antes da volta.",
+    "edited": "As configurações deste modelo foram editadas depois dessa alteração. Essas edições são desfeitas.",
+    "nodesLeft": "Alguns nós mantêm a versão que têm",
+    "node": {
+      "older_worker": "{{names}}: o worker é mais antigo que este servidor e não guarda versão anterior.",
+      "unreachable": "{{names}}: não respondeu.",
+      "none": "{{names}}: não guarda versão anterior."
+    },
+    "runActive": "Há uma atualização em andamento. Tente de novo quando ela terminar.",
+    "refused": "A volta não foi iniciada: {{message}}",
+    "started": "Voltando {{name}} à versão anterior"
+  },
+  "kept": {
+    "title": "Versões anteriores",
+    "on": "Guarda a versão que uma atualização substitui",
+    "off": "Não guarda versões anteriores",
+    "total_one": "{{count}} versão guardada, {{size}}",
+    "total_other": "{{count}} versões guardadas, {{size}}",
+    "none": "Nenhuma está guardada agora.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "deleteAll": "Excluir todas",
+    "delete": "Excluir",
+    "deleteNamed": "Excluir a versão anterior de {{name}}",
+    "deleteTitle": "Excluir a versão anterior de {{name}}?",
+    "deleteBody": "Isso libera {{size}}. {{name}} continua instalado como está e não poderá mais voltar.",
+    "deleteAllTitle": "Excluir todas as versões anteriores?",
+    "deleteAllBody": "Isso libera {{size}}. O que está instalado não muda, e nada poderá voltar até que algo seja atualizado de novo.",
+    "installed": "instalada agora: {{version}}",
+    "error": "Não foi possível ler as versões anteriores.",
+    "failed": "Não funcionou: {{message}}",
+    "reason": {
+      "busy": "Está sendo alterado agora.",
+      "files_missing": "Alguns arquivos sumiram e não podem ser baixados de novo.",
+      "files_shared": "Outro modelo usa os arquivos.",
+      "backend_missing": "O backend necessário não está instalado.",
+      "no_record": "Uma versão mais antiga do LocalAI guardou só os arquivos, então não é possível voltar.",
+      "installs_disabled": "As alterações de backends estão desativadas neste servidor.",
+      "no_node": "Nenhum nó que a guarda responde.",
+      "other": "Não é possível voltar agora."
+    }
   }
 }

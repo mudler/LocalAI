@@ -50,6 +50,7 @@ export function opKind(op) {
 function actionOf(op) {
   if (op.isDeletion || op.taskType === 'deletion') return 'remove'
   if (op.taskType === 'staging') return 'stage'
+  if (op.taskType === 'rollback') return 'rollback'
   return op.taskType === 'upgrade' ? 'update' : 'install'
 }
 
@@ -108,9 +109,10 @@ function recordOutcome(rec) {
 
 // Whether the same work can be asked for again from its record. A removal is
 // not repeated by an install, the router starts a staging job, an add-on is
-// reviewed on its own page, and an import is in no gallery to install it from.
+// reviewed on its own page, an import is in no gallery to install it from, and a
+// roll back is offered where the server says it still can.
 function recordRetryable(rec) {
-  return ['failed', 'cancelled'].includes(rec.outcome) && !rec.imported && opKind(rec) !== 'addon' && !['remove', 'stage'].includes(actionOf(rec))
+  return ['failed', 'cancelled'].includes(rec.outcome) && !rec.imported && opKind(rec) !== 'addon' && !['remove', 'stage', 'rollback'].includes(actionOf(rec))
 }
 
 function recordEntry(rec, userNames) {

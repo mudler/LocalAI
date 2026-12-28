@@ -57,6 +57,8 @@ export function missingChoices(item, choices = {}, extra = []) {
 export function upgradeBody(item, { choices = {}, configOnly = false, extra = [] } = {}) {
   const body = {}
   if (configOnly && item && item.configOnly) body.config_only = true
+  // The dialog says that upgrading a held model ends its hold.
+  if (item && item.held) body.end_hold = true
   const keys = [...new Set([...conflictKeys(item), ...(extra || [])])]
   const picked = {}
   for (const k of keys) if (choices[k] === 'mine' || choices[k] === 'gallery') picked[k] = choices[k]
@@ -107,6 +109,8 @@ export function modelRow(it, operations = []) {
     reason: UNKNOWN_REASONS.includes(it.reason) ? it.reason : (it.reason ? 'unreadable' : ''),
     error: it.error || '',
     held: Boolean(it.held) || it.state === 'held',
+    // Why it is held: a roll back, or a person.
+    heldByRollback: Boolean(it.heldByRollback),
     // A person chose not to track this model: the server keeps the list.
     dismissed: Boolean(it.dismissed),
     edited: it.state === 'edited' || conflicts.length > 0,
@@ -199,6 +203,12 @@ export function modelIndicator(row) {
     case 'unknown': return canAdopt(row) && !row.dismissed ? { key: 'adopt', icon: 'link' } : null
     default: return null
   }
+}
+
+// Whether a person can upgrade a model now from its own row. A held model can
+// be when the gallery has a newer version: the upgrade ends the hold.
+export function canUpgrade(row) {
+  return Boolean(row) && (row.state === 'ready' || (row.state === 'on-hold' && row.hasUpdate))
 }
 
 // Whether the hold of a model can change now: it needs a recorded origin

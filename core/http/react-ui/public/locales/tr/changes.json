@@ -104,6 +104,11 @@
       "done": "{{name}} kaldırıldı",
       "failed": "{{name}} kaldırılmadı",
       "cancelled": "{{name}} kaldırma işlemi iptal edildi"
+    },
+    "rollback": {
+      "done": "{{name}} istek üzerine geri döndürüldü",
+      "failed": "{{name}} geri döndürülmedi",
+      "cancelled": "{{name}} geri dönüşü iptal edildi"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} doğrulanmadı",
     "skipped": "{{count}} atlandı",
     "cancelled": "{{count}} iptal"
+  },
+  "rollback": {
+    "title": "{{name}} önceki sürüme döndürülsün mü?",
+    "undoTitle": "{{name}} için geri dönüş geri alınsın mı?",
+    "action": "Geri dön",
+    "undo": "Geri dönüşü geri al",
+    "starting": "Başlatılıyor",
+    "versions": "{{name}}, {{from}} sürümünden {{to}} sürümüne geçer.",
+    "versionsUnknown": "{{name}} saklanan sürüme geçer.",
+    "what": {
+      "backend": "Saklanan sürüm denetim için bir kez başlatılır. Bu backend'i kullanan modeller durur ve yeniden yüklendiklerinde saklanan sürümü kullanır. Başlamazsa hiçbir şey değişmez.",
+      "model": "Modelin ayarları ve dosyaları birlikte geri döner. Bu sırada model durur. Saklanan sürüm yüklenmezse şimdiki sürüm kalır."
+    },
+    "download": "{{size}} yeniden indirilmeli: bazı dosyaları artık bu sunucuda değil.",
+    "downloadUnknown": "Bazı dosyaları artık bu sunucuda değil ve yeniden indirilmeli. Boyutları bilinmiyor.",
+    "hold": "Ardından beklemede kalır: siz güncelleyene veya beklemeyi bırakana kadar otomatik güncellemeler ona dokunmaz.",
+    "holdEnds": "Bekleme biter ve güncellemeler geri dönüşten önceki gibi çalışır.",
+    "edited": "Bu modelin ayarları o değişiklikten sonra düzenlendi. Bu düzenlemeler geri alınır.",
+    "nodesLeft": "Bazı düğümler kendi sürümünü korur",
+    "node": {
+      "older_worker": "{{names}}: worker bu sunucudan eski ve önceki sürümü saklamıyor.",
+      "unreachable": "{{names}}: yanıt vermedi.",
+      "none": "{{names}}: önceki sürüm saklamıyor."
+    },
+    "runActive": "Bir güncelleme çalışıyor. Bitince yeniden dene.",
+    "refused": "Geri dönüş başlamadı: {{message}}",
+    "started": "{{name}} geri döndürülüyor"
+  },
+  "kept": {
+    "title": "Önceki sürümler",
+    "on": "Güncellemenin değiştirdiği sürümü saklar",
+    "off": "Önceki sürümleri saklamaz",
+    "total_one": "{{count}} sürüm saklanıyor, {{size}}",
+    "total_other": "{{count}} sürüm saklanıyor, {{size}}",
+    "none": "Şu anda saklanan yok.",
+    "show": "Göster",
+    "hide": "Gizle",
+    "deleteAll": "Tümünü sil",
+    "delete": "Sil",
+    "deleteNamed": "{{name}} önceki sürümünü sil",
+    "deleteTitle": "{{name}} önceki sürümü silinsin mi?",
+    "deleteBody": "Bu işlem {{size}} yer açar. {{name}} olduğu gibi kurulu kalır ve artık geri döndürülemez.",
+    "deleteAllTitle": "Tüm önceki sürümler silinsin mi?",
+    "deleteAllBody": "Bu işlem {{size}} yer açar. Kurulu olanlar değişmez ve yeni bir güncellemeye kadar hiçbir şey geri döndürülemez.",
+    "installed": "şu an kurulu: {{version}}",
+    "error": "Önceki sürümler okunamadı.",
+    "failed": "Bu işlem olmadı: {{message}}",
+    "reason": {
+      "busy": "Şu anda değiştiriliyor.",
+      "files_missing": "Bazı dosyaları yok ve yeniden indirilemiyor.",
+      "files_shared": "Dosyalarını başka bir model kullanıyor.",
+      "backend_missing": "Gereken backend kurulu değil.",
+      "no_record": "Daha eski bir LocalAI sürümü yalnızca dosyaları sakladı, bu yüzden geri dönülemez.",
+      "installs_disabled": "Backend değişiklikleri bu sunucuda kapalı.",
+      "no_node": "Onu saklayan hiçbir düğüm yanıt vermiyor.",
+      "other": "Şu anda geri dönülemez."
+    }
   }
 }

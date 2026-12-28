@@ -260,6 +260,9 @@ func (g *GalleryService) UpdateStatus(s string, op *OpStatus) {
 			if !op.Upgrade {
 				op.Upgrade = prev.Upgrade
 			}
+			if !op.Rollback {
+				op.Rollback = prev.Rollback
+			}
 			// And only admission knows whether an install can be paused.
 			if !op.Pausable {
 				op.Pausable = prev.Pausable
@@ -905,6 +908,8 @@ func (g *GalleryService) runModelOp(op *ManagementOp[gallery.GalleryModel, galle
 		switch {
 		case op.Delete:
 			opType = "model_delete"
+		case op.Rollback:
+			opType = "model_rollback"
 		case op.Upgrade:
 			opType = "model_upgrade"
 		}
@@ -948,6 +953,8 @@ func (g *GalleryService) runBackendOp(op *ManagementOp[gallery.GalleryBackend, a
 		switch {
 		case op.Delete:
 			opType = "backend_delete"
+		case op.Rollback:
+			opType = "backend_rollback"
 		case op.Upgrade:
 			opType = "backend_upgrade"
 		}
@@ -1225,6 +1232,8 @@ type OpResult struct {
 	Backend  bool // a backend operation; false for a model
 	Deletion bool
 	Upgrade  bool
+	// Rollback went back to the previous version; Upgrade is true too.
+	Rollback bool
 	// Addon is an add-on install or upgrade; Backend is false then.
 	Addon bool
 	// Plugin is a plugin install or update; By is the user who started it.
@@ -1263,6 +1272,9 @@ func (g *GalleryService) announceOp(id, name string, backend, deletion, upgrade,
 		return
 	}
 	res := OpResult{ID: id, Name: name, Backend: backend, Deletion: deletion, Upgrade: upgrade, InRun: inRun}
+	if st != nil {
+		res.Rollback = st.Rollback
+	}
 	switch {
 	case cancelled:
 		res.Outcome = OpCancelled
@@ -1319,7 +1331,7 @@ func (g *GalleryService) DeleteModelNow(ctx context.Context, name string) error 
 	}
 	g.StartChange(changeOf(op, ChangeModel))
 	g.noteVersionBefore(op.ID)
-	g.markQueued(op.ID, name, true, false, false)
+	g.markQueued(op.ID, name, OpStatus{Deletion: true})
 	err := runOpHandler(func() error { return g.modelHandler(op, cl, systemState) })
 	if err != nil {
 		g.UpdateStatus(op.ID, &OpStatus{Error: err, Processed: true, Message: "error: " + err.Error(), GalleryElementName: name})

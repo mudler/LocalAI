@@ -8,6 +8,7 @@ import { upgradeFailureWords } from '../addons/updateReview'
 import Who from './Who'
 import { countWords, entryTitle, OUTCOME_LOOK, useTimeWords } from './words'
 import { countOutcomes, worstOutcome } from '../../utils/changes'
+import { rollbackOf } from '../../utils/previousVersions'
 
 const KIND_ICON = { backend: 'server', model: 'brain', addon: 'puzzle' }
 // The chip of one change says how it ended, the chip of a run how many ended
@@ -43,7 +44,10 @@ function useDetail(item) {
 //
 //   named     the address names this run: it opens and scrolls into view
 //   onRetry(entry)  runs again what did not work; pending while it is asked
-export default function EntryRow({ entry, named = false, pending = false, locked = false, onRetry }) {
+//   rollbacks       the kept versions by the job that replaced them: only what
+//                   the server can go back to now (rollbacksByChange)
+//   onRollBack(kept)  asks to go back to one
+export default function EntryRow({ entry, named = false, pending = false, locked = false, onRetry, rollbacks, onRollBack }) {
   const { t } = useTranslation('changes')
   const { t: tu } = useTranslation('updates')
   const { t: to } = useTranslation('operate')
@@ -61,8 +65,9 @@ export default function EntryRow({ entry, named = false, pending = false, locked
   const worst = worstOutcome(items)
   const single = useDetail(item)
   const detail = many ? null : single
-  const icon = many ? 'arrow-up' : item.outcome === 'cancelled' ? 'close' : item.action === 'remove' ? 'trash' : KIND_ICON[item.kind]
+  const icon = many ? 'arrow-up' : item.outcome === 'cancelled' ? 'close' : item.action === 'remove' ? 'trash' : item.action === 'rollback' ? 'history' : KIND_ICON[item.kind]
   const title = entryTitle(entry, t)
+  const kept = many ? null : rollbackOf(item, rollbacks)
   const canRetry = items.some(i => i.retryable)
   const cancelled = !many && item.outcome === 'cancelled'
   const retryLabel = many ? tu('run.retryFailed') : cancelled ? to('activity.startAgain') : tu('row.retry')
@@ -101,6 +106,7 @@ export default function EntryRow({ entry, named = false, pending = false, locked
               {retryLabel}
             </Button>
           )}
+          {kept && <RollBackButton kept={kept} locked={locked} onRollBack={onRollBack} />}
           {many && (
             <Button
               size="sm" variant="ghost" icon={open ? 'chevron-up' : 'chevron-down'} aria-expanded={open}
@@ -110,8 +116,20 @@ export default function EntryRow({ entry, named = false, pending = false, locked
         </div>
       </li>
       {many && open && items.map(i => (
-        <RunItemRow key={i.key} item={{ ...i.source, displayName: i.name }} items={[]} note={i.resolved ? t('history.resolved') : ''} />
+        <RunItemRow key={i.key} item={{ ...i.source, displayName: i.name }} items={[]} note={i.resolved ? t('history.resolved') : ''} rollBack={rollbackOf(i, rollbacks) ? <RollBackButton kept={rollbackOf(i, rollbacks)} locked={locked} onRollBack={onRollBack} /> : null} />
       ))}
     </>
+  )
+}
+
+// Offered only for a version the server says it can go back to. While an
+// update run runs the server refuses it, so the button waits.
+function RollBackButton({ kept, locked, onRollBack }) {
+  const { t } = useTranslation('changes')
+  const label = t(kept.newer ? 'rollback.undo' : 'rollback.action')
+  return (
+    <Button size="sm" icon="history" disabled={locked} title={locked ? t('rollback.runActive') : undefined} onClick={() => onRollBack(kept)} aria-label={`${label}: ${kept.name}`} data-testid="change-rollback">
+      {label}
+    </Button>
   )
 }

@@ -1336,6 +1336,31 @@ var _ = Describe("Model updates", func() {
 		Expect(bodies[5]).To(Equal(map[string]any{"hold": true}))
 	})
 
+	It("reaches the previous versions through their routes", func() {
+		var seen []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			seen = append(seen, r.Method+" "+r.URL.EscapedPath())
+			_ = json.NewEncoder(w).Encode(map[string]any{"jobID": "op-1", "total_size": 7, "items": []any{map[string]any{"kind": "model", "name": "tiny", "available": true}}})
+		}))
+		DeferCleanup(srv.Close)
+		ctx := context.Background()
+		c := New(srv.URL, "")
+		list, err := c.ListPreviousVersions(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(list.TotalSize).To(BeEquivalentTo(7))
+		Expect(list.Items).To(HaveLen(1))
+		Expect(list.Items[0].Available).To(BeTrue())
+		job, err := c.RollBack(ctx, "model", "a/b")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(job).To(Equal("op-1"))
+		Expect(c.DeletePreviousVersion(ctx, "backend", "tiny")).To(Succeed())
+		Expect(c.ReleaseBackendHold(ctx, "tiny")).To(Succeed())
+		Expect(seen).To(Equal([]string{
+			"GET /api/previous-versions", "POST /api/previous-versions/model/a%2Fb/rollback",
+			"DELETE /api/previous-versions/backend/tiny", "POST /api/backends/release-hold/tiny",
+		}))
+	})
+
 	It("surfaces the edited keys of a refused upgrade", func() {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusConflict)

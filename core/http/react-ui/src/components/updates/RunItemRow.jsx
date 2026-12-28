@@ -100,8 +100,9 @@ export function canCancel(item) {
 // One item of an update run, indented under the row of its run.
 //   item      the run item, with displayName set by the page
 //   items     every item of the run, in run order (for the queued reasons)
+//   rollBack  the button that goes back to the version it replaced, or null
 //   note      a line under the versions, said by the page (what replaced it)
-export default function RunItemRow({ item, items, note = '', runActive = false, busy, onCancel }) {
+export default function RunItemRow({ item, items, note = '', rollBack = null, runActive = false, busy, onCancel }) {
   const { t } = useTranslation('updates')
   const { t: ta } = useTranslation('addons')
   const [open, setOpen] = useState(false)
@@ -179,6 +180,7 @@ export default function RunItemRow({ item, items, note = '', runActive = false, 
         {runActive && canCancel(item) && !checking && (
           <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => onCancel(item.key)} aria-label={t('row.cancelNamed', { name })} data-testid="run-item-cancel">{t('row.cancel')}</Button>
         )}
+        {rollBack}
         {attention && (
           <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={open ? moreId : undefined} onClick={() => setOpen(v => !v)} data-testid="run-item-details-toggle">
             {t('run.details.toggle')}

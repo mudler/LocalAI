@@ -173,6 +173,13 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 		router.POST("/api/models/:name/upgrade/retry", localai.RetryModelUpgradeEndpoint(upgradeDeps), adminMiddleware)
 		router.POST("/api/models/:name/remove-old", localai.RemoveOldModelVersionEndpoint(upgradeDeps), adminMiddleware)
 		router.PUT("/api/models/:name/hold", localai.SetModelHoldEndpoint(upgradeDeps), adminMiddleware)
+		// The previous version kept of each backend and model.
+		previous := app.PreviousVersions()
+		router.GET("/api/previous-versions", localai.ListPreviousVersionsEndpoint(previous), adminMiddleware)
+		router.DELETE("/api/previous-versions", localai.DeletePreviousVersionsEndpoint(previous), adminMiddleware)
+		router.DELETE("/api/previous-versions/:kind/:name", localai.DeletePreviousVersionEndpoint(previous), adminMiddleware)
+		router.POST("/api/previous-versions/:kind/:name/rollback", localai.RollBackEndpoint(previous), adminMiddleware)
+		router.POST("/api/backends/release-hold/:name", localai.ReleaseBackendHoldEndpoint(previous), adminMiddleware)
 		// Upgrade runs: the server-owned update of several backends, models
 		// and add-ons as one run. Administrators only.
 		router.POST("/api/updates/runs/preview", localai.PreviewUpgradeRunEndpoint(runDeps), adminMiddleware)

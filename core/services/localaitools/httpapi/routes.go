@@ -34,6 +34,7 @@ const (
 	routeUpgradeRuns            = "/api/updates/runs"
 	routeModelsUpdates          = "/api/models/updates"
 	routeModelsUpdatesCheck     = "/api/models/updates/check"
+	routePreviousVersions       = "/api/previous-versions"
 	routeNodes                  = "/api/nodes"
 	routeNodesDailyHistory      = "/api/nodes/history/daily"
 	routeResourcesDailyHistory  = "/api/resources/history/daily"
@@ -102,6 +103,14 @@ func routeModelConfigJSON(name string) string {
 
 func routeBackendUpgrade(name string) string {
 	return "/backends/upgrade/" + url.PathEscape(name)
+}
+
+func routeBackendReleaseHold(name string) string {
+	return "/api/backends/release-hold/" + url.PathEscape(name)
+}
+
+func routePreviousVersion(kind, name string) string {
+	return routePreviousVersions + "/" + url.PathEscape(kind) + "/" + url.PathEscape(name)
 }
 
 func routeModelUpgrade(name string) string {

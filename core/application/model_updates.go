@@ -56,12 +56,13 @@ func (a *Application) startModelUpdates() {
 	}
 	var clusterRT *clusterRuntime
 	upgrader := &modelupdates.Upgrader{
-		SystemState: options.SystemState,
-		ListGallery: listGallery,
-		Runtime:     &modelRuntime{app: a},
-		Mutate:      a.ModelConfigLoader().WithModelConfigMutation,
-		Instance:    options.Distributed.InstanceID,
-		Notifier:    modelUpgradeNotifier{em: a.updateEmitter()},
+		SystemState:  options.SystemState,
+		ListGallery:  listGallery,
+		Runtime:      &modelRuntime{app: a},
+		Mutate:       a.ModelConfigLoader().WithModelConfigMutation,
+		Instance:     options.Distributed.InstanceID,
+		Notifier:     modelUpgradeNotifier{em: a.updateEmitter()},
+		KeepPrevious: func() bool { return a.ApplicationConfig().KeepPreviousVersions },
 	}
 	if ds := a.distributed; ds != nil && ds.Registry != nil {
 		crt := newClusterRuntime(&modelRuntime{app: a}, ds.Registry, a.ModelLoader())
@@ -161,8 +162,12 @@ func (n modelUpgradeNotifier) ModelRemovedOld(ctx context.Context, key, name str
 type modelUpgraderOp struct{ u *modelupdates.Upgrader }
 
 func (m modelUpgraderOp) UpgradeModel(ctx context.Context, opID, name string, opts galleryop.ModelUpgradeOptions, progress func(*galleryop.OpStatus)) error {
-	return m.u.Upgrade(ctx, modelupdates.Request{
-		OpID: opID, Name: name, ConfigOnly: opts.ConfigOnly, Choices: opts.Choices, Retry: opts.Retry, InRun: opts.InRun,
+	run := m.u.Upgrade
+	if opts.Rollback {
+		run = m.u.RollBack
+	}
+	return run(ctx, modelupdates.Request{
+		OpID: opID, Name: name, ConfigOnly: opts.ConfigOnly, Choices: opts.Choices, Retry: opts.Retry, EndHold: opts.EndHold, InRun: opts.InRun,
 		Progress: func(p modelupdates.Progress) {
 			progress(&galleryop.OpStatus{
 				Phase: p.Phase, Message: p.Message, FileName: p.FileName, Progress: p.Percent,

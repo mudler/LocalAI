@@ -252,7 +252,7 @@ var _ = Describe("Starters", func() {
 	It("queues a model upgrade after the checks and maps their refusals", func() {
 		q := &fakeModelEnqueuer{}
 		var validated []string
-		s := ModelStarter{Gallery: q, Validate: func(name string, retry bool) error {
+		s := ModelStarter{Gallery: q, Validate: func(name string, retry, _ bool) error {
 			validated = append(validated, name)
 			switch name {
 			case "held":
@@ -268,10 +268,11 @@ var _ = Describe("Starters", func() {
 			}
 			return nil
 		}}
-		id, err := s.Start(ctx, "admin", Item{Kind: KindModel, Name: "m", Extra: map[string]string{ExtraRetry: "true"}})
+		id, err := s.Start(ctx, "admin", Item{Kind: KindModel, Name: "m", Extra: map[string]string{ExtraRetry: "true", ExtraEndHold: "true"}})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal("model-job"))
 		Expect(q.opts[0].Retry).To(BeTrue())
+		Expect(q.opts[0].EndHold).To(BeTrue())
 		Expect(q.opts[0].InRun).To(BeTrue())
 
 		check := func(name, key string, skip, retry bool) {
@@ -288,6 +289,25 @@ var _ = Describe("Starters", func() {
 		check("current", ErrKeyStale, false, false)
 		check("gone", ErrKeyUnknown, false, false)
 		Expect(q.names).To(Equal([]string{"m"}))
+	})
+
+	It("skips a rolled-back backend in an automatic run, and starts it for a person", func() {
+		held := func(name string) bool { return name == "llama" || name == "whisper" }
+		q := &fakeEnqueuer{}
+		gal := GalleryBackendStarter{Gallery: q, Held: held}
+		lib := LibraryStarter{Jobs: &backendlib.JobRunner{Install: (&fakeInstaller{}).Install}, Status: &fakeStatusWriter{}, Held: held}
+		auto := WithSource(ctx, SourceAuto)
+		var se *StartError
+		_, err := gal.Start(auto, "system", Item{Kind: KindGallery, Name: "llama"})
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.Skip).To(BeTrue())
+		Expect(se.ErrorKey).To(Equal(ErrKeyHeld))
+		_, err = lib.Start(auto, "system", Item{Kind: KindLibrary, Name: "lib/whisper", ExpectedTo: "0.2"})
+		Expect(errors.As(err, &se)).To(BeTrue())
+		Expect(se.ErrorKey).To(Equal(ErrKeyHeld))
+		_, err = gal.Start(WithSource(ctx, SourceManual), "admin", Item{Kind: KindGallery, Name: "llama"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(q.ops).To(HaveLen(1))
 	})
 
 	It("hands the digests of an add-on to the add-on upgrader", func() {

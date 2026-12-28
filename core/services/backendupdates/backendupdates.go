@@ -105,6 +105,10 @@ type Item struct {
 	// does not work here, in a recent upgrade run. A manual update still
 	// can. It goes away when the gallery lists another release.
 	HeldBack bool `json:"heldBack,omitempty"`
+	// Held is true when a roll back holds the backend at its version: the
+	// automatic update leaves it alone until a person updates it or releases
+	// the hold.
+	Held bool `json:"held,omitempty"`
 }
 
 // Node is one node that has the backend.
@@ -209,7 +213,7 @@ func Build(in Input) Snapshot {
 				ID: KindLibrary + ":" + u.SourceID + "/" + u.Name, Kind: KindLibrary, Name: u.Name, State: ItemUpdate,
 				SourceID: u.SourceID, Signed: u.Signed,
 				InstalledVersion: u.InstalledVersion, InstalledDigest: u.InstalledDigest,
-				AvailableVersion: u.Version, AvailableDigest: u.Digest,
+				AvailableVersion: u.Version, AvailableDigest: u.Digest, Held: u.Held,
 			})
 		}
 	}
@@ -235,7 +239,7 @@ func galleryItem(key string, u gallery.UpgradeInfo, byNode map[string][]LoadedMo
 		ID: KindGallery + ":" + name, Kind: KindGallery, Name: name, State: ItemUpdate,
 		InstalledVersion: u.InstalledVersion, AvailableVersion: u.AvailableVersion,
 		InstalledDigest: u.InstalledDigest, AvailableDigest: u.AvailableDigest,
-		Reason: u.Reason,
+		Reason: u.Reason, Held: u.Held,
 	}
 	drift := map[string]bool{}
 	for _, d := range u.NodeDrift {

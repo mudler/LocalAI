@@ -395,6 +395,7 @@ func initDistributed(cfg *config.ApplicationConfig, authDB *gorm.DB, configLoade
 		Registry:       registry,
 		InstallTimeout: cfg.Distributed.BackendInstallTimeoutOrDefault(),
 		UpgradeTimeout: cfg.Distributed.BackendUpgradeTimeoutOrDefault(),
+		KeepPrevious:   func() bool { return cfg.KeepPreviousVersions },
 		Token:          cfg.Distributed.WorkerAuthToken(),
 		S3Staging:      cfg.Distributed.StorageURL != "",
 		FileManager:    fileMgr,

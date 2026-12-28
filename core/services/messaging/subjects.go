@@ -221,6 +221,12 @@ func SubjectNodePromptCacheUsage(nodeID string) string {
 	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".promptcache.usage"
 }
 
+// SubjectNodeBackendPrevious acts on the previous build that a worker keeps of
+// a backend (workerctl.BackendPreviousRequest). Request-reply.
+func SubjectNodeBackendPrevious(nodeID string) string {
+	return subjectNodePrefix + sanitizeSubjectToken(nodeID) + ".backend.previous"
+}
+
 // SubjectNodeReclaimStatus asks a worker node for its storage reclaim state
 // (workerctl.ReclaimStatusRequest). Request-reply.
 func SubjectNodeReclaimStatus(nodeID string) string {
@@ -318,7 +324,7 @@ const (
 // set was touched, do a full reload."
 type CacheInvalidateEvent struct {
 	Element        string `json:"element,omitempty"`
-	Op             string `json:"op,omitempty"` // "install" | "delete" | "upgrade"
+	Op             string `json:"op,omitempty"` // "install" | "delete" | "upgrade" | "rollback"
 	ConfigRevision string `json:"config_revision,omitempty"`
 }
 

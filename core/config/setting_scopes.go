@@ -63,7 +63,7 @@ var clusterSettingKeys = []string{
 	// Who may call the API, and from which origins.
 	"api_keys", "cors", "csrf", "cors_allow_origins",
 	// Model sources and defaults.
-	"official_libraries", "auto_upgrade_backends", "auto_upgrade_addons",
+	"official_libraries", "auto_upgrade_backends", "auto_upgrade_addons", "keep_previous_versions",
 	"galleries", "backend_galleries", "autoload_galleries", "autoload_backend_galleries",
 	"context_size", "f16", "open_responses_store_ttl",
 	"distributed_disk_headroom_check", "local_inference", "pii_default_detectors",

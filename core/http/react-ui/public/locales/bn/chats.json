@@ -443,17 +443,20 @@
         "done": {
           "install": "{{kind}} {{name}} ইনস্টল হয়েছে",
           "delete": "{{kind}} {{name}} সরানো হয়েছে",
-          "upgrade": "{{kind}} {{name}} আপগ্রেড হয়েছে"
+          "upgrade": "{{kind}} {{name}} আপগ্রেড হয়েছে",
+          "rollback": "{{kind}} {{name}} আগের সংস্করণে ফিরেছে"
         },
         "failed": {
           "install": "{{kind}} {{name}}: ইনস্টল ব্যর্থ হয়েছে",
           "delete": "{{kind}} {{name}}: সরানো ব্যর্থ হয়েছে",
-          "upgrade": "{{kind}} {{name}}: আপগ্রেড ব্যর্থ হয়েছে"
+          "upgrade": "{{kind}} {{name}}: আপগ্রেড ব্যর্থ হয়েছে",
+          "rollback": "{{kind}} {{name}}: ফেরানো ব্যর্থ হয়েছে"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: ইনস্টল বাতিল হয়েছে",
           "delete": "{{kind}} {{name}}: সরানো বাতিল হয়েছে",
-          "upgrade": "{{kind}} {{name}}: আপগ্রেড বাতিল হয়েছে"
+          "upgrade": "{{kind}} {{name}}: আপগ্রেড বাতিল হয়েছে",
+          "rollback": "{{kind}} {{name}}: ফেরানো বাতিল হয়েছে"
         },
         "needsReview": {
           "install": "অতিরিক্ত বৈশিষ্ট্য {{name}} ইনস্টলের জন্য আপনার পর্যালোচনা দরকার"
@@ -560,7 +563,8 @@
         "installing": "{{name}}ইনস্টল করা",
         "upgrading": "{{name}}আপডেট করা হচ্ছে",
         "removing": "{{name}}অপসারণ",
-        "staging": "স্টেজিং {{name}}"
+        "staging": "স্টেজিং {{name}}",
+        "rollingBack": "{{name}} আগের সংস্করণে ফেরানো হচ্ছে"
       },
       "failedTitle": {
         "installing": "{{name}}ইনস্টল করা যায়নি",
@@ -573,7 +577,8 @@
         "installed": "ইনস্টল করা হয়েছে {{name}}",
         "upgraded": "আপডেট করা হয়েছে {{name}}",
         "removed": "{{name}}সরানো হয়েছে",
-        "staged": "মঞ্চস্থ {{name}}"
+        "staged": "মঞ্চস্থ {{name}}",
+        "rolledBack": "{{name}} আগের সংস্করণে ফেরানো হয়েছে"
       }
     },
     "chatsOff": "চ্যাটস বন্ধ আছে",

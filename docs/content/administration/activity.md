@@ -173,6 +173,46 @@ backends counts as three changes.
   cancelled removal has no such button, and neither has a model that was
   imported: no gallery lists it, so import it again.
 
+#### Roll back
+
+LocalAI keeps the version that an update replaces: one previous version of each
+backend and each model. **Roll back** is on the entry of that update. It goes
+back to the version from before it.
+
+The button is only on an entry that the server can undo now. The server decides
+that each time the page reads the list. An older update of the same backend or
+model has no button, because only the last replaced version is kept. Neither
+have add-ons (their update has its own backup), installs and removals.
+
+A dialog says what happens before anything starts:
+
+- the version that comes back;
+- for a model, the size of the files that must be downloaded again, if any, and
+  whether edits that you made to its settings after the update are undone;
+- on a cluster, the nodes that keep the version they have, each with the reason.
+
+A roll back is a change of its own in the history, with who did it. The kept
+version is checked first: a backend must start, a model must load. If the check
+fails, the current version stays and the entry says why. The version that the
+roll back replaced is then the kept one, so **Undo roll back** is on the entry
+of the roll back.
+
+After a roll back the backend or model is **on hold**: automatic updates skip
+it, and so does **Update N ready**. It stays on hold until you update it from its
+own row under **Available**, or press **Release hold** there. The confirmation of
+the update says that it ends the hold. An undo ends the hold too.
+
+**Previous versions**, at the end of the tab, shows how many versions are kept
+and the disk space they use. **Show them** lists each one, also the ones that
+cannot be put back now with the reason, and **Delete** or **Delete all** frees
+the space. The switch turns keeping off. Off means that the next update keeps
+nothing; it does not delete what is kept already. It is the setting
+`keep_previous_versions` (`--keep-previous-versions`, on by default).
+
+What is kept, and when a roll back is not possible, is different for each kind.
+See [backends]({{% relref "/models/backends#going-back-to-the-previous-build" %}})
+and [models]({{% relref "/models/model-updates#going-back-to-the-previous-version" %}}).
+
 The filters are the kind (**All**, **Backends**, **Models**, **Add-ons**), who
 (**Anyone**, **People**, **Assistant**, **API key**, **Automatic**, **Add-on**)
 and **Only problems**. A filter by who leaves out the entries that do not say who.
@@ -285,13 +325,18 @@ Both surfaces are backed by these endpoints. All of them are admin-only when
 
 | Method   | Path                             | Description                                                              |
 | -------- | -------------------------------- | ------------------------------------------------------------------------ |
-| `GET`    | `/api/operations`                | Running, queued and failed operations, least advanced first, and in `paused` the paused installs, if there are any. `pausable` is true for an operation that can be paused. `taskType` is `installation`, `upgrade`, `deletion` or `staging`. |
+| `GET`    | `/api/operations`                | Running, queued and failed operations, least advanced first, and in `paused` the paused installs, if there are any. `pausable` is true for an operation that can be paused. `taskType` is `installation`, `upgrade`, `rollback`, `deletion` or `staging`. |
 | `POST`   | `/api/operations/{jobID}/cancel` | Cancel a queued operation, a running install or a paused one. Not a running removal. |
 | `POST`   | `/api/operations/{jobID}/pause`  | Pause a queued or running model install. Answers `400` for an operation that cannot be paused. |
 | `POST`   | `/api/operations/{jobID}/resume` | Start a paused install again. The answer has the new `jobID`; `409` means that it is not paused (any more). |
 | `POST`   | `/api/operations/{jobID}/dismiss`| Acknowledge a failed operation and move it into the record.               |
 | `GET`    | `/api/operations/history`        | List finished operations, newest first.                                   |
 | `DELETE` | `/api/operations/history`        | Clear the record. Live operations are untouched.                          |
+| `GET`    | `/api/previous-versions`         | The kept previous versions, with `available`, `reason`, `size`, `change_id` (the `jobID` of the update that replaced it) and, on a cluster, `nodes`. `total_size` is the disk space of all of them, `keep` the setting. |
+| `POST`   | `/api/previous-versions/{kind}/{name}/rollback` | Roll back; `kind` is `backend` or `model`. Answers the `jobID` of the operation. `404` with code `no_previous` when nothing is kept, `409` with the reason as code when it cannot work now, or `run_active` while an upgrade run runs. |
+| `DELETE` | `/api/previous-versions/{kind}/{name}` | Delete one kept version. On a cluster `error` names the workers that did not answer: they may still keep one. |
+| `DELETE` | `/api/previous-versions`         | Delete every kept version.                                               |
+| `POST`   | `/api/backends/release-hold/{name}` | End the hold of a backend that was rolled back.                       |
 
 Pausing preserves the download's `.partial` file; cancelling a running install
 discards it. A [model upgrade]({{% relref "/models/model-updates" %}}) that is

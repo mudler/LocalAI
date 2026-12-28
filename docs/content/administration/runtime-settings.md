@@ -174,6 +174,7 @@ Manage model and backend galleries:
 - **Backend Galleries**: the same read-only list for backend library sources; change them in the **Manage libraries** panel of the Backends page
 - **Load and pre-warm galleries on boot**: Load model galleries and pre-warm their remote size and VRAM estimates when LocalAI starts. Disable this setting to skip both startup operations.
 - **Autoload Backend Galleries**: Automatically load backend galleries on startup
+- **Keep the previous version of backends and models** (`keep_previous_versions`): on by default. Keeps what an update replaces, one version of each, for a [roll back]({{% relref "/administration/activity#roll-back" %}}). It uses disk space
 
 ### Chats and Collections Settings
 

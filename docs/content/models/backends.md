@@ -399,8 +399,9 @@ so every frontend and the history (`errorKey`) have it.
 until the new one has started once. After the new build is moved into place
 and its metadata is written, LocalAI starts it from its final path, the way a
 model load starts a backend, on a free local port of its own, and waits up to
-40 seconds for it to answer a health check. Then it stops it again. Only when
-the new build answered is the previous build deleted.
+40 seconds for it to answer a health check. Then it stops it again. When
+the new build answered, the previous build is kept for a
+[roll back](#going-back-to-the-previous-build), or deleted when keeping is off.
 
 When the new build exits, or does not answer in time, LocalAI puts the previous
 build and its metadata back, registers the backends again, and ends the job
@@ -414,10 +415,37 @@ for diagnosis next to the previous one (`<name>.backup`). The next upgrade
 moves that previous build to `<name>.backup.kept-<time>` instead of deleting
 it.
 
-A forced reinstall of an installed backend (`force: true`) keeps the replaced
-build in the same way. A first install starts nothing.
+A forced reinstall of an installed backend (`force: true`) puts the replaced
+build back in the same way when the new one does not start. A first install starts nothing.
 
-Limits of the start check:
+#### Going back to the previous build
+
+LocalAI keeps the build that the last upgrade of a gallery or library backend
+replaced, next to the installed one. **Roll back** in the
+[history of the Changes page]({{% relref "/administration/activity#roll-back" %}})
+puts it back. Nothing is downloaded, so it also works offline.
+
+- One build is kept for each backend. The next upgrade replaces it, and removing
+  the backend removes it.
+- The kept build is started once as a check, like a new build. If it does not
+  start, the installed build stays.
+- Models that run on the backend stop. Their next load uses the build that is
+  now installed.
+- The backend is then on hold: automatic updates skip it (`held: true` in
+  `GET /api/backends/updates`) until you update it, release the hold, or undo
+  the roll back.
+- A meta backend has no build of its own. Roll back the build it points at.
+- A backend that the system provides is never upgraded, so nothing is kept.
+- With backend installs turned off (`--disable-backend-install`) a roll back is
+  refused.
+- When the disk runs low, a cleanup can delete a kept build. The history then
+  offers no roll back.
+
+A kept build uses as much disk space as the installed one. **Previous versions**
+on the History tab shows the size and deletes them. Turn keeping off with
+`keep_previous_versions` in the settings, or `--keep-previous-versions=false`.
+
+#### Limits of the start check
 
 - It proves that the build starts and listens. It loads no model, so it does
   not prove that a model loads, or that it loads on the GPU. A build that starts

@@ -304,7 +304,10 @@ type ApplicationConfig struct {
 	VRAMPersistentCache                         bool
 	AutoUpgradeBackends                         bool
 	AutoUpgradeAddons                           bool
-	PreferDevelopmentBackends                   bool
+	// KeepPreviousVersions keeps the one version an update replaced, of each
+	// backend and each model, so an administrator can roll back to it.
+	KeepPreviousVersions      bool
+	PreferDevelopmentBackends bool
 
 	// Reclaim is the storage reclaim settings. Guarded by reclaimMu: use
 	// ReclaimSnapshot and SetReclaim.
@@ -819,6 +822,7 @@ func NewApplicationConfig(o ...AppOption) *ApplicationConfig {
 		Debug:                     true,
 		ModelArtifactMaterializer: modelartifacts.NewDefaultManager(),
 		OfficialLibraries:         true,
+		KeepPreviousVersions:      true,
 		ModelPreloadRenderMode:    "dark",
 		// Capture backend process stdout/stderr into the per-model
 		// BackendLogStore by default so the UI "Backend Logs" page works out
@@ -1178,6 +1182,10 @@ func WithAutomationsPollInterval(d time.Duration) AppOption {
 // (LOCALAI_AUTOMATIONS_SKIP_APPROVALS).
 func WithAutomationsSkipApprovals(v bool) AppOption {
 	return func(o *ApplicationConfig) { o.AutomationsSkipApprovals = v }
+}
+
+func WithKeepPreviousVersions(v bool) AppOption {
+	return func(o *ApplicationConfig) { o.KeepPreviousVersions = v }
 }
 
 func WithAutoUpgradeAddons(v bool) AppOption {

@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} instalado",
           "delete": "{{kind}} {{name}} removido",
-          "upgrade": "{{kind}} {{name}} atualizado"
+          "upgrade": "{{kind}} {{name}} atualizado",
+          "rollback": "{{kind}} {{name}}: voltou à versão anterior"
         },
         "failed": {
           "install": "{{kind}} {{name}}: falha na instalação",
           "delete": "{{kind}} {{name}}: falha na remoção",
-          "upgrade": "{{kind}} {{name}}: falha na atualização"
+          "upgrade": "{{kind}} {{name}}: falha na atualização",
+          "rollback": "{{kind}} {{name}}: falha ao voltar à versão anterior"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: instalação cancelada",
           "delete": "{{kind}} {{name}}: remoção cancelada",
-          "upgrade": "{{kind}} {{name}}: atualização cancelada"
+          "upgrade": "{{kind}} {{name}}: atualização cancelada",
+          "rollback": "{{kind}} {{name}}: volta cancelada"
         },
         "needsReview": {
           "install": "O complemento {{name}} precisa da sua revisão para ser instalado"
@@ -944,7 +947,8 @@
         "installing": "Instalando {{name}}",
         "upgrading": "Atualizando {{name}}",
         "removing": "Removendo {{name}}",
-        "staging": "Transferindo {{name}}"
+        "staging": "Transferindo {{name}}",
+        "rollingBack": "Voltando {{name}} à versão anterior"
       },
       "failedTitle": {
         "installing": "Não foi possível instalar {{name}}",
@@ -957,7 +961,8 @@
         "installed": "{{name}} instalado",
         "upgraded": "{{name}} atualizado",
         "removed": "{{name}} removido",
-        "staged": "{{name}} transferido"
+        "staged": "{{name}} transferido",
+        "rolledBack": "{{name}} voltou à versão anterior"
       }
     },
     "chatsOff": "Os chats estão desativados",

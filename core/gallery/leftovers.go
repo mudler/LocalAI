@@ -23,6 +23,8 @@ import (
 //     two renames of the swap) it is put back. Next to its backend directory
 //     it is left alone, and logged: the backend in place may be a new build
 //     whose start check never ran, and only a person can tell which to keep.
+//     Its metadata can say that a roll back was interrupted; that one is
+//     finished or undone (see settlePrevious).
 //   - A build moved aside because it did not start (".failed") is left alone.
 //   - A previous build that a later install or upgrade moved aside
 //     (".backup.kept-<time>", see keepPreviousBuild) is left alone: it may
@@ -58,6 +60,13 @@ func SweepSwapLeftovers(systemState *system.SystemState) (removed, restored []st
 			backend := trimSuffixOf(name, ".backup", ".install-backup")
 			target := filepath.Join(dir, backend)
 			if _, err := os.Lstat(target); err == nil {
+				if settled, err := settlePrevious(target, path); err != nil {
+					xlog.Warn("Could not finish an interrupted roll back", "backend", backend, "error", err)
+					continue
+				} else if settled {
+					xlog.Info("Finished an interrupted change of a backend", "backend", backend)
+					continue
+				}
 				xlog.Warn("The previous build of an interrupted update is kept next to the backend; remove it once the backend works", "backend", backend, "path", name)
 				continue
 			} else if !errors.Is(err, os.ErrNotExist) {

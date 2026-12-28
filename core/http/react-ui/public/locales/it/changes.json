@@ -104,6 +104,11 @@
       "done": "{{name}} rimosso",
       "failed": "{{name}} non è stato rimosso",
       "cancelled": "Rimozione di {{name}} annullata"
+    },
+    "rollback": {
+      "done": "{{name}} riportato indietro su richiesta",
+      "failed": "{{name}} non è tornato alla versione precedente",
+      "cancelled": "Ritorno indietro di {{name}} annullato"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} non confermati",
     "skipped": "{{count}} saltati",
     "cancelled": "{{count}} annullati"
+  },
+  "rollback": {
+    "title": "Tornare alla versione precedente di {{name}}?",
+    "undoTitle": "Annullare il ritorno indietro di {{name}}?",
+    "action": "Torna alla precedente",
+    "undo": "Annulla il ritorno",
+    "starting": "Avvio",
+    "versions": "{{name}} passa da {{from}} a {{to}}.",
+    "versionsUnknown": "{{name}} passa alla versione conservata.",
+    "what": {
+      "backend": "La versione conservata viene avviata una volta come verifica. I modelli che usano questo backend si fermano e la useranno al prossimo caricamento. Se non si avvia, non cambia nulla.",
+      "model": "Le impostazioni e i file del modello tornano indietro insieme. Il modello si ferma durante il cambio. Se la versione conservata non si carica, resta quella attuale."
+    },
+    "download": "Vanno scaricati di nuovo {{size}}: alcuni file non sono più su questo server.",
+    "downloadUnknown": "Alcuni file non sono più su questo server e vanno scaricati di nuovo. La dimensione non è nota.",
+    "hold": "Poi resta bloccato: gli aggiornamenti automatici non lo toccano finché non lo aggiorni tu o non lo sblocchi.",
+    "holdEnds": "Il blocco finisce e gli aggiornamenti funzionano come prima del ritorno indietro.",
+    "edited": "Hai modificato le impostazioni di questo modello dopo quel cambiamento. Quelle modifiche vengono annullate.",
+    "nodesLeft": "Alcuni nodi mantengono la versione che hanno",
+    "node": {
+      "older_worker": "{{names}}: il worker è più vecchio di questo server e non conserva versioni precedenti.",
+      "unreachable": "{{names}}: nessuna risposta.",
+      "none": "{{names}}: non conserva versioni precedenti."
+    },
+    "runActive": "È in corso un aggiornamento. Riprova quando finisce.",
+    "refused": "Il ritorno indietro non è partito: {{message}}",
+    "started": "Ritorno indietro di {{name}}"
+  },
+  "kept": {
+    "title": "Versioni precedenti",
+    "on": "Conserva la versione sostituita da un aggiornamento",
+    "off": "Non conserva le versioni precedenti",
+    "total_one": "{{count}} versione conservata, {{size}}",
+    "total_other": "{{count}} versioni conservate, {{size}}",
+    "none": "Al momento non ne è conservata nessuna.",
+    "show": "Mostra",
+    "hide": "Nascondi",
+    "deleteAll": "Elimina tutte",
+    "delete": "Elimina",
+    "deleteNamed": "Elimina la versione precedente di {{name}}",
+    "deleteTitle": "Eliminare la versione precedente di {{name}}?",
+    "deleteBody": "Libera {{size}}. {{name}} resta installato com'è e non potrà più tornare indietro.",
+    "deleteAllTitle": "Eliminare tutte le versioni precedenti?",
+    "deleteAllBody": "Libera {{size}}. Ciò che è installato non cambia e non si potrà tornare indietro finché qualcosa non viene aggiornato di nuovo.",
+    "installed": "installata ora: {{version}}",
+    "error": "Impossibile leggere le versioni precedenti.",
+    "failed": "Non ha funzionato: {{message}}",
+    "reason": {
+      "busy": "È in corso una modifica.",
+      "files_missing": "Alcuni file mancano e non si possono scaricare di nuovo.",
+      "files_shared": "Un altro modello usa i suoi file.",
+      "backend_missing": "Il backend necessario non è installato.",
+      "no_record": "Una versione più vecchia di LocalAI ha conservato solo i file, quindi non si può ripristinare.",
+      "installs_disabled": "Le modifiche ai backend sono disattivate su questo server.",
+      "no_node": "Nessun nodo che la conserva risponde.",
+      "other": "Ora non si può ripristinare."
+    }
   }
 }

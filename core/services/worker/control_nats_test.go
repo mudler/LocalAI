@@ -131,11 +131,12 @@ var _ = Describe("Worker control verbs over NATS", func() {
 		s = newLifecycleTestSupervisor(sigCh)
 	})
 
-	It("subscribes exactly the eleven lifecycle subjects of the node", func() {
+	It("subscribes exactly the twelve lifecycle subjects of the node", func() {
 		Expect(registerLifecycleForTest(s, bus)).To(Succeed())
 		Expect(bus.subscribed()).To(ConsistOf(
 			messaging.SubjectNodeBackendInstall("n1"),
 			messaging.SubjectNodeBackendUpgrade("n1"),
+			messaging.SubjectNodeBackendPrevious("n1"),
 			messaging.SubjectNodeBackendStop("n1"),
 			messaging.SubjectNodeBackendDelete("n1"),
 			messaging.SubjectNodeBackendList("n1"),
@@ -159,6 +160,8 @@ var _ = Describe("Worker control verbs over NATS", func() {
 			`{"success":false,"error":"invalid request: unexpected end of JSON input"}`),
 		Entry("backend.upgrade", messaging.SubjectNodeBackendUpgrade,
 			`{"success":false,"error":"invalid request: unexpected end of JSON input"}`),
+		Entry("backend.previous", messaging.SubjectNodeBackendPrevious,
+			`{"success":false,"error":"invalid request: unexpected end of JSON input"}`),
 		Entry("backend.stop", messaging.SubjectNodeBackendStop,
 			`{"success":false,"error":"invalid request: decoding backend stop request: unexpected end of JSON input","reports_stopped_processes":true}`),
 		Entry("backend.delete", messaging.SubjectNodeBackendDelete,
@@ -177,7 +180,7 @@ var _ = Describe("Worker control verbs over NATS", func() {
 			replies := bus.deliver(subject("n1"), []byte(malformedBody))
 			Eventually(replies).Should(Receive(Equal(want)))
 		},
-		Entry("backend.list", messaging.SubjectNodeBackendList, `{"backends":null}`),
+		Entry("backend.list", messaging.SubjectNodeBackendList, `{"backends":null,"keeps_previous":true}`),
 		Entry("models.running", messaging.SubjectNodeModelsRunning, `{"models":[],"reports_operations":true}`),
 	)
 

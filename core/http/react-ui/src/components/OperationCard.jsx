@@ -69,6 +69,7 @@ export default function OperationCard({ operation, onCancel, onPause, onResume, 
     if (operation.isDeletion) verb = t('activity.verb.failedRemoval', { kind })
     else if (operation.taskType === 'staging') verb = t('activity.verb.failedStaging')
     else if (operation.taskType === 'upgrade') verb = t('activity.verb.failedUpgrade', { kind })
+    else if (operation.taskType === 'rollback') verb = t('activity.verb.failedRollback', { kind })
     else verb = t('activity.verb.failed', { kind })
   } else if (operation.paused) {
     icon = <Icon name="pause" className="operation-card__icon" />
@@ -82,6 +83,9 @@ export default function OperationCard({ operation, onCancel, onPause, onResume, 
   } else if (operation.taskType === 'upgrade') {
     icon = <span className="operation-card__spinner" aria-hidden="true" />
     verb = t('activity.verb.upgrading', { kind })
+  } else if (operation.taskType === 'rollback') {
+    icon = <span className="operation-card__spinner" aria-hidden="true" />
+    verb = t('activity.verb.rollingBack', { kind })
   } else if (operation.isDeletion) {
     icon = <Icon name="trash" className="operation-card__icon operation-card__icon--removing" />
     verb = t('activity.verb.removing', { kind })

@@ -45,7 +45,7 @@ Models page shows the same state on each model.
 | `edited` | The entry changed, and it would overwrite keys that you edited in the model configuration. You choose a value for each of them before the upgrade starts. |
 | `unknown` | The check cannot compare. The reason is one of: the model was installed before this feature (see below), the check has not run yet, the check could not read the base configuration of the entry, or the model files cannot be read. |
 | `gone` | No configured gallery lists the entry any more. The installed version keeps working. |
-| `held` | You hold this version. LocalAI offers no update for it. |
+| `held` | The model is held at this version, by you or by a roll back. Automatic and bulk updates skip it. You can still upgrade it from its own row, which ends the hold. |
 | `failed` | The last upgrade did not complete. The old version serves. The row has the error and **Retry**. |
 
 A model that you installed with an earlier release has no record of its origin.
@@ -236,8 +236,7 @@ runs, LocalAI does not overwrite it:
 ### A failed load and the rollback
 
 If the new version does not load, LocalAI puts the old version back: the old
-configuration (from a copy that it keeps in its record of the model while the
-check runs), the old files, and the old record. It then loads the old version
+configuration (from a copy in its record of the model), the old files, and the old record. It then loads the old version
 again if the model was loaded. The state of the model is `failed`. The row and
 the notification show the error. Fix the cause, or wait for a new gallery
 entry, and press **Retry**. A retry uses the same options and choices and aims
@@ -248,43 +247,79 @@ files before you retry.
 
 ### The old version stays
 
-After a confirmed upgrade, the old files stay on disk as `.prev-<digest8>`
-files. The row says "Old version kept" and has **Remove old version**. That
-action deletes those files after a confirmation and cannot be undone. It does
-not change the model configuration. A file that another model uses is not
+After a confirmed upgrade, LocalAI keeps the old configuration and the files
+that the upgrade replaced (as `.prev-<digest8>` files), so you can go back. Files
+that did not change are not copied. The row says "Old version kept" and has
+**Remove old version**. That action deletes the kept version after a
+confirmation and cannot be undone. A file that another model uses is not
 deleted.
 
-The old configuration is not kept after the load check passes. The old
-*files* are.
+One previous version is kept. The next confirmed upgrade deletes the files of
+the one before. With `keep_previous_versions` off, a confirmed upgrade deletes
+the files it replaced at once.
+
+### Going back to the previous version
+
+**Roll back** in the
+[history of the Changes page]({{% relref "/administration/activity#roll-back" %}})
+puts the configuration and the files of before the last upgrade back. It runs
+like an upgrade: the model stops while the files change, the old version loads
+as a check, and if it does not load the current version is put back.
+
+- Kept files are used from the disk. If one is gone, it is downloaded again from
+  the address of the old version, and the dialog says so with the size. This is
+  offered only when the address still answers and is not one that the new
+  version uses for other content. A downloaded file must have the old sha256.
+- The configuration returns to what it was before the upgrade, with your edits
+  of that time. An edit that you made after the upgrade is undone, and the dialog
+  warns about it. `pinned` and `disabled` keep their current value.
+- The model is then held (see [Hold this version](#hold-this-version)). Going
+  forward again restores the hold it had before.
+
+A roll back is not offered when:
+
+| `reason` | Why |
+|---|---|
+| `files_missing` | A file is gone and cannot be downloaded again. |
+| `files_shared` | Another model uses a file that would change. |
+| `backend_missing` | The backend of the old version is not installed. |
+| `no_record` | An older release of LocalAI upgraded the model. It kept the files and not the configuration, so they can only be removed. |
+| `busy` | An upgrade of the model runs. |
 
 ## Hold this version
 
 **Hold this version** (the row menu, or the Updates card on the model's own
-page) stops LocalAI from offering an update for that model. The state becomes
-`held`. **Release hold** undoes it. A hold changes only the record of the model:
+page) keeps the model out of the updates that need you and out of every bulk or
+automatic update. The state becomes `held`. A roll back sets the same hold, and
+`heldByRollback` is then `true`. **Release hold** undoes it. A hold changes only the record of the model:
 the configuration and the loaded model stay as they are, and a reinstall keeps
 the hold. You cannot change a hold while an upgrade of the model runs.
 
-The server enforces the hold. An upgrade or a retry of a held model is refused,
-from the REST API (`409`, "release the hold before you upgrade it") and from
-the assistant, as well as in the web UI. An upgrade that was queued before the
-hold was set is refused when it starts. Release the hold, then upgrade. In a
-cluster, a hold and an upgrade of the same model take the same lock, so a hold
+You can upgrade a held model yourself without a release first: **Upgrade** on its
+row. The confirmation says why the model is held and that the upgrade ends the
+hold. The hold ends when the new version is confirmed. When the upgrade fails,
+the model stays held.
+
+The server enforces the hold for everything else. An upgrade of a held model is
+refused from the REST API (`409`) unless the request has `"end_hold": true`, an
+upgrade run skips the model, and the assistant must release the hold (`unhold`)
+first. A retry is refused too, unless the upgrade that failed was to end the
+hold. An upgrade that was queued before the hold was set is refused when it
+starts. In a cluster, a hold and an upgrade of the same model take the same lock, so a hold
 set on one frontend is never lost to an upgrade on another.
 
 A hold is not a pin. A **pin** keeps a model loaded and out of the eviction
 list (see [VRAM and Memory Management]({{% relref "/models/vram-management" %}})).
-A hold only says "do not offer me an update". Both can be set on the same model.
+A hold only says "do not update this unless I ask". Both can be set on the same model.
 
 ## Known limits
 
-- There is no way back to an earlier version after the upgrade is confirmed.
-  Rollback happens only when the new version fails its load check. The old
-  files stay until you remove them, but LocalAI does not restore them for you.
+- You can go back one version only, the one that the last upgrade replaced.
 - A Hugging Face artifact snapshot (a model that the gallery points at a
   Hugging Face repository) is not part of the staged files. An upgrade does not
   keep the old snapshot, does not roll it back, and **Remove old version** does
-  not delete it.
+  not delete it. You can go back to it only while the old snapshot is still in
+  the models directory, and its size is not in the size of the kept versions.
 - An upgrade is refused when the new version needs a backend that is not
   installed. Install the backend first.
 - The new weights need a sha256 in the gallery entry. Without one, the upgrade
@@ -331,7 +366,8 @@ curl -X POST http://localhost:8080/api/models/updates/check
 
 Upgrade a model. The body is optional. `config_only` applies only the
 configuration and the templates. `choices` gives `mine` or `gallery` for each
-conflicting key, by dotted key name:
+conflicting key, by dotted key name. `end_hold` upgrades a held model and ends
+its hold:
 
 ```bash
 curl -X POST http://localhost:8080/api/models/upgrade/qwen3-4b \
@@ -353,7 +389,7 @@ are refused with `409` and code `run_active` too. The route answers:
 | Status | Meaning |
 |--------|---------|
 | `404` | The model is not installed. |
-| `409` | An upgrade of this model runs, the model is held, or edited keys need a choice. The last case lists the keys in `keys`. With `code` `run_active`, an upgrade run is running. |
+| `409` | An upgrade of this model runs, the model is held and `end_hold` is not `true`, or edited keys need a choice. The last case lists the keys in `keys`. With `code` `run_active`, an upgrade run is running. |
 | `422` | The model was not installed from a gallery with a recorded origin. |
 | `400` | A choice is not `mine` or `gallery`. |
 | `500` | An unexpected error. The answer does not repeat its text, which can name paths of the server; the server log has it. |
@@ -366,7 +402,8 @@ A refusal of the preflight (no backend, no checksum, not enough disk) does not
 come from this call. It ends the operation with an error, and nothing changes.
 
 Retry a failed upgrade. The call has no body. It answers `409` when the last
-upgrade did not fail, or when the model is held:
+upgrade did not fail, or when the model is held and that upgrade was not to end
+the hold:
 
 ```bash
 curl -X POST http://localhost:8080/api/models/qwen3-4b/upgrade/retry

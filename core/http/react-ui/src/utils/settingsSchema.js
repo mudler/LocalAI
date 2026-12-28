@@ -206,6 +206,8 @@ export const FIELDS = [
     desc: 'Read the default library sources of add-ons, backends and models. Off hides them from search and from the model and backend lists; they stay on the Libraries tab, shown as off, and come back when this is on. Libraries you added are not affected.', default: true },
   { key: 'auto_upgrade_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Update backends automatically',
     desc: 'Update backends when a new version is found.', default: false },
+  { key: 'keep_previous_versions', group: 'backends', was: 'backends', kind: 'bool', label: 'Keep the previous version of backends and models',
+    desc: 'Keep what an update replaces, one version of each backend and model, so you can roll back from the history of the Changes page. It uses disk space. Turning it off keeps nothing from the next update on; delete what is kept on the Changes page.', default: true },
   { key: 'auto_upgrade_addons', group: 'addons', was: 'backends', kind: 'bool', label: 'Update add-ons automatically',
     desc: 'Update installed add-ons when their library lists a newer version. Each update runs the same checks as an update you start by hand, including the backup.', default: false },
   { key: 'prefer_development_backends', group: 'backends', was: 'backends', kind: 'bool', label: 'Prefer development backends',

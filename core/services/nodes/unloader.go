@@ -56,7 +56,14 @@ type nodeControl struct {
 	link           controlLink
 	installTimeout time.Duration
 	upgradeTimeout time.Duration
+	// keepPrevious says whether a worker keeps the build an upgrade replaces.
+	// Nil keeps none.
+	keepPrevious func() bool
 }
+
+// SetKeepPrevious sets the call that tells whether the workers keep the build
+// that an upgrade replaces.
+func (a *nodeControl) SetKeepPrevious(keep func() bool) { a.keepPrevious = keep }
 
 // controlLink carries one control request to one node.
 //
@@ -387,6 +394,7 @@ func (a *nodeControl) UpgradeBackend(nodeID, backendType, galleriesJSON, uri, na
 			Alias:            alias,
 			ReplicaIndex:     replicaIndex32(replicaIndex),
 			OpID:             opID,
+			KeepPrevious:     a.keepPrevious != nil && a.keepPrevious(),
 		}, a.upgradeTimeout, onProgress)
 
 	if err != nil && errors.Is(err, errVerbNotServed) {

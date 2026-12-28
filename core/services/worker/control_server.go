@@ -13,23 +13,24 @@ import (
 type controlVerb string
 
 const (
-	verbBackendInstall controlVerb = workerctl.VerbBackendInstall
-	verbBackendUpgrade controlVerb = workerctl.VerbBackendUpgrade
-	verbBackendStop    controlVerb = workerctl.VerbBackendStop
-	verbBackendDelete  controlVerb = workerctl.VerbBackendDelete
-	verbBackendList    controlVerb = workerctl.VerbBackendList
-	verbModelsRunning  controlVerb = workerctl.VerbModelsRunning
-	verbModelUnload    controlVerb = workerctl.VerbModelUnload
-	verbModelStop      controlVerb = workerctl.VerbModelStop
-	verbModelDelete    controlVerb = workerctl.VerbModelDelete
-	verbModelPrefetch  controlVerb = workerctl.VerbModelPrefetch
-	verbModelOp        controlVerb = workerctl.VerbModelOp
-	verbNodeStop       controlVerb = workerctl.VerbNodeStop
-	verbFilesEnsure    controlVerb = workerctl.VerbFilesEnsure
-	verbFilesStage     controlVerb = workerctl.VerbFilesStage
-	verbFilesTemp      controlVerb = workerctl.VerbFilesTemp
-	verbFilesListDir   controlVerb = workerctl.VerbFilesListDir
-	verbFilesRelease   controlVerb = workerctl.VerbFilesRelease
+	verbBackendInstall  controlVerb = workerctl.VerbBackendInstall
+	verbBackendUpgrade  controlVerb = workerctl.VerbBackendUpgrade
+	verbBackendStop     controlVerb = workerctl.VerbBackendStop
+	verbBackendDelete   controlVerb = workerctl.VerbBackendDelete
+	verbBackendList     controlVerb = workerctl.VerbBackendList
+	verbBackendPrevious controlVerb = workerctl.VerbBackendPrevious
+	verbModelsRunning   controlVerb = workerctl.VerbModelsRunning
+	verbModelUnload     controlVerb = workerctl.VerbModelUnload
+	verbModelStop       controlVerb = workerctl.VerbModelStop
+	verbModelDelete     controlVerb = workerctl.VerbModelDelete
+	verbModelPrefetch   controlVerb = workerctl.VerbModelPrefetch
+	verbModelOp         controlVerb = workerctl.VerbModelOp
+	verbNodeStop        controlVerb = workerctl.VerbNodeStop
+	verbFilesEnsure     controlVerb = workerctl.VerbFilesEnsure
+	verbFilesStage      controlVerb = workerctl.VerbFilesStage
+	verbFilesTemp       controlVerb = workerctl.VerbFilesTemp
+	verbFilesListDir    controlVerb = workerctl.VerbFilesListDir
+	verbFilesRelease    controlVerb = workerctl.VerbFilesRelease
 
 	verbPromptCacheSync  controlVerb = workerctl.VerbPromptCacheSync
 	verbPromptCacheUsage controlVerb = workerctl.VerbPromptCacheUsage

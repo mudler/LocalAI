@@ -129,6 +129,51 @@ var _ = Describe("Worker upgrade of a backend whose new build fails", func() {
 		Eventually(func() []int { return backendtest.LivePIDs(pidDir) }, "10s", "100ms").Should(HaveLen(1))
 	})
 
+	It("keeps the replaced build when asked, and puts it back on backend.previous", func() {
+		running("model#0")
+		Expect(backendtest.WriteBuild(src, backendtest.Serve, "v2", pidDir)).To(Succeed())
+		up := sup.serveUpgrade(context.Background(), workerctl.BackendUpgradeRequest{Backend: name, URI: src, Name: name, OpID: "op-1", KeepPrevious: true}, nil)
+		Expect(up.Success).To(BeTrue(), up.Error)
+		info := func() workerctl.NodeBackendInfo {
+			GinkgoHelper()
+			list := sup.backendList(context.Background(), workerctl.BackendListRequest{})
+			Expect(list.KeepsPrevious).To(BeTrue())
+			Expect(list.Backends).To(HaveLen(1))
+			return list.Backends[0]
+		}
+		Expect(info().Previous).NotTo(BeNil())
+		Expect(info().Previous.ChangeID).To(Equal("op-1"))
+		Expect(info().Previous.Version).To(Equal("1.0.0"))
+
+		act := func(action string) workerctl.BackendUpgradeReply {
+			return sup.servePrevious(context.Background(), workerctl.BackendPreviousRequest{Backend: name, Action: action, OpID: "op-2"})
+		}
+		reply := act(workerctl.PreviousRollBack)
+		Expect(reply.Success).To(BeTrue(), reply.Error)
+		Expect(reply.Verified).To(BeTrue(), "the old build was started before it was kept")
+		Expect(reply.StoppedProcessKeys).To(Equal([]string{"model#0"}))
+		Expect(reply.RestartedProcessKeys).To(Equal([]string{"model#0"}))
+		Expect(installedVersion()).To(Equal("v1"))
+		Expect(info().Held).To(BeTrue())
+		Expect(info().Previous.ChangeID).To(Equal("op-2"))
+
+		Expect(act(workerctl.PreviousRelease).Success).To(BeTrue())
+		Expect(info().Held).To(BeFalse())
+		Expect(act(workerctl.PreviousForget).Success).To(BeTrue())
+		Expect(info().Previous).To(BeNil())
+
+		reply = act(workerctl.PreviousRollBack)
+		Expect(reply.Success).To(BeFalse())
+		Expect(reply.Code).To(Equal(string(gallery.UpgradeFailureNoPrevious)))
+		Expect(reply.StoppedProcessKeys).To(BeEmpty(), "nothing is stopped for a build that is not there")
+		Expect(act("other").Success).To(BeFalse())
+	})
+
+	It("keeps nothing for a frontend that does not ask", func() {
+		Expect(upgrade(backendtest.Serve).Success).To(BeTrue())
+		Expect(gallery.ListPreviousBackends(sup.systemState)).To(BeEmpty())
+	})
+
 	It("stops a candidate that never becomes ready", func() {
 		sup.startTimeout = 2 * time.Second
 		started := time.Now()

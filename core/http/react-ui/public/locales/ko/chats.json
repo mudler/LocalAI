@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} 설치됨",
           "delete": "{{kind}} {{name}} 제거됨",
-          "upgrade": "{{kind}} {{name}} 업데이트됨"
+          "upgrade": "{{kind}} {{name}} 업데이트됨",
+          "rollback": "{{kind}} {{name}} 되돌림"
         },
         "failed": {
           "install": "{{kind}} {{name}}: 설치 실패",
           "delete": "{{kind}} {{name}}: 제거 실패",
-          "upgrade": "{{kind}} {{name}}: 업데이트 실패"
+          "upgrade": "{{kind}} {{name}}: 업데이트 실패",
+          "rollback": "{{kind}} {{name}}: 되돌리기 실패"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: 설치 취소됨",
           "delete": "{{kind}} {{name}}: 제거 취소됨",
-          "upgrade": "{{kind}} {{name}}: 업데이트 취소됨"
+          "upgrade": "{{kind}} {{name}}: 업데이트 취소됨",
+          "rollback": "{{kind}} {{name}}: 되돌리기 취소됨"
         },
         "needsReview": {
           "install": "애드온 {{name}} 설치에 검토가 필요합니다"
@@ -944,7 +947,8 @@
         "installing": "{{name}} 설치 중",
         "upgrading": "{{name}} 업데이트 중",
         "removing": "{{name}} 제거 중",
-        "staging": "{{name}} 전송 중"
+        "staging": "{{name}} 전송 중",
+        "rollingBack": "{{name}} 되돌리는 중"
       },
       "failedTitle": {
         "installing": "{{name}}을(를) 설치하지 못했습니다",
@@ -957,7 +961,8 @@
         "installed": "{{name}} 설치됨",
         "upgraded": "{{name}} 업데이트됨",
         "removed": "{{name}} 제거됨",
-        "staged": "{{name}} 전송됨"
+        "staged": "{{name}} 전송됨",
+        "rolledBack": "{{name}} 되돌림"
       }
     },
     "chatsOff": "채팅 세션이 꺼져 있음",

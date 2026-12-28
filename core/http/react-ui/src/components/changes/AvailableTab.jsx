@@ -13,7 +13,7 @@ import { upgradeFailureWords } from '../addons/updateReview'
 import { useModelUpgradeActions } from '../../hooks/useModelUpgradeActions'
 import { useUpdateActions } from '../../hooks/useUpdateActions'
 import { CHECK_COOLDOWN_MS } from '../../contexts/UpdatesContext'
-import { backendsApi } from '../../utils/api'
+import { backendsApi, previousVersionsApi } from '../../utils/api'
 import {
   breakdownOf, currentBackendRows, filterCounts, filterRows, groupRows, headlineOf, isPending, normalizeFilter,
 } from '../../utils/updates'
@@ -101,9 +101,10 @@ export default function AvailableTab({ updates, upgrade, runKeys, filter: asked,
   // Every update starts from a review: "Update N ready" reviews every ready
   // row (models included, unselected by default), a row's Update or Retry
   // reviews that row alone. A backend that nodes report is in the same review:
-  // the server names the models that stop. Per-node control stays on the
+  // the server names the models that stop. A backend that a roll back holds is
+  // updated only from its own row. Per-node control stays on the
   // row's Nodes page.
-  const readyRows = useMemo(() => rows.filter(r => r.state === 'ready'), [rows])
+  const readyRows = useMemo(() => rows.filter(r => r.state === 'ready' && !r.onHold), [rows])
   const readyCount = readyRows.filter(r => r.startable && r.kind !== 'model').length
   const { openReview } = upgrade
   const onUpdate = useCallback((row) => { openReview([row], { single: true }) }, [openReview])
@@ -147,10 +148,20 @@ export default function AvailableTab({ updates, upgrade, runKeys, filter: asked,
     </span>
   ) : null
 
+  // Ends the hold a roll back put on a backend: automatic updates take it again.
+  const onRelease = async (row) => {
+    try {
+      await previousVersionsApi.releaseBackendHold(row.name)
+    } catch (err) {
+      addToast?.(t('row.releaseFailed', { message: err.body?.error || err.message }), 'error')
+    }
+    updates.readBackend()
+  }
+
   const renderRow = (row) => (
     <UpdateRow
       key={row.id} row={row} onUpdate={onUpdate} onRetry={onRetry} onReview={(r) => setReview(r.grant)}
-      onCancel={actions.cancel} onCheck={actions.check} checking={actions.checking(row)}
+      onCancel={actions.cancel} onCheck={actions.check} onRelease={onRelease} checking={actions.checking(row)}
       locked={runActive || noRuns} lockedReason={lockedReason} model={model.actions}
     />
   )

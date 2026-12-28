@@ -129,7 +129,9 @@
     "queued": "In der Warteschlange, wartet auf einen freien Platz",
     "nodesAction": "Knoten",
     "nodesNamed": "Knoten von {{name}} anzeigen",
-    "heldBack": "Zurückgehalten: Diese Version ist nicht gestartet. Automatische Aktualisierungen überspringen sie, bis eine neue Version erscheint. Aktualisieren Sie hier, um es erneut zu versuchen."
+    "heldBack": "Zurückgehalten: Diese Version ist nicht gestartet. Automatische Aktualisierungen überspringen sie, bis eine neue Version erscheint. Aktualisieren Sie hier, um es erneut zu versuchen.",
+    "onHold": "Nach dem Zurücksetzen gehalten: Automatische Aktualisierungen überspringen es.",
+    "releaseFailed": "Das Halten wurde nicht beendet: {{message}}"
   },
   "bulk": {
     "start": "Bereite aktualisieren ({{count}})",
@@ -358,7 +360,7 @@
       "title": "Updates",
       "current": "Aktuell",
       "open": "Änderungen öffnen",
-      "holdHint": "Für dieses Modell kein Update anbieten, bis Sie dies ausschalten."
+      "holdHint": "Sammelaktualisierungen überspringen dieses Modell, bis Sie dies ausschalten oder es selbst aktualisieren."
     },
     "adopt": {
       "title": "{{name}} übernehmen",
@@ -431,6 +433,8 @@
     "cancel": "Abbrechen",
     "singleTitle": "{{name}} aktualisieren?",
     "singleLoading": "Aktualisieren",
+    "holdRollback": "Es wird gehalten, weil es zurückgesetzt wurde. Wenn Sie es jetzt aktualisieren, endet das Halten.",
+    "holdPerson": "Sie halten es auf dieser Version. Wenn Sie es jetzt aktualisieren, endet das Halten.",
     "singleNote": "Die alte Version bleibt, bis die neue läuft.",
     "risk": {
       "stopsModels_one": "Hält {{count}} geladenes Modell während des Wechsels an",

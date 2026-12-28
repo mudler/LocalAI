@@ -443,17 +443,20 @@
         "done": {
           "install": "{{kind}} {{name}} 已安装",
           "delete": "{{kind}} {{name}} 已移除",
-          "upgrade": "{{kind}} {{name}} 已升级"
+          "upgrade": "{{kind}} {{name}} 已升级",
+          "rollback": "{{kind}} {{name}} 已回退"
         },
         "failed": {
           "install": "{{kind}} {{name}}: 安装失败",
           "delete": "{{kind}} {{name}}: 移除失败",
-          "upgrade": "{{kind}} {{name}}: 升级失败"
+          "upgrade": "{{kind}} {{name}}: 升级失败",
+          "rollback": "{{kind}} {{name}}: 回退失败"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: 安装已取消",
           "delete": "{{kind}} {{name}}: 移除已取消",
-          "upgrade": "{{kind}} {{name}}: 升级已取消"
+          "upgrade": "{{kind}} {{name}}: 升级已取消",
+          "rollback": "{{kind}} {{name}}: 回退已取消"
         },
         "needsReview": {
           "install": "附加组件 {{name}} 需要你检查后才能安装"
@@ -560,7 +563,8 @@
         "installing": "正在安装 {{name}}",
         "upgrading": "正在更新 {{name}}",
         "removing": "正在移除 {{name}}",
-        "staging": "正在传输 {{name}}"
+        "staging": "正在传输 {{name}}",
+        "rollingBack": "正在回退 {{name}}"
       },
       "failedTitle": {
         "installing": "无法安装 {{name}}",
@@ -573,7 +577,8 @@
         "installed": "已安装 {{name}}",
         "upgraded": "已更新 {{name}}",
         "removed": "已移除 {{name}}",
-        "staged": "已传输 {{name}}"
+        "staged": "已传输 {{name}}",
+        "rolledBack": "已回退 {{name}}"
       }
     },
     "chatsOff": "聊天会话已关闭",

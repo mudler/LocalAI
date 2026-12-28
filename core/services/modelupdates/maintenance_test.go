@@ -166,8 +166,8 @@ var _ = Describe("The old version and the hold", func() {
 	It("refuses to upgrade a held model, whoever asks", func() {
 		Expect(u.SetHold(ctx, "tiny", true)).To(Succeed())
 		f.publish(tinyEntry(f, f.weights("tiny.gguf", "v2")))
-		Expect(u.Validate("tiny", false)).To(MatchError(modelupdates.ErrHeld))
-		Expect(modelupdates.CheckRequest(u, nil, "tiny", false, nil)).To(MatchError(modelupdates.ErrHeld))
+		Expect(u.Validate("tiny", false, false)).To(MatchError(modelupdates.ErrHeld))
+		Expect(modelupdates.CheckRequest(u, nil, modelupdates.Request{Name: "tiny"})).To(MatchError(modelupdates.ErrHeld))
 		Expect(u.Upgrade(ctx, modelupdates.Request{Name: "tiny"})).To(MatchError(modelupdates.ErrHeld))
 		Expect(sidecar().Upgrade).To(BeNil(), "a refusal leaves no journal")
 		Expect(sidecar().Hold).To(BeTrue())

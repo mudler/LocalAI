@@ -36,6 +36,14 @@ var _ = Describe("upgrading library backends", func() {
 		}
 	})
 
+	It("leaves a rolled-back backend alone", func() {
+		lib := &fakeLibrary{updates: []backendlib.Update{{Name: "whisper", SourceID: "official-backends", Version: "1.2.0", Held: true}}}
+		uc := &UpgradeChecker{appConfig: &config.ApplicationConfig{AutoUpgradeBackends: true}}
+		uc.SetLibraryBackends(func() libraryUpgrader { return lib })
+		uc.upgradeLibraryBackends(context.Background(), &upgradePass{})
+		Expect(lib.installed).To(BeEmpty())
+	})
+
 	It("does nothing without a library", func() {
 		uc := &UpgradeChecker{appConfig: &config.ApplicationConfig{AutoUpgradeBackends: true}}
 		uc.SetLibraryBackends(func() libraryUpgrader { return nil })

@@ -55,6 +55,9 @@ type OpRecord struct {
 // /api/operations payload. The others are "installation" and "deletion".
 const TaskUpgrade = "upgrade"
 
+// TaskRollback is the task type of a roll back to the previous version.
+const TaskRollback = "rollback"
+
 // Outcome values.
 const (
 	OutcomeCompleted = "completed"
@@ -72,6 +75,9 @@ const (
 func IsDeleteOpType(opType string) bool  { return strings.HasSuffix(opType, "_delete") }
 func IsBackendOpType(opType string) bool { return strings.HasPrefix(opType, "backend_") }
 func IsUpgradeOpType(opType string) bool { return strings.HasSuffix(opType, "_upgrade") }
+func IsRollbackOpType(opType string) bool {
+	return strings.HasSuffix(opType, "_rollback")
+}
 
 // recordFromStore maps a persisted gallery operation onto the record shape the
 // Changes page consumes, so the store-backed and ring-backed reads of the same
@@ -109,6 +115,8 @@ func recordFromStore(op distributed.GalleryOperationRecord) OpRecord {
 		rec.TaskType = "deletion"
 	} else if IsUpgradeOpType(op.OpType) {
 		rec.TaskType = TaskUpgrade
+	} else if IsRollbackOpType(op.OpType) {
+		rec.TaskType = TaskRollback
 	}
 
 	// ListTerminal only returns these three statuses, and they are the same

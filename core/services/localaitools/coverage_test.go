@@ -37,6 +37,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolListKnownBackends:         "GET /backends/known",
 	ToolListBackendLibraryUpdates: "GET /backends/library/updates",
 	ToolBackendUpdates:            "GET /backends/updates (action list), POST /backends/updates/check (action check)",
+	ToolListPreviousVersions:      "GET /api/previous-versions",
 	ToolModelUpdates:              "GET /api/models/updates (action list), POST /api/models/updates/check (action check)",
 	ToolUpgradeRunStatus:          "GET /api/updates/runs/:id (id), GET /api/updates/runs (no id)",
 	ToolSystemInfo:                "GET /version + GET /system (composed)",
@@ -92,6 +93,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolInstallLibraryBackend:    "POST /backends/library/install",
 	ToolUpgradeBackend:           "POST /backends/upgrade/:name",
 	ToolUpgradeModel:             "POST /api/models/upgrade/:name (upgrade, config_only), POST /api/models/:name/upgrade/retry (retry), POST /api/models/:name/remove-old (remove_old), PUT /api/models/:name/hold (hold, unhold), POST /api/models/:name/adopt (adopt)",
+	ToolRollBack:                 "POST /api/previous-versions/:kind/:name/rollback (roll_back), DELETE /api/previous-versions/:kind/:name (delete), POST /api/backends/release-hold/:name (release_hold of a backend), PUT /api/models/:name/hold (release_hold of a model)",
 	ToolUpgradeRunStart:          "POST /api/updates/runs",
 	ToolUpgradeRunCancel:         "POST /api/updates/runs/:id/cancel (no key), POST /api/updates/runs/:id/items/:key/cancel (key)",
 	ToolToggleModelState:         "PUT /models/toggle-state/:name/:action",
@@ -167,6 +169,7 @@ var adminRoutesWithoutTool = map[string]string{
 	// and models. The preview is the Changes page's list (backend_updates and
 	// model_updates give the same facts), and retry and dismiss are clicks on
 	// a finished run there; add-on items need the browser session anyway.
+	"DELETE /api/previous-versions":    "deleting every kept version at once is a click on the Changes page; roll_back deletes them one by one",
 	"POST /api/updates/runs/preview":   "backend_updates and model_updates give the assistant the same list",
 	"POST /api/updates/runs/:id/retry": "a retry may include add-on items, which need the administrator's own browser session",
 	"DELETE /api/updates/runs/:id":     "hiding a finished run is a click on the Changes page",

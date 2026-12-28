@@ -6,6 +6,7 @@ import ConfirmDialog from '../ConfirmDialog'
 import { Button, Callout } from '../ui'
 import { systemApi } from '../../utils/api'
 import { conflictKeys, fileSummary, missingChoices, upgradeBody, valueText } from '../../utils/modelUpdates'
+import HoldNote from './HoldNote'
 import './model-updates.css'
 
 // The confirmation of one model upgrade. It says what the upgrade does before
@@ -111,6 +112,7 @@ export default function ModelUpgradeDialog({ row, start, onClose }) {
       foot={foot}
     >
       <div className="mu-body">
+        {row.held && <HoldNote byRollback={row.heldByRollback} />}
         {loadLine}
 
         <section className="mu-section" aria-labelledby="mu-files-title" data-testid="model-upgrade-files">

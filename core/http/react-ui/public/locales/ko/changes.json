@@ -104,6 +104,11 @@
       "done": "{{name}} 제거됨",
       "failed": "{{name}} 제거 실패",
       "cancelled": "{{name}} 제거 취소됨"
+    },
+    "rollback": {
+      "done": "요청에 따라 {{name}} 되돌림",
+      "failed": "{{name}} 되돌리지 못함",
+      "cancelled": "{{name}} 되돌리기 취소됨"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "미확인 {{count}}",
     "skipped": "건너뜀 {{count}}",
     "cancelled": "취소 {{count}}"
+  },
+  "rollback": {
+    "title": "{{name}}을(를) 이전 버전으로 되돌릴까요?",
+    "undoTitle": "{{name}} 되돌리기를 취소할까요?",
+    "action": "되돌리기",
+    "undo": "되돌리기 취소",
+    "starting": "시작 중",
+    "versions": "{{name}}이(가) {{from}}에서 {{to}}(으)로 바뀝니다.",
+    "versionsUnknown": "{{name}}이(가) 보관된 버전으로 바뀝니다.",
+    "what": {
+      "backend": "보관된 빌드를 한 번 시작해 확인합니다. 이 백엔드를 쓰는 모델은 중지되고 다음에 로드될 때 보관된 빌드를 사용합니다. 시작되지 않으면 아무것도 바뀌지 않습니다.",
+      "model": "모델의 설정과 파일이 함께 되돌아갑니다. 바뀌는 동안 모델은 중지됩니다. 보관된 버전이 로드되지 않으면 현재 버전이 유지됩니다."
+    },
+    "download": "{{size}}을(를) 다시 다운로드해야 합니다. 일부 파일이 이 서버에 없습니다.",
+    "downloadUnknown": "일부 파일이 이 서버에 없어 다시 다운로드해야 합니다. 크기는 알 수 없습니다.",
+    "hold": "이후 이 버전에 고정됩니다. 직접 업데이트하거나 고정을 해제할 때까지 자동 업데이트가 건드리지 않습니다.",
+    "holdEnds": "고정이 끝나고 업데이트가 되돌리기 전처럼 동작합니다.",
+    "edited": "그 변경 이후 이 모델의 설정이 편집되었습니다. 그 편집 내용은 취소됩니다.",
+    "nodesLeft": "일부 노드는 현재 버전을 유지합니다",
+    "node": {
+      "older_worker": "{{names}}: 워커가 이 서버보다 오래되어 이전 버전을 보관하지 않습니다.",
+      "unreachable": "{{names}}: 응답하지 않았습니다.",
+      "none": "{{names}}: 이전 버전을 보관하지 않습니다."
+    },
+    "runActive": "업데이트가 진행 중입니다. 끝난 뒤 다시 시도하세요.",
+    "refused": "되돌리기를 시작하지 못했습니다: {{message}}",
+    "started": "{{name}} 되돌리는 중"
+  },
+  "kept": {
+    "title": "이전 버전",
+    "on": "업데이트가 바꾸는 버전을 보관합니다",
+    "off": "이전 버전을 보관하지 않습니다",
+    "total_one": "버전 {{count}}개 보관 중, {{size}}",
+    "total_other": "버전 {{count}}개 보관 중, {{size}}",
+    "none": "지금 보관된 버전이 없습니다.",
+    "show": "표시",
+    "hide": "숨기기",
+    "deleteAll": "모두 삭제",
+    "delete": "삭제",
+    "deleteNamed": "{{name}}의 이전 버전 삭제",
+    "deleteTitle": "{{name}}의 이전 버전을 삭제할까요?",
+    "deleteBody": "{{size}}가 확보됩니다. {{name}}은(는) 그대로 설치되어 있으며 더 이상 되돌릴 수 없습니다.",
+    "deleteAllTitle": "이전 버전을 모두 삭제할까요?",
+    "deleteAllBody": "{{size}}가 확보됩니다. 설치된 항목은 바뀌지 않으며, 다시 업데이트할 때까지 아무것도 되돌릴 수 없습니다.",
+    "installed": "현재 설치됨: {{version}}",
+    "error": "이전 버전을 읽지 못했습니다.",
+    "failed": "실패했습니다: {{message}}",
+    "reason": {
+      "busy": "지금 변경 중입니다.",
+      "files_missing": "일부 파일이 없고 다시 다운로드할 수 없습니다.",
+      "files_shared": "다른 모델이 그 파일을 사용합니다.",
+      "backend_missing": "필요한 백엔드가 설치되어 있지 않습니다.",
+      "no_record": "이전 릴리스가 파일만 보관해 되돌릴 수 없습니다.",
+      "installs_disabled": "이 서버에서는 백엔드 변경이 꺼져 있습니다.",
+      "no_node": "보관 중인 노드가 응답하지 않습니다.",
+      "other": "지금은 되돌릴 수 없습니다."
+    }
   }
 }

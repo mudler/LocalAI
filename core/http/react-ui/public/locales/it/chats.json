@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} installato",
           "delete": "{{kind}} {{name}} rimosso",
-          "upgrade": "{{kind}} {{name}} aggiornato"
+          "upgrade": "{{kind}} {{name}} aggiornato",
+          "rollback": "{{kind}} {{name}}: tornato alla versione precedente"
         },
         "failed": {
           "install": "{{kind}} {{name}}: installazione non riuscita",
           "delete": "{{kind}} {{name}}: rimozione non riuscita",
-          "upgrade": "{{kind}} {{name}}: aggiornamento non riuscito"
+          "upgrade": "{{kind}} {{name}}: aggiornamento non riuscito",
+          "rollback": "{{kind}} {{name}}: ritorno indietro non riuscito"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: installazione annullata",
           "delete": "{{kind}} {{name}}: rimozione annullata",
-          "upgrade": "{{kind}} {{name}}: aggiornamento annullato"
+          "upgrade": "{{kind}} {{name}}: aggiornamento annullato",
+          "rollback": "{{kind}} {{name}}: ritorno indietro annullato"
         },
         "needsReview": {
           "install": "Il componente aggiuntivo {{name}} richiede il tuo controllo per essere installato"
@@ -944,7 +947,8 @@
         "installing": "Installazione di {{name}}",
         "upgrading": "Aggiornamento di {{name}}",
         "removing": "Rimozione di {{name}}",
-        "staging": "Trasferimento di {{name}}"
+        "staging": "Trasferimento di {{name}}",
+        "rollingBack": "Ritorno indietro di {{name}}"
       },
       "failedTitle": {
         "installing": "Impossibile installare {{name}}",
@@ -957,7 +961,8 @@
         "installed": "{{name}} installato",
         "upgraded": "{{name}} aggiornato",
         "removed": "{{name}} rimosso",
-        "staged": "{{name}} trasferito"
+        "staged": "{{name}} trasferito",
+        "rolledBack": "{{name}} tornato alla versione precedente"
       }
     },
     "chatsOff": "Le chat sono disattivate",

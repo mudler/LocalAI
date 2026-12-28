@@ -827,17 +827,20 @@
         "done": {
           "install": "{{kind}} {{name}} installiert",
           "delete": "{{kind}} {{name}} entfernt",
-          "upgrade": "{{kind}} {{name}} aktualisiert"
+          "upgrade": "{{kind}} {{name}} aktualisiert",
+          "rollback": "{{kind}} {{name}} zurückgesetzt"
         },
         "failed": {
           "install": "{{kind}} {{name}}: Installation fehlgeschlagen",
           "delete": "{{kind}} {{name}}: Entfernen fehlgeschlagen",
-          "upgrade": "{{kind}} {{name}}: Update fehlgeschlagen"
+          "upgrade": "{{kind}} {{name}}: Update fehlgeschlagen",
+          "rollback": "{{kind}} {{name}}: Zurücksetzen fehlgeschlagen"
         },
         "cancelled": {
           "install": "{{kind}} {{name}}: Installation abgebrochen",
           "delete": "{{kind}} {{name}}: Entfernen abgebrochen",
-          "upgrade": "{{kind}} {{name}}: Update abgebrochen"
+          "upgrade": "{{kind}} {{name}}: Update abgebrochen",
+          "rollback": "{{kind}} {{name}}: Zurücksetzen abgebrochen"
         },
         "needsReview": {
           "install": "Add-on {{name}} braucht deine Prüfung für die Installation"
@@ -944,7 +947,8 @@
         "installing": "{{name}} wird installiert",
         "upgrading": "{{name}} wird aktualisiert",
         "removing": "{{name}} wird entfernt",
-        "staging": "{{name}} wird übertragen"
+        "staging": "{{name}} wird übertragen",
+        "rollingBack": "{{name}} wird zurückgesetzt"
       },
       "failedTitle": {
         "installing": "{{name}} konnte nicht installiert werden",
@@ -957,7 +961,8 @@
         "installed": "{{name}} installiert",
         "upgraded": "{{name}} aktualisiert",
         "removed": "{{name}} entfernt",
-        "staged": "{{name}} übertragen"
+        "staged": "{{name}} übertragen",
+        "rolledBack": "{{name}} zurückgesetzt"
       }
     },
     "chatsOff": "Chats sind ausgeschaltet",

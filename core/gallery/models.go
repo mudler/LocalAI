@@ -86,9 +86,14 @@ type ModelConfig struct {
 	ConfigSHA256 string        `yaml:"config_sha256,omitempty"`
 	Managed      []ManagedFile `yaml:"managed,omitempty"`
 	// Hold is the owner's "hold this version" flag: the update check reports
-	// the model as held and offers no update. A reinstall keeps it.
-	Hold    bool     `yaml:"hold,omitempty"`
-	Upgrade *Journal `yaml:"upgrade,omitempty"`
+	// the model as held, and only an upgrade of it by hand that ends the hold
+	// runs. A reinstall keeps it.
+	Hold bool `yaml:"hold,omitempty"`
+	// HeldByRollback is true when a roll back set Hold, not a person.
+	HeldByRollback bool     `yaml:"held_by_rollback,omitempty"`
+	Upgrade        *Journal `yaml:"upgrade,omitempty"`
+	// Kept is the version before the last confirmed upgrade or roll back.
+	Kept *KeptModel `yaml:"kept,omitempty"`
 }
 
 // clearSidecarState drops the version 2 fields, which a gallery base config
@@ -98,8 +103,9 @@ func (c *ModelConfig) clearSidecarState() {
 	c.Origin = nil
 	c.ConfigSHA256 = ""
 	c.Managed = nil
-	c.Hold = false
+	c.Hold, c.HeldByRollback = false, false
 	c.Upgrade = nil
+	c.Kept = nil
 }
 
 type File struct {

@@ -4,6 +4,7 @@ import Dialog from '../Dialog'
 import { Button, Callout, SkeletonRows, Tag } from '../ui'
 import { upgradeFailureWords } from '../addons/updateReview'
 import { reviewGroups, riskText, startItems } from '../../utils/upgradeRun'
+import HoldNote from './HoldNote'
 import { originText } from './UpdateRow'
 import '../upgrade/upgrade.css'
 
@@ -94,6 +95,7 @@ export default function ReviewDialog({ review, rowsByKey, busy, onToggle, onSele
         {item && (
           <div className="up-single" data-testid="update-review-item" data-key={item.key} data-startable={item.startable ? 'true' : 'false'}>
             <p className="up-row__versions">{origin ? `${versions(item)} · ${origin}` : versions(item)}</p>
+            {item.startable && row?.onHold && <HoldNote byRollback />}
             {item.startable
               ? <Callout testId="update-review-note">{[...lines, t('review.singleNote')].join(' ')}</Callout>
               : <Callout tone="warn" testId="update-review-blocked">{blockedText(item, t, ta)}</Callout>}

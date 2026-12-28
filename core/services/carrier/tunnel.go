@@ -30,6 +30,8 @@ type TunnelOptions struct {
 	Registry nodes.ModelLocator
 	// InstallTimeout and UpgradeTimeout bound the install and upgrade verbs.
 	InstallTimeout, UpgradeTimeout time.Duration
+	// KeepPrevious says whether a worker keeps the build an upgrade replaces.
+	KeepPrevious func() bool
 	// Token is the registration token. A worker checks it on its control plane,
 	// its file routes and its backend processes.
 	Token string
@@ -84,9 +86,11 @@ func NewTunnelRoutes(o TunnelOptions) (*WorkerRoute, error) {
 		files, forgetFile, closeFiles = stager, stager.ForgetNode, stager.Close
 	}
 
+	commands := nodes.NewTunnelControl(o.Registry, control, o.InstallTimeout, o.UpgradeTimeout)
+	commands.SetKeepPrevious(o.KeepPrevious)
 	route := &WorkerRoute{
 		Kind:     nodes.RouteTunnel,
-		Commands: nodes.NewTunnelControl(o.Registry, control, o.InstallTimeout, o.UpgradeTimeout),
+		Commands: commands,
 		Files:    files,
 		Clients:  nodes.NewDialerClientFactory(o.Token, grpcDialerFor(o.Dialer)),
 		Dialer:   httpDial,

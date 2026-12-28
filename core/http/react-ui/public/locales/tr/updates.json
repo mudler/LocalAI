@@ -129,7 +129,9 @@
     "queued": "Sırada, boş bir yuva bekleniyor",
     "nodesAction": "Düğümler",
     "nodesNamed": "{{name}} düğümlerini göster",
-    "heldBack": "Geri tutuldu: bu sürüm başlamadı. Otomatik güncellemeler yeni bir sürüm çıkana kadar bunu atlar. Yeniden denemek için burada güncelle."
+    "heldBack": "Geri tutuldu: bu sürüm başlamadı. Otomatik güncellemeler yeni bir sürüm çıkana kadar bunu atlar. Yeniden denemek için burada güncelle.",
+    "onHold": "Geri dönüşten sonra beklemede: otomatik güncellemeler onu atlar.",
+    "releaseFailed": "Bekleme bırakılamadı: {{message}}"
   },
   "bulk": {
     "start": "Hazır {{count}} öğeyi güncelle",
@@ -358,7 +360,7 @@
       "title": "Güncellemeler",
       "current": "Güncel",
       "open": "Değişiklikler’i aç",
-      "holdHint": "Bunu kapatana kadar bu model için güncelleme sunma."
+      "holdHint": "Toplu güncellemeler, bunu kapatana veya modeli kendiniz yükseltene kadar bu modeli atlar."
     },
     "adopt": {
       "title": "{{name}} öğesini benimse",
@@ -431,6 +433,8 @@
     "cancel": "İptal",
     "singleTitle": "{{name}} güncellensin mi?",
     "singleLoading": "Güncelle",
+    "holdRollback": "Önceki sürüme döndürüldüğü için beklemede. Şimdi güncellerseniz bekleme sona erer.",
+    "holdPerson": "Bunu bu sürümde siz beklettiniz. Şimdi güncellerseniz bekleme sona erer.",
     "singleNote": "Yenisi çalışana kadar eski sürüm kalır.",
     "risk": {
       "stopsModels_one": "Geçiş sırasında {{count}} yüklü modeli durdurur",

@@ -1040,6 +1040,20 @@ const (
 	UpgradeModelActionAdopt      = "adopt"
 )
 
+// The actions of roll_back.
+const (
+	RollBackActionRollBack    = "roll_back"
+	RollBackActionDelete      = "delete"
+	RollBackActionReleaseHold = "release_hold"
+)
+
+// RollBackRequest is the input of roll_back.
+type RollBackRequest struct {
+	Action string `json:"action" jsonschema:"roll_back, delete or release_hold."`
+	Kind   string `json:"kind"   jsonschema:"backend or model."`
+	Name   string `json:"name"   jsonschema:"Installed name (from list_previous_versions)."`
+}
+
 // UpgradeModelRequest is the input of upgrade_model. One flat schema for the
 // seven actions; the handler checks what each action needs.
 type UpgradeModelRequest struct {

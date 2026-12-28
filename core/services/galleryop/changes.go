@@ -72,6 +72,8 @@ const (
 	ActionInstall = "install"
 	ActionRemove  = "remove"
 	ActionUpgrade = "upgrade"
+	// ActionRollback goes back to the previous version.
+	ActionRollback = "rollback"
 )
 
 // Change is a change as it is admitted to the change log.
@@ -83,9 +85,12 @@ type Change struct {
 	Element string
 	// InstalledAs is the name it is installed under, when it is another one.
 	InstalledAs string
-	NodeID      string
-	Origin      Origin
-	InRun       bool
+	// Target is the version it goes to. It is recorded when the nodes of a
+	// cluster have more than one version afterwards.
+	Target string
+	NodeID string
+	Origin Origin
+	InRun  bool
 	// Imported is an install that no gallery lists.
 	Imported bool
 }
@@ -305,7 +310,7 @@ func (g *GalleryService) finishChange(jobID string, st *OpStatus) {
 	}
 	if done {
 		version := make(chan string, 1)
-		go func() { version <- g.installedVersion(c.Kind, cmp.Or(c.InstalledAs, name), c.NodeID) }()
+		go func() { version <- cmp.Or(g.installedVersion(c.Kind, cmp.Or(c.InstalledAs, name), c.NodeID), c.Target) }()
 		select {
 		case end.To = <-version:
 		case <-time.After(versionWait):
@@ -561,6 +566,8 @@ func recordFromChange(c distributed.ChangeRecord) OpRecord {
 		rec.TaskType = "deletion"
 	case ActionUpgrade:
 		rec.TaskType = TaskUpgrade
+	case ActionRollback:
+		rec.TaskType = TaskRollback
 	}
 	if c.FinishedAt != nil {
 		rec.FinishedAt = *c.FinishedAt
@@ -612,6 +619,8 @@ func ImportGalleryOperations(from *distributed.GalleryStore, to *distributed.Cha
 			rec.Action = ActionRemove
 		case r.TaskType == TaskUpgrade || op.OpType == "plugin_update":
 			rec.Action = ActionUpgrade
+		case r.TaskType == TaskRollback:
+			rec.Action = ActionRollback
 		}
 		recs = append(recs, rec)
 	}
@@ -631,6 +640,8 @@ func changeOf[T any, E any](op *ManagementOp[T, E], kind string) Change {
 	switch {
 	case op.Delete:
 		c.Action = ActionRemove
+	case op.Rollback:
+		c.Action, c.Target = ActionRollback, op.RollbackTo
 	case op.Upgrade:
 		c.Action = ActionUpgrade
 	}

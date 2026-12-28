@@ -291,7 +291,7 @@ func (e *Emitter) Operation(ctx context.Context, op galleryop.OpResult) error {
 	if op.InRun {
 		return nil
 	}
-	if op.Upgrade && !op.Backend && !op.Addon && !op.Plugin && op.Outcome != galleryop.OpCancelled {
+	if op.Upgrade && !op.Rollback && !op.Backend && !op.Addon && !op.Plugin && op.Outcome != galleryop.OpCancelled {
 		return nil
 	}
 	kind, link := "model", LinkModels
@@ -307,6 +307,8 @@ func (e *Emitter) Operation(ctx context.Context, op galleryop.OpResult) error {
 	switch {
 	case op.Deletion:
 		action = "delete"
+	case op.Rollback:
+		action = "rollback"
 	case op.Upgrade:
 		action = "upgrade"
 	}
@@ -321,7 +323,7 @@ func (e *Emitter) Operation(ctx context.Context, op galleryop.OpResult) error {
 	switch op.Outcome {
 	case galleryop.OpCompleted:
 		n.Code = CodeOpDone
-		n.Title = label + " " + op.Name + " " + map[string]string{"install": "installed", "delete": "removed", "upgrade": "upgraded"}[action]
+		n.Title = label + " " + op.Name + " " + map[string]string{"install": "installed", "delete": "removed", "upgrade": "upgraded", "rollback": "rolled back"}[action]
 	case galleryop.OpCancelled:
 		n.Code, n.Kind = CodeOpFailed, notify.KindNeedsAttention
 		n.Title = label + " " + op.Name + ": the " + action + " was cancelled"

@@ -58,6 +58,8 @@ func natsSubject(nodeID, verb string) string {
 		return messaging.SubjectNodeBackendDelete(nodeID)
 	case workerctl.VerbBackendList:
 		return messaging.SubjectNodeBackendList(nodeID)
+	case workerctl.VerbBackendPrevious:
+		return messaging.SubjectNodeBackendPrevious(nodeID)
 	case workerctl.VerbModelsRunning:
 		return messaging.SubjectNodeModelsRunning(nodeID)
 	case workerctl.VerbModelUnload:

@@ -88,7 +88,7 @@ type ModelUpgradeRunResponse struct {
 
 // UpgradeModelEndpoint queues the upgrade of an installed gallery model.
 // @Summary Upgrade a model to what its gallery entry installs now
-// @Description Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409; release the hold first. Nothing upgrades without this request.
+// @Description Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409, unless end_hold is true: the upgrade then ends the hold once the new version runs, and leaves it when the upgrade fails. Nothing upgrades without this request.
 // @Tags models
 // @Param name path string true "Installed model name"
 // @Param request body schema.ModelUpgradeRequest false "Options"
@@ -151,7 +151,7 @@ func queueModelUpgrade(c echo.Context, d ModelUpgradeDeps, retry bool) error {
 	if d.Updates != nil {
 		svc = d.Updates()
 	}
-	if err := modelupdates.CheckRequest(up, svc, name, retry, req.Choices); err != nil {
+	if err := modelupdates.CheckRequest(up, svc, modelupdates.Request{Name: name, Retry: retry, Choices: req.Choices, EndHold: req.EndHold}); err != nil {
 		var needs *modelupdates.ErrNeedsChoices
 		switch {
 		case errors.Is(err, modelupdates.ErrBadChoice):
@@ -168,7 +168,7 @@ func queueModelUpgrade(c echo.Context, d ModelUpgradeDeps, retry bool) error {
 	// direct upgrade, they never run beside a run.
 	if svc := d.Runs.service(); svc != nil {
 		if !retry && !req.ConfigOnly && len(req.Choices) == 0 {
-			handled, err := upgradeModelViaRun(c, d, svc, name)
+			handled, err := upgradeModelViaRun(c, d, svc, name, req.EndHold)
 			if handled || err != nil {
 				return err
 			}
@@ -180,7 +180,7 @@ func queueModelUpgrade(c echo.Context, d ModelUpgradeDeps, retry bool) error {
 			return err
 		}
 	}
-	uid, err := d.Gallery.EnqueueModelUpgrade(name, galleryop.ModelUpgradeOptions{ConfigOnly: req.ConfigOnly, Choices: req.Choices, Retry: retry, Origin: changeorigin.Of(c)})
+	uid, err := d.Gallery.EnqueueModelUpgrade(name, galleryop.ModelUpgradeOptions{ConfigOnly: req.ConfigOnly, Choices: req.Choices, Retry: retry, EndHold: req.EndHold, Origin: changeorigin.Of(c)})
 	if err != nil {
 		return err
 	}
@@ -196,9 +196,12 @@ const runActiveMessage = "another upgrade run is running; wait for it to end or 
 // request unless the run's check does not list the model (not checked yet,
 // or the listing is older than the check the route just made): the caller
 // then queues the upgrade directly, as before.
-func upgradeModelViaRun(c echo.Context, d ModelUpgradeDeps, svc *upgraderun.Service, name string) (bool, error) {
-	run, item, err := svc.StartOne(c.Request().Context(), d.Runs.principal(c),
-		upgraderun.StartItem{Kind: upgraderun.KindModel, Name: name}, upgraderun.SourceManual, 0)
+func upgradeModelViaRun(c echo.Context, d ModelUpgradeDeps, svc *upgraderun.Service, name string, endHold bool) (bool, error) {
+	si := upgraderun.StartItem{Kind: upgraderun.KindModel, Name: name}
+	if endHold {
+		si.Extra = map[string]string{upgraderun.ExtraEndHold: "true"}
+	}
+	run, item, err := svc.StartOne(c.Request().Context(), d.Runs.principal(c), si, upgraderun.SourceManual, 0)
 	switch code := upgraderun.CodeOf(err); code {
 	case "":
 	case upgraderun.CodeRunActive:
@@ -257,7 +260,7 @@ func RemoveOldModelVersionEndpoint(d ModelUpgradeDeps) echo.HandlerFunc {
 
 // SetModelHoldEndpoint sets or clears the hold of a model.
 // @Summary Hold a model at its installed version
-// @Description With hold true the model is reported as held and offered no update until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.
+// @Description With hold true the model is reported as held, and only an upgrade with end_hold runs until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.
 // @Tags models
 // @Param name path string true "Installed model name"
 // @Param request body schema.ModelHoldRequest true "Hold or release"

@@ -141,7 +141,7 @@ func (r *JobRunner) Start(ctx context.Context, status JobStatus, job Job) (strin
 			defer mu.Unlock()
 			return phase
 		}
-		err := r.Install(jobCtx, job.SourceID, job.Backend, job.Version, Progress{
+		err := r.Install(WithChangeID(jobCtx, id), job.SourceID, job.Backend, job.Version, Progress{
 			Step: func(step string) {
 				mu.Lock()
 				phase = step

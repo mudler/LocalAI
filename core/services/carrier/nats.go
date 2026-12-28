@@ -24,6 +24,8 @@ type NATSOptions struct {
 	Registry nodes.ModelLocator
 	// InstallTimeout and UpgradeTimeout bound the install and upgrade requests.
 	InstallTimeout, UpgradeTimeout time.Duration
+	// KeepPrevious says whether a worker keeps the build an upgrade replaces.
+	KeepPrevious func() bool
 
 	// Token is the registration token. It is the bearer credential of the
 	// gRPC clients and of the file transfer to a worker.
@@ -76,9 +78,11 @@ func NewNATSRoutes(o NATSOptions) (*WorkerRoute, error) {
 		clients = nodes.NewGuardedDirectClientFactory(o.Token, o.NodeHasAddress)
 	}
 
+	commands := nodes.NewRemoteUnloaderAdapter(o.Registry, o.Client, o.InstallTimeout, o.UpgradeTimeout)
+	commands.SetKeepPrevious(o.KeepPrevious)
 	route := &WorkerRoute{
 		Kind:     nodes.RouteDirect,
-		Commands: nodes.NewRemoteUnloaderAdapter(o.Registry, o.Client, o.InstallTimeout, o.UpgradeTimeout),
+		Commands: commands,
 		Files:    files,
 		Clients:  clients,
 		Dialer:   dial,

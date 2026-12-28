@@ -104,6 +104,11 @@
       "done": "已移除 {{name}}",
       "failed": "{{name}} 未移除",
       "cancelled": "已取消移除 {{name}}"
+    },
+    "rollback": {
+      "done": "已按请求回退 {{name}}",
+      "failed": "{{name}} 未能回退",
+      "cancelled": "{{name}} 的回退已取消"
     }
   },
   "outcome": {
@@ -117,5 +122,62 @@
     "unconfirmed": "{{count}} 项未确认",
     "skipped": "{{count}} 项跳过",
     "cancelled": "{{count}} 项取消"
+  },
+  "rollback": {
+    "title": "将 {{name}} 回退到上一版本?",
+    "undoTitle": "撤销 {{name}} 的回退?",
+    "action": "回退",
+    "undo": "撤销回退",
+    "starting": "正在开始",
+    "versions": "{{name}} 将从 {{from}} 变为 {{to}}。",
+    "versionsUnknown": "{{name}} 将变为保留的版本。",
+    "what": {
+      "backend": "保留的构建会先启动一次以作检查。使用此后端的模型会停止,下次加载时使用保留的构建。如果它无法启动,则不做任何更改。",
+      "model": "模型的设置和文件会一起回退。更改期间模型会停止。如果保留的版本无法加载,则保持当前版本。"
+    },
+    "download": "需要重新下载 {{size}}:部分文件已不在此服务器上。",
+    "downloadUnknown": "部分文件已不在此服务器上,需要重新下载。大小未知。",
+    "hold": "之后会锁定此版本:在你自行更新或解除锁定前,自动更新不会改动它。",
+    "holdEnds": "锁定结束,更新恢复到回退之前的方式。",
+    "edited": "在那次变更之后,此模型的设置被编辑过。这些编辑将被撤销。",
+    "nodesLeft": "部分节点保持现有版本",
+    "node": {
+      "older_worker": "{{names}}:工作节点比此服务器旧,没有保留上一版本。",
+      "unreachable": "{{names}}:没有响应。",
+      "none": "{{names}}:没有保留上一版本。"
+    },
+    "runActive": "正在进行更新。请在结束后重试。",
+    "refused": "回退未开始:{{message}}",
+    "started": "正在回退 {{name}}"
+  },
+  "kept": {
+    "title": "上一版本",
+    "on": "保留被更新替换的版本",
+    "off": "不保留上一版本",
+    "total_one": "已保留 {{count}} 个版本,{{size}}",
+    "total_other": "已保留 {{count}} 个版本,{{size}}",
+    "none": "目前没有保留任何版本。",
+    "show": "显示",
+    "hide": "隐藏",
+    "deleteAll": "全部删除",
+    "delete": "删除",
+    "deleteNamed": "删除 {{name}} 的上一版本",
+    "deleteTitle": "删除 {{name}} 的上一版本?",
+    "deleteBody": "这会释放 {{size}}。{{name}} 保持当前安装状态,且无法再回退。",
+    "deleteAllTitle": "删除所有上一版本?",
+    "deleteAllBody": "这会释放 {{size}}。已安装的内容不变,在再次更新之前无法回退任何内容。",
+    "installed": "当前安装:{{version}}",
+    "error": "无法读取上一版本。",
+    "failed": "操作未成功:{{message}}",
+    "reason": {
+      "busy": "正在更改中。",
+      "files_missing": "部分文件已丢失,且无法重新下载。",
+      "files_shared": "另一个模型正在使用它的文件。",
+      "backend_missing": "它所需的后端未安装。",
+      "no_record": "旧版本 LocalAI 只保留了文件,因此无法恢复。",
+      "installs_disabled": "此服务器已关闭后端更改。",
+      "no_node": "保留它的节点都没有响应。",
+      "other": "目前无法恢复。"
+    }
   }
 }
