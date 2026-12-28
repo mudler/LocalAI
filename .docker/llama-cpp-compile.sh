@@ -21,7 +21,15 @@ fi
 # acquire the strict decision decoders too. Runtime libraries are collected by
 # the existing backend dependency packaging.
 sh /LocalAI/.docker/apt-mirror.sh || true
-sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq && sh /LocalAI/.docker/apt-mirror.sh apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev
+# A cached base image can carry a half-written package list of a third-party
+# repository (the Intel oneAPI one did), which makes apt-get update fail. Drop
+# the lists and fetch them again once. A failed install must stop the build:
+# CMake would only report the missing JPEG later, far from the cause.
+if ! sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq; then
+  rm -rf /var/lib/apt/lists/*
+  sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq
+fi
+sh /LocalAI/.docker/apt-mirror.sh apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev
 
 cd /LocalAI/backend/cpp/llama-cpp
 BUILD_TARGET=$(/LocalAI/.docker/llama-cpp-build-target.sh "${TARGETARCH}" "${BUILD_TYPE:-}")
