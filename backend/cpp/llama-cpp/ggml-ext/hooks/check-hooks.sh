@@ -206,6 +206,35 @@ need ggml/src/ggml-cuda/common.cuh '#    define BLACKWELL_MMA_AVAILABLE'
 need ggml/src/ggml-cuda/CMakeLists.txt 'target_link_libraries(ggml-cuda PRIVATE CUDA::cuda_driver)'
 need ggml/src/ggml-cuda/CMakeLists.txt 'add_compile_definitions(GGML_CUDA_NO_VMM)'
 
+# localai.moe.down: the graph of the squared ReLU it stands for, the members of the expert lambda its hook line reads, the
+# kernels whose expressions it repeats (the activation, quantize_mmq_q8_1, quantize_mmq_mxfp4) and the MMQ calls it relies on
+need src/llama-graph.cpp 'x = ggml_scale(ctx, ggml_tanh(ctx, ggml_scale(ctx, x, 1.0f/limit)), limit);'
+need src/llama-graph.cpp 'return ggml_relu(ctx, x);'
+need src/llama-graph.cpp 'cur = ggml_sqr(ctx0, cur);'
+need src/llama-graph.cpp 'const bool has_gate = gate_exps || gate_up_exps;'
+need src/llama-graph.cpp 'const bool use_amax = llm_arch_mmid_down_bf16(arch) && prec_policy.get_src1(down_exps) != GGML_PREC_BF16;'
+need src/llama-graph.cpp 'auto build_experts = [&](ggml_tensor * cur, ggml_tensor * ids, ggml_tensor * mm_ids, bool cached) {'
+need ggml/src/ggml-cuda/unary.cu 'return tanhf(x);'
+need ggml/src/ggml-cuda/unary.cu 'return fmaxf(x, 0);'
+need ggml/src/ggml-cuda/unary.cu 'return x * x;'
+need ggml/src/ggml-cuda/softcap.cu 'const float v = tanhf(scale * x[i]) * softcap;'
+need ggml/src/ggml-cuda/quantize.cu 'const float4 xi = i0 < ne00 ? quantize_load4(x, (base_idx + i00)/4) : make_float4(0.0f, 0.0f, 0.0f, 0.0f);'
+need ggml/src/ggml-cuda/quantize.cu 'const float d_inv = 127.0f / amax;'
+need ggml/src/ggml-cuda/quantize.cu 'ib = ib0 + k_block*ne1 + blockIdx.x;'
+need ggml/src/ggml-cuda/quantize.cu 'y[ib].d2s6[2 + iqs/16] = sum;'
+need ggml/src/ggml-cuda/quantize.cu 'y[ib].ds4[iqs/32] = make_half2(d, sum);'
+need ggml/src/ggml-cuda/quantize.cu 'const float xi = (i0 < ne00) ? ggml_cuda_cast<float>(x[base_pos + i0]) : 0.0f;'
+need ggml/src/ggml-cuda/quantize.cu 'const float inv_s = (amax == 0.0f) ? 0.0f : __frcp_rn(ggml_cuda_e8m0_to_fp32(e));'
+need ggml/src/ggml-cuda/quantize.cu '__nv_fp4x4_e2m1 fp4_packed(make_float4(val0, val1, val2, val3));'
+need ggml/src/ggml-cuda/quantize.cu 'yb->d4[quad_idx_in_block] = (scales[1] << 8) | scales[0];'
+need ggml/src/ggml-cuda/quantize.cu 'const int e_int = __float2int_rn(e);'
+need ggml/src/ggml-cuda/quantize.cu 'biased = min(biased, 254);'
+need ggml/src/ggml-cuda/mmq.cu 'quantize_mmq_q8_1_cuda(src1->data, src1->type, ids_src1.get(), src1_q8_1.get(), src0->type, ne10, s11, s12, s13,'
+need ggml/src/ggml-cuda/mmq.cu 'quantize_mmq_fp4_cuda(src1->data, src1->type, ids_src1.get(), src1_q8_1.get(), src1_scale.ptr, src0->type, use_aligned_float8, ne10, s11, s12, s13,'
+need ggml/src/ggml-cuda/mm.cu 'ggml_cuda_mul_mat_q(ctx, src0, src1, ids, dst, scale_fold ? &fusion : nullptr);'
+need ggml/src/ggml-cuda/mm.cu 'const bool use_mmq_few = ggml_cuda_should_use_mmq_few(src0, src1, ids, dst, cc);'
+need ggml/src/ggml-cuda/mm.cu 'if (ggml_cuda_should_use_mmq(src0->type, cc, ne12, /*n_experts=*/ne02)) {'
+
 # 3. the extension includes upstream through its adapter only
 for f in "$EXT"/cuda/*.cu "$EXT"/cuda/*.cuh "$EXT"/builder/*.cpp "$EXT"/builder/*.h "$EXT"/cpu/*.cpp "$EXT"/core/*.h "$EXT"/include/*.h; do
     [ -f "$f" ] || continue

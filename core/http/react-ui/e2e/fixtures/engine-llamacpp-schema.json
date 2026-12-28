@@ -2715,6 +2715,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_ext_moe_down",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_moe_down",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt speed of mixture-of-experts models whose experts have no gate and a squared ReLU, soft-capped or not (NemoChonk Nano): the activation of the experts ran as its own pass over the hidden rows, and the down product then read them again to quantise them. Now the quantiser of the down product applies the activation as it reads the up product, so the hidden rows are read once and never written. The product is the upstream code with the same tiles, and the activation and the quantiser keep the float operations of the upstream kernels, so the output is bit-identical (same logits and same greedy text on DGX Spark and Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor): a prompt of 16K tokens takes 7.0% less time on DGX Spark at a microbatch of 2,048 and 7.7% less at 4,096, and 4.0% less on Jetson Thor at 2,048. On runs it on every NVIDIA GPU. Off runs the activation as its own kernel. Discrete GPUs keep the upstream path unless the option is on, because none was measured.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_MOE_DOWN",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_mxfp4_gb10",
       "target": "option",
       "path": "options",
@@ -3707,6 +3720,9 @@
         },
         {
           "key": "localai_ext_qsa_kv_max"
+        },
+        {
+          "key": "localai_ext_moe_down"
         },
         {
           "key": "localai_softcap_relu_sqr"

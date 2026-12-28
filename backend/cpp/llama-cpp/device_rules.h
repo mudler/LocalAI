@@ -161,6 +161,11 @@ inline bool auto_ext_qsa_score(const props & d) {
 inline bool auto_ext_qsa_kv_max(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_moe_down (bit-identical; the activation of a squared-ReLU MoE block in the quantise of the
+// down product, prompt batches that take MMQ)
+inline bool auto_ext_moe_down(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

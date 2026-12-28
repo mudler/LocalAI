@@ -85,6 +85,19 @@ localai_ext_hooks() {
         '    ggml_tensor * experts = cache.slots == nullptr ?' \
         '    { ggml_tensor * ext_out = localai_ext_build_moe_fp4(*this, cur, selected_experts, weights, gate_exps, up_exps, down_exps, n_expert, n_expert_used, cache.slots == nullptr && !gate_up_exps && !up_exps_b && !gate_exps_b && !down_exps_b && !gate_up_exps_b && !post_exp_norm && !weight_before_ffn && type_op == LLM_FFN_SILU && !llm_arch_mmid_down_bf16(arch) && il >= 0 && !(hparams.swiglu_clamp_exp[il] > 1e-6f) && n_expert_used == (int64_t) hparams.n_expert_used(il), il); if (ext_out) { cb(ext_out, "ffn_moe_out", il); return ext_out; } } // LocalAI ext:'
 
+    # H16: localai.moe.down in place of the down MUL_MAT_ID of a block without a gate and of its squared ReLU (the expert
+    # lambda of build_moe_ffn, localai-ext-moe.cpp), and the quantise of src1 in the MUL_MAT_ID path of MMQ that applies the
+    # activation for the node (localai-ext-moe-down.cu)
+    hook src/llama-graph.cpp after \
+        '        ggml_tensor * experts = build_lora_mm_id(down_exps, cur, ids, mm_ids, cached, il); // [n_embd, n_expert_used, n_tokens]' \
+        '        if (ggml_tensor * ext_down = localai_ext_build_moe_down(*this, experts, cur, down_exps, ids, mm_ids == nullptr && !use_amax && !has_gate && type_op == LLM_FFN_RELU_SQR, il)) { experts = ext_down; } // LocalAI ext: localai.moe.down'
+    hook ggml/src/ggml-cuda/mmq.cu after \
+        '#include "mmid.cuh"' \
+        '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/mmq.cu before \
+        '    // LocalAI 0134: the producer of src1 may have written its q8_1 MMQ image (prefill framework): gather its rows' \
+        '    if (localai_ext_moe_down_quantize(ctx, src1, ids_src1.get(), dedup_bcast, use_native_fp4, (int) mmq_get_q8_1_ds_layout(src0->type, cc), src0->type, src1_q8_1.get(), ne10, ne10_padded, ne11_flat)) {} else // LocalAI ext: localai.moe.down'
+
     # H9 and H10: localai.moe.sum in place of the weighted sum of build_moe_ffn, localai.ffn.post in place of the
     # shared-expert tail and the stream update of the feed-forward block of qwen4exp (localai-ext-ffn-post.cpp)
     hook src/llama-graph.cpp after \
@@ -142,6 +155,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_qsa_score", localai_ext_cuda_qsa_score_switch_state(id)); // LocalAI ext: qsa score' \
         '            localai_report_switch(out, first, "localai_ext_qsa_kv_max", localai_ext_cuda_qsa_kv_max_switch_state(id)); // LocalAI ext: qsa kv_max'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_qsa_kv_max", localai_ext_cuda_qsa_kv_max_switch_state(id)); // LocalAI ext: qsa kv_max' \
+        '            localai_report_switch(out, first, "localai_ext_moe_down", localai_ext_cuda_moe_down_switch_state(id)); // LocalAI ext: moe down'
     # H11: few-row MMQ reads the q8_1 image that localai.hc.few wrote (the adapter sets the glue fields of the context around
     # the call, with a src1 that is no graph tensor), in place of quantising its src1. Q8_0 only.
     hook ggml/src/ggml-cuda/mmq-few.cu before \
@@ -214,6 +230,8 @@ core/localai-ext-moe-layout.h ggml/src/localai-ext/localai-ext-moe-layout.h
 core/localai-ext-ffn-post.h ggml/src/localai-ext/localai-ext-ffn-post.h
 cuda/localai-ext-ffn-post.cu ggml/src/ggml-cuda/localai-ext-ffn-post.cu
 core/localai-ext-moe-few.h ggml/src/localai-ext/localai-ext-moe-few.h
+core/localai-ext-moe-down.h ggml/src/localai-ext/localai-ext-moe-down.h
+cuda/localai-ext-moe-down.cu ggml/src/ggml-cuda/localai-ext-moe-down.cu
 core/localai-ext-hc-few.h ggml/src/localai-ext/localai-ext-hc-few.h
 core/localai-ext-hc-few-pair.h ggml/src/localai-ext/localai-ext-hc-few-pair.h
 cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
@@ -246,6 +264,7 @@ tests/localai-ext-test-cases.inc tests/test-backend-ops/localai-ext-test-cases.i
 tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.inc
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
 tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
+tests/localai-ext-moe-down-cases.inc tests/test-backend-ops/localai-ext-moe-down-cases.inc
 tests/localai-ext-hc-link-cases.inc tests/test-backend-ops/localai-ext-hc-link-cases.inc
 tests/localai-ext-qsa-cases.inc tests/test-backend-ops/localai-ext-qsa-cases.inc
 '

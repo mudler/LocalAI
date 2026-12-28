@@ -179,6 +179,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_hc_few_pair",     report_rule::cuda           }, // ggml-ext, patch 0341
         { "localai_ext_q8_few",          report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_few_tr",       report_rule::cuda           }, // ggml-ext
+        { "localai_ext_moe_down",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_gdn",             report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_link",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_pick",        report_rule::cuda           }, // ggml-ext

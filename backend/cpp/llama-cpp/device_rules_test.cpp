@@ -143,6 +143,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_qsa_pick",      per_device(old_thor_or_gb10), per_device(auto_ext_qsa_pick) },
         { "localai_ext_qsa_score",     per_device(old_thor_or_gb10), per_device(auto_ext_qsa_score) },
         { "localai_ext_qsa_kv_max",    per_device(old_thor_or_gb10), per_device(auto_ext_qsa_kv_max) },
+        { "localai_ext_moe_down",      per_device(old_thor_or_gb10), per_device(auto_ext_moe_down) },
         { "localai_ext_q8_few",       per_device(old_thor_or_gb10), per_device(auto_ext_q8_few) },
         { "localai_ext_hc_few_tr",    per_device(old_thor_or_gb10), per_device(auto_ext_hc_few_tr) },
         { "localai_ext_rows16",        per_device(old_thor_or_gb10), per_device(auto_ext_rows16) },
@@ -185,7 +186,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                                 "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
                                 "localai_ext_rows16", "localai_ext_hc_link",
                                 "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max",
-                                "localai_ext_q8_few", "localai_ext_hc_few_tr" }) {
+                                "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down" }) {
             c[{ o, "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }

@@ -90,6 +90,17 @@ void localai_ext_q8_few_graph_begin(ggml_backend_cuda_context * ctx); // forget 
 void localai_ext_q8_few_free(ggml_backend_cuda_context * ctx);        // the context goes
 const char * localai_ext_cuda_q8_few_switch_state(int device);
 
+// ---- CUDA (cuda/localai-ext-moe-down.cu): localai.moe.down, the activation and the down product of the routed experts
+bool localai_ext_cuda_moe_down_supported(const ggml_tensor * op);
+void localai_ext_cuda_moe_down(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_moe_down_allowed(int device, const ggml_tensor * op);
+const char * localai_ext_cuda_moe_down_switch_state(int device);
+// Called by the hook line where MUL_MAT_ID in mmq.cu quantises its gathered src1 (ids_src1): when src1 is the input of a
+// running localai.moe.down, writes the tiles of the activated values into dst and returns true; else false (the upstream
+// quantise runs). ds_layout is the mmq_q8_1_ds_layout of the q8_1 tiles; native_fp4 asks for the FP4 tiles instead.
+bool localai_ext_moe_down_quantize(ggml_backend_cuda_context & ctx, const ggml_tensor * src1, const int32_t * ids_src1, bool scatter,
+        bool native_fp4, int ds_layout, ggml_type type_src0, void * dst, int64_t ne10, int64_t ne10_padded, int64_t ne11_flat);
+
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \
     { LOCALAI_EXT_OP_HC_PRE,   localai_ext_cuda_hc_pre_supported,   localai_ext_cuda_hc_pre   }, \
@@ -104,7 +115,8 @@ const char * localai_ext_cuda_q8_few_switch_state(int device);
     { LOCALAI_EXT_OP_GDN,      localai_ext_cuda_gdn_supported,      localai_ext_cuda_gdn      }, \
     { LOCALAI_EXT_OP_QSA_PICK, localai_ext_cuda_qsa_pick_supported, localai_ext_cuda_qsa_pick }, \
     { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cuda_qsa_mask_supported, localai_ext_cuda_qsa_mask }, \
-    { LOCALAI_EXT_OP_QSA_SCORE, localai_ext_cuda_qsa_score_supported, localai_ext_cuda_qsa_score },
+    { LOCALAI_EXT_OP_QSA_SCORE, localai_ext_cuda_qsa_score_supported, localai_ext_cuda_qsa_score }, \
+    { LOCALAI_EXT_OP_MOE_DOWN, localai_ext_cuda_moe_down_supported, localai_ext_cuda_moe_down },
 
 // may the model builder emit this op on this device: the structure the kernels take, and the switch
 // (Automatic or forced) for the device. Reached through the proc address "ggml_backend_localai_ext_allowed", which

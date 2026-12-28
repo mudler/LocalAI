@@ -63,6 +63,12 @@ ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor
 // localai.moe.sum (in build_moe_ffn, from the weighted products) and localai.ffn.post (in build_hc_combine of qwen4exp),
 // localai-ext-ffn-post.cpp. Both return null when the node is not emitted.
 ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, int il);
+// localai.moe.down (in the expert lambda of build_moe_ffn, right after the down MUL_MAT_ID): the node in place of that
+// MUL_MAT_ID and of the squared ReLU (optionally soft-capped) that made its input, or nullptr. experts is the upstream
+// MUL_MAT_ID, h its input. plain says that the block has nothing the node leaves out (no expert cache slots, no rescale of
+// the activations, no gate).
+ggml_tensor * localai_ext_build_moe_down(const llm_graph_context & g, ggml_tensor * experts, ggml_tensor * h, ggml_tensor * w_down,
+        ggml_tensor * ids, bool plain, int il);
 ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out, ggml_tensor * inject, int il);
 
 // localai.gdn for the prompt chain of a gated delta net layer of qwen4exp (build_layer_attn_linear), from the raw qkv rows

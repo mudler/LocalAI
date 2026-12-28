@@ -41,6 +41,7 @@ words of upstream's own parameters are not touched.
 | `localai.qsa.pick`, `localai.qsa.mask` | qwen4exp | The top-k of the block scores of a prompt batch and the two row-list nodes of the sparse attention (`build_qsa_mask`): the cell lists of the groups and the mask of each token over its group's list. |
 | `localai.qsa.score` | the block scores of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_SCORE` |
 | `localai.qsa.score` | qwen4exp | The lightning indexer scores of the blocks for a prompt batch (`build_qsa_mask`). |
+| `localai.moe.down` | nemochonk, any MoE block with a squared ReLU and no gate | The squared ReLU (soft-capped or not) of the routed experts and their down `MUL_MAT_ID` in a prompt batch (`build_moe_ffn`). The product is the upstream MMQ code; its quantiser applies the activation. |
 
 `localai.hc.post` and `localai.ffn.post` have a linked form (the hc link, `core/localai-ext-hc-link.h`): the update also
 writes the q8_1 image and the row scales of the norm of the next mix, and that `localai.hc.pre` node starts at its matmuls.

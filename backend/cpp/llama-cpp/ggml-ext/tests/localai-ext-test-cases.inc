@@ -788,6 +788,7 @@ struct test_localai_sm : public test_case {
 
 #include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-gdn-cases.inc"      // localai.gdn
+#include "localai-ext-moe-down-cases.inc" // localai.moe.down
 #include "localai-ext-hc-link-cases.inc"  // the hc link
 #include "localai-ext-qsa-cases.inc"      // localai.qsa.pick and localai.qsa.mask
 
@@ -795,6 +796,7 @@ struct test_localai_sm : public test_case {
 static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
     localai_ext_register_ffn_post_perf(test_cases);
     localai_ext_register_gdn_perf(test_cases);
+    localai_ext_register_moe_down_perf(test_cases);
     localai_ext_register_hc_link_perf(test_cases);
     localai_ext_register_qsa_perf(test_cases);
     for (bool rows16 : { false, true }) {
@@ -903,6 +905,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_moe_tests(test_cases);
     localai_ext_register_ffn_post_tests(test_cases);
     localai_ext_register_gdn_tests(test_cases);
+    localai_ext_register_moe_down_tests(test_cases);
     localai_ext_register_hc_link_tests(test_cases);
     localai_ext_register_qsa_tests(test_cases);
 }

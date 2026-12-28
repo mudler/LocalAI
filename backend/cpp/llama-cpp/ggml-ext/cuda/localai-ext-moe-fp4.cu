@@ -933,6 +933,7 @@ bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
         return localai_ext_cuda_moe_fp4_allowed(device, op);
     }
     if (strcmp(id, LOCALAI_EXT_OP_MOE_FEW) == 0) { return localai_ext_cuda_moe_few_allowed(device, op); } // localai-ext-moe-few.cu
+    if (strcmp(id, LOCALAI_EXT_OP_MOE_DOWN) == 0) { return localai_ext_cuda_moe_down_allowed(device, op); } // localai-ext-moe-down.cu
     if (strcmp(id, LOCALAI_EXT_OP_HC_FEW) == 0) { return localai_ext_cuda_hc_few_allowed(device, op); } // localai-ext-hc-few.cu
     if (strcmp(id, LOCALAI_EXT_OP_QSA_PICK) == 0 || strcmp(id, LOCALAI_EXT_OP_QSA_MASK) == 0) { return localai_ext_cuda_qsa_allowed(device, op); } // localai-ext-qsa.cu
     if (strcmp(id, LOCALAI_EXT_OP_QSA_SCORE) == 0) { return localai_ext_cuda_qsa_score_allowed(device, op); } // localai-ext-qsa-score.cu

@@ -81,6 +81,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_ext_hc_few_pair",      "LLAMA_LOCALAI_EXT_HC_FEW_PAIR"      }, // ggml-ext, the pair of localai.hc.few (0341)
     { "localai_ext_q8_few",           "LLAMA_LOCALAI_EXT_Q8_FEW"            }, // ggml-ext
     { "localai_ext_hc_few_tr",        "LLAMA_LOCALAI_EXT_HC_FEW_TR"         }, // ggml-ext
+    { "localai_ext_moe_down",         "LLAMA_LOCALAI_EXT_MOE_DOWN"          }, // ggml-ext, op localai.moe.down
     { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN"              }, // ggml-ext, op localai.gdn
     { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK"          }, // ggml-ext, linked localai.hc.post / localai.ffn.post
     { "localai_ext_qsa_pick",         "LLAMA_LOCALAI_EXT_QSA_PICK"         }, // ggml-ext, ops localai.qsa.pick and localai.qsa.mask
