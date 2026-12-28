@@ -257,10 +257,7 @@ func (a *Application) initStudioService() {
 	}
 	deps.IsAdmin = a.studioIsAdmin
 	deps.ToolPins = a.studioToolPins
-	if d := a.Distributed(); d != nil && d.Replies != nil && a.applicationConfig.Distributed.ChatWorkers && !a.applicationConfig.Distributed.ChatWorker {
-		// A start that reaches no chat worker runs on this frontend.
-		deps.Workers = nodes.NewChatStarter(d.Replies, nodes.WithChatStartTimeout(a.applicationConfig.Distributed.ChatStartTimeout))
-	}
+	deps.Workers = a.studioChatWorkers()
 	if a.applicationConfig.Distributed.ChatWorker {
 		deps.RunLimit = a.studioWorkerRunLimit
 		deps.MaxWorkerTurns = a.applicationConfig.Distributed.ChatWorkerMaxTurns
@@ -960,4 +957,18 @@ func (a *Application) effectiveChat(ctx context.Context, principal, chatID strin
 	}
 	// Without the studio service no chat has a project to apply.
 	return a.studioStore.GetChat(ctx, principal, chatID) // raw read allowed here, see the source guard in the studio specs
+}
+
+// studioChatWorkers returns the seam that hands the start of an unattended run
+// to a chat worker, or nil when every run stays on this process. Chat workers
+// exist only in distributed mode. A single-machine instance that accepts
+// workers (--accept-workers) has none, whatever workers are connected: its
+// agent runs, jobs and chats run in this process.
+func (a *Application) studioChatWorkers() studio.ChatWorkers {
+	d := a.Distributed()
+	if d == nil || d.Replies == nil || !a.applicationConfig.Distributed.ChatWorkers || a.applicationConfig.Distributed.ChatWorker {
+		return nil
+	}
+	// A start that reaches no chat worker runs on this frontend.
+	return nodes.NewChatStarter(d.Replies, nodes.WithChatStartTimeout(a.applicationConfig.Distributed.ChatStartTimeout))
 }
