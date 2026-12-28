@@ -156,7 +156,8 @@ var _ = Describe("The stored backend logs", func() {
 	stored := func() string {
 		var all strings.Builder
 		Expect(filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
+			// The lock file is locked by the store: Windows refuses to read it.
+			if err != nil || d.IsDir() || d.Name() == ".lock" {
 				return err
 			}
 			data, err := os.ReadFile(path)
