@@ -136,7 +136,7 @@ function JoinForm({ status, addToast, onJoined }) {
       <div className="aw-token__field">
         <label className="aw-label" htmlFor="join-link">{t('join.link.label')}</label>
         <textarea
-          id="join-link" className="dk-input dk-input--mono" rows={3} value={link} spellCheck={false} autoComplete="off" data-testid="join-link"
+          id="join-link" className="dk-input dk-input--mono aw-linkfield" rows={4} value={link} spellCheck={false} autoComplete="off" data-testid="join-link"
           placeholder="localai://join?..." onChange={event => { setLink(event.target.value); setPreview(null); setError('') }}
         />
         <p className="aw-hint">{t('join.link.hint')}</p>
@@ -150,14 +150,12 @@ function JoinForm({ status, addToast, onJoined }) {
             <Fact label={t('join.host.name')} testId="preview-host-name">{host.name || host.instance}</Fact>
             <Fact label={t('join.host.url')} testId="preview-host-url"><span className="dk-mono">{host.url}</span></Fact>
             {host.expires_at && <Fact label={t('join.host.expires')}>{new Date(host.expires_at).toLocaleString()}</Fact>}
-          </dl>
-          {host.loopback && <Callout tone="warn" testId="preview-loopback">{t('join.host.loopback')}</Callout>}
-          <dl className="aw-token__facts">
             {machine?.gpu_vendor && <Fact label={t('join.machine.gpu')}>{machine.gpu_vendor}</Fact>}
             {bytesText(machine?.total_vram) && <Fact label={t('join.machine.vram')}>{bytesText(machine.total_vram)}</Fact>}
             {bytesText(machine?.total_ram) && <Fact label={t('join.machine.ram')}>{bytesText(machine.total_ram)}</Fact>}
             {machine?.unified_memory && <Fact label={t('join.machine.unified')}>{t('join.machine.unifiedYes')}</Fact>}
           </dl>
+          {host.loopback && <Callout tone="warn" testId="preview-loopback">{t('join.host.loopback')}</Callout>}
           <div className="aw-token__field">
             <label className="aw-label" htmlFor="join-node-name">{t('join.machine.nodeName')}</label>
             <input id="join-node-name" className="dk-input dk-input--mono" value={nodeName} spellCheck={false} onChange={event => setNodeName(event.target.value)} data-testid="join-node-name" />

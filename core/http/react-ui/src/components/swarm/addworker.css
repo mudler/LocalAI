@@ -71,6 +71,8 @@
 .aw-token__facts dt { color: var(--dk-muted); }
 .aw-token__facts dd { margin: 0; font-weight: 600; text-align: right; }
 .aw-token__field { display: flex; flex-direction: column; gap: var(--dk-space-2); }
+/* A textarea is not a one-line control: the kit's fixed control height does not apply. */
+.aw-linkfield.dk-input { height: auto; min-height: 6.5rem; padding-block: var(--dk-space-2); resize: vertical; overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap; }
 .aw-token__count { display: flex; flex-direction: column; gap: var(--dk-space-1); }
 
 .aw-invite { display: flex; flex-direction: column; gap: var(--dk-space-3); padding: var(--dk-space-4); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); min-width: 0; }
