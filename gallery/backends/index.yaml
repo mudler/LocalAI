@@ -2733,41 +2733,6 @@
   name: rerankers
   schemaVersion: 1
   version: 0.0.0-latest
-- alias: tinygrad
-  arch: amd64
-  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-tinygrad
-  channel: latest
-  description: |
-    tinygrad is a minimalist deep-learning framework with zero runtime
-    dependencies that targets CUDA, ROCm, Metal, WebGPU and CPU (CLANG).
-    The LocalAI tinygrad backend exposes a single multimodal runtime that
-    covers LLM text generation (Llama / Qwen / Mistral via safetensors or
-    GGUF) with native tool-call extraction, BERT-family embeddings,
-    Stable Diffusion 1.x / 2 / XL image generation, and Whisper speech-to-text.
-
-    Single image: tinygrad generates its own GPU kernels and dlopens the
-    host driver libraries at runtime, so there is no per-toolkit build
-    split. The same image runs CPU-only or accelerates against
-    CUDA / ROCm / Metal when the host driver is visible.
-  digest: sha256:6669664044c012b9e13d462d9cbe30cfdea1e28106a2e4ed656ee4ae919704da
-  id: tinygrad
-  kind: backend
-  license: MIT
-  mirrors:
-    - oci://localai/localai-backends:latest-tinygrad
-  name: tinygrad
-  os: linux
-  schemaVersion: 1
-  tags:
-    - text-to-text
-    - LLM
-    - embeddings
-    - image-generation
-    - transcription
-    - multimodal
-  urls:
-    - https://github.com/tinygrad/tinygrad
-  version: 0.0.0-latest.6669664044c0
 - alias: transformers
   capabilities:
     amd: rocm-transformers
@@ -23140,41 +23105,6 @@
   name: metal-rerankers-development
   os: darwin
   schemaVersion: 1
-  version: 0.0.0-development
-- alias: tinygrad
-  arch: amd64
-  artifact: oci://quay.io/go-skynet/local-ai-backends:master-tinygrad
-  channel: development
-  description: |
-    tinygrad is a minimalist deep-learning framework with zero runtime
-    dependencies that targets CUDA, ROCm, Metal, WebGPU and CPU (CLANG).
-    The LocalAI tinygrad backend exposes a single multimodal runtime that
-    covers LLM text generation (Llama / Qwen / Mistral via safetensors or
-    GGUF) with native tool-call extraction, BERT-family embeddings,
-    Stable Diffusion 1.x / 2 / XL image generation, and Whisper speech-to-text.
-
-    Single image: tinygrad generates its own GPU kernels and dlopens the
-    host driver libraries at runtime, so there is no per-toolkit build
-    split. The same image runs CPU-only or accelerates against
-    CUDA / ROCm / Metal when the host driver is visible.
-  id: tinygrad-development
-  kind: backend
-  license: MIT
-  mirrors:
-    - oci://localai/localai-backends:master-tinygrad
-  mutable: true
-  name: tinygrad-development
-  os: linux
-  schemaVersion: 1
-  tags:
-    - text-to-text
-    - LLM
-    - embeddings
-    - image-generation
-    - transcription
-    - multimodal
-  urls:
-    - https://github.com/tinygrad/tinygrad
   version: 0.0.0-development
 - alias: transformers
   capabilities:

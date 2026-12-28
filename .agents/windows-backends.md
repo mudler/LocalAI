@@ -1,6 +1,6 @@
 # Adding a Windows Backend Build Path
 
-This guide covers adding a new backend (e.g. `vllm`, `sglang`, `tinygrad`) to the
+This guide covers adding a new backend (e.g. `vllm`, `sglang`, `trl`) to the
 native Windows build pipeline, following the pattern established by
 `llama-cpp` (`scripts/build/llama-cpp-windows.sh` + `llama-cpp-windows.ps1`).
 

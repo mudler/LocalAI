@@ -2095,33 +2095,6 @@
     intel: intel-rerankers
     metal: metal-rerankers
     nvidia: cuda12-rerankers
-- name: tinygrad
-  alias: tinygrad
-  license: MIT
-  description: |
-    tinygrad is a minimalist deep-learning framework with zero runtime
-    dependencies that targets CUDA, ROCm, Metal, WebGPU and CPU (CLANG).
-    The LocalAI tinygrad backend exposes a single multimodal runtime that
-    covers LLM text generation (Llama / Qwen / Mistral via safetensors or
-    GGUF) with native tool-call extraction, BERT-family embeddings,
-    Stable Diffusion 1.x / 2 / XL image generation, and Whisper speech-to-text.
-
-    Single image: tinygrad generates its own GPU kernels and dlopens the
-    host driver libraries at runtime, so there is no per-toolkit build
-    split. The same image runs CPU-only or accelerates against
-    CUDA / ROCm / Metal when the host driver is visible.
-  urls:
-    - https://github.com/tinygrad/tinygrad
-  tags:
-    - text-to-text
-    - LLM
-    - embeddings
-    - image-generation
-    - transcription
-    - multimodal
-  uri: quay.io/go-skynet/local-ai-backends:latest-tinygrad
-  mirrors:
-    - localai/localai-backends:latest-tinygrad
 - name: transformers
   alias: transformers
   license: apache-2.0
@@ -15981,33 +15954,6 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-rerankers
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-rerankers
-- name: tinygrad-development
-  alias: tinygrad
-  license: MIT
-  description: |
-    tinygrad is a minimalist deep-learning framework with zero runtime
-    dependencies that targets CUDA, ROCm, Metal, WebGPU and CPU (CLANG).
-    The LocalAI tinygrad backend exposes a single multimodal runtime that
-    covers LLM text generation (Llama / Qwen / Mistral via safetensors or
-    GGUF) with native tool-call extraction, BERT-family embeddings,
-    Stable Diffusion 1.x / 2 / XL image generation, and Whisper speech-to-text.
-
-    Single image: tinygrad generates its own GPU kernels and dlopens the
-    host driver libraries at runtime, so there is no per-toolkit build
-    split. The same image runs CPU-only or accelerates against
-    CUDA / ROCm / Metal when the host driver is visible.
-  urls:
-    - https://github.com/tinygrad/tinygrad
-  tags:
-    - text-to-text
-    - LLM
-    - embeddings
-    - image-generation
-    - transcription
-    - multimodal
-  uri: quay.io/go-skynet/local-ai-backends:master-tinygrad
-  mirrors:
-    - localai/localai-backends:master-tinygrad
 - name: transformers-development
   alias: transformers
   license: apache-2.0
