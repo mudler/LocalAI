@@ -313,7 +313,11 @@ test.describe('Live', () => {
     await chat.reply('It is ten past ten.')
     await expect(state(page)).toHaveAttribute('data-state', 'speaking')
     expect(chat.speech).toBeGreaterThan(0)
-    await expect(state(page)).toHaveAttribute('data-state', 'listening', { timeout: 10_000 })
+    // The fake microphone loops, so the next utterance can start the moment the
+    // voice ends: the dock may already be Hearing or Thinking by the time the
+    // test looks. It is listening again when it is in any of these, not Speaking.
+    await expect.poll(() => state(page).getAttribute('data-state'), { timeout: 10_000 })
+      .toMatch(/^(listening|hearing|thinking)$/)
   })
 
   test('the dock stays on Speaking until the audio ends and the mic does not send during it', async ({ page }) => {
