@@ -119,6 +119,7 @@ type Upload struct {
 // text of an internal error.
 const (
 	reasonAgent = "The agent stopped because of an error."
+	reasonPanic = "The agent stopped because of an internal error."
 	// ReasonNotAllowed and ReasonQuota tell the user why the model refused.
 	ReasonNotAllowed = "The model refused the request: you are not allowed to use it."
 	ReasonQuota      = "The model refused the request: your quota is used up or the server is busy."
@@ -863,7 +864,7 @@ func capTool(t *ToolEvent) *ToolEvent {
 // generic reason otherwise.
 func fixedReason(text string) string {
 	switch text {
-	case reasonAgent, reasonTranscript, reasonSave, reasonRefresh, reasonCheckpoint, ReasonNotAllowed, ReasonQuota:
+	case reasonAgent, reasonPanic, reasonTranscript, reasonSave, reasonRefresh, reasonCheckpoint, ReasonNotAllowed, ReasonQuota:
 		return text
 	}
 	if strings.HasPrefix(text, reasonContextPrefix) || strings.HasPrefix(text, reasonModelFailedPrefix) || strings.HasPrefix(text, reasonUnknownToolPrefix) || strings.HasPrefix(text, reasonToolSchemaPrefix) {
@@ -1259,7 +1260,7 @@ func (c *Chat) endLoopLocked(done chan struct{}) {
 func (c *Chat) loop(text string, refresh bool, media []Media, done chan struct{}) {
 	defer c.m.wg.Done()
 	for {
-		n := c.runTurn(text, refresh, media)
+		n := c.guardedTurn(text, refresh, media)
 		media = nil
 		c.mu.Lock()
 		more := len(c.pending) > 0 && !c.closed && !c.stopped
@@ -1281,6 +1282,28 @@ func (c *Chat) loop(text string, refresh bool, media []Media, done chan struct{}
 			return
 		}
 	}
+}
+
+// guardedTurn is runTurn with a guard around it. A panic outside the harness
+// and the tools (those have guards of their own) would end the process, since
+// the loop runs in its own goroutine. Here it ends one turn: the stack goes to
+// the log only, the turn is recorded as failed with a plain reason, and the
+// other chats go on.
+func (c *Chat) guardedTurn(text string, refresh bool, media []Media) (n int) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			return
+		}
+		c.mu.Lock()
+		n = c.turn
+		c.mu.Unlock()
+		c.m.log.Error("session: a turn panicked", "chat", c.id, "turn", n, "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		f := Failure{Code: CodeAgent, Reason: reasonPanic}
+		c.emit(Event{Kind: KindError, Turn: n, Text: f.Reason, Code: f.Code, Fatal: true})
+		c.appendEntry(context.Background(), FailureEntry(n, f))
+	}()
+	return c.runTurn(text, refresh, media)
 }
 
 // runTurn runs one turn up to and including its checkpoint event, and returns
