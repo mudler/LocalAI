@@ -8106,6 +8106,24 @@ Not done: the output of the core goes to memory in F32 for the gated norm (`loca
 int8 scale over all 32 heads of a token, so it cannot run inside a per-head recurrence); the qkvz rows are F32 (their
 writer is the int8 projection of 0146).
 
+Measured and not carried: token slices of the node (an idea of Basalt, MIT, https://github.com/jesdga95/basalt; no code
+of it). The node would run its prepare kernel and the recurrence on slices of 128 to 2,048 tokens, sized from the L2
+size of the device, so that the BF16 packets, the gates and the value rows of a slice (about 20 KB per token) stay in the
+L2 cache between the two kernels. The window and the state pass from slice to slice through the cells, so the output
+had the same bits as one call in every case of the exactness test (8 cases from 517 to 4,099 tokens, slices of 128 to
+1,024, tails shorter than a slice; Jetson Thor and GB10). The speed did not change. `test-backend-ops`, one layer, one
+sequence, two rounds; a trace confirmed that the slices ran:
+
+| | one call | slices of 128 | slices of 256 | slices of 384 | slices of 512 | slices of 2,048 |
+|---|---|---|---|---|---|---|
+| Jetson Thor (32 MiB L2), 4,096 tokens | 1,187 us | 1,189 us | 1,187 us | 1,186 us | 1,189 us | 1,188 us |
+| GB10 (24 MiB L2, clock capped at 2,190 MHz), 4,096 tokens | 584 us | 587 us | 585 us | 582 us | 584 us | 588 us |
+
+The differences are within noise, far below the 15% gain required before adding a switch. The recurrence launches 64 blocks whatever the token count, and
+each block runs its chunks one after the other, so it is bound by that serial loop and not by the reads of the packets;
+the node already keeps the F32 output of the convolution and the norms out of memory, which is where an unfused chain
+would gain from slices.
+
 ## Rules for the linked stream update (`localai.hc.post` and `localai.ffn.post` that prepare the next mix, `localai_ext_hc_link`)
 
 Scope: `ggml-ext/core/localai-ext-hc-link.h` (the flags, the switches, the buffer layout, the constructor),
@@ -8183,6 +8201,27 @@ under 1% it stays off.
 Not done: the down and inject products of the mix still read the image in two MMQ launches (a single pass over the
 image would save most of their time, but its summation order differs from stream-k, so it changes bits);
 the gate tile could write the q8_1 blocks of the mixed rows that the block input quantisers read again.
+
+Measured and not carried: token slices of the linked pair (an idea of Basalt, MIT, https://github.com/jesdga95/basalt;
+no code of it). The linked update and `localai.hc.pre` would run on slices of 512 to 640 tokens, sized so that the
+streams, the image, the low-rank rows and the three weights of a slice stay in the L2 cache between the two nodes. The
+update is deferred into the mix, which runs the update kernel, the two MMQ products, the low-rank step and the gate slice
+by slice on one scratch of a slice. Stop rule first: the linked pair on its own (`LOCALAI_HC_LINK_PERF`,
+`test-backend-ops`, 16-bit rows, `n_embd` 2,048, four streams, `localai.hc.post`) takes, per token:
+
+| tokens of the call | Jetson Thor (32 MiB L2) | NVIDIA GB10 (24 MiB L2, clock capped at 2,190 MHz) |
+|---|---|---|
+| 512 | 0.96 us | 0.59 us |
+| 640 | 0.92 us | 0.58 us |
+| 4,096 | 0.74 us | 0.53 us |
+
+A call of the size of a slice costs more per token than a call of the whole batch, not less (15% less was required before building the slices), and
+`localai.ffn.post` (forms 1 and 2) shows the same order. A prototype of the sliced node points the same way: 4,096
+tokens took 2.42 ms in slices of 512 or 640 tokens on GB10 against 2.18 ms for the linked pair in one call (11% slower),
+and 3.76 ms in slices of 640 on Thor against 3.00 ms (25% slower). The prototype did not yet give the bits of one call,
+so these times only show the direction. The two MMQ products and the gate run below their full width on a slice, and
+that costs more than the reads of the streams that the slices save. Not carried.
+
 ## Rules for `localai.qsa.pick` and `localai.qsa.mask` (the block selection of a Qwen4 prompt, `localai_ext_qsa_pick`)
 
 Scope: `ggml-ext/core/localai-ext-qsa.h` (the names, the parameters, the layout of the pick buffer, the constructors),
