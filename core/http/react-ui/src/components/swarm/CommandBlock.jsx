@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { copyToClipboard } from '../../utils/clipboard'
 import Icon from '../Icon'
 
-// A command to paste into a terminal, with a Copy button. The block scrolls
+// A command to paste into a terminal, with a Copy button in a row above it
+// so the button never covers the text. The block scrolls
 // sideways on a narrow screen instead of wrapping, because a wrapped command
 // is a broken command. The text is real text: select it, or copy it.
 // `shown` is what the block draws when it must not be the whole command (a
@@ -28,10 +29,10 @@ export default function CommandBlock({ command, shown, label, addToast, disabled
 
   return (
     <div className="sw-cmd" data-testid="command-block">
-      <pre className="sw-cmd__text" tabIndex={0} aria-label={label}><code>{shown ?? command}</code></pre>
       <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm sw-cmd__copy" onClick={copy} disabled={disabled} aria-label={t('command.copyAria')}>
         <Icon name={copied ? 'check' : 'copy'} /> {copied ? t('command.done') : t('command.copy')}
       </button>
+      <pre className="sw-cmd__text" tabIndex={0} aria-label={label}><code>{shown ?? command}</code></pre>
     </div>
   )
 }

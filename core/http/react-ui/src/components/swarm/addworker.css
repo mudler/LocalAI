@@ -58,7 +58,7 @@
 .aw-cmd { border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); min-width: 0; overflow: hidden; }
 .aw-cmd[data-expired="true"] .aw-cmd__panel { opacity: .55; }
 .aw-cmd__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--dk-space-3); padding: 0 var(--dk-space-3) 0 var(--dk-space-2); border-bottom: 1px solid var(--dk-edge); min-width: 0; }
-.aw-cmd__bar .dk-tabs { border-bottom: 0; min-width: 0; }
+.aw-cmd__bar .dk-tabs { border-bottom: 0; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; overflow: visible; }
 .aw-cmd__panel { display: flex; flex-direction: column; gap: var(--dk-space-3); padding: var(--dk-space-3); }
 .aw-cmd__panel .sw-cmd { border: 0; }
 
