@@ -5002,6 +5002,8 @@ public:
             return grpc::Status(grpc::StatusCode::FAILED_PRECONDITION, "Model not loaded");
         }
         json data = parse_options(true, request, params_base, ctx_server.get_llama_context());
+        // A request with a plain prompt has no chat body to carry this option.
+        llama_grpc::request_stream_usage(data);
 
 
         //Raise error if embeddings is set to true
