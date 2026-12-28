@@ -2,7 +2,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, StatusChip, Switch } from '../ui'
-import { canAdopt, canHold } from '../../utils/modelUpdates'
+import { canAdopt, canHold, canUpgrade } from '../../utils/modelUpdates'
 import ModelAdoptPicker from './ModelAdoptPicker'
 import { modelChip, useModelDetail } from './modelWords'
 import './model-updates.css'
@@ -10,8 +10,8 @@ import './model-updates.css'
 // The update state of one installed gallery model in the Models inspector:
 // the chip and the words of the Changes page, the next step (Upgrade or Retry,
 // which open the same confirmation), and the "Hold this version" switch. The
-// switch applies at once: a held model is offered no update until it is
-// released. "Pin" is a different thing here (it keeps a model in memory).
+// switch applies at once: a held model is upgraded only from here or its row,
+// and that ends the hold. "Pin" is a different thing here (it keeps a model in memory).
 //
 // `model` is a useModelUpgradeActions result; its dialogs are drawn by the
 // page (ModelActionDialogs).
@@ -31,9 +31,9 @@ export default function ModelUpdateCard({ row, model }) {
         {row.dismissed ? <StatusChip tone="idle" icon="eye-off" label={t('model.dismiss.chip')} testId="model-update-chip" /> : chip ? <StatusChip {...chip} testId="model-update-chip" /> : <StatusChip tone="ok" label={t('model.card.current')} testId="model-update-chip" />}
       </div>
       {detail && <p className="mu-model__line">{detail.text}</p>}
-      {(row.state === 'ready' || row.state === 'failed' || row.state === 'cleanup') && (
+      {(canUpgrade(row) || row.state === 'failed' || row.state === 'cleanup') && (
         <div className="hstack">
-          {row.state === 'ready' && (
+          {canUpgrade(row) && (
             <Button size="sm" icon="arrow-up" disabled={pending} onClick={() => model.actions.upgrade(row)} data-testid="model-card-upgrade">{t('model.action.upgrade')}</Button>
           )}
           {row.state === 'failed' && (

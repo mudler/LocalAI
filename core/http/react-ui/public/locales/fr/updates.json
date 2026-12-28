@@ -360,7 +360,7 @@
       "title": "Mises à jour",
       "current": "À jour",
       "open": "Ouvrir Modifications",
-      "holdHint": "Ne proposer aucune mise à jour pour ce modèle tant que cette option est activée."
+      "holdHint": "Les mises à jour groupées ignorent ce modèle tant que vous ne désactivez pas cette option ou ne le mettez pas à niveau vous-même."
     },
     "adopt": {
       "title": "Adopter {{name}}",
@@ -433,6 +433,8 @@
     "cancel": "Annuler",
     "singleTitle": "Mettre à jour {{name}} ?",
     "singleLoading": "Mettre à jour",
+    "holdRollback": "Il est bloqué parce qu’il est revenu à la version précédente. Le mettre à jour maintenant lève le blocage.",
+    "holdPerson": "Vous l’avez bloqué sur cette version. Le mettre à jour maintenant lève le blocage.",
     "singleNote": "L’ancienne version reste jusqu’à ce que la nouvelle fonctionne.",
     "risk": {
       "stopsModels_one": "Arrête {{count}} modèle chargé pendant le changement",

@@ -2,9 +2,10 @@
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui'
 import ActionMenu from '../ActionMenu'
-import { canAdopt, canHold } from '../../utils/modelUpdates'
+import { canAdopt, canHold, canUpgrade } from '../../utils/modelUpdates'
 
-// The actions of a model row: one button for the next step (Upgrade, Retry,
+// The actions of a model row. A held model with a newer version has two: end
+// the hold, or upgrade, which ends it too. Any other has one button for the next step (Upgrade, Retry,
 // Cancel, Remove old version, Release hold, Adopt or Retry adopt) and a menu with the rest. Every
 // action is a click: nothing upgrades a model by itself.
 //
@@ -24,7 +25,13 @@ export default function ModelRowActions({ row, actions, locked = false }) {
   } else if (row.state === 'cleanup') {
     main = <Button size="sm" icon="trash" disabled={off} onClick={() => actions.removeOld(row)} aria-label={t('model.action.removeOldNamed', { name: row.name })} data-testid="model-remove-old">{t('model.action.removeOld')}</Button>
   } else if (row.state === 'on-hold') {
-    main = <Button size="sm" icon="lock" busy={pending} disabled={off} onClick={() => actions.setHold(row, false)} aria-label={t('model.action.releaseNamed', { name: row.name })} data-testid="model-release">{t('model.action.release')}</Button>
+    const upgradable = canUpgrade(row)
+    main = (
+      <>
+        <Button size="sm" variant={upgradable ? 'ghost' : undefined} icon="lock" busy={pending} disabled={off} onClick={() => actions.setHold(row, false)} aria-label={t('model.action.releaseNamed', { name: row.name })} data-testid="model-release">{t('model.action.release')}</Button>
+        {upgradable && <Button size="sm" disabled={off} onClick={() => actions.upgrade(row)} aria-label={t('model.action.upgradeNamed', { name: row.name })} data-testid="model-upgrade">{t('model.action.upgrade')}</Button>}
+      </>
+    )
   } else if (canAdopt(row)) {
     // A failed adoption keeps its button, as "Retry adopt".
     const failed = actions.failure ? actions.failure(row) : null

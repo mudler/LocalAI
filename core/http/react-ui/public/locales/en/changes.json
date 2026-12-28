@@ -137,7 +137,7 @@
     },
     "download": "{{size}} must be downloaded again: some of its files are no longer on this server.",
     "downloadUnknown": "Some of its files are no longer on this server and must be downloaded again. Their size is not known.",
-    "hold": "It is then on hold: automatic updates leave it alone until you release the hold.",
+    "hold": "It is then on hold: automatic updates leave it alone until you update it yourself or release the hold.",
     "holdEnds": "Its hold ends, so updates work as they did before the roll back.",
     "edited": "You changed the settings of this model after that change. Those edits are undone.",
     "nodesLeft": "Some nodes keep the version they have",

@@ -183,6 +183,9 @@ type Journal struct {
 	ConfigOnly     bool   `yaml:"config_only,omitempty" json:"config_only,omitempty"`
 	// Rollback is an upgrade that goes back to the kept version.
 	Rollback bool `yaml:"rollback,omitempty" json:"rollback,omitempty"`
+	// EndHold is an upgrade by hand of a held model, which ends the hold once
+	// it is confirmed. A retry of it does the same.
+	EndHold bool `yaml:"end_hold,omitempty" json:"end_hold,omitempty"`
 	// Choices are the keep-mine (mine) or take-gallery (gallery) choices for
 	// the keys a person edited, by dotted key.
 	Choices map[string]string `yaml:"choices,omitempty" json:"choices,omitempty"`

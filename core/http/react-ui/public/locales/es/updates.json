@@ -360,7 +360,7 @@
       "title": "Actualizaciones",
       "current": "Al día",
       "open": "Abrir Cambios",
-      "holdHint": "No ofrecer actualizaciones para este modelo hasta que desactives esto."
+      "holdHint": "Las actualizaciones en grupo omiten este modelo hasta que desactives esto o lo actualices tú."
     },
     "adopt": {
       "title": "Adoptar {{name}}",
@@ -433,6 +433,8 @@
     "cancel": "Cancelar",
     "singleTitle": "¿Actualizar {{name}}?",
     "singleLoading": "Actualizar",
+    "holdRollback": "Está retenido porque se volvió a la versión anterior. Si lo actualizas ahora, la retención termina.",
+    "holdPerson": "Lo retuviste en esta versión. Si lo actualizas ahora, la retención termina.",
     "singleNote": "La versión antigua se queda hasta que la nueva está en marcha.",
     "risk": {
       "stopsModels_one": "Detiene {{count}} modelo cargado durante el cambio",

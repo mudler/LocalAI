@@ -46,3 +46,21 @@ var _ = Describe("viewOf", func() {
 		}))
 	})
 })
+
+var _ = Describe("An item that ends the hold of its model", func() {
+	It("runs when a person starts it, and never in an automatic run", func() {
+		held := []Candidate{{Kind: KindModel, Name: "m", From: "a", To: "b", Held: true}}
+		start := func(src Source, extra map[string]string) Item {
+			items, err := planStart(held, nil, StartRequest{Source: src, Items: []StartItem{{Kind: KindModel, Name: "m", Extra: extra}}})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(items).To(HaveLen(1))
+			return items[0]
+		}
+		endHold := map[string]string{ExtraEndHold: "true"}
+		Expect(start(SourceManual, nil).ErrorKey).To(Equal(ErrKeyHeld))
+		Expect(start(SourceAuto, endHold).ErrorKey).To(Equal(ErrKeyHeld))
+		it := start(SourceManual, endHold)
+		Expect(it.ErrorKey).To(BeEmpty())
+		Expect(it.Extra).To(HaveKeyWithValue(ExtraEndHold, "true"))
+	})
+})

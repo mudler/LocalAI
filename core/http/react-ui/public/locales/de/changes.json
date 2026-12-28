@@ -137,7 +137,7 @@
     },
     "download": "{{size}} müssen erneut heruntergeladen werden: Einige Dateien sind nicht mehr auf diesem Server.",
     "downloadUnknown": "Einige Dateien sind nicht mehr auf diesem Server und müssen erneut heruntergeladen werden. Ihre Größe ist nicht bekannt.",
-    "hold": "Danach wird diese Version gehalten: Automatische Aktualisierungen lassen sie in Ruhe, bis das Halten beendet wird.",
+    "hold": "Danach wird diese Version gehalten: Automatische Aktualisierungen lassen sie in Ruhe, bis Sie selbst aktualisieren oder das Halten beenden.",
     "holdEnds": "Das Halten endet, Aktualisierungen funktionieren wieder wie vor dem Zurücksetzen.",
     "edited": "Die Einstellungen dieses Modells wurden nach dieser Änderung bearbeitet. Diese Bearbeitungen gehen verloren.",
     "nodesLeft": "Einige Knoten behalten ihre Version",

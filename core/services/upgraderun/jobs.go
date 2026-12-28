@@ -218,13 +218,13 @@ type ModelStarter struct {
 	// Validate runs the checks of an upgrade request (ModelValidator wraps
 	// modelupdates.CheckRequest). Nil skips them; the upgrade itself checks
 	// again.
-	Validate func(name string, retry bool) error
+	Validate func(name string, retry, endHold bool) error
 }
 
 // ModelValidator returns the checks of the model upgrade route, with no
 // choices for edited keys: a run never makes them.
-func ModelValidator(up func() *modelupdates.Upgrader, svc func() *modelupdates.Service) func(string, bool) error {
-	return func(name string, retry bool) error {
+func ModelValidator(up func() *modelupdates.Upgrader, svc func() *modelupdates.Service) func(string, bool, bool) error {
+	return func(name string, retry, endHold bool) error {
 		var u *modelupdates.Upgrader
 		if up != nil {
 			u = up()
@@ -236,14 +236,14 @@ func ModelValidator(up func() *modelupdates.Upgrader, svc func() *modelupdates.S
 		if svc != nil {
 			s = svc()
 		}
-		return modelupdates.CheckRequest(u, s, name, retry, nil)
+		return modelupdates.CheckRequest(u, s, modelupdates.Request{Name: name, Retry: retry, EndHold: endHold})
 	}
 }
 
 func (s ModelStarter) Start(_ context.Context, _ string, it Item) (string, error) {
-	retry := it.Extra[ExtraRetry] == "true"
+	retry, endHold := it.Extra[ExtraRetry] == "true", it.Extra[ExtraEndHold] == "true"
 	if s.Validate != nil {
-		if err := s.Validate(it.Name, retry); err != nil {
+		if err := s.Validate(it.Name, retry, endHold); err != nil {
 			var needs *modelupdates.ErrNeedsChoices
 			switch {
 			case errors.Is(err, modelupdates.ErrHeld):
@@ -258,7 +258,7 @@ func (s ModelStarter) Start(_ context.Context, _ string, it Item) (string, error
 			return "", &StartError{ErrorKey: ErrKeyUnknown, Err: err}
 		}
 	}
-	return s.Gallery.EnqueueModelUpgrade(it.Name, galleryop.ModelUpgradeOptions{Retry: retry, InRun: true})
+	return s.Gallery.EnqueueModelUpgrade(it.Name, galleryop.ModelUpgradeOptions{Retry: retry, EndHold: endHold, InRun: true})
 }
 
 // LibraryJobs starts the install jobs of library backends under the guard

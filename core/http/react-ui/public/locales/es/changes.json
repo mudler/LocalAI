@@ -137,7 +137,7 @@
     },
     "download": "Hay que descargar de nuevo {{size}}: algunos de sus archivos ya no están en este servidor.",
     "downloadUnknown": "Algunos de sus archivos ya no están en este servidor y hay que descargarlos de nuevo. No se conoce su tamaño.",
-    "hold": "Después queda retenido: las actualizaciones automáticas no lo tocan hasta que se deje de retener.",
+    "hold": "Después queda retenido: las actualizaciones automáticas no lo tocan hasta que lo actualices tú o dejes de retenerlo.",
     "holdEnds": "Deja de estar retenido y las actualizaciones funcionan como antes de la vuelta atrás.",
     "edited": "Los ajustes de este modelo se editaron después de ese cambio. Esas ediciones se deshacen.",
     "nodesLeft": "Algunos nodos conservan la versión que tienen",

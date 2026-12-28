@@ -360,7 +360,7 @@
       "title": "Atualizações",
       "current": "Em dia",
       "open": "Abrir Alterações",
-      "holdHint": "Não oferecer atualizações para este modelo até você desligar isto."
+      "holdHint": "As atualizações em lote ignoram este modelo até você desligar isto ou atualizá-lo por conta própria."
     },
     "adopt": {
       "title": "Adotar {{name}}",
@@ -433,6 +433,8 @@
     "cancel": "Cancelar",
     "singleTitle": "Atualizar {{name}}?",
     "singleLoading": "Atualizar",
+    "holdRollback": "Está retido porque voltou à versão anterior. Atualizá-lo agora encerra a retenção.",
+    "holdPerson": "Você o reteve nesta versão. Atualizá-lo agora encerra a retenção.",
     "singleNote": "A versão antiga fica até a nova estar em execução.",
     "risk": {
       "stopsModels_one": "Para {{count}} modelo carregado durante a troca",

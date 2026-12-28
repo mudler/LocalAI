@@ -137,7 +137,7 @@
     },
     "download": "É preciso baixar {{size}} de novo: alguns arquivos não estão mais neste servidor.",
     "downloadUnknown": "Alguns arquivos não estão mais neste servidor e precisam ser baixados de novo. O tamanho não é conhecido.",
-    "hold": "Depois disso ele fica retido: as atualizações automáticas não mexem nele até você liberar a retenção.",
+    "hold": "Depois disso ele fica retido: as atualizações automáticas não mexem nele até você mesmo atualizá-lo ou liberar a retenção.",
     "holdEnds": "A retenção termina e as atualizações funcionam como antes da volta.",
     "edited": "As configurações deste modelo foram editadas depois dessa alteração. Essas edições são desfeitas.",
     "nodesLeft": "Alguns nós mantêm a versão que têm",

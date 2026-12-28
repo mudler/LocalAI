@@ -88,7 +88,8 @@ has no risk code.
 
 A held model, or a model whose update changes configuration keys that a
 person edited, is part of the run as `skipped`. A run makes no choice for
-edited keys. Upgrade such a model from its own page.
+edited keys. Upgrade such a model from its own row: for a held model, that
+upgrade ends the hold.
 
 Only one run runs at a time.
 

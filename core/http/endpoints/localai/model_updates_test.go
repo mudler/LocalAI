@@ -96,6 +96,19 @@ var _ = Describe("Model update routes", func() {
 		Expect(rec.opts[0]).To(Equal(galleryop.ModelUpgradeOptions{ConfigOnly: true, Choices: map[string]string{"context_size": "mine"}, Origin: galleryop.Origin{Source: galleryop.SourcePerson}}))
 	})
 
+	It("upgrades a held model only when the request ends the hold", func() {
+		installed("tiny", nil)
+		sc, err := gallery.ReadSidecar(dir, "tiny")
+		Expect(err).ToNot(HaveOccurred())
+		sc.Hold = true
+		Expect(gallery.WriteSidecar(dir, "tiny", sc)).To(Succeed())
+		Expect(do(http.MethodPost, "/api/models/upgrade/tiny", "").Code).To(Equal(http.StatusConflict))
+		w := do(http.MethodPost, "/api/models/upgrade/tiny", `{"end_hold":true}`)
+		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+		Eventually(rec.done).Should(Receive(Equal("tiny")))
+		Expect(rec.opts[0].EndHold).To(BeTrue())
+	})
+
 	It("answers 404 for a model that is not installed", func() {
 		Expect(do(http.MethodPost, "/api/models/upgrade/none", "").Code).To(Equal(http.StatusNotFound))
 	})

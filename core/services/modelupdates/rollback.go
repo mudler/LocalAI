@@ -222,7 +222,7 @@ func (u *Upgrader) planRollback(name string, sc *gallery.ModelConfig) (*change, 
 		to: &gallery.Previous{Origin: &origin, ConfigSHA256: gallery.SHA256Hex(final), Managed: k.Previous.Managed},
 		// Held, so that no update brings the replaced version back. Undoing a
 		// roll back restores the hold the version had.
-		hold: !k.Newer || target.Hold,
+		hold: !k.Newer || target.Hold, heldByRollback: !k.Newer || target.HeldByRollback,
 	}, nil
 }
 

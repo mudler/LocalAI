@@ -198,9 +198,9 @@ roll back replaced is then the kept one, so **Undo roll back** is on the entry
 of the roll back.
 
 After a roll back the backend or model is **on hold**: automatic updates skip
-it. A backend stays on hold until you update it yourself or press **Release
-hold** on its row under **Available**. A model must be released before it can be
-updated. An undo ends the hold too.
+it, and so does **Update N ready**. It stays on hold until you update it from its
+own row under **Available**, or press **Release hold** there. The confirmation of
+the update says that it ends the hold. An undo ends the hold too.
 
 **Previous versions**, at the end of the tab, shows how many versions are kept
 and the disk space they use. **Show them** lists each one, also the ones that

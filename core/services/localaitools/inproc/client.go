@@ -871,7 +871,7 @@ func (c *Client) queueModelUpgrade(ctx context.Context, name string, opts galler
 	if up == nil || c.Gallery == nil {
 		return "", errModelUpgradesOff
 	}
-	if err := modelupdates.CheckRequest(up, c.modelUpdates(), name, opts.Retry, opts.Choices); err != nil {
+	if err := modelupdates.CheckRequest(up, c.modelUpdates(), modelupdates.Request{Name: name, Retry: opts.Retry, Choices: opts.Choices}); err != nil {
 		return "", err
 	}
 	opts.Origin = c.origin(ctx)
@@ -886,7 +886,7 @@ func (c *Client) UpgradeModel(ctx context.Context, name string, configOnly bool,
 		if up == nil || c.Gallery == nil {
 			return "", errModelUpgradesOff
 		}
-		if err := modelupdates.CheckRequest(up, c.modelUpdates(), name, false, nil); err != nil {
+		if err := modelupdates.CheckRequest(up, c.modelUpdates(), modelupdates.Request{Name: name}); err != nil {
 			return "", err
 		}
 		if jobID, handled, err := c.upgradeOneViaRun(ctx, upgraderun.KindModel, name); handled {

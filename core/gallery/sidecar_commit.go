@@ -54,7 +54,7 @@ func commitInstall(basePath string, plan *InstallPlan, origin *Origin, instance 
 	next.clearSidecarState()
 	next.Version = SidecarVersion
 	next.Managed = ManagedFiles(&next)
-	next.Hold = prev.Hold
+	next.Hold, next.HeldByRollback = prev.Hold, prev.HeldByRollback
 	if prev.Upgrade != nil && prev.Upgrade.Kind == JournalUpgrade && prev.Upgrade.Terminal() && len(prev.Upgrade.RetainedFiles) > 0 {
 		next.Upgrade = prev.Upgrade
 	}

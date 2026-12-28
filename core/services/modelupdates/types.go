@@ -42,7 +42,8 @@ const (
 	StateUnknown = "unknown"
 	// StateGone: no configured gallery lists the entry any more.
 	StateGone = "gone"
-	// StateHeld: the owner holds this version; the update is not offered.
+	// StateHeld: the model is held at this version, by a person or a roll back.
+	// Only an upgrade of this one model that ends the hold runs.
 	StateHeld = "held"
 	// StateFailed: the last upgrade did not complete; the old version
 	// serves. Upgrade has the error, and a retry is possible.
@@ -107,6 +108,9 @@ type Item struct {
 	InstalledDigest string `json:"installedDigest,omitempty"`
 	AvailableDigest string `json:"availableDigest,omitempty"`
 	Held            bool   `json:"held,omitempty"`
+	// HeldByRollback is true when the model is held because it was rolled
+	// back, not because a person held it.
+	HeldByRollback bool `json:"heldByRollback,omitempty"`
 	// ChangedFiles are the files the update adds, replaces or retires.
 	ChangedFiles []FileChange `json:"changedFiles,omitempty"`
 	// EditedKeys are the keys of the model config a person changed since the

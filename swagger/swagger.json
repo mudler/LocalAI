@@ -21184,7 +21184,7 @@
         },
         "/api/models/upgrade/{name}": {
             "post": {
-                "description": "Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409; release the hold first. Nothing upgrades without this request.",
+                "description": "Queues an upgrade and returns its operation; follow it on status_url or /api/operations. Without config_only and choices the upgrade runs as an upgrade run of one item (see /api/updates/runs) and the answer adds the run; with them it is queued directly. While an upgrade run runs, every request is refused with 409 and code run_active. The upgrade checks the backend, the free disk and the files other models share, downloads the changed files beside the old ones and verifies their sha256, stops the model, switches the files and the config, and loads the new version as a check. A failed load puts the old version back (state failed, with the error and a retry). The old files are kept until removed with POST /api/models/{name}/remove-old. Keys a person edited are kept; an edited key the update also changes needs a choice in choices, or the request is refused with 409 and the keys. A held model is refused with 409, unless end_hold is true: the upgrade then ends the hold once the new version runs, and leaves it when the upgrade fails. Nothing upgrades without this request.",
                 "tags": [
                     "models"
                 ],
@@ -21446,7 +21446,7 @@
         },
         "/api/models/{name}/hold": {
             "put": {
-                "description": "With hold true the model is reported as held and offered no update until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.",
+                "description": "With hold true the model is reported as held, and only an upgrade with end_hold runs until the hold is cleared. Only the gallery file changes: the model config, its revision and the loaded model stay as they are, and a reinstall keeps the hold. Refused with 409 while an upgrade of the model runs.",
                 "tags": [
                     "models"
                 ],
@@ -40625,6 +40625,10 @@
                 "held": {
                     "type": "boolean"
                 },
+                "heldByRollback": {
+                    "description": "HeldByRollback is true when the model is held because it was rolled\nback, not because a person held it.",
+                    "type": "boolean"
+                },
                 "id": {
                     "description": "ID is \"model:\u003cname\u003e\".",
                     "type": "string"
@@ -58830,6 +58834,10 @@
                 },
                 "config_only": {
                     "description": "ConfigOnly applies the new model config and prompt templates and\ndownloads nothing. It fails when the update needs new files.",
+                    "type": "boolean"
+                },
+                "end_hold": {
+                    "description": "EndHold upgrades a model that is held (held of GET /api/models/updates)\nand ends its hold once the new version runs. Without it a held model is\nrefused.",
                     "type": "boolean"
                 }
             }

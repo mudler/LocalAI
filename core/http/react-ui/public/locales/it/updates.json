@@ -360,7 +360,7 @@
       "title": "Aggiornamenti",
       "current": "Aggiornato",
       "open": "Apri Modifiche",
-      "holdHint": "Non proporre aggiornamenti per questo modello finché non disattivi questa opzione."
+      "holdHint": "Gli aggiornamenti multipli saltano questo modello finché non disattivi questa opzione o lo aggiorni tu."
     },
     "adopt": {
       "title": "Adotta {{name}}",
@@ -433,6 +433,8 @@
     "cancel": "Annulla",
     "singleTitle": "Aggiornare {{name}}?",
     "singleLoading": "Aggiorna",
+    "holdRollback": "È bloccato perché è stato riportato alla versione precedente. Se lo aggiorni ora, il blocco finisce.",
+    "holdPerson": "Lo hai bloccato su questa versione. Se lo aggiorni ora, il blocco finisce.",
     "singleNote": "La vecchia versione resta finché la nuova non è in funzione.",
     "risk": {
       "stopsModels_one": "Ferma {{count}} modello caricato durante il passaggio",

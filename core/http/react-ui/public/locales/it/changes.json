@@ -137,7 +137,7 @@
     },
     "download": "Vanno scaricati di nuovo {{size}}: alcuni file non sono più su questo server.",
     "downloadUnknown": "Alcuni file non sono più su questo server e vanno scaricati di nuovo. La dimensione non è nota.",
-    "hold": "Poi resta bloccato: gli aggiornamenti automatici non lo toccano finché non lo sblocchi.",
+    "hold": "Poi resta bloccato: gli aggiornamenti automatici non lo toccano finché non lo aggiorni tu o non lo sblocchi.",
     "holdEnds": "Il blocco finisce e gli aggiornamenti funzionano come prima del ritorno indietro.",
     "edited": "Hai modificato le impostazioni di questo modello dopo quel cambiamento. Quelle modifiche vengono annullate.",
     "nodesLeft": "Alcuni nodi mantengono la versione che hanno",

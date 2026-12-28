@@ -167,7 +167,7 @@ func (m modelUpgraderOp) UpgradeModel(ctx context.Context, opID, name string, op
 		run = m.u.RollBack
 	}
 	return run(ctx, modelupdates.Request{
-		OpID: opID, Name: name, ConfigOnly: opts.ConfigOnly, Choices: opts.Choices, Retry: opts.Retry, InRun: opts.InRun,
+		OpID: opID, Name: name, ConfigOnly: opts.ConfigOnly, Choices: opts.Choices, Retry: opts.Retry, EndHold: opts.EndHold, InRun: opts.InRun,
 		Progress: func(p modelupdates.Progress) {
 			progress(&galleryop.OpStatus{
 				Phase: p.Phase, Message: p.Message, FileName: p.FileName, Progress: p.Percent,

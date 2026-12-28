@@ -252,7 +252,7 @@ var _ = Describe("Starters", func() {
 	It("queues a model upgrade after the checks and maps their refusals", func() {
 		q := &fakeModelEnqueuer{}
 		var validated []string
-		s := ModelStarter{Gallery: q, Validate: func(name string, retry bool) error {
+		s := ModelStarter{Gallery: q, Validate: func(name string, retry, _ bool) error {
 			validated = append(validated, name)
 			switch name {
 			case "held":
@@ -268,10 +268,11 @@ var _ = Describe("Starters", func() {
 			}
 			return nil
 		}}
-		id, err := s.Start(ctx, "admin", Item{Kind: KindModel, Name: "m", Extra: map[string]string{ExtraRetry: "true"}})
+		id, err := s.Start(ctx, "admin", Item{Kind: KindModel, Name: "m", Extra: map[string]string{ExtraRetry: "true", ExtraEndHold: "true"}})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(id).To(Equal("model-job"))
 		Expect(q.opts[0].Retry).To(BeTrue())
+		Expect(q.opts[0].EndHold).To(BeTrue())
 		Expect(q.opts[0].InRun).To(BeTrue())
 
 		check := func(name, key string, skip, retry bool) {

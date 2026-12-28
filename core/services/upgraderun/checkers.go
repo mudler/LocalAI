@@ -29,6 +29,9 @@ const (
 	// ExtraRetry marks a model whose last upgrade failed: the upgrade runs as
 	// a retry.
 	ExtraRetry = "retry"
+	// ExtraEndHold marks an upgrade of a held model that a person asked for
+	// by itself: it runs, and ends the hold.
+	ExtraEndHold = "end_hold"
 )
 
 func (BackendChecker) Kinds() []Kind { return []Kind{KindGallery, KindLibrary} }
@@ -160,11 +163,6 @@ func modelListing(snap modelupdates.Snapshot) Listing {
 		switch it.State {
 		case modelupdates.StateUpdateAvailable:
 		case modelupdates.StateEdited:
-			for _, k := range it.EditedKeys {
-				if k.Conflict {
-					c.EditedKeys = append(c.EditedKeys, k.Key)
-				}
-			}
 		case modelupdates.StateHeld:
 			// A held model is listed only when its entry moved, so the plan
 			// says why it is skipped; a held model with nothing new is not a
@@ -180,6 +178,9 @@ func modelListing(snap modelupdates.Snapshot) Listing {
 		}
 		if it.Held {
 			c.Held = true
+		}
+		if it.State == modelupdates.StateEdited || it.State == modelupdates.StateHeld {
+			c.EditedKeys = modelupdates.Conflicts(it.EditedKeys)
 		}
 		if it.ConfigOnly {
 			c.AddRisk(RiskConfigOnly, nil)

@@ -360,7 +360,7 @@
       "title": "更新",
       "current": "已是最新",
       "open": "打开变更",
-      "holdHint": "在你关闭此项之前，不为该模型提供更新。"
+      "holdHint": "在你关闭此项或自行升级之前，批量更新会跳过该模型。"
     },
     "adopt": {
       "title": "采用 {{name}}",
@@ -433,6 +433,8 @@
     "cancel": "取消",
     "singleTitle": "更新 {{name}}?",
     "singleLoading": "更新",
+    "holdRollback": "它因回退而被锁定。现在更新会解除锁定。",
+    "holdPerson": "你已将它锁定在此版本。现在更新会解除锁定。",
     "singleNote": "在新版本运行之前,旧版本会保留。",
     "risk": {
       "stopsModels_one": "切换期间会停止 {{count}} 个已加载的模型",

@@ -45,7 +45,7 @@ Models page shows the same state on each model.
 | `edited` | The entry changed, and it would overwrite keys that you edited in the model configuration. You choose a value for each of them before the upgrade starts. |
 | `unknown` | The check cannot compare. The reason is one of: the model was installed before this feature (see below), the check has not run yet, the check could not read the base configuration of the entry, or the model files cannot be read. |
 | `gone` | No configured gallery lists the entry any more. The installed version keeps working. |
-| `held` | You hold this version. LocalAI offers no update for it. |
+| `held` | The model is held at this version, by you or by a roll back. Automatic and bulk updates skip it. You can still upgrade it from its own row, which ends the hold. |
 | `failed` | The last upgrade did not complete. The old version serves. The row has the error and **Retry**. |
 
 A model that you installed with an earlier release has no record of its origin.
@@ -289,21 +289,28 @@ A roll back is not offered when:
 ## Hold this version
 
 **Hold this version** (the row menu, or the Updates card on the model's own
-page) stops LocalAI from offering an update for that model. The state becomes
-`held`. **Release hold** undoes it. A hold changes only the record of the model:
+page) keeps the model out of the updates that need you and out of every bulk or
+automatic update. The state becomes `held`. A roll back sets the same hold, and
+`heldByRollback` is then `true`. **Release hold** undoes it. A hold changes only the record of the model:
 the configuration and the loaded model stay as they are, and a reinstall keeps
 the hold. You cannot change a hold while an upgrade of the model runs.
 
-The server enforces the hold. An upgrade or a retry of a held model is refused,
-from the REST API (`409`, "release the hold before you upgrade it") and from
-the assistant, as well as in the web UI. An upgrade that was queued before the
-hold was set is refused when it starts. Release the hold, then upgrade. In a
-cluster, a hold and an upgrade of the same model take the same lock, so a hold
+You can upgrade a held model yourself without a release first: **Upgrade** on its
+row. The confirmation says why the model is held and that the upgrade ends the
+hold. The hold ends when the new version is confirmed. When the upgrade fails,
+the model stays held.
+
+The server enforces the hold for everything else. An upgrade of a held model is
+refused from the REST API (`409`) unless the request has `"end_hold": true`, an
+upgrade run skips the model, and the assistant must release the hold (`unhold`)
+first. A retry is refused too, unless the upgrade that failed was to end the
+hold. An upgrade that was queued before the hold was set is refused when it
+starts. In a cluster, a hold and an upgrade of the same model take the same lock, so a hold
 set on one frontend is never lost to an upgrade on another.
 
 A hold is not a pin. A **pin** keeps a model loaded and out of the eviction
 list (see [VRAM and Memory Management]({{% relref "/models/vram-management" %}})).
-A hold only says "do not offer me an update". Both can be set on the same model.
+A hold only says "do not update this unless I ask". Both can be set on the same model.
 
 ## Known limits
 
@@ -359,7 +366,8 @@ curl -X POST http://localhost:8080/api/models/updates/check
 
 Upgrade a model. The body is optional. `config_only` applies only the
 configuration and the templates. `choices` gives `mine` or `gallery` for each
-conflicting key, by dotted key name:
+conflicting key, by dotted key name. `end_hold` upgrades a held model and ends
+its hold:
 
 ```bash
 curl -X POST http://localhost:8080/api/models/upgrade/qwen3-4b \
@@ -381,7 +389,7 @@ are refused with `409` and code `run_active` too. The route answers:
 | Status | Meaning |
 |--------|---------|
 | `404` | The model is not installed. |
-| `409` | An upgrade of this model runs, the model is held, or edited keys need a choice. The last case lists the keys in `keys`. With `code` `run_active`, an upgrade run is running. |
+| `409` | An upgrade of this model runs, the model is held and `end_hold` is not `true`, or edited keys need a choice. The last case lists the keys in `keys`. With `code` `run_active`, an upgrade run is running. |
 | `422` | The model was not installed from a gallery with a recorded origin. |
 | `400` | A choice is not `mine` or `gallery`. |
 | `500` | An unexpected error. The answer does not repeat its text, which can name paths of the server; the server log has it. |
@@ -394,7 +402,8 @@ A refusal of the preflight (no backend, no checksum, not enough disk) does not
 come from this call. It ends the operation with an error, and nothing changes.
 
 Retry a failed upgrade. The call has no body. It answers `409` when the last
-upgrade did not fail, or when the model is held:
+upgrade did not fail, or when the model is held and that upgrade was not to end
+the hold:
 
 ```bash
 curl -X POST http://localhost:8080/api/models/qwen3-4b/upgrade/retry

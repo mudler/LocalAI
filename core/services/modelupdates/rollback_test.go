@@ -125,6 +125,25 @@ var _ = Describe("Rolling a model back", func() {
 		Expect(sidecar().Hold).To(BeTrue())
 	})
 
+	It("lets a person upgrade a rolled-back model, which ends the hold once it is confirmed", func() {
+		upgrade("op-1", "v2")
+		Expect(rollBack("op-2")).To(Succeed())
+		Expect(sidecar().HeldByRollback).To(BeTrue())
+		Expect(modelupdates.CheckRequest(u, nil, modelupdates.Request{Name: "tiny"})).To(MatchError(modelupdates.ErrHeld))
+		Expect(modelupdates.CheckRequest(u, nil, modelupdates.Request{Name: "tiny", EndHold: true})).To(Succeed())
+
+		rt.loadFails = 1
+		Expect(u.Upgrade(ctx, modelupdates.Request{Name: "tiny", EndHold: true})).NotTo(Succeed())
+		Expect(read("tiny.gguf")).To(Equal("v1"))
+		Expect(sidecar().Hold).To(BeTrue(), "a failed upgrade leaves the hold")
+		Expect(sidecar().HeldByRollback).To(BeTrue())
+
+		Expect(u.Upgrade(ctx, modelupdates.Request{Name: "tiny", Retry: true})).To(Succeed(), "a retry ends the hold like the first try")
+		Expect(read("tiny.gguf")).To(Equal("v2"))
+		Expect(sidecar().Hold).To(BeFalse())
+		Expect(sidecar().HeldByRollback).To(BeFalse())
+	})
+
 	It("keeps the operator state, and says that later edits are undone", func() {
 		before := read("tiny.yaml")
 		upgrade("op-1", "v2")

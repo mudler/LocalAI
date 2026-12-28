@@ -165,6 +165,9 @@ type Request struct {
 	// Retry runs a failed upgrade again with its choices; it fails when the
 	// last upgrade did not fail.
 	Retry bool
+	// EndHold upgrades a model that is held, and ends its hold once the new
+	// version is confirmed. A failed upgrade leaves the hold.
+	EndHold bool
 	// InRun marks an upgrade that an upgrade run started. The result carries
 	// the mark, so the notifier leaves the end to the rows of the run.
 	InRun bool
@@ -179,9 +182,9 @@ var (
 	ErrUpToDate      = errors.New("the model is up to date")
 	ErrNothingFailed = errors.New("the last upgrade of this model did not fail; there is nothing to retry")
 	ErrNotFound      = errors.New("the model is not installed")
-	// ErrHeld refuses an upgrade or a retry of a held model. The server
-	// enforces the hold; the UI only hides the button.
-	ErrHeld = errors.New("the model is held at its installed version; release the hold before you upgrade it")
+	// ErrHeld refuses an upgrade of a held model that does not say that it
+	// ends the hold (Request.EndHold).
+	ErrHeld = errors.New("the model is held at its installed version; release the hold, or upgrade it with end_hold to end the hold")
 	// ErrConfigChanged ends an upgrade whose model config was edited after
 	// the upgrade read it: the merged config would drop the edit. Nothing of
 	// the upgrade is applied and the edit stays; run the upgrade again.
@@ -526,7 +529,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 	}
 	defer unlock()
 
-	sc, err := u.preconditions(name, req.Retry)
+	sc, err := u.preconditions(name, req.Retry, req.EndHold)
 	if err != nil {
 		return false, err
 	}
@@ -540,6 +543,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 		if !req.ConfigOnly {
 			req.ConfigOnly = prevJournal.ConfigOnly
 		}
+		req.EndHold = req.EndHold || prevJournal.EndHold
 	}
 
 	// Fresh, not the per-process index cache: in a cluster the check that
@@ -612,7 +616,7 @@ func (u *Upgrader) upgrade(ctx context.Context, req Request) (started bool, err 
 		to.Origin.ConfigYAML = string(plan.ConfigYAML)
 	}
 	return u.apply(ctx, change{
-		req: req, sc: sc, gallery: plan.Gallery, to: to, hold: sc.Hold, disk: disk, finalYAML: finalYAML, staged: staged,
+		req: req, sc: sc, gallery: plan.Gallery, to: to, hold: sc.Hold && !req.EndHold, heldByRollback: sc.HeldByRollback && !req.EndHold, disk: disk, finalYAML: finalYAML, staged: staged,
 		attempts: attempts, backend: plan.Model.Backend,
 		// The artifact is materialized during the staging phase. The resolved
 		// spec changes the config the upgrade writes, so the journal and the
@@ -643,7 +647,9 @@ type change struct {
 	sc, gallery *gallery.ModelConfig
 	to          *gallery.Previous
 	hold        bool
-	rollback    bool
+	// heldByRollback says that a roll back is why hold is set.
+	heldByRollback bool
+	rollback       bool
 	// disk is the config the change was planned from, finalYAML the one it
 	// writes.
 	disk, finalYAML []byte
@@ -675,7 +681,7 @@ func (u *Upgrader) apply(ctx context.Context, c change) (started bool, err error
 	// version 2 fields set here, never taken from a base config.
 	next := *c.gallery
 	next.Version, next.Origin, next.ConfigSHA256, next.Managed, next.Hold = gallery.SidecarVersion, to.Origin, to.ConfigSHA256, to.Managed, c.hold
-	next.Kept = sc.Kept
+	next.HeldByRollback, next.Kept = c.heldByRollback, sc.Kept
 	run := &upgradeRun{u: u, name: name, sc: sc, req: c.req, next: &next, planConfigSHA256: gallery.SHA256Hex(c.disk), prevJournal: sc.Upgrade}
 	var carried []string
 	if sc.Upgrade != nil {
@@ -687,7 +693,7 @@ func (u *Upgrader) apply(ctx context.Context, c change) (started bool, err error
 	sc.Upgrade = &gallery.Journal{
 		Kind: gallery.JournalUpgrade, Phase: "", OpID: c.req.OpID, Instance: u.Instance, Rollback: c.rollback,
 		StartedAt: now, FromEntryDigest: sc.Origin.EntryDigest, ToEntryDigest: to.Origin.EntryDigest,
-		ToConfigSHA256: to.ConfigSHA256, ConfigOnly: c.req.ConfigOnly, Choices: c.req.Choices,
+		ToConfigSHA256: to.ConfigSHA256, ConfigOnly: c.req.ConfigOnly, EndHold: c.req.EndHold, Choices: c.req.Choices,
 		Files: c.staged, To: to, Previous: previous, Attempts: c.attempts, RetainedFiles: carried,
 	}
 	if err := run.advance(EvStart, nil); err != nil {
@@ -1399,8 +1405,10 @@ func (u *Upgrader) restore(ctx context.Context, r *upgradeRun) error {
 		} else {
 			r.mu.Lock()
 			old.Upgrade = j
-			if !j.Rollback {
-				old.Hold = r.sc.Hold
+			// An upgrade that was to end the hold did not: the old record
+			// still has it.
+			if !j.Rollback && !j.EndHold {
+				old.Hold, old.HeldByRollback = r.sc.Hold, r.sc.HeldByRollback
 			}
 			r.sc = &old
 			r.mu.Unlock()
@@ -1459,9 +1467,10 @@ func (u *Upgrader) notify(ctx context.Context, r *upgradeRun, err error) {
 
 // Validate checks, without the galleries, that an upgrade (or a retry) of a
 // model can be queued: the model is installed with a recorded origin, is not
-// held, and no upgrade of it runs. The upgrade itself checks again.
-func (u *Upgrader) Validate(name string, retry bool) error {
-	_, err := u.preconditions(name, retry)
+// held (unless endHold), and no upgrade of it runs. The upgrade itself checks
+// again.
+func (u *Upgrader) Validate(name string, retry, endHold bool) error {
+	_, err := u.preconditions(name, retry, endHold)
 	return err
 }
 
@@ -1473,17 +1482,17 @@ var ErrBadChoice = errors.New("a choice must be " + ChoiceMine + " or " + Choice
 // upgrade without a choice for an edited key the update changes
 // (*ErrNeedsChoices, read from the last check of svc; nil svc skips it). The
 // REST route and the assistant both call it.
-func CheckRequest(up *Upgrader, svc *Service, name string, retry bool, choices map[string]string) error {
-	for key, choice := range choices {
+func CheckRequest(up *Upgrader, svc *Service, req Request) error {
+	for key, choice := range req.Choices {
 		if choice != ChoiceMine && choice != ChoiceGallery {
 			return fmt.Errorf("%w (key %q)", ErrBadChoice, key)
 		}
 	}
-	if err := up.Validate(name, retry); err != nil {
+	if err := up.Validate(req.Name, req.Retry, req.EndHold); err != nil {
 		return err
 	}
-	if !retry && svc != nil {
-		if missing := svc.MissingChoices(name, choices); len(missing) > 0 {
+	if !req.Retry && svc != nil {
+		if missing := svc.MissingChoices(req.Name, req.Choices); len(missing) > 0 {
 			return &ErrNeedsChoices{Keys: missing}
 		}
 	}

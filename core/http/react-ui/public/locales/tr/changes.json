@@ -137,7 +137,7 @@
     },
     "download": "{{size}} yeniden indirilmeli: bazı dosyaları artık bu sunucuda değil.",
     "downloadUnknown": "Bazı dosyaları artık bu sunucuda değil ve yeniden indirilmeli. Boyutları bilinmiyor.",
-    "hold": "Ardından beklemede kalır: beklemeyi bırakana kadar otomatik güncellemeler ona dokunmaz.",
+    "hold": "Ardından beklemede kalır: siz güncelleyene veya beklemeyi bırakana kadar otomatik güncellemeler ona dokunmaz.",
     "holdEnds": "Bekleme biter ve güncellemeler geri dönüşten önceki gibi çalışır.",
     "edited": "Bu modelin ayarları o değişiklikten sonra düzenlendi. Bu düzenlemeler geri alınır.",
     "nodesLeft": "Bazı düğümler kendi sürümünü korur",

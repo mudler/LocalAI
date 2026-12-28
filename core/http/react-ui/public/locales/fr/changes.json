@@ -137,7 +137,7 @@
     },
     "download": "{{size}} doivent être téléchargés de nouveau : certains fichiers ne sont plus sur ce serveur.",
     "downloadUnknown": "Certains fichiers ne sont plus sur ce serveur et doivent être téléchargés de nouveau. Leur taille n’est pas connue.",
-    "hold": "Cette version est ensuite bloquée : les mises à jour automatiques n’y touchent pas tant que vous ne la débloquez pas.",
+    "hold": "Cette version est ensuite bloquée : les mises à jour automatiques n’y touchent pas tant que vous ne la mettez pas à jour vous-même ou ne la débloquez pas.",
     "holdEnds": "Le blocage prend fin et les mises à jour fonctionnent comme avant le retour en arrière.",
     "edited": "Les réglages de ce modèle ont été modifiés après ce changement. Ces modifications sont annulées.",
     "nodesLeft": "Certains nœuds gardent leur version",

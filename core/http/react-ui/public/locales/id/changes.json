@@ -137,7 +137,7 @@
     },
     "download": "{{size}} harus diunduh lagi: sebagian filenya sudah tidak ada di server ini.",
     "downloadUnknown": "Sebagian filenya sudah tidak ada di server ini dan harus diunduh lagi. Ukurannya tidak diketahui.",
-    "hold": "Setelah itu versinya ditahan: pembaruan otomatis tidak mengubahnya sampai penahanan dilepas.",
+    "hold": "Setelah itu versinya ditahan: pembaruan otomatis tidak mengubahnya sampai Anda memperbaruinya sendiri atau melepas penahanan.",
     "holdEnds": "Penahanan berakhir, dan pembaruan bekerja seperti sebelum pengembalian.",
     "edited": "Pengaturan model ini diubah setelah perubahan tersebut. Suntingan itu dibatalkan.",
     "nodesLeft": "Sebagian node tetap memakai versi yang ada",

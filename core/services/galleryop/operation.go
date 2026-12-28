@@ -114,6 +114,8 @@ type ModelUpgradeOptions struct {
 	Choices map[string]string `json:"choices,omitempty"`
 	// Retry runs a failed upgrade again.
 	Retry bool `json:"retry,omitempty"`
+	// EndHold upgrades a held model and ends its hold.
+	EndHold bool `json:"end_hold,omitempty"`
 	// Rollback goes back to the previous version that is kept.
 	Rollback bool `json:"-"`
 	// InRun marks the upgrade as one of an upgrade run (ManagementOp.InRun).

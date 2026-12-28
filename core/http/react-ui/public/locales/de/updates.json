@@ -360,7 +360,7 @@
       "title": "Updates",
       "current": "Aktuell",
       "open": "Änderungen öffnen",
-      "holdHint": "Für dieses Modell kein Update anbieten, bis Sie dies ausschalten."
+      "holdHint": "Sammelaktualisierungen überspringen dieses Modell, bis Sie dies ausschalten oder es selbst aktualisieren."
     },
     "adopt": {
       "title": "{{name}} übernehmen",
@@ -433,6 +433,8 @@
     "cancel": "Abbrechen",
     "singleTitle": "{{name}} aktualisieren?",
     "singleLoading": "Aktualisieren",
+    "holdRollback": "Es wird gehalten, weil es zurückgesetzt wurde. Wenn Sie es jetzt aktualisieren, endet das Halten.",
+    "holdPerson": "Sie halten es auf dieser Version. Wenn Sie es jetzt aktualisieren, endet das Halten.",
     "singleNote": "Die alte Version bleibt, bis die neue läuft.",
     "risk": {
       "stopsModels_one": "Hält {{count}} geladenes Modell während des Wechsels an",

@@ -360,7 +360,7 @@
       "title": "Güncellemeler",
       "current": "Güncel",
       "open": "Değişiklikler’i aç",
-      "holdHint": "Bunu kapatana kadar bu model için güncelleme sunma."
+      "holdHint": "Toplu güncellemeler, bunu kapatana veya modeli kendiniz yükseltene kadar bu modeli atlar."
     },
     "adopt": {
       "title": "{{name}} öğesini benimse",
@@ -433,6 +433,8 @@
     "cancel": "İptal",
     "singleTitle": "{{name}} güncellensin mi?",
     "singleLoading": "Güncelle",
+    "holdRollback": "Önceki sürüme döndürüldüğü için beklemede. Şimdi güncellerseniz bekleme sona erer.",
+    "holdPerson": "Bunu bu sürümde siz beklettiniz. Şimdi güncellerseniz bekleme sona erer.",
     "singleNote": "Yenisi çalışana kadar eski sürüm kalır.",
     "risk": {
       "stopsModels_one": "Geçiş sırasında {{count}} yüklü modeli durdurur",
