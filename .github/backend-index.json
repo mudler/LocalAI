@@ -29,10 +29,6 @@
       "path": "backend/go/colibri/",
       "os": ["linux", "darwin"]
     },
-    "coqui": {
-      "path": "backend/python/coqui/",
-      "os": ["linux", "darwin"]
-    },
     "crispasr": {
       "path": "backend/go/crispasr/",
       "os": ["linux", "darwin"]

@@ -166,7 +166,7 @@ Each backend's own `Makefile` should define a `test` target so this line works r
 
 Add a backend definition variable in the backend definitions section (around line 428-457). The format depends on the backend type:
 
-**For Python backends with root context** (like `faster-whisper`, `coqui`):
+**For Python backends with root context** (like `transformers`, `rerankers`):
 ```makefile
 BACKEND_<BACKEND_NAME> = <backend-name>|python|.|false|true
 ```

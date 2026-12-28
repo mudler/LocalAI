@@ -13,8 +13,8 @@ var _ = Describe("TTS ambiguity", func() {
 	// nari-labs/Dia-1.6B carries pipeline_tag="text-to-speech" but ships
 	// only config.json + *.pth + model.safetensors + preprocessor_config.json.
 	// None of the Batch-2 TTS importers match (owner neither "suno" nor
-	// "fishaudio" nor "KittenML" nor "ResembleAI"
-	// nor "coqui"; repo name contains none of "bark", "voxcpm",
+	// "fishaudio" nor "KittenML" nor "ResembleAI";
+	// repo name contains none of "bark", "voxcpm",
 	// "kokoro", "kitten-tts", "chatterbox"; no piper
 	// onnx/onnx.json pair). None of the generic importers match either —
 	// no tokenizer.json (rules out vllm/transformers), no .gguf (llama-cpp),

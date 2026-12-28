@@ -244,7 +244,6 @@ If the same update changes `model`, the explicit `audio.output.voice` value take
 | `qwen3-tts-cpp`, `vllm-omni` | Base or VoiceClone variants. CustomVoice and VoiceDesign variants are not raw reference-audio models. |
 | `llama-cpp` | Models that declare `known_usecases: [tts]`, which the Qwen3-TTS gallery entries (`qwen3-tts-llamacpp`, `qwen3-tts-llamacpp-q4`) do. A reference clip is required, since the Base checkpoints have no built-in speaker. Ordinary GGUF chat and vision models served by this backend are excluded. |
 | `vibevoice-cpp` | 1.5B reference-WAV variants. The realtime 0.5B preset-prompt model is excluded. |
-| `coqui` | XTTS and YourTTS variants. |
 | `crispasr` | F5-TTS variants. ASR, Piper, Orpheus, and other CrispASR model families are excluded. |
 
 This table describes the built-in resolver, not a frontend allowlist. Gallery entries and installed configs are evaluated by the server, and `tts.voice_cloning` can make a verified custom filename explicit.
@@ -286,24 +285,6 @@ curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
 Note: Streaming TTS is implemented by the `audio-cpp`, `crispasr`, `llama-cpp`, `magpie-tts-cpp`, `moss-tts-cpp`, `omnivoice-cpp`, `qwen3-tts-cpp`, `sherpa-onnx`, `supertonic`, `vibevoice-cpp` and `voxcpm` backends. Other backends will fall back to non-streaming mode if streaming is not supported.
 
 ## Backends
-
-### 🐸 Coqui
-
-Required: Don't use `LocalAI` images ending with the `-core` tag,. Python dependencies are required in order to use this backend.
-
-Coqui works without any configuration, to test it, you can run the following curl command:
-
-```
-    curl http://localhost:8080/tts -H "Content-Type: application/json" -d '{
-        "backend": "coqui",
-        "model": "tts_models/en/ljspeech/glow-tts",
-        "input":"Hello, this is a test!"
-        }'
-```
-
-You can use the env variable COQUI_LANGUAGE to set the language used by the coqui backend.
-
-You can also use config files to configure tts models (see section below on how to use config files).
 
 ### Fish Speech
 
@@ -825,34 +806,6 @@ curl http://localhost:8080/v1/audio/speech -H "Content-Type: application/json" -
      "input": "Hello world, this is a test.",
      "params": { "exaggeration": "0.7", "cfg_weight": "0.3", "temperature": "0.8" }
    }' | aplay
-```
-
-### Coqui XTTS
-
-In the following example, a custom config loads `xtts_v2` with a default cloning reference and language.
-
-```yaml
-name: xtts_v2
-backend: coqui
-parameters:
-  language: fr
-  model: tts_models/multilingual/multi-dataset/xtts_v2
-
-tts:
-  voice_cloning: true
-  audio_path: voices/reference.wav
-```
-
-For XTTS/YourTTS, `tts.audio_path` is the default cloning reference and a saved Voice Library profile overrides it per request. Other Coqui model families are not advertised as Voice Library-compatible unless they match the supported variant rules or are explicitly verified with `tts.voice_cloning: true`.
-
-With this config, you can now use the following curl command to generate a text-to-speech audio file:
-```bash
-curl -L http://localhost:8080/tts \
-    -H "Content-Type: application/json" \
-    -d '{
-"model": "xtts_v2",
-"input": "Bonjour, je suis Ana Florence. Comment puis-je vous aider?"
-}' | aplay
 ```
 
 ### audio.cpp

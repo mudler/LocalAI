@@ -4,15 +4,15 @@ chatterbox:
 
 .PHONY: run
 run: chatterbox
-	@echo "Running coqui..."
+	@echo "Running chatterbox..."
 	bash run.sh
-	@echo "coqui run."
+	@echo "chatterbox run."
 
 .PHONY: test
 test: chatterbox
-	@echo "Testing coqui..."
+	@echo "Testing chatterbox..."
 	bash test.sh
-	@echo "coqui tested."
+	@echo "chatterbox tested."
 
 .PHONY: protogen-clean
 protogen-clean:

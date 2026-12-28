@@ -649,13 +649,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:  []string{UsecaseTTS},
 		Description:      "Kokoro TTS",
 	},
-	"coqui": {
-		GRPCMethods:      []GRPCMethod{MethodTTS},
-		PossibleUsecases: []string{UsecaseTTS},
-		DefaultUsecases:  []string{UsecaseTTS},
-		VoiceCloning:     referenceVoiceCloning(),
-		Description:      "Coqui TTS — multi-speaker neural synthesis",
-	},
 	"kitten-tts": {
 		GRPCMethods:      []GRPCMethod{MethodTTS},
 		PossibleUsecases: []string{UsecaseTTS},
@@ -1166,8 +1159,6 @@ func VoiceCloningForModel(cfg *ModelConfig) *VoiceCloningCapability {
 		// Realtime 0.5B consumes a precomputed .gguf voice prompt; the 1.5B
 		// path consumes raw WAV references per request.
 		supported = strings.Contains(identity, "1.5b")
-	case "coqui":
-		supported = strings.Contains(identity, "xtts") || strings.Contains(identity, "your_tts")
 	case "crispasr":
 		supported = strings.Contains(identity, "f5-tts") || strings.Contains(identity, "f5_tts")
 	case "llama-cpp":

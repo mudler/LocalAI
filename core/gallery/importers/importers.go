@@ -136,7 +136,6 @@ var defaultImporters = []Importer{
 	&KittenTTSImporter{},
 	&ChatterboxImporter{},
 	&VibeVoiceCppImporter{},
-	&CoquiImporter{},
 	// Image/Video (Batch 3)
 	&StableDiffusionGGMLImporter{},
 	// Trellis2CppImporter (TRELLIS.2 image-to-3D, native C++/ggml port) must
