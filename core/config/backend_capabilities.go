@@ -496,12 +496,6 @@ var BackendCapabilities = map[string]BackendCapability{
 		DefaultUsecases:     []string{UsecaseTranscript},
 		Description:         "OpenAI Whisper — speech recognition and voice activity detection",
 	},
-	"faster-whisper": {
-		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
-		PossibleUsecases: []string{UsecaseTranscript},
-		DefaultUsecases:  []string{UsecaseTranscript},
-		Description:      "CTranslate2-accelerated Whisper for faster transcription",
-	},
 	"whisperx": {
 		GRPCMethods:      []GRPCMethod{MethodAudioTranscription},
 		PossibleUsecases: []string{UsecaseTranscript},

@@ -116,7 +116,6 @@ var defaultImporters = []Importer{
 	&WhisperImporter{},
 	&MoonshineImporter{},
 	&NemoImporter{},
-	&FasterWhisperImporter{},
 	&QwenASRImporter{},
 	&FunASRImporter{},
 	// ParakeetCppImporter matches only parakeet GGUFs (<arch>-<size>-<quant>.gguf);

@@ -53,10 +53,6 @@
       "path": "backend/python/faster-qwen3-tts/",
       "os": ["linux"]
     },
-    "faster-whisper": {
-      "path": "backend/python/faster-whisper/",
-      "os": ["linux", "darwin"]
-    },
     "fish-speech": {
       "path": "backend/python/fish-speech/",
       "os": ["linux"]

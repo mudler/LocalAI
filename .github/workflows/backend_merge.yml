@@ -15,7 +15,7 @@ on:
         type: string
         default: ''
       tag-suffix:
-        description: 'Backend tag suffix (e.g. -cpu-faster-whisper). Used to compute the artifact pattern and the final tag suffix.'
+        description: 'Backend tag suffix (e.g. -cpu-acestep-cpp). Used to compute the artifact pattern and the final tag suffix.'
         required: true
         type: string
     secrets:
