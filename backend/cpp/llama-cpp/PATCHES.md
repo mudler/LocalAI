@@ -4919,6 +4919,24 @@ run is not reachable on this pin for any of them.
 against a limit of 1e-7), also on a build that has no NemoChonk patch, so that patch does not cause them. The RTX 5090 and RTX PRO 6000
 were not measured.
 
+## Measured and not carried (L2 cache hints and tile order from Basalt, December 2026)
+
+We checked the cache tricks of Basalt master (MIT, `413be71dd`) that were not already in the series, as ideas only (no
+Basalt code). A standalone benchmark ran our kernels with their arithmetic unchanged. Each launch started with a
+flushed L2 (a 96 MiB write). We ran 3 or 4 alternated rounds of 10 launches and took the median. GB10 ran at an SM
+clock of 2,190 MHz (capped), Jetson Thor at its default clocks. Every variant gave the same bytes as the kernel it
+replaces. The stop rule was a kernel under 10% faster.
+
+| Idea (Basalt commit) | Our kernel | GB10 | Jetson Thor | Why not |
+|---|---|---|---|---|
+| Single-pass FP4 quantiser, row kept on chip (`984277163`, `6a6acee4c`) | `ext_moe_quantize_input` of `localai.moe.fp4` | row in registers: 1.8% to 8.0% slower; with `__ldcs` loads: 4.9% faster to 3.1% slower (512 to 8,192 tokens, K 2,048 to 4,096) | registers: 6.6% to 37.5% slower; `__ldcs`: 10.7% faster at 2,048 tokens, 0.3% faster at 4,096, up to 6.1% slower at 8,192 | the kernel runs at 107 to 153 GB/s. Its time goes to the search over 5 scales, not to the second read, which already hits the cache. Holding the row lowers occupancy |
+| Grouped token raster in the int8 GEMM (`0cdd4ad28`) | `li8d_gemm<64,4>` (0122), against the order that master runs (0342 bands) | groups of 512 tokens: K 2,048 at 4,096 tokens 2.1% to 19.6% slower; K 4,096 at 4,096 tokens 4.5% and 8.1% faster than the 0342 band of 2,048 tokens | K 4,096 at 4,096 tokens 6.6% and 6.8% faster; K 2,048 0.8% to 3.6% faster | under 10% for the shapes where it helps, and slower on GB10 for the K 2,048 projections, the largest int8 GEMMs of Qwen4. At ub 4096, ssm_out and attn_output take about 90 ms of a 16K prompt, so 8% of them is about 7 ms |
+| Streaming stores (`__stcs`) of the F32 output of the int8 GEMM (an extension of `e1f31a8a2`) | `li8d_gemm` epilogue | K 2,048: 1.4% and 3.2% slower; K 4,096 without bands: 4.4% and 12.3% faster (master runs bands there) | 0.6% faster to 0.2% slower | about equal to the bands that master already runs |
+| L2 priority on the int8 GEMM loads (`cp.async ... L2::cache_hint`, `evict_last` on the activation, `evict_first` on the weights) | `li8d_gemm` loads | the kernel stops with an illegal instruction on sm_121a | runs | does not run on GB10 |
+
+Related result measured on our nodes. The weight hints of decode
+(bulk L2 prefetch, `evict_first`, `L1::no_allocate`, `L2::256B`) gave no change on GB10 earlier in December.
+
 ## Measured and not carried (small upstream pull requests, December 2026)
 
 GB10, Qwen3.8 Flash-Next IQ3_XXS unless said, greedy, three alternating runs,
