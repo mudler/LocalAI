@@ -83,7 +83,7 @@ var instructionDefs = []instructionDef{
 		Name:        "monitoring",
 		Description: "System metrics, backend status, API and backend traces, backend process logs, and system information",
 		Tags:        []string{"monitoring"},
-		Intro:       "Includes real-time backend log streaming via WebSocket at /ws/backend-logs/:modelId. GET /api/load-outcomes says how the last load of each model ended, with the error of a failed one.",
+		Intro:       "Includes real-time backend log streaming via WebSocket at /ws/backend-logs/:modelId. GET /api/load-outcomes says how the last load of each model ended, with the error of a failed one. GET /api/backend-runs lists the backend processes, here and on the workers, and how each one ended (stopped by LocalAI and why, or crashed with its exit code or signal); GET /api/backend-logs/{modelId}?run=ID returns the last stored lines of one of them.",
 	},
 	{
 		Name:        "mcp",

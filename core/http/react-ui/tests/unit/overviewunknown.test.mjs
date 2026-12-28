@@ -25,6 +25,7 @@ const healthy = () => ({
   models: give({ data: [{}] }),
   system: give({ loaded_models: [] }),
   loads: give([]),
+  crashes: give({ runs: [] }),
   runs: give({ runs: [] }),
   log: give([]),
   replicas: give([]),
@@ -45,6 +46,7 @@ const server = await jsxServer({
     export const modelsApi = { listCapabilities: call('models') }
     export const systemApi = { info: call('system') }
     export const loadOutcomesApi = { list: call('loads'), dismiss: (o) => globalThis.fake.dismiss(o) }
+    export const backendRunsApi = { list: call('crashes'), dismiss: (r) => globalThis.fake.dismiss(r) }
     export const backendControlApi = { load: (b) => globalThis.fake.load(b) }
     export const adminUsersApi = { list: call('users') }
     export const updateRunsApi = { list: call('runs'), dismiss: (id) => globalThis.fake.dismissRun(id) }`,
@@ -200,6 +202,31 @@ test('overview: a failed load needs a person until it is dismissed', async () =>
   await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
   assert.deepEqual(sent, [['qwen3', 'n1', '2026-10-08T14:31:53.123456789Z']], 'the time goes back as it came')
   assert.equal(page.find('operate-attention-item'), null)
+  await page.unmount()
+})
+
+test('overview: a crash needs a person until it is dismissed', async () => {
+  const sent = []
+  const crash = { id: 'c1', process: 'qwen3#0', model: 'qwen3', node_id: 'n1', node_name: 'atlas', status: 'crashed', signaled: true, signal: 'SIGKILL', started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:35:00Z' }
+  const page = await mount({
+    crashes: async () => ({ runs: [{ ...crash, dismissed: sent.length > 0 }] }),
+    dismiss: async (r) => { sent.push([r.node_id, r.id]) },
+  })
+  const item = page.find('operate-attention-item')
+  assert.equal(item.dataset.kind, 'backend-crashed')
+  assert.match(item.textContent, /needs\.crashedOn/)
+  assert.match(item.textContent, /logs\.crash\.crashedSignalName/)
+  assert.match(item.textContent, /logs\.crash\.load/)
+  assert.match(item.textContent, /overview\.openLog/)
+  await run(() => [...item.querySelectorAll('button')].find(b => /activity\.dismiss/.test(b.textContent)).click())
+  assert.deepEqual(sent, [['n1', 'c1']])
+  assert.equal(page.find('operate-attention-item'), null)
+  await page.unmount()
+})
+
+test('overview: unread processes leave the status unknown', async () => {
+  const page = await mount({ crashes: fail(500, 'no') })
+  assert.equal(page.headline().dataset.kind, 'unknown')
   await page.unmount()
 })
 

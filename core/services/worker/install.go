@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
 
@@ -89,7 +90,7 @@ func (s *backendSupervisor) installBackend(req workerctl.BackendInstallRequest, 
 				// reports the specific reason.
 				xlog.Warn("Process for this model replica must not be reused; restarting it",
 					"backend", req.Backend, "model", req.ModelID, "replica", req.ReplicaIndex, "addr", addr)
-				if err := s.stopBackendExact(processKey, false); err != nil {
+				if err := s.stopBackendExactFor(processKey, false, model.StopReplaced); err != nil {
 					return "", fmt.Errorf("stopping mismatched backend process before reinstall: %w", err)
 				}
 			case s.isRunning(processKey):
@@ -98,7 +99,7 @@ func (s *backendSupervisor) installBackend(req workerctl.BackendInstallRequest, 
 			default:
 				xlog.Warn("Stale process entry for backend (dead process); cleaning up before reinstall",
 					"backend", req.Backend, "model", req.ModelID, "replica", req.ReplicaIndex, "addr", addr)
-				if err := s.stopBackendExact(processKey, false); err != nil {
+				if err := s.stopBackendExactFor(processKey, false, model.StopReplaced); err != nil {
 					xlog.Warn("Failed to clean up stale process entry", "processKey", processKey, "error", err)
 				}
 			}
@@ -117,7 +118,7 @@ func (s *backendSupervisor) installBackend(req workerctl.BackendInstallRequest, 
 		for _, key := range toStop {
 			xlog.Info("Force install: stopping running backend before reinstall",
 				"backend", req.Backend, "processKey", key)
-			if err := s.stopBackendExact(key, true); err != nil {
+			if err := s.stopBackendExactFor(key, true, model.StopBackendChange); err != nil {
 				return "", fmt.Errorf("stopping running backend before reinstall: %w", err)
 			}
 		}
@@ -284,7 +285,7 @@ func (s *backendSupervisor) stopForReplace(backend string, replica int) (stopped
 		snapshot, tracked := s.stoppedSnapshot(key, backend)
 		xlog.Info("Upgrade: stopping running backend before reinstall",
 			"backend", backend, "processKey", key)
-		if err := s.stopBackendExact(key, true); err != nil {
+		if err := s.stopBackendExactFor(key, true, model.StopBackendChange); err != nil {
 			return stopped, restart, fmt.Errorf("stopping the running backend: %w", err)
 		}
 		if tracked {

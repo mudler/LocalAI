@@ -31,7 +31,7 @@ func newScriptedLiveStream(ctx context.Context, live, tail []*proto.TranscriptLi
 }
 
 func (s *scriptedLiveStream) Send(*proto.TranscriptLiveRequest) error { return nil }
-func (s *scriptedLiveStream) Context() context.Context              { return s.ctx }
+func (s *scriptedLiveStream) Context() context.Context                { return s.ctx }
 func (s *scriptedLiveStream) CloseSend() error {
 	s.closeOne.Do(func() { close(s.closed) })
 	return nil

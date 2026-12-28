@@ -554,6 +554,12 @@ func validateEgressSettings(s config.RuntimeSettings, body []byte, privateOn boo
 			return fmt.Sprintf("Invalid %s: use 1 to %d", name, config.MaxWorkerHistoryDays)
 		}
 	}
+	if v := s.BackendLogsMaxSizeMB; v != nil && (*v < 1 || *v > config.MaxBackendLogsSizeMB) {
+		return fmt.Sprintf("Invalid backend_logs_max_size_mb: use 1 to %d", config.MaxBackendLogsSizeMB)
+	}
+	if v := s.BackendLogsRetentionDays; v != nil && (*v < 1 || *v > config.MaxBackendLogsRetentionDays) {
+		return fmt.Sprintf("Invalid backend_logs_retention_days: use 1 to %d", config.MaxBackendLogsRetentionDays)
+	}
 	if s.ChatsIndexMaxTextBytes != nil && (*s.ChatsIndexMaxTextBytes < config.MinChatsIndexMaxTextBytes || *s.ChatsIndexMaxTextBytes > config.MaxChatsIndexMaxTextBytes) {
 		return fmt.Sprintf("Invalid chats_index_max_text_bytes: use %d to %d", config.MinChatsIndexMaxTextBytes, config.MaxChatsIndexMaxTextBytes)
 	}

@@ -29,7 +29,7 @@ type lockTimeoutManager struct{ *ModelLoader }
 
 func (lockTimeoutManager) ShutdownModel(string) error      { return errLockTimeout }
 func (lockTimeoutManager) ShutdownModelForce(string) error { return errLockTimeout }
-func (lockTimeoutManager) ShutdownModelAtAddress(string, string, bool) error {
+func (lockTimeoutManager) ShutdownModelAtAddressFor(string, string, bool, StopReason) error {
 	return errLockTimeout
 }
 

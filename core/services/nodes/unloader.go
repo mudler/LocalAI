@@ -302,7 +302,7 @@ func (a *nodeControl) UnloadRemoteModelScoped(ctx context.Context, modelName str
 			continue
 		}
 		xlog.Info("Sending "+a.link.label()+" backend.stop to node", "model", modelName, "node", node.Name, "nodeID", node.ID, "force", force)
-		if err := a.stopBackend(node.ID, modelName, force); err != nil {
+		if err := a.stopBackend(node.ID, modelName, force, model.StopReasonOf(ctx)); err != nil {
 			xlog.Warn("Failed to send backend.stop", "node", node.Name, "error", err)
 			unloadErr = errors.Join(unloadErr, fmt.Errorf("stopping model on node %s: %w", node.ID, err))
 			continue
@@ -484,7 +484,7 @@ const backendStopAckTimeout = 15 * time.Second
 // If backend is empty, the worker stops ALL backends.
 // The node stays registered and can receive another InstallBackend later.
 func (a *nodeControl) StopBackend(nodeID, backend string) error {
-	return a.stopBackend(nodeID, backend, false)
+	return a.stopBackend(nodeID, backend, false, model.StopUnload)
 }
 
 // stopBackend asks a worker to stop a backend and waits for it to say what it
@@ -506,8 +506,8 @@ func (a *nodeControl) StopBackend(nodeID, backend string) error {
 // subscribes to this node's subject at all — is reported, because under the
 // old Publish it was reported too, and callers such as UnloadRemoteModel rely
 // on that to skip the registry cleanup for a node they could not reach.
-func (a *nodeControl) stopBackend(nodeID, backend string, force bool) error {
-	req := workerctl.BackendStopRequest{Backend: backend, Force: force}
+func (a *nodeControl) stopBackend(nodeID, backend string, force bool, reason model.StopReason) error {
+	req := workerctl.BackendStopRequest{Backend: backend, Force: force, Reason: string(reason)}
 
 	reply, err := callVerb[workerctl.BackendStopRequest, workerctl.BackendStopReply](
 		context.Background(), a.link, nodeID, workerctl.VerbBackendStop, req, backendStopAckTimeout)
@@ -605,7 +605,7 @@ func (a *nodeControl) UnloadReplica(nodeID string, replica NodeModel) error {
 	}
 	xlog.Info("Sending "+a.link.label()+" model.unload", "nodeID", nodeID, "model", replica.ModelName, "replica", replica.ReplicaIndex)
 	reply, err := callVerb[workerctl.ModelUnloadRequest, workerctl.ModelUnloadReply](context.Background(), a.link, nodeID, workerctl.VerbModelUnload,
-		workerctl.ModelUnloadRequest{ModelName: replica.ModelName, Address: replica.Address}, 30*time.Second)
+		workerctl.ModelUnloadRequest{ModelName: replica.ModelName, Address: replica.Address, Reason: string(replica.UnloadReason)}, 30*time.Second)
 	if err != nil {
 		return err
 	}

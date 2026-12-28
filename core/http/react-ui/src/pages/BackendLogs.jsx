@@ -20,7 +20,7 @@ export default function BackendLogs() {
   const { t } = useTranslation('operate')
   const { addToast } = useOutletContext() || {}
   const narrow = useNarrow('(max-width: 900px)')
-  const { models, cluster, ready, error, refresh } = useLogModels({ model: modelId })
+  const { models, cluster, storage, ready, error, refresh } = useLogModels({ model: modelId })
   const current = modelId || (narrow ? '' : groupLogModels(models)[0]?.models[0]?.id)
 
   return (
@@ -39,7 +39,7 @@ export default function BackendLogs() {
         />
       ) : (
         <div className="logs-cols">
-          {!(narrow && modelId) && <LogPicker models={models} current={current} cluster={cluster} />}
+          {!(narrow && modelId) && <LogPicker models={models} current={current} cluster={cluster} storage={storage} />}
           {current && (
             <div className="logs-view">
               {narrow && <Link className="dk-link logs-back" to="/app/backend-logs"><Icon name="arrow-left" /> {t('logs.allLogs')}</Link>}

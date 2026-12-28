@@ -18,6 +18,7 @@ type Model struct {
 	ID              string `json:"id"`
 	address         string
 	client          grpc.Backend
+	guard           grpc.CallGuard // runs around the calls of the client
 	process         *process.Process
 	lastHealthCheck time.Time
 	healthMu        sync.Mutex
@@ -132,5 +133,8 @@ func (m *Model) GRPC(parallel bool, wd *WatchDog) grpc.Backend {
 	m.Lock()
 	defer m.Unlock()
 	m.client = grpc.NewClient(m.address, parallel, wd, enableWD)
+	if m.guard != nil {
+		grpc.GuardCalls(m.client, m.guard)
+	}
 	return m.client
 }

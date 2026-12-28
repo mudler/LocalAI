@@ -267,6 +267,14 @@ export const FIELDS = [
     placeholder: '65536', default: 65536, min: 0, needs: 'enable_tracing' },
   { key: 'enable_backend_logging', group: 'debug', was: 'tracing', kind: 'bool', label: 'Enable Backend Logging',
     desc: 'Capture backend process output per model, without needing debug mode.', apply: 'live' },
+  { key: 'backend_logs_persist', group: 'debug', was: 'tracing', kind: 'bool', label: 'Keep backend logs on disk',
+    desc: 'Store what the backends print, and how each backend process ended, in the data directory, so both survive a restart. The lines can contain prompts. Only the user of the server can read the files. Turn it off to keep them in memory only: what was stored is then deleted. Each worker has its own option.', default: true, fallback: true, apply: 'live' },
+  { key: 'backend_logs_max_size_mb', group: 'debug', was: 'tracing', kind: 'int', label: 'Largest size of backend logs',
+    desc: 'The most disk space of the stored backend logs, 1 to 100000 MiB. The oldest lines go first.',
+    default: 100, fallback: 100, emptyIsDefault: true, min: 1, max: 100000, unit: 'MiB', apply: 'live', needs: 'backend_logs_persist' },
+  { key: 'backend_logs_retention_days', group: 'debug', was: 'tracing', kind: 'int', label: 'Backend logs kept',
+    desc: 'How many days the stored backend logs are kept, 1 to 365.',
+    default: 7, fallback: 7, emptyIsDefault: true, min: 1, max: 365, unit: 'days', apply: 'live', needs: 'backend_logs_persist' },
 
   // ---- Agents and responses ------------------------------------------------
   { key: 'collections_enabled', group: 'agents', was: 'collections', kind: 'bool', label: 'Collections',

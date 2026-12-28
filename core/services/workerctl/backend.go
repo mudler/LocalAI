@@ -233,6 +233,8 @@ type NodeBackendInfo struct {
 type BackendStopRequest struct {
 	Backend string `json:"backend"`
 	Force   bool   `json:"force,omitempty"`
+	// Reason goes into the record of each process (model.StopReason). Optional.
+	Reason string `json:"reason,omitempty"`
 }
 
 // BackendStopReply is the worker's answer to a backend.stop request.

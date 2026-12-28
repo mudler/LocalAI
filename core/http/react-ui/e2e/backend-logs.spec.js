@@ -11,6 +11,15 @@ const FAILED = {
   started_at: '2026-10-08T14:31:50Z', ended_at: '2026-10-08T14:31:54.123456789Z',
 }
 
+const CRASHED = {
+  id: 'run-2', process: 'qwen3-8b-instruct', model: 'qwen3-8b-instruct', backend: 'llama-cpp', pid: 4118,
+  started_at: '2026-10-08T14:28:00Z', ended_at: '2026-10-08T14:31:54Z', status: 'crashed', signaled: true, signal: 'SIGSEGV',
+}
+const UNLOADED = {
+  ...CRASHED, id: 'run-1', pid: 4001, started_at: '2026-10-08T13:00:00Z', ended_at: '2026-10-08T13:30:00Z',
+  status: 'stopped', stop_reason: 'unload', signaled: false, signal: '', exit_code: 0, earlier: true,
+}
+
 async function openLogs(page, { lines = LOG_LINES, path = '/app/backend-logs/qwen3-8b-instruct', ...rest } = {}) {
   await mockOperate(page, rest)
   await page.routeWebSocket(/\/ws\/(nodes\/[^/]+\/)?backend-logs\//, ws => {
@@ -170,6 +179,56 @@ test.describe('Backend Logs', () => {
     await page.getByTestId('log-workers').getByRole('button', { name: /gpu-box-1/ }).click()
     await expect(page).toHaveURL(/worker=n1/)
     await expect(page.getByTestId('log-failure')).toHaveCount(0)
+  })
+
+  test('says how a process ended, and offers to load the model again', async ({ page }) => {
+    await openLogs(page, { loaded: [], runs: [CRASHED, UNLOADED] })
+    await expect(page.getByTestId('log-state')).toHaveText('Crashed')
+    await expect(page.getByTestId('log-crash')).toContainText('SIGSEGV ended the backend process. LocalAI did not send this signal.')
+    await expect(page.getByTestId('log-crash').getByRole('button', { name: 'Load again' })).toBeVisible()
+    await expect(page.locator('[data-log-event]').last()).toContainText('Crashed, SIGSEGV')
+  })
+
+  test('an earlier run has its own lines', async ({ page }) => {
+    await openLogs(page, { loaded: [], runs: [CRASHED, UNLOADED] })
+    const asked = []
+    await page.route('**/api/backend-logs/qwen3-8b-instruct?run=*', route => {
+      asked.push(new URL(route.request().url()).searchParams.get('run'))
+      return route.fulfill({ json: [{ timestamp: '2026-10-08T13:10:00Z', stream: 'stdout', text: 'the line of the earlier run', run: 'run-1' }] })
+    })
+    await page.getByTestId('log-run').selectOption('run-1')
+    await expect(page).toHaveURL(/run=run-1/)
+    await expect(lineRows(page)).toHaveCount(1)
+    await expect(lineRows(page)).toContainText('the line of the earlier run')
+    expect(asked[0]).toBe('run-1')
+  })
+
+  test('a worker that does not answer shows the last lines as not live', async ({ page }) => {
+    await openLogs(page, {
+      distributed: true, nodes: [{ ...NODES[0], status: 'unhealthy', healthy: false }], loaded: [],
+      runs: [{ ...CRASHED, node_id: 'n1', node_name: 'gpu-box-1', status: 'unknown', ended_at: undefined, signaled: false, signal: '' }],
+      runWorkers: [{ node_id: 'n1', node_name: 'gpu-box-1', reported_at: '2026-10-08T14:30:00Z', current: false, last_logs: { 'qwen3-8b-instruct': '2026-10-08T14:32:00Z' } }],
+    })
+    await page.route('**/api/nodes/n1/backend-logs/qwen3-8b-instruct/last-known', route => route.fulfill({ json: { read_at: '2026-10-08T14:32:00Z', lines: LOG_LINES } }))
+    await page.unroute('**/api/backend-logs')
+    await page.route('**/api/backend-logs', route => route.fulfill({ json: [] }))
+    await page.reload()
+    await expect(page.getByTestId('log-state')).toHaveText('Not answering')
+    await expect(page.getByTestId('log-last-known')).toContainText('Not live')
+    await expect(lineRows(page)).toHaveCount(5)
+    await expect(page.getByTestId('log-crash')).toHaveCount(0)
+    await expect(page.getByTestId('log-follow')).toHaveCount(0)
+  })
+
+  test('a crash needs the admin until it is dismissed', async ({ page }) => {
+    await mockOperate(page, { loaded: [], runs: [CRASHED] })
+    const dismissed = []
+    await page.route('**/api/backend-runs/dismiss', route => { dismissed.push(route.request().postDataJSON()); return route.fulfill({ json: {} }) })
+    await page.goto('/app/operate')
+    await expect(page.getByText('qwen3-8b-instruct crashed')).toBeVisible()
+    await page.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(page.getByText('qwen3-8b-instruct crashed')).toHaveCount(0)
+    expect(dismissed).toEqual([{ id: 'run-2', node_id: '' }])
   })
 
   test('fits a phone', async ({ page }) => {

@@ -19,6 +19,8 @@ type ModelStopRequest struct {
 	// to a name-only match.
 	OperationID     string `json:"operation_id,omitempty"`
 	ProcessInstance string `json:"process_instance,omitempty"`
+	// Reason goes into the record of the process (model.StopReason). Optional.
+	Reason string `json:"reason,omitempty"`
 }
 
 type ModelStopReply struct {
@@ -37,6 +39,9 @@ type ModelUnloadRequest struct {
 	// ProcessInstance, when set, must match the process at Address. The worker
 	// never picks a process on its own: a request with no Address unloads nothing.
 	ProcessInstance string `json:"process_instance,omitempty"`
+	// Reason goes into the record of the process when the unload ends it
+	// (model.StopReason). Optional.
+	Reason string `json:"reason,omitempty"`
 }
 
 // ModelUnloadReply is the response from a model.unload control request.

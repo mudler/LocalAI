@@ -346,7 +346,8 @@
       "updates": "pembaruan",
       "users": "pendaftaran",
       "loads": "pemuatan model",
-      "runs": "proses pembaruan"
+      "runs": "proses pembaruan",
+      "crashes": "proses backend"
     },
     "openLog": "Buka log",
     "dismissFailed": "Tidak dapat menutup: {{message}}",
@@ -419,7 +420,11 @@
     "updateHeld": "{{name}} {{version}} meminta akses baru",
     "updateHeldBody": "Pembaruan menunggu jawaban Anda.",
     "runAttention_one": "{{count}} pembaruan tidak selesai",
-    "runAttention_other": "{{count}} pembaruan tidak selesai"
+    "runAttention_other": "{{count}} pembaruan tidak selesai",
+    "crashed": "{{name}} mogok",
+    "crashedOn": "{{name}} mogok di {{worker}}",
+    "crashedRepeated_one": "{{name}} mogok {{count}} kali dalam satu jam terakhir",
+    "crashedRepeated_other": "{{name}} mogok {{count}} kali dalam satu jam terakhir"
   },
   "running": {
     "none": "Tidak ada yang berjalan.",
@@ -549,7 +554,7 @@
     "supportingCluster": "Yang dicetak setiap model, di setiap worker, dan mengapa sebuah model tidak mulai.",
     "listFailed": "Tidak dapat memuat log.",
     "noProcessesTitle": "Belum ada model yang mencetak apa pun",
-    "noProcessesBody": "Log dimulai saat model dimuat. Server menyimpannya sampai server berhenti.",
+    "noProcessesBody": "Log dimulai saat model dimuat.",
     "noProcessesLink": "Buka model terpasang",
     "find": "Cari model",
     "findNone": "Tidak ada log dengan nama itu.",
@@ -557,14 +562,16 @@
     "group": {
       "failed": "Tidak mulai",
       "loaded": "Dimuat",
-      "stopped": "Tidak dimuat, keluaran disimpan"
+      "stopped": "Tidak dimuat, keluaran disimpan",
+      "crashed": "Mogok"
     },
     "state": {
       "failed": "Tidak mulai",
       "loaded": "Dimuat",
       "stopped": "Berhenti",
       "idle": "Tidak dimuat",
-      "offline": "Tidak merespons"
+      "offline": "Tidak merespons",
+      "crashed": "Mogok"
     },
     "thisServer": "Server ini",
     "workers_one": "{{count}} worker",
@@ -584,7 +591,7 @@
     "offlineTitle_other": "{{workers}} tidak merespons",
     "offlineBody": "Worker menyimpan log-nya sendiri. Anda dapat membacanya saat worker kembali.",
     "noneTitle": "Tidak ada keluaran dari model ini",
-    "noneBody": "{{model}} belum mencetak apa pun sejak server dimulai.",
+    "noneBody": "Server tidak memiliki keluaran dari {{model}}.",
     "failure": {
       "label": "Mengapa tidak mulai",
       "title": "{{model}} tidak mulai ({{time}})",
@@ -599,7 +606,8 @@
       "worker": "Buka worker",
       "machine": "Buka Mesin ini",
       "reported": "Kesalahan yang dilaporkan: {{message}}",
-      "noReason": "Server tidak mengetahui alasannya."
+      "noReason": "Server tidak mengetahui alasannya.",
+      "process": "Proses backend: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Sepertinya model tidak muat di memori GPU. Lepaskan model lain, atau gunakan varian yang lebih kecil atau konteks yang lebih pendek.",
@@ -678,6 +686,58 @@
     "clearing": "Menghapus log",
     "clearNow": "Hapus sekarang",
     "cleared": "Log dihapus",
-    "clearFailed": "Gagal menghapus: {{message}}"
+    "clearFailed": "Gagal menghapus: {{message}}",
+    "offlineReport": "Worker terakhir melaporkan prosesnya pada {{time}}.",
+    "lastKnown": "Tidak langsung: ini baris terakhir yang dibaca server ini dari {{worker}}, pada {{time}}. Yang dicetak model setelahnya tidak ada di sini.",
+    "unread": "Tidak dapat membaca log ini.",
+    "storage": {
+      "kept_one": "Log disimpan di disk server ini selama {{count}} hari, paling banyak {{size}} MiB.",
+      "kept_other": "Log disimpan di disk server ini selama {{count}} hari, paling banyak {{size}} MiB.",
+      "memory": "Log hanya ada di memori. Log hilang saat server dimulai ulang.",
+      "workers": "Setiap worker menyimpan log modelnya. Opsinya sendiri menentukan berapa lama.",
+      "error": "Log tidak dapat disimpan: {{message}}. Log dapat hilang saat server dimulai ulang."
+    },
+    "crash": {
+      "label": "Bagaimana proses mogok",
+      "title": "{{model}} mogok ({{time}})",
+      "titleOn": "{{model}} mogok di {{worker}} ({{time}})",
+      "crashedCode": "Proses backend berakhir dengan kode keluar {{code}}. LocalAI tidak menghentikannya.",
+      "crashedSignalName": "{{signal}} mengakhiri proses backend. LocalAI tidak mengirim sinyal ini.",
+      "crashedSignal": "Sebuah sinyal mengakhiri proses backend. LocalAI tidak mengirimnya.",
+      "crashed": "Proses backend berakhir dengan kesalahan. LocalAI tidak menghentikannya.",
+      "lastError": "Kesalahan terakhir yang dicetak:",
+      "load": "Muat lagi"
+    },
+    "run": {
+      "pick": "Proses",
+      "all": "Semua baris terbaru",
+      "noLines": "Tidak ada baris dari proses ini yang disimpan.",
+      "earlier": "Proses sebelumnya",
+      "started": "Proses dimulai",
+      "running": "Berjalan",
+      "crashed": "Mogok",
+      "crashedCode": "Mogok, kode keluar {{code}}",
+      "crashedSignalName": "Mogok, {{signal}}",
+      "crashedSignal": "Mogok, diakhiri oleh sinyal",
+      "exited": "Berakhir sendiri, kode keluar 0",
+      "exitedSignal": "Diminta berakhir dari luar LocalAI, {{signal}}",
+      "unknown": "Tidak diketahui bagaimana berakhirnya",
+      "lastReport": "Berjalan pada laporan terakhir worker. Setelah itu tidak diketahui.",
+      "stopped": {
+        "unload": "Dihentikan: model dikeluarkan dari memori",
+        "idle": "Dihentikan: model tidak digunakan",
+        "busy": "Dihentikan: model sibuk terlalu lama",
+        "memory": "Dihentikan untuk membebaskan memori",
+        "limit": "Dihentikan: terlalu banyak model dimuat",
+        "group": "Dihentikan untuk model lain dalam grupnya",
+        "evicted": "Dihentikan untuk memberi ruang di worker",
+        "failed_load": "Dihentikan: pemuatan gagal",
+        "replaced": "Dihentikan: digantikan oleh proses baru",
+        "backend_change": "Dihentikan untuk mengganti backend",
+        "worker_serves": "Dihentikan: worker menjalankan model ini",
+        "shutdown": "Dihentikan: LocalAI dimatikan",
+        "other": "Dihentikan oleh LocalAI"
+      }
+    }
   }
 }

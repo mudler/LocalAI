@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/trace"
 
 	"github.com/mudler/LocalAI/pkg/grpc"
@@ -139,6 +140,8 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 		fn = func() ([]float32, int, error) {
 			predictOptions := gRPCPredictOpts(modelConfig, loader.ModelPath)
 			withRequestPriority(ctx, predictOptions)
+			// The call outlives the request, but keeps its privacy.
+			callCtx := privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx))
 			if len(tokens) > 0 {
 				embeds := []int32{}
 
@@ -147,7 +150,7 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 				}
 				predictOptions.EmbeddingTokens = embeds
 
-				res, err := model.Embeddings(appConfig.Context, predictOptions)
+				res, err := model.Embeddings(callCtx, predictOptions)
 				if err != nil {
 					return nil, 0, mapEmbeddingGRPCError(err)
 				}
@@ -156,7 +159,7 @@ func ModelEmbedding(ctx context.Context, s string, tokens []int, loader *model.M
 			}
 			predictOptions.Embeddings = s
 
-			res, err := model.Embeddings(appConfig.Context, predictOptions)
+			res, err := model.Embeddings(callCtx, predictOptions)
 			if err != nil {
 				return nil, 0, mapEmbeddingGRPCError(err)
 			}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/vram"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
@@ -309,6 +310,7 @@ func (r *SmartRouter) evictReplicaOf(ctx context.Context, nm NodeModel, force bo
 		return false
 	}
 	if r.unloader != nil {
+		nm.UnloadReason = model.StopEvicted
 		if uerr := r.unloader.UnloadReplica(nm.NodeID, nm); uerr != nil {
 			xlog.Warn("eviction unload failed (model already removed from registry)", "error", uerr)
 		}

@@ -43,7 +43,11 @@
     "updateHeld": "{{name}} {{version}} asks for new access",
     "updateHeldBody": "The update waits for your answer.",
     "runAttention_one": "{{count}} update did not finish",
-    "runAttention_other": "{{count}} updates did not finish"
+    "runAttention_other": "{{count}} updates did not finish",
+    "crashed": "{{name}} crashed",
+    "crashedOn": "{{name}} crashed on {{worker}}",
+    "crashedRepeated_one": "{{name}} crashed {{count}} time in the last hour",
+    "crashedRepeated_other": "{{name}} crashed {{count}} times in the last hour"
   },
   "capacity": {
     "unavailable": "Capacity is not reported by this host.",
@@ -483,7 +487,7 @@
     "supportingCluster": "What each model prints, on every worker, and why a model did not start.",
     "listFailed": "Could not load the logs.",
     "noProcessesTitle": "No model has printed anything",
-    "noProcessesBody": "A log starts when a model loads. The server keeps it until it stops.",
+    "noProcessesBody": "A log starts when a model loads.",
     "noProcessesLink": "Open installed models",
     "find": "Find a model",
     "findNone": "No log has that name.",
@@ -491,14 +495,16 @@
     "group": {
       "failed": "Did not start",
       "loaded": "Loaded",
-      "stopped": "Not loaded, output kept"
+      "stopped": "Not loaded, output kept",
+      "crashed": "Crashed"
     },
     "state": {
       "failed": "Did not start",
       "loaded": "Loaded",
       "stopped": "Stopped",
       "idle": "Not loaded",
-      "offline": "Not answering"
+      "offline": "Not answering",
+      "crashed": "Crashed"
     },
     "thisServer": "This server",
     "workers_one": "{{count}} worker",
@@ -518,7 +524,7 @@
     "offlineTitle_other": "{{workers}} are not answering",
     "offlineBody": "A worker keeps its own log. You can read it when the worker is back.",
     "noneTitle": "No output from this model",
-    "noneBody": "{{model}} has printed nothing since the server started.",
+    "noneBody": "The server has no output of {{model}}.",
     "failure": {
       "label": "Why it did not start",
       "title": "{{model}} did not start ({{time}})",
@@ -533,7 +539,8 @@
       "worker": "Open worker",
       "machine": "Open This machine",
       "reported": "Reported error: {{message}}",
-      "noReason": "The server has no reason for it."
+      "noReason": "The server has no reason for it.",
+      "process": "Backend process: {{ending}}"
     },
     "cause": {
       "gpuMemory": "It looks like the model does not fit in the GPU memory. Unload another model, or use a smaller variant or a shorter context.",
@@ -612,7 +619,59 @@
     "clearing": "Clearing the log",
     "clearNow": "Clear now",
     "cleared": "Logs cleared",
-    "clearFailed": "Failed to clear: {{message}}"
+    "clearFailed": "Failed to clear: {{message}}",
+    "offlineReport": "The worker last reported its processes at {{time}}.",
+    "lastKnown": "Not live: these are the last lines that this server read from {{worker}}, at {{time}}. What the model printed later is not here.",
+    "unread": "Could not read this log.",
+    "storage": {
+      "kept_one": "Logs stay on the disk of this server for {{count}} day, {{size}} MiB at most.",
+      "kept_other": "Logs stay on the disk of this server for {{count}} days, {{size}} MiB at most.",
+      "memory": "Logs are in memory only. A restart of the server loses them.",
+      "workers": "Each worker keeps the logs of its models. Its own options set for how long.",
+      "error": "The logs could not be stored: {{message}}. A restart of the server can lose them."
+    },
+    "crash": {
+      "label": "How it crashed",
+      "title": "{{model}} crashed ({{time}})",
+      "titleOn": "{{model}} crashed on {{worker}} ({{time}})",
+      "crashedCode": "The backend process ended with exit code {{code}}. LocalAI did not stop it.",
+      "crashedSignalName": "{{signal}} ended the backend process. LocalAI did not send this signal.",
+      "crashedSignal": "A signal ended the backend process. LocalAI did not send it.",
+      "crashed": "The backend process ended with an error. LocalAI did not stop it.",
+      "lastError": "The last error it printed:",
+      "load": "Load again"
+    },
+    "run": {
+      "pick": "Process",
+      "all": "All recent lines",
+      "noLines": "No lines of this process are kept.",
+      "earlier": "Earlier run",
+      "started": "Process started",
+      "running": "Running",
+      "crashed": "Crashed",
+      "crashedCode": "Crashed, exit code {{code}}",
+      "crashedSignalName": "Crashed, {{signal}}",
+      "crashedSignal": "Crashed, ended by a signal",
+      "exited": "Ended by itself, exit code 0",
+      "exitedSignal": "Asked to end from outside LocalAI, {{signal}}",
+      "unknown": "How it ended is not known",
+      "lastReport": "It ran at the last report of the worker. Later is not known.",
+      "stopped": {
+        "unload": "Stopped: the model was unloaded",
+        "idle": "Stopped: the model was idle",
+        "busy": "Stopped: the model was busy for too long",
+        "memory": "Stopped to free memory",
+        "limit": "Stopped: too many models were loaded",
+        "group": "Stopped for another model of its group",
+        "evicted": "Stopped to make room on the worker",
+        "failed_load": "Stopped: the load failed",
+        "replaced": "Stopped: a new process replaced it",
+        "backend_change": "Stopped to change the backend",
+        "worker_serves": "Stopped: a worker runs the model",
+        "shutdown": "Stopped: LocalAI shut down",
+        "other": "Stopped by LocalAI"
+      }
+    }
   },
   "overview": {
     "title": "Overview",
@@ -651,7 +710,8 @@
       "updates": "updates",
       "users": "sign-ups",
       "loads": "model loads",
-      "runs": "update runs"
+      "runs": "update runs",
+      "crashes": "backend processes"
     },
     "openLog": "Open log",
     "dismissFailed": "Could not dismiss: {{message}}",

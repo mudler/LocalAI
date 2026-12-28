@@ -57,6 +57,11 @@ type RuntimeSettings struct {
 	TracingMaxBodyBytes  *int    `json:"tracing_max_body_bytes,omitempty"` // Per-body cap in bytes; 0 disables the cap
 	EnableBackendLogging *bool   `json:"enable_backend_logging,omitempty"`
 
+	// The stored logs of the backends that this process starts.
+	BackendLogsPersist       *bool `json:"backend_logs_persist,omitempty"`
+	BackendLogsMaxSizeMB     *int  `json:"backend_logs_max_size_mb,omitempty"`
+	BackendLogsRetentionDays *int  `json:"backend_logs_retention_days,omitempty"`
+
 	// Security/CORS settings
 	CORS             *bool   `json:"cors,omitempty"`
 	CSRF             *bool   `json:"csrf,omitempty"`

@@ -1090,10 +1090,19 @@ export const brandingApi = {
 }
 
 // Backend Logs API
+const withRun = (path, run) => (run ? `${path}?run=${encodeURIComponent(run)}` : path)
 export const backendLogsApi = {
   listModels: () => fetchJSON(API_CONFIG.endpoints.backendLogs),
-  getLines: (modelId) => fetchJSON(API_CONFIG.endpoints.backendLogsModel(modelId)),
+  // `run` is the ID of one process (backendRunsApi): only its lines.
+  getLines: (modelId, run) => fetchJSON(withRun(API_CONFIG.endpoints.backendLogsModel(modelId), run)),
   clear: (modelId) => postJSON(API_CONFIG.endpoints.clearBackendLogs(modelId), {}),
+}
+
+// The processes of the backends and how they ended:
+//   { runs, workers, storage }
+export const backendRunsApi = {
+  list: () => fetchJSON(API_CONFIG.endpoints.backendRuns),
+  dismiss: ({ id, node_id }) => postJSON(API_CONFIG.endpoints.dismissBackendRun, { id, node_id: node_id || '' }),
 }
 
 // How the last load of each model ended. `endedAt` must be the ended_at of the
@@ -1637,7 +1646,10 @@ export const nodesApi = {
   upgradeBackend: (id, backend) => postJSON(API_CONFIG.endpoints.nodeBackendsUpgrade(id), { backend }),
   deleteBackend: (id, backend) => postJSON(API_CONFIG.endpoints.nodeBackendsDelete(id), { backend }),
   getBackendLogs: (id) => fetchJSON(API_CONFIG.endpoints.nodeBackendLogs(id)),
-  getBackendLogLines: (id, modelId) => fetchJSON(API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId)),
+  getBackendLogLines: (id, modelId, run) => fetchJSON(withRun(API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId), run)),
+  // What this frontend last read of the log, for a worker that does not answer.
+  // 404 when it read nothing.
+  getLastBackendLog: (id, modelId) => fetchJSON(`${API_CONFIG.endpoints.nodeBackendLogsModel(id, modelId)}/last-known`),
   unloadModel: (id, modelName) => postJSON(API_CONFIG.endpoints.nodeModelsUnload(id), { model_name: modelName }),
   getLabels: (id) => fetchJSON(API_CONFIG.endpoints.nodeLabels(id)),
   mergeLabels: (id, labels) => fetchJSON(API_CONFIG.endpoints.nodeLabels(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(labels) }),

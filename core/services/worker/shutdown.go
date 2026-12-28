@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mudler/LocalAI/core/services/workerctl"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
 
@@ -138,7 +139,7 @@ func (s *backendSupervisor) abortLoadOperations(wait time.Duration) (ids []strin
 		}
 		wg.Go(func() {
 			xlog.Info("Shutting down: aborting a load operation", "operation", v.id, "processKey", v.key)
-			if err := s.stopBackendExactBP(v.key, v.bp, true); err != nil {
+			if err := s.stopBackendExactBP(v.key, v.bp, true, model.StopShutdown); err != nil {
 				xlog.Warn("Failed to abort a load operation", "operation", v.id, "processKey", v.key, "error", err)
 			}
 			// stopBackendExactBP does nothing for a process another stop is

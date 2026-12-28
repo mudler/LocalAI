@@ -16,6 +16,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	grpc "github.com/mudler/LocalAI/pkg/grpc"
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -346,11 +347,12 @@ func (s *backendSupervisor) downloadProgress(opID, backend string, progress prog
 // matched nothing or failed. Callers that publish without a reply subject (an
 // older controller) still work: SubscribeReply drops the response.
 func (s *backendSupervisor) stopBackends(_ context.Context, req workerctl.BackendStopRequest) workerctl.BackendStopReply {
+	reason := model.KnownStopReason(model.StopReason(req.Reason))
 	// Stop-all is exactly an empty Backend (an empty body decodes to that too),
 	// so it is derived here, not carried by the decoder.
 	if req.Backend == "" {
 		xlog.Info("Received NATS backend.stop event (all)", "force", req.Force)
-		stopped := s.stopAllBackends(req.Force)
+		stopped := s.stopAllBackends(req.Force, reason)
 		return workerctl.BackendStopReply{
 			Success:                 true,
 			StoppedProcessKeys:      stopped,
@@ -364,7 +366,7 @@ func (s *backendSupervisor) stopBackends(_ context.Context, req workerctl.Backen
 	var stopped []string
 	var failures []string
 	for _, key := range s.resolveStopTargets(req.Backend) {
-		if err := s.stopBackendExact(key, req.Force); err != nil {
+		if err := s.stopBackendExactFor(key, req.Force, reason); err != nil {
 			xlog.Error("Failed to stop backend process", "backend", req.Backend, "processKey", key, "error", err)
 			failures = append(failures, fmt.Sprintf("%s: %v", key, err))
 			continue
@@ -451,7 +453,7 @@ func (s *backendSupervisor) deleteBackend(_ context.Context, req workerctl.Backe
 	}
 
 	for _, key := range keys {
-		if err := s.stopBackendExact(key, false); err != nil {
+		if err := s.stopBackendExactFor(key, false, model.StopBackendChange); err != nil {
 			// We knew about this process and could not kill it. Replying
 			// success would repeat the original defect: the operator is told
 			// "backend deleted" while the process keeps serving requests.
@@ -657,7 +659,7 @@ func (s *backendSupervisor) unloadModel(ctx context.Context, req workerctl.Model
 		if freeErr != nil {
 			xlog.Info("Stopping backend process after Free() did not succeed on model.unload",
 				"addr", addr, "processKey", key, "unimplemented", status.Code(freeErr) == codes.Unimplemented)
-			if err := s.stopBackendExactBP(key, target, true); err != nil {
+			if err := s.stopBackendExactBP(key, target, true, model.KnownStopReason(model.StopReason(req.Reason))); err != nil {
 				xlog.Warn("Failed to stop backend process after model.unload", "error", err, "addr", addr)
 			} else {
 				xlog.Info("Stopped backend process after model.unload", "addr", addr, "processKey", key)

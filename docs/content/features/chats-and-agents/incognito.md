@@ -45,7 +45,7 @@ Everything of **Memory off**, and also:
 | Chat store | The transcript is kept only in the memory of the server, until the chat ends. |
 | Traces | No API trace and no backend trace is recorded. |
 | Usage | The usage row keeps user, model, token counts and time, with the `incognito` flag. It has no response metadata. Quotas and usage reports keep working. |
-| Logs | The lines that print prompts, messages, tool arguments and answers show `[redacted: zero-retention]`, at every log level. While the request runs on a backend, the server writes `[redacted: zero-retention request in progress]` in place of each line of that backend's output, in its log and in the backend logs page. |
+| Logs | The lines that print prompts, messages, tool arguments and answers show `[redacted: zero-retention]`, at every log level. While the request runs on a backend, the server writes `[redacted: zero-retention request in progress]` in place of each line of that backend's output, in its log, in the backend logs page and in the stored backend logs. This covers every kind of call to a backend: chat, embeddings, tokens, images, video, 3D, speech, transcription, live audio, faces, voices and the others. On a cluster the frontend asks the worker that runs the backend to do the same; a worker that cannot be asked can record the output, and the server logs a warning. |
 | Router cache | The embedding cache of a router model is read but gets no new entry. |
 | Open Responses | The response is not stored. `previous_response_id` is refused: send the whole conversation instead. |
 | Prompt cache | The `prompt_cache_path` of the model is not read or written for this request, and the backend is told not to keep any prompt cache on disk. The [disk prompt cache]({{%relref "/models/disk-prompt-cache" %}}) keeps the state of the request in RAM only and never writes it. |
@@ -57,7 +57,13 @@ Everything of **Memory off**, and also:
 ## What incognito does not cover
 
 - **The model's memory in RAM.** A loaded model keeps a cache of recent prompts in RAM (the KV cache) to answer faster. It is not written to disk and it ends with the backend process, but until then it holds the prompt. Incognito does not clear it.
-- **The output file of a backend process.** A backend can print what it receives, for example with a verbose or debug setting. The server hides those lines from its log and from the backend logs page while the request runs, but the backend writes them to an output file in its own temporary folder first, and that file is deleted only when the backend stops. In distributed mode the backends run on the worker nodes, whose logs the frontend does not control. Do not run backends in verbose mode if zero retention matters to you.
+- **What a backend prints, in three cases.** A backend can print what it receives, for example with a verbose or debug setting. The server hides those lines, but it cannot promise more than this:
+  - The backend writes its output to a file in its own temporary folder first. During a zero-retention request the server empties that file as soon as it has read it, so the text can be on the disk for about 0.1 seconds. Other requests that the same backend serves at that time lose their output too.
+  - The output is hidden until 2 seconds after the call. A backend that holds its output back and prints it later is not covered. The server starts Python backends without output buffering for this reason.
+  - A backend that you run yourself, a file that a backend writes on its own, and a worker with an older version or one that does not answer are outside the reach of the server.
+
+  Do not run backends in verbose mode if zero retention matters to you.
+- **Realtime sessions.** The realtime API (`/v1/realtime` and `/v1/realtime/calls`) cannot keep the promise, so the server answers `403` to a zero-retention request for one. The web page does not use it for incognito chats.
 - **External services.** Web search and web fetch send your query to the search provider or the site. A remote model (a cloud proxy) sends the conversation to its provider. What they keep is up to them.
 - **Your browser and your network.** Incognito does not hide the chat from someone who can see your screen or your network.
 - **Explicit saves.** Enrolling a voice or a face, uploading to a collection or saving an agent happen on their own pages, which are not incognito.
@@ -81,6 +87,6 @@ LOCALAI_INCOGNITO=allow LOCALAI_INCOGNITO_MAX_LEVEL=memory-off local-ai run
 
 Incognito is a feature of the web page only. The page marks its requests with an internal header, and the server honours it only for a web session (a session cookie, the key of the login page, or a server without accounts). A client that calls the API with an API key gets normal behaviour, whatever it sends. There is no per-key or per-user rule.
 
-In distributed mode the model requests of an incognito chat carry the level to the worker nodes: the prompt cache path is cleared and the backend gets `NoPromptCache`. The logs and the temporary files of the worker nodes are outside the reach of the frontend.
+In distributed mode the model requests of an incognito chat carry the level to the worker nodes: the prompt cache path is cleared and the backend gets `NoPromptCache`. The frontend also asks the worker to hide the output of the backend during the request, as described above. Other files on the worker nodes are outside the reach of the frontend.
 
 With several frontends, an incognito chat lives in the memory of the frontend that created it. Route the requests of one browser session to the same frontend (sticky sessions); a request that reaches another frontend gets "not found", and the chat is lost.

@@ -1426,6 +1426,36 @@ func (m *MockBackend) VoiceVerify(ctx context.Context, in *pb.VoiceVerifyRequest
 	}, nil
 }
 
+// With MOCK_BACKEND_PRINT_REQUESTS the backend prints what it receives, as a
+// backend with a verbose setting does.
+var printRequests = os.Getenv("MOCK_BACKEND_PRINT_REQUESTS") != "" //nolint:forbidigo // a separate process, which gets its settings from the environment
+
+func printRequest(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if printRequests {
+		fmt.Fprintln(os.Stderr, "request", info.FullMethod, req)
+		fmt.Println("request", info.FullMethod, req)
+	}
+	return handler(ctx, req)
+}
+
+type printingStream struct{ grpc.ServerStream }
+
+func (s printingStream) RecvMsg(m any) error {
+	err := s.ServerStream.RecvMsg(m)
+	if err == nil {
+		fmt.Fprintln(os.Stderr, "stream request", m)
+		fmt.Println("stream request", m)
+	}
+	return err
+}
+
+func printStreamRequests(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	if printRequests {
+		ss = printingStream{ss}
+	}
+	return handler(srv, ss)
+}
+
 func main() {
 	xlog.SetLogger(xlog.NewLogger(xlog.LogLevel(os.Getenv("LOCALAI_LOG_LEVEL")), os.Getenv("LOCALAI_LOG_FORMAT")))
 
@@ -1439,6 +1469,8 @@ func main() {
 	s := grpc.NewServer(
 		grpc.MaxRecvMsgSize(50*1024*1024), // 50MB
 		grpc.MaxSendMsgSize(50*1024*1024), // 50MB
+		grpc.ChainUnaryInterceptor(printRequest),
+		grpc.ChainStreamInterceptor(printStreamRequests),
 	)
 	pb.RegisterBackendServer(s, &MockBackend{})
 

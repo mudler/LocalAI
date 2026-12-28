@@ -1,9 +1,11 @@
 package backend
 
 import (
+	"context"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/trace"
 	"github.com/mudler/LocalAI/pkg/grpc"
@@ -11,7 +13,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/model"
 )
 
-func ModelDetokenize(tokens []int32, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (schema.DetokenizeResponse, error) {
+func ModelDetokenize(ctx context.Context, tokens []int32, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (schema.DetokenizeResponse, error) {
 
 	var inferenceModel grpc.Backend
 	var err error
@@ -33,11 +35,11 @@ func ModelDetokenize(tokens []int32, loader *model.ModelLoader, modelConfig conf
 	if appConfig.EnableTracing {
 		trace.InitBackendTracingIfEnabled(appConfig.TracingMaxItems, appConfig.TracingMaxBodyBytes)
 		startTime = time.Now()
-		traceID = trace.BeginBackendTrace(trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceTokenize, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: "detokenize"})
+		traceID = trace.BeginBackendTraceFor(ctx, trace.BackendTrace{Timestamp: startTime, Type: trace.BackendTraceTokenize, ModelName: modelConfig.Name, Backend: modelConfig.Backend, Summary: "detokenize"})
 	}
 	defer trace.CancelBackendTrace(traceID)
 
-	resp, err := inferenceModel.Detokenize(appConfig.Context, &pb.DetokenizeRequest{Tokens: tokens})
+	resp, err := inferenceModel.Detokenize(privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx)), &pb.DetokenizeRequest{Tokens: tokens})
 
 	if appConfig.EnableTracing {
 		errStr := ""
@@ -50,7 +52,7 @@ func ModelDetokenize(tokens []int32, loader *model.ModelLoader, modelConfig conf
 			content = resp.Content
 		}
 
-		trace.RecordBackendTrace(trace.BackendTrace{
+		trace.RecordBackendTraceFor(ctx, trace.BackendTrace{
 			ID:        traceID,
 			Timestamp: startTime,
 			Duration:  time.Since(startTime),

@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/model"
 	"gorm.io/gorm"
 )
 
@@ -190,7 +191,7 @@ var _ = Describe("Reconciler memory sweeps", func() {
 			Expect(cands).To(HaveLen(1))
 			Expect(registry.IncrementInFlight(ctx, hot.ID, "victim", 0)).To(Succeed())
 
-			Expect(rc.unloadForSweep(ctx, cands[0], "memory threshold")).To(BeFalse())
+			Expect(rc.unloadForSweep(ctx, cands[0], model.StopMemory)).To(BeFalse())
 
 			Expect(count("victim")).To(BeNumerically("==", 1))
 			Expect(unloader.unloadCalls).To(BeEmpty())
@@ -204,7 +205,7 @@ var _ = Describe("Reconciler memory sweeps", func() {
 			Expect(cands).To(HaveLen(1))
 			Expect(db.Model(&NodeModel{}).Where("model_name = ?", "recent").Update("last_used", time.Now()).Error).To(Succeed())
 
-			Expect(rc.unloadForSweep(ctx, cands[0], "idle timeout")).To(BeFalse())
+			Expect(rc.unloadForSweep(ctx, cands[0], model.StopIdle)).To(BeFalse())
 
 			Expect(count("recent")).To(BeNumerically("==", 1))
 		})

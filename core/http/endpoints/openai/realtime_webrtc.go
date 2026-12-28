@@ -97,6 +97,9 @@ func RealtimeCalls(application *application.Application) echo.HandlerFunc {
 		if settingEngineErr != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": settingEngineErr.Error()})
 		}
+		if refused, err := refuseZeroRetentionRealtime(c); refused {
+			return err
+		}
 		req, plainSDPResponse, err := decodeRealtimeCallRequest(c)
 		if err != nil {
 			return c.JSON(http.StatusBadRequest, map[string]string{"error": "invalid request body"})

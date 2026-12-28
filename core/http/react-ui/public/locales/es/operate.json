@@ -346,7 +346,8 @@
       "updates": "actualizaciones",
       "users": "registros",
       "loads": "cargas de modelos",
-      "runs": "ejecuciones de actualización"
+      "runs": "ejecuciones de actualización",
+      "crashes": "procesos de los backends"
     },
     "openLog": "Abrir registro",
     "dismissFailed": "No se pudo descartar: {{message}}",
@@ -419,7 +420,11 @@
     "updateHeld": "{{name}} {{version}} pide nuevos accesos",
     "updateHeldBody": "La actualización espera su respuesta.",
     "runAttention_one": "{{count}} actualización no terminó",
-    "runAttention_other": "{{count}} actualizaciones no terminaron"
+    "runAttention_other": "{{count}} actualizaciones no terminaron",
+    "crashed": "{{name}} se cerró por un fallo",
+    "crashedOn": "{{name}} se cerró por un fallo en {{worker}}",
+    "crashedRepeated_one": "{{name}} se cerró por un fallo {{count}} vez en la última hora",
+    "crashedRepeated_other": "{{name}} se cerró por un fallo {{count}} veces en la última hora"
   },
   "running": {
     "none": "No hay nada en funcionamiento.",
@@ -549,7 +554,7 @@
     "supportingCluster": "Lo que imprime cada modelo, en cada worker, y por qué un modelo no arrancó.",
     "listFailed": "No se pudieron cargar los registros.",
     "noProcessesTitle": "Ningún modelo ha impreso nada",
-    "noProcessesBody": "Un registro empieza cuando se carga un modelo. El servidor lo conserva hasta que se detiene.",
+    "noProcessesBody": "Un registro empieza cuando se carga un modelo.",
     "noProcessesLink": "Abrir modelos instalados",
     "find": "Buscar un modelo",
     "findNone": "Ningún registro tiene ese nombre.",
@@ -557,14 +562,16 @@
     "group": {
       "failed": "No arrancaron",
       "loaded": "Cargados",
-      "stopped": "No cargados, salida conservada"
+      "stopped": "No cargados, salida conservada",
+      "crashed": "Con fallo del proceso"
     },
     "state": {
       "failed": "No arrancó",
       "loaded": "Cargado",
       "stopped": "Detenido",
       "idle": "No cargado",
-      "offline": "No responde"
+      "offline": "No responde",
+      "crashed": "Falló el proceso"
     },
     "thisServer": "Este servidor",
     "workers_one": "{{count}} worker",
@@ -584,7 +591,7 @@
     "offlineTitle_other": "{{workers}} no responden",
     "offlineBody": "Un worker guarda su propio registro. Podrás leerlo cuando el worker vuelva.",
     "noneTitle": "Sin salida de este modelo",
-    "noneBody": "{{model}} no ha impreso nada desde que arrancó el servidor.",
+    "noneBody": "El servidor no tiene salida de {{model}}.",
     "failure": {
       "label": "Por qué no arrancó",
       "title": "{{model}} no arrancó ({{time}})",
@@ -599,7 +606,8 @@
       "worker": "Abrir worker",
       "machine": "Abrir Esta máquina",
       "reported": "Error notificado: {{message}}",
-      "noReason": "El servidor no conoce el motivo."
+      "noReason": "El servidor no conoce el motivo.",
+      "process": "Proceso del backend: {{ending}}"
     },
     "cause": {
       "gpuMemory": "Parece que el modelo no cabe en la memoria de la GPU. Descarga otro modelo de la memoria, o usa una variante más pequeña o un contexto más corto.",
@@ -678,6 +686,58 @@
     "clearing": "Borrando el registro",
     "clearNow": "Borrar ahora",
     "cleared": "Registro borrado",
-    "clearFailed": "No se pudo borrar: {{message}}"
+    "clearFailed": "No se pudo borrar: {{message}}",
+    "offlineReport": "El worker informó de sus procesos por última vez a las {{time}}.",
+    "lastKnown": "No es en directo: estas son las últimas líneas que este servidor leyó de {{worker}}, a las {{time}}. Lo que el modelo imprimió después no está aquí.",
+    "unread": "No se pudo leer este registro.",
+    "storage": {
+      "kept_one": "Los registros se guardan en el disco de este servidor durante {{count}} día, {{size}} MiB como máximo.",
+      "kept_other": "Los registros se guardan en el disco de este servidor durante {{count}} días, {{size}} MiB como máximo.",
+      "memory": "Los registros están solo en memoria. Un reinicio del servidor los borra.",
+      "workers": "Cada worker guarda los registros de sus modelos. Sus propias opciones fijan durante cuánto tiempo.",
+      "error": "No se pudieron guardar los registros: {{message}}. Un reinicio del servidor puede borrarlos."
+    },
+    "crash": {
+      "label": "Cómo falló",
+      "title": "{{model}} se cerró por un fallo ({{time}})",
+      "titleOn": "{{model}} se cerró por un fallo en {{worker}} ({{time}})",
+      "crashedCode": "El proceso del backend terminó con el código de salida {{code}}. LocalAI no lo detuvo.",
+      "crashedSignalName": "{{signal}} terminó el proceso del backend. LocalAI no envió esta señal.",
+      "crashedSignal": "Una señal terminó el proceso del backend. LocalAI no la envió.",
+      "crashed": "El proceso del backend terminó con un error. LocalAI no lo detuvo.",
+      "lastError": "El último error que imprimió:",
+      "load": "Cargar de nuevo"
+    },
+    "run": {
+      "pick": "Proceso",
+      "all": "Todas las líneas recientes",
+      "noLines": "No se conserva ninguna línea de este proceso.",
+      "earlier": "Ejecución anterior",
+      "started": "Proceso iniciado",
+      "running": "En ejecución",
+      "crashed": "Fallo",
+      "crashedCode": "Fallo, código de salida {{code}}",
+      "crashedSignalName": "Fallo, {{signal}}",
+      "crashedSignal": "Fallo, terminado por una señal",
+      "exited": "Terminó por sí solo, código de salida 0",
+      "exitedSignal": "Terminado a petición de algo externo a LocalAI, {{signal}}",
+      "unknown": "No se sabe cómo terminó",
+      "lastReport": "Estaba en ejecución en el último informe del worker. No se sabe qué pasó después.",
+      "stopped": {
+        "unload": "Detenido: se descargó el modelo",
+        "idle": "Detenido: el modelo estaba inactivo",
+        "busy": "Detenido: el modelo estuvo ocupado demasiado tiempo",
+        "memory": "Detenido para liberar memoria",
+        "limit": "Detenido: había demasiados modelos cargados",
+        "group": "Detenido por otro modelo de su grupo",
+        "evicted": "Detenido para hacer sitio en el worker",
+        "failed_load": "Detenido: la carga falló",
+        "replaced": "Detenido: lo sustituyó un proceso nuevo",
+        "backend_change": "Detenido para cambiar el backend",
+        "worker_serves": "Detenido: un worker ejecuta el modelo",
+        "shutdown": "Detenido: LocalAI se apagó",
+        "other": "Detenido por LocalAI"
+      }
+    }
   }
 }

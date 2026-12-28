@@ -27,7 +27,7 @@ func DetokenizeEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			return echo.ErrBadRequest
 		}
 
-		resp, err := backend.ModelDetokenize(input.Tokens, ml, *cfg, appConfig)
+		resp, err := backend.ModelDetokenize(c.Request().Context(), input.Tokens, ml, *cfg, appConfig)
 		if err != nil {
 			return err
 		}

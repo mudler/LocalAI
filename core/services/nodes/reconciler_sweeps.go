@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 	"gorm.io/gorm"
 )
@@ -45,7 +46,8 @@ func (rc *ReplicaReconciler) sweepCandidates(ctx context.Context, nodeID string,
 // unloadForSweep removes one replica row and unloads it from its worker. It
 // does nothing when the replica took a request since the sweep read it (see
 // RemoveIdleNodeModel).
-func (rc *ReplicaReconciler) unloadForSweep(ctx context.Context, nm NodeModel, why string) bool {
+func (rc *ReplicaReconciler) unloadForSweep(ctx context.Context, nm NodeModel, why model.StopReason) bool {
+	nm.UnloadReason = why
 	removed, err := rc.registry.RemoveIdleNodeModel(ctx, nm)
 	if err != nil {
 		xlog.Warn("Reconciler: failed to remove model record", "node", nm.NodeID, "model", nm.ModelName, "error", err)
@@ -88,7 +90,7 @@ func (rc *ReplicaReconciler) sweepIdle(ctx context.Context) {
 		if rc.lastIdleOfAutoscaled(ctx, nm) {
 			continue
 		}
-		rc.unloadForSweep(ctx, nm, "idle timeout")
+		rc.unloadForSweep(ctx, nm, model.StopIdle)
 	}
 }
 
@@ -159,7 +161,7 @@ func (rc *ReplicaReconciler) sweepMemoryPressure(ctx context.Context) {
 		}
 		xlog.Warn("Reconciler: node memory above its threshold, unloading an idle replica",
 			"node", n.Name, "use", used, "threshold", p.ReclaimerThreshold)
-		rc.unloadForSweep(ctx, cands[0], "memory threshold")
+		rc.unloadForSweep(ctx, cands[0], model.StopMemory)
 	}
 }
 

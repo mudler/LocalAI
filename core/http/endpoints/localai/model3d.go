@@ -141,6 +141,7 @@ func Model3DEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appCon
 			"seed", input.Seed)
 
 		fn, err := backend.Model3DGeneration(
+			c.Request().Context(),
 			backend.Model3DGenerationOptions{
 				Image:        src,
 				Destination:  output,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { backendLogsApi, loadOutcomesApi, nodesApi, systemApi } from '../utils/api'
+import { backendLogsApi, backendRunsApi, loadOutcomesApi, nodesApi, systemApi } from '../utils/api'
 import { buildLogModels, isOffline } from '../utils/logModels'
 import { useDistributedMode } from './useDistributedMode'
 import { usePolling } from './usePolling'
@@ -16,13 +16,14 @@ const list = value => (Array.isArray(value) ? value : [])
 //
 //   model    the ID of the model to pick out of the list, as `model`
 //
-// Returns { models, model, cluster, nodes, ready, error, refresh }. A source
+// Returns { models, model, cluster, nodes, storage, ready, error, refresh }. `storage`
+// says whether the logs of this server survive a restart, or null. A source
 // that fails keeps its last answer; `error` is set only when there never was one.
 export function useLogModels({ model: wanted } = {}) {
   const { enabled: cluster, loading: probing } = useDistributedMode()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const last = useRef({ nodes: [], nodeModels: [], nodeLogs: {}, localLogs: [], localLoaded: [], outcomes: [] })
+  const last = useRef({ nodes: [], nodeModels: [], nodeLogs: {}, localLogs: [], localLoaded: [], outcomes: [], runs: null })
   const logsReadAt = useRef(0)
 
   const read = useCallback(async () => {
@@ -37,6 +38,7 @@ export function useLogModels({ model: wanted } = {}) {
     }
     await Promise.all([
       keep('outcomes', loadOutcomesApi.list()),
+      keep('runs', backendRunsApi.list()),
       keep('localLogs', backendLogsApi.listModels().then(list)),
       // A frontend of a cluster can run a model itself, but this list also names
       // the models of the workers. Only a model with a process runs here.
@@ -53,7 +55,7 @@ export function useLogModels({ model: wanted } = {}) {
       const held = await Promise.all(online.map(n => nodesApi.getBackendLogs(n.id).then(ids => [n.id, list(ids)], () => [n.id, last.current.nodeLogs[n.id] || []])))
       last.current = { ...last.current, nodeLogs: Object.fromEntries(held) }
     }
-    const everything = failures.length === (cluster ? 5 : 3)
+    const everything = failures.length === (cluster ? 6 : 4)
     setError(everything ? failures[0] : null)
     setData(current => (everything ? current : last.current))
   }, [cluster])
@@ -66,5 +68,5 @@ export function useLogModels({ model: wanted } = {}) {
 
   const models = useMemo(() => (data ? buildLogModels(data) : []), [data])
   const model = useMemo(() => models.find(m => m.id === wanted) || null, [models, wanted])
-  return { models, model, cluster, nodes: data?.nodes || [], ready: data !== null, error, refresh }
+  return { models, model, cluster, nodes: data?.nodes || [], storage: data?.runs?.storage || null, ready: data !== null, error, refresh }
 }

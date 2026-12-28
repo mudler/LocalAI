@@ -142,6 +142,8 @@ func run(parent context.Context, cfg *Config, opts ServeOptions) error {
 
 	ml := model.NewModelLoader(systemState)
 	ml.SetBackendLoggingEnabled(true)
+	cfg.openBackendLogs(ml.BackendLogs())
+	defer ml.BackendLogs().Close()
 
 	if opts.embedded {
 		// The server swept the directory at its own start, and an install of
@@ -485,9 +487,9 @@ func run(parent context.Context, cfg *Config, opts ServeOptions) error {
 			return workerregistry.NewCredentialManagerFor(
 				registerFor(regClient, registrationBody, r), r == RouteNATS && cfg.NatsAuthRequired() && !staticNATS, string(r))
 		},
-		Heartbeat: func(ctx context.Context, body map[string]any) error {
+		Heartbeat: newRunReporter(ml.BackendLogs()).wrap(func(ctx context.Context, body map[string]any) error {
 			return regClient.SendHeartbeat(ctx, nodeID, body)
-		},
+		}),
 		Body: func() map[string]any {
 			body := cfg.heartbeatBody()
 			// Also when 0: an override can switch the category off.
@@ -595,6 +597,7 @@ func run(parent context.Context, cfg *Config, opts ServeOptions) error {
 
 	xlog.Info("Worker ready, waiting for backend.install events")
 	<-sigCh
+	ml.NoteShutdown()
 
 	xlog.Info("Shutting down worker")
 	opts.report(PhaseStopping, nil)
@@ -619,7 +622,7 @@ func run(parent context.Context, cfg *Config, opts ServeOptions) error {
 		RequestWait: parseShutdownWindow("LOCALAI_SHUTDOWN_REQUEST_WAIT", cfg.ShutdownRequestWait, workerregistry.DefaultShutdownRequestWait),
 		Timeout:     parseShutdownWindow("LOCALAI_SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout, workerregistry.DefaultShutdownTimeout),
 	})
-	supervisor.stopAllBackends(false)
+	supervisor.stopAllBackends(false, model.StopShutdown)
 	nodes.ShutdownFileTransferServer(httpServer)
 	if opts.embedded {
 		select {

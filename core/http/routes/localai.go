@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+
 	"github.com/labstack/echo/v4"
 	echomiddleware "github.com/labstack/echo/v4/middleware"
 	"github.com/mudler/LocalAI/core/application"
@@ -443,6 +444,15 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	router.GET("/api/load-outcomes", localai.ListLoadOutcomesEndpoint(app.LoadOutcomes(), loadOutcomeScope(cl, ml, app)), adminMiddleware)
 	router.POST("/api/load-outcomes/dismiss", localai.DismissLoadOutcomeEndpoint(app.LoadOutcomes()), adminMiddleware)
 
+	// The processes of the backends, here and on the workers, and how they ended.
+	runScope := loadOutcomeScope(cl, ml, app)
+	var runRegistry localai.BackendRunRegistry
+	if registry := app.WorkerRegistry(); registry != nil {
+		runRegistry = registry
+	}
+	router.GET("/api/backend-runs", localai.ListBackendRunsEndpoint(ml.BackendLogs(), runScope.ModelExists, runRegistry), adminMiddleware)
+	router.POST("/api/backend-runs/dismiss", localai.DismissBackendRunEndpoint(ml.BackendLogs(), runRegistry), adminMiddleware)
+
 	// Score (logprob over candidate continuations) — admin-only smoke-test
 	// surface for the gRPC Score primitive. Production consumers should
 	// use application.ScorerFactory() directly rather than HTTP.
@@ -737,6 +747,8 @@ func discoveryMonitoringRoutes(distributed bool) map[string]string {
 		"backend_traces_clear": "/api/backend-traces/clear",
 		"load_outcomes":        "/api/load-outcomes",
 		"load_outcome_dismiss": "/api/load-outcomes/dismiss",
+		"backend_runs":         "/api/backend-runs",
+		"backend_run_dismiss":  "/api/backend-runs/dismiss",
 		"backend_logs":         "/api/backend-logs",
 		"backend_logs_model":   "/api/backend-logs/:modelId",
 		"backend_logs_clear":   "/api/backend-logs/:modelId/clear",
@@ -745,6 +757,7 @@ func discoveryMonitoringRoutes(distributed bool) map[string]string {
 	if distributed {
 		routes["node_backend_logs"] = "/api/nodes/:id/backend-logs"
 		routes["node_backend_logs_model"] = "/api/nodes/:id/backend-logs/:modelId"
+		routes["node_backend_logs_last_known"] = "/api/nodes/:id/backend-logs/:modelId/last-known"
 		routes["node_backend_logs_ws"] = "/ws/nodes/:id/backend-logs/:modelId"
 	}
 	return routes

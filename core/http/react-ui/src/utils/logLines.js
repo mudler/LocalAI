@@ -84,7 +84,7 @@ export function clockOf(ms) {
 // it was printed and `short` is without the backend's own time.
 export function prepareLine(line, seq, source) {
   const text = stripAnsi(line?.text)
-  return { seq, source, timestamp: line?.timestamp || '', ms: Date.parse(line?.timestamp), stream: line?.stream === 'stderr' ? 'stderr' : 'stdout', text, short: withoutTime(text), level: levelOf(text) }
+  return { seq, source, timestamp: line?.timestamp || '', ms: Date.parse(line?.timestamp), stream: line?.stream === 'stderr' ? 'stderr' : 'stdout', text, short: withoutTime(text), level: levelOf(text), run: line?.run || '' }
 }
 
 // The lines of several workers in one list. The sort is stable: the lines of
@@ -138,7 +138,7 @@ function runAt(list, i) {
 function runsOf(lines, gap) {
   const bySource = new Map()
   lines.forEach((line, i) => {
-    const key = `${line.source}\n${line.stream}`
+    const key = `${line.source}\n${line.stream}\n${line.run || ''}`
     if (!bySource.has(key)) bySource.set(key, [])
     bySource.get(key).push([line, i])
   })
@@ -176,13 +176,15 @@ export const CUT = 240
 // The rows to draw:
 //   { type: 'day', key, day }                      the date changes here
 //   { type: 'line', key, line, inFold, long, open } `long` when it is cut until it is open
+//   { type: 'event', key, event }                   a process started or ended (runEvents)
 //   { type: 'fold', key, kind, lines, line, open } a run of similar lines; `line` is the one to show
 // and `hits` (the lines with the searched text) and `counts`.
 //
 //   open   Set of the fold keys that are open
 //   mark   seq of the linked line, never hidden in a fold
 //   ownTimes  show the time that the backend prints itself
-export function buildRows(lines, { level = 'all', query = '', onlyMatches = false, fold = true, merged = false, open = new Set(), mark = null, ownTimes = false, today = clockOf(Date.now()).day } = {}) {
+//   events    the starts and ends of the processes, by time
+export function buildRows(lines, { level = 'all', query = '', onlyMatches = false, fold = true, merged = false, open = new Set(), mark = null, ownTimes = false, events = [], today = clockOf(Date.now()).day } = {}) {
   const q = query.trim().toLowerCase()
   const counts = { all: lines.length, problems: 0, errors: 0 }
   for (const l of lines) {
@@ -208,10 +210,22 @@ export function buildRows(lines, { level = 'all', query = '', onlyMatches = fals
   const add = (line, row) => {
     const next = Number.isNaN(line.ms) ? day : clockOf(line.ms).day
     // The first day is named only when it is not today.
-    if (next !== day) { rows.push({ type: 'day', key: `d${line.seq}`, day: next }); day = next }
+    if (next !== day) { rows.push({ type: 'day', key: `d${line.seq ?? line.key}`, day: next }); day = next }
     rows.push(row)
   }
+  // A narrowed list keeps the crashes, and a list of matches has no events.
+  const shownEvents = onlyMatches && q ? [] : events.filter(e => level === 'all' || (e.kind === 'end' && e.run.status === 'crashed'))
+  let nextEvent = 0
+  // A start at the same time as a line stands before it, an end after it.
+  const addEvents = until => {
+    for (; nextEvent < shownEvents.length; nextEvent++) {
+      const e = shownEvents[nextEvent]
+      if (!(e.kind === 'start' ? e.ms <= until : e.ms < until)) return
+      add(e, { type: 'event', key: e.key, event: e })
+    }
+  }
   for (const run of runs) {
+    addEvents(run.lines[0].ms)
     if (run.kind && !run.lines.some(l => isHit(l) || l.seq === mark)) {
       const key = `f${run.lines[0].seq}`
       const isOpen = run.kind !== 'hidden' && open.has(key)
@@ -221,9 +235,11 @@ export function buildRows(lines, { level = 'all', query = '', onlyMatches = fals
     }
     for (const line of run.lines) {
       if (isHit(line)) hits.push(line)
+      addEvents(line.ms)
       add(line, lineRow(line, false))
     }
   }
+  addEvents(Infinity)
   return { rows, hits, counts }
 }
 

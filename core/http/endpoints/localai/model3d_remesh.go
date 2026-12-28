@@ -130,6 +130,7 @@ func Model3DRemeshEndpoint(ml *model.ModelLoader, appConfig *config.ApplicationC
 			modelConfig.Backend = model.Trellis2CppBackend
 		}
 		fn, err := backend.Model3DGeneration(
+			c.Request().Context(),
 			backend.Model3DGenerationOptions{
 				Image:       source,
 				Destination: output,

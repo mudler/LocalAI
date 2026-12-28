@@ -27,7 +27,7 @@ func TokenizeEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appCo
 			return echo.ErrBadRequest
 		}
 
-		tokenResponse, err := backend.ModelTokenize(input.Content, ml, *cfg, appConfig)
+		tokenResponse, err := backend.ModelTokenizeCtx(c.Request().Context(), input.Content, ml, *cfg, appConfig)
 		if err != nil {
 			return err
 		}

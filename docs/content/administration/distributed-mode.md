@@ -342,6 +342,25 @@ A record without `node_id` is a load that the server itself ran. A single server
 
 The records are shared state in memory: the frontend that ran the load sends the record to the other frontends over the broadcast bus, and nothing is stored in the database. Two effects follow. A frontend that starts later lists only the loads that end after its start, so two frontends can differ until each model loads again. When the last frontend stops, the records are gone.
 
+### Processes and logs of the workers
+
+A worker keeps its own logs, on its own disk. It also reports the records of its backend processes, without any log text: when each one started, whether it runs, and [how it ended]({{% relref "/models/backends#how-a-process-ended" %}}). The report goes with the heartbeat after a change, and every 10 minutes. The frontends store the last report of each worker in the database, at most 100 processes, so every frontend shows the same, also when the worker is gone. `GET /api/backend-runs` (administrators only) lists them with the processes that this frontend itself started, and `POST /api/backend-runs/dismiss` with `node_id` and `id` hides a crash from **Needs you** for every administrator.
+
+What you see of a worker that does not answer:
+
+- The processes of its last report, with the time of the report. A process that ran then is shown as not known, because nobody sees what happens to it now.
+- The end of a log, but only when somebody opened that log on the same frontend before: `GET /api/nodes/{id}/backend-logs/{model}/last-known`. The viewer marks these lines as not live and gives the time of the last read. They are at most 500 lines for each log, 50 logs in total, for 24 hours, in the memory of that frontend. A frontend never copies a log that nobody opened, so most logs are readable again only when the worker is back.
+
+When you shut down a worker, it stops its backends after it left the cluster. The frontends learn how they ended when the worker is back.
+
+With workers of an earlier version:
+
+- They report no processes, so their logs have no rows for starts and ends, and their crashes are not listed.
+- They do not store their logs.
+- An earlier frontend gives no reason for a stop, so the worker records it as an unload.
+
+During a [zero-retention request]({{% relref "/features/chats-and-agents/incognito" %}}) the frontend asks the worker not to record the output of the backend. If the worker cannot be asked, the frontend logs a warning and the request goes on.
+
 ### Requests for a model that is still loading
 
 A cold load in distributed mode is a long-running background job: install the backend, stage multi-GB model files to the worker, then load the checkpoint. Staging a 35.7 GB GGUF onto a fresh worker takes roughly twenty minutes on a fast LAN, far longer than any HTTP request can be held open.
@@ -652,7 +671,10 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--grpc-max-port` | `LOCALAI_GRPC_MAX_PORT` | `65535` | Highest port the worker may assign to a backend gRPC process. Each backend gets its own port, allocated upward from the base port, so the width of `[base port, this]` caps how many backends this worker can run at once (see [Backend gRPC port range](#backend-grpc-port-range)) |
 | `--prompt-cache-disk` | `LOCALAI_PROMPT_CACHE_DISK` | `true` | Keep the prompt cache of long llama.cpp prompts on the local disk of this worker, under the root that `--prompt-cache-path` or `--data-path` gives. `false` turns it off on this worker only. The other settings (time to live, cap, quota, marks) and the clears come from the frontends over the control channel; the worker runs the defaults until it gets them. See [Disk Prompt Cache]({{%relref "/models/disk-prompt-cache#distributed-mode" %}}) |
 | `--prompt-cache-path` | `LOCALAI_PROMPT_CACHE_PATH` | *(empty)* | Directory of the disk prompt cache of this worker. It must be on a local disk. On a network disk, or when it is not writable, the cache is off on this worker. See [Worker setup]({{%relref "/models/disk-prompt-cache#worker-setup" %}}) |
-| `--data-path` | `LOCALAI_DATA_PATH` | *(empty)* | Data directory of this worker. The disk prompt cache goes under it, in `prompt-cache`. Empty: the cache uses `<models path>/../data/prompt-cache` when that is on a local disk, else it is off. In a container, mount a local volume here |
+| `--data-path` | `LOCALAI_DATA_PATH` | *(empty)* | Data directory of this worker. The stored backend logs go under it, in `worker-backend-logs`, and the disk prompt cache in `prompt-cache`. Empty: the cache uses `<models path>/../data/prompt-cache` when that is on a local disk, else it is off. In a container, mount a local volume here |
+| `--backend-logs-persist` | `LOCALAI_BACKEND_LOGS_PERSIST` | `true` | Store the output of the backends of this worker, so that it [survives a restart]({{% relref "/models/backends#where-the-logs-are-kept" %}}). `--no-backend-logs-persist` keeps it in memory only and deletes what was stored |
+| `--backend-logs-max-size-mb` | `LOCALAI_BACKEND_LOGS_MAX_SIZE_MB` | `100` | Most disk space of the stored backend logs of this worker, in MiB |
+| `--backend-logs-retention-days` | `LOCALAI_BACKEND_LOGS_RETENTION_DAYS` | `7` | Days to keep the stored backend logs of this worker |
 | `--advertise-addr` | `LOCALAI_ADVERTISE_ADDR` | *(auto)* | Address the frontend uses to reach this node (see below) |
 | `--http-addr` | `LOCALAI_HTTP_ADDR` | gRPC port - 1 | HTTP file transfer server bind address |
 | `--advertise-http-addr` | `LOCALAI_ADVERTISE_HTTP_ADDR` | *(auto)* | HTTP address the frontend uses for file transfer |
@@ -1518,6 +1540,7 @@ Some settings stay with each frontend, in its own `runtime_settings.json`, becau
 | `artifact_download_concurrency`, `max_concurrent_backend_operations`, `max_concurrent_model_operations` | They limit the work of this process. |
 | `prefer_development_backends` | The backend resolver reads it once, when the process starts. |
 | `debug`, `enable_backend_logging` | The logs of this process. |
+| `backend_logs_persist`, `backend_logs_max_size_mb`, `backend_logs_retention_days` | The logs of the backends that this process starts, on the disk of its host. A worker has the flags of the same names. |
 | `enable_tracing`, `tracing_max_items`, `tracing_max_body_bytes` | Each frontend keeps its own trace buffer in memory. |
 | `vram_persistent_cache`, `collections_db_path` | Files on the disk of the host. |
 | `mitm_listen` | A listener on the host. |

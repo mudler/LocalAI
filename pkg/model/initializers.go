@@ -187,6 +187,7 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 			xlog.Debug("GRPC Service Started")
 
 			client = NewModel(modelID, serverAddress, process)
+			client.guard = ml.hideOutputOf(modelID)
 		} else {
 			xlog.Debug("external backend is a uri")
 			// address
@@ -320,6 +321,7 @@ func (ml *ModelLoader) stopLoadProcess(client *Model, modelID string) {
 	if process == nil {
 		return
 	}
+	ml.noteFailedLoad(process)
 	if err := process.Stop(); err != nil {
 		xlog.Warn("failed to stop backend process after failed load", "error", err, "modelID", modelID)
 	}
