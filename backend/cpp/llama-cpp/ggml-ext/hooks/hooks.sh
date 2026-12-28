@@ -172,6 +172,14 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/mmvq.cu before \
         '    if (src1_q8_1_d == nullptr) {' \
         '    if (src1_q8_1_d == nullptr && ids == nullptr) { src1_q8_1_d = localai_ext_q8_few_mmvq(ctx, src1, ne10_padded); } // LocalAI ext: one image of an input'
+    # H17: half a warp per row in the MUL_MAT_ID mat-vec of 2 to 8 tokens (localai-ext-moe-half.cuh): the kernel is
+    # included after the upstream one, and the launcher asks it first
+    hook ggml/src/ggml-cuda/mmvq.cu before \
+        'static bool mmvq_has_fusion(const ggml_cuda_mm_fusion_args_device & fusion) {' \
+        '#include "localai-ext-moe-half.cuh" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/mmvq.cu before \
+        '    const auto launch = [&](auto kernel, auto * dst_d) {' \
+        '    if (localai_ext_mmvq_moe_half<type>(vx, vy, ids, fusion, dst, type_dst, ncols_x, nchannels_y, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, stride_channel_y, stride_channel_dst, ncols_dst, ids_stride, warp_size, nchannels_dst, has_fusion, stream)) { return; } // LocalAI ext: half a warp per row'
     hook ggml/src/ggml-cuda/mmq-few.cu after \
         '#include "mmq-few.cuh"' \
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
@@ -187,6 +195,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            // 0010 and 0012: NVIDIA only, the same test as their hooks in mmq.cuh and fattn.cu;' \
         '            localai_report_switch(out, first, "localai_ext_q8_few", localai_ext_cuda_q8_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_tr", localai_ext_cuda_hc_few_tr_switch_state(id)); // LocalAI ext: one image of an input'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu before \
+        '            localai_report_switch(out, first, "localai_ext_q8_few", localai_ext_cuda_q8_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_tr", localai_ext_cuda_hc_few_tr_switch_state(id)); // LocalAI ext: one image of an input' \
+        '            localai_report_switch(out, first, "localai_ext_moe_half", localai_ext_cuda_moe_half_switch_state(id)); // LocalAI ext: half a warp per row'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -217,6 +228,9 @@ LOCALAI_EXT_FILES='
 cuda/localai-ext-hc.cu ggml/src/ggml-cuda/localai-ext-hc.cu
 cuda/localai-ext-hc-few.cu ggml/src/ggml-cuda/localai-ext-hc-few.cu
 cuda/localai-ext-q8-few.cu ggml/src/ggml-cuda/localai-ext-q8-few.cu
+cuda/localai-ext-moe-half.cu ggml/src/ggml-cuda/localai-ext-moe-half.cu
+cuda/localai-ext-moe-half.cuh ggml/src/ggml-cuda/localai-ext-moe-half.cuh
+core/localai-ext-moe-half.h ggml/src/localai-ext/localai-ext-moe-half.h
 core/localai-ext-hc-few-tr.h ggml/src/localai-ext/localai-ext-hc-few-tr.h
 core/localai-ext-q8-few.h ggml/src/localai-ext/localai-ext-q8-few.h
 cuda/localai-ext-hc-gate-tile.cu ggml/src/ggml-cuda/localai-ext-hc-gate-tile.cu

@@ -141,6 +141,10 @@ inline bool auto_ext_q8_few(const props & d) {
 inline bool auto_ext_hc_few_tr(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_moe_half (bit-identical: half a warp per short row in the MUL_MAT_ID mat-vec of 2 to 8 tokens)
+inline bool auto_ext_moe_half(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
 inline bool auto_ext_gdn(const props & d) {
     return nvidia_unified_measured(d);

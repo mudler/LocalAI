@@ -89,6 +89,10 @@ const void * localai_ext_q8_few_mmq(ggml_backend_cuda_context & ctx, const ggml_
 void localai_ext_q8_few_graph_begin(ggml_backend_cuda_context * ctx); // forget the images of the last graph
 void localai_ext_q8_few_free(ggml_backend_cuda_context * ctx);        // the context goes
 const char * localai_ext_cuda_q8_few_switch_state(int device);
+// ---- CUDA (cuda/localai-ext-moe-half.cu): the switch of the half-warp rows of the MUL_MAT_ID mat-vec; the kernel
+// (cuda/localai-ext-moe-half.cuh) is included into mmvq.cu by a hook line and asks it per launch
+bool localai_ext_cuda_moe_half_on(int device);
+const char * localai_ext_cuda_moe_half_switch_state(int device);
 
 // ---- CUDA (cuda/localai-ext-moe-down.cu): localai.moe.down, the activation and the down product of the routed experts
 bool localai_ext_cuda_moe_down_supported(const ggml_tensor * op);

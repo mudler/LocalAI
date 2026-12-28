@@ -100,6 +100,11 @@ need ggml/src/ggml-cuda/mma.cuh 't.x[l] = xs0[t.get_i(l)*stride + t.get_j(l)];'
 need ggml/src/ggml-cuda/mma.cuh 'return ((l / 2) * 8) + (threadIdx.x / 4);'
 need ggml/src/ggml-cuda/mma.cuh 'return ((threadIdx.x % 4) * 2) + (l % 2);'
 need ggml/src/ggml-cuda/mma.cuh 'return (l * 4) + (threadIdx.x % 4);'
+# the K loop and the reduction of mul_mat_vec_q_moe, which localai_ext_mul_mat_vec_q_moe_half repeats with half a warp per
+# row (localai-ext-moe-half.cuh): when a pin bump changes them, the copy has to change with them
+need ggml/src/ggml-cuda/mmvq.cu '            tmp[i] += vec_dot_q_cuda(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);'
+need ggml/src/ggml-cuda/mmvq.cu '        tmp[i] = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[i]) : warp_reduce_sum<warp_size>(tmp[i]);'
+need ggml/src/ggml-cuda/mmvq.cu '    for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {'
 need ggml/src/ggml-cuda/cp-async.cuh 'static __device__ __forceinline__ void cp_async_cg_16(const unsigned int dst, const void * src) {' # the pipelined gate kernel
 need ggml/src/ggml-cuda/common.cuh '#define AMPERE_MMA_AVAILABLE'
 need ggml/src/ggml-cuda/common-arch.cuh 'constexpr int ggml_cuda_highest_compiled_arch(const int arch) {'
