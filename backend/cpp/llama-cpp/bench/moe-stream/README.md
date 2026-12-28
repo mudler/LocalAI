@@ -130,19 +130,41 @@ each case.
 
 ## Results format
 
-`results.jsonl`, one object per measurement, `schema` 1. Later phases add
-fields; they never rename or drop one.
+`results.jsonl`, one object per measurement, `schema` 2 (backward-compatible with
+`schema` 1: later phases only add fields; they never rename or drop one).
 
 | Field | Meaning |
 |---|---|
 | `schema`, `phase`, `run`, `label` | format version, phase (`p0`, `p1`, ...), run stamp, label |
 | `device`, `arm`, `rep`, `case`, `cold`, `memcap` | what was measured |
+| `cold_status`, `cold_reason`, `memcap_enforced` | verified cold-run classification (`verified`, `warm`, `unverified`), failure reason if unverified, whether a memory cap was actually enforced |
+| `residency_before_bytes`, `residency_after_bytes` | model page-cache residency measured via `mincore(2)` before and after `posix_fadvise(DONTNEED)` (`lib/cold_verify.py`) |
 | `ok`, `error` | the request succeeded, or why not |
 | `prompt_tokens`, `completion_tokens`, `n_predict`, `chunks` | sizes |
 | `ttft_s`, `wall_s`, `load_s` | times; `load_s` is server start to ready |
 | `decode_tps`, `prefill_tps`, `server_decode_tps`, `server_prompt_tps` | speeds |
 | `read_bytes`, `rss_peak_bytes`, `swap_used_bytes`, `mem_available_bytes`, `hit_rate` | resources |
+| `host_hit_rate`, `fill_ms_per_tok`, `upload_ms_per_tok`, `stall_ms_per_tok`, `misses_per_tok` | decode stall attribution parsed from `llama_moe_cache:` logs (`lib/stall_log.py`) |
 | `output_sha256`, `output_head` | the generated text's hash and first characters |
+
+### Cold-decode rig options
+
+- `COLD_MODES="cold warm"` alternates cold and warm repetitions A/B within one
+  invocation of `run.sh`.
+- `STRICT_COLD=1` fails fast if the capability probe (`lib/cold_verify.py probe`)
+  shows the requested memory cap is not enforced on the host.
+- `DRIVE_PROBE=1` runs `lib/drive_probe.py` (`fio` with `O_DIRECT` at `1M` QD32,
+  `4k` QD1, and `1536k` QD1/QD4) against the model directory and writes
+  `drive-probe.json`, which `lib/report.py --drive-probe` includes in `summary.md`.
+- A requested cold run with zero observed storage reads, unverified page-cache
+  eviction, or an unenforced cap is labelled `unverified` and kept separate from
+  `cold (verified)` rows in `lib/report.py`.
+
+Run the rig unit tests with:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
 
 `results/RESULTS.md` collects the tables of every phase, newest last, each
 under a heading with the phase, device, model and budget.
