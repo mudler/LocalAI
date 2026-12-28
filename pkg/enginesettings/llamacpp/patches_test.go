@@ -78,6 +78,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_SKIP_PREFETCH":            "backend-only A/B switch of 0118 (the read-ahead hints of a per-layer embedding table that is in memory); 0 always issues the hints",
 	"LLAMA_LOCALAI_INT8_DENSE_FIRST":         "the first block of the int8 dense projections of 0122 (default 8), for tests and tuning",
 	"LLAMA_LOCALAI_INT8_DENSE_SHARE":         "backend-only A/B switch of 0147 (0 quantises the input of every int8 dense matmul again instead of keeping the image), for tests",
+	"LLAMA_LOCALAI_INT8_DENSE_FREE":          "backend-only switch of 0352 (driver counts only the free memory of the driver, as before, when the int8 rows of a dense weight are built on a GPU that shares the memory of the CPU), for tests",
 	"LLAMA_LOCALAI_INT8_DENSE_BAND_KB":       "the image size of one token band of 0342 in KiB instead of a third of L2, for tests",
 	"LLAMA_LOCALAI_INT8_DENSE_BN":            "the token tile of the int8 dense projections of 0147 (64, or 128 from 1024 tokens up), for tests",
 	"LLAMA_LOCALAI_INT8_DENSE_QUANT":         "backend-only A/B switch of 0147 (0 runs the block quantiser of 0122 for every K instead of the warp quantiser), for tests",
@@ -192,7 +193,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_prompt_chunk":         "LLAMA_LOCALAI_PROMPT_CHUNK",
 			"localai_prompt_chunk_slots":   "LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS",
 			"localai_gpu_sample_temp":      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP",
-			"localai_gpu_sample_penalty": "LLAMA_LOCALAI_GPU_SAMPLE_PENALTY",
+			"localai_gpu_sample_penalty":   "LLAMA_LOCALAI_GPU_SAMPLE_PENALTY",
 		}))
 	})
 
