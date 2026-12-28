@@ -223,6 +223,13 @@ test.describe('Backend Logs', () => {
   test('a crash needs the admin until it is dismissed', async ({ page }) => {
     await mockOperate(page, { loaded: [], runs: [CRASHED] })
     const dismissed = []
+    // The server keeps the dismissal: the list that the page reads next marks the crash.
+    await page.route('**/api/backend-runs', route => route.fulfill({
+      json: {
+        runs: [{ ...CRASHED, dismissed: dismissed.length > 0 }], workers: [],
+        storage: { persisted: true, max_size_mb: 100, retention_days: 7, used_bytes: 0 },
+      },
+    }))
     await page.route('**/api/backend-runs/dismiss', route => { dismissed.push(route.request().postDataJSON()); return route.fulfill({ json: {} }) })
     await page.goto('/app/operate')
     await expect(page.getByText('qwen3-8b-instruct crashed')).toBeVisible()
