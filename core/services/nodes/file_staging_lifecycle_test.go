@@ -162,7 +162,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 			invoke   func(*FileStagingClient) proto.Message
 		}{
 			{name: "predict", keyCount: 3, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.PredictOptions{Images: []string{"/tmp/image.png"}, Videos: []string{"/tmp/video.mp4"}, Audios: []string{"/tmp/audio.wav"}}
+				request := &pb.PredictOptions{Images: []string{tempInput("image.png")}, Videos: []string{tempInput("video.mp4")}, Audios: []string{tempInput("audio.wav")}}
 				original := proto.Clone(request)
 				_, err := client.Predict(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -170,14 +170,14 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "predict stream", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.PredictOptions{Images: []string{"/tmp/image.png"}}
+				request := &pb.PredictOptions{Images: []string{tempInput("image.png")}}
 				original := proto.Clone(request)
 				Expect(client.PredictStream(ctx, request, func(*pb.Reply) {})).To(Succeed())
 				Expect(proto.Equal(request, original)).To(BeTrue())
 				return request
 			}},
 			{name: "image generation", keyCount: 2, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.GenerateImageRequest{Src: "/tmp/source.png", RefImages: []string{"/tmp/reference.png"}}
+				request := &pb.GenerateImageRequest{Src: tempInput("source.png"), RefImages: []string{tempInput("reference.png")}}
 				original := proto.Clone(request)
 				_, err := client.GenerateImage(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -185,7 +185,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "video generation", keyCount: 3, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.GenerateVideoRequest{StartImage: "/tmp/start.png", EndImage: "/tmp/end.png", Audio: "/tmp/audio.wav"}
+				request := &pb.GenerateVideoRequest{StartImage: tempInput("start.png"), EndImage: tempInput("end.png"), Audio: tempInput("audio.wav")}
 				original := proto.Clone(request)
 				_, err := client.GenerateVideo(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -193,7 +193,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "3D generation", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.Generate3DRequest{Src: "/tmp/source.glb"}
+				request := &pb.Generate3DRequest{Src: tempInput("source.glb")}
 				original := proto.Clone(request)
 				_, err := client.Generate3D(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -201,7 +201,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "TTS", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.TTSRequest{Voice: "/tmp/voice.wav"}
+				request := &pb.TTSRequest{Voice: tempInput("voice.wav")}
 				original := proto.Clone(request)
 				_, err := client.TTS(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -209,14 +209,14 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "streaming TTS", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.TTSRequest{Voice: "/tmp/voice.wav"}
+				request := &pb.TTSRequest{Voice: tempInput("voice.wav")}
 				original := proto.Clone(request)
 				Expect(client.TTSStream(ctx, request, func(*pb.Reply) {})).To(Succeed())
 				Expect(proto.Equal(request, original)).To(BeTrue())
 				return request
 			}},
 			{name: "sound generation", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				source := "/tmp/source.wav"
+				source := tempInput("source.wav")
 				request := &pb.SoundGenerationRequest{Src: &source}
 				original := proto.Clone(request)
 				_, err := client.SoundGeneration(ctx, request)
@@ -225,7 +225,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "sound detection", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.SoundDetectionRequest{Src: "/tmp/source.wav"}
+				request := &pb.SoundDetectionRequest{Src: tempInput("source.wav")}
 				original := proto.Clone(request)
 				_, err := client.SoundDetection(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -233,7 +233,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "transcription", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.TranscriptRequest{Dst: "/tmp/source.wav"}
+				request := &pb.TranscriptRequest{Dst: tempInput("source.wav")}
 				original := proto.Clone(request)
 				_, err := client.AudioTranscription(ctx, request)
 				Expect(err).NotTo(HaveOccurred())
@@ -241,7 +241,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 				return request
 			}},
 			{name: "streaming transcription", keyCount: 1, invoke: func(client *FileStagingClient) proto.Message {
-				request := &pb.TranscriptRequest{Dst: "/tmp/source.wav"}
+				request := &pb.TranscriptRequest{Dst: tempInput("source.wav")}
 				original := proto.Clone(request)
 				Expect(client.AudioTranscriptionStream(ctx, request, func(*pb.TranscriptStreamResponse) {})).To(Succeed())
 				Expect(proto.Equal(request, original)).To(BeTrue())
@@ -274,7 +274,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		stager := &lifecycleStager{ensureErr: uploadErr, releaseErr: errors.New("release failed")}
 		client := NewFileStagingClient(&lifecycleBackend{}, stager, "worker-1")
 
-		_, err := client.GenerateImage(ctx, &pb.GenerateImageRequest{Src: "/tmp/source.png"})
+		_, err := client.GenerateImage(ctx, &pb.GenerateImageRequest{Src: tempInput("source.png")})
 
 		Expect(err).To(MatchError(ContainSubstring("upload failed")))
 		Expect(stager.ensureCalls).To(HaveLen(1))
@@ -286,7 +286,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		stager := &lifecycleStager{ensureErr: uploadErr, ensureErrAt: 2}
 		backend := &lifecycleBackend{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		request := &pb.PredictOptions{Images: []string{"/tmp/first.png", "/tmp/second.png"}}
+		request := &pb.PredictOptions{Images: []string{tempInput("first.png"), tempInput("second.png")}}
 		original := proto.Clone(request)
 
 		result, err := client.Predict(ctx, request)
@@ -304,7 +304,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		stager := &lifecycleStager{ensureErr: uploadErr}
 		backend := &lifecycleBackend{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		request := &pb.PredictOptions{Audios: []string{"/tmp/audio.wav"}}
+		request := &pb.PredictOptions{Audios: []string{tempInput("audio.wav")}}
 		original := proto.Clone(request)
 
 		err := client.PredictStream(ctx, request, func(*pb.Reply) {})
@@ -321,7 +321,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		stager := &lifecycleStager{}
 		client := NewFileStagingClient(&lifecycleBackend{}, stager, "worker-1")
 
-		_, err := client.Predict(ctx, &pb.PredictOptions{Images: []string{"/tmp/image.png"}})
+		_, err := client.Predict(ctx, &pb.PredictOptions{Images: []string{tempInput("image.png")}})
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stager.releaseCtxErr).To(Equal([]error{nil}))
@@ -336,7 +336,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		done := make(chan error, 1)
 
 		go func() {
-			done <- client.PredictStream(ctx, &pb.PredictOptions{Images: []string{"/tmp/image.png"}}, func(*pb.Reply) {})
+			done <- client.PredictStream(ctx, &pb.PredictOptions{Images: []string{tempInput("image.png")}}, func(*pb.Reply) {})
 		}()
 
 		Eventually(started).Should(Receive())
@@ -353,7 +353,7 @@ var _ = Describe("FileStagingClient request lifecycle", func() {
 		stager := &lifecycleStager{releaseErr: errors.New("release failed")}
 		client := NewFileStagingClient(backend, stager, "worker-1")
 
-		result, err := client.Predict(ctx, &pb.PredictOptions{Images: []string{"/tmp/image.png"}})
+		result, err := client.Predict(ctx, &pb.PredictOptions{Images: []string{tempInput("image.png")}})
 
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result).To(BeIdenticalTo(reply))

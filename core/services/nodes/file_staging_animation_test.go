@@ -28,8 +28,8 @@ var _ = Describe("animation file staging", func() {
 		client := NewFileStagingClient(backend, stager, "worker-1")
 		request := &pb.Animate3DRequest{ModelIdentity: "original-model", Dst: "/tmp/output.glb", Inputs: map[string]*pb.AnimationInput{
 			"prompt": {Type: "text", Data: "/a/path/is/still/text"},
-			"mesh":   {Type: "mesh", Data: "/tmp/mesh.glb"},
-			"video":  {Type: "video", Data: "/tmp/motion.mp4"},
+			"mesh":   {Type: "mesh", Data: tempInput("mesh.glb")},
+			"video":  {Type: "video", Data: tempInput("motion.mp4")},
 		}}
 		_, err := client.Animate3D(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
@@ -38,7 +38,7 @@ var _ = Describe("animation file staging", func() {
 		Expect(backend.request.Inputs["video"].Data).To(HavePrefix("/remote/"))
 		Expect(backend.request.ModelIdentity).To(Equal("original-model"))
 		Expect(request.Dst).To(Equal("/tmp/output.glb"))
-		Expect(request.Inputs["mesh"].Data).To(Equal("/tmp/mesh.glb"))
+		Expect(request.Inputs["mesh"].Data).To(Equal(tempInput("mesh.glb")))
 		Expect(stager.releasedKeys).To(HaveLen(2))
 	})
 	It("reports output transfer failures", func(ctx SpecContext) {

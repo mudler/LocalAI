@@ -54,20 +54,20 @@ var _ = Describe("FileStagingClient sound detection", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result).NotTo(BeNil())
 		defer result.Release()
-		request := &pb.SoundDetectionRequest{Src: "/tmp/realtime-sound-window-test.wav", ModelIdentity: "ced.gguf"}
+		request := &pb.SoundDetectionRequest{Src: tempInput("realtime-sound-window-test.wav"), ModelIdentity: "ced.gguf"}
 		_, err = result.Client.SoundDetection(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stager.ensureCalls).To(HaveLen(1))
 		Expect(stager.ensureCalls[0].localPath).To(Equal(request.Src))
 		Expect(backend.request.Src).To(Equal("/remote/" + stager.ensureCalls[0].key))
-		Expect(request.Src).To(Equal("/tmp/realtime-sound-window-test.wav"))
+		Expect(request.Src).To(Equal(tempInput("realtime-sound-window-test.wav")))
 	})
 
 	It("stages audio on the worker without changing the caller's request", func(ctx SpecContext) {
 		backend := &soundStagingBackend{}
 		stager := &fakeFileStager{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		request := &pb.SoundDetectionRequest{Src: "/tmp/realtime-sound-window-test.wav", ModelIdentity: "ced.gguf", TopK: 5, Threshold: 0.25}
+		request := &pb.SoundDetectionRequest{Src: tempInput("realtime-sound-window-test.wav"), ModelIdentity: "ced.gguf", TopK: 5, Threshold: 0.25}
 		_, err := client.SoundDetection(ctx, request)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stager.ensureCalls).To(HaveLen(1))
@@ -77,12 +77,12 @@ var _ = Describe("FileStagingClient sound detection", func() {
 		Expect(backend.request.ModelIdentity).To(Equal(request.ModelIdentity))
 		Expect(backend.request.TopK).To(Equal(request.TopK))
 		Expect(backend.request.Threshold).To(Equal(request.Threshold))
-		Expect(request.Src).To(Equal("/tmp/realtime-sound-window-test.wav"))
+		Expect(request.Src).To(Equal(tempInput("realtime-sound-window-test.wav")))
 	})
 	It("does not call the backend when staging fails", func(ctx SpecContext) {
 		backend := &soundStagingBackend{}
 		client := NewFileStagingClient(backend, &soundStagingFailure{}, "worker-1")
-		_, err := client.SoundDetection(ctx, &pb.SoundDetectionRequest{Src: "/tmp/clip.wav"})
+		_, err := client.SoundDetection(ctx, &pb.SoundDetectionRequest{Src: tempInput("clip.wav")})
 		Expect(err).To(MatchError(ContainSubstring("upload failed")))
 		Expect(backend.request).To(BeNil())
 	})

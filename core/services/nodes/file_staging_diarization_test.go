@@ -41,7 +41,7 @@ func (b *diarizationStagingBackend) Diarize(ctx context.Context, in *pb.DiarizeR
 var _ = Describe("FileStagingClient diarization", func() {
 	DescribeTable("stages audio and releases it after the backend returns", func(backendErr error) {
 		ctx := context.WithValue(context.Background(), struct{}{}, "request-context")
-		root := GinkgoT().TempDir()
+		root := tempDir()
 		source := filepath.Join(root, "frontend", "clip.wav")
 		audio := []byte("RIFF\x00\x01\x02\xffWAVEtest audio")
 		Expect(os.MkdirAll(filepath.Dir(source), 0750)).To(Succeed())

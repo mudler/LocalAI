@@ -69,7 +69,7 @@ var _ = Describe("FileStagingClient video references", func() {
 	})
 
 	It("stages every frame of a reference video into one worker directory and its audio", func(ctx SpecContext) {
-		root := GinkgoT().TempDir()
+		root := tempDir()
 		framesA := filepath.Join(root, "frames-a")
 		framesB := filepath.Join(root, "frames-b")
 		for _, dir := range []string{framesA, framesB} {
@@ -135,7 +135,7 @@ var _ = Describe("FileStagingClient video references", func() {
 	})
 
 	It("fails when a frames directory is empty and releases what it staged", func(ctx SpecContext) {
-		empty := GinkgoT().TempDir()
+		empty := tempDir()
 		request := &pb.GenerateVideoRequest{
 			RefImages: []string{"/data/generated/a.png"},
 			RefVideos: []*pb.VideoReference{{FramesDir: empty}},

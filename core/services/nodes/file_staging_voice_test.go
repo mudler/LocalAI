@@ -72,7 +72,7 @@ var _ = Describe("FileStagingClient voice recognition", func() {
 	)
 
 	BeforeEach(func() {
-		root = GinkgoT().TempDir()
+		root = tempDir()
 		clip1 = filepath.Join(root, "frontend", "localai-voice-1.wav")
 		clip2 = filepath.Join(root, "frontend", "localai-voice-2.wav")
 		Expect(os.MkdirAll(filepath.Dir(clip1), 0750)).To(Succeed())

@@ -68,17 +68,17 @@ var _ = Describe("FileStagingClient audio transform", func() {
 		backend := &transformBackend{result: &pb.AudioTransformResult{}}
 		stager := &transformStager{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		in := &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", ReferencePath: "/tmp/ref.wav", Dst: "/gen/audio/out.wav", ModelIdentity: "m"}
+		in := &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), ReferencePath: tempInput("ref.wav"), Dst: "/gen/audio/out.wav", ModelIdentity: "m"}
 		_, err := client.AudioTransform(ctx, in)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stager.ensureCalls).To(HaveLen(2))
-		Expect(stager.ensureCalls[0].localPath).To(Equal("/tmp/in.wav"))
-		Expect(stager.ensureCalls[1].localPath).To(Equal("/tmp/ref.wav"))
+		Expect(stager.ensureCalls[0].localPath).To(Equal(tempInput("in.wav")))
+		Expect(stager.ensureCalls[1].localPath).To(Equal(tempInput("ref.wav")))
 		Expect(backend.request.AudioPath).To(Equal("/remote/" + stager.ensureCalls[0].key))
 		Expect(backend.request.ReferencePath).To(Equal("/remote/" + stager.ensureCalls[1].key))
 		Expect(backend.request.Dst).To(Equal("/worker/staging/out-1.tmp"))
 		Expect(backend.request.ModelIdentity).To(Equal("m"))
-		Expect(in.AudioPath).To(Equal("/tmp/in.wav"))
+		Expect(in.AudioPath).To(Equal(tempInput("in.wav")))
 		Expect(in.Dst).To(Equal("/gen/audio/out.wav"))
 	})
 
@@ -86,7 +86,7 @@ var _ = Describe("FileStagingClient audio transform", func() {
 		backend := &transformBackend{result: separationResult()}
 		stager := &transformStager{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		res, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", Dst: "/gen/audio/out.wav"})
+		res, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), Dst: "/gen/audio/out.wav"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(res.Dst).To(Equal("/gen/audio/out.wav"))
 		Expect(res.Stems).To(HaveLen(2))
@@ -103,7 +103,7 @@ var _ = Describe("FileStagingClient audio transform", func() {
 	It("does not call the backend when the upload fails", func(ctx SpecContext) {
 		backend := &transformBackend{result: &pb.AudioTransformResult{}}
 		client := NewFileStagingClient(backend, &transformStager{ensureErr: errors.New("upload failed")}, "worker-1")
-		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", Dst: "/gen/audio/out.wav"})
+		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), Dst: "/gen/audio/out.wav"})
 		Expect(err).To(MatchError(ContainSubstring("upload failed")))
 		Expect(backend.request).To(BeNil())
 	})
@@ -112,7 +112,7 @@ var _ = Describe("FileStagingClient audio transform", func() {
 		backend := &transformBackend{result: separationResult()}
 		stager := &transformStager{failFetch: "/worker/staging/out-1.vocals.tmp"}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", Dst: "/gen/audio/out.wav"})
+		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), Dst: "/gen/audio/out.wav"})
 		Expect(err).To(MatchError(ContainSubstring("vocals")))
 	})
 
@@ -120,7 +120,7 @@ var _ = Describe("FileStagingClient audio transform", func() {
 		backend := &transformBackend{result: &pb.AudioTransformResult{}}
 		stager := &transformStager{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", Dst: "/gen/audio/out.wav"})
+		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), Dst: "/gen/audio/out.wav"})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(stager.ensureCalls).To(HaveLen(1))
 		Expect(backend.request.ReferencePath).To(BeEmpty())
@@ -131,7 +131,7 @@ var _ = Describe("FileStagingClient audio transform", func() {
 		backend := &transformBackend{err: failure}
 		stager := &transformStager{}
 		client := NewFileStagingClient(backend, stager, "worker-1")
-		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: "/tmp/in.wav", Dst: "/gen/audio/out.wav"})
+		_, err := client.AudioTransform(ctx, &pb.AudioTransformRequest{AudioPath: tempInput("in.wav"), Dst: "/gen/audio/out.wav"})
 		Expect(err).To(MatchError(failure))
 		Expect(stager.fetches).To(BeEmpty())
 	})
