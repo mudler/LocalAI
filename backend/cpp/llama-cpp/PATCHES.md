@@ -165,6 +165,7 @@ description. `patch` ignores all of it.
 | `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
+| `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
 | `0144-kv-cache-swa-cache-types.patch` | Carry of ggml-org/llama.cpp#35154 (open, head `e09483ccbf39153b8b8825586cb5d0bf7006d7dc`): `--cache-type-k-swa` and `--cache-type-v-swa` give the sliding-window layers their own K and V cache types (Muse Glimmer 1.5, DeepSeek V4.1). The whole pull request with its tests and docs. **Drop it when the pin contains #35154.** |
 | `0240-cuda-ssm-conv-prefill-long-ubatch.patch` | CUDA, NVIDIA SM80, SM120, SM121 and SM110. The fused prefill convolution of 0109 and 0140 now takes ubatches of up to 16,384 tokens, not 2,048. A longer ubatch ran the unfused copy, the slow long-token convolution and the SiLU (about 300 ms more per 16K prompt). Same arithmetic, so the output is identical; ubatches of 2,048 tokens or fewer run as before. The switches of 0109 and 0140 cover it. Rules below. |
 | `prompt_chunk.h` | The backend (`grpc-server.cpp`, no patch), prompts of a model on a GPU whose batch size LocalAI chose: the batch and the micro-batch grow from 2048 to 4096 tokens, so a prompt is read in fewer chunks and a mixture-of-experts model reads its expert weights fewer times. **Changes the output** (the kernels sum in another order for another batch size). Automatic when unset: on for NVIDIA GB10 with one slot (parallel 1, after paged serving chose its slot count) when `LLAMA_LOCALAI_EXT_MOE_FP4` asks for the `localai.moe.fp4` node, the model has NVFP4 experts and the free memory holds the model, the node's copy of the experts twice and 4 GiB (`prompt_chunk_moe_fp4_expected`); off on every other load, discrete GPUs included. `LLAMA_LOCALAI_PROMPT_CHUNK=0` (`localai_prompt_chunk:false`) keeps 2048, `LLAMA_LOCALAI_PROMPT_CHUNK=1` (`localai_prompt_chunk:true`) turns it on for every GPU and any slot count, a number of 256 or more sets the chunk (tests); the Maximum level of Faster prompts sets it. A batch or micro-batch the user set, an embedding model and a CPU model keep their sizes. A second switch, `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS` (`localai_prompt_chunk_slots`, header only, same file), is automatic when unset and on: with several slots the Automatic rule then also applies, and the longer chunk runs only in steps where no slot decodes (a step with decoding slots holds the batch of 2048 the load had before the chunk); `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=0` (`localai_prompt_chunk_slots:false`) keeps the earlier behaviour (Automatic needs one slot, an explicit chunk runs in every step), `LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS=1` (`localai_prompt_chunk_slots:true`) is the default. It does nothing unless `localai_prompt_chunk` gives a longer chunk, and it is not a Maximum switch. Rules below. |
@@ -10415,6 +10416,42 @@ for the 8 tokens with 5 or more draws. With min-p 0.5 alone, same token in 8 of
 Greedy, top-k 1, temperature 0.1 and top-p 0.01 give the same token as the host
 chain in every draw. A request with a penalty, a grammar or a logit bias takes
 the host chain (unit test `backend_sampling_test`).
+
+## Rules for 0349 (penalties by the tokens of the window)
+
+Status: carried, no switch. It is a complexity fix of the host penalty sampler, with the same output as before, so there is
+nothing to compare against and nothing to turn off.
+
+- `llama_sampler_penalties_apply` looked up every candidate in `token_count`, an `unordered_map` of the window: one hash
+  lookup per candidate, 248,320 of them per row on Qwen4. On Jetson Thor the host chain took 4.3 ms per row and step
+  before the patch and 0.7 ms after it (6 times less); with 4 rows the chain took 16.9 ms and 2.9 ms per step.
+  Decode speed with a presence penalty of 1.5 and a window of 64 tokens, mean tokens per second of one request, 8
+  requests per cell, the same model and prompts, the build of master against the build with the patch:
+
+  | Request | Streams | Master | With 0349 | Difference |
+  |---|---|---|---|---|
+  | greedy, presence 1.5 | 1 | 43.96 | 52.72 | 20% faster |
+  | greedy, presence 1.5 | 4 | 21.09 | 30.11 | 43% faster |
+  | T 0.7, top-k 20, top-p 0.8, presence 1.5 | 1 | 44.07 | 52.70 | 20% faster |
+  | T 0.7, top-k 20, top-p 0.8, presence 1.5 | 4 | 20.98 | 30.21 | 44% faster |
+
+  Qwen4-35B-A3B NVFP4, 512-token prompts, 64 new tokens. The run to run difference of two identical builds was 0.1% at
+  1 stream and 1.5% at 4 streams in the same job. The driver of the Thor reports no clock figures; the board drew
+  about 25 W during decode. Greedy replies without a penalty are untouched by the patch.
+
+  NVIDIA GB10 (clocks 2190 MHz during the runs, the same cells and model): the host chain took 2.7 ms per row and
+  step before the patch and 0.5 ms after it; with 4 rows 10.6 ms and 2.0 ms. Presence 1.5: 51.89 to 58.88 tokens per
+  second with one request (13% faster) and 26.25 to 34.59 with four (32% faster); with temperature 0.7 and top-k 20:
+  51.86 to 58.76 (13% faster) and 26.37 to 34.57 (31% faster). Two builds with the same code differed by 0.1% (one
+  request) and 0.3% (four). The replies of one request were the same text in 8 of 8 requests on both devices.
+- The window holds at most `penalty_last_n` distinct tokens. When the candidates are the whole vocabulary in order
+  (`size == n_vocab`, and for every token of the window `data[token].id == token`, which holds when the penalties come
+  first in the chain and the list was built from the logits row), the patch visits the tokens of the window and indexes
+  the candidate. Each token gets the same operations as before (`penalize`, one function for both paths), so the logits
+  are bit-identical. Any other list (filtered, sorted, another size) takes the earlier loop.
+- Every request with a penalty and a repeat window runs this, on every backend, whether the penalty runs on the host or
+  not: a model that drafts, a window above 1024 tokens or a chain the backend sampler does not run keep the host chain
+  and get the fix.
 
 ## Rules for 0328 to 0339 (the 1-bit and ternary Bonsai models)
 

@@ -1,0 +1,78 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+sampler: apply the penalties to the tokens of the window (LocalAI).
+
+The host penalty sampler looked up every candidate of the vocabulary in a
+hash map of the window, 248,000 lookups for one token on Qwen4, about 2 ms
+per row per step. The window holds at most penalty_last_n distinct tokens.
+When the candidates are the whole vocabulary in order, which is the case
+when the penalties come first in the chain, visit the tokens of the window
+and index the candidate directly. The candidates, the arithmetic and the
+result are the same as before. Any other candidate list (a filtered or a
+sorted one) takes the earlier loop.
+
+--- a/src/llama-sampler.cpp
++++ b/src/llama-sampler.cpp
+@@ -2927,26 +2927,49 @@
+         return;
+     }
+ 
+-    // Apply frequency and presence penalties to the cur_p
+-    for (size_t i = 0; i < cur_p->size; ++i) {
+-        const auto token_iter = ctx->token_count.find(cur_p->data[i].id);
+-        if (token_iter == ctx->token_count.end()) {
+-            continue;
+-        }
+-
+-        const int count = token_iter->second;
+-
++    // The penalty of one candidate: the same arithmetic on every path below.
++    const auto penalize = [ctx](llama_token_data & cand, int count) {
+         assert(count > 0 && count <= ctx->penalty_last_n);
+ 
+         // The academic publication that described this technique actually just only divided, but that would cause tokens with negative logits to become more likely, which is obviously wrong.
+         // This is common fix for this problem, which is to multiply by the penalty instead of dividing.
+-        if (cur_p->data[i].logit <= 0) {
+-            cur_p->data[i].logit *= ctx->penalty_repeat;
++        if (cand.logit <= 0) {
++            cand.logit *= ctx->penalty_repeat;
+         } else {
+-            cur_p->data[i].logit /= ctx->penalty_repeat;
++            cand.logit /= ctx->penalty_repeat;
++        }
++
++        cand.logit -= float(count) * ctx->penalty_freq + float(count > 0) * ctx->penalty_present;
++    };
++
++    // LocalAI: when the candidates are the whole vocabulary in order (the penalties come first in the chain), the
++    // window holds at most penalty_last_n distinct tokens, so visit those and index the candidate directly instead of
++    // looking up every candidate of the vocabulary in the hash map. Same candidates, same arithmetic, same result.
++    if (cur_p->size == (size_t) ctx->n_vocab) {
++        bool in_order = true;
++        for (const auto & it : ctx->token_count) {
++            if (it.first < 0 || it.first >= ctx->n_vocab || cur_p->data[it.first].id != it.first) {
++                in_order = false;
++                break;
++            }
++        }
++        if (in_order) {
++            for (const auto & it : ctx->token_count) {
++                penalize(cur_p->data[it.first], it.second);
++            }
++            cur_p->sorted = false;
++            return;
++        }
++    }
++
++    // Apply frequency and presence penalties to the cur_p
++    for (size_t i = 0; i < cur_p->size; ++i) {
++        const auto token_iter = ctx->token_count.find(cur_p->data[i].id);
++        if (token_iter == ctx->token_count.end()) {
++            continue;
+         }
+ 
+-        cur_p->data[i].logit -= float(count) * ctx->penalty_freq + float(count > 0) * ctx->penalty_present;
++        penalize(cur_p->data[i], token_iter->second);
+     }
+ 
+     cur_p->sorted = false;
