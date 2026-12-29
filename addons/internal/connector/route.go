@@ -201,7 +201,9 @@ func ServeWith(ctx context.Context, p Platform, host Host, req contract.Connecto
 		if !ok || req.Chat == "" || req.Thread == "" {
 			return contract.ConnectorResponse{}, fmt.Errorf("%w: no thread, or a platform that cannot read one", contract.ErrRefused)
 		}
-		if req.Limit < 1 || req.Limit > contract.MaxHistoryMessages {
+		// HistoryUnlimited reaches only a platform whose kind declares the
+		// option threadMessages, so the platform reads it.
+		if req.Limit != contract.HistoryUnlimited && (req.Limit < 1 || req.Limit > contract.MaxHistoryMessages) {
 			req.Limit = contract.DefaultHistoryMessages
 		}
 		// Not retried after a wait: the history is context, and the host
@@ -209,7 +211,7 @@ func ServeWith(ctx context.Context, p Platform, host Host, req contract.Connecto
 		var msgs []contract.ConnectorHistoryMessage
 		var more bool
 		if msgs, more, err = h.History(ctx, req); err == nil {
-			if len(msgs) > req.Limit {
+			if req.Limit > 0 && len(msgs) > req.Limit {
 				msgs, more = msgs[len(msgs)-req.Limit:], true
 			}
 			out.Messages, out.Truncated = msgs, more

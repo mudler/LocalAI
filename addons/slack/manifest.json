@@ -31,6 +31,35 @@
           "history": { "thread": true, "maxMessages": 30 },
           "options": [
             {
+              "id": "threadMessages",
+              "title": "Thread messages for a new chat",
+              "description": "How many earlier messages of a thread a new chat gets, the newest ones. Unlimited sends the whole thread the add-on can read (up to 1000 messages), which can make the first turn very large.",
+              "default": "m30",
+              "values": [
+                { "id": "m10", "title": "10 messages" },
+                { "id": "m30", "title": "30 messages" },
+                { "id": "m100", "title": "100 messages" },
+                { "id": "m200", "title": "200 messages" },
+                { "id": "unlimited", "title": "Unlimited" }
+              ]
+            },
+            {
+              "id": "threadBytes",
+              "title": "Thread size for a new chat",
+              "description": "The most text of those messages that the first turn gets. The newest messages and the first one are kept. Unlimited keeps every message it is given, which can make the first turn very large.",
+              "default": "k8",
+              "values": [
+                { "id": "k2", "title": "2 KiB" },
+                { "id": "k4", "title": "4 KiB" },
+                { "id": "k8", "title": "8 KiB" },
+                { "id": "k16", "title": "16 KiB" },
+                { "id": "k32", "title": "32 KiB" },
+                { "id": "k64", "title": "64 KiB" },
+                { "id": "k256", "title": "256 KiB" },
+                { "id": "unlimited", "title": "Unlimited" }
+              ]
+            },
+            {
               "id": "followThreads",
               "title": "Threads the bot follows",
               "description": "Whether the bot answers replies in a thread without a new mention.",

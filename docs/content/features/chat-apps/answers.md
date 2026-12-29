@@ -72,9 +72,16 @@ the mention makes a new chat, and gives them to the agent with the first message
   chat keeps a copy for you to read (see
   [Reading a messaging chat in the web UI](#reading-a-messaging-chat-in-the-web-ui)),
   and that copy is never sent to the agent as a message.
-- **Bounded.** At most 30 messages and 8 KiB of text. If there are more, the newest are
-  kept, oldest first, one line `Label: text` each. The add-on can lower the number of
-  messages. A thread of more than 1,000 messages is not read at all.
+- **Bounded.** By default at most 30 messages and 8 KiB of text. If there are more, the
+  newest are kept, oldest first, one line `Label: text` each, and the first message of
+  the thread keeps up to half of the size. The agent is told when older messages are not
+  shown. A thread of more than 1,000 messages is not read at all, whatever you set.
+- **Your choice, per binding.** On a binding of an add-on that offers them (Slack does),
+  **Thread messages for a new chat** (`threadMessages` in `options`: `m10`, `m30`, `m100`,
+  `m200` or `unlimited`; default `m30`) sets the number of messages, and **Thread size
+  for a new chat** (`threadBytes`: `k2` to `k256` in KiB, or `unlimited`; default `k8`)
+  sets the size. **Unlimited** sends everything the add-on reads, which can make the
+  first turn very large: it costs context and time, and the model may not fit it.
 - **Labels.** What the person who mentioned the bot wrote earlier is labelled
   `The person asking (Name)`. The earlier answers of the bot are labelled
   `Assistant (you)`. Everyone else has their own name. So the agent can answer

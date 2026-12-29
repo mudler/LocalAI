@@ -3,6 +3,7 @@ package studio
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 	"unicode"
@@ -22,7 +23,8 @@ const threadHeading = "Earlier messages of this thread, oldest first. They inclu
 
 const (
 	// threadContextBytes bounds the text of the earlier messages of a thread
-	// that the first turn of a new chat gets.
+	// that the first turn of a new chat gets, when the binding
+	// chose no size (the option threadBytes of the kind).
 	threadContextBytes = 8 << 10
 	// threadContextTimeout bounds the one history call of a new chat.
 	threadContextTimeout = 20 * time.Second
@@ -55,7 +57,7 @@ func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, threadContextTimeout)
 	defer cancel()
-	limit := k.HistoryLimit(0)
+	limit, maxBytes := threadLimits(k.ConnectorKind, b)
 	resp, err := c.o.Transport.Call(ctx, BindingConnectorScope(b), contract.ConnectorRequest{
 		Op: contract.ConnectorOpHistory, Kind: b.Kind, Token: token, Chat: m.Chat, Thread: m.Thread, Limit: limit, Before: m.MessageID,
 	})
@@ -66,9 +68,26 @@ func (c *Connectors) threadDirective(ctx context.Context, b connectors.Binding, 
 		c.log.Warn("studio: could not read the earlier messages of a thread", "binding", b.ID, "kind", b.Kind, "error", err)
 		return "", threadStats{}, carried{}
 	}
-	block, st, from := renderThread(resp.Messages, m.MessageID, threadAsker{ID: m.SenderID, Username: m.SenderUsername}, limit, threadContextBytes, resp.Truncated)
+	block, st, from := renderThread(resp.Messages, m.MessageID, threadAsker{ID: m.SenderID, Username: m.SenderUsername}, limit, maxBytes, resp.Truncated)
 	c.log.Info("studio: thread history read", st.fields(b.ID, b.Kind)...)
 	return block, st, from
+}
+
+// threadLimits returns how many messages to ask for and the byte budget of
+// the block. The owner of the binding may choose both in the options of the
+// kind (contract.HistoryMessagesOption and HistoryBytesOption); without a
+// choice the kind's maxMessages and threadContextBytes apply. Negative means
+// no limit.
+func threadLimits(k contract.ConnectorKind, b connectors.Binding) (limit, maxBytes int) {
+	limit, maxBytes = k.HistoryLimit(0), threadContextBytes
+	msgs, bytes := k.ThreadContextLimits(b.Options)
+	if msgs != 0 {
+		limit = msgs
+	}
+	if bytes != 0 {
+		maxBytes = bytes
+	}
+	return limit, maxBytes
 }
 
 // threadStats counts what one thread read gave. It holds numbers only: the
@@ -90,8 +109,8 @@ func (st threadStats) fields(binding, kind string) []any {
 
 // threadBlock renders earlier messages of a thread as one block of untrusted
 // content: oldest first, one "Label: text" line each, at most limit messages
-// and maxBytes bytes of lines, the newest kept. The message skipID (the one
-// being answered) is left out. It returns "" when nothing is left. Text is
+// and maxBytes bytes of lines (a negative maxBytes: no byte limit), the
+// newest kept. The message skipID (the one being answered) is left out. It returns "" when nothing is left. Text is
 // what other people wrote, so each line is flattened (no control characters,
 // no line breaks) and the angle brackets that could close the block are
 // replaced. File names are shown, the bytes of a file never are.
@@ -114,13 +133,29 @@ func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker 
 			lines, shown = append(lines, l), append(shown, m)
 		}
 	}
-	if limit > 0 && len(lines) > limit {
+	if limit > 1 && len(lines) > limit {
+		// The first message says what the thread is about: keep it.
+		lines = append([]string{lines[0]}, lines[len(lines)-limit+1:]...)
+		shown = append([]contract.ConnectorHistoryMessage{shown[0]}, shown[len(shown)-limit+1:]...)
+		truncated = true
+	} else if limit > 0 && len(lines) > limit {
 		lines, shown, truncated = lines[len(lines)-limit:], shown[len(shown)-limit:], true
 	}
+	// When the lines are over the budget, the first message of the thread
+	// keeps its own part of it (its whole size, or half the budget at most),
+	// and the newest lines take the rest. A cut root is shown first, as it is.
+	if maxBytes < 0 {
+		maxBytes = math.MaxInt
+	}
+	keepRoot, budget, first := false, maxBytes, 0
+	if len(lines) > 1 && lineBytes(lines) > maxBytes {
+		keepRoot, first = true, 1
+		budget -= min(len(lines[0])+1, maxBytes/2)
+	}
 	used, from := 0, len(lines)
-	for from > 0 {
+	for from > first {
 		l := lines[from-1]
-		if used+len(l)+1 > maxBytes {
+		if used+len(l)+1 > budget {
 			break
 		}
 		used += len(l) + 1
@@ -128,13 +163,23 @@ func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker 
 	}
 	if from == len(lines) && len(lines) > 0 {
 		// The newest message alone is over the budget: keep its start.
-		lines[len(lines)-1] = cutBytes(lines[len(lines)-1], maxBytes-1)
-		from = len(lines) - 1
+		lines[len(lines)-1] = cutBytes(lines[len(lines)-1], budget-1)
+		used, from = len(lines[len(lines)-1])+1, len(lines)-1
 	}
-	if from > 0 {
-		truncated = true
+	if keepRoot {
+		if room := maxBytes - used - 1; len(lines[0]) > room {
+			lines[0], truncated = cutBytesMarked(lines[0], room), true
+		}
+		if from > 1 {
+			lines, shown = append([]string{lines[0]}, lines[from:]...), append(shown[:1:1], shown[from:]...)
+			truncated = true
+		}
+	} else {
+		if from > 0 {
+			truncated = true
+		}
+		lines, shown = lines[from:], shown[from:]
 	}
-	lines, shown = lines[from:], shown[from:]
 	if len(lines) == 0 {
 		st.Truncated = truncated
 		return "", st, carried{}
@@ -157,6 +202,13 @@ func renderThread(msgs []contract.ConnectorHistoryMessage, skipID string, asker 
 	}
 	st.Lines, st.Bytes, st.Truncated = len(lines), sb.Len(), truncated
 	return sb.String(), st, by
+}
+
+func lineBytes(lines []string) (n int) {
+	for _, l := range lines {
+		n += len(l) + 1
+	}
+	return n
 }
 
 // threadAsker identifies the sender of the message being answered, so that
@@ -263,4 +315,12 @@ func cutBytes(s string, n int) string {
 		n--
 	}
 	return s[:n]
+}
+
+// cutBytesMarked is cutBytes with a trailing ellipsis inside the n bytes.
+func cutBytesMarked(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return cutBytes(s, max(n-len("…"), 0)) + "…"
 }

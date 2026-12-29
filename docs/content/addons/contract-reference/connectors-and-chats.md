@@ -111,7 +111,13 @@ the bot) and, for a kind that declares `drafts`, `draft` (`chat`, `thread`, `dra
   `mediaNames` at most 8 names; the bytes of a file are never part of a history.
   `truncated` says that older messages exist. The text is what people wrote: the host
   treats it as untrusted, flattens it, bounds it (30 messages and 8 KiB by default),
-  and gives it to the first turn only. A failure or a `rate_limited` answer is
+  and gives it to the first turn only. A kind may let the owner of a binding change both
+  bounds with two options the host knows by ID: `threadMessages` (values `m<count>`, 1 to
+  200, or `unlimited`) and `threadBytes` (values `k<KiB>`, 1 to 256, or `unlimited`). A
+  binding that chose nothing keeps `maxMessages` and 8 KiB, so the manifest value is the
+  fallback. A choice replaces `maxMessages`. With `threadMessages` set to `unlimited` the
+  host sends `limit: -1`: return every message the platform gives, newest last. A kind
+  that declares neither option never gets `-1`. A failure or a `rate_limited` answer is
   logged and the turn goes on without the context; an add-on does not wait out a rate
   limit in this op. The add-on should read only the thread it is asked for. Core knows no
   platform: Slack's `conversations.replies` is the add-on's own business. The shared route

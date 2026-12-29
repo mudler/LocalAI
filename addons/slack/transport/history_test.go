@@ -67,6 +67,48 @@ var _ = Describe("the history of a thread", func() {
 		Expect(f.Calls("users.info")).To(Equal(1))
 	})
 
+	It("asks for no more than the default 30 messages when the host sends no limit", func() {
+		f := fake()
+		for i := 1; i <= 50; i++ {
+			add(f, fmt.Sprintf("100.%06d", i), map[string]any{"user": "U1", "text": fmt.Sprintf("m%d", i)})
+		}
+		out := history(f, 0, "")
+		Expect(out.Messages).To(HaveLen(30))
+		Expect(out.Truncated).To(BeTrue())
+	})
+
+	It("returns as many as an owner's larger choice asks for", func() {
+		f := fake()
+		for i := 1; i <= 150; i++ {
+			add(f, fmt.Sprintf("100.%06d", i), map[string]any{"user": "U1", "text": fmt.Sprintf("m%d", i)})
+		}
+		out := history(f, 100, "")
+		Expect(out.Messages).To(HaveLen(100))
+		Expect(out.Messages[0].Text).To(Equal("m51"))
+		Expect(out.Truncated).To(BeTrue())
+	})
+
+	It("returns the whole thread, oldest first, when the limit is unlimited", func() {
+		f := fake()
+		for i := 1; i <= 450; i++ {
+			add(f, fmt.Sprintf("100.%06d", i), map[string]any{"user": "U1", "text": fmt.Sprintf("m%d", i)})
+		}
+		out := history(f, contract.HistoryUnlimited, "")
+		Expect(out.Error).To(BeNil())
+		Expect(out.Messages).To(HaveLen(450))
+		Expect(out.Messages[0].Text).To(Equal("m1"))
+		Expect(out.Truncated).To(BeFalse())
+	})
+
+	It("still refuses a thread longer than the pages one history reads, with no limit", func() {
+		f := fake()
+		for i := 1; i <= 1100; i++ {
+			add(f, fmt.Sprintf("100.%06d", i), map[string]any{"user": "U1", "text": "x"})
+		}
+		out := history(f, contract.HistoryUnlimited, "")
+		Expect(out.Error).NotTo(BeNil())
+	})
+
 	It("refuses a thread that is longer than one history reads, rather than show its middle", func() {
 		f := fake()
 		for i := 1; i <= 1100; i++ {
