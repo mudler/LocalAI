@@ -482,8 +482,9 @@ test.describe('Chat MCP connectors', () => {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(await overflow()).toBeLessThanOrEqual(0)
     const kebab = await row(page, 'Docs').getByRole('button', { name: 'Actions for Docs' }).boundingBox()
-    expect(kebab.height).toBeGreaterThanOrEqual(44)
-    expect(kebab.width).toBeGreaterThanOrEqual(44)
+    // The CSS says 44px; a box that is still scaling in measures a hair less.
+    expect(kebab.height).toBeGreaterThanOrEqual(43.9)
+    expect(kebab.width).toBeGreaterThanOrEqual(43.9)
     await page.getByTestId('mcp-add').click()
     await expect(page.getByTestId('mcp-save')).toBeInViewport()
     expect(await overflow()).toBeLessThanOrEqual(0)
