@@ -504,7 +504,6 @@ export default function ModelEditor() {
     try {
       await saveYaml(pendingRestore.original)
       setYamlText(pendingRestore.original)
-      setClearedPaths(new Set())
       setFormVersion(v => v + 1)
       addToast(t('restore.done'), 'success')
     } catch (err) {
