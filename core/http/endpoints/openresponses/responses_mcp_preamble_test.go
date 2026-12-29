@@ -4,6 +4,7 @@ package openresponses
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync/atomic"
 
@@ -122,5 +123,74 @@ var _ = Describe("Responses keep the text said before a server-side MCP tool cal
 		completed := completedFromSSE(recorder.Body.String())
 		Expect(completed).NotTo(BeNil())
 		expectPreambleTrail(completed.Output)
+	})
+
+	// A call streamed as text is announced while the model still writes, so it
+	// takes an output index after the message's. The message must be finished
+	// under its own index.
+	It("finishes the message under the index it was added at", func() {
+		original := backend.ModelInferenceFunc
+		DeferCleanup(func() { backend.ModelInferenceFunc = original })
+		round := 0
+		backend.ModelInferenceFunc = func(
+			ctx context.Context, prompt string, messages schema.Messages,
+			images, videos, audios []string, loader *model.ModelLoader,
+			cfg *config.ModelConfig, cl *config.ModelConfigLoader, app *config.ApplicationConfig,
+			tokenCallback func(string, backend.TokenUsage) bool, tools, toolChoice string,
+			logprobs, topLogprobs *int, logitBias map[string]float64, metadata map[string]string,
+		) (func() (backend.LLMResponse, error), error) {
+			round++
+			first := round == 1
+			return func() (backend.LLMResponse, error) {
+				if !first {
+					tokenCallback(trailAnswer, backend.TokenUsage{})
+					return backend.LLMResponse{Response: trailAnswer}, nil
+				}
+				call := fmt.Sprintf(`{"name": %q, "arguments": {"account":"main"}}`, trailToolName)
+				tokenCallback(preambleText, backend.TokenUsage{})
+				tokenCallback(call, backend.TokenUsage{})
+				return backend.LLMResponse{
+					Response: preambleText + call,
+					ChatDeltas: []*pb.ChatDelta{{
+						Content:   preambleText,
+						ToolCalls: []*pb.ToolCallDelta{{Index: 0, Id: "call_1", Name: trailToolName, Arguments: `{"account":"main"}`}},
+					}},
+				}, nil
+			}, nil
+		}
+		cfg.FunctionsConfig.DisableToolCallValidation = true
+
+		exec := newTrailExecutor(&toolCalls)
+		c, recorder := trailContext()
+		input, openAIReq := trailRequest(c.Request().Context(), exec, true)
+		responseID := "resp_preamble_index"
+		DeferCleanup(func() { GetGlobalStore().Delete(responseID) })
+
+		Expect(handleOpenResponsesStream(c, responseID, 1, input, cfg, nil, nil, config.NewApplicationConfig(), "", openAIReq, nil, true, true, exec, evaluator)).To(Succeed())
+
+		added := map[string]int{}
+		done := map[string]int{}
+		calls := 0
+		for _, line := range strings.Split(recorder.Body.String(), "\n") {
+			if !strings.HasPrefix(line, "data: ") || line == "data: [DONE]" {
+				continue
+			}
+			var event schema.ORStreamEvent
+			Expect(json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &event)).To(Succeed())
+			if event.Item == nil || event.OutputIndex == nil {
+				continue
+			}
+			switch {
+			case event.Item.Type == "function_call":
+				calls++
+			case event.Item.Type != "message":
+			case event.Type == "response.output_item.added":
+				added[event.Item.ID] = *event.OutputIndex
+			case event.Type == "response.output_item.done":
+				done[event.Item.ID] = *event.OutputIndex
+			}
+		}
+		Expect(calls).To(BeNumerically(">", 0))
+		Expect(done).To(Equal(added))
 	})
 })

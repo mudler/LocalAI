@@ -1957,8 +1957,12 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 
 			// openMessage emits output_item.added and content_part.added for a
 			// new message item, which the text deltas then fill.
+			// messageOutputIndex is where the message item was added:
+			// outputIndex moves on when function calls are streamed after it.
+			messageOutputIndex := 0
 			openMessage := func() {
 				outputIndex++
+				messageOutputIndex = outputIndex
 				currentMessageID = fmt.Sprintf("msg_%s", uuid.New().String())
 				messageItem := &schema.ORItemField{
 					Type:    "message",
@@ -2460,13 +2464,13 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 						if !inToolCallMode {
 							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
 								Type: "response.output_text.done", SequenceNumber: sequenceNumber,
-								ItemID: currentMessageID, OutputIndex: &outputIndex, ContentIndex: &currentContentIndex,
+								ItemID: currentMessageID, OutputIndex: &messageOutputIndex, ContentIndex: &currentContentIndex,
 								Text: strPtr(textContent), Logprobs: emptyLogprobs(),
 							})
 							sequenceNumber++
 							sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
 								Type: "response.content_part.done", SequenceNumber: sequenceNumber,
-								ItemID: currentMessageID, OutputIndex: &outputIndex, ContentIndex: &currentContentIndex,
+								ItemID: currentMessageID, OutputIndex: &messageOutputIndex, ContentIndex: &currentContentIndex,
 								Part: &textPart,
 							})
 							sequenceNumber++
@@ -2477,7 +2481,7 @@ func handleOpenResponsesStream(c echo.Context, responseID string, createdAt int6
 						}
 						sendSSEEvent(c, toolNames, &schema.ORStreamEvent{
 							Type: "response.output_item.done", SequenceNumber: sequenceNumber,
-							OutputIndex: &outputIndex, Item: messageItem,
+							OutputIndex: &messageOutputIndex, Item: messageItem,
 						})
 						sequenceNumber++
 						collectedOutputItems = append(collectedOutputItems, *messageItem)
