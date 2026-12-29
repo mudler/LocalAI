@@ -178,7 +178,7 @@ test.describe('Keyboard', () => {
     const r = await page.request.post('/api/chats/skills', { data: { layer: 'personal', name: `kb-${Date.now().toString(36)}`, description: 'x', body: 'y' } })
     test.skip(!r.ok(), 'files are off on this server build')
     await page.reload()
-    await page.getByRole('button', { name: 'Delete' }).first().click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).first().click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Tab')

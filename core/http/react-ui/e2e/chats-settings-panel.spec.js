@@ -7,7 +7,7 @@ import { stubServerChat } from './chat-settings-fixtures.js'
 // chats-features-real.spec.js.
 
 const openSheet = async (page) => {
-  await page.getByRole('button', { name: 'Chat settings' }).click()
+  await page.getByTestId('chat-settings-button').click()
   const sheet = page.getByTestId('chat-settings')
   await expect(sheet).toBeVisible()
   return sheet

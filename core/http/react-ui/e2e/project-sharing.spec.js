@@ -291,7 +291,7 @@ test.describe('Chat', () => {
     const s = await installSharing(page)
     pulledChat(s, ['s:12'])
     await page.goto('/app/chats/c1')
-    await page.getByRole('button', { name: 'Chat settings' }).click()
+    await page.getByTestId('chat-settings-button').click()
     const section = page.getByTestId('chat-project-settings')
     await expect(section.getByTestId('chat-pulled-row')).toContainText('Brand guide')
     await expect(section.getByTestId('chat-pulled-shared-badge')).toHaveText('Shared')

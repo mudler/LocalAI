@@ -46,6 +46,15 @@ const withCoverage = base.extend({
       return route.fulfill({ json: { results: [], providers: providers.map(name => ({ name, ok: true, count: 0 })) } })
     })
 
+    // The first time focus mode folds the sidebar, the chat page floats a
+    // notice over the top of the page. It sits on the header controls and on
+    // the chips below them, so a spec that clicks there would wait on it. The
+    // key is the one the notice sets for "don't show again"; a spec of the
+    // notice itself removes it.
+    await page.addInitScript(() => {
+      try { localStorage.setItem('localai_chat_focus_hint_dismissed', 'true') } catch { /* private window */ }
+    })
+
     // V8 coverage path: collect native Chromium coverage (cheap), hand it to the
     // worker accumulator on teardown. Avoids running an instrumented bundle.
     if (V8_COVERAGE) {

@@ -21,7 +21,7 @@ test('the settings sheet saves the system prompt and sampling of the chat, and t
   const id = await startChat(page, 'settings please')
   await expect(lastAnswer(page)).toBeVisible({ timeout: 20_000 })
   await settled(page, id)
-  await page.getByRole('button', { name: 'Chat settings' }).click()
+  await page.getByTestId('chat-settings-button').click()
   const sheet = page.getByTestId('chat-settings')
   await expect(sheet).toBeVisible()
   await sheet.getByLabel('System prompt').fill('Answer in one line.')

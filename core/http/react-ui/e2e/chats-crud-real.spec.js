@@ -42,7 +42,7 @@ test.describe('Skills, agents, triggers and connectors against the real server',
 
     await page.goto('/app/skills')
     await page.getByTestId(`skill-row-${name}`).click()
-    await page.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
     await confirmDelete(page)
     await expect(page.getByTestId(`skill-row-${name}`)).toHaveCount(0)
     stored = await json(page, '/api/chats/skills')
@@ -64,8 +64,8 @@ test.describe('Skills, agents, triggers and connectors against the real server',
     // The new-agent wizard asks for a name and instructions, then the optional
     // steps; the description is part of the editor, so it is set there.
     await page.goto('/app/agents/new')
-    await page.getByLabel('Name', { exact: false }).first().fill(name)
-    await page.getByLabel('Instructions', { exact: false }).first().fill('Be brief.')
+    await page.getByLabel(/^Name/).first().fill(name)
+    await page.getByLabel(/^Instructions/).first().fill('Be brief.')
     for (let i = 0; i < 3; i++) await page.getByTestId('wizard-next').click()
     await page.getByTestId('wizard-create').click()
     await expect(page).toHaveURL(/\/app\/agents\/[^/]+$/)
