@@ -391,6 +391,10 @@ model gets a default model, and that model must also be in the list. A request
 is refused when it names a model outside the list in the path, the query or the
 body.
 
+A quota on a model counts a request when that model is the name the client
+asked for, such as a router, an alias or a failover chain, or the model that
+served it. One request counts once per rule.
+
 Quotas are managed with `PUT /api/auth/admin/users/{id}/quotas`, using a
 `window` string. The shortest window is `1s`. Existing aliases (`1m`, `5m`,
 `1h`, `6h`, `1d`, `7d`, `30d`) and Go duration strings such as `90m` are
