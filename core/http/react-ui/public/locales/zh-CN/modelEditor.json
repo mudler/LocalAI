@@ -256,6 +256,7 @@
             "options_localai_kpool_reuse": "Qwen4 模型不再每步为整个上下文建立工作列表",
             "options_localai_kv_pad": "多个并行请求时减少慢步",
             "options_localai_mtp_prompt_lite": "带 MTP 草稿器时提示词更短：草稿器只填充自己的缓存",
+            "options_localai_fast_logprobs": "更快的对数概率",
             "options_localai_mtp_wide": "更长的 MTP 草稿",
             "options_localai_mtp_one_stream": "带 MTP 头的单流草稿",
             "options_localai_mtp_vocab_paired": "MTP 草稿词表的成对探测",
@@ -865,6 +866,7 @@
             "options_localai_kpool_reuse": "带池化索引器的模型（Qwen4）：每个解码步骤都在新的向量里建立需要重新计算的池的列表，向量为上下文的每个单元各留一项，然后再清零。现在服务器会把这些向量从一步保留到下一步。每一步计算的池不变，因此输出不变。关闭后与之前一样，每步都分配并清零这些向量。",
             "options_localai_kv_pad": "有多个并行请求时，每一步所看的窗口会向上取整到 256 个单元的倍数，Qwen4 索引器的池列表会向上取整到 64 个池。八个请求每 32 步就会越过一次这样的取整边界，服务器随后重建该步，并在没有已捕获图的情况下运行一次：55 ms 的步骤变成 +40 ms。现在取整随并行请求数增长（最多 2048 个单元），因此大约每 128 步才发生一次。补齐的单元被屏蔽，输出不变。单个请求保持原来的取整。在与 CPU 共享内存的 GPU（DGX Spark、Jetson Thor）上默认开启，这是测量过的；其他负载在那里测量之前保持原来的取整。关闭则使用原来的取整。",
             "options_localai_mtp_prompt_lite": "带多标记预测（MTP）草稿器的模型：模型读取提示词时，以及每次校验草稿标记之后，草稿器会在相同的标记上运行它的块，只是为了填充它自己的键、值和索引器缓存，供它后续的草稿读取。以前它运行整个块，包括注意力、前馈网络和专家，而没有人读取这个结果。现在它只计算缓存需要的部分，并在模型仍在读取提示词时就准备好这一步。缓存里的值相同，所以草稿和输出不变。关闭则像以前一样运行整个块。",
+            "options_localai_fast_logprobs": "返回对数概率的回复（logprobs、top_logprobs）：此前服务器为每个词元建立整个词表的候选列表，对每个 logit 取指数，再把每一项相除；在词表为 248,000 个词元的 Jetson Thor 的 CPU 上，每个请求每一步约需 3.8 ms，期间 GPU 在等待。现在它在一次扫描该行时选出所请求的前几名词元，并用向量指数把指数值相加。在运行 Qwen4-35B-A3B 的 Jetson Thor 上，带对数概率的贪心回复在单个请求时快 18%，八个请求同时进行时快 48%。 词元及其顺序相同；因为求和的顺序不同，概率在最后几位上有差异（最多约为其值的 2e-3）。在测量的回复中，它们比精确路径的值低，最多约 0.002。不要求对数概率的请求不变。没有此开关时，服务器使用精确路径，它用更少的工作算出与上游相同的值。当负载中的每个 GPU 都与 CPU 共享内存时（已在此类设备上测量）默认开启；有独立显存的 GPU 和 CPU 负载在测量之前保持精确路径。关闭则使用精确路径。",
             "options_localai_mtp_wide": "自动起草中带多词元预测（MTP）头的模型，一次一个请求：一份草稿最多 16 个词元，而不是 6 个；接受草稿词元较少的文本得到两个词元的草稿，而不是让草稿模型休息。模型会验证每个草稿词元。Qwen4-35B-A3B 在 Jetson Thor 上十个提示的回复快 12.8%（列表 18.5%，代码 17.7%，数列 16.5%，数据 13.8%，表格 2.2%，散文相同）。在 DGX Spark 上，上限 16 并不更快，而使用单独 MTP 草稿文件的模型（NemoChonk）用长草稿时更慢，因此自动模式只在 Jetson Thor 上对模型文件内的 MTP 头开启。模型设置的草稿长度优先。",
             "options_localai_mtp_one_stream": "文件内带有多词元预测（MTP）头的模型，一次一个请求：起草器在每一步固定起草 3 个词元且不休息，多个请求时本来就是这样；此前它会测量三种起草方式并在其间休息。模型会验证每个草稿词元。DGX Spark 上的 Qwen4-35B-A3B NVFP4，一个请求：文档快 22%，对话快 42%，结构化文本快 11%，散文快 8%，速度在各轮之间只波动 0.5%，而不是最多 25%。4 个和 8 个请求时，速度在低 3% 与高 7% 之间。自动模式只在 GB10 上、对 MTP 头在文件内且未设置草稿长度的模型开启；其他 GPU、Jetson Thor 和块式起草器保持默认。关闭则回到之前的行为（此时变量为 2）。",
             "options_localai_mtp_vocab_paired": "MTP 头的草稿词表守卫在短词元列表（每个草稿词元 1.0 毫秒）和完整头（2.7 毫秒）之间选择。成对探测会在相同的回复上以 4 步为一轮轮流试用两个头，因此选择不再取决于哪段文本先到；完整头必须快 10% 才会胜出。模型会验证每个草稿词元。在 DGX Spark 上用单流草稿、一个请求时，它是单流设置收益的一部分（仅成对探测：三类文本上快 9% 到 18%）。自动模式在 GB10 上开启，并在较长 MTP 草稿下于 Jetson Thor 上开启。关闭则保留逐个比较两个头的窗口。",
@@ -948,6 +950,7 @@
             "options_localai_kpool_reuse": "Qwen4 的回复会稍快一些。结果不变。",
             "options_localai_kv_pad": "多个并行请求的回复慢步更少。结果不变。",
             "options_localai_mtp_prompt_lite": "带 MTP 草稿器的模型处理长提示词时，回复开始得更早。结果不变。当 GPU 与 CPU 共享内存时默认开启（已在 DGX Spark 和 Jetson Thor 上测量）。",
+            "options_localai_fast_logprobs": "返回对数概率（logprobs）的回复会更快地算出它们。",
             "options_localai_mtp_wide": "带 MTP 头的模型在 Jetson Thor 上一次一个请求时回复更快。模型会验证每个草稿词元。自动模式只在那里使用。",
             "options_localai_mtp_one_stream": "MTP 头在文件内的模型，在 DGX Spark 上一次一个请求时回复更快：起草器每一步起草 3 个词元。模型会验证每个草稿词元。自动模式只在那里使用。",
             "options_localai_mtp_vocab_paired": "草稿词表守卫在相同的回复上比较短列表和完整头。模型会验证每个草稿词元。自动模式在 DGX Spark 和 Jetson Thor 上使用。",
@@ -1059,7 +1062,8 @@
             "localai_mmq_few_short": "不是逐位相同：与默认内核相比，矩阵乘积的最大相对差异在 4 到 8 列时为 2.9e-04，在 9 到 24 列时为 3.1e-07；贪心回复可能不同。",
           "localai_prompt_chunk": "只改变微批(2048 到 1024),相对默认输出在 4K 上下文的平均 KL 为 0.040,16K 为 0.053,首选词元在 93.0% 和 93.3% 的位置相同(GB10 上的 Qwen4-35B-A3B);更长的块是同类的改变;配合 NVFP4 专家运算,相对 2048 的块为 0.071 和 0.062。",
           "localai_gpu_sample_temp": "相同种子下，GPU 在使用 top-k 40 和 top-p 0.95 的 1000 次抽样中有 100% 给出与 CPU 相同的 token，在不使用 top-k 的 200 次抽样中有 93%。只用 min-p 时，同一种子的 token 不同，因为候选的顺序不同，但 token 直方图与 CPU 一致（自由度 2 的卡方值 2.0）。Jetson Thor 上的 Qwen4-35B-A3B。",
-          "localai_gpu_sample_penalty": "存在或频率惩罚给出 CPU 的 token。重复惩罚在 CPU 做除法的地方改为乘以倒数，因此在罕见的近似平局中另一个 token 可能胜出。NVIDIA GB10, Jetson Thor 上的 Qwen4-35B-A3B。"
+          "localai_gpu_sample_penalty": "存在或频率惩罚给出 CPU 的 token。重复惩罚在 CPU 做除法的地方改为乘以倒数，因此在罕见的近似平局中另一个 token 可能胜出。NVIDIA GB10, Jetson Thor 上的 Qwen4-35B-A3B。",
+          "localai_fast_logprobs": "词元及其顺序相同；对数概率与精确路径的值相差的是对整个词表求 float 和时的舍入，在测量的回复中最多低约 0.002。关闭则恢复精确路径。Jetson Thor 上的 Qwen4-35B-A3B。"
         },
         "applied": "{{row}}：{{level}}",
         "changesOutput": "改变输出",

@@ -1,0 +1,249 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+server: compute only the log-probabilities a reply reads (LocalAI).
+
+For every token of a request with log-probabilities, get_token_probabilities()
+filled a candidate array of the whole vocabulary, sorted its head, took the
+exponential of every logit and divided every entry by the sum. The caller
+reads the n_probs most likely tokens and the probability of the sampled one.
+With 248,000 tokens (Qwen4) this was about 3.8 ms per row and step on the
+host of a Jetson Thor while the GPU waits.
+
+A new header (tools/server/localai-logprobs.h) has two paths:
+- exact, always on: the same fill, partial sort, exponentials and sum in the
+  same order, into an array kept between calls; only the entries the caller
+  reads are divided. Every value is the one upstream returns.
+- one pass, LLAMA_LOCALAI_FAST_LOGPROBS=1: the n_probs largest logits by the
+  top-k selection of patch 0021 (the order of upstream's partial sort, ties
+  included) and the sum of the exponentials with a vector exponential
+  (aarch64; a scalar loop with a double sum elsewhere). No candidate array.
+  A probability differs from the exact one by the rounding of a float sum
+  over the whole row (up to about 2e-3 of its value with Qwen4; lower by
+  0.0008 to 0.0019 in the measured replies). It takes
+  the exact path on a NaN, a row without a finite maximum, a row of backend
+  sampler candidates and n_probs above 64. Without backend candidates,
+  llama_get_sampled_candidates_ith() returns the IDs of the whole vocabulary
+  (not nullptr), so the test for a full row is that there are no backend
+  sampled logits and the row has one entry per token of the vocabulary.
+Drop this patch when the server computes the log-probabilities without the
+full candidate array.
+
+diff --git a/tools/server/localai-logprobs.h b/tools/server/localai-logprobs.h
+new file mode 100644
+index 000000000..177d9882f
+--- /dev/null
++++ b/tools/server/localai-logprobs.h
+@@ -0,0 +1,176 @@
++// LocalAI: the probabilities of a row for the log-probabilities of a reply.
++//
++// get_token_probabilities() filled a candidate array of the whole vocabulary for every token, sorted its head, took
++// the exponential of every logit, then divided every entry by the sum. The caller reads n_top of them and the
++// probability of the sampled token. With 248,000 tokens (Qwen4) that was about 3.8 ms per row and step on the host
++// of a Jetson Thor.
++//
++// - exact (always): the same fill, partial sort, exponentials and sum, in the same order, into an array kept between
++//   calls; only the entries the caller reads are divided. Every value is the one upstream returns.
++// - one pass (switch localai_fast_logprobs, LLAMA_LOCALAI_FAST_LOGPROBS): the n_top largest logits by one scan of
++//   the row (the selection of patch 0021, which leaves the tokens in the order of upstream's partial sort, ties
++//   included), and the sum of the exponentials with a vector exponential in 16 lanes (aarch64; a scalar loop with
++//   a double sum elsewhere). No candidate array. The sum is taken in another order and the exponential differs in
++//   the last bits, so a probability differs from the exact one by the rounding of a float sum of the whole row (up
++//   to about 2e-3 of its value at 248,000 tokens with Qwen4, lower in the measured replies). It gives up
++//   (exact path) on a NaN, on a row with no finite maximum, on a row of backend sampler candidates and for n_top
++//   above 64.
++#pragma once
++
++#include "llama.h"
++#include "localai-fast-sample.h" // patch 0021: the top-k selection of a row
++
++#include <algorithm>
++#include <cmath>
++#include <cstdlib>
++#include <cstring>
++#include <limits>
++#include <vector>
++
++#if defined(__ARM_NEON) && defined(__aarch64__) && !defined(_MSC_VER)
++#include <arm_neon.h>
++#define LOCALAI_LOGPROBS_NEON 1
++#endif
++
++// "1" turns the one-pass path on, "0" (or unset) keeps the exact path. grpc-server.cpp writes the variable from the
++// model option, or from the automatic rule, before the model loads.
++static inline bool localai_fast_logprobs_on() {
++    static const bool on = [] {
++        const char * e = std::getenv("LLAMA_LOCALAI_FAST_LOGPROBS");
++        return e != nullptr && std::atoi(e) == 1;
++    }();
++    return on;
++}
++
++#if defined(LOCALAI_LOGPROBS_NEON)
++// exp(x) for four floats, about 1.5 ulp; the polynomial of ggml's ggml_v_expf (ggml-cpu/vec.h)
++static inline float32x4_t localai_logprobs_v_expf(float32x4_t x) {
++    const float32x4_t r = vdupq_n_f32(0x1.8p23f);
++    const float32x4_t z = vfmaq_f32(r, x, vdupq_n_f32(0x1.715476p+0f));
++    const float32x4_t n = vsubq_f32(z, r);
++    const float32x4_t b = vfmsq_f32(vfmsq_f32(x, n, vdupq_n_f32(0x1.62e4p-1f)), n, vdupq_n_f32(0x1.7f7d1cp-20f));
++    const uint32x4_t  e = vshlq_n_u32(vreinterpretq_u32_f32(z), 23);
++    const float32x4_t k = vreinterpretq_f32_u32(vaddq_u32(e, vreinterpretq_u32_f32(vdupq_n_f32(1))));
++    const uint32x4_t  c = vcagtq_f32(n, vdupq_n_f32(126));
++    const float32x4_t u = vmulq_f32(b, b);
++    const float32x4_t j = vfmaq_f32(vmulq_f32(vdupq_n_f32(0x1.ffffecp-1f), b),
++                                    vfmaq_f32(vfmaq_f32(vdupq_n_f32(0x1.fffdb6p-2f), vdupq_n_f32(0x1.555e66p-3f), b),
++                                              vfmaq_f32(vdupq_n_f32(0x1.573e2ep-5f), vdupq_n_f32(0x1.0e4020p-7f), b), u),
++                                    u);
++    if (!vpaddd_u64(vreinterpretq_u64_u32(c))) {
++        return vfmaq_f32(k, j, k);
++    }
++    const uint32x4_t  d  = vandq_u32(vclezq_f32(n), vdupq_n_u32(0x82000000));
++    const float32x4_t s1 = vreinterpretq_f32_u32(vaddq_u32(d, vdupq_n_u32(0x7f000000)));
++    const float32x4_t s2 = vreinterpretq_f32_u32(vsubq_u32(e, d));
++    return vbslq_f32(vcagtq_f32(n, vdupq_n_f32(192)), vmulq_f32(s1, s1),
++                     vbslq_f32(c, vmulq_f32(vfmaq_f32(s2, s2, j), s1), vfmaq_f32(k, k, j)));
++}
++#endif
++
++// sum of exp(l[i] - mx) over the row
++static inline float localai_logprobs_sum_exp(const float * l, int32_t n, float mx) {
++    int32_t i = 0;
++    double  s = 0.0;
++#if defined(LOCALAI_LOGPROBS_NEON)
++    const float32x4_t m  = vdupq_n_f32(mx);
++    float32x4_t       a0 = vdupq_n_f32(0.0f), a1 = a0, a2 = a0, a3 = a0;
++    for (; i + 16 <= n; i += 16) {
++        a0 = vaddq_f32(a0, localai_logprobs_v_expf(vsubq_f32(vld1q_f32(l + i + 0), m)));
++        a1 = vaddq_f32(a1, localai_logprobs_v_expf(vsubq_f32(vld1q_f32(l + i + 4), m)));
++        a2 = vaddq_f32(a2, localai_logprobs_v_expf(vsubq_f32(vld1q_f32(l + i + 8), m)));
++        a3 = vaddq_f32(a3, localai_logprobs_v_expf(vsubq_f32(vld1q_f32(l + i + 12), m)));
++    }
++    s = vaddvq_f32(vaddq_f32(vaddq_f32(a0, a1), vaddq_f32(a2, a3)));
++#endif
++    for (; i < n; ++i) {
++        s += expf(l[i] - mx);
++    }
++    return (float) s;
++}
++
++// the one-pass path: top holds the k largest logits in the order upstream's partial sort leaves them (the top-k
++// selection of patch 0021), with their probabilities; *p_tok the probability of tok. false: take the exact path (a
++// NaN, no finite maximum, a row no longer than k)
++static inline bool localai_logprobs_one_pass(const float * l, int32_t n, int32_t k, llama_token tok,
++                                             std::vector<llama_token_data> & top, float * p_tok) {
++    if (k <= 0 || k > 128 || n <= k || !localai_fast_sample_row_top_k(l, n, k, top) || !std::isfinite(top[0].logit)) {
++        return false;
++    }
++    const float mx  = top[0].logit;
++    const float sum = localai_logprobs_sum_exp(l, n, mx);
++    if (!(sum > 0.0f) || !std::isfinite(sum)) {
++        return false;
++    }
++    for (auto & t : top) {
++        t.p = expf(t.logit - mx) / sum;
++    }
++    if (tok >= 0 && tok < n) {
++        *p_tok = expf(l[tok] - mx) / sum;
++    }
++    return true;
++}
++
++// The n_top most likely tokens of output idx, most likely first, with their probabilities, in top (at most n_top
++// entries, fewer when the row is shorter). Returns true and sets *p_tok when tok is in the row: the first entry with
++// that ID, as the earlier caller searched it.
++static inline bool localai_token_probabilities(llama_context * ctx, int idx, size_t n_top, llama_token tok,
++                                               std::vector<llama_token_data> & top, float * p_tok) {
++    const float *       logits      = llama_get_logits_ith(ctx, idx);
++    const llama_token * sampled_ids = llama_get_sampled_candidates_ith(ctx, idx);
++    const int           n_logits    = llama_get_sampled_logits_count_ith(ctx, idx);
++
++    // the one pass reads the logits row by token ID: only without backend sampler candidates, where the candidate IDs
++    // are the identity (llama_get_sampled_candidates_ith returns the IDs of the whole vocabulary then, not nullptr)
++    const bool full_row = llama_get_sampled_logits_ith(ctx, idx) == nullptr &&
++                          n_logits == llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
++    if (localai_fast_logprobs_on() && full_row && n_top > 0 && n_top <= 64 && n_logits > 0 &&
++        localai_logprobs_one_pass(logits, n_logits, (int32_t) std::min<size_t>(n_top, n_logits), tok, top, p_tok)) {
++        return tok >= 0 && tok < n_logits;
++    }
++
++    // exact: upstream's steps, into an array kept between calls
++    static thread_local std::vector<llama_token_data> cur;
++    cur.resize(n_logits);
++    if (sampled_ids) {
++        for (int i = 0; i < n_logits; i++) {
++            cur[i] = llama_token_data{ sampled_ids[i], logits[i], 0.0f };
++        }
++    } else {
++        for (llama_token token_id = 0; token_id < n_logits; token_id++) {
++            cur[token_id] = llama_token_data{ token_id, logits[token_id], 0.0f };
++        }
++    }
++    if (n_top > cur.size()) {
++        n_top = cur.size();
++    }
++    if (n_top > 0) {
++        std::partial_sort(cur.begin(), cur.begin() + n_top, cur.end(),
++                          [](const llama_token_data & a, const llama_token_data & b) { return a.logit > b.logit; });
++    }
++    float max_l = -std::numeric_limits<float>::infinity();
++    if (n_top > 0) {
++        max_l = cur[0].logit;
++    } else {
++        for (const auto & t : cur) {
++            max_l = std::max(max_l, t.logit);
++        }
++    }
++    float cum_sum = 0.0f;
++    for (auto & t : cur) {
++        float p = expf(t.logit - max_l);
++        t.p = p;
++        cum_sum += p;
++    }
++    top.assign(cur.begin(), cur.begin() + n_top);
++    for (auto & t : top) {
++        t.p /= cum_sum;
++    }
++    for (size_t i = 0; i < cur.size(); i++) {
++        if (cur[i].id == tok) {
++            *p_tok = cur[i].p / cum_sum;
++            return true;
++        }
++    }
++    return false;
++}
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 2a26c3ecd..e135024bb 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -6,6 +6,7 @@
+ #include "ngram_gate.h"   // LocalAI: n-gram drafting by default, with a self-off rule (ngram_auto)
+ #include "hostprof.h"    // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ #include "draft_vocab_policy.h" // LocalAI: draft vocabulary trim guard (spec_vocab_trim auto)
++#include "localai-logprobs.h" // LocalAI: probabilities for the log-probabilities of a reply
+ #include <atomic>
+ #include <cstdlib>
+ #include <thread>
+@@ -3421,18 +3422,13 @@ private:
+                 });
+             }
+         } else {
+-            std::vector<llama_token_data> cur = get_token_probabilities(ctx_tgt, idx, n_probs_request);
+-            const size_t max_probs = cur.size();
+-            const size_t n_probs = std::min(max_probs, n_probs_request);
+-
+-            // set probability for sampled token
+-            for (size_t i = 0; i < max_probs; i++) {
+-                // set probability for sampled token
+-                if (cur[i].id == result.tok) {
+-                    result.prob = cur[i].p;
+-                    break;
+-                }
++            // LocalAI: the top n_probs and the sampled token only, see localai-logprobs.h
++            std::vector<llama_token_data> cur;
++            float p_tok = 0.0f;
++            if (localai_token_probabilities(ctx_tgt, idx, n_probs_request, result.tok, cur, &p_tok)) {
++                result.prob = p_tok;
+             }
++            const size_t n_probs = std::min(cur.size(), n_probs_request);
+ 
+             // set probability for top n_probs tokens
+             result.probs.reserve(n_probs);

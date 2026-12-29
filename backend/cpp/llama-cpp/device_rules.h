@@ -212,6 +212,12 @@ inline bool auto_mtp_prompt_lite(const std::vector<props> & gpus) {
 inline bool auto_yield_park(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
+// 0356 localai_fast_logprobs (the probabilities of log-probabilities differ in the last digits, the tokens do not):
+// on for a load whose GPUs share the memory of the CPU, where it was measured. A discrete card and a CPU load keep the
+// exact path until they are measured.
+inline bool auto_fast_logprobs(const std::vector<props> & gpus) {
+    return load_shares_cpu_memory(gpus);
+}
 // localai_gpu_sample_temp (backend_sampling.h; the seeded token can differ): the same load rule, and no drafting,
 // which backend_sampling.h tests
 inline bool auto_gpu_sample_temp(const std::vector<props> & gpus) {

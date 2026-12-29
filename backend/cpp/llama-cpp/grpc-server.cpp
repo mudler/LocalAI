@@ -1365,6 +1365,12 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     if (localai_dev::auto_mtp_prompt_lite(localai_load_gpus())) {
         localai_default_env("LLAMA_LOCALAI_MTP_PROMPT_LITE", "1");
     }
+    // 0356 (log-probabilities in one pass over the row) is off in the library. It was measured faster on Jetson Thor,
+    // so it is on for a load whose GPUs share the memory of the CPU. localai_fast_logprobs and a variable of the caller
+    // are kept; a discrete card and a CPU load keep the exact path until they are measured.
+    if (localai_dev::auto_fast_logprobs(localai_load_gpus())) {
+        localai_default_env("LLAMA_LOCALAI_FAST_LOGPROBS", "1");
+    }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
 

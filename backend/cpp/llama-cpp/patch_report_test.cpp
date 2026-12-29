@@ -87,6 +87,7 @@ int main() {
         EXPECT(state_of(r, "localai_kpool_reuse") == "on");
         EXPECT(state_of(r, "localai_kv_pad") == "on");
         EXPECT(state_of(r, "localai_mtp_prompt_lite") == "off"); // off by default
+        EXPECT(state_of(r, "localai_fast_logprobs") == "off"); // off by default
         EXPECT(state_of(r, "localai_ext_gdn_replay") == "on");
         EXPECT(state_of(r, "localai_mtp_wide") == "off"); // off by default
         EXPECT(state_of(r, "localai_metal_fa_gqa") == "not_used");

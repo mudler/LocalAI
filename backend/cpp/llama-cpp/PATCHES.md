@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 131 patches through `0355-prompt-cache-disk-content-id.patch` in filename order.
+applies all 132 patches through `0356-logprobs-top-only.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -170,6 +170,7 @@ description. `patch` ignores all of it.
 | `0353-cuda-qkv-conv-replay.patch` | CUDA, the in-place convolution of 0322 in a context that keeps rollback snapshots (a drafter is loaded: MTP, a draft model or n-gram drafting), prompt batches of 64 tokens or more. In such a context the conv state of a recurrent layer is a history (`build_conv_state_replay`): `GET_ROWS` takes the window columns from the history and the store writes the last columns back, so the pattern of 0322 did not match and a NemoChonk Nano prompt kept the `CONCAT` copies of the q, k and v projections and the upstream kernel. `graph_optimize` now moves the `CONCAT` nodes in front of the `GET_ROWS`, and the kernel of 0322 reads the window through the column indices and writes the store with the strides of the history, with the arithmetic of `ssm_conv_state_f32`, so the output is bit-identical. On when unset wherever 0322 runs; it never runs where 0322 does not. `LLAMA_LOCALAI_QKV_CONV_REPLAY=0` (`localai_qkv_conv_replay:false`) keeps the `CONCAT` copy and the upstream kernel in such a context. `LLAMA_LOCALAI_QKV_CONV_TRACE` is for debugging. Rules below. |
 | `0354-cuda-mul-mat-strided-batched-dim3.patch` | Backport of ggml-org/llama.cpp#35989 (merged as `3c13a6e30951f860e91391cc898ed1407daa3c73`, 2026-12-27; not in the pin), by Pascal (@ServeurpersoCom). CUDA, the cuBLAS route of `MUL_MAT`: a batched product whose src0 is broadcast across dim 3 only (`r2 == 1`, `ne03 == 1`, `ne02 > 1`, src0 and src1 contiguous across dim 2) runs one `cublasGemmStridedBatchedEx` per dim 3 index, where the pin builds a pointer list for every matrix and calls `cublasGemmBatchedEx`. The Qwen4 conv layers of a prompt batch with many sequences have this shape. No switch (see "Rules for 0354"). **Drop it when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`.** |
 | `0355-prompt-cache-disk-content-id.patch` | `tools/server/`, all backends. The compat id of the disk prompt cache identifies a model file (also mmproj, draft, LoRA, control vector) by base name, size and the sha256 in `<file>.sha256`, when that file is not older than the model file; else by path, size and mtime as upstream. A copy of the same weights on another machine can then read an entry. Every shard of a split GGUF (`split.count`, `gguf_shards.h`) is identified this way, because the first shard can hold metadata only. Covered by `prompt_cache_disk_check`. |
+| `0356-logprobs-top-only.patch` | `tools/server/`, all backends; replies with log-probabilities. The server computes only the probabilities a reply reads: an exact path (always on) with upstream's steps into a kept array, dividing only the entries it returns, so every value is bit-identical; and a one-pass path that selects the top tokens with the top-k scan of 0021 and sums the exponentials with a vector exponential, with no candidate array. The one-pass probabilities differ from upstream's in the last digits; tokens and order do not. Automatic: on for a load whose GPUs share the memory of the CPU (measured on Jetson Thor), off elsewhere; `LLAMA_LOCALAI_FAST_LOGPROBS=0` (`localai_fast_logprobs:false`) keeps the exact path and `LLAMA_LOCALAI_FAST_LOGPROBS=1` (`localai_fast_logprobs:true`) takes the one pass on any device. See "Rules for 0356". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -231,8 +232,8 @@ after a change. A difference without a written reason fails the test, and so
 does any change on the devices a switch was measured on. Change a rule only
 with a measurement in this file on the class of device it admits. These
 switches ask the rules: 0096, 0097 (through 0124), 0134, 0154, 0320, 0322,
-0327, 0251 (`localai_yield_park`), `localai_gpu_sample_temp`, `localai_gpu_sample_penalty` and the
-extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_tile`,
+0327, 0251 (`localai_yield_park`), `localai_gpu_sample_temp`, `localai_gpu_sample_penalty`, 0356
+(`localai_fast_logprobs`) and the extension switches `localai_ext_hc_pre`, `localai_ext_hc_gate_tile`,
 `localai_ext_ffn_post`, `localai_ext_hc_few`, `localai_ext_gdn` and `localai_ext_rows16`.
 
 The per-device rule of these switches is "an NVIDIA GPU that shares memory
@@ -254,8 +255,8 @@ no end-to-end speed run of them, so an Orin user gets them on by default with
 no speed measurement; the output does not change. `localai_hc_norm` and
 `localai_gdn_close_split` stay at 11.0: their op tests abort in
 `cublasCreate` on that board, with the switch on and off. The load rule of
-`localai_yield_park`, `localai_gpu_sample_temp`, `localai_gpu_sample_penalty` and the other unified-memory
-defaults of `grpc-server.cpp` is "every GPU of the load shares memory with the
+`localai_yield_park`, `localai_gpu_sample_temp`, `localai_gpu_sample_penalty`, `localai_fast_logprobs` and the
+other unified-memory defaults of `grpc-server.cpp` is "every GPU of the load shares memory with the
 CPU". It is unchanged, and it already covers Jetson AGX Orin, AMD APUs such as
 Strix Halo and integrated GPUs under Vulkan, where these defaults were not
 measured. Metal reports its device as a discrete GPU, so an Apple load is
@@ -11202,3 +11203,52 @@ Carried as the pull request has it: one new `else if` before the `cublasGemmBatc
   upstream numbers.
 - **Drop** the patch and its test diff when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`; the new case then
   comes with the pin.
+
+## Rules for 0356 (log-probabilities of the top tokens only)
+
+- `get_token_probabilities()` filled a candidate array of the whole vocabulary for every token of a reply with
+  log-probabilities, sorted its head, took the exponential of every logit and divided every entry by the sum. The
+  reply reads the `n_probs` most likely tokens and the probability of the sampled one. With the 248,000 tokens of
+  Qwen4 this took about 3.8 ms per row and step on the host of a Jetson Thor while the GPU waited (a trace of the
+  server loop: 3.77 ms per round with one request, 29.7 ms with eight).
+- Exact path, always on: the same fill, partial sort, maximum and sum of exponentials in the same order, into an
+  array kept between calls, and only the entries the reply reads are divided. Every value is the one upstream
+  returns: the text and the log-probabilities of every reply with one request were the same as master, in 4 of 4
+  requests in each of two rounds.
+- One-pass path, `localai_fast_logprobs` (`LLAMA_LOCALAI_FAST_LOGPROBS=1`): the `n_probs` largest logits by the
+  top-k scan of 0021, in the order of upstream's partial sort (ties included), and the sum of the exponentials in one
+  pass with a vector exponential on aarch64 (the polynomial of ggml's `ggml_v_expf`) or a scalar loop with a double
+  sum elsewhere. A probability differs from upstream's by the rounding of a float sum over the whole row: up to
+  about 2e-3 of its value with Qwen4 on Thor (5e-4 on random rows). In the measured Qwen4 replies the one-pass
+  values were lower than the exact path's by 0.0008 (median) to 0.0019. Whether they are nearer to the true value was
+  not measured on real rows, and this series does not claim it. `localai_fast_logprobs` off restores the exact path.
+  Tokens and their order do not change. It takes the exact path on a
+  NaN, a row without a finite maximum, a row of backend sampler candidates and `n_probs` above 64. Without backend
+  candidates `llama_get_sampled_candidates_ith()` returns the IDs of the whole vocabulary, not `nullptr`, so the test
+  for a full row is "no backend sampled logits and one entry per token of the vocabulary".
+- Microbenchmark, one row of 248,320 logits, top 5: Jetson AGX Orin (Cortex-A78AE) upstream 1.9 to 2.2 ms, exact
+  1.58 ms, one pass 0.47 ms; x86 (Ryzen) upstream 1.3 to 1.4 ms, exact 1.0 ms, one pass 0.81 ms.
+- Jetson Thor, Qwen4-35B-A3B NVFP4, 512-token prompts, 256 new tokens, greedy with `logprobs` (mean tokens per second
+  of one request; 4 requests at one stream, 8 and 16 at four and eight streams; two rounds of each build):
+
+| streams | master | exact path (switch off) | one pass (switch on) |
+|---|---|---|---|
+| 1 | 43.29 tok/s | 45.26 tok/s, 4.6% faster | 51.25 tok/s, 18.4% faster |
+| 4 | 20.70 tok/s | 22.70 tok/s, 9.7% faster | 28.47 tok/s, 37.5% faster |
+| 8 | 12.81 tok/s | 14.09 tok/s, 10.0% faster | 18.99 tok/s, 48.2% faster |
+
+  Master and the exact path ran one round in this job (master gave 43.21 and 43.31 tok/s at one stream in an
+  earlier job), the one-pass path two (51.34 and 51.16 at one stream, 28.37 and 28.57 at four, 18.91 and 19.07 at
+  eight). Both columns of the series include 0358, which with `ignore_eos` takes the sampler of these rows from
+  0.76 to 0.19 ms per round at one stream. Host time of the log-probabilities per round: 3.85 ms on master, 3.36 ms
+  exact, 1.07 ms one pass at one stream; 29.08, 26.32 and 8.49 ms at eight. The exact path gave the same text and
+  log-probabilities as master in 4 of 4 requests; the one-pass path the same text, tokens and top-token lists, with
+  log-probabilities lower by 0.0008 (median) to 0.0019. With
+  drafting and log-probabilities the one-pass path gave 71.07, 33.13 and 21.29 tok/s at one, four and eight
+  streams (master 56.45, 23.08 and 14.97 in the earlier job).
+
+- Automatic: on for a load whose GPUs share the memory of the CPU (`auto_fast_logprobs`, the load rule of
+  `grpc-server.cpp`), where it was measured. A discrete card and a CPU load keep the exact path: the host work is
+  the same on any GPU, but the change of the last digits was not measured against a discrete card's users, and the
+  x86 scalar path saves less (about 40% of the host time). It does nothing for a reply without log-probabilities.
+- Drop this patch when the server computes the log-probabilities without the full candidate array.

@@ -2847,6 +2847,21 @@
       "hardware": "Every backend; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_fast_logprobs",
+      "target": "option",
+      "path": "options",
+      "option": "localai_fast_logprobs",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Replies that return log-probabilities (logprobs, top_logprobs): for every token the server built a candidate list of the whole vocabulary, took the exponential of every logit and divided every entry, about 3.8 ms per request and step on the CPU of a Jetson Thor with a 248,000-token vocabulary while the GPU waited. Now it selects the requested top tokens in one scan of the row and adds the exponentials with a vector exponential. On a Jetson Thor with Qwen4-35B-A3B, greedy replies with log-probabilities were 18% faster with one request and 48% faster with eight at once. The tokens and their order are the same; the probabilities differ in the last digits (about 2e-3 of their value at most with Qwen4) because the sum is taken in another order. In the measured replies they were lower than the exact path's by up to about 0.002. A request without log-probabilities does not change. Without the switch the server uses the exact path, which computes the same values as upstream with less work. On by default when every GPU of the load shares its memory with the CPU, where it was measured; a GPU with its own memory and a CPU load keep the exact path until they are measured. Off uses the exact path.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_FAST_LOGPROBS",
+      "hardware": "Every backend; Automatic: GPU that shares memory with the CPU",
+      "changes_output": true,
+      "quality": "The tokens and their order are the same; a log-probability differs from the exact path's by the rounding of a float sum over the vocabulary, up to about 0.002 lower in the replies measured. Off restores the exact path. Qwen4-35B-A3B on Jetson Thor."
+    },
+    {
       "key": "localai_softcap_relu_sqr",
       "target": "option",
       "path": "options",
@@ -3933,6 +3948,11 @@
         },
         {
           "key": "localai_kv_pad"
+        },
+        {
+          "key": "localai_fast_logprobs",
+          "changes_output": true,
+          "quality": "The tokens and their order are the same; a log-probability differs from the exact path's by the rounding of a float sum over the vocabulary, up to about 0.002 lower in the replies measured. Off restores the exact path. Qwen4-35B-A3B on Jetson Thor."
         },
         {
           "key": "localai_mtp_wide"
