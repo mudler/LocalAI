@@ -731,6 +731,8 @@
     "modelsFailed": "Could not load the models.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} workers",
+    "onMachines_one": "on {{count}} machine",
+    "onMachines_other": "on {{count}} machines",
     "more": "{{count}} more",
     "gpu": "GPU",
     "ram": "RAM",

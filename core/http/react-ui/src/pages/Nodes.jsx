@@ -32,6 +32,8 @@ import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
 import ThisMachineLine from '../components/swarm/ThisMachineLine'
 import { isPoolAlone } from '../utils/poolAlone'
+import { thisMachineModels, thisMachineNode } from '../utils/thisMachineNode'
+import { useLocalMachine } from '../hooks/useLocalMachine'
 import LocalOperatorRefusal from '../components/swarm/LocalOperatorRefusal'
 import { localOperatorRefusal } from '../utils/addWorker'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
@@ -143,11 +145,18 @@ export default function Nodes() {
     }
     return map
   }, [replicas.rows, replicas.state])
-  const strip = useMemo(() => rosterSummary(allRows, reasons, modelsByNode), [allRows, reasons, modelsByNode])
+  // A pool runs models on this machine too, so the totals count it.
+  const local = useLocalMachine({ enabled: pool })
+  const machine = useMemo(() => (pool ? thisMachineNode(local.resources, local.system) : null), [pool, local.resources, local.system])
+  const counted = useMemo(() => (machine ? [machine, ...allRows] : allRows), [machine, allRows])
+  const countedModels = useMemo(() => (machine && modelsByNode
+    ? new Map(modelsByNode).set(machine.id, thisMachineModels(local.system).map(m => m.model_name))
+    : modelsByNode), [machine, modelsByNode, local.system])
+  const strip = useMemo(() => rosterSummary(counted, reasons, countedModels), [counted, reasons, countedModels])
   // The readings of now for the totals of the strip, and the last hour of every
   // worker in one request for the graphs.
   const now = useReadingClock(nodes.some(node => node.telemetry?.live))
-  const fleet = fleetTelemetry(nodes, aggregates, { isDown, now })
+  const fleet = fleetTelemetry(machine ? [machine, ...nodes] : nodes, aggregates, { isDown, now })
   const batch = useFleetHistory({ enabled: loadStatus === 'ready' })
   const runningCount = useMemo(() => {
     if (replicas.state !== 'loaded') return nodes.reduce((sum, node) => sum + (node.model_count || 0), 0)
@@ -155,7 +164,7 @@ export default function Nodes() {
   }, [nodes, replicas.rows, replicas.state])
   const labelKeys = useMemo(() => [...new Set(nodes.flatMap(node => Object.keys(node.labels || {})))].sort(), [nodes])
   const reasonCounts = useMemo(() => Object.fromEntries(ATTENTION_FILTERS.map(key => [key, [...reasons.values()].filter(list => list.includes(key)).length])), [reasons])
-  const counts = useMemo(() => chipCounts(allRows, reasons), [allRows, reasons])
+  const counts = useMemo(() => chipCounts(counted, reasons), [counted, reasons])
 
   const filtered = useMemo(() => allRows.filter(row => (
     matchesChip(row, chip, reasons)
@@ -294,7 +303,7 @@ export default function Nodes() {
       action={cta}
       sheet={clusterSheet}
       supporting={<ConnectivitySupporting text={tc('page.supporting', { online: strip.online, total: strip.total })} settings={cluster.data} />}
-      summary={<FleetStrip summary={strip} telemetry={fleet} batch={batch} now={now} />}
+      summary={<FleetStrip pool={pool} summary={strip} telemetry={fleet} batch={batch} now={now} />}
     >
       {loadStatus === 'error' && (
         <Callout tone="error" role="alert" title={t('nodes.stale')} actions={<Button size="sm" icon="refresh" onClick={refetch}>{t('nodes.retry')}</Button>} />

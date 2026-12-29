@@ -731,6 +731,8 @@
     "modelsFailed": "মডেল লোড করা যায়নি।",
     "onWorkers_one": "{{count}}টি ওয়ার্কার",
     "onWorkers_other": "{{count}}টি ওয়ার্কার",
+    "onMachines_one": "{{count}}টি মেশিনে",
+    "onMachines_other": "{{count}}টি মেশিনে",
     "more": "আরও {{count}}টি",
     "gpu": "GPU",
     "ram": "RAM",

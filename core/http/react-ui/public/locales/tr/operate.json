@@ -731,6 +731,8 @@
     "modelsFailed": "Modeller yüklenemedi.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "{{count}} makinede",
+    "onMachines_other": "{{count}} makinede",
     "more": "{{count}} tane daha",
     "gpu": "GPU",
     "ram": "RAM",

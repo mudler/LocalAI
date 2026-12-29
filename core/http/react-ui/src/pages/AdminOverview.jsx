@@ -299,7 +299,7 @@ export default function AdminOverview() {
               {errors.models || (cluster ? errors.replicas || errors.nodes : errors.system) ? (
                 <LoadError className="ov-load-error" nothingChanged={false} title={t('overview.modelsFailed')} onRetry={retry} testId="overview-models-error" />
               ) : (
-                <ModelsBody t={t} loaded={loaded} replicas={summary?.replicas} distributed={distributed} installed={summary?.installed?.models} />
+                <ModelsBody t={t} loaded={loaded} replicas={summary?.replicas} distributed={distributed} shared={nodes.some(n => n.local)} installed={summary?.installed?.models} />
               )}
             </section>
 
@@ -390,7 +390,7 @@ const down = node => node?.healthy === false || ['unhealthy', 'down', 'offline',
 
 // The models in memory. On a cluster a model counts once for each worker that
 // has it, and the list says on how many workers it is.
-function ModelsBody({ t, loaded, replicas, distributed, installed }) {
+function ModelsBody({ t, loaded, replicas, distributed, shared, installed }) {
   let rows
   let count
   if (distributed) {
@@ -399,7 +399,7 @@ function ModelsBody({ t, loaded, replicas, distributed, installed }) {
     for (const r of up) byModel.set(r.model_name, (byModel.get(r.model_name) || new Set()).add(r.node_id))
     count = up.length
     rows = [...byModel].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))
-      .map(([name, workers]) => ({ name, note: t('overview.onWorkers', { count: workers.size }) }))
+      .map(([name, workers]) => ({ name, note: t(shared ? 'overview.onMachines' : 'overview.onWorkers', { count: workers.size }) }))
   } else {
     count = (loaded || []).length
     rows = (loaded || []).map(m => ({ name: m.id, note: m.process?.rss_bytes > 0 ? `${t('overview.ram')} ${formatBytes(m.process.rss_bytes)}` : '' }))
@@ -447,7 +447,7 @@ function ClusterBody({ t, nodes }) {
       {metered.length > 0 && (
         <ul className="ov-meters" aria-label={t('capacity.nodes')}>
           {metered.slice(0, ROWS_SHOWN).map(node => {
-            const name = node.name || node.id
+            const name = node.local ? t('nav:items.thisMachine') : node.name || node.id
             // The memory of a worker that is down is an old reading.
             if (down(node)) return <Meter key={node.id || name} name={name} label={`${name}: ${t('overview.down')}`} used={0} total={0} note={t('overview.down')} tone="warn" />
             const total = node.total_vram > 0 ? node.total_vram : node.total_ram

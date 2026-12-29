@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { nodesApi } from '../utils/api'
 import { apiUrl } from '../utils/basePath'
 import { isPoolAlone } from '../utils/poolAlone'
@@ -15,6 +15,8 @@ import { isPoolAlone } from '../utils/poolAlone'
 //              worker (see utils/poolAlone.js)
 //   pool     — true for such a pool: a worker can join it at any time, so a
 //              caller that polls should call refetch again
+//   shared   — true for a pool with workers: this machine runs models beside
+//              them, so totals count it
 //   nodes    — the most recent /api/nodes response (array; possibly empty)
 //   loading  — true until the first probe completes
 //   error    — why the mode is still unknown, or null once it is known
@@ -39,16 +41,22 @@ export function useDistributedMode({ enabled: active = true } = {}) {
   const [nodes, setNodes] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [shared, setShared] = useState(false)
+  const featuresRef = useRef(null)
 
   const probe = useCallback(async () => {
     try {
       const data = await nodesApi.list()
       const list = Array.isArray(data) ? data : []
-      const alone = list.length === 0 && isPoolAlone(await readFeatures(), list)
+      // A server does not change its kind, so one good answer is enough.
+      const features = featuresRef.current ?? (featuresRef.current = await readFeatures())
+      const alone = isPoolAlone(features, list)
+      const both = !alone && features?.distributed === false && features?.worker_pool === true
+      setShared(both)
       setNodes(list)
       setMode(alone ? 'pool' : 'cluster')
       setError(null)
-      return { cluster: !alone, error: null }
+      return { cluster: !alone, shared: both, error: null }
     } catch (err) {
       if (saysStandalone(err)) {
         setNodes([])
@@ -65,5 +73,5 @@ export function useDistributedMode({ enabled: active = true } = {}) {
 
   useEffect(() => { if (active) probe() }, [probe, active])
 
-  return { enabled: mode === 'cluster', pool: mode === 'pool', nodes, loading, error: mode === null ? error : null, refetch: probe }
+  return { enabled: mode === 'cluster', pool: mode === 'pool', shared: mode === 'cluster' && shared, nodes, loading, error: mode === null ? error : null, refetch: probe }
 }

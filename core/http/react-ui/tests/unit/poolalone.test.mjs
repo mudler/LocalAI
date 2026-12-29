@@ -47,6 +47,7 @@ test('worker pool: with no worker the install is one machine, and a worker that 
   await act(async () => { await seen.refetch() })
   assert.equal(seen.enabled, true)
   assert.equal(seen.pool, false)
+  assert.equal(seen.shared, true)
 })
 
 test('worker pool: a distributed frontend with no worker stays a cluster', async () => {
@@ -55,4 +56,9 @@ test('worker pool: a distributed frontend with no worker stays a cluster', async
   const seen = await probe()
   assert.equal(seen.enabled, true)
   assert.equal(seen.pool, false)
+  assert.equal(seen.shared, false)
+
+  nodes = [{ id: 'w1', status: 'healthy' }]
+  await act(async () => { await seen.refetch() })
+  assert.equal(seen.shared, false)
 })

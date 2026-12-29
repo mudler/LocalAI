@@ -38,6 +38,11 @@ func (r *NodeRegistry) History() *hosthistory.Service {
 // SetHistory sets the reader of the stored history.
 func (r *NodeRegistry) SetHistory(s *hosthistory.Service) { r.history.Store(s) }
 
+// CountThisMachine adds the machine of this process to the totals of the
+// nodes, read from hub under hosttelemetry.LocalID. A worker pool runs models
+// here too. A distributed frontend is not a worker and must not call it.
+func (r *NodeRegistry) CountThisMachine(hub *hosttelemetry.Hub) { r.thisMachine.Store(hub) }
+
 // HistoryWorkers names the registered nodes for the cluster history. Agent
 // nodes serve no models and are left out.
 func (r *NodeRegistry) HistoryWorkers(ctx context.Context) ([]hosthistory.Worker, error) {
@@ -128,6 +133,9 @@ func (r *NodeRegistry) TelemetryBatch(ctx context.Context, window, step time.Dur
 	for _, n := range list {
 		ids = append(ids, n.ID)
 	}
+	if local := r.thisMachine.Load(); local != nil {
+		return r.Telemetry().BatchWith(ids, local, hosttelemetry.LocalID, window, step), nil
+	}
 	return r.Telemetry().Batch(ids, window, step), nil
 }
 
@@ -143,7 +151,11 @@ func (r *NodeRegistry) TelemetrySummary(ctx context.Context) (hosttelemetry.Summ
 			ids = append(ids, n.ID)
 		}
 	}
-	return r.Telemetry().Summarize(ids), nil
+	summary := r.Telemetry().Summarize(ids)
+	if local := r.thisMachine.Load(); local != nil {
+		summary = summary.Add(local.Summarize([]string{hosttelemetry.LocalID}))
+	}
+	return summary, nil
 }
 
 // measure observes one inference request of a tracked client. It does nothing
