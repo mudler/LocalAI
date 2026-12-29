@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -40,6 +41,12 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 		cfg, ok := c.Get(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig)
 		if !ok || cfg == nil {
 			return echo.ErrBadRequest
+		}
+
+		// The backends refuse an empty text ("Text is empty"), which came
+		// back as a 500 after the model was loaded.
+		if strings.TrimSpace(input.Input) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "input is required")
 		}
 
 		if err := backend.CheckRequestParams(input.Params); err != nil {
