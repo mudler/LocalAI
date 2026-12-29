@@ -1385,8 +1385,10 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				// streaming path; tool/function finish reasons are untouched.
 				// tokenUsage adds up the n completions, so it only describes a
 				// single choice when n is 1. With n > 1, ComputeChoices already
-				// checked each completion against its own token count.
-				if input.N <= 1 && reachedTokenBudget(tokenUsage.Completion, config.Maxtokens) {
+				// checked each completion against its own token count, except
+				// for tool requests: their choice is built after it returns, so
+				// the sum is still the only signal there.
+				if (input.N <= 1 || shouldUseFn) && reachedTokenBudget(tokenUsage.Completion, config.Maxtokens) {
 					markLengthFinish(result)
 				}
 

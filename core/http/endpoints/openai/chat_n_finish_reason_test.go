@@ -13,6 +13,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/templates"
+	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/model"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -27,7 +28,7 @@ var _ = Describe("ChatEndpoint finish_reason with n > 1", func() {
 	BeforeEach(func() { origInference = backend.ModelInferenceFunc })
 	AfterEach(func() { backend.ModelInferenceFunc = origInference })
 
-	serve := func(completionTokens []int, maxTokens int) schema.OpenAIResponse {
+	serve := func(completionTokens []int, maxTokens int, funcs ...functions.Function) schema.OpenAIResponse {
 		call := 0
 		backend.ModelInferenceFunc = func(
 			ctx context.Context, s string, messages schema.Messages,
@@ -57,9 +58,10 @@ var _ = Describe("ChatEndpoint finish_reason with n > 1", func() {
 				BasicModelRequest: schema.BasicModelRequest{Model: "n-test"},
 				N:                 len(completionTokens),
 			},
-			Messages: userMessages("hi"),
-			Context:  ctx,
-			Cancel:   cancel,
+			Messages:  userMessages("hi"),
+			Functions: funcs,
+			Context:   ctx,
+			Cancel:    cancel,
 		}
 
 		e := echo.New()
@@ -72,7 +74,9 @@ var _ = Describe("ChatEndpoint finish_reason with n > 1", func() {
 
 		var resp schema.OpenAIResponse
 		Expect(json.Unmarshal(rec.Body.Bytes(), &resp)).To(Succeed())
-		Expect(resp.Choices).To(HaveLen(len(completionTokens)))
+		if len(funcs) == 0 {
+			Expect(resp.Choices).To(HaveLen(len(completionTokens)))
+		}
 		return resp
 	}
 
@@ -94,5 +98,11 @@ var _ = Describe("ChatEndpoint finish_reason with n > 1", func() {
 	It("reports length only for the choice that reached max_tokens", func() {
 		resp := serve([]int{100, 30}, 100)
 		Expect(finishReasons(resp)).To(Equal([]string{FinishReasonLength, FinishReasonStop}))
+	})
+
+	It("keeps reporting length on a tool request whose choice is built after inference", func() {
+		fn := functions.Function{Name: "lookup", Parameters: map[string]any{"type": "object"}}
+		resp := serve([]int{100, 100}, 100, fn)
+		Expect(finishReasons(resp)).To(Equal([]string{FinishReasonLength}))
 	})
 })
