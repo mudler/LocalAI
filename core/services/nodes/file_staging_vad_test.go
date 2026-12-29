@@ -28,7 +28,7 @@ func (b *vadStagingBackend) VAD(ctx context.Context, in *pb.VADRequest, opts ...
 var _ = Describe("FileStagingClient VAD", func() {
 	It("stages an uploaded file and releases it after the backend returns", func() {
 		ctx := context.WithValue(context.Background(), struct{}{}, "request-context")
-		root := GinkgoT().TempDir()
+		root := tempDir()
 		source := filepath.Join(root, "frontend", "clip.wav")
 		audio := []byte("RIFF\x00\x01\x02\xffWAVEtest audio")
 		Expect(os.MkdirAll(filepath.Dir(source), 0750)).To(Succeed())
