@@ -11826,6 +11826,11 @@ definitions:
       type:
         type: string
     type: object
+  schema.AnthropicCountTokensResponse:
+    properties:
+      input_tokens:
+        type: integer
+    type: object
   schema.AnthropicImageSource:
     properties:
       data:
@@ -49026,6 +49031,24 @@ paths:
           schema:
             $ref: '#/definitions/schema.AnthropicResponse'
       summary: Generate a message response for the given messages and model.
+      tags:
+      - inference
+  /v1/messages/count_tokens:
+    post:
+      parameters:
+      - description: query params
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.AnthropicRequest'
+      responses:
+        "200":
+          description: Response
+          schema:
+            $ref: '#/definitions/schema.AnthropicCountTokensResponse'
+      summary: Count the input tokens of a Messages request (cloud-proxy models in
+        passthrough mode).
       tags:
       - inference
   /v1/models:

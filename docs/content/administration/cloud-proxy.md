@@ -154,6 +154,12 @@ system blocks and tools, reach the upstream unchanged, and so do the
 a message, only the fields LocalAI knows are forwarded, because an unknown
 field could repeat the redacted text.
 
+`POST /v1/messages/count_tokens` is forwarded in the same way when
+`upstream_url` ends in `/v1/messages`, to the `count_tokens` path below it.
+The count is not recorded as usage. For every other model LocalAI answers
+`404`. Update the cloud-proxy backend together with LocalAI: an older backend
+sends the request to `/v1/messages` instead.
+
 ### OrcaRouter passthrough
 
 [OrcaRouter](https://www.orcarouter.ai) is a hosted OpenAI-compatible gateway

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -41,9 +42,7 @@ func RegisterAnthropicRoutes(app *echo.Echo,
 		agentControl,
 	)
 
-	messagesMiddleware := []echo.MiddlewareFunc{
-		middleware.ExposeNodeHeader(application.ApplicationConfig()),
-		middleware.UsageMiddleware(application.StatsRecorder(), application.FallbackUser()),
+	requestMiddleware := []echo.MiddlewareFunc{
 		middleware.TraceMiddleware(application),
 		re.BuildFilteredFirstAvailableDefaultModel(config.BuildUsecaseFilterFn(config.FLAG_CHAT)),
 		re.SetModelAndConfig(func() schema.LocalAIRequest { return new(schema.AnthropicRequest) }),
@@ -64,11 +63,19 @@ func RegisterAnthropicRoutes(app *echo.Echo,
 		pii.RequestMiddleware(application.PIIRedactor(), application.PIIEvents(), piiadapter.Anthropic(), application.FallbackUser(), pii.WithNERResolver(application.PIINERResolver()), pii.WithPolicyResolver(application.PIIPolicyResolver())),
 	}
 
+	messagesMiddleware := append([]echo.MiddlewareFunc{
+		middleware.ExposeNodeHeader(application.ApplicationConfig()),
+		middleware.UsageMiddleware(application.StatsRecorder(), application.FallbackUser()),
+	}, requestMiddleware...)
+
 	// Main Anthropic endpoint
 	app.POST("/v1/messages", messagesHandler, messagesMiddleware...)
 
 	// Also support without version prefix for compatibility
 	app.POST("/messages", messagesHandler, messagesMiddleware...)
+
+	// Counting is no inference: the same chain, without the usage record.
+	app.POST("/v1/messages/count_tokens", anthropic.CountTokensEndpoint(application.ModelLoader(), application.ApplicationConfig()), requestMiddleware...)
 }
 
 // setAnthropicRequestContext sets up the context and cancel function for Anthropic requests
@@ -129,8 +136,8 @@ func setAnthropicRequestContext(appConfig *config.ApplicationConfig) echo.Middle
 				xlog.Debug("Anthropic API version", "version", anthropicVersion)
 			}
 
-			// Validate max_tokens is provided
-			if input.MaxTokens <= 0 {
+			// Validate max_tokens is provided (counting tokens takes none)
+			if input.MaxTokens <= 0 && !strings.HasSuffix(c.Path(), "/count_tokens") {
 				return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("max_tokens is required and must be greater than 0"))
 			}
 

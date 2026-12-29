@@ -466,6 +466,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	// Anthropic
 	{"POST", "/v1/messages", FeatureChat},
 	{"POST", "/messages", FeatureChat},
+	{"POST", "/v1/messages/count_tokens", FeatureChat},
 
 	// Open Responses
 	{"POST", "/v1/responses", FeatureChat},
