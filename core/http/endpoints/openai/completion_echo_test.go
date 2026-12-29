@@ -3,6 +3,7 @@ package openai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,7 +50,7 @@ var _ = Describe("/v1/completions echo", func() {
 		backend.ModelInferenceFunc = origInference
 	})
 
-	run := func(stream, echoPrompt bool, prompts ...string) *httptest.ResponseRecorder {
+	serve := func(stream, echoPrompt bool, prompts ...string) (*httptest.ResponseRecorder, error) {
 		ctx, cancel := context.WithCancel(context.Background())
 		DeferCleanup(cancel)
 		input := &schema.OpenAIRequest{
@@ -63,6 +64,8 @@ var _ = Describe("/v1/completions echo", func() {
 		}
 		cfg := &config.ModelConfig{}
 		cfg.PromptStrings = prompts
+		// The request middleware copies echo into the model config.
+		cfg.Echo = echoPrompt
 
 		e := echo.New()
 		rec := httptest.NewRecorder()
@@ -70,7 +73,13 @@ var _ = Describe("/v1/completions echo", func() {
 		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
 		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
 
-		Expect(CompletionEndpoint(nil, nil, templates.NewEvaluator(""), config.NewApplicationConfig())(c)).To(Succeed())
+		err := CompletionEndpoint(nil, nil, templates.NewEvaluator(""), config.NewApplicationConfig())(c)
+		return rec, err
+	}
+
+	run := func(stream, echoPrompt bool, prompts ...string) *httptest.ResponseRecorder {
+		rec, err := serve(stream, echoPrompt, prompts...)
+		Expect(err).NotTo(HaveOccurred())
 		return rec
 	}
 
@@ -92,6 +101,25 @@ var _ = Describe("/v1/completions echo", func() {
 	It("leaves the text alone without echo", func() {
 		rec := run(false, false, "hello")
 		Expect(texts(rec.Body.Bytes())).To(Equal([]string{" world"}))
+	})
+
+	It("answers a backend error before the first token with an HTTP status", func() {
+		backend.ModelInferenceFunc = func(
+			ctx context.Context, s string, messages schema.Messages,
+			images, videos, audios []string,
+			loader *model.ModelLoader, c *config.ModelConfig, cl *config.ModelConfigLoader,
+			o *config.ApplicationConfig,
+			tokenCallback func(string, backend.TokenUsage) bool,
+			tools, toolChoice string,
+			logprobs, topLogprobs *int,
+			logitBias map[string]float64,
+			metadata map[string]string,
+		) (func() (backend.LLMResponse, error), error) {
+			return nil, errors.New("no backend")
+		}
+		rec, err := serve(true, true, "hello")
+		Expect(err).To(HaveOccurred())
+		Expect(rec.Body.String()).NotTo(ContainSubstring("hello"))
 	})
 
 	It("streams the prompt before the generated text", func() {

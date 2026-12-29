@@ -110,6 +110,13 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 		config.Grammar = input.Grammar
 
+		// The request middleware also copies echo into the model config, which
+		// makes Finetune prepend the templated prompt. This endpoint echoes the
+		// prompt as sent, so turn that off or the prompt comes back twice.
+		if input.Echo {
+			config.Echo = false
+		}
+
 		xlog.Debug("Parameter Config", "config", config)
 
 		if input.Stream {
@@ -145,21 +152,34 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 
 			ended := make(chan error)
 			go func() {
-				if input.Echo {
-					// echo: the prompt comes first, as its own chunk.
-					responses <- schema.OpenAIResponse{
-						ID:      id,
-						Created: created,
-						Model:   input.Model,
-						Choices: []schema.Choice{{Index: 0, Text: config.PromptStrings[0]}},
-						Object:  "text_completion",
-					}
-				}
 				ended <- process(id, predInput, input, config, ml, responses, extraUsage)
 			}()
 
 			var latestUsage *schema.OpenAIUsage
 			wroteChunk := false
+
+			// echo: the prompt goes out as its own chunk, just before the first
+			// generated one, so that an early backend error still gets an HTTP
+			// status.
+			writeEcho := func() error {
+				if !input.Echo || wroteChunk {
+					return nil
+				}
+				respData, err := json.Marshal(schema.OpenAIResponse{
+					ID:          id,
+					Created:     created,
+					Model:       input.Model,
+					Choices:     []schema.Choice{{Index: 0, Text: config.PromptStrings[0]}},
+					Object:      "text_completion",
+					ServiceTier: priority.Of(input.Context).ServiceTier(),
+				})
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(c.Response().Writer, "data: %s\n\n", respData)
+				wroteChunk = true
+				return err
+			}
 
 		LOOP:
 			for {
@@ -189,6 +209,9 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 					}
 
 					xlog.Debug("Sending chunk", "chunk", privacy.Redact(c.Request().Context(), string(respData)))
+					if err := writeEcho(); err != nil {
+						return err
+					}
 					_, err = fmt.Fprintf(c.Response().Writer, "data: %s\n\n", string(respData))
 					if err != nil {
 						return err
@@ -232,6 +255,11 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 					c.Response().Flush()
 					return nil
 				}
+			}
+
+			// A completion with no tokens still echoes the prompt.
+			if err := writeEcho(); err != nil {
+				return err
 			}
 
 			stopReason := FinishReasonStop
