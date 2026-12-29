@@ -152,3 +152,32 @@ var _ = Describe("requireAuthOrTrustedBind", func() {
 		})
 	})
 })
+
+var _ = Describe("unauthenticatedWildcardWarning", func() {
+	// A container on the default bridge network sees only these addresses,
+	// whatever its published port is reachable from.
+	BeforeEach(func() {
+		withInterfaceAddrs("127.0.0.1/8", "172.17.0.2/16")
+	})
+
+	DescribeTable("warns for a wildcard bind without authentication",
+		func(address string) {
+			Expect(requireAuthOrTrustedBind(address, false, false)).To(Succeed())
+			Expect(unauthenticatedWildcardWarning(address, false, false)).To(ContainSubstring("NAT"))
+		},
+		Entry("port only", ":8080"),
+		Entry("IPv4 wildcard", "0.0.0.0:8080"),
+		Entry("IPv6 wildcard", "[::]:8080"),
+	)
+
+	DescribeTable("says nothing",
+		func(address string, authConfigured, allowInsecure bool) {
+			Expect(unauthenticatedWildcardWarning(address, authConfigured, allowInsecure)).To(BeEmpty())
+		},
+		Entry("with authentication", ":8080", true, false),
+		Entry("when the operator opted out", ":8080", false, true),
+		Entry("for a loopback bind", "127.0.0.1:8080", false, false),
+		Entry("for one private address", "10.0.0.5:8080", false, false),
+		Entry("for an address it cannot split", "8080", false, false),
+	)
+})

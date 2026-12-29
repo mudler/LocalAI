@@ -1292,6 +1292,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if err := requireAuthOrTrustedBind(listenAddress, authConfigured, r.AllowInsecurePublicBind); err != nil {
 		return err
 	}
+	if warning := unauthenticatedWildcardWarning(listenAddress, authConfigured, r.AllowInsecurePublicBind); warning != "" {
+		xlog.Warn(warning, "address", listenAddress)
+	}
 
 	// /readyz waits for the collections, which start once the server listens.
 	app.AwaitCollections()
