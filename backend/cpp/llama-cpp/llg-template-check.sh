@@ -9,6 +9,7 @@
 #
 # Needs git, cmake, a C++ compiler, patch and cargo (llama.cpp builds
 # llguidance with cargo).
+# (verification run, no change in behaviour)
 #
 # Env:
 #   LLAMA_VERSION  llama.cpp commit (default: LLAMA_VERSION of the Makefile)
