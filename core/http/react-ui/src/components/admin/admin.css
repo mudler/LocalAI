@@ -177,10 +177,11 @@
   border-radius: var(--r-lg);
   background: var(--dk-card);
 }
-.admin-summary__item { padding: var(--sp-4) var(--sp-5); min-width: 0; }
+/* A box is narrow and its words are translated: they wrap, never cut off. */
+.admin-summary__item { padding: var(--sp-4) var(--sp-5); min-width: 0; overflow-wrap: anywhere; }
 .admin-summary__item + .admin-summary__item { border-left: 1px solid var(--dk-edge); }
 .admin-summary dt { margin: 0 0 var(--sp-1); color: var(--dk-muted); font-size: var(--fs-meta); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.admin-summary dd { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0; }
+.admin-summary dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); margin: 0; }
 .admin-summary dd strong { font-size: var(--fs-lead); line-height: var(--lh-lead); font-weight: 600; font-variant-numeric: tabular-nums; }
 .admin-summary dd span { color: var(--dk-muted); font-size: var(--fs-small); }
 .admin-summary__note { margin: var(--sp-1) 0 0; color: var(--dk-muted); font-size: var(--fs-meta); line-height: var(--lh-meta); }

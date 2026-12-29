@@ -7,7 +7,7 @@ import { usePhone } from '../../hooks/useSwarm'
 import { MiniBars } from './MachineCharts'
 
 // The fleet in one strip: six figures, always all six, each with one line
-// under it, so the strip has one height whatever the cluster reports.
+// under it, so no figure comes and goes with what the cluster reports.
 // `summary` is rosterSummary(), `telemetry` fleetTelemetry() and `batch` the
 // downsampled hour (useFleetHistory).
 export default function FleetStrip({ summary, telemetry, batch, now, pool = false }) {

@@ -19,7 +19,6 @@
 .wk-page .admin-summary dd strong, .wk-strip__value { font-variant-numeric: tabular-nums; }
 .wk-strip__value[data-dim] { color: var(--dk-muted); }
 .wk-page .admin-summary__item .wk-mini { margin-top: var(--dk-space-1); height: var(--sp-5); }
-.wk-page .admin-summary__note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- A value with its second line ---------------------------------------- */
 
