@@ -192,9 +192,6 @@ var _ = Describe("Shared multimodal public API", Label("Multimodal"), func() {
 				}
 				Expect(json.Unmarshal([]byte(text), &echoed)).To(Succeed())
 				expectedImages := []string{strings.SplitN(images[0], ",", 2)[1], strings.SplitN(images[1], ",", 2)[1]}
-				if anthropic {
-					expectedImages = images
-				}
 				Expect(echoed.Images).To(Equal(expectedImages))
 				winner := "mm-red"
 				if blue {
