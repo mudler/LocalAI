@@ -540,3 +540,73 @@ proxy:
 		Expect(captured.String()).To(BeEmpty())
 	})
 })
+
+var _ = Describe("ModelConfigLoader.AddOnChange", func() {
+	It("invokes callbacks outside the loader lock on successful mutations only", func() {
+		dir := GinkgoT().TempDir()
+		loader := NewModelConfigLoader(dir)
+
+		calls := 0
+		var seen []string
+		loader.AddOnChange(func() {
+			calls++
+			// Calling GetAllModelsConfigs would deadlock if the loader lock were still held.
+			configs := loader.GetAllModelsConfigs()
+			seen = make([]string, 0, len(configs))
+			for _, cfg := range configs {
+				seen = append(seen, cfg.Name)
+			}
+		})
+
+		// Missing key mutations must not fire.
+		loader.RemoveModelConfig("missing")
+		loader.UpdateModelConfig("missing", func(cfg *ModelConfig) {})
+		Expect(calls).To(Equal(0))
+
+		// Invalid ReadModelConfig must not fire.
+		invalidPath := filepath.Join(dir, "invalid.yaml")
+		Expect(os.WriteFile(invalidPath, []byte(":::\n\t[broken"), 0o600)).To(Succeed())
+		Expect(loader.ReadModelConfig(invalidPath)).ToNot(Succeed())
+		Expect(calls).To(Equal(0))
+
+		// LoadModelConfigsFromPathStrict failure must not fire.
+		Expect(loader.LoadModelConfigsFromPathStrict(dir)).ToNot(Succeed())
+		Expect(calls).To(Equal(0))
+		Expect(os.Remove(invalidPath)).To(Succeed())
+
+		// ReadModelConfig succeeds.
+		alphaPath := filepath.Join(dir, "alpha.yaml")
+		Expect(os.WriteFile(alphaPath, []byte("name: alpha\nbackend: llama-cpp\n"), 0o600)).To(Succeed())
+		Expect(loader.ReadModelConfig(alphaPath)).To(Succeed())
+		Expect(calls).To(Equal(1))
+		Expect(seen).To(ConsistOf("alpha"))
+
+		// LoadMultipleModelConfigsSingleFile succeeds.
+		multiPath := filepath.Join(dir, "multi.yaml")
+		Expect(os.WriteFile(multiPath, []byte("- name: beta\n  backend: llama-cpp\n"), 0o600)).To(Succeed())
+		Expect(loader.LoadMultipleModelConfigsSingleFile(multiPath)).To(Succeed())
+		Expect(calls).To(Equal(2))
+		Expect(seen).To(ConsistOf("alpha", "beta"))
+
+		// UpdateModelConfig on existing entry succeeds.
+		loader.UpdateModelConfig("alpha", func(cfg *ModelConfig) {
+			cfg.ConcurrencyGroups = []string{"gpu"}
+		})
+		Expect(calls).To(Equal(3))
+
+		// RemoveModelConfig on existing entry succeeds.
+		loader.RemoveModelConfig("beta")
+		Expect(calls).To(Equal(4))
+		Expect(seen).To(ConsistOf("alpha"))
+
+		// ReplaceModelConfigs succeeds.
+		loader.ReplaceModelConfigs([]ModelConfig{{Name: "gamma", Backend: "llama-cpp"}})
+		Expect(calls).To(Equal(5))
+		Expect(seen).To(ConsistOf("gamma"))
+
+		// LoadModelConfigsFromPath succeeds.
+		Expect(loader.LoadModelConfigsFromPath(dir)).To(Succeed())
+		Expect(calls).To(Equal(6))
+		Expect(seen).To(ConsistOf("gamma", "alpha", "beta"))
+	})
+})
