@@ -126,6 +126,51 @@ var _ = Describe("MemoryBackend", func() {
 		}
 		Expect(total).To(Equal(int64(4)), "ring should keep last 4 records")
 	})
+
+	It("groups by backend and model,backend while normalizing legacy empty backend to unknown", func() {
+		ctx := context.Background()
+		b := NewMemoryBackend(0)
+		defer func() { _ = b.Close() }()
+
+		now := time.Now()
+		Expect(b.Record(ctx, &auth.UsageRecord{
+			UserID: "u-1", UserName: "alice", Model: "qwen3.8-27B", Backend: "remote:a",
+			PromptTokens: 40, CompletionTokens: 10, TotalTokens: 50, CreatedAt: now,
+		})).To(Succeed())
+		Expect(b.Record(ctx, &auth.UsageRecord{
+			UserID: "u-1", UserName: "alice", Model: "qwen3.8-27B", Backend: "remote:b",
+			PromptTokens: 60, CompletionTokens: 20, TotalTokens: 80, CreatedAt: now,
+		})).To(Succeed())
+		Expect(b.Record(ctx, &auth.UsageRecord{
+			UserID: "u-1", UserName: "alice", Model: "qwen3.8-27B", Backend: "",
+			PromptTokens: 5, CompletionTokens: 5, TotalTokens: 10, CreatedAt: now,
+		})).To(Succeed())
+
+		byBackend, err := b.Aggregate(ctx, AggregateQuery{UserID: "u-1", Period: "month", GroupBy: auth.UsageGroupByBackend})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(byBackend).To(HaveLen(3))
+		got := map[string]int64{}
+		for _, bk := range byBackend {
+			Expect(bk.Model).To(BeEmpty())
+			got[bk.Backend] = bk.TotalTokens
+		}
+		Expect(got).To(Equal(map[string]int64{
+			"remote:a": 50,
+			"remote:b": 80,
+			"unknown":  10,
+		}))
+
+		byModelBackend, err := b.Aggregate(ctx, AggregateQuery{UserID: "u-1", Period: "month", GroupBy: auth.UsageGroupByModelBackend})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(byModelBackend).To(HaveLen(3))
+		for _, bk := range byModelBackend {
+			Expect(bk.Model).To(Equal("qwen3.8-27B"))
+			Expect(bk.Backend).NotTo(BeEmpty())
+		}
+
+		_, err = b.Aggregate(ctx, AggregateQuery{UserID: "u-1", Period: "month", GroupBy: "bogus"})
+		Expect(err).To(HaveOccurred())
+	})
 })
 
 var _ = Describe("DisabledBackend", func() {

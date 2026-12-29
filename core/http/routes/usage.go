@@ -63,10 +63,17 @@ func RegisterUsageRoutes(e *echo.Echo, app *application.Application) {
 		if period == "" {
 			period = "month"
 		}
+		groupBy, err := auth.NormalizeUsageGroupBy(c.QueryParam("group_by"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{
+				"error": err.Error(),
+			})
+		}
 
 		buckets, err := rec.Aggregate(c.Request().Context(), billing.AggregateQuery{
-			UserID: user.ID,
-			Period: period,
+			UserID:  user.ID,
+			Period:  period,
+			GroupBy: groupBy,
 		})
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{
@@ -105,11 +112,18 @@ func RegisterUsageRoutes(e *echo.Echo, app *application.Application) {
 		if period == "" {
 			period = "month"
 		}
+		groupBy, err := auth.NormalizeUsageGroupBy(c.QueryParam("group_by"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{
+				"error": err.Error(),
+			})
+		}
 		filterUser := c.QueryParam("user_id")
 
 		buckets, err := rec.Aggregate(c.Request().Context(), billing.AggregateQuery{
-			UserID: filterUser, // empty = all users
-			Period: period,
+			UserID:  filterUser, // empty = all users
+			Period:  period,
+			GroupBy: groupBy,
 		})
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{

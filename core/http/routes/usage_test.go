@@ -47,9 +47,14 @@ func usageHandler(rec *billing.Recorder, fallback *auth.User) echo.HandlerFunc {
 		if period == "" {
 			period = "month"
 		}
+		groupBy, err := auth.NormalizeUsageGroupBy(c.QueryParam("group_by"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
 		buckets, err := rec.Aggregate(c.Request().Context(), billing.AggregateQuery{
-			UserID: user.ID,
-			Period: period,
+			UserID:  user.ID,
+			Period:  period,
+			GroupBy: groupBy,
 		})
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "agg failed"})
@@ -131,5 +136,35 @@ var _ = Describe("Usage endpoint", func() {
 
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(fb.lastQuery.Period).To(Equal("month"))
+		Expect(fb.lastQuery.GroupBy).To(Equal(auth.UsageGroupByModel))
+	})
+
+	It("forwards group_by=backend and model,backend and rejects invalid values", func() {
+		fb := &fakeRecorderBackend{
+			buckets: []auth.UsageBucket{
+				{Bucket: "2026-05-05", Backend: "remote:a", PromptTokens: 40, TotalTokens: 60, RequestCount: 2},
+			},
+		}
+		rec := billing.NewRecorder(fb)
+		fallback := &auth.User{ID: "u", Name: "u", Role: auth.RoleAdmin}
+		e := echo.New()
+		e.GET("/api/usage", usageHandler(rec, fallback))
+
+		req := httptest.NewRequest(http.MethodGet, "/api/usage?group_by=backend", nil)
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, req)
+		Expect(w.Code).To(Equal(http.StatusOK))
+		Expect(fb.lastQuery.GroupBy).To(Equal(auth.UsageGroupByBackend))
+
+		req2 := httptest.NewRequest(http.MethodGet, "/api/usage?group_by=model,backend", nil)
+		w2 := httptest.NewRecorder()
+		e.ServeHTTP(w2, req2)
+		Expect(w2.Code).To(Equal(http.StatusOK))
+		Expect(fb.lastQuery.GroupBy).To(Equal(auth.UsageGroupByModelBackend))
+
+		reqBad := httptest.NewRequest(http.MethodGet, "/api/usage?group_by=invalid", nil)
+		wBad := httptest.NewRecorder()
+		e.ServeHTTP(wBad, reqBad)
+		Expect(wBad.Code).To(Equal(http.StatusBadRequest))
 	})
 })

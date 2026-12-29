@@ -1166,8 +1166,12 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		if period == "" {
 			period = "month"
 		}
+		groupBy, err := auth.NormalizeUsageGroupBy(c.QueryParam("group_by"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
 
-		buckets, err := auth.GetUserUsage(db, user.ID, period)
+		buckets, err := auth.GetUserUsageGrouped(db, user.ID, period, groupBy)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get usage"})
 		}
@@ -1450,9 +1454,13 @@ func RegisterAuthRoutes(e *echo.Echo, app *application.Application) {
 		if period == "" {
 			period = "month"
 		}
+		groupBy, err := auth.NormalizeUsageGroupBy(c.QueryParam("group_by"))
+		if err != nil {
+			return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+		}
 		userID := c.QueryParam("user_id")
 
-		buckets, err := auth.GetAllUsage(db, period, userID)
+		buckets, err := auth.GetAllUsageGrouped(db, period, userID, groupBy)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, map[string]string{"error": "failed to get usage"})
 		}

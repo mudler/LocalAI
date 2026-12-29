@@ -443,4 +443,62 @@ var _ = Describe("Usage", func() {
 			Expect(totals.ByUserSource).To(BeNil())
 		})
 	})
+
+	Describe("Per-backend usage grouping", func() {
+		It("normalizes and validates group_by values", func() {
+			Expect(auth.NormalizeUsageGroupBy("")).To(Equal(auth.UsageGroupByModel))
+			Expect(auth.NormalizeUsageGroupBy("model")).To(Equal(auth.UsageGroupByModel))
+			Expect(auth.NormalizeUsageGroupBy("backend")).To(Equal(auth.UsageGroupByBackend))
+			Expect(auth.NormalizeUsageGroupBy("model,backend")).To(Equal(auth.UsageGroupByModelBackend))
+			Expect(auth.NormalizeUsageGroupBy("backend, model")).To(Equal(auth.UsageGroupByModelBackend))
+			_, err := auth.NormalizeUsageGroupBy("invalid")
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("splits identical upstream models by backend, preserves unknown for legacy rows, and enforces user isolation", func() {
+			db := testDB()
+			now := time.Now()
+			records := []*auth.UsageRecord{
+				{UserID: "alice", UserName: "Alice", Model: "qwen3.8-27B", Backend: "remote:backend-a", PromptTokens: 100, CompletionTokens: 50, TotalTokens: 150, CreatedAt: now},
+				{UserID: "alice", UserName: "Alice", Model: "qwen3.8-27B", Backend: "remote:backend-b", PromptTokens: 200, CompletionTokens: 100, TotalTokens: 300, CreatedAt: now},
+				{UserID: "alice", UserName: "Alice", Model: "qwen3.8-27B", Backend: "", PromptTokens: 10, CompletionTokens: 5, TotalTokens: 15, CreatedAt: now},
+				{UserID: "bob", UserName: "Bob", Model: "qwen3.8-27B", Backend: "remote:backend-a", PromptTokens: 999, CompletionTokens: 1, TotalTokens: 1000, CreatedAt: now},
+			}
+			for _, r := range records {
+				Expect(auth.RecordUsage(db, r)).To(Succeed())
+			}
+
+			byBackend, err := auth.GetUserUsageGrouped(db, "alice", "month", auth.UsageGroupByBackend)
+			Expect(err).ToNot(HaveOccurred())
+			totalsByBackend := map[string]int64{}
+			for _, b := range byBackend {
+				Expect(b.Model).To(BeEmpty())
+				totalsByBackend[b.Backend] += b.TotalTokens
+			}
+			Expect(totalsByBackend).To(Equal(map[string]int64{
+				"remote:backend-a": 150,
+				"remote:backend-b": 300,
+				"unknown":          15,
+			}))
+
+			byModelBackend, err := auth.GetUserUsageGrouped(db, "alice", "month", auth.UsageGroupByModelBackend)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(byModelBackend).To(HaveLen(3))
+			var sumTokens int64
+			for _, b := range byModelBackend {
+				Expect(b.Model).To(Equal("qwen3.8-27B"))
+				Expect(b.Backend).ToNot(BeEmpty())
+				sumTokens += b.TotalTokens
+			}
+			Expect(sumTokens).To(Equal(int64(465)))
+
+			allByBackend, err := auth.GetAllUsageGrouped(db, "month", "", auth.UsageGroupByBackend)
+			Expect(err).ToNot(HaveOccurred())
+			var clusterTokens int64
+			for _, b := range allByBackend {
+				clusterTokens += b.TotalTokens
+			}
+			Expect(clusterTokens).To(Equal(int64(1465)))
+		})
+	})
 })

@@ -44,9 +44,11 @@ type StatsBackend interface {
 
 // AggregateQuery describes a usage aggregation request. Period is one of
 // "day", "week", "month", "all" (matching the existing auth.UsageRecord
-// vocabulary). UserID empty means cluster-wide; callers must enforce
-// admin permission before passing the empty string.
+// vocabulary). GroupBy is one of "", "model", "backend", or "model,backend"
+// (empty defaults to "model"). UserID empty means cluster-wide; callers must
+// enforce admin permission before passing the empty string.
 type AggregateQuery struct {
-	UserID string
-	Period string
+	UserID  string
+	Period  string
+	GroupBy string
 }

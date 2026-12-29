@@ -8,9 +8,11 @@ import (
 	"strings"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	httpMiddleware "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -344,5 +346,90 @@ var _ = Describe("UsageMiddleware", func() {
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(cap.records).To(HaveLen(1))
 		Expect(cap.records[0].Source).To(Equal(auth.UsageSourceWeb))
+	})
+
+	It("attributes identical upstream models to distinct remote backend IDs and local engines", func() {
+		cap := &captureBackend{}
+		rec := billing.NewRecorder(cap)
+		fallback := &auth.User{ID: "local-uuid", Name: "local"}
+
+		send := func(cfg *config.ModelConfig) {
+			e := echo.New()
+			e.POST("/v1/chat/completions",
+				func(c echo.Context) error {
+					c.Set(httpMiddleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
+					c.Response().Header().Set("Content-Type", "application/json")
+					return c.String(http.StatusOK, `{"model":"qwen3.8-27B","usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15}}`)
+				},
+				httpMiddleware.UsageMiddleware(rec, fallback),
+			)
+			req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`))
+			req.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			e.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+		}
+
+		send(&config.ModelConfig{Name: "qwen3.8-27B", Backend: "cloud-proxy", Proxy: config.ProxyConfig{Remote: "backend-a", UpstreamModel: "qwen3.8-27B"}})
+		send(&config.ModelConfig{Name: "qwen3.8-27B-fixed-token", Backend: "cloud-proxy", Proxy: config.ProxyConfig{Remote: "backend-b", UpstreamModel: "qwen3.8-27B"}})
+		send(&config.ModelConfig{Name: "qwen-local", Backend: "llama-cpp"})
+
+		Expect(cap.records).To(HaveLen(3))
+		Expect(cap.records[0].Backend).To(Equal("remote:backend-a"))
+		Expect(cap.records[1].Backend).To(Equal("remote:backend-b"))
+		Expect(cap.records[2].Backend).To(Equal("llama-cpp"))
+	})
+
+	It("attributes distributed worker node and records one logical success on the winning failover backend", func() {
+		cap := &captureBackend{}
+		rec := billing.NewRecorder(cap)
+		fallback := &auth.User{ID: "local-uuid", Name: "local"}
+
+		// Simulate failover: backend-a fails before streaming, retry succeeds on backend-b.
+		e := echo.New()
+		e.POST("/v1/chat/completions",
+			func(c echo.Context) error {
+				// Attempt 1 (failed before commit): set backend-a, then overwrite on retry with backend-b.
+				c.Set(httpMiddleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{
+					Name: "qwen-a", Backend: "cloud-proxy", Proxy: config.ProxyConfig{Remote: "backend-a"},
+				})
+				// Attempt 2 (winning stream):
+				c.Set(httpMiddleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, &config.ModelConfig{
+					Name: "qwen-b", Backend: "cloud-proxy", Proxy: config.ProxyConfig{Remote: "backend-b"},
+				})
+				httpMiddleware.StampUsage(c, "qwen3.8-27B", 12, 8)
+				return c.String(http.StatusOK, "data: [DONE]\n\n")
+			},
+			httpMiddleware.UsageMiddleware(rec, fallback),
+		)
+
+		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`))
+		w := httptest.NewRecorder()
+		e.ServeHTTP(w, req)
+
+		Expect(w.Code).To(Equal(http.StatusOK))
+		Expect(cap.records).To(HaveLen(1))
+		Expect(cap.records[0].Backend).To(Equal("remote:backend-b"))
+		Expect(cap.records[0].TotalTokens).To(Equal(int64(20)))
+
+		// Also verify distributed worker node attribution via existing distributedhdr holder.
+		holder := distributedhdr.NewHolder()
+		e2 := echo.New()
+		e2.POST("/v1/chat/completions",
+			func(c echo.Context) error {
+				distributedhdr.Stamp(c.Request().Context(), "worker-node-7")
+				httpMiddleware.StampUsage(c, "qwen3.8-27B", 3, 4)
+				return c.String(http.StatusOK, `{"ok":true}`)
+			},
+			httpMiddleware.UsageMiddleware(rec, fallback),
+		)
+		req2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(`{}`))
+		req2 = req2.WithContext(distributedhdr.WithHolder(req2.Context(), holder))
+		w2 := httptest.NewRecorder()
+		e2.ServeHTTP(w2, req2)
+
+		Expect(w2.Code).To(Equal(http.StatusOK))
+		Expect(cap.records).To(HaveLen(2))
+		Expect(cap.records[1].Backend).To(Equal("node:worker-node-7"))
 	})
 })

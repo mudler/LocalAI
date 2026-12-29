@@ -57,9 +57,9 @@ func (b *gormBackend) Record(_ context.Context, r *auth.UsageRecord) error {
 
 func (b *gormBackend) Aggregate(_ context.Context, q AggregateQuery) ([]auth.UsageBucket, error) {
 	if q.UserID == "" {
-		return auth.GetAllUsage(b.db, q.Period, "")
+		return auth.GetAllUsageGrouped(b.db, q.Period, "", q.GroupBy)
 	}
-	return auth.GetUserUsage(b.db, q.UserID, q.Period)
+	return auth.GetUserUsageGrouped(b.db, q.UserID, q.Period, q.GroupBy)
 }
 
 func (b *gormBackend) Close() error {

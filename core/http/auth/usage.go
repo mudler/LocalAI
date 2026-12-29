@@ -16,6 +16,36 @@ const (
 	UsageSourceLegacy = "legacy" // request authenticated with an env-configured legacy key
 )
 
+// Supported group_by dimensions for usage aggregation queries.
+const (
+	UsageGroupByModel        = "model"
+	UsageGroupByBackend      = "backend"
+	UsageGroupByModelBackend = "model,backend"
+	UsageBackendUnknown      = "unknown"
+)
+
+// NormalizeUsageGroupBy validates and canonicalizes a ?group_by= query parameter.
+// An empty value defaults to "model". Supported values are "model", "backend",
+// and "model,backend" (or "backend,model", normalized to "model,backend").
+func NormalizeUsageGroupBy(raw string) (string, error) {
+	trimmed := strings.TrimSpace(strings.ToLower(raw))
+	if trimmed == "" || trimmed == UsageGroupByModel {
+		return UsageGroupByModel, nil
+	}
+	if trimmed == UsageGroupByBackend {
+		return UsageGroupByBackend, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	if len(parts) == 2 {
+		a, b := strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
+		if (a == UsageGroupByModel && b == UsageGroupByBackend) ||
+			(a == UsageGroupByBackend && b == UsageGroupByModel) {
+			return UsageGroupByModelBackend, nil
+		}
+	}
+	return "", fmt.Errorf("invalid group_by %q: expected model, backend, or model,backend", raw)
+}
+
 // UsageRecord represents a single API request's token usage.
 //
 // Model semantics: Model is the legacy column kept for backward-compatible
@@ -56,6 +86,7 @@ type UsageRecord struct {
 	// Routing extension fields. Nullable / zero-valued for legacy rows.
 	RequestedModel         string  `gorm:"size:255;index"`
 	ServedModel            string  `gorm:"size:255;index"`
+	Backend                string  `gorm:"size:255;index"` // immutable serving backend/remote/node ID; "" for legacy rows
 	PreFilterPromptTokens  int64   // tokens the client sent before PII redaction
 	PostFilterPromptTokens int64   // tokens after redaction (== PromptTokens unless filter shrunk it)
 	CachedTokens           int64   // backend-reported KV-cache hit tokens
@@ -83,6 +114,7 @@ func RecordUsage(db *gorm.DB, record *UsageRecord) error {
 type UsageBucket struct {
 	Bucket           string `json:"bucket"`
 	Model            string `json:"model,omitempty"`
+	Backend          string `json:"backend,omitempty"`
 	UserID           string `json:"user_id,omitempty"`
 	UserName         string `json:"user_name,omitempty"`
 	Source           string `json:"source,omitempty"`
@@ -146,21 +178,34 @@ func isSQLiteDB(db *gorm.DB) bool {
 	return strings.Contains(db.Dialector.Name(), "sqlite")
 }
 
-// GetUserUsage returns aggregated usage for a single user.
+// GetUserUsage returns aggregated usage for a single user grouped by model.
 func GetUserUsage(db *gorm.DB, userID, period string) ([]UsageBucket, error) {
+	return GetUserUsageGrouped(db, userID, period, UsageGroupByModel)
+}
+
+// GetUserUsageGrouped returns aggregated usage for a single user grouped by
+// model, backend, or model,backend. Legacy rows without a backend are bucketed
+// under UsageBackendUnknown when backend grouping is requested.
+func GetUserUsageGrouped(db *gorm.DB, userID, period, groupBy string) ([]UsageBucket, error) {
+	dim, err := NormalizeUsageGroupBy(groupBy)
+	if err != nil {
+		return nil, err
+	}
+
 	sqlite := isSQLiteDB(db)
 	since, dateFmt := periodToWindow(period, sqlite)
 
 	bucketExpr := fmt.Sprintf("%s as bucket", dateFmt)
+	selectDims, groupDims := usageGroupColumns(dim, false)
 
 	query := db.Model(&UsageRecord{}).
-		Select(bucketExpr+", model, "+
-			"SUM(prompt_tokens) as prompt_tokens, "+
-			"SUM(completion_tokens) as completion_tokens, "+
-			"SUM(total_tokens) as total_tokens, "+
+		Select(bucketExpr + ", " + selectDims + ", " +
+			"SUM(prompt_tokens) as prompt_tokens, " +
+			"SUM(completion_tokens) as completion_tokens, " +
+			"SUM(total_tokens) as total_tokens, " +
 			"COUNT(*) as request_count").
 		Where("user_id = ?", userID).
-		Group("bucket, model").
+		Group("bucket, " + groupDims).
 		Order("bucket ASC")
 
 	if !since.IsZero() {
@@ -172,6 +217,29 @@ func GetUserUsage(db *gorm.DB, userID, period string) ([]UsageBucket, error) {
 		return nil, err
 	}
 	return buckets, nil
+}
+
+func usageGroupColumns(groupBy string, includeUser bool) (selectCols, groupCols string) {
+	backendExpr := fmt.Sprintf("COALESCE(NULLIF(backend, ''), '%s') as backend", UsageBackendUnknown)
+	backendGroup := fmt.Sprintf("COALESCE(NULLIF(backend, ''), '%s')", UsageBackendUnknown)
+
+	switch groupBy {
+	case UsageGroupByBackend:
+		selectCols = backendExpr
+		groupCols = backendGroup
+	case UsageGroupByModelBackend:
+		selectCols = "model, " + backendExpr
+		groupCols = "model, " + backendGroup
+	default:
+		selectCols = "model"
+		groupCols = "model"
+	}
+
+	if includeUser {
+		selectCols += ", user_id, user_name"
+		groupCols += ", user_id, user_name"
+	}
+	return selectCols, groupCols
 }
 
 // BackfillUsageSource sets the Source column on pre-feature usage rows.
@@ -196,20 +264,32 @@ func BackfillUsageSource(db *gorm.DB) error {
 	return nil
 }
 
-// GetAllUsage returns aggregated usage for all users (admin). Optional userID filter.
+// GetAllUsage returns aggregated usage for all users (admin) grouped by model. Optional userID filter.
 func GetAllUsage(db *gorm.DB, period, userID string) ([]UsageBucket, error) {
+	return GetAllUsageGrouped(db, period, userID, UsageGroupByModel)
+}
+
+// GetAllUsageGrouped returns aggregated usage for all users (admin) grouped by
+// model, backend, or model,backend. Optional userID filter.
+func GetAllUsageGrouped(db *gorm.DB, period, userID, groupBy string) ([]UsageBucket, error) {
+	dim, err := NormalizeUsageGroupBy(groupBy)
+	if err != nil {
+		return nil, err
+	}
+
 	sqlite := isSQLiteDB(db)
 	since, dateFmt := periodToWindow(period, sqlite)
 
 	bucketExpr := fmt.Sprintf("%s as bucket", dateFmt)
+	selectDims, groupDims := usageGroupColumns(dim, true)
 
 	query := db.Model(&UsageRecord{}).
-		Select(bucketExpr + ", model, user_id, user_name, " +
+		Select(bucketExpr + ", " + selectDims + ", " +
 			"SUM(prompt_tokens) as prompt_tokens, " +
 			"SUM(completion_tokens) as completion_tokens, " +
 			"SUM(total_tokens) as total_tokens, " +
 			"COUNT(*) as request_count").
-		Group("bucket, model, user_id, user_name").
+		Group("bucket, " + groupDims).
 		Order("bucket ASC")
 
 	if !since.IsZero() {
