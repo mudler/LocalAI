@@ -1,4 +1,4 @@
-ARG GO_VERSION=1.25.4
+ARG GO_VERSION=1.26.0
 ARG PLAYWRIGHT_VERSION=v1.58.2
 
 ###################################

@@ -75,7 +75,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: 1.25
+          go-version: '1.26.0'
       # A PR builds only the host target. The three-platform cross-compile
       # (linux/amd64, linux/arm64, darwin/arm64) is the bulk of this job's
       # ~6.6min median and no PR consumes the resulting binaries. The
