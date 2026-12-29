@@ -585,6 +585,10 @@ func newApplication(appConfig *config.ApplicationConfig) *Application {
 		routerCorpus: corpus.NewManager(filepath.Join(
 			cmp.Or(appConfig.DataPath, appConfig.DynamicConfigsDir, "."), "router-corpus")),
 	}
+	app.backendLoader.AddOnChange(func() {
+		app.SyncPinnedModelsToWatchdog()
+		app.SyncModelGroupsToWatchdog()
+	})
 
 	// Face-recognition registry backed by LocalAI's built-in vector store.
 	// The resolver closes over the ModelLoader so the Registry stays
