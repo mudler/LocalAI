@@ -731,6 +731,8 @@
     "modelsFailed": "无法加载模型。",
     "onWorkers_one": "{{count}} 个工作节点",
     "onWorkers_other": "{{count}} 个工作节点",
+    "onMachines_one": "位于 {{count}} 台机器",
+    "onMachines_other": "位于 {{count}} 台机器",
     "more": "另外 {{count}} 个",
     "gpu": "GPU",
     "ram": "RAM",

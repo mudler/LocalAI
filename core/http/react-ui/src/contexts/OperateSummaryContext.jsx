@@ -5,6 +5,7 @@ import { usePolling } from '../hooks/usePolling'
 import { useOperations } from '../hooks/useOperations'
 import { useUpdates } from './UpdatesContext'
 import { useDistributedMode } from '../hooks/useDistributedMode'
+import { thisMachineModels, thisMachineNode } from '../utils/thisMachineNode'
 import { galleryUpdateMap } from '../utils/updates'
 import { runsUnavailable } from '../utils/upgradeRun'
 import { inRun, outsideRun, runJobs, runsNeedingYou } from '../utils/changes'
@@ -96,7 +97,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   // The cluster API answers 503 when distributed mode is off, so asking for it
   // on a single-node install is a guaranteed miss on every tick. The rail gates
   // the Nodes entry the same way.
-  const { enabled: distributed, loading: distributedLoading, error: modeError, refetch: probeMode } = useDistributedMode({ enabled })
+  const { enabled: distributed, pool, shared, loading: distributedLoading, error: modeError, refetch: probeMode } = useDistributedMode({ enabled })
   const modeUnknown = Boolean(modeError)
 
   const fetchSummary = useCallback(async () => {
@@ -105,11 +106,14 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     if (distributedLoading) return
     const failed = {}
     // An unknown mode is asked again each time, and the answer is used at once.
+    // So is a worker pool, which changes kind when workers join or leave.
     let cluster = distributed
+    let both = shared
     let unknown = false
-    if (modeUnknown) {
+    if (modeUnknown || pool || shared) {
       const answer = await probeMode()
       cluster = answer.cluster
+      both = Boolean(answer.shared)
       unknown = Boolean(answer.error)
       if (unknown) failed.nodes = answer.error.message
     }
@@ -121,7 +125,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       settle('models', modelsApi.listCapabilities(), null, failed),
       // Only this process's loader: on a distributed controller the models
       // live on workers, and the Nodes entry carries the cluster signal.
-      cluster || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
+      (cluster && !both) || unknown ? Promise.resolve(null) : settle('system', systemApi.info(), null, failed),
       authEnabled && isAdmin ? settle('users', adminUsersApi.list(), null, failed) : Promise.resolve(null),
       settle('loads', loadOutcomesApi.list(), [], failed),
       settle('crashes', backendRunsApi.list(), null, failed),
@@ -129,7 +133,11 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       cluster ? settle('replicas', nodesApi.allModels(), null, failed) : Promise.resolve(null),
     ])
     const replicaList = Array.isArray(reps) ? reps : null
-    setReplicas(replicaList)
+    // A pool with workers runs models on this machine too.
+    const machine = both && !failed.nodes ? thisMachineNode(r, sys) : null
+    setReplicas(machine
+      ? [...(replicaList || []), ...thisMachineModels(sys).map(m => ({ node_id: machine.id, model_name: m.model_name, state: 'loaded' }))]
+      : replicaList)
     // The replicas also say on how many workers a failing model runs.
     setLoads(failedLoads(outcomes, replicaList || []))
     setCrashes(crashesNeedingYou(processes?.runs || [], outcomes))
@@ -137,7 +145,9 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     const userList = Array.isArray(us) ? us : (us?.users || [])
     setPendingUsers(userList.filter(u => u.status === 'pending'))
     setUserNames(new Map(userList.map(u => [u.id, u.name || u.email])))
-    setNodes(Array.isArray(n) ? n : (n?.nodes || []))
+    const workers = Array.isArray(n) ? n : (n?.nodes || [])
+    const nodeList = machine ? [machine, ...workers] : workers
+    setNodes(nodeList)
     setResources(r)
     setResourcesLoaded(true)
     setTraces(tr)
@@ -145,14 +155,15 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
       backends: Array.isArray(bi) ? bi.length : (bi?.backends?.length ?? null),
       models: mi?.data?.length ?? null,
     })
-    setRunning(Array.isArray(sys?.loaded_models) ? sys.loaded_models.length : null)
-    setLoadedModels(Array.isArray(sys?.loaded_models) ? sys.loaded_models : null)
-    const nodeList = Array.isArray(n) ? n : (n?.nodes || [])
+    // On a cluster the replicas say what runs, this machine's included.
+    const loadedHere = !cluster && Array.isArray(sys?.loaded_models) ? sys.loaded_models : null
+    setRunning(loadedHere ? loadedHere.length : null)
+    setLoadedModels(loadedHere)
     // Without the workers, a cluster's reading would be the controller's own.
     if (!failed.nodes) setSamples(current => appendSample(current, capacityOf({ resources: r, nodes: nodeList, distributed: cluster }), Date.now()))
     setErrors(failed)
     setReady(true)
-  }, [distributed, distributedLoading, modeUnknown, probeMode, authEnabled, isAdmin])
+  }, [distributed, pool, shared, distributedLoading, modeUnknown, probeMode, authEnabled, isAdmin])
 
   // Wait for the cluster probe: several sources depend on the mode, and a
   // first tick taken before it answers would ask a cluster for local state.

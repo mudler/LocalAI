@@ -367,6 +367,8 @@
     "modelsFailed": "모델을 불러올 수 없습니다.",
     "onWorkers_one": "워커 {{count}}개",
     "onWorkers_other": "워커 {{count}}개",
+    "onMachines_one": "머신 {{count}}대",
+    "onMachines_other": "머신 {{count}}대",
     "more": "{{count}}개 더",
     "gpu": "GPU",
     "ram": "RAM",

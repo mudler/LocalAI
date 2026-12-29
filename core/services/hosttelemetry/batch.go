@@ -73,10 +73,25 @@ func ParseStep(s string) (time.Duration, error) {
 // are averages. The total is summed interval by interval before it is
 // downsampled, so two generations at different times do not add up.
 func (h *Hub) Batch(ids []string, window, step time.Duration) Batch {
+	return batchOf(ids, func(id string) []Point { return h.History(id, window).Points }, step)
+}
+
+// BatchWith is Batch with one more machine, whose readings another hub holds:
+// the machine of a worker pool, which runs models but is not a node.
+func (h *Hub) BatchWith(ids []string, other *Hub, otherID string, window, step time.Duration) Batch {
+	return batchOf(append(slices.Clone(ids), otherID), func(id string) []Point {
+		if id == otherID {
+			return other.History(id, window).Points
+		}
+		return h.History(id, window).Points
+	}, step)
+}
+
+func batchOf(ids []string, history func(id string) []Point, step time.Duration) Batch {
 	out := Batch{IntervalSeconds: int(step / time.Second), Nodes: map[string]Series{}}
 	total := map[int64]*Point{}
 	for _, id := range ids {
-		points := h.History(id, window).Points
+		points := history(id)
 		if len(points) == 0 {
 			continue
 		}

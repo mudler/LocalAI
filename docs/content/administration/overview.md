@@ -114,7 +114,11 @@ pages.
 ## This machine
 
 On a single-node install, **Admin → This machine** (`/app/nodes`) shows the
-host and everything loaded on it:
+host and everything loaded on it. This includes an install that
+[accepts workers]({{% relref "/administration/worker-pool" %}}) and has none yet:
+the sidebar entry reads **Workers**, the page shows this machine, and **Add
+worker** adds the first one. When a worker joins, the page lists the workers,
+and **This machine** in the row above them opens this view. The page shows:
 
 - **GPU memory** as one bar, with what is free and a note that the next model
   must fit in that, or a loaded model has to be stopped first. With several GPUs

@@ -367,6 +367,8 @@
     "modelsFailed": "Tidak dapat memuat model.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "di {{count}} mesin",
+    "onMachines_other": "di {{count}} mesin",
     "more": "{{count}} lagi",
     "gpu": "GPU",
     "ram": "RAM",

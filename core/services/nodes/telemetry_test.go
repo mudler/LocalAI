@@ -159,6 +159,23 @@ var _ = Describe("NodeRegistry telemetry", func() {
 		Expect(extras(n.ID).Telemetry.PowerWatts).ToNot(BeNil())
 	})
 
+	It("counts the machine of a worker pool in the totals, once asked to", func() {
+		worker := register("a")
+		Expect(registry.Heartbeat(ctx, worker.ID, &HeartbeatUpdate{PowerWatts: f(100)})).To(Succeed())
+		local := hosttelemetry.New()
+		local.SetGPU(hosttelemetry.LocalID, hosttelemetry.GPU{PowerWatts: f(50)})
+
+		sum, err := registry.TelemetrySummary(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sum.Nodes).To(Equal(1))
+
+		registry.CountThisMachine(local)
+		sum, err = registry.TelemetrySummary(ctx)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(sum.Nodes).To(Equal(2))
+		Expect(*sum.TotalPowerWatts).To(Equal(150.0))
+	})
+
 	It("adds a history point on a heartbeat and sums the cluster", func() {
 		clock := &telemetryClock{t: time.Now().Truncate(hosttelemetry.HistoryInterval)}
 		registry.telemetryHub = hosttelemetry.NewWithClock(clock.now)

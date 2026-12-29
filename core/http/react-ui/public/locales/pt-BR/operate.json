@@ -367,6 +367,8 @@
     "modelsFailed": "Não foi possível carregar os modelos.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} workers",
+    "onMachines_one": "em {{count}} máquina",
+    "onMachines_other": "em {{count}} máquinas",
     "more": "mais {{count}}",
     "gpu": "GPU",
     "ram": "RAM",

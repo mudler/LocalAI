@@ -150,8 +150,8 @@ export default function TrafficHost() {
                   {nodes.map(n => {
                     const state = nodeState(n)
                     return (
-                      <tr key={n.id} data-row data-entity={n.name} data-down={isDown(n) ? '' : undefined}>
-                        <td><Link className="dk-table-name dk-mono tf-name" to={`/app/nodes/${encodeURIComponent(n.id)}`}>{n.name || n.id}</Link></td>
+                      <tr key={n.id} data-row data-entity={n.local ? 'this-machine' : n.name} data-down={isDown(n) ? '' : undefined}>
+                        <td><Link className="dk-table-name dk-mono tf-name" to={n.local ? '/app/nodes?view=machine' : `/app/nodes/${encodeURIComponent(n.id)}`}>{n.local ? t('nav:items.thisMachine') : n.name || n.id}</Link></td>
                         <td><span className="tf-state" data-level={state.level}>{t(`host.states.${state.key}`)}</span></td>
                         <td><ReadingCell total={n.total_vram} available={n.available_vram} /></td>
                         <td className="dk-hide-phone"><ReadingCell total={n.total_ram} available={n.available_ram} /></td>
