@@ -127,7 +127,7 @@ var _ = Describe("first-party add-on translations", func() {
 			ids = append(ids, id)
 		}
 		slices.Sort(ids)
-		want := slices.Clone(firstPartyAddons)
+		want := append(slices.Clone(firstPartyAddons), unreleasedAddons...)
 		slices.Sort(want)
 		Expect(ids).To(Equal(want), "a new add-on joins firstPartyAddons and gets its translations")
 	})

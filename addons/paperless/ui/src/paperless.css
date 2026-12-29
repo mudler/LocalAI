@@ -1,0 +1,6 @@
+/* Styles of the Paperless add-on page. Tokens only. */
+.pl-help { display: flex; flex-direction: column; gap: var(--dk-space-2); }
+.pl-help .cn-help { max-width: 640px; }
+.pl-help details[open] { padding: var(--dk-space-3); border: 1px solid var(--color-border-subtle); border-radius: var(--r-md); }
+.pl-help ol { margin: var(--dk-space-2) 0; padding-left: var(--dk-space-5, 1.25rem); }
+.pl-note { margin-top: var(--dk-space-1); }
