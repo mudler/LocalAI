@@ -118,6 +118,9 @@
     "models": "Model dimuat",
     "onWorkers_one": "di {{count}} worker",
     "onWorkers_other": "di {{count}} worker",
+    "machinesOnline": "Mesin daring",
+    "onMachines_one": "di {{count}} mesin",
+    "onMachines_other": "di {{count}} mesin",
     "inFlight": "Sedang berjalan",
     "requests_one": "permintaan",
     "requests_other": "permintaan",
@@ -551,5 +554,9 @@
       "reconnecting": "The connection dropped. Trying again.",
       "stopping": "Closing the connection."
     }
+  },
+  "controller": {
+    "link": "Pengendali ini",
+    "sub": "Memori, disk, dan CPU server yang menjadwalkan worker"
   }
 }

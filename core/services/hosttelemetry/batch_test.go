@@ -32,6 +32,26 @@ var _ = Describe("Batch history", func() {
 		hub = hosttelemetry.NewWithClock(func() time.Time { return now })
 	})
 
+	It("adds the machine of a worker pool, whose readings are in another hub", func() {
+		now = at(30 * time.Second)
+		local := hosttelemetry.NewWithClock(func() time.Time { return now })
+		seen("worker", 5*time.Second)
+		rate("worker", 40, 20*time.Second)
+		local.TickAt(hosttelemetry.LocalID, nil, at(5*time.Second))
+		local.Record(hosttelemetry.LocalID, "m", hosttelemetry.Sample{At: at(20 * time.Second), CompletionTokens: 100, GenDuration: 10 * time.Second})
+
+		b := hub.BatchWith([]string{"worker"}, local, hosttelemetry.LocalID, time.Hour, 90*time.Second)
+		Expect(b.Nodes).To(HaveKey(hosttelemetry.LocalID))
+		Expect(*b.Total.Points[0].TokensPerSecond).To(BeNumerically("~", 50, 0.01))
+
+		// The live rate looks back ThroughputWindow only.
+		now = at(20 * time.Second)
+		sum := hub.Summarize([]string{"worker"}).Add(local.Summarize([]string{hosttelemetry.LocalID}))
+		Expect(sum.Nodes).To(Equal(2))
+		Expect(*sum.TotalTokensPerSecond).To(BeNumerically("~", 50, 0.01))
+		Expect(sum.TotalPowerWatts).To(BeNil())
+	})
+
 	It("keeps the highest rate of a step, so a short generation stays visible", func() {
 		now = at(3 * time.Minute)
 		seen("a", 5*time.Second, 35*time.Second, 65*time.Second, 95*time.Second)

@@ -367,6 +367,8 @@
     "modelsFailed": "Tidak dapat memuat model.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "di {{count}} mesin",
+    "onMachines_other": "di {{count}} mesin",
     "more": "{{count}} lagi",
     "gpu": "GPU",
     "ram": "RAM",
@@ -472,9 +474,7 @@
     "dataTable": "Tabel data",
     "time": "Waktu",
     "inUse": "Digunakan",
-    "capacityColumn": "Kapasitas",
-    "scopeHost": "Sejak Anda membuka halaman ini. LocalAI tidak menyimpan riwayat memori.",
-    "waitingHost": "Grafik dimulai dengan pembacaan kedua, sekitar 5 detik setelah Anda membuka halaman ini. Grafik hanya menampilkan pembacaan yang diambil saat halaman ini terbuka."
+    "capacityColumn": "Kapasitas"
   },
   "unload": {
     "title": "Hentikan {{name}}?",
@@ -546,7 +546,9 @@
     "viewLogs": "Lihat log",
     "stopModel": "Hentikan model…",
     "stopping": "Menghentikan…",
-    "poolUnavailable": "Worker tidak tersedia: {{reason}}"
+    "poolUnavailable": "Worker tidak tersedia: {{reason}}",
+    "controllerTitle": "Pengendali ini",
+    "controllerSubtitle": "Server yang menjadwalkan worker. Ini bukan worker; ini pembacaannya sendiri."
   },
   "logs": {
     "title": "Log",

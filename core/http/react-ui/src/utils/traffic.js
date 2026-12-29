@@ -651,23 +651,6 @@ export function percentGeometry(samples, { width = 420, height = 150, left = 38,
   }
 }
 
-// One GPU's memory as a row: used, total and a share, from /api/resources.
-export function gpuRows(resources) {
-  const gpus = Array.isArray(resources?.gpus) ? resources.gpus : []
-  return gpus.map((g, i) => {
-    const total = Number(g.total_vram) || 0
-    const used = Math.max(0, Math.min(total, Number(g.used_vram) || 0))
-    return {
-      id: `${g.index ?? i}`,
-      index: g.index ?? i,
-      name: g.name || `GPU ${i}`,
-      vendor: g.vendor || '',
-      total,
-      used,
-      pct: total > 0 ? (used / total) * 100 : null,
-    }
-  })
-}
 
 // ---------------------------------------------------------------------------
 // Forecast: a straight line through the buckets so far

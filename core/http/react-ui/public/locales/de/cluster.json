@@ -118,6 +118,9 @@
     "models": "Geladene Modelle",
     "onWorkers_one": "auf {{count}} Worker",
     "onWorkers_other": "auf {{count}} Workern",
+    "machinesOnline": "Maschinen online",
+    "onMachines_one": "auf {{count}} Maschine",
+    "onMachines_other": "auf {{count}} Maschinen",
     "inFlight": "In Bearbeitung",
     "requests_one": "Anfrage",
     "requests_other": "Anfragen",
@@ -551,5 +554,9 @@
       "reconnecting": "The connection dropped. Trying again.",
       "stopping": "Closing the connection."
     }
+  },
+  "controller": {
+    "link": "Dieser Controller",
+    "sub": "Speicher, Festplatte und CPU des Servers, der die Worker einteilt"
   }
 }

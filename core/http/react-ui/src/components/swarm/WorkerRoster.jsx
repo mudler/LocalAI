@@ -30,8 +30,10 @@ const gb = bytes => {
 //   batch   the downsampled hour of every worker (useFleetHistory): undefined
 //           while it is not read, null when the server has none
 //   cluster the cluster unload setting, or null: a worker that differs is tagged
+//   local   this machine of a worker pool, or null: the first row, with the
+//           same columns. It is not a node, so it cannot be selected.
 export default function WorkerRoster({
-  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, modelsByNode, batch, cluster, now,
+  rows, reasons, selectedIds, onSelectionChange, groupBy, onApprove, busyId, modelsByNode, batch, cluster, now, local = null,
 }) {
   const { t } = useTranslation('swarm')
   const { t: tc } = useTranslation('cluster')
@@ -88,21 +90,23 @@ export default function WorkerRoster({
     const gpuSub = gpu.state === 'live' && telemetry.tempC !== null ? `${Math.round(telemetry.tempC)} °C` : second(gpu)
 
     return (
-      <div key={node.id} className="wk-row" role="row" data-row data-entity={node.name} data-selected={selectedIds.has(node.id) ? 'true' : undefined} data-down={down ? '' : undefined}>
+      <div key={node.id} className="wk-row" role="row" data-row data-local={node.local || undefined} data-testid={node.local ? 'this-machine-row' : undefined} data-entity={node.name} data-selected={selectedIds.has(node.id) ? 'true' : undefined} data-down={down ? '' : undefined}>
         <span className="wk-c-check" role="cell">
-          <input className="dk-check" type="checkbox" aria-label={t('table.select', { name: node.name })} checked={selectedIds.has(node.id)} onChange={event => setMany([node.id], event.target.checked)} />
+          {!node.local && <input className="dk-check" type="checkbox" aria-label={t('table.select', { name: node.name })} checked={selectedIds.has(node.id)} onChange={event => setMany([node.id], event.target.checked)} />}
         </span>
         <span className="wk-c-name" role="cell">
           <span className="wk-name">
-            <Link className="wk-row__main dk-mono" to={workerPath(node.id)}>{node.name}</Link>
-            {tag && <Tag icon={tag === 'keeps' ? 'lock' : 'swap'} title={t(`eviction.value.${tag === 'keeps' ? 'neverNode' : 'allowedNode'}`)} testId="row-eviction">{tc(`tag.${tag}`)}</Tag>}
+            <Link className="wk-row__main dk-mono" to={node.local ? '/app/nodes?view=machine' : workerPath(node.id)}>{node.name}</Link>
+            {tag && !node.local && <Tag icon={tag === 'keeps' ? 'lock' : 'swap'} title={t(`eviction.value.${tag === 'keeps' ? 'neverNode' : 'allowedNode'}`)} testId="row-eviction">{tc(`tag.${tag}`)}</Tag>}
           </span>
           <span className="wk-sub">{hardwareOf(node, t)}</span>
         </span>
         <span className="wk-c-status" role="cell">
           {status(statusOf(node, reasons.get(node.id), t, { ageText: age, now }), nodeLifecycleAction(node.status) === 'approve'
             ? <Button size="sm" className="wk-approve" aria-label={t('table.approve', { name: node.name })} disabled={busyId === node.id} onClick={() => onApprove(node.id)}>{t('actions.approve')}</Button>
-            : null)}
+            : node.local
+              ? <span className="wk-status__reason" title={t('localMachine.host')} data-testid="this-machine-chip">{t('localMachine.chip')}</span>
+              : null)}
         </span>
         <span className="wk-c-models" role="cell" data-testid="row-models">
           <Models agent={agent} models={models} count={node.model_count} t={t} />
@@ -184,7 +188,8 @@ export default function WorkerRoster({
         {head('mem', t('table.memoryShort'))}
         {head('power', tc('telemetry.power'))}
       </div>
-      {rows.length === 0 && <p className="dk-empty-text wk-list__empty">{t('table.noMatch')}</p>}
+      {local && <div className="wk-group" role="rowgroup">{nodeRow(local)}</div>}
+      {rows.length === 0 && !local && <p className="dk-empty-text wk-list__empty">{t('table.noMatch')}</p>}
       {groups.filter(group => group.nodes.length > 0).map(group => {
         const groupIds = group.nodes.filter(node => !isSplit(node)).map(node => node.id)
         const groupSelected = groupIds.filter(id => selectedIds.has(id)).length

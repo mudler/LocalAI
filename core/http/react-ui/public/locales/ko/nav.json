@@ -66,7 +66,6 @@
     "voiceLibrary": "음성 라이브러리",
     "logs": "Logs",
     "trafficModels": "Models",
-    "gpuHost": "GPU 및 호스트",
     "prometheus": "Prometheus",
     "chats": "채팅 세션",
     "files": "파일",

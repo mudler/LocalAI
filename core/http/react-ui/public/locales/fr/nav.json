@@ -89,7 +89,6 @@
     "overview": "Vue d'ensemble",
     "thisMachine": "Cette machine",
     "failover": "Bascule",
-    "gpuHost": "GPU et hôte",
     "logs": "Journaux",
     "p2p": "Partage",
     "prometheus": "Prometheus",

@@ -121,9 +121,7 @@
     "dataTable": "数据表",
     "time": "时间",
     "inUse": "已用",
-    "capacityColumn": "容量",
-    "scopeHost": "自打开此页面起记录。LocalAI 不保留内存历史。",
-    "waitingHost": "打开页面约 5 秒后，获得第二次读数时开始绘图。仅显示此页面打开期间采集的读数。"
+    "capacityColumn": "容量"
   },
   "unload": {
     "title": "停止 {{name}}？",
@@ -195,7 +193,9 @@
     "viewLogs": "查看日志",
     "stopModel": "停止模型…",
     "stopping": "正在停止…",
-    "poolUnavailable": "Worker 不可用：{{reason}}"
+    "poolUnavailable": "Worker 不可用：{{reason}}",
+    "controllerTitle": "此控制节点",
+    "controllerSubtitle": "调度工作节点的服务器。它不是工作节点，这里是它自身的读数。"
   },
   "activity": {
     "hideNodes": "隐藏各节点详情",
@@ -731,6 +731,8 @@
     "modelsFailed": "无法加载模型。",
     "onWorkers_one": "{{count}} 个工作节点",
     "onWorkers_other": "{{count}} 个工作节点",
+    "onMachines_one": "位于 {{count}} 台机器",
+    "onMachines_other": "位于 {{count}} 台机器",
     "more": "另外 {{count}} 个",
     "gpu": "GPU",
     "ram": "RAM",

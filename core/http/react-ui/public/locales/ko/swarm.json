@@ -488,8 +488,6 @@
   },
   "localMachine": {
     "name": "이 머신",
-    "loaded": "로드됨: {{names}}",
-    "idle": "로드된 모델 없음",
     "chip": "이 프로세스 안",
     "rule": "어떤 워커도 모델을 제공할 수 없을 때만 모델을 로드합니다.",
     "workers_one": "워커 {{count}}개 중 {{healthy}}개 정상",
@@ -497,10 +495,7 @@
     "noWorkers": "연결된 워커가 없습니다",
     "openWorkers": "워커 열기",
     "addWorker": "워커 추가",
-    "host": "LocalAI 프로세스 안에서 실행됩니다. 워커가 아닙니다.",
-    "gpuMemory": "GPU 메모리: {{total}} 중 {{used}} 사용 중",
-    "memory": "메모리: {{total}} 중 {{used}} 사용 중",
-    "noReading": "아직 메모리 측정값이 없습니다"
+    "host": "LocalAI 프로세스 안에서 실행됩니다. 워커가 아닙니다."
   },
   "attention": {
     "connection": "연결 문제",

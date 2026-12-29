@@ -699,6 +699,8 @@ type NodeRegistry struct {
 	// StartTelemetrySync.
 	telemetryOnce sync.Once
 	telemetryHub  *hosttelemetry.Hub
+	// thisMachine is set on a worker pool only, see CountThisMachine.
+	thisMachine   atomic.Pointer[hosttelemetry.Hub]
 	telemetrySync atomic.Pointer[telemetrySync]
 	// history reads the stored history of the nodes. See History.
 	history atomic.Pointer[hosthistory.Service]

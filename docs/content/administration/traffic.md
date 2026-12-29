@@ -5,9 +5,9 @@ aliases = ["/operations/traffic/"]
 +++
 
 The **Traffic** tab of the Administration console answers three questions: how much is
-the server used, what failed, and how are the machine and the models doing. It
+the server used, what failed, and how are the models doing. It
 opens on an overview and has a second row of links: Overview, Usage, Models,
-GPU and host, Traces, Middleware and Prometheus. One time window (24 hours, 7
+Traces, Middleware and Prometheus. One time window (24 hours, 7
 days, 30 days or all time) is shared by the Overview, Usage and Models pages.
 
 Every figure comes from a record LocalAI really keeps, and each page says which.
@@ -19,7 +19,9 @@ a zero.
 | Usage ledger | Requests and tokens, by model, user and API key, in hourly, daily or monthly buckets | Overview, Usage, Models |
 | Trace buffer | The most recent API requests, with status, error and duration. Off until tracing is on | Overview (failed requests, p95), Traces |
 | Backend-operation buffer | Loads and runs of each model, with their errors | Models, a trace |
-| Resources reading | Memory per GPU, system memory, CPU share, models disk | GPU and host |
+
+The readings of the machines (GPU and system memory, CPU, models disk) are on
+the [Workers or This machine page]({{% relref "/administration/overview#this-machine" %}}).
 
 ## Overview
 
@@ -58,15 +60,6 @@ mean operation time from the backend-operation buffer, and the memory the backen
 process holds now. That is the resident host memory of the process, when the
 server reports it. GPU memory per model is not reported, and neither is a
 per-model latency percentile or a memory history.
-
-## GPU and host
-
-The current reading, refreshed every 5 seconds: memory per GPU, system memory,
-the CPU share and the models disk. LocalAI does not report GPU utilisation or
-temperature. Two charts show readings the page took itself, **since you opened
-this page**: the memory pool and the CPU share. They are kept in the browser, at
-most 240 readings, and leaving the page empties them. On a cluster the page also
-lists every node with its memory and CPU share.
 
 ## Traces
 

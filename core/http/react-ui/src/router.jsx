@@ -134,7 +134,6 @@ const TrafficOverview = page('traffic', () => import('./pages/TrafficOverview'))
 // eslint-disable-next-line no-unused-vars
 const TrafficModels = page(null, () => import('./pages/TrafficModels'))
 // eslint-disable-next-line no-unused-vars
-const TrafficHost = page(null, () => import('./pages/TrafficHost'))
 // eslint-disable-next-line no-unused-vars
 const Prometheus = page(null, () => import('./pages/Prometheus'))
 // eslint-disable-next-line no-unused-vars
@@ -360,7 +359,8 @@ const appChildren = [
       { path: 'settings', element: <Admin><Settings /></Admin> },
       { path: 'traffic', element: <Admin><TrafficOverview /></Admin> },
       { path: 'traffic/models', element: <Admin><TrafficModels /></Admin> },
-      { path: 'traffic/host', element: <Admin><TrafficHost /></Admin> },
+      // The host readings moved to the Workers page.
+      { path: 'traffic/host', element: <Navigate to="/app/nodes" replace /> },
       { path: 'traffic/prometheus', element: <Admin><Prometheus /></Admin> },
       { path: 'traces', element: <Admin><Traces /></Admin> },
       { path: 'traces/:id', element: <Admin><TracePage /></Admin> },

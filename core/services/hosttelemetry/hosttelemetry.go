@@ -698,6 +698,26 @@ func (h *Hub) Forget(id string) {
 	delete(h.entries, id)
 }
 
+// Add joins the totals of two sets of machines.
+func (s Summary) Add(o Summary) Summary {
+	sum := func(a, b *float64) *float64 {
+		if a == nil {
+			return b
+		}
+		if b == nil {
+			return a
+		}
+		v := *a + *b
+		return &v
+	}
+	return Summary{
+		Nodes:                s.Nodes + o.Nodes,
+		TotalTokensPerSecond: sum(s.TotalTokensPerSecond, o.TotalTokensPerSecond),
+		TotalPowerWatts:      sum(s.TotalPowerWatts, o.TotalPowerWatts),
+		PowerReportingNodes:  s.PowerReportingNodes + o.PowerReportingNodes,
+	}
+}
+
 // Summarize adds up the given machines.
 func (h *Hub) Summarize(ids []string) Summary {
 	h.mu.Lock()

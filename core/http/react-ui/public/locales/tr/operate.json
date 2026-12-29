@@ -121,9 +121,7 @@
     "dataTable": "Veri tablosu",
     "time": "Zaman",
     "inUse": "Kullanımda",
-    "capacityColumn": "Kapasite",
-    "scopeHost": "Bu sayfayı açtığından beri. LocalAI bellek geçmişi tutmaz.",
-    "waitingHost": "Grafik ikinci okumayla başlar, yani bu sayfayı açtıktan yaklaşık 5 saniye sonra. Yalnızca bu sayfa açıkken alınan okumaları gösterir."
+    "capacityColumn": "Kapasite"
   },
   "unload": {
     "title": "{{name}} durdurulsun mu?",
@@ -195,7 +193,9 @@
     "viewLogs": "Günlükleri gör",
     "stopModel": "Modeli durdur…",
     "stopping": "Durduruluyor…",
-    "poolUnavailable": "Worker'lar kullanılamıyor: {{reason}}"
+    "poolUnavailable": "Worker'lar kullanılamıyor: {{reason}}",
+    "controllerTitle": "Bu denetleyici",
+    "controllerSubtitle": "Çalışanları zamanlayan sunucu. Kendisi bir çalışan değildir; bunlar kendi değerleridir."
   },
   "activity": {
     "hideNodes": "Düğüm ayrıntısını gizle",
@@ -731,6 +731,8 @@
     "modelsFailed": "Modeller yüklenemedi.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} worker",
+    "onMachines_one": "{{count}} makinede",
+    "onMachines_other": "{{count}} makinede",
     "more": "{{count}} tane daha",
     "gpu": "GPU",
     "ram": "RAM",

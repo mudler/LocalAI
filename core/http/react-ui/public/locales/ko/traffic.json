@@ -12,46 +12,6 @@
     "scrape": "/metrics에서 동일한 수치를 자체 Prometheus 또는 Grafana에 수집합니다.",
     "scrapeHow": "방법"
   },
-  "host": {
-    "errorTitle": "호스트 정보를 읽지 못했습니다.",
-    "title": "GPU 및 호스트",
-    "sources": "서버에서 현재 판독값을 매 5초마다 갱신합니다. LocalAI는 GPU별 메모리, 시스템 메모리, CPU 사용률 및 모델 디스크를 보고합니다. GPU 사용률 또는 온도는 보고하지 않습니다.",
-    "waiting": "차트는 두 번째 판독값부터 시작되며, 이 페이지를 연 약 5초 후 표시됩니다.",
-    "error": "호스트를 읽을 수 없습니다. {{message}}",
-    "now": "이 머신",
-    "controller": "이 컨트롤러",
-    "nowSub": "현재",
-    "noGpu": "GPU가 보고되지 않습니다. 모델은 CPU 및 시스템 메모리에서 실행됩니다.",
-    "systemMemory": "시스템 메모리",
-    "modelsDisk": "모델 디스크",
-    "cpu": "CPU",
-    "cores_one": "코어 {{count}}개",
-    "cores_other": "코어 {{count}}개",
-    "notReported": "LocalAI가 보고하지 않는 항목은 GPU 사용률, GPU 온도, 전력 및 모든 기록입니다. 아래 차트는 이 페이지 자체의 판독값입니다.",
-    "history": "기록",
-    "sinceOpen": "이 페이지를 연 이후",
-    "noMemory": "메모리 측정값이 없어 차트를 그리지 않습니다.",
-    "cpuSub": "이 페이지를 연 이후, 최대 240개의 판독값",
-    "nodes": "노드",
-    "nodesSub_one": "노드 {{count}}개",
-    "nodesSub_other": "노드 {{count}}개",
-    "allNodes": "모든 노드",
-    "noNodes": "노드가 아직 보고하지 않았습니다.",
-    "node": "노드",
-    "state": "상태",
-    "gpuMemory": "GPU 메모리",
-    "noReading": "측정값 없음",
-    "states": {
-      "healthy": "정상",
-      "draining": "드레인 중",
-      "pending": "승려 대기 중",
-      "down": "응답 없음",
-      "offline": "오프라인",
-      "registering": "등록 중",
-      "unknown": "알 수 없음"
-    },
-    "lostNodes": "응답을 중단한 노드는 마지막 판독값을 유지하고 상태 열에 표시됩니다. 메모리를 보고하지 않는 노드는 판독값을 표시하지 않습니다."
-  },
   "models": {
     "noMatch": "“{{query}}”와 일치하는 모델이 없습니다.",
     "title": "모델",
@@ -101,7 +61,9 @@
     "role": "차트",
     "dataTable": "데이터 테이블",
     "time": "시간",
-    "now": "현재 {{value}}"
+    "now": "현재 {{value}}",
+    "waiting": "차트는 두 번째 판독값부터 시작되며, 이 페이지를 연 약 5초 후 표시됩니다.",
+    "cpuSub": "이 페이지를 연 이후, 최대 240개의 판독값"
   },
   "table": {
     "model": "모델",

@@ -367,6 +367,8 @@
     "modelsFailed": "Modelle konnten nicht geladen werden.",
     "onWorkers_one": "{{count}} Worker",
     "onWorkers_other": "{{count}} Worker",
+    "onMachines_one": "auf {{count}} Maschine",
+    "onMachines_other": "auf {{count}} Maschinen",
     "more": "{{count}} weitere",
     "gpu": "GPU",
     "ram": "RAM",
@@ -472,9 +474,7 @@
     "dataTable": "Datentabelle",
     "time": "Zeit",
     "inUse": "In Verwendung",
-    "capacityColumn": "Kapazität",
-    "scopeHost": "Seit Sie diese Seite geöffnet haben. LocalAI speichert keinen Speicherverlauf.",
-    "waitingHost": "Das Diagramm beginnt mit dem zweiten Messwert, etwa 5 Sekunden nach dem Öffnen dieser Seite. Es zeigt nur Messwerte, die während des offenen Seitenaufrufs erfasst wurden."
+    "capacityColumn": "Kapazität"
   },
   "unload": {
     "title": "{{name}} stoppen?",
@@ -546,7 +546,9 @@
     "viewLogs": "Logs anzeigen",
     "stopModel": "Modell stoppen…",
     "stopping": "Wird gestoppt…",
-    "poolUnavailable": "Worker sind nicht verfügbar: {{reason}}"
+    "poolUnavailable": "Worker sind nicht verfügbar: {{reason}}",
+    "controllerTitle": "Dieser Controller",
+    "controllerSubtitle": "Der Server, der die Worker einteilt. Er ist kein Worker; dies sind seine eigenen Messwerte."
   },
   "logs": {
     "title": "Logs",

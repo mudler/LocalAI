@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Traffic: Overview, Usage, Models, GPU and host, Traces, a trace, Middleware
+   Traffic: Overview, Usage, Models, Traces, a trace, Middleware
    and Prometheus.
 
    Built on the kit's chart, table, segmented control, chip, switch, meter and
@@ -185,17 +185,6 @@
 .tf-quota__fig { font-size: var(--dk-text-12); white-space: nowrap; }
 .tf-quota__pace { display: inline-flex; align-items: center; gap: 6px; color: var(--dk-ok-text); }
 .tf-quota__pace--warn { color: var(--dk-warn-text); }
-
-/* ---- GPU and host ----------------------------------------------------------- */
-
-.tf-meters { display: flex; flex-direction: column; gap: var(--dk-space-3); max-width: 760px; }
-.tf-meter { display: grid; grid-template-columns: minmax(110px, 190px) minmax(80px, 1fr) minmax(150px, auto); align-items: center; gap: var(--dk-space-3); font-size: var(--dk-text-13); }
-.tf-meter__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tf-meter__bar.dk-meter { height: 8px; }
-.tf-meter__fig { font-size: var(--dk-text-12); white-space: nowrap; color: var(--dk-muted); }
-.tf-cell-meter { display: flex; flex-direction: column; gap: 4px; min-width: 130px; font-size: var(--dk-text-12); }
-.tf-cell-meter .dk-meter { height: 6px; }
-.tf-table tr[data-down] .tf-name { color: var(--dk-muted); }
 
 /* ---- Traces ----------------------------------------------------------------- */
 

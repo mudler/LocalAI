@@ -118,6 +118,9 @@
     "models": "已加载模型",
     "onWorkers_one": "位于 {{count}} 个工作节点",
     "onWorkers_other": "位于 {{count}} 个工作节点",
+    "machinesOnline": "在线机器",
+    "onMachines_one": "位于 {{count}} 台机器",
+    "onMachines_other": "位于 {{count}} 台机器",
     "inFlight": "进行中",
     "requests_one": "个请求",
     "requests_other": "个请求",
@@ -551,5 +554,9 @@
       "reconnecting": "连接已断开,正在重试。",
       "stopping": "正在关闭连接。"
     }
+  },
+  "controller": {
+    "link": "此控制节点",
+    "sub": "调度工作节点的服务器的内存、磁盘和 CPU"
   }
 }

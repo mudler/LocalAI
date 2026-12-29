@@ -12,46 +12,6 @@
     "scrape": "Über /metrics können Sie dieselben Werte in Ihr eigenes Prometheus oder Grafana übernehmen.",
     "scrapeHow": "Wie"
   },
-  "host": {
-    "errorTitle": "Der Host konnte nicht gelesen werden.",
-    "title": "GPU und Host",
-    "sources": "Der aktuelle Wert vom Server, alle 5 Sekunden aktualisiert. LocalAI meldet Speicher pro GPU, Systemspeicher, CPU-Anteil und die Modelle auf der Festplatte. GPU-Auslastung oder Temperatur werden nicht gemeldet.",
-    "waiting": "Das Diagramm beginnt mit der zweiten Messung, etwa 5 Sekunden nach dem Öffnen dieser Seite.",
-    "error": "Der Host konnte nicht gelesen werden. {{message}}",
-    "now": "Dieser Rechner",
-    "controller": "Dieser Controller",
-    "nowSub": "jetzt",
-    "noGpu": "Es wird keine GPU gemeldet. Modelle laufen auf CPU und Systemspeicher.",
-    "systemMemory": "Systemspeicher",
-    "modelsDisk": "Modell-Speicher",
-    "cpu": "CPU",
-    "cores_one": "{{count}} Kern",
-    "cores_other": "{{count}} Kerne",
-    "notReported": "Nicht von LocalAI gemeldet: GPU-Auslastung, GPU-Temperatur, Leistung und jegliche Historie. Die Diagramme unten sind die Messungen dieser Seite.",
-    "history": "Verlauf",
-    "sinceOpen": "seit dem Öffnen dieser Seite",
-    "noMemory": "Kein Speicherwert verfügbar, daher wird kein Diagramm gezeichnet.",
-    "cpuSub": "seit dem Öffnen dieser Seite, höchstens 240 Messungen",
-    "nodes": "Knoten",
-    "nodesSub_one": "{{count}} Knoten",
-    "nodesSub_other": "{{count}} Knoten",
-    "allNodes": "Alle Knoten",
-    "noNodes": "Bisher hat sich kein Knoten gemeldet.",
-    "node": "Knoten",
-    "state": "Status",
-    "gpuMemory": "GPU-Speicher",
-    "noReading": "kein Messwert",
-    "states": {
-      "healthy": "Gesund",
-      "draining": "Wird geleert",
-      "pending": "Genehmigung ausstehend",
-      "down": "Antwortet nicht",
-      "offline": "Offline",
-      "registering": "Registrieren",
-      "unknown": "Unbekannt"
-    },
-    "lostNodes": "Ein Knoten, der nicht mehr antwortet, behält seinen letzten Messwert und ist in der Statusspalte markiert. Ein Knoten, der keinen Speicher meldet, zeigt keinen Messwert."
-  },
   "models": {
     "noMatch": "Kein Modell passt zu „{{query}}“.",
     "title": "Modelle",
@@ -101,7 +61,9 @@
     "role": "Diagramm",
     "dataTable": "Datentabelle",
     "time": "Zeit",
-    "now": "{{value}} jetzt"
+    "now": "{{value}} jetzt",
+    "waiting": "Das Diagramm beginnt mit der zweiten Messung, etwa 5 Sekunden nach dem Öffnen dieser Seite.",
+    "cpuSub": "seit dem Öffnen dieser Seite, höchstens 240 Messungen"
   },
   "table": {
     "model": "Modell",

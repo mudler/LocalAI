@@ -118,6 +118,9 @@
     "models": "Modelos cargados",
     "onWorkers_one": "en {{count}} worker",
     "onWorkers_other": "en {{count}} workers",
+    "machinesOnline": "Máquinas en línea",
+    "onMachines_one": "en {{count}} máquina",
+    "onMachines_other": "en {{count}} máquinas",
     "inFlight": "En curso",
     "requests_one": "petición",
     "requests_other": "peticiones",
@@ -551,5 +554,9 @@
       "reconnecting": "The connection dropped. Trying again.",
       "stopping": "Closing the connection."
     }
+  },
+  "controller": {
+    "link": "Este controlador",
+    "sub": "Memoria, disco y CPU del servidor que reparte el trabajo entre los workers"
   }
 }

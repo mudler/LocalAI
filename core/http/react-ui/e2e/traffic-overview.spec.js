@@ -11,7 +11,7 @@ test.describe('Traffic overview', () => {
     const sub = adminGroup(page, 'traffic')
     await expect(adminItem(page, '/app/usage')).not.toHaveAttribute('aria-current', 'page')
     // Every page of the group is one link away. Alerts is not among them.
-    for (const name of ['Usage', 'Models', 'GPU and host', 'Traces', 'Middleware', 'Prometheus']) {
+    for (const name of ['Usage', 'Models', 'Traces', 'Middleware', 'Prometheus']) {
       await expect(sub.getByRole('link', { name })).toBeVisible()
     }
     await expect(sub.getByRole('link', { name: 'Alerts' })).toHaveCount(0)

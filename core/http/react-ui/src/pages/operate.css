@@ -67,6 +67,7 @@
 
 .op-machine__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dk-space-4); flex-wrap: wrap; padding-top: var(--dk-space-3); }
 .op-machine__head > div { display: flex; flex-direction: column; gap: var(--dk-space-2); }
+.op-machine__head > .op-machine__acts { flex-direction: row; flex-wrap: wrap; }
 .op-host { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: var(--dk-space-6); align-items: start; }
 .op-host__left { display: flex; flex-direction: column; gap: var(--dk-space-5); min-width: 0; }
 .op-host__right { display: flex; flex-direction: column; gap: var(--dk-space-2); min-width: 0; }

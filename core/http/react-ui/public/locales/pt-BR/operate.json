@@ -367,6 +367,8 @@
     "modelsFailed": "Não foi possível carregar os modelos.",
     "onWorkers_one": "{{count}} worker",
     "onWorkers_other": "{{count}} workers",
+    "onMachines_one": "em {{count}} máquina",
+    "onMachines_other": "em {{count}} máquinas",
     "more": "mais {{count}}",
     "gpu": "GPU",
     "ram": "RAM",
@@ -472,9 +474,7 @@
     "dataTable": "Tabela de dados",
     "time": "Hora",
     "inUse": "Em uso",
-    "capacityColumn": "Capacidade",
-    "scopeHost": "Desde que você abriu esta página. O LocalAI não mantém histórico de memória.",
-    "waitingHost": "O gráfico começa com a segunda leitura, cerca de 5 segundos depois que você abre esta página. Ele mostra apenas leituras feitas enquanto esta página está aberta."
+    "capacityColumn": "Capacidade"
   },
   "unload": {
     "title": "Parar {{name}}?",
@@ -546,7 +546,9 @@
     "viewLogs": "Ver logs",
     "stopModel": "Parar modelo…",
     "stopping": "Parando…",
-    "poolUnavailable": "Os workers não estão disponíveis: {{reason}}"
+    "poolUnavailable": "Os workers não estão disponíveis: {{reason}}",
+    "controllerTitle": "Este controlador",
+    "controllerSubtitle": "O servidor que distribui o trabalho entre os workers. Ele não é um worker; estas são as leituras dele."
   },
   "logs": {
     "title": "Logs",

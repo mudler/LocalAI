@@ -48,11 +48,11 @@ test('the failover address is the Placement item on a cluster and a page of its 
   assert.equal(view({ distributed: false }, '/app/failover').current, 'server:/app/failover')
 })
 
-test('Traffic is folded and holds its seven pages; its group is the owner on one of them', () => {
+test('Traffic is folded and holds its six pages; its group is the owner on one of them', () => {
   assert.equal(hub.operateHub.groups.find(g => g.id === 'traffic').folded, true)
-  assert.equal(hub.operateHub.groups.find(g => g.id === 'traffic').items.length, 7)
+  assert.equal(hub.operateHub.groups.find(g => g.id === 'traffic').items.length, 6)
   assert.equal(view({}, '/app/operate').owner, 'landing')
-  for (const path of ['/app/traffic', '/app/usage', '/app/traffic/models', '/app/traffic/host', '/app/traces', '/app/traces/abc', '/app/middleware', '/app/traffic/prometheus']) {
+  for (const path of ['/app/traffic', '/app/usage', '/app/traffic/models', '/app/traces', '/app/traces/abc', '/app/middleware', '/app/traffic/prometheus']) {
     assert.equal(view({}, path).owner, 'traffic', path)
   }
   // Overview is not lit on a Traffic page, and Traffic overview not on Usage.

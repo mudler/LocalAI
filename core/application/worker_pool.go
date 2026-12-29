@@ -20,6 +20,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/services/carrier"
 	"github.com/mudler/LocalAI/core/services/cluster"
+	"github.com/mudler/LocalAI/core/services/hosttelemetry"
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/storage"
@@ -243,6 +244,7 @@ func initWorkerPool(cfg *config.ApplicationConfig, configLoader *config.ModelCon
 	if err != nil {
 		return nil, fmt.Errorf("initializing the node registry of the worker pool: %w", err)
 	}
+	registry.CountThisMachine(hosttelemetry.Local())
 	registry.SetHeartbeatCheckpoint(cfg.Distributed.NodeHeartbeatCheckpointOrDefault())
 	registry.SetDrainTimeout(cfg.Distributed.DrainTimeoutOrDefault())
 	if configLoader != nil {

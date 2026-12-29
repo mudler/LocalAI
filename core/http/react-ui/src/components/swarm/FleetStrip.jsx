@@ -10,7 +10,7 @@ import { MiniBars } from './MachineCharts'
 // under it, so the strip has one height whatever the cluster reports.
 // `summary` is rosterSummary(), `telemetry` fleetTelemetry() and `batch` the
 // downsampled hour (useFleetHistory).
-export default function FleetStrip({ summary, telemetry, batch, now }) {
+export default function FleetStrip({ summary, telemetry, batch, now, pool = false }) {
   const { t } = useTranslation('cluster')
   const phone = usePhone()
   const total = batch?.total
@@ -27,8 +27,8 @@ export default function FleetStrip({ summary, telemetry, batch, now }) {
     ? t(partial ? 'live.partial' : 'telemetry.fromMachines', { reporting: telemetry.tpsReporting, total: telemetry.liveTotal })
     : stateText(rate, t, { now, live: t('live.completed') })
   const items = [
-    { key: 'online', label: t('strip.online'), value: summary.online, unit: t('strip.ofTotal', { total: summary.total }), note: blank },
-    { key: 'models', label: t('strip.models'), value: summary.loaded, unit: t('strip.onWorkers', { count: summary.hosts }), note: blank },
+    { key: 'online', label: t(pool ? 'strip.machinesOnline' : 'strip.online'), value: summary.online, unit: t('strip.ofTotal', { total: summary.total }), note: blank },
+    { key: 'models', label: t('strip.models'), value: summary.loaded, unit: t(pool ? 'strip.onMachines' : 'strip.onWorkers', { count: summary.hosts }), note: blank },
     { key: 'flight', label: t('strip.inFlight'), value: summary.inFlight, unit: t('strip.requests', { count: summary.inFlight }), note: blank },
     {
       key: 'throughput',
