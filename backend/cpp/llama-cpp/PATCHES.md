@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 129 patches through `0353-cuda-qkv-conv-replay.patch` in filename order.
+applies all 130 patches through `0354-cuda-mul-mat-strided-batched-dim3.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -168,6 +168,7 @@ description. `patch` ignores all of it.
 | `0351-moe-fit-user-tier.patch` | `common/`, all backends. A MoE cache size that the user sets (`moe_cache_mib`) without a host tier size is kept exactly. The streaming fit (0083) used it as a minimum and grew it to the room on the GPU. Only a cache that the fit reserved itself is sized again. A user size also stays when the prompt ubatch does not fit (0089), and the read-ahead slots (0084) come on top of it, or read-ahead goes off. The rules are `grown_device_tier`, `device_tier_floor` and `place_read_ahead` in `moe_stream_policy.h` (unit tested). No switch: it is a fix. |
 | `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below: "Rules for 0352". |
 | `0353-cuda-qkv-conv-replay.patch` | CUDA, the in-place convolution of 0322 in a context that keeps rollback snapshots (a drafter is loaded: MTP, a draft model or n-gram drafting), prompt batches of 64 tokens or more. In such a context the conv state of a recurrent layer is a history (`build_conv_state_replay`): `GET_ROWS` takes the window columns from the history and the store writes the last columns back, so the pattern of 0322 did not match and a NemoChonk Nano prompt kept the `CONCAT` copies of the q, k and v projections and the upstream kernel. `graph_optimize` now moves the `CONCAT` nodes in front of the `GET_ROWS`, and the kernel of 0322 reads the window through the column indices and writes the store with the strides of the history, with the arithmetic of `ssm_conv_state_f32`, so the output is bit-identical. On when unset wherever 0322 runs; it never runs where 0322 does not. `LLAMA_LOCALAI_QKV_CONV_REPLAY=0` (`localai_qkv_conv_replay:false`) keeps the `CONCAT` copy and the upstream kernel in such a context. `LLAMA_LOCALAI_QKV_CONV_TRACE` is for debugging. Rules below. |
+| `0354-cuda-mul-mat-strided-batched-dim3.patch` | Backport of ggml-org/llama.cpp#35989 (merged as `3c13a6e30951f860e91391cc898ed1407daa3c73`, 2026-12-27; not in the pin), by Pascal (@ServeurpersoCom). CUDA, the cuBLAS route of `MUL_MAT`: a batched product whose src0 is broadcast across dim 3 only (`r2 == 1`, `ne03 == 1`, `ne02 > 1`, src0 and src1 contiguous across dim 2) runs one `cublasGemmStridedBatchedEx` per dim 3 index, where the pin builds a pointer list for every matrix and calls `cublasGemmBatchedEx`. The Qwen4 conv layers of a prompt batch with many sequences have this shape. No switch (see "Rules for 0354"). **Drop it when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`.** |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11180,3 +11181,23 @@ Tests: apply `patches/tests/0322-qkv-conv-tests.diff` and `patches/tests/0353-qk
 `build_conv_state_replay`: two and three projections, the widths of NemoChonk Nano, two and three sequences, a tail
 tile, and a batch too short to fuse. `LLAMA_LOCALAI_QKV_CONV_TRACE` prints the runs ("localai qkv conv replay").
 Also `patch_switches_test` and `patch_report_test`.
+
+## Rules for 0354 (strided batched GEMM for a MUL_MAT broadcast across dim 3, backport of #35989)
+
+Carried as the pull request has it: one new `else if` before the `cublasGemmBatchedEx` branch of
+`ggml_cuda_mul_mat_cublas_impl` (`ggml/src/ggml-cuda/mm.cu`), and one test case (`tests/0354-mul-mat-strided-batched-dim3-tests.diff`:
+`MUL_MAT` bf16 x f32, m 1, n 37, k 4, 8 matrices in dim 2, src1 repeated 3 times in dim 3).
+
+- **No switch.** The series does not require a switch for an upstream backport that is carried as the pull request has
+  it (0081 is the example: "unmodified ... No switch"). This one only chooses another way to run the same product, and
+  it is merged upstream, so it is not ours to keep optional. The arithmetic is the same: the same cuBLAS compute type and the same operand layout, only the call form
+  changes. cuBLAS may pick another kernel for the strided call, so the last bits of a result are not promised to be
+  the same; `test-backend-ops` compares them to the CPU with its usual error bound.
+- **Discrete GPUs.** The branch is not gated by the device: it is upstream's rule. Upstream measured it on an RTX PRO 6000
+  (prefill of 48 sequences 12,450 to 22,250 t/s, decode and one sequence unchanged).
+- **What the pin gains is not the upstream figure.** Upstream's base of the pull request called `cublasGemmEx` once per
+  matrix when the batch pointers were not 16-byte aligned. The pin has no such loop: it calls `cublasGemmBatchedEx` once
+  with a pointer list. The new branch makes `ne13` strided calls instead, so the gain on the pin is not known from the
+  upstream numbers.
+- **Drop** the patch and its test diff when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`; the new case then
+  comes with the pin.
