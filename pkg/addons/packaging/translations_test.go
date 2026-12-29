@@ -18,6 +18,11 @@ import (
 // the project requires first.
 var mainLanguages = []string{"de", "es", "fr", "id", "it", "ko", "pt-BR", "zh-CN"}
 
+// unreleasedAddons have a directory and a manifest but are not packaged by the
+// release workflow yet. An add-on leaves this list, and joins firstPartyAddons,
+// in the change that adds it to the workflow matrix.
+var unreleasedAddons = []string{"nextcloud"}
+
 func readManifest(id string) (contract.Manifest, []byte) {
 	GinkgoHelper()
 	raw, err := os.ReadFile("../../../addons/" + id + "/manifest.json")
@@ -124,6 +129,9 @@ var _ = Describe("first-party add-on translations", func() {
 		var ids []string
 		for _, d := range dirs {
 			id := filepath.Base(filepath.Dir(d))
+			if slices.Contains(unreleasedAddons, id) {
+				continue
+			}
 			ids = append(ids, id)
 		}
 		slices.Sort(ids)

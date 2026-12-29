@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "id": "nextcloud",
+  "version": "0.1.0",
+  "executable": "nextcloud",
+  "os": "linux",
+  "arch": "amd64",
+  "host": {
+    "min": 1,
+    "max": 1
+  },
+  "api": {
+    "min": 2,
+    "max": 2
+  },
+  "protocol": {
+    "min": 1,
+    "max": 1
+  },
+  "dataFormat": {
+    "min": 1,
+    "max": 1
+  },
+  "featureLevel": 14,
+  "capabilities": {
+    "tools": [
+      "login-start",
+      "login-poll"
+    ],
+    "toolDefinitions": [
+      {
+        "name": "login-start",
+        "description": "Start Nextcloud Login Flow v2 for the settings page: returns the address the person opens in their browser to sign in and grant access, and the poll endpoint and token that login-poll takes. No model calls it.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The address of the Nextcloud server as the person typed it, for example https://cloud.example.org (an optional #sha256= part pins a self-signed certificate)."
+            }
+          },
+          "required": [
+            "server"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      },
+      {
+        "name": "login-poll",
+        "description": "Ask Nextcloud whether the person granted access. While they have not, the status is pending. When they have, the result carries the connection record that holds the app password, for the settings page to hand to the host, which seals it. No model calls it.",
+        "kind": "read",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "server": {
+              "type": "string",
+              "maxLength": 400,
+              "description": "The address of the Nextcloud server as the person typed it, for example https://cloud.example.org (an optional #sha256= part pins a self-signed certificate)."
+            },
+            "pollEndpoint": {
+              "type": "string",
+              "maxLength": 1000,
+              "description": "The pollEndpoint that login-start returned."
+            },
+            "pollToken": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "The pollToken that login-start returned."
+            }
+          },
+          "required": [
+            "server",
+            "pollEndpoint",
+            "pollToken"
+          ],
+          "additionalProperties": false
+        },
+        "uiOnly": true
+      }
+    ],
+    "credentials": [
+      {
+        "id": "apppassword",
+        "title": "Nextcloud app password",
+        "kind": "token",
+        "resourceArgument": "server",
+        "resourceLabel": "server"
+      }
+    ],
+    "connector": {
+      "kinds": [
+        {
+          "id": "nextcloud",
+          "title": "Nextcloud",
+          "description": "Connect your Nextcloud account with its own login page. Nextcloud gives LocalAI a revocable app password; your account password is never asked for or stored.",
+          "senderHint": "Not used: this connection does not listen for messages",
+          "delivery": "pull",
+          "toolOnly": true,
+          "permissions": [
+            "tools.write"
+          ]
+        }
+      ]
+    }
+  },
+  "i18n": {
+    "it": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Collega il tuo account Nextcloud con la sua pagina di accesso. Nextcloud dà a LocalAI una password per app revocabile; la password del tuo account non viene mai richiesta né salvata."
+        }
+      }
+    },
+    "de": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Verbinden Sie Ihr Nextcloud-Konto über die eigene Anmeldeseite. Nextcloud gibt LocalAI ein widerrufbares App-Passwort; Ihr Kontopasswort wird nie abgefragt oder gespeichert."
+        }
+      }
+    },
+    "es": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Conecta tu cuenta de Nextcloud con su propia página de inicio de sesión. Nextcloud le da a LocalAI una contraseña de aplicación revocable; la contraseña de tu cuenta nunca se pide ni se guarda."
+        }
+      }
+    },
+    "fr": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Connectez votre compte Nextcloud avec sa propre page de connexion. Nextcloud donne à LocalAI un mot de passe d'application révocable ; le mot de passe de votre compte n'est jamais demandé ni enregistré."
+        }
+      }
+    },
+    "pt-BR": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Conecte sua conta do Nextcloud pela página de login dela. O Nextcloud dá ao LocalAI uma senha de aplicativo revogável; a senha da sua conta nunca é pedida nem guardada."
+        }
+      }
+    },
+    "zh-CN": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "通过 Nextcloud 自带的登录页面连接你的账户。Nextcloud 会给 LocalAI 一个可撤销的应用密码；你的账户密码绝不会被索取或保存。"
+        }
+      }
+    },
+    "ko": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Nextcloud 자체 로그인 페이지로 계정을 연결합니다. Nextcloud가 LocalAI에 폐기할 수 있는 앱 비밀번호를 발급하며, 계정 비밀번호는 요청하거나 저장하지 않습니다."
+        }
+      }
+    },
+    "id": {
+      "kinds": {
+        "nextcloud": {
+          "title": "Nextcloud",
+          "description": "Hubungkan akun Nextcloud Anda lewat halaman masuknya sendiri. Nextcloud memberi LocalAI kata sandi aplikasi yang dapat dicabut; kata sandi akun Anda tidak pernah diminta atau disimpan."
+        }
+      }
+    }
+  }
+}
