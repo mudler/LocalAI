@@ -63,7 +63,7 @@ The request body is JSON with the following fields:
 | `input_reference` | `string` | No       |         | Input reference for the generation                       |
 | `seed`            | `int`    | No       |         | Random seed for reproducibility                          |
 | `cfg_scale`       | `float`  | No       |         | Classifier-free guidance scale                           |
-| `step`            | `int`    | No       |         | Number of inference steps                                |
+| `step`            | `int`    | No       | config  | Number of inference steps. Without it, the `step` of the model configuration applies; if that is not set, the backend picks its default |
 | `response_format` | `string` | No       | `url`   | `url` to return a file URL, `b64_json` for base64 output |
 | `params`          | `object` | No       |         | Backend-specific string parameters                        |
 
