@@ -166,7 +166,7 @@ description. `patch` ignores all of it.
 | `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
 | `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off in the library. Automatic when unset: the server turns it on for a load whose GPUs are all NVIDIA GPUs that share the CPU memory, compute capability 11.0 or newer (DGX Spark, Jetson Thor); a discrete card keeps the whole block. `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on everywhere, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
 | `0351-moe-fit-user-tier.patch` | `common/`, all backends. A MoE cache size that the user sets (`moe_cache_mib`) without a host tier size is kept exactly. The streaming fit (0083) used it as a minimum and grew it to the room on the GPU. Only a cache that the fit reserved itself is sized again. A user size also stays when the prompt ubatch does not fit (0089), and the read-ahead slots (0084) come on top of it, or read-ahead goes off. The rules are `grown_device_tier`, `device_tier_floor` and `place_read_ahead` in `moe_stream_policy.h` (unit tested). No switch: it is a fix. |
-| `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below. |
+| `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below: "Rules for 0352". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11066,3 +11066,51 @@ Exactness: with the adaptive prefill budget off (`prefill_budget:0`; it sizes th
 runs of one arm split differently), the RTX 5090 gave the same greedy text (128 tokens), the same draft acceptance
 lines and the same hash of the MTP K/V cells and of the last target row after each prompt, at 512, 4K and 16K tokens
 (2 prompts each), with the switch off and on, and in an off-off control run.
+
+## Rules for 0352 (the int8 dense rows count the memory that the kernel gives back)
+
+The int8 dense path (0122, 0146, 0147) builds the int8 rows of a weight at its first use, and only when the device
+has the bytes of the rows plus 1 GiB free. If the check fails, the weight runs on MMQ and the check runs again at the
+next call. Before 0352 the check read `cudaMemGetInfo` alone and wrote no message.
+
+- On a GPU that shares the memory of the CPU, the free value of the driver can leave the file cache out. The memory
+  report of the backend already reads `MemAvailable` of `/proc/meminfo` for such a device; the check now does the
+  same and takes the larger of the two values. A device with its own memory keeps the value of the driver, so nothing
+  changes there. The rule and the parser of `/proc/meminfo` are pure functions in `device_rules.h`
+  (`free_memory_for_allocation`, `meminfo_available_bytes`) with cases in `device_rules_test.cpp`. As upstream does,
+  a host with huge pages reserved keeps the value of the driver.
+- The first failed check writes one warning that names the weight and the two sizes. Later failures are silent.
+- `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading. It is for tests and has no model option: 0352
+  corrects an existing switch and adds no behaviour to choose.
+- The output changes only on a run where the old check failed: there the weights that stayed on MMQ now take the
+  int8 path that `int8_dense` selects. Which blocks took the int8 path depended on the state of the file cache
+  before 0352, so two runs of one build could give different bits.
+
+How it was found, GB10 (12.1, SM clocks capped near 2,190 MHz), Qwen4 35B-A3B NVFP4, a 16,384-token prompt, in a
+process that started after about 70 GB of files were written and read on the same machine. An nsys trace with a
+range per graph node showed the int8 kernel in blocks 8 to 22 and MMQ in blocks 23 to 39, with about 0.5 GiB of the
+3 GiB budget in use. Time per call in that trace, 4,096 tokens:
+
+| weight | int8 | MMQ |
+|---|---|---|
+| `attn_qkv` (GDN) | 1.15 ms | 2.22 ms |
+| `attn_gate` (GDN) | 0.58 ms | 1.15 ms |
+| `ssm_out` (GDN) | 0.58 ms | 1.06 ms |
+| `attn_q` | 1.08 ms | 2.18 ms |
+| `attn_output` | 0.56 ms | 1.06 ms |
+
+The calls that stayed on MMQ cost about 158 ms of that 2,995 ms prompt (5.3%). This is a number of the trace and of
+that memory state, not an A/B result: a run with a small file cache loses nothing.
+
+Check on Jetson Thor (11.0), same model, Maximum level, one round, mean of 2 prompts after a warm-up. The file cache
+was filled until `MemFree` was under 600 MiB before the first prompt:
+
+| prompt | small file cache | full file cache, 0352 | full file cache, old reading |
+|---|---|---|---|
+| 512 tokens | 481.0 ms | 494.5 ms | 491.1 ms |
+| 4K tokens | 1850.0 ms | 1848.9 ms | 1844.3 ms |
+| 16K tokens | 7286.2 ms | 7312.4 ms | 7317.0 ms |
+
+On Thor the driver counts the file cache as free: the old reading built every row and the three arms are the same
+within 0.5%. So 0352 changes nothing there. The A/B on a GB10 with a full file cache (old reading against 0352) is
+not measured yet.
