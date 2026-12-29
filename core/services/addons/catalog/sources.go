@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -56,6 +57,10 @@ type Source struct {
 	// order when URL cannot be fetched. They mean what config.Gallery.Mirrors
 	// means. A file written before this field existed has none.
 	Mirrors []string `json:"mirrors,omitempty"`
+	// RedirectHosts are hosts an http(s) library may redirect its index and
+	// archive downloads to, besides its own host and ReleaseAssetHosts. A save
+	// without the field keeps the list; an empty list clears it.
+	RedirectHosts []string `json:"redirectHosts,omitzero"`
 	// Default marks a source the host ships. A default loses an entry to a
 	// source the user added, and removing it leaves a tombstone.
 	Default bool `json:"default,omitempty"`
@@ -174,7 +179,7 @@ var digestPattern = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z][a-z0-9.-]*)?$`)
 
 func validSource(s Source) bool {
-	if !idPattern.MatchString(s.ID) || len(s.Name) == 0 || len(s.Name) > 256 || !validPolicy(s.Policy) || ValidateMirrors(s.Mirrors) != nil {
+	if !idPattern.MatchString(s.ID) || len(s.Name) == 0 || len(s.Name) > 256 || !validPolicy(s.Policy) || ValidateMirrors(s.Mirrors) != nil || !validRedirectHosts(s.RedirectHosts) {
 		return false
 	}
 	if s.Kind != "" && s.Kind != KindAddon && s.Kind != KindBackend && s.Kind != KindModel {
@@ -193,6 +198,45 @@ func validSource(s Source) bool {
 		return validGalleryURL(s.URL) && s.Kind != KindAddon && s.Kind != ""
 	}
 	return false
+}
+
+// MaxRedirectHosts is the most redirect hosts one source carries.
+const MaxRedirectHosts = 8
+
+var redirectHostPattern = regexp.MustCompile(`^(?i)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+
+// validRedirectHosts takes plain host names only: the scheme and the port of a
+// redirect are fixed, and a wildcard would widen the list without saying to what.
+func validRedirectHosts(hosts []string) bool {
+	if len(hosts) > MaxRedirectHosts {
+		return false
+	}
+	for _, h := range hosts {
+		if len(h) > 253 || !redirectHostPattern.MatchString(h) {
+			return false
+		}
+	}
+	return true
+}
+
+// RedirectOptions is the redirect policy of a download for a library: the
+// release download hosts and the hosts the source lists, which are reached at
+// public addresses only, and the host of the library itself. That last one
+// keeps its ordinary dial, so a library on the local network still works.
+func RedirectOptions(src Source, fetchURL string) []httpclient.Option {
+	var own []string
+	for _, raw := range []string{src.URL, fetchURL} {
+		if u, e := url.Parse(raw); e == nil && u.Hostname() != "" {
+			own = append(own, u.Hostname())
+		}
+	}
+	hosts := slices.Clone(ReleaseAssetHosts)
+	for _, h := range src.RedirectHosts {
+		if !slices.ContainsFunc(own, func(o string) bool { return strings.EqualFold(o, h) }) {
+			hosts = append(hosts, h)
+		}
+	}
+	return []httpclient.Option{httpclient.WithRedirectHosts(hosts...), httpclient.WithRedirectOrigins(own...)}
 }
 
 // MaxMirrors is the most mirrors one source carries.
@@ -467,6 +511,9 @@ func (s *Sources) apply(src Source) (map[string]Source, error) {
 		if src.Mirrors == nil {
 			src.Mirrors = old.Mirrors
 		}
+		if src.RedirectHosts == nil {
+			src.RedirectHosts = old.RedirectHosts
+		}
 		if src.Kind == "" {
 			src.Kind = old.Kind
 		}
@@ -638,13 +685,13 @@ func (s *Sources) publishReleases(result RefreshResult, releases []Release, skip
 var IndexTransport http.RoundTripper
 
 // fetchHTTP reads the index of an http(s) library.
-func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
-	req, e := http.NewRequestWithContext(ctx, http.MethodGet, src.URL, nil)
+func (s *Sources) fetchHTTP(ctx context.Context, src Source, address string) ([]byte, error) {
+	req, e := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if e != nil {
 		return nil, fmt.Errorf("%w: the library address is not valid", ErrRefresh)
 	}
 	if src.AuthReference != "" {
-		c, e := s.credentials.Resolve(ctx, src.AuthReference, src.URL)
+		c, e := s.credentials.Resolve(ctx, src.AuthReference, address)
 		if e == nil {
 			e = c.ApplyHeaders(req.Header)
 		}
@@ -654,7 +701,7 @@ func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
 			return nil, fmt.Errorf("%w: %w", ErrRefresh, ErrCredential)
 		}
 	}
-	opts := []httpclient.Option{httpclient.WithRedirectHosts(ReleaseAssetHosts...)}
+	opts := RedirectOptions(src, address)
 	if IndexTransport != nil {
 		opts = append(opts, httpclient.WithTransport(IndexTransport))
 	}
@@ -665,6 +712,9 @@ func (s *Sources) fetchHTTP(ctx context.Context, src Source) ([]byte, error) {
 		var ue *url.Error
 		if errors.As(e, &ue) {
 			e = ue.Err
+		}
+		if errors.Is(e, httpclient.ErrRedirectBlocked) {
+			xlog.Warn("library redirect refused; add the host to the source's redirectHosts if you trust it", "source", src.ID, "error", e)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrRefresh, e)
 	}
@@ -779,9 +829,7 @@ func (s *Sources) fetchHTTPCandidates(ctx context.Context, src Source) ([]Releas
 		if i < len(try)-1 {
 			attemptCtx, cancel = context.WithTimeout(ctx, indexMirrorTimeout)
 		}
-		from := src
-		from.URL = u
-		data, e := s.fetchHTTP(attemptCtx, from)
+		data, e := s.fetchHTTP(attemptCtx, src, u)
 		cancel()
 		var rows []Release
 		var idx IndexResult

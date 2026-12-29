@@ -233,7 +233,8 @@
       "either": "精确身份和匹配模式只能选择其一。",
       "sourceRepository": "输入 HTTPS 地址，例如 https://github.com/owner/repo。",
       "urlEmpty": "输入索引地址。",
-      "mirrors": "每个镜像地址必须以 https://、http://、github:、oci:// 或 file:// 开头，最多允许 8 个。"
+      "mirrors": "每个镜像地址必须以 https://、http://、github:、oci:// 或 file:// 开头，最多允许 8 个。",
+      "redirectHosts": "只输入主机名，例如 cdn.example.com，每行一个，最多 8 个。"
     },
     "fields": {
       "enabled": "已启用",
@@ -248,7 +249,8 @@
       "sourceRepository": "源仓库（可选）",
       "kind": "类型",
       "format": "索引格式",
-      "mirrors": "镜像地址"
+      "mirrors": "镜像地址",
+      "redirectHosts": "重定向主机（可选）"
     },
     "formats": {
       "library": "资源库索引",
@@ -262,7 +264,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "签名所针对的仓库 HTTPS 地址，例如 https://github.com/owner/repo。LocalAI 将其与签名证书进行精确比对。",
       "format": "资源库索引使用共享的条目结构。模型库索引对应配置参数所指的模型或后端模型库。",
-      "mirrors": "备用地址，每行一个。无法获取主地址时依次尝试。"
+      "mirrors": "备用地址，每行一个。无法获取主地址时依次尝试。",
+      "redirectHosts": "此库的下载可以重定向到的其他主机，每行一个。库自身的主机和 GitHub 下载主机已默认允许。"
     },
     "kind": {
       "addon": "附加组件",

@@ -129,6 +129,7 @@ type options struct {
 	externalOnly          bool
 	environmentProxy      bool
 	redirectHosts         map[string]bool
+	redirectOrigins       map[string]bool
 }
 
 // Option configures a client built by New.
@@ -187,6 +188,19 @@ func WithRedirectHosts(hosts ...string) Option {
 	}
 }
 
+// WithRedirectOrigins widens WithRedirectHosts: a redirect to one of hosts is
+// followed under the same rules, but connections to it are dialled as usual.
+// It is for the host of the URL the caller asked for, which may be on the
+// local network. It does nothing without WithRedirectHosts.
+func WithRedirectOrigins(hosts ...string) Option {
+	return func(o *options) {
+		o.redirectOrigins = map[string]bool{}
+		for _, h := range hosts {
+			o.redirectOrigins[strings.ToLower(h)] = true
+		}
+	}
+}
+
 // maxAllowListRedirects bounds WithRedirectHosts chains. A release asset takes
 // one hop; a few more leave room for a CDN that moves.
 const maxAllowListRedirects = 5
@@ -196,13 +210,13 @@ const maxAllowListRedirects = 5
 var keptOnCrossOriginRedirect = []string{"Accept", "Accept-Language", "User-Agent"}
 
 // allowListRedirect is the CheckRedirect policy of WithRedirectHosts.
-func allowListRedirect(hosts map[string]bool) func(*http.Request, []*http.Request) error {
+func allowListRedirect(hosts, origins map[string]bool) func(*http.Request, []*http.Request) error {
 	return func(req *http.Request, via []*http.Request) error {
 		if len(via) >= maxAllowListRedirects {
 			return fmt.Errorf("%w: stopped after %d redirects", ErrRedirectBlocked, maxAllowListRedirects)
 		}
 		host := strings.ToLower(req.URL.Hostname())
-		if !strings.EqualFold(req.URL.Scheme, "https") || (req.URL.Port() != "" && req.URL.Port() != "443") || !hosts[host] {
+		if !strings.EqualFold(req.URL.Scheme, "https") || (req.URL.Port() != "" && req.URL.Port() != "443") || (!hosts[host] && !origins[host]) {
 			return fmt.Errorf("%w: refusing to follow redirect to %s://%s, which is not an allowed https host", ErrRedirectBlocked, req.URL.Scheme, req.URL.Host)
 		}
 		if err := validateRedirectTarget(req); err != nil {
@@ -313,7 +327,7 @@ func New(opts ...Option) *http.Client {
 		}
 	}
 	if len(o.redirectHosts) > 0 {
-		check = allowListRedirect(o.redirectHosts)
+		check = allowListRedirect(o.redirectHosts, o.redirectOrigins)
 	}
 
 	return &http.Client{

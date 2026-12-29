@@ -233,7 +233,8 @@
       "either": "Utilisez l'identité exacte ou le modèle, pas les deux.",
       "sourceRepository": "Saisissez une adresse https, telle que https://github.com/owner/repo.",
       "urlEmpty": "Saisissez l'adresse de l'index.",
-      "mirrors": "Chaque miroir doit commencer par https://, http://, github:, oci:// ou file://, et au maximum 8 sont autorisés."
+      "mirrors": "Chaque miroir doit commencer par https://, http://, github:, oci:// ou file://, et au maximum 8 sont autorisés.",
+      "redirectHosts": "Saisissez uniquement des noms d'hôte, comme cdn.example.com, un par ligne et 8 au maximum."
     },
     "fields": {
       "enabled": "Activée",
@@ -248,7 +249,8 @@
       "sourceRepository": "Dépôt source (facultatif)",
       "kind": "Kind",
       "format": "Format de l'index",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Hôtes de redirection (facultatif)"
     },
     "hints": {
       "id": "Minuscules, chiffres et traits d'union. Il ne peut plus changer ensuite.",
@@ -257,7 +259,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "L'adresse https du dépôt pour lequel la signature doit être réalisée, telle que https://github.com/owner/repo. LocalAI la compare exactement au certificat de signature.",
       "format": "Un index de bibliothèque utilise la structure d'entrée de bibliothèque partagée. Un index de galerie est une galerie de modèles ou de backends, comme les indicateurs de galerie le nomment.",
-      "mirrors": "Adresses de repli, une par ligne, essayées dans l'ordre lorsque l'adresse principale ne peut pas être récupérée."
+      "mirrors": "Adresses de repli, une par ligne, essayées dans l'ordre lorsque l'adresse principale ne peut pas être récupérée.",
+      "redirectHosts": "Autres hôtes vers lesquels cette bibliothèque peut rediriger ses téléchargements, un par ligne. Son propre hôte et les hôtes de téléchargement de GitHub sont déjà autorisés."
     },
     "lastGood": "Dernier chargement {{when}}",
     "lastRefresh": "Actualisée {{when}}, {{count}} entrées",

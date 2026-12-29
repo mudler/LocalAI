@@ -167,6 +167,7 @@ export function validateSourceDraft(draft = {}) {
   if (urlError) errors.url = urlError
   const ref = String(draft.authReference || '').trim()
   if (ref && !REFERENCE.test(ref)) errors.authReference = 'reference'
+  if (!redirectHostsValid(draft.redirectHosts)) errors.redirectHosts = 'redirectHosts'
   if (draft.requireSignature) {
     if (!String(draft.issuer || '').trim()) errors.issuer = 'required'
     // A signer is named exactly or by a pattern (backend libraries), not both.
@@ -212,6 +213,10 @@ export function draftToSource(draft) {
   }
   const ref = String(draft.authReference || '').trim()
   if (ref) source.authReference = ref
+  // Sent when there are hosts, or to clear the ones the source had: a save
+  // without the field keeps them.
+  const hosts = mirrorList(draft.redirectHosts)
+  if (hosts.length || draft.hadRedirectHosts) source.redirectHosts = hosts
   // Only an existing opt-in is carried; the editor cannot create one.
   if (draft.allowLoopbackHTTP) source.allowLoopbackHTTP = true
   return source
@@ -233,6 +238,8 @@ export function sourceToDraft(source = {}) {
     authReference: source.authReference || '',
     allowLoopbackHTTP: Boolean(source.allowLoopbackHTTP),
     mirrors: (source.mirrors || []).join('\n'),
+    redirectHosts: (source.redirectHosts || []).join('\n'),
+    hadRedirectHosts: Boolean(source.redirectHosts?.length),
   }
 }
 
@@ -328,6 +335,15 @@ export function mirrorList(text) {
 
 export const MAX_MIRRORS = 8
 const MIRROR_FORM = /^(https?:\/\/|github:|oci:\/\/|file:\/\/)\S+$/i
+
+const MAX_REDIRECT_HOSTS = 8
+const HOST_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i
+
+// The server applies the same rule: plain host names, one per line.
+function redirectHostsValid(text) {
+  const list = mirrorList(text)
+  return list.length <= MAX_REDIRECT_HOSTS && list.every(h => h.length <= 253 && HOST_NAME.test(h))
+}
 
 // The server checks the same forms; this only saves a round trip.
 export function mirrorsValid(text) {

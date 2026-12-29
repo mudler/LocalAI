@@ -185,4 +185,26 @@ var _ = Describe("archive behind a release download redirect", func() {
 		Expect(stage(data)).NotTo(Succeed())
 		Expect(assetHits.Load()).To(Equal(int64(1)))
 	})
+	It("follows the redirect to a host the library lists, and only then", func() {
+		data := manifest()
+		serveAsset(data)
+		// serveAsset allows the host for every library; take that back.
+		catalog.ReleaseAssetHosts = catalog.ReleaseAssetHosts[:len(catalog.ReleaseAssetHosts)-1]
+		download := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://"+assetHost+"/release-asset/1", http.StatusFound)
+		}))
+		DeferCleanup(download.Close)
+		stageWith := func(hosts ...string) error {
+			i, r := fixture(data, func(r *catalog.Release, s *catalog.Source) {
+				r.Artifact = download.URL + "/package.tar"
+				s.RedirectHosts = hosts
+			})
+			_, e := i.Stage(context.Background(), r, nil)
+			return e
+		}
+		Expect(stageWith()).NotTo(Succeed())
+		Expect(assetHits.Load()).To(BeZero())
+		Expect(stageWith(assetHost)).To(Succeed())
+		Expect(assetHits.Load()).To(Equal(int64(1)))
+	})
 })

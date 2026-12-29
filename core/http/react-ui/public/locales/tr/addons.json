@@ -233,7 +233,8 @@
       "either": "Tam kimliği veya deseni kullan, ikisini birden değil.",
       "sourceRepository": "https://github.com/owner/repo gibi bir https adresi gir.",
       "urlEmpty": "Dizinin adresini gir.",
-      "mirrors": "Her yansı https://, http://, github:, oci:// veya file:// ile başlamalı ve en fazla 8 yansıya izin verilir."
+      "mirrors": "Her yansı https://, http://, github:, oci:// veya file:// ile başlamalı ve en fazla 8 yansıya izin verilir.",
+      "redirectHosts": "Yalnızca cdn.example.com gibi ana bilgisayar adları girin; her satıra bir tane, en fazla 8."
     },
     "fields": {
       "enabled": "Etkin",
@@ -248,7 +249,8 @@
       "sourceRepository": "Kaynak depo (isteğe bağlı)",
       "kind": "Tür",
       "format": "Dizin biçimi",
-      "mirrors": "Yansılar"
+      "mirrors": "Yansılar",
+      "redirectHosts": "Yönlendirme ana bilgisayarları (isteğe bağlı)"
     },
     "formats": {
       "library": "Kitaplık dizini",
@@ -262,7 +264,8 @@
       "identityRegex": "^ ile $ arasında sabitlenmiş, tam kimlik yerine kullanılan bir desen. Backend kitaplıkları bunu, master ve etiketlerden gelen yapıların ikisinin de doğrulanması için kullanır. Bir eklenti, ancak kaynak depo da ayarlanmışsa bir desene göre doğrulanır.",
       "sourceRepository": "İmzanın yapılmış olması gereken deponun https adresi, örneğin https://github.com/owner/repo. LocalAI bunu imza sertifikasıyla birebir karşılaştırır.",
       "format": "Kitaplık dizini, ortak kitaplık girdisi biçimini kullanır. Galeri dizini, galeri bayraklarının adlandırdığı gibi bir model veya backend galerisidir.",
-      "mirrors": "Satır başına bir adet, ana adres getirilemediğinde sırayla denenen yedek adresler."
+      "mirrors": "Satır başına bir adet, ana adres getirilemediğinde sırayla denenen yedek adresler.",
+      "redirectHosts": "Bu kitaplığın indirmelerini yönlendirebileceği diğer ana bilgisayarlar, her satıra bir tane. Kendi ana bilgisayarı ve GitHub indirme ana bilgisayarları zaten izinlidir."
     },
     "kind": {
       "addon": "Eklenti",

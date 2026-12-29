@@ -230,7 +230,8 @@
       "either": "Usa la identidad exacta o el patrón, no ambos.",
       "sourceRepository": "Introduce una dirección https, como https://github.com/owner/repo.",
       "urlEmpty": "Introduce la dirección del índice.",
-      "mirrors": "Cada espejo debe empezar por https://, http://, github:, oci:// o file://, y se permiten como máximo 8."
+      "mirrors": "Cada espejo debe empezar por https://, http://, github:, oci:// o file://, y se permiten como máximo 8.",
+      "redirectHosts": "Introduzca solo nombres de host, como cdn.example.com, uno por línea y como máximo 8."
     },
     "fields": {
       "enabled": "Habilitada",
@@ -245,7 +246,8 @@
       "sourceRepository": "Repositorio de origen (opcional)",
       "kind": "Kind",
       "format": "Formato del índice",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Hosts de redirección (opcional)"
     },
     "hints": {
       "id": "Letras minúsculas, dígitos y guiones. No se puede cambiar después.",
@@ -254,7 +256,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "La dirección https del repositorio para el que debe hacerse la firma, como https://github.com/owner/repo. LocalAI la compara exactamente con el certificado de firma.",
       "format": "Un índice de biblioteca usa el formato de entrada de biblioteca compartida. Un índice de galería es una galería de modelos o de backends, como lo indican los marcadores de galería.",
-      "mirrors": "Direcciones alternativas, una por línea, que se prueban en orden cuando no se puede obtener la dirección principal."
+      "mirrors": "Direcciones alternativas, una por línea, que se prueban en orden cuando no se puede obtener la dirección principal.",
+      "redirectHosts": "Otros hosts a los que esta biblioteca puede redirigir sus descargas, uno por línea. Su propio host y los hosts de descarga de GitHub ya están permitidos."
     },
     "lastGood": "Última carga {{when}}",
     "lastRefresh": "Actualizada {{when}}, {{count}} entradas",

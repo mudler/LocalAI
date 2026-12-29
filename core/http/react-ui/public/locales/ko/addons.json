@@ -230,7 +230,8 @@
       "either": "정확한 신원 또는 패턴 중 하나만 사용하세요.",
       "sourceRepository": "https 주소를 입력하세요(예: https://github.com/owner/repo).",
       "urlEmpty": "인덱스 주소를 입력하세요.",
-      "mirrors": "각 미러는 https://, http://, github:, oci:// 또는 file://로 시작해야 하며, 최대 8개까지 허용됩니다."
+      "mirrors": "각 미러는 https://, http://, github:, oci:// 또는 file://로 시작해야 하며, 최대 8개까지 허용됩니다.",
+      "redirectHosts": "cdn.example.com 같은 호스트 이름만 한 줄에 하나씩, 최대 8개까지 입력하세요."
     },
     "fields": {
       "enabled": "활성화됨",
@@ -245,7 +246,8 @@
       "sourceRepository": "소스 저장소(선택 사항)",
       "kind": "Kind",
       "format": "인덱스 형식",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "리디렉션 호스트(선택 사항)"
     },
     "hints": {
       "id": "소문자, 숫자, 하이픈. 나중에 변경할 수 없습니다.",
@@ -254,7 +256,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "서명이 만들어지는 저장소의 https 주소, 예: https://github.com/owner/repo. LocalAI는 서명 인증서와 이를 정확히 대조합니다.",
       "format": "라이브러리 인덱스는 공유 라이브러리 엔트리 형식을 사용합니다. 갤러리 인덱스는 모델 또는 백엔드 갤러리이며, 갤러리 플래그의 이름과 같습니다.",
-      "mirrors": "대체 주소, 한 줄에 하나씩, 기본 주소를 가져올 수 없을 때 순서대로 시도됩니다."
+      "mirrors": "대체 주소, 한 줄에 하나씩, 기본 주소를 가져올 수 없을 때 순서대로 시도됩니다.",
+      "redirectHosts": "이 라이브러리가 다운로드를 리디렉션할 수 있는 다른 호스트를 한 줄에 하나씩 입력합니다. 라이브러리 자체 호스트와 GitHub 다운로드 호스트는 이미 허용됩니다."
     },
     "lastGood": "마지막으로 불러옴 {{when}}",
     "lastRefresh": "{{when}}에 새로 고침, 항목 {{count}}개",

@@ -27571,7 +27571,7 @@ paths:
         kind is addon by default, or backend, or all), catalog-details (addonId plus
         arguments sourceId and version), catalog-sources and addons-installed. The
         library changes are catalog-source-save (arguments are one source: id, name,
-        url, enabled, policy, authReference; removed true deletes it and never touches
+        url, enabled, policy, authReference, redirectHosts; removed true deletes it and never touches
         installed addons) and catalog-source-refresh (argument sourceId). A library
         names a credential only by a reference the owner configured, never a secret.
         Unknown argument fields are denied. The update actions are update-status and

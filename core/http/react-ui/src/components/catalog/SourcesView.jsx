@@ -10,7 +10,7 @@ import { SOURCE_KINDS, canRefresh, countByKind, createOperationBook, draftToLibr
 import './catalog.css'
 import '../addons/addons.css'
 
-const BLANK = { mirrors: '', kind: 'addon', format: 'library', id: '', name: '', url: '', enabled: true, requireSignature: false, issuer: '', identity: '', identityRegex: '', sourceRepository: '', authReference: '', allowLoopbackHTTP: false }
+const BLANK = { mirrors: '', redirectHosts: '', kind: 'addon', format: 'library', id: '', name: '', url: '', enabled: true, requireSignature: false, issuer: '', identity: '', identityRegex: '', sourceRepository: '', authReference: '', allowLoopbackHTTP: false }
 
 function seen(iso) {
   const d = new Date(iso)
@@ -315,6 +315,15 @@ function SourceEditor({ kinds, draft, onSave, onClose, saving, t }) {
         {addon && form.requireSignature && field('identity', t('libraries.fields.identity'), { autoComplete: 'off' })}
         {addon && form.requireSignature && field('identityRegex', t('libraries.fields.identityRegex'), { autoComplete: 'off', spellCheck: false }, t('libraries.hints.identityRegex'))}
         {addon && form.requireSignature && field('sourceRepository', t('libraries.fields.sourceRepository'), { type: 'url', inputMode: 'url', autoComplete: 'off', spellCheck: false, placeholder: 'https://' }, t('libraries.hints.sourceRepository'))}
+        {addon && (
+          <div className="dk-field">
+            <label className="dk-label" htmlFor="src-redirectHosts">{t('libraries.fields.redirectHosts')}</label>
+            <textarea id="src-redirectHosts" className="dk-textarea dk-input--mono" rows={2} value={form.redirectHosts || ''} spellCheck={false} autoComplete="off"
+              aria-invalid={errors.redirectHosts ? 'true' : undefined} onChange={e => set({ redirectHosts: e.target.value })} />
+            {!errors.redirectHosts && <p className="dk-field-hint">{t('libraries.hints.redirectHosts')}</p>}
+            {errors.redirectHosts && <p className="dk-field-error" role="alert">{t('libraries.errors.redirectHosts')}</p>}
+          </div>
+        )}
         {addon && field('authReference', t('libraries.fields.reference'), { autoComplete: 'off', spellCheck: false }, t('libraries.hints.reference'))}
       </form>
     </SideSheet>

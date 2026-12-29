@@ -230,7 +230,8 @@
       "either": "Verwenden Sie entweder die genaue Identität oder das Muster, nicht beides.",
       "sourceRepository": "Geben Sie eine https-Adresse ein, z. B. https://github.com/owner/repo.",
       "urlEmpty": "Geben Sie die Adresse des Index ein.",
-      "mirrors": "Jeder Mirror muss mit https://, http://, github:, oci:// oder file:// beginnen, und höchstens 8 sind zulässig."
+      "mirrors": "Jeder Mirror muss mit https://, http://, github:, oci:// oder file:// beginnen, und höchstens 8 sind zulässig.",
+      "redirectHosts": "Nur Hostnamen eingeben, z. B. cdn.example.com, einer pro Zeile und höchstens 8."
     },
     "fields": {
       "enabled": "Aktiviert",
@@ -245,7 +246,8 @@
       "sourceRepository": "Quell-Repository (optional)",
       "kind": "Kind",
       "format": "Indexformat",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Weiterleitungs-Hosts (optional)"
     },
     "hints": {
       "id": "Kleinbuchstaben, Ziffern und Bindestriche. Kann später nicht geändert werden.",
@@ -254,7 +256,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "Die https-Adresse des Repository, für das die Signatur erstellt werden muss, z. B. https://github.com/owner/repo. LocalAI vergleicht sie exakt mit dem Signaturzertifikat.",
       "format": "Ein Bibliotheksindex verwendet das Schema des gemeinsamen Bibliothekseintrags. Ein Galerie-Index ist eine Modell- oder Backend-Galerie, wie es die Galerie-Flags benennen.",
-      "mirrors": "Fallback-Adressen, eine pro Zeile, der Reiheweise versucht, wenn die Hauptadresse nicht geladen werden kann."
+      "mirrors": "Fallback-Adressen, eine pro Zeile, der Reiheweise versucht, wenn die Hauptadresse nicht geladen werden kann.",
+      "redirectHosts": "Weitere Hosts, zu denen diese Bibliothek ihre Downloads weiterleiten darf, einer pro Zeile. Ihr eigener Host und die GitHub-Download-Hosts sind bereits erlaubt."
     },
     "lastGood": "Zuletzt geladen {{when}}",
     "lastRefresh": "Aktualisiert {{when}}, {{count}} Einträge",
