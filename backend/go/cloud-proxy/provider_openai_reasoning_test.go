@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	. "github.com/onsi/gomega"
 )
 
 func rawCaptureUpstream(t *testing.T, ct, body string) (*CloudProxy, *map[string]any) {
@@ -34,9 +35,7 @@ func TestPredictStream_OpenAI_RequestsUsage(t *testing.T) {
 	for range results {
 	}
 	so, _ := (*captured)["stream_options"].(map[string]any)
-	if so == nil || so["include_usage"] != true {
-		t.Fatalf("streaming request has no stream_options.include_usage; OpenAI then sends no usage frame. body=%v", *captured)
-	}
+	NewWithT(t).Expect(so).To(HaveKeyWithValue("include_usage", true))
 }
 
 func TestPredictStream_OpenAI_ReasoningFields(t *testing.T) {
@@ -56,18 +55,16 @@ func TestPredictStream_OpenAI_ReasoningFields(t *testing.T) {
 			content.WriteString(d.GetContent())
 		}
 	}
-	if content.String() != "answer" || reasoning.String() != "think more" {
-		t.Fatalf("content=%q reasoning=%q", content.String(), reasoning.String())
-	}
+	g := NewWithT(t)
+	g.Expect(content.String()).To(Equal("answer"))
+	g.Expect(reasoning.String()).To(Equal("think more"))
 }
 
 func TestPredict_OpenAI_ReasoningContent(t *testing.T) {
 	cp, _ := rawCaptureUpstream(t, "application/json", `{"choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"answer","reasoning_content":"think"}}]}`)
 	reply, err := cp.PredictRich(&pb.PredictOptions{Messages: []*pb.Message{{Role: "user", Content: "x"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reply.GetChatDeltas()) == 0 || reply.GetChatDeltas()[0].GetReasoningContent() != "think" {
-		t.Fatalf("reasoning dropped: %+v", reply.GetChatDeltas())
-	}
+	g := NewWithT(t)
+	g.Expect(err).NotTo(HaveOccurred())
+	g.Expect(reply.GetChatDeltas()).To(HaveLen(1))
+	g.Expect(reply.GetChatDeltas()[0].GetReasoningContent()).To(Equal("think"))
 }

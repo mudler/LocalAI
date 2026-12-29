@@ -357,6 +357,37 @@ func (c *CloudProxy) doOpenAIRequest(ctx context.Context, cfg *proxyConfig, body
 	return resp, nil
 }
 
+// openOpenAIStream sends a streaming request and returns the response once
+// the upstream has accepted it. Some OpenAI-compatible servers refuse fields
+// they do not know, so a refusal that names stream_options is retried once
+// without it: the stream then works, with no usage reported.
+func (c *CloudProxy) openOpenAIStream(ctx context.Context, cfg *proxyConfig, body []byte) (*http.Response, error) {
+	for {
+		resp, err := c.doOpenAIRequest(ctx, cfg, body)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode < 400 {
+			return resp, nil
+		}
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
+			if bytes.Contains(errBody, []byte("stream_options")) {
+				var fields map[string]json.RawMessage
+				if err := json.Unmarshal(body, &fields); err == nil && fields["stream_options"] != nil {
+					delete(fields, "stream_options")
+					if body, err = json.Marshal(fields); err != nil {
+						return nil, fmt.Errorf("cloud-proxy: marshal request: %w", err)
+					}
+					continue
+				}
+			}
+		}
+		return nil, fmt.Errorf("cloud-proxy: upstream %d: %s", resp.StatusCode, string(errBody))
+	}
+}
+
 // predictOpenAIRich is the non-streaming translate path. Returns a
 // fully-populated *pb.Reply with assistant content, tool calls, and
 // token usage. The gRPC server forwards the Reply verbatim.
@@ -423,16 +454,11 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 	if err != nil {
 		return fmt.Errorf("cloud-proxy: marshal request: %w", err)
 	}
-	resp, err := c.doOpenAIRequest(ctx, cfg, body)
+	resp, err := c.openOpenAIStream(ctx, cfg, body)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		return fmt.Errorf("cloud-proxy: upstream %d: %s", resp.StatusCode, string(errBody))
-	}
 
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
@@ -449,18 +475,6 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
 			xlog.Debug("cloud-proxy: skip malformed SSE chunk", "error", err)
 			continue
-		}
-		// OpenAI sends usage in a frame of its own when
-		// stream_options.include_usage is set; Mistral, Groq and vLLM may
-		// attach it to the last frame that still has a choice. Either way
-		// the consumer gets a usage-only Reply with the totals.
-		if chunk.Usage != nil {
-			if !sendReply(ctx, results, &pb.Reply{
-				PromptTokens: int32(chunk.Usage.PromptTokens),
-				Tokens:       int32(chunk.Usage.CompletionTokens),
-			}) {
-				return ctx.Err()
-			}
 		}
 		for _, ch := range chunk.Choices {
 			reply := &pb.Reply{}
@@ -485,6 +499,19 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 				continue
 			}
 			if !sendReply(ctx, results, reply) {
+				return ctx.Err()
+			}
+		}
+		// OpenAI sends usage in a frame of its own when
+		// stream_options.include_usage is set; Mistral, Groq and vLLM may
+		// attach it to the last frame that still has a choice. The consumer
+		// takes the counts from the latest Reply, so the totals go after
+		// the frame's own content.
+		if chunk.Usage != nil {
+			if !sendReply(ctx, results, &pb.Reply{
+				PromptTokens: int32(chunk.Usage.PromptTokens),
+				Tokens:       int32(chunk.Usage.CompletionTokens),
+			}) {
 				return ctx.Err()
 			}
 		}
