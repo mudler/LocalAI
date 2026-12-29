@@ -1,0 +1,148 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+common : fast sampling with a logit bias (LocalAI).
+
+The argmax and top-k shortcuts of patch 0021 gave up on any logit bias, and
+a request with ignore_eos carries one: a ban (-INFINITY) of every
+end-of-generation token. Such a request then filled a candidate array of
+the whole vocabulary for every row and ran the chain on it: about 0.75 ms
+per row on the host of a Jetson Thor with Qwen4 (248,000 tokens), for each
+row a drafting model checks.
+
+The logit bias sampler is the head of the chain, and on a fresh candidate
+array it adds each bias to the logit of its token, in list order. The
+shortcuts now read a copy of the row with the same additions in the same
+order (the request's biases, then the suppress tokens of the vocabulary):
+the values the next sampler sees, so the token is the same. The argmax
+takes any bias. The rest of the chain after the top-k prefix starts at its
+head again and adds the bias to the selection a second time, so the top-k
+prefix takes only a bias that bans tokens, which a second time leaves as
+it is. LLAMA_LOCALAI_FAST_SAMPLE=0 still runs the upstream code.
+
+diff --git a/common/localai-fast-sample.h b/common/localai-fast-sample.h
+index be3203319..aff040cb3 100644
+--- a/common/localai-fast-sample.h
++++ b/common/localai-fast-sample.h
+@@ -17,6 +17,13 @@
+ // logit to the top-k prefix (or to upstream when the chain has none). Both give up on a NaN and when a backend
+ // sampler already worked on the row.
+ //
++// A logit bias (the request's, the end-of-generation bans of ignore_eos, the suppress tokens of the vocabulary) is
++// the first sampler of the chain, and on the fresh candidate array it adds each bias to the logit of its token, in
++// list order. Both shortcuts then read a copy of the row with the same additions in the same order: the values the
++// next sampler would see, so the result stays the same. The rest of the chain after the top-k prefix starts again at
++// its head and adds the bias to the selection a second time, so the top-k prefix takes only a bias that bans tokens
++// (-INFINITY, which a second time leaves as it is).
++//
+ // LLAMA_LOCALAI_FAST_SAMPLE=0 runs the upstream code for every token.
+ #pragma once
+ 
+@@ -27,6 +34,7 @@
+ #include <cmath>
+ #include <cstdlib>
+ #include <functional>
++#include <memory>
+ #include <vector>
+ 
+ struct localai_fast_sample {
+@@ -34,6 +42,9 @@ struct localai_fast_sample {
+     int32_t         top_k    = 0;       // > 0: the chain starts with top-k of this size on the raw logits
+     llama_context * lazy_ctx = nullptr; // the last argmax sample left its candidates unbuilt: row lazy_idx of lazy_ctx
+     int32_t         lazy_idx = 0;
++    // the logit bias at the head of the chain (the request's, then the suppress tokens), in the order the logit bias
++    // sampler adds it; shared, so a clone of the sampler does not copy it
++    std::shared_ptr<const std::vector<llama_logit_bias>> bias;
+ };
+ 
+ static inline bool localai_fast_sample_enabled() {
+@@ -74,14 +85,24 @@ static inline bool localai_fast_sample_noop(const common_params_sampling & p, co
+ static inline localai_fast_sample localai_fast_sample_init(const common_params_sampling & p, const llama_model * model,
+                                                            const llama_sampler * rbudget) {
+     localai_fast_sample res;
+-    if (!localai_fast_sample_enabled() || rbudget != nullptr || p.mirostat != 0 || p.samplers.empty() ||
+-        !p.logit_bias.empty()) {
++    if (!localai_fast_sample_enabled() || rbudget != nullptr || p.mirostat != 0 || p.samplers.empty()) {
+         return res;
+     }
++    // the list common_sampler_init gives the logit bias sampler at the head of the chain
+     int32_t n_suppress = 0;
+-    llama_vocab_get_suppress_tokens(llama_model_get_vocab(model), &n_suppress);
+-    if (n_suppress > 0) {
+-        return res; // a logit bias sampler sits at the head of the chain
++    const llama_token * suppress = llama_vocab_get_suppress_tokens(llama_model_get_vocab(model), &n_suppress);
++    if (!p.logit_bias.empty() || n_suppress > 0) {
++        auto merged = std::make_shared<std::vector<llama_logit_bias>>(p.logit_bias);
++        for (int32_t i = 0; i < n_suppress; ++i) {
++            merged->push_back({ suppress[i], -INFINITY });
++        }
++        res.bias = std::move(merged);
++    }
++    bool bans_only = true;
++    if (res.bias) {
++        for (const auto & lb : *res.bias) {
++            bans_only = bans_only && lb.bias == -INFINITY;
++        }
+     }
+ 
+     // argmax: the condition under which common_sampler_init ends the chain with the greedy sampler, and every
+@@ -106,7 +127,7 @@ static inline localai_fast_sample localai_fast_sample_init(const common_params_s
+     // top-k prefix: every sampler before the first effective top-k leaves the candidates as they are
+     for (const auto t : p.samplers) {
+         if (t == COMMON_SAMPLER_TYPE_TOP_K && p.top_k > 0) {
+-            if (p.top_k <= 256) {
++            if (p.top_k <= 256 && bans_only) {
+                 res.top_k = p.top_k;
+             }
+             break;
+@@ -131,6 +152,24 @@ static inline int32_t localai_fast_sample_n_vocab(llama_context * ctx) {
+     return llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
+ }
+ 
++// the row as the logit bias sampler leaves it: the row itself without a bias, else a copy (kept per thread) with each
++// bias added to its token in list order, as llama_sampler_logit_bias_apply does on a fresh candidate array (a token
++// out of the row is not found there either)
++static inline const float * localai_fast_sample_biased(const localai_fast_sample & f, const float * logits,
++                                                       int32_t n_vocab) {
++    if (logits == nullptr || !f.bias || f.bias->empty()) {
++        return logits;
++    }
++    static thread_local std::vector<float> row;
++    row.assign(logits, logits + n_vocab);
++    for (const auto & lb : *f.bias) {
++        if (lb.token >= 0 && lb.token < n_vocab) {
++            row[lb.token] += lb.bias;
++        }
++    }
++    return row.data();
++}
++
+ // index of the unique, finite largest value of the row, or -1 (tie at the maximum, NaN, non finite maximum).
+ // Two passes over fixed-width lanes, so the compiler vectorizes them without -ffast-math.
+ static inline int32_t localai_fast_sample_row_argmax(const float * logits, int32_t n_vocab) {
+@@ -191,11 +230,12 @@ static inline int32_t localai_fast_sample_row_argmax(const float * logits, int32
+ // the token with the unique, finite largest logit of row idx, or LLAMA_TOKEN_NULL
+ static inline llama_token localai_fast_sample_argmax(localai_fast_sample & f, llama_context * ctx, int32_t idx) {
+     f.lazy_ctx = nullptr;
+-    const float * logits = localai_fast_sample_row(ctx, idx);
++    const int32_t n_vocab = localai_fast_sample_n_vocab(ctx);
++    const float * logits  = localai_fast_sample_biased(f, localai_fast_sample_row(ctx, idx), n_vocab);
+     if (logits == nullptr) {
+         return LLAMA_TOKEN_NULL;
+     }
+-    const int32_t i_best = localai_fast_sample_row_argmax(logits, localai_fast_sample_n_vocab(ctx));
++    const int32_t i_best = localai_fast_sample_row_argmax(logits, n_vocab);
+     if (i_best < 0) {
+         return LLAMA_TOKEN_NULL;
+     }
+@@ -274,7 +314,8 @@ static inline bool localai_fast_sample_row_top_k(const float * logits, int32_t n
+ 
+ static inline bool localai_fast_sample_top_k(const localai_fast_sample & f, llama_context * ctx, int32_t idx,
+                                              std::vector<llama_token_data> & cur) {
+-    const float * logits = localai_fast_sample_row(ctx, idx);
+-    const int32_t n_vocab = logits ? localai_fast_sample_n_vocab(ctx) : 0;
+-    return logits != nullptr && n_vocab > f.top_k && localai_fast_sample_row_top_k(logits, n_vocab, f.top_k, cur);
++    const float * row     = localai_fast_sample_row(ctx, idx);
++    const int32_t n_vocab = row ? localai_fast_sample_n_vocab(ctx) : 0;
++    const float * logits  = n_vocab > f.top_k ? localai_fast_sample_biased(f, row, n_vocab) : nullptr;
++    return logits != nullptr && localai_fast_sample_row_top_k(logits, n_vocab, f.top_k, cur);
+ }

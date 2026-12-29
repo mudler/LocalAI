@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 133 patches through `0357-sampler-chain-no-reserve.patch` in filename order.
+applies all 134 patches through `0358-fast-sample-logit-bias.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -172,6 +172,7 @@ description. `patch` ignores all of it.
 | `0355-prompt-cache-disk-content-id.patch` | `tools/server/`, all backends. The compat id of the disk prompt cache identifies a model file (also mmproj, draft, LoRA, control vector) by base name, size and the sha256 in `<file>.sha256`, when that file is not older than the model file; else by path, size and mtime as upstream. A copy of the same weights on another machine can then read an entry. Every shard of a split GGUF (`split.count`, `gguf_shards.h`) is identified this way, because the first shard can hold metadata only. Covered by `prompt_cache_disk_check`. |
 | `0356-logprobs-top-only.patch` | `tools/server/`, all backends; replies with log-probabilities. The server computes only the probabilities a reply reads: an exact path (always on) with upstream's steps into a kept array, dividing only the entries it returns, so every value is bit-identical; and a one-pass path that selects the top tokens with the top-k scan of 0021 and sums the exponentials with a vector exponential, with no candidate array. The one-pass probabilities differ from upstream's in the last digits; tokens and order do not. Automatic: on for a load whose GPUs share the memory of the CPU (measured on Jetson Thor), off elsewhere; `LLAMA_LOCALAI_FAST_LOGPROBS=0` (`localai_fast_logprobs:false`) keeps the exact path and `LLAMA_LOCALAI_FAST_LOGPROBS=1` (`localai_fast_logprobs:true`) takes the one pass on any device. See "Rules for 0356". |
 | `0357-sampler-chain-no-reserve.patch` | llama.cpp library, all backends; requests sampled on the backend. `set_sampler()` asks for a scheduler reserve only for a sequence the last reserve did not count or for a chain with more backend nodes, not for every request, and not when a sampler is removed; it marks the graphs of every arena as not allocated instead. Follows upstream ggml-org/llama.cpp#35544 (open), changed for the graph arenas of this series. Same output, so no switch. **Drop it when the pin contains #35544.** See "Rules for 0357". |
+| `0358-fast-sample-logit-bias.patch` | `common/`, all backends; host sampler chain. The argmax and top-k shortcuts of 0021 also run with a logit bias (`ignore_eos`, `ban_scripts`, a `logit_bias_file`, the suppress tokens of a vocabulary): they read a copy of the row with the biases added in the order of the logit bias sampler. Same token and candidates as before, so the switch of 0021 (`LLAMA_LOCALAI_FAST_SAMPLE=0`) covers it. See "Rules for 0358". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11279,3 +11280,33 @@ Carried as the pull request has it: one new `else if` before the `cublasGemmBatc
   (temperature 0.7, top-k 20, top-p 0.8) at one stream; the replies at one stream were the same as master's.
 
 - Drop this patch when the pin contains ggml-org/llama.cpp#35544.
+
+## Rules for 0358 (fast sampling with a logit bias)
+
+- The argmax and top-k shortcuts of 0021 gave up on any logit bias. A request with `ignore_eos` has one (a ban of
+  every end-of-generation token), and so do `ban_scripts`, a `logit_bias_file` and a vocabulary with suppress
+  tokens. Such a request filled a candidate array of the whole vocabulary for every row and ran the chain on it:
+  about 0.75 ms per row on the host of a Jetson Thor with Qwen4, for every row a drafting model checks (2.9 rows per
+  round with one request, 19 with eight). A request without a bias already took the shortcut.
+- The logit bias sampler is the head of the chain, and on a fresh candidate array it adds each bias to the logit of
+  its token in list order (the request's biases, then the suppress tokens). The shortcuts read a copy of the row
+  (kept per thread) with the same additions in the same order: the values the next sampler sees. The argmax takes any
+  bias. After the top-k prefix the rest of the chain runs from its head and adds the bias to the selection a second
+  time, so the top-k prefix takes only a bias that bans tokens (`-INFINITY` a second time leaves it as it is).
+- A check against upstream's steps (fill, bias in list order, partial sort) on 400 rows of 248,320 coarse logits
+  (many ties) with bans, finite biases, repeated tokens, tokens out of the row and suppress tokens: the same token in
+  374 argmax samples and the same 40 candidates and logits in 200 top-k samples; the other rows took the upstream
+  code (a tie at the maximum).
+
+- Jetson Thor, Qwen4-35B-A3B NVFP4 with its MTP head drafting (the default policy), greedy, `ignore_eos`, two rounds
+  of each build: one stream 73.62 tok/s on master and 77.66 tok/s with the patch (5.5% faster), four streams 34.73
+  and 37.72 tok/s (8.6% faster), eight streams 23.07 and 25.19 tok/s (9.2% faster); every round of the patch was
+  faster than every round of master. The target's sampler took 0.74 ms per verify row on master and 0.30 ms with the
+  patch (the copy of the row is most of what is left); per round at eight streams 16.02 ms on master and 5.91 ms.
+  Sampled drafting (temperature 0.7, seeded, one round): 73.60 to 78.06 tok/s at one stream (6.1% faster), 32.67 to
+  35.90 at four (9.9% faster), 22.05 to 24.62 at eight (11.7% faster). Without drafting, nothing changes (backend
+  sampling takes those rows). Drafted replies are not the same from run to run on master either (0 of 4 the same
+  between two master rounds), so the check of the token is the row check above.
+
+- The switch of 0021 covers it: `LLAMA_LOCALAI_FAST_SAMPLE=0` runs the upstream code for every token. Host-side, the
+  same token, less work: no device rule and no discrete-GPU exception.
