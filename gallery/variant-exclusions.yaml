@@ -77,6 +77,37 @@ pairs:
   # Different products that happen to share a prefix.
   - {parent: vibevoice-cpp, variant: vibevoice-cpp-asr, reason: "different products: a TTS engine and an ASR engine, not two builds of one model"}
 
+  # Declined in the proposal of mudler/LocalAI#13713.
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-pipeline, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-pipeline-vad, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-q8, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-q8-pipeline, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-q8-pipeline-vad, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-q8-vad, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: lfm3-audio-2b, variant: lfm3-audio-2b-vad, reason: "the LFM3-Audio entries are kept independent: each quantization, pipeline and VAD shape installs exactly the named build"}
+  - {parent: nemo-speech-cpp-nemotron-3.5-asr-streaming, variant: nemo-speech-cpp-nemotron-3.5-asr-streaming-diarized, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: nemo-speech-cpp-parakeet-tdt-0.6b-v3, variant: nemo-speech-cpp-parakeet-tdt-0.6b-v3-diarized, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-realtime-scene, variant: parakeet-cpp-realtime-scene-base, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-realtime-scene, variant: parakeet-cpp-realtime-scene-speakers, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-multilingual-diarization-speakers, variant: parakeet-cpp-multilingual-diarization-speakers-sounds, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-multilingual-diarization-speakers, variant: parakeet-cpp-realtime-scene-tdt, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-multilingual-diarization-speakers, variant: parakeet-cpp-realtime-scene-tdt-base, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-nemotron-3-diarization, variant: parakeet-cpp-nemotron-3-diarization-asr, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-nemotron-3-diarization, variant: parakeet-cpp-nemotron-3-diarization-asr-speakers, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-nemotron-3-diarization, variant: parakeet-cpp-nemotron-3-diarization-speakers, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: parakeet-cpp-tdt-0.6b-v3, variant: parakeet-cpp-tdt-0.6b-v3-silero-vad, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: sophon, variant: sophon-vad, reason: "different capability surface: the variant adds or changes a component, so it is not another build of the parent"}
+  - {parent: inkling-2-mini, variant: inkling-2-mini-ud-iq2_xxs-colibri, reason: "the experimental colibri builds take no images and have no drafter"}
+  - {parent: inkling-2-mini, variant: inkling-2-mini-ud-q4_k_xl-colibri, reason: "the experimental colibri builds take no images and have no drafter"}
+  - {parent: parakeet-cpp-silero-vad-f16, variant: parakeet-cpp-vad, reason: "alias: identical payload"}
+  - {parent: ced-base-q8, variant: parakeet-cpp-ced-base, reason: "same weight file on another backend: no smaller or larger build to select"}
+  - {parent: ced-tiny-q8, variant: parakeet-cpp-ced-tiny, reason: "same weight file on another backend: no smaller or larger build to select"}
+  - {parent: parakeet-cpp-vad-moondream-ultra, variant: parakeet-cpp-vad-moondream-ultra-q8_0, reason: "the q8_0 entry downloads the whole model for the same VAD head; automatic selection would prefer it for its size"}
+  - {parent: avatarforcing, variant: avatarforcing-f32, reason: "f32 is the reference build that most users should not install; automatic selection would prefer it for its size"}
+  - {parent: swift-1.5-qwen3.8-flash-next, variant: swift-1.5-qwen3.8-flash-next-iq2_xs, reason: "experimental strata backend: automatic selection must not replace the llama.cpp build with it"}
+  - {parent: swift-1.5-qwen3.8-flash-next, variant: swift-1.5-qwen3.8-flash-next-iq3_s, reason: "experimental strata backend: automatic selection must not replace the llama.cpp build with it"}
+  - {parent: swift-1.5-qwen3.8-flash-next, variant: swift-1.5-qwen3.8-flash-next-iq3_xxs, reason: "experimental strata backend: automatic selection must not replace the llama.cpp build with it"}
+
 groups:
   # One release per language. Every pair here is a different model.
   - members: [kokoros, kokoros-de, kokoros-ja, kokoros-cmn]
