@@ -1483,9 +1483,25 @@ func handleQuestion(config *config.ModelConfig, funcResults []functions.FuncCall
 // Request-side PII redaction already ran in the middleware; the
 // response is forwarded unmodified.
 func forwardCloudProxyOpenAIViaBackend(c echo.Context, cfg *config.ModelConfig, input *schema.OpenAIRequest, ml *model.ModelLoader, appConfig *config.ApplicationConfig) error {
-	body, err := json.Marshal(input)
+	body, err := cloudProxyPassthroughBody(input)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "cloudproxy: marshal request: "+err.Error())
 	}
 	return cloudproxy.ForwardViaBackend(c, cfg, "", body, ml, appConfig)
+}
+
+// cloudProxyPassthroughBody marshals the request for the upstream. The request
+// middleware copies tools into functions and tool_choice into function_call for
+// the local pipeline; strict upstreams reject those deprecated fields, so only
+// what the client sent is forwarded.
+func cloudProxyPassthroughBody(input *schema.OpenAIRequest) ([]byte, error) {
+	out := *input
+	// The mirrored functions are appended after the client's own.
+	if n := len(out.Functions) - len(out.Tools); len(out.Tools) > 0 && n >= 0 {
+		out.Functions = out.Functions[:n]
+	}
+	if out.ToolsChoice != nil {
+		out.FunctionCall = nil
+	}
+	return json.Marshal(&out)
 }
