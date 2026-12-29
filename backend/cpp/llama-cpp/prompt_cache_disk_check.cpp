@@ -146,11 +146,56 @@ static void check_compat(const fs::path & root) {
     check_compat_split(root);
 }
 
+// A weak reference observes allocation identity without keeping the old data alive.
+static void check_ram_eviction(const fs::path & dir) {
+    enum scenario { match, no_draft, shared_main, shared_draft, resized_main, resized_draft,
+                    other_namespace, private_prompt, other_lora, disk_writer, multiple, spare_room };
+    for (auto test : { match, no_draft, shared_main, shared_draft, resized_main, resized_draft,
+                       other_namespace, private_prompt, other_lora, disk_writer, multiple, spare_room }) {
+        server_prompt_cache cache(1, 0);
+        if (test == disk_writer) {
+            cache.disk = open_disk(dir, 1);
+        }
+        if (test == multiple) {
+            cache.states.push_back(make_state(salt_of(3), true, 128));
+        }
+        cache.states.push_back(make_state(salt_of(1), true, 128));
+        auto & old = cache.states.back();
+        old.data.drft.assign(test == no_draft ? 0 : 256, 42);
+        cache.limit_size = test == spare_room ? 16384 : 4608;
+        std::weak_ptr<common_state_data> main = old.data.main.buf;
+        std::weak_ptr<common_state_data> draft = old.data.drft.buf;
+        auto reader = test == shared_main ? main.lock() : test == shared_draft ? draft.lock() : nullptr;
+
+        server_prompt next;
+        fill(next.tokens, salt_of(test == other_namespace ? 2 : 1), test != private_prompt, 128, 120);
+        next.n_system = 11;
+        if (test == other_lora) {
+            next.lora.emplace_back();
+        }
+        auto * entry = cache.alloc(next, test == resized_main ? 4095 : 4096,
+                                   test == no_draft ? 0 : test == resized_draft ? 255 : 256);
+        CHECK(entry && entry == &cache.states.back(), "export targets the newest entry");
+        if (!entry) {
+            continue;
+        }
+        const bool reuse = test == match || test == no_draft;
+        CHECK((main.lock() == entry->data.main.buf) == reuse, "target ownership after eviction");
+        CHECK((draft.lock() == entry->data.drft.buf) == reuse, "draft ownership after eviction");
+        CHECK(entry->prompt.n_system == 11 && entry->prompt.tokens.get_common_prefix(next.tokens) == 128,
+              "replacement uses the incoming metadata and tokens");
+        CHECK(cache.states.size() == (test == spare_room ? 2u : 1u), "capacity determines eviction");
+        CHECK(cache.size() <= cache.limit_size, "replacement respects the RAM limit");
+    }
+}
+
 int main(int argc, char ** argv) {
     const fs::path dir = fs::path(argc > 1 ? argv[1] : ".") / "prompt-cache-disk-check";
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir);
+
+    check_ram_eviction(dir / "eviction");
 
     const auto salt_a = salt_of(0xa1);
     const auto salt_b = salt_of(0xb2);

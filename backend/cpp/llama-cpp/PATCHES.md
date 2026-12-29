@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 135 patches through `0359-mtp-prompt-tail.patch` in filename order.
+applies all 136 patches through `0360-reuse-prompt-buffers.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -174,6 +174,7 @@ description. `patch` ignores all of it.
 | `0357-sampler-chain-no-reserve.patch` | llama.cpp library, all backends; requests sampled on the backend. `set_sampler()` asks for a scheduler reserve only for a sequence the last reserve did not count or for a chain with more backend nodes, not for every request, and not when a sampler is removed; it marks the graphs of every arena as not allocated instead. Follows upstream ggml-org/llama.cpp#35544 (open), changed for the graph arenas of this series. Same output, so no switch. **Drop it when the pin contains #35544.** See "Rules for 0357". |
 | `0358-fast-sample-logit-bias.patch` | `common/`, all backends; host sampler chain. The argmax and top-k shortcuts of 0021 also run with a logit bias (`ignore_eos`, `ban_scripts`, a `logit_bias_file`, the suppress tokens of a vocabulary): they read a copy of the row with the biases added in the order of the logit bias sampler. Same token and candidates as before, so the switch of 0021 (`LLAMA_LOCALAI_FAST_SAMPLE=0`) covers it. See "Rules for 0358". |
 | `0359-mtp-prompt-tail.patch` | `common/speculative.cpp`, `tools/server/server-context.cpp` and the header `mtp_prompt_tail.h`, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, the MTP draft context decodes the same tokens again only to leave its K/V and indexer cells for the later drafts (the catch-up of 0350). With the switch on, the catch-up reads only the last 4096 tokens of a prompt: the server tells the drafter where the prompt ends, a batch with no token to read runs no draft decode and waits for nothing, and the draft sequence restarts at the first token it reads, as after an idle stretch of the drafter. The target reads every token and checks every draft, so the output is the same; only the drafts can change. A prompt with images is read whole. Off by default. `LLAMA_LOCALAI_MTP_PROMPT_TAIL=1` (`localai_mtp_prompt_tail:true`) turns it on with a window of 4096 tokens, a number of 256 or more sets the window (tests, no model option), `0` (`localai_mtp_prompt_tail:false`) reads every token. Rules below. |
+| `0360-reuse-prompt-buffers.patch` | On a forced eviction of the sole RAM entry, reuse its exclusive target and draft buffers when their individual sizes, namespace and LoRA match. Requires persistable prompts and the disk tier off. Host RAM only, no GPU path, so no switch and no card is affected. Rules below: "Rules for 0360". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11311,3 +11312,17 @@ Carried as the pull request has it: one new `else if` before the `cublasGemmBatc
 
 - The switch of 0021 covers it: `LLAMA_LOCALAI_FAST_SAMPLE=0` runs the upstream code for every token. Host-side, the
   same token, less work: no device rule and no discrete-GPU exception.
+
+## Rules for 0360 (prompt buffer reuse)
+
+Keep the reuse check after the duplicate and size checks in
+`server_prompt_cache::alloc`. Count checkpoints in the capacity decision.
+Only storage survives eviction. The incoming prompt supplies all metadata
+and checkpoints. On a pin update verify that `server_slot::prompt_save`
+still fills both buffers before any reader can see them and removes the
+last entry on either short export. A disk writer can retain references
+to evicted storage, so keep disk-backed caches on the existing path.
+
+Run `ctest -R prompt_cache_disk_check --output-on-failure` in the backend
+test build. The check observes both allocations through weak references
+so it can distinguish reuse from a fresh allocation at the same address.

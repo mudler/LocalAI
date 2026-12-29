@@ -1,0 +1,28 @@
+Author: LocalAI contributors
+
+Reuse exclusive, equal-sized target and draft storage on a forced
+single-entry RAM eviction. The caller overwrites both buffers and
+discards the entry if either export is incomplete.
+
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -1370,6 +1370,19 @@
+         return nullptr;
+     }
+
++    // A sole RAM entry that must be evicted can lend both allocations to the
++    // next export. Never overwrite buffers shared with a reader or disk writer.
++    if (!disk && states.size() == 1 && limit_size > 0 && states.front().size() > limit_size - state_size_new) {
++        auto & old = states.front();
++        if (old.data.main.size() == state_size_tgt && old.data.drft.size() == state_size_dft &&
++            old.data.main.buf.use_count() == 1 && old.data.drft.buf.use_count() == 1 &&
++            old.prompt.tokens.get_persist() && prompt.tokens.get_persist() &&
++            old.prompt.tokens.get_salt() == prompt.tokens.get_salt() && are_lora_equal(old.prompt.lora, prompt.lora)) {
++            old.prompt = prompt.clone();
++            return &old;
++        }
++    }
++
+     // remove any cached prompts that are fully contained in the current prompt
+     for (auto it = states.begin(); it != states.end();) {
+         const int len = it->prompt.tokens.get_common_prefix(prompt.tokens);
