@@ -83,7 +83,7 @@ var _ = Describe("Routed typed Anthropic endpoint conversion", func() {
 			}
 			Expect(converted).To(HaveLen(1))
 			Expect(converted[0].StringContent).To(Equal("firstsecond"))
-			Expect(converted[0].StringImages).To(Equal([]string{"data:image/png;base64," + data, "data:image/png;base64," + data}))
+			Expect(converted[0].StringImages).To(Equal([]string{data, data}))
 			after, err := json.Marshal(req.Messages)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(after).To(Equal(before))

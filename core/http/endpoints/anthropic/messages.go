@@ -22,6 +22,7 @@ import (
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/xlog"
 )
 
@@ -871,10 +872,15 @@ func convertAnthropicToOpenAIMessages(input *schema.AnthropicRequest) []schema.M
 						if source, ok := blockMap["source"].(map[string]any); ok {
 							if sourceType, ok := source["type"].(string); ok && sourceType == "base64" {
 								if data, ok := source["data"].(string); ok {
-									mediaType, _ := source["media_type"].(string)
-									// Format as data URI
-									dataURI := fmt.Sprintf("data:%s;base64,%s", mediaType, data)
-									stringImages = append(stringImages, dataURI)
+									// Backends take plain base64, as the
+									// OpenAI endpoints send it: a data URI
+									// prefix breaks their decoders.
+									img, err := utils.NormalizeInlineBase64(data)
+									if err != nil {
+										xlog.Warn("Skipping invalid image data", "error", err)
+										continue
+									}
+									stringImages = append(stringImages, img)
 								}
 							}
 						}

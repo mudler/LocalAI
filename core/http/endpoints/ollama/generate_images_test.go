@@ -58,7 +58,7 @@ var _ = Describe("Ollama generate with images", func() {
 	DescribeTable("passes the request images to the backend",
 		func(stream bool) {
 			generate(&schema.OllamaGenerateRequest{Prompt: "What is in this picture?", Images: []string{"aGVsbG8="}, Stream: &stream})
-			Expect(gotImages).To(Equal([]string{"data:image/png;base64,aGVsbG8="}))
+			Expect(gotImages).To(Equal([]string{"aGVsbG8="}))
 		},
 		Entry("buffered", false),
 		Entry("streaming", true),

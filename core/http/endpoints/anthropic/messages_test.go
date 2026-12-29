@@ -139,7 +139,7 @@ var _ = Describe("Typed inbound conversion", func() {
 		Expect(msgs[0].StringContent).To(Equal("Error: failed"))
 		Expect(msgs[1].Role).To(Equal("user"))
 		Expect(msgs[1].StringContent).To(Equal("firstsecond"))
-		Expect(msgs[1].StringImages).To(Equal([]string{"data:image/png;base64,AA==", "data:image/jpeg;base64,AQ=="}))
+		Expect(msgs[1].StringImages).To(Equal([]string{"AA==", "AQ=="}))
 		Expect(req.Messages[0].Content).To(Equal(blocks))
 	})
 })
@@ -188,7 +188,16 @@ var _ = Describe("Anthropic tool results inbound", func() {
 			map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": "AA=="}})
 		Expect(msgs).To(HaveLen(4))
 		Expect(msgs[3].Role).To(Equal("user"))
-		Expect(msgs[3].StringImages).To(Equal([]string{"data:image/png;base64,AA=="}))
+		Expect(msgs[3].StringImages).To(Equal([]string{"AA=="}))
+	})
+
+	It("drops image data that is not base64", func() {
+		msgs := convert(toolResult("toolu_1", "one"),
+			map[string]any{"type": "text", "text": "Describe it."},
+			map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": "/etc/passwd"}})
+		Expect(msgs).To(HaveLen(4))
+		Expect(msgs[3].StringContent).To(Equal("Describe it."))
+		Expect(msgs[3].StringImages).To(BeEmpty())
 	})
 })
 
