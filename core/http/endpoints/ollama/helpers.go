@@ -10,6 +10,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/pkg/functions"
+	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/xlog"
 )
 
@@ -158,10 +159,15 @@ func ollamaMessagesToOpenAI(messages []schema.OllamaMessage) []schema.Message {
 			Content:       msg.Content,
 		}
 
-		// Convert base64 images to data URIs
+		// Backends take plain base64, as the OpenAI endpoints send it: a
+		// data URI prefix breaks their decoders.
 		for _, img := range msg.Images {
-			dataURI := fmt.Sprintf("data:image/png;base64,%s", img)
-			openAIMsg.StringImages = append(openAIMsg.StringImages, dataURI)
+			b64, err := utils.NormalizeInlineBase64(img)
+			if err != nil {
+				xlog.Warn("Skipping invalid image data", "error", err)
+				continue
+			}
+			openAIMsg.StringImages = append(openAIMsg.StringImages, b64)
 		}
 
 		result = append(result, openAIMsg)
