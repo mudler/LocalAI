@@ -1,0 +1,83 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+llama : no scheduler reserve when a new sampler chain fits (LocalAI).
+
+The server sets a new backend sampler chain for every request, and
+set_sampler() asked for a scheduler reserve each time, so every request with
+backend sampling paid for a reserve before its first token: 14 to 20 ms on a
+Jetson Thor with Qwen4-35B-A3B. The reserve sizes the scheduler from
+graph_max_nodes(), which counts the backend nodes of each sampler, so a chain
+with no more nodes than the last reserve counted for its sequence fits.
+
+set_sampler() now asks for a reserve only for a sequence the last reserve did
+not count or for a chain with more nodes, and not when a sampler is removed.
+The scheduler still grows a compute buffer that turns out too small. A new
+chain can get the address of a freed one and graph reuse compares sampler
+pointers, so set_sampler() marks the graphs of every arena as not allocated.
+
+This follows upstream llama.cpp PR #35544 (open at the time of writing),
+changed for the graph arenas of this series. Drop this patch when the pin
+contains that change.
+
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 298b0611b..8ec1ab215 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -1076,6 +1076,12 @@ void llama_context::sched_reserve() {
+ 
+     sched_need_reserve = false;
+ 
++    // LocalAI: the backend nodes of the sampler of each sequence that this reserve counts (see set_sampler)
++    sampling.reserved_nodes.clear();
++    for (const auto & [seq_id, sampler] : sampling.samplers) {
++        sampling.reserved_nodes[seq_id] = llama_sampler_backend_n_nodes(sampler);
++    }
++
+     LLAMA_LOG_INFO("%s: reserving ...\n", __func__);
+ 
+     synchronize();
+@@ -2132,7 +2138,17 @@ bool llama_context::set_sampler(llama_seq_id seq_id, llama_sampler * sampler) {
+ 
+         sampling.samplers[seq_id] = sampler;
+ 
+-        sched_need_reserve = true;
++        // LocalAI: the server sets a new chain for every request. The last reserve sized the scheduler for the nodes
++        // of the chains it counted (graph_max_nodes), so a chain with no more nodes fits: reserve only for a sequence
++        // the last reserve did not count, or for a chain with more nodes.
++        const auto it = sampling.reserved_nodes.find(seq_id);
++        if (it == sampling.reserved_nodes.end() || llama_sampler_backend_n_nodes(sampler) > it->second) {
++            sched_need_reserve = true;
++        }
++
++        // LocalAI: a new chain can get the address of a freed one, and graph reuse compares sampler pointers: no
++        // graph of any arena is reused after this
++        gf_res_invalidate();
+ 
+         return true;
+     }
+@@ -2149,10 +2165,9 @@ bool llama_context::set_sampler(llama_seq_id seq_id, llama_sampler * sampler) {
+         return false;
+     }
+ 
++    // LocalAI: removing a sampler only removes nodes from the graph; the reserved buffers are still large enough
+     sampling.samplers.erase(seq_id);
+ 
+-    sched_need_reserve = true;
+-
+     return true;
+ }
+ 
+diff --git a/src/llama-context.h b/src/llama-context.h
+index d768b5457..ac6440ce4 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -405,6 +405,9 @@ private:
+         // !samplers.empty() to check if any samplers are active
+         std::map<llama_seq_id, llama_sampler *> samplers;
+ 
++        // LocalAI: the backend nodes of the sampler of each sequence at the last sched_reserve()
++        std::map<llama_seq_id, uint32_t> reserved_nodes;
++
+         buffer_view<float>       logits     = {nullptr, 0};
+         buffer_view<llama_token> sampled    = {nullptr, 0};
+         buffer_view<float>       probs      = {nullptr, 0};

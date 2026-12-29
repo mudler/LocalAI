@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 132 patches through `0356-logprobs-top-only.patch` in filename order.
+applies all 133 patches through `0357-sampler-chain-no-reserve.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -171,6 +171,7 @@ description. `patch` ignores all of it.
 | `0354-cuda-mul-mat-strided-batched-dim3.patch` | Backport of ggml-org/llama.cpp#35989 (merged as `3c13a6e30951f860e91391cc898ed1407daa3c73`, 2026-12-27; not in the pin), by Pascal (@ServeurpersoCom). CUDA, the cuBLAS route of `MUL_MAT`: a batched product whose src0 is broadcast across dim 3 only (`r2 == 1`, `ne03 == 1`, `ne02 > 1`, src0 and src1 contiguous across dim 2) runs one `cublasGemmStridedBatchedEx` per dim 3 index, where the pin builds a pointer list for every matrix and calls `cublasGemmBatchedEx`. The Qwen4 conv layers of a prompt batch with many sequences have this shape. No switch (see "Rules for 0354"). **Drop it when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`.** |
 | `0355-prompt-cache-disk-content-id.patch` | `tools/server/`, all backends. The compat id of the disk prompt cache identifies a model file (also mmproj, draft, LoRA, control vector) by base name, size and the sha256 in `<file>.sha256`, when that file is not older than the model file; else by path, size and mtime as upstream. A copy of the same weights on another machine can then read an entry. Every shard of a split GGUF (`split.count`, `gguf_shards.h`) is identified this way, because the first shard can hold metadata only. Covered by `prompt_cache_disk_check`. |
 | `0356-logprobs-top-only.patch` | `tools/server/`, all backends; replies with log-probabilities. The server computes only the probabilities a reply reads: an exact path (always on) with upstream's steps into a kept array, dividing only the entries it returns, so every value is bit-identical; and a one-pass path that selects the top tokens with the top-k scan of 0021 and sums the exponentials with a vector exponential, with no candidate array. The one-pass probabilities differ from upstream's in the last digits; tokens and order do not. Automatic: on for a load whose GPUs share the memory of the CPU (measured on Jetson Thor), off elsewhere; `LLAMA_LOCALAI_FAST_LOGPROBS=0` (`localai_fast_logprobs:false`) keeps the exact path and `LLAMA_LOCALAI_FAST_LOGPROBS=1` (`localai_fast_logprobs:true`) takes the one pass on any device. See "Rules for 0356". |
+| `0357-sampler-chain-no-reserve.patch` | llama.cpp library, all backends; requests sampled on the backend. `set_sampler()` asks for a scheduler reserve only for a sequence the last reserve did not count or for a chain with more backend nodes, not for every request, and not when a sampler is removed; it marks the graphs of every arena as not allocated instead. Follows upstream ggml-org/llama.cpp#35544 (open), changed for the graph arenas of this series. Same output, so no switch. **Drop it when the pin contains #35544.** See "Rules for 0357". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11252,3 +11253,29 @@ Carried as the pull request has it: one new `else if` before the `cublasGemmBatc
   the same on any GPU, but the change of the last digits was not measured against a discrete card's users, and the
   x86 scalar path saves less (about 40% of the host time). It does nothing for a reply without log-probabilities.
 - Drop this patch when the server computes the log-probabilities without the full candidate array.
+
+## Rules for 0357 (no scheduler reserve for a sampler chain that fits)
+
+- The server sets a new backend sampler chain for every request, and `set_sampler()` asked for a scheduler reserve
+  each time. On Jetson Thor with Qwen4 every greedy request sampled on the backend paid one reserve of 14 to 20 ms
+  before its first token (the trace of the server counted 4 reserves for 4 requests).
+- The reserve sizes the scheduler from `graph_max_nodes()`, which counts the backend nodes of each sampler, so a
+  chain with no more nodes than the last reserve counted for its sequence fits. `sched_reserve()` now records those
+  counts, and `set_sampler()` asks for a reserve only for a sequence the last reserve did not count or for a chain
+  with more nodes, and not when a sampler is removed. The scheduler still grows a compute buffer that turns out too
+  small.
+- A new chain can get the address of a freed one, and graph reuse compares sampler pointers. Upstream resets the
+  previous graph; with the graph arenas of this series `set_sampler()` calls `gf_res_invalidate()`, so no graph of
+  any arena is reused after a new chain. That is one graph build per arena and request, where the reserve rebuilt
+  them all as well.
+- Same graph, same buffers big enough, same output: no switch. A host-side change that only removes work, so it
+  cannot make a discrete card slower; upstream measured it on an RTX 5090 (one reserve of 27 ms per request, 99 ms
+  to 71 ms per short request).
+
+- Jetson Thor, Qwen4-35B-A3B NVFP4, 512-token prompts, two rounds of each build: the greedy arm counted 19
+  reserves on master and 7 with this patch (28 requests). Time to first token with one request 497.4 ms on master
+  and 488.1 ms with the patch (1.9% less), with four 1287.5 and 1262.5 ms (1.9% less), with eight 2448.9 and
+  2430.1 ms (0.8% less). Decode speed did not change: 54.63 and 54.84 tok/s greedy, 54.68 and 54.52 tok/s sampled
+  (temperature 0.7, top-k 20, top-p 0.8) at one stream; the replies at one stream were the same as master's.
+
+- Drop this patch when the pin contains ggml-org/llama.cpp#35544.
