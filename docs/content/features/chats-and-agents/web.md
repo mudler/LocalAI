@@ -267,7 +267,7 @@ skipped.
 |---|---|---|
 | Brave Search | An API key of the Brave Search API | `X-Subscription-Token` header |
 | Tavily | An API key | `Authorization: Bearer` header |
-| Google Programmable Search | An API key of the Custom Search JSON API and the search engine ID (`cx`) | `X-Goog-Api-Key` header |
+| Google Programmable Search | An API key of the Custom Search JSON API and the search engine ID (`cx`). Closed to new customers; Google ends the API on 1 January 2027 ([overview](https://developers.google.com/custom-search/v1/overview)) | `X-Goog-Api-Key` header |
 | Keenable | Nothing, or an optional API key | `X-API-Key` header with a key; without one, the `X-Keenable-Title` header names LocalAI |
 | Sofya | An API key, made on the [Sofya dashboard](https://sofya.co/dashboard) | `Authorization: Bearer` header |
 | SerpApi | A [SerpApi API key](https://serpapi.com/dashboard), with an optional engine name | `api_key` query parameter over HTTPS |
@@ -281,6 +281,8 @@ DuckDuckGo, then Brave Search, then Bing, with the same cool-down (an engine tha
 with a bot check or refuses this server is skipped for 5 minutes). Its saved name in the
 order is `duckduckgo`. The default order is Brave Search, Tavily, Google, SearXNG, Search
 without a key, so with no key set the add-on searches like the built-in tool does.
+Google's Custom Search JSON API is closed to new customers and ends on 1 January 2027,
+so choose another provider from the table above for a new setup.
 Keenable is not in the default order: an administrator adds it. Without a key it uses the
 keyless Keenable endpoint, which Keenable limits per IP address, and your queries go to
 Keenable.
