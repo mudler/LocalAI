@@ -97,8 +97,21 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			d := schema.ChatCompletionResponseFormat{}
 			dat, _ := json.Marshal(config.ResponseFormatMap)
 			_ = json.Unmarshal(dat, &d)
-			if d.Type == "json_object" {
+			switch d.Type {
+			case "json_object":
 				input.Grammar = functions.JSONBNF
+			case "json_schema":
+				js := schema.JsonSchemaRequest{}
+				_ = json.Unmarshal(dat, &js)
+				g, err := config.SchemaGrammar(functions.JSONFunctionStructure{
+					AnyOf: []functions.Item{js.JsonSchema.Schema},
+					Defs:  js.JsonSchema.Schema.Defs,
+				})
+				if err != nil {
+					xlog.Error("Failed generating grammar", "error", err)
+					return echo.NewHTTPError(http.StatusBadRequest, "response_format: cannot build a grammar from the json_schema: "+err.Error())
+				}
+				input.Grammar = g
 			}
 		}
 
