@@ -3,6 +3,7 @@ package elevenlabs
 import (
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
@@ -43,6 +44,10 @@ func TTSEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfig 
 		cfg, ok := c.Get(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig)
 		if !ok || cfg == nil {
 			return echo.ErrBadRequest
+		}
+
+		if strings.TrimSpace(input.Text) == "" {
+			return echo.NewHTTPError(http.StatusBadRequest, "text is required")
 		}
 
 		xlog.Debug("elevenlabs TTS request received", "modelName", input.ModelID)
