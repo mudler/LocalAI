@@ -233,6 +233,12 @@ The administrator view (`GET /api/prompt-cache`) shows, for each node, the size,
 
 In distributed mode each worker keeps its own disk prompt cache. The frontends keep the settings and the clears once, for the whole cluster, and bring every worker up to date over the node control channel (the control verbs `promptcache.sync` and `promptcache.usage`, on NATS or on the tunnel of the worker).
 
+### Model files on different machines
+
+An entry can be read only with the same backend build, settings and model files. When a file named `<model file>.sha256` holds the SHA-256 of a model file and is not older than that file, the backend identifies the model by its file name, size and SHA-256. Copies of a model in different directories, or with different modification times, then match. Without such a file, the backend uses the path, size and modification time.
+
+A frontend that sends a model to a worker over HTTP writes this file. A worker that gets its models from S3 does not, so it uses the path, size and modification time.
+
 ### Worker setup
 
 A worker chooses the root of its cache in this order:

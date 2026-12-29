@@ -5,14 +5,19 @@
 // cache namespace is found again after a restart in that namespace and only
 // there, a zero-retention prompt never reaches the disk, a partial prefix is
 // matched by comparing tokens, and the "written only after two requests
-// share the prefix" rule counts per namespace.
+// share the prefix" rule counts per namespace. It also checks that the compat
+// id of patches/0355 follows the content of a model file, not its path.
 //
 // It links the server library of the llama.cpp tree, so it runs under ctest
 // (-DLLAMA_GRPC_BUILD_TESTS=ON) and not in backend/cpp/run-unit-tests.sh.
 #include "server-slot-sched.h"
 
+#include "common.h"
+
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -62,6 +67,45 @@ static std::unique_ptr<server_prompt_cache_disk> open_disk(const fs::path & dir,
     opts.queue_limit = 0; // synchronous writes
     disk->configure(opts);
     return disk;
+}
+
+static void write_file(const fs::path & path, const std::string & content) {
+    std::ofstream(path, std::ios::binary) << content;
+}
+
+static std::string compat_of(const fs::path & model) {
+    common_params params;
+    params.model.path = model.string();
+    return server_prompt_cache_disk_compat(params, 1, std::nullopt);
+}
+
+// copies of a model file on two machines: other directory, other mtime
+static void check_compat(const fs::path & root) {
+    const fs::path a = root / "a" / "model.gguf";
+    const fs::path b = root / "b" / "model.gguf";
+    const std::string sha_1(64, 'a');
+    const std::string sha_2(64, 'b');
+    for (const auto & p : { a, b }) {
+        fs::create_directories(p.parent_path());
+        write_file(p, "weights");
+    }
+    fs::last_write_time(b, fs::last_write_time(a) - std::chrono::hours(1));
+
+    CHECK(compat_of(a) != compat_of(b), "without a sha256 file the path and mtime count");
+
+    write_file(a.string() + ".sha256", sha_1);
+    write_file(b.string() + ".sha256", sha_1 + "\n");
+    CHECK(compat_of(a) == compat_of(b), "the same content gives the same id");
+
+    write_file(b.string() + ".sha256", sha_2);
+    CHECK(compat_of(a) != compat_of(b), "other content gives another id");
+
+    // a sidecar older than its model file, or one without a digest, is ignored
+    write_file(b.string() + ".sha256", sha_1);
+    fs::last_write_time(b.string() + ".sha256", fs::last_write_time(b) - std::chrono::seconds(1));
+    CHECK(compat_of(a) != compat_of(b), "a stale sha256 file is ignored");
+    write_file(b.string() + ".sha256", "not a digest");
+    CHECK(compat_of(a) != compat_of(b), "a malformed sha256 file is ignored");
 }
 
 int main(int argc, char ** argv) {
@@ -188,6 +232,8 @@ int main(int argc, char ** argv) {
         CHECK(disk->likely_reused(st), "the reuse rule works with a multimodal projector loaded");
         CHECK(disk->wants_write_behind(st.prompt.tokens), "and so does the background write");
     }
+
+    check_compat(dir);
 
     fs::remove_all(dir, ec);
 

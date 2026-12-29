@@ -1,0 +1,59 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+Disk prompt cache: identify model files by content.
+
+The compat id of the disk prompt cache hashed the path, size and mtime of
+every model file, so a copy of the same weights on another machine (or a
+re-staged one) never matched. When "<file>.sha256" holds one hex digest and is
+not older than the file, hash (base name, size, digest) instead. Without such a
+file the id is computed as before.
+
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index 1c33381..8e7fd93 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -1235,11 +1235,43 @@ static void compat_add(std::string & buf, const std::string & value) {
+ }
+ 
+ // a file is known by its path, size and time, reading a model to hash it takes too long
++// LocalAI: the sha256 in "<path>.sha256", empty when there is no such file, it
++// is older than the model file, or it does not hold exactly one hex digest.
++static std::string compat_sidecar_sha256(const std::string & path) {
++    const std::string sidecar = path + ".sha256";
++
++    std::error_code ec_file;
++    std::error_code ec_sidecar;
++    const auto t_file    = fs::last_write_time(path, ec_file);
++    const auto t_sidecar = fs::last_write_time(sidecar, ec_sidecar);
++    if (ec_file || ec_sidecar || t_sidecar < t_file) {
++        return "";
++    }
++
++    std::ifstream in(sidecar);
++    std::string sha;
++    std::string rest;
++    if (!(in >> sha) || (in >> rest) || sha.size() != 64 || sha.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
++        return "";
++    }
++    for (auto & c : sha) {
++        c = (char) std::tolower((unsigned char) c);
++    }
++    return sha;
++}
++
+ static void compat_add_file(std::string & buf, const std::string & path) {
+     std::error_code ec;
+-    compat_add(buf, path);
++    // LocalAI: a copy of a model file on another machine has its own path and
++    // mtime, so identify the file by its content when its sha256 is at hand.
++    const std::string sha = path.empty() ? "" : compat_sidecar_sha256(path);
++    compat_add(buf, sha.empty() ? path : fs::path(path).filename().string());
+     compat_add(buf, (uint64_t) (path.empty() ? 0 : fs::file_size(path, ec)));
+-    compat_add(buf, (int64_t)  (path.empty() ? 0 : fs::last_write_time(path, ec).time_since_epoch().count()));
++    if (sha.empty()) {
++        compat_add(buf, (int64_t) (path.empty() ? 0 : fs::last_write_time(path, ec).time_since_epoch().count()));
++    } else {
++        compat_add(buf, sha);
++    }
+ }
+ 
+ std::string server_prompt_cache_disk_compat(const common_params & params, uint64_t id_tgt, std::optional<uint64_t> id_dft) {
