@@ -43,6 +43,27 @@ Pick one:
                                    listener)`, address)
 }
 
+// unauthenticatedWildcardWarning is the message for a server that listens on
+// every interface with no authentication, and "" otherwise. The guard above
+// judges such a bind by the interfaces this process sees, which in a container
+// do not show who can reach a published port, so the start must not be silent.
+func unauthenticatedWildcardWarning(address string, authConfigured, allowInsecurePublicBind bool) string {
+	if authConfigured || allowInsecurePublicBind {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return ""
+	}
+	host = strings.TrimSpace(host)
+	if ip := net.ParseIP(host); host != "" && (ip == nil || !ip.IsUnspecified()) {
+		return ""
+	}
+	return "No authentication is configured and the API listens on every interface: anyone who can reach the port has full admin access. " +
+		"A published container port, NAT or port forwarding can expose it to the internet without LocalAI seeing that. " +
+		"Set LOCALAI_API_KEY or LOCALAI_AUTH=true, or limit who can reach the port (e.g. docker run -p 127.0.0.1:8080:8080)."
+}
+
 // isTrustedBind reports whether `address` binds only to addresses that are
 // local, on a private LAN, or on a VPN. Hostnames it can't classify cleanly
 // are rejected.
