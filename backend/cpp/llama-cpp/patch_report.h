@@ -41,6 +41,8 @@
 //   draft_policy.h (draft_window_price)
 //                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a GPU load
 //                         with an MTP head in the model file
+//   0361 prompt_lane      every backend (server loop); off unless its variable is 1. The device rule of
+//                         grpc-server.cpp (device_rules.h, auto_prompt_lane) keeps it off on every load
 //   0070, 0071 (Metal)    a Metal device
 //   0082 moe_stream       any GPU (it acts only on a MoE model streamed from disk)
 // A switch this file does not know, or a CUDA switch without the CUDA report
@@ -215,6 +217,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_mtp_vocab_paired",    report_rule::every_backend_opt_in }, // draft_vocab_policy.h
         { "localai_mtp_len_tune",        report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a discrete NVIDIA MTP load)
         { "localai_draft_window_price",  report_rule::every_backend_opt_in }, // draft_policy.h (opt-in, no Automatic rule)
+        { "localai_prompt_lane",         report_rule::every_backend_opt_in }, // 0361 (off on every device class, device_rules.h)
         { "localai_mmq_few_dense",       report_rule::cuda           }, // 0155
         { "localai_mmq_few_short",       report_rule::cuda           }, // 0156
         { "localai_prompt_chunk",        report_rule::opt_in_gpu     }, // grpc-server.cpp, off unless asked or the moe.fp4 rule (report_mark_on)

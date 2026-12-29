@@ -153,6 +153,8 @@ const std::vector<rule> & rules() {
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
         { "localai_gpu_sample_penalty", old_unified_load, auto_gpu_sample_penalty },
         { "localai_mtp_len_tune",      [](const std::vector<props> &) { return false; }, auto_mtp_len_tune },
+        // new with its rule: off on every class (a choice, not a default; see device_rules.h)
+        { "localai_prompt_lane",       [](const std::vector<props> &) { return false; }, auto_prompt_lane },
         // new with its rule: the state measured on GB10 and Jetson Thor is the first state of the table
         { "localai_mtp_prompt_lite",   auto_mtp_prompt_lite, auto_mtp_prompt_lite },
         { "localai_fast_logprobs",     auto_fast_logprobs, auto_fast_logprobs },
@@ -271,6 +273,17 @@ int main(int argc, char ** argv) {
             std::fprintf(stderr, "FAIL: reason for an unknown switch or class: %s on %s\n", kv.first.first.c_str(), kv.first.second.c_str());
             failures++;
         }
+    }
+    // The prompt lane is a choice, not a default: its rule is off on every class, whatever the memory of the GPU.
+    for (const device_class & dc : classes()) {
+        if (auto_prompt_lane(dc.gpus)) {
+            std::fprintf(stderr, "FAIL: localai_prompt_lane is on by default on %s\n", dc.name);
+            failures++;
+        }
+    }
+    if (prompt_lane_on_shared_memory || prompt_lane_on_own_memory) {
+        std::fprintf(stderr, "FAIL: localai_prompt_lane is on by default for a device class\n");
+        failures++;
     }
     // The measured devices keep their state, whatever the rules become.
     for (const rule & r : rules()) {

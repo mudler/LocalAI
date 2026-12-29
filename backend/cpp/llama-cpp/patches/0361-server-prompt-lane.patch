@@ -1,0 +1,888 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+server: read a long prompt in a second context beside the decode steps
+(prompt lane, prototype, off by default).
+
+The server loop runs one llama_decode at a time, so a long prompt of a new
+request is read in chunks mixed into the steps of the slots that generate,
+and their tokens stall. With LLAMA_LOCALAI_PROMPT_LANE=1 the server creates a
+second llama_context on the same model (one sequence of the slot context, the
+batch of the serving context) and a worker thread that owns every
+llama_decode on it. A slot that starts a prompt of at least
+LLAMA_LOCALAI_PROMPT_LANE_MIN tokens (default 4096) with nothing to reuse,
+while other slots generate, has all but the tail of its prompt read there.
+
+The lane reads in the steps that the normal path takes for that prompt read
+alone (prompt_lane::plan_read): steps of n_batch tokens, cut where the prompt
+loop of update_slots cuts them for its context checkpoints. When the memory of
+the model cannot be rolled back partially (FULL or RS memory, or SWA), the
+worker takes the checkpoints the normal path makes, at the same positions,
+with the call and flags of create_checkpoint (llama_state_seq_get_data_ext,
+LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY) and the pos_min and pos_max of its
+sequence: at user message starts, near the end of the prompt and 4 tokens
+before the end, where the read stops. A later request that shares only a part
+of the prompt restores one of them, as after a normal read. A prompt whose
+checkpoints the lane cannot place keeps the normal path.
+
+The worker copies the sequence state into a host buffer
+(llama_state_seq_get_data) that is reserved at load and kept between reads:
+host memory of the first GPU device, discrete or integrated, that has a host
+buffer type, otherwise plain memory. It clears the lane memory after it
+reports. At a step boundary the serving thread restores the state into the
+slot (llama_state_seq_set_data) and registers the checkpoints through
+create_checkpoint, with the same eviction rule, so only the restore holds the
+decode steps back. Then it reads the tail itself (the last 4 tokens, or the
+last token without checkpoints) and samples; the step at the start of the
+tail makes no second checkpoint there. While the lane reads, pure-decode steps
+keep a minimum period, the median step time with the lane idle divided by
+LLAMA_LOCALAI_PROMPT_LANE_SHARE (default 0.45; 1 or more: no pacing).
+
+CUDA: with the switch on, the streams of every context get the greatest
+priority, except those created by a thread that marks itself as a lane
+thread (proc address ggml_backend_localai_prompt_lane_thread of the CUDA
+registry). Not for HIP and MUSA.
+
+int8 dense (0122): the image of a weight is built and published in one
+critical section, after the builder's stream finished it. A second context
+on another stream could read a half-built image, and two misses both built
+one. This part is not behind the switch: the only change for one context is
+a one-time wait per weight.
+
+The rules (admission, steps and checkpoints, tail, pacing) are in
+prompt_lane.h, which prepare.sh copies into tools/server/. Draft models, MTP
+heads, multimodal models, LoRA adapters, the MoE cache and one slot keep the
+normal path.
+
+--- a/ggml/src/ggml-cuda/common-context.cuh
++++ b/ggml/src/ggml-cuda/common-context.cuh
+@@ -8,6 +8,20 @@
+ #include <unordered_map>
+ #include <vector>
+ 
++// LocalAI 0361: prompt lane. With LLAMA_LOCALAI_PROMPT_LANE=1 the server reads long prompts in a second context on
++// a worker thread. The streams of the serving context get the greatest priority, so its decode steps go first on the
++// GPU; a thread that marks itself as a lane thread creates its streams with the default (lowest) priority.
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++inline thread_local bool localai_prompt_lane_thread = false;
++inline bool localai_prompt_lane_on() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_PROMPT_LANE");
++        return v != nullptr && v[0] == '1' && v[1] == '\0';
++    }();
++    return on;
++}
++#endif
++
+ #if CUDART_VERSION >= 12000 || defined(GGML_USE_MUSA)
+     static const char * cublas_get_error_str(const cublasStatus_t err) {
+         return cublasGetStatusString(err);
+@@ -296,6 +310,15 @@ struct ggml_backend_cuda_context {
+     cudaStream_t stream(int device, int stream) {
+         if (streams[device][stream] == nullptr) {
+             ggml_cuda_set_device(device);
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++            if (localai_prompt_lane_on() && !localai_prompt_lane_thread) { // LocalAI 0361: the serving context goes first
++                int prio_least = 0;
++                int prio_greatest = 0;
++                CUDA_CHECK(cudaDeviceGetStreamPriorityRange(&prio_least, &prio_greatest));
++                CUDA_CHECK(cudaStreamCreateWithPriority(&streams[device][stream], cudaStreamNonBlocking, prio_greatest));
++                return streams[device][stream];
++            }
++#endif
+             CUDA_CHECK(cudaStreamCreateWithFlags(&streams[device][stream], cudaStreamNonBlocking));
+         }
+         return streams[device][stream];
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -4393,11 +4393,21 @@ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int
+ } // namespace localai_greedy
+ #endif
+ 
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++// LocalAI 0361: the calling thread creates its CUDA streams with the default priority (a prompt lane worker), or not
++static void ggml_backend_cuda_localai_prompt_lane_thread(bool on) {
++    localai_prompt_lane_thread = on;
++}
++#endif
++
+ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, const char * name) {
+ #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+     if (strcmp(name, "ggml_backend_localai_short_mtp") == 0) {
+         return (void *) localai_greedy::supports_short_mtp;
+     }
++    if (strcmp(name, "ggml_backend_localai_prompt_lane_thread") == 0) { // LocalAI 0361: mark a prompt lane thread
++        return (void *) ggml_backend_cuda_localai_prompt_lane_thread;
++    }
+     if (strcmp(name, "ggml_backend_localai_greedy_rows") == 0) {
+         return (void *) localai_greedy::pick;
+     }
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -302,8 +302,11 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     cudaStream_t st = ctx.stream();
+     localai_int8_dense_cache & c = localai_int8_dense_state();
+     localai_int8_dense_weight w = {};
++    // LocalAI 0361: lookup, build and publish in one critical section, and the entry becomes visible only after the
++    // builder's stream finished the image. Two contexts on other streams (the prompt lane) could otherwise read a
++    // half-built image, or both build one. The wait is paid once per weight.
++    std::unique_lock<std::mutex> build_lock(c.mtx);
+     {
+-        std::lock_guard<std::mutex> lock(c.mtx);
+         const auto it = c.map.find(src0->data);
+         if (it != c.map.end()) {
+             w = it->second;
+@@ -315,11 +318,8 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+             return false; // the rows are built outside graph capture
+         }
+         const size_t bytes = (size_t) N * K + (size_t) N * sizeof(float);
+-        {
+-            std::lock_guard<std::mutex> lock(c.mtx);
+-            if (c.bytes + bytes > LOCALAI_INT8_DENSE_BUDGET) {
+-                return false;
+-            }
++        if (c.bytes + bytes > LOCALAI_INT8_DENSE_BUDGET) {
++            return false;
+         }
+         // LocalAI 0352: on a device that shares the memory of the CPU the driver leaves the file cache out of its free
+         // memory, so after a model file was read the check failed with most of the memory still available, and the
+@@ -348,10 +348,11 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+             ggml_get_to_fp32_cuda(src0->type)(src0->data, tmp.get(), N * K, st);
+             li8d_quant_rows<<<N, 256, 0, st>>>(tmp.get(), w.q, w.s, (int) K);
+         }
+-        std::lock_guard<std::mutex> lock(c.mtx);
++        CUDA_CHECK(cudaStreamSynchronize(st)); // LocalAI 0361: the image is complete before another stream can find it
+         c.map.emplace(src0->data, w);
+         c.bytes += bytes;
+     }
++    build_lock.unlock();
+ 
+     const int bn = localai_int8_dense_tile(T);
+     const int64_t Tpad = (T + bn - 1) / bn * bn;
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -7,6 +7,10 @@
+ #include "hostprof.h"    // LocalAI: host stage counters (LLAMA_LOCALAI_HOSTPROF)
+ #include "draft_vocab_policy.h" // LocalAI: draft vocabulary trim guard (spec_vocab_trim auto)
+ #include "localai-logprobs.h" // LocalAI: probabilities for the log-probabilities of a reply
++#include "prompt_lane.h" // LocalAI 0361: prompt lane (prototype, LLAMA_LOCALAI_PROMPT_LANE)
++#include <condition_variable>
++#include <cstring>
++#include <mutex>
+ #include <atomic>
+ #include <cstdlib>
+ #include <thread>
+@@ -1227,6 +1231,240 @@ static bool add_mtmd_chunk(const server_slot & slot, const mtmd_input_chunk * ch
+     return true;
+ }
+ 
++// LocalAI 0361: prompt lane. Mark the calling thread as a lane thread for ggml-cuda, whose streams then get the
++// default (lowest) priority while the serving context gets the greatest one. A no-op without the CUDA backend.
++static void localai_prompt_lane_mark_thread(bool on) {
++    using fn_t = void (*)(bool);
++    static const fn_t fn = []() -> fn_t {
++        ggml_backend_reg_t reg = ggml_backend_reg_by_name("CUDA");
++        return reg ? (fn_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_prompt_lane_thread") : nullptr;
++    }();
++    if (fn) {
++        fn(on);
++    }
++}
++
++struct localai_prompt_lane_mark {
++    localai_prompt_lane_mark()  { localai_prompt_lane_mark_thread(true); }
++    ~localai_prompt_lane_mark() { localai_prompt_lane_mark_thread(false); }
++};
++
++// LocalAI 0361: the second context of the prompt lane and the thread that owns every llama_decode on it.
++// One read at a time: the serving thread hands over a job (has_job), the worker reads it into sequence 0 in the
++// chunks of the job (the steps the normal path takes, prompt_lane::plan_read), takes a context checkpoint before
++// each chunk where the normal path makes one (and at the end of the read when it does there), copies the sequence
++// state into its host buffer and reports done. The serving thread restores the state into the slot and registers
++// the checkpoints, so only the restore is on the serving thread. The buffer is kept between reads and only grows;
++// it is host memory of the GPU backend (pinned) when there is one.
++struct localai_prompt_lane_worker {
++    llama_context * ctx = nullptr;
++    int32_t n_batch = 0;
++
++    std::thread             th;
++    std::mutex              mtx;
++    std::condition_variable cv;
++    bool quit    = false;
++    bool has_job = false;
++    bool done    = false;
++    std::atomic<bool> stop{false}; // checked between chunks: request gone, slot released, shutdown
++
++    llama_tokens tokens; // the job; the serving thread does not touch it until done
++    std::vector<int32_t> chunks;      // the job: the start of each chunk, ascending, the first is 0
++    std::vector<int32_t> ckpt_at;     // the job: positions of the checkpoints to take, ascending
++    std::vector<std::shared_ptr<common_prompt_checkpoint>> ckpts; // the result: the checkpoints taken
++    int64_t t_ckpt_us = 0;            // the result: time spent taking them
++    int32_t n_read   = 0;
++    int32_t n_chunks = 0;
++    int     rc       = 0;
++    int64_t t_us     = 0;
++    std::function<void()> on_done; // wakes the server loop
++
++    ggml_backend_buffer_t state_buf = nullptr; // GPU host memory, or null: state_vec holds the state
++    std::vector<uint8_t>  state_vec;
++    uint8_t * state      = nullptr;
++    size_t    state_cap  = 0;
++    size_t    n_state    = 0; // bytes of the last read's sequence state, 0: none
++    int64_t   t_state_us = 0;
++    size_t    state_init = 0;     // bytes to reserve when the thread starts, so that the first read does not pay for it
++    bool      state_pinned = false;
++
++    // host memory of the first GPU device, discrete or integrated, that has its own host buffer type (pinned memory)
++    static ggml_backend_buffer_type_t state_host_buft() {
++        for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
++            ggml_backend_dev_t dev = ggml_backend_dev_get(i);
++            const auto type = ggml_backend_dev_type(dev);
++            if (type != GGML_BACKEND_DEVICE_TYPE_GPU && type != GGML_BACKEND_DEVICE_TYPE_IGPU) {
++                continue;
++            }
++            ggml_backend_buffer_type_t buft = ggml_backend_dev_host_buffer_type(dev);
++            if (buft) {
++                return buft;
++            }
++        }
++        return nullptr;
++    }
++
++    // room for n bytes; the worker thread only
++    bool state_reserve(size_t n) {
++        if (n <= state_cap) {
++            return true;
++        }
++        if (state_buf) {
++            ggml_backend_buffer_free(state_buf);
++            state_buf = nullptr;
++        }
++        state = nullptr;
++        state_cap = 0;
++        state_pinned = false;
++        const size_t want = n + n / 8;
++        ggml_backend_buffer_type_t buft = state_host_buft();
++        if (buft) {
++            state_buf = ggml_backend_buft_alloc_buffer(buft, want);
++            if (state_buf) {
++                state = (uint8_t *) ggml_backend_buffer_get_base(state_buf);
++                state_pinned = ggml_backend_buffer_get_type(state_buf) == buft; // not the backend's CPU fallback
++            }
++        }
++        if (state == nullptr) {
++            if (state_buf) {
++                ggml_backend_buffer_free(state_buf);
++                state_buf = nullptr;
++            }
++            state_vec.resize(want);
++            state = state_vec.data();
++        }
++        if (!state_pinned) {
++            std::memset(state, 0, want); // touch the pages now, not during the first copy
++        }
++        state_cap = want;
++        return true;
++    }
++
++    void run() {
++        localai_prompt_lane_mark_thread(true);
++        llama_batch_ext * b = llama_batch_ext_init(ctx);
++        if (state_init > 0) {
++            state_reserve(state_init - state_init / 9); // state_reserve adds an eighth
++        }
++        std::unique_lock<std::mutex> lock(mtx);
++        while (true) {
++            cv.wait(lock, [&] { return quit || has_job; });
++            if (quit) {
++                break;
++            }
++            has_job = false;
++            lock.unlock();
++
++            const int64_t t0 = ggml_time_us();
++            int     res = 0;
++            int32_t n   = 0;
++            int32_t nc  = 0;
++            const int32_t n_tok = (int32_t) tokens.size();
++            size_t  ic  = 0; // next checkpoint of the job
++            size_t  ik  = 0; // next chunk start of the job
++            int64_t t_ck = 0;
++            std::vector<std::shared_ptr<common_prompt_checkpoint>> taken;
++            // the checkpoint of the normal path before the tokens from pos: the parts of the memory that cannot be
++            // rolled back, with the call and flags of create_checkpoint, and the positions held by the sequence
++            const auto take_checkpoint = [&](int32_t pos) {
++                const int64_t tc = ggml_time_us();
++                llama_synchronize(ctx);
++                auto ckpt = std::make_shared<common_prompt_checkpoint>();
++                const auto mem = llama_get_memory(ctx);
++                ckpt->update_pos(pos, llama_memory_seq_pos_min(mem, 0), llama_memory_seq_pos_max(mem, 0));
++                ckpt->update_tgt(ctx, 0, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
++                taken.push_back(std::move(ckpt));
++                t_ck += ggml_time_us() - tc;
++            };
++            while (n < n_tok) {
++                if (stop.load()) {
++                    res = 2;
++                    break;
++                }
++                // a chunk ends at the start of the next one, so it never crosses a checkpoint
++                while (ik < chunks.size() && chunks[ik] <= n) {
++                    ik++;
++                }
++                const int32_t n_end = ik < chunks.size() ? std::min(chunks[ik], n_tok) : n_tok;
++                const int32_t n_cur = std::min(n_batch, n_end - n);
++                if (n_cur <= 0) {
++                    res = -1;
++                    break;
++                }
++                if (ic < ckpt_at.size() && ckpt_at[ic] == n) {
++                    take_checkpoint(n);
++                    ic++;
++                }
++                llama_batch_ext_clear(b);
++                for (int32_t j = 0; j < n_cur && res == 0; ++j) {
++                    const int32_t   idx = llama_batch_ext_add_token(b, 0, tokens[n + j]);
++                    const llama_pos pos = n + j;
++                    if (idx < 0 || !llama_batch_ext_set_pos(b, idx, &pos)) {
++                        res = -1;
++                    }
++                }
++                if (res == 0) {
++                    res = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, b);
++                }
++                if (res != 0) {
++                    break;
++                }
++                n += n_cur;
++                nc++;
++            }
++            if (res == 0 && n == n_tok && !stop.load() && ic < ckpt_at.size() && ckpt_at[ic] == n) {
++                take_checkpoint(n); // the one before the tail, which the serving context reads
++                ic++;
++            }
++            if (res == 0 && ic != ckpt_at.size()) {
++                res = -2; // a checkpoint of the job was not at a chunk start: the plan and the chunks disagree
++            }
++            llama_synchronize(ctx);
++
++            // the sequence state, for the hand-over: copied here so that the serving thread does not wait for it
++            size_t  n_st = 0;
++            int64_t t_st = 0;
++            if (res == 0 && n == n_tok && n_tok > 0 && !stop.load()) {
++                const int64_t t1 = ggml_time_us();
++                const size_t n_need = llama_state_seq_get_size_ext(ctx, 0, LLAMA_STATE_SEQ_FLAGS_NONE);
++                if (n_need > 0 && state_reserve(n_need)) {
++                    n_st = llama_state_seq_get_data_ext(ctx, state, n_need, 0, LLAMA_STATE_SEQ_FLAGS_NONE);
++                    if (n_st != n_need) {
++                        n_st = 0;
++                    }
++                }
++                t_st = ggml_time_us() - t1;
++            }
++
++            lock.lock();
++            ckpts      = res == 0 ? std::move(taken) : std::vector<std::shared_ptr<common_prompt_checkpoint>>();
++            t_ckpt_us  = t_ck;
++            n_state    = n_st;
++            t_state_us = t_st;
++            n_read   = n;
++            n_chunks = nc;
++            rc       = res;
++            t_us     = ggml_time_us() - t0;
++            done     = true;
++            cv.notify_all();
++            lock.unlock();
++            if (on_done) {
++                on_done();
++            }
++            // after the report, so that the hand-over does not wait for it; the next job starts after this
++            llama_memory_clear(llama_get_memory(ctx), true);
++            lock.lock();
++        }
++        lock.unlock();
++        llama_batch_ext_free(b);
++        if (state_buf) {
++            ggml_backend_buffer_free(state_buf);
++            state_buf = nullptr;
++        }
++        localai_prompt_lane_mark_thread(false);
++    }
++};
++
+ //
+ // server_context_impl (private implementation)
+ //
+@@ -1416,6 +1654,8 @@ private:
+     }
+ 
+     void destroy() {
++        lane_destroy(); // LocalAI 0361: before the model goes
++
+         // LocalAI: bounded, so a stop never races the next model load for long
+         flush_prompt_cache(ggml_time_us() + 3000000);
+ 
+@@ -2100,6 +2340,13 @@ private:
+             SRV_TRC("%s", "context checkpoints disabled\n");
+         }
+ 
++        // LocalAI 0361: prompt lane, read once per load
++        lane_cfg = prompt_lane::read_config(std::getenv("LLAMA_LOCALAI_PROMPT_LANE"), std::getenv("LLAMA_LOCALAI_PROMPT_LANE_MIN"),
++                                            std::getenv("LLAMA_LOCALAI_PROMPT_LANE_SHARE"));
++        if (lane_cfg.on) {
++            lane_create();
++        }
++
+         model_name = server_get_model_name(params_base);
+ 
+         model_aliases = params_base.model_alias;
+@@ -2579,6 +2826,298 @@ private:
+     int32_t spec_vocab_tokens = 0;     // LocalAI: tokens the verifies of this step produced
+     int64_t spec_vocab_us     = 0;     // LocalAI: drafter time of this step
+ 
++    // LocalAI 0361: prompt lane (prompt_lane.h). Nothing below runs unless LLAMA_LOCALAI_PROMPT_LANE=1 created the lane.
++    prompt_lane::config lane_cfg;
++    std::unique_ptr<localai_prompt_lane_worker> lane;
++    bool    lane_busy    = false; // a read is assigned and not collected yet (serving thread only)
++    int     lane_id_slot = -1;
++    int     lane_id_task = -1;
++    int64_t lane_t_start = 0;
++    std::vector<int64_t> lane_steps_us;  // pure-decode step times with the lane idle
++    int64_t lane_t_prev_step = 0;        // start of the previous step
++    // the checkpoint the lane took where the serving context starts to read the tail: that step makes no second one
++    int     lane_ckpt_slot = -1;
++    int     lane_ckpt_task = -1;
++    int64_t lane_ckpt_pos  = -1;
++
++    void lane_create() {
++        const char * why = nullptr;
++        const bool moe_cache = params_base.moe_cache_size != 0 || params_base.moe_cache_host_size != 0 ||
++                               params_base.localai_fit.moe_cache_mib != 0 || params_base.localai_fit.moe_cache_host_mib != 0;
++        if (params_base.n_parallel < 2) {
++            why = "single slot";
++        } else if (mctx) {
++            why = "multimodal model";
++        } else if (ctx_dft || (spec && !spec_ngram_only)) {
++            why = "the draft model or MTP head reads the prompt batches of the serving context";
++        } else if (is_enc_dec) {
++            why = "encoder-decoder model";
++        } else if (params_base.embedding || decision.type != COMMON_DECISION_TYPE_NONE || has_cap_tts()) {
++            why = "not a text generation model";
++        } else if (!llama_get_memory(ctx_tgt) || ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
++            why = "the memory of this model cannot be copied between contexts";
++        } else if (!params_base.lora_adapters.empty() || !params_base.control_vectors.empty()) {
++            why = "LoRA adapters or control vectors are loaded";
++        } else if (moe_cache || !params_base.kv_offload_dir.empty()) {
++            why = "the MoE cache or the KV offload is on (not checked with two contexts)";
++        }
++        if (why != nullptr) {
++            SRV_WRN("prompt lane: not created: %s\n", why);
++            return;
++        }
++
++        auto cparams = common_context_params_to_llama(params_base);
++        cparams.n_ctx                 = n_ctx_slot();
++        cparams.n_seq_max             = 1;
++        cparams.kv_unified            = true;
++        cparams.n_batch               = llama_n_batch(ctx_tgt);
++        cparams.n_ubatch              = llama_n_ubatch(ctx_tgt);
++        cparams.embeddings            = false;
++        cparams.n_outputs_max         = 1; // the lane reads, the serving context samples
++        cparams.n_outputs_max_per_seq = 1;
++
++        llama_context * ctx = nullptr;
++        {
++            localai_prompt_lane_mark mark; // streams created here belong to the lane
++            ctx = llama_init_from_model(model_tgt, cparams);
++        }
++        if (ctx == nullptr) {
++            SRV_WRN("%s", "prompt lane: not created: the second context could not be created\n");
++            return;
++        }
++
++        lane = std::make_unique<localai_prompt_lane_worker>();
++        lane->ctx     = ctx;
++        lane->n_batch = (int32_t) llama_n_batch(ctx);
++        lane->on_done = [this]() {
++            server_task task(SERVER_TASK_TYPE_NEXT_RESPONSE);
++            task.id = queue_tasks.get_new_id();
++            queue_tasks.post(std::move(task));
++        };
++        size_t mem_ctx = 0;
++        size_t mem_compute = 0;
++        for (const auto & [buft, mb] : llama_get_memory_breakdown(ctx)) {
++            mem_ctx     += mb.context;
++            mem_compute += mb.compute;
++        }
++        // the state buffer of the hand-over is reserved now, by the worker, so that no read pays for it
++        lane->state_init = prompt_lane::state_reserve_bytes(mem_ctx, std::getenv("LLAMA_LOCALAI_PROMPT_LANE_BUF_MIB"));
++        lane->th = std::thread([w = lane.get()]() { w->run(); });
++        lane_busy = false;
++        lane_steps_us.clear();
++        SRV_INF("prompt lane: created, n_ctx = %u, n_seq = 1, n_batch = %u, n_ubatch = %u, memory %.1f MiB, compute %.1f MiB, "
++                "state buffer %.1f MiB, min %d tokens, decode share %.2f\n",
++                llama_n_ctx(ctx), llama_n_batch(ctx), llama_n_ubatch(ctx), mem_ctx / 1048576.0, mem_compute / 1048576.0,
++                lane->state_init / 1048576.0, lane_cfg.min_tokens, lane_cfg.share);
++    }
++
++    void lane_destroy() {
++        if (!lane) {
++            return;
++        }
++        {
++            std::lock_guard<std::mutex> lock(lane->mtx);
++            lane->stop = true;
++            lane->quit = true;
++        }
++        lane->cv.notify_all();
++        if (lane->th.joinable()) {
++            lane->th.join();
++        }
++        {
++            localai_prompt_lane_mark mark;
++            llama_free(lane->ctx);
++        }
++        lane.reset();
++        lane_busy = false;
++    }
++
++    // the slot's prompt is in the lane: it adds nothing to the batch
++    bool lane_holds(const server_slot & slot) const {
++        return lane_busy && slot.id == lane_id_slot && slot.task && slot.task->id == lane_id_task;
++    }
++
++    // a slot that starts to read its prompt: send the read to the lane when the rule allows it
++    bool lane_try(server_slot & slot, int32_t n_batch_step, int32_t n_ubatch) {
++        const server_task & task = *slot.task;
++        prompt_lane::request r;
++        r.lane_ready = true;
++        r.lane_idle  = !lane_busy;
++        for (const auto & other : slots) {
++            r.n_generating += other.id != slot.id && other.state == SLOT_STATE_GENERATING && !other.paged_wait;
++        }
++        r.n_prompt = task.n_tokens();
++        r.n_past   = slot.prompt.n_tokens();
++        // the do_checkpoint rule of the prompt loop below, for a completion
++        const bool ckpt = params_base.n_ctx_checkpoints > 0 &&
++            (ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_FULL || ctx_tgt_seq_rm_type == COMMON_CONTEXT_SEQ_RM_TYPE_RS || n_swa > 0);
++        r.n_tail     = prompt_lane::tail_tokens(ckpt, n_batch_step, params_base.n_batch);
++        r.text_only  = !task.tokens.has_mtmd && !slot.prompt.tokens.has_mtmd;
++        r.plain_task = task.type == SERVER_TASK_TYPE_COMPLETION && !task.is_parent() && !task.is_child() &&
++                       task.n_tokens_shared == 0 && slot.n_tokens_split < 0 && !slot.need_embd() &&
++                       slot.inp_embd.empty() && !slot.audio_stream && slot.can_split();
++        r.no_lora    = lora_get_enabled_ids(slot.lora).empty() && slot.alora_invocation_start <= 0;
++        r.fits       = task.n_tokens() < slot.n_ctx;
++        auto v = prompt_lane::admit(lane_cfg, r);
++
++        // the steps and checkpoints of the normal path for this prompt, read alone from position 0
++        prompt_lane::lane_part part;
++        if (v == prompt_lane::verdict::LANE) {
++            prompt_lane::checkpoint_inputs in;
++            in.on            = ckpt;
++            in.n_prompt      = r.n_prompt;
++            in.n_batch       = n_batch_step;
++            in.n_batch_param = params_base.n_batch;
++            in.n_ubatch      = n_ubatch;
++            in.min_step      = params_base.checkpoint_min_step;
++            in.near_end_once = params_base.paged_serving || params_base.prefill_budget != 0;
++            in.think_tail    = -1; // the think tail is a rule of the multimodal thinker (sophon), which has no lane
++            in.last_ckpt     = slot.prompt.checkpoints.empty() ? -1 : slot.prompt.checkpoints.back()->n_tokens;
++            for (const auto & span : task.params.message_spans.spans) {
++                if (span.role == COMMON_CHAT_ROLE_USER) {
++                    in.user_starts.push_back((int32_t) span.pos);
++                }
++            }
++            in.last_user = task.params.message_spans.last_user_message_pos();
++            part = prompt_lane::lane_part_of(prompt_lane::plan_read(in), prompt_lane::read_count(r.n_prompt, r.n_tail), ckpt);
++            // the lane reads in chunks of its own n_batch: a step of another size (0344) would cut the prompt elsewhere
++            if (!part.ok || n_batch_step != lane->n_batch) {
++                v = prompt_lane::verdict::PLAN;
++            }
++        }
++        if (v != prompt_lane::verdict::LANE) {
++            if (prompt_lane::is_fallback(v)) {
++                SLT_WRN(slot, "prompt lane: %d prompt tokens on the normal path: %s\n", r.n_prompt - r.n_past, prompt_lane::reason(v));
++            }
++            return false;
++        }
++        const int32_t n_read = prompt_lane::read_count(r.n_prompt, r.n_tail);
++
++        // as the normal path does for a prompt read from position 0
++        slot.mem.seq_rm(slot.id, 0, -1);
++        slot.shares_cells = false;
++
++        const llama_tokens text = task.tokens.get_text_tokens();
++        {
++            std::lock_guard<std::mutex> lock(lane->mtx);
++            lane->tokens.assign(text.begin(), text.begin() + n_read);
++            lane->chunks  = std::move(part.chunks);
++            lane->ckpt_at = std::move(part.checkpoints);
++            lane->ckpts.clear();
++            lane->stop    = false;
++            lane->done    = false;
++            lane->has_job = true;
++        }
++        lane->cv.notify_all();
++        lane_busy    = true;
++        lane_id_slot = slot.id;
++        lane_id_task = task.id;
++        lane_t_start = ggml_time_us();
++        SLT_INF(slot, "prompt lane: reading %d of %d prompt tokens in the lane (tail %d, %zu chunks, %zu checkpoints, %d other slots generate)\n",
++                n_read, r.n_prompt, r.n_prompt - n_read, lane->chunks.size(), lane->ckpt_at.size(), r.n_generating);
++        return true;
++    }
++
++    // copy the read sequence into the slot; false (and the slot holds no cells) when it does not fit
++    bool lane_hand_over(server_slot & slot) {
++        const int64_t t0 = ggml_time_us();
++        const size_t n_state = lane->n_state; // copied by the worker; it is idle until the next job
++        bool ok = n_state > 0;
++        if (ok) {
++            ok = llama_state_seq_set_data_ext(ctx_tgt, lane->state, n_state, slot.id, LLAMA_STATE_SEQ_FLAGS_NONE) == n_state;
++        }
++        if (!ok) {
++            slot.mem.seq_rm(slot.id, -1, -1);
++            lane->ckpts.clear(); // the normal path makes its own
++            SLT_WRN(slot, "prompt lane: the hand-over of %zu bytes failed (no room in the serving context?), reading the prompt on the normal path\n", n_state);
++            return false;
++        }
++        for (const llama_token tok : lane->tokens) {
++            slot.prompt.tokens.push_back(tok);
++        }
++        // the checkpoints the lane took, registered in order as create_checkpoint registers its own
++        const size_t n_ckpts = lane->ckpts.size();
++        for (auto & ckpt : lane->ckpts) {
++            const int64_t n_tokens_cur = slot.prompt.n_tokens() - ckpt->n_tokens;
++            const llama_pos pos_min = ckpt->pos_min;
++            const llama_pos pos_max = ckpt->pos_max;
++            if (ckpt->n_tokens == slot.prompt.n_tokens()) {
++                lane_ckpt_slot = slot.id;
++                lane_ckpt_task = slot.task->id;
++                lane_ckpt_pos  = ckpt->n_tokens;
++            }
++            create_checkpoint(slot, n_tokens_cur, pos_min, pos_max, std::move(ckpt));
++        }
++        lane->ckpts.clear();
++        const int64_t t_now = ggml_time_us();
++        slot.stats.n_prompt_processed += (int32_t) lane->tokens.size();
++        slot.stats.set_prompt_last(t_now);
++        metrics.add_prompt(lane->tokens.size(), t_now - lane_t_start);
++        SLT_INF(slot, "prompt lane: handed over %zu tokens (%.1f MiB) and %zu checkpoints in %.1f ms, state copied by the lane in %.1f ms "
++                "(%s memory), checkpoints taken in %.1f ms\n",
++                lane->tokens.size(), n_state / 1048576.0, n_ckpts, (t_now - t0) / 1000.0, lane->t_state_us / 1000.0,
++                lane->state_pinned ? "GPU host" : "host", lane->t_ckpt_us / 1000.0);
++        return true;
++    }
++
++    // at a step boundary: stop a read whose request left, collect a finished read
++    void lane_poll() {
++        if (!lane || !lane_busy) {
++            return;
++        }
++        server_slot & slot = slots[lane_id_slot];
++        const bool attached = slot.task && slot.task->id == lane_id_task &&
++                              slot.state == SLOT_STATE_PROCESSING_PROMPT && slot.prompt.n_tokens() == 0;
++        if (!attached && !lane->stop.load()) {
++            lane->stop = true;
++            SRV_INF("prompt lane: task %d left the lane, stopping its read\n", lane_id_task);
++        }
++        bool done = false;
++        {
++            std::lock_guard<std::mutex> lock(lane->mtx);
++            done = lane->done;
++        }
++        if (!done) {
++            return;
++        }
++        lane_busy = false;
++        const bool complete = lane->rc == 0 && lane->n_read == (int32_t) lane->tokens.size();
++        if (attached && complete) {
++            SLT_INF(slot, "prompt lane: read %d tokens in %.1f ms (%d chunks)\n", lane->n_read, lane->t_us / 1000.0, lane->n_chunks);
++            lane_hand_over(slot);
++        } else if (attached) {
++            lane->ckpts.clear();
++            SLT_WRN(slot, "prompt lane: the read stopped (rc = %d, %d of %zu tokens), reading the prompt on the normal path\n",
++                    lane->rc, lane->n_read, lane->tokens.size());
++        } else {
++            lane->ckpts.clear();
++            SRV_INF("prompt lane: the read of task %d ended after %d tokens (%.1f ms, %d chunks), the lane is free\n",
++                    lane_id_task, lane->n_read, lane->t_us / 1000.0, lane->n_chunks);
++        }
++        lane_id_slot = -1;
++        lane_id_task = -1;
++    }
++
++    // the slot holds the checkpoint that the lane took at n_tokens for this task (the start of the tail)
++    bool lane_took_checkpoint(const server_slot & slot, int64_t n_tokens) const {
++        if (lane_ckpt_slot != slot.id || lane_ckpt_task != slot.task->id || lane_ckpt_pos != n_tokens) {
++            return false;
++        }
++        for (const auto & ckpt : slot.prompt.checkpoints) {
++            if (ckpt->id_task == slot.task->id && ckpt->n_tokens == n_tokens) {
++                SLT_TRC(slot, "context checkpoint at n_tokens = %" PRId64 " was made in the prompt lane\n", n_tokens);
++                return true;
++            }
++        }
++        return false;
++    }
++
++    // nothing to decode while the lane reads: wait for it a little instead of spinning
++    void lane_wait_idle() {
++        std::unique_lock<std::mutex> lock(lane->mtx);
++        lane->cv.wait_for(lock, std::chrono::milliseconds(20), [&] { return lane->done; });
++    }
++
+     // start a prompt from the cells of another slot that holds a longer prefix of it, busy or idle:
+     // seq_cp shares the cells, nothing is copied or computed again. Returns the new n_past.
+     int32_t paged_attach(server_slot & slot, int32_t n_past) {
+@@ -2880,7 +3419,7 @@ private:
+                 const auto type = slot.task->type;
+                 // score requests are short forks of one prompt: never a victim
+                 if (type != SERVER_TASK_TYPE_TTS && type != SERVER_TASK_TYPE_REALTIME && type != SERVER_TASK_TYPE_TRANSCRIBE_RT &&
+-                    type != SERVER_TASK_TYPE_SCORE) {
++                    type != SERVER_TASK_TYPE_SCORE && !lane_holds(slot)) { // LocalAI 0361: a slot in the prompt lane holds no cells yet
+                     cands.push_back({ slot.id, slot.task->id, paged_resumable(slot), slot.paged_n_preempted, paged_n_cells(slot) });
+                 }
+             }
+@@ -4061,7 +4600,10 @@ private:
+     }
+ 
+     // n_tokens_cur: the number of tokens added to the batch for the current slot
+-    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max) {
++    // LocalAI 0361: from_lane is a checkpoint that the prompt lane took with the same call and flags; it is
++    // registered here as if it was made from ctx_tgt
++    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
++                           std::shared_ptr<common_prompt_checkpoint> from_lane = nullptr) {
+         const int id_task = slot.task->id;
+ 
+         // the checkpoints of the current task, of the last min-step tokens and the oldest one are kept
+@@ -4115,7 +4657,8 @@ private:
+             }
+         }
+ 
+-        auto ckpt = std::make_shared<common_prompt_checkpoint>();
++        const bool lane_made = from_lane != nullptr;
++        auto ckpt = lane_made ? std::move(from_lane) : std::make_shared<common_prompt_checkpoint>();
+         auto & cur = *ckpt;
+ 
+         cur.id_task = id_task;
+@@ -4125,17 +4668,19 @@ private:
+         //       this is not true for SWA models: https://github.com/ggml-org/llama.cpp/pull/24411#issuecomment-4677983225
+         cur.update_pos(slot.prompt.n_tokens() - n_tokens_cur, pos_min, pos_max);
+ 
+-        cur.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
+-        cur.update_dft(ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
++        if (!lane_made) {
++            cur.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
++            cur.update_dft(ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY); // the lane has no draft context
++        }
+         // stash the draft's speculative state with the checkpoint
+         common_speculative_get_state(spec.get(), slot.id, cur.data_spec);
+ 
+         slot.prompt.checkpoints.push_back(std::move(ckpt));
+ 
+         SLT_TRC(slot,
+-                "created context checkpoint %d of %d (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
+-                (int) slot.prompt.checkpoints.size(), params_base.n_ctx_checkpoints, cur.pos_min,
+-                cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
++                "created context checkpoint %d of %d%s (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
++                (int) slot.prompt.checkpoints.size(), params_base.n_ctx_checkpoints, lane_made ? " in the prompt lane" : "",
++                cur.pos_min, cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
+     }
+ 
+     // checkpoints are appended to the slot save file, after the llama state payload
+@@ -5022,6 +5567,9 @@ private:
+                         break;
+                     }
+                 }
++                if (lane && lane_busy) {
++                    lane_wait_idle(); // LocalAI 0361: nor while the lane reads
++                }
+             }
+         } catch (const std::exception & e) {
+             SRV_ERR("pre_decode() failed: %s\n", e.what());
+@@ -5068,6 +5616,21 @@ private:
+             llama_set_embeddings(ctx_tgt, slot_batched->need_embd());
+         }
+ 
++        // LocalAI 0361: while the lane reads, a pure-decode step waits so that decode keeps about its share of its own
++        // rate (prompt_lane::pace_period_us); the step times are measured with the lane idle
++        const bool lane_pure = lane && batch.size() > 0 && batch.size() == spec_n_decode;
++        const bool lane_read = lane && lane_busy;
++        if (lane) {
++            if (lane_pure && lane_read) {
++                const int64_t wait_us = prompt_lane::pace_sleep_us(prompt_lane::pace_period_us(lane_steps_us, lane_cfg.share),
++                                                                   ggml_time_us() - lane_t_prev_step);
++                if (wait_us > 0) {
++                    std::this_thread::sleep_for(std::chrono::microseconds(wait_us));
++                }
++            }
++            lane_t_prev_step = ggml_time_us();
++        }
++
+         int32_t off_next = 0;
+         int32_t n_batch = llama_n_batch(ctx_tgt);
+         const int64_t t_step = ggml_time_us(); // LocalAI: spec_adaptive
+@@ -5115,6 +5678,9 @@ private:
+                 break; // stop any further processing
+             }
+         }
++        if (lane_pure && !lane_read) {
++            prompt_lane::pace_record(lane_steps_us, ggml_time_us() - t_step); // LocalAI 0361
++        }
+         if (spec_lookup_enabled) {
+             spec_lookup.finish(ggml_time_us(), batch.size() == spec_n_decode); // LocalAI: include verification cost
+         }
+@@ -5250,6 +5816,7 @@ private:
+ 
+     void pre_decode() {
+         start_waiting_slots();
++        lane_poll(); // LocalAI 0361: hand over a finished lane read before the batch is built
+         // the recomputed tokens of a paused request are decoded by now, it goes on where it was
+         iterate(slots, [&](server_slot & slot) {
+             if (slot.state == SLOT_STATE_PREEMPTED && slot.prompt.n_tokens() == (int32_t) slot.preempt_tokens.size()) {
+@@ -5712,6 +6279,9 @@ private:
+ 
+                 // this slot still has a prompt to be processed
+                 if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_STARTED) {
++                    if (lane_holds(slot)) {
++                        return; // LocalAI 0361: the prompt is read in the lane
++                    }
+                     // LocalAI paged serving: admission, then the recompute of a preempted slot
+                     if (params_base.paged_serving) {
+                         const int64_t n_need = slot.paged_stashed ?
+@@ -5736,8 +6306,11 @@ private:
+                     // used to determine the number of tokens added to the batch for the current slot
+                     const auto n_tokens_prev = batch.size();
+ 
++                    bool lane_started = false; // LocalAI 0361
++
+                     // TODO: maybe move branch to outside of this loop in the future
+                     if (slot.state == SLOT_STATE_STARTED) {
++                        lane_started = lane != nullptr;
+                         slot.stats.update_prompt_start();
+ 
+                         slot.state = SLOT_STATE_PROCESSING_PROMPT;
+@@ -6064,6 +6637,11 @@ private:
+                         }
+                     } // end of SLOT_STATE_STARTED
+ 
++                    // LocalAI 0361: a long prompt with nothing to reuse is read in the lane, beside the decode steps
++                    if (lane_started && lane_try(slot, n_batch, n_ubatch)) {
++                        return;
++                    }
++
+                     if (!slot.can_split()) {
+                         // cannot fit the prompt in the current batch - will try next iter
+                         // with non-causal attention the whole batch must fit in one ubatch, see llama_decode
+@@ -6435,6 +7013,11 @@ private:
+                             n_tokens_start > slot.prompt.checkpoints.back()->n_tokens + params_base.checkpoint_min_step);
+                     SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
+ 
++                    // LocalAI 0361: the prompt lane took this checkpoint already, where its read ended
++                    if (do_checkpoint && lane_took_checkpoint(slot, n_tokens_start)) {
++                        do_checkpoint = false;
++                    }
++
+                     // note: we create the checkpoint before calling llama_decode(), so the current batch is not
+                     //       yet processed and therefore it is not part of the checkpoint.
+                     if (do_checkpoint) {

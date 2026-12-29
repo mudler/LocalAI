@@ -68,6 +68,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_gdn_heads",            "LLAMA_LOCALAI_GDN_HEADS"            }, // patches/0320
     { "localai_qkv_conv",             "LLAMA_LOCALAI_QKV_CONV"             }, // patches/0322
     { "localai_qkv_conv_replay",      "LLAMA_LOCALAI_QKV_CONV_REPLAY"      }, // patches/0353
+    { "localai_prompt_lane",          "LLAMA_LOCALAI_PROMPT_LANE"          }, // patches/0361
     { "localai_gdn_close_split",      "LLAMA_LOCALAI_GDN_CLOSE_SPLIT"      }, // patches/0327
     { "localai_q1_mmvq",              "LLAMA_LOCALAI_Q1_MMVQ"              }, // patches/0333
     { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION"       }, // patches/0134

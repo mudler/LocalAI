@@ -3041,6 +3041,21 @@
       "quality": "A presence or frequency penalty gives the CPU token. A repeat penalty is applied as a multiplication by the inverse where the CPU divides, so in a rare near tie the other token can win. Qwen4-35B-A3B on NVIDIA GB10, Jetson Thor."
     },
     {
+      "key": "localai_prompt_lane",
+      "target": "option",
+      "path": "options",
+      "option": "localai_prompt_lane",
+      "type": "bool",
+      "default": "off",
+      "doc": "Reply speed while a long prompt is read: a prompt of 4096 tokens or more, with nothing to reuse, that arrives while other requests write their replies is read in a second context on the same model, on a thread of its own, beside the decode steps of the other requests, and then moved into its slot. The replies slow down less during the read. On a GPU that shares memory with the CPU, with three replies and a 16K-token prompt (Qwen4-35B-A3B), they kept 44 percent of their speed instead of 12 percent at the default share of 0.45, and the prompt took about 3 percent longer. It costs a second context: memory for the context of one slot and its compute buffer, and a host buffer for the move (at most 1 GiB). The normal path stays for a prompt read alone, a shorter prompt, a prompt that reuses a cached prefix, a prompt with images or audio, a model with one slot, a draft model or an MTP head, LoRA adapters and the MoE cache. Context checkpoints are made at the same places as on the normal path. A prototype, off by default on every device; true turns it on.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_PROMPT_LANE",
+      "hardware": "Every backend",
+      "changes_output": true,
+      "quality": "The lane reads a prompt in the steps of a prompt read alone, so the output is that of the prompt read with no other request decoding. On the normal path a prompt read beside decoding requests can be cut into other steps, so the last bits, and a greedy reply, can differ from the reply with the lane off. On the CPU, with the steps aligned, the reply was the same and the moved state byte-identical."
+    },
+    {
       "key": "localai_maximum_prompts",
       "target": "option",
       "path": "options",

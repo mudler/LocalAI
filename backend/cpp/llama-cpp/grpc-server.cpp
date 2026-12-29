@@ -1371,6 +1371,11 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
     if (localai_dev::auto_fast_logprobs(localai_load_gpus())) {
         localai_default_env("LLAMA_LOCALAI_FAST_LOGPROBS", "1");
     }
+    // 0361 (the prompt lane) is off in the library and off by its rule on every load (device_rules.h); only
+    // localai_prompt_lane or a variable of the caller turns it on.
+    if (localai_dev::auto_prompt_lane(localai_load_gpus())) {
+        localai_default_env("LLAMA_LOCALAI_PROMPT_LANE", "1");
+    }
 
     // this is comparable to: https://github.com/ggerganov/llama.cpp/blob/d9b33fe95bd257b36c84ee5769cc048230067d6f/examples/server/server.cpp#L1809
 

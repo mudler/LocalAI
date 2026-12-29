@@ -98,6 +98,9 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_GDN_HEADS_TRACE":          "prints a line on stderr the first time and every 256th time a head layout is sent to the chunked GDN kernels (0320), for debugging",
 	"LLAMA_LOCALAI_QKV_CONV_TRACE":           "prints a line per run of the in-place convolution of 0322, for debugging and tests",
 	"LLAMA_LOCALAI_MOE_CACHE_PRELOAD_TOKENS": "the size of the batch that fills the MoE cache at load (512), for tuning",
+	"LLAMA_LOCALAI_PROMPT_LANE_MIN":          "the shortest prompt part that the prompt lane of 0361 reads (4096 tokens), for tuning; the switch localai_prompt_lane turns the lane on",
+	"LLAMA_LOCALAI_PROMPT_LANE_SHARE":        "the decode share of the pacing of 0361 while the lane reads (0.45; 1 or more: no pacing), for tuning",
+	"LLAMA_LOCALAI_PROMPT_LANE_BUF_MIB":      "the most memory of the host buffer that 0361 reserves for the state move (1024 MiB; 0: no reserve), for tuning",
 }
 
 // retiredSwitches are options whose kernel went upstream: the patch keeps the
@@ -151,6 +154,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_gdn_heads":            "LLAMA_LOCALAI_GDN_HEADS",
 			"localai_qkv_conv":             "LLAMA_LOCALAI_QKV_CONV",
 			"localai_qkv_conv_replay":      "LLAMA_LOCALAI_QKV_CONV_REPLAY",
+			"localai_prompt_lane":          "LLAMA_LOCALAI_PROMPT_LANE",
 			"localai_gdn_close_split":      "LLAMA_LOCALAI_GDN_CLOSE_SPLIT",
 			"localai_prefill_fusion":       "LLAMA_LOCALAI_PREFILL_FUSION",
 			"localai_ext_hc_pre":           "LLAMA_LOCALAI_EXT_HC_PRE",
@@ -409,7 +413,8 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 
 		It("puts every switch in a row, or names it as one that only the list of single switches shows", func() {
 			advancedOnly := []string{
-				"localai_mxfp4_gb10", // Experimental, opt in only for the measured expert shapes.
+				"localai_mxfp4_gb10",  // Experimental, opt in only for the measured expert shapes.
+				"localai_prompt_lane", // Prototype, opt in only: it costs a second context and a longer prompt for steadier replies.
 				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
 				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",
 			}

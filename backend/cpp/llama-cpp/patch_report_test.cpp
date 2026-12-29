@@ -272,6 +272,20 @@ int main() {
         EXPECT(state_of(unset, "localai_draft_window_price") == "off");
     }
 
+    // The prompt lane: off unless the variable is "1", on every backend; no device turns it on.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "1"}}));
+        EXPECT(state_of(on, "localai_prompt_lane") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "0"}}));
+        EXPECT(state_of(off, "localai_prompt_lane") == "off");
+        const auto shared = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(shared, "localai_prompt_lane") == "off");
+        const auto own = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GeForce RTX 5090", false}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(own, "localai_prompt_lane") == "off");
+        const auto cpu = build_engine_defaults({}, nullptr, {}, env_of({{"LLAMA_LOCALAI_PROMPT_LANE", "1"}}));
+        EXPECT(state_of(cpu, "localai_prompt_lane") == "on");
+    }
+
     // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
     {
         const auto gb10 = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
