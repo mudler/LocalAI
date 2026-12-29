@@ -393,7 +393,7 @@ var _ = Describe("relay operations of an add-on", func() {
 		It("keeps the token of a relay whose host did not change", func() {
 			setRelays(setList)
 			succeed("p2p.relays.credential.set", tokenArgs(relayID))
-			succeed("p2p.relays.set", `{"relays":[{"addr":"`+relayAt+`","label":"renamed"}]}`)
+			setRelays(`{"relays":[{"addr":"`+relayAt+`","label":"renamed"}]}`)
 			_, ok := source().RelayCredential(context.Background(), relayID)
 			Expect(ok).To(BeTrue())
 		})
