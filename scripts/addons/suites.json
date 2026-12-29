@@ -6775,7 +6775,8 @@
       "unit: addons: the dialog names the signer of a non-official entry and keeps the warning",
       "unit: addons: the catalog entry carries the signer only as text",
       "unit: addons: every locale words the signed-by notice with the signer and no markup",
-      "unit: a library signer pattern can pin the source repository it was signed for"
+      "unit: a library signer pattern can pin the source repository it was signed for",
+      "unit: backend searches request only the selected library and keep entries out of add-ons"
     ]
   },
   "esm-ui": {
