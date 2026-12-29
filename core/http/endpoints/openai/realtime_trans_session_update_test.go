@@ -11,10 +11,10 @@ import (
 
 // A session can start without an input transcription config (a sound-detection
 // only pipeline, or an any-to-any one that does not transcribe its input). A
-// transcription session.update on such a session must set the language and
-// prompt instead of dereferencing the missing config.
+// transcription session.update on such a session must not dereference the
+// missing config, nor create one: the session has no transcription model.
 var _ = Describe("transcription session.update without an input transcription config", func() {
-	It("creates the config and applies language and prompt", func() {
+	It("ignores language and prompt when there is no transcription model", func() {
 		dir := GinkgoT().TempDir()
 		state, err := system.GetSystemState(system.WithModelPath(dir))
 		Expect(err).NotTo(HaveOccurred())
@@ -36,9 +36,8 @@ var _ = Describe("transcription session.update without an input transcription co
 		Expect(func() {
 			Expect(updateTransSession(session, update, cl, ml, appConfig, nil, nil)).To(Succeed())
 		}).NotTo(Panic())
-		Expect(session.InputAudioTranscription).NotTo(BeNil())
-		Expect(session.InputAudioTranscription.Language).To(Equal("de"))
-		Expect(session.InputAudioTranscription.Prompt).To(Equal("names"))
+		// commitUtterance transcribes whenever this is non-nil.
+		Expect(session.InputAudioTranscription).To(BeNil())
 		Expect(session.TranscriptionOnly).To(BeTrue())
 	})
 })

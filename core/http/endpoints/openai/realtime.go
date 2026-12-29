@@ -1700,13 +1700,17 @@ func updateTransSession(session *Session, update *types.SessionUnion, cl *config
 	if trUpd != nil {
 		// A session can start without an input transcription config (a
 		// sound-detection-only pipeline, or an any-to-any one that does not
-		// transcribe its input); create it instead of dereferencing nil.
-		if trCur == nil {
-			trCur = &types.AudioTranscription{}
+		// transcribe its input). Create it only when the update named a model,
+		// which loaded a transcription stage above. Without that stage a
+		// non-nil config sends the next committed turn to a nil model config.
+		if trCur == nil && trUpd.Model != "" {
+			trCur = &types.AudioTranscription{Model: trUpd.Model}
 			session.InputAudioTranscription = trCur
 		}
-		trCur.Language = trUpd.Language
-		trCur.Prompt = trUpd.Prompt
+		if trCur != nil {
+			trCur.Language = trUpd.Language
+			trCur.Prompt = trUpd.Prompt
+		}
 	}
 
 	if update.Transcription.Audio.Input.TurnDetectionSet {
