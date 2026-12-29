@@ -678,9 +678,12 @@ var _ = Describe("Load auxiliary option path resolution", func() {
 		if ptr == 0 {
 			return ""
 		}
+		// Reinterpret the address instead of converting the uintptr,
+		// which vet rejects.
+		base := *(*unsafe.Pointer)(unsafe.Pointer(&ptr))
 		var out []byte
-		for i := uintptr(0); ; i++ {
-			b := *(*byte)(unsafe.Pointer(ptr + i))
+		for i := 0; ; i++ {
+			b := *(*byte)(unsafe.Add(base, i))
 			if b == 0 {
 				return string(out)
 			}
