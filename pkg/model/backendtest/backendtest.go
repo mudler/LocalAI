@@ -30,10 +30,23 @@ const (
 	Exit Mode = "exit"
 	// Hang never listens and never exits until it is stopped.
 	Hang Mode = "hang"
+	// LoadFail answers health checks, writes stderr during LoadModel, and
+	// returns Result{Success: false}.
+	LoadFail Mode = "load-fail"
+	// LoadCrash answers health checks, writes stderr during LoadModel, and
+	// exits immediately so the RPC fails with a transport error.
+	LoadCrash Mode = "load-crash"
 )
 
 // ExitMessage is the line a backend in mode Exit writes to stderr.
 const ExitMessage = "fatal: libcuda.so.1: cannot open shared object file"
+
+// StderrEnv and MessageEnv customize the stderr output and LoadModel failure
+// message emitted by LoadFail / LoadCrash modes.
+const (
+	StderrEnv  = "LOCALAI_BACKENDTEST_STDERR"
+	MessageEnv = "LOCALAI_BACKENDTEST_MESSAGE"
+)
 
 const modeEnv = "LOCALAI_BACKENDTEST_MODE"
 const pidDirEnv = "LOCALAI_BACKENDTEST_PIDDIR"
@@ -52,10 +65,13 @@ func init() {
 		fmt.Fprintln(os.Stderr, ExitMessage)
 		os.Exit(3)
 	case Hang:
+		if stderr := os.Getenv(StderrEnv); stderr != "" {
+			fmt.Fprintln(os.Stderr, stderr)
+		}
 		for {
 			time.Sleep(time.Hour)
 		}
-	case Serve:
+	case Serve, LoadFail, LoadCrash:
 		var addr string
 		for i, arg := range os.Args {
 			if arg == "--addr" && i+1 < len(os.Args) {
@@ -67,17 +83,43 @@ func init() {
 			os.Exit(2)
 		}
 		srv := grpc.NewServer()
-		pb.RegisterBackendServer(srv, healthy{})
+		pb.RegisterBackendServer(srv, healthy{
+			mode:    mode,
+			stderr:  os.Getenv(StderrEnv),
+			message: os.Getenv(MessageEnv),
+		})
 		_ = srv.Serve(lis)
 		os.Exit(0)
 	}
 	os.Exit(4)
 }
 
-type healthy struct{ pb.UnimplementedBackendServer }
+type healthy struct {
+	pb.UnimplementedBackendServer
+	mode    Mode
+	stderr  string
+	message string
+}
 
 func (healthy) Health(context.Context, *pb.HealthMessage) (*pb.Reply, error) {
 	return &pb.Reply{Message: []byte("OK")}, nil
+}
+
+func (h healthy) LoadModel(context.Context, *pb.ModelOptions) (*pb.Result, error) {
+	if h.stderr != "" {
+		fmt.Fprintln(os.Stderr, h.stderr)
+	}
+	switch h.mode {
+	case LoadFail:
+		msg := h.message
+		if msg == "" {
+			msg = "Engine core initialization failed. See root cause above."
+		}
+		return &pb.Result{Success: false, Message: msg}, nil
+	case LoadCrash:
+		os.Exit(1)
+	}
+	return &pb.Result{Success: true}, nil
 }
 
 func (healthy) Free(context.Context, *pb.HealthMessage) (*pb.Result, error) {
