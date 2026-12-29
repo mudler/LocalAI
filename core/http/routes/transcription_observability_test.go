@@ -168,7 +168,7 @@ var _ = Describe("transcription observability", func() {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, request("/v1/audio/transcriptions", "verbose_json", false))
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
-		const words = `[{"start":0,"end":0,"text":"hello","confidence":0.51},{"start":0,"end":0,"text":"world"}]`
+		const words = `[{"start":0,"end":0,"text":"hello","word":"hello","confidence":0.51},{"start":0,"end":0,"text":"world","word":"world"}]`
 		Expect(rec.Body.String()).To(MatchJSON(`{"text":"hello world","words":` + words +
 			`,"segments":[{"id":0,"start":0,"end":0,"text":"hello world","tokens":null,"words":` + words + `}]}`))
 	})
