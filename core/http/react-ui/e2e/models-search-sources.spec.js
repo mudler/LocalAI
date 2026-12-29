@@ -217,13 +217,18 @@ test.describe('model search sources', () => {
   test('the counters do not count online rows that are still loading', async ({ page }) => {
     await mockLedger(page)
     await mockSources(page, { sources: [HF_SOURCE], enabled: ['huggingface'] })
+    // The answer waits for the test, not for a timer: on a slow runner a timer
+    // can run out before the first assertion has looked at the loading state.
+    let release
+    const gate = new Promise(r => { release = r })
     await page.route(/\/api\/models\/search\?/, async route => {
-      await new Promise(r => setTimeout(r, 1500))
+      await gate
       return route.fulfill({ json: { results: [HF('acme/Tiny-GGUF')], providers: [{ name: 'huggingface', title: 'Hugging Face', ok: true, count: 1 }] } })
     })
     await page.goto('/app/models')
     await page.getByTestId('models-search').fill('zzz-no-such-gallery-model')
     await expect(page.getByTestId('models-count')).toHaveText('0 of 0')
+    release()
     await expect(page.getByTestId('models-count')).toHaveText('1 of 1')
     await openFilters(page)
     await expect(page.getByTestId('facet-all').locator('.ledger-facet__count')).toHaveText('1')
