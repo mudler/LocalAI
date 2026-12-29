@@ -61,7 +61,7 @@ The request body is JSON with the following fields:
 | `seconds`         | `string` | No       |         | Duration in seconds                                      |
 | `size`            | `string` | No       |         | Size specification (alternative to width/height)         |
 | `input_reference` | `string` | No       |         | Input reference for the generation                       |
-| `seed`            | `int`    | No       |         | Random seed for reproducibility                          |
+| `seed`            | `int`    | No       | config  | Random seed for reproducibility. Without it, the `seed` of the model configuration applies; if that is not set, the backend picks its default (random on `stablediffusion`) |
 | `cfg_scale`       | `float`  | No       |         | Classifier-free guidance scale                           |
 | `step`            | `int`    | No       | config  | Number of inference steps. Without it, the `step` of the model configuration applies; if that is not set, the backend picks its default |
 | `response_format` | `string` | No       | `url`   | `url` to return a file URL, `b64_json` for base64 output |

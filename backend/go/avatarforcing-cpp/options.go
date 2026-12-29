@@ -228,8 +228,9 @@ func (c contextOptions) loadJSON(device string) string {
 // step is the number of denoising steps per block. The library counts
 // sampler time points (nfe), one more than the steps, so nfe = step + 1.
 // cfg_scale and seed are used when they are not zero, because zero is the
-// value of a field the client did not send. params can set every request
-// option and wins over the proto fields.
+// value of a field the client did not send. A seed of -1 counts as not sent
+// too: LocalAI sends it when neither the request nor the model config sets a
+// seed. params can set every request option and wins over the proto fields.
 func requestFromProto(req *pb.GenerateVideoRequest) (requestOptions, error) {
 	var r requestOptions
 	if s := req.GetStep(); s > 0 {
@@ -243,7 +244,7 @@ func requestFromProto(req *pb.GenerateVideoRequest) (requestOptions, error) {
 		f := float64(c)
 		r.cfgScale = &f
 	}
-	if s := req.GetSeed(); s != 0 {
+	if s := req.GetSeed(); s != 0 && s != -1 {
 		n := int(s)
 		r.seed = &n
 	}

@@ -107,6 +107,12 @@ var _ = Describe("requestFromProto", func() {
 		Expect(r.json()).To(BeEmpty())
 	})
 
+	It("keeps the default seed for LocalAI's random seed -1", func() {
+		r, err := requestFromProto(&pb.GenerateVideoRequest{Seed: -1})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(r.seed).To(BeNil())
+	})
+
 	It("maps step to nfe = step + 1, and cfg_scale and seed", func() {
 		r, err := requestFromProto(&pb.GenerateVideoRequest{Step: 5, CfgScale: 2.5, Seed: 11})
 		Expect(err).ToNot(HaveOccurred())
