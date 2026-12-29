@@ -13,6 +13,7 @@
 #include "server-slot-sched.h"
 
 #include "common.h"
+#include "gguf.h"
 
 #include <chrono>
 #include <cstdio>
@@ -79,6 +80,41 @@ static std::string compat_of(const fs::path & model) {
     return server_prompt_cache_disk_compat(params, 1, std::nullopt);
 }
 
+// A split GGUF whose first shard holds no tensor, only the shard count.
+static fs::path write_split(const fs::path & dir) {
+    fs::create_directories(dir);
+    const fs::path first = dir / "split-00001-of-00002.gguf";
+    gguf_context * gguf = gguf_init_empty();
+    gguf_set_val_u16(gguf, "split.count", 2);
+    gguf_write_to_file(gguf, first.string().c_str(), true);
+    gguf_free(gguf);
+    write_file(dir / "split-00002-of-00002.gguf", "weights");
+    return first;
+}
+
+// every shard of a split model is part of the id, not only the one that names it
+static void check_compat_split(const fs::path & root) {
+    const fs::path a = write_split(root / "split-a");
+    const fs::path b = write_split(root / "split-b");
+    const fs::path a2 = root / "split-a" / "split-00002-of-00002.gguf";
+    const fs::path b2 = root / "split-b" / "split-00002-of-00002.gguf";
+    const std::string sha_1(64, 'a');
+    const std::string sha_2(64, 'b');
+    for (const auto & p : { a, a2, b, b2 }) {
+        write_file(p.string() + ".sha256", sha_1);
+    }
+    CHECK(compat_of(a) == compat_of(b), "the same shards give the same id");
+
+    write_file(b2.string() + ".sha256", sha_2);
+    CHECK(compat_of(a) != compat_of(b), "other content in a later shard gives another id");
+
+    // without a sidecar the later shard is still known by path, size and mtime
+    fs::remove(a2.string() + ".sha256");
+    const std::string before = compat_of(a);
+    write_file(a2, "other weights");
+    CHECK(compat_of(a) != before, "a changed later shard without a sha256 file gives another id");
+}
+
 // copies of a model file on two machines: other directory, other mtime
 static void check_compat(const fs::path & root) {
     const fs::path a = root / "a" / "model.gguf";
@@ -106,6 +142,8 @@ static void check_compat(const fs::path & root) {
     CHECK(compat_of(a) != compat_of(b), "a stale sha256 file is ignored");
     write_file(b.string() + ".sha256", "not a digest");
     CHECK(compat_of(a) != compat_of(b), "a malformed sha256 file is ignored");
+
+    check_compat_split(root);
 }
 
 int main(int argc, char ** argv) {

@@ -237,6 +237,8 @@ In distributed mode each worker keeps its own disk prompt cache. The frontends k
 
 An entry can be read only with the same backend build, settings and model files. When a file named `<model file>.sha256` holds the SHA-256 of a model file and is not older than that file, the backend identifies the model by its file name, size and SHA-256. Copies of a model in different directories, or with different modification times, then match. Without such a file, the backend uses the path, size and modification time.
 
+For a split GGUF model, the backend applies this rule to every shard.
+
 A frontend that sends a model to a worker over HTTP writes this file. A worker that gets its models from S3 does not, so it uses the path, size and modification time.
 
 ### Worker setup

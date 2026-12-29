@@ -5,16 +5,28 @@ The compat id of the disk prompt cache hashed the path, size and mtime of
 every model file, so a copy of the same weights on another machine (or a
 re-staged one) never matched. When "<file>.sha256" holds one hex digest and is
 not older than the file, hash (base name, size, digest) instead. Without such a
-file the id is computed as before.
+file the file is identified as before.
+
+A split GGUF is named by its first shard, which can hold metadata only, so
+every shard that split.count announces is identified, each in the same way.
+The shard list comes from gguf_shards.h (patches/0325).
 
 diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
-index 1c33381..8e7fd93 100644
+index 1c33381..752186e 100644
 --- a/tools/server/server-slot-sched.cpp
 +++ b/tools/server/server-slot-sched.cpp
-@@ -1235,11 +1235,43 @@ static void compat_add(std::string & buf, const std::string & value) {
+@@ -2,6 +2,7 @@
+ 
+ #include "common.h"
+ #include "file-lock.h"
++#include "gguf_shards.h" // LocalAI: patches/0355
+ #include "hash/hash.h"
+ #include "llama.h"
+ #include "log.h"
+@@ -1234,12 +1235,56 @@ static void compat_add(std::string & buf, const std::string & value) {
+     buf += value;
  }
  
- // a file is known by its path, size and time, reading a model to hash it takes too long
 +// LocalAI: the sha256 in "<path>.sha256", empty when there is no such file, it
 +// is older than the model file, or it does not hold exactly one hex digest.
 +static std::string compat_sidecar_sha256(const std::string & path) {
@@ -40,7 +52,9 @@ index 1c33381..8e7fd93 100644
 +    return sha;
 +}
 +
- static void compat_add_file(std::string & buf, const std::string & path) {
+ // a file is known by its path, size and time, reading a model to hash it takes too long
+-static void compat_add_file(std::string & buf, const std::string & path) {
++static void compat_add_one_file(std::string & buf, const std::string & path) {
      std::error_code ec;
 -    compat_add(buf, path);
 +    // LocalAI: a copy of a model file on another machine has its own path and
@@ -53,6 +67,18 @@ index 1c33381..8e7fd93 100644
 +        compat_add(buf, (int64_t) (path.empty() ? 0 : fs::last_write_time(path, ec).time_since_epoch().count()));
 +    } else {
 +        compat_add(buf, sha);
++    }
++}
++
++// LocalAI: a split GGUF is named by its first shard, which can hold no tensor,
++// so identify every shard that it announces.
++static void compat_add_file(std::string & buf, const std::string & path) {
++    if (path.empty()) {
++        compat_add_one_file(buf, path);
++        return;
++    }
++    for (const auto & shard : localai_gguf::shard_paths({ path })) {
++        compat_add_one_file(buf, shard);
 +    }
  }
  
