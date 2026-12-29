@@ -540,11 +540,19 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// to AllowOrigins=["*"], which is almost never what someone enabling
 	// "strict CORS" intended.
 	if application.ApplicationConfig().CORS {
-		if application.ApplicationConfig().CORSAllowOrigins == "" {
+		// Echo compares origins verbatim, so "a, b" must not keep the space
+		// in front of b.
+		var allowOrigins []string
+		for _, origin := range strings.Split(application.ApplicationConfig().CORSAllowOrigins, ",") {
+			if origin = strings.TrimSpace(origin); origin != "" {
+				allowOrigins = append(allowOrigins, origin)
+			}
+		}
+		if len(allowOrigins) == 0 {
 			xlog.Warn("LOCALAI_CORS=true but LOCALAI_CORS_ALLOW_ORIGINS is empty; refusing to register a wildcard CORS policy. Set the allowlist or unset LOCALAI_CORS.")
 		} else {
 			corsConfig := middleware.CORSConfig{
-				AllowOrigins: strings.Split(application.ApplicationConfig().CORSAllowOrigins, ","),
+				AllowOrigins: allowOrigins,
 			}
 			e.Use(middleware.CORSWithConfig(corsConfig))
 		}
