@@ -1,8 +1,13 @@
 package schema
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"reflect"
+	"strings"
+
+	"github.com/mudler/xlog"
 )
 
 // AnthropicSystemParam accepts system as string or array of content blocks (SDK sends array).
@@ -57,7 +62,96 @@ type AnthropicRequest struct {
 	// Internal fields for request handling
 	Context context.Context    `json:"-"`
 	Cancel  context.CancelFunc `json:"-"`
+
+	// raw is the JSON the request was decoded from, for PassthroughJSON.
+	raw json.RawMessage
 }
+
+type plainAnthropicRequest AnthropicRequest
+
+func (ar *AnthropicRequest) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, (*plainAnthropicRequest)(ar)); err != nil {
+		return err
+	}
+	ar.raw = append(json.RawMessage(nil), data...)
+	return nil
+}
+
+// PassthroughJSON returns the request as the client sent it, for an upstream
+// that speaks the Messages API itself: fields this struct does not know, or
+// knows only in part (cache_control on system blocks and tools, server tool
+// types, output_config, ...), stay as they came. A field changed since
+// decoding is taken from the struct. Once the messages were changed (the PII
+// filter redacted them), nothing is taken from the client's JSON: a part that
+// is not known here may repeat the redacted text.
+func (ar *AnthropicRequest) PassthroughJSON() ([]byte, error) {
+	typed, err := json.Marshal(ar)
+	if err != nil || len(ar.raw) == 0 {
+		return typed, err
+	}
+	var original plainAnthropicRequest
+	if err := json.Unmarshal(ar.raw, &original); err != nil {
+		return nil, err
+	}
+	decoded, err := json.Marshal(original)
+	if err != nil {
+		return nil, err
+	}
+	var now, before, out map[string]json.RawMessage
+	for _, p := range []struct {
+		data []byte
+		into *map[string]json.RawMessage
+	}{{typed, &now}, {decoded, &before}, {ar.raw, &out}} {
+		if err := json.Unmarshal(p.data, p.into); err != nil {
+			return nil, err
+		}
+	}
+	if !bytes.Equal(now["messages"], before["messages"]) {
+		for name := range now {
+			if _, sent := out[name]; !sent && bytes.Equal(now[name], before[name]) {
+				delete(now, name)
+			}
+		}
+		for name := range out {
+			if _, known := now[name]; !known {
+				xlog.Debug("anthropic passthrough: the messages were redacted, field not forwarded", "field", name)
+			}
+		}
+		return json.Marshal(now)
+	}
+	for _, name := range anthropicRequestFields {
+		// encoding/json matches names in any case. Such a spelling reaches the
+		// upstream only through the struct, never beside the exact name.
+		respelled := false
+		for key := range out {
+			if key != name && strings.EqualFold(key, name) {
+				delete(out, key)
+				respelled = true
+			}
+		}
+		if !respelled && bytes.Equal(now[name], before[name]) {
+			continue
+		}
+		if value, ok := now[name]; ok {
+			out[name] = value
+		} else {
+			delete(out, name)
+		}
+	}
+	return json.Marshal(out)
+}
+
+// anthropicRequestFields are the JSON names of AnthropicRequest's fields.
+var anthropicRequestFields = func() []string {
+	var names []string
+	t := reflect.TypeFor[AnthropicRequest]()
+	for i := range t.NumField() {
+		if name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ","); name != "" && name != "-" {
+			names = append(names, name)
+		}
+	}
+	return names
+}()
 
 // AnthropicThinkingParam is the request-side extended-thinking toggle.
 type AnthropicThinkingParam struct {

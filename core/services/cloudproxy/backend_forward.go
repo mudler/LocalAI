@@ -20,13 +20,15 @@ import (
 // ForwardViaBackend loads the cloud-proxy gRPC backend, ships the
 // request via the Forward RPC, and pumps the response back to the
 // client. PII redaction runs request-side (the NER middleware + MITM
-// input path); the response is forwarded unmodified.
+// input path); the response is forwarded unmodified. headers are sent
+// upstream in addition to Content-Type.
 func ForwardViaBackend(
 	c echo.Context,
 	cfg *config.ModelConfig,
 	body []byte,
 	loader *model.ModelLoader,
 	appConfig *config.ApplicationConfig,
+	headers ...*pb.ForwardHeader,
 ) (resultErr error) {
 	// Passthrough forwards bypass core/backend/llm.go and therefore its
 	// trace.RecordBackendTrace call — instrument here so passthrough
@@ -104,7 +106,7 @@ func ForwardViaBackend(
 	if err := stream.Send(&pb.ForwardRequest{
 		Path:      "",
 		Method:    http.MethodPost,
-		Headers:   []*pb.ForwardHeader{{Name: "Content-Type", Value: "application/json"}},
+		Headers:   append([]*pb.ForwardHeader{{Name: "Content-Type", Value: "application/json"}}, headers...),
 		BodyChunk: body,
 	}); err != nil {
 		_ = stream.CloseSend()
