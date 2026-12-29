@@ -1,4 +1,4 @@
-// Fixtures for the Traffic pages: Overview, Usage, Models, GPU and host,
+// Fixtures for the Traffic pages: Overview, Usage, Models,
 // Traces, a trace, Middleware and Prometheus. Plain data, plus one function
 // that answers every call those pages make, so a spec says only what is
 // different about its case.

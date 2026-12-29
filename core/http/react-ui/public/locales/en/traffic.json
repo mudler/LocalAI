@@ -19,7 +19,9 @@
     "role": "chart",
     "dataTable": "Data table",
     "time": "Time",
-    "now": "{{value}} now"
+    "now": "{{value}} now",
+    "waiting": "The chart starts with the second reading, about 5 seconds after you open this page.",
+    "cpuSub": "since you opened this page, at most 240 readings"
   },
   "table": {
     "model": "Model",
@@ -169,46 +171,6 @@
     "page": "Model page",
     "bufferNote": "Operations and errors count the {{count}} operations the buffer still holds, not all time.",
     "noMatch": "No model matches “{{query}}”."
-  },
-  "host": {
-    "title": "GPU and host",
-    "sources": "The current reading from the server, refreshed every 5 seconds. LocalAI reports memory per GPU, system memory, the CPU share and the models disk. It does not report GPU utilisation or temperature.",
-    "waiting": "The chart starts with the second reading, about 5 seconds after you open this page.",
-    "error": "The host could not be read. {{message}}",
-    "now": "This machine",
-    "controller": "This controller",
-    "nowSub": "now",
-    "noGpu": "No GPU is reported. Models run on the CPU and system memory.",
-    "systemMemory": "System memory",
-    "modelsDisk": "Models disk",
-    "cpu": "CPU",
-    "cores_one": "{{count}} core",
-    "cores_other": "{{count}} cores",
-    "notReported": "Not reported by LocalAI: GPU utilisation, GPU temperature, power, and any history. The charts below are this page's own readings.",
-    "history": "History",
-    "sinceOpen": "since you opened this page",
-    "noMemory": "No memory reading is available, so no chart is drawn.",
-    "cpuSub": "since you opened this page, at most 240 readings",
-    "nodes": "Nodes",
-    "nodesSub_one": "{{count}} node",
-    "nodesSub_other": "{{count}} nodes",
-    "allNodes": "All nodes",
-    "noNodes": "No node has reported yet.",
-    "node": "Node",
-    "state": "State",
-    "gpuMemory": "GPU memory",
-    "noReading": "no reading",
-    "states": {
-      "healthy": "Healthy",
-      "draining": "Draining",
-      "pending": "Pending approval",
-      "down": "Not answering",
-      "offline": "Offline",
-      "registering": "Registering",
-      "unknown": "Unknown"
-    },
-    "lostNodes": "A node that stops answering keeps its last reading and is marked in the State column. A node that reports no memory shows no reading.",
-    "errorTitle": "The host could not be read."
   },
   "traces": {
     "title": "Traces",

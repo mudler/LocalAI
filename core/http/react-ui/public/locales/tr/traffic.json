@@ -19,7 +19,9 @@
     "role": "grafik",
     "dataTable": "Veri tablosu",
     "time": "Zaman",
-    "now": "şu an {{value}}"
+    "now": "şu an {{value}}",
+    "waiting": "Grafik ikinci okumayla başlar, yani bu sayfayı açtıktan yaklaşık 5 saniye sonra.",
+    "cpuSub": "bu sayfayı açtığından beri, en fazla 240 okuma"
   },
   "table": {
     "model": "Model",
@@ -169,46 +171,6 @@
     "page": "Model sayfası",
     "bufferNote": "İşlemler ve hatalar, tamponun hâlâ tuttuğu {{count}} işlemi sayar; tüm zamanları değil.",
     "noMatch": "“{{query}}” ile eşleşen model yok."
-  },
-  "host": {
-    "title": "GPU ve ana makine",
-    "sources": "Sunucudan alınan güncel okuma, 5 saniyede bir yenilenir. LocalAI GPU başına belleği, sistem belleğini, CPU payını ve model diskini bildirir. GPU kullanım oranını veya sıcaklığını bildirmez.",
-    "waiting": "Grafik ikinci okumayla başlar, yani bu sayfayı açtıktan yaklaşık 5 saniye sonra.",
-    "error": "Ana makine okunamadı. {{message}}",
-    "now": "Bu makine",
-    "controller": "Bu denetleyici",
-    "nowSub": "şu an",
-    "noGpu": "Bildirilen GPU yok. Modeller CPU ve sistem belleğinde çalışır.",
-    "systemMemory": "Sistem belleği",
-    "modelsDisk": "Model diski",
-    "cpu": "CPU",
-    "cores_one": "{{count}} çekirdek",
-    "cores_other": "{{count}} çekirdek",
-    "notReported": "LocalAI bildirmiyor: GPU kullanım oranı, GPU sıcaklığı, güç ve herhangi bir geçmiş. Aşağıdaki grafikler bu sayfanın kendi okumalarıdır.",
-    "history": "Geçmiş",
-    "sinceOpen": "bu sayfayı açtığından beri",
-    "noMemory": "Bellek okuması yok, bu yüzden grafik çizilmiyor.",
-    "cpuSub": "bu sayfayı açtığından beri, en fazla 240 okuma",
-    "nodes": "Düğümler",
-    "nodesSub_one": "{{count}} düğüm",
-    "nodesSub_other": "{{count}} düğüm",
-    "allNodes": "Tüm düğümler",
-    "noNodes": "Henüz hiçbir düğüm bildirimde bulunmadı.",
-    "node": "Düğüm",
-    "state": "Durum",
-    "gpuMemory": "GPU belleği",
-    "noReading": "okuma yok",
-    "states": {
-      "healthy": "Sağlıklı",
-      "draining": "Boşaltılıyor",
-      "pending": "Onay bekliyor",
-      "down": "Yanıt vermiyor",
-      "offline": "Çevrimdışı",
-      "registering": "Kaydediliyor",
-      "unknown": "Bilinmiyor"
-    },
-    "lostNodes": "Yanıt vermeyi bırakan bir düğüm son okumasını korur ve Durum sütununda işaretlenir. Bellek bildirmeyen bir düğümde okuma görünmez.",
-    "errorTitle": "Ana makine okunamadı."
   },
   "traces": {
     "title": "İzler",

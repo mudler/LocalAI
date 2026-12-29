@@ -12,46 +12,6 @@
     "scrape": "Extraia os mesmos números do seu próprio Prometheus ou Grafana de /metrics.",
     "scrapeHow": "Como"
   },
-  "host": {
-    "errorTitle": "Não foi possível ler o host.",
-    "title": "GPU e host",
-    "sources": "A leitura atual do servidor, atualizada a cada 5 segundos. O LocalAI informa memória por GPU, memória do sistema, a proporção de CPU e o disco dos modelos. Ele não informa utilização nem temperatura da GPU.",
-    "waiting": "O gráfico começa com a segunda leitura, cerca de 5 segundos depois de abrir esta página.",
-    "error": "Não foi possível ler o host. {{message}}",
-    "now": "Esta máquina",
-    "controller": "Este controlador",
-    "nowSub": "agora",
-    "noGpu": "Nenhuma GPU é informada. Os modelos funcionam na CPU e na memória do sistema.",
-    "systemMemory": "Memória do sistema",
-    "modelsDisk": "Disco de modelos",
-    "cpu": "CPU",
-    "cores_one": "{{count}} núcleo",
-    "cores_other": "{{count}} núcleos",
-    "notReported": "Não informado pelo LocalAI: utilização da GPU, temperatura da GPU, energia e qualquer histórico. Os gráficos abaixo são as leituras próprias desta página.",
-    "history": "Histórico",
-    "sinceOpen": "desde que você abriu esta página",
-    "noMemory": "Nenhuma leitura de memória está disponível, então nenhum gráfico é desenhado.",
-    "cpuSub": "desde que você abriu esta página, no máximo 240 leituras",
-    "nodes": "Nós",
-    "nodesSub_one": "{{count}} nó",
-    "nodesSub_other": "{{count}} nós",
-    "allNodes": "Todos os nós",
-    "noNodes": "Nenhum nó informou ainda.",
-    "node": "Nó",
-    "state": "Estado",
-    "gpuMemory": "Memória de GPU",
-    "noReading": "sem leitura",
-    "states": {
-      "healthy": "Íntegro",
-      "draining": "Drenando",
-      "pending": "Aguardando aprovação",
-      "down": "Sem resposta",
-      "offline": "Offline",
-      "registering": "Registrando",
-      "unknown": "Desconhecido"
-    },
-    "lostNodes": "Um nó que para de responder mantém sua última leitura e é marcado na coluna Estado. Um nó que não informa memória não mostra leitura."
-  },
   "models": {
     "noMatch": "Nenhum modelo corresponde a “{{query}}”.",
     "title": "Modelos",
@@ -101,7 +61,9 @@
     "role": "gráfico",
     "dataTable": "Tabela de dados",
     "time": "Hora",
-    "now": "{{value}} agora"
+    "now": "{{value}} agora",
+    "waiting": "O gráfico começa com a segunda leitura, cerca de 5 segundos depois de abrir esta página.",
+    "cpuSub": "desde que você abriu esta página, no máximo 240 leituras"
   },
   "table": {
     "model": "Modelo",

@@ -39,7 +39,7 @@
 .ov-stat[data-tone="warn"] dd strong { color: var(--dk-warn-text); }
 
 .ov-meters { margin: 0; padding: 0 var(--sp-5) var(--sp-4); list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
-.ov-meter { display: grid; grid-template-columns: minmax(0, 9ch) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: var(--fs-meta); }
+.ov-meter { display: grid; grid-template-columns: minmax(0, 14ch) minmax(0, 1fr) auto; align-items: center; gap: var(--sp-3); font-size: var(--fs-meta); }
 .ov-meter__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-meter__fig { min-width: 4ch; text-align: right; color: var(--dk-muted); font-variant-numeric: tabular-nums; }
 .ov-foot { display: flex; align-items: center; gap: var(--sp-3); margin: 0; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--dk-edge); color: var(--dk-muted); font-size: var(--fs-small); }

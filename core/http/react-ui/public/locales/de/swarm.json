@@ -488,8 +488,6 @@
   },
   "localMachine": {
     "name": "Diese Maschine",
-    "loaded": "Geladen: {{names}}",
-    "idle": "Kein Modell geladen",
     "chip": "Im selben Prozess",
     "rule": "Sie lädt ein Modell nur, wenn kein Worker es bedienen kann.",
     "workers_one": "{{healthy}} von {{count}} Worker fehlerfrei",
@@ -497,10 +495,7 @@
     "noWorkers": "Kein Worker ist verbunden",
     "openWorkers": "Worker öffnen",
     "addWorker": "Worker hinzufügen",
-    "host": "Läuft im LocalAI-Prozess. Kein Worker.",
-    "gpuMemory": "GPU-Speicher: {{used}} von {{total}} belegt",
-    "memory": "Speicher: {{used}} von {{total}} belegt",
-    "noReading": "Noch keine Speichermessung"
+    "host": "Läuft im LocalAI-Prozess. Kein Worker."
   },
   "attention": {
     "connection": "Verbindungsproblem",

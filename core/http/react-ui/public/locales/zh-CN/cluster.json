@@ -554,5 +554,9 @@
       "reconnecting": "连接已断开,正在重试。",
       "stopping": "正在关闭连接。"
     }
+  },
+  "controller": {
+    "link": "此控制节点",
+    "sub": "调度工作节点的服务器的内存、磁盘和 CPU"
   }
 }

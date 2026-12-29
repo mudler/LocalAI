@@ -75,7 +75,6 @@ test.describe('Administration sidebar: the current item', () => {
     ['/app/traffic', '/app/traffic'],
     ['/app/usage', '/app/usage'],
     ['/app/traffic/models', '/app/traffic/models'],
-    ['/app/traffic/host', '/app/traffic/host'],
     ['/app/traces', '/app/traces'],
     ['/app/traces/t1', '/app/traces'],
     ['/app/middleware', '/app/middleware'],

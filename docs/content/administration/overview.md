@@ -118,7 +118,13 @@ host and everything loaded on it. This includes an install that
 [accepts workers]({{% relref "/administration/worker-pool" %}}) and has none yet:
 the sidebar entry reads **Workers**, the page shows this machine, and **Add
 worker** adds the first one. When a worker joins, the page lists the workers,
-and **This machine** in the row above them opens this view. The page shows:
+and **This machine** is the first row of that list and opens this view. It has
+the columns of a worker, but you cannot select, drain or remove it. A frontend
+in [distributed mode]({{% relref "/administration/distributed-mode" %}}) is not a
+worker and has no row: **This controller** above the list opens its own memory,
+disk and CPU readings. The **History** tab of **Workers** charts the memory in use
+across the machines since you opened Administration. The page of this machine
+also charts its CPU share since you opened that page. The page shows:
 
 - **GPU memory** as one bar, with what is free and a note that the next model
   must fit in that, or a loaded model has to be stopped first. With several GPUs
@@ -191,7 +197,7 @@ are on is always open, and a breadcrumb above the page title says where you are.
   page with two views, **Rules** and **Failover**. An old `/app/failover`
   address opens the Failover view on a cluster.
 - **Traffic** (folded until one of its pages is open): **Overview**, **Usage**,
-  **Models**, **GPU and host**, **Traces**, **Middleware** and **Prometheus**.
+  **Models**, **Traces**, **Middleware** and **Prometheus**.
 - **Access**: **Users** and **API keys** (with authentication on) and **Chats of
   all users** (with Chats on).
 - **Settings**, and an **API reference** link that opens the API documentation.

@@ -12,46 +12,6 @@
     "scrape": "Extrayez les mêmes chiffres dans votre propre Prometheus ou Grafana depuis /metrics.",
     "scrapeHow": "Comment"
   },
-  "host": {
-    "errorTitle": "L'hôte n'a pas pu être lu.",
-    "title": "GPU et hôte",
-    "sources": "La valeur actuelle du serveur, actualisée toutes les 5 secondes. LocalAI signale la mémoire par GPU, la mémoire système, la part CPU et le disque des modèles. Il ne signale pas l'utilisation ou la température du GPU.",
-    "waiting": "Le graphique commence avec la deuxième lecture, environ 5 secondes après l'ouverture de cette page.",
-    "error": "L'hôte n'a pas pu être lu. {{message}}",
-    "now": "Cette machine",
-    "controller": "Ce contrôleur",
-    "nowSub": "maintenant",
-    "noGpu": "Aucun GPU n'est signalé. Les modèles fonctionnent sur le CPU et la mémoire système.",
-    "systemMemory": "Mémoire système",
-    "modelsDisk": "Disque des modèles",
-    "cpu": "CPU",
-    "cores_one": "{{count}} cœur",
-    "cores_other": "{{count}} cœurs",
-    "notReported": "Non signalé par LocalAI : utilisation du GPU, température du GPU, puissance et tout l'historique. Les graphiques ci-dessous sont les relevés propres à cette page.",
-    "history": "Historique",
-    "sinceOpen": "depuis l'ouverture de cette page",
-    "noMemory": "Aucun relevé de mémoire n'est disponible, aucun graphique n'est affiché.",
-    "cpuSub": "depuis l'ouverture de cette page, au maximum 240 relevés",
-    "nodes": "Nœuds",
-    "nodesSub_one": "{{count}} nœud",
-    "nodesSub_other": "{{count}} nœuds",
-    "allNodes": "Tous les nœuds",
-    "noNodes": "Aucun nœud n'a encore signalé rien.",
-    "node": "Nœud",
-    "state": "État",
-    "gpuMemory": "Mémoire GPU",
-    "noReading": "aucune mesure",
-    "states": {
-      "healthy": "Sain",
-      "draining": "Drainage",
-      "pending": "En attente d'approbation",
-      "down": "Ne répond pas",
-      "offline": "Hors ligne",
-      "registering": "Enregistrement",
-      "unknown": "Inconnu"
-    },
-    "lostNodes": "Un nœud qui cesse de répondre conserve son dernier relevé et est signalé dans la colonne État. Un nœud qui ne signale pas de mémoire n'affiche aucun relevé."
-  },
   "models": {
     "noMatch": "Aucun modèle ne correspond à « {{query}} ».",
     "title": "Modèles",
@@ -101,7 +61,9 @@
     "role": "graphique",
     "dataTable": "Tableau de données",
     "time": "Heure",
-    "now": "{{value}} maintenant"
+    "now": "{{value}} maintenant",
+    "waiting": "Le graphique commence avec la deuxième lecture, environ 5 secondes après l'ouverture de cette page.",
+    "cpuSub": "depuis l'ouverture de cette page, au maximum 240 relevés"
   },
   "table": {
     "model": "Modèle",

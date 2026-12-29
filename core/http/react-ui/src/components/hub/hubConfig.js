@@ -136,7 +136,6 @@ export const operateHub = {
         { path: '/app/traffic', labelKey: 'items.overview', icon: 'chart-line', adminOnly: true, exact: true },
         { path: '/app/usage', labelKey: 'items.usage', icon: 'chart-bar', adminOnly: true },
         { path: '/app/traffic/models', labelKey: 'items.trafficModels', icon: 'cube', adminOnly: true },
-        { path: '/app/traffic/host', labelKey: 'items.gpuHost', icon: 'cpu', adminOnly: true },
         { path: '/app/traces', labelKey: 'items.traces', icon: 'search', adminOnly: true },
         { path: '/app/middleware', labelKey: 'items.middleware', icon: 'layers', adminOnly: true },
         { path: '/app/traffic/prometheus', labelKey: 'items.prometheus', icon: 'gauge', adminOnly: true },

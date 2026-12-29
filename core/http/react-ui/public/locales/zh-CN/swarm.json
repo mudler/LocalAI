@@ -792,8 +792,6 @@
   },
   "localMachine": {
     "name": "本机",
-    "loaded": "已加载：{{names}}",
-    "idle": "未加载模型",
     "chip": "进程内",
     "rule": "仅当没有工作节点能够提供模型时，本机才加载模型。",
     "workers_one": "{{count}} 个工作节点中 {{healthy}} 个健康",
@@ -801,9 +799,6 @@
     "noWorkers": "没有已连接的工作节点",
     "openWorkers": "打开工作节点",
     "addWorker": "添加 worker",
-    "host": "在 LocalAI 进程内运行，不是 worker。",
-    "gpuMemory": "GPU 内存：已用 {{used}} / {{total}}",
-    "memory": "内存：已用 {{used}} / {{total}}",
-    "noReading": "暂无内存读数"
+    "host": "在 LocalAI 进程内运行，不是 worker。"
   }
 }

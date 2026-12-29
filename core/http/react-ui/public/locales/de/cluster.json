@@ -554,5 +554,9 @@
       "reconnecting": "The connection dropped. Trying again.",
       "stopping": "Closing the connection."
     }
+  },
+  "controller": {
+    "link": "Dieser Controller",
+    "sub": "Speicher, Festplatte und CPU des Servers, der die Worker einteilt"
   }
 }

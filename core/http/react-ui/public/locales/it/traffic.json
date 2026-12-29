@@ -12,46 +12,6 @@
     "scrape": "Raccogli gli stessi numeri nel tuo Prometheus o Grafana da /metrics.",
     "scrapeHow": "Come"
   },
-  "host": {
-    "errorTitle": "Impossibile leggere l'host.",
-    "title": "GPU e host",
-    "sources": "La lettura corrente dal server, aggiornata ogni 5 secondi. LocalAI riporta la memoria per GPU, la memoria di sistema, la quota CPU e il disco dei modelli. Non riporta l'utilizzo o la temperatura della GPU.",
-    "waiting": "Il grafico inizia con la seconda lettura, circa 5 secondi dopo aver aperto questa pagina.",
-    "error": "Non è stato possibile leggere l'host. {{message}}",
-    "now": "Questa macchina",
-    "controller": "Questo controller",
-    "nowSub": "adesso",
-    "noGpu": "Non viene riportata alcuna GPU. I modelli funzionano su CPU e memoria di sistema.",
-    "systemMemory": "Memoria di sistema",
-    "modelsDisk": "Disco dei modelli",
-    "cpu": "CPU",
-    "cores_one": "{{count}} core",
-    "cores_other": "{{count}} core",
-    "notReported": "Non riportato da LocalAI: utilizzo GPU, temperatura GPU, potenza e qualsiasi storico. I grafici sottostanti sono le letture di questa pagina.",
-    "history": "Cronologia",
-    "sinceOpen": "da quando hai aperto questa pagina",
-    "noMemory": "Nessuna rilevazione di memoria disponibile, quindi non viene disegnato alcun grafico.",
-    "cpuSub": "da quando hai aperto questa pagina, al massimo 240 letture",
-    "nodes": "Nodi",
-    "nodesSub_one": "{{count}} nodo",
-    "nodesSub_other": "{{count}} nodi",
-    "allNodes": "Tutti i nodi",
-    "noNodes": "Nessun nodo ha ancora riportato dati.",
-    "node": "Nodo",
-    "state": "Stato",
-    "gpuMemory": "Memoria GPU",
-    "noReading": "nessuna lettura",
-    "states": {
-      "healthy": "Sano",
-      "draining": "Svuotamento in corso",
-      "pending": "Approvazione in sospeso",
-      "down": "Non risponde",
-      "offline": "Offline",
-      "registering": "Registrazione",
-      "unknown": "Sconosciuto"
-    },
-    "lostNodes": "Un nodo che smette di rispondere mantiene l'ultima lettura ed è contrassegnato nella colonna Stato. Un nodo che non riporta memoria mostra nessuna lettura."
-  },
   "models": {
     "noMatch": "Nessun modello corrisponde a “{{query}}”.",
     "title": "Modelli",
@@ -101,7 +61,9 @@
     "role": "grafico",
     "dataTable": "Tabella dati",
     "time": "Ora",
-    "now": "{{value}} adesso"
+    "now": "{{value}} adesso",
+    "waiting": "Il grafico inizia con la seconda lettura, circa 5 secondi dopo aver aperto questa pagina.",
+    "cpuSub": "da quando hai aperto questa pagina, al massimo 240 letture"
   },
   "table": {
     "model": "Modello",

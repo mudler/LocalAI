@@ -18,7 +18,7 @@ Set up users and API keys, change settings without a restart, watch traffic, and
 ## Watch what the instance does
 
 - [Admin overview]({{% relref "/administration/overview" %}}): where to look first.
-- [Traffic]({{% relref "/administration/traffic" %}}): usage, failed requests, models, GPU and host.
+- [Traffic]({{% relref "/administration/traffic" %}}): usage, failed requests, models.
 - [Changes]({{% relref "/administration/activity" %}}): what can be updated, what runs and what changed.
 - [Backend monitor]({{% relref "/administration/backend-monitor" %}}): list, pre-load and stop running backends.
 - [Tracing]({{% relref "/administration/tracing" %}}) and [Profiling and request diagnostics]({{% relref "/administration/diagnostics" %}}).

@@ -130,21 +130,7 @@
 
 .wk-evict-line { display: flex; align-items: baseline; gap: var(--dk-space-2); margin: var(--dk-space-3) 0 0; font-size: var(--fs-small); color: var(--dk-muted); }
 .wk-evict-line strong { color: var(--dk-text); font-weight: 600; }
-/* The frontend itself, first row of the roster: not a worker, so no actions. */
-.wk-machine-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 188px; align-items: center; column-gap: var(--dk-space-3); margin: 0 0 var(--dk-space-3); padding: var(--dk-space-3); border: 1px solid var(--dk-edge); border-radius: var(--r-lg); background: var(--dk-card); font-size: var(--fs-small); color: var(--dk-muted); }
-.wk-machine-row__icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md); background: var(--dk-accent-wash); color: var(--dk-accent-text); }
-.wk-machine-row__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.wk-machine-row p { margin: 0; }
-.wk-machine-row__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dk-space-2); }
-.wk-machine-row__title strong { color: var(--dk-text); font-weight: 600; }
-.wk-machine-row__status { color: var(--dk-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-machine-row__status[data-idle] { color: var(--dk-muted); }
-.wk-machine-row__hint { font-size: var(--fs-meta); color: var(--dk-muted); }
-.wk-machine-row__mem { display: flex; flex-direction: column; min-width: 0; }
-@media (max-width: 639px) {
-  .wk-machine-row { grid-template-columns: 32px minmax(0, 1fr); row-gap: var(--dk-space-2); }
-  .wk-machine-row__mem { grid-column: 2; }
-}
+.wk-controller { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--dk-space-2); margin: 0 0 var(--dk-space-3); font-size: var(--fs-small); color: var(--dk-muted); }
 /* The split workers of a single install keep their card without padding. */
 .sw-roster.dk-card { padding: 0; }
 .sw-roster { overflow: hidden; }

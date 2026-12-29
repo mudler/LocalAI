@@ -792,8 +792,6 @@
   },
   "localMachine": {
     "name": "This machine",
-    "loaded": "Loaded: {{names}}",
-    "idle": "No model loaded",
     "chip": "In this process",
     "rule": "It loads a model only when no worker can serve it.",
     "workers_one": "{{healthy}} of {{count}} worker healthy",
@@ -801,9 +799,6 @@
     "noWorkers": "No worker is connected",
     "openWorkers": "Open workers",
     "addWorker": "Add a worker",
-    "host": "Runs inside the LocalAI process. It is not a worker.",
-    "gpuMemory": "GPU memory: {{used}} of {{total}} in use",
-    "memory": "Memory: {{used}} of {{total}} in use",
-    "noReading": "No memory reading yet"
+    "host": "Runs inside the LocalAI process. It is not a worker."
   }
 }

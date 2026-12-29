@@ -261,7 +261,6 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
         updatesLevel: updates && updates.badge && updates.badge.failed ? 'error' : 'update',
         activity: operations.length || null,
         nodes: nodes.length ? `${nodes.length - unhealthyNodes.length}/${nodes.length}` : null,
-        host: memoryPercent(resources),
         traces: traces?.errors || null,
         usage: traces?.total ? compact(traces.total) : null,
         running: running || null,
@@ -293,14 +292,6 @@ function compact(n) {
   if (n < 1000) return String(n)
   if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`
   return `${(n / 1_000_000).toFixed(1)}M`
-}
-
-function memoryPercent(resources) {
-  const ram = resources?.ram || resources?.aggregate?.ram
-  const total = ram?.total ?? ram?.total_bytes
-  const used = ram?.used ?? ram?.used_bytes
-  if (!(total > 0) || !(used >= 0)) return null
-  return `${Math.round((used / total) * 100)}%`
 }
 
 // Returns null outside the Operate console, where the provider is not mounted.

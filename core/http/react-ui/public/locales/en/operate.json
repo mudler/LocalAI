@@ -121,9 +121,7 @@
     "dataTable": "Data table",
     "time": "Time",
     "inUse": "In use",
-    "capacityColumn": "Capacity",
-    "scopeHost": "Since you opened this page. LocalAI keeps no memory history.",
-    "waitingHost": "The chart starts with the second reading, about 5 seconds after you open this page. It shows only readings taken while this page is open."
+    "capacityColumn": "Capacity"
   },
   "unload": {
     "title": "Stop {{name}}?",
@@ -195,7 +193,9 @@
     "viewLogs": "View logs",
     "stopModel": "Stop model…",
     "stopping": "Stopping…",
-    "poolUnavailable": "Workers are not available: {{reason}}"
+    "poolUnavailable": "Workers are not available: {{reason}}",
+    "controllerTitle": "This controller",
+    "controllerSubtitle": "The server that schedules the workers. It is not a worker; these are its own readings."
   },
   "activity": {
     "hideNodes": "Hide per-node detail",

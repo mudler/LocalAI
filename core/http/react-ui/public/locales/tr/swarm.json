@@ -792,8 +792,6 @@
   },
   "localMachine": {
     "name": "Bu makine",
-    "loaded": "Yüklü: {{names}}",
-    "idle": "Yüklü model yok",
     "chip": "Bu süreçte",
     "rule": "Bir modeli yalnızca hiçbir worker ona hizmet veremediğinde yükler.",
     "workers_one": "{{count}} worker içinden {{healthy}} tanesi sağlıklı",
@@ -801,9 +799,6 @@
     "noWorkers": "Bağlı worker yok",
     "openWorkers": "Worker'ları aç",
     "addWorker": "Worker ekle",
-    "host": "LocalAI sürecinin içinde çalışır. Bir worker değildir.",
-    "gpuMemory": "GPU belleği: {{used}} / {{total}} kullanımda",
-    "memory": "Bellek: {{used}} / {{total}} kullanımda",
-    "noReading": "Henüz bellek okuması yok"
+    "host": "LocalAI sürecinin içinde çalışır. Bir worker değildir."
   }
 }

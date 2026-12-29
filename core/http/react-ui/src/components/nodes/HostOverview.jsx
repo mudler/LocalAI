@@ -45,7 +45,7 @@ function GpuStrip({ resources, summary }) {
       <p className="op-strip__line">
         <strong>{t('machine.gpuFree', { free: gbLabel(reading.available) })}</strong> {t('machine.gpuFreeHint')}
       </p>
-      {gpus.length > 1 && (
+      {(gpus.length > 1 || gpus[0]?.name) && (
         <ul className="op-gpus" aria-label={t('machine.gpus')}>
           {gpus.map((gpu, index) => {
             const used = Math.max(0, Number(gpu.used_vram) || 0)

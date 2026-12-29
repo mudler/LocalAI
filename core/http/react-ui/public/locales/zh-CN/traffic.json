@@ -19,7 +19,9 @@
     "role": "图表",
     "dataTable": "数据表",
     "time": "时间",
-    "now": "当前 {{value}}"
+    "now": "当前 {{value}}",
+    "waiting": "打开页面约 5 秒后，获得第二次读数时开始绘图。",
+    "cpuSub": "自打开此页面起，最多 240 个读数"
   },
   "table": {
     "model": "模型",
@@ -169,46 +171,6 @@
     "page": "模型页面",
     "bufferNote": "操作和错误仅统计缓冲区仍保留的 {{count}} 个操作，不代表全部历史。",
     "noMatch": "没有与“{{query}}”匹配的模型。"
-  },
-  "host": {
-    "title": "GPU 与主机",
-    "sources": "服务器的当前读数，每 5 秒刷新。LocalAI 报告各 GPU 显存、系统内存、CPU 占用和模型磁盘，不报告 GPU 利用率或温度。",
-    "waiting": "打开页面约 5 秒后，获得第二次读数时开始绘图。",
-    "error": "无法读取主机信息。{{message}}",
-    "now": "本机",
-    "controller": "此控制节点",
-    "nowSub": "刚才",
-    "noGpu": "未报告 GPU。模型在 CPU 和系统内存上运行。",
-    "systemMemory": "系统内存",
-    "modelsDisk": "模型磁盘",
-    "cpu": "CPU",
-    "cores_one": "{{count}} 个核心",
-    "cores_other": "{{count}} 个核心",
-    "notReported": "LocalAI 不报告 GPU 利用率、GPU 温度、功耗及其历史。下方图表来自此页面自行采集的读数。",
-    "history": "历史",
-    "sinceOpen": "自打开此页面起",
-    "noMemory": "没有可用的内存读数，因此不显示图表。",
-    "cpuSub": "自打开此页面起，最多 240 个读数",
-    "nodes": "节点",
-    "nodesSub_one": "{{count}} 个节点",
-    "nodesSub_other": "{{count}} 个节点",
-    "allNodes": "所有节点",
-    "noNodes": "尚无节点报告数据。",
-    "node": "节点",
-    "state": "状态",
-    "gpuMemory": "GPU 显存",
-    "noReading": "无读数",
-    "states": {
-      "healthy": "健康",
-      "draining": "正在排空",
-      "pending": "等待批准",
-      "down": "未响应",
-      "offline": "离线",
-      "registering": "正在注册",
-      "unknown": "未知"
-    },
-    "lostNodes": "节点停止响应时会保留最近读数，并在状态列标记。未报告内存的节点不显示读数。",
-    "errorTitle": "无法读取主机信息。"
   },
   "traces": {
     "title": "追踪",

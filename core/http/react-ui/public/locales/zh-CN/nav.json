@@ -65,7 +65,6 @@
     "logs": "日志",
     "p2p": "共享",
     "trafficModels": "模型",
-    "gpuHost": "GPU 与主机",
     "prometheus": "Prometheus",
     "addons": "附加组件",
     "chats": "聊天会话",

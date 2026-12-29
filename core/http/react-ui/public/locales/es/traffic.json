@@ -12,46 +12,6 @@
     "scrape": "Extrae los mismos números a tu propio Prometheus o Grafana desde /metrics.",
     "scrapeHow": "Cómo"
   },
-  "host": {
-    "errorTitle": "No se pudo leer el host.",
-    "title": "GPU y host",
-    "sources": "La lectura actual del servidor, actualizada cada 5 segundos. LocalAI informa de la memoria por GPU, la memoria del sistema, la parte de CPU y el disco de los modelos. No informa de la utilización ni la temperatura de la GPU.",
-    "waiting": "El gráfico empieza con la segunda lectura, unos 5 segundos después de abrir esta página.",
-    "error": "No se pudo leer el host. {{message}}",
-    "now": "Esta máquina",
-    "controller": "Este controlador",
-    "nowSub": "ahora",
-    "noGpu": "No se informa de ninguna GPU. Los modelos se ejecutan en la CPU y en la memoria del sistema.",
-    "systemMemory": "Memoria del sistema",
-    "modelsDisk": "Disco de modelos",
-    "cpu": "CPU",
-    "cores_one": "{{count}} núcleo",
-    "cores_other": "{{count}} núcleos",
-    "notReported": "No informado por LocalAI: utilización de GPU, temperatura de GPU, potencia y cualquier histórico. Los gráficos inferiores son las lecturas propias de esta página.",
-    "history": "Historial",
-    "sinceOpen": "desde que abriste esta página",
-    "noMemory": "No hay ninguna lectura de memoria disponible, así que no se dibuja ningún gráfico.",
-    "cpuSub": "desde que abriste esta página, como máximo 240 lecturas",
-    "nodes": "Nodos",
-    "nodesSub_one": "{{count}} nodo",
-    "nodesSub_other": "{{count}} nodos",
-    "allNodes": "Todos los nodos",
-    "noNodes": "Ningún nodo ha informado todavía.",
-    "node": "Nodo",
-    "state": "Estado",
-    "gpuMemory": "Memoria de GPU",
-    "noReading": "sin lectura",
-    "states": {
-      "healthy": "Saludable",
-      "draining": "Vaciado en curso",
-      "pending": "Pendiente de aprobación",
-      "down": "No responde",
-      "offline": "Sin conexión",
-      "registering": "Registrando",
-      "unknown": "Desconocido"
-    },
-    "lostNodes": "Un nodo que deja de responder conserva su última lectura y se marca en la columna Estado. Un nodo que no informa de memoria no muestra ninguna lectura."
-  },
   "models": {
     "noMatch": "Ningún modelo coincide con «{{query}}».",
     "title": "Modelos",
@@ -101,7 +61,9 @@
     "role": "gráfico",
     "dataTable": "Tabla de datos",
     "time": "Hora",
-    "now": "{{value}} ahora"
+    "now": "{{value}} ahora",
+    "waiting": "El gráfico empieza con la segunda lectura, unos 5 segundos después de abrir esta página.",
+    "cpuSub": "desde que abriste esta página, como máximo 240 lecturas"
   },
   "table": {
     "model": "Modelo",

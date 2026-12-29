@@ -488,8 +488,6 @@
   },
   "localMachine": {
     "name": "Questa macchina",
-    "loaded": "Caricato: {{names}}",
-    "idle": "Nessun modello caricato",
     "chip": "In questo processo",
     "rule": "Carica un modello solo quando nessun worker può servirlo.",
     "workers_one": "{{healthy}} di {{count}} worker in salute",
@@ -497,10 +495,7 @@
     "noWorkers": "Nessun worker collegato",
     "openWorkers": "Apri i worker",
     "addWorker": "Aggiungi un worker",
-    "host": "Gira dentro del processo LocalAI. Non è un worker.",
-    "gpuMemory": "Memoria GPU: {{used}} di {{total}} in uso",
-    "memory": "Memoria: {{used}} di {{total}} in uso",
-    "noReading": "Nessuna lettura della memoria per ora"
+    "host": "Gira dentro del processo LocalAI. Non è un worker."
   },
   "attention": {
     "connection": "Problema di connessione",

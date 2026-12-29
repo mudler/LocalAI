@@ -118,7 +118,7 @@ export default function PercentChart({ testId, title, sub, samples, series = 1 }
           </details>
         </>
       ) : (
-        <p className="tf-note-line" data-testid={testId ? `${testId}-wait` : undefined}>{t('host.waiting')}</p>
+        <p className="tf-note-line" data-testid={testId ? `${testId}-wait` : undefined}>{t('chart.waiting')}</p>
       )}
     </figure>
   )

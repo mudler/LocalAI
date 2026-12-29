@@ -474,9 +474,7 @@
     "dataTable": "Tableau de données",
     "time": "Heure",
     "inUse": "En cours d'utilisation",
-    "capacityColumn": "Capacité",
-    "scopeHost": "Depuis l'ouverture de cette page. LocalAI ne conserve pas d'historique mémoire.",
-    "waitingHost": "Le graphique commence avec le deuxième relevé, environ 5 secondes après l'ouverture de cette page. Il n'affiche que les relevés effectués pendant l'ouverture de cette page."
+    "capacityColumn": "Capacité"
   },
   "unload": {
     "title": "Arrêter {{name}} ?",
@@ -548,7 +546,9 @@
     "viewLogs": "Afficher les journaux",
     "stopModel": "Arrêter le modèle…",
     "stopping": "Arrêt…",
-    "poolUnavailable": "Les workers ne sont pas disponibles : {{reason}}"
+    "poolUnavailable": "Les workers ne sont pas disponibles : {{reason}}",
+    "controllerTitle": "Ce contrôleur",
+    "controllerSubtitle": "Le serveur qui répartit le travail entre les workers. Ce n’est pas un worker ; voici ses propres relevés."
   },
   "logs": {
     "title": "Journaux",

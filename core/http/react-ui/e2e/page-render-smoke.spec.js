@@ -17,7 +17,6 @@ const PAGES = [
   ['/app/usage', 'Usage'],
   ['/app/traffic', 'Traffic overview'],
   ['/app/traffic/models', 'Traffic models'],
-  ['/app/traffic/host', 'GPU and host'],
   ['/app/traffic/prometheus', 'Prometheus'],
   ['/app/traces', 'Traces'],
   ['/app/middleware', 'Middleware'],

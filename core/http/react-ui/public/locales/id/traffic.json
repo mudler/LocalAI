@@ -12,46 +12,6 @@
     "scrape": "Scrape angka yang sama ke Prometheus atau Grafana Anda sendiri dari /metrics.",
     "scrapeHow": "Cara"
   },
-  "host": {
-    "errorTitle": "Host tidak dapat dibaca.",
-    "title": "GPU dan host",
-    "sources": "Pembacaan saat ini dari server, disegarkan setiap 5 detik. LocalAI melaporkan memori per GPU, memori sistem, bagian CPU, dan disk model. Tidak melaporkan utilisasi atau suhu GPU.",
-    "waiting": "Grafik dimulai dengan pembacaan kedua, sekitar 5 detik setelah Anda membuka halaman ini.",
-    "error": "Host tidak dapat dibaca. {{message}}",
-    "now": "Mesin ini",
-    "controller": "Pengendali ini",
-    "nowSub": "sekarang",
-    "noGpu": "Tidak ada GPU yang dilaporkan. Model berjalan pada CPU dan memori sistem.",
-    "systemMemory": "Memori sistem",
-    "modelsDisk": "Disk model",
-    "cpu": "CPU",
-    "cores_one": "{{count}} inti",
-    "cores_other": "{{count}} inti",
-    "notReported": "Tidak dilaporkan oleh LocalAI: penggunaan GPU, suhu GPU, daya, dan semua riwayat. Grafik di bawah ini adalah pembacaan halaman ini sendiri.",
-    "history": "Riwayat",
-    "sinceOpen": "sejak Anda membuka halaman ini",
-    "noMemory": "Pembacaan memori tidak tersedia, sehingga grafik tidak digambar.",
-    "cpuSub": "sejak Anda membuka halaman ini, paling banyak 240 pembacaan",
-    "nodes": "Node",
-    "nodesSub_one": "{{count}} node",
-    "nodesSub_other": "{{count}} node",
-    "allNodes": "Semua node",
-    "noNodes": "Belum ada node yang melaporkan.",
-    "node": "Node",
-    "state": "Status",
-    "gpuMemory": "Memori GPU",
-    "noReading": "tidak ada data",
-    "states": {
-      "healthy": "Sehat",
-      "draining": "Menguras",
-      "pending": "Menunggu persetujuan",
-      "down": "Tidak menjawab",
-      "offline": "Luring",
-      "registering": "Mendaftarkan",
-      "unknown": "Tidak diketahui"
-    },
-    "lostNodes": "Node yang berhenti merespons mempertahankan pembacaan terakhirnya dan ditandai di kolom Status. Node yang tidak melaporkan memori tidak menampilkan pembacaan."
-  },
   "models": {
     "noMatch": "Tidak ada model yang cocok dengan “{{query}}”.",
     "title": "Model",
@@ -101,7 +61,9 @@
     "role": "grafik",
     "dataTable": "Tabel data",
     "time": "Waktu",
-    "now": "{{value}} saat ini"
+    "now": "{{value}} saat ini",
+    "waiting": "Grafik dimulai dengan pembacaan kedua, sekitar 5 detik setelah Anda membuka halaman ini.",
+    "cpuSub": "sejak Anda membuka halaman ini, paling banyak 240 pembacaan"
   },
   "table": {
     "model": "Model",

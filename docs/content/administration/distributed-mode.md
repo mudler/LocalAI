@@ -197,7 +197,7 @@ What applies to a copy that the frontend runs:
 - A change of the model configuration stops the copy, so that the next request loads it with the new configuration. Each frontend stops its own copy.
 - Its output is on `GET /api/backend-logs` and `GET /api/backend-logs/:modelId` of that frontend. The logs of a worker stay on `/api/nodes/:id/backend-logs`.
 - How its last load ended is on `GET /api/load-outcomes`, next to the loads on the workers (see [Outcomes of model loads](#outcomes-of-model-loads)).
-- The **Workers** page shows a line "This machine" above the workers, with the number of models that the frontend runs now. The frontend is not a node: it has no row, and you cannot drain, label or remove it.
+- The frontend is not a node: it has no row on the **Workers** page, and you cannot drain, label or remove it. **This controller** on that page opens its memory, disk and CPU readings, and the models that it runs now.
 
 Limits to know:
 
