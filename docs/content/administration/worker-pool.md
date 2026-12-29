@@ -54,6 +54,8 @@ The pool needs a data path. It cannot run together with `--distributed`: with `t
 
 ### In the WebUI
 
+While no worker has joined, **Workers** shows [this machine]({{% relref "/administration/overview#this-machine" %}}): its memory, CPU, disk, running models and history. Once a worker joins, the page lists the workers, and **This machine** above the list opens those readings again.
+
 Open **Workers** and select **Add worker**. The page makes a join token, shows the command to run on the new machine with the token and the address of LocalAI filled in (an install script, `docker run`, Docker Compose, Kubernetes, or the plain `local-ai worker` form), and waits. The token is hidden on the page and is in the command only when you copy it. It is not kept in the browser. When the worker connects it appears on the page as `pending`. Select **Approve** to admit it.
 
 The commands use the address you opened the page with. If you opened it at `http://127.0.0.1:8080`, the address works on that machine only. For a worker on another machine, replace it with an address of LocalAI that the worker can reach, or set `LOCALAI_BASE_URL`.

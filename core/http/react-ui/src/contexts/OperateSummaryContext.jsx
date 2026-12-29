@@ -96,7 +96,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
   // The cluster API answers 503 when distributed mode is off, so asking for it
   // on a single-node install is a guaranteed miss on every tick. The rail gates
   // the Nodes entry the same way.
-  const { enabled: distributed, loading: distributedLoading, error: modeError, refetch: probeMode } = useDistributedMode({ enabled })
+  const { enabled: distributed, pool, loading: distributedLoading, error: modeError, refetch: probeMode } = useDistributedMode({ enabled })
   const modeUnknown = Boolean(modeError)
 
   const fetchSummary = useCallback(async () => {
@@ -105,9 +105,10 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     if (distributedLoading) return
     const failed = {}
     // An unknown mode is asked again each time, and the answer is used at once.
+    // So is a pool with no worker, which becomes a cluster when one joins.
     let cluster = distributed
     let unknown = false
-    if (modeUnknown) {
+    if (modeUnknown || pool) {
       const answer = await probeMode()
       cluster = answer.cluster
       unknown = Boolean(answer.error)
@@ -152,7 +153,7 @@ export function OperateSummaryProvider({ children, pollInterval = POLL_INTERVAL_
     if (!failed.nodes) setSamples(current => appendSample(current, capacityOf({ resources: r, nodes: nodeList, distributed: cluster }), Date.now()))
     setErrors(failed)
     setReady(true)
-  }, [distributed, distributedLoading, modeUnknown, probeMode, authEnabled, isAdmin])
+  }, [distributed, pool, distributedLoading, modeUnknown, probeMode, authEnabled, isAdmin])
 
   // Wait for the cluster probe: several sources depend on the mode, and a
   // first tick taken before it answers would ask a cluster for local state.

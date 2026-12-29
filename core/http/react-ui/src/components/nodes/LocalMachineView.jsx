@@ -26,8 +26,9 @@ import '../../pages/workers.css'
 // match what a cluster operator sees. When the worker pool cannot start and the server
 // says why, the reason shows in one line.
 // `extra` is shown below, for example the model-split workers that lend this
-// machine their memory.
-export default function LocalMachineView({ addToast, poolReason, extra }) {
+// machine their memory. `addWorker` offers the first worker to a pool that has
+// none; `back` leads to the roster of a pool that has some.
+export default function LocalMachineView({ addToast, poolReason, extra, addWorker = false, back = false }) {
   const { t } = useTranslation('operate')
   const { t: tc } = useTranslation('cluster')
   const machine = useLocalMachine()
@@ -65,7 +66,11 @@ export default function LocalMachineView({ addToast, poolReason, extra }) {
           <h1 className="op-status__title">{t('machine.title')}</h1>
           <p className="op-status__sub">{t('machine.subtitle')}</p>
         </div>
-        <Button icon="share" to="/app/nodes/join" data-testid="join-instance">{tc('page.join')}</Button>
+        <div className="op-machine__acts">
+          {back && <Button icon="arrow-left" to="/app/nodes" data-testid="back-to-workers">{t('nav:items.nodes')}</Button>}
+          {addWorker && <Button variant="primary" icon="plus" to="/app/nodes/add" data-testid="add-worker">{tc('page.add')}</Button>}
+          <Button icon="share" to="/app/nodes/join" data-testid="join-instance">{tc('page.join')}</Button>
+        </div>
       </header>
       {poolReason && <p className="op-status__sub" data-testid="pool-reason">{t('machine.poolUnavailable', { reason: poolReason })}</p>}
       <Tabs

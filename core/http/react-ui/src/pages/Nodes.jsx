@@ -31,6 +31,7 @@ import DaysHistory from '../components/swarm/DaysHistory'
 import WorkerRoster from '../components/swarm/WorkerRoster'
 import SplitWorkers from '../components/swarm/SplitWorkers'
 import ThisMachineLine from '../components/swarm/ThisMachineLine'
+import { isPoolAlone } from '../utils/poolAlone'
 import LocalOperatorRefusal from '../components/swarm/LocalOperatorRefusal'
 import { localOperatorRefusal } from '../utils/addWorker'
 import { SplitCallout, SplitDialogs } from '../components/swarm/SplitParts'
@@ -48,7 +49,9 @@ const TYPES = ['backend', 'agent', 'model-split']
 // connectivity of the frontends, the cluster settings (a side sheet) and Add
 // worker. The roster is also drawn as a map of the workers, or as the models
 // running across them. A single install never reaches the cluster view: it
-// shows the machine instead, with the way to add more.
+// shows the machine instead, with the way to add more. That includes a worker
+// pool with no worker yet. A pool with workers runs models on this machine
+// too, so its roster leads to the same view (?view=machine).
 export default function Nodes() {
   const { addToast, features } = useOutletContext()
   // A worker pool (--accept-workers) has no cluster settings to edit, and its
@@ -242,8 +245,17 @@ export default function Nodes() {
   const clusterSheet = clusterOpen && !pool ? <ClusterSheet onClose={() => setClusterOpen(false)} /> : null
 
   if (loadStatus === 'loading') return <div className="page sw-page"><PageLoading /></div>
-  if (loadStatus === 'single') {
-    return <LocalMachineView addToast={addToast} poolReason={features?.worker_pool_reason} extra={<SplitWorkers addToast={addToast} />} />
+  // /api/features says whether an empty list is a pool or a cluster.
+  if (loadStatus === 'ready' && nodes.length === 0 && !features) return <div className="page sw-page"><PageLoading /></div>
+  const alone = loadStatus === 'ready' && isPoolAlone(features, nodes)
+  const machineAsked = pool && params.get('view') === 'machine'
+  if (loadStatus === 'single' || alone || machineAsked) {
+    return (
+      <LocalMachineView
+        addToast={addToast} poolReason={features?.worker_pool_reason} extra={<SplitWorkers addToast={addToast} />}
+        addWorker={alone} back={machineAsked && !alone && loadStatus !== 'single'}
+      />
+    )
   }
   if (loadStatus === 'ready' && allRows.length === 0) {
     return (
@@ -364,7 +376,7 @@ export default function Nodes() {
             </div>
           )}
 
-          <ThisMachineLine settings={clusterSettings} />
+          <ThisMachineLine settings={clusterSettings} to={pool ? '/app/nodes?view=machine' : undefined} />
           {refusal && <LocalOperatorRefusal refusal={refusal} onRetry={() => approve(refusal.id)} addToast={addToast} className="aw-refusal--page" testId="approve-refusal" />}
           <div className="wk-roster">
             <WorkerRoster

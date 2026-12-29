@@ -17,9 +17,9 @@ import Icon from '../Icon'
 // the row has no actions.
 //
 //   settings  the answer of GET /api/settings, or null while it is not read
-//   machine   the reading of useLocalMachine(), for a test or a caller that
-//             already holds it; read here when absent
-export function ThisMachineRowView({ row, runs }) {
+//   to        the page with all the readings of this machine, when the roster
+//             is the only way to it
+export function ThisMachineRowView({ row, runs, to }) {
   const { t } = useTranslation('swarm')
   const { memory, percent, modelCount, modelNames } = row
   const level = percent >= 90 ? ' dk-meter-seg--error' : percent >= 75 ? ' dk-meter-seg--warn' : ''
@@ -29,7 +29,9 @@ export function ThisMachineRowView({ row, runs }) {
       <span className="wk-machine-row__icon"><Icon name="server" /></span>
       <div className="wk-machine-row__body">
         <p className="wk-machine-row__title">
-          <strong>{t('localMachine.name')}</strong>
+          <strong>{to
+            ? <Link className="dk-link" to={to} data-testid="this-machine-open">{t('localMachine.name')}</Link>
+            : t('localMachine.name')}</strong>
           <Tag title={t('localMachine.host')} testId="this-machine-chip">{t('localMachine.chip')}</Tag>
         </p>
         <p className="wk-machine-row__status" data-testid="this-machine-models" data-idle={modelCount === 0 || undefined}>
@@ -58,8 +60,8 @@ export function ThisMachineRowView({ row, runs }) {
   )
 }
 
-export default function ThisMachineLine({ settings }) {
+export default function ThisMachineLine({ settings, to }) {
   const machine = useLocalMachine()
   const row = thisMachineRow({ resources: machine.resources, rows: machine.rows })
-  return <ThisMachineRowView row={row} runs={runsLocally(settings)} />
+  return <ThisMachineRowView row={row} runs={runsLocally(settings)} to={to} />
 }

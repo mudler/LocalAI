@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { nodesApi } from '../utils/api'
+import { apiUrl } from '../utils/basePath'
+import { isPoolAlone } from '../utils/poolAlone'
 
 // useDistributedMode probes /api/nodes to decide whether the running LocalAI
 // is in distributed mode. Only the server saying so makes it standalone: 503
@@ -9,7 +11,10 @@ import { nodesApi } from '../utils/api'
 //
 // Returns:
 //   enabled  — true when the cluster API answered OK and has not since said
-//              that distributed mode is off
+//              that distributed mode is off. False for a worker pool with no
+//              worker (see utils/poolAlone.js)
+//   pool     — true for such a pool: a worker can join it at any time, so a
+//              caller that polls should call refetch again
 //   nodes    — the most recent /api/nodes response (array; possibly empty)
 //   loading  — true until the first probe completes
 //   error    — why the mode is still unknown, or null once it is known
@@ -23,6 +28,11 @@ import { nodesApi } from '../utils/api'
 // needs a one-shot read on mount.
 const saysStandalone = (err) => err?.status === 404 || (err?.status === 503 && /distributed/i.test(err.message))
 
+// An unreadable answer leaves the list to speak for itself.
+const readFeatures = () => fetch(apiUrl('/api/features'))
+  .then(r => (r.ok ? r.json() : null))
+  .catch(() => null)
+
 export function useDistributedMode({ enabled: active = true } = {}) {
   // null until the server has said which it is
   const [mode, setMode] = useState(null)
@@ -33,10 +43,12 @@ export function useDistributedMode({ enabled: active = true } = {}) {
   const probe = useCallback(async () => {
     try {
       const data = await nodesApi.list()
-      setNodes(Array.isArray(data) ? data : [])
-      setMode('cluster')
+      const list = Array.isArray(data) ? data : []
+      const alone = list.length === 0 && isPoolAlone(await readFeatures(), list)
+      setNodes(list)
+      setMode(alone ? 'pool' : 'cluster')
       setError(null)
-      return { cluster: true, error: null }
+      return { cluster: !alone, error: null }
     } catch (err) {
       if (saysStandalone(err)) {
         setNodes([])
@@ -53,5 +65,5 @@ export function useDistributedMode({ enabled: active = true } = {}) {
 
   useEffect(() => { if (active) probe() }, [probe, active])
 
-  return { enabled: mode === 'cluster', nodes, loading, error: mode === null ? error : null, refetch: probe }
+  return { enabled: mode === 'cluster', pool: mode === 'pool', nodes, loading, error: mode === null ? error : null, refetch: probe }
 }
