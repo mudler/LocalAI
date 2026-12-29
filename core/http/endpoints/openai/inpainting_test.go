@@ -259,10 +259,7 @@ var _ = Describe("Inpainting", func() {
 	})
 
 	It("rejects a malformed, non-positive or oversized steps without calling the backend", func() {
-		tmpDir, err := os.MkdirTemp("", "gencontent")
-		Expect(err).ToNot(HaveOccurred())
-		DeferCleanup(func() { os.RemoveAll(tmpDir) })
-		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(tmpDir))
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(GinkgoT().TempDir()))
 
 		called := false
 		orig := backend.ImageGenerationFunc
@@ -288,10 +285,7 @@ var _ = Describe("Inpainting", func() {
 	})
 
 	It("passes the default or an explicit steps to the backend", func() {
-		tmpDir, err := os.MkdirTemp("", "gencontent")
-		Expect(err).ToNot(HaveOccurred())
-		DeferCleanup(func() { os.RemoveAll(tmpDir) })
-		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(tmpDir))
+		appConf := config.NewApplicationConfig(config.WithGeneratedContentDir(GinkgoT().TempDir()))
 
 		var gotStep int
 		orig := backend.ImageGenerationFunc
