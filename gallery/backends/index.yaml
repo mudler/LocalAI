@@ -38685,3 +38685,153 @@
   urls:
     - https://github.com/mudler/avatarforcing.cpp
   version: 0.0.0-development
+- capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  channel: latest
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: tinyasr
+  kind: backend
+  license: gpl-3.0-or-later
+  name: tinyasr
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-latest
+- capabilities:
+    default: cpu-tinyasr-development
+    metal: metal-tinyasr-development
+  channel: development
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: tinyasr-development
+  kind: backend
+  license: gpl-3.0-or-later
+  name: tinyasr-development
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-development
+- arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-cpu-tinyasr
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  channel: latest
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: cpu-tinyasr
+  kind: backend
+  license: gpl-3.0-or-later
+  mirrors:
+    - oci://localai/localai-backends:latest-cpu-tinyasr
+  mutable: true
+  name: cpu-tinyasr
+  os: linux
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-latest
+- arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-cpu-tinyasr
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  channel: development
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: cpu-tinyasr-development
+  kind: backend
+  license: gpl-3.0-or-later
+  mirrors:
+    - oci://localai/localai-backends:master-cpu-tinyasr
+  mutable: true
+  name: cpu-tinyasr-development
+  os: linux
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-development
+- arch: arm64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-tinyasr
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  channel: latest
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: metal-tinyasr
+  kind: backend
+  license: gpl-3.0-or-later
+  mirrors:
+    - oci://localai/localai-backends:latest-metal-darwin-arm64-tinyasr
+  mutable: true
+  name: metal-tinyasr
+  os: darwin
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-latest
+- arch: arm64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-tinyasr
+  capabilities:
+    default: cpu-tinyasr
+    metal: metal-tinyasr
+  channel: development
+  description: |
+    TinyASR: small INT4 speech recognition models for about 75 languages on the CPU, with word timestamps and streaming.
+    One language per request; there is no language detection. Licensed GPL-3.0-or-later (LocalAI itself is MIT).
+  id: metal-tinyasr-development
+  kind: backend
+  license: gpl-3.0-or-later
+  mirrors:
+    - oci://localai/localai-backends:master-metal-darwin-arm64-tinyasr
+  mutable: true
+  name: metal-tinyasr-development
+  os: darwin
+  schemaVersion: 1
+  tags:
+    - transcription
+    - speech-recognition
+    - tinyasr
+    - CPU
+  urls:
+    - https://github.com/dkaraush/tinyasr
+    - https://huggingface.co/TelegramMessenger/TinyASR
+  version: 0.0.0-development

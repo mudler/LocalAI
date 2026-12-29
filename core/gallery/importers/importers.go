@@ -125,6 +125,8 @@ var defaultImporters = []Importer{
 	// (moss-transcribe[-<quant>].gguf); like parakeet-cpp it stays ahead of
 	// LlamaCPPImporter so its .gguf bundles aren't claimed by the generic GGUF importer.
 	&MossTranscribeCppImporter{},
+	// TinyASRImporter matches only .tzf packs, a format of its own.
+	&TinyASRImporter{},
 	// TTS (Batch 2)
 	&PiperImporter{},
 	&BarkImporter{},
