@@ -335,7 +335,7 @@ func (p platform) History(ctx context.Context, req contract.ConnectorRequest) ([
 	all = slices.DeleteFunc(all, func(m Reply) bool {
 		return m.TS == req.Before || (m.Subtype != "" && !personal[m.Subtype] && m.Subtype != "bot_message")
 	})
-	more := len(all) > req.Limit
+	more := req.Limit > 0 && len(all) > req.Limit
 	if more {
 		all = all[len(all)-req.Limit:]
 	}

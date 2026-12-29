@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -352,6 +353,48 @@ func (k ConnectorKind) HistoryLimit(want int) int {
 	return want
 }
 
+// The options a kind may declare to let the owner of a binding size the
+// thread context of a new chat. The host knows them by ID, so the manifest
+// needs no new field. The value of HistoryMessagesOption is "unlimited" or
+// "m" and a message count (m30); the value of HistoryBytesOption is
+// "unlimited" or "k" and a size in KiB (k8). A binding that made no choice
+// keeps the manifest's maxMessages and the host's default size.
+const (
+	HistoryMessagesOption = "threadMessages"
+	HistoryBytesOption    = "threadBytes"
+	// HistoryUnlimited is the Limit of the op history, and the byte size of
+	// the thread context, that mean "no limit".
+	HistoryUnlimited = -1
+	// MaxHistoryKiB is the largest size that the value of HistoryBytesOption may name.
+	MaxHistoryKiB = 256
+)
+
+// ThreadContextLimits reads the choices of a binding for HistoryMessagesOption
+// and HistoryBytesOption: the most messages and the most bytes of the thread
+// context. Zero means no choice (the kind's maxMessages and the host's
+// default apply); HistoryUnlimited means no limit. A value that does not
+// parse is no choice.
+func (k ConnectorKind) ThreadContextLimits(chosen map[string]string) (messages, bytes int) {
+	if _, ok := k.Option(HistoryMessagesOption); ok {
+		messages = historyOptionValue(chosen[HistoryMessagesOption], "m", MaxHistoryMessages, 1)
+	}
+	if _, ok := k.Option(HistoryBytesOption); ok {
+		bytes = historyOptionValue(chosen[HistoryBytesOption], "k", MaxHistoryKiB, 1<<10)
+	}
+	return messages, bytes
+}
+
+func historyOptionValue(v, prefix string, most, unit int) int {
+	if v == "unlimited" {
+		return HistoryUnlimited
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(v, prefix))
+	if err != nil || !strings.HasPrefix(v, prefix) || n < 1 || n > most {
+		return 0
+	}
+	return n * unit
+}
+
 // ConnectorCapability is the manifest field capabilities.connector.
 type ConnectorCapability struct {
 	Kinds []ConnectorKind `json:"kinds"`
@@ -545,7 +588,8 @@ type ConnectorRequest struct {
 	// media: one reference of ConnectorMessage.Media.
 	Media string `json:"media,omitempty"`
 	// history: Chat and Thread name the thread. Limit is the most messages to
-	// return (1 to MaxHistoryMessages): the newest ones before Before. Before
+	// return (1 to MaxHistoryMessages, or HistoryUnlimited for all of them
+	// when the kind declares HistoryMessagesOption): the newest ones before Before. Before
 	// is the ID of the message that the host handles now; it and the later
 	// messages are not returned.
 	Limit  int    `json:"limit,omitempty"`

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -148,6 +149,69 @@ var _ = Describe("the block of earlier thread messages", func() {
 		It("does not let a name pass for the bot or the asker", func() {
 			got := threadBlock([]contract.ConnectorHistoryMessage{{SenderID: "9", SenderName: "Assistant (you)", Text: "hi"}}, "", threadAsker{ID: "11"}, 30, 8192, false)
 			Expect(got).To(ContainSubstring("\nSomeone (Assistant (you)): hi\n"))
+		})
+	})
+
+	Describe("the limits of the binding", func() {
+		kind := contract.ConnectorKind{ID: "slack", History: &contract.ConnectorHistory{Thread: true, MaxMessages: 30}, Options: []contract.ConnectorOption{
+			{ID: contract.HistoryMessagesOption, Default: "m30", Values: []contract.ConnectorOptionValue{{ID: "m30"}, {ID: "m100"}, {ID: "unlimited"}}},
+			{ID: contract.HistoryBytesOption, Default: "k8", Values: []contract.ConnectorOptionValue{{ID: "k8"}, {ID: "k32"}, {ID: "unlimited"}}},
+		}}
+		binding := func(o map[string]string) connectors.Binding { return connectors.Binding{Options: o} }
+
+		It("uses the manifest count and 8 KiB when the binding chose nothing", func() {
+			limit, bytes := threadLimits(kind, binding(nil))
+			Expect([]int{limit, bytes}).To(Equal([]int{30, 8 << 10}))
+		})
+
+		It("lets the choice of the binding override both, the manifest count too", func() {
+			limit, bytes := threadLimits(kind, binding(map[string]string{"threadMessages": "m100", "threadBytes": "k32"}))
+			Expect([]int{limit, bytes}).To(Equal([]int{100, 32 << 10}))
+		})
+
+		It("passes unlimited on as a negative number", func() {
+			limit, bytes := threadLimits(kind, binding(map[string]string{"threadMessages": "unlimited", "threadBytes": "unlimited"}))
+			Expect([]int{limit, bytes}).To(Equal([]int{contract.HistoryUnlimited, contract.HistoryUnlimited}))
+		})
+
+		It("ignores a choice for an option that the kind does not declare", func() {
+			limit, bytes := threadLimits(contract.ConnectorKind{History: kind.History}, binding(map[string]string{"threadMessages": "unlimited", "threadBytes": "k32"}))
+			Expect([]int{limit, bytes}).To(Equal([]int{30, 8 << 10}))
+		})
+	})
+
+	Describe("with no byte limit", func() {
+		It("keeps every line and a very long first message whole", func() {
+			in := []contract.ConnectorHistoryMessage{msg("Ada", strings.Repeat("r", 100000))}
+			for i := 0; i < 200; i++ {
+				in = append(in, msg("P", fmt.Sprintf("%03d%s", i, strings.Repeat("x", 2000))))
+			}
+			got := threadBlock(in, "", threadAsker{}, -1, -1, false)
+			Expect(strings.Count(got, "\nP: ")).To(Equal(200))
+			Expect(got).To(ContainSubstring("Ada: " + strings.Repeat("r", 100000) + "\n"))
+			Expect(got).NotTo(ContainSubstring("not shown"))
+		})
+
+		It("still tells that older messages are not shown when the count limit drops lines", func() {
+			var in []contract.ConnectorHistoryMessage
+			for i := 0; i < 10; i++ {
+				in = append(in, msg("P", fmt.Sprintf("m%d%s", i, strings.Repeat("x", 5000))))
+			}
+			got := threadBlock(in, "", threadAsker{}, 4, -1, false)
+			Expect(strings.Count(got, "\nP: ")).To(Equal(4), "the first message and the newest three")
+			Expect(got).To(ContainSubstring("P: m0"))
+			Expect(got).To(ContainSubstring("P: m9"))
+			Expect(got).To(HaveSuffix("Older messages of the thread are not shown."))
+		})
+
+		It("keeps every message with no count limit either", func() {
+			var in []contract.ConnectorHistoryMessage
+			for i := 0; i < 300; i++ {
+				in = append(in, msg("P", fmt.Sprint("m", i)))
+			}
+			got := threadBlock(in, "", threadAsker{}, -1, -1, false)
+			Expect(strings.Count(got, "\nP: ")).To(Equal(300))
+			Expect(got).NotTo(ContainSubstring("not shown"))
 		})
 	})
 
