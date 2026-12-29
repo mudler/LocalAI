@@ -1,6 +1,7 @@
 package utils_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 
@@ -37,4 +38,22 @@ var _ = Describe("utils/ffmpeg AudioConvert", func() {
 		Entry("opus", "opus", ".ogg"),
 		Entry("ogg", "ogg", ".ogg"),
 	)
+
+	It("encodes opus as Opus, not Vorbis", func() {
+		out, err := AudioConvert(src, "opus")
+		Expect(err).NotTo(HaveOccurred())
+		data, err := os.ReadFile(out)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(bytes.Contains(data, []byte("OpusHead"))).To(BeTrue(), "expected an Ogg Opus stream")
+	})
+
+	It("encodes opus from a 22.05 kHz source", func() {
+		src22 := filepath.Join(GinkgoT().TempDir(), "input22.wav")
+		generateTestWav(src22, 22050, 1, 2205)
+		out, err := AudioConvert(src22, "opus")
+		Expect(err).NotTo(HaveOccurred())
+		data, err := os.ReadFile(out)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(bytes.Contains(data, []byte("OpusHead"))).To(BeTrue(), "expected an Ogg Opus stream")
+	})
 })
