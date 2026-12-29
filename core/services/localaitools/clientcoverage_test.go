@@ -59,6 +59,7 @@ var clientToolExemptions = map[string]string{
 	"POST /edits":                         "chat is the chat itself: the agent already runs on it, a tool would only recurse",
 	"POST /v1/messages":                   "chat is the chat itself: the agent already runs on it, a tool would only recurse",
 	"POST /messages":                      "chat is the chat itself: the agent already runs on it, a tool would only recurse",
+	"POST /v1/messages/count_tokens":      "a client of the Messages API plans its context with it; LocalAI plans the context of its own chats",
 	"POST /v1/responses":                  "chat is the chat itself: the agent already runs on it, a tool would only recurse",
 	"POST /responses":                     "chat is the chat itself: the agent already runs on it, a tool would only recurse",
 	"GET /v1/responses":                   "chat is the chat itself: the agent already runs on it, a tool would only recurse",

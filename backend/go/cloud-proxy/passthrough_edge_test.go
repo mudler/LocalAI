@@ -29,6 +29,9 @@ var _ = Describe("composeURL", func() {
 		Entry("full path wins", "https://api.openai.com/v1/chat/completions", "/v1/something-else", "https://api.openai.com/v1/chat/completions"),
 		Entry("bare host accepts path", "https://api.openai.com", "/v1/chat/completions", "https://api.openai.com/v1/chat/completions"),
 		Entry("root slash treated as bare", "https://api.openai.com/", "/v1/chat/completions", "https://api.openai.com/v1/chat/completions"),
+		Entry("sub-path extends the endpoint", "https://api.anthropic.com/v1/messages", "/v1/messages/count_tokens", "https://api.anthropic.com/v1/messages/count_tokens"),
+		Entry("sub-path keeps a gateway prefix", "https://example.com/anthropic/v1/messages/", "/v1/messages/count_tokens", "https://example.com/anthropic/v1/messages/count_tokens"),
+		Entry("sub-path of another endpoint", "https://example.com/v1/chat/completions", "/v1/messages/count_tokens", "https://example.com/v1/chat/completions"),
 		Entry("bare host + empty path", "https://api.openai.com", "", "https://api.openai.com"),
 	)
 

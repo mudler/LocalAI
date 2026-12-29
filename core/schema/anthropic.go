@@ -230,6 +230,11 @@ type AnthropicResponse struct {
 	Usage        AnthropicUsage          `json:"usage"`
 }
 
+// AnthropicCountTokensResponse is the answer of /v1/messages/count_tokens
+type AnthropicCountTokensResponse struct {
+	InputTokens int `json:"input_tokens"`
+}
+
 // AnthropicUsage represents token usage in Anthropic format
 type AnthropicUsage struct {
 	InputTokens  int `json:"input_tokens"`

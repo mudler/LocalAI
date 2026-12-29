@@ -64,7 +64,7 @@ func MessagesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evalu
 		// Cloud-proxy bail. Same shape as the OpenAI chat endpoint —
 		// forwards via the cloud-proxy gRPC backend.
 		if cfg.IsCloudProxyBackendPassthrough() {
-			return forwardCloudProxyAnthropicViaBackend(c, cfg, input, ml, appConfig)
+			return forwardCloudProxyAnthropicViaBackend(c, cfg, "", input, ml, appConfig)
 		}
 
 		// Convert Anthropic messages to OpenAI format for internal processing
@@ -1181,12 +1181,12 @@ func openAIToolChoice(toolChoice any) any {
 // redaction already ran in the middleware; the response is forwarded
 // unmodified. The client's body and its anthropic-* protocol headers go along
 // as they came, so that upstream features LocalAI has no fields for work.
-func forwardCloudProxyAnthropicViaBackend(c echo.Context, cfg *config.ModelConfig, input *schema.AnthropicRequest, ml *model.ModelLoader, appConfig *config.ApplicationConfig) error {
+func forwardCloudProxyAnthropicViaBackend(c echo.Context, cfg *config.ModelConfig, path string, input *schema.AnthropicRequest, ml *model.ModelLoader, appConfig *config.ApplicationConfig) error {
 	body, err := input.PassthroughJSON()
 	if err != nil {
 		return sendAnthropicError(c, 400, "invalid_request_error", "cloudproxy: marshal request: "+err.Error())
 	}
-	return cloudproxy.ForwardViaBackend(c, cfg, body, ml, appConfig, anthropicProtocolHeaders(c.Request().Header)...)
+	return cloudproxy.ForwardViaBackend(c, cfg, path, body, ml, appConfig, anthropicProtocolHeaders(c.Request().Header)...)
 }
 
 // anthropicProtocolHeaders picks the headers that select the API version and

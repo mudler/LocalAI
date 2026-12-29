@@ -28,7 +28,7 @@ func TestForwardViaBackend_ZeroRetentionLeavesNoTrace(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body))
 		req = req.WithContext(privacy.WithLevel(req.Context(), level))
 		c := echo.New().NewContext(req, httptest.NewRecorder())
-		g.Expect(ForwardViaBackend(c, cfg, []byte(body), nil, appConfig)).To(HaveOccurred())
+		g.Expect(ForwardViaBackend(c, cfg, "", []byte(body), nil, appConfig)).To(HaveOccurred())
 	}
 	has := func(text string) bool {
 		for _, bt := range trace.GetBackendTraces() {

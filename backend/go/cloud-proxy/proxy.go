@@ -406,8 +406,10 @@ func (c *CloudProxy) Forward(ctx context.Context, in <-chan *pb.ForwardRequest, 
 // composeURL combines the configured upstream URL with the per-request
 // path. The upstream URL typically already includes the canonical path
 // (e.g. https://api.openai.com/v1/chat/completions) so the per-request
-// path is ignored in that case. When upstream_url is a bare host
-// (https://api.openai.com), the request path is appended.
+// path is ignored in that case, except for a sub-path of the endpoint:
+// /v1/messages/count_tokens extends an upstream URL that ends in
+// /v1/messages. When upstream_url is a bare host (https://api.openai.com),
+// the request path is appended.
 func composeURL(upstream, reqPath string) (string, error) {
 	u, err := url.Parse(upstream)
 	if err != nil {
@@ -415,6 +417,10 @@ func composeURL(upstream, reqPath string) (string, error) {
 	}
 	if u.Path == "" || u.Path == "/" {
 		u.Path = reqPath
+	} else if i := strings.LastIndex(reqPath, "/"); i > 0 {
+		if base := strings.TrimRight(u.Path, "/"); strings.HasSuffix(base, reqPath[:i]) {
+			u.Path = base + reqPath[i:]
+		}
 	}
 	return u.String(), nil
 }

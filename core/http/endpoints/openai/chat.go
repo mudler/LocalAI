@@ -1471,5 +1471,5 @@ func forwardCloudProxyOpenAIViaBackend(c echo.Context, cfg *config.ModelConfig, 
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "cloudproxy: marshal request: "+err.Error())
 	}
-	return cloudproxy.ForwardViaBackend(c, cfg, body, ml, appConfig)
+	return cloudproxy.ForwardViaBackend(c, cfg, "", body, ml, appConfig)
 }
