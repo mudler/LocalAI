@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/cloudproxy"
 	"github.com/mudler/LocalAI/core/templates"
 	"github.com/mudler/LocalAI/pkg/functions"
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/LocalAI/pkg/utils"
 	"github.com/mudler/xlog"
@@ -1185,13 +1187,26 @@ func openAIToolChoice(toolChoice any) any {
 // and hands the body off to the cloud-proxy gRPC backend. Model swap +
 // upstream auth headers are applied inside the backend. Request-side PII
 // redaction already ran in the middleware; the response is forwarded
-// unmodified.
+// unmodified. The client's body and its anthropic-* protocol headers go along
+// as they came, so that upstream features LocalAI has no fields for work.
 func forwardCloudProxyAnthropicViaBackend(c echo.Context, cfg *config.ModelConfig, input *schema.AnthropicRequest, ml *model.ModelLoader, appConfig *config.ApplicationConfig) error {
-	body, err := json.Marshal(input)
+	body, err := input.PassthroughJSON()
 	if err != nil {
 		return sendAnthropicError(c, 400, "invalid_request_error", "cloudproxy: marshal request: "+err.Error())
 	}
-	return cloudproxy.ForwardViaBackend(c, cfg, body, ml, appConfig)
+	return cloudproxy.ForwardViaBackend(c, cfg, body, ml, appConfig, anthropicProtocolHeaders(c.Request().Header)...)
+}
+
+// anthropicProtocolHeaders picks the headers that select the API version and
+// beta features. No other client header leaves the instance.
+func anthropicProtocolHeaders(h http.Header) []*pb.ForwardHeader {
+	var out []*pb.ForwardHeader
+	for _, name := range []string{"anthropic-version", "anthropic-beta"} {
+		for _, value := range h.Values(name) {
+			out = append(out, &pb.ForwardHeader{Name: name, Value: value})
+		}
+	}
+	return out
 }
 
 // anthropicContentBlocks normalizes typed blocks without a JSON round trip or

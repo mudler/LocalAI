@@ -148,6 +148,12 @@ pii:
 Anthropic clients hit `http://localhost:8080/v1/messages` with
 `"model": "claude-sonnet-proxy"`.
 
+Fields LocalAI does not know, such as `output_config` or `cache_control` on
+system blocks and tools, reach the upstream unchanged, and so do the
+`anthropic-version` and `anthropic-beta` headers. When the PII filter redacts
+a message, only the fields LocalAI knows are forwarded, because an unknown
+field could repeat the redacted text.
+
 ### OrcaRouter passthrough
 
 [OrcaRouter](https://www.orcarouter.ai) is a hosted OpenAI-compatible gateway
