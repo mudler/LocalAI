@@ -56,7 +56,8 @@ static server_prompt_cache_state make_state(const prompt_cache_policy::salt_t & 
 static std::unique_ptr<server_prompt_cache_disk> open_disk(const fs::path & dir, uint32_t min_reuse) {
     auto disk = std::make_unique<server_prompt_cache_disk>(dir.string(), COMPAT, 0, false);
     server_prompt_cache_disk_opts opts;
-    opts.min_tokens = 64;
+    disk->min_tokens = 64;
+    opts.free_space  = { 1, 1 }; // the free space of the build machine must not decide the result
     opts.min_reuse  = min_reuse;
     opts.queue_limit = 0; // synchronous writes
     disk->configure(opts);
