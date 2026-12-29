@@ -6735,6 +6735,7 @@
       "unit: the add-on browse list drops backend entries and keeps entries with no kind",
       "unit: a refusal shows the server reason and falls back to the generic text",
       "unit: the add-on list drops a backend entry, and the backend route still installs one",
+      "unit: backend searches request only the selected library and keep entries out of add-ons",
       "unit: a library signer is named exactly or by a pattern, never both",
       "unit: a backend install follows its job through the steps and ends with the result",
       "unit: a failed backend install job throws the reason and keeps the step that failed",
