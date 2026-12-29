@@ -1,0 +1,432 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the in-place convolution of 0322 for a context that keeps rollback snapshots. With a
+speculative draft loaded, the conv state of a recurrent layer is a history (the graph of
+build_conv_state_replay): GET_ROWS takes the window columns from the history, the store writes
+the last columns back, and the convolution reads CONT(TRANSPOSE(CONCAT(window, x))). The
+pattern of 0322 did not match this graph, so a NemoChonk prompt with a draft model kept the
+CONCAT copies of the q, k and v projections and the upstream kernel. graph_optimize now moves
+the CONCAT nodes and their RESHAPE in front of the GET_ROWS, and the kernel of 0322 reads the
+window through the column indices and writes the store with the strides of the history. The
+arithmetic is that of ssm_conv_state_f32, so the output is bit-identical. Prompt batches of 64
+tokens or more only; a batch that keeps its tokens pending is left to the upstream kernel.
+Switch: LLAMA_LOCALAI_QKV_CONV_REPLAY, model option localai_qkv_conv_replay (auto, 1, 0); it
+acts only where LLAMA_LOCALAI_QKV_CONV acts, and unset it follows that switch. The patch report
+has its row.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index d1446d3..9c97062 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2142,6 +2142,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         if (int n = localai_qkv_conv::try_fuse(cuda_ctx, cgraph, i)) { // LocalAI: 0322
+             return n;
+         }
++        if (int n = localai_qkv_conv::try_fuse_hist(cuda_ctx, cgraph, i)) { // LocalAI: 0353
++            return n;
++        }
+         if (int n = ggml_cuda_try_fuse_ssm_conv_state(cuda_ctx, cgraph, i)) {
+             return n;
+         }
+@@ -2757,6 +2760,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+     for (int i = 0; i < cgraph->n_nodes; ++i) {
+         ggml_cuda_gather_ssm_conv_state(cgraph, i, params);
+         localai_qkv_conv::gather(cgraph, i, params); // LocalAI: 0322
++        localai_qkv_conv::gather_hist(cgraph, i, params); // LocalAI: 0353
+         ggml_cuda_gather_gdn_prologue(cgraph, i, params);
+         ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
+         localai_gdn_close_order::gather(cuda_ctx, cgraph, i); // LocalAI: 0327
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 72bc398..24f4518 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -226,6 +226,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_qkv_conv",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_qkv_conv::enabled(id) ? "on" : "off");
+ 
++            // 0353: the same convolution in a context that keeps rollback snapshots (a draft model is loaded).
++            localai_report_switch(out, first, "localai_qkv_conv_replay",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_qkv_conv::replay_enabled(id) ? "on" : "off");
++
+             // 0096: the small-batch tile of the 4-head lightning indexer; the automatic choice runs it on GB10 and Thor.
+             localai_report_switch(out, first, "localai_li_small_tile",
+                 localai_li_small_tile_enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
+index 44a66a1..80efc75 100644
+--- a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
+@@ -46,4 +46,31 @@ static inline bool enabled(int device) {
+ #endif
+ }
+ 
++// LocalAI: 0353. The same convolution for a context that keeps rollback snapshots (the graph of
++// build_conv_state_replay, see localai-qkv-conv.cuh). LLAMA_LOCALAI_QKV_CONV_REPLAY: auto (default), 1 or on, 0 or off.
++// It acts only where LLAMA_LOCALAI_QKV_CONV acts, and unset it follows that switch.
++static inline int replay_mode() {
++    static const int m = [] {
++        const char * s = std::getenv("LLAMA_LOCALAI_QKV_CONV_REPLAY");
++        if (!s || !std::strcmp(s, "auto")) {
++            return -1;
++        }
++        if (!std::strcmp(s, "1") || !std::strcmp(s, "on")) {
++            return 1;
++        }
++        return !std::strcmp(s, "0") || !std::strcmp(s, "off") ? 0 : -1;
++    }();
++    return m;
++}
++
++// graph_optimize uses the two modes alone, so the node order does not depend on the device test
++static inline bool replay_gather() {
++    return mode() != 0 && replay_mode() != 0;
++}
++
++// the device answer: the first switch decides the device, this one can only turn the replay graph off
++static inline bool replay_enabled(int device) {
++    return replay_mode() != 0 && enabled(device);
++}
++
+ } // namespace localai_qkv_conv
+diff --git a/ggml/src/ggml-cuda/localai-qkv-conv.cuh b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
+index 2c33b3b..590dca1 100644
+--- a/ggml/src/ggml-cuda/localai-qkv-conv.cuh
++++ b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
+@@ -8,6 +8,14 @@
+ // each channel. The output is bit-identical. graph_optimize gathers the nodes in front of the CONCAT of the state and keeps
+ // the projections allocated until the SILU, so the kernel can read them.
+ //
++// LocalAI: 0353. The same for a context that keeps rollback snapshots (a speculative draft is loaded), where the graph
++// is that of build_conv_state_replay: the window comes from the conv history through its column indices, and the last
++// columns go back to the history:
++//   CONCAT(a, b) [-> CONCAT(., c)] -> RESHAPE -> GET_ROWS(hist, cols) -> CONCAT(win, .) -> the store (VIEW, RESHAPE,
++//   VIEW, CPY) -> TRANSPOSE -> CONT -> SSM_CONV -> SILU
++// Without it this graph kept the CONCAT copies and the upstream kernel of the conv history. Its switch is
++// localai_qkv_conv_replay (localai-qkv-conv-policy.cuh); the first switch turns both off.
++//
+ // This file is included by fusion.cu after its gather helpers.
+ //
+ // The switch is in localai-qkv-conv-policy.cuh.
+@@ -35,8 +43,19 @@ struct piece {
+ struct args {
+     piece         p[max_pieces];
+     int           n_p;
+-    float *       state;    // [3 per channel] per seq, read as the window and written as the store, in place
+-    int64_t       state_ss;
++    // the window: element (channel c, column j, seq s) at state[s*state_ss + c*state_sc + j*state_sj]; with cols the
++    // column j is cols[s*cols_ss + j] (the conv history of a context with rollback), else it is j
++    const float *   state;
++    int64_t         state_sc;
++    int64_t         state_sj;
++    int64_t         state_ss;
++    const int32_t * cols;
++    int64_t         cols_ss;
++    // the store of the last three columns, addressed as the window; it may be the memory of the window
++    float *       store;
++    int64_t       store_sc;
++    int64_t       store_sj;
++    int64_t       store_ss;
+     const float * w;        // [4, channels], contiguous
+     float *       y;        // [channels, tokens, seqs], contiguous
+     int           channels;
+@@ -46,6 +65,8 @@ struct args {
+ #if !defined(GGML_USE_MUSA)
+ // One thread owns a channel for one tile of tokens; tile zero alone reads and then updates the three state entries of its
+ // channel, later tiles read their window from the projection, so no tile races with the store.
++// hist: the window columns come through a.cols (0353); the arithmetic is the same.
++template <bool hist>
+ static __global__ void conv_kernel(const args a) {
+     const int c     = blockIdx.y*threads + threadIdx.x;
+     const int seq   = blockIdx.x;
+@@ -61,13 +82,25 @@ static __global__ void conv_kernel(const args a) {
+     const piece   pc  = a.p[k];
+     const float * p   = pc.x + seq*pc.ss + (c - pc.c0);
+     const int64_t st  = pc.st;
+-    float *       s   = a.state + seq*a.state_ss + (int64_t) c*3;
++    const float * s   = a.state + seq*a.state_ss + (int64_t) c*a.state_sc;
+     float *       out = a.y + (int64_t) seq*a.channels*a.tokens + c;
+     const float4 taps = reinterpret_cast<const float4 *>(a.w)[c];
+ 
+-    float x0 = start ? p[(start - 3)*st] : s[0];
+-    float x1 = start ? p[(start - 2)*st] : s[1];
+-    float x2 = start ? p[(start - 1)*st] : s[2];
++    float x0, x1, x2;
++    if (start) {
++        x0 = p[(start - 3)*st];
++        x1 = p[(start - 2)*st];
++        x2 = p[(start - 1)*st];
++    } else if (hist) {
++        const int32_t * jc = a.cols + seq*a.cols_ss;
++        x0 = s[jc[0]*a.state_sj];
++        x1 = s[jc[1]*a.state_sj];
++        x2 = s[jc[2]*a.state_sj];
++    } else {
++        x0 = s[0];
++        x1 = s[a.state_sj];
++        x2 = s[2*a.state_sj];
++    }
+ #pragma unroll 4
+     for (int i = start; i < min(start + tile, a.tokens); ++i) {
+         const float x3 = p[i*st];
+@@ -84,9 +117,10 @@ static __global__ void conv_kernel(const args a) {
+         x2 = x3;
+     }
+     if (start == 0) {
+-        s[0] = p[(a.tokens - 3)*st];
+-        s[1] = p[(a.tokens - 2)*st];
+-        s[2] = p[(a.tokens - 1)*st];
++        float * d = a.store + seq*a.store_ss + (int64_t) c*a.store_sc;
++        d[0]            = p[(a.tokens - 3)*st];
++        d[a.store_sj]   = p[(a.tokens - 2)*st];
++        d[2*a.store_sj] = p[(a.tokens - 1)*st];
+     }
+ }
+ #endif
+@@ -164,6 +198,68 @@ static void gather(ggml_cgraph * cgraph, int silu_idx, ggml_backend_graph_optimi
+     }
+ }
+ 
++// 0353, graph_optimize: ggml_cuda_gather_ssm_conv_state has already put GET_ROWS, the CONCAT with the window and the
++// store in front of the TRANSPOSE. Move the CONCAT nodes of the projections and their RESHAPE in front of that
++// GET_ROWS, and keep the pieces until the SILU.
++static void gather_hist(ggml_cgraph * cgraph, int silu_idx, ggml_backend_graph_optimize_params * params) {
++    if (!replay_gather() || silu_idx < 11) {
++        return;
++    }
++    ggml_tensor *       silu = cgraph->nodes[silu_idx];
++    const ggml_tensor * conv = cgraph->nodes[silu_idx - 1];
++    if (silu->op != GGML_OP_UNARY || ggml_get_unary_op(silu) != GGML_UNARY_OP_SILU || silu->src[0] != conv || conv->op != GGML_OP_SSM_CONV) {
++        return;
++    }
++    const ggml_tensor * cont = conv->src[0];
++    if (cont->op != GGML_OP_CONT || cont->src[0]->op != GGML_OP_TRANSPOSE || cgraph->nodes[silu_idx - 2] != cont ||
++        cgraph->nodes[silu_idx - 3] != cont->src[0]) {
++        return;
++    }
++    const ggml_tensor * cat = cont->src[0]->src[0];
++    if (cat->op != GGML_OP_CONCAT || cat->src[0]->op != GGML_OP_GET_ROWS || cat->src[1]->op != GGML_OP_RESHAPE) {
++        return;
++    }
++    const ggml_tensor * win   = cat->src[0];
++    const ggml_tensor * r     = cat->src[1];
++    const ggml_tensor * cat_x = r->src[0];
++    const ggml_tensor * pieces[max_pieces] = {};
++    const int           n_p = pieces_of(cat_x, pieces);
++    if (n_p == 0) {
++        return;
++    }
++
++    // the run of the upstream gather: GET_ROWS, CONCAT, VIEW, RESHAPE, VIEW, CPY, then the TRANSPOSE at silu_idx - 3
++    const int win_idx = silu_idx - 9;
++    if (cgraph->nodes[win_idx] != win || cgraph->nodes[win_idx + 1] != cat) {
++        return;
++    }
++    const int lo = win_idx - 160;
++    std::vector<const ggml_tensor *> run;
++    if (n_p == 3) {
++        run.push_back(cat_x->src[0]);
++    }
++    run.push_back(cat_x);
++    run.push_back(r);
++    std::vector<int> moved;
++    for (const ggml_tensor * t : run) {
++        const int idx = ggml_cuda_node_idx(cgraph, t, moved.empty() ? lo : moved.back() + 1, win_idx);
++        if (idx < 0) {
++            return;
++        }
++        moved.push_back(idx);
++    }
++    // already in place: nothing to move, the dependencies are still needed
++    bool in_place = moved.back() == win_idx - 1;
++    for (size_t j = 1; j < moved.size() && in_place; ++j) {
++        in_place = moved[j] == moved[j - 1] + 1;
++    }
++    if (in_place || ggml_cuda_gather_nodes(cgraph, moved, win_idx, nullptr)) {
++        for (int j = 0; j < n_p; ++j) {
++            params->add_alloc_dep(params->user_data, const_cast<ggml_tensor *>(pieces[j]), silu);
++        }
++    }
++}
++
+ // at the first CONCAT of the run: [CONCAT], CONCAT, RESHAPE, TRANSPOSE, CONCAT, VIEW, VIEW, CPY, SSM_CONV, SILU
+ static int try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
+ #if defined(GGML_USE_MUSA)
+@@ -275,15 +371,21 @@ static int try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph,
+         return 0;
+     }
+ 
+-    a.state    = (float *) store->data;
++    a.state    = (const float *) store->data;
++    a.state_sc = 3;
++    a.state_sj = 1;
+     a.state_ss = store->nb[1]/sizeof(float);
++    a.store    = (float *) store->data;
++    a.store_sc = 3;
++    a.store_sj = 1;
++    a.store_ss = a.state_ss;
+     a.w        = (const float *) w->data;
+     a.y        = (float *) silu->data;
+     a.channels = (int) C;
+     a.tokens   = (int) n_t;
+ 
+     const dim3 blocks((unsigned) S, (unsigned) (C/threads), (unsigned) ((n_t + tile - 1)/tile));
+-    conv_kernel<<<blocks, threads, 0, cuda_ctx->stream()>>>(a);
++    conv_kernel<false><<<blocks, threads, 0, cuda_ctx->stream()>>>(a);
+     CUDA_CHECK(cudaGetLastError());
+     static const bool trace = std::getenv("LLAMA_LOCALAI_QKV_CONV_TRACE") != nullptr;
+     static long       count = 0;
+@@ -294,4 +396,154 @@ static int try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph,
+ #endif
+ }
+ 
++// 0353, at the first CONCAT of the run:
++// [CONCAT], CONCAT, RESHAPE, GET_ROWS, CONCAT, VIEW, RESHAPE, VIEW, CPY, TRANSPOSE, CONT, SSM_CONV, SILU
++// The checks are those of ggml_cuda_try_fuse_ssm_conv_hist and of try_fuse above.
++static int try_fuse_hist(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
++#if defined(GGML_USE_MUSA)
++    GGML_UNUSED_VARS(cuda_ctx, cgraph, i);
++    return 0;
++#else
++    ggml_tensor ** nd = cgraph->nodes + i;
++    if (nd[0]->op != GGML_OP_CONCAT || !replay_enabled(cuda_ctx->device) || !cuda_ctx->stream_context().concurrent_events.empty()) {
++        return 0;
++    }
++    const int n_cat = i + 1 < cgraph->n_nodes && nd[1]->op == GGML_OP_CONCAT && nd[1]->src[0] == nd[0] ? 2 : 1;
++    constexpr int n_tail = 11;
++    const int m = n_cat + n_tail;
++    if (i + m > cgraph->n_nodes) {
++        return 0;
++    }
++    static constexpr ggml_op tail_ops[n_tail] = {
++        GGML_OP_RESHAPE, GGML_OP_GET_ROWS, GGML_OP_CONCAT, GGML_OP_VIEW, GGML_OP_RESHAPE, GGML_OP_VIEW, GGML_OP_CPY,
++        GGML_OP_TRANSPOSE, GGML_OP_CONT, GGML_OP_SSM_CONV, GGML_OP_UNARY,
++    };
++    for (int k = 0; k < n_tail; ++k) {
++        if (nd[n_cat + k]->op != tail_ops[k]) {
++            return 0;
++        }
++    }
++    ggml_tensor ** tl = nd + n_cat;
++    const ggml_tensor * cat_x = nd[n_cat - 1];
++    const ggml_tensor * r     = tl[0];
++    const ggml_tensor * win   = tl[1];
++    const ggml_tensor * cat   = tl[2];
++    const ggml_tensor * tail  = tl[3];
++    const ggml_tensor * store = tl[5];
++    const ggml_tensor * cpy   = tl[6];
++    const ggml_tensor * tr    = tl[7];
++    const ggml_tensor * cont  = tl[8];
++    const ggml_tensor * conv  = tl[9];
++    ggml_tensor *       silu  = tl[10];
++    if (r->src[0] != cat_x || cat->src[0] != win || cat->src[1] != r || ggml_get_op_params_i32(cat, 0) != 1 || tail->src[0] != cat ||
++        tail->view_src != cat || cpy->src[0] != tail || cpy->src[1] != store || tr->src[0] != cat || cont->src[0] != tr ||
++        conv->src[0] != cont || silu->src[0] != conv || ggml_get_unary_op(silu) != GGML_UNARY_OP_SILU) {
++        return 0;
++    }
++
++    const ggml_tensor * pieces[max_pieces] = {};
++    const int           n_p = pieces_of(cat_x, pieces);
++    if (n_p != n_cat + 1) {
++        return 0;
++    }
++
++    const ggml_tensor * hist = win->src[0];
++    const ggml_tensor * cols = win->src[1];
++    const ggml_tensor * w    = conv->src[1];
++    const int64_t C      = cat->ne[0];
++    const int64_t n_conv = win->ne[1];
++    const int64_t n_t    = r->ne[1];
++    const int64_t S      = cat->ne[2];
++    const int64_t n_dst  = tail->ne[1];
++
++    for (const ggml_tensor * t : { hist, win, r, cat, tail, store, w, conv, (const ggml_tensor *) silu }) {
++        if (t->type != GGML_TYPE_F32 || t->nb[0] != sizeof(float)) {
++            return 0;
++        }
++    }
++    // the shape checks of ggml_cuda_try_fuse_ssm_conv_hist, for d_conv 4, plus prompt batches only
++    if (n_conv != 3 || w->ne[0] != n_conv + 1 || w->ne[1] != C || C % threads != 0 || C > INT32_MAX || n_t < min_tokens ||
++        n_t > INT32_MAX / tile || cat->ne[3] != 1 || hist->ne[0] != C || hist->ne[2] != S || cols->type != GGML_TYPE_I32 ||
++        cols->ne[0] != n_conv || cols->ne[1] != S || cols->nb[0] != sizeof(int32_t) || r->ne[0] != C || r->ne[2] != S ||
++        !ggml_is_contiguous(cat) || !ggml_is_contiguous(silu) || silu->ne[0] != C || silu->ne[1] != n_t || silu->ne[2] != S ||
++        !ggml_is_contiguous(w) || w->ne[2] != 1 || w->ne[3] != 1 || (uintptr_t) w->data % 16 != 0) {
++        return 0;
++    }
++    // the store keeps the last window only (a prompt batch never keeps its tokens pending), all of it from the pieces
++    if (n_dst != n_conv || tail->ne[0] != C || tail->ne[2] != S || tail->nb[1] != cat->nb[1] || tail->nb[2] != cat->nb[2] ||
++        tail->view_offs != (size_t) (n_conv + n_t - n_dst)*cat->nb[1] || !ggml_are_same_shape(tail, store)) {
++        return 0;
++    }
++    // a thread reads the window of its channel before it stores, so the store may be the history itself
++    if (hist->data != store->data || hist->nb[1] != store->nb[1] || hist->nb[2] != store->nb[2]) {
++        return 0;
++    }
++
++    args a = {};
++    a.n_p = n_p;
++    int64_t c0 = 0;
++    for (int j = 0; j < n_p; ++j) {
++        const ggml_tensor * t = pieces[j];
++        if (t->type != GGML_TYPE_F32 || !ggml_is_contiguous(t) || t->ne[0] % threads != 0 || t->ne[1] != n_t*S || t->ne[2] != 1 ||
++            t->ne[3] != 1 || ggml_cuda_tensors_overlap(silu, t) || ggml_cuda_tensors_overlap(store, t)) {
++            return 0;
++        }
++        a.p[j].x  = (const float *) t->data;
++        a.p[j].st = t->ne[0];
++        a.p[j].ss = t->ne[0]*n_t;
++        a.p[j].c0 = (int) c0;
++        c0 += t->ne[0];
++    }
++    if (c0 != C) {
++        return 0;
++    }
++    for (const ggml_tensor * src : { hist, cols, w }) {
++        if (ggml_cuda_tensors_overlap(silu, src) || (src != hist && ggml_cuda_tensors_overlap(store, src))) {
++            return 0;
++        }
++    }
++
++    // the store views (the RESHAPE and the second VIEW) are views of the history outside the group
++    int     idxs[max_pieces + n_tail];
++    ggml_op ops_ext[max_pieces + n_tail];
++    int     n_idx = 0;
++    for (int k = 0; k < m; ++k) {
++        if (k == n_cat + 4 || k == n_cat + 5) {
++            continue;
++        }
++        idxs[n_idx]      = i + k;
++        ops_ext[n_idx++] = nd[k]->op;
++    }
++    const int outs[] = { i + n_cat + 6, i + n_cat + 10 };
++    if (!ggml_can_fuse_subgraph_ext(cgraph, idxs, n_idx, ops_ext, outs, 2)) {
++        return 0;
++    }
++
++    a.state    = (const float *) hist->data;
++    a.state_sc = 1;
++    a.state_sj = hist->nb[1]/sizeof(float);
++    a.state_ss = hist->nb[2]/sizeof(float);
++    a.cols     = (const int32_t *) cols->data;
++    a.cols_ss  = cols->nb[1]/sizeof(int32_t);
++    a.store    = (float *) store->data;
++    a.store_sc = 1;
++    a.store_sj = store->nb[1]/sizeof(float);
++    a.store_ss = store->nb[2]/sizeof(float);
++    a.w        = (const float *) w->data;
++    a.y        = (float *) silu->data;
++    a.channels = (int) C;
++    a.tokens   = (int) n_t;
++
++    const dim3 blocks((unsigned) S, (unsigned) (C/threads), (unsigned) ((n_t + tile - 1)/tile));
++    conv_kernel<true><<<blocks, threads, 0, cuda_ctx->stream()>>>(a);
++    CUDA_CHECK(cudaGetLastError());
++    static const bool trace = std::getenv("LLAMA_LOCALAI_QKV_CONV_TRACE") != nullptr;
++    static long       count = 0;
++    if (trace && (++count == 1 || count % 256 == 0)) {
++        fprintf(stderr, "localai qkv conv replay: %ld (%d pieces, %lld channels, %lld tokens)\n", count, n_p, (long long) C, (long long) n_t);
++    }
++    return m - 1;
++#endif
++}
++
+ } // namespace localai_qkv_conv

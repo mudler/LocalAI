@@ -2408,6 +2408,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer"
     },
     {
+      "key": "localai_qkv_conv_replay",
+      "target": "option",
+      "path": "options",
+      "option": "localai_qkv_conv_replay",
+      "type": "bool",
+      "default": "on",
+      "doc": "Prompt speed, with a drafter loaded (MTP, a draft model or n-gram drafting), of models whose recurrent layers feed the short convolution with the concatenation of the query, key and value projections (NemoChonk Nano). A context that can take back drafted tokens keeps the state of the convolution as a history, and localai_qkv_conv did not run on that graph, so every prompt copied the projections into one tensor first. Now a prompt batch of 64 tokens or more reads each projection where it is, takes the window of the convolution from the history and writes its new columns back there, in one kernel. The arithmetic is the same: the output is bit-identical. It acts only where localai_qkv_conv runs. Off copies the projections first in such a context, as before.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_QKV_CONV_REPLAY",
+      "hardware": "Where localai_qkv_conv runs"
+    },
+    {
       "key": "localai_gdn_close_split",
       "target": "option",
       "path": "options",
@@ -3730,6 +3743,9 @@
         },
         {
           "key": "localai_qkv_conv"
+        },
+        {
+          "key": "localai_qkv_conv_replay"
         },
         {
           "key": "localai_gdn_close_split"

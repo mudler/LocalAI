@@ -335,6 +335,12 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Row:    RowPrompts,
+		Option: "localai_qkv_conv_replay", Env: "LLAMA_LOCALAI_QKV_CONV_REPLAY",
+		Patch: "0353-cuda-qkv-conv-replay.patch", Default: PatchOn, Hardware: "Where localai_qkv_conv runs",
+		Doc: "Prompt speed, with a drafter loaded (MTP, a draft model or n-gram drafting), of models whose recurrent layers feed the short convolution with the concatenation of the query, key and value projections (NemoChonk Nano). A context that can take back drafted tokens keeps the state of the convolution as a history, and localai_qkv_conv did not run on that graph, so every prompt copied the projections into one tensor first. Now a prompt batch of 64 tokens or more reads each projection where it is, takes the window of the convolution from the history and writes its new columns back there, in one kernel. The arithmetic is the same: the output is bit-identical. It acts only where localai_qkv_conv runs. Off copies the projections first in such a context, as before.",
+	},
+	{
+		Row:    RowPrompts,
 		Option: "localai_gdn_close_split", Env: "LLAMA_LOCALAI_GDN_CLOSE_SPLIT",
 		Patch: "0327-cuda-gdn-close-split.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
 		Doc: "Prompt processing of Qwen4 (qwen4exp) models whose file keeps the gate projection of the gated delta net layers as a tensor of its own (attn_gate, as the public NVFP4 file of Qwen4-35B-A3B does): the closing norm and the output gate of each such layer run in one kernel with the quantizer of the next matrix multiplication, as localai_glue does for a file with one merged projection, also when that multiplication takes the int8 path of localai_int8_dense. The arithmetic is the same: the output is bit-identical. On Jetson Thor (Qwen4-35B-A3B, public NVFP4 file) prompts of 512, 4K and 16K tokens ran 1.1%, 1.3% and 1.1% faster, and 0.3%, 1.2% and 1.0% faster with localai_int8_dense_wide on; on DGX Spark (GB10) prompts of 4K and 16K tokens ran 2.2% and 3.2% faster. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer. Discrete GPUs, the RTX 5090 included, keep the separate nodes unless it is on, because none was measured. On runs it on every NVIDIA GPU where localai_glue runs. Off keeps the separate nodes. No effect when localai_glue is off.",

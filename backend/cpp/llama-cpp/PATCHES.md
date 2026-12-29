@@ -5,7 +5,7 @@ Credit goes to llama.cpp and to the authors of the upstream pull requests we car
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
 `a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
-applies all 128 patches through `0352-cuda-int8-dense-reclaimable-memory.patch` in filename order.
+applies all 129 patches through `0353-cuda-qkv-conv-replay.patch` in filename order.
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
@@ -167,6 +167,7 @@ description. `patch` ignores all of it.
 | `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off in the library. Automatic when unset: the server turns it on for a load whose GPUs are all NVIDIA GPUs that share the CPU memory, compute capability 11.0 or newer (DGX Spark, Jetson Thor); a discrete card keeps the whole block. `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on everywhere, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
 | `0351-moe-fit-user-tier.patch` | `common/`, all backends. A MoE cache size that the user sets (`moe_cache_mib`) without a host tier size is kept exactly. The streaming fit (0083) used it as a minimum and grew it to the room on the GPU. Only a cache that the fit reserved itself is sized again. A user size also stays when the prompt ubatch does not fit (0089), and the read-ahead slots (0084) come on top of it, or read-ahead goes off. The rules are `grown_device_tier`, `device_tier_floor` and `place_read_ahead` in `moe_stream_policy.h` (unit tested). No switch: it is a fix. |
 | `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below: "Rules for 0352". |
+| `0353-cuda-qkv-conv-replay.patch` | CUDA, the in-place convolution of 0322 in a context that keeps rollback snapshots (a drafter is loaded: MTP, a draft model or n-gram drafting), prompt batches of 64 tokens or more. In such a context the conv state of a recurrent layer is a history (`build_conv_state_replay`): `GET_ROWS` takes the window columns from the history and the store writes the last columns back, so the pattern of 0322 did not match and a NemoChonk Nano prompt kept the `CONCAT` copies of the q, k and v projections and the upstream kernel. `graph_optimize` now moves the `CONCAT` nodes in front of the `GET_ROWS`, and the kernel of 0322 reads the window through the column indices and writes the store with the strides of the history, with the arithmetic of `ssm_conv_state_f32`, so the output is bit-identical. On when unset wherever 0322 runs; it never runs where 0322 does not. `LLAMA_LOCALAI_QKV_CONV_REPLAY=0` (`localai_qkv_conv_replay:false`) keeps the `CONCAT` copy and the upstream kernel in such a context. `LLAMA_LOCALAI_QKV_CONV_TRACE` is for debugging. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -3869,6 +3870,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0156 `localai_mmq_few_short` | `localai_mmq_few_short_state(cc)`: `not_used` unless the GPU is Thor or GB10 and the build has its device code, then `localai_mmq_few_short_enabled(cc)`: unset is `on` for Thor and `off` for GB10 |
 | 0320 `localai_gdn_heads` | `not_used` where `localai_gdn_ninfer_hw_ok(id)` is false (the hardware of 0128), then `localai_gdn_heads_enabled(id)`, which asks `localai_gdn_ninfer_enabled(id)` too |
 | 0322 `localai_qkv_conv` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::enabled(id)` |
+| 0353 `localai_qkv_conv_replay` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::replay_enabled(id)`: `on` where `localai_qkv_conv::enabled(id)` is true and the variable is not `0` |
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
 | 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
@@ -11114,3 +11116,67 @@ was filled until `MemFree` was under 600 MiB before the first prompt:
 On Thor the driver counts the file cache as free: the old reading built every row and the three arms are the same
 within 0.5%. So 0352 changes nothing there. The A/B on a GB10 with a full file cache (old reading against 0352) is
 not measured yet.
+
+## Rules for 0353 (the in-place convolution of 0322 with a drafter loaded)
+
+Status: carried, editor switch `localai_qkv_conv_replay` in the row "Faster prompts"; it does not take part in Maximum.
+Unset: on wherever 0322 runs (`localai_qkv_conv::enabled(id)`), so Automatic follows the rule of 0322: NVIDIA GPUs that
+share memory with the CPU, compute capability 8.0 or newer. A discrete card keeps the upstream path unless
+`LLAMA_LOCALAI_QKV_CONV=1` turns 0322 on there. `LLAMA_LOCALAI_QKV_CONV_REPLAY=0` turns only this graph off;
+`LLAMA_LOCALAI_QKV_CONV=0` turns both off. The output is bit-identical.
+
+Why. A context that can take back drafted tokens (a drafter is loaded: MTP, a draft model or n-gram drafting) keeps
+rollback snapshots, and the model builder then makes the conv state of a recurrent layer with
+`build_conv_state_replay`: the state is a history, `GET_ROWS` takes the window columns from it, and the store writes
+the last columns back. The run of nodes is
+
+    [CONCAT], CONCAT, RESHAPE, GET_ROWS, CONCAT, VIEW, RESHAPE, VIEW, CPY, TRANSPOSE, CONT, SSM_CONV, SILU
+
+and not the run that 0322 matches, so a NemoChonk Nano prompt with a draft model kept the `CONCAT` copies of the q, k
+and v projections (`concat_cont`) and the upstream kernel of the history (`ssm_conv_state_f32`). In a trace of one
+prompt of 16K tokens on GB10 the convolution, the pads and the copies of the 32 recurrent layers took 1,066 ms with
+the draft model and 549 ms without it.
+
+What it does. `graph_optimize` moves the `CONCAT` nodes of the projections and their `RESHAPE` in front of the
+`GET_ROWS` (the upstream gather has already put the `GET_ROWS`, the `CONCAT` with the window and the store in front of
+the `TRANSPOSE`), and keeps the projections allocated until the SiLU (`localai_qkv_conv::replay_gather()` asks the two
+switches alone, so the node order does not depend on the device test). The kernel of 0322 is now a template: with a
+history it reads the three window columns through the column indices of `GET_ROWS` and writes the store with the
+strides of the history; without one it is the kernel of 0322, unchanged. A thread owns one channel of one tile of
+tokens and reads its window before it stores, so the store may be the history itself. The checks are those of
+`ggml_cuda_try_fuse_ssm_conv_hist`, and three more: the batch has 64 tokens or more, the store keeps exactly the last
+window (a prompt batch keeps no token pending) and the store is the memory of the history. A batch that fails a check,
+a decode step and a batch with pending tokens keep the upstream kernels.
+
+Output. The arithmetic is that of `ssm_conv_state_f32`, so the output is bit-identical. The text of a greedy 64-token
+reply after a 512-token prompt was the same with the switch off and on in both rounds, and the same as the build
+without this patch.
+
+Speed, GB10 (DGX Spark), NemoChonk Nano (Mistral 5 Nano GGUF, MXFP4 experts) with its MTP draft file, the gRPC server
+with the default load (8 slots, micro-batch 2,048, every Automatic switch), time to the first token in ms, 4 samples
+per cell in 2 rounds with the arms alternated. The clocks were capped (2,184 to 2,190 MHz under load, maximum 3,003
+MHz), so the absolute times are below a stock GB10.
+
+| Prompt tokens | switch off | switch on | |
+|---:|---|---|---|
+| 512 | 453 (450 to 455) | 435 (428 to 438) | 3.9% shorter |
+| 4,096 | 2,143 (2,139 to 2,153) | 2,009 (1,997 to 2,013) | 6.2% shorter |
+| 16,384 | 8,656 (8,641 to 8,667) | 8,108 (8,097 to 8,118) | 6.3% shorter |
+
+The switch was faster in every round at every length (16K: 6.2% and 6.4%; 4K: 6.2% and 6.6%; 512: 5.3% and 2.9%), and
+with the switch off the times are those of the build without this patch (within 0.4%). The same load without a draft
+model takes 7,843 ms at 16K tokens (7,865 ms without this patch: no change): the draft model now costs 265 ms of a 16K
+prompt, not 813 ms.
+
+Discrete cards: the switch acts only where 0322 runs, and Automatic keeps 0322 off on a discrete card, so an RTX 5090
+or an RTX PRO 6000 runs the upstream path as before. Not measured there.
+
+Other NVIDIA devices that share memory with the CPU (the Jetson class) take the rule of 0322 too. The kernel compiles
+for them, but the tests and the speed were measured on the GB10 only.
+
+Tests: apply `patches/tests/0322-qkv-conv-tests.diff` and `patches/tests/0353-qkv-conv-replay-tests.diff` and run
+`test-backend-ops` (`-o QKV_CONV_REPLAY`, `-o QKV_CONV` and `-o SSM_CONV_STATE`) with
+`LLAMA_LOCALAI_QKV_CONV_REPLAY` unset and `=0`. `test_qkv_conv_replay` adds 5 cases on the graph of
+`build_conv_state_replay`: two and three projections, the widths of NemoChonk Nano, two and three sequences, a tail
+tile, and a batch too short to fuse. `LLAMA_LOCALAI_QKV_CONV_TRACE` prints the runs ("localai qkv conv replay").
+Also `patch_switches_test` and `patch_report_test`.

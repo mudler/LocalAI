@@ -1,0 +1,116 @@
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -2115,6 +2115,99 @@ struct test_ssm_conv_state : public test_case {
+     }
+ };
+ 
++// LocalAI 0353: the conv history + store + ssm_conv + silu of a layer whose input is a CONCAT of two or three projections
++// (NemoChonk with rollback snapshots, build_conv_state_replay), with the nodes in the order of the CUDA graph_optimize
++struct test_qkv_conv_replay : public test_case {
++    const std::vector<int64_t> widths;
++    const int64_t Ts, S;
++
++    static constexpr int64_t n_conv = 3;
++    static constexpr int64_t n_hist = n_conv + 4;
++
++    std::vector<ggml_tensor *> verify;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return "QKV_CONV_REPLAY";
++    }
++
++    bool run_whole_graph() override { return true; }
++    std::vector<ggml_tensor *> fusion_test_nodes() override { return verify; }
++
++    std::string vars() override {
++        std::string w;
++        for (int64_t x : widths) {
++            w += (w.empty() ? "" : "+") + std::to_string(x);
++        }
++        return "widths=" + w + "," + VARS_TO_STR2(Ts, S);
++    }
++
++    test_qkv_conv_replay(std::vector<int64_t> widths = { 256, 512, 384 }, int64_t Ts = 100, int64_t S = 1) : widths(widths), Ts(Ts), S(S) {}
++
++    void initialize_tensors(ggml_context * ctx) override {
++        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
++            if (t->op != GGML_OP_NONE || t->view_src != NULL) {
++                continue;
++            }
++            if (t->type == GGML_TYPE_I32) {
++                // the window of each sequence starts at another column
++                std::vector<int32_t> cols(n_conv*S);
++                for (int64_t i = 0; i < n_conv*S; ++i) {
++                    cols[i] = (int32_t) ((i/n_conv + 1) % (n_hist - n_conv + 1) + i % n_conv);
++                }
++                ggml_backend_tensor_set(t, cols.data(), 0, ggml_nbytes(t));
++            } else {
++                init_tensor_uniform(t);
++            }
++        }
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        verify.clear();
++
++        int64_t C = 0;
++        for (int64_t w : widths) {
++            C += w;
++        }
++        // the cells of the ubatch start at cell 1
++        ggml_tensor * state = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, C*n_hist, S + 2);
++        ggml_tensor * w     = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, n_conv + 1, C);
++        ggml_tensor * cols  = ggml_new_tensor_2d(ctx, GGML_TYPE_I32, n_conv, S);
++        ggml_set_name(state, "state");
++
++        // the history first, then the projections right in front of the GET_ROWS, as graph_optimize leaves them
++        ggml_tensor * rows = ggml_view_2d(ctx, state, C*n_hist, S, state->nb[1], state->nb[1]);
++        ggml_tensor * hist = ggml_reshape_3d(ctx, rows, C, n_hist, S);
++        if (gf) {
++            ggml_build_forward_expand(gf, hist);
++        }
++        ggml_tensor * x = nullptr;
++        for (int64_t wd : widths) {
++            ggml_tensor * p = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, wd, Ts*S);
++            x = x ? ggml_concat(ctx, x, p, 0) : p;
++        }
++        x = ggml_reshape_3d(ctx, x, C, Ts, S);
++        if (gf) {
++            ggml_build_forward_expand(gf, x);
++        }
++
++        ggml_tensor * cat      = ggml_concat(ctx, ggml_get_rows(ctx, hist, cols), x, 1);
++        ggml_tensor * tail     = ggml_view_3d(ctx, cat, C, n_conv, S, cat->nb[1], cat->nb[2], Ts*cat->nb[1]);
++        ggml_tensor * hist_all = ggml_reshape_3d(ctx, state, C, n_hist, S + 2);
++        ggml_tensor * hist_dst = ggml_view_3d(ctx, hist_all, C, n_conv, S, hist_all->nb[1], hist_all->nb[2], hist_all->nb[2]);
++        ggml_tensor * st       = ggml_cpy(ctx, tail, hist_dst);
++        if (gf) {
++            ggml_build_forward_expand(gf, st);
++        }
++        verify.push_back(st);
++
++        ggml_tensor * out = ggml_silu(ctx, ggml_ssm_conv(ctx, ggml_cont(ctx, ggml_transpose(ctx, cat)), w));
++        ggml_set_name(out, "out");
++        verify.push_back(out);
++        return out;
++    }
++};
++
+ // the gated delta net of a recurrent layer and its inputs (build_recurrent_attn), with the nodes in the order of the
+ // CUDA graph_optimize: q, k = rms_norm + scale of the conv output, the gate = softplus(alpha + dt)*a, beta = sigmoid
+ // of its logits, the gdn, then the store of the new state and, with replay rollback, of the inputs
+@@ -4950,6 +5043,12 @@ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases)
+         test_cases.emplace_back(new test_ssm_conv_state(1024,  4, 1, true, keep));
+         test_cases.emplace_back(new test_ssm_conv_state(256,   3, 5, true, keep));
+     }
++    // LocalAI 0353: two and three projections, tails, two and three sequences, too short to fuse
++    test_cases.emplace_back(new test_qkv_conv_replay({ 256, 512, 384 }, 100, 1));
++    test_cases.emplace_back(new test_qkv_conv_replay({ 3072, 9216, 4608 }, 256, 1));
++    test_cases.emplace_back(new test_qkv_conv_replay({ 512, 256 }, 64, 2));
++    test_cases.emplace_back(new test_qkv_conv_replay({ 128, 128, 256 }, 513, 3));
++    test_cases.emplace_back(new test_qkv_conv_replay({ 256, 512, 384 }, 8, 1));
+     test_cases.emplace_back(new test_ssm_conv_state(10240, 4, 1, true, true));
+     test_cases.emplace_back(new test_ssm_conv_state(1024, 32, 2, true, false));
+     test_cases.emplace_back(new test_ssm_conv_state(1024, 40, 1, true, false));
