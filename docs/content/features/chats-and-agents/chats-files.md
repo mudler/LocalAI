@@ -24,7 +24,10 @@ prompt makes a backend with a prompt cache read the whole conversation again.
   title in lowercase ASCII letters and digits joined by dashes (accents are
   dropped; a character with no ASCII form, such as a middle dot, becomes a
   dash), so it never holds a space or a character that a shell would split or
-  mangle. A title with no ASCII letter or digit gives `new-chat`. When two
+  mangle. The title part is at most 40 characters, cut at a word boundary, so
+  file paths stay short enough for tools that limit a path. A folder that
+  exists keeps its name until the title changes. A title with no ASCII letter
+  or digit gives `new-chat`. When two
   chats get the same name, the second gets `-2`, then `-3`. The model sees the
   same file as `/workspace/home/Chats/2026-10-29-budget/q1.csv`. A chat made
   before this form keeps its folder, such as `/Chats/2026-10-29 Budget/`, and

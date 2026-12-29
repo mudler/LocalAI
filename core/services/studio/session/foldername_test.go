@@ -31,6 +31,24 @@ var _ = Describe("FolderName", func() {
 		Entry("a title of punctuation falls back", " - · - ", "2026-10-18-new-chat"),
 	)
 
+	DescribeTable("cuts a long slug at 40 characters at a word boundary",
+		func(title, want string) {
+			got := session.FolderName(day, title)
+			Expect(got).To(Equal(want))
+			Expect(len(got) - len("2026-10-18-")).To(BeNumerically("<=", 40))
+			Expect(got).NotTo(HaveSuffix("-"))
+		},
+		Entry("a word straddles the cap", "Quarterly planning notes for the new warehouse layout and staffing", "2026-10-18-quarterly-planning-notes-for-the-new"),
+		Entry("the cap falls on a dash", "aaaaaaaaaa bbbbbbbbbb cccccccccc ddddddd eeee", "2026-10-18-aaaaaaaaaa-bbbbbbbbbb-cccccccccc-ddddddd"),
+		Entry("one long word is cut inside the word", strings.Repeat("x", 80), "2026-10-18-"+strings.Repeat("x", 40)),
+		Entry("a title at the cap is kept", "aaaaaaaaaa bbbbbbbbbb cccccccccc ddddddd", "2026-10-18-aaaaaaaaaa-bbbbbbbbbb-cccccccccc-ddddddd"),
+	)
+
+	It("gives the same name for the same title, so a long title stays stable", func() {
+		title := "Quarterly planning notes for the new warehouse layout and staffing"
+		Expect(session.FolderName(day, title)).To(Equal(session.FolderName(day, title)))
+	})
+
 	It("uses the creation date in UTC", func() {
 		late := time.Date(2026, 10, 18, 23, 30, 0, 0, time.FixedZone("x", -5*3600))
 		Expect(session.FolderName(late, "x")).To(Equal("2026-10-19-x"))
