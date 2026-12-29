@@ -53,7 +53,7 @@ var _ = Describe("/v1/completions finish_reason", func() {
 		}
 	}
 
-	serve := func(stream bool, maxTokens *int) *httptest.ResponseRecorder {
+	serve := func(stream bool, maxTokens *int, prompts ...string) *httptest.ResponseRecorder {
 		ctx, cancel := context.WithCancel(context.Background())
 		DeferCleanup(cancel)
 		input := &schema.OpenAIRequest{
@@ -65,7 +65,7 @@ var _ = Describe("/v1/completions finish_reason", func() {
 			Stream:  stream,
 		}
 		cfg := &config.ModelConfig{}
-		cfg.PromptStrings = []string{"hello"}
+		cfg.PromptStrings = append([]string{"hello"}, prompts...)
 		cfg.Maxtokens = maxTokens
 
 		e := echo.New()
@@ -102,6 +102,37 @@ var _ = Describe("/v1/completions finish_reason", func() {
 		Expect(resp.Choices).ToNot(BeEmpty())
 		Expect(resp.Choices[0].FinishReason).ToNot(BeNil())
 		Expect(*resp.Choices[0].FinishReason).To(Equal(FinishReasonStop))
+	})
+
+	It("reports length only for the prompt whose completion reached max_tokens", func() {
+		maxTokens := 4
+		counts := []int{4, 2}
+		call := 0
+		backend.ModelInferenceFunc = func(
+			ctx context.Context, s string, messages schema.Messages,
+			images, videos, audios []string,
+			loader *model.ModelLoader, c *config.ModelConfig, cl *config.ModelConfigLoader,
+			o *config.ApplicationConfig,
+			tokenCallback func(string, backend.TokenUsage) bool,
+			tools, toolChoice string,
+			logprobs, topLogprobs *int,
+			logitBias map[string]float64,
+			metadata map[string]string,
+		) (func() (backend.LLMResponse, error), error) {
+			return func() (backend.LLMResponse, error) {
+				usage := backend.TokenUsage{Prompt: 3, Completion: counts[call]}
+				call++
+				return backend.LLMResponse{Response: "ab", Usage: usage}, nil
+			}, nil
+		}
+
+		rec := serve(false, &maxTokens, "bye")
+
+		var resp schema.OpenAIResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &resp)).To(Succeed(), rec.Body.String())
+		Expect(resp.Choices).To(HaveLen(2))
+		Expect(*resp.Choices[0].FinishReason).To(Equal(FinishReasonLength))
+		Expect(*resp.Choices[1].FinishReason).To(Equal(FinishReasonStop))
 	})
 
 	It("reports length on the final streaming chunk when max_tokens is reached", func() {
