@@ -452,7 +452,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build llama-cpp backend image and run gRPC e2e tests
         run: |
           make test-extra-backend-llama-cpp
@@ -494,7 +494,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build llama-cpp backend image and run audio transcription gRPC e2e tests
         run: |
           make test-extra-backend-llama-cpp-transcription
@@ -516,7 +516,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Pull pre-built llama-cpp backend image
         run: docker pull quay.io/go-skynet/local-ai-backends:master-cpu-llama-cpp
       - name: Run e2e-backends smoke
@@ -543,7 +543,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -568,7 +568,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build sherpa-onnx backend image and run streaming ASR gRPC e2e tests
         run: |
           make test-extra-backend-sherpa-onnx-transcription
@@ -589,7 +589,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build whisper backend image and run transcription gRPC e2e tests
         run: |
           make test-extra-backend-whisper-transcription
@@ -609,7 +609,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build parakeet-cpp backend image and run transcription gRPC e2e tests
         run: |
           make test-extra-backend-parakeet-cpp-transcription
@@ -628,7 +628,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build sherpa-onnx backend image and run TTS gRPC e2e tests
         run: |
           make test-extra-backend-sherpa-onnx-tts
@@ -645,7 +645,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build ik-llama-cpp backend image and run gRPC e2e tests
         run: |
           make test-extra-backend-ik-llama-cpp
@@ -687,7 +687,7 @@ jobs:
   #     - name: Setup Go
   #       uses: actions/setup-go@v5
   #       with:
-  #         go-version: '1.25.4'
+  #         go-version: '1.26.0'
   #     - name: Free disk space
   #       run: |
   #         sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
@@ -729,7 +729,7 @@ jobs:
   #     - name: Setup Go
   #       uses: actions/setup-go@v5
   #       with:
-  #         go-version: '1.25.4'
+  #         go-version: '1.26.0'
   #     - name: Free disk space
   #       run: |
   #         sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
@@ -849,7 +849,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Python dependencies of the tokenizer helper
         run: python3 -m pip install --user regex jinja2
       - name: Proto Dependencies
@@ -878,7 +878,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Proto Dependencies
         run: |
           curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip && \
@@ -907,7 +907,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Proto Dependencies
         run: |
           curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip && \
@@ -1153,7 +1153,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build vibevoice-cpp backend image and run TTS gRPC e2e tests
         run: |
           make test-extra-backend-vibevoice-cpp-tts
@@ -1188,7 +1188,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
@@ -1212,7 +1212,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.25.4'
+          go-version: '1.26.0'
       - name: Build localvqe backend image and run audio_transform gRPC e2e tests
         run: |
           make test-extra-backend-localvqe-transform
