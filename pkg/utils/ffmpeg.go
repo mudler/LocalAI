@@ -334,7 +334,12 @@ func AudioConvert(src string, format string) (string, error) {
 
 	// naive conversion based on default values and target extension of file
 	dst := strings.Replace(src, ".wav", extension, -1)
-	commandArgs := []string{"-y", "-i", src, "-vn", dst}
+	commandArgs := []string{"-y", "-i", src, "-vn"}
+	if format == "opus" {
+		// ffmpeg picks Vorbis for a .ogg file unless told otherwise.
+		commandArgs = append(commandArgs, "-c:a", "libopus")
+	}
+	commandArgs = append(commandArgs, dst)
 	out, err := ffmpegCommand(commandArgs)
 	if err != nil {
 		return "", fmt.Errorf("error: %w out: %s", err, out)
