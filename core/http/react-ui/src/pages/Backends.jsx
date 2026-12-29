@@ -537,7 +537,12 @@ export default function Backends() {
       )
       if (isUpdate) addToast(t('backends.library.updated', { name }), 'info')
     } catch (err) {
-      if (mounted.current) setError(name, t(isUpdate ? 'backends.library.updateFailed' : 'backends.installFailed', { message: err.message }))
+      if (mounted.current) {
+        const message = t(isUpdate ? 'backends.library.updateFailed' : 'backends.installFailed', { message: err.message })
+        setError(name, message)
+        // A row that is not installed shows its error only when expanded.
+        if (!isUpdate) addToast(message, 'error')
+      }
     } finally {
       if (mounted.current) {
         setLibWork(w => { const next = { ...w }; delete next[name]; return next })
@@ -1021,7 +1026,10 @@ export default function Backends() {
     ...(distributedEnabled && visibleBase.some(offlineFor) ? [{ key: 'offline', label: t('backends.installedFilters.offline'), count: visibleBase.filter(offlineFor).length }] : []),
   ]
 
-  const showCatalogCold = library.loading || (!customLibrary && activeView === 'catalog' && loading && !loadedOnce.current)
+  // A search across all libraries runs per keystroke: keep the gallery rows
+  // on screen while the custom libraries answer.
+  const showCatalogCold = (library.loading && (customLibrary || catalogList.length === 0)) ||
+    (!customLibrary && activeView === 'catalog' && loading && !loadedOnce.current)
   const showInstalledCold = activeView === 'installed' && ((installedLoading && !installedOnce.current) || !catalogReady)
 
   // ---- Toolbar ----------------------------------------------------------
