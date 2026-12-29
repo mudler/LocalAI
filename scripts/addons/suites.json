@@ -1717,7 +1717,18 @@
       "reports the old address and bumps the revision on a move",
       "answers not found for an unknown or removed source",
       "leaves the fields that are not in the change as they are",
-      "stores nothing when one of the two changes is refused"
+      "stores nothing when one of the two changes is refused",
+      "reads the mirror first and does not touch the primary when it answers",
+      "an error status",
+      "an empty body",
+      "an error page with status 200",
+      "a document that is not a list",
+      "skips a mirror that just failed until the cooldown ends",
+      "fails the refresh, and keeps no stale rows, when both are down",
+      "keeps a source with one address as it was: that address only",
+      "never sends the mirror a source that uses a credential",
+      "orders a user's own mirrors after the address, and the official mirror before it",
+      "mirrors the two official defaults, and a saved one with the old address is read the same"
     ],
     "report": ".cache/addons/logs/catalog.json"
   },
