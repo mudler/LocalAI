@@ -244,6 +244,11 @@ if(LLAMA_GRPC_BUILD_TESTS)
     target_compile_features(draft_vocab_policy_test PRIVATE cxx_std_17)
     add_test(NAME draft_vocab_policy_test COMMAND draft_vocab_policy_test)
 
+    add_executable(mtp_prompt_tail_test mtp_prompt_tail_test.cpp mtp_prompt_tail.h)
+    target_include_directories(mtp_prompt_tail_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(mtp_prompt_tail_test PRIVATE cxx_std_17)
+    add_test(NAME mtp_prompt_tail_test COMMAND mtp_prompt_tail_test)
+
     add_executable(slot_cache_test slot_cache_test.cpp slot_cache.h)
     target_include_directories(slot_cache_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(slot_cache_test PRIVATE ${_LLAMA_COMMON_TARGET}) # vendored nlohmann/json

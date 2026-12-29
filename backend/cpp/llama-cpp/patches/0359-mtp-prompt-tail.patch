@@ -1,0 +1,248 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+The MTP catch-up of a long prompt reads only the end of the prompt. While
+the target reads a prompt, the MTP draft context decodes the same tokens
+again, only to leave the K/V and indexer cells of the MTP block behind for
+the later draft steps. On a 16K-token prompt this costs a second pass and
+a host wait for every batch of the target.
+
+The server now tells the drafter where the prompt ends
+(common_speculative_set_prompt_end). With LLAMA_LOCALAI_MTP_PROMPT_TAIL
+set to a window of N tokens, the MTP catch-up skips the prompt tokens
+before the last N. A batch with no token to read runs no draft decode and
+waits for nothing; the last target row of a batch is kept only when the
+next batch reads its first token. The draft sequence restarts at the
+first token it reads, as it does after an idle stretch of the drafter.
+
+The target reads every prompt token and checks every drafted token, so
+the output of the model is the same. Only the drafts can change: the MTP
+block no longer attends to the cells of the early prompt. Off when the
+variable is unset; a prompt with images is read whole.
+
+--- a/common/speculative.h
++++ b/common/speculative.h
+@@ -95,6 +95,10 @@
+ // optionally call once at the beginning of a new generation
+ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt);
+ 
++// LocalAI: localai_mtp_prompt_tail. The prompt of seq_id ends before position n_prompt (-1: the positions are not
++// token counts). A drafter that needs only the end of a long prompt may skip the earlier prompt tokens.
++void common_speculative_set_prompt_end(common_speculative * spec, llama_seq_id seq_id, llama_pos n_prompt);
++
+ // process the batch and update the internal state of the speculative context
+ bool common_speculative_process(common_speculative * spec, const common_batch & batch);
+ 
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3,6 +3,7 @@
+ #include "common.h"
+ #include "gguf_shards.h" // LocalAI: patches/0325
+ #include "localai-draft-vocab.h" // LocalAI: draft vocabulary trim
++#include "mtp_prompt_tail.h" // LocalAI: localai_mtp_prompt_tail
+ #include "ggml.h"
+ #include "ggml-cpp.h"
+ #include "llama.h"
+@@ -214,6 +215,9 @@
+ 
+     virtual bool process(const common_batch & batch) = 0;
+ 
++    // LocalAI: localai_mtp_prompt_tail, see common_speculative_set_prompt_end
++    virtual void set_prompt_end(llama_seq_id /*seq_id*/, llama_pos /*n_prompt*/) {}
++
+     virtual void draft(common_speculative_draft_params_vec & dparams) = 0;
+ 
+     virtual void accept(llama_seq_id seq_id, uint16_t n_accepted, bool is_other) = 0;
+@@ -2053,6 +2057,13 @@
+     int32_t n_batch_tgt = 0;
+     std::vector<int32_t> verify_row0; // [n_seq] device row of the first verify row, see verify_h_rows
+ 
++    // LocalAI: localai_mtp_prompt_tail. The catch-up skips the prompt tokens of a sequence below tail_from[seq_id]
++    // (the last tail_window tokens of the prompt are read); the sequence restarts at the first token it reads.
++    int32_t tail_window = 0;
++    std::vector<llama_pos> tail_from; // [n_seq]
++    std::vector<uint8_t>   tail_keep; // [n_tokens] of the batch in process()
++    int64_t tail_skipped = 0;
++
+     common_speculative_impl_draft_mtp(const common_params_speculative & params, uint32_t n_seq)
+         : common_speculative_impl(COMMON_SPECULATIVE_TYPE_DRAFT_MTP, n_seq, params.draft.n_max)
+         , params(params.draft)
+@@ -2131,6 +2142,12 @@
+         n_batch_tgt = (int32_t) llama_n_batch(ctx_tgt);
+         verify_row0.assign(n_seq, -1);
+ 
++        tail_window = is_mem_shared ? 0 : mtp_prompt_tail::parse_window(std::getenv("LLAMA_LOCALAI_MTP_PROMPT_TAIL"), 0);
++        tail_from.assign(n_seq, 0);
++        if (tail_window > 0) {
++            LOG_INF("%s: localai_mtp_prompt_tail: the drafter reads the last %d tokens of a prompt\n", __func__, tail_window);
++        }
++
+         // shared memory and chained heads keep the host rows
+         if (!is_mem_shared && !chain_heads) {
+             dev_rows = llama_set_embeddings_nextn_dev(ctx_tgt, true) && llama_set_ctx_state_src(ctx_dft, ctx_tgt);
+@@ -2160,10 +2177,23 @@
+         backend_chains.clear();
+     }
+ 
++    void set_prompt_end(llama_seq_id seq_id, llama_pos n_prompt) override {
++        if (seq_id >= 0 && seq_id < (llama_seq_id) tail_from.size()) {
++            tail_from[seq_id] = n_prompt < 0 ? 0 : mtp_prompt_tail::first_read(n_prompt, tail_window);
++        }
++    }
++
+     void begin(llama_seq_id seq_id, const llama_tokens & prompt) override {
+         // reset here rather than per round, or two identical requests differ
+         common_sampler_reset(smpls[seq_id].get());
+ 
++        // LocalAI: localai_mtp_prompt_tail. The prompt is read: nothing after it is skipped.
++        const llama_pos tail_first = seq_id >= 0 && seq_id < (llama_seq_id) tail_from.size() ? tail_from[seq_id] : 0;
++        if (tail_first > 0) {
++            tail_from[seq_id] = 0;
++            LOG_DBG("%s: localai_mtp_prompt_tail: seq %d read from position %d, %lld prompt tokens skipped so far\n", __func__, (int) seq_id, (int) tail_first, (long long) tail_skipped);
++        }
++
+         const int32_t N = (int32_t) prompt.size();
+         if (N <= 0) {
+             return;
+@@ -2172,7 +2202,7 @@
+         auto * ctx_dft = this->params.ctx_dft;
+         const llama_pos pos_max = llama_memory_seq_pos_max(llama_get_memory(ctx_dft), seq_id);
+ 
+-        if (pos_max < N - 1 && !is_mem_shared) {
++        if (pos_max < N - 1 - tail_first && !is_mem_shared) {
+             SPC_WRN("ctx_dft pos_max=%d < N-1=%d - "
+                     "process() hook may not have run on every prefill ubatch "
+                     "(need_embd / output flag on every prompt position?). "
+@@ -2212,8 +2242,47 @@
+ 
+         const size_t row_bytes = (size_t) n_embd * sizeof(float);
+ 
++        // LocalAI: localai_mtp_prompt_tail. Which tokens the catch-up reads, and which sequences need the last row.
++        bool tail_any_skip = false;
++        bool tail_any_kept = true;
++        std::vector<llama_pos> tail_first_kept(n_seq, -1);
++        std::vector<uint8_t>   tail_need_row(n_seq, 1);
++        if (tail_window > 0 && !is_mem_shared) {
++            tail_keep.assign(n_tokens, 1);
++            tail_any_kept = false;
++            for (int k = 0; k < n_tokens; ++k) {
++                const auto & t = batch_in.tokens[k];
++                if (t.seq_id >= 0 && t.seq_id < (llama_seq_id) n_seq && mtp_prompt_tail::skip(t.pos[0], tail_from[t.seq_id])) {
++                    tail_keep[k] = 0;
++                    tail_any_skip = true;
++                    continue;
++                }
++                tail_any_kept = true;
++                if (t.seq_id >= 0 && t.seq_id < (llama_seq_id) n_seq && tail_first_kept[t.seq_id] < 0) {
++                    tail_first_kept[t.seq_id] = t.pos[0];
++                }
++            }
++            if (tail_any_skip) {
++                bool need_any = false;
++                for (llama_seq_id s = 0; s < (llama_seq_id) n_seq; ++s) {
++                    if (i_batch_end[s] < 0) {
++                        continue;
++                    }
++                    tail_need_row[s] = tail_first_kept[s] >= 0 ||
++                        mtp_prompt_tail::keep_last_row(batch_in.tokens[i_batch_end[s]].pos[0], tail_from[s]);
++                    need_any = need_any || tail_need_row[s];
++                }
++                for (int k = 0; k < n_tokens; ++k) {
++                    tail_skipped += tail_keep[k] ? 0 : 1;
++                }
++                if (!tail_any_kept && !need_any) {
++                    return true; // no read, no row to keep: the target alone reads this batch
++                }
++            }
++        }
++
+         // if kv is shared with target (e.g Gemma4), then we can skip this catch-up decode
+-        if (!is_mem_shared) {
++        if (!is_mem_shared && tail_any_kept) {
+             batch.clear();
+ 
+             // pair each token with the tgt embedding shifted right by one position, and
+@@ -2225,7 +2294,7 @@
+             if (dev_rows) {
+                 GGML_ASSERT(n_tokens <= n_batch_tgt && "the target batch exceeds the h_nextn device buffer");
+                 for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
+-                    if (i_batch_beg[seq_id] >= 0) {
++                    if (i_batch_beg[seq_id] >= 0 && (!tail_any_skip || tail_keep[i_batch_beg[seq_id]])) {
+                         llama_set_embeddings_nextn_rows(ctx_tgt, n_batch_tgt + seq_id, 1, pending_h[seq_id].data());
+                     }
+                 }
+@@ -2238,6 +2307,10 @@
+ 
+                 const llama_seq_id seq_id = t.seq_id;
+ 
++                if (tail_any_skip && !tail_keep[k]) {
++                    continue; // LocalAI: localai_mtp_prompt_tail
++                }
++
+                 // vision tokens carry an embedding instead of an id
+                 const int32_t idx = t.id != LLAMA_TOKEN_NULL
+                     ? batch.add(t.id, t.pos[0], seq_id, false)
+@@ -2257,6 +2330,22 @@
+ 
+             auto * mem_dft = llama_get_memory(ctx_dft);
+ 
++            // LocalAI: localai_mtp_prompt_tail. A sequence whose read starts after a gap restarts there: the memory
++            // takes consecutive positions only, as after an idle stretch of the drafter.
++            if (tail_any_skip) {
++                for (llama_seq_id s = 0; s < (llama_seq_id) n_seq; ++s) {
++                    if (tail_first_kept[s] < 0) {
++                        continue;
++                    }
++                    const llama_pos p_max = llama_memory_seq_pos_max(mem_dft, s);
++                    if (p_max >= tail_first_kept[s]) {
++                        llama_memory_seq_rm(mem_dft, s, tail_first_kept[s], -1);
++                    } else if (p_max >= 0 && p_max + 1 < tail_first_kept[s]) {
++                        llama_memory_seq_rm(mem_dft, s, -1, -1);
++                    }
++                }
++            }
++
+             bool ok = true;
+             for (int head = 0; head < n_mtp_layers; ++head) {
+                 if (chain_heads) {
+@@ -2292,6 +2381,11 @@
+                 continue;
+             }
+ 
++            if (!tail_need_row[seq_id]) {
++                verify_h_rows[seq_id] = 0; // LocalAI: localai_mtp_prompt_tail, the next batch skips this row too
++                continue;
++            }
++
+             const int32_t n_rows = i_batch_end[seq_id] - i_batch_beg[seq_id] + 1;
+             if (is_mem_shared && !batch_in.tokens[i_batch_end[seq_id]].output) {
+                 verify_h_rows[seq_id] = 0;
+@@ -3724,6 +3818,15 @@
+     }
+ }
+ 
++void common_speculative_set_prompt_end(common_speculative * spec, llama_seq_id seq_id, llama_pos n_prompt) {
++    if (spec == nullptr) {
++        return;
++    }
++    for (auto & impl : spec->impls) {
++        impl->set_prompt_end(seq_id, n_prompt);
++    }
++}
++
+ bool common_speculative_process(common_speculative * spec, const common_batch & batch) {
+     bool result = true;
+ 
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -6238,6 +6238,11 @@
+ 
+                     const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
+ 
++                    // LocalAI: localai_mtp_prompt_tail. Where this prompt ends, for a drafter that reads only its end.
++                    if (spec) {
++                        common_speculative_set_prompt_end(spec.get(), slot.id, input_tokens.has_mtmd ? -1 : (llama_pos) slot.task->n_tokens());
++                    }
++
+                     // add prompt tokens for processing in the current batch
+                     int32_t n_fill_slot = slot.can_split() ? n_fill_lim : n_batch;
+                     if (params_base.prefill_cap > 0 && slot.can_split()) {

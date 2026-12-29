@@ -76,6 +76,9 @@ cp -r hostprof.h llama.cpp/src/
 ## finds it through the include path of common); grpc-server.cpp parses the
 ## option with it.
 cp -r draft_vocab_policy.h llama.cpp/common/
+## MTP prompt tail (mtp_prompt_tail.h). patches/0359 includes it from
+## common/speculative.cpp.
+cp -r mtp_prompt_tail.h llama.cpp/common/
 ## Device rules of the automatic switch defaults (device_rules.h): the CUDA and HIP
 ## patches and the ggml extension include the rules and the device properties of
 ## ggml-cuda (device_props_cuda.cuh) from ggml/src/ggml-cuda/; grpc-server.cpp

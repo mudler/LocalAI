@@ -2862,6 +2862,19 @@
       "quality": "The tokens and their order are the same; a log-probability differs from the exact path's by the rounding of a float sum over the vocabulary, up to about 0.002 lower in the replies measured. Off restores the exact path. Qwen4-35B-A3B on Jetson Thor."
     },
     {
+      "key": "localai_mtp_prompt_tail",
+      "target": "option",
+      "path": "options",
+      "option": "localai_mtp_prompt_tail",
+      "type": "bool",
+      "default": "off",
+      "doc": "Models with a multi-token prediction (MTP) drafter. While the model reads a long prompt, the drafter reads only the last 4096 tokens of it instead of every token, so a long prompt starts the reply sooner. The model still reads every token and checks every drafted token, so the output does not change. Only the drafts can change: after a long prompt, drafted decoding can accept fewer tokens. A prompt with images is read whole. Off makes the drafter read every token, as before.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_MTP_PROMPT_TAIL",
+      "hardware": "Every backend"
+    },
+    {
       "key": "localai_softcap_relu_sqr",
       "target": "option",
       "path": "options",
@@ -3841,6 +3854,9 @@
         },
         {
           "key": "localai_mtp_prompt_lite"
+        },
+        {
+          "key": "localai_mtp_prompt_tail"
         }
       ],
       "quality": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",
