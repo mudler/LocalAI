@@ -58,6 +58,62 @@ var _ = Describe("the block of earlier thread messages", func() {
 		Expect(strings.Contains(got, "�")).To(BeFalse())
 	})
 
+	Describe("the first message of the thread", func() {
+		const note = "Older messages of the thread are not shown."
+
+		It("is kept, cut, when it alone is over the budget next to a short reply", func() {
+			in := []contract.ConnectorHistoryMessage{msg("Ada", strings.Repeat("r", 600)), msg("Bo", "short reply")}
+			got := threadBlock(in, "", threadAsker{}, 30, 300, false)
+			Expect(got).To(ContainSubstring("\nAda: rrr"))
+			Expect(got).To(ContainSubstring("…\nBo: short reply\n"))
+			Expect(strings.Index(got, "Ada:")).To(BeNumerically("<", strings.Index(got, "Bo:")))
+			Expect(got).To(HaveSuffix(note))
+			Expect(len(got[strings.Index(got, "Ada:"):strings.Index(got, "\n</thread-messages>")])).To(BeNumerically("<=", 300))
+		})
+
+		It("is left alone when everything fits", func() {
+			got := threadBlock([]contract.ConnectorHistoryMessage{msg("Ada", "root"), msg("Bo", "reply")}, "", threadAsker{}, 30, 300, false)
+			Expect(got).To(ContainSubstring("\nAda: root\nBo: reply\n</thread-messages>"))
+			Expect(got).NotTo(ContainSubstring("…"))
+			Expect(got).NotTo(ContainSubstring(note))
+		})
+
+		It("is kept next to the newest lines when many lines are over the budget", func() {
+			in := []contract.ConnectorHistoryMessage{msg("Ada", "the root question")}
+			for i := 0; i < 40; i++ {
+				in = append(in, msg("P", fmt.Sprintf("%02d", i)+strings.Repeat("x", 90)))
+			}
+			block, st, _ := renderThread(in, "", threadAsker{}, 100, 500, false)
+			Expect(block).To(ContainSubstring("<thread-messages>\nAda: the root question\nP: "))
+			Expect(block).To(ContainSubstring("P: 39x"), "the newest is kept")
+			Expect(block).NotTo(ContainSubstring("P: 00x"))
+			Expect(block).To(HaveSuffix(note))
+			Expect(st.Lines).To(BeNumerically(">", 2))
+			Expect(st.Truncated).To(BeTrue())
+		})
+
+		It("is cut to the budget on a character boundary when it is all there is", func() {
+			got := threadBlock([]contract.ConnectorHistoryMessage{msg("Ada", strings.Repeat("é", 400))}, "", threadAsker{}, 30, 101, false)
+			Expect(got).To(ContainSubstring("\nAda: é"))
+			Expect(strings.Contains(got, "�")).To(BeFalse())
+		})
+
+		It("is kept when the message limit would drop it", func() {
+			in := []contract.ConnectorHistoryMessage{msg("Ada", "the root")}
+			for i := 0; i < 5; i++ {
+				in = append(in, msg("P", fmt.Sprintf("m%d", i)))
+			}
+			got := threadBlock(in, "", threadAsker{}, 3, 8192, false)
+			Expect(got).To(ContainSubstring("<thread-messages>\nAda: the root\nP: m3\nP: m4\n</thread-messages>"))
+			Expect(got).To(HaveSuffix(note))
+		})
+
+		It("says older messages are not shown when only the root was cut", func() {
+			got := threadBlock([]contract.ConnectorHistoryMessage{msg("Ada", strings.Repeat("r", 600)), msg("Bo", "ok")}, "", threadAsker{}, 30, 200, false)
+			Expect(got).To(HaveSuffix(note))
+		})
+	})
+
 	Describe("the labels", func() {
 		thread := []contract.ConnectorHistoryMessage{
 			{MessageID: "1", SenderID: "11", SenderName: "Cy", Text: "my first words"},
