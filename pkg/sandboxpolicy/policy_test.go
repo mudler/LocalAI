@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mudler/LocalAI/pkg/sandboxpolicy"
+	"github.com/onsi/gomega"
 )
 
 func TestOpenByDefault(t *testing.T) {
@@ -82,7 +83,7 @@ func TestNormalizedDropsOpenAccess(t *testing.T) {
 	if _, ok := p.Access["media"]; ok || len(p.Access) != 1 || p.PinPrevious == nil {
 		t.Fatalf("%+v", p)
 	}
-	if _, ok := orig.Access["media"]; !ok || len(orig.Access) != 2 {
-		t.Fatalf("Normalized mutated caller's Access map: %+v", orig.Access)
-	}
+	g := gomega.NewWithT(t)
+	g.Expect(orig.Access).To(gomega.HaveLen(2), "Normalized mutated the caller's Access map")
+	g.Expect(orig.Access).To(gomega.HaveKey("media"))
 }
