@@ -21,13 +21,18 @@ fi
 # acquire the strict decision decoders too. Runtime libraries are collected by
 # the existing backend dependency packaging.
 sh /LocalAI/.docker/apt-mirror.sh || true
-# A cached base image can carry a half-written package list of a third-party
-# repository (the Intel oneAPI one did), which makes apt-get update fail. Drop
-# the lists and fetch them again once. A failed install must stop the build:
-# CMake would only report the missing JPEG later, far from the cause.
+# The Intel oneAPI repository of the sycl base images denies the lz4 and xz
+# package indexes (HTTP 403, an XML error body) and serves gz and bz2. When apt
+# picks a denied index, it stores the error body as the list and apt-get update
+# fails with "Problem with MergeList". Clearing the lists does not help, as the
+# same file is denied again. So retry once with an order that skips lz4 and xz.
+# A failed install must stop the build: CMake would only report the missing
+# JPEG later, far from the cause.
 if ! sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq; then
   rm -rf /var/lib/apt/lists/*
-  sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq
+  sh /LocalAI/.docker/apt-mirror.sh apt-get update -qq \
+    -o Acquire::CompressionTypes::Order::=gz \
+    -o Acquire::CompressionTypes::Order::=bz2
 fi
 sh /LocalAI/.docker/apt-mirror.sh apt-get install -y --no-install-recommends libjpeg-dev zlib1g-dev
 
