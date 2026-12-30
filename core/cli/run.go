@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -420,6 +419,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	r.RemovedAssistantOptions.warn()
 	r.resolveLegacyCollections()
 	r.normalizeDataPath()
+	r.APIKeys = trimList(r.APIKeys)
+	r.Models = trimList(r.Models)
+	r.ExternalBackends = trimList(r.ExternalBackends)
+	r.LoadToMemory = trimList(r.LoadToMemory)
 	if err := r.checkRemovedOptions(); err != nil {
 		return err
 	}
@@ -1164,10 +1167,11 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		opts = append(opts, config.WithOpenResponsesStoreTTL(dur))
 	}
 
-	// split ":" to get backend name and the uri
-	for _, v := range r.ExternalGRPCBackends {
-		backend := v[:strings.IndexByte(v, ':')]
-		uri := v[strings.IndexByte(v, ':')+1:]
+	externalGRPCBackends, err := parseExternalGRPCBackends(r.ExternalGRPCBackends)
+	if err != nil {
+		return err
+	}
+	for backend, uri := range externalGRPCBackends {
 		opts = append(opts, config.WithExternalBackend(backend, uri))
 	}
 
