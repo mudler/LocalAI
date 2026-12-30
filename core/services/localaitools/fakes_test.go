@@ -792,3 +792,12 @@ func (f *fakeClient) ReclaimNodeStorage(_ context.Context, nodeID, category stri
 	f.record("ReclaimNodeStorage", []any{nodeID, category, dryRun})
 	return &NodeStoragePlan{NodeID: nodeID}, nil
 }
+
+func (f *fakeClient) ReplicationStatus(_ context.Context, id string) (*ReplicationReport, error) {
+	f.record("ReplicationStatus", id)
+	return &ReplicationReport{}, nil
+}
+func (f *fakeClient) RunReplication(_ context.Context, action string) error {
+	f.record("RunReplication", action)
+	return nil
+}

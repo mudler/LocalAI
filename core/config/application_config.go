@@ -116,6 +116,10 @@ type ApplicationConfig struct {
 
 	Addons AddonConfig `json:"-" yaml:"-"`
 
+	// WaitForReplication holds background admission between starting the
+	// application services and loading the primary's saved replication policy.
+	WaitForReplication bool `json:"-" yaml:"-"`
+
 	// Plugins holds the settings of the plugins in the Claude Code plugin
 	// format.
 	Plugins PluginsConfig `json:"-" yaml:"-"`

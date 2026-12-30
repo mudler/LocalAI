@@ -9,6 +9,10 @@ import (
 // Options control which tools the server registers and how the embedded
 // skill prompts are surfaced.
 type Options struct {
+	// AdmitMutation applies the host's current write policy to in-process
+	// calls. A remote client already passes through HTTP admission.
+	AdmitMutation func() error
+
 	// DisableMutating omits all tools that change server state. Used by the
 	// "--read-only" flavour of the standalone stdio CLI. It also omits the client
 	// tools that write files, spend compute to make something, or create or
@@ -51,6 +55,9 @@ func NewServer(client LocalAIClient, opts Options) *mcp.Server {
 	})
 
 	srv.AddReceivingMiddleware(actingUserMiddleware)
+	if opts.AdmitMutation != nil {
+		srv.AddReceivingMiddleware(mutationAdmission(opts.AdmitMutation))
+	}
 
 	registerModelTools(srv, client, opts)
 	registerAliasTools(srv, client, opts)

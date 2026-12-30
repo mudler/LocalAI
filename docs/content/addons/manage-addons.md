@@ -6,6 +6,16 @@ weight = 14
 
 Turn add-ons on and off, back up and restore their data, and check for and apply updates. An administrator does all of this on the **Add-ons** page. For the short version, see the [Add-ons user guide]({{% relref "/addons/user-guide" %}}).
 
+## Replicate an installed add-on
+
+For a standby in the same trust zone, open **Replication and backup** on the
+add-on details page. This opens the administrator's policy page with the
+add-on first. The owner journal, grants, package files and add-on state have
+separate policies. Keep the parent dataset and its dependencies when restoring
+a group. For a different user population or a change in account identities,
+use the portable recovery procedure. For an instance restore that keeps
+identities, see [Replication and backup]({{% relref "/administration/replication" %}}).
+
 ## Add-ons page and management
 
 The web UI serves one page for add-ons at `/app/addons`, called **Add-ons**. It is

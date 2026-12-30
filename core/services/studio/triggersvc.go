@@ -328,6 +328,9 @@ func (h *Triggers) newRunner() (*triggers.Runner, error) {
 // queued ones, then the host ends the runs whose chat is over. A test calls it
 // instead of Run.
 func (h *Triggers) Pass(ctx context.Context) error {
+	if h.svc.admitMutation() != nil {
+		return nil
+	}
 	r, err := h.ensureRunner()
 	if err != nil {
 		return err

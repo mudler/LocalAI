@@ -1034,6 +1034,13 @@ export const settingsApi = {
 // Storage reclaim (admin).
 //   status()                  -> { categories: [...], recent_events: [...] }
 //   reclaim(category, dryRun) -> the plan; only dryRun false deletes
+export const replicationApi = {
+  status: (options) => fetchJSON('/api/replication', options),
+  configure: (request) => fetchJSON('/api/replication', { method: 'PUT', body: JSON.stringify(request) }),
+  run: (action) => postJSON('/api/replication/run', { action }),
+  history: (dataset) => fetchJSON(buildUrl('/api/replication/history', { dataset })),
+}
+
 export const storageApi = {
   status: () => fetchJSON(API_CONFIG.endpoints.storage),
   reclaim: (category, dryRun) => postJSON(API_CONFIG.endpoints.storageReclaim, { category, dry_run: dryRun }),

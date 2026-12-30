@@ -6,6 +6,8 @@ import Icon from '../components/Icon'
 import ConfirmDialog from '../components/ConfirmDialog'
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import { Button, Callout, EmptyState, LoadError, Notice, Page, PageLoading, StatusChip, Tabs } from '../components/ui'
+import { useHubAuth } from '../components/hub/useHubAuth'
+import { FEATURE_REPLICATION } from '../utils/capabilities'
 import { useAuth } from '../context/AuthContext'
 import { addonsApi, addonsCatalog } from '../utils/addonsClient'
 import { apiUrl } from '../utils/basePath'
@@ -110,6 +112,8 @@ function Crumbs() {
 
 function Found({ app, actor, reloadRef, stale }) {
   const { t, i18n } = useTranslation(['addons', 'upgrade'])
+  const { features } = useHubAuth()
+  const { t: adminText } = useTranslation('admin')
   const { isAdmin, hasFeature } = useAuth()
   const navigate = useNavigate()
   const { addToast } = useOutletContext() || {}
@@ -326,6 +330,9 @@ function Found({ app, actor, reloadRef, stale }) {
             ? (
               <div className="ao-updates">
                 <p className="ao-admin-only"><Icon name="lock" aria-hidden="true" /> {t('page.adminOnly')}</p>
+                {isAdmin && features[FEATURE_REPLICATION] && (
+                  <Button variant="secondary" to={'/app/settings?group=replication&addon=' + encodeURIComponent(id)}>{adminText('replication.group.label')}</Button>
+                )}
                 <OperatorFacts
                   addon={source}
                   api={api}

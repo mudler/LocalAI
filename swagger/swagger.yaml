@@ -7545,6 +7545,21 @@ definitions:
       version:
         type: string
     type: object
+  localai.ReplicationRun:
+    properties:
+      action:
+        enum:
+        - sync
+        - verify
+        type: string
+    type: object
+  localai.ReplicationSettings:
+    properties:
+      revision:
+        type: integer
+      settings:
+        $ref: '#/definitions/replication.Settings'
+    type: object
   localai.ResumeOperationResponse:
     properties:
       jobID:
@@ -11680,6 +11695,133 @@ definitions:
         items:
           type: string
         type: array
+    type: object
+  replication.Policy:
+    properties:
+      interval_seconds:
+        type: integer
+      mode:
+        type: string
+      paths:
+        items:
+          type: string
+        type: array
+      required:
+        type: boolean
+      retention_days:
+        type: integer
+    type: object
+  replication.Receipt:
+    properties:
+      bytes:
+        type: integer
+      created:
+        type: string
+      dataset:
+        type: string
+      files:
+        type: integer
+      format:
+        type: string
+      id:
+        type: string
+      manifest_sha256:
+        type: string
+      mode:
+        type: string
+      pinned:
+        type: boolean
+      protocol:
+        type: integer
+      references:
+        type: integer
+      retention_days:
+        type: integer
+      skipped_links:
+        type: integer
+      source_version:
+        type: string
+      superseded:
+        type: string
+      verified:
+        type: string
+      version:
+        type: integer
+    type: object
+  replication.Row:
+    properties:
+      adapter:
+        type: string
+      default:
+        $ref: '#/definitions/replication.Policy'
+      dependencies:
+        items:
+          type: string
+        type: array
+      format:
+        type: string
+      id:
+        type: string
+      last_attempt:
+        type: string
+      last_error:
+        type: string
+      last_success:
+        type: string
+      modes:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      policy:
+        $ref: '#/definitions/replication.Policy'
+      position:
+        type: string
+      receipt:
+        $ref: '#/definitions/replication.Receipt'
+      running:
+        type: boolean
+      sent:
+        type: integer
+      unprotected_since:
+        type: string
+      version:
+        type: integer
+    type: object
+  replication.Settings:
+    properties:
+      enabled:
+        type: boolean
+      grace_seconds:
+        type: integer
+      policies:
+        additionalProperties:
+          $ref: '#/definitions/replication.Policy'
+        type: object
+      protect_writes:
+        type: boolean
+      verify_hours:
+        type: integer
+    type: object
+  replication.Status:
+    properties:
+      configured:
+        type: boolean
+      datasets:
+        items:
+          $ref: '#/definitions/replication.Row'
+        type: array
+      error:
+        type: string
+      last_activation:
+        type: string
+      revision:
+        type: integer
+      settings:
+        $ref: '#/definitions/replication.Settings'
+      write_blocked:
+        type: boolean
     type: object
   resourcesets.Entry:
     properties:
@@ -45976,6 +46118,75 @@ paths:
       summary: Test a remote
       tags:
       - remotes
+  /api/replication:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/replication.Status'
+      summary: List replication datasets, policies and progress (administrator)
+      tags:
+      - replication
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Settings and current revision
+        in: body
+        name: settings
+        required: true
+        schema:
+          $ref: '#/definitions/localai.ReplicationSettings'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/replication.Status'
+      summary: Change replication policy from the administrator's browser
+      tags:
+      - replication
+  /api/replication/history:
+    get:
+      parameters:
+      - description: Dataset ID
+        in: query
+        name: dataset
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/replication.Receipt'
+            type: array
+      summary: List recovery points for one dataset (administrator)
+      tags:
+      - replication
+  /api/replication/run:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: sync or verify
+        in: body
+        name: action
+        required: true
+        schema:
+          $ref: '#/definitions/localai.ReplicationRun'
+      responses:
+        "202":
+          description: Queued
+      summary: Queue replication or verification (administrator)
+      tags:
+      - replication
   /api/resources/history:
     get:
       description: Returns the points of tokens per second, power draw, GPU utilisation

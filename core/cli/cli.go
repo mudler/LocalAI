@@ -9,6 +9,7 @@ import (
 
 var CLI struct {
 	cliContext.Context `embed:""`
+	Replication        ReplicationCMD    `cmd:"" help:"Protect LocalAI data, operate a replica and restore recovery points"`
 	Benchmark          benchmark.Command `cmd:"" help:"Benchmark configured text models against a running LocalAI server"`
 	Auth               authcmd.Command   `cmd:"" help:"Recover local accounts through direct database access"`
 

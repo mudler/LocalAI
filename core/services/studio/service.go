@@ -73,9 +73,10 @@ type UserLookup func(ctx context.Context, id string) (*auth.User, error)
 
 // Deps is what the service needs.
 type Deps struct {
-	Store    store.Store
-	Provider *provider.Provider
-	Users    UserLookup
+	AdmitMutation func() error
+	Store         store.Store
+	Provider      *provider.Provider
+	Users         UserLookup
 	// StateDir holds the harness's private files, one folder per chat.
 	StateDir string
 	// HostTools supplies the tools a chat gets besides the ones the service adds
@@ -1455,9 +1456,21 @@ func (s *Service) SendWithFiles(ctx context.Context, user, conv, text string, up
 	return s.sendWithFiles(ctx, user, conv, text, up, "", nil, false)
 }
 
+// admitMutation is shared by chat sends and by scheduled work that has no
+// incoming HTTP request. Already running turns retain their normal cleanup.
+func (s *Service) admitMutation() error {
+	if s != nil && s.d.AdmitMutation != nil {
+		return s.d.AdmitMutation()
+	}
+	return nil
+}
+
 // sendWithFiles is SendWithFiles with the directive and the invocation of a
 // slash command, and with the mark of a typed message (see SendCommand).
 func (s *Service) sendWithFiles(ctx context.Context, user, conv, text string, up []session.Upload, directive string, inv *session.Invocation, typed bool) (SendResult, error) {
+	if err := s.admitMutation(); err != nil {
+		return SendResult{}, err
+	}
 	rec, err := s.getChatEffective(ctx, principal(user), conv)
 	if err != nil {
 		return SendResult{}, err

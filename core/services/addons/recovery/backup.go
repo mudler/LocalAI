@@ -565,7 +565,7 @@ func verifyDir(ctx context.Context, dir string, m Manifest, manifestSum string) 
 			return ErrBackupCorrupt
 		}
 		if e.SQLite {
-			if _, err = checkSQLite(ctx, p); err != nil {
+			if _, err = CheckSQLite(ctx, p); err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}

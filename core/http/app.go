@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
 
+	studioendpoint "github.com/mudler/LocalAI/core/http/endpoints/studio"
 	httpMiddleware "github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/http/routes"
 	"github.com/mudler/LocalAI/core/http/sse"
@@ -517,6 +518,9 @@ func API(application *application.Application) (*echo.Echo, error) {
 	// Auth is applied to _all_ endpoints. Filtering out endpoints to bypass is
 	// the role of the exempt-path logic inside the middleware.
 	e.Use(authMiddleware)
+	if application.Replication() != nil {
+		e.Use(httpMiddleware.ReplicationAdmission(application.AdmitMutation, studioendpoint.OAuthCallbackPath, studioendpoint.MCPCallbackPath))
+	}
 
 	// The incognito level of a web UI request: after auth, which it reads, and
 	// before every route middleware that keeps something (traces, usage).

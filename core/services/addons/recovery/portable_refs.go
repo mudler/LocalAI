@@ -359,7 +359,7 @@ func (p *referencePlan) stage(item portableItem, dir string, settings *contract.
 				return errors.Join(ErrBackupCorrupt, e)
 			}
 		}
-		version, e := checkSQLite(p.ctx, file)
+		version, e := CheckSQLite(p.ctx, file)
 		if e != nil || version != f.UserVersion {
 			return ErrBackupCorrupt
 		}

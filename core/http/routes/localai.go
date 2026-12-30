@@ -76,6 +76,11 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 	// Library sources of the add-on, backend and model kinds: the same store
 	// and functions as `local-ai library`. Administrators only.
 	RegisterLibrarySourceRoutes(router, app, appConfig, adminMiddleware)
+	repl := localai.ReplicationEndpoints{App: app}
+	router.GET("/api/replication", repl.Status, adminMiddleware)
+	router.PUT("/api/replication", repl.Configure, adminMiddleware)
+	router.POST("/api/replication/run", repl.Run, adminMiddleware)
+	router.GET("/api/replication/history", repl.History, adminMiddleware)
 
 	motion := localai.NewMotionEndpoints(app)
 	router.POST("/api/motion/sessions", motion.Create)
@@ -585,6 +590,7 @@ func RegisterLocalAIRoutes(router *echo.Echo,
 			},
 			"capabilities": map[string]bool{
 				"config_metadata": true,
+				"replication":     app != nil && app.Replication() != nil,
 				"config_patch":    true,
 				"vram_estimate":   true,
 				"model_storage":   true,

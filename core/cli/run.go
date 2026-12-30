@@ -38,6 +38,12 @@ import (
 // and document the deprecation in the help text.
 
 type RunCMD struct {
+	ReplicationURL               string `name:"replication-url" env:"LOCALAI_REPLICATION_URL" help:"Trusted replication receiver URL. Configure the pairing token file too" group:"replication"`
+	ReplicationTokenFile         string `name:"replication-token-file" env:"LOCALAI_REPLICATION_TOKEN_FILE" type:"existingfile" help:"Dedicated replication pairing token file" group:"replication"`
+	ReplicationEnable            bool   `name:"replication-enable" env:"LOCALAI_REPLICATION_ENABLE" help:"Enable replication on startup, including after a restart" group:"replication"`
+	ReplicationCollectionStandby string `name:"replication-collection-standby" env:"LOCALAI_REPLICATION_COLLECTION_STANDBY" help:"Monitor a separate collection database standby" group:"replication"`
+	ReplicationPostgresStandby   string `name:"replication-postgres-standby" env:"LOCALAI_REPLICATION_POSTGRES_STANDBY" help:"Monitor the named PostgreSQL standby application" group:"replication"`
+
 	AddonHostPolicy              string `name:"addon-host-policy" env:"LOCALAI_ADDON_HOST_POLICY" help:"Absolute path to administrator host operation policy JSON, read once at startup. Empty disables environment policy" group:"addons"`
 	AddonHostOps                 string `name:"addon-host-ops" env:"LOCALAI_ADDON_HOST_OPS" help:"Add-ons that may call host operations, as a comma list of addon-id=operation-prefix. An add-on that is not listed gets no host operation channel. Empty gives none" group:"addons"`
 	AddonPreinstall              string `name:"addon-preinstall" env:"LOCALAI_ADDON_PREINSTALL" help:"Absolute path to a JSON file naming add-ons to install at start from signed bundle files, read once at startup. Single node only" group:"addons"`
@@ -1277,6 +1283,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		opts = append(opts, config.WithDiagnosticsRecorder(diagnostics.NewRecorder(diagnostics.LogEvent)))
 	}
 
+	if r.ReplicationURL != "" || r.ReplicationTokenFile != "" || r.ReplicationEnable || r.ReplicationPostgresStandby != "" || r.ReplicationCollectionStandby != "" {
+		opts = append(opts, func(cfg *config.ApplicationConfig) { cfg.WaitForReplication = true })
+	}
 	app, err := application.New(opts...)
 	if err != nil {
 		return fmt.Errorf("LocalAI failed to start: %w.\nTroubleshooting steps:\n  1. Check that your models directory exists and is accessible: %s\n  2. Verify model config files are valid YAML: 'local-ai util usecase-heuristic <config>'\n  3. Check available disk space and file permissions\n  4. Run with --log-level=debug for more details\nSee https://localai.io/basics/troubleshooting/ for more help", err, r.ModelsPath)
@@ -1309,6 +1318,12 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if err := requireAuthOrTrustedBind(listenAddress, authConfigured, r.AllowInsecurePublicBind); err != nil {
 		return err
 	}
+
+	stopReplication, err := app.StartReplication(runCtx, r.ReplicationURL, r.ReplicationTokenFile, r.ReplicationPostgresStandby, r.ReplicationCollectionStandby, r.ReplicationEnable)
+	if err != nil {
+		return fmt.Errorf("replication startup: %w", err)
+	}
+	defer stopReplication()
 
 	// /readyz waits for the collections, which start once the server listens.
 	app.AwaitCollections()

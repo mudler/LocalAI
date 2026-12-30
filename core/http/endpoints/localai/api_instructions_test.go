@@ -39,7 +39,7 @@ var _ = Describe("API Instructions Endpoints", func() {
 
 			instructions, ok := resp["instructions"].([]any)
 			Expect(ok).To(BeTrue())
-			Expect(instructions).To(HaveLen(38))
+			Expect(instructions).To(HaveLen(39))
 
 			// Verify each instruction has required fields and correct URL format
 			seen := map[string]bool{}
@@ -97,6 +97,7 @@ var _ = Describe("API Instructions Endpoints", func() {
 				"remotes",
 				"p2p",
 				"decisions",
+				"replication",
 				"motion",
 				"agent-jobs",
 				"collections",
@@ -181,6 +182,16 @@ var _ = Describe("API Instructions Endpoints", func() {
 			body, _ := io.ReadAll(rec.Body)
 			Expect(string(body)).To(ContainSubstring("POST /3d/generations"))
 			Expect(string(body)).NotTo(ContainSubstring("/v1/3d/generations"))
+		})
+
+		It("advertises replication administration, including policy and history", func() {
+			req := httptest.NewRequest(http.MethodGet, "/api/instructions/replication?format=json", nil)
+			rec := httptest.NewRecorder()
+			app.ServeHTTP(rec, req)
+			Expect(rec.Code).To(Equal(http.StatusOK))
+			for _, path := range []string{"/api/replication", "/api/replication/run", "/api/replication/history"} {
+				Expect(rec.Body.String()).To(ContainSubstring(path))
+			}
 		})
 
 		It("should advertise the Decisions API", func() {

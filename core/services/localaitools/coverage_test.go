@@ -55,6 +55,8 @@ var toolToHTTPRoute = map[string]string{
 	ToolGetRouterDecisions:        "GET /api/router/decisions",
 	ToolGetRouterCorpusStats:      "GET /api/router/:name/corpus/stats",
 	ToolGetPromptCache:            "GET /api/prompt-cache",
+	ToolReplicationStatus:         "GET /api/replication and GET /api/replication/history",
+	ToolRunReplication:            "POST /api/replication/run",
 	ToolStorageStatus:             "GET /api/storage (action status), POST /api/storage/reclaim with dry_run true (action plan)",
 	ToolListAliases:               "GET /api/aliases",
 	ToolListUserAddons:            "GET /api/auth/admin/users + GET /api/auth/admin/features",
@@ -161,6 +163,7 @@ func init() {
 // must not be wrapped by a tool too (the spec below checks it); to add a tool
 // for one, move it to toolToHTTPRoute.
 var adminRoutesWithoutTool = map[string]string{
+	"PUT /api/replication": "Only an administrator's own browser may choose what secrets leave this machine or turn off protection.",
 	// The add-on routes are not assistant tools (the assistant is one
 	// process-wide server with no per-call principal); a person pins for
 	// everyone in the add-on menu.

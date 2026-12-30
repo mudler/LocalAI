@@ -53,6 +53,7 @@ func RegisterFeatureRoutes(router *echo.Echo, appConfig *config.ApplicationConfi
 			"worker_pool_state":  poolState,
 			"worker_pool_reason": poolReason,
 			"p2p":                app.P2PEnabled(),
+			"replication":        app.Replication() != nil,
 			"backend_install":    !appConfig.DisableBackendInstall,
 			"localai_assistant":  !appConfig.DisableChatsLocalAIAdmin && app.LocalAIAssistant() != nil,
 			"addon_navigation":   !appConfig.LegacyNavigation,

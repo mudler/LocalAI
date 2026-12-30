@@ -532,6 +532,9 @@ func (h *Loops) forgetChat(ctx context.Context, p, conv string) {
 // finishes the runs that no supervisor of this process watches. A test calls
 // it instead of Run.
 func (h *Loops) Pass(ctx context.Context) error {
+	if h.svc.admitMutation() != nil {
+		return nil
+	}
 	h.pass.Lock()
 	defer h.pass.Unlock()
 	if h.closed() {

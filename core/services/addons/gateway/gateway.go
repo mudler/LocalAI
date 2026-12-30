@@ -28,6 +28,7 @@ var ErrNotSent = fmt.Errorf("the add-on is not running now and nothing was sent:
 // Gateway deliberately admits lifecycle commands only until resource admission
 // and proposal confirmation are installed. Installation admin is not data access.
 type Gateway struct {
+	AdmitMutation  func() error
 	PublisherStore *publishers.Store
 	PublisherAdmin func(context.Context, contract.Actor) error
 	// AllowAppTools evaluates the current actor against the owner's host grants.
@@ -189,6 +190,9 @@ type RelayRequest struct {
 }
 
 func (g *Gateway) Dispatch(ctx context.Context, actor contract.Actor, request contract.Request) (contract.Result, error) {
+	if err := g.admit(mutation(request.Action)); err != nil {
+		return contract.Result{}, err
+	}
 	scrub(&request)
 	// The act action has its own door, Act. A frontend that forwarded it from
 	// here would let the owner run it for a consumer that was never offered it.
@@ -269,4 +273,13 @@ func (g *Gateway) dispatchLocal(ctx context.Context, actor contract.Actor, reque
 	default:
 		return contract.Result{}, ErrForbidden
 	}
+}
+
+// admit runs before handing a write to the owner. A refused write has no
+// unknown outcome. Read-only calls and cleanup of existing work may proceed.
+func (g *Gateway) admit(write bool) error {
+	if write && g.AdmitMutation != nil {
+		return g.AdmitMutation()
+	}
+	return nil
 }

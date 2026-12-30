@@ -27,6 +27,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/previousversions"
+	"github.com/mudler/LocalAI/core/services/replication"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -1822,4 +1823,23 @@ func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string
 		return nil, err
 	}
 	return &out, nil
+}
+
+func (c *Client) ReplicationStatus(ctx context.Context, dataset string) (*localaitools.ReplicationReport, error) {
+	var st replication.Status
+	if err := c.do(ctx, http.MethodGet, routeReplication, nil, &st); err != nil {
+		return nil, err
+	}
+	var history []replication.Receipt
+	if st.Configured && dataset != "" {
+		if err := c.do(ctx, http.MethodGet, routeReplicationHistory+"?dataset="+url.QueryEscape(dataset), nil, &history); err != nil {
+			return nil, err
+		}
+		st.Datasets = nil
+	}
+	return localaitools.ReplicationView(st, history), nil
+}
+
+func (c *Client) RunReplication(ctx context.Context, action string) error {
+	return c.do(ctx, http.MethodPost, routeReplicationRun, map[string]string{"action": action}, nil)
 }

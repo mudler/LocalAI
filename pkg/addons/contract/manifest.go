@@ -213,7 +213,8 @@ func (r VersionRange) isHostAPI() bool {
 // RequesterFeatureLevel.
 // Level 43: Request.Language. Not a manifest field, see
 // LanguageFeatureLevel.
-const HostFeatureLevel uint64 = 43
+// Level 44: data.replication, see ReplicationFeatureLevel.
+const HostFeatureLevel uint64 = 44
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
@@ -268,6 +269,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Data != nil && len(m.Data.Replication) > 0 {
+		return ReplicationFeatureLevel
+	}
 	if d := m.Capabilities.Delegation; d != nil && d.RunTools != "" {
 		return RunToolsFeatureLevel
 	}

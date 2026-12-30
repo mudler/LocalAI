@@ -1,0 +1,55 @@
+.replication, .replication-body, .replication-field, .replication-name, .replication-history {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--dk-space-3);
+  overflow-wrap: anywhere;
+}
+.replication { gap: var(--dk-space-4); font-size: var(--dk-text-14); }
+.replication-field, .replication-name { gap: var(--dk-space-1); }
+.replication-toggle, .replication-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dk-space-2);
+  align-items: center;
+}
+.replication-toggle { justify-content: space-between; flex-wrap: nowrap; }
+.replication-toggle > span { min-width: 0; }
+.replication-toggle > [role="switch"] { flex: none; }
+.replication-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--dk-space-3);
+  align-items: end;
+}
+.replication-data { border-top: 1px solid var(--dk-control-edge); }
+.replication-data > summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--dk-space-3);
+  padding: var(--dk-space-3) 0;
+  cursor: pointer;
+}
+.replication-data > summary::before { content: '▸'; color: var(--dk-muted); }
+.replication-data[open] > summary::before { content: '▾'; }
+.replication-data > summary::-webkit-details-marker { display: none; }
+.replication-body { padding: var(--dk-space-2) 0 var(--dk-space-4); }
+.replication-history { align-items: flex-start; }
+.replication-history ol { margin: 0; padding-left: var(--dk-space-5); max-height: 16rem; overflow-y: auto; max-width: 100%; }
+.replication-history code { display: block; font-size: var(--dk-text-12); color: var(--dk-muted); }
+.replication-save {
+  max-height: 40dvh;
+  overflow-y: auto;
+  position: sticky;
+  bottom: 0;
+  padding: var(--dk-space-3);
+  background: var(--color-bg-primary);
+  border-top: 1px solid var(--dk-control-edge);
+  justify-content: flex-end;
+  z-index: 2;
+}
+@media (max-width: 680px) {
+  .replication-data > summary { grid-template-columns: auto 1fr auto; }
+  .replication-data > summary > .text-meta { grid-area: 2 / 2 / 3 / -1; }
+}

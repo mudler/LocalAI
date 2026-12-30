@@ -94,6 +94,18 @@ abandoned directories left by a LocalAI crash before starting another backend.
 Set `$LOCALAI_BACKEND_TEMP_DIR` to choose their base volume. LocalAI always
 appends `localai-UID/backend-runtime`; the default base is `TMPDIR`.
 
+## Replication flags
+
+For the complete setup and recovery procedure, see [Replication and backup]({{% relref "/administration/replication" %}}).
+
+| Parameter | Default | Description | Environment variable |
+|---|---|---|---|
+| `--replication-url` | Unset | Trusted receiver URL for a standalone primary. HTTPS is required outside IP loopback. | `$LOCALAI_REPLICATION_URL` |
+| `--replication-token-file` | Unset | Private file holding the dedicated pairing token | `$LOCALAI_REPLICATION_TOKEN_FILE` |
+| `--replication-enable` | `false` | Turn on replication every time the primary starts, including after an administrator turns it off in Settings. Otherwise the saved choice persists. | `$LOCALAI_REPLICATION_ENABLE` |
+| `--replication-postgres-standby` | Unset | Application name of an existing physical PostgreSQL standby for the main database | `$LOCALAI_REPLICATION_POSTGRES_STANDBY` |
+| `--replication-collection-standby` | Unset | Standby application name for a separate PostgreSQL collections database | `$LOCALAI_REPLICATION_COLLECTION_STANDBY` |
+
 ## Backend Flags
 
 | Parameter | Default | Description | Environment Variable |
@@ -474,6 +486,7 @@ A `<plugin>` is an install ID or `name@marketplace`. For a plugin that runs code
 
 LocalAI supports several subcommands beyond `run`:
 
+- `local-ai replication` - Pair instances, run a receiver, take a snapshot, list, verify, pin, prune and restore recovery points
 - `local-ai models` - Manage LocalAI models and definitions
 - `local-ai backends` - Manage LocalAI backends and definitions
 - `local-ai chat` - Run the built-in terminal agent against a LocalAI server

@@ -232,6 +232,9 @@ const reasonTooManyHops = "too many automations started one another"
 // startFromTrigger hands a run of a trigger to the engine and returns the id
 // of the workflow run.
 func (w *Workflows) startFromTrigger(ctx context.Context, wf workflows.Workflow, t triggers.Trigger, run triggers.Run) (string, error) {
+	if err := w.svc.admitMutation(); err != nil {
+		return "", err
+	}
 	r, err := w.eng.Start(ctx, engine.StartRequest{WorkflowID: wf.ID, Input: StartInput(t, run), TriggerRunID: run.ID, Trace: run.Trace, Hops: run.Hops})
 	switch {
 	case errors.Is(err, engine.ErrOff):
@@ -453,6 +456,9 @@ func (w *Workflows) EnableWorkflow(ctx context.Context, user, id string, on bool
 // RunWorkflow starts a run of a workflow of user by hand, with input as the
 // received data. It may run a workflow that is off.
 func (w *Workflows) RunWorkflow(ctx context.Context, user, id string, input map[string]any) (workflows.Run, error) {
+	if err := w.svc.admitMutation(); err != nil {
+		return workflows.Run{}, err
+	}
 	if _, err := w.own(ctx, user, id); err != nil {
 		return workflows.Run{}, err
 	}

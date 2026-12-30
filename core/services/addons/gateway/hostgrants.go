@@ -169,6 +169,9 @@ func HumanSurfaceOf(ctx context.Context) bool {
 // HostGrants runs one host grants call: on the owner itself, or through the
 // carrier. A frontend never answers from its own flags or files.
 func (g *Gateway) HostGrants(ctx context.Context, a contract.Actor, call HostGrantsCall) (json.RawMessage, error) {
+	if err := g.admit(mutation(call.wireAction()) || call.Op == HostGrantsFileBegin || call.Op == HostGrantsFileDrop); err != nil {
+		return nil, err
+	}
 	if !call.valid() {
 		return nil, ErrForbidden
 	}

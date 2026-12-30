@@ -67,6 +67,7 @@ const (
 type autoRunner struct {
 	// service returns the run service, or nil while there is none.
 	service func() autoRunService
+	admit   func() error
 	delay   time.Duration
 	retries int
 
@@ -156,7 +157,18 @@ func (r *autoRunner) heldBack(ctx context.Context) upgraderun.HeldBack {
 	return held
 }
 
+func (r *autoRunner) admission() error {
+	if r == nil || r.admit == nil {
+		return nil
+	}
+	return r.admit()
+}
+
 func (r *autoRunner) start(ctx context.Context, items []upgraderun.StartItem) (upgraderun.Run, error) {
+	// Recheck on delayed retries as well as the original pass.
+	if err := r.admission(); err != nil {
+		return upgraderun.Run{}, err
+	}
 	svc := r.service()
 	if svc == nil {
 		return upgraderun.Run{}, errors.New("upgrade runs are not available")
@@ -219,6 +231,7 @@ func (a *Application) autoRunner() *autoRunner {
 			}
 			return nil
 		})
+		a.autoRuns.admit = a.AdmitMutation
 	})
 	return a.autoRuns
 }

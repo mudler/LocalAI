@@ -514,6 +514,9 @@ func (j *Jobs) clientAllowAll() bool {
 }
 
 func (j *Jobs) execute(ctx context.Context, user, clientID, taskID string, req RunRequest) (JobInfo, error) {
+	if err := j.svc.admitMutation(); err != nil {
+		return JobInfo{}, err
+	}
 	owner := principal(user)
 	t, err := j.o.Store.GetTask(ctx, owner, taskID)
 	if err != nil {
@@ -931,6 +934,9 @@ func (j *Jobs) Rerun(ctx context.Context, user, id string) (JobInfo, error) {
 // bookkeeping of jobs whose watcher is gone: their end is recorded and their
 // webhooks are delivered. The leader runs it.
 func (j *Jobs) Sweep(ctx context.Context) error {
+	if j.svc.admitMutation() != nil {
+		return nil
+	}
 	recs, err := j.o.Store.AllJobs(ctx)
 	if err != nil {
 		return err

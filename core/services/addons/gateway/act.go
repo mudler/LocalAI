@@ -18,6 +18,9 @@ import (
 // The call is never repeated. A frontend forwards it to the owner and a lost
 // answer is an unknown outcome, because the tool may have run.
 func (g *Gateway) Act(ctx context.Context, actor contract.Actor, request contract.Request) (contract.Result, error) {
+	if err := g.admit(true); err != nil {
+		return contract.Result{}, err
+	}
 	scrub(&request)
 	if request.Action != "act" {
 		return contract.Result{}, ErrForbidden
