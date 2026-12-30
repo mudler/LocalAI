@@ -341,6 +341,51 @@ inline int32_t env_int_or(const char * name, int32_t def) {
     return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
 }
 
+// LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1 (model option localai_draft_accept_gate): where the many-stream path drafts a
+// fixed length, it drafts a longer one while the measured acceptance of the first two draft positions is high
+// (mode_params::accept_gate). Off when unset.
+inline bool accept_gate_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
+// The confidence cut of the drafter (LLAMA_LOCALAI_SPEC_CONF_CUT=1) decides the length of a round at one decoding
+// stream when it is on; the acceptance gate then stays out of that round.
+inline bool accept_gate_yields_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_SPEC_CONF_CUT");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
+// The acceptance gate as a pure function. a1 and a2: the share of verified drafts accepted at the first position,
+// and at the second given the first, over all slots (every verified draft counts once, so a slot weighs by the
+// drafts it made). seen: verified drafts behind a1; seen2: behind a2 (0: only a1 is known). The gate opens at
+// open_at and closes at close_at (close_at < open_at: between the two it keeps its state), and never opens on
+// fewer than min_seen drafts.
+inline bool accept_gate_next(bool open, double a1, double a2, double seen, double seen2,
+                             double open_at, double close_at, double min_seen) {
+    const double score = seen2 >= 1.0 ? 0.5 * (a1 + a2) : a1;
+    if (open) {
+        return score > close_at;
+    }
+    return seen >= min_seen && score >= open_at;
+}
+
+// The guard of the acceptance gate as a pure function. us_floor and us_long: measured time of a round of the
+// floor length and of the long length; tok_long: measured tokens of a long round per slot; tok_floor: tokens of a
+// floor round per slot predicted from the same acceptance. Returns 1 when the long round is more than max_stretch
+// times the floor round (the gap between two messages of a stream grows with the round: a shorter long length is
+// tried), 2 when it gives under min_gain of the floor's tokens per time (the long length pauses), else 0.
+inline int accept_gate_stop(double us_floor, double us_long, double tok_floor, double tok_long,
+                            double max_stretch, double min_gain) {
+    if (us_floor <= 0.0 || us_long <= 0.0) {
+        return 0;
+    }
+    if (us_long > max_stretch * us_floor) {
+        return 1;
+    }
+    return tok_long / us_long < min_gain * (tok_floor / us_floor) ? 2 : 0;
+}
+
 // LLAMA_LOCALAI_SPEC_LEN_TUNE=1 (set by the LocalAI server for its MTP default on a discrete NVIDIA card): the
 // many-stream path measures its draft length instead of using a fixed one (mode_params::len_tune).
 inline bool len_tune_from_env() {
@@ -434,6 +479,38 @@ struct mode_params {
     int32_t multi_backoff_max = 512;  // up to this many
     int32_t multi_refresh = 1024; // drafting steps after which the plain step time is measured again
     double  multi_margin  = 1.03; // drafts must beat plain decoding by this much
+    // Acceptance gate (LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1): where the many-stream path drafts a fixed length
+    // (multi_fixed), it drafts gate_len tokens instead while the acceptance of the first two draft positions,
+    // measured on the verified drafts of all slots with a short memory, is at or above gate_open, and goes back
+    // to the fixed length at or below gate_close. On text that the drafter predicts well (structured output:
+    // about 0.85 to 0.9 at every position) a longer draft pays; on prose and conversation (0.6 to 0.8, falling
+    // with the position) it costs more verify rows than it wins. The acceptance is counted over hundreds of
+    // drafts, so it does not carry the error of the step times that moves the window price. One length for every
+    // slot of a round (see window_price for why). The guard (accept_gate_stop) compares measured rounds of both
+    // lengths: a long round over gate_stretch times the floor round shortens the long length by one token for
+    // this number of streams (the gap between two messages of a stream grows with the round), and a long length
+    // that gives under gate_gain of the floor's tokens per time pauses for gate_off_min rounds, doubled each time.
+    // The window price replaces it when both are on. With the confidence cut of the drafter on, one stream is
+    // the cut's and the gate acts from two streams. A length the user set turns it off (the server does not set
+    // the variable then).
+    bool    accept_gate   = accept_gate_from_env();
+    bool    gate_yields   = accept_gate_yields_from_env();
+    int32_t gate_len      = env_int_or("LLAMA_LOCALAI_SPEC_ACCEPT_GATE_LEN", 5);
+    double  gate_open     = env_int_or("LLAMA_LOCALAI_SPEC_ACCEPT_GATE_OPEN", 84) / 100.0;
+    double  gate_close    = env_int_or("LLAMA_LOCALAI_SPEC_ACCEPT_GATE_CLOSE", 79) / 100.0;
+    double  gate_decay    = 0.993; // weight of the past verified drafts in the gate's acceptance, per verified draft
+    double  gate_min_seen = 48.0; // verified drafts (decayed) before the gate may open
+    int32_t gate_warm     = 2;    // first rounds of a length that are not timed (a new batch shape builds its graph)
+    int32_t gate_check    = 32;   // timed rounds of the floor length before the long one runs,
+    int32_t gate_check_long = 64; // and of the long length before the guard compares them
+    double  gate_stretch  = 1.5;  // the long round may take this many times the floor round
+    // and must give this share of the floor's tokens per time. Low on purpose: both sides of the comparison
+    // carry an error of about 10% (the long rounds are timed over fewer steps, the floor's tokens are predicted),
+    // and a mark of 0.9 paused a length that measured 5% faster. The acceptance closes the gate on text that does
+    // not take long drafts; this mark only stops a clear loss.
+    double  gate_gain     = 0.75;
+    int32_t gate_off_min  = 512;  // rounds at the floor length after the guard stopped the long one,
+    int32_t gate_off_max  = 8192; // doubled each time up to this
     // Window price (LLAMA_LOCALAI_SPEC_WINDOW_PRICE=1): the many-stream path picks the draft length of each round,
     // the same for every slot of the round, as the length with the most expected tokens per measured microsecond:
     //     (1 + sum over the positions j < k of the chance that positions 0..j are all accepted) / step time of k.
@@ -1161,6 +1238,15 @@ public:
         int32_t wp_off_left = 0;   // rounds left at the floor length after lost checks
         int32_t wp_off_next = 0;   // the next such pause
         int     wp_phase   = 0;    // the current round: 1 priced, 2 a check, 3 off
+        // acceptance gate (mode_params::accept_gate)
+        int32_t g_floor    = 0;    // the fixed length of this number of streams
+        int32_t g_long     = 0;    // the long length last drafted
+        int32_t g_cap      = 0;    // the longest length the guard allows here (0: gate_len)
+        int32_t g_n[2]     = {};   // rounds seen of the floor and of the long length
+        double  g_us[2]    = {};   // their measured time, a running average
+        double  g_tok      = 0.0;  // tokens of a long round per slot, a running average
+        int32_t g_off_left = 0;    // rounds left at the floor length after the guard stopped the long one
+        int32_t g_off_next = 0;    // the next such pause
     };
     // Many-stream path of automatic mode (see mode_params::multi_streams): a fixed short draft for every
     // slot that may draft, kept while its measured break-even holds. The drafter keeps processing the
@@ -1225,6 +1311,9 @@ public:
         }
         int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
                            ? mode_par.multi_few_len : mode_par.multi_len;
+        if (gate_on((int32_t) in.size())) {
+            want = gate_plan(m, want, (int32_t) in.size());
+        }
         const bool wp = wp_on((int32_t) in.size());
         if (wp) {
             want = wp_len(m, want, (int32_t) in.size());
@@ -1267,6 +1356,9 @@ public:
         const bool wp = wp_on((int32_t) mp.slots);
         if (wp && kind == 1 && mp.us > 0.0) {
             wp_fold(multi_[mp.key]);
+        }
+        if (gate_on((int32_t) mp.slots) && kind == 1 && mp.us > 0.0) {
+            gate_fold(multi_[mp.key]);
         }
         if (mode_par.multi_fixed || kind == 0 || kind == -1 || mp.us <= 0.0) {
             return;
@@ -1323,6 +1415,108 @@ public:
                     multi_verdict(m, mp.key, mp.slots);
                 }
             }
+        }
+    }
+
+    // ---- acceptance gate (mode_params::accept_gate)
+
+    bool gate_on(int32_t n_slots) const {
+        return mode_par.accept_gate && mode_par.multi_fixed && !mode_par.window_price &&
+               !(mode_par.gate_yields && n_slots <= 1);
+    }
+
+    // The draft length of this round for every slot: the fixed length, or the long one while the gate is open.
+    int32_t gate_plan(multi_state & m, int32_t floor_len, int32_t n_slots) {
+        m.g_floor = floor_len;
+        const double seen  = gate_counts.den.size() > 0 ? gate_counts.den[0] : 0.0;
+        const double seen2 = gate_counts.den.size() > 1 ? gate_counts.den[1] : 0.0;
+        const double a1 = seen > 0.0 ? gate_counts.num[0] / seen : 0.0;
+        const double a2 = seen2 > 0.0 ? gate_counts.num[1] / seen2 : 0.0;
+        const bool open = accept_gate_next(gate_open, a1, a2, seen, seen2, mode_par.gate_open, mode_par.gate_close,
+                                           mode_par.gate_min_seen);
+        if (open != gate_open && gate_events < 16) {
+            char nb[200];
+            gate_events++;
+            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: acceptance gate %s (first two draft positions %.2f and %.2f over %.0f drafts)\n",
+                          (int) n_slots, open ? "open" : "closed", a1, a2, seen);
+            multi_event += nb;
+        }
+        gate_open = open;
+        if (m.g_off_left > 0) {
+            m.g_off_left--;
+            return floor_len;
+        }
+        const int32_t long_len = std::min(m.g_cap > 0 ? std::min(m.g_cap, mode_par.gate_len) : mode_par.gate_len, ceiling_seen);
+        if (!open || long_len <= floor_len) {
+            return floor_len;
+        }
+        if (m.g_n[0] < mode_par.gate_warm + mode_par.gate_check) {
+            return floor_len; // the floor round of this number of streams is timed first: the guard needs it
+        }
+        stats.gate_long++;
+        return long_len;
+    }
+
+    // A round of the fixed-length path was timed (mp): the guard compares the long rounds with the floor rounds.
+    void gate_fold(multi_state & m) {
+        if (mp.len <= 0 || m.g_floor <= 0 || mp.slots <= 0) {
+            return;
+        }
+        const int i = mp.len > m.g_floor ? 1 : mp.len == m.g_floor ? 0 : -1;
+        if (i < 0) {
+            return; // a round cut short by the caps of the slots: neither length
+        }
+        if (i == 1 && mp.len != m.g_long) {
+            m.g_long = mp.len;
+            m.g_n[1] = 0;
+            m.g_us[1] = m.g_tok = 0.0;
+        }
+        const int32_t n = m.g_n[i]++;
+        if (n < mode_par.gate_warm) {
+            return;
+        }
+        // a plain mean over the first 50 timed rounds, then a slow running average: one stream gives one draft
+        // a round, and a fast average of so few moves by more than the differences the guard looks for
+        const int32_t k = n - mode_par.gate_warm + 1;
+        const double w = std::max(0.02, 1.0 / (double) k);
+        const double us = k == 1 ? mp.us : std::min<double>(mp.us, 2.0 * m.g_us[i]);
+        m.g_us[i] += w * (us - m.g_us[i]);
+        if (i == 1) {
+            const double tok = ((double) mp.slots + mp.acc) / (double) mp.slots;
+            m.g_tok += w * (tok - m.g_tok);
+        }
+        if (i != 1 || m.g_n[1] < mode_par.gate_warm + mode_par.gate_check_long || m.g_n[0] < mode_par.gate_warm + mode_par.gate_check) {
+            return;
+        }
+        // the floor round at the same acceptance: 1 + the chance that positions 0..j are all accepted, summed
+        double tok_floor = 1.0, run = 1.0;
+        for (int32_t j = 0; j < m.g_floor; ++j) {
+            const double den = j < (int32_t) gate_counts.den.size() ? gate_counts.den[j] : 0.0;
+            const double a = den > 0.0 ? gate_counts.num[j] / den : 0.0;
+            run *= a;
+            tok_floor += run;
+        }
+        const int stop = accept_gate_stop(m.g_us[0], m.g_us[1], tok_floor, m.g_tok, mode_par.gate_stretch, mode_par.gate_gain);
+        if (stop == 0) {
+            return;
+        }
+        char nb[240];
+        if (stop == 1 && m.g_long - 1 > m.g_floor) {
+            m.g_cap = m.g_long - 1; // the next long rounds are timed afresh (gate_fold sees a new long length)
+            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: acceptance gate drafts %d, not %d (a round of %.1f ms against %.1f ms for drafts of %d)\n",
+                          (int) mp.slots, (int) m.g_cap, (int) m.g_long, m.g_us[1] / 1000.0, m.g_us[0] / 1000.0, (int) m.g_floor);
+        } else {
+            m.g_off_next = m.g_off_next <= 0 ? mode_par.gate_off_min : std::min(m.g_off_next * 2, mode_par.gate_off_max);
+            m.g_off_left = m.g_off_next;
+            std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams: acceptance gate paused for %d rounds (drafts of %d: %.1f ms and %.2f tokens a slot, drafts of %d: %.1f ms and %.2f predicted)\n",
+                          (int) mp.slots, (int) m.g_off_left, (int) m.g_long, m.g_us[1] / 1000.0, m.g_tok,
+                          (int) m.g_floor, m.g_us[0] / 1000.0, tok_floor);
+        }
+        m.g_n[1] = 0;
+        m.g_us[1] = m.g_tok = 0.0;
+        if (gate_off_events < 16) {
+            gate_off_events++;
+            multi_event += nb;
         }
     }
 
@@ -1721,6 +1915,10 @@ public:
         st.counts.add(n_draft, n_accepted);
         global.decay(par.decay_global);
         global.add(n_draft, n_accepted);
+        if (mode_par.accept_gate) {
+            gate_counts.decay(mode_par.gate_decay);
+            gate_counts.add(n_draft, n_accepted);
+        }
         if (mode_par.len_tune) {
             tune_counts.decay(mode_par.tune_decay);
             tune_counts.add(n_draft, n_accepted);
@@ -1898,6 +2096,9 @@ private:
     accept_counts global;
     accept_counts tune_counts; // verified drafts of the many-stream path with a measured length (slower decay)
     accept_counts wp_counts;   // verified drafts for the window price (short memory)
+    accept_counts gate_counts; // verified drafts for the acceptance gate (short memory)
+    bool gate_open = false;    // acceptance gate: the long length is drafted
+    int  gate_events = 0, gate_off_events = 0; // its log lines
     calibration calib;
     std::map<int32_t, curve> step_cost;  // by slot bucket and context bucket
     std::map<int32_t, curve> draft_cost; // by slot bucket
@@ -1905,6 +2106,7 @@ private:
     struct {
         uint64_t plans = 0, slots = 0, tokens = 0, margin_off = 0, fallbacks = 0, probes = 0, idle = 0, pending = 0;
         uint64_t wp_len[9] = {};   // window price: rounds by draft length (the last entry: 8 or more)
+        uint64_t gate_long = 0;    // acceptance gate: rounds planned at the long length
     } stats;
 
     static int32_t key(int32_t sb, int32_t cb) {

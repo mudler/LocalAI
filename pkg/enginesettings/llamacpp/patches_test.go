@@ -194,6 +194,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_mtp_vocab_paired":     "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",
 			"localai_mtp_len_tune":         "LLAMA_LOCALAI_SPEC_LEN_TUNE",
 			"localai_draft_window_price":   "LLAMA_LOCALAI_SPEC_WINDOW_PRICE",
+			"localai_draft_accept_gate":    "LLAMA_LOCALAI_SPEC_ACCEPT_GATE",
 			"localai_softcap_relu_sqr":     "LLAMA_LOCALAI_SOFTCAP_RELU_SQR",
 			"localai_mmq_few_dense":        "LLAMA_LOCALAI_MMQ_FEW_DENSE",
 			"localai_mmq_few_short":        "LLAMA_LOCALAI_MMQ_FEW_SHORT",
@@ -249,7 +250,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 		}
 		// The drafting policy files read many test variables; only the ones that are switches count here.
 		for name, envs := range map[string][]string{
-			"draft_policy.h":       {"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "LLAMA_LOCALAI_SPEC_LEN_TUNE", "LLAMA_LOCALAI_SPEC_WINDOW_PRICE"},
+			"draft_policy.h":       {"LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "LLAMA_LOCALAI_SPEC_LEN_TUNE", "LLAMA_LOCALAI_SPEC_WINDOW_PRICE", "LLAMA_LOCALAI_SPEC_ACCEPT_GATE"},
 			"draft_vocab_policy.h": {"LLAMA_LOCALAI_SPEC_VOCAB_PAIRED"},
 		} {
 			src := readBackendFile(name)
@@ -445,7 +446,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
 					"localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_fa_q4_0_rows",
 					"localai_ngram_auto", "localai_mtp_lookup", "localai_expert_pf", "localai_moe_groups", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_half", "localai_ext_moe_tiles",
-					"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mmq_few_dense", "localai_mmq_few_short", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_draft_window_price", "localai_gpu_sample_temp", "localai_gpu_sample_penalty", "localai_fast_logprobs",
+					"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mmq_few_dense", "localai_mmq_few_short", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_draft_window_price", "localai_draft_accept_gate", "localai_gpu_sample_temp", "localai_gpu_sample_penalty", "localai_fast_logprobs",
 				},
 				"larger_than_memory": {"localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload", "localai_prompt_sweep"},
 			}
@@ -483,7 +484,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				"localai_hc_norm", "localai_glue", "localai_expert_pf", "localai_moe_stream", "localai_moe_prefetch", "localai_moe_cache_preload", "localai_prompt_sweep",
 				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_half", "localai_ext_moe_tiles",
 				"localai_ext_moe_down",
-				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_draft_window_price", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_qkv_conv_replay", "localai_gdn_close_split", "localai_int8_dense_band",
+				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_draft_window_price", "localai_draft_accept_gate", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_qkv_conv_replay", "localai_gdn_close_split", "localai_int8_dense_band",
 				"localai_ngram_auto", "localai_mtp_lookup", "localai_mmq_group", "localai_ssm_conv_prefill", "localai_direct_pack", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_gdn_replay", "localai_ext_hc_link", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr",
 				"localai_result_batch", "localai_yield_park", "localai_kpool_reuse", "localai_kv_pad", "localai_mtp_prompt_lite", "localai_mtp_prompt_tail", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_softcap_relu_sqr", "localai_mmq_few_dense", "localai_qkv_conv", "localai_qkv_conv_replay", "localai_gdn_close_split", "localai_int8_dense_band",
 			} {

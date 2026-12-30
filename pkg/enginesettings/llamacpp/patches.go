@@ -605,6 +605,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "A model with a multi-token prediction (MTP) head inside its file: the server picks the number of draft tokens of each decoding round instead of one fixed length. It times rounds of each length on your machine, follows how often the model accepts the draft token at each position, and drafts the length with the most expected tokens per second, the same length for every request of the round. The length the server drafts without this setting stays as a floor: now and then a few rounds draft it, and when they are faster the server goes back to it for a while. The model verifies every draft token. It acts from 2 requests at a time; one request keeps its length. It is off by default: on an RTX 5090 it decoded 3% to 13% slower than the measured length. true turns it on, and a draft length you set turns it off.",
 	},
 	{
+		Row:    RowReplies,
+		Option: "localai_draft_accept_gate", Env: "LLAMA_LOCALAI_SPEC_ACCEPT_GATE",
+		Patch: "draft_policy.h", Default: PatchOff, Hardware: "Any GPU, a model with its MTP head inside the file",
+		Doc: "A model with a multi-token prediction (MTP) head inside its file drafts a fixed number of tokens per round on some devices. With this switch the drafter drafts a longer window (5 tokens) while the measured acceptance of the first two draft positions is high (about 0.84 or more, for example on structured output) and returns to the fixed length when it falls (about 0.79 or less). The model verifies every draft token, so each emitted token is the model's own choice. Off by default. A draft length that you set turns it off. The window price (localai_draft_window_price) replaces it when both are on.",
+	},
+	{
 		Row: RowPrompts, ChangesOutput: true, Maximum: true,
 		Quality: "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the 4096 chunk gives 0.042 and 0.060, the same top token at 93.2% and 93.1%; with localai_ext_moe_fp4 on, the 4096 chunk against the 2048 chunk gives 0.071 and 0.062, the same top token at 89.3% and 89.9%.",
 		Option:  "localai_prompt_chunk", Env: "LLAMA_LOCALAI_PROMPT_CHUNK",

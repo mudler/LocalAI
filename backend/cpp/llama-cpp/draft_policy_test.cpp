@@ -1485,6 +1485,141 @@ static void test_wp_off_keeps_the_fixed_length() {
     EXPECT(!mode_params().window_price, "off when unset");
 }
 
+// ---- acceptance gate
+
+static mode_params gated(int floor_len = 3) {
+    mode_params mp = waking_multi();
+    mp.multi_fixed   = true;
+    mp.multi_streams = 1;
+    mp.multi_len     = floor_len;
+    mp.accept_gate   = true;
+    mp.gate_yields   = false;
+    return mp;
+}
+
+static double share_of(const std::vector<int> & lens, size_t from, int len) {
+    double n = 0.0;
+    for (size_t i = from; i < lens.size(); ++i) {
+        n += lens[i] == len ? 1.0 : 0.0;
+    }
+    return n / (double) (lens.size() - from);
+}
+
+static void test_accept_gate_pure() {
+    // opens only at the upper mark and on enough drafts, closes only at the lower mark
+    EXPECT(!accept_gate_next(false, 0.90, 0.90, 10.0, 10.0, 0.84, 0.79, 48.0), "not on few drafts");
+    EXPECT(accept_gate_next(false, 0.90, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "opens at a mean of 0.85");
+    EXPECT(!accept_gate_next(false, 0.86, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "stays closed at a mean of 0.83");
+    EXPECT(accept_gate_next(true, 0.82, 0.80, 100.0, 80.0, 0.84, 0.79, 48.0), "stays open between the marks");
+    EXPECT(!accept_gate_next(true, 0.80, 0.78, 100.0, 80.0, 0.84, 0.79, 48.0), "closes at the lower mark");
+    EXPECT(accept_gate_next(false, 0.85, 0.0, 100.0, 0.0, 0.84, 0.79, 48.0), "the first position alone when the second is unknown");
+    // the guard: a long round too long, or too few tokens for its time
+    EXPECT(accept_gate_stop(70000.0, 98000.0, 2.7, 4.3, 1.5, 0.9) == 0, "more tokens a ms: goes on");
+    EXPECT(accept_gate_stop(70000.0, 110000.0, 2.7, 4.3, 1.5, 0.9) == 1, "a round 1.57 times longer is too long");
+    EXPECT(accept_gate_stop(70000.0, 98000.0, 2.7, 3.2, 1.5, 0.9) == 2, "under 0.9 of the floor's tokens a ms pauses it");
+    EXPECT(accept_gate_stop(0.0, 98000.0, 2.7, 3.2, 1.5, 0.9) == 0, "no verdict before both lengths are timed");
+    // a measured case: 5 drafts, 74.8 ms and 4.01 tokens a slot against 55.2 ms and 3.51 predicted for 3 drafts,
+    // in a cell that ran 5% faster with the long length: the default mark does not pause it
+    EXPECT(accept_gate_stop(55200.0, 74800.0, 3.51, 4.01, mode_params().gate_stretch, mode_params().gate_gain) == 0,
+           "the default mark leaves a length that is faster within the error of the comparison");
+}
+
+static void test_accept_gate_follows_the_text() {
+    for (const int n : { 1, 4, 8 }) {
+        const int floor_len = n <= 4 ? 3 : 2;
+        // predictable text: the long length; the cost model makes a long round under 1.5 times the floor round
+        wp_sim hi;
+        hi.n = n;
+        hi.row = 600.0;
+        hi.acc.assign(8, 0.88);
+        policy pol(params(), true, gated(floor_len));
+        run_wp(pol, hi, 600);
+        EXPECT(share_of(hi.lens, 200, 5) > 0.95, "high acceptance drafts the long length");
+        // the text changes to prose: back to the fixed length, and it stays there
+        wp_sim lo;
+        lo.n = n;
+        lo.row = 600.0;
+        lo.acc = { 0.76, 0.72, 0.72, 0.72, 0.72 };
+        run_wp(pol, lo, 600);
+        EXPECT(share_of(lo.lens, 200, floor_len) == 1.0, "low acceptance drafts the fixed length");
+        // and a policy that only ever saw prose or conversation never drafts the long length
+        for (const double a : { 0.60, 0.70, 0.78 }) {
+            wp_sim m;
+            m.n = n;
+            m.acc.assign(8, a);
+            policy p2(params(), true, gated(floor_len));
+            run_wp(p2, m, 1500);
+            EXPECT(share_of(m.lens, 0, floor_len) >= (a < 0.75 ? 1.0 : 0.97), "the gate stays closed under its upper mark");
+            if (std::getenv("DPT_DEBUG")) {
+                std::fprintf(stderr, "gate n %d acc %.2f: fixed length share %.4f\n", n, a, share_of(m.lens, 0, floor_len));
+            }
+        }
+    }
+}
+
+static void test_accept_gate_guard_and_switches() {
+    // rows that cost more: at 8 streams a round of 5 drafts takes 1.76 times the round of 2 and one of 4 takes
+    // 1.51 times, so the guard shortens the long length to 3 (1.25 times) and logs it
+    wp_sim m;
+    m.n = 8;
+    m.acc.assign(8, 0.9);
+    policy pol(params(), true, gated(2));
+    std::string log;
+    for (int i = 0; i < 10; ++i) {
+        run_wp(pol, m, 100);
+        log += pol.report(1);
+    }
+    EXPECT(share_of(m.lens, 500, 3) > 0.95, "the guard settles on the longest length under the stretch");
+    EXPECT(log.find("acceptance gate drafts 3, not 4") != std::string::npos, "the shorter length is logged");
+    // long drafts that the model rejects (a trap): the acceptance falls and the gate closes itself
+    wp_sim trap;
+    trap.n = 4;
+    trap.row = 600.0;
+    trap.acc.assign(8, 0.9);
+    trap.hard_long = 0.3;
+    policy p_trap(params(), true, gated(3));
+    run_wp(p_trap, trap, 2000);
+    EXPECT(share_of(trap.lens, 0, 5) < 0.2, "long rounds that are rejected stay few");
+    // off without the switch; the window price replaces it; the confidence cut owns one stream
+    mode_params off = gated();
+    off.accept_gate = false;
+    wp_sim a;
+    a.acc.assign(8, 0.92);
+    policy p_off(params(), true, off);
+    run_wp(p_off, a, 400);
+    EXPECT(share_of(a.lens, 0, 3) == 1.0, "without the switch the fixed length stays");
+    mode_params cut = gated();
+    cut.gate_yields = true;
+    wp_sim one, four;
+    one.n = 1;
+    one.acc.assign(8, 0.92);
+    four.acc.assign(8, 0.92);
+    four.row = 600.0;
+    policy p_one(params(), true, cut), p_four(params(), true, cut);
+    run_wp(p_one, one, 400);
+    run_wp(p_four, four, 400);
+    EXPECT(share_of(one.lens, 0, 3) == 1.0, "with the confidence cut on, one stream is not the gate's");
+    EXPECT(share_of(four.lens, 200, 5) > 0.95, "and four streams are");
+    // where the draft length is measured, not fixed (multi_fixed off), the gate does nothing
+    mode_params tuned = gated();
+    tuned.multi_fixed = false;
+    wp_sim t1, t2;
+    t1.acc.assign(8, 0.92);
+    t2.acc.assign(8, 0.92);
+    policy p_tuned(params(), true, tuned);
+    tuned.accept_gate = false;
+    policy p_plain(params(), true, tuned);
+    run_wp(p_tuned, t1, 600);
+    run_wp(p_plain, t2, 600);
+    EXPECT(t1.lens == t2.lens, "off the fixed-length path the switch changes no draft length");
+    setenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1", 1);
+    EXPECT(mode_params().accept_gate, "the variable turns it on");
+    setenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "0", 1);
+    EXPECT(!mode_params().accept_gate, "0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE");
+    EXPECT(!mode_params().accept_gate, "off when unset");
+}
+
 static void test_wp_one_stream_keeps_its_length() {
     // one stream: the verify pass is most of the round, so the price stays out and the floor length runs
     wp_sim m;
@@ -1589,6 +1724,9 @@ int main() {
     test_wp_guard_falls_back_to_the_floor();
     test_wp_off_keeps_the_fixed_length();
     test_wp_one_stream_keeps_its_length();
+    test_accept_gate_pure();
+    test_accept_gate_follows_the_text();
+    test_accept_gate_guard_and_switches();
     test_wp_new_shapes_are_not_timed();
     test_wp_respects_caps();
     if (failures) {

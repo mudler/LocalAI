@@ -4,6 +4,10 @@ import {
   loadedModel, mockRuntime, SCHEMA, sw, THOR_DEFAULTS, MTP_DRAFTING,
 } from './engine-runtime-fixtures.js'
 
+// Counts of the schema fixture, so a new switch does not need new numbers here.
+const rowSteps = (id) => SCHEMA.speed_rows.find(r => r.id === id).switches.length
+const switchCount = SCHEMA.flags.filter(f => f.group === 'localai_patches' && !SCHEMA.speed_rows.some(r => r.max_key === f.key)).length
+
 // The Runtime tuning section of the model editor for the first engine,
 // llama.cpp: the settings of a
 // llama-cpp model as fields built from the server's schema, the tensor
@@ -289,8 +293,8 @@ test.describe('Runtime tuning: speed rows', () => {
       await expect(level(page, row, 'auto')).toHaveAttribute('aria-checked', 'true')
     }
     // Nothing is loaded: the lines count the steps of the schema, and one line says how to learn more.
-    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Automatic: up to 37 steps, each on the hardware where it measured faster.')
-    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText('Automatic: up to 37 steps, each on the hardware where it measured faster.')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText(`Automatic: up to ${rowSteps('prompts')} steps, each on the hardware where it measured faster.`)
+    await expect(page.getByTestId('rt-speed-replies-line')).toHaveText(`Automatic: up to ${rowSteps('replies')} steps, each on the hardware where it measured faster.`)
     await expect(page.getByTestId('rt-not-loaded')).toHaveText('Load the model to see what applies to this GPU.')
     // The row for models that run partly from disk waits for a model that does.
     await expect(page.getByTestId('rt-speed-larger_than_memory')).toHaveCount(0)
@@ -298,7 +302,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const row of ['prompts', 'replies']) await expect(page.getByTestId(`rt-speed-${row}-set`)).not.toContainText(/patch|kernel|fusion/i)
     // The 42 switches are in one fold, closed, and the old group is gone.
     await expect(page.getByTestId('rt-group-localai_patches')).toHaveCount(0)
-    await expect(page.getByTestId('rt-switches-toggle')).toHaveText('Advanced: individual switches (85)')
+    await expect(page.getByTestId('rt-switches-toggle')).toHaveText(`Advanced: individual switches (${switchCount})`)
     await expect(field(page, 'options-localai_pdl_stage-field')).toBeHidden()
   })
 
@@ -362,7 +366,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 37 + 37 + 4)
+    expect(written).toHaveLength(1 + 37 + 38 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -488,7 +492,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',
       localai_mtp_len_tune: 'NVIDIA GPU with its own memory, a model with its MTP head inside the file',
       localai_draft_window_price: 'Any GPU, a model with its MTP head inside the file',
-      localai_prompt_lane: 'Every backend',
+      localai_draft_accept_gate: 'Any GPU, a model with its MTP head inside the file',
       localai_softcap_relu_sqr: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_mxfp4_gb10: 'NVIDIA GB10',
       localai_mmq_few_dense: 'NVIDIA Thor',
@@ -712,7 +716,7 @@ test.describe('Runtime tuning: what the loaded model detected', () => {
     await ready(page)
     await openSwitches(page)
     await expect(label(page, 'pdl_stage')).toHaveText('Default (On)')
-    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText('up to 37 steps')
+    await expect(page.getByTestId('rt-speed-prompts-line')).toContainText(`up to ${rowSteps('prompts')} steps`)
     await expect(page.getByTestId('rt-detected')).toHaveCount(0)
   })
 })

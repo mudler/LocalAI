@@ -2994,6 +2994,19 @@
       "hardware": "Any GPU, a model with its MTP head inside the file"
     },
     {
+      "key": "localai_draft_accept_gate",
+      "target": "option",
+      "path": "options",
+      "option": "localai_draft_accept_gate",
+      "type": "bool",
+      "default": "off",
+      "doc": "A model with a multi-token prediction (MTP) head inside its file drafts a fixed number of tokens per round on some devices. With this switch the drafter drafts a longer window (5 tokens) while the measured acceptance of the first two draft positions is high (about 0.84 or more, for example on structured output) and returns to the fixed length when it falls (about 0.79 or less). The model verifies every draft token, so each emitted token is the model's own choice. Off by default. A draft length that you set turns it off. The window price (localai_draft_window_price) replaces it when both are on.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_SPEC_ACCEPT_GATE",
+      "hardware": "Any GPU, a model with its MTP head inside the file"
+    },
+    {
       "key": "localai_prompt_chunk",
       "target": "option",
       "path": "options",
@@ -4023,6 +4036,9 @@
         },
         {
           "key": "localai_draft_window_price"
+        },
+        {
+          "key": "localai_draft_accept_gate"
         },
         {
           "key": "localai_gpu_sample_temp",

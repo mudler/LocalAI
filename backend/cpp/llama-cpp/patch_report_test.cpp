@@ -286,6 +286,16 @@ int main() {
         EXPECT(state_of(cpu, "localai_prompt_lane") == "on");
     }
 
+    // The acceptance gate of the draft length: off unless the variable is "1"; no Automatic rule on any device.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1"}}));
+        EXPECT(state_of(on, "localai_draft_accept_gate") == "on");
+        const auto off = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "0"}}));
+        EXPECT(state_of(off, "localai_draft_accept_gate") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_accept_gate") == "off");
+    }
+
     // Temperature sampling on the backend: on where the memory is shared, on elsewhere only when asked, off with "0".
     {
         const auto gb10 = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));

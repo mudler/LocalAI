@@ -3240,6 +3240,18 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
                 }
             }
+            // localai_draft_accept_gate (draft_policy.h, mode_params::accept_gate) is opt-in: where the drafter
+            // drafts a fixed length, it drafts a longer one while the measured acceptance of the first two draft
+            // positions is high. A length the user set stays.
+            if (mtp_only && by_default && request->ngpulayers() != 0 && request->draftmodel().empty()) {
+                if (spec_n_max_set) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "0");
+                }
+                const char * ag = std::getenv("LLAMA_LOCALAI_SPEC_ACCEPT_GATE");
+                if (ag != nullptr && !strcmp(ag, "1")) {
+                    SRV_INF("%s", "spec_mode: the draft length follows the measured acceptance of the drafts (localai_draft_accept_gate)\n");
+                }
+            }
             // MTP head, a discrete NVIDIA card: the draft length is measured on the machine (draft_policy.h,
             // mode_params::len_tune) and one stream takes the same path as several, a drafter that never rests.
             // The unified-memory parts keep the fixed lengths measured on them (mtp_policy above). A length the
