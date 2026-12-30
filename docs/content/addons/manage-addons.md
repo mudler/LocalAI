@@ -494,10 +494,11 @@ unpacked trees or copies of its programs, so a backup and the time the add-on is
 it do not grow with them. The backup `manifest.json` lists them under `cache`. The owner's access state (resources and shares), the proposals
 of the add-on and the conversation selections are copied beside it.
 
-A server binary built without cgo, as the released binaries are, reads databases with SQLite
-3.41. It cannot back up a database whose schema needs a later release, for example
-`concat()`, `octet_length()` or JSONB, so an upgrade of that add-on is refused. The
-container images are built with cgo and do not have this limit.
+The server's SQLite engine must understand the schema of each add-on database
+before it can back it up or verify it. Server builds with and without cgo
+can include different SQLite versions. Test recovery on the intended target
+before an upgrade or downgrade. See [continuous replication]({{% relref "/administration/replication#follow-changes-continuously" %}})
+for instance backups that also keep the original accounts and grants.
 
 Ordinary files are copied sparsely so holes in files such as Sandbox VM disks do not
 become allocated zero-filled regions in the backup. Their logical size and digest stay

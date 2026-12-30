@@ -1345,6 +1345,8 @@ type ReplicationReport struct {
 type ReplicationEntry struct {
 	ID               string    `json:"dataset"`
 	Mode             string    `json:"mode"`
+	Continuous       bool      `json:"continuous,omitempty"`
+	SQLiteStreams    int       `json:"sqlite_streams,omitempty"`
 	Required         bool      `json:"required,omitempty"`
 	Running          bool      `json:"running,omitempty"`
 	UnprotectedSince time.Time `json:"unprotected_since,omitzero"`
@@ -1363,18 +1365,19 @@ func ReplicationView(st replication.Status, points []replication.Receipt) *Repli
 	}
 	for _, d := range st.Datasets {
 		e := ReplicationEntry{
-			ID: d.ID, Mode: d.Policy.Mode, Required: d.Policy.Required, Running: d.Running,
+			ID: d.ID, Mode: d.Policy.Mode, Continuous: d.Policy.Continuous, Required: d.Policy.Required, Running: d.Running,
 			LastSuccess: d.LastSuccess, UnprotectedSince: d.UnprotectedSince, Error: d.LastError,
 		}
 		if p := d.Receipt; p != nil {
 			e.Receipt = p.ID
 			e.Verified = p.Verified
 			e.References = p.References
+			e.SQLiteStreams = p.SQLiteStreams
 		}
 		r.Entries = append(r.Entries, e)
 	}
 	for _, p := range points[:min(20, len(points))] {
-		r.Entries = append(r.Entries, ReplicationEntry{ID: p.Dataset, Mode: p.Mode, LastSuccess: p.Created, Receipt: p.ID, Verified: p.Verified, References: p.References})
+		r.Entries = append(r.Entries, ReplicationEntry{ID: p.Dataset, Mode: p.Mode, LastSuccess: p.Created, Receipt: p.ID, Verified: p.Verified, References: p.References, SQLiteStreams: p.SQLiteStreams})
 	}
 	return r
 }

@@ -48,6 +48,7 @@ type Policy struct {
 	Mode            string   `json:"mode"`
 	Paths           []string `json:"paths,omitempty"`
 	Required        bool     `json:"required"`
+	Continuous      bool     `json:"continuous,omitempty"`
 	IntervalSeconds int      `json:"interval_seconds"`
 	RetentionDays   int      `json:"retention_days"`
 }
@@ -96,6 +97,7 @@ type Kind string
 const (
 	Bytes     Kind = "bytes"
 	SQLite    Kind = "sqlite"
+	SQLiteLTX Kind = "sqlite-ltx"
 	Bolt      Kind = "bbolt"
 	JSON      Kind = "json"
 	Model     Kind = "model"
@@ -104,13 +106,14 @@ const (
 )
 
 type File struct {
-	Path       string   `json:"path"`
-	Kind       Kind     `json:"kind"`
-	Size       int64    `json:"size"`
-	SHA256     string   `json:"sha256"`
-	Executable bool     `json:"executable,omitempty"`
-	Chunks     []string `json:"chunks,omitempty"`
-	Target     string   `json:"target,omitempty"`
+	Path       string    `json:"path"`
+	Kind       Kind      `json:"kind"`
+	Size       int64     `json:"size"`
+	SHA256     string    `json:"sha256"`
+	Executable bool      `json:"executable,omitempty"`
+	Chunks     []string  `json:"chunks,omitempty"`
+	Target     string    `json:"target,omitempty"`
+	LTX        []Segment `json:"ltx,omitempty"`
 }
 
 // Keep the routable envelope independent of the payload format. A storage
@@ -153,6 +156,7 @@ type Receipt struct {
 	Bytes          int64     `json:"bytes"`
 	Files          int       `json:"files"`
 	References     int       `json:"references"`
+	SQLiteStreams  int       `json:"sqlite_streams,omitempty"`
 	Verified       time.Time `json:"verified"`
 	Pinned         bool      `json:"pinned,omitempty"`
 	Superseded     time.Time `json:"superseded,omitzero"`
@@ -162,7 +166,7 @@ type Receipt struct {
 // A confirmation must refer to the same immutable point.
 func (r Receipt) samePoint(other Receipt) bool {
 	return r.ID == other.ID && r.ManifestSHA256 == other.ManifestSHA256 && r.Envelope == other.Envelope && r.Created.Equal(other.Created) &&
-		r.Bytes == other.Bytes && r.Files == other.Files && r.References == other.References
+		r.Bytes == other.Bytes && r.Files == other.Files && r.References == other.References && r.SQLiteStreams == other.SQLiteStreams
 }
 
 // Target is implemented by both local storage and the instance protocol.
@@ -248,7 +252,15 @@ func (m Manifest) encode() ([]byte, error) {
 		if f.Kind != Link && f.Target != "" {
 			return nil, ErrInvalid
 		}
+		if f.Kind != SQLiteLTX && len(f.LTX) != 0 {
+			return nil, ErrInvalid
+		}
 		switch f.Kind {
+		case SQLiteLTX:
+			if err := f.validateLTX(); err != nil {
+				return nil, err
+			}
+			continue
 		case Link:
 			if !m.validAlias(f) {
 				return nil, ErrInvalid
@@ -263,13 +275,8 @@ func (m Manifest) encode() ([]byte, error) {
 		default:
 			return nil, ErrUnsupported
 		}
-		if len(f.Chunks) != int((f.Size+chunkSize(f.Kind)-1)/chunkSize(f.Kind)) {
+		if !f.validChunks() {
 			return nil, ErrInvalid
-		}
-		for _, key := range f.Chunks {
-			if !validHash.MatchString(key) {
-				return nil, ErrInvalid
-			}
 		}
 	}
 	for _, c := range m.Checks {
@@ -282,6 +289,18 @@ func (m Manifest) encode() ([]byte, error) {
 		return nil, fmt.Errorf("replication manifest exceeds %d bytes", maxManifest)
 	}
 	return b, err
+}
+
+func (f File) validChunks() bool {
+	if int64(len(f.Chunks)) != (f.Size+chunkSize(f.Kind)-1)/chunkSize(f.Kind) {
+		return false
+	}
+	for _, key := range f.Chunks {
+		if !validHash.MatchString(key) {
+			return false
+		}
+	}
+	return true
 }
 
 func chunkSize(k Kind) int64 {

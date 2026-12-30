@@ -63,7 +63,7 @@ func (s *Store) check(ctx context.Context, m Manifest, into string) error {
 		entries[f.Path] = f
 	}
 	for _, c := range m.Checks {
-		if entries[c.Database].Kind != SQLite {
+		if k := entries[c.Database].Kind; k != SQLite && k != SQLiteLTX {
 			return ErrInvalid
 		}
 	}
@@ -88,7 +88,7 @@ func (s *Store) check(ctx context.Context, m Manifest, into string) error {
 			if err := checkBolt(file); err != nil {
 				return err
 			}
-		case SQLite:
+		case SQLite, SQLiteLTX:
 			if _, err := recovery.CheckSQLite(ctx, file); err != nil {
 				return fmt.Errorf("SQLite integrity: %w", err)
 			}
@@ -151,6 +151,9 @@ func checkDocument(file string, kind Kind) error {
 }
 
 func (s *Store) materialize(ctx context.Context, f File, file string) error {
+	if f.Kind == SQLiteLTX {
+		return s.restoreLTX(ctx, f, file)
+	}
 	if file == "" {
 		return s.writeFile(ctx, f, io.Discard)
 	}

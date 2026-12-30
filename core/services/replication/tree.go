@@ -362,10 +362,23 @@ func (r Root) snapshot(ctx context.Context, item treeFile, name, tmp string, w W
 		} else {
 			err = copyBolt(src, dest)
 		}
-	case slices.Contains(r.CoreDB, item.rel):
-		err = snapshotCore(ctx, src, dest)
 	default:
-		err = recovery.SnapshotSQLite(ctx, src, dest)
+		// Custom validators expect a standalone file in the primary's
+		// scratch directory. The built-in checks run on the receiver.
+		if p, ok := w.(*publisher); ok && p.wal != nil && p.scratch == "" {
+			streamed, err := p.addWAL(name, src)
+			if err != nil {
+				return err
+			}
+			if streamed {
+				return samePath(src, item.info)
+			}
+		}
+		if slices.Contains(r.CoreDB, item.rel) {
+			err = snapshotCore(ctx, src, dest)
+		} else {
+			err = recovery.SnapshotSQLite(ctx, src, dest)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("snapshot %s: %w", kind, err)

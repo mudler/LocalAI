@@ -323,11 +323,22 @@ var _ = Describe("LocalAI dataset adapters", func() {
 		}
 		first := newObject("first")
 		c := coordinator()
+		now := time.Now().UTC()
+		c.now = func() time.Time { return now }
+		status := c.Status()
+		policy := status.Settings.Policies["core.state"]
+		policy.Continuous = true
+		policy.IntervalSeconds = 3600
+		status.Settings.Policies["core.state"] = policy
+		Expect(c.Configure(status.Settings, status.Revision)).To(Succeed())
 		Expect(c.Sync(ctx)).To(Succeed())
 		Expect(objects.reads).To(Equal(1))
 		poll := func() {
 			GinkgoHelper()
-			jobs := c.jobs("change:core.state")
+			now = now.Add(4 * time.Second)
+			Expect(c.jobs("schedule")).To(BeEmpty())
+			now = now.Add(time.Second)
+			jobs := c.jobs("schedule")
 			Expect(jobs).To(HaveLen(1))
 			Expect(jobs[0](ctx)).To(Succeed())
 			Expect(c.publishSet(ctx)).To(Succeed())

@@ -189,6 +189,9 @@ func (s *Store) Commit(ctx context.Context, m Manifest) (Receipt, error) {
 func (m Manifest) receipt(sum string, created time.Time) Receipt {
 	p := Receipt{Envelope: m.Envelope, ID: pointID(sum, created), ManifestSHA256: sum, Created: created, Verified: created, Files: len(m.Files)}
 	for _, f := range m.Files {
+		if f.Kind == SQLiteLTX {
+			p.SQLiteStreams++
+		}
 		if f.Kind == Reference {
 			p.References++
 		} else {
@@ -204,19 +207,28 @@ func pointID(sum string, created time.Time) string {
 
 func (s *Store) present(ctx context.Context, m Manifest) error {
 	for _, f := range m.Files {
-		for i, key := range f.Chunks {
-			if err := ctx.Err(); err != nil {
+		for part := range f.objects {
+			if err := s.presentFile(ctx, part); err != nil {
 				return err
 			}
-			st, err := os.Lstat(s.object(key))
-			if err != nil || !st.Mode().IsRegular() {
-				return ErrMissing
-			}
-			if st.Size() != min(chunkSize(f.Kind), f.Size-int64(i)*chunkSize(f.Kind)) {
-				// Missing() still sees a truncated file. Confirm the hash
-				// before quarantining so a retry can upload a fresh copy.
-				return s.writeFile(ctx, f, io.Discard)
-			}
+		}
+	}
+	return nil
+}
+
+func (s *Store) presentFile(ctx context.Context, f File) error {
+	for i, key := range f.Chunks {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		st, err := os.Lstat(s.object(key))
+		if err != nil || !st.Mode().IsRegular() {
+			return ErrMissing
+		}
+		if st.Size() != min(chunkSize(f.Kind), f.Size-int64(i)*chunkSize(f.Kind)) {
+			// Missing() still sees a truncated file. Confirm the hash
+			// before quarantining so a retry can upload a fresh copy.
+			return s.writeFile(ctx, f, io.Discard)
 		}
 	}
 	return nil
@@ -414,8 +426,10 @@ func (s *Store) Prune(ctx context.Context) error {
 			retained[p.Dataset] = p.ID
 		}
 		for _, f := range m.Files {
-			for _, key := range f.Chunks {
-				live[key] = true
+			for part := range f.objects {
+				for _, key := range part.Chunks {
+					live[key] = true
+				}
 			}
 		}
 	}

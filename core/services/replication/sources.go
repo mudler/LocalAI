@@ -182,7 +182,7 @@ func (l Local) Providers(ctx context.Context) ([]Provider, error) {
 			return nil, err
 		}
 		for _, p := range out {
-			if tree, ok := p.(interface{ roots() []Root }); ok {
+			if tree, ok := p.(treeSource); ok {
 				roots := tree.roots()
 				for i := range roots {
 					// Skip both hard links and the configured path. The

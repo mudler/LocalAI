@@ -5,7 +5,8 @@ weight = 86
 keywords = ["backup", "replication", "recovery", "SQLite", "standby"]
 +++
 
-A standalone LocalAI server can send regular snapshots to a second instance.
+A standalone LocalAI server can follow changes continuously or send scheduled
+snapshots to a second instance. Choose a strategy for each dataset.
 The **primary** runs the application. The **receiver** stores recovery points
 without loading models, running add-ons or starting jobs. It can also forward
 application traffic. Replication is off by default.
@@ -57,7 +58,8 @@ are startup options so changing an admin setting cannot redirect backups.
 ## Choose what to protect
 
 Open **Settings → Replication and backup** as an administrator. Review each
-dataset, choose the interval and history period, then turn on **Enable
+dataset, choose continuous replication or a schedule and the history period,
+then turn on **Enable
 replication** and save. An add-on's management page links to its own entries.
 Use **Sync now** for a full source scan and **Verify now** for a fresh check
 of the stored data. Both run in the background. Check the result and time
@@ -101,10 +103,60 @@ links, absolute paths, missing targets and links outside the selected
 files are skipped and counted. Other datasets skip all links. Review
 the counts and any platform-specific dependencies before a cutover.
 
-Changes at the top of an asset directory trigger a scan after a short quiet
-period. Scheduled scans catch nested changes. The first inventory and manual
-syncs read every selected and referenced file. Regular scans reuse the last
-in-memory file identity, size and modification time for unchanged large blobs.
+## Follow changes continuously
+
+Expand a dataset and turn on **Continuous replication**. Save the change
+and wait for a confirmed recovery set. The switch is off by default,
+including for newly discovered add-on datasets. The choice is local to the
+standalone primary. The command `replication snapshot` remains a one-time copy.
+
+| Source | How changes reach the receiver |
+|---|---|
+| SQLite in WAL mode | A built-in Litestream worker sends a base snapshot followed by compressed LTX files containing committed page changes. The settings page counts SQLite streams in the last confirmed point. |
+| SQLite in rollback journal mode | File notifications trigger consistent database snapshots. The original journal mode stays in place. |
+| Files, logs, model weights, file-based collections and add-on data | LocalAI watches included directories recursively and batches changes for about one second. A new point reflects additions, edits, renames and deletions. Selection and inventory rules still apply. |
+| Trusted publishers | A file change triggers a consistent bbolt read transaction. |
+| S3 workspace blobs | LocalAI polls object membership every five seconds or at the selected interval if shorter. It downloads new content addresses and records deletions. |
+| PostgreSQL | PostgreSQL streams the WAL to an operator-managed physical standby. LocalAI checks its flush position every five seconds or at the selected interval if shorter. A check can wait up to ten seconds for a slow standby. |
+
+The **Rescan interval** catches missed notifications. Use it even on local
+disks. Where the OS cannot watch the tree, LocalAI polls while retrying the
+subscription. Continuous replication is asynchronous. Several writes can
+share a point and an outage can delay publication. **Sync now** forces a
+fresh scan. Keep using **Verify now** for a complete integrity check.
+
+### SQLite and Litestream
+
+Upgrade the receiver before enabling continuous SQLite replication. It must
+understand the `sqlite-ltx` file kind. Earlier receivers can still accept
+scheduled snapshots. No separate Litestream installation, service or network
+listener is needed. One child of the LocalAI executable reads the WAL outside
+the application's SQLite lock domain. The worker needs access to the source
+database and its sidecars. [Litestream](https://litestream.io/how-it-works/)
+creates `_litestream_seq` and `_litestream_lock` in each streamed database
+and periodically checkpoints the WAL. Avoid running a second Litestream
+worker on the same file. Allow room in the private `data/replication`
+directory for the local LTX files and a staged copy. Keep WAL databases on
+filesystems with reliable SQLite locking.
+
+Every point names the complete list of LTX files needed to recover each
+database. Points share unchanged chunks. The receiver checks transaction
+order and reconstructs the requested position before checking its integrity
+and attachment references. The outer file digest identifies the ordered
+LTX plan. Each segment has its own byte digest. The worker compacts batches
+of changes separately so a busy database can keep its original base. A
+restart, policy change, database replacement or long delta chain can start
+a new base snapshot. Allow for local disk space and CPU on the receiver
+to rebuild and check the database at each new recovery point.
+The previous recovery set stays available while the next one is prepared.
+A restore produces a regular SQLite database with no dependency on a
+running worker. Older points and pins remain usable.
+
+With continuous replication off, changes at the top of an asset directory
+still trigger a scan after a short quiet period. Scheduled scans catch
+nested changes. The first inventory and manual syncs read every selected
+and referenced file. Regular scans reuse the last in-memory file identity,
+size and modification time for unchanged large blobs.
 The receiver requests missing SHA-256 chunks only. Network interruptions can
 leave reusable chunks, never a partially published file. Keep temporary
 disk space available for standalone database copies and validation. Each
@@ -116,12 +168,11 @@ into smaller datasets if the manifest exceeds this limit.
 Each dataset is a consistency group. A point becomes visible only after the
 receiver validates its manifest and bytes. It reconstructs SQLite snapshots,
 runs an integrity check and validates declared attachment references and
-hashes. SQLite reads the committed state including a live WAL through
-`VACUUM INTO`. The receiver stores a standalone database in 64 KiB chunks.
-This method reads the database again when it changes. It does not continuously
-stream the WAL or preserve physical page positions. Use explicit primary keys
-for persistent application IDs. The trusted publisher database uses a bbolt
-read transaction. Ordinary files use 4 MiB chunks.
+hashes. For scheduled snapshots, SQLite reads committed state including
+the WAL through `VACUUM INTO`. The receiver stores a standalone database
+in 64 KiB chunks. This method reads the database again when it changes
+and can change physical page positions. Use explicit primary keys for
+persistent application IDs. Ordinary files and LTX segments use 4 MiB chunks.
 
 The **recovery set** names the published point for each included dataset.
 The receiver replaces that list atomically, so the default restore does not
@@ -300,7 +351,12 @@ coordinator. A provider has two required methods.
 Implement `RevisionSource` for a cheap indication of change. A revision
 must cover every input, including database sidecars. A `ChangeSource`
 may signal a rescan from `Subscribe` until its context is canceled.
-Scheduled scans remain the fallback. To monitor native replication, use
+Scheduled scans remain the fallback. With `continuous: true` a provider
+without a subscription is polled at most five seconds apart when idle.
+Use a tree's `CoreDB` or an add-on's database declarations to identify
+managed SQLite files. Ordinary uploaded SQLite files stay opaque. Custom
+primary-side validators that need standalone files continue to receive
+snapshots. To monitor native replication, use
 `External` and implement `Monitor.Check`. Return a non-sensitive position
 only after the external system confirms durability.
 
@@ -321,6 +377,8 @@ to the paired receiver and requires that host to be trusted.
 | `POST /api/replication/run` | Queue `{"action":"sync"}` or `{"action":"verify"}` |
 | `PUT /api/replication` | Save `settings` and the last observed `revision` from the administrator's own browser tab |
 
-All four routes require administrator access. A stale settings revision
+Set `settings.policies[dataset].continuous` to `true` to follow changes.
+The last confirmed receipt includes `sqlite_streams` when it contains
+Litestream databases. All four routes require administrator access. A stale settings revision
 returns HTTP 409. LocalAI Assistant exposes `replication_status` and
 `run_replication`. Policy changes remain in the administrator's browser.

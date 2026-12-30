@@ -25,6 +25,7 @@ const failureKeys = {
   'cannot publish recovery set': 'activation',
   'cannot reach receiver': 'connection',
   'receiver rejected pairing token': 'pairing',
+  'cannot capture SQLite WAL': 'wal',
 }
 
 const reason = (t, message) => Object.hasOwn(failureKeys, message) ? t('errors.' + failureKeys[message]) : t('failed')
@@ -90,7 +91,7 @@ function Dataset({ row, policy, onChange, t, focus, enabled }) {
       <summary>
         <span className="replication-name">
           <strong>{name}</strong>
-          <span className="text-meta">{t('modes.' + policy.mode)}{policy.required && ' · ' + t('required')}</span>
+          <span className="text-meta">{t('modes.' + policy.mode)}{!off && policy.continuous && ' · ' + t('continuous')}{policy.required && ' · ' + t('required')}</span>
         </span>
         <span className="text-meta" title={t('lastConfirmed')}>{active && date(row.last_success)}</span>
         <StatusChip tone={tone} label={badge} />
@@ -107,9 +108,11 @@ function Dataset({ row, policy, onChange, t, focus, enabled }) {
               </select>
             </span>
           </label>
-          {!off && <Seconds label={t('interval')} min={1} value={policy.interval_seconds} onChange={interval_seconds => onChange({ interval_seconds })} />}
+          {!off && <Seconds label={t(policy.continuous ? 'rescan' : 'interval')} min={1} value={policy.interval_seconds} onChange={interval_seconds => onChange({ interval_seconds })} />}
           {!off && policy.mode !== 'external' && <Seconds label={t('retention')} max={36500} value={policy.retention_days} onChange={retention_days => onChange({ retention_days })} />}
         </div>
+        {!off && <Toggle label={t('continuous')} checked={!!policy.continuous} onChange={continuous => onChange({ continuous })} />}
+        {!off && policy.continuous && <span className="text-note">{t(policy.mode === 'external' ? 'monitorHint' : 'continuousHint')}</span>}
         {policy.mode === 'inventory' && <Callout>{t('inventory')}</Callout>}
         {policy.mode === 'selected' && (
           <label className="replication-field">
@@ -124,6 +127,7 @@ function Dataset({ row, policy, onChange, t, focus, enabled }) {
         {receipt && active && (
           <div className="text-note">
             {t('lastVerified')} {date(receipt.verified)} · {formatBytes(receipt.bytes)} · {t('sent')} {formatBytes(row.sent)}
+            {receipt.sqlite_streams > 0 && <p>{t('streams')} · {receipt.sqlite_streams}</p>}
             {receipt.references > 0 && <p>{t('references')} {receipt.references}</p>}
             {receipt.skipped_links > 0 && <Callout tone="warn">{t('links')} {receipt.skipped_links}</Callout>}
           </div>

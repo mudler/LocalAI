@@ -69,6 +69,7 @@ type Coordinator struct {
 	providers        map[string]Provider
 	running          map[string]bool
 	pending          map[string]string
+	dirty            map[string]changedPaths
 	cancel           map[string]context.CancelFunc
 	activate         chan struct{}
 	revisions        map[string]string
@@ -88,6 +89,7 @@ func New(dir string, target Target, discover Discover) (*Coordinator, error) {
 	c := &Coordinator{
 		path: filepath.Join(dir, "state.json"), target: target, discover: discover,
 		running: map[string]bool{}, pending: map[string]string{}, cancel: map[string]context.CancelFunc{}, revisions: map[string]string{},
+		dirty:    make(map[string]changedPaths),
 		now:      func() time.Time { return time.Now().UTC() },
 		activate: make(chan struct{}, 1), wake: make(chan string, 2),
 		required: make(chan struct{}, 2), normal: make(chan struct{}, 2),
@@ -355,6 +357,11 @@ func (c *Coordinator) Configure(s Settings, revision uint64) error {
 			delete(c.state.Progress, id)
 		} else if !old.Settings.Enabled || p.Mode != prev.Mode || !slices.Equal(p.Paths, prev.Paths) {
 			c.state.Progress[id] = Progress{UnprotectedSince: c.now()}
+		} else if p.Continuous != prev.Continuous {
+			// Keep the last recoverable point while the new strategy seeds.
+			r := c.state.Progress[id]
+			r.files = nil
+			c.state.Progress[id] = r
 		}
 	}
 	if !s.Enabled {
@@ -408,11 +415,12 @@ func (c *Coordinator) blocked() bool {
 		state := c.state.Progress[id]
 		since := state.UnprotectedSince
 		if !state.LastSuccess.IsZero() {
-			due := state.LastSuccess.Add(time.Duration(p.IntervalSeconds) * time.Second)
+			interval := scanInterval(p, c.providers[id])
+			due := state.LastSuccess.Add(interval)
 			if since.IsZero() || due.Before(since) {
 				// With zero grace, a failed attempt blocks immediately. Allow a
 				// healthy in-flight poll to complete before treating silence as failure.
-				if s.GraceSeconds > 0 || (since.IsZero() && now.Sub(due) > time.Duration(p.IntervalSeconds)*time.Second) {
+				if s.GraceSeconds > 0 || (since.IsZero() && now.Sub(due) > interval) {
 					since = due
 				}
 			}
@@ -468,19 +476,36 @@ func (c *Coordinator) subscribe(ctx context.Context, wg *sync.WaitGroup, rev uin
 	}
 	for id, p := range c.providers {
 		src, ok := p.(ChangeSource)
-		if !ok || c.state.Settings.Policies[id].Mode == Off {
+		tree, local := p.(treeSource)
+		policy := c.state.Settings.Policies[id]
+		if policy.Mode == Off || (!ok && !(local && policy.Continuous)) {
 			continue
 		}
 		wg.Go(func() {
-			changed := func() {
+			changed := func(paths changedPaths) {
 				c.mu.Lock()
 				defer c.mu.Unlock()
-				if rev == c.state.Revision && ctx.Err() == nil && c.pending[id] == "" {
+				if rev != c.state.Revision || ctx.Err() != nil {
+					return
+				}
+				if len(paths) > 0 {
+					if c.dirty[id] == nil {
+						c.dirty[id] = make(changedPaths)
+					}
+					for name := range paths {
+						c.dirty[id].add(name)
+					}
+				}
+				if c.pending[id] == "" {
 					c.pending[id] = "change:" + id
 					c.notify("schedule")
 				}
 			}
-			if err := src.Subscribe(ctx, changed); err != nil && ctx.Err() == nil {
+			if local && policy.Continuous {
+				watchChanges(ctx, tree.roots(), changed)
+				return
+			}
+			if err := src.Subscribe(ctx, func() { changed(nil) }); err != nil && ctx.Err() == nil {
 				xlog.Warn("replication change subscription ended", "dataset", id, "reason", errorSummary(err))
 			}
 		})
@@ -504,9 +529,11 @@ func (c *Coordinator) Run(ctx context.Context) {
 	})
 	var subscribed uint64
 	var stopWatching context.CancelFunc
+	var wal *walPool
 	defer func() {
 		if stopWatching != nil {
 			stopWatching()
+			wal.close()
 		}
 	}()
 	tick := time.NewTicker(time.Second)
@@ -533,14 +560,16 @@ func (c *Coordinator) Run(ctx context.Context) {
 		if stopWatching == nil || subscribed != revision {
 			if stopWatching != nil {
 				stopWatching()
+				wal.close()
 			}
 			watch, cancel := context.WithCancel(ctx)
+			wal = c.newWALPool(watch)
 			stopWatching = cancel
 			subscribed = revision
 			c.subscribe(watch, &wg, revision)
 		}
 		if action != "refresh" {
-			jobs := c.jobs(action)
+			jobs := c.schedule(action, wal)
 			for _, job := range jobs {
 				wg.Go(func() { _ = job(ctx) })
 			}
@@ -591,6 +620,10 @@ type job func(context.Context) error
 // Separate concurrency limits prevent an initial transfer of large assets
 // from starving accounts and add-on recovery points.
 func (c *Coordinator) jobs(action string) []job {
+	return c.schedule(action, nil)
+}
+
+func (c *Coordinator) schedule(action string, wal *walPool) []job {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.state.Settings.Enabled || !c.state.DiscoveryFailure.IsZero() {
@@ -621,12 +654,29 @@ func (c *Coordinator) jobs(action string) []job {
 		if op != "schedule" && op != "sync" && op != "verify" && op != "change:"+id {
 			continue
 		}
-		if op == "schedule" && !prior.LastAttempt.IsZero() && now.Sub(prior.LastAttempt) < time.Duration(policy.IntervalSeconds)*time.Second {
+		interval := scanInterval(policy, provider)
+		if policy.Continuous && prior.LastError != "" {
+			interval = min(interval, 5*time.Second)
+		}
+		if op == "schedule" && !prior.LastAttempt.IsZero() && now.Sub(prior.LastAttempt) < interval {
 			continue
 		}
 		c.running[id] = true
 		revision := c.state.Revision
 		current := c.revisions[id]
+		// Only this job owns the previous index. Notifications during
+		// capture accumulate separately for the next job.
+		if paths := c.dirty[id]; len(paths) > 0 {
+			current = ""
+			if paths[""] {
+				prior.files = nil
+			} else {
+				for name := range paths {
+					delete(prior.files, name)
+				}
+			}
+			delete(c.dirty, id)
+		}
 		prior.LastAttempt = now
 		c.state.Progress[id] = prior
 		verify := op == "verify" || (s.VerifyHours > 0 && prior.Receipt != nil && now.Sub(prior.Receipt.Verified) >= time.Duration(s.VerifyHours)*time.Hour)
@@ -651,7 +701,7 @@ func (c *Coordinator) jobs(action string) []job {
 			c.cancel[id] = cancel
 			c.mu.Unlock()
 			defer cancel()
-			next, hash, err := c.replicate(work, provider, policy, prior, current, op == "sync", verify)
+			next, hash, err := c.replicate(work, provider, policy, prior, current, op == "sync", verify, wal)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -695,6 +745,8 @@ func (c *Coordinator) jobs(action string) []job {
 // status, assistant tools, and durable progress records.
 func errorSummary(err error) string {
 	switch {
+	case errors.Is(err, errWAL):
+		return errWAL.Error()
 	case errors.Is(err, ErrUnsupported):
 		return "incompatible format"
 	case errors.Is(err, ErrMissing):
@@ -722,7 +774,7 @@ type RevisionSource interface {
 	Revision(context.Context) (string, error)
 }
 
-func (c *Coordinator) replicate(ctx context.Context, source Provider, p Policy, prior Progress, revision string, force, verify bool) (Progress, string, error) {
+func (c *Coordinator) replicate(ctx context.Context, source Provider, p Policy, prior Progress, revision string, force, verify bool, wal *walPool) (Progress, string, error) {
 	result := Progress{LastAttempt: prior.LastAttempt}
 	if p.Mode == External {
 		monitor, ok := source.(Monitor)
@@ -733,7 +785,7 @@ func (c *Coordinator) replicate(ctx context.Context, source Provider, p Policy, 
 		result.Position = position
 		return result, "", err
 	}
-	if tree, ok := source.(interface{ roots() []Root }); ok && prior.Receipt != nil && prior.Receipt.Files > 0 {
+	if tree, ok := source.(treeSource); ok && prior.Receipt != nil && prior.Receipt.Files > 0 {
 		// An add-on may create its data directory lazily. Once populated,
 		// its disappearance must not publish an empty replacement.
 		if roots := tree.roots(); len(roots) == 1 && roots[0].Optional {
@@ -771,7 +823,7 @@ func (c *Coordinator) replicate(ctx context.Context, source Provider, p Policy, 
 	if force || verify || prior.LastError != "" {
 		prior.files = nil
 	}
-	point, result.Sent, err = publish(ctx, c.target, source, p, prior.files, result.files)
+	point, result.Sent, err = publish(ctx, c.target, source, p, prior.files, result.files, wal)
 	if err == nil && verify {
 		confirmed, checkErr := c.target.Verify(ctx, id, point.ID)
 		if checkErr == nil && (!point.samePoint(confirmed) || confirmed.Verified.Before(point.Verified)) {
@@ -793,6 +845,7 @@ func (c *Coordinator) invalidate() {
 	}
 	clear(c.revisions)
 	clear(c.pending)
+	clear(c.dirty)
 	for id, p := range c.state.Progress {
 		p.LastAttempt = time.Time{}
 		c.state.Progress[id] = p

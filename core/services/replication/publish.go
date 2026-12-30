@@ -28,6 +28,7 @@ type fileIndex map[string]fileStamp
 
 type publisher struct {
 	previous, current fileIndex
+	wal               *walPool
 	ctx               context.Context
 	target            Target
 	manifest          Manifest
@@ -41,15 +42,22 @@ type publisher struct {
 // Publish sends chunks ahead of the manifest. A retry after a broken
 // connection or a process restart negotiates only the missing chunks.
 func Publish(ctx context.Context, target Target, source Provider, policy Policy) (Receipt, int64, error) {
-	return publish(ctx, target, source, policy, nil, nil)
+	return publish(ctx, target, source, policy, nil, nil, nil)
 }
 
-func publish(ctx context.Context, target Target, source Provider, policy Policy, previous, current fileIndex) (Receipt, int64, error) {
+func publish(ctx context.Context, target Target, source Provider, policy Policy, previous, current fileIndex, wal *walPool) (Receipt, int64, error) {
 	d := source.Dataset()
 	if err := validatePolicy(d, policy); err != nil {
 		return Receipt{}, 0, err
 	}
 	p := &publisher{previous: previous, current: current, ctx: ctx, target: target, pending: map[string][]byte{}}
+	if policy.Continuous {
+		if wal == nil {
+			wal = &walPool{ctx: ctx}
+			defer wal.close()
+		}
+		p.wal = wal
+	}
 	p.manifest = Manifest{Envelope: Envelope{Protocol: Protocol, Dataset: d.ID, Format: d.Format, Version: d.Version, Mode: policy.Mode, SourceVersion: internal.Version, RetentionDays: policy.RetentionDays}, Dependencies: d.Dependencies}
 	// Capture may transfer chunks immediately. Reject non-transfer policies
 	// and invalid provider metadata before a custom adapter sees a writer.
@@ -105,7 +113,7 @@ func (p *publisher) Inventory(name string, size int64, sum string) error {
 func (p *publisher) Check(c Check) { p.manifest.Checks = append(p.manifest.Checks, c) }
 
 func (p *publisher) Add(name string, kind Kind, mode fs.FileMode, src io.Reader) error {
-	if !safeName(name) || kind == Reference {
+	if !safeName(name) || kind == Reference || kind == SQLiteLTX {
 		return ErrInvalid
 	}
 	if p.scratch != "" {
@@ -120,18 +128,27 @@ func (p *publisher) Add(name string, kind Kind, mode fs.FileMode, src io.Reader)
 		defer func() { _ = f.Close() }()
 		src = io.TeeReader(src, f)
 	}
+	f, err := p.chunk(name, kind, mode, src)
+	if err != nil {
+		return err
+	}
+	p.manifest.Files = append(p.manifest.Files, f)
+	return nil
+}
+
+func (p *publisher) chunk(name string, kind Kind, mode fs.FileMode, src io.Reader) (File, error) {
 	f := File{Path: name, Kind: kind, Executable: mode&0111 != 0}
 	h := sha256.New()
 	for {
 		if err := p.ctx.Err(); err != nil {
-			return err
+			return File{}, err
 		}
 		// Reuse the read buffer across the dataset, including short files.
 		p.buf.Reset()
 		_, err := p.buf.ReadFrom(io.LimitReader(src, chunkSize(kind)))
 		chunk := p.buf.Bytes()
 		if err != nil {
-			return err
+			return File{}, err
 		}
 		if len(chunk) == 0 {
 			break
@@ -146,7 +163,7 @@ func (p *publisher) Add(name string, kind Kind, mode fs.FileMode, src io.Reader)
 		}
 		if p.size >= 16<<20 || len(p.pending) >= maxBatch {
 			if err := p.flush(); err != nil {
-				return err
+				return File{}, err
 			}
 		}
 		if int64(len(chunk)) < chunkSize(kind) {
@@ -154,8 +171,7 @@ func (p *publisher) Add(name string, kind Kind, mode fs.FileMode, src io.Reader)
 		}
 	}
 	f.SHA256 = hex.EncodeToString(h.Sum(nil))
-	p.manifest.Files = append(p.manifest.Files, f)
-	return nil
+	return f, nil
 }
 
 func (p *publisher) flush() error {
@@ -189,9 +205,13 @@ func (p *publisher) flush() error {
 // Large stable blobs need not be reread on a live poll just because a
 // configuration file changed. The index is private to this process. Explicit
 // syncs, verification, restarts and retries always rebuild it from bytes.
+func (prev fileStamp) matches(info fs.FileInfo) bool {
+	return prev.info != nil && os.SameFile(prev.info, info) && prev.info.Mode() == info.Mode() && prev.info.Size() == info.Size() && prev.info.ModTime().Equal(info.ModTime())
+}
+
 func (p *publisher) reuse(name string, info fs.FileInfo, copyBytes bool) bool {
-	prev, ok := p.previous[name]
-	if !ok || prev.info == nil || p.scratch != "" || (prev.file.Kind == Reference) == copyBytes || !os.SameFile(prev.info, info) || prev.info.Mode() != info.Mode() || prev.info.Size() != info.Size() || !prev.info.ModTime().Equal(info.ModTime()) {
+	prev := p.previous[name]
+	if p.scratch != "" || (prev.file.Kind == Reference) == copyBytes || !prev.matches(info) {
 		return false
 	}
 	p.manifest.Files = append(p.manifest.Files, prev.file)
@@ -213,7 +233,7 @@ func (p *publisher) reuseObject(name, sha string) bool {
 
 func (p *publisher) remember(name string, info fs.FileInfo) {
 	f := p.manifest.Files[len(p.manifest.Files)-1]
-	if f.Path == name && (f.Kind == Bytes || f.Kind == Reference) && (info == nil || f.Size >= ChunkSize) {
+	if f.Path == name && (f.Kind == Bytes || f.Kind == Reference || f.Kind == Model || f.Kind == JSON) && (p.wal != nil || info == nil || f.Size >= ChunkSize) {
 		p.current[name] = fileStamp{info, f}
 	}
 }

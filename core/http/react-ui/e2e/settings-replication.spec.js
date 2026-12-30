@@ -87,6 +87,22 @@ test.describe('Replication settings', () => {
     await expect.poll(() => section.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   })
 
+  test('saves continuous replication per dataset and distinguishes it from a confirmed WAL stream', async ({ page }) => {
+    const { section, actions } = await open(page, {
+      datasets: [{ id: 'core.addons', modes: ['off', 'full'], policy, receipt: { ...receipt, mode: 'full', sqlite_streams: 2 } }],
+    })
+    const row = section.getByTestId('replication-core.addons')
+    await row.locator('summary').click()
+    await expect(row).toContainText('SQLite databases using Litestream · 2')
+    await row.getByRole('switch', { name: 'Continuous replication' }).click()
+    await expect(row.getByLabel('Rescan interval (seconds)')).toHaveValue('60')
+    await section.getByRole('button', { name: 'Save changes' }).click()
+    await expect(section).toContainText('Settings saved')
+    expect(actions[0].settings.policies['core.addons']).toMatchObject({ continuous: true, interval_seconds: 60, mode: 'full' })
+    expect(actions[0].settings.policies['core.models'].continuous).toBeUndefined()
+    await expect(row.locator('summary')).toContainText('Continuous replication')
+  })
+
   test('explains publication and pairing failures in the current language', async ({ page }) => {
     const { section } = await open(page, {
       error: 'cannot publish recovery set',

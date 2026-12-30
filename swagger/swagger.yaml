@@ -11698,6 +11698,8 @@ definitions:
     type: object
   replication.Policy:
     properties:
+      continuous:
+        type: boolean
       interval_seconds:
         type: integer
       mode:
@@ -11741,6 +11743,8 @@ definitions:
         type: integer
       source_version:
         type: string
+      sqlite_streams:
+        type: integer
       superseded:
         type: string
       verified:

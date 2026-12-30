@@ -45984,6 +45984,9 @@ const docTemplate = `{
         "replication.Policy": {
             "type": "object",
             "properties": {
+                "continuous": {
+                    "type": "boolean"
+                },
                 "interval_seconds": {
                     "type": "integer"
                 },
@@ -46048,6 +46051,9 @@ const docTemplate = `{
                 },
                 "source_version": {
                     "type": "string"
+                },
+                "sqlite_streams": {
+                    "type": "integer"
                 },
                 "superseded": {
                     "type": "string"
