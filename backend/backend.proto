@@ -1603,6 +1603,27 @@ message AudioToAudioResponse {
   //                                      arguments (a JSON string)
   //   "response.done"                  — meta: status, usage, text
   //   "error"                          — meta: type, message
+  //
+  // Turn detection by the backend (optional). When the session has no VAD
+  // model, the config carries params["turn_detection"] = "server_vad". A
+  // backend that detects turns itself answers with "turn_detection": true in
+  // the session.created meta. The core then streams every input frame as it
+  // arrives (also while a response plays), never sends
+  // input_audio_buffer.commit, and expects these events for each user turn:
+  //   "input_audio_buffer.speech_started"   — meta: item_id, audio_start_ms
+  //   "input_audio_buffer.speech_stopped"   — meta: item_id, audio_end_ms
+  //   "input_audio_buffer.committed"        — meta: item_id
+  // After committed the backend waits for response.create; the core sends
+  // response.cancel first when the user speaks during a response. A
+  // session.update control with "turn_detection": "none" or "server_vad"
+  // switches between manual commits and detection. Every meta field is
+  // optional; item_id is the backend's own id and is not shown to clients.
+  //
+  // Input transcription by the backend (optional, any mode):
+  //   "conversation.item.input_audio_transcription.delta"     — meta: item_id, delta
+  //   "conversation.item.input_audio_transcription.completed" — meta: item_id, transcript
+  //   "conversation.item.input_audio_transcription.failed"    — meta: item_id, message
+  // Without item_id the event is about the newest committed user turn.
   string event = 1;
   // Populated when event = response.audio.delta.
   bytes pcm = 2;

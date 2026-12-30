@@ -514,7 +514,7 @@ template:
   use_tokenizer_template: true
 ```
 
-- **`pipeline.any_to_any: true`** runs the model as one speech-to-speech model. Without it, a `realtime_audio` model keeps the chained path (VAD, transcription, LLM, TTS).
+- **`pipeline.any_to_any: true`** runs the model as one speech-to-speech model. Without it, a `realtime_audio` model keeps the chained path (VAD, transcription, LLM, TTS), with one exception: a model that declares audio in `known_output_modalities` and names no `pipeline.transcription`, `pipeline.llm` or `pipeline.tts` also runs as one speech-to-speech model. Set `pipeline.any_to_any: false` to keep the chained path for such a model.
 - **`parallel:2`** gives the model two slots. One is held by the session. The other serves transcription, TTS or chat calls at the same time.
 
 ### Sophon Realtime v2
@@ -605,12 +605,28 @@ The Python `liquid-audio` backend is removed, together with its importer and its
 
 LFM2.5-Audio is not covered: llama.cpp does not run it, so there is no replacement for it. Remove the old model configurations that name `backend: liquid-audio`.
 
+### Declaring a speech-to-speech model by its capabilities
+
+A model does not need a `pipeline` block to run as one speech-to-speech model. This configuration is enough:
+
+```yaml
+name: my-omni-model
+backend: my-backend
+parameters:
+  model: my-omni-model.gguf
+known_usecases: [realtime_audio, chat]
+known_output_modalities: [text, audio]
+```
+
+The backend must implement the `AudioToAudioStream` RPC. A backend without it fails the session with a `model_load_error` when the stream opens.
+
 ### Voice activity detection
 
-Speech-to-speech models do not have a VAD of their own. Turn detection depends on the pipeline:
+Turn detection depends on the pipeline and on the backend:
 
 - **With a VAD model** (`pipeline.vad`, for example `silero-vad-ggml`, installed separately), the server detects the start and end of each turn. Use `turn_detection` with `server_vad` as in the rest of this page. Audio is forwarded from 300 ms before speech starts, so silence before the user speaks is not added to the model context.
-- **Without a VAD model** (the plain `lfm3-audio-2b` entries), server VAD is off. The client ends each turn with `input_audio_buffer.commit` and then sends `response.create`. Set `turn_detection` to `null` in `session.update` to make this explicit.
+- **Without a VAD model, on a backend that detects turns** (full-duplex models), the session starts with `server_vad`. The server sends all input audio to the model as it arrives, also while a reply plays. The model reports where speech starts and ends, and the session sends `input_audio_buffer.speech_started`, `input_audio_buffer.speech_stopped`, `input_audio_buffer.committed` and the user item, and then asks for the reply. When the user speaks during a reply, the reply is cancelled as with a VAD model. `turn_detection` set to `null` in `session.update` changes to manual commits, and `server_vad` changes back. `semantic_vad` is not supported.
+- **Without a VAD model, on a backend that does not detect turns** (the plain `lfm3-audio-2b` entries), server VAD is off. The client ends each turn with `input_audio_buffer.commit` and then sends `response.create`. Set `turn_detection` to `null` in `session.update` to make this explicit.
 
 ### Tools
 
@@ -624,6 +640,7 @@ How a call is read depends on the model:
 ### Transcripts
 
 - **Reply transcript.** `response.output_audio_transcript.delta` and `response.output_audio_transcript.done` carry the text of the spoken reply. In a text-only response, `response.output_text.delta` is used instead.
+- **User transcript from the model.** A backend that transcribes the input itself sends the transcript on the stream. The session reports it as `conversation.item.input_audio_transcription.delta`, `.completed` or `.failed` on the user item of that turn.
 - **User transcript.** The stream answers from the audio, so an any-to-any model does not transcribe the input unless `pipeline.transcription` is set. When it names another model (a sherpa-onnx ASR, for example), `conversation.item.input_audio_transcription.completed` is sent for the user item, in parallel with the reply. When it names the model itself, the transcript is made on a second slot before the reply starts, so it arrives before the first output of that reply (for a manual commit and for a VAD turn), and it delays the reply by its own run time. Both share one llama.cpp context, and while they run together llama.cpp rebuilds its buffers on every step, which slows the reply to a few tokens per second; this is why the default is no transcript. The transcript of the reply always comes from the stream. If transcription fails, `conversation.item.input_audio_transcription.failed` is sent and the reply continues.
 
 ### Barge-in
@@ -636,7 +653,7 @@ Interruption works as described in [Controlling response interruption](#controll
 - **Voice.** The `voice` setting is not applied to speech-to-speech output. llama.cpp's realtime slot has no voice selection. The `voice` setting still applies to the [text-to-speech endpoint]({{%relref "/models/capabilities/audio/text-to-audio" %}}).
 - **Context.** A session holds one slot for its whole life, and all its audio stays in the context. A long session reaches `context_size`. The session then sends an error and closes. There is no compaction for speech-to-speech sessions.
 - **Session updates after the first turn.** Once the first audio or message has been added, `instructions`, `tools` and `voice` cannot change. A `session.update` that tries to change them gets an `error`. `output_modalities` and `max_output_tokens` can still change.
-- **Not supported.** `conversation.item.truncate` and `conversation.item.delete` return an `error`, because the context cannot be cut by audio time. `input_audio_buffer.clear` drops audio that has not been committed. Without a VAD model, the server keeps appended audio in its buffer and sends it to the model only at `input_audio_buffer.commit` (or at a `response.create` that finds uncommitted audio), so a clear discards it for good. With server VAD, audio is streamed to the model during a turn, and what was already sent stays in the context.
+- **Not supported.** `conversation.item.truncate` and `conversation.item.delete` return an `error`, because the context cannot be cut by audio time. `input_audio_buffer.clear` drops audio that has not been committed. On a backend that detects turns, the clear is also sent to the backend, which drops the audio of the turn it is hearing. Without a VAD model, the server keeps appended audio in its buffer and sends it to the model only at `input_audio_buffer.commit` (or at a `response.create` that finds uncommitted audio), so a clear discards it for good. With server VAD, audio is streamed to the model during a turn, and what was already sent stays in the context.
 - **Pipeline features.** The pipeline features that need a separate LLM call are rejected with `invalid_pipeline`: classifier mode, conversation compaction with a summary, `streaming.llm`, and voice recognition gating.
 - **Distributed mode.** The conversation state lives in one backend slot, so a session stays on the instance that opened it until it ends. See [distributed mode]({{%relref "/administration/distributed-mode" %}}) for how instances are chosen.
 

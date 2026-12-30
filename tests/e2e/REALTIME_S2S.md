@@ -13,8 +13,12 @@ transcripts, barge-in and a tool-call round trip.
 | any-to-any, no VAD | `realtime-s2s-mock-novad` | `lfm3-audio-2b`, `-q8` |
 | pipeline, VAD | `realtime-pipeline` | `lfm3-audio-2b-pipeline-vad`, `-q8-pipeline-vad` |
 | pipeline, no VAD | `realtime-pipeline-novad` | `lfm3-audio-2b-pipeline`, `-q8-pipeline` |
+| any-to-any, backend turns | `realtime-s2s-mock-duplex` | none yet (full-duplex models) |
 
 Specs that need a VAD (server VAD turn, barge-in) run only for the VAD shapes.
+The backend-turns shape counts as one: it has no VAD model, and its backend
+detects the turns itself. Its config declares only `realtime_audio` and audio
+output, so it also covers the any-to-any detection from capabilities.
 Barge-in runs for the chained mock pipeline in the real variant only, because
 the mock LLM answers at once. A VAD-less shape also checks that it starts with
 turn detection off and that `server_vad` is refused.

@@ -1626,6 +1626,26 @@ type PipelineStreaming struct {
 // on one model through AudioToAudioStream (pipeline.any_to_any: true).
 func (p Pipeline) IsAnyToAny() bool { return p.AnyToAny != nil && *p.AnyToAny }
 
+// RealtimeAnyToAny reports whether a realtime session on this model runs on one
+// AudioToAudioStream. pipeline.any_to_any decides when it is set. When it is
+// not set, a model that declares the realtime_audio use case and audio in
+// known_output_modalities, and that names no transcription, LLM or TTS slot,
+// is taken as any-to-any: such a model says it produces speech itself, and
+// nothing else in its config could answer a realtime turn. Set
+// pipeline.any_to_any: false to keep the chained pipeline for such a model.
+func (c *ModelConfig) RealtimeAnyToAny() bool {
+	if c == nil {
+		return false
+	}
+	p := c.Pipeline
+	if p.AnyToAny != nil {
+		return *p.AnyToAny
+	}
+	return c.HasUsecases(FLAG_REALTIME_AUDIO) &&
+		slices.Contains(c.KnownOutputModalities, ModalityAudio) &&
+		p.Transcription == "" && p.LLM == "" && p.TTS == ""
+}
+
 // StreamLLM reports whether LLM tokens should be streamed for this pipeline.
 func (p Pipeline) StreamLLM() bool { return p.Streaming.LLM != nil && *p.Streaming.LLM }
 
