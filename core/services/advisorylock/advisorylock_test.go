@@ -11,8 +11,20 @@ import (
 	. "github.com/onsi/gomega"
 
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
+
+// openDB opens another connection pool on the database at dsn.
+func openDB(dsn string) *gorm.DB {
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	Expect(err).ToNot(HaveOccurred())
+	pool, err := db.DB()
+	Expect(err).ToNot(HaveOccurred())
+	DeferCleanup(pool.Close)
+	return db
+}
 
 var _ = Describe("AdvisoryLock", func() {
 	Context("PostgreSQL advisory locks", func() {
@@ -123,12 +135,20 @@ var _ = Describe("AdvisoryLock", func() {
 
 	Context("WithLockCtx (PostgreSQL)", func() {
 		var db *gorm.DB
+		// other has a pool of its own, as another replica has. Callers that
+		// share a pool wait in the process and not in the database.
+		var other *gorm.DB
 
 		BeforeEach(func() {
 			if runtime.GOOS == "darwin" {
 				Skip("testcontainers requires Docker, not available on macOS CI")
 			}
-			db = testutil.SetupTestDB()
+			var dsn string
+			db, dsn = testutil.SetupTestDBWithDSN()
+			other = db
+			if dsn != "" {
+				other = openDB(dsn)
+			}
 		})
 
 		It("acquires lock and executes the function", func() {
@@ -174,7 +194,7 @@ var _ = Describe("AdvisoryLock", func() {
 			released := make(chan struct{})
 			go func() {
 				defer GinkgoRecover()
-				herr := WithLockCtx(context.Background(), db, lockKey, func() error {
+				herr := WithLockCtx(context.Background(), other, lockKey, func() error {
 					close(holding)
 					// Hold well past the 300ms server lock_timeout.
 					time.Sleep(1 * time.Second)
@@ -222,7 +242,7 @@ var _ = Describe("AdvisoryLock", func() {
 			released := make(chan struct{})
 			go func() {
 				defer GinkgoRecover()
-				herr := WithLockCtx(context.Background(), db, lockKey, func() error {
+				herr := WithLockCtx(context.Background(), other, lockKey, func() error {
 					close(holding)
 					// Hold well past the 300ms server statement_timeout.
 					time.Sleep(1 * time.Second)
@@ -264,7 +284,7 @@ var _ = Describe("AdvisoryLock", func() {
 			release := make(chan struct{})
 			go func() {
 				defer GinkgoRecover()
-				_ = WithLockCtx(context.Background(), db, lockKey, func() error {
+				_ = WithLockCtx(context.Background(), other, lockKey, func() error {
 					close(holding)
 					<-release // hold until the test releases us
 					return nil

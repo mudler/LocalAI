@@ -401,6 +401,7 @@ export const S = {
     'voice-profiles-per-user': { label: 'Voice profiles per user', help: 'Most saved voices one user who is not an administrator may keep. 0 means no limit.', defaultText: '20' },
     'voice-profile-bytes-per-user': { label: 'Voice audio per user', help: 'Most bytes of reference audio for the saved voices of one user who is not an administrator. 0 means no limit: with open registration, any account can then fill the disk.', unit: 'bytes', defaultText: '104857600 (100 MiB)' },
     'auth-database-url': { label: 'Accounts database', help: 'A PostgreSQL address or a file path. Default is a local file.' },
+    'auth-database-max-conns': { label: 'Database connections', help: 'Most connections to a PostgreSQL accounts database.', defaultText: '40' },
     'auth-api-key-hmac-secret': { label: 'Key hashing secret', help: 'Generated for you if empty.' },
     'git-hub-client-id': { label: 'GitHub client ID', help: 'From your GitHub OAuth app. Turns sign-in on.' },
     'git-hub-client-secret': { label: 'GitHub client secret', help: 'From the same app.' },

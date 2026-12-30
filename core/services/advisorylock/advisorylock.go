@@ -125,6 +125,9 @@ func KeyFromString(s string) int64 {
 // On PostgreSQL it uses pg_advisory_lock (cross-process). On other dialects
 // (SQLite) it falls back to a blocking in-process lock keyed by key, which is
 // sufficient because a SQLite auth DB is effectively single-process.
+//
+// The connection of the lock comes from the lock pool of db when it has one
+// (see UseLockPool). fn may use db, and may take another lock.
 func WithLockCtx(ctx context.Context, db *gorm.DB, key int64, fn func() error) error {
 	if !dbdialect.IsPostgres(db) {
 		// Honor an already-cancelled context before attempting acquisition:
@@ -143,10 +146,16 @@ func WithLockCtx(ctx context.Context, db *gorm.DB, key int64, fn func() error) e
 		}
 	}
 
-	sqlDB, err := db.DB()
+	sqlDB, err := blockingPool(db)
 	if err != nil {
 		return fmt.Errorf("advisorylock: getting sql.DB: %w", err)
 	}
+	// Callers of this process wait for each other here, without a connection.
+	leave, err := enterGate(ctx, gateKey{pool: sqlDB, key: key}, advisoryLockWaitBudget(ctx))
+	if err != nil {
+		return err
+	}
+	defer leave()
 	conn, err := sqlDB.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("advisorylock: getting connection: %w", err)

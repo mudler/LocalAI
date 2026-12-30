@@ -772,6 +772,7 @@ type BrandingConfig struct {
 type AuthConfig struct {
 	Enabled             bool
 	DatabaseURL         string // "postgres://..." or file path for SQLite
+	DatabaseMaxConns    int    // PostgreSQL pool limit; below one: the default
 	GitHubClientID      string
 	GitHubClientSecret  string
 	GitHubAllowedOrgs   []string // GitHub sign-in needs an active membership of one of these orgs; empty: no limit
@@ -1722,6 +1723,13 @@ func WithAuthEnabled(enabled bool) AppOption {
 func WithAuthDatabaseURL(url string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Auth.DatabaseURL = url
+	}
+}
+
+// WithAuthDatabaseMaxConns limits the open connections to PostgreSQL.
+func WithAuthDatabaseMaxConns(n int) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Auth.DatabaseMaxConns = n
 	}
 }
 
