@@ -300,9 +300,8 @@ type PagesAIErrorBody struct {
 }
 
 // PagesAIEvent is a data line of the stream of an agent or chat call: type
-// text with a delta of the answer, or done at the end (followed by data:
-// [DONE]). Type tool, with the name of a tool the turn started, is kept for
-// a later release: the chats of the page SDK have no tools, so it is not sent.
+// text with a delta of the answer, type tool with the name of a tool the turn
+// started, or done at the end (followed by data: [DONE]).
 type PagesAIEvent struct {
 	Type string `json:"type"`
 	Text string `json:"text,omitempty"`

@@ -114,7 +114,10 @@ type ChatRecord struct {
 	// AgentID is the saved agent this chat runs with; empty for a plain chat.
 	// Origin says what started the chat ("" for a person, OriginTrigger,
 	// OriginConnector) and OriginID names the trigger or the connector binding.
-	// None of the three changes after CreateChat.
+	// A person's chat has an OriginID only when the page SDK made it
+	// ("sdk/<page id>/<kind>/<agent>"): it is a normal chat of the person or
+	// of the agent, and the ID only lets the SDK find it again. None of the
+	// three changes after CreateChat.
 	AgentID  string
 	Origin   string
 	OriginID string
@@ -249,14 +252,6 @@ const (
 	// tool that acts at once and cannot create triggers: its first message was
 	// written by a page, not typed by the person.
 	OriginPage = "page"
-	// OriginPageSDK marks the chat that a page talks to through the page SDK
-	// (localai.agents.send and the chat kind of localai.call); OriginID is
-	// "sdk/<page id>/<kind>/<agent>". Its messages are written by the page's
-	// code, and for an author's agent by any viewer of the page, so the chat
-	// gets no tool at all: no file, command, loop, add-on, trigger or memory
-	// tool, and no change it could propose. The agent's own model and
-	// instructions still apply.
-	OriginPageSDK = "page_sdk"
 	// OriginWorkflow marks the chat of an agent step of a workflow run;
 	// OriginID is "<run>/<step>/<item>". Like a trigger run it is unattended:
 	// it acts only within the grants of the workflow and of the agent.

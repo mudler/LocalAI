@@ -16,9 +16,12 @@ import (
 
 // A page calls a saved agent or its chat through the host (the page SDK): the
 // host sends one message to a chat of the person the call runs as and streams
-// the answer back to the page. That chat has the origin page_sdk, which gets no
-// tool at all (see pageSDKTurnTools): the message was written by the page's
-// code, and for an author's agent by any viewer of the page.
+// the answer back to the page. That chat is a normal chat of that person (no
+// origin; its OriginID only names it for the SDK): it runs through the same
+// turn, tools, MCP servers, skills and confirmations as any chat of that
+// person, or of that agent with the agent's own tools and skills. What this file adds is only what the page needs on
+// top: one line of callers per chat, the time limit, the token budget, the
+// abort and the stream of the answer.
 
 // Errors of RunPageConversation.
 var (
@@ -141,21 +144,6 @@ func (r *pageRuns) leave(key string) {
 	delete(r.queued, key)
 }
 
-// pageSDKNote tells the model of a page SDK chat why it has no tools.
-const pageSDKNote = "This conversation comes from a page through the page SDK. You have no tools: answer in text only."
-
-// pageSDKTurnTools are the tools of a turn of a page SDK chat: none. Only the
-// instructions of the chat's agent go in the prompt; the persona, the notes
-// and the skills of the account stay out, since the person writing may not be
-// the account's owner.
-func (s *Service) pageSDKTurnTools(ctx context.Context, rec session.ChatRecord) session.TurnTools {
-	tt := session.TurnTools{Note: pageSDKNote}
-	if sc := s.scopeOf(ctx, rec); sc != nil {
-		tt.Prompt = sc.instructions
-	}
-	return tt
-}
-
 // RunPageConversation sends in.Text to the page chat of in.User, creating the
 // chat on first use, and calls emit with each piece of the answer until the
 // turn ends. A cancelled ctx stops the turn and ends with Aborted. It waits up
@@ -210,7 +198,7 @@ func (s *Service) RunPageConversation(ctx context.Context, in PageRun, emit func
 // pageRunChat finds the page chat of the run, or creates it.
 func (s *Service) pageRunChat(ctx context.Context, in PageRun) (session.ChatRecord, error) {
 	found, err := s.ListChatsWhere(ctx, in.User, 1, func(r session.ChatRecord) bool {
-		return r.Origin == session.OriginPageSDK && r.OriginID == in.OriginID
+		return r.Origin == "" && r.Kind != session.KindSubAgent && r.OriginID == in.OriginID
 	})
 	if err != nil {
 		return session.ChatRecord{}, err
@@ -242,7 +230,7 @@ func (s *Service) pageRunChat(ctx context.Context, in PageRun) (session.ChatReco
 		model = recent[0].Model
 	}
 	return s.CreateAs(ctx, in.User, CreateInput{Title: in.Title, Model: model, AgentID: in.AgentID},
-		Origin{Kind: session.OriginPageSDK, ID: in.OriginID})
+		Origin{ID: in.OriginID})
 }
 
 // followPageRun reads the events of the turn that Send started: the first

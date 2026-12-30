@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -118,6 +119,16 @@ func (m *fakeModel) count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.calls)
+}
+
+// toolNames returns the sorted names of tools.
+func toolNames(tools []session.Tool) []string {
+	out := make([]string, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, t.Name)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // sseData returns the data lines of a stream.
@@ -247,6 +258,34 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		n, err := usage.Used(ctx, pages.UsageKey{PageID: state().PageID, Kind: kind, ID: id, Viewer: viewer}, time.Now().UTC().Format(time.DateOnly))
 		Expect(err).NotTo(HaveOccurred())
 		return n
+	}
+
+	// sdkChats lists the chats of user that the page SDK made.
+	sdkChats := func(user string) []session.ChatRecord {
+		GinkgoHelper()
+		all, err := s.svc.ListChats(ctx, user, 100)
+		Expect(err).NotTo(HaveOccurred())
+		var out []session.ChatRecord
+		for _, r := range all {
+			if strings.HasPrefix(r.OriginID, "sdk/") {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	// normalTurnTools opens a chat the way the person does, runs one turn
+	// and returns the names of the tools that turn got.
+	normalTurnTools := func(user string, create map[string]any) []string {
+		GinkgoHelper()
+		rec := s.do(user, http.MethodPost, "/api/chats", create)
+		Expect(rec.Code).To(BeNumerically("<", 300), rec.Body.String())
+		id := decodeJSON(rec)["id"].(string)
+		before := s.harness.Starts()
+		s.harness.Gate <- struct{}{}
+		Expect(s.do(user, http.MethodPost, "/api/chats/"+id+"/messages", map[string]any{"text": "hi"}).Code).To(Equal(http.StatusOK))
+		Eventually(s.harness.Starts, 10*time.Second).Should(BeNumerically(">", before))
+		Eventually(func() bool { return s.detail(user, id)["running"].(bool) }, 10*time.Second).Should(BeFalse())
+		return toolNames(s.harness.Env().Tools)
 	}
 
 	BeforeEach(func() {
@@ -534,10 +573,13 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		Expect(model.count()).To(BeZero())
 	})
 
-	It("streams the page's chat as the viewer and an author's agent as the author", func() {
+	// The chats of the page SDK are normal chats: the turn gets what a chat
+	// the person opens gets (their tools, or the agent's own tools and
+	// skills), and only the OriginID tells the SDK which chat is the page's.
+	It("streams the page's chat as the viewer and an author's agent as the author, with their tools", func() {
 		hash := allow(viewer)
 		base := sharedBase(viewer)
-		for range 4 {
+		for range 8 {
 			s.harness.Gate <- struct{}{}
 		}
 		rec := call(viewer, base, hash, map[string]any{"kind": "chat", "request": map[string]any{"message": "plan my day", "model": "test-model"}})
@@ -546,9 +588,13 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		Expect(data[len(data)-2]).To(MatchJSON(`{"type":"done"}`))
 		Expect(data[len(data)-1]).To(Equal("[DONE]"))
 		Expect(rec.Body.String()).To(ContainSubstring("plan my day"))
-		bobChats, err := s.svc.ListChats(ctx, viewer, 50)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(bobChats).To(ContainElement(HaveField("Origin", session.OriginPageSDK)))
+		bobSDK := sdkChats(viewer)
+		Expect(bobSDK).To(HaveLen(1))
+		Expect(bobSDK[0].Origin).To(BeEmpty(), "a normal chat of the viewer, not a special origin")
+		Expect(bobSDK[0].Principal).To(Equal(viewer))
+		viewerTools := toolNames(s.harness.Env().Tools)
+		Expect(viewerTools).NotTo(BeEmpty(), "the page's chat has the viewer's tools")
+		Expect(viewerTools).To(Equal(normalTurnTools(viewer, map[string]any{"model": "test-model"})), "the same tools as a chat the viewer opens")
 
 		rec = call(viewer, base, hash, map[string]any{"kind": "agent", "id": agent, "request": map[string]any{"message": "hello agent"}})
 		Expect(code(rec)).To(Equal("not_published"))
@@ -556,24 +602,36 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		rec = call(viewer, base, hash, map[string]any{"kind": "agent", "id": agent, "request": map[string]any{"message": "hello agent"}})
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
 		Expect(rec.Body.String()).To(ContainSubstring("hello agent"))
-		aliceChats, err := s.svc.ListChats(ctx, "alice", 50)
-		Expect(err).NotTo(HaveOccurred())
-		var shared []session.ChatRecord
-		for _, r := range aliceChats {
-			if r.Origin == session.OriginPageSDK {
-				shared = append(shared, r)
-			}
-		}
+		shared := sdkChats("alice")
 		Expect(shared).To(HaveLen(1), "the author's agent runs in one chat of the author")
+		Expect(shared[0].Origin).To(BeEmpty())
 		Expect(shared[0].AgentID).To(Equal(agent))
 		Expect(shared[0].Model).To(Equal("test-model"), "the agent's own model")
 		env := s.harness.Env()
-		Expect(env.Tools).To(BeEmpty(), "a page SDK chat has no tools")
-		Expect(env.TurnPrompt).To(ContainSubstring("help"), "the agent's instructions still apply")
+		agentTools := toolNames(env.Tools)
+		Expect(agentTools).NotTo(BeEmpty(), "the agent runs with its tools")
+		Expect(env.TurnPrompt).To(ContainSubstring("help"), "the agent's instructions apply")
+		Expect(agentTools).To(Equal(normalTurnTools("alice", map[string]any{"agent_id": agent})), "the same tools as a chat with the agent")
 
 		rec = call(viewer, base, hash, map[string]any{"kind": "agent", "id": agent, "request": map[string]any{"message": ""}})
 		Expect(rec.Code).To(Equal(http.StatusBadRequest))
 		Expect(code(rec)).To(Equal("invalid_request"))
+	})
+
+	It("runs a tool of the viewer in the page's chat and streams its name", func() {
+		hash := allow(viewer)
+		put(viewer, "/users/bob/notes.txt", "bob's note\n")
+		s.harness.Call = "read_file"
+		s.harness.CallArgs = json.RawMessage(`{"path":"notes.txt"}`)
+		DeferCleanup(func() { s.harness.Call, s.harness.CallArgs = "", nil })
+		s.harness.Gate <- struct{}{}
+		rec := call(viewer, sharedBase(viewer), hash, map[string]any{"kind": "chat", "request": map[string]any{"message": "read my note", "model": "test-model"}})
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(sseData(rec.Body.String())).To(ContainElement(MatchJSON(`{"type":"tool","name":"read_file"}`)))
+		called := s.harness.Called()
+		Expect(called).To(HaveLen(1))
+		Expect(called[0].Err).NotTo(HaveOccurred())
+		Expect(called[0].Output).To(ContainSubstring("bob's note"), "the tool acts with the viewer's access")
 	})
 
 	// A page chat keeps what is said in it, so an incognito request may not
@@ -595,9 +653,7 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		rec = incognito(map[string]any{"kind": "agent", "id": agent, "request": map[string]any{"message": "secret"}})
 		Expect(code(rec)).To(Equal("no_access"))
 		for _, u := range []string{viewer, "alice"} {
-			chats, err := s.svc.ListChats(ctx, u, 50)
-			Expect(err).NotTo(HaveOccurred())
-			Expect(chats).NotTo(ContainElement(HaveField("Origin", session.OriginPageSDK)), u)
+			Expect(sdkChats(u)).To(BeEmpty(), u)
 		}
 		rec = incognito(modelCall("test-model"))
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
@@ -612,8 +668,6 @@ var _ = Describe("Chats page SDK endpoint", func() {
 		rec = call("alice", "/api/chats/pages/todo", page["hash"].(string), map[string]any{"kind": "agent", "id": bare, "request": map[string]any{"message": "hi"}})
 		Expect(rec.Code).To(Equal(http.StatusServiceUnavailable), rec.Body.String())
 		Expect(code(rec)).To(Equal("unavailable"))
-		chats, err := s.svc.ListChats(ctx, "alice", 50)
-		Expect(err).NotTo(HaveOccurred())
-		Expect(chats).NotTo(ContainElement(HaveField("Origin", session.OriginPageSDK)))
+		Expect(sdkChats("alice")).To(BeEmpty())
 	})
 })

@@ -47,8 +47,9 @@ var aiChatFields = map[string]bool{
 // aiMessageFields are the fields of a message that a page may set.
 var aiMessageFields = map[string]bool{"role": true, "content": true, "name": true}
 
-// aiRoles are the roles a message may have. A tool message is dropped: the
-// page SDK has no tools.
+// aiRoles are the roles a message may have. A tool message is dropped: a model
+// call is a raw completion with no tools (an agent or a chat call is the way
+// to use tools).
 var aiRoles = map[string]bool{"system": true, "user": true, "assistant": true}
 
 const aiToolRole = "tool"

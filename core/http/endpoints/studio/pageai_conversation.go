@@ -20,8 +20,10 @@ import (
 )
 
 // The agent and chat calls of the page SDK: the message goes to a chat of the
-// page (origin page_sdk, which has no tools) in the account the call runs as,
-// and the answer is streamed back.
+// page in the account the call runs as, and the answer is streamed back. The
+// chat is a normal chat of that account: the turn has the tools and skills of
+// the agent, or of the person for a chat, and the usual confirmations. This
+// file adds only the grant's limits and the stream.
 
 // aiConversation sends the call's message to the page chat of the grant and
 // streams the answer.

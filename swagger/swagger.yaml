@@ -37185,12 +37185,15 @@ paths:
         set by the server, and tools, tool_choice, tool messages, metadata and every
         other field are dropped. The stream is OpenAI chat completion chunks ending
         with data: [DONE]. For kind agent and chat, request is {"message": "..."};
-        the message goes to a chat of the page (one per page and agent) that has no
-        tools, and the stream is {"type":"text","text":...} lines, then {"type":"done"}
-        and data: [DONE]. A refusal before the stream is JSON {"error":{"code","message"}};
-        a failure during the stream is such an object as a data line. Codes: not_declared,
-        no_access, not_published, rate_limited, budget_exceeded, aborted, page_changed,
-        unavailable, invalid_request.'
+        the message goes to a chat of the page (one per page and agent) in the account
+        the call runs as. It is a normal chat: an agent runs with its own configured
+        tools and skills, and a chat with the tools of that person, with the usual
+        confirmations. The stream is {"type":"text","text":...} lines and {"type":"tool","name":...}
+        lines for each tool the turn starts, then {"type":"done"} and data: [DONE].
+        A refusal before the stream is JSON {"error":{"code","message"}}; a failure
+        during the stream is such an object as a data line. Codes: not_declared, no_access,
+        not_published, rate_limited, budget_exceeded, aborted, page_changed, unavailable,
+        invalid_request.'
       parameters:
       - description: page name
         in: path
