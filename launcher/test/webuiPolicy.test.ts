@@ -13,6 +13,7 @@ import {
   OAUTH_MAX_ORIGINS,
   OAUTH_PENDING_TIMEOUT_MS,
   OAUTH_SIGNIN_TIMEOUT_MS,
+  oauthBrowserHandoff,
   OAuthSignInFlow,
   parsePermissionStore,
   recall,
@@ -545,5 +546,26 @@ describe('partitionForOrigin', () => {
     expect(partitionForOrigin(SERVER)).toBe(a)
     expect(partitionForOrigin(LOCALHOST)).not.toBe(a)
     expect(partitionForOrigin('https://remote.example.test')).not.toContain('example')
+  })
+})
+
+describe('oauthBrowserHandoff', () => {
+  const auth = 'https://accounts.example.test/o/oauth2/auth?client_id=c&state=s&redirect_uri=http%3A%2F%2F127.0.0.1%3A8080%2Fcb'
+  it('reopens the current page of the server in the system browser', () => {
+    expect(oauthBrowserHandoff(auth, `${SERVER}/app/chats/connectors?x=1#f`, SERVER)).toBe(`${SERVER}/app/chats/connectors`)
+    expect(oauthBrowserHandoff(auth, `${SERVER}/app/mcp-connectors`, SERVER)).toBe(`${SERVER}/app/mcp-connectors`)
+  })
+  it('covers add-on pages', () => {
+    expect(oauthBrowserHandoff(auth, `${SERVER}/app/addons/mail/accounts?tab=1`, SERVER)).toBe(`${SERVER}/app/addons/mail/accounts`)
+  })
+  it('keeps the path prefix of the server', () => {
+    expect(oauthBrowserHandoff(auth, `${SERVER}/localai/app/chats/connectors`, SERVER)).toBe(`${SERVER}/localai/app/chats/connectors`)
+  })
+  it('leaves everything else to the normal rules', () => {
+    expect(oauthBrowserHandoff(auth, undefined, SERVER)).toBeUndefined()
+    expect(oauthBrowserHandoff(auth, 'https://evil.example.test/app/chats/connectors', SERVER)).toBeUndefined()
+    expect(oauthBrowserHandoff('https://docs.example.test/help', `${SERVER}/app/chats/connectors`, SERVER)).toBeUndefined()
+    expect(oauthBrowserHandoff('javascript:alert(1)', `${SERVER}/app/chats/connectors`, SERVER)).toBeUndefined()
+    expect(oauthBrowserHandoff(`${SERVER}/app/chats/connectors?state=a&redirect_uri=b`, `${SERVER}/app/chats/connectors`, SERVER)).toBeUndefined()
   })
 })

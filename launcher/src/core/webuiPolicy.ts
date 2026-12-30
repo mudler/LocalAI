@@ -254,6 +254,39 @@ export class OAuthSignInFlow {
   }
 }
 
+// ---- add-on OAuth in the system browser -------------------------------------------
+
+/**
+ * The login of an add-on or connector is bound to the browser that started it:
+ * the server sets a nonce cookie on `POST .../oauth/start`, and the callback
+ * needs it back. If the view started the login and the system browser got the
+ * authorize URL, the callback would arrive without the cookie
+ * (`oauth=error&class=invalid_state`). So when a page of the server leaves for
+ * an authorization request on another origin, the whole login is moved: the
+ * system browser opens that same page, and the person presses Connect there, so
+ * the cookie, the callback and the session all live in that one browser. Google
+ * and others also refuse OAuth in embedded views, so it is never run in the
+ * view. Any page qualifies: add-on pages start this login too (see
+ * `useOAuthConnections.js`).
+ *
+ * The caller asks only about main-frame navigations that the normal rules send
+ * to the system browser, so the server sign-in (OAuthSignInFlow) is unaffected.
+ *
+ * Returns the URL for the system browser, or undefined when this navigation is
+ * not that (the view is not on the server, or the target is not an
+ * authorization request). The path is kept as it is, with any prefix the server
+ * is behind; the query and fragment are dropped.
+ */
+export function oauthBrowserHandoff(targetUrl: string, currentUrl: string | undefined, serverOrigin: string): string | undefined {
+  if (currentUrl === undefined || !isServerOrigin(currentUrl, serverOrigin)) return undefined
+  if (httpOrigin(targetUrl) === undefined || isServerOrigin(targetUrl, serverOrigin)) return undefined
+  // Only an authorization request (it always carries state and redirect_uri),
+  // not an ordinary link to a documentation page.
+  const q = new URL(targetUrl).searchParams
+  if (!q.has('state') || !q.has('redirect_uri')) return undefined
+  return `${serverOrigin}${new URL(currentUrl).pathname}`
+}
+
 // ---- new windows ----------------------------------------------------------------
 
 export type WindowOpenDecision =
