@@ -6,6 +6,7 @@ import {
 
 // Counts of the schema fixture, so a new switch does not need new numbers here.
 const rowSteps = (id) => SCHEMA.speed_rows.find(r => r.id === id).switches.length
+const otherCount = SCHEMA.flags.filter(f => f.group === 'localai_patches' && !SCHEMA.speed_rows.some(r => r.max_key === f.key || r.switches.some(s => s.key === f.key))).length
 const switchCount = SCHEMA.flags.filter(f => f.group === 'localai_patches' && !SCHEMA.speed_rows.some(r => r.max_key === f.key)).length
 
 // The Runtime tuning section of the model editor for the first engine,
@@ -404,7 +405,7 @@ test.describe('Runtime tuning: speed rows', () => {
     for (const [row, title] of [['prompts', 'Faster prompts'], ['replies', 'Faster replies'], ['larger_than_memory', 'Larger than memory'], ['other', 'For one kind of hardware']]) {
       await expect(page.getByTestId(`rt-switches-${row}`)).toContainText(title)
     }
-    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(6)
+    await expect(page.getByTestId('rt-switches-other').locator('[data-testid$="-field"]')).toHaveCount(otherCount)
     // Exact or changes output, with the measured line.
     await expect(field(page, 'options-localai_pdl_stage-exactness')).toHaveText('Exact output')
     await expect(field(page, 'options-localai_pdl_stage-quality')).toHaveCount(0)
@@ -493,6 +494,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_mtp_len_tune: 'NVIDIA GPU with its own memory, a model with its MTP head inside the file',
       localai_draft_window_price: 'Any GPU, a model with its MTP head inside the file',
       localai_draft_accept_gate: 'Any GPU, a model with its MTP head inside the file',
+      localai_prompt_lane: 'Every backend',
       localai_softcap_relu_sqr: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_mxfp4_gb10: 'NVIDIA GB10',
       localai_mmq_few_dense: 'NVIDIA Thor',
