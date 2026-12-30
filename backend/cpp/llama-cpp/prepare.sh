@@ -207,6 +207,8 @@ cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_stream_io.h moe_stream_io_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_stream_policy.h moe_stream_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r prompt_sweep.h prompt_sweep_test.cpp llama.cpp/tools/grpc-server/
+cp -r mtp_prompt_tail.h mtp_prompt_tail_test.cpp llama.cpp/tools/grpc-server/
 # Runtime switches of the LocalAI patches (option -> environment variable) and their test.
 cp -r patch_switches.h llama.cpp/tools/grpc-server/
 cp -r patch_switches_test.cpp llama.cpp/tools/grpc-server/
