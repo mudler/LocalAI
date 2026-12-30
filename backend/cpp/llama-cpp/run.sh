@@ -88,8 +88,6 @@ else
 	#
 	# Anything the user set is left alone, so a machine with a graphics card
 	# newer than the driver carried here can still be told to use its own.
-	# Nothing is said about OpenCL: no OpenCL driver is carried, so anything we
-	# set there would leave OpenCL worse off than the machine's own setup.
 	if [ -e "$CURDIR/lib/libze_loader.so.1" ]; then
 		if [ -e "$CURDIR/lib/libze_intel_gpu.so.1" ] && [ -z "${ZE_ENABLE_ALT_DRIVERS:-}" ]; then
 			export ZE_ENABLE_ALT_DRIVERS="$CURDIR"/lib/libze_intel_gpu.so.1
@@ -100,6 +98,11 @@ else
 		if [ -z "${ZES_ENABLE_SYSMAN:-}" ]; then
 			export ZES_ENABLE_SYSMAN=1
 		fi
+	fi
+	# Use the OpenCL driver built against the bundled IGC so oneDNN can
+	# compile its fused attention probe. Keep any explicit driver choice.
+	if [ -e "$CURDIR/lib/libigdrcl.so" ] && [ -z "${OCL_ICD_FILENAMES:-}" ]; then
+		export OCL_ICD_FILENAMES="$CURDIR"/lib/libigdrcl.so
 	fi
 fi
 

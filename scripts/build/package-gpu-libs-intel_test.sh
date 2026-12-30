@@ -2,7 +2,7 @@
 # Checks what package_intel_libs puts in a backend built for Intel GPUs.
 #
 # The packager copies the libraries a backend needs next to the backend itself,
-# so it can run on a machine that has none of them installed. Four things have
+# so it can run on a machine that has none of them installed. Five things have
 # to happen, and each one has been missing at some point:
 #
 #   1. Copy the libraries the backend program is linked against. Some of them
@@ -11,12 +11,15 @@
 #   2. Copy the libraries that are opened by name while the program runs. Those
 #      are invisible to any tool that reads the list of libraries a file is
 #      linked against, so they have to be named one by one.
-#   3. Copy the Intel graphics driver, which is also opened by name at run
+#   3. Copy the Intel graphics drivers, which are also opened by name at run
 #      time.
-#   4. Copy only the driver Level Zero talks to, and leave the OpenCL one out.
-#      llama.cpp reaches an Intel GPU through Level Zero; the OpenCL driver
-#      brings a second copy of the graphics compiler with it, which is about
-#      139 MB for a path nothing here uses.
+#   4. Copy the OpenCL driver together with the matching compiler and helper
+#      libraries. oneDNN probes OpenCL, and a host OpenCL driver beside the
+#      bundled IGC from a different build makes it disable fused attention.
+#      The OpenCL driver lives in the intel-opencl directory and needs the
+#      versioned compiler front end, clang and libiga64 alongside IGC.
+#   5. Do not create an OpenCL vendors list. run.sh points the loader at the
+#      bundled driver directly.
 #
 # The test builds a stand-in for an oneAPI installation, a stand-in for a
 # driver installation and two fake backend programs, runs the real packager and
@@ -78,14 +81,14 @@ gcc -shared -fPIC -o "$DRV/libze_intel_gpu.so.1" "$WORK/zedrv.c"
 echo 'int cl_drv(void){return 5;}' > "$WORK/cldrv.c"
 gcc -shared -fPIC -o "$DRV/intel-opencl/libigdrcl.so" "$WORK/cldrv.c"
 
-# The compiler front end the OpenCL driver needs, and the large library it is
-# linked against. The link is what makes the big one arrive on its own if the
-# front end is ever copied again, so the fake mirrors it.
+# The OpenCL compiler front end links against a versioned clang library.
 echo 'int clang_fn(void){return 6;}' > "$WORK/clang.c"
 gcc -shared -fPIC -o "$DRV/libopencl-clang.so.15" "$WORK/clang.c"
 echo 'int clang_fn(void); int fcl_fn(void){return clang_fn();}' > "$WORK/fcl.c"
 gcc -shared -fPIC -o "$DRV/libigdfcl.so.2" "$WORK/fcl.c" \
     -L"$DRV" -l:libopencl-clang.so.15 -Wl,-rpath,"$DRV"
+echo 'int iga_fn(void){return 7;}' > "$WORK/iga.c"
+gcc -shared -fPIC -o "$DRV/libiga64.so.1" "$WORK/iga.c"
 
 # Let the fake oneAPI libraries be found the way the real ones are on the build
 # machine.
@@ -118,16 +121,19 @@ if [ ! -e "$TARGET/libze_intel_gpu.so.1" ]; then
     fail=true
 fi
 
-# The OpenCL driver and the compiler front end that hangs off it are left out,
-# and so is the driver list that would name them.
-for lib in libigdrcl.so libigdfcl.so.2 libopencl-clang.so.15; do
-    if [ -e "$TARGET/$lib" ]; then
-        echo "FAIL: $lib was copied, but nothing here uses the OpenCL path"
+# The OpenCL driver and its matching compiler and helper libraries are carried
+# alongside IGC.
+for lib in libigdrcl.so libigdfcl.so.2 libopencl-clang.so.15 libiga64.so.1; do
+    if [ ! -e "$TARGET/$lib" ]; then
+        echo "FAIL: $lib is missing; the OpenCL driver and its compiler set were not copied"
         fail=true
     fi
 done
+
+# run.sh points OCL_ICD_FILENAMES at the bundled driver, so packaging must not
+# create an OpenCL vendors directory.
 if [ -e "$TARGET/../etc/OpenCL" ]; then
-    echo "FAIL: an OpenCL driver list was created for a path nothing uses"
+    echo "FAIL: an OpenCL vendors directory was created"
     fail=true
 fi
 
@@ -142,8 +148,14 @@ mkdir -p "$PYTHON_STYLE"
     INTEL_DRIVER_LIB_DIRS="$DRV $DRV/intel-opencl" \
     bash -c 'source "$0" "$1"; package_intel_libs' "$SCRIPT" "$PYTHON_STYLE"
 ) >/dev/null 2>&1
-if [ -e "$PYTHON_STYLE/libze_intel_gpu.so.1" ]; then
-    echo "FAIL: the graphics driver was copied into a backend that cannot load it"
+for lib in libze_intel_gpu.so.1 libigdrcl.so libigdfcl.so.2 libopencl-clang.so.15 libiga64.so.1; do
+    if [ -e "$PYTHON_STYLE/$lib" ]; then
+        echo "FAIL: $lib was copied into a backend that cannot load the driver"
+        fail=true
+    fi
+done
+if [ -e "$PYTHON_STYLE/../etc/OpenCL" ]; then
+    echo "FAIL: an OpenCL vendors directory was created for a backend without a driver"
     fail=true
 fi
 
@@ -167,5 +179,5 @@ if [ "$fail" = true ]; then
     exit 1
 fi
 
-echo "PASS: the oneAPI libraries, the adapter and the Level Zero graphics driver were all handled"
+echo "PASS: the oneAPI libraries, the adapter and the Level Zero and OpenCL driver sets were all handled"
 exit 0

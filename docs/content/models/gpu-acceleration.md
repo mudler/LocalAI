@@ -391,7 +391,7 @@ docker run --rm -ti --device /dev/dri -p 8080:8080 \
 
 Set the path to wherever your distribution keeps that file. Whatever you set is used as is, and the carried driver is left alone.
 
-The backends carry only the driver Level Zero uses, which is how llama.cpp reaches an Intel GPU. They do not carry an OpenCL driver, so OpenCL inside a container continues to use whatever the image itself provides.
+The backends carry both the Level Zero driver llama.cpp uses and the OpenCL driver oneDNN probes, together with the matching compiler libraries. `run.sh` points Level Zero and OpenCL at the carried copies, while leaving any `ZE_ENABLE_ALT_DRIVERS` or `OCL_ICD_FILENAMES` value you set unchanged.
 
 ### Container images
 
