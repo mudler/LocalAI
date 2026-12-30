@@ -110,14 +110,20 @@ An agent published this way is one shared agent: everyone who uses the page
 talks to the same agent and shares its context, and the author can read what
 they write to it.
 
-The agents and the chat that a page calls have no tools: they answer in text
-only, and cannot change files or propose changes. The agent's own model and
-instructions apply; an agent without a model of its own answers `unavailable`.
-A `chat` call shows the message to the person first, as `chat.send` does, and
-sends it only after they press **Send**.
+The agents and the chat that a page calls are normal chats, with tools. An
+`agent` grant runs that agent with exactly the tools and skills it is
+configured with, the same as when you open a chat with it. A `chat` grant runs
+with the tools, MCP servers and skills that a chat of the person normally has.
+The tools act with the access of the account the call runs as: in viewer mode
+that is the person who opens the page, in author mode it is the author. Tools
+that ask for a confirmation in a chat still ask, in that chat. The agent's own
+model and instructions apply; an agent without a model of its own answers
+`unavailable`. A `chat` call shows the message to the person first, as
+`chat.send` does, and sends it only after they press **Send**.
 
 Before a page with grants runs, LocalAI shows a card with each grant, whose
-account it runs on and the author's limits. **Allow** starts the page with AI
+account it runs on, the author's limits and, for an agent or a chat, that it
+runs with its tools and skills. **Allow** starts the page with AI
 on. **Open without AI** starts it with every call refused (`no_access`). The
 choice is kept for this version of the page. When the code of the page changes
 (its hash), the person is asked again and the author's grants must be published
@@ -373,10 +379,17 @@ Who the call runs as:
   running or waiting, and a call that waits more than a minute answers
   `unavailable`. A `chat` grant runs as the viewer only: a `chat` grant in
   `author` mode is refused.
-- **No tools.** The chats that the page SDK uses have no tools at all: no
-  files, commands, loops, add-on actions, triggers or memory, and they cannot
-  propose changes. They answer in text. A page's chat keeps what is said in it,
-  so in incognito the `agent` and `chat` kinds answer `no_access`.
+- **Tools and skills.** The chats that the page SDK uses are normal chats of
+  the account the call runs as, and they appear in its chat list titled
+  `Page: <title>`. An `agent` grant runs the agent with the tools and skills
+  it is configured with, nothing more and nothing less. A `chat` grant has what
+  a chat of the viewer normally has. The tools act with the access of that
+  account: in viewer mode the page's code can make the viewer's tools act for
+  the viewer, which is why the viewer must allow the version of the page
+  first. Changes that a chat proposes and tools that ask for a confirmation
+  still wait for the person in that chat; the page cannot confirm them. A
+  page's chat keeps what is said in it, so in incognito the `agent` and `chat`
+  kinds answer `no_access`.
 
 The body is `{kind, id, request}`. Each call sends `X-LocalAI-Page-Hash`, the
 hash of the page as `GET /api/chats/pages/{name}` or the shared pages list gives
@@ -399,10 +412,9 @@ own page that others can edit also need your consent to that version.
   chat; otherwise the chat takes the model of the viewer's most recent chat. An
   `agent` runs on its own model; an agent without one answers `unavailable`.
   The message goes to a chat of the page (one for each page, kind and agent).
-  The answer is a stream of `{"type":"text","text":"..."}` lines, then
-  `{"type":"done"}` and `data: [DONE]`. (`{"type":"tool","name":"..."}` is
-  kept in the protocol for a tool a later release may allow; it is not sent
-  today.) One call at a time runs in such a chat on a frontend; the others wait
+  The answer is a stream of `{"type":"text","text":"..."}` lines and a
+  `{"type":"tool","name":"..."}` line for each tool the turn starts, then
+  `{"type":"done"}` and `data: [DONE]`. One call at a time runs in such a chat on a frontend; the others wait
   as described above.
 
 A refusal before the stream answers with JSON
