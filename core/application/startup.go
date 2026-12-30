@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/mudler/LocalAI/core/services/advisorylock"
 	"github.com/mudler/LocalAI/core/services/studio/provider"
 	"io/fs"
 	"os"
@@ -113,7 +114,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 		if err := ensureAuthDBDirs(options); err != nil {
 			return nil, err
 		}
-		authDB, err := auth.InitDB(options.Auth.DatabaseURL)
+		authDB, err := auth.InitDB(options.Auth.DatabaseURL, auth.WithMaxConns(options.Auth.DatabaseMaxConns))
 		if err != nil {
 			return nil, fmt.Errorf("failed to initialize auth database: %w", err)
 		}
@@ -124,6 +125,7 @@ func New(opts ...config.AppOption) (*Application, error) {
 
 	if err := application.start(); err != nil {
 		if application.authDB != nil {
+			_ = advisorylock.CloseLockPool(application.authDB)
 			if sqlDB, e := application.authDB.DB(); e == nil {
 				_ = sqlDB.Close()
 			}
@@ -1040,6 +1042,7 @@ func workspaceStartupCleanup(ctx context.Context, options *config.ApplicationCon
 		cancel() // stop background work before shutting down its dependencies
 		_ = a.Shutdown()
 		if a.authDB != nil {
+			_ = advisorylock.CloseLockPool(a.authDB)
 			if db, err := a.authDB.DB(); err == nil {
 				_ = db.Close()
 			}

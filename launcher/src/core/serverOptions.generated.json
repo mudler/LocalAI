@@ -436,6 +436,16 @@
     "secret": true
   },
   {
+    "flag": "auth-database-max-conns",
+    "env": [
+      "LOCALAI_AUTH_DATABASE_MAX_CONNS"
+    ],
+    "type": "int",
+    "default": "40",
+    "group": "auth",
+    "help": "Most connections LocalAI opens to the PostgreSQL database. Below 1 keeps the default"
+  },
+  {
     "flag": "auth-database-url",
     "env": [
       "LOCALAI_AUTH_DATABASE_URL",

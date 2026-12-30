@@ -273,6 +273,7 @@ type RunCMD struct {
 	// Authentication
 	AuthEnabled          bool   `env:"LOCALAI_AUTH" default:"false" help:"Enable user authentication and authorization" group:"auth"`
 	AuthDatabaseURL      string `env:"LOCALAI_AUTH_DATABASE_URL,DATABASE_URL" help:"Database URL for auth (postgres:// or file path for SQLite). Defaults to {DataPath}/database.db" group:"auth"`
+	AuthDatabaseMaxConns int    `env:"LOCALAI_AUTH_DATABASE_MAX_CONNS" default:"40" help:"Most connections LocalAI opens to the PostgreSQL database. Below 1 keeps the default" group:"auth"`
 	GitHubClientID       string `env:"GITHUB_CLIENT_ID" help:"GitHub OAuth App Client ID (auto-enables auth when set)" group:"auth"`
 	GitHubClientSecret   string `env:"GITHUB_CLIENT_SECRET" help:"GitHub OAuth App Client Secret" group:"auth"`
 	OIDCIssuer           string `env:"LOCALAI_OIDC_ISSUER" help:"OIDC issuer URL for auto-discovery" group:"auth"`
@@ -1018,6 +1019,7 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 			dbURL = filepath.Join(r.DataPath, "database.db")
 		}
 		opts = append(opts, config.WithAuthDatabaseURL(dbURL))
+		opts = append(opts, config.WithAuthDatabaseMaxConns(r.AuthDatabaseMaxConns))
 
 		if r.GitHubClientID != "" {
 			opts = append(opts, config.WithAuthGitHubClientID(r.GitHubClientID))
