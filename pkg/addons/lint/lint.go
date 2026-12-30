@@ -110,6 +110,11 @@ type Options struct {
 	// executable is not built yet, so it is not checked. UI files and images
 	// still are.
 	Source bool
+	// ExecBit reports whether the package records the owner execute bit of a
+	// file. A caller that unpacked a zip sets it from the zip entries, because
+	// Windows does not keep the bit on disk. When it is nil the mode of the
+	// file is read, and on Windows the bit is not checked.
+	ExecBit func(name string) bool
 }
 
 // Dir lints the unpacked package in dir.
@@ -149,7 +154,7 @@ func Dir(dir string, opt Options) Report {
 		goos = m.OS
 	}
 	if !opt.Source {
-		lintExecutable(root, m, goos, &rep)
+		lintExecutable(root, m, goos, opt.ExecBit, &rep)
 	}
 	if u := m.Capabilities.UI; u != nil {
 		for _, a := range append([]string{u.Entry}, u.CSS...) {
@@ -234,7 +239,7 @@ func regularFile(root *os.Root, name string) bool {
 // regular file, and it is runnable on the system the package is for. Windows
 // has no execute bit, so there the name must end in .exe; a package that runs
 // in WSL 2 is a Linux program and is not checked for a bit.
-func lintExecutable(root *os.Root, m contract.Manifest, goos string, rep *Report) {
+func lintExecutable(root *os.Root, m contract.Manifest, goos string, execBit func(string) bool, rep *Report) {
 	if !fs.ValidPath(m.Executable) {
 		return // ValidateManifest already reported the path
 	}
@@ -252,7 +257,13 @@ func lintExecutable(root *os.Root, m contract.Manifest, goos string, rep *Report
 		}
 		return
 	}
-	if info.Mode()&0o100 == 0 {
+	if execBit == nil {
+		if runtime.GOOS == "windows" {
+			return // the file system cannot say
+		}
+		execBit = func(string) bool { return info.Mode()&0o100 != 0 }
+	}
+	if !execBit(m.Executable) {
 		rep.add(Error, CodeExecutableMode, m.Executable, "the executable %s does not have the owner execute bit (chmod +x)", m.Executable)
 	}
 }

@@ -90,7 +90,8 @@ var _ = Describe("addons lint", func() {
 		Expect(json.Unmarshal(out.Bytes(), &rep)).To(Succeed())
 		Expect(rep.ID).To(Equal("sample"))
 		Expect(rep.Findings).NotTo(BeEmpty())
-		Expect(rep.Findings[0].Code).To(Equal("executable_not_runnable"))
+		// On another platform than the package's, a warning comes first.
+		Expect(rep.Findings).To(ContainElement(HaveField("Code", "executable_not_runnable")))
 	})
 
 	It("reports a path that does not exist", func() {
