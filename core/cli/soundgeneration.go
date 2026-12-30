@@ -64,12 +64,9 @@ func (t *SoundGenerationCMD) Run(ctx *cliContext.Context) error {
 		return err
 	}
 
-	externalBackends := make(map[string]string)
-	// split ":" to get backend name and the uri
-	for _, v := range t.ExternalGRPCBackends {
-		backend := v[:strings.IndexByte(v, ':')]
-		uri := v[strings.IndexByte(v, ':')+1:]
-		externalBackends[backend] = uri
+	externalBackends, err := parseExternalGRPCBackends(t.ExternalGRPCBackends)
+	if err != nil {
+		return err
 	}
 
 	opts := &config.ApplicationConfig{

@@ -24,6 +24,8 @@ LOCALAI_API_KEY=sk-my-secret-key localai run
 LOCALAI_API_KEY=key1,key2,key3 localai run
 ```
 
+Spaces around each key are ignored, so `"key1, key2"` sets the same two keys.
+
 Clients provide the key via any of these methods:
 
 - `Authorization: Bearer <key>` header
