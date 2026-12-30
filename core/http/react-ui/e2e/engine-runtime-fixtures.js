@@ -114,10 +114,10 @@ export const THOR_DEFAULTS = {
   devices: [{ name: 'NVIDIA Thor', backend: 'CUDA', memory: 'shared', generation: 'sm_110' }],
   switches: [
     ...integrated,
-    ...switches('off', 'ext_moe_tiles', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'prompt_lane', 'ext_hc_few_pair', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'prompt_chunk'),
+    ...switches('off', 'ext_moe_tiles', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'prompt_lane', 'mmq_stream_k_order', 'fa_ncols2', 'moe_group_small', 'expert_pf', 'ext_rows16', 'prompt_chunk'),
     sw('gpu_sample_temp', 'on'),
     sw('gpu_sample_penalty', 'on'),
-    ...switches('on', 'ext_hc_gate_tile', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'int8_dense_band', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'q1_mmvq', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
+    ...switches('on', 'ext_hc_gate_tile', 'ext_hc_few_pair', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'int8_dense', 'int8_dense_wide', 'int8_dense_band', 'glue', 'gdn_ninfer', 'gdn_heads', 'qkv_conv', 'qkv_conv_replay', 'gdn_close_split', 'prefill_fusion', 'ext_hc_pre', 'ext_hc_gate_mma', 'ext_hc_post', 'ext_ffn_post', 'nvfp4_mmvq_geom', 'ext_moe_few', 'ext_hc_few', 'ext_gdn', 'ext_hc_link', 'q1_mmvq', 'softcap_relu_sqr', 'mmq_few_dense', 'mmq_few_short', 'ext_qsa_pick', 'ext_qsa_score', 'ext_qsa_kv_max', 'ext_q8_few', 'ext_hc_few_tr', 'ext_moe_down', 'ext_moe_half'),
     ...switches('on', 'mtp_wide'),
     ...switches('not_used', 'direct_pack', 'ext_moe_fp4', 'mxfp4_gb10'),
   ],

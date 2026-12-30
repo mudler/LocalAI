@@ -139,6 +139,11 @@ inline bool auto_ext_hc_few(const props & d) {
 inline bool auto_ext_q8_few(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_hc_few_pair (bit-identical: the down and inject rows of localai.hc.few in one few-row MMQ launch,
+// patch 0341); measured on GB10 and, with localai_ext_hc_few_tr on, on Jetson Thor
+inline bool auto_ext_hc_few_pair(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_hc_few_tr (bit-identical: the warp sums of the gate kernel of localai.hc.few reduced together)
 inline bool auto_ext_hc_few_tr(const props & d) {
     return nvidia_unified_measured(d);

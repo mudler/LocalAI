@@ -13,7 +13,8 @@
 
 namespace localai_ext {
 // LLAMA_LOCALAI_EXT_HC_FEW_PAIR: 0 one launch each, 1 the pair on every NVIDIA GPU that runs localai.hc.few, unset
-// Automatic: the pair on NVIDIA GB10 only (localai_ext_hc_few_pair_on in localai-ext-hc-few.cu). The
+// Automatic: the pair on NVIDIA GPUs with shared memory, 11.0 or newer (localai_ext_hc_few_pair_on in
+// localai-ext-hc-few.cu, the rule in device_rules.h). The
 // model option localai_ext_hc_few_pair writes the variable. Returns -1 for unset, 0 or 1. Read once.
 static inline int hc_few_pair_mode() {
     static const int mode = [] {

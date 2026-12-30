@@ -511,12 +511,12 @@ static bool localai_ext_hc_few_check(const ggml_tensor * op, const int device) {
 static std::atomic<int64_t> localai_ext_hc_few_fired{0};
 
 // The devices where the pair (the down and inject rows in one few-row MMQ launch, patch 0341) runs with its switch
-// unset: NVIDIA GB10 only. On Jetson Thor a step of 4 tokens was 0.9% slower on the mean (PATCHES.md), so it stays off
-// there. LLAMA_LOCALAI_EXT_HC_FEW_PAIR=1 runs it on every NVIDIA GPU that runs the node, 0 keeps two launches.
+// unset: localai_dev::auto_ext_hc_few_pair (NVIDIA with shared memory, 11.0 or newer). LLAMA_LOCALAI_EXT_HC_FEW_PAIR=1
+// runs it on every NVIDIA GPU that runs the node, 0 keeps two launches.
 static bool localai_ext_hc_few_pair_on(const int device) {
     const int mode = localai_ext::hc_few_pair_mode();
     return mode == 1 || (mode == -1 && device >= 0 && device < ggml_cuda_info().device_count &&
-                         ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10);
+                         localai_dev::auto_ext_hc_few_pair(localai_dev_props(device)));
 }
 
 // the gate kernel with its warp sums reduced together (localai_ext_hc_few_tr): LLAMA_LOCALAI_EXT_HC_FEW_TR=1 on every
