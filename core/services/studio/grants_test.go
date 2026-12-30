@@ -263,7 +263,7 @@ var _ = Describe("builtin grants", func() {
 			sent(r.svc, alice, rec.ID, "hi")
 			idle(r.svc, alice, rec.ID)
 			schema := r.h.ToolSchema(rec.ID, "propose_change")
-			Expect(schema).To(ContainSubstring(`"enum":["memory","page"]`))
+			Expect(schema).To(ContainSubstring(`"enum":["memory","page","page_grant"]`))
 			Expect(strings.Contains(schema, `"skill"`)).To(BeFalse())
 		})
 	})

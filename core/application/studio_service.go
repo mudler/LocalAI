@@ -159,6 +159,7 @@ func (a *Application) initStudioService() {
 		HelperModels:      a.studioHelperModels,
 		RemoteModels:      a.studioRemoteModels,
 		PageConsents:      a.studioPageConsents(),
+		PageGrants:        a.studioPageGrants(),
 		PageErrors:        a.studioPageErrors(),
 		SharedFolderAudit: a.studioSharedFolderAudit(),
 		Proposals:         a.studioProposalStore(),
@@ -910,6 +911,30 @@ func (a *Application) studioPageConsents() pages.ConsentStore {
 	if err != nil {
 		xlog.Warn("Chats: the consents to shared pages are kept in memory", "error", err)
 		st, _ = pages.NewJSONConsents("")
+	}
+	return st
+}
+
+// studioPageGrants opens the store of the author grants of pages, like the
+// consents: the auth database (shared by the frontends of a cluster, so a
+// revoke holds on every frontend at the next call), a file under the data
+// path, or memory.
+func (a *Application) studioPageGrants() pages.GrantStore {
+	var (
+		st  pages.GrantStore
+		err error
+	)
+	switch {
+	case a.authDB != nil:
+		st, err = pages.NewGORMGrants(a.authDB)
+	case a.applicationConfig.DataPath != "":
+		st, err = pages.NewJSONGrants(filepath.Join(a.applicationConfig.DataPath, "chats", "pages"))
+	default:
+		st, err = pages.NewJSONGrants("")
+	}
+	if err != nil {
+		xlog.Warn("Chats: the author grants of pages are kept in memory", "error", err)
+		st, _ = pages.NewJSONGrants("")
 	}
 	return st
 }

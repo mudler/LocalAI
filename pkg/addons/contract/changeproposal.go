@@ -24,10 +24,15 @@ type ChangeKind string
 
 // The kinds of change. The host decides which ones it offers.
 const (
-	ChangeMemory    ChangeKind = "memory"
-	ChangeProfile   ChangeKind = "profile"
-	ChangeSkill     ChangeKind = "skill"
-	ChangePage      ChangeKind = "page"
+	ChangeMemory  ChangeKind = "memory"
+	ChangeProfile ChangeKind = "profile"
+	ChangeSkill   ChangeKind = "skill"
+	ChangePage    ChangeKind = "page"
+	// ChangePageGrant lets the author of a page publish one model or agent for
+	// it: the page's viewers then call it as the author, within the limits the
+	// author confirmed. Only the owner confirms it; the page itself and the
+	// model never grant it.
+	ChangePageGrant ChangeKind = "page_grant"
 	ChangeDashboard ChangeKind = "dashboard"
 	// ChangeKnowledge adds a text to a collection of the person's Knowledge.
 	// It is never applied unasked.
@@ -49,7 +54,7 @@ const (
 
 // ChangeKinds lists every kind in a stable order.
 func ChangeKinds() []ChangeKind {
-	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
+	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangePageGrant, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
 }
 
 // ValidChangeKind reports whether s names a kind.

@@ -215,6 +215,9 @@ type Deps struct {
 	// PageConsents keeps the consents of the viewers of shared pages. Nil: an
 	// in-memory store, for a single process and tests.
 	PageConsents pages.ConsentStore
+	// PageGrants keeps the author grants that the owners of pages published.
+	// Nil: an in-memory store, for a single process and tests.
+	PageGrants pages.GrantStore
 	// PageErrors keeps the runtime errors of the pages, which the UI records
 	// and the page_errors tool reads. Nil: an in-memory store, for a single
 	// process and tests.
@@ -616,6 +619,8 @@ type Service struct {
 	addonRunsState addonRuns
 
 	shared *sharedfolders.Service // the folders an administrator shares
+	// pageGrants publishes the author grants of pages (see pages.Grants).
+	pageGrants *pages.Grants
 
 	egressAuditStore audit.Store // see egress.go
 	egressChats      egressChats // see egresscheck.go
@@ -706,6 +711,9 @@ func New(d Deps) (*Service, error) {
 		// that is taken back drops the consents in the same store.
 		d.PageConsents, _ = pages.NewJSONConsents("")
 	}
+	if d.PageGrants == nil {
+		d.PageGrants, _ = pages.NewJSONGrants("")
+	}
 	log := d.Logger
 	if log == nil {
 		log = slog.Default()
@@ -776,6 +784,7 @@ func New(d Deps) (*Service, error) {
 	if err := s.registerGiveResult(); err != nil {
 		return nil, err
 	}
+	s.pageGrants = pages.NewGrants(pages.New(d.Files, pages.WithUserShares(s.UserPageSharesOn)), d.PageGrants)
 	changes, err := newChanges(s)
 	if err != nil {
 		return nil, err
@@ -1338,6 +1347,10 @@ func (s *Service) ExtractLimits() files.ExtractLimits {
 	}
 	return s.d.ExtractLimits()
 }
+
+// PageGrants returns the author grants of pages: the one place that publishes
+// and revokes them, shared by the page endpoints and the page_grant change.
+func (s *Service) PageGrants() *pages.Grants { return s.pageGrants }
 
 // PageConsents returns the store of the consents to shared pages, or nil.
 func (s *Service) PageConsents() pages.ConsentStore { return s.d.PageConsents }

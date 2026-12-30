@@ -292,6 +292,14 @@ func (c *Changes) Propose(ctx context.Context, in ProposeInput) (contract.Change
 		return contract.ChangeProposal{}, err
 	}
 	p.BaseHash = snap.hash
+	if kind.Dest != nil && kind.Dest.Base != nil {
+		base, err := kind.Dest.Base(ctx, proposals.ApplyInput{Owner: p.Owner, Proposal: p})
+		if err != nil {
+			c.audit(ctx, proposals.ActionRefuse, p, 0, err.Error())
+			return contract.ChangeProposal{}, fmt.Errorf("%w: %s", ErrBadChange, err)
+		}
+		p.BaseHash = base
+	}
 	if snap.same {
 		return contract.ChangeProposal{}, fmt.Errorf("%w: %s has this content already", ErrBadChange, rel)
 	}
@@ -693,6 +701,17 @@ func (c *Changes) confirmExternal(ctx context.Context, owner string, p contract.
 			}
 		}
 		return contract.ChangeProposal{}, err
+	}
+	if kind.Dest != nil && kind.Dest.Base != nil {
+		// The owner confirms what the card showed: another version of the
+		// target settles the proposal as stale.
+		base, err := kind.Dest.Base(ctx, proposals.ApplyInput{Owner: owner, Proposal: p})
+		if err != nil || base != p.BaseHash {
+			if won, _ := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalStale, c.s.now().UTC(), 0); won {
+				c.audit(ctx, proposals.ActionStale, p, 0, "")
+			}
+			return contract.ChangeProposal{}, ErrTargetChanged
+		}
 	}
 	won, err := c.store.Settle(ctx, owner, p.ID, contract.ProposalPending, contract.ProposalApplied, c.s.now().UTC(), 0)
 	if err != nil {
