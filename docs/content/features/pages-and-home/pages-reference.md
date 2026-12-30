@@ -206,6 +206,9 @@ The UI uses these routes. They need the `chats` and `pages` features (the dock r
 | `GET /api/chats/pages/{name}/shares` | Who the page is shared with: `{name, enabled, hash, allowedCount, grants: [{userId, displayName, role, consent}]}`. `role` is `view`, `use` or `edit`. `userId` is an account ID, or `@everyone` (with an empty `displayName`). `consent` is `none`, `allowed` or `changed` for a named account, and absent for `@everyone`. `hash` is the current version, and `allowedCount` is how many named accounts allowed it. `enabled` is `false` when an administrator turned off the pages that people share; you can still list and take back. |
 | `PUT /api/chats/pages/{name}/shares` | Share the page or change a role, body `{principal, role}`. `principal` is an account ID from the picker, or `@everyone`. `edit` for `@everyone` answers `400`. A lower role or a removed grant drops the consent of that account. Safe to repeat. The answer is the list of grants. |
 | `DELETE /api/chats/pages/{name}/shares/{principal}` | Stop sharing with an account or with everyone. It works while sharing is off. Safe to repeat. |
+| `GET /api/chats/pages/{name}/grants` | What the page asks to use and what you published: `{hash, declared: [{kind, id, mode, limits}], published: [{kind, id, limits, confirmed_at, stale}]}`. `declared` is the `grants` block of `page.json` (see [Models and agents](#models-and-agents)). `stale` is set on a grant you confirmed for an earlier version of the page: it does not work until you publish it again. Own browser session only. |
+| `PUT /api/chats/pages/{name}/grants/published` | Publish a model or an agent for the page, as you, body `{kind, id, limits, hash}`. The page must declare it with `"mode": "author"` (`409` otherwise). `limits` default to the page's own; `rate_per_minute` is 1 to 600 and `daily_tokens` 1 to 10000000, for each viewer. A `hash` that is not the current version answers `409` and publishes nothing. Same effect as confirming a `page_grant` card. Own browser session only. Safe to repeat. |
+| `DELETE /api/chats/pages/{name}/grants/published/{kind}/{id}` | Take it back. It holds from the next call of the page. Safe to repeat. A grant without an id (`chat`) uses `.../published/{kind}`. Own browser session only. |
 | `GET /api/chats/pages/shares/search?q=` | The user picker: 3 to 64 characters of a display name, at most 20 results, each `{id, displayName}` and nothing else. 20 searches at once, then one every 2 seconds (`429 rate_limited`). |
 | `GET /api/chats/shared-folders` | Your shared folders, with your `mode` and how many `pages` each has. `folder_id` of a shared page is the `id` of its folder. |
 | `GET /api/chats/shared-pages` | The pages of your shared folders: `folder`, `folder_id`, `author_id`, `author_name`, `writable`, `hash`, `code_files`, `widget`, `consent` (`none`, `allowed`, `changed`), and `enabled`. |
@@ -216,6 +219,30 @@ The UI uses these routes. They need the `chats` and `pages` features (the dock r
 
 With shared pages off, every shared-pages route but the list and the revoke
 answers `403 shared_pages_off`.
+
+### Models and agents
+
+A page can ask to call a model or a saved agent. It lists what it needs in the `grants` block of `page.json`:
+
+```json
+{
+  "title": "Summary helper",
+  "grants": [
+    {"kind": "model", "id": "qwen3-8b"},
+    {"kind": "agent", "id": "research", "mode": "author",
+     "limits": {"rate_per_minute": 20, "daily_tokens": 50000}},
+    {"kind": "chat"}
+  ]
+}
+```
+
+- `kind` is `model`, `agent` or `chat`. `id` names the model or the saved agent and is left out for `chat`. A page has at most 16 grants, one for each model or agent.
+- `mode` is `viewer` (the default) or `author`. In `viewer` mode the call runs as the person who views the page, with their own session, model list, quota and permissions. In `author` mode it runs as the author of the page, for signed-in viewers only, inside `limits`: each viewer has their own rate and their own daily token count. `limits` belong to `author` mode (`chat` has no author mode). Without limits an author grant gets 20 calls a minute and 50000 tokens a day.
+- A page without `grants` cannot call anything. The block is a request and grants nothing by itself.
+- A grant in `author` mode works only after the author **publishes** it for the version of the page that runs: in the settings of the page, or by confirming a `page_grant` card that the assistant proposed. The assistant can only propose it, never confirm it. Any change to the code of the page, its `page.json` included, needs a new confirmation, and the viewers are asked again too. The author can take the grant back at any time; it stops at the next call.
+- An agent that the author publishes is one shared agent: all viewers talk to the same agent with the same context.
+
+`PUT /api/chats/pages/{name}/grants/published` and the `page_grant` card have the same effect.
 
 ### Sharing one of your pages
 

@@ -57,6 +57,20 @@ The page runs in a frame with no network and no access to LocalAI or other files
 
 The theme is the `data-theme` attribute (`light` or `dark`) on `<html>`. Define colours as CSS variables and override them under `:root[data-theme="dark"]`.
 
+## Models and agents
+
+A page can call a model or a saved agent, and the page stays offline: the host makes the call. Declare what it needs in `page.json`, or the call fails with `not_declared`:
+
+```json
+{"title": "Summary helper", "grants": [{"kind": "model", "id": "qwen3-8b"}, {"kind": "agent", "id": "research"}, {"kind": "chat"}]}
+```
+
+- `kind` is `model`, `agent` or `chat`. `id` is the model or the saved agent, and is left out for `chat`. No `grants` means no access. Ask for what the page needs and no more: the user is asked to allow each grant.
+- `mode` is `viewer` by default: the call runs as whoever views the page, with their own rights and quota. Use it unless the page must work with something the viewers cannot use.
+- `"mode": "author"` makes the call run as the author, for signed-in viewers, inside `"limits": {"rate_per_minute": 20, "daily_tokens": 50000}` for each viewer. Only the owner can switch it on: you cannot. After you write the page, propose the grant with `propose_change` kind `page_grant` (target is the page name, scope `user`, content `{"kind":"model","id":"qwen3-8b","limits":{"rate_per_minute":20,"daily_tokens":50000}}`). The page must already declare it in `page.json`. The owner confirms for the version of the page they see, so every later change to the page needs a new proposal. Never say that a grant is on until the card is confirmed. An author-published agent is one shared agent for all viewers, with one shared context: do not use it for private data.
+- Calls fail with a `code`: `not_declared`, `no_access`, `not_published`, `rate_limited`, `budget_exceeded`, `aborted`, `page_changed`, `unavailable`. Show a short message for each one the page can meet, and do not retry on `budget_exceeded` or `not_published`.
+- SDK: `localai.call(kind, id, request, {stream, signal})` is the general call. Helpers: `localai.chat.completions({model, messages, stream})` (OpenAI shape; with `stream: true` it gives an async iterator of chunks), `localai.agents.send(id, text)` and `localai.agents.on(id, fn)` for the text and tool events of the agent, and `localai.ai.available()` to know what the page may call now. Pass an `AbortSignal` to stop a call.
+
 ## Make it good
 
 - Responsive: no fixed widths, `flex-wrap`, inputs with `min-width: 0`. Touch targets at least 36px high.
