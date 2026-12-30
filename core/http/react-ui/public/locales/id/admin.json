@@ -1070,5 +1070,50 @@
     "users": "Pengguna",
     "invites": "Undangan",
     "keys": "Kunci API"
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Simpan salinan untuk node lain",
+        "desc": "Salin entri cache ke penyimpanan pusat agar node lain dapat memulihkannya. Berlaku penuh pada sebuah model setelah dimuat berikutnya. Entri menyimpan prompt tanpa enkripsi."
+      },
+      "maxSize": {
+        "label": "Batas ukuran penyimpanan",
+        "desc": "Ruang terbesar yang boleh dipakai penyimpanan pusat. 0 berarti otomatis: 100 GiB dengan S3, jika tidak, yang lebih kecil antara 20 GiB dan sepersepuluh disk kosong."
+      },
+      "userQuota": {
+        "label": "Kuota per pengguna di penyimpanan",
+        "desc": "Ruang terbesar yang boleh dipakai satu pengguna di penyimpanan. 0 berarti tanpa kuota."
+      },
+      "uploadLimit": {
+        "label": "Batas unggah per node",
+        "desc": "Bandwidth terbesar yang dipakai satu node untuk mengunggah. 0 berarti tanpa batas. Node pada tautan relay tetap dibatasi."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Tidak ada salinan klaster: cache prompt di disk nonaktif. Aktifkan dulu penyimpanan prompt panjang di disk.",
+      "no_common_store": "Tidak ada salinan klaster: frontend tidak punya penyimpanan bersama. Konfigurasikan S3 atau beri mereka satu jalur data bersama.",
+      "paused_low_disk": "Node ini tidak mengunggah apa pun ke salinan klaster: ruang disknya tinggal sedikit.",
+      "disabled_disk_full": "Node ini tidak mengunggah apa pun ke salinan klaster: disknya hampir penuh.",
+      "unsupported": "Node ini menjalankan versi tanpa salinan klaster."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "frontend"
+    },
+    "status": {
+      "store": "Salinan klaster: {{size}} tersimpan. Entri: {{files}}. Penyimpanan: {{where}}.",
+      "storeCapped": "Salinan klaster: {{size}} dari paling banyak {{max}}. Entri: {{files}}. Penyimpanan: {{where}}.",
+      "reads": "Pengambilan: {{pulls}}, berhasil: {{hits}}, gagal: {{misses}}.",
+      "node": "Menunggu diunggah: {{files}} ({{size}}). Terunggah: {{uploaded}}.",
+      "skipped": "Tidak diunggah: {{list}}.",
+      "lastError": "Galat terakhir salinan klaster, {{minutes}} mnt lalu: {{error}}"
+    },
+    "skip": {
+      "too_large": "terlalu besar: {{count}}",
+      "superseded": "diganti entri yang lebih baru: {{count}}",
+      "opt_out": "model dikecualikan: {{count}}",
+      "purged": "dihapus: {{count}}"
+    }
   }
 }

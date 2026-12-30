@@ -132,6 +132,7 @@
             "options_prompt_cache_disk_quota_mib": "Disk cache quota per user (MiB)",
             "options_prompt_cache_disk_max_size_mib": "Disk cache size cap (MiB)",
             "options_prompt_cache_disk_shared": "Shared disk cache",
+            "options_prompt_cache_disk_cluster": "Cluster copy of the disk cache",
             "options_prompt_cache_disk_low_free_mib": "Disk cache low free space (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Disk cache critical free space (MiB)",
             "options_mmproj_use_gpu": "Vision projector on GPU",

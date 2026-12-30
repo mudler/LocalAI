@@ -1070,5 +1070,50 @@
     "users": "Benutzer",
     "invites": "Einladungen",
     "keys": "API-Schlüssel"
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Kopie für andere Knoten behalten",
+        "desc": "Cache-Einträge in einen zentralen Speicher kopieren, damit ein anderer Knoten sie wiederherstellen kann. Gilt für ein Modell vollständig ab dem nächsten Laden. Die Einträge enthalten Prompts im Klartext."
+      },
+      "maxSize": {
+        "label": "Größenlimit des Speichers",
+        "desc": "Höchster Platzbedarf des zentralen Speichers. 0 ist automatisch: 100 GiB mit S3, sonst der kleinere Wert aus 20 GiB und einem Zehntel des freien Datenträgers."
+      },
+      "userQuota": {
+        "label": "Kontingent pro Benutzer im Speicher",
+        "desc": "Höchster Platz, den ein Benutzer im Speicher belegen darf. 0 bedeutet kein Kontingent."
+      },
+      "uploadLimit": {
+        "label": "Upload-Limit pro Knoten",
+        "desc": "Höchste Bandbreite, die ein Knoten zum Hochladen nutzt. 0 bedeutet kein Limit. Ein Knoten hinter einem Relay wird in jedem Fall begrenzt."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Keine Cluster-Kopie: Der Prompt-Cache auf dem Datenträger ist aus. Aktivieren Sie zuerst das Behalten langer Prompts auf dem Datenträger.",
+      "no_common_store": "Keine Cluster-Kopie: Die Frontends haben keinen gemeinsamen Speicher. Konfigurieren Sie S3 oder geben Sie ihnen einen gemeinsamen Datenpfad.",
+      "paused_low_disk": "Dieser Knoten lädt nichts in die Cluster-Kopie: Sein Datenträger hat wenig Platz.",
+      "disabled_disk_full": "Dieser Knoten lädt nichts in die Cluster-Kopie: Sein Datenträger ist fast voll.",
+      "unsupported": "Dieser Knoten läuft mit einer Version ohne Cluster-Kopie."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "die Frontends"
+    },
+    "status": {
+      "store": "Cluster-Kopie: {{size}} gespeichert. Einträge: {{files}}. Speicher: {{where}}.",
+      "storeCapped": "Cluster-Kopie: {{size}} von höchstens {{max}}. Einträge: {{files}}. Speicher: {{where}}.",
+      "reads": "Abrufe: {{pulls}}, Treffer: {{hits}}, Fehlschläge: {{misses}}.",
+      "node": "Wartet auf Upload: {{files}} ({{size}}). Hochgeladen: {{uploaded}}.",
+      "skipped": "Nicht hochgeladen: {{list}}.",
+      "lastError": "Letzter Fehler der Cluster-Kopie, vor {{minutes}} Min.: {{error}}"
+    },
+    "skip": {
+      "too_large": "zu groß: {{count}}",
+      "superseded": "durch neueren Eintrag ersetzt: {{count}}",
+      "opt_out": "Modell ausgenommen: {{count}}",
+      "purged": "gelöscht: {{count}}"
+    }
   }
 }

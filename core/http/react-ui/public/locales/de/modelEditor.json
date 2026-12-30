@@ -96,6 +96,7 @@
             "options_prompt_cache_disk_quota_mib": "Festplatten-Cache pro Benutzer (MiB)",
             "options_prompt_cache_disk_max_size_mib": "Obergrenze des Festplatten-Caches (MiB)",
             "options_prompt_cache_disk_shared": "Gemeinsamer Festplatten-Cache",
+            "options_prompt_cache_disk_cluster": "Cluster-Kopie des Datenträger-Caches",
             "options_prompt_cache_disk_low_free_mib": "Niedriger freier Speicher für den Cache (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Kritischer freier Speicher für den Cache (MiB)",
             "options_mmproj_use_gpu": "Vision-Projektor auf der GPU",

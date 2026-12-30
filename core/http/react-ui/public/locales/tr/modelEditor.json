@@ -199,6 +199,7 @@
             "options_prompt_cache_disk_quota_mib": "Kullanıcı başına disk önbelleği kotası (MiB)",
             "options_prompt_cache_disk_max_size_mib": "Disk önbelleği boyut sınırı (MiB)",
             "options_prompt_cache_disk_shared": "Paylaşılan disk önbelleği",
+            "options_prompt_cache_disk_cluster": "Disk önbelleğinin küme kopyası",
             "options_prompt_cache_disk_low_free_mib": "Disk önbelleği düşük boş alan (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Disk önbelleği kritik boş alan (MiB)",
             "options_localai_mmq_stream_k_order": "Uzun istemleri daha hızlı okuma",

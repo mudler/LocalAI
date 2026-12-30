@@ -31,6 +31,7 @@ import { LEGACY_NETWORK_HASH, addonSettingsAddress, legacySectionTarget } from '
 import { NETWORK_POLICY, TOOL_PROVIDERS, hasControl, ownedByControl } from '../addons/hostControls'
 import { formatBytes } from '../utils/format'
 import { reclaimSaveError, storageFieldError } from '../utils/storageReclaim'
+import { clusterCopyRefusal } from '../utils/promptCache'
 import {
   FIELDS, GROUPS, OLD_SECTIONS, FIELD_BY_KEY, BLOCKS, getValue, setValue, isChanged, hasDefault, searchFields, normalizeLoaded, layoutFields, fieldsForInstall,
 } from '../utils/settingsSchema'
@@ -300,6 +301,16 @@ export default function Settings() {
       loadSettings()
       return
     }
+    // The server stores nothing of a refused save, so only the switch goes
+    // back and the other drafts stay.
+    const noCopy = clusterCopyRefusal(err)
+    if (noCopy) {
+      const message = t(`promptCacheCluster.reason.${noCopy}`)
+      setSettings(prev => ({ ...prev, prompt_cache_cluster: initial.prompt_cache_cluster }))
+      setStorageError({ key: 'prompt_cache_cluster', message })
+      addToast(message, 'error')
+      return
+    }
     const refused = reclaimSaveError(err)
     if (refused) {
       setStorageError(refused)
@@ -394,6 +405,7 @@ export default function Settings() {
   const onPage = f => !ownedByControl(f.key)
     && !(settings.addon_host_settings_authority && f.key === 'auto_upgrade_addons')
     && !(clusterOn && f.category === 'models')
+    && !(f.distributed && !clusterOn)
     && !(f.cluster && !clusterOn && !poolOn)
   const results = searching ? searchFields(query, settings, localize).filter(onPage) : []
   const fields = fieldsForInstall(FIELDS, { distributed: clusterOn })

@@ -132,6 +132,7 @@
       "options_prompt_cache_disk_quota_mib": "ব্যবহারকারী প্রতি ডিস্ক ক্যাশ কোটা (MiB)",
       "options_prompt_cache_disk_max_size_mib": "ডিস্ক ক্যাশের সর্বোচ্চ আকার (MiB)",
       "options_prompt_cache_disk_shared": "শেয়ার করা ডিস্ক ক্যাশ",
+      "options_prompt_cache_disk_cluster": "ডিস্ক ক্যাশের ক্লাস্টার কপি",
       "options_prompt_cache_disk_low_free_mib": "ক্যাশের জন্য কম খালি জায়গা (MiB)",
       "options_prompt_cache_disk_critical_free_mib": "ক্যাশের জন্য সংকটজনক খালি জায়গা (MiB)",
       "options_mmproj_use_gpu": "GPU-তে ভিশন প্রজেক্টর",

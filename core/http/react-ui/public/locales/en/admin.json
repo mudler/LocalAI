@@ -941,5 +941,50 @@
         "saved": "Low mark of {{name}} saved."
       }
     }
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Keep a copy for other nodes",
+        "desc": "Copy cache entries to a central store, so another node can restore them. Applies fully to a model after its next load. Entries hold prompts in clear."
+      },
+      "maxSize": {
+        "label": "Store size cap",
+        "desc": "Most space the central store may use. 0 is automatic: 100 GiB with S3, else the smaller of 20 GiB and a tenth of the free disk."
+      },
+      "userQuota": {
+        "label": "Per-user quota in the store",
+        "desc": "Most space one user may keep in the store. 0 is no quota."
+      },
+      "uploadLimit": {
+        "label": "Upload limit per node",
+        "desc": "Most bandwidth one node uses to upload. 0 is no limit. A node on a relayed link is capped in any case."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "No cluster copy: the disk prompt cache is off. Turn on \"Keep long prompts on disk\" first.",
+      "no_common_store": "No cluster copy: the frontends have no common store. Configure S3 or give them one shared data path.",
+      "paused_low_disk": "This node uploads nothing to the cluster copy: its disk is low on space.",
+      "disabled_disk_full": "This node uploads nothing to the cluster copy: its disk is almost full.",
+      "unsupported": "This node runs a version without the cluster copy."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "the frontends"
+    },
+    "status": {
+      "store": "Cluster copy: {{size}} stored. Entries: {{files}}. Store: {{where}}.",
+      "storeCapped": "Cluster copy: {{size}} of at most {{max}}. Entries: {{files}}. Store: {{where}}.",
+      "reads": "Pulls: {{pulls}}, hits: {{hits}}, misses: {{misses}}.",
+      "node": "Waiting to upload: {{files}} ({{size}}). Uploaded: {{uploaded}}.",
+      "skipped": "Not uploaded: {{list}}.",
+      "lastError": "Last error of the cluster copy, {{minutes}} min ago: {{error}}"
+    },
+    "skip": {
+      "too_large": "too large: {{count}}",
+      "superseded": "replaced by a newer entry: {{count}}",
+      "opt_out": "model opted out: {{count}}",
+      "purged": "cleared: {{count}}"
+    }
   }
 }

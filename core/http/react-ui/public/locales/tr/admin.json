@@ -941,5 +941,50 @@
         "saved": "{{name}} için alt sınır kaydedildi."
       }
     }
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Diğer düğümler için kopya tut",
+        "desc": "Başka bir düğüm geri yükleyebilsin diye önbellek girdilerini merkezi bir depoya kopyalar. Bir modele tam olarak bir sonraki yüklenişinden sonra uygulanır. Girdiler istemleri şifrelenmemiş olarak tutar."
+      },
+      "maxSize": {
+        "label": "Depo boyutu sınırı",
+        "desc": "Merkezi deponun kullanabileceği en fazla alan. 0 otomatiktir: S3 ile 100 GiB, aksi halde 20 GiB ile boş diskin onda birinden küçük olanı."
+      },
+      "userQuota": {
+        "label": "Depoda kullanıcı başına kota",
+        "desc": "Bir kullanıcının depoda tutabileceği en fazla alan. 0 kota yok demektir."
+      },
+      "uploadLimit": {
+        "label": "Düğüm başına yükleme sınırı",
+        "desc": "Bir düğümün yükleme için kullandığı en fazla bant genişliği. 0 sınır yok demektir. Aktarmalı bağlantıdaki bir düğüm her durumda sınırlanır."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Küme kopyası yok: diskteki istem önbelleği kapalı. Önce uzun istemleri diskte tutmayı açın.",
+      "no_common_store": "Küme kopyası yok: ön uçların ortak bir deposu yok. S3 yapılandırın veya onlara tek bir paylaşılan veri yolu verin.",
+      "paused_low_disk": "Bu düğüm küme kopyasına hiçbir şey yüklemiyor: diskinde yer az.",
+      "disabled_disk_full": "Bu düğüm küme kopyasına hiçbir şey yüklemiyor: diski neredeyse dolu.",
+      "unsupported": "Bu düğüm küme kopyası olmayan bir sürüm çalıştırıyor."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "ön uçlar"
+    },
+    "status": {
+      "store": "Küme kopyası: {{size}} saklanıyor. Girdi: {{files}}. Depo: {{where}}.",
+      "storeCapped": "Küme kopyası: en fazla {{max}} içinden {{size}}. Girdi: {{files}}. Depo: {{where}}.",
+      "reads": "Getirme: {{pulls}}, isabet: {{hits}}, ıska: {{misses}}.",
+      "node": "Yüklenmeyi bekleyen: {{files}} ({{size}}). Yüklenen: {{uploaded}}.",
+      "skipped": "Yüklenmeyen: {{list}}.",
+      "lastError": "Küme kopyasının son hatası, {{minutes}} dk önce: {{error}}"
+    },
+    "skip": {
+      "too_large": "çok büyük: {{count}}",
+      "superseded": "daha yeni bir girdiyle değiştirildi: {{count}}",
+      "opt_out": "model hariç tutuldu: {{count}}",
+      "purged": "temizlendi: {{count}}"
+    }
   }
 }

@@ -67,6 +67,38 @@ export function promptCacheTotal(data) {
   return line
 }
 
+// Why the server refuses, or turned off, the cluster copy.
+export const CLUSTER_COPY_OFF_REASONS = ['disk_cache_off', 'no_common_store']
+
+// Why there is no cluster copy, for the whole report (GET /api/prompt-cache)
+// or for one of its nodes: a tone and a key under admin:promptCacheCluster.
+// Null when nothing stands in the way.
+export function clusterCopyState(status) {
+  const cluster = status?.cluster
+  if (!cluster) return null
+  const say = (tone, reason) => ({ tone, key: `promptCacheCluster.reason.${reason}` })
+  if (CLUSTER_COPY_OFF_REASONS.includes(cluster.off_reason)) return say('warn', cluster.off_reason)
+  if (cluster.supported === false) return say('warn', 'unsupported')
+  const state = status.status?.state
+  if (state === 'paused_low_disk') return say('warn', state)
+  if (state === 'disabled_disk_full') return say('error', state)
+  return null
+}
+
+// The reason code of a refused save of the switch, else null.
+export function clusterCopyRefusal(err) {
+  if (err?.status !== 409) return null
+  const text = [err.message, err.body?.error, err.body?.error?.message].filter(s => typeof s === 'string').join(' ')
+  return CLUSTER_COPY_OFF_REASONS.find(code => text.includes(code)) || null
+}
+
+// The counts of entries a node did not upload, as [reason, count] pairs.
+export function clusterSkips(cluster) {
+  return ['too_large', 'superseded', 'opt_out', 'purged']
+    .map(reason => [reason, cluster?.skipped?.[reason] || 0])
+    .filter(([, n]) => n > 0)
+}
+
 // True when the cache of a node is paused or off because of the disk.
 export function promptCacheNeedsSpace(st) {
   return st?.state === 'paused_low_disk' || st?.state === 'disabled_disk_full'

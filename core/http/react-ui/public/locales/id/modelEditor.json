@@ -132,6 +132,7 @@
             "options_prompt_cache_disk_quota_mib": "Kuota cache disk per pengguna (MiB)",
             "options_prompt_cache_disk_max_size_mib": "Batas ukuran cache disk (MiB)",
             "options_prompt_cache_disk_shared": "Cache disk bersama",
+            "options_prompt_cache_disk_cluster": "Salinan klaster cache disk",
             "options_prompt_cache_disk_low_free_mib": "Ruang kosong rendah untuk cache (MiB)",
             "options_prompt_cache_disk_critical_free_mib": "Ruang kosong kritis untuk cache (MiB)",
             "options_mmproj_use_gpu": "Proyektor visi di GPU",

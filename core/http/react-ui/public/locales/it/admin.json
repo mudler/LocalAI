@@ -1070,5 +1070,50 @@
     "users": "Utenti",
     "invites": "Inviti",
     "keys": "Chiavi API"
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Conserva una copia per gli altri nodi",
+        "desc": "Copia le voci della cache in un archivio centrale, così un altro nodo può ripristinarle. Vale del tutto per un modello dal suo prossimo caricamento. Le voci contengono i prompt in chiaro."
+      },
+      "maxSize": {
+        "label": "Dimensione massima dell’archivio",
+        "desc": "Spazio massimo usato dall’archivio centrale. 0 è automatico: 100 GiB con S3, altrimenti il minore tra 20 GiB e un decimo del disco libero."
+      },
+      "userQuota": {
+        "label": "Quota per utente nell’archivio",
+        "desc": "Spazio massimo che un utente può occupare nell’archivio. 0 significa nessuna quota."
+      },
+      "uploadLimit": {
+        "label": "Limite di upload per nodo",
+        "desc": "Banda massima che un nodo usa per l’upload. 0 significa nessun limite. Un nodo su un collegamento tramite relay è comunque limitato."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Nessuna copia nel cluster: la cache dei prompt su disco è disattivata. Attiva prima la conservazione dei prompt lunghi su disco.",
+      "no_common_store": "Nessuna copia nel cluster: i frontend non hanno un archivio comune. Configura S3 o assegna loro un unico percorso dati condiviso.",
+      "paused_low_disk": "Questo nodo non carica nulla nella copia del cluster: lo spazio sul suo disco è poco.",
+      "disabled_disk_full": "Questo nodo non carica nulla nella copia del cluster: il suo disco è quasi pieno.",
+      "unsupported": "Questo nodo esegue una versione senza la copia nel cluster."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "i frontend"
+    },
+    "status": {
+      "store": "Copia nel cluster: {{size}} archiviati. Voci: {{files}}. Archivio: {{where}}.",
+      "storeCapped": "Copia nel cluster: {{size}} su un massimo di {{max}}. Voci: {{files}}. Archivio: {{where}}.",
+      "reads": "Richieste di recupero: {{pulls}}, riuscite: {{hits}}, mancate: {{misses}}.",
+      "node": "In attesa di upload: {{files}} ({{size}}). Caricati: {{uploaded}}.",
+      "skipped": "Non caricate: {{list}}.",
+      "lastError": "Ultimo errore della copia nel cluster, {{minutes}} min fa: {{error}}"
+    },
+    "skip": {
+      "too_large": "troppo grandi: {{count}}",
+      "superseded": "sostituite da una voce più recente: {{count}}",
+      "opt_out": "modello escluso: {{count}}",
+      "purged": "cancellate: {{count}}"
+    }
   }
 }

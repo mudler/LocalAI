@@ -20,8 +20,11 @@
 //                      (core/http/endpoints/localai/settings.go)
 //             'restart' the setting is read at start (docs/content/administration/
 //                      runtime-settings.md, the page's own hint)
-//             none      the code does not say, so the page says nothing
+//             none      the code does not say, so the page says nothing, or
+//                       the description says it (prompt_cache_cluster)
 //   note     what applying does, only where the handler says it
+//   distributed  true for a setting that acts only on a distributed frontend,
+//           not on a single install that accepts workers
 //   cluster  true for a setting that acts only on a frontend with workers: a
 //            distributed one, or a single install that accepts workers. The
 //            page leaves it out elsewhere, where it would do nothing.
@@ -151,6 +154,21 @@ export const FIELDS = [
   { key: 'prompt_cache_disk_reclaim_dry_run', group: 'memory', block: 'promptCache', advanced: true, kind: 'bool', label: 'Only log what it would delete',
     desc: 'The automatic reclaim writes what it would delete to the log and deletes nothing.',
     default: false, ...PROMPT_CACHE_LIVE, needs: 'prompt_cache_disk_reclaim' },
+
+  // The cluster copy of the disk prompt cache (core/config/prompt_cache.go).
+  // The words are translated under admin:promptCacheCluster.fields.
+  { key: 'prompt_cache_cluster', group: 'memory', block: 'promptCache', distributed: true, kind: 'bool', i18nKey: 'promptCacheCluster.fields.enabled', label: 'Keep a copy for other nodes',
+    desc: 'Copy cache entries to a central store, so another node can restore them. Applies fully to a model after its next load. Entries hold prompts in clear.',
+    default: false },
+  { key: 'prompt_cache_cluster_max_size_mib', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'MiB', i18nKey: 'promptCacheCluster.fields.maxSize', label: 'Store size cap',
+    desc: 'Most space the central store may use. 0 is automatic: 100 GiB with S3, else the smaller of 20 GiB and a tenth of the free disk.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
+  { key: 'prompt_cache_cluster_user_quota_mib', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'MiB', i18nKey: 'promptCacheCluster.fields.userQuota', label: 'Per-user quota in the store',
+    desc: 'Most space one user may keep in the store. 0 is no quota.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
+  { key: 'prompt_cache_cluster_upload_mbps', group: 'memory', block: 'promptCache', distributed: true, advanced: true, kind: 'int', unit: 'Mbit/s', i18nKey: 'promptCacheCluster.fields.uploadLimit', label: 'Upload limit per node',
+    desc: 'Most bandwidth one node uses to upload. 0 is no limit. A node on a relayed link is capped in any case.',
+    placeholder: '0', default: 0, min: 0, apply: 'live', needs: 'prompt_cache_cluster' },
 
   // ---- Storage --------------------------------------------------------------
   // Storage reclaim (core/config/reclaim.go, docs/content/administration/

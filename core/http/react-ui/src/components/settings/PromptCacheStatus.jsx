@@ -1,8 +1,11 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { promptCacheApi, settingsApi } from '../../utils/api'
 import { formatBytes } from '../../utils/format'
 import {
+  clusterCopyState,
+  clusterSkips,
   formatBytesUp,
   promptCacheBannerTitle,
   promptCacheMessage,
@@ -33,6 +36,7 @@ import { useReclaimFlow } from './ReclaimFlow'
 // do it (can_reclaim), a "Free space now" button: a dry run first, then a
 // confirmation that lists what would be deleted, then the real run.
 export default function PromptCacheStatus({ addToast }) {
+  const { t } = useTranslation('admin')
   const load = useLoad(() => promptCacheApi.status(), [])
   const [confirm, setConfirm] = useState(false)
   const [clearing, setClearing] = useState(false)
@@ -85,6 +89,7 @@ export default function PromptCacheStatus({ addToast }) {
           <p><strong>Nothing cached on disk yet.</strong></p>
         )}
         {total && <p data-testid="prompt-cache-total"><strong>{total}</strong></p>}
+        <ClusterStore data={data} t={t} />
         {nodes.map(n => {
           const st = n.status || {}
           const s = promptCacheState(st)
@@ -112,6 +117,7 @@ export default function PromptCacheStatus({ addToast }) {
                 {st.effective_cap_bytes > 0 && <>The cache may grow to {formatBytes(st.effective_cap_bytes)}.</>}
                 {st.shares_models_disk && <> It shares the disk with the models, so it never takes the room a download needs.</>}
               </p>
+              {!off && data.cluster?.enabled && <ClusterNode node={n} t={t} />}
               {!off && promptCacheNeedsSpace(st) && (
                 <SpaceBanner node={n} st={st} several={several} reclaim={data.reclaim} flow={flow} turningOn={turningOn} onTurnOn={turnOn} />
               )}
@@ -136,6 +142,54 @@ export default function PromptCacheStatus({ addToast }) {
         onCancel={() => setConfirm(false)}
       />
       {flow.dialog}
+    </div>
+  )
+}
+
+// The central store of the cluster copy. A frontend that is not distributed
+// reports none.
+function ClusterStore({ data, t }) {
+  const cluster = data.cluster
+  const why = clusterCopyState(data)
+  if (why) return <Callout tone={why.tone} testId="prompt-cache-cluster-off">{t(why.key)}</Callout>
+  if (!cluster?.enabled) return null
+  const store = cluster.store || {}
+  const values = {
+    size: formatBytes(store.bytes || 0),
+    max: formatBytes(store.max_bytes || 0),
+    files: store.files || 0,
+    where: t(`promptCacheCluster.store.${store.kind === 's3' ? 's3' : 'frontends'}`),
+  }
+  return (
+    <div data-testid="prompt-cache-cluster">
+      <p><strong>{t(store.max_bytes > 0 ? 'promptCacheCluster.status.storeCapped' : 'promptCacheCluster.status.store', values)}</strong></p>
+      <p>{t('promptCacheCluster.status.reads', { pulls: cluster.pulls || 0, hits: cluster.hits || 0, misses: cluster.misses || 0 })}</p>
+    </div>
+  )
+}
+
+// What one node does for the cluster copy, or why it uploads nothing.
+function ClusterNode({ node, t }) {
+  const cluster = node.cluster
+  if (!cluster) return null
+  const why = clusterCopyState(node)
+  if (why?.key.endsWith('unsupported')) {
+    return <p data-testid="prompt-cache-cluster-node">{t(why.key)}</p>
+  }
+  const skips = clusterSkips(cluster)
+  return (
+    <div data-testid="prompt-cache-cluster-node">
+      {why && <p>{t(why.key)}</p>}
+      <p>
+        {t('promptCacheCluster.status.node', { files: cluster.backlog_files || 0, size: formatBytes(cluster.backlog_bytes || 0), uploaded: formatBytes(cluster.uploaded_bytes || 0) })}{' '}
+        {t('promptCacheCluster.status.reads', { pulls: cluster.pulls || 0, hits: cluster.hits || 0, misses: cluster.misses || 0 })}
+        {skips.length > 0 && <>{' '}{t('promptCacheCluster.status.skipped', { list: skips.map(([reason, count]) => t(`promptCacheCluster.skip.${reason}`, { count })).join(', ') })}</>}
+      </p>
+      {cluster.last_error && (
+        <Callout tone="warn" testId="prompt-cache-cluster-error">
+          {t('promptCacheCluster.status.lastError', { minutes: Math.round((cluster.last_error_age_ms || 0) / 60000), error: cluster.last_error })}
+        </Callout>
+      )}
     </div>
   )
 }

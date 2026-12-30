@@ -941,5 +941,50 @@
         "saved": "已保存 {{name}} 的下限。"
       }
     }
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "为其他节点保留副本",
+        "desc": "将缓存条目复制到中央存储，使其他节点可以恢复它们。对某个模型在其下次加载后完全生效。条目以明文保存提示词。"
+      },
+      "maxSize": {
+        "label": "存储大小上限",
+        "desc": "中央存储最多可使用的空间。0 表示自动：使用 S3 时为 100 GiB，否则取 20 GiB 和可用磁盘十分之一中的较小值。"
+      },
+      "userQuota": {
+        "label": "存储中的每用户配额",
+        "desc": "单个用户在存储中最多可保留的空间。0 表示不设配额。"
+      },
+      "uploadLimit": {
+        "label": "每节点上传限速",
+        "desc": "单个节点上传时最多使用的带宽。0 表示不限速。经中继连接的节点始终受限。"
+      }
+    },
+    "reason": {
+      "disk_cache_off": "没有集群副本：磁盘提示词缓存已关闭。请先开启在磁盘上保留长提示词。",
+      "no_common_store": "没有集群副本：各前端没有公共存储。请配置 S3，或为它们指定同一个共享数据路径。",
+      "paused_low_disk": "该节点不向集群副本上传任何内容：磁盘空间不足。",
+      "disabled_disk_full": "该节点不向集群副本上传任何内容：磁盘几乎已满。",
+      "unsupported": "该节点运行的版本不支持集群副本。"
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "前端"
+    },
+    "status": {
+      "store": "集群副本：已存储 {{size}}。条目数：{{files}}。存储位置：{{where}}。",
+      "storeCapped": "集群副本：{{size}}，上限 {{max}}。条目数：{{files}}。存储位置：{{where}}。",
+      "reads": "拉取：{{pulls}}，命中：{{hits}}，未命中：{{misses}}。",
+      "node": "等待上传：{{files}}（{{size}}）。已上传：{{uploaded}}。",
+      "skipped": "未上传：{{list}}。",
+      "lastError": "集群副本最近一次错误（{{minutes}} 分钟前）：{{error}}"
+    },
+    "skip": {
+      "too_large": "过大：{{count}}",
+      "superseded": "已被更新的条目替换：{{count}}",
+      "opt_out": "模型已排除：{{count}}",
+      "purged": "已清除：{{count}}"
+    }
   }
 }

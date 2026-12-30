@@ -1070,5 +1070,50 @@
     "users": "Usuarios",
     "invites": "Invitaciones",
     "keys": "Claves de API"
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Guardar una copia para otros nodos",
+        "desc": "Copia las entradas de la caché a un almacén central para que otro nodo pueda restaurarlas. Se aplica por completo a un modelo a partir de su próxima carga. Las entradas contienen los prompts en claro."
+      },
+      "maxSize": {
+        "label": "Tamaño máximo del almacén",
+        "desc": "Espacio máximo que puede usar el almacén central. 0 es automático: 100 GiB con S3; si no, el menor entre 20 GiB y una décima parte del disco libre."
+      },
+      "userQuota": {
+        "label": "Cuota por usuario en el almacén",
+        "desc": "Espacio máximo que un usuario puede ocupar en el almacén. 0 significa sin cuota."
+      },
+      "uploadLimit": {
+        "label": "Límite de subida por nodo",
+        "desc": "Ancho de banda máximo que un nodo usa para subir. 0 significa sin límite. Un nodo en un enlace retransmitido se limita en cualquier caso."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Sin copia en el clúster: la caché de prompts en disco está desactivada. Activa primero la conservación de prompts largos en disco.",
+      "no_common_store": "Sin copia en el clúster: los frontends no tienen un almacén común. Configura S3 o dales una única ruta de datos compartida.",
+      "paused_low_disk": "Este nodo no sube nada a la copia del clúster: le queda poco espacio en disco.",
+      "disabled_disk_full": "Este nodo no sube nada a la copia del clúster: su disco está casi lleno.",
+      "unsupported": "Este nodo ejecuta una versión sin la copia en el clúster."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "los frontends"
+    },
+    "status": {
+      "store": "Copia en el clúster: {{size}} almacenados. Entradas: {{files}}. Almacén: {{where}}.",
+      "storeCapped": "Copia en el clúster: {{size}} de un máximo de {{max}}. Entradas: {{files}}. Almacén: {{where}}.",
+      "reads": "Recuperaciones: {{pulls}}, aciertos: {{hits}}, fallos: {{misses}}.",
+      "node": "Pendientes de subir: {{files}} ({{size}}). Subido: {{uploaded}}.",
+      "skipped": "No subidas: {{list}}.",
+      "lastError": "Último error de la copia en el clúster, hace {{minutes}} min: {{error}}"
+    },
+    "skip": {
+      "too_large": "demasiado grandes: {{count}}",
+      "superseded": "sustituidas por una entrada más reciente: {{count}}",
+      "opt_out": "modelo excluido: {{count}}",
+      "purged": "borradas: {{count}}"
+    }
   }
 }

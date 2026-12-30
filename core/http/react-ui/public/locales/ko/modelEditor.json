@@ -96,6 +96,7 @@
             "options_prompt_cache_disk_quota_mib": "사용자별 디스크 캐시 할당량(MiB)",
             "options_prompt_cache_disk_max_size_mib": "디스크 캐시 최대 크기(MiB)",
             "options_prompt_cache_disk_shared": "공유 디스크 캐시",
+            "options_prompt_cache_disk_cluster": "디스크 캐시의 클러스터 사본",
             "options_prompt_cache_disk_low_free_mib": "캐시 낮은 여유 공간(MiB)",
             "options_prompt_cache_disk_critical_free_mib": "캐시 위험 여유 공간(MiB)",
             "options_mmproj_use_gpu": "GPU 비전 프로젝터",

@@ -132,6 +132,7 @@
       "options_prompt_cache_disk_quota_mib": "Cota do cache em disco por usuário (MiB)",
       "options_prompt_cache_disk_max_size_mib": "Limite do cache em disco (MiB)",
       "options_prompt_cache_disk_shared": "Cache em disco compartilhado",
+      "options_prompt_cache_disk_cluster": "Cópia no cluster do cache em disco",
       "options_prompt_cache_disk_low_free_mib": "Espaço livre baixo para o cache (MiB)",
       "options_prompt_cache_disk_critical_free_mib": "Espaço livre crítico para o cache (MiB)",
       "options_mmproj_use_gpu": "Projetor de visão na GPU",

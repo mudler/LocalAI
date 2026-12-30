@@ -941,5 +941,50 @@
     "users": "Utilisateurs",
     "invites": "Invitations",
     "keys": "Clés API"
+  },
+  "promptCacheCluster": {
+    "fields": {
+      "enabled": {
+        "label": "Garder une copie pour les autres nœuds",
+        "desc": "Copie les entrées du cache vers un stockage central, pour qu’un autre nœud puisse les restaurer. S’applique entièrement à un modèle après son prochain chargement. Les entrées contiennent les prompts en clair."
+      },
+      "maxSize": {
+        "label": "Taille maximale du stockage",
+        "desc": "Espace maximal que le stockage central peut utiliser. 0 est automatique : 100 Gio avec S3, sinon la plus petite valeur entre 20 Gio et un dixième du disque libre."
+      },
+      "userQuota": {
+        "label": "Quota par utilisateur dans le stockage",
+        "desc": "Espace maximal qu’un utilisateur peut occuper dans le stockage. 0 signifie aucun quota."
+      },
+      "uploadLimit": {
+        "label": "Limite d’envoi par nœud",
+        "desc": "Bande passante maximale qu’un nœud utilise pour l’envoi. 0 signifie aucune limite. Un nœud sur une liaison relayée est limité dans tous les cas."
+      }
+    },
+    "reason": {
+      "disk_cache_off": "Pas de copie dans le cluster : le cache de prompts sur disque est désactivé. Activez d’abord la conservation des longs prompts sur disque.",
+      "no_common_store": "Pas de copie dans le cluster : les frontends n’ont pas de stockage commun. Configurez S3 ou donnez-leur un même chemin de données partagé.",
+      "paused_low_disk": "Ce nœud n’envoie rien vers la copie du cluster : l’espace disque est faible.",
+      "disabled_disk_full": "Ce nœud n’envoie rien vers la copie du cluster : son disque est presque plein.",
+      "unsupported": "Ce nœud exécute une version sans la copie dans le cluster."
+    },
+    "store": {
+      "s3": "S3",
+      "frontends": "les frontends"
+    },
+    "status": {
+      "store": "Copie dans le cluster : {{size}} stockés. Entrées : {{files}}. Stockage : {{where}}.",
+      "storeCapped": "Copie dans le cluster : {{size}} sur {{max}} au maximum. Entrées : {{files}}. Stockage : {{where}}.",
+      "reads": "Récupérations : {{pulls}}, réussies : {{hits}}, manquées : {{misses}}.",
+      "node": "En attente d’envoi : {{files}} ({{size}}). Envoyé : {{uploaded}}.",
+      "skipped": "Non envoyées : {{list}}.",
+      "lastError": "Dernière erreur de la copie dans le cluster, il y a {{minutes}} min : {{error}}"
+    },
+    "skip": {
+      "too_large": "trop grandes : {{count}}",
+      "superseded": "remplacées par une entrée plus récente : {{count}}",
+      "opt_out": "modèle exclu : {{count}}",
+      "purged": "effacées : {{count}}"
+    }
   }
 }

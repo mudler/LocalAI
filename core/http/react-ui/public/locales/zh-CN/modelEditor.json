@@ -132,6 +132,7 @@
       "options_prompt_cache_disk_quota_mib": "每用户磁盘缓存配额 (MiB)",
       "options_prompt_cache_disk_max_size_mib": "磁盘缓存大小上限 (MiB)",
       "options_prompt_cache_disk_shared": "共享磁盘缓存",
+      "options_prompt_cache_disk_cluster": "磁盘缓存的集群副本",
       "options_prompt_cache_disk_low_free_mib": "缓存低可用空间 (MiB)",
       "options_prompt_cache_disk_critical_free_mib": "缓存临界可用空间 (MiB)",
       "options_mmproj_use_gpu": "视觉投影器使用 GPU",
