@@ -432,6 +432,9 @@ func run(parent context.Context, cfg *Config, opts ServeOptions) error {
 		// NotifyTermination also covers a stop request from the Windows service
 		// manager, which is not a signal.
 		signals.NotifyTermination(sigCh)
+		served := make(chan struct{})
+		defer close(served)
+		holdTermination(cfg, served)
 	}
 
 	// Set the data plane token once before any backends are started

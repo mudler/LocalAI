@@ -12,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/signals"
 )
 
 var _ = Describe("Worker shutdown", func() {
@@ -186,6 +187,35 @@ var _ = Describe("Worker shutdown", func() {
 		Eventually(other, time.Second).Should(Receive(ContainSubstring(`"terminated":true`)),
 			"a stop of a process that is gone answers while the first stop still waits")
 		Expect(slow).NotTo(Receive())
+	})
+
+	It("holds the termination hooks of the process until the worker ended", func() {
+		// The hooks stop every backend with a bare signal and exit: without the
+		// hold the ordered shutdown races them.
+		var drain func(context.Context)
+		DeferCleanup(func(f func(func(context.Context)), d time.Duration) {
+			registerDrain = f
+			signals.SetDrainTimeout(d)
+		}, registerDrain, time.Duration(0))
+		registerDrain = func(fn func(context.Context)) { drain = fn }
+		served := make(chan struct{})
+		cfg := &Config{ShutdownAbortWait: "1s", ShutdownTimeout: "2s"}
+		holdTermination(cfg, served)
+		Expect(drain).ToNot(BeNil())
+		Expect(shutdownBudget(cfg)).To(Equal(3*time.Second + defaultBackendsStopWait))
+
+		returned := make(chan struct{})
+		go func() {
+			defer close(returned)
+			drain(context.Background())
+		}()
+		Consistently(returned, 100*time.Millisecond).ShouldNot(BeClosed())
+		close(served)
+		Eventually(returned).Should(BeClosed())
+
+		ended, cancel := context.WithCancel(context.Background())
+		cancel()
+		drain(ended) // the budget bounds it
 	})
 
 	It("reads the shutdown windows", func() {
