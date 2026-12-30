@@ -66,6 +66,9 @@ func (s *Service) chatToolsAll(ctx context.Context, x session.Access) (session.T
 	if err != nil {
 		return session.TurnTools{}, err
 	}
+	if rec.Origin == session.OriginPageSDK {
+		return s.pageSDKTurnTools(ctx, rec), nil
+	}
 	s.holdWorkerGrant(ctx, rec)
 	sub := rec.Kind == session.KindSubAgent
 	if sub && rec.AgentID == "" {

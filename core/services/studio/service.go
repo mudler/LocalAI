@@ -222,6 +222,9 @@ type Deps struct {
 	// and the page_errors tool reads. Nil: an in-memory store, for a single
 	// process and tests.
 	PageErrors pages.ErrorStore
+	// PageUsage keeps the daily token budgets of the author-mode calls of
+	// pages. Nil: an in-memory store, for a single process and tests.
+	PageUsage pages.UsageStore
 	// SharedFolderAudit keeps the audit of the shared folders. Nil: an
 	// in-memory audit, for a single process and tests.
 	SharedFolderAudit sharedfolders.AuditStore
@@ -579,6 +582,7 @@ type Service struct {
 	capGate    CapabilityGate // set once by SetCapabilityGate; nil denies
 	ctxfiles   *contextfiles.Loader
 	memory     MemoryProvider // the notes of the chats; see memory.go
+	pageRuns   pageRuns       // the runs of the page chats; see pageai.go
 	// slotWirings is what each provider slot brings to providerslots.go.
 	slotWirings map[string]slotWiring
 	// providerHealth is the circuit breaker of the providers and
@@ -713,6 +717,9 @@ func New(d Deps) (*Service, error) {
 	}
 	if d.PageGrants == nil {
 		d.PageGrants, _ = pages.NewJSONGrants("")
+	}
+	if d.PageUsage == nil {
+		d.PageUsage = pages.NewMemoryUsage()
 	}
 	log := d.Logger
 	if log == nil {
