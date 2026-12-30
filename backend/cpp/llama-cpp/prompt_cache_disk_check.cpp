@@ -6,7 +6,8 @@
 // there, a zero-retention prompt never reaches the disk, a partial prefix is
 // matched by comparing tokens, and the "written only after two requests
 // share the prefix" rule counts per namespace. It also checks that the compat
-// id of patches/0355 follows the content of a model file, not its path.
+// id of patches/0355 and 0361 follows the content of a model file, not its
+// path, and the device class, and that a file another process adds is found.
 //
 // It links the server library of the llama.cpp tree, so it runs under ctest
 // (-DLLAMA_GRPC_BUILD_TESTS=ON) and not in backend/cpp/run-unit-tests.sh.
@@ -20,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -74,10 +76,10 @@ static void write_file(const fs::path & path, const std::string & content) {
     std::ofstream(path, std::ios::binary) << content;
 }
 
-static std::string compat_of(const fs::path & model) {
+static std::string compat_of(const fs::path & model, const std::string & device_class = "cpu") {
     common_params params;
     params.model.path = model.string();
-    return server_prompt_cache_disk_compat(params, 1, std::nullopt);
+    return server_prompt_cache_disk_compat(params, device_class, 1, std::nullopt);
 }
 
 // A split GGUF whose first shard holds no tensor, only the shard count.
@@ -132,6 +134,7 @@ static void check_compat(const fs::path & root) {
     write_file(a.string() + ".sha256", sha_1);
     write_file(b.string() + ".sha256", sha_1 + "\n");
     CHECK(compat_of(a) == compat_of(b), "the same content gives the same id");
+    CHECK(compat_of(a, "cpu") != compat_of(b, "gpu"), "another device class gives another id");
 
     write_file(b.string() + ".sha256", sha_2);
     CHECK(compat_of(a) != compat_of(b), "other content gives another id");
@@ -144,6 +147,57 @@ static void check_compat(const fs::path & root) {
     CHECK(compat_of(a) != compat_of(b), "a malformed sha256 file is ignored");
 
     check_compat_split(root);
+}
+
+// a file that another process adds after the directory was read is found by
+// the next has_better, also when the slot already holds a part of the prompt
+static void check_added_file(const fs::path & dir) {
+    fs::create_directories(dir);
+    const auto salt = salt_of(0xa1);
+    auto reader = open_disk(dir, 1);
+    auto writer = open_disk(dir, 1);
+
+    server_tokens req;
+    fill(req, salt, true, 160);
+    CHECK(!reader->has_better(req, 32, 4096, 0.25f), "nothing on disk yet");
+
+    // the mtime of a directory has the resolution of the kernel tick
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    auto st = make_state(salt, true, 128);
+    CHECK(writer->save(st), "another process saves a prompt");
+
+    server_tokens req_private;
+    fill(req_private, salt, false, 160);
+    CHECK(!reader->has_better(req_private, 32, 4096, 0.25f), "a zero-retention request does not look");
+    CHECK(reader->has_better(req, 32, 4096, 0.25f), "the added file is found on a warm slot");
+    CHECK(!reader->has_better(req, 128, 4096, 0.25f), "nothing to gain over a slot that holds it all");
+}
+
+// the prompt speed is on disk with the first entry that follows its measure,
+// while the process runs: a copy of the entry to another node carries it
+static void check_live_speed(const fs::path & dir) {
+    fs::create_directories(dir);
+    const auto salt = salt_of(0xa1);
+    auto disk = open_disk(dir, 1);
+
+    auto st = make_state(salt, true, 128);
+    CHECK(disk->save(st) && !fs::exists(dir / ".speed"), "no speed before a measure");
+
+    disk->observe_prefill(4096, 2.0);
+    auto st_long = make_state(salt, true, 256);
+    CHECK(disk->save(st_long), "the next prompt is saved");
+    const auto read = [&]() {
+        std::ifstream in(dir / ".speed");
+        std::string key;
+        double value = 0;
+        in >> key >> value;
+        return key == "prefill_tps" ? value : -1.0;
+    };
+    CHECK(read() == 2048.0, "the speed is on disk while the cache is open");
+
+    fs::remove(dir / ".speed");
+    auto st_longer = make_state(salt, true, 384);
+    CHECK(disk->save(st_longer) && read() == 2048.0, "a speed file that was removed comes back");
 }
 
 // A weak reference observes allocation identity without keeping the old data alive.
@@ -317,6 +371,8 @@ int main(int argc, char ** argv) {
     }
 
     check_compat(dir);
+    check_added_file(dir / "added");
+    check_live_speed(dir / "speed");
 
     fs::remove_all(dir, ec);
 

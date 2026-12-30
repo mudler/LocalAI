@@ -384,6 +384,46 @@ inline cache_ram_plan plan_cache_ram(const cache_ram_input & in) {
     return p;
 }
 
+// The device class of a model, part of the compat id of its disk entries
+// (patches/0361). The input is the ggml registry name of the device of each
+// layer and of the output layer. A state holds what those devices computed, and
+// two kinds of device do not compute the same bits, so an entry stays in its
+// class. CUDA and ROCm run the same kernels and share one ("gpu"). A split
+// model joins the classes of its devices, the CPU last ("gpu+cpu"). An unknown
+// registry is a class of its own. The registry name of an RPC device holds its
+// endpoint, which can change at each start, so it is cut.
+inline std::string device_class(const std::vector<std::string> & layer_regs) {
+    std::vector<std::string> classes;
+    bool cpu = layer_regs.empty();
+    for (const auto & reg : layer_regs) {
+        std::string c;
+        if (reg == "CPU") {
+            cpu = true;
+            continue;
+        }
+        if (reg == "CUDA" || reg == "ROCm") {
+            c = "gpu";
+        } else if (reg == "MTL") {
+            c = "metal";
+        } else {
+            for (const char ch : reg.substr(0, reg.find('['))) {
+                c += ch >= 'A' && ch <= 'Z' ? (char) (ch - 'A' + 'a') : ch;
+            }
+        }
+        classes.push_back(c);
+    }
+    std::sort(classes.begin(), classes.end());
+    classes.erase(std::unique(classes.begin(), classes.end()), classes.end());
+    if (cpu) {
+        classes.push_back("cpu");
+    }
+    std::string res;
+    for (const auto & c : classes) {
+        res += (res.empty() ? "" : "+") + c;
+    }
+    return res;
+}
+
 inline std::string to_hex(const uint8_t * data, size_t n) {
     static const char hex[] = "0123456789abcdef";
     std::string res;

@@ -516,6 +516,23 @@ static void test_fork() {
     EXPECT(!is_fork(0, 0), "fork");
 }
 
+// The device class in the compat id (patches/0361): one class per kind of
+// device, CUDA and ROCm share, and a split model is a class of its own.
+static void test_device_class() {
+    EXPECT(device_class({ "CUDA", "CUDA" }) == "gpu", "device class");
+    EXPECT(device_class({ "ROCm", "ROCm" }) == "gpu", "device class");
+    EXPECT(device_class({ "CPU" }) == "cpu", "device class");
+    EXPECT(device_class({ "MTL" }) == "metal", "device class");
+    EXPECT(device_class({ "Vulkan" }) == "vulkan", "device class");
+    EXPECT(device_class({ "SYCL" }) == "sycl", "device class");
+    EXPECT(device_class({ "CUDA", "CPU" }) == "gpu+cpu", "device class");
+    EXPECT(device_class({ "CPU", "CUDA", "CPU" }) == "gpu+cpu", "the order of the layers does not count");
+    EXPECT(device_class({ "Vulkan", "CUDA" }) == device_class({ "CUDA", "Vulkan" }), "device class");
+    EXPECT(device_class({ "Foo" }) == "foo", "unknown stays separate");
+    EXPECT(device_class({ "RPC[127.0.0.1:50052]" }) == "rpc", "not the endpoint, its port can change at each start");
+    EXPECT(device_class({}) == "cpu", "device class");
+}
+
 int main() {
     test_env();
     test_salt();
@@ -535,6 +552,7 @@ int main() {
     test_block_chain();
     test_resolve();
     test_fork();
+    test_device_class();
     if (failures > 0) {
         std::fprintf(stderr, "%d prompt cache policy check(s) failed\n", failures);
         return 1;

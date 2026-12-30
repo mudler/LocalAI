@@ -1650,6 +1650,9 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         } else if (!strcmp(optname, "prompt_cache_disk_shared")) {
             // Read by LocalAI, which then sends the shared (empty) salt with
             // every request of this model. Nothing to do here.
+        } else if (!strcmp(optname, "prompt_cache_disk_cluster")) {
+            // Read by LocalAI, which copies the entries of this model between
+            // the workers of a cluster. Nothing to do here.
         } else if (!strcmp(optname, "slot_save_path")) {
             // Directory for SlotCache save/restore files. Take everything after
             // the first ':' so a path that contains one is kept whole. Without
@@ -4766,12 +4769,13 @@ public:
             {
                 // What an entry depends on, in clear, next to the entries. The
                 // file names carry hashes of it (directory: pin and model;
-                // compat: model file, KV types and layout, RoPE; namespace;
-                // prompt hash). A tier shared between nodes can read this to
+                // compat: model files, device class, KV types and layout, RoPE;
+                // namespace; prompt hash). A tier shared between nodes can read this to
                 // check that another node's entries fit before loading them.
                 {
                     std::error_code fec;
                     const auto mf = fs::u8path(params.model.path);
+                    const std::string device_class = server_prompt_cache_device_class(llama_get_model(ctx_server.get_llama_context()));
                     json manifest = {
                         { "format", 1 },
                         { "llama_pin", LOCALAI_LLAMA_PIN },
@@ -4783,7 +4787,8 @@ public:
                         { "cache_type_v", ggml_type_name(params.cache_type_v) },
                         { "flash_attn", (int) params.flash_attn_type },
                         { "swa_full", params.swa_full },
-                        { "compat", server_prompt_cache_disk_compat(params, id_tgt, id_dft) },
+                        { "device_class", device_class },
+                        { "compat", server_prompt_cache_disk_compat(params, device_class, id_tgt, id_dft) },
                         { "prefix_block_tokens", (int) prompt_cache_policy::block_tokens },
                         { "file_name", "<compat>-<namespace>-<prompt hash>.cache" },
                     };

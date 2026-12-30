@@ -1,0 +1,90 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+Disk prompt cache: write the prompt speed with the entries.
+
+The measured prompt speed went to .speed only when the cache was destroyed, so
+during the first run of a model, and after a process that was killed, there was
+none. LocalAI copies the entries to a central store with this speed, and
+another node compares it with the transfer time to decide whether a request
+waits for the copy: without it, no request waits. Write the file before an
+entry when it is missing or when the speed changed by a tenth or more.
+
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index 2a4f3a4..066a774 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -11,6 +11,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <chrono>
++#include <cmath>
+ #include <cstdint>
+ #include <cstring>
+ #include <fstream>
+@@ -265,6 +266,7 @@ void server_prompt_cache_disk::configure(const server_prompt_cache_disk_opts & o
+         if (in >> key >> value && key == "prefill_tps" && value > 0) {
+             meter.tps   = value;
+             prefill_tps = value;
++            saved_tps   = value;
+         }
+     }
+ 
+@@ -277,19 +279,26 @@ void server_prompt_cache_disk::configure(const server_prompt_cache_disk_opts & o
+     }
+ }
+ 
+-void server_prompt_cache_disk::save_speed() const {
++void server_prompt_cache_disk::save_speed() {
+     const double tps = prefill_tps.load();
+     if (tps <= 0) {
+         return;
+     }
+     std::error_code ec;
+     const fs::path path     = dir / ".speed";
++    // LocalAI: only a change worth a write, see save_locked
++    if (std::fabs(tps - saved_tps) < 0.1 * saved_tps && fs::exists(path, ec)) {
++        return;
++    }
+     const fs::path path_tmp = dir / ".speed.tmp";
+     {
+         std::ofstream out(path_tmp, std::ios::trunc);
+         out << "prefill_tps " << tps << "\n";
+     }
+     fs::rename(path_tmp, path, ec);
++    if (!ec) {
++        saved_tps = tps;
++    }
+ }
+ 
+ void server_prompt_cache_disk::observe_prompt(const server_tokens & tokens) {
+@@ -649,6 +658,10 @@ bool server_prompt_cache_disk::save_locked(const server_prompt_cache_state & sta
+         }
+     }
+ 
++    // LocalAI: the speed goes to disk before the entry it was measured with. Who copies the entry to
++    // another node reads it there, and a process that is killed never gets to the destructor.
++    save_speed();
++
+     const int64_t t_start = ggml_time_us();
+ 
+     const fs::path path     = dir / name;
+diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
+index 701a676..2e0f8fb 100644
+--- a/tools/server/server-slot-sched.h
++++ b/tools/server/server-slot-sched.h
+@@ -275,7 +275,7 @@ private:
+ 
+     void writer_loop();
+ 
+-    void save_speed() const;
++    void save_speed();
+ 
+     // min_tokens as an unsigned number
+     uint64_t min_tokens_u() const { return min_tokens > 0 ? (uint64_t) min_tokens : 0; }
+@@ -324,6 +324,7 @@ private:
+     std::atomic<int64_t> deadline_us { 0 };
+     std::atomic<double>  prefill_tps { 0 };
+     prompt_cache_policy::prefill_meter meter;
++    double saved_tps = 0; // the value in .speed, under mtx once the writer runs
+ 
+     // requests that held each block of a prompt prefix, keyed by the block chain of the policy header
+     prompt_cache_policy::seen_counter<uint64_t, prompt_cache_policy::u64_bucket> seen;

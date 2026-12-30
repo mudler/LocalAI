@@ -1,0 +1,135 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+Disk prompt cache: the device class is part of the entry identity.
+
+The compat id did not say which kind of device computed a state, so an entry
+written on a CPU could be restored on a GPU. Add the device class of the model
+(prompt_cache_policy::device_class over the registry of each layer device) to
+the id. CUDA and ROCm are one class; a model split between GPU and CPU is a
+class of its own. llama_model_layer_regs gives the server the registry names.
+
+has_better read only the files known from the last look at the directory, so a
+slot that already held a part of the prompt never found a file that another
+process had added. Read the directory again when its mtime changed, as
+known_match does, without waiting for a lock.
+
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+index dbfbb8b..3e9a798 100644
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -262,6 +262,9 @@ LLAMA_API uint32_t llama_model_get_tok_embd(const struct llama_model * model, fl
+ // returns the number of elements written or 0 on error
+ LLAMA_API uint32_t llama_model_get_tok_embd_rows(const struct llama_model * model, const llama_token * tokens, uint32_t n_tokens, float * out);
+ 
++// LocalAI: the ggml registry name ("CUDA", "CPU", ...) of the device of each layer, then of the output layer (patches/0361)
++LLAMA_API std::vector<std::string> llama_model_layer_regs(const struct llama_model * model);
++
+ // weights of the loaded model with this name, writing to them changes the model
+ // can be more than one, e.g. tied embeddings loaded in 2 buffers
+ // It will be removed as part of the quantization refactor (https://github.com/ggml-org/llama.cpp/issues/34801)
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 756d45b..e992a97 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3007,6 +3007,20 @@ ggml_backend_dev_t llama_model::dev_output() const {
+     return pimpl->dev_output.dev;
+ }
+ 
++// LocalAI: patches/0361
++std::vector<std::string> llama_model_layer_regs(const llama_model * model) {
++    std::vector<std::string> res;
++    const auto add = [&res](ggml_backend_dev_t dev) {
++        const auto reg = dev ? ggml_backend_dev_backend_reg(dev) : nullptr;
++        res.push_back(reg ? ggml_backend_reg_name(reg) : "CPU");
++    };
++    for (size_t il = 0; il < model->layers.size(); ++il) {
++        add(model->dev_layer((int) il));
++    }
++    add(model->dev_output());
++    return res;
++}
++
+ template<typename F>
+ static bool buft_supported(ggml_backend_buffer_type_t buft, ggml_backend_dev_t dev, F & fn) {
+     ggml_init_params params = {
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index a4fe86f..566af88 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -2060,7 +2060,7 @@ private:
+                 const auto id_tgt = llama_state_seq_compat_id(ctx_tgt);
+                 const auto id_dft = ctx_dft ? std::optional<uint64_t>(llama_state_seq_compat_id(ctx_dft)) : std::nullopt;
+                 prompt_cache->disk = std::make_unique<server_prompt_cache_disk>(
+-                        params_base.cache_disk_path, server_prompt_cache_disk_compat(params_base, id_tgt, id_dft), limit_size, mctx != nullptr);
++                        params_base.cache_disk_path, server_prompt_cache_disk_compat(params_base, server_prompt_cache_device_class(model_tgt), id_tgt, id_dft), limit_size, mctx != nullptr);
+                 prompt_cache->disk->min_tokens = params_base.cache_disk_min_tokens;
+                 prompt_cache->disk->lora       = params_base.lora_adapters;
+ 
+diff --git a/tools/server/server-slot-sched.cpp b/tools/server/server-slot-sched.cpp
+index e390d71..2a4f3a4 100644
+--- a/tools/server/server-slot-sched.cpp
++++ b/tools/server/server-slot-sched.cpp
+@@ -3,6 +3,7 @@
+ #include "common.h"
+ #include "file-lock.h"
+ #include "gguf_shards.h" // LocalAI: patches/0355
++#include "../../src/llama-ext.h" // LocalAI: llama_model_layer_regs, patches/0361
+ #include "hash/hash.h"
+ #include "llama.h"
+ #include "log.h"
+@@ -949,6 +950,22 @@ bool server_prompt_cache_disk::has_better(const server_tokens & tokens, size_t n
+         return false;
+     }
+ 
++    if (find(tokens, n_prefix_min, n_tokens_max, f_keep_min) != entries.end()) {
++        return true;
++    }
++
++    // LocalAI: another process may have added a file since the directory was read.
++    // Never wait for its lock here: when it is busy the next lookup sees the file.
++    std::error_code ec;
++    if (fs::last_write_time(dir, ec) == dir_mtime && !ec) {
++        return false;
++    }
++    common_file_lock lock(lock_path);
++    if (lock.try_lock() != common_file_lock::status::acquired) {
++        return false;
++    }
++    refresh();
++
+     return find(tokens, n_prefix_min, n_tokens_max, f_keep_min) != entries.end();
+ }
+ 
+@@ -1287,10 +1304,15 @@ static void compat_add_file(std::string & buf, const std::string & path) {
+     }
+ }
+ 
+-std::string server_prompt_cache_disk_compat(const common_params & params, uint64_t id_tgt, std::optional<uint64_t> id_dft) {
++std::string server_prompt_cache_device_class(const llama_model * model) {
++    return prompt_cache_policy::device_class(llama_model_layer_regs(model));
++}
++
++std::string server_prompt_cache_disk_compat(const common_params & params, const std::string & device_class, uint64_t id_tgt, std::optional<uint64_t> id_dft) {
+     std::string buf;
+ 
+     compat_add(buf, id_tgt);
++    compat_add(buf, device_class);
+     compat_add_file(buf, params.model.path);
+     compat_add_file(buf, params.mmproj.path);
+     compat_add_file(buf, params.speculative.draft.mparams.path);
+diff --git a/tools/server/server-slot-sched.h b/tools/server/server-slot-sched.h
+index d03ac35..701a676 100644
+--- a/tools/server/server-slot-sched.h
++++ b/tools/server/server-slot-sched.h
+@@ -335,7 +335,11 @@ private:
+ };
+ 
+ // id of everything that makes a saved state unusable when it changes
+-std::string server_prompt_cache_disk_compat(const common_params & params, uint64_t id_tgt, std::optional<uint64_t> id_dft);
++// LocalAI: device_class is the class of the devices that compute the state (patches/0361)
++std::string server_prompt_cache_disk_compat(const common_params & params, const std::string & device_class, uint64_t id_tgt, std::optional<uint64_t> id_dft);
++
++// LocalAI: prompt_cache_policy::device_class of a loaded model
++std::string server_prompt_cache_device_class(const llama_model * model);
+ 
+ struct server_prompt_cache {
+     server_prompt_cache(int32_t limit_size_mib, size_t limit_tokens) {
