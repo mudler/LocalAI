@@ -148,8 +148,8 @@ export async function errorFromResponse(res) {
   return aiError(AI_ERROR.unavailable, message)
 }
 
-// Puts the chunks of a model stream back into one chat completion. The page
-// SDK has no tools, so only the text is kept.
+// Puts the chunks of a model stream back into one chat completion. A model
+// call has no tools (agents and chats do), so only the text is kept.
 export function foldCompletion(chunks) {
   const out = { id: '', model: '', content: '', finish: null, usage: null }
   for (const c of chunks) {

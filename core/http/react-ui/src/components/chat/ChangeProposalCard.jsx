@@ -102,7 +102,8 @@ function PluginActionPreview({ p, t }) {
 
 // A model or agent that the person would publish for one of their pages: what
 // it is, whose account the calls use, and the limits of each viewer. An agent
-// is one shared agent, and the card says so before the person confirms.
+// is one shared agent that runs with its tools and skills and the person's
+// access, and the card says so before the person confirms.
 function PageGrantPreview({ f, t }) {
   if (!f) return <p className="cx-help cx-help--err" data-testid="change-page-grant-unread">{t('changes.pageGrant.unread')}</p>
   // Without limits the proposal takes the ones the page declares; a limit it
@@ -117,7 +118,7 @@ function PageGrantPreview({ f, t }) {
         ))}
       </dl>
       <p className="cx-help cx-help--err" data-testid="change-page-grant-warn">{t('changes.pageGrant.warn')} {t('changes.pageGrant.direct')}</p>
-      {f.kind === 'agent' && <p className="cx-help cx-help--err" data-testid="change-page-grant-shared-agent">{t('changes.pageGrant.sharedAgent')}</p>}
+      {f.kind === 'agent' && <p className="cx-help cx-help--err" data-testid="change-page-grant-shared-agent">{t('changes.pageGrant.sharedAgent')} {t('changes.pageGrant.agentTools')}</p>}
       <p className="cx-help">{t('changes.pageGrant.help')}</p>
     </div>
   )

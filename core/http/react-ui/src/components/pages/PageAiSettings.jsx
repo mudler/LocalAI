@@ -108,6 +108,15 @@ export default function PageAiSettings({ page, onChanged, close, api = pagesApi 
 
   const options = draft.kind === 'model' ? models.map((m) => m.id) : agents.map((a) => a.id || a.name)
   const kindOf = (r) => t(`ai.kind.${r.kind}`)
+  // The name of the agent a row names, when it is one of the person's agents
+  // and its name is not its ID already.
+  const agentName = (r) => {
+    if (r.kind !== 'agent') return ''
+    const a = agents.find((x) => (x.id || x.name) === r.id)
+    return a?.name && a.name !== r.id ? a.name : ''
+  }
+  // Agents and the chat run with tools that act for someone: the sheet says so.
+  const usesTools = chatOn || rows.some((r) => r.kind === 'agent')
 
   return (
     <SideSheet
@@ -141,7 +150,10 @@ export default function PageAiSettings({ page, onChanged, close, api = pagesApi 
                 {rows.map((r) => (
                   <tr key={r.key} data-testid="page-ai-row" data-mode={r.mode}>
                     <td>{kindOf(r)}</td>
-                    <td>{r.id}</td>
+                    <td>
+                      {agentName(r) ? <><strong>{agentName(r)}</strong> <code>{r.id}</code></> : r.id}
+                      {r.kind === 'agent' && <span className="pg-aiset__hint" data-testid="page-ai-row-tools">{t('ai.settings.withTools')}</span>}
+                    </td>
                     <td>
                       <Tag tone={r.mode === 'author' ? 'warn' : 'neutral'}>{t(`ai.mode.${r.mode}`)}</Tag>
                       {r.mode === 'author' && !r.published && <Tag tone="warn" testId="page-ai-unpublished">{t(r.stale ? 'ai.settings.stale' : 'ai.settings.notPublished')}</Tag>}
@@ -159,6 +171,7 @@ export default function PageAiSettings({ page, onChanged, close, api = pagesApi 
             </table>
           )}
 
+          {usesTools && <Callout tone="info" testId="page-ai-tools-warning">{t('ai.settings.toolsWarn')}</Callout>}
           {hasAuthor && <Callout tone="warn" title={t('ai.settings.authorWarnTitle')} testId="page-ai-author-warning">{t('ai.settings.authorWarn')} {t('ai.settings.directWarn')} {t('ai.sharedAgent')}</Callout>}
 
           {adding ? (

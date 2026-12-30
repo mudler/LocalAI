@@ -1457,7 +1457,8 @@
       "help": "Es gilt nur für diese Version der Seite. Eine Änderung der Seite braucht eine neue Bestätigung. Du kannst es in den KI-Zugriffseinstellungen der Seite oder mit Rückgängig widerrufen.",
       "confirm": "Veröffentlichen",
       "unread": "Dieser Zugriff kann nicht gelesen werden. Bestätige ihn nicht.",
-      "direct": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen."
+      "direct": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen.",
+      "agentTools": "Der Agent läuft mit seinen eigenen Werkzeugen und Skills und deinem Zugriff, für alle, die die Seite nutzen."
     }
   },
   "proposalsPage": {

@@ -21,6 +21,7 @@ const HTML = '<!doctype html><body><p id="ready">ready</p></body>'
 
 async function stub(page, state) {
   state.calls = []
+  await page.route(/\/api\/chats\/agents(\?.*)?$/, (route) => route.fulfill({ json: { agents: [{ id: 'helper', name: 'Research helper' }] } }))
   await page.route(/\/api\/chats\/pages(\?.*)?$/, (route) => route.fulfill({ json: { pages: [TOOL] } }))
   await page.route(/\/api\/chats\/pages\/tool(\?.*)?$/, (route) => route.fulfill({ json: { page: TOOL, html: HTML } }))
   await page.route(/\/api\/chats\/pages\/tool\/grants(\/.*)?$/, (route) => {
@@ -50,9 +51,12 @@ test('a page with grants asks first, says who each call runs as, and opens after
   await expect(card.getByTestId('page-ai-badge-author')).toHaveCount(1)
   await expect(card.getByTestId('page-ai-limits')).toBeVisible()
   await expect(card.getByTestId('page-ai-shared-agent')).toBeVisible()
-  // The chat asks before each message; the agent's author reads it; no tools.
-  await expect(card.getByTestId('page-ai-chat-note')).toBeVisible()
-  await expect(card.getByTestId('page-ai-no-tools')).toBeVisible()
+  // The chat asks before each message and has the viewer's tools; the
+  // author's agent runs with its own tools and skills and the author's access.
+  await expect(card.getByTestId('page-ai-chat-note')).toContainText('tools and skills of your chats')
+  await expect(card.getByTestId('page-ai-agent-tools')).toContainText('its own tools and skills')
+  await expect(card.getByTestId('page-ai-agent-tools')).toContainText("access")
+  await expect(card.getByTestId('page-ai-tools')).toContainText('the page cannot answer for it')
   await card.getByTestId('page-ai-allow').click()
   await expect(page.getByTestId('page-ai-consent')).toHaveCount(0)
 })
@@ -69,6 +73,10 @@ test('the AI access sheet lists the grants and publishes and revokes from the ow
   await expect(sheet.getByTestId('page-ai-switch')).toBeChecked()
   await expect(sheet.getByTestId('page-ai-author-warning')).toBeVisible()
   await expect(sheet.getByTestId('page-ai-unpublished')).toHaveCount(1)
+  // The agent row names the agent and says it runs with its tools and skills.
+  await expect(sheet.getByTestId('page-ai-row').filter({ hasText: 'Research helper' })).toHaveCount(1)
+  await expect(sheet.getByTestId('page-ai-row-tools')).toHaveCount(1)
+  await expect(sheet.getByTestId('page-ai-tools-warning')).toContainText('with your access in author mode')
 
   await sheet.getByTestId('page-ai-publish').click()
   await expect(sheet.getByTestId('page-ai-revoke')).toBeVisible()

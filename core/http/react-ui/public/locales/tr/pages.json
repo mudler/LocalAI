@@ -324,7 +324,10 @@
       "without": "Yapay zekâsız aç",
       "chatNote": "Her mesaj, yalnızca Gönder'e bastıktan sonra hesabınızdaki bu sayfanın sohbetine gider. Sayfa yanıtı okur ve gösterdiği şeyi onunla değiştirebilir.",
       "authorReads": "{{author}}, bu ajana sayfanın sohbetinde yazdıklarınızı okuyabilir.",
-      "noTools": "Bir sayfanın ajanlarının ve sohbetinin aracı yoktur: yalnızca metinle yanıt verirler."
+      "agentTools": "Bu ajanı kendi araçları ve becerileriyle çalıştırır. Araçlar senin erişiminle çalışır.",
+      "agentToolsAuthor": "{{author}} kişisinin bu ajanını kendi araçları ve becerileriyle çalıştırır. Araçlar {{author}} kişisinin erişimiyle çalışır.",
+      "chatTools": "Sohbet, sohbetlerinin araçlarına ve becerilerine sahiptir. Araçlar senin erişiminle çalışır.",
+      "tools": "Sayfa bu ajanlara ve sohbetlere mesajları yazar, bu yüzden araçlarını çalıştırabilir. Çalışmadan önce soran bir araç yine sohbette sorar ve sayfa onun yerine yanıt veremez."
     },
     "settings": {
       "open": "Yapay zekâ erişimi",
@@ -369,12 +372,14 @@
         "changed": "Bu liste okunduğundan beri sayfa değişti ya da artık bu erişimi bildirmiyor. Hiçbir şey yayımlanmadı. Listeyi kontrol edip yeniden deneyin."
       },
       "chatSwitch": "Bu sayfanın asistanla sohbet etmesine izin ver",
-      "chatSwitchHelp": "Sayfa kendi sohbetine mesaj gönderebilir. Sayfayı kullanan kişi her mesajı gönderilmeden önce onaylar.",
+      "chatSwitchHelp": "Sayfa, kişinin sohbetlerinin araçlarına ve becerilerine sahip kendi sohbetine mesaj gönderebilir. Sayfayı kullanan kişi her mesajı gönderilmeden önce onaylar.",
       "chatSwitchFirst": "Açık: aşağıda eklediğiniz ilk erişimle birlikte kaydedilir.",
       "listTitle": "Yapay zekâ erişimi",
       "none": "Bu sayfa hiçbir modeli veya ajanı çağıramaz.",
       "stale": "Yayımladığınızdan beri değişti",
-      "directWarn": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir."
+      "directWarn": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir.",
+      "withTools": "Kendi araçları ve becerileriyle çalışır",
+      "toolsWarn": "Bir ajan kendi araçları ve becerileriyle, sayfanın sohbeti ise kişinin sohbetlerinin araçlarıyla çalışır. Sayfa mesajları yazar, bu yüzden bu araçları kullanabilir: izleyici modunda sayfayı açan kişinin erişimiyle, yazar modunda senin erişiminle."
     }
   }
 }

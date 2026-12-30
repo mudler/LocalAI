@@ -324,7 +324,10 @@
       "without": "Abrir sin IA",
       "chatNote": "Cada mensaje va al chat de esta página en tu cuenta solo después de que pulses Enviar. La página lee la respuesta y puede cambiar lo que muestra con ella.",
       "authorReads": "{{author}} puede leer lo que escribes a este agente en el chat de la página.",
-      "noTools": "Los agentes y el chat de una página no tienen herramientas: solo responden con texto."
+      "agentTools": "Ejecuta este agente con sus propias herramientas y skills. Actúan con tu acceso.",
+      "agentToolsAuthor": "Ejecuta este agente de {{author}} con sus propias herramientas y skills. Actúan con el acceso de {{author}}.",
+      "chatTools": "El chat tiene las herramientas y skills de tus chats. Actúan con tu acceso.",
+      "tools": "La página escribe los mensajes a estos agentes y chats, así que puede hacer que sus herramientas actúen. Una herramienta que pregunta antes de actuar sigue preguntando en el chat, y la página no puede responder por ella."
     },
     "settings": {
       "open": "Acceso a IA",
@@ -369,12 +372,14 @@
         "changed": "La página cambió desde que se leyó esta lista, o ya no declara este acceso. No se publicó nada. Revisa la lista e inténtalo de nuevo."
       },
       "chatSwitch": "Dejar que esta página chatee con el asistente",
-      "chatSwitchHelp": "La página puede enviar mensajes a su propio chat. Quien usa la página confirma cada mensaje antes de que se envíe.",
+      "chatSwitchHelp": "La página puede enviar mensajes a su propio chat, que tiene las herramientas y skills de los chats de la persona. Quien usa la página confirma cada mensaje antes de que se envíe.",
       "chatSwitchFirst": "Activado: se guarda con el primer acceso que añadas abajo.",
       "listTitle": "Acceso a la IA",
       "none": "Esta página no puede llamar a ningún modelo ni agente.",
       "stale": "Cambió desde que lo publicaste",
-      "directWarn": "Cualquier persona que haya iniciado sesión y pueda abrir la página puede llamarlo directamente, dentro de estos límites."
+      "directWarn": "Cualquier persona que haya iniciado sesión y pueda abrir la página puede llamarlo directamente, dentro de estos límites.",
+      "withTools": "Se ejecuta con sus herramientas y skills",
+      "toolsWarn": "Un agente se ejecuta con sus propias herramientas y skills, y el chat de la página con las herramientas de los chats de la persona. La página escribe los mensajes, así que puede usar estas herramientas: con el acceso de quien abre la página en modo lector, y con tu acceso en modo autor."
     }
   }
 }

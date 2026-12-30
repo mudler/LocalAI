@@ -324,7 +324,10 @@
       "without": "Ouvrir sans IA",
       "chatNote": "Chaque message va au chat de cette page dans votre compte seulement après que vous avez appuyé sur Envoyer. La page lit la réponse et peut changer ce qu'elle affiche avec elle.",
       "authorReads": "{{author}} peut lire ce que vous écrivez à cet agent dans le chat de la page.",
-      "noTools": "Les agents et le chat d'une page n'ont pas d'outils : ils répondent seulement par du texte."
+      "agentTools": "Exécute cet agent avec ses propres outils et compétences. Ils agissent avec votre accès.",
+      "agentToolsAuthor": "Exécute cet agent de {{author}} avec ses propres outils et compétences. Ils agissent avec l'accès de {{author}}.",
+      "chatTools": "Le chat a les outils et compétences de vos chats. Ils agissent avec votre accès.",
+      "tools": "La page écrit les messages à ces agents et chats, elle peut donc faire agir leurs outils. Un outil qui demande avant d'agir demande toujours dans le chat, et la page ne peut pas répondre à sa place."
     },
     "settings": {
       "open": "Accès à l’IA",
@@ -369,12 +372,14 @@
         "changed": "La page a changé depuis la lecture de cette liste, ou elle ne déclare plus cet accès. Rien n'a été publié. Vérifiez la liste et réessayez."
       },
       "chatSwitch": "Laisser cette page discuter avec l'assistant",
-      "chatSwitchHelp": "La page peut envoyer des messages à son propre chat. La personne qui utilise la page confirme chaque message avant son envoi.",
+      "chatSwitchHelp": "La page peut envoyer des messages à son propre chat, qui a les outils et compétences des chats de la personne. La personne qui utilise la page confirme chaque message avant son envoi.",
       "chatSwitchFirst": "Activé : enregistré avec le premier accès que vous ajoutez ci-dessous.",
       "listTitle": "Accès à l'IA",
       "none": "Cette page ne peut appeler aucun modèle ni agent.",
       "stale": "Modifiée depuis la publication",
-      "directWarn": "Toute personne connectée qui peut ouvrir la page peut l'appeler directement, dans ces limites."
+      "directWarn": "Toute personne connectée qui peut ouvrir la page peut l'appeler directement, dans ces limites.",
+      "withTools": "S'exécute avec ses outils et compétences",
+      "toolsWarn": "Un agent s'exécute avec ses propres outils et compétences, et le chat de la page avec les outils des chats de la personne. La page écrit les messages, elle peut donc utiliser ces outils : avec l'accès de la personne qui ouvre la page en mode lecteur, et avec votre accès en mode auteur."
     }
   }
 }

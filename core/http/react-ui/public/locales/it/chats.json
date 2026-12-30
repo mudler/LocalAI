@@ -1457,7 +1457,8 @@
       "help": "Vale solo per questa versione della pagina. Una modifica alla pagina richiede una nuova conferma. Puoi revocarlo nelle impostazioni di accesso all'IA della pagina o con Annulla.",
       "confirm": "Pubblica",
       "unread": "Questo accesso non può essere letto. Non confermarlo.",
-      "direct": "Chiunque abbia effettuato l'accesso e possa aprire la pagina può chiamarlo direttamente, entro questi limiti."
+      "direct": "Chiunque abbia effettuato l'accesso e possa aprire la pagina può chiamarlo direttamente, entro questi limiti.",
+      "agentTools": "L'agente funziona con i suoi strumenti e le sue skill e con il tuo accesso, per tutti quelli che usano la pagina."
     }
   },
   "proposalsPage": {

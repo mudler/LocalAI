@@ -59,7 +59,7 @@ test('readSSE: reads data lines across chunk borders and stops at [DONE]', async
 test('fold: a model stream becomes one completion of text only, an agent stream becomes text and tools', () => {
   const done = foldCompletion([chunk('Hel'), chunk('lo'), { choices: [{ delta: { tool_calls: [{ index: 0, id: 't', function: { name: 'f', arguments: '{}' } }] } }] },
     { choices: [{ delta: {}, finish_reason: 'stop' }], usage: { total_tokens: 7 } }])
-  assert.deepEqual(done.choices[0].message, { role: 'assistant', content: 'Hello' }, 'the page SDK has no tools: no tool call is folded')
+  assert.deepEqual(done.choices[0].message, { role: 'assistant', content: 'Hello' }, 'a model call has no tools: no tool call is folded')
   assert.equal(done.choices[0].finish_reason, 'stop')
   assert.equal(done.usage.total_tokens, 7)
   assert.deepEqual(foldAgent([{ type: 'text', text: 'a' }, { type: 'tool', name: 'search' }, { type: 'text', text: 'b' }, { type: 'done' }]), { text: 'ab', tools: ['search'] })

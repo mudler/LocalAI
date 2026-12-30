@@ -440,6 +440,7 @@
 .pg-aiset__form { display: flex; flex-direction: column; gap: var(--spacing-sm); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); padding: var(--spacing-md); }
 .pg-aiset__form label { display: flex; flex-direction: column; gap: var(--spacing-xs); font-size: var(--text-sm); }
 .pg-aiset__hint { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.pg-aiset__table td .pg-aiset__hint { display: block; }
 .pg-aiset__heading { margin: 0; font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
 .pg-ai__note { margin: 0; color: var(--color-text-secondary); font-size: var(--text-xs); }
 .pg-ai__item .pg-ai__note { flex-basis: 100%; }

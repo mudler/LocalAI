@@ -8,7 +8,9 @@ import { limitsText } from '../../utils/pageAi'
 // account it runs on (the viewer's own, or the author's, with the limits the
 // author set), that an author's agent is one shared agent whose author reads
 // it, that the chat asks before each message and that the page may change
-// with its answers, and that agents and chats of a page have no tools. Allow
+// with its answers, and that an agent runs with its own tools and skills and a
+// chat with the tools of the viewer's chats, acting with the access of the
+// account the call runs on. Allow
 // starts the page with its AI on; Open without AI starts it with every call
 // refused (no_access). The choice binds to this version of the page.
 //
@@ -38,13 +40,14 @@ export default function PageAiConsent({ grants, changed = false, own = false, au
               ? <Tag tone="warn" icon="user" testId="page-ai-badge-author">{own ? t('ai.runsOn.authorOwn') : t('ai.runsOn.author', { author: who })}</Tag>
               : <Tag icon="user" testId="page-ai-badge-viewer">{t('ai.runsOn.viewer')}</Tag>}
             {g.mode === 'author' && <span className="pg-ai__limits" data-testid="page-ai-limits">{limitsText(g.limits, t)}</span>}
-            {g.kind === 'chat' && <p className="pg-ai__note" data-testid="page-ai-chat-note">{t('ai.consent.chatNote')}</p>}
+            {g.kind === 'chat' && <p className="pg-ai__note" data-testid="page-ai-chat-note">{t('ai.consent.chatNote')} {t('ai.consent.chatTools')}</p>}
+            {g.kind === 'agent' && <p className="pg-ai__note" data-testid="page-ai-agent-tools">{g.mode === 'author' && !own ? t('ai.consent.agentToolsAuthor', { author: who }) : t('ai.consent.agentTools')}</p>}
             {g.kind === 'agent' && g.mode === 'author' && !own && <p className="pg-ai__note" data-testid="page-ai-author-reads">{t('ai.consent.authorReads', { author: who })}</p>}
           </li>
         ))}
       </ul>
       {sharedAgent && <Callout tone="info" testId="page-ai-shared-agent">{t('ai.sharedAgent')}</Callout>}
-      {talks && <p className="pg-ai__note" data-testid="page-ai-no-tools">{t('ai.consent.noTools')}</p>}
+      {talks && <p className="pg-ai__note" data-testid="page-ai-tools">{t('ai.consent.tools')}</p>}
       <div className="pg-blocked__acts">
         <Button variant="primary" size="sm" onClick={onAllow} data-testid="page-ai-allow">{t('ai.consent.allow')}</Button>
         <Button variant="ghost" size="sm" onClick={onWithout} data-testid="page-ai-without">{t('ai.consent.without')}</Button>

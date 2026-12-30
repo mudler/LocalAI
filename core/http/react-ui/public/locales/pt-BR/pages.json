@@ -324,7 +324,10 @@
       "without": "Abrir sem IA",
       "chatNote": "Cada mensagem vai para o chat desta página na sua conta só depois que você pressionar Enviar. A página lê a resposta e pode mudar o que mostra com ela.",
       "authorReads": "{{author}} pode ler o que você escreve para este agente no chat da página.",
-      "noTools": "Os agentes e o chat de uma página não têm ferramentas: respondem só com texto."
+      "agentTools": "Executa este agente com suas próprias ferramentas e skills. Elas agem com o seu acesso.",
+      "agentToolsAuthor": "Executa este agente de {{author}} com suas próprias ferramentas e skills. Elas agem com o acesso de {{author}}.",
+      "chatTools": "O chat tem as ferramentas e skills dos seus chats. Elas agem com o seu acesso.",
+      "tools": "A página escreve as mensagens para esses agentes e chats, então pode fazer as ferramentas deles agirem. Uma ferramenta que pergunta antes de agir continua perguntando no chat, e a página não pode responder por ela."
     },
     "settings": {
       "open": "Acesso à IA",
@@ -369,12 +372,14 @@
         "changed": "A página mudou desde que a lista foi lida, ou não declara mais este acesso. Nada foi publicado. Confira a lista e tente de novo."
       },
       "chatSwitch": "Deixar esta página conversar com o assistente",
-      "chatSwitchHelp": "A página pode enviar mensagens para o próprio chat. Quem usa a página confirma cada mensagem antes do envio.",
+      "chatSwitchHelp": "A página pode enviar mensagens para o próprio chat, que tem as ferramentas e skills dos chats da pessoa. Quem usa a página confirma cada mensagem antes do envio.",
       "chatSwitchFirst": "Ativado: salvo com o primeiro acesso que você adicionar abaixo.",
       "listTitle": "Acesso à IA",
       "none": "Esta página não pode chamar nenhum modelo ou agente.",
       "stale": "Mudou desde que você publicou",
-      "directWarn": "Qualquer pessoa conectada que possa abrir a página pode chamá-lo diretamente, dentro desses limites."
+      "directWarn": "Qualquer pessoa conectada que possa abrir a página pode chamá-lo diretamente, dentro desses limites.",
+      "withTools": "Roda com suas ferramentas e skills",
+      "toolsWarn": "Um agente roda com suas próprias ferramentas e skills, e o chat da página com as ferramentas dos chats da pessoa. A página escreve as mensagens, então pode usar essas ferramentas: com o acesso de quem abre a página no modo leitor, e com o seu acesso no modo autor."
     }
   }
 }

@@ -1860,7 +1860,8 @@
       "help": "It works only for this version of the page. A change to the page needs a new confirmation. You can revoke it in the AI access settings of the page or with Undo.",
       "confirm": "Publish",
       "unread": "This access cannot be read. Do not confirm it.",
-      "direct": "Anyone who is signed in and can open the page can call it directly, within these limits."
+      "direct": "Anyone who is signed in and can open the page can call it directly, within these limits.",
+      "agentTools": "The agent runs with its own tools and skills and your access, for everyone who uses the page."
     }
   },
   "proposalsPage": {

@@ -1860,7 +1860,8 @@
       "help": "Yalnızca sayfanın bu sürümü için geçerlidir. Sayfada yapılan bir değişiklik yeni bir onay gerektirir. Sayfanın yapay zekâ erişimi ayarlarından veya Geri al ile geri çekebilirsin.",
       "confirm": "Yayımla",
       "unread": "Bu erişim okunamıyor. Onaylama.",
-      "direct": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir."
+      "direct": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir.",
+      "agentTools": "Ajan, sayfayı kullanan herkes için kendi araçları, becerileri ve senin erişiminle çalışır."
     }
   },
   "proposalsPage": {

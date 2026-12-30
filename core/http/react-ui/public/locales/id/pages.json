@@ -324,7 +324,10 @@
       "without": "Buka tanpa AI",
       "chatNote": "Setiap pesan masuk ke obrolan halaman ini di akun Anda hanya setelah Anda menekan Kirim. Halaman membaca jawabannya dan dapat mengubah apa yang ditampilkannya.",
       "authorReads": "{{author}} dapat membaca apa yang Anda tulis ke agen ini di obrolan halaman.",
-      "noTools": "Agen dan obrolan sebuah halaman tidak punya alat: mereka hanya menjawab dengan teks."
+      "agentTools": "Menjalankan agen ini dengan alat dan skill miliknya. Alat itu bertindak dengan akses Anda.",
+      "agentToolsAuthor": "Menjalankan agen milik {{author}} ini dengan alat dan skill miliknya. Alat itu bertindak dengan akses {{author}}.",
+      "chatTools": "Obrolan ini punya alat dan skill obrolan Anda. Alat itu bertindak dengan akses Anda.",
+      "tools": "Halaman menulis pesan ke agen dan obrolan ini, jadi halaman dapat membuat alatnya bertindak. Alat yang bertanya sebelum bertindak tetap bertanya di obrolan, dan halaman tidak dapat menjawab untuknya."
     },
     "settings": {
       "open": "Akses AI",
@@ -369,12 +372,14 @@
         "changed": "Halaman berubah sejak daftar ini dibaca, atau tidak lagi mendeklarasikan akses ini. Tidak ada yang diterbitkan. Periksa daftar dan coba lagi."
       },
       "chatSwitch": "Izinkan halaman ini mengobrol dengan asisten",
-      "chatSwitchHelp": "Halaman dapat mengirim pesan ke obrolannya sendiri. Orang yang memakai halaman mengonfirmasi setiap pesan sebelum dikirim.",
+      "chatSwitchHelp": "Halaman dapat mengirim pesan ke obrolannya sendiri, yang punya alat dan skill obrolan orang itu. Orang yang memakai halaman mengonfirmasi setiap pesan sebelum dikirim.",
       "chatSwitchFirst": "Aktif: disimpan bersama akses pertama yang Anda tambahkan di bawah.",
       "listTitle": "Akses AI",
       "none": "Halaman ini tidak dapat memanggil model atau agen apa pun.",
       "stale": "Berubah sejak Anda menerbitkan",
-      "directWarn": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini."
+      "directWarn": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini.",
+      "withTools": "Berjalan dengan alat dan skill miliknya",
+      "toolsWarn": "Agen berjalan dengan alat dan skill miliknya, dan obrolan halaman dengan alat obrolan orang itu. Halaman menulis pesannya, jadi halaman dapat memakai alat ini: dengan akses orang yang membuka halaman dalam mode pembaca, dan dengan akses Anda dalam mode penulis."
     }
   }
 }

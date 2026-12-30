@@ -1457,7 +1457,8 @@
       "help": "Hanya berlaku untuk versi halaman ini. Perubahan pada halaman perlu konfirmasi baru. Kamu bisa mencabutnya di pengaturan akses AI halaman atau dengan Urungkan.",
       "confirm": "Publikasikan",
       "unread": "Akses ini tidak bisa dibaca. Jangan konfirmasi.",
-      "direct": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini."
+      "direct": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini.",
+      "agentTools": "Agen berjalan dengan alat dan skill miliknya serta akses Anda, untuk semua orang yang memakai halaman."
     }
   },
   "proposalsPage": {

@@ -324,7 +324,10 @@
       "without": "Ohne KI öffnen",
       "chatNote": "Jede Nachricht geht erst an den Chat dieser Seite in deinem Konto, wenn du auf Senden drückst. Die Seite liest die Antwort und kann damit ändern, was sie zeigt.",
       "authorReads": "{{author}} kann lesen, was du diesem Agenten im Chat der Seite schreibst.",
-      "noTools": "Die Agenten und der Chat einer Seite haben keine Werkzeuge: Sie antworten nur mit Text."
+      "agentTools": "Führt diesen Agenten mit seinen eigenen Werkzeugen und Skills aus. Sie handeln mit deinem Zugriff.",
+      "agentToolsAuthor": "Führt diesen Agenten von {{author}} mit seinen eigenen Werkzeugen und Skills aus. Sie handeln mit dem Zugriff von {{author}}.",
+      "chatTools": "Der Chat hat die Werkzeuge und Skills deiner Chats. Sie handeln mit deinem Zugriff.",
+      "tools": "Die Seite schreibt die Nachrichten an diese Agenten und Chats und kann so ihre Werkzeuge handeln lassen. Ein Werkzeug, das vor dem Handeln fragt, fragt weiterhin im Chat, und die Seite kann nicht dafür antworten."
     },
     "settings": {
       "open": "KI-Zugriff",
@@ -369,12 +372,14 @@
         "changed": "Die Seite hat sich geändert, seit die Liste gelesen wurde, oder sie deklariert diesen Zugriff nicht mehr. Es wurde nichts veröffentlicht. Prüfe die Liste und versuche es erneut."
       },
       "chatSwitch": "Diese Seite mit dem Assistenten chatten lassen",
-      "chatSwitchHelp": "Die Seite kann Nachrichten an ihren eigenen Chat senden. Wer die Seite nutzt, bestätigt jede Nachricht, bevor sie gesendet wird.",
+      "chatSwitchHelp": "Die Seite kann Nachrichten an ihren eigenen Chat senden, der die Werkzeuge und Skills der Chats der Person hat. Wer die Seite nutzt, bestätigt jede Nachricht, bevor sie gesendet wird.",
       "chatSwitchFirst": "An: wird mit dem ersten Zugriff gespeichert, den du unten hinzufügst.",
       "listTitle": "KI-Zugriff",
       "none": "Diese Seite kann kein Modell und keinen Agenten aufrufen.",
       "stale": "Seit der Veröffentlichung geändert",
-      "directWarn": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen."
+      "directWarn": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen.",
+      "withTools": "Läuft mit seinen Werkzeugen und Skills",
+      "toolsWarn": "Ein Agent läuft mit seinen eigenen Werkzeugen und Skills, der Chat der Seite mit den Werkzeugen der Chats der Person. Die Seite schreibt die Nachrichten und kann diese Werkzeuge daher nutzen: im Betrachtermodus mit dem Zugriff der Person, die die Seite öffnet, im Autorenmodus mit deinem Zugriff."
     }
   }
 }
