@@ -47,6 +47,7 @@ const (
 	embeddedShutdownAbortWait   = "10s"
 	embeddedShutdownRequestWait = "10s"
 	embeddedShutdownTimeout     = "20s"
+	embeddedShutdownFlushWait   = "10s"
 )
 
 // NewEmbeddedConfig returns the configuration of a worker that a server runs
@@ -96,6 +97,7 @@ func NewEmbeddedConfig(s EmbeddedSettings) (*Config, error) {
 		ShutdownAbortWait:         embeddedShutdownAbortWait,
 		ShutdownRequestWait:       embeddedShutdownRequestWait,
 		ShutdownTimeout:           embeddedShutdownTimeout,
+		ShutdownCacheFlushWait:    embeddedShutdownFlushWait,
 		NodeLabels:                s.Labels,
 		NodeWeight:                100,
 		MaxReplicasPerModel:       1,

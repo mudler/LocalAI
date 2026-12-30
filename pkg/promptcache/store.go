@@ -33,7 +33,8 @@ type Entry struct {
 	// LastUse is the mtime of the file: the backend touches a file when it
 	// loads it.
 	LastUse time.Time `json:"last_use"`
-	// Partial is true for a write in progress (.cache.tmp).
+	// Partial is true for a write in progress (.cache.tmp of the backend,
+	// .put-* of a Put).
 	Partial bool `json:"partial,omitempty"`
 }
 
@@ -66,8 +67,32 @@ var (
 	backendDirRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 	modelDirRE   = regexp.MustCompile(`^([0-9a-f]{16})-([0-9a-f]{16})$`)
 	fileRE       = regexp.MustCompile(`^([0-9a-f]{16})-([0-9a-f]{16})-([0-9a-f]{32})\.cache(\.tmp)?$`)
-	hex16RE      = regexp.MustCompile(`^[0-9a-f]{16}$`)
+	// putRE is the temporary file of a Put. It carries the name of its entry,
+	// so a purge of a namespace also finds the leftover of a crash.
+	putRE   = regexp.MustCompile(`^\.put-([0-9a-f]{16})-([0-9a-f]{16})-([0-9a-f]{32})\.cache-[0-9]+$`)
+	hex16RE = regexp.MustCompile(`^[0-9a-f]{16}$`)
 )
+
+// EntryName is a cache file name taken apart.
+type EntryName struct {
+	// Compat16 identifies what the state depends on besides the prompt.
+	Compat16 string
+	// NSID is the namespace id.
+	NSID string
+	// Hash32 is the hash of the prompt (see PrefixHash32).
+	Hash32 string
+}
+
+// ParseEntry takes the key of a finished cache file apart. ok is false for any
+// other key, so a key from outside is safe to use after it.
+func ParseEntry(k Key) (name EntryName, model16 string, ok bool) {
+	m := modelDirRE.FindStringSubmatch(k.ModelDir)
+	f := fileRE.FindStringSubmatch(k.Name)
+	if !backendDirRE.MatchString(k.Backend) || m == nil || f == nil || f[4] != "" {
+		return EntryName{}, "", false
+	}
+	return EntryName{Compat16: f[1], NSID: f[2], Hash32: f[3]}, m[2], true
+}
 
 // ErrBadKey means a key names no file of the layout.
 var ErrBadKey = errors.New("promptcache: the key names no file of the cache layout")
@@ -88,7 +113,7 @@ func (d *DiskStore) path(k Key) (string, error) {
 		return "", ErrBadKey
 	}
 	switch {
-	case fileRE.MatchString(k.Name), k.Name == ManifestName, k.Name == SpeedName, k.Name == LockName:
+	case fileRE.MatchString(k.Name), putRE.MatchString(k.Name), k.Name == ManifestName, k.Name == SpeedName, k.Name == LockName:
 	default:
 		return "", ErrBadKey
 	}
@@ -136,6 +161,11 @@ func (d *DiskStore) List(ctx context.Context, nsid string) ([]Entry, error) {
 		}
 		for _, f := range files {
 			fm := fileRE.FindStringSubmatch(f.Name())
+			partial := fm != nil && fm[4] != ""
+			if fm == nil {
+				fm = putRE.FindStringSubmatch(f.Name())
+				partial = true
+			}
 			if fm == nil || !f.Type().IsRegular() || (nsid != "" && fm[2] != nsid) {
 				continue
 			}
@@ -145,7 +175,7 @@ func (d *DiskStore) List(ctx context.Context, nsid string) ([]Entry, error) {
 			}
 			out = append(out, Entry{
 				Key:     Key{Backend: backend, ModelDir: modelDir, Name: f.Name()},
-				Model16: model16, NSID: fm[2], Size: info.Size(), LastUse: info.ModTime(), Partial: fm[4] != "",
+				Model16: model16, NSID: fm[2], Size: info.Size(), LastUse: info.ModTime(), Partial: partial,
 			})
 		}
 	})
@@ -191,7 +221,19 @@ func (d *DiskStore) Get(_ context.Context, k Key) (io.ReadCloser, error) {
 
 // Put implements Store: it writes a temporary file and renames it, so a
 // reader never sees half a file.
-func (d *DiskStore) Put(_ context.Context, k Key, r io.Reader) error {
+func (d *DiskStore) Put(ctx context.Context, k Key, r io.Reader) error {
+	return d.put(ctx, k, r, time.Time{})
+}
+
+// PutAt is Put for an entry that was last used at lastUse on another node: the
+// file gets that time, so the eviction order does not take a copy for a use.
+// A file that is already there stays, with the newer time it may have. An
+// error of r, or an ended ctx, leaves nothing behind.
+func (d *DiskStore) PutAt(ctx context.Context, k Key, r io.Reader, lastUse time.Time) error {
+	return d.put(ctx, k, r, lastUse)
+}
+
+func (d *DiskStore) put(ctx context.Context, k Key, r io.Reader, lastUse time.Time) error {
 	p, err := d.path(k)
 	if err != nil {
 		return err
@@ -199,7 +241,11 @@ func (d *DiskStore) Put(_ context.Context, k Key, r io.Reader) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(p), ".put-*")
+	pattern := ".put-*"
+	if fileRE.MatchString(k.Name) {
+		pattern = ".put-" + k.Name + "-*"
+	}
+	f, err := os.CreateTemp(filepath.Dir(p), pattern)
 	if err != nil {
 		return err
 	}
@@ -209,6 +255,17 @@ func (d *DiskStore) Put(_ context.Context, k Key, r io.Reader) error {
 		return fmt.Errorf("promptcache: write %s: %w", k.Name, err)
 	}
 	if err := f.Close(); err != nil {
+		return err
+	}
+	if !lastUse.IsZero() {
+		if _, err := os.Lstat(p); err == nil {
+			return nil
+		}
+		if err := os.Chtimes(f.Name(), lastUse, lastUse); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return os.Rename(f.Name(), p)

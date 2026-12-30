@@ -66,6 +66,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/notify"
 	"github.com/mudler/LocalAI/core/services/plugins"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	pccluster "github.com/mudler/LocalAI/core/services/promptcachesvc/cluster"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
@@ -140,6 +141,10 @@ type Application struct {
 	promptCacheNodes promptcachesvc.Nodes
 	// promptCacheDist is the worker sync of distributed mode, nil otherwise.
 	promptCacheDist *promptcachesvc.Distributed
+	// promptCacheStore and promptCacheRunner are the cluster copy (see
+	// prompt_cache_cluster.go), nil outside distributed mode.
+	promptCacheStore  *pccluster.Service
+	promptCacheRunner *pccluster.Runner
 
 	// shareKinds are the services whose resource kinds are shared through
 	// the policy; shareKindsPolicy is the policy they were registered with

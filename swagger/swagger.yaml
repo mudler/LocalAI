@@ -10579,6 +10579,30 @@ definitions:
       total_bytes:
         type: integer
     type: object
+  promptcachesvc.ClusterStatus:
+    properties:
+      enabled:
+        description: Enabled is true when the switch is on and nothing stands in the
+          way.
+        type: boolean
+      hits:
+        type: integer
+      misses:
+        type: integer
+      off_reason:
+        description: |-
+          OffReason says why the copy does not run although the switch is on:
+          disk_cache_off or no_common_store.
+        type: string
+      pulls:
+        description: Pulls, Hits and Misses sum the nodes that answered.
+        type: integer
+      store:
+        allOf:
+        - $ref: '#/definitions/promptcachesvc.StoreStatus'
+        description: Store is what the central store holds; absent while the switch
+          is off.
+    type: object
   promptcachesvc.ModelUsage:
     properties:
       bytes:
@@ -10593,6 +10617,41 @@ definitions:
       model16:
         type: string
     type: object
+  promptcachesvc.NodeClusterStatus:
+    properties:
+      backlog_bytes:
+        type: integer
+      backlog_files:
+        description: BacklogFiles and BacklogBytes wait for their upload.
+        type: integer
+      hits:
+        type: integer
+      last_error:
+        type: string
+      last_error_age_ms:
+        type: integer
+      misses:
+        type: integer
+      pulls:
+        description: |-
+          Pulls counts the entries fetched from the store. A pulled entry that
+          the backend read is a hit, one that it did not read in time a miss.
+        type: integer
+      skipped:
+        additionalProperties:
+          format: int64
+          type: integer
+        description: |-
+          Skipped counts the entries not uploaded, by reason: too_large,
+          superseded, opt_out or purged.
+        type: object
+      supported:
+        description: Supported is false for a worker of a version without the cluster
+          copy.
+        type: boolean
+      uploaded_bytes:
+        type: integer
+    type: object
   promptcachesvc.NodeStatus:
     properties:
       bytes:
@@ -10602,6 +10661,12 @@ definitions:
           CanReclaim is true when an administrator can run the reclaimer of the
           node from this server ("Free space now").
         type: boolean
+      cluster:
+        allOf:
+        - $ref: '#/definitions/promptcachesvc.NodeClusterStatus'
+        description: |-
+          Cluster is what the node does for the cluster copy; absent for a node
+          that did not answer, and outside distributed mode.
       enabled:
         description: |-
           Enabled is false when the tier is off on the node; Error says why a
@@ -10643,6 +10708,10 @@ definitions:
     type: object
   promptcachesvc.StatusReport:
     properties:
+      cluster:
+        allOf:
+        - $ref: '#/definitions/promptcachesvc.ClusterStatus'
+        description: Cluster is the cluster copy; absent outside distributed mode.
       enabled:
         description: Enabled is the global switch with a place to keep the files.
         type: boolean
@@ -10664,6 +10733,18 @@ definitions:
         allOf:
         - $ref: '#/definitions/promptcachesvc.Total'
         description: Total sums the nodes that answered.
+    type: object
+  promptcachesvc.StoreStatus:
+    properties:
+      bytes:
+        type: integer
+      files:
+        type: integer
+      kind:
+        description: Kind is s3 or frontend.
+        type: string
+      max_bytes:
+        type: integer
     type: object
   promptcachesvc.Total:
     properties:
@@ -48843,8 +48924,8 @@ paths:
       - application/json
       - multipart/form-data
       description: JSON body is model and audio (16 kHz mono float32 PCM). multipart/form-data
-        is model and file. The file is removed after the response. The body limit is the
-        server upload limit.
+        is model and file. The file is removed after the response. The body limit
+        is the server upload limit.
       parameters:
       - description: JSON body (model, audio). Omit when sending a file.
         in: body

@@ -479,7 +479,7 @@ This matters only if your NATS server sets `max_payload` above 8 MiB. The defaul
 
 ### NATS JWT authentication (recommended for production)
 
-By default, NATS connections are anonymous: any client that can reach port `4222` may publish control-plane subjects such as `nodes.<id>.backend.install`. Enable JWT auth to scope workers to their own node subjects and give the frontend a dedicated service credential.
+By default, NATS connections are anonymous: any client that can reach port `4222` may publish control-plane subjects such as `nodes.<id>.backend.install`. It can also read the messages to every worker, which with the [cluster copy of the prompt cache]({{%relref "/models/disk-prompt-cache" %}}) on S3 include download URLs of cached prompts. Enable JWT auth to scope workers to their own node subjects and give the frontend a dedicated service credential.
 
 | Flag | Env Var | Description |
 |------|---------|-------------|
@@ -533,6 +533,8 @@ For multi-host deployments where workers don't share a filesystem, S3-compatible
 | `--storage-access-key` | `LOCALAI_STORAGE_ACCESS_KEY` | *(empty)* | S3 access key |
 | `--storage-secret-key` | `LOCALAI_STORAGE_SECRET_KEY` | *(empty)* | S3 secret key |
 | `--storage-accept-blob-backend` | `LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND` | *(empty)* | Accept a planned switch of the Files blob backend to `filesystem` or `objectstore`. Set it for one start only. See [Shared filesystem for Files]({{% relref "/administration/chats-deployment#shared-filesystem-for-files" %}}) |
+
+The workers have the credentials of this bucket. The [cluster copy of the prompt cache]({{%relref "/models/disk-prompt-cache#s3-bucket-for-the-prompt-cache" %}}) uses it too, so a compromised worker can read the cached prompts of every user there. To isolate them, give the cluster copy a bucket with credentials of its own (`LOCALAI_PROMPT_CACHE_STORAGE_*`, on the frontends only).
 
 When S3 is not configured, model files are transferred directly from the frontend to workers via **HTTP** - no shared filesystem needed. Each worker runs a small HTTP file transfer server alongside the gRPC backend process. This is the default and works out of the box.
 
@@ -708,6 +710,7 @@ This worker holds one route: the WebSocket tunnel to the frontend. Add `--nats-u
 | `--shutdown-abort-wait` | `LOCALAI_SHUTDOWN_ABORT_WAIT` | `30s` | On `SIGTERM`, how long the worker waits for the loads it aborts to end (their processes exit and their downloads stop) before it drains. A load that did not end in this time is released by the frontend after its stop window. See [Worker shutdown](#worker-shutdown) |
 | `--shutdown-request-wait` | `LOCALAI_SHUTDOWN_REQUEST_WAIT` | `30s` | On `SIGTERM`, how long the worker waits for the requests in flight on its models before it deregisters. See [Worker shutdown](#worker-shutdown) |
 | `--shutdown-timeout` | `LOCALAI_SHUTDOWN_TIMEOUT` | `60s` | On `SIGTERM`, the bound of the drain, the wait for requests and the deregistration together. Stopping the backends comes after it |
+| `--shutdown-cache-flush-wait` | `LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT` | `30s` | On `SIGTERM`, how long the worker uploads prompt cache entries to the central store after it stopped its backends. Only with the [cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) on |
 | `--routes` | `LOCALAI_WORKER_ROUTES` | *(derived)* | Routes this worker holds, comma separated: `nats`, `tunnel`, or both. When empty: `nats` when `--nats-url` is set (never with `--join`), and always `tunnel`. See [Workers and routes](#workers-and-routes) |
 | `--nats-url` | `LOCALAI_NATS_URL` | *(empty)* | NATS server URL. With it the worker holds the NATS route. With `--routes nats` and no URL, the worker uses the NATS address that the frontend hands over |
 | `--nats-jwt` | `LOCALAI_NATS_JWT` | *(empty)* | Optional override for the `nats_jwt` returned at registration |
@@ -1574,6 +1577,7 @@ The [disk prompt cache]({{%relref "/models/disk-prompt-cache#distributed-mode" %
 | Settings (`prompt_cache_disk*`) | The cluster. They are memory settings (see above): stored once in `cluster_shared_settings`, applied on every frontend, and sent to every worker with the control verb `promptcache.sync`. A worker does not read them from its environment; `LOCALAI_PROMPT_CACHE_DISK=false` on a worker can only turn its tier off. |
 | Clears and the purge of a deleted user or device | The cluster. Written to the purge log (table `prompt_cache_purges`) and sent to every online worker at once. A worker that was offline gets the clears it missed when it is back. The log keeps a clear for 30 days; a worker that missed a clear that the log dropped deletes all its entries older than that clear. |
 | Usage | Each worker answers `promptcache.usage`. `GET /api/prompt-cache` lists every worker and a total. |
+| Cluster copy (optional, off) | The cluster. The bytes are in S3 (the bucket of the prompt cache, else the one of the file staging), else in the data path of the frontends; the index is in the database (table `prompt_cache_cluster_entries`), with the users and models that each worker served in the last 24 hours (table `prompt_cache_cluster_routes`): a worker can add entries only for those. Any frontend serves any upload step. One frontend at a time (advisory lock) applies retention, quota and cap. Frontends send `promptcache.pull` to the chosen worker; each frontend remembers for itself what it asked, so another frontend can ask once more. With several frontends, all must use one store. See [Cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}). |
 
 Table `prompt_cache_node_sync` records, for each worker, the last clear it applied, the settings it runs and its process. One frontend at a time (advisory lock) checks every 30 seconds, and at once after a change of the settings, which workers are behind, and sends them what they miss. A worker that restarted gets the settings again. A clear of everything or of one model deletes only entries last used before the clear was asked for, so a clear sent twice or late deletes nothing newer. A worker older than the verbs is listed as not answering, and keeps its cache until the time to live.
 
@@ -1790,14 +1794,15 @@ A worker that gets `SIGTERM` (or a `node.stop` from the frontend) shuts down in 
 4. Its loaded models keep serving the requests in flight for up to `--shutdown-request-wait` (`30s`). New requests go to other replicas when there are any. The reconciler starts the replacements of the [drain](#draining-a-node) in this window.
 5. It deregisters (`offline`): the frontend removes its replicas, and the reconciler places what is still missing.
 6. It stops its backends: each gets a bounded `Free()` call and is then stopped.
+7. With the [cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) on, it uploads the prompt cache entries that are left, those of step 6 included, for up to `--shutdown-cache-flush-wait` (`30s`).
 
-Step 2 is bounded by `--shutdown-abort-wait` (`30s`), and steps 3 to 5 by `--shutdown-timeout` (`60s`). The total shutdown time is at most the sum of the two bounds (`90s` with the defaults) plus the stop of the backends, which runs one backend after the other: up to 5 seconds of `Free()` for each, plus the time its process takes to exit. Step 2 takes seconds in practice: a killed process group exits at once.
+Step 2 is bounded by `--shutdown-abort-wait` (`30s`), and steps 3 to 5 by `--shutdown-timeout` (`60s`). The total shutdown time is at most the sum of the two bounds (`90s` with the defaults) plus the stop of the backends, which runs one backend after the other: up to 5 seconds of `Free()` for each, plus the time its process takes to exit. With the cluster copy on, add up to `30s` for step 7. Step 2 takes seconds in practice: a killed process group exits at once.
 
 ### Kubernetes
 
 LocalAI ships no manifests for the workers; these are the settings that fit the shutdown above.
 
-- **`terminationGracePeriodSeconds`**: cover the abort wait, the shutdown timeout and the stop of the backends. With the defaults (`30s` + `60s`), use at least `120`; with several large backends per worker, `150`. A pod killed before the end loses the acknowledgement of its loads, and the frontend then holds those models for the stop window.
+- **`terminationGracePeriodSeconds`**: cover the abort wait, the shutdown timeout and the stop of the backends. With the defaults (`30s` + `60s`), use at least `120`; with several large backends per worker, `150`. With the cluster copy on, add the flush wait (`30s`). A pod killed before the end loses the acknowledgement of its loads, and the frontend then holds those models for the stop window.
 - **`preStop`**: not needed. The worker handles `SIGTERM` itself (steps 1 to 6). Use a `preStop` hook that calls `POST /api/nodes/<node id>/drain` with an admin key only if you want the drain to start before the pod receives `SIGTERM`, for example to give replacements more time than `--shutdown-request-wait`. The hook time counts against `terminationGracePeriodSeconds`.
 - **Rolling updates** of GPU workers: `maxUnavailable: 1` and `maxSurge: 0`. A surge pod usually cannot get a GPU, and taking down more than one worker at a time can remove every replica of a model.
 - **PodDisruptionBudget**: `maxUnavailable: 1` on the worker pods, so a node drain of the cluster does not take several workers down at once.

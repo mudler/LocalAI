@@ -29,7 +29,9 @@ import (
 //     worker that died.
 //
 // The replicas that serve keep serving through the graceful window, then the
-// worker deregisters and stops its backends.
+// worker deregisters and stops its backends. With the cluster copy of the
+// prompt cache on, it then uploads the entries that the backends wrote last
+// (stopAndFlush).
 
 // defaultStoppingWait bounds how long a model.stop request waits for a
 // process that another stop is already ending. A forced stop ends a process
@@ -215,13 +217,14 @@ const defaultBackendsStopWait = 5 * time.Minute
 func shutdownBudget(cfg *Config) time.Duration {
 	return parseShutdownWindow("LOCALAI_SHUTDOWN_ABORT_WAIT", cfg.ShutdownAbortWait, defaultShutdownAbortWait) +
 		parseShutdownWindow("LOCALAI_SHUTDOWN_TIMEOUT", cfg.ShutdownTimeout, workerregistry.DefaultShutdownTimeout) +
-		defaultBackendsStopWait
+		defaultBackendsStopWait +
+		parseShutdownWindow("LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT", cfg.ShutdownCacheFlushWait, defaultShutdownCacheFlushWait)
 }
 
 // holdTermination makes the termination hooks of the process wait until served
 // closes. They stop every backend process at once and then exit, which would
-// cut short the requests in flight and the last save of the prompt cache. A
-// second signal still exits at once.
+// cut short the requests in flight, the last save of the prompt cache and its
+// upload. A second signal still exits at once.
 func holdTermination(cfg *Config, served <-chan struct{}) {
 	signals.SetDrainTimeout(shutdownBudget(cfg))
 	registerDrain(func(ctx context.Context) {

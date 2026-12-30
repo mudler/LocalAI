@@ -235,9 +235,11 @@ In distributed mode each worker keeps its own disk prompt cache. The frontends k
 
 ### Model files on different machines
 
-An entry can be read only with the same backend build, settings and model files. When a file named `<model file>.sha256` holds the SHA-256 of a model file and is not older than that file, the backend identifies the model by its file name, size and SHA-256. Copies of a model in different directories, or with different modification times, then match. Without such a file, the backend uses the path, size and modification time.
+An entry can be read only with the same backend build, settings, model files and kind of device. When a file named `<model file>.sha256` holds the SHA-256 of a model file and is not older than that file, the backend identifies the model by its file name, size and SHA-256. Copies of a model in different directories, or with different modification times, then match. Without such a file, the backend uses the path, size and modification time.
 
 For a split GGUF model, the backend applies this rule to every shard.
+
+The kind of device is that of the layers of the model. NVIDIA (CUDA) and AMD (ROCm) GPUs are one kind. CPU, Metal, Vulkan and SYCL are each a separate kind. A model with some layers on a GPU and some on the CPU is a kind of its own, so it does not read the entries of a model that is fully on the GPU. The `manifest.json` file next to the entries shows the kind as `device_class`.
 
 A worker writes this file for each model file that it gets from a frontend over HTTP or from S3. A model file that was already on the worker can have no such file; you can add it.
 
@@ -308,7 +310,7 @@ Keep the `sizeLimit` above the cache cap and the low free-space mark. The cache 
 
 | What | Owner | Where |
 |---|---|---|
-| Files | The worker that runs the backend | The root of the worker (see [Worker setup](#worker-setup)), on the local disk of the worker. Its backends write the files and its own cleaner deletes them. A frontend never reads or writes them. No shared storage is needed or used. |
+| Files | The worker that runs the backend | The root of the worker (see [Worker setup](#worker-setup)), on the local disk of the worker. Its backends write the files and its own cleaner deletes them. A frontend never reads or writes them. No shared storage is needed or used for them; the optional [cluster copy](#cluster-copy) keeps a second copy in a central store. |
 | Settings | The cluster | Stored once in the database with the other cluster settings (the memory settings of Settings > Models in memory). Every frontend applies the same values. The workers get them over the control channel, not from their own environment. |
 | Clears and purges | The cluster | Stored in a purge log in the database. The frontend that is asked sends them to every worker at once. |
 | Usage | Each worker | Each worker reports its own size, free disk, cap in effect and state. The frontend asks every worker and adds up the total. |
@@ -317,7 +319,7 @@ The model option `prompt_cache_disk:false` and the other model options travel wi
 
 ### Settings
 
-A change of a setting reaches every worker within seconds: the frontends store it in the database, and one frontend sends it to each worker. A worker gets the settings again when it restarts (the frontends see its new process) and at least every 30 seconds while it is behind. A worker that has not received the settings yet, for example just after it starts, runs the defaults.
+A change of a setting reaches every worker within seconds: the frontends store it in the database, and one frontend sends it to each worker. A worker gets the settings again when it restarts (the frontends see its new process) and at least every 30 seconds while it is behind. A worker that is behind also gets them before it starts a backend for a model, because a backend keeps the settings it started with. If this takes longer than 5 seconds, the load goes on and the backend runs the settings that the worker has, or the defaults.
 
 The automatic per-user quota is a share of the cap of each worker: the frontends send the number of users, and each worker computes its quota from its own cap.
 
@@ -360,7 +362,143 @@ Deleting a chat does not delete its entries, as in single mode.
 
 `GET /api/prompt-cache` and Settings > Models in memory list every worker: its size, entries, free disk, cap in effect and state (on, paused, disabled, or off on that worker). A worker that is off says why in `off_reason`: `no_path` (no root), `switched_off` (the setting or the switch of the worker), `network_disk` or `not_writable`. A worker that is offline or does not answer is listed with the reason. The `total` adds up the workers that answered.
 
-A cache that several workers share (for example on network storage), and routing a request to the worker that has its prompt on disk, are planned, not available now.
+To let one worker restore what another one wrote, use the [cluster copy](#cluster-copy). Do not put the cache root on network storage. Routing a request to the worker that has its prompt on disk is planned, not available now.
+
+## Cluster copy
+
+In distributed mode, each worker reads only its own local disk. The cluster copy also keeps the entries in a central store, so that another worker can restore them for the same user and model, even after the first worker is gone. It is off by default, and it works only in distributed mode. llama.cpp still reads and writes local files: a program in each worker copies them to the store and fetches them from it.
+
+### Turn it on
+
+1. Keep the disk prompt cache on.
+2. With more than one frontend, give all of them one store: the same S3 bucket ([`LOCALAI_STORAGE_URL`]({{%relref "/administration/distributed-mode#optional-s3-object-storage" %}}), or an [S3 bucket for the prompt cache](#s3-bucket-for-the-prompt-cache)), or one shared data path.
+3. Set **Keep a copy for other nodes** on in Settings > Models in memory > Disk prompt cache, set `prompt_cache_cluster` in the runtime settings, or start the frontends with `--prompt-cache-cluster` (`LOCALAI_PROMPT_CACHE_CLUSTER=true`).
+
+LocalAI refuses to turn the switch on, with HTTP status 409, and gives the reason: `disk_cache_off` (the disk prompt cache is off) or `no_common_store` (the frontends do not all use one store). To find out, it asks every live frontend which store it uses and waits up to 5 seconds for the answers, so all frontends must run a version with the cluster copy. If one of these conditions starts later, or was there when a frontend started with the flag, the copy does not run and the status shows the reason. The setting stays on, and the copy runs again when the condition ends.
+
+A worker copies the entries of a user and model only after a frontend sent it a request of that user for that model, and for 24 hours after the last one. So an entry from before the switch was on is copied after the next request of its user on that worker (the worker asks again after 10 minutes, or when the entry is used). The switch applies fully to a model after its next load: a running backend keeps the rule of writing a prefix only on its second use, and takes the new rule, on the first use, when it starts again.
+
+### Where the copies are
+
+| Frontends | Store | Path of the bytes |
+|---|---|---|
+| With `LOCALAI_STORAGE_URL` or `LOCALAI_PROMPT_CACHE_STORAGE_BUCKET` | The S3 bucket of the prompt cache, else the bucket of the file staging | Workers upload and download with presigned URLs. Each URL is for one object and is valid for 15 minutes. **Every worker must reach the S3 endpoint**, at the same address that the frontends use. |
+| Without S3 | `<data path>/objectstore/` of the frontends | The bytes go through a frontend, with the credential of the worker. |
+
+In both stores, the objects are under `prompt-cache/`. The database holds the index. Each upload has an object of its own, and one frontend deletes the objects that the index does not name after an hour, so use a bucket for one cluster only.
+
+With S3, one entry can be at most 5 GiB. A larger entry is not copied, and the status of the node counts it as `too_large`. An entry that is larger than half of the store cap or than the quota of its user is not copied either.
+
+### S3 bucket for the prompt cache
+
+By default the copies are in the bucket of `LOCALAI_STORAGE_BUCKET`, next to the staged files.
+
+**With this shared bucket, or with any credentials that the workers also have, a compromised worker can access the copies directly.** It can read the cached prompts of every user, and delete or damage the copies. The checks of the frontends do not stop this, because the worker does not ask a frontend. To isolate the copies, use a separate bucket with credentials that the workers do not have.
+
+Set these on **every frontend**:
+
+| Flag | Environment variable | When it is empty |
+|---|---|---|
+| `--prompt-cache-storage-bucket` | `LOCALAI_PROMPT_CACHE_STORAGE_BUCKET` | The copies are in the bucket of the file staging |
+| `--prompt-cache-storage-access-key` | `LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY` | `LOCALAI_STORAGE_ACCESS_KEY` |
+| `--prompt-cache-storage-secret-key` | `LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY` | `LOCALAI_STORAGE_SECRET_KEY` |
+| `--prompt-cache-storage-url` | `LOCALAI_PROMPT_CACHE_STORAGE_URL` | `LOCALAI_STORAGE_URL` |
+| `--prompt-cache-storage-region` | `LOCALAI_PROMPT_CACHE_STORAGE_REGION` | `LOCALAI_STORAGE_REGION` |
+
+- Do not set these variables on a worker, and do not put them in an environment file that workers read. A worker needs only the presigned URLs it gets.
+- A separate bucket alone does not isolate the copies: it needs an access key of its own. LocalAI cannot see what a key may do, so make sure that the key of the workers has no access to this bucket.
+- A frontend that starts with the cluster copy on logs a warning when the credentials of the workers open the bucket.
+- When you change the bucket, the copies in the old one stay there. Delete the objects under `prompt-cache/` in it, because they hold prompts in clear.
+
+In both cases another worker never loads bytes that were changed in the bucket. The database holds the SHA-256 of each entry, the worker compares it before it uses the file, and an object that the index does not name is never offered.
+
+### Privacy and encryption
+
+**Every entry holds its prompt in clear**, and the cluster copy puts entries on the network and in one place.
+
+- **In transit:** LocalAI does not encrypt the entries itself. Use `https` for the S3 endpoint, and `https` (or a P2P link) between workers and frontends.
+- **At rest, S3:** uploads ask for AES-256 server-side encryption. If the store refuses it, the default of the bucket applies, so turn on encryption for the bucket.
+- **At rest, without S3:** the files on the frontend are not encrypted by LocalAI. Use an encrypted disk.
+- Each user keeps a separate namespace, as on a node. A [zero-retention or incognito request](#incognito-and-zero-retention-requests) writes no entry, so nothing is copied, and it asks for no copy.
+- **Clear**, **Clear my cached prompts** and the deletion of a user or a device cover the store as well as the workers. The store is cleared first. If a frontend stops or loses the database during a clear, the cleanup that one frontend runs every 5 minutes finishes it from the purge log. An upload of an entry that a clear covers is refused. The retention time is the one of the disk cache (`prompt_cache_disk_ttl`, or `prompt_cache_disk_ttl_hours` of the model), and applies to the store also while the cluster copy is off.
+- **Trust in workers:** the limits below hold only when both of these are true:
+
+  1. The workers have no credentials for the bucket (see [S3 bucket for the prompt cache](#s3-bucket-for-the-prompt-cache)).
+  2. The cluster has no NATS server, or **each worker has a NATS credential of its own** (`LOCALAI_NATS_ACCOUNT_SEED`) and the NATS server refuses anonymous clients (see [NATS JWT authentication]({{%relref "/administration/distributed-mode#nats-jwt-authentication-recommended-for-production" %}})). NATS is anonymous by default. A compromised worker can then read the messages to all other workers. With S3, these include the download URLs of the entries of other users, which work for 15 minutes. It can also send false pulls to other workers, so that they load an entry that it made. A cluster without NATS sends these messages through the tunnel of each worker, which other workers cannot read.
+
+  A frontend that starts with the cluster copy on logs a warning for each condition that its own configuration does not meet. It cannot see whether the NATS server also accepts anonymous clients.
+
+  With both conditions met, a worker can read only the entries that a frontend asked it to pull, for a limited time. It can add entries only for a user and model whose request a frontend sent to it in the last 24 hours, and only then does it learn which entries of that user the store has. A worker can move the last use of an entry only when it has that entry, and not past the last request it got from that user. A clear ends these rights until the next request, and so does a registration under the name of the worker without its own credential. The frontend records the requests in the database, so this holds with several frontends.
+
+  **A compromised worker is still a risk for the users whose requests it serves.** It sees their prompts and answers, and it can keep them. For 24 hours after a request it can store a false entry for that user and model. The frontend checks that the file is a cache file, that its name is the one of the prompt in it (not possible for a prompt with images or audio) and the token count, but it cannot check the computed state behind the prompt. Another worker then loads that state, and it can change the answers to that user. A false entry also keeps the correct one with the same name out of the store until it expires or is cleared. Requests without a user share one namespace, so a worker that serves one of them can do this to all of them. It can also fill the store with entries of those users, and the store then deletes older entries of others: set a quota for each user to limit this. If a worker was compromised, remove it and clear the prompt cache.
+
+### Settings of the cluster copy
+
+| Setting | Flag and environment variable | Default | Meaning |
+|---|---|---|---|
+| `prompt_cache_cluster` | `--prompt-cache-cluster`, `LOCALAI_PROMPT_CACHE_CLUSTER` | `false` | Keep a copy for other nodes. |
+| `prompt_cache_cluster_max_size_mib` | `--prompt-cache-cluster-max-size-mib`, `LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB` | `0`: 100 GiB with S3. Without S3, the smaller of 20 GiB and a tenth of the free disk of the frontend | Cap of the store. |
+| `prompt_cache_cluster_user_quota_mib` | `--prompt-cache-cluster-user-quota-mib`, `LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB` | `0`: no quota | Most that one user may keep in the store. It does not apply to the shared namespace. |
+| `prompt_cache_cluster_upload_mbps` | `--prompt-cache-cluster-upload-mbps`, `LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS` | `0`: no limit | Upload limit of each worker, in Mbit/s. |
+
+To keep the entries of one model out of the store, add `prompt_cache_disk_cluster:false` to its `options:`. The model then uses only the local disk cache.
+
+The cap counts finished copies. Uploads in progress can take up to the same amount again, and one worker at most half of it and 32 files. Without S3, they must also fit on the free disk of the frontend. A worker over these limits waits and tries again. An upload that does not finish within an hour is deleted.
+
+The store is separate from the caches of the nodes. The node cap does not apply to it, and when a node deletes a local entry, the copy in the store stays. When the store is full, it deletes entries past their retention time, then the oldest entries of a user over quota, then the least recently used entries.
+
+### Upload
+
+A worker copies each finished entry, one at a time, newest first. When a newer entry extends an older one of the same user and model, the older copy is deleted from the store.
+
+The store takes an entry only from a worker that got a request of the same user and model in the last 24 hours. This matters most for the entries from before the cluster copy was turned on. The worker keeps a refused entry on its disk, and asks again when the entry is used, or else after 10 minutes and then less often, up to every 4 hours.
+
+The copy is made after the backend writes the entry. **If a worker stops suddenly, the newest turn can be lost**: only what was uploaded is in the store.
+
+A worker on a relayed P2P path transfers at most 20 Mbit/s. On a P2P link with a data limit, it neither uploads nor pulls.
+
+When a worker shuts down, it uploads what is left after it stops its backends, for up to `--shutdown-cache-flush-wait` (`LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT`, default `30s`). A worker that runs inside a server has 10 seconds. Give the container a stop grace period that covers it (see [Worker shutdown]({{%relref "/administration/distributed-mode#worker-shutdown" %}})). Draining a node does not wait for its uploads.
+
+### Pull
+
+After a frontend chose the worker for a request, it asks that worker to fetch the newest entries of the user and model that it does not have. The cluster copy never changes which worker is chosen, and never causes a model load. The worker takes at most 3 entries and 2 GiB for one request, so an entry above 2 GiB is copied to the store but never pulled. It checks the size and SHA-256 of each entry before it uses it.
+
+A request **waits for a pull only for a limited time**. It waits when the estimated transfer time is under 80% of the estimated time to compute the prompt again, stops when the running transfer is slower than that computation, and never waits longer than 10 seconds on the worker. The transfer then goes on in the background for a later turn. Both times are estimates, so in the worst case a request starts a bounded time later than without the cluster copy. A slow or failed pull does not fail the request: the worker computes the prompt.
+
+The frontend cannot tell which entry belongs to the conversation of a request, so it can fetch an entry that the request does not use. The status counts this as a miss.
+
+Each frontend remembers for 10 minutes which worker it asked for the newest entry of a user and model, and does not ask again (30 seconds after a refusal). It rests a worker for one minute after a failed call. Frontends do not share this memory: another frontend can ask once more, and the worker answers that it has the entry.
+
+### What another worker can restore
+
+A worker restores an entry only with the same backend build, settings, model files and kind of device (see [Model files on different machines](#model-files-on-different-machines)). NVIDIA (CUDA) and AMD (ROCm) GPUs are one kind and share entries. CPU, Metal, Vulkan and SYCL are each a separate kind.
+
+**A dense model can answer differently from a state that was computed on a GPU of another vendor** than from one computed on the same GPU. The effect on quality is not measured. If you need the same output, turn on the cluster copy only for a cluster with one GPU vendor, or set `prompt_cache_disk_cluster:false` on those models.
+
+### Status
+
+`GET /api/prompt-cache` and Settings show the use of the store and, for each worker, the upload backlog, the pulls, hits, misses, skipped entries and the last error. In distributed mode the answer has these fields:
+
+| Field | Contents |
+|---|---|
+| `cluster` | `enabled` (the switch is on and the copy can run), `off_reason` (`disk_cache_off` or `no_common_store`), `store` (`kind`: `s3` or `frontend`, `files`, `bytes`, `max_bytes`; only with the switch on), and the sums `pulls`, `hits` and `misses` of the workers that answered |
+| `nodes[].cluster` | `supported`, `backlog_files`, `backlog_bytes`, `uploaded_bytes`, `pulls`, `hits`, `misses`, `skipped` (counts by reason: `too_large`, `superseded`, `opt_out`, `purged`), `last_error`, `last_error_age_ms`. A worker that did not answer has no such object |
+
+A pulled entry is a hit when the backend read it, and a miss when it did not within 10 minutes. The counters of a worker start again when the worker starts. A worker with `supported: false` runs an older version, and its requests run without the cluster copy. A worker whose disk state is `paused_low_disk` or `disabled_disk_full` writes no new entries, so it has nothing to upload, and it refuses pulls.
+
+`/metrics` of each frontend has these metrics, with the label `node`:
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `localai_prompt_cache_cluster_uploads_total`, `localai_prompt_cache_cluster_upload_bytes_total` | counter | Uploads of the worker |
+| `localai_prompt_cache_cluster_pull_hits_total`, `localai_prompt_cache_cluster_pull_misses_total` | counter | Pulled entries that were read, and not read |
+| `localai_prompt_cache_cluster_backlog_bytes` | gauge | Bytes that wait for their upload |
+| `localai_prompt_cache_cluster_pulls_total` (also label `outcome`) | counter | Pull requests that this frontend sent |
+| `localai_prompt_cache_cluster_store_bytes` (no `node` label) | gauge | Bytes in the store |
+
+Every frontend reports the values of every worker, as of its last look (at most 5 minutes ago). Take the maximum over the frontends, not the sum. Only `localai_prompt_cache_cluster_pulls_total` counts per frontend: take the sum.
+
+The LocalAI Assistant reads the same status with `get_prompt_cache` and changes the four settings with `set_model_memory_policy`. A full or unreachable store does not affect inference.
 
 ## Measured
 
@@ -383,7 +521,7 @@ One GPU host with a local NVMe disk, llama.cpp, an 8B dense model at 4-bit and a
 
 | Method and path | Who | Body | Answer |
 |---|---|---|---|
-| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `status.since` is when the state last changed, `status.reclaimed` what the last reclaim freed (`files`, `bytes`, `dry_run`, `failed`, and `short` when the disk was still under the low mark), and `can_reclaim` says that an administrator can run the reclaim from here. `error` is set for a node that gave no usage. |
+| `GET /api/prompt-cache` | Administrator | | `{enabled, shared, nodes: [{node, enabled, off_reason, error, bytes, files, namespaces, status, models}], total: {bytes, files, cap_bytes, nodes, unreachable}}`. `status.state` is `on`, `paused_low_disk`, `disabled_disk_full` or `unknown`. `status.since` is when the state last changed, `status.reclaimed` what the last reclaim freed (`files`, `bytes`, `dry_run`, `failed`, and `short` when the disk was still under the low mark), and `can_reclaim` says that an administrator can run the reclaim from here. In distributed mode, `cluster` and `nodes[].cluster` describe the [cluster copy](#status). `error` is set for a node that gave no usage. |
 | `POST /api/prompt-cache/clear` | Administrator | `{"model": "<name>"}`, or empty for all | `{files, bytes}` |
 | `POST /api/prompt-cache/reclaim` | Administrator | `{"dry_run": true}`. A dry run is the default | The report of one reclaim run: `{dry_run, free_before, free_after, low, target, freed, met, tiers, items: [{tier, id, size, last_used, reason, deleted, error}]}`. `409` when the reclaim is switched off or already running. `501` in distributed mode and when the cache is off |
 | `DELETE /api/prompt-cache/mine` | Any user | | `{files, bytes}` |

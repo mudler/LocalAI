@@ -39,6 +39,9 @@ const (
 	// prompt cache (see promptcache.go).
 	VerbPromptCacheSync  = "promptcache.sync"
 	VerbPromptCacheUsage = "promptcache.usage"
+	// VerbPromptCachePull asks a worker to fetch cluster copies of entries
+	// (see promptcache_cluster.go).
+	VerbPromptCachePull = "promptcache.pull"
 	// VerbReclaimStatus and VerbReclaimRun show and run the storage reclaim
 	// of a worker (see reclaim.go).
 	VerbReclaimStatus = "reclaim.status"
@@ -54,7 +57,7 @@ func AllVerbs() []string {
 		VerbBackendList, VerbBackendPrevious, VerbModelsRunning, VerbModelUnload, VerbModelStop,
 		VerbModelDelete, VerbModelPrefetch, VerbModelOp, VerbNodeStop,
 		VerbFilesEnsure, VerbFilesStage, VerbFilesTemp, VerbFilesListDir, VerbFilesRelease,
-		VerbPromptCacheSync, VerbPromptCacheUsage,
+		VerbPromptCacheSync, VerbPromptCacheUsage, VerbPromptCachePull,
 		VerbReclaimStatus, VerbReclaimRun,
 	}
 }

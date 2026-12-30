@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/core/trace"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	"github.com/mudler/LocalAI/pkg/downloader"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
@@ -731,11 +732,33 @@ func withRequestPriority(ctx context.Context, opts *pb.PredictOptions) {
 // never decide whose cache a request reads. A request that may not keep
 // content still carries the salt: the backend keeps it in RAM only.
 func withPromptCacheSalt(ctx context.Context, opts *pb.PredictOptions, c config.ModelConfig, o *config.ApplicationConfig) {
+	opts.PromptCacheSalt = promptCacheSalt(ctx, c, o)
+}
+
+func promptCacheSalt(ctx context.Context, c config.ModelConfig, o *config.ApplicationConfig) string {
 	ns := promptcache.NamespaceFrom(ctx)
 	if o != nil && config.PromptCacheShared(c.Options, o.PromptCache) {
 		ns = promptcache.Shared
 	}
-	opts.PromptCacheSalt = promptcache.Salt(ns)
+	return promptcache.Salt(ns)
+}
+
+// withPromptCacheHint names the disk prompt cache entries of the request for
+// the distributed router, which asks the picked node to fetch them from the
+// cluster copy. There is no hint when the copy is off, for a model that is kept
+// out of it or has its disk tier off, and for a request that may not keep content. The prompt length is a
+// rough estimate, four bytes to a token: it only weighs a wait.
+func withPromptCacheHint(ctx context.Context, c config.ModelConfig, o *config.ApplicationConfig, prompt string) context.Context {
+	if o == nil || !o.PromptCache.Cluster || o.PromptCache.DiskDisabled ||
+		!config.UsesLlamaCppServingOptions(c.Backend) || !config.PromptCacheModelCluster(c.Options) ||
+		!config.PromptCacheModelDisk(c.Options) ||
+		!privacy.Allows(ctx, privacy.StoreContent) {
+		return ctx
+	}
+	return distributedhdr.WithPromptCacheHint(ctx, distributedhdr.PromptCacheHint{
+		NSID:         promptcache.NSID(promptCacheSalt(ctx, c, o)),
+		PromptTokens: int64(len(prompt) / 4),
+	})
 }
 
 func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions {

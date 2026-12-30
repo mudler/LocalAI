@@ -44373,6 +44373,37 @@ const docTemplate = `{
                 }
             }
         },
+        "promptcachesvc.ClusterStatus": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "description": "Enabled is true when the switch is on and nothing stands in the way.",
+                    "type": "boolean"
+                },
+                "hits": {
+                    "type": "integer"
+                },
+                "misses": {
+                    "type": "integer"
+                },
+                "off_reason": {
+                    "description": "OffReason says why the copy does not run although the switch is on:\ndisk_cache_off or no_common_store.",
+                    "type": "string"
+                },
+                "pulls": {
+                    "description": "Pulls, Hits and Misses sum the nodes that answered.",
+                    "type": "integer"
+                },
+                "store": {
+                    "description": "Store is what the central store holds; absent while the switch is off.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.StoreStatus"
+                        }
+                    ]
+                }
+            }
+        },
         "promptcachesvc.ModelUsage": {
             "type": "object",
             "properties": {
@@ -44391,6 +44422,49 @@ const docTemplate = `{
                 }
             }
         },
+        "promptcachesvc.NodeClusterStatus": {
+            "type": "object",
+            "properties": {
+                "backlog_bytes": {
+                    "type": "integer"
+                },
+                "backlog_files": {
+                    "description": "BacklogFiles and BacklogBytes wait for their upload.",
+                    "type": "integer"
+                },
+                "hits": {
+                    "type": "integer"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_error_age_ms": {
+                    "type": "integer"
+                },
+                "misses": {
+                    "type": "integer"
+                },
+                "pulls": {
+                    "description": "Pulls counts the entries fetched from the store. A pulled entry that\nthe backend read is a hit, one that it did not read in time a miss.",
+                    "type": "integer"
+                },
+                "skipped": {
+                    "description": "Skipped counts the entries not uploaded, by reason: too_large,\nsuperseded, opt_out or purged.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "supported": {
+                    "description": "Supported is false for a worker of a version without the cluster copy.",
+                    "type": "boolean"
+                },
+                "uploaded_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
         "promptcachesvc.NodeStatus": {
             "type": "object",
             "properties": {
@@ -44400,6 +44474,14 @@ const docTemplate = `{
                 "can_reclaim": {
                     "description": "CanReclaim is true when an administrator can run the reclaimer of the\nnode from this server (\"Free space now\").",
                     "type": "boolean"
+                },
+                "cluster": {
+                    "description": "Cluster is what the node does for the cluster copy; absent for a node\nthat did not answer, and outside distributed mode.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.NodeClusterStatus"
+                        }
+                    ]
                 },
                 "enabled": {
                     "description": "Enabled is false when the tier is off on the node; Error says why a\nnode gave no usage (offline, no answer).",
@@ -44456,6 +44538,14 @@ const docTemplate = `{
         "promptcachesvc.StatusReport": {
             "type": "object",
             "properties": {
+                "cluster": {
+                    "description": "Cluster is the cluster copy; absent outside distributed mode.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/promptcachesvc.ClusterStatus"
+                        }
+                    ]
+                },
                 "enabled": {
                     "description": "Enabled is the global switch with a place to keep the files.",
                     "type": "boolean"
@@ -44485,6 +44575,24 @@ const docTemplate = `{
                             "$ref": "#/definitions/promptcachesvc.Total"
                         }
                     ]
+                }
+            }
+        },
+        "promptcachesvc.StoreStatus": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "files": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "description": "Kind is s3 or frontend.",
+                    "type": "string"
+                },
+                "max_bytes": {
+                    "type": "integer"
                 }
             }
         },

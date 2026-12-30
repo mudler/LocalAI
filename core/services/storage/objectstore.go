@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"io"
+	"net/http"
 	"time"
 )
 
@@ -34,4 +35,16 @@ type ObjectStore interface {
 
 	// List returns keys matching the given prefix.
 	List(ctx context.Context, prefix string) ([]string, error)
+}
+
+// Presigner is an ObjectStore that can hand out URLs, so another machine moves
+// the bytes without credentials of its own. Find it with a type assertion.
+type Presigner interface {
+	// PresignPut returns a URL that stores one object of exactly this size and
+	// sha256 (lowercase hex) at key, and the headers the upload must send: the
+	// signature covers them, so the store refuses any other content.
+	PresignPut(ctx context.Context, key string, size int64, sha256 string, ttl time.Duration) (url string, h http.Header, err error)
+
+	// PresignGet returns a URL that reads the object at key.
+	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
 }

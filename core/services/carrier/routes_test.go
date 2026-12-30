@@ -115,6 +115,14 @@ func (f *failingCommands) PromptCacheUsage(_ context.Context, nodeID string, _ t
 	return &workerctl.PromptCacheUsageReply{Enabled: true}, nil
 }
 
+func (f *failingCommands) PromptCachePull(_ context.Context, nodeID string, _ workerctl.PromptCachePullRequest, _ time.Duration) (*workerctl.PromptCachePullReply, error) {
+	f.rec("PromptCachePull:" + nodeID)
+	if err := f.current(); err != nil {
+		return nil, err
+	}
+	return &workerctl.PromptCachePullReply{Outcome: "pulled"}, nil
+}
+
 // failingAgents answers the agent RPC with the error that the spec sets.
 type failingAgents struct {
 	recorder
@@ -308,6 +316,19 @@ var _ = Describe("The route table", func() {
 			direct.set.Commands = direct.commands // the plain fake has no prompt cache verbs
 			tun.set.Commands = tun.commands
 			_, err = commands.PromptCacheSync(ctx, "both", workerctl.PromptCacheSyncRequest{}, time.Second)
+			Expect(err).To(MatchError(nodes.ErrNoRoute))
+		})
+
+		It("send promptcache.pull on the route of the node, and move on when a route cannot send it", func() {
+			dCmds.fail(fmt.Errorf("%w: no responders", nodes.ErrNoRoute))
+			reply, err := commands.PromptCachePull(ctx, "both", workerctl.PromptCachePullRequest{}, time.Second)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(reply.Outcome).To(Equal("pulled"))
+			Expect(tunnelPingSeen()).To(Equal([]string{"PromptCachePull:both"}))
+
+			direct.set.Commands = direct.commands
+			tun.set.Commands = tun.commands
+			_, err = commands.PromptCachePull(ctx, "both", workerctl.PromptCachePullRequest{}, time.Second)
 			Expect(err).To(MatchError(nodes.ErrNoRoute))
 		})
 

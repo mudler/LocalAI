@@ -17,6 +17,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
+	"github.com/mudler/LocalAI/core/services/promptcachesvc/agent"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 )
 
@@ -37,6 +38,7 @@ type fleetWorker struct {
 	incarnation string
 	half        *promptcachesvc.Worker
 	node        *promptcachesvc.Node
+	agent       *agent.Agent // only of a worker with the cluster copy
 }
 
 func newFleet() *fleet {
@@ -218,6 +220,19 @@ var _ = Describe("the disk tier of a distributed cluster", func() {
 		Expect(w.half.Settings().TTL).To(Equal(config.DefaultPromptCacheTTL))
 		Expect(b.Tick(ctx)).To(Succeed())
 		Expect(w.half.Settings().TTL).To(Equal(3 * time.Hour))
+	})
+
+	It("brings one worker up to date before it starts a backend, and only when it is behind", func() {
+		settings.Cluster = true
+		w1, w2 := workers.start("1"), workers.start("2")
+		Expect(a.SyncNode(ctx, "1")).To(Succeed())
+		Expect(w1.half.Settings().Cluster).To(BeTrue(), "a worker that just joined does not wait for the next pass")
+		Expect(w1.node.BackendEnv()).To(HaveKeyWithValue(config.EnvPromptCacheMinReuse, "1"))
+		Expect(w2.half.Settings().Cluster).To(BeFalse())
+		Expect(workers.sentTo("2")).To(BeZero())
+
+		Expect(b.SyncNode(ctx, "1")).To(Succeed())
+		Expect(workers.sentTo("1")).To(Equal(1), "a load on a worker that is up to date sends nothing")
 	})
 
 	It("keeps the switch of a worker that refused the tier", func() {

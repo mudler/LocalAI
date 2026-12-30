@@ -307,7 +307,13 @@ func (n *Node) BackendEnv() map[string]string {
 	env[config.EnvPromptCacheMaxSizeMiB] = strconv.FormatInt(mib(p.MaxBytes), 10)
 	env[config.EnvPromptCacheLowFreeMiB] = strconv.Itoa(max(s.LowFreeMiB, 0))
 	env[config.EnvPromptCacheCriticalFreeMiB] = strconv.Itoa(max(s.CriticalFreeMiB, 0))
-	env[config.EnvPromptCacheMinReuse] = strconv.Itoa(config.PromptCacheMinReuse)
+	minReuse := config.PromptCacheMinReuse
+	if s.Cluster {
+		// The next request of a conversation may run on another node, which
+		// can only restore what the first one wrote.
+		minReuse = config.PromptCacheMinReuseCluster
+	}
+	env[config.EnvPromptCacheMinReuse] = strconv.Itoa(minReuse)
 	env[config.EnvPromptCacheMaxCheckpoints] = strconv.Itoa(config.PromptCacheMaxCheckpoints)
 	env[config.EnvPromptCacheLoadOverheadMs] = strconv.Itoa(config.PromptCacheLoadOverheadMs)
 	return env
@@ -434,6 +440,9 @@ func (n *Node) Usage(ctx context.Context) (pc.NodeUsage, error) {
 	}
 	return n.janitor.Usage(ctx)
 }
+
+// State is the state of the disk at the last sweep; empty before the first.
+func (n *Node) State() pc.State { return n.janitor.Last().State }
 
 // ErrNoScope means a purge names nothing to purge.
 var ErrNoScope = errors.New("promptcachesvc: the purge names no scope")

@@ -52,7 +52,7 @@ type launcherOption struct {
 var launcherSecretFlags = []string{
 	"api-keys", "hf-token", "auth-database-url", "git-hub-client-secret", "oidc-client-secret",
 	"auth-api-key-hmac-secret", "smtp-password", "collections-api-key", "collections-database-url",
-	"storage-access-key", "storage-secret-key", "registration-token", "nats-account-seed",
+	"storage-access-key", "storage-secret-key", "prompt-cache-storage-access-key", "prompt-cache-storage-secret-key", "registration-token", "nats-account-seed",
 	"nats-service-jwt", "nats-service-seed",
 	// Hidden legacy names.
 	"agent-pool-api-key", "agent-pool-database-url",
@@ -127,6 +127,10 @@ var launcherRuntimeFlags = map[string]string{
 	"p2p-relay":                            "p2p_relays",
 	"pii-default-detectors":                "pii_default_detectors",
 	"prefer-development-backends":          "prefer_development_backends",
+	"prompt-cache-cluster":                 "prompt_cache_cluster",
+	"prompt-cache-cluster-max-size-mi-b":   "prompt_cache_cluster_max_size_mib",
+	"prompt-cache-cluster-upload-mbps":     "prompt_cache_cluster_upload_mbps",
+	"prompt-cache-cluster-user-quota-mi-b": "prompt_cache_cluster_user_quota_mib",
 	"prompt-cache-disk":                    "prompt_cache_disk",
 	"prompt-cache-disk-critical-free-mi-b": "prompt_cache_disk_critical_free_mib",
 	"prompt-cache-disk-reclaim":            "prompt_cache_disk_reclaim",

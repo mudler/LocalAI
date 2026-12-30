@@ -36,6 +36,8 @@ var PromptCacheSettingKeys = []string{
 	"prompt_cache_disk_user_quota_mib", "prompt_cache_disk_min_tokens", "prompt_cache_disk_shared",
 	"prompt_cache_disk_low_free_mib", "prompt_cache_disk_critical_free_mib",
 	"prompt_cache_disk_reclaim", "prompt_cache_disk_reclaim_dry_run",
+	"prompt_cache_cluster", "prompt_cache_cluster_max_size_mib",
+	"prompt_cache_cluster_user_quota_mib", "prompt_cache_cluster_upload_mbps",
 }
 
 func jsonName(f reflect.StructField) string {
@@ -133,6 +135,15 @@ func ValidateMemorySettings(s RuntimeSettings) error {
 	} {
 		if v != nil && *v < 0 {
 			return fmt.Errorf("%s must be 0 (automatic) or more", name)
+		}
+	}
+	for name, v := range map[string]*int{
+		"prompt_cache_cluster_max_size_mib":   s.PromptCacheClusterMaxSizeMiB,
+		"prompt_cache_cluster_user_quota_mib": s.PromptCacheClusterUserQuotaMiB,
+		"prompt_cache_cluster_upload_mbps":    s.PromptCacheClusterUploadMbps,
+	} {
+		if v != nil && *v < 0 {
+			return fmt.Errorf("%s must be 0 or more", name)
 		}
 	}
 	if s.PromptCacheDiskMinTokens != nil && *s.PromptCacheDiskMinTokens <= 0 {

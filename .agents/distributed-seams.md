@@ -743,6 +743,9 @@ See `core/services/nodes/approval.go`.
   proved to be the node (own credential, or the pinned P2P peer). Every other
   registration under an existing name is `RegisterNewHolder`, which does not
   keep the approval. A change of the node type does not keep it either.
+- A new holder gets the id of the node. State outside the registry that gives
+  rights to a node id must end them in `NodeRegistry.SetNewHolderHook`, as the
+  routes and grants of the prompt cache do.
 - `backfillNodeApprovals` writes the record for rows of an earlier version. Do
   not add a status to the ones it trusts without a reason that holds for a
   node that was never approved.

@@ -62,6 +62,12 @@ var quietPaths = []string{"/api/operations", "/api/resources", "/healthz", "/rea
 const immutableAssetCacheControl = "public, max-age=31536000, immutable"
 
 func defaultBodyLimitSkipper(c echo.Context) bool {
+	// A worker uploads a prompt cache entry of any size. The handler stops at
+	// the size of the ticket, also when the operator set --upload-limit, which
+	// is about the uploads of users.
+	if c.Request().Method == http.MethodPut && c.Path() == "/api/node/:id/prompt-cache/objects/:ticket" {
+		return true
+	}
 	// Remeshing accepts generated GLBs that routinely exceed the default
 	// upload limit. The route has its own tighter, format-specific limit.
 	return c.Request().Method == http.MethodPost && c.Path() == "/3d/remesh"

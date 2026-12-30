@@ -148,6 +148,15 @@ For more information on VRAM management, see [VRAM and Memory Management]({{%rel
 | `--prompt-cache-disk-reclaim` | `true` | Free space that LocalAI owns (staging leftovers, cache entries, previous backend builds) before the cache pauses | `$LOCALAI_PROMPT_CACHE_DISK_RECLAIM` |
 | `--prompt-cache-disk-reclaim-dry-run` | `false` | The automatic reclaim only logs what it would delete | `$LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN` |
 | `--prompt-cache-disk-critical-free-mib` | `0` | Free disk under which the cache is disabled. `0` is 5% of the disk, at most 10 GiB | `$LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB` |
+| `--prompt-cache-cluster` | `false` | Distributed mode: copy disk prompt cache entries to a central store, so another node can restore them. See [Cluster copy]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) | `$LOCALAI_PROMPT_CACHE_CLUSTER` |
+| `--prompt-cache-cluster-max-size-mib` | `0` | Cap of the central store. `0` is 100 GiB with S3, else the smaller of 20 GiB and a tenth of the free disk | `$LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB` |
+| `--prompt-cache-cluster-user-quota-mib` | `0` | Most MiB of the central store one user may use. `0` is no quota | `$LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB` |
+| `--prompt-cache-cluster-upload-mbps` | `0` | Upload limit of one node to the central store, in Mbit/s. `0` is no limit | `$LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS` |
+| `--prompt-cache-storage-bucket` | | Distributed mode: S3 bucket for the cluster copy. Empty: the one of `--storage-bucket`, which every worker can read. See [S3 bucket for the prompt cache]({{%relref "/models/disk-prompt-cache#s3-bucket-for-the-prompt-cache" %}}) | `$LOCALAI_PROMPT_CACHE_STORAGE_BUCKET` |
+| `--prompt-cache-storage-url` | | S3 endpoint of that bucket. Empty: `--storage-url` | `$LOCALAI_PROMPT_CACHE_STORAGE_URL` |
+| `--prompt-cache-storage-region` | | Region of that bucket. Empty: `--storage-region` | `$LOCALAI_PROMPT_CACHE_STORAGE_REGION` |
+| `--prompt-cache-storage-access-key` | | Access key of that bucket. Empty: `--storage-access-key`. Not for the workers | `$LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY` |
+| `--prompt-cache-storage-secret-key` | | Secret key of that bucket. Empty: `--storage-secret-key`. Not for the workers | `$LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY` |
 | `--reclaim-interval` | `10m` | Time between storage reclaim checks. At least `10s`. See [Storage Reclaim]({{%relref "/administration/storage-reclaim" %}}) | `$LOCALAI_RECLAIM_INTERVAL` |
 | `--reclaim-models-enabled` | `false` | Delete the least recently used models when a limit is passed | `$LOCALAI_RECLAIM_MODELS_ENABLED` |
 | `--reclaim-models-max-size` | *(empty)* | Most space the models may use, such as `200GB`. Empty is no cap | `$LOCALAI_RECLAIM_MODELS_MAX_SIZE` |
@@ -200,6 +209,7 @@ settings bypasses this automatic default.
 |-----------|---------|-------------|----------------------|
 | `--address` | `:8080` | Bind address for the API server | `$LOCALAI_ADDRESS`, `$ADDRESS` |
 | `--shutdown-timeout` | `20s` | On `SIGTERM` or `SIGINT`, stop accepting requests, make `/readyz` answer `503` and wait this long for in-flight requests (chat streams included) to finish. Then the process closes the remaining connections, closes the chats and exits. The whole stop takes up to this value plus 21 seconds; keep that below the termination grace period of your platform. See [Restarts and long chats]({{%relref "/administration/troubleshooting#restarts-and-long-chats" %}}) for the steps and their limits. `0` exits without waiting. A second signal exits at once | `$LOCALAI_SHUTDOWN_TIMEOUT` |
+| `--shutdown-cache-flush-wait` | `30s` | `local-ai worker` only. How long a stopping worker uploads prompt cache entries to the [central store]({{%relref "/models/disk-prompt-cache#cluster-copy" %}}) | `$LOCALAI_SHUTDOWN_CACHE_FLUSH_WAIT` |
 | `--max-concurrent-backend-requests` | `1024` | Process-wide ceiling for concurrent backend inference operations. Excess inference receives HTTP 429 with `Retry-After`; UI and administrative endpoints remain available | `$LOCALAI_MAX_CONCURRENT_BACKEND_REQUESTS`, `$MAX_CONCURRENT_BACKEND_REQUESTS` |
 | `--cors` | `false` | Enable CORS (Cross-Origin Resource Sharing) | `$LOCALAI_CORS`, `$CORS` |
 | `--cors-allow-origins` | | Comma-separated list of allowed CORS origins | `$LOCALAI_CORS_ALLOW_ORIGINS`, `$CORS_ALLOW_ORIGINS` |

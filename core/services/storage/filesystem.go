@@ -7,7 +7,20 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/mudler/LocalAI/pkg/promptcache"
 )
+
+// tmpDir holds the objects that are being written, under the root so that the
+// rename to the final name stays on one filesystem. List never shows it.
+const tmpDir = ".tmp"
+
+// staleTmpAge is the time without a write after which an unfinished object is
+// the leftover of a crash.
+const staleTmpAge = time.Hour
 
 // validateKey ensures the resolved path stays inside the store root.
 func (fs *FilesystemStore) validateKey(key string) error {
@@ -43,6 +56,9 @@ func (fs *FilesystemStore) path(key string) string {
 	return filepath.Join(fs.root, filepath.FromSlash(key))
 }
 
+// Put writes a temporary file and renames it, so a reader, also one in another
+// process on the same directory, never sees half an object and a failed write
+// keeps the previous one.
 func (fs *FilesystemStore) Put(_ context.Context, key string, r io.Reader) error {
 	if err := fs.validateKey(key); err != nil {
 		return err
@@ -51,15 +67,51 @@ func (fs *FilesystemStore) Put(_ context.Context, key string, r io.Reader) error
 	if err := os.MkdirAll(filepath.Dir(p), 0750); err != nil {
 		return fmt.Errorf("creating directories for %s: %w", key, err)
 	}
-	f, err := os.Create(p)
+	tmp := filepath.Join(fs.root, tmpDir)
+	if err := os.MkdirAll(tmp, 0750); err != nil {
+		return fmt.Errorf("creating the temporary directory of the store: %w", err)
+	}
+	removeStaleTmp(tmp)
+	// Not os.CreateTemp: its mode 0600 would hide the object from a second
+	// frontend that shares the directory under another user.
+	f, err := os.OpenFile(filepath.Join(tmp, uuid.NewString()), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0666)
 	if err != nil {
 		return fmt.Errorf("creating file %s: %w", key, err)
 	}
-	defer f.Close()
+	defer func() { _ = os.Remove(f.Name()) }()
 	if _, err := io.Copy(f, r); err != nil {
+		_ = f.Close()
 		return fmt.Errorf("writing %s: %w", key, err)
 	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("writing %s: %w", key, err)
+	}
+	if err := os.Rename(f.Name(), p); err != nil {
+		return fmt.Errorf("storing %s: %w", key, err)
+	}
 	return nil
+}
+
+// RemoveStaleTemp deletes the unfinished objects that a crash left. Put does it
+// too, but after a crash the next one can take long to come.
+func (fs *FilesystemStore) RemoveStaleTemp() { removeStaleTmp(filepath.Join(fs.root, tmpDir)) }
+
+func removeStaleTmp(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > staleTmpAge {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// FreeBytes is the free space of the filesystem of the store.
+func (fs *FilesystemStore) FreeBytes() (uint64, error) {
+	st, err := promptcache.OSStats{}.Stat(fs.root)
+	return st.Free, err
 }
 
 func (fs *FilesystemStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
@@ -131,7 +183,14 @@ func (fs *FilesystemStore) List(_ context.Context, prefix string) ([]string, err
 
 	err := filepath.Walk(base, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			// An object deleted during the walk is not in the list.
+			if os.IsNotExist(err) {
+				return nil
+			}
 			return err
+		}
+		if info.IsDir() && path == filepath.Join(fs.root, tmpDir) {
+			return filepath.SkipDir
 		}
 		if !info.IsDir() {
 			rel, err := filepath.Rel(fs.root, path)

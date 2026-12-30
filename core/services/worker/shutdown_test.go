@@ -199,10 +199,10 @@ var _ = Describe("Worker shutdown", func() {
 		}, registerDrain, time.Duration(0))
 		registerDrain = func(fn func(context.Context)) { drain = fn }
 		served := make(chan struct{})
-		cfg := &Config{ShutdownAbortWait: "1s", ShutdownTimeout: "2s"}
+		cfg := &Config{ShutdownAbortWait: "1s", ShutdownTimeout: "2s", ShutdownCacheFlushWait: "4s"}
 		holdTermination(cfg, served)
 		Expect(drain).ToNot(BeNil())
-		Expect(shutdownBudget(cfg)).To(Equal(3*time.Second + defaultBackendsStopWait))
+		Expect(shutdownBudget(cfg)).To(Equal(7*time.Second + defaultBackendsStopWait))
 
 		returned := make(chan struct{})
 		go func() {

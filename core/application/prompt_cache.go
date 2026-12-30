@@ -29,11 +29,19 @@ import (
 //     frontend records a purge and fans it out; one frontend at a time
 //     (advisory lock) brings up the workers that missed something.
 //   - Usage: each node reports its own; the frontend asks every node.
+//   - Cluster copy (optional): the object store of the frontends and an index
+//     in the database (promptcachesvc/cluster, see prompt_cache_cluster.go).
 //
 // In single mode PromptCacheNodes is this node (Local).
 func (a *Application) startPromptCache(o *config.ApplicationConfig) {
 	node := promptcachesvc.NewNode(o.PromptCacheRoot(), o.SystemState.Model.ModelsPath,
-		func() config.PromptCacheConfig { return o.PromptCache },
+		func() config.PromptCacheConfig {
+			c := o.PromptCache
+			// The cluster copy is of the workers. The backends of this
+			// process keep the rule of the second use.
+			c.Cluster = false
+			return c
+		},
 		promptcachesvc.WithModelTTLs(a.promptCacheModelTTLs),
 		promptcachesvc.WithUsers(a.promptCacheUsers),
 	)
@@ -93,7 +101,7 @@ func (a *Application) startDistributedPromptCache(o *config.ApplicationConfig) {
 		},
 		Settings: func() workerctl.PromptCacheSettings {
 			authOn, users := a.promptCacheUsers()
-			return promptcachesvc.WireSettings(a.ApplicationConfig().PromptCache, authOn, users)
+			return promptcachesvc.WireSettings(a.ApplicationConfig().PromptCache, authOn, users, a.promptCacheOptOut()...)
 		},
 		Lock: func(ctx context.Context, fn func() error) (bool, error) {
 			return advisorylock.TryWithLockCtx(ctx, db, advisorylock.KeyPromptCacheSync, fn)
@@ -102,10 +110,18 @@ func (a *Application) startDistributedPromptCache(o *config.ApplicationConfig) {
 	// The workers compute the automatic quota from their own cap; a quota
 	// from the disk of this frontend would mean nothing to them.
 	o.PromptCacheAutoQuota = nil
+	a.startPromptCacheCluster(o.Context, db, ledger, dist)
 	a.promptCacheMu.Lock()
 	a.promptCacheNodes = dist
 	a.promptCacheDist = dist
 	a.promptCacheMu.Unlock()
+	if router := a.distributed.Router; router != nil {
+		router.SetBeforeInstall(func(ctx context.Context, nodeID string) {
+			if err := dist.SyncNode(ctx, nodeID); err != nil {
+				xlog.Warn("could not send the prompt cache settings to a worker before a load", "node", nodeID, "error", err)
+			}
+		})
+	}
 	go dist.Run(o.Context)
 	dist.Kick()
 }
@@ -138,10 +154,13 @@ func promptCachePeers(ctx context.Context, registry *nodes.NodeRegistry) ([]prom
 // the cluster settings. Without distributed mode it does nothing.
 func (a *Application) kickPromptCache() {
 	a.promptCacheMu.RLock()
-	d := a.promptCacheDist
+	d, r := a.promptCacheDist, a.promptCacheRunner
 	a.promptCacheMu.RUnlock()
 	if d != nil {
 		d.Kick()
+	}
+	if r != nil {
+		r.Kick()
 	}
 }
 

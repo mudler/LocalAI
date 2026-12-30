@@ -33,7 +33,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `get_branding` — Read the resolved instance name, tagline, and branding asset URLs.
 - `storage_status` — Read the storage reclaim state of models, outputs and staging, or (`action` `plan`) a dry run of what it would delete.
 - `node_storage_status` — Distributed mode: read the storage reclaim of one worker node, or (`action` `plan`) a dry run on it.
-- `get_prompt_cache` — Read the size, free disk, effective cap and state of the disk prompt cache of each node.
+- `get_prompt_cache` — Read the size, free disk, effective cap and state of the disk prompt cache of each node, and of its cluster copy.
 - `get_usage_stats` — Read token/request usage aggregates when usage tracking is enabled.
 - `get_pii_events` — Inspect recent PII-filter events without returning redacted request bodies.
 - `get_middleware_status` — Inspect middleware configuration and health.
@@ -91,7 +91,7 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `remove_shared_folder_member` — Take a member's access to a shared folder away.
 - `set_node_vram_budget` — Set or clear a federated node's VRAM budget override.
 - `set_node_limits` — Override one node's memory settings (models kept loaded, GPU budget, threshold, model swap), or reset them.
-- `set_model_memory_policy` — Change Settings > Models in memory (model limit, model swap, eviction, idle unload, reclaimer, GPU budget).
+- `set_model_memory_policy` — Change Settings > Models in memory (model limit, model swap, eviction, idle unload, reclaimer, GPU budget) and the cluster copy of the disk prompt cache.
 - `set_scheduling` — Create or update a distributed per-model scheduling config.
 - `delete_scheduling` — Remove a distributed per-model scheduling config.
 - `pin_failover_target` — Force a failover chain to one target.

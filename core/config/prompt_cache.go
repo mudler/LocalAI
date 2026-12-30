@@ -27,6 +27,9 @@ const (
 	PromptCacheOptShared    = "prompt_cache_disk_shared"
 	PromptCacheOptLowFree   = "prompt_cache_disk_low_free_mib"
 	PromptCacheOptCritFree  = "prompt_cache_disk_critical_free_mib"
+	// PromptCacheOptionCluster, set to false, keeps the entries of a model
+	// out of the cluster copy. Only Go reads it.
+	PromptCacheOptionCluster = "prompt_cache_disk_cluster"
 )
 
 // The environment of a backend process that carries the disk tier.
@@ -79,6 +82,8 @@ const (
 	// PromptCacheMinReuse: a prefix is written once this many requests
 	// share it, so a one-off prompt costs no disk write.
 	PromptCacheMinReuse = 2
+	// PromptCacheMinReuseCluster replaces it with the cluster copy on.
+	PromptCacheMinReuseCluster = 1
 	// PromptCacheMaxCheckpoints is the most checkpoints kept per entry.
 	PromptCacheMaxCheckpoints = 3
 	// PromptCacheLoadOverheadMs is the fixed cost of one load, in ms.
@@ -131,6 +136,16 @@ type PromptCacheConfig struct {
 	// ReclaimDryRun makes the automatic reclaimer only log what it would
 	// delete.
 	ReclaimDryRun bool
+	// Cluster keeps a copy of the entries in a central store, so another
+	// node can restore them. Distributed mode only.
+	Cluster bool
+	// ClusterMaxSizeMiB caps the central store. 0 is automatic.
+	ClusterMaxSizeMiB int
+	// ClusterUserQuotaMiB is the most one user may keep in the central
+	// store. 0 is none.
+	ClusterUserQuotaMiB int
+	// ClusterUploadMbps limits the uploads of one node. 0 is no limit.
+	ClusterUploadMbps int
 }
 
 // DefaultPromptCacheConfig is the configuration of an option-less run.
@@ -197,6 +212,29 @@ func WithPromptCacheDiskReclaim(enabled bool) AppOption {
 // WithPromptCacheDiskReclaimDryRun makes the automatic reclaimer only log.
 func WithPromptCacheDiskReclaimDryRun(dry bool) AppOption {
 	return func(o *ApplicationConfig) { o.PromptCache.ReclaimDryRun = dry }
+}
+
+// WithPromptCacheCluster turns the cluster copy on or off.
+func WithPromptCacheCluster(enabled bool) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.Cluster = enabled }
+}
+
+// WithPromptCacheClusterMaxSizeMiB sets the cap of the central store; 0 is
+// automatic.
+func WithPromptCacheClusterMaxSizeMiB(mib int) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ClusterMaxSizeMiB = max(mib, 0) }
+}
+
+// WithPromptCacheClusterUserQuotaMiB sets the quota of one user in the
+// central store; 0 is none.
+func WithPromptCacheClusterUserQuotaMiB(mib int) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ClusterUserQuotaMiB = max(mib, 0) }
+}
+
+// WithPromptCacheClusterUploadMbps limits the uploads of one node; 0 is no
+// limit.
+func WithPromptCacheClusterUploadMbps(mbps int) AppOption {
+	return func(o *ApplicationConfig) { o.PromptCache.ClusterUploadMbps = max(mbps, 0) }
 }
 
 // WithPromptCachePath sets the root of the disk tier; it wins over the data
@@ -305,6 +343,21 @@ func PromptCacheShared(options []string, pc PromptCacheConfig) bool {
 	}
 	v, ok := backendOptionValue(options, PromptCacheOptShared)
 	return ok && parseOptionBool(v)
+}
+
+// PromptCacheModelCluster reports whether the entries of the model with these
+// options may go to the cluster copy: true unless the model sets
+// prompt_cache_disk_cluster to false.
+func PromptCacheModelCluster(options []string) bool {
+	v, ok := backendOptionValue(options, PromptCacheOptionCluster)
+	return !ok || parseOptionBool(v)
+}
+
+// PromptCacheModelDisk reports whether the model with these options may use
+// the disk tier: true unless the model sets prompt_cache_disk to false.
+func PromptCacheModelDisk(options []string) bool {
+	v, ok := backendOptionValue(options, PromptCacheOptDisk)
+	return !ok || parseOptionBool(v)
 }
 
 // PromptCacheModelTTL is the time to live a model sets with

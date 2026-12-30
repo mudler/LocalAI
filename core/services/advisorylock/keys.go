@@ -78,4 +78,7 @@ const (
 	// KeyChatsHandover elects the one frontend that drives the handover jobs
 	// of the chats. It is held for as long as the frontend lives.
 	KeyChatsHandover int64 = 125
+	// KeyPromptCacheStore elects the one frontend that sweeps the central
+	// store of the prompt cache. It is held for one sweep.
+	KeyPromptCacheStore int64 = 126
 )

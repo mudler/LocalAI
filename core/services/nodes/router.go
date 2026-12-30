@@ -236,6 +236,9 @@ type SmartRouter struct {
 	// onLoadOutcome, when set, hears the end of each load (see
 	// SetLoadOutcomeHook).
 	onLoadOutcome atomic.Pointer[func(LoadOutcomeEvent)]
+	// beforeInstall, when set, runs before a worker starts a backend (see
+	// SetBeforeInstall).
+	beforeInstall atomic.Pointer[func(ctx context.Context, nodeID string)]
 	// modelFiles resolves a model's declared files (see
 	// SmartRouterOptions.ModelFiles). nil stages the path fields alone.
 	modelFiles func(modelName string) []string
@@ -2172,6 +2175,17 @@ func estimateInput(opts *pb.ModelOptions) vram.ModelEstimateInput {
 	return input
 }
 
+// beforeInstallTimeout bounds the hook of SetBeforeInstall, so that it cannot
+// hold up a load.
+const beforeInstallTimeout = 5 * time.Second
+
+// SetBeforeInstall sets what runs before a worker is asked to start a backend:
+// what the worker must know by then, because the backend gets its settings when
+// it starts. It reports nothing, and the load goes on whatever happened.
+func (r *SmartRouter) SetBeforeInstall(fn func(ctx context.Context, nodeID string)) {
+	r.beforeInstall.Store(&fn)
+}
+
 // installBackendOnNode sends a NATS backend.install request-reply to the node
 // and returns the gRPC address. Concurrent identical calls (same nodeID +
 // backend + modelID + replica) coalesce via singleflight: 6 chat completions
@@ -2205,6 +2219,11 @@ func (r *SmartRouter) installBackendOnNode(ctx context.Context, node *BackendNod
 	resCh := r.installFlight.DoChan(key, func() (any, error) {
 		var reply *workerctl.BackendInstallReply
 		var err error
+		if fn := r.beforeInstall.Load(); fn != nil && *fn != nil {
+			hookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), beforeInstallTimeout)
+			(*fn)(hookCtx, node.ID)
+			cancel()
+		}
 		if owned {
 			reply, err = r.unloader.InstallBackendOp(node.ID, backendType, modelID, r.galleriesJSON, replicaIndex, "", ref.Generation, r.loadOperationDeadline(), nil, snapshot)
 		} else {

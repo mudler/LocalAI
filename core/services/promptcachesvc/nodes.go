@@ -3,6 +3,7 @@ package promptcachesvc
 import (
 	"context"
 
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
 )
 
@@ -24,6 +25,9 @@ type NodeReport struct {
 	// Node.ReclaimNow). A worker runs its own, on its own schedule.
 	CanReclaim bool `json:"can_reclaim,omitempty"`
 	pc.NodeUsage
+	// Cluster are the counters of the cluster copy, without the last uses.
+	// Nil for a node that did not answer or that has a version without it.
+	Cluster *workerctl.PromptCacheClusterUsage `json:"cluster,omitempty"`
 }
 
 // Nodes is where the frontend sends a purge and asks for the usage. The

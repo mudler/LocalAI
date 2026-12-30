@@ -433,6 +433,17 @@ func (h *Commands) PromptCacheUsage(ctx context.Context, nodeID string, timeout 
 	})
 }
 
+// PromptCachePull sends promptcache.pull on the routes of the node.
+func (h *Commands) PromptCachePull(ctx context.Context, nodeID string, req workerctl.PromptCachePullRequest, timeout time.Duration) (*workerctl.PromptCachePullReply, error) {
+	return call(ctx, h.t, nodeID, func(r *WorkerRoute) (*workerctl.PromptCachePullReply, error) {
+		p, err := promptCacheOf(r)
+		if err != nil {
+			return nil, err
+		}
+		return p.PromptCachePull(ctx, nodeID, req, timeout)
+	})
+}
+
 var _ nodes.PreviousBuildControl = (*Commands)(nil)
 
 // BackendPrevious sends backend.previous on the routes of the node.

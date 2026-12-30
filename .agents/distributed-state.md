@@ -132,6 +132,32 @@ page says so explicitly and states the consequence (which behavior differs
 between frontends, and why that is acceptable). An undocumented per-instance
 map is a bug, not a design choice.
 
+## Example: the cluster copy of the prompt cache
+
+One feature can use several modes (`core/services/promptcachesvc`):
+
+- **Shared, in the database:** the index of the stored entries. Any frontend
+  takes any step of an upload, so no frontend keeps upload state.
+- **Shared, in the database:** which user and model each node served
+  (`cluster.Route`). A node may upload entries only for those. The frontend
+  that routes a request writes it and the frontend that gets the upload reads
+  it, so a map in memory would refuse honest uploads. A claim of a worker is
+  checked against what a frontend recorded, not believed.
+- **Single runner:** the sweep of the central store (advisory lock). It also
+  finishes the purges in the log that a frontend started and did not end.
+  Write the intent first, and let the single runner complete it.
+- **Per instance:** the memo of the pulls that a frontend already asked for.
+  It only saves calls; another frontend sends one more `promptcache.pull`, and
+  the worker answers that it has the entry.
+  The limit on the file headers that a frontend parses at the same time is per
+  instance too, because it protects the memory of that process.
+- **A check across instances:** each frontend records which object store it
+  sees, and the feature stays off until all live frontends see the same one.
+  Use this when a feature needs storage that every frontend can read. The
+  frontend that turns the switch on broadcasts
+  `messaging.SubjectPromptCacheStoreCheck`, because while the feature is off no
+  frontend records anything (`cluster.Runner`).
+
 ## Tests
 
 A shared or single-runner feature includes a **two-instance test** that

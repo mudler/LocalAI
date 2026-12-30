@@ -125,6 +125,19 @@ func loopIntField(name string, hi int, sel func(*RuntimeSettings) **int, get fun
 	})
 }
 
+// nonNegativeIntField is an int setting that refuses a value under 0.
+func nonNegativeIntField(name string, sel func(*RuntimeSettings) **int, get func(*ApplicationConfig) int, set func(*ApplicationConfig, int)) fieldSpec {
+	return withApply(field(name, sel, get, set), func(o *ApplicationConfig, s *RuntimeSettings) bool {
+		v := **sel(s)
+		if v < 0 {
+			xlog.Warn("invalid "+name+" in runtime settings", "value", v)
+			return false
+		}
+		set(o, v)
+		return true
+	})
+}
+
 // runtimeSettingsFields is THE per-field description of every runtime
 // setting. ToRuntimeSettings, ApplyRuntimeSettings, and
 // ApplyRuntimeSettingsAtStartup are loops over this table; adding a setting
@@ -501,6 +514,22 @@ var runtimeSettingsFields = []fieldSpec{
 		func(s *RuntimeSettings) **bool { return &s.PromptCacheDisk },
 		func(o *ApplicationConfig) bool { return !o.PromptCache.DiskDisabled },
 		func(o *ApplicationConfig, v bool) { o.PromptCache.DiskDisabled = !v }),
+	field("prompt_cache_cluster",
+		func(s *RuntimeSettings) **bool { return &s.PromptCacheCluster },
+		func(o *ApplicationConfig) bool { return o.PromptCache.Cluster },
+		func(o *ApplicationConfig, v bool) { o.PromptCache.Cluster = v }),
+	nonNegativeIntField("prompt_cache_cluster_max_size_mib",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterMaxSizeMiB },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterMaxSizeMiB },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterMaxSizeMiB = v }),
+	nonNegativeIntField("prompt_cache_cluster_user_quota_mib",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterUserQuotaMiB },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterUserQuotaMiB },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterUserQuotaMiB = v }),
+	nonNegativeIntField("prompt_cache_cluster_upload_mbps",
+		func(s *RuntimeSettings) **int { return &s.PromptCacheClusterUploadMbps },
+		func(o *ApplicationConfig) int { return o.PromptCache.ClusterUploadMbps },
+		func(o *ApplicationConfig, v int) { o.PromptCache.ClusterUploadMbps = v }),
 	field("prompt_cache_disk_reclaim",
 		func(s *RuntimeSettings) **bool { return &s.PromptCacheDiskReclaim },
 		func(o *ApplicationConfig) bool { return !o.PromptCache.ReclaimDisabled },

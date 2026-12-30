@@ -25,6 +25,23 @@ func registerPromptCacheVerbs(srv controlServer, w *promptcachesvc.Worker) error
 		}))
 }
 
+// promptCachePuller fetches entries of the cluster copy into the disk tier of
+// this worker.
+type promptCachePuller interface {
+	Pull(ctx context.Context, req workerctl.PromptCachePullRequest) workerctl.PromptCachePullReply
+}
+
+// registerPromptCachePull serves promptcache.pull on a control server. A pull
+// may hold its request for seconds, so it does not queue behind another one.
+func registerPromptCachePull(srv controlServer, p promptCachePuller) error {
+	return srv.handleConcurrent(verbPromptCachePull, unary(decodeJSON[workerctl.PromptCachePullRequest], refusePromptCachePull, p.Pull))
+}
+
+func refusePromptCachePull(err error) workerctl.PromptCachePullReply {
+	xlog.Warn("Ignoring malformed control request", "verb", verbPromptCachePull, "error", err)
+	return workerctl.PromptCachePullReply{Outcome: "error", Reason: fmt.Sprintf("invalid request: %v", err)}
+}
+
 func refusePromptCacheSync(err error) workerctl.PromptCacheSyncReply {
 	xlog.Warn("Ignoring malformed control request", "verb", verbPromptCacheSync, "error", err)
 	return workerctl.PromptCacheSyncReply{Error: fmt.Sprintf("invalid request: %v", err)}

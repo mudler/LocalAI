@@ -1565,6 +1565,24 @@ var _ = Describe("SmartRouter", func() {
 				"singleflight should coalesce 5 concurrent identical loads into 1 NATS call")
 		})
 
+		It("runs the hook of SetBeforeInstall for the node before the worker is asked", func() {
+			var seen []string
+			unloader := &fakeUnloader{installReply: &workerctl.BackendInstallReply{Success: true, Address: "10.0.0.1:50100"}}
+			unloader.installHook = func() { seen = append(seen, "install") }
+			router := NewSmartRouter(&fakeModelRouter{}, SmartRouterOptions{
+				Unloader:      unloader,
+				ClientFactory: &stubClientFactory{client: &stubBackend{}},
+			})
+			router.SetBeforeInstall(func(ctx context.Context, nodeID string) {
+				_, bounded := ctx.Deadline()
+				Expect(bounded).To(BeTrue())
+				seen = append(seen, nodeID)
+			})
+			_, err := router.installBackendOnNode(context.Background(), &BackendNode{ID: "n1", Name: "node-1"}, "llama-cpp", "my-model", 0)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(seen).To(Equal([]string{"n1", "install"}))
+		})
+
 		It("does NOT coalesce installs for different (modelID, replica) keys", func() {
 			node := &BackendNode{ID: "n1", Name: "node-1", Address: "10.0.0.1:50051"}
 			unloader := &fakeUnloader{

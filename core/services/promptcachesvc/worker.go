@@ -37,6 +37,22 @@ type Worker struct {
 	// It only skips a purge that two frontends send at once; a purge applied
 	// again after a restart is bounded by its age (see PromptCachePurge).
 	purgedThrough int64
+	// knownThrough is the highest purge this worker is known to have applied,
+	// a former process included. It never skips a purge: a purge of
+	// everything that the log owes carries the sequence of the cursor.
+	knownThrough int64
+	synced       bool
+	copier       Copier
+}
+
+// Copier is the agent of the cluster copy (promptcachesvc/agent), as the
+// worker half uses it.
+type Copier interface {
+	// OnPurge ends the transfers that a purge covers. It returns when none of
+	// them can write a file any more.
+	OnPurge(s Scope)
+	// Usage are the counters and the last uses.
+	Usage() workerctl.PromptCacheClusterUsage
 }
 
 // NewWorker returns the worker half. Build the Node with w.Settings and
@@ -50,6 +66,35 @@ func (w *Worker) Attach(n *Node) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.node = n
+}
+
+// AttachCopier gives the worker the agent of the cluster copy.
+func (w *Worker) AttachCopier(c Copier) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.copier = c
+}
+
+// Wire is the settings block that the frontends last sent, with the switch of
+// this worker. Before the first sync the tier counts as off here: the cluster
+// copy waits for the frontends.
+func (w *Worker) Wire() workerctl.PromptCacheSettings {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.settings == nil {
+		return workerctl.PromptCacheSettings{Disabled: true}
+	}
+	s := *w.settings
+	s.Disabled = s.Disabled || w.localOff
+	return s
+}
+
+// Purged gives the last purge this worker is known to have applied, also when
+// a former process applied it, and whether the frontends synced this process.
+func (w *Worker) Purged() (through int64, synced bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.knownThrough, w.synced
 }
 
 // Settings is the configuration in force on this worker: the cluster
@@ -97,7 +142,7 @@ func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest)
 	if w.settings != nil {
 		reply.SettingsVersion = w.settings.Version
 	}
-	node, through := w.node, w.purgedThrough
+	node, copier, through := w.node, w.copier, w.purgedThrough
 	w.mu.Unlock()
 	if changed && node != nil {
 		// A new mark or switch shows in the state now, not at the next timer.
@@ -116,6 +161,11 @@ func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest)
 		if p.All || p.Model16 != "" {
 			scope.Before = w.now().Add(-time.Duration(p.AgeMs) * time.Millisecond)
 		}
+		if copier != nil {
+			// Before the files go: a pull that ends after the purge would
+			// bring one back.
+			copier.OnPurge(scope)
+		}
 		if node != nil {
 			r, err := node.Purge(ctx, scope)
 			reply.Files += r.Files
@@ -130,6 +180,10 @@ func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest)
 	}
 	w.mu.Lock()
 	w.purgedThrough = through
+	if reply.Success {
+		w.knownThrough = max(w.knownThrough, through, req.PurgedThrough)
+		w.synced = true
+	}
 	w.mu.Unlock()
 	reply.PurgedThrough = through
 	return reply
@@ -137,6 +191,18 @@ func (w *Worker) Sync(ctx context.Context, req workerctl.PromptCacheSyncRequest)
 
 // Usage serves promptcache.usage.
 func (w *Worker) Usage(ctx context.Context) workerctl.PromptCacheUsageReply {
+	r := w.usage(ctx)
+	w.mu.Lock()
+	copier := w.copier
+	w.mu.Unlock()
+	if copier != nil {
+		u := copier.Usage()
+		r.Cluster = &u
+	}
+	return r
+}
+
+func (w *Worker) usage(ctx context.Context) workerctl.PromptCacheUsageReply {
 	w.mu.Lock()
 	n := w.node
 	w.mu.Unlock()

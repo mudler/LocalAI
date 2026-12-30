@@ -374,6 +374,9 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 					return c.JSON(http.StatusBadRequest, schema.SettingsResponse{Success: false, Error: "Invalid settings_revision: " + err.Error()})
 				}
 			}
+			if err := app.CheckPromptCacheCluster(c.Request().Context(), memory); err != nil {
+				return c.JSON(http.StatusConflict, schema.SettingsResponse{Success: false, Error: err.Error()})
+			}
 			if !memory.IsEmpty() || !cluster.IsEmpty() {
 				// Both documents in one save: a stale revision refuses the
 				// whole save, so it never stores half of it.

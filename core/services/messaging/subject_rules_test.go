@@ -26,6 +26,7 @@ var _ = Describe("Subject rules", func() {
 		Entry("chat jobs", "chats.jobs.abc"),
 		Entry("chat start", messaging.SubjectChatStart),
 		Entry("add-on host operation", messaging.SubjectAddonHostOp),
+		Entry("prompt cache store check", messaging.SubjectPromptCacheStoreCheck),
 		Entry("p2p owner change", messaging.SubjectP2POwnerChanged),
 	)
 

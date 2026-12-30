@@ -2239,6 +2239,50 @@
     "help": "A List of models to apply at startup. Path to a YAML config file"
   },
   {
+    "flag": "prompt-cache-cluster",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_CLUSTER"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "models",
+    "help": "Distributed mode: copy disk prompt cache entries to a central store, so another node can restore them. Can also be changed at runtime via the prompt_cache_cluster setting",
+    "runtimeKey": "prompt_cache_cluster"
+  },
+  {
+    "flag": "prompt-cache-cluster-max-size-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Most MiB the central store of the prompt cache may use. 0 is automatic",
+    "runtimeKey": "prompt_cache_cluster_max_size_mib"
+  },
+  {
+    "flag": "prompt-cache-cluster-upload-mbps",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Upload limit of one node to the central store, in Mbit/s. 0 is no limit",
+    "runtimeKey": "prompt_cache_cluster_upload_mbps"
+  },
+  {
+    "flag": "prompt-cache-cluster-user-quota-mi-b",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB"
+    ],
+    "type": "int",
+    "default": "0",
+    "group": "models",
+    "help": "Most MiB of the central store one user may use. 0 is no quota",
+    "runtimeKey": "prompt_cache_cluster_user_quota_mib"
+  },
+  {
     "flag": "prompt-cache-disk",
     "env": [
       "LOCALAI_PROMPT_CACHE_DISK"
@@ -2356,6 +2400,53 @@
     "type": "string",
     "group": "models",
     "help": "Directory of the disk prompt cache. Give a directory on a local disk. Default: <data-path>/prompt-cache. On a network disk, or when it is not writable, the disk prompt cache is off"
+  },
+  {
+    "flag": "prompt-cache-storage-access-key",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 access key ID of the prompt cache bucket. Empty: --storage-access-key. Do not give it to the workers",
+    "secret": true
+  },
+  {
+    "flag": "prompt-cache-storage-bucket",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_STORAGE_BUCKET"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 bucket for the cluster copy of the disk prompt cache. Empty: the bucket of --storage-bucket, which every worker can read"
+  },
+  {
+    "flag": "prompt-cache-storage-region",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_STORAGE_REGION"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 region of the prompt cache bucket. Empty: --storage-region"
+  },
+  {
+    "flag": "prompt-cache-storage-secret-key",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3 secret access key of the prompt cache bucket. Empty: --storage-secret-key. Do not give it to the workers",
+    "secret": true
+  },
+  {
+    "flag": "prompt-cache-storage-url",
+    "env": [
+      "LOCALAI_PROMPT_CACHE_STORAGE_URL"
+    ],
+    "type": "string",
+    "group": "distributed",
+    "help": "S3-compatible endpoint URL of the prompt cache bucket. Empty: --storage-url"
   },
   {
     "flag": "reclaim-interval",

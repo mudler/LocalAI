@@ -24,8 +24,8 @@ var _ = Describe("Control paths", func() {
 	})
 
 	It("lists each verb once", func() {
-		Expect(workerctl.AllVerbs()).To(HaveLen(22))
-		Expect(workerctl.AllVerbs()).To(ContainElements(workerctl.VerbModelOp, workerctl.VerbModelPrefetch, workerctl.VerbFilesRelease))
+		Expect(workerctl.AllVerbs()).To(HaveLen(23))
+		Expect(workerctl.AllVerbs()).To(ContainElements(workerctl.VerbModelOp, workerctl.VerbModelPrefetch, workerctl.VerbPromptCachePull, workerctl.VerbFilesRelease))
 		seen := map[string]bool{}
 		for _, v := range workerctl.AllVerbs() {
 			Expect(seen[v]).To(BeFalse(), v)

@@ -95,6 +95,11 @@ type RuntimeSettings struct {
 	PromptCacheDiskReclaimDryRun   *bool   `json:"prompt_cache_disk_reclaim_dry_run,omitempty"`   // the automatic reclaimer only logs what it would delete (default: false)
 	PromptCacheDiskLowFreeMiB      *int    `json:"prompt_cache_disk_low_free_mib,omitempty"`      // pause under this free space, 0 = 15% clamped between 10 GiB and 50 GiB (default: 0)
 	PromptCacheDiskCriticalFreeMiB *int    `json:"prompt_cache_disk_critical_free_mib,omitempty"` // disable under this free space, 0 = 5%, at most 10 GiB (default: 0)
+	// Cluster copy of the disk prompt cache (distributed mode).
+	PromptCacheCluster             *bool `json:"prompt_cache_cluster,omitempty"`                // copy entries to a central store (default: false)
+	PromptCacheClusterMaxSizeMiB   *int  `json:"prompt_cache_cluster_max_size_mib,omitempty"`   // cap of the central store, 0 = automatic (default: 0)
+	PromptCacheClusterUserQuotaMiB *int  `json:"prompt_cache_cluster_user_quota_mib,omitempty"` // quota of one user in it, 0 = none (default: 0)
+	PromptCacheClusterUploadMbps   *int  `json:"prompt_cache_cluster_upload_mbps,omitempty"`    // upload limit of one node, 0 = unlimited (default: 0)
 
 	// Storage reclaim (see ReclaimConfig): per category (models, outputs,
 	// staging) LocalAI deletes the least recently used items when a limit is

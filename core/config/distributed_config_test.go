@@ -250,3 +250,49 @@ var _ = Describe("DistributedConfig.Validate registration auth", func() {
 		Expect(err.Error()).To(ContainSubstring("LOCALAI_NATS_REQUIRE_AUTH"))
 	})
 })
+
+var _ = Describe("the bucket of the prompt cache cluster copy", func() {
+	with := func(s config.PromptCacheStorage) config.DistributedConfig {
+		return config.DistributedConfig{
+			Enabled: true, StorageURL: "http://s3", StorageBucket: "staging",
+			StorageAccessKey: "worker", StorageSecretKey: "s", PromptCacheStorage: s,
+		}
+	}
+
+	DescribeTable("tells whether the credentials of the workers open it", func(s config.PromptCacheStorage, open bool) {
+		c := with(s)
+		Expect(c.Validate()).To(Succeed())
+		Expect(c.PromptCacheOpenToWorkers()).To(Equal(open))
+		c.StorageURL, c.PromptCacheStorage.URL = "", "http://s3"
+		Expect(c.PromptCacheOpenToWorkers()).To(BeFalse(), "without S3 for the file staging")
+	},
+		Entry("when none is set", config.PromptCacheStorage{}, true),
+		Entry("with the credentials of the file staging", config.PromptCacheStorage{Bucket: "prompts"}, true),
+		Entry("when it is the bucket of the file staging", config.PromptCacheStorage{Bucket: "staging", AccessKey: "frontend", SecretKey: "s"}, true),
+		Entry("with a bucket and credentials of its own", config.PromptCacheStorage{Bucket: "prompts", AccessKey: "frontend", SecretKey: "s"}, false),
+	)
+
+	DescribeTable("is refused", func(s config.PromptCacheStorage, want string) {
+		Expect(with(s).Validate()).To(MatchError(ContainSubstring(want)))
+	},
+		Entry("when only the credentials are set", config.PromptCacheStorage{AccessKey: "frontend", SecretKey: "s"}, "prompt-cache-storage-bucket must be set"),
+		Entry("with half of the credentials", config.PromptCacheStorage{Bucket: "prompts", AccessKey: "frontend"}, "must both be set"),
+	)
+
+	It("needs an endpoint", func() {
+		c := with(config.PromptCacheStorage{Bucket: "prompts"})
+		c.StorageURL = ""
+		Expect(c.Validate()).To(MatchError(ContainSubstring("needs prompt-cache-storage-url")))
+	})
+})
+
+var _ = Describe("the message bus of the prompt cache pulls", func() {
+	DescribeTable("tells whether a worker can read the messages of others", func(natsURL string, c config.DistributedConfig, open bool) {
+		Expect(c.WorkersShareNATS(natsURL)).To(Equal(open))
+	},
+		Entry("without NATS", "", config.DistributedConfig{}, false),
+		Entry("with an anonymous NATS", "nats://n:4222", config.DistributedConfig{}, true),
+		Entry("with one credential for all", "nats://n:4222", config.DistributedConfig{NatsServiceJWT: "j", NatsServiceSeed: "s"}, true),
+		Entry("with a credential for each worker", "nats://n:4222", config.DistributedConfig{NatsAccountSeed: "a", NatsServiceJWT: "j", NatsServiceSeed: "s"}, false),
+	)
+})

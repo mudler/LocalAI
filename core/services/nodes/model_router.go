@@ -5,11 +5,19 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/mudler/LocalAI/core/promptcache"
 	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
+
+// PromptCachePuller asks a picked node to fetch prompt cache entries before the
+// inference of the request in ctx runs on it. It reports nothing: the request
+// goes on whatever happened.
+type PromptCachePuller interface {
+	BeforeInference(ctx context.Context, nodeID, model16 string)
+}
 
 // ModelRouterAdapter wraps SmartRouter to provide a model.ModelRouter callback
 // for the ModelLoader. When the ModelLoader needs to start a gRPC backend,
@@ -24,6 +32,7 @@ type ModelRouterAdapter struct {
 	router  *SmartRouter
 	mu      sync.Mutex
 	release map[string]func() // modelID -> Release() callback
+	puller  PromptCachePuller
 }
 
 // NewModelRouterAdapter creates a new adapter.
@@ -32,6 +41,14 @@ func NewModelRouterAdapter(router *SmartRouter) *ModelRouterAdapter {
 		router:  router,
 		release: make(map[string]func()),
 	}
+}
+
+// SetPromptCachePuller sets what runs between the choice of the node and the
+// inference. Nil turns it off.
+func (a *ModelRouterAdapter) SetPromptCachePuller(p PromptCachePuller) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.puller = p
 }
 
 // Route implements the model.ModelRouter callback signature.
@@ -54,6 +71,17 @@ func (a *ModelRouterAdapter) Route(ctx context.Context, backend, modelID, modelN
 	result, err := a.router.Route(ctx, modelID, modelName, backendType, configRevision, opts, parallel)
 	if err != nil {
 		return nil, fmt.Errorf("routing model %s: %w", modelName, err)
+	}
+
+	// After the choice, so the cluster copy never changes the rank of a node
+	// nor loads a model. Before the release function is stored: the next
+	// request for the model calls the stored one, which would free the replica
+	// while this request still waits for its pull.
+	a.mu.Lock()
+	puller := a.puller
+	a.mu.Unlock()
+	if puller != nil {
+		puller.BeforeInference(ctx, result.Node.ID, promptcache.ModelID(modelName))
 	}
 
 	// Store release function for cleanup on unload

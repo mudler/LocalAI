@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -48,9 +49,29 @@ type promptCacheCarrier struct {
 	serve  controlServer
 }
 
+// natsLikeBus is a FakeBus that delivers as NATS does: the callback of a
+// subscription gets one request at a time, and a reply may come after the
+// callback returned.
+type natsLikeBus struct{ *testutil.FakeBus }
+
+func (b natsLikeBus) SubscribeReply(subject string, h func([]byte, func([]byte))) (messaging.Subscription, error) {
+	var callback sync.Mutex
+	return b.FakeBus.SubscribeReply(subject, func(data []byte, reply func([]byte)) {
+		answer := make(chan []byte, 1)
+		callback.Lock()
+		h(data, func(r []byte) { answer <- r })
+		callback.Unlock()
+		select {
+		case r := <-answer:
+			reply(r)
+		case <-time.After(20 * time.Second):
+		}
+	})
+}
+
 var promptCacheCarriers = map[string]func(nodeID string) promptCacheCarrier{
 	"NATS": func(nodeID string) promptCacheCarrier {
-		bus := testutil.NewFakeBus()
+		bus := natsLikeBus{testutil.NewFakeBus()}
 		return promptCacheCarrier{
 			sender: nodes.NewRemoteUnloaderAdapter(noModels{}, bus, time.Minute, time.Minute),
 			serve:  newNATSControlServer(bus, nodeID),
@@ -71,6 +92,18 @@ var promptCacheCarriers = map[string]func(nodeID string) promptCacheCarrier{
 			serve:  ctl,
 		}
 	},
+}
+
+// blockingPuller is a pull that lasts until the spec ends it.
+type blockingPuller struct {
+	started chan workerctl.PromptCachePullRequest
+	release chan struct{}
+}
+
+func (p *blockingPuller) Pull(_ context.Context, req workerctl.PromptCachePullRequest) workerctl.PromptCachePullReply {
+	p.started <- req
+	<-p.release
+	return workerctl.PromptCachePullReply{Outcome: "pulled", Files: 1, Bytes: 42}
 }
 
 var _ = Describe("the prompt cache verbs between a frontend and a worker", func() {
@@ -162,6 +195,34 @@ var _ = Describe("the prompt cache verbs between a frontend and a worker", func(
 				Expect(reply.Success).To(BeTrue())
 				Expect(reply.Incarnation).To(Equal("incarnation-1"))
 			})
+
+			It("answers a sync and takes another pull while a pull waits", func() {
+				p := &blockingPuller{started: make(chan workerctl.PromptCachePullRequest, 2), release: make(chan struct{})}
+				Expect(registerPromptCachePull(carrier.serve, p)).To(Succeed())
+				req := workerctl.PromptCachePullRequest{PromptTokens: 100, MaxWaitMs: 10000, PurgeSeq: 3,
+					Entries: []workerctl.PromptCacheEntryRef{{Backend: "llama-cpp", ModelDir: "d", Name: "n", Size: 42}}}
+				replies := make(chan *workerctl.PromptCachePullReply, 2)
+				for range 2 {
+					go func() {
+						defer GinkgoRecover()
+						reply, err := carrier.sender.PromptCachePull(ctx, "w1", req, 10*time.Second)
+						Expect(err).ToNot(HaveOccurred())
+						replies <- reply
+					}()
+				}
+				Eventually(p.started, "5s").Should(Receive(Equal(req)))
+				Eventually(p.started, "5s").Should(Receive(Equal(req)))
+
+				synced, err := carrier.sender.PromptCacheSync(ctx, "w1", workerctl.PromptCacheSyncRequest{}, 5*time.Second)
+				Expect(err).ToNot(HaveOccurred())
+				Expect(synced.Success).To(BeTrue())
+				Expect(replies).To(BeEmpty())
+
+				close(p.release)
+				for range 2 {
+					Eventually(replies, "5s").Should(Receive(Equal(&workerctl.PromptCachePullReply{Outcome: "pulled", Files: 1, Bytes: 42})))
+				}
+			})
 		})
 	}
 
@@ -169,6 +230,14 @@ var _ = Describe("the prompt cache verbs between a frontend and a worker", func(
 		bus := testutil.NewFakeBus()
 		Expect(registerPromptCacheVerbs(newNATSControlServer(bus, "w1"), promptcachesvc.NewWorker(false, "i"))).To(Succeed())
 		raw, err := bus.Request(messaging.SubjectNodePromptCacheSync("w1"), []byte("not json"), time.Second)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(raw)).To(ContainSubstring("invalid request"))
+	})
+
+	It("refuses a malformed pull on NATS with the typed refusal", func() {
+		bus := natsLikeBus{testutil.NewFakeBus()}
+		Expect(registerPromptCachePull(newNATSControlServer(bus, "w1"), &blockingPuller{})).To(Succeed())
+		raw, err := bus.Request(messaging.SubjectNodePromptCachePull("w1"), []byte("not json"), time.Second)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(raw)).To(ContainSubstring("invalid request"))
 	})
@@ -187,6 +256,8 @@ var _ = Describe("the prompt cache verbs between a frontend and a worker", func(
 		_, err := sender.PromptCacheSync(context.Background(), "old", workerctl.PromptCacheSyncRequest{}, time.Second)
 		Expect(err).To(MatchError(nodes.ErrNoRoute))
 		_, err = sender.PromptCacheUsage(context.Background(), "old", time.Second)
+		Expect(err).To(MatchError(nodes.ErrNoRoute))
+		_, err = sender.PromptCachePull(context.Background(), "old", workerctl.PromptCachePullRequest{}, time.Second)
 		Expect(err).To(MatchError(nodes.ErrNoRoute))
 	})
 })

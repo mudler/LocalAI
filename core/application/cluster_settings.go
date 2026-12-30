@@ -226,6 +226,9 @@ func (a *Application) UpdateMemorySettings(ctx context.Context, patch config.Run
 	if err := config.ValidateMemorySettings(patch); err != nil {
 		return err
 	}
+	if err := a.CheckPromptCacheCluster(ctx, patch); err != nil {
+		return err
+	}
 	if cs := a.ClusterSettings(); cs != nil {
 		_, _, err := cs.UpdateMemory(ctx, patch, nil, by)
 		return err

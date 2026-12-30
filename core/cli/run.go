@@ -133,6 +133,10 @@ type RunCMD struct {
 	PromptCacheDiskReclaim         bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM" group:"models" default:"true" help:"When the free disk space falls under the low mark of the disk prompt cache, free space that LocalAI owns before the cache pauses: staging leftovers, then cache entries, then previous backend builds. Never deletes a loaded or pinned model"`
 	PromptCacheDiskReclaimDryRun   bool          `env:"LOCALAI_PROMPT_CACHE_DISK_RECLAIM_DRY_RUN" group:"models" default:"false" help:"Make the automatic disk space reclaimer only log what it would delete"`
 	PromptCacheDiskCriticalFreeMiB int           `env:"LOCALAI_PROMPT_CACHE_DISK_CRITICAL_FREE_MIB" group:"models" default:"0" help:"Free disk space, in MiB, under which the disk prompt cache is disabled until the free space is above the low mark again. 0 is automatic: 5% of the disk, at most 10 GiB"`
+	PromptCacheCluster             bool          `env:"LOCALAI_PROMPT_CACHE_CLUSTER" group:"models" default:"false" help:"Distributed mode: copy disk prompt cache entries to a central store, so another node can restore them. Can also be changed at runtime via the prompt_cache_cluster setting"`
+	PromptCacheClusterMaxSizeMiB   int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_MAX_SIZE_MIB" group:"models" default:"0" help:"Most MiB the central store of the prompt cache may use. 0 is automatic"`
+	PromptCacheClusterUserQuotaMiB int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_USER_QUOTA_MIB" group:"models" default:"0" help:"Most MiB of the central store one user may use. 0 is no quota"`
+	PromptCacheClusterUploadMbps   int           `env:"LOCALAI_PROMPT_CACHE_CLUSTER_UPLOAD_MBPS" group:"models" default:"0" help:"Upload limit of one node to the central store, in Mbit/s. 0 is no limit"`
 
 	// Storage reclaim: delete the least recently used items when a limit is passed.
 	ReclaimInterval       time.Duration `env:"LOCALAI_RECLAIM_INTERVAL" group:"models" default:"10m" help:"How often the storage reclaim checks its limits. At least 10s. Can also be changed at runtime via the reclaim_interval setting"`
@@ -311,6 +315,11 @@ type RunCMD struct {
 	StorageRegion                string `env:"LOCALAI_STORAGE_REGION" default:"us-east-1" help:"S3 region" group:"distributed"`
 	StorageAccessKey             string `env:"LOCALAI_STORAGE_ACCESS_KEY" help:"S3 access key ID" group:"distributed"`
 	StorageSecretKey             string `env:"LOCALAI_STORAGE_SECRET_KEY" help:"S3 secret access key" group:"distributed"`
+	PromptCacheStorageBucket     string `env:"LOCALAI_PROMPT_CACHE_STORAGE_BUCKET" help:"S3 bucket for the cluster copy of the disk prompt cache. Empty: the bucket of --storage-bucket, which every worker can read" group:"distributed"`
+	PromptCacheStorageURL        string `env:"LOCALAI_PROMPT_CACHE_STORAGE_URL" help:"S3-compatible endpoint URL of the prompt cache bucket. Empty: --storage-url" group:"distributed"`
+	PromptCacheStorageRegion     string `env:"LOCALAI_PROMPT_CACHE_STORAGE_REGION" help:"S3 region of the prompt cache bucket. Empty: --storage-region" group:"distributed"`
+	PromptCacheStorageAccessKey  string `env:"LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY" help:"S3 access key ID of the prompt cache bucket. Empty: --storage-access-key. Do not give it to the workers" group:"distributed"`
+	PromptCacheStorageSecretKey  string `env:"LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY" help:"S3 secret access key of the prompt cache bucket. Empty: --storage-secret-key. Do not give it to the workers" group:"distributed"`
 	StorageAcceptBlobBackend     string `env:"LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND" enum:",filesystem,objectstore" default:"" help:"Accept a planned switch of the Files blob storage to this backend (filesystem or objectstore). The database records the backend the Files were set up with and refuses a node that uses the other one. Set this on one node for one start after you moved the blobs, then remove it" group:"distributed"`
 	RegistrationToken            string `env:"LOCALAI_REGISTRATION_TOKEN" help:"Token that backend nodes must provide to register (empty = no auth required)" group:"distributed"`
 	RegistrationRequireAuth      bool   `env:"LOCALAI_REGISTRATION_REQUIRE_AUTH" default:"false" help:"Fail startup when distributed mode is enabled but LOCALAI_REGISTRATION_TOKEN is empty (node endpoints and worker file-transfer server would otherwise be unauthenticated)" group:"distributed"`
@@ -581,6 +590,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 		config.WithPromptCacheDiskCriticalFreeMiB(r.PromptCacheDiskCriticalFreeMiB),
 		config.WithPromptCacheDiskReclaim(r.PromptCacheDiskReclaim),
 		config.WithPromptCacheDiskReclaimDryRun(r.PromptCacheDiskReclaimDryRun),
+		config.WithPromptCacheCluster(r.PromptCacheCluster),
+		config.WithPromptCacheClusterMaxSizeMiB(r.PromptCacheClusterMaxSizeMiB),
+		config.WithPromptCacheClusterUserQuotaMiB(r.PromptCacheClusterUserQuotaMiB),
+		config.WithPromptCacheClusterUploadMbps(r.PromptCacheClusterUploadMbps),
 		config.WithCors(r.CORS),
 		config.WithCorsAllowOrigins(r.CORSAllowOrigins),
 		config.WithDisableCSRF(r.DisableCSRF),
@@ -659,6 +672,10 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	if r.StorageSecretKey != "" {
 		opts = append(opts, config.WithStorageSecretKey(r.StorageSecretKey))
 	}
+	opts = append(opts, config.WithPromptCacheStorage(config.PromptCacheStorage{
+		URL: r.PromptCacheStorageURL, Bucket: r.PromptCacheStorageBucket, Region: r.PromptCacheStorageRegion,
+		AccessKey: r.PromptCacheStorageAccessKey, SecretKey: r.PromptCacheStorageSecretKey,
+	}))
 	if r.StorageAcceptBlobBackend != "" {
 		opts = append(opts, config.WithStorageAcceptBlobBackend(r.StorageAcceptBlobBackend))
 	}

@@ -2,6 +2,7 @@ package nodes_test
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"time"
 
@@ -119,6 +120,25 @@ var _ = Describe("The approval record of a node", func() {
 			Expect(models).To(BeEmpty())
 			// The new holder stays there when it registers again as itself.
 			Expect(register("w1", false).Status).To(Equal(nodes.StatusPending))
+		})
+
+		It("reports a new holder, and only one, before it takes the row", func() {
+			var told []string
+			var refuse error
+			registry.SetNewHolderHook(func(_ context.Context, nodeID string) error {
+				told = append(told, nodeID)
+				return refuse
+			})
+			register("w1", false)
+			register("w2", false)
+			Expect(registry.RegisterNewHolder(ctx, &nodes.BackendNode{Name: "w3", NodeType: nodes.NodeTypeBackend}, false)).To(Succeed())
+			Expect(told).To(BeEmpty())
+			newHolder(false)
+			Expect(told).To(Equal([]string{id}))
+			refuse = errors.New("no database")
+			node := &nodes.BackendNode{Name: "w1", NodeType: nodes.NodeTypeBackend, Address: "10.0.0.10:50051"}
+			Expect(registry.RegisterNewHolder(ctx, node, true)).To(MatchError(refuse))
+			Expect(stored(id).Address).To(Equal("10.0.0.9:50051"))
 		})
 
 		It("approves a new holder at once when the registration says so", func() {

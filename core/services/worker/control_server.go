@@ -34,6 +34,7 @@ const (
 
 	verbPromptCacheSync  controlVerb = workerctl.VerbPromptCacheSync
 	verbPromptCacheUsage controlVerb = workerctl.VerbPromptCacheUsage
+	verbPromptCachePull  controlVerb = workerctl.VerbPromptCachePull
 
 	verbReclaimStatus controlVerb = workerctl.VerbReclaimStatus
 	verbReclaimRun    controlVerb = workerctl.VerbReclaimRun

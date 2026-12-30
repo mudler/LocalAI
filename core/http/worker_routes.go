@@ -92,6 +92,9 @@ func registerNodeRoutes(e *echo.Echo, app *application.Application, adminMiddlew
 	}
 	natsCfg := distCfg.NatsAuthConfig()
 	routes.RegisterNodeSelfServiceRoutes(e, registry, distCfg.RegistrationToken, distCfg.AutoApproveNodes, app.AuthDB(), app.ApplicationConfig().Auth.APIKeyHMACSecret, natsCfg, registerOpts...)
+	// The central store of the prompt cache cluster copy. The routes answer
+	// that the copy is off on a server without one, such as a worker pool.
+	routes.RegisterNodePromptCacheRoutes(e, registry, app.PromptCacheStore, registerOpts...)
 	var (
 		instances *cluster.Registry
 		onPeer    func(string, *tunnel.Session)

@@ -64,17 +64,19 @@ override them for one model, as llama.cpp does.
    - An entry: `<compat16>-<ns16>-<hash32>.cache`. `<ns16>` is the first 16
      hex characters of the salt (16 zeros for the shared namespace).
      `<compat16>` changes with everything that makes the state unusable
-     (model file, KV types and layout, RoPE). `<hash32>` identifies the prefix.
+     (model files, device class, KV types and layout, RoPE). `<hash32>` identifies the prefix.
    - Write to `<name>.tmp`, then rename. Never leave a partial file under a
      final name.
    - Set the modification time of an entry to now when you load it: the
      janitor's TTL and LRU read it.
    - Write `manifest.json` in your model directory: what the entries depend on
      (format, engine pin, state version, model identity, model file size and
-     time, KV types, compat id). A tier shared between nodes will read it.
+     time, KV types, device class, compat id). A tier shared between nodes will read it.
    - Write `.speed` in your model directory: one line `prefill_tps <value>`,
      the measured prompt speed of the model, so the gate knows it at the next
-     start.
+     start. Write it as soon as you know it, before the entry it was measured
+     with: the cluster copy sends it with the entry, and without it a request
+     on another node does not wait for the pull.
    - Expect files to disappear at any time (janitor, purges, other processes):
      scan the directory again before you use it.
 4. **Gate reads and writes.** Read an entry only when
@@ -96,6 +98,36 @@ override them for one model, as llama.cpp does.
    If your process cannot load another model afterwards, answer
    `Unimplemented`: LocalAI then stops the process as before. A stop without
    `Free()` (SIGTERM) must be bounded the same way.
+
+## The cluster copy
+
+In distributed mode, the cluster copy (off by default) lets one worker restore
+entries that another worker wrote. The backend still reads and writes local
+files only: the worker's agent (`core/services/promptcachesvc/agent`) moves
+them. A backend that wants it must meet the contract above and also:
+
+- **Name files by content identity.** `<compat16>` and `<hash32>` must be equal
+  on two machines exactly when one can read the state of the other. Identify
+  the weights by SHA-256 (the `<file>.sha256` sidecar), every shard of a split
+  model, and include the KV layout and the device class (CUDA and ROCm are one
+  class; CPU, Metal, Vulkan and SYCL are each separate; a model split between
+  GPU and CPU is its own class). Never use a path or a file time when the
+  content identity is available.
+- **Write atomically**, as in rule 3. A pulled file appears in your directory
+  the same way, while you run.
+- **Tolerate files that appear and disappear** at any time.
+- **Set the modification time at each use.** The store learns last use from it,
+  and a pulled file that you use counts as a hit. A pulled file arrives with
+  the last-use time of the original, not the time of the download.
+- **Use the file format of version 2** (`pkg/promptcache/header.go`): the agent
+  reads the tokens from the header, and skips a file that it cannot read.
+- **Write `manifest.json` at each load**, with the compat id in `compat`. A
+  worker pulls only entries whose directory and compat id match the newest
+  manifest of the model.
+
+The frontend asks for pulls only for backends that
+`config.UsesLlamaCppServingOptions` accepts (`withPromptCacheHint` in
+`core/backend/options.go`). Extend that check for a new backend.
 
 ## Reference implementation (llama.cpp)
 

@@ -121,4 +121,28 @@ var _ = Describe("Settings endpoints with cluster memory settings", func() {
 		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
 		Expect(a.app.ApplicationConfig().MaxActiveBackends).To(Equal(0))
 	})
+
+	It("refuses to turn on the cluster copy of the prompt cache when it cannot run, and stores nothing", func() {
+		f := newFrontend()
+		rec, out := do(f, http.MethodPost, `{"prompt_cache_cluster": true, "prompt_cache_disk": false, "model_swap": false}`)
+		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
+		Expect(out["error"]).To(ContainSubstring("disk_cache_off"))
+
+		// This frontend has no central store.
+		rec, out = do(f, http.MethodPost, `{"prompt_cache_cluster": true}`)
+		Expect(rec.Code).To(Equal(http.StatusConflict), rec.Body.String())
+		Expect(out["error"]).To(ContainSubstring("no_common_store"))
+
+		Expect(f.app.ApplicationConfig().PromptCache.Cluster).To(BeFalse())
+		Expect(f.app.ApplicationConfig().ModelSwapEnabled()).To(BeTrue(), "nothing of a refused save is stored")
+		doc, _ := f.app.ClusterSettings().Memory()
+		Expect(doc.PromptCacheCluster).To(BeNil())
+
+		By("the assistant tool")
+		on := true
+		Expect(f.app.UpdateMemorySettings(ctx, config.RuntimeSettings{PromptCacheCluster: &on}, "test")).To(MatchError(application.ErrPromptCacheCluster))
+
+		rec, _ = do(f, http.MethodPost, `{"prompt_cache_cluster": false, "prompt_cache_cluster_max_size_mib": 10}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+	})
 })

@@ -672,6 +672,9 @@ type NodeRegistry struct {
 	// (append) and request / reconcile handling (fire) are race-free.
 	replicaRemovedHooks atomic.Pointer[[]func(modelName, nodeID string, replicaIndex int)]
 
+	// newHolderHook is set at startup, see SetNewHolderHook.
+	newHolderHook atomic.Pointer[func(ctx context.Context, nodeID string) error]
+
 	// aliasResolver maps a scheduling rule's model name onto the model it
 	// governs, so a rule can be keyed by an alias. Installed once at startup
 	// (see SetAliasResolver); nil means every rule governs its own name.
@@ -708,6 +711,13 @@ type NodeRegistry struct {
 	// drainTimeout is the default deadline of a drain that names none. Zero
 	// means DefaultDrainTimeout. See drain.go.
 	drainTimeout atomic.Int64
+}
+
+// SetNewHolderHook registers what must happen before another holder takes the
+// name, and with it the id, of a node: state outside the registry can hold
+// rights of the former one under that id. An error refuses the registration.
+func (r *NodeRegistry) SetNewHolderHook(fn func(ctx context.Context, nodeID string) error) {
+	r.newHolderHook.Store(&fn)
 }
 
 // AddReplicaRemovedHook registers a callback invoked after a replica row for
@@ -980,6 +990,11 @@ func (r *NodeRegistry) register(ctx context.Context, node *BackendNode, autoAppr
 		// worker would take over a node it never was.
 		if existing.PeerID != node.PeerID {
 			return fmt.Errorf("%w: node %s", ErrNodePinned, node.Name)
+		}
+		if hook := r.newHolderHook.Load(); hook != nil && !sameHolder {
+			if err := (*hook)(ctx, existing.ID); err != nil {
+				return fmt.Errorf("node %s has a new holder: %w", node.Name, err)
+			}
 		}
 		// Re-registration (node restart): preserve ID, respect approval history
 		node.ID = existing.ID

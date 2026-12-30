@@ -228,6 +228,7 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 		chainSource = messagesPrefixSource(messages)
 	}
 	ctx = distributedhdr.MaybeWithPrefixChain(ctx, c.ModelID(), chainSource)
+	ctx = withPromptCacheHint(ctx, *c, o, chainSource)
 
 	opts := ModelOptions(*c, o, model.WithContext(ctx))
 	// Snapshot residency before Load so a cold start (eviction + re-spawn) still

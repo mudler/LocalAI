@@ -309,6 +309,11 @@ type ModelMemoryPolicy struct {
 	MemoryReclaimerEnabled    *bool    `json:"memory_reclaimer_enabled,omitempty" jsonschema:"Unload idle models when memory use passes memory_reclaimer_threshold."`
 	MemoryReclaimerThreshold  *float64 `json:"memory_reclaimer_threshold,omitempty" jsonschema:"Memory use from 0 to 1, e.g. 0.9."`
 	VRAMBudget                *string  `json:"vram_budget,omitempty" jsonschema:"GPU memory budget, e.g. 80% or 12GB (on each worker node in distributed mode); empty string removes it."`
+
+	PromptCacheCluster             *bool `json:"prompt_cache_cluster,omitempty" jsonschema:"Distributed mode: copy disk prompt cache entries to a central store so another node can restore them. Entries hold prompts in clear."`
+	PromptCacheClusterMaxSizeMiB   *int  `json:"prompt_cache_cluster_max_size_mib,omitempty" jsonschema:"Cap of that store; 0 is automatic."`
+	PromptCacheClusterUserQuotaMiB *int  `json:"prompt_cache_cluster_user_quota_mib,omitempty" jsonschema:"Most one user may keep in it; 0 is no quota."`
+	PromptCacheClusterUploadMbps   *int  `json:"prompt_cache_cluster_upload_mbps,omitempty" jsonschema:"Upload limit of one node; 0 is no limit."`
 }
 
 // ModelSchedulingConfig is the MCP wire shape for one per-model distributed
@@ -1171,6 +1176,45 @@ type PromptCacheNode struct {
 	Namespaces int                `json:"namespaces"`
 	Status     PromptCacheDisk    `json:"status"`
 	Models     []PromptCacheModel `json:"models"`
+	// Cluster is what the node does for the cluster copy; absent outside
+	// distributed mode and for a node that did not answer.
+	Cluster *PromptCacheNodeCluster `json:"cluster,omitempty"`
+}
+
+// PromptCacheNodeCluster is what one node does for the cluster copy, since
+// its worker started. Supported is false for a worker of an older version.
+type PromptCacheNodeCluster struct {
+	Supported      bool             `json:"supported"`
+	BacklogFiles   int              `json:"backlog_files"`
+	BacklogBytes   int64            `json:"backlog_bytes"`
+	UploadedBytes  int64            `json:"uploaded_bytes"`
+	Pulls          int64            `json:"pulls"`
+	Hits           int64            `json:"hits"`
+	Misses         int64            `json:"misses"`
+	Skipped        map[string]int64 `json:"skipped,omitempty"`
+	LastError      string           `json:"last_error,omitempty"`
+	LastErrorAgeMs int64            `json:"last_error_age_ms,omitempty"`
+}
+
+// PromptCacheCluster is the cluster copy: entries in a central store that
+// every node can read.
+type PromptCacheCluster struct {
+	Enabled bool `json:"enabled"`
+	// OffReason says why the copy does not run although it is switched on:
+	// disk_cache_off or no_common_store.
+	OffReason string            `json:"off_reason,omitempty"`
+	Store     *PromptCacheStore `json:"store,omitempty"`
+	Pulls     int64             `json:"pulls"`
+	Hits      int64             `json:"hits"`
+	Misses    int64             `json:"misses"`
+}
+
+// PromptCacheStore is what the central store holds. Kind is s3 or frontend.
+type PromptCacheStore struct {
+	Kind     string `json:"kind"`
+	Files    int    `json:"files"`
+	Bytes    int64  `json:"bytes"`
+	MaxBytes int64  `json:"max_bytes"`
 }
 
 // PromptCacheStatus is the answer of get_prompt_cache.
@@ -1179,6 +1223,8 @@ type PromptCacheStatus struct {
 	Shared  bool              `json:"shared"`
 	Nodes   []PromptCacheNode `json:"nodes"`
 	Total   PromptCacheTotal  `json:"total"`
+	// Cluster is the cluster copy; absent outside distributed mode.
+	Cluster *PromptCacheCluster `json:"cluster,omitempty"`
 }
 
 // PromptCacheTotal sums the nodes that answered.

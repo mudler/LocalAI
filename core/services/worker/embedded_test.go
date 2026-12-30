@@ -31,6 +31,7 @@ var _ = Describe("The configuration of a worker inside a server", func() {
 			"ServeAddr": true, "HTTPAddr": true, "BackendsPath": true, "BackendsSystemPath": true,
 			"BackendGalleries": true, "Galleries": true, "ModelsPath": true,
 			"ShutdownAbortWait": true, "ShutdownRequestWait": true, "ShutdownTimeout": true,
+			"ShutdownCacheFlushWait": true,
 		}
 		v := reflect.ValueOf(*cfg)
 		t := v.Type()

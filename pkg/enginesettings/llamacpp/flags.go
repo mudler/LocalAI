@@ -288,6 +288,11 @@ var flags = []es.Flag{
 		Doc: "Let all users share the disk prompt cache of this model. Turn on only when every user may see the prompts of the others.",
 	},
 	{
+		Key: "prompt_cache_disk_cluster", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_cluster",
+		Type: es.TypeBool, Default: "the server setting (off)", Group: GroupMemory, LocalAIOnly: true,
+		Doc: "In distributed mode, copy the disk prompt cache of this model to the central store when the server does so. Off keeps the entries on the node.",
+	},
+	{
 		Key: "prompt_cache_disk_low_free_mib", Target: es.TargetOption, Path: "options", Option: "prompt_cache_disk_low_free_mib",
 		Type: es.TypeInt, Min: es.F64(0), Default: "the server setting (0)", Group: GroupMemory, LocalAIOnly: true,
 		Doc: "Free disk, in MiB, under which the disk prompt cache stops writing and shrinks. 0: 15% of the disk, between 10 GiB and 50 GiB.",

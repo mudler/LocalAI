@@ -35,6 +35,8 @@ type PromptCacheSettings struct {
 	ReclaimDryRun bool `json:"reclaim_dry_run,omitempty"`
 	AuthOn        bool `json:"auth_on,omitempty"`
 	Users         int  `json:"users,omitempty"`
+	// Cluster turns the cluster copy on; nil is off.
+	Cluster *PromptCacheCluster `json:"cluster,omitempty"`
 }
 
 // PromptCachePurge is one purge of the purge log (a tombstone). Exactly one
@@ -58,6 +60,10 @@ type PromptCachePurge struct {
 type PromptCacheSyncRequest struct {
 	Settings *PromptCacheSettings `json:"settings,omitempty"`
 	Purges   []PromptCachePurge   `json:"purges,omitempty"`
+	// PurgedThrough is the last purge the log knows this worker to have
+	// applied, also in a former process. The worker cannot know it by itself
+	// after a restart, and refuses to pull until it does.
+	PurgedThrough int64 `json:"purged_through,omitempty"`
 }
 
 // PromptCacheSyncReply is the answer of promptcache.sync.
@@ -91,4 +97,7 @@ type PromptCacheUsageReply struct {
 	// Usage is the pkg/promptcache NodeUsage of the worker, as it sends it.
 	Usage json.RawMessage `json:"usage,omitempty"`
 	Error string          `json:"error,omitempty"`
+	// Cluster are the counters of the cluster copy; an older worker sends
+	// none.
+	Cluster *PromptCacheClusterUsage `json:"cluster,omitempty"`
 }

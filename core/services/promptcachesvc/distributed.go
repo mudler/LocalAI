@@ -38,6 +38,8 @@ type Peer struct {
 const (
 	DefaultSyncInterval = 30 * time.Second
 	DefaultCallTimeout  = 30 * time.Second
+	// storePurgeTimeout bounds the deletion from the central store.
+	storePurgeTimeout = 2 * time.Minute
 	// purgePage bounds the purges of one sync request.
 	purgePage = 256
 )
@@ -61,6 +63,12 @@ type Distributed struct {
 	Peers func(ctx context.Context) ([]Peer, error)
 	// Settings gives the settings in force for the cluster.
 	Settings func() workerctl.PromptCacheSettings
+	// Store is the central store of the cluster copy, nil without one. A
+	// purge covers it also while the copy is off.
+	Store CentralStore
+	// StoreStatus gives the state of the cluster copy for the report. Nil,
+	// or a nil answer, leaves it out.
+	StoreStatus func(ctx context.Context) *ClusterStatus
 	// Lock runs fn on one frontend of the cluster at a time and reports
 	// whether it ran. Nil runs fn here.
 	Lock func(ctx context.Context, fn func() error) (bool, error)
@@ -72,6 +80,21 @@ type Distributed struct {
 
 	kick chan struct{}
 	once sync.Once
+
+	// seen is the last answer of each worker, for the metrics of this
+	// frontend. Per instance: every frontend asks every worker itself.
+	seenMu sync.Mutex
+	seen   map[string]seenNode
+}
+
+type seenNode struct {
+	name    string
+	cluster *workerctl.PromptCacheClusterUsage
+}
+
+// CentralStore is the store of the cluster copy (promptcachesvc/cluster).
+type CentralStore interface {
+	Purge(ctx context.Context, s Scope) (pc.Result, error)
 }
 
 var _ Nodes = (*Distributed)(nil)
@@ -94,10 +117,15 @@ func (d *Distributed) init() {
 	})
 }
 
-// Purge records the purge in the log, then sends it to every online worker.
-// A worker that does not answer gets it from the log when it is back, so the
-// purge succeeds once it is recorded. The result sums what the workers that
-// answered deleted.
+// Purge records the purge in the log, deletes from the central store, then
+// sends the purge to every online worker. The order matters: the log first, so
+// that the store refuses an upload that a worker started before; the store
+// before the workers, so that no worker pulls back what it deletes.
+//
+// A worker that does not answer gets the purge from the log when it is back.
+// An error of the store does not stop the workers; it is returned, because
+// objects are left until the sweep of the store. The result sums what the
+// store and the workers that answered deleted.
 func (d *Distributed) Purge(ctx context.Context, s Scope) (pc.Result, error) {
 	d.init()
 	if !s.All && s.Model16 == "" && len(s.NSIDs) == 0 {
@@ -106,7 +134,34 @@ func (d *Distributed) Purge(ctx context.Context, s Scope) (pc.Result, error) {
 	if _, err := d.Ledger.AddPurge(ctx, s, d.Now()); err != nil {
 		return pc.Result{}, err
 	}
-	return d.SyncAll(ctx)
+	var (
+		total    pc.Result
+		storeErr error
+	)
+	if d.Store != nil {
+		// The purge is in the log, so it must run also when the client that
+		// asked for it goes away. The sweep of the store finishes one that
+		// does not end here.
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storePurgeTimeout)
+		total, storeErr = d.Store.Purge(sctx, s)
+		cancel()
+		if storeErr != nil {
+			storeErr = fmt.Errorf("purging the central prompt cache store: %w", storeErr)
+		}
+	}
+	r, err := d.SyncAll(ctx)
+	total.Files += r.Files
+	total.Bytes += r.Bytes
+	return total, errors.Join(storeErr, err)
+}
+
+// ClusterStatus is the state of the cluster copy; nil when this cluster has
+// none.
+func (d *Distributed) ClusterStatus(ctx context.Context) *ClusterStatus {
+	if d.StoreStatus == nil {
+		return nil
+	}
+	return d.StoreStatus(ctx)
 }
 
 // Usage asks every worker for its usage. A worker that is offline or does not
@@ -132,7 +187,47 @@ func (d *Distributed) Usage(ctx context.Context) ([]NodeReport, error) {
 		}(i, p)
 	}
 	wg.Wait()
+	d.remember(out)
 	return out, nil
+}
+
+// remember keeps the counters of the workers for the metrics. A worker that
+// did not answer keeps its last ones; one that left the cluster goes.
+func (d *Distributed) remember(reports []NodeReport) {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	next := make(map[string]seenNode, len(reports))
+	for _, r := range reports {
+		s := seenNode{name: r.Node, cluster: r.Cluster}
+		if r.Error != "" && r.Cluster == nil {
+			s.cluster = d.seen[r.NodeID].cluster
+		}
+		next[r.NodeID] = s
+	}
+	d.seen = next
+}
+
+// NodeName is the name of a worker, or its id when it was not seen yet.
+func (d *Distributed) NodeName(id string) string {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	if n := d.seen[id].name; n != "" {
+		return n
+	}
+	return id
+}
+
+// lastCluster are the counters each worker last reported, by name.
+func (d *Distributed) lastCluster() map[string]workerctl.PromptCacheClusterUsage {
+	d.seenMu.Lock()
+	defer d.seenMu.Unlock()
+	out := map[string]workerctl.PromptCacheClusterUsage{}
+	for _, s := range d.seen {
+		if s.cluster != nil {
+			out[s.name] = *s.cluster
+		}
+	}
+	return out
 }
 
 func (d *Distributed) usageOf(ctx context.Context, p Peer) NodeReport {
@@ -157,6 +252,9 @@ func (d *Distributed) usageOf(ctx context.Context, p Peer) NodeReport {
 			r.Error = "unreadable usage: " + err.Error()
 		}
 	}
+	if u := reply.Cluster; u != nil {
+		r.Cluster = u
+	}
 	return r
 }
 
@@ -167,6 +265,20 @@ func isNoRoute(err error) bool { return errors.Is(err, workerctl.ErrNoRoute) }
 // SyncAll brings every online worker up to date that needs it, at once, and
 // sums what their purges deleted.
 func (d *Distributed) SyncAll(ctx context.Context) (pc.Result, error) {
+	return d.sync(ctx, "")
+}
+
+// SyncNode brings one worker up to date if it needs it. The router calls it
+// before the worker starts a backend: a worker that just joined knows the
+// settings only from the next pass, and a backend keeps the ones it started
+// with until its model loads again.
+func (d *Distributed) SyncNode(ctx context.Context, nodeID string) error {
+	_, err := d.sync(ctx, nodeID)
+	return err
+}
+
+// sync is SyncAll for the worker with the id only, or for all of them for "".
+func (d *Distributed) sync(ctx context.Context, only string) (pc.Result, error) {
 	d.init()
 	peers, err := d.Peers(ctx)
 	if err != nil {
@@ -187,7 +299,7 @@ func (d *Distributed) SyncAll(ctx context.Context) (pc.Result, error) {
 		wg    sync.WaitGroup
 	)
 	for _, p := range peers {
-		if !p.Online {
+		if !p.Online || (only != "" && p.ID != only) {
 			continue
 		}
 		settings := ForNode(settings, p.LowFreeMiB)
@@ -237,7 +349,7 @@ func (d *Distributed) syncNode(ctx context.Context, p Peer, row NodeSync, settin
 			return total, err
 		}
 		now := d.Now()
-		req := workerctl.PromptCacheSyncRequest{Settings: &settings}
+		req := workerctl.PromptCacheSyncRequest{Settings: &settings, PurgedThrough: cursor}
 		if full != nil {
 			// The log dropped purges this worker missed: everything used
 			// before the newest of them goes. It carries the sequence of the

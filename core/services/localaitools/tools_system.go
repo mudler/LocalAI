@@ -93,7 +93,7 @@ func registerSystemTools(s *mcp.Server, client LocalAIClient, opts Options) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        ToolSetModelMemoryPolicy,
-		Description: "Change Settings > Models in memory: models kept loaded, model swap, eviction order and retries, idle unload, the memory reclaimer and the GPU memory budget. Only the given fields change. In distributed mode the values apply to every frontend and, per node, to every worker. Requires user confirmation per safety rule 1.",
+		Description: "Change Settings > Models in memory: models kept loaded, model swap, eviction order and retries, idle unload, the memory reclaimer, the GPU memory budget and the cluster copy of the disk prompt cache. Only the given fields change. In distributed mode the values apply to every frontend and, per node, to every worker. Requires user confirmation per safety rule 1.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args ModelMemoryPolicy) (*mcp.CallToolResult, any, error) {
 		if err := client.SetModelMemoryPolicy(ctx, args); err != nil {
 			return errorResult(err), nil, nil

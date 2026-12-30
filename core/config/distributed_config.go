@@ -94,6 +94,8 @@ type DistributedConfig struct {
 	// place of the old one. --storage-accept-blob-backend /
 	// LOCALAI_STORAGE_ACCEPT_BLOB_BACKEND
 	StorageAcceptBlobBackend string
+	// PromptCacheStorage is the bucket of the cluster copy of the prompt cache.
+	PromptCacheStorage PromptCacheStorage
 
 	// Timeout configuration (all have sensible defaults — zero means use default)
 	MCPToolTimeout          time.Duration // MCP tool execution timeout (default 360s)
@@ -191,6 +193,9 @@ func (c DistributedConfig) Validate() error {
 		(c.StorageAccessKey == "" && c.StorageSecretKey != "") {
 		return fmt.Errorf("storage-access-key and storage-secret-key must both be set or both empty")
 	}
+	if err := c.validatePromptCacheStorage(); err != nil {
+		return err
+	}
 	// The registration token guards both the node HTTP register/heartbeat
 	// endpoints and the worker file-transfer server (which fails open on an
 	// empty token). Enforce it when registration auth is required (the granular
@@ -237,6 +242,70 @@ func (c DistributedConfig) Validate() error {
 		return fmt.Errorf("%s must not be negative", FlagModelConfigResyncInterval)
 	}
 	return nil
+}
+
+// PromptCacheStorage is an S3 bucket for the cluster copy of the prompt cache.
+// Without a bucket, the copy uses the store of the file staging.
+//
+// The workers hold the credentials of the file staging, and with them a worker
+// can read and delete the copies of every user. Only a bucket that those
+// credentials do not open keeps the copies apart, so the credentials here are
+// for the frontends only.
+type PromptCacheStorage struct {
+	Bucket string // --prompt-cache-storage-bucket / LOCALAI_PROMPT_CACHE_STORAGE_BUCKET
+	// The others are the ones of the file staging when they are empty.
+	URL       string // --prompt-cache-storage-url / LOCALAI_PROMPT_CACHE_STORAGE_URL
+	Region    string // --prompt-cache-storage-region / LOCALAI_PROMPT_CACHE_STORAGE_REGION
+	AccessKey string // --prompt-cache-storage-access-key / LOCALAI_PROMPT_CACHE_STORAGE_ACCESS_KEY
+	SecretKey string // --prompt-cache-storage-secret-key / LOCALAI_PROMPT_CACHE_STORAGE_SECRET_KEY
+}
+
+func (c DistributedConfig) validatePromptCacheStorage() error {
+	s := c.PromptCacheStorage
+	if s.Bucket == "" {
+		if s != (PromptCacheStorage{}) {
+			return fmt.Errorf("prompt-cache-storage-bucket must be set when another prompt-cache-storage option is")
+		}
+		return nil
+	}
+	if (s.AccessKey == "") != (s.SecretKey == "") {
+		return fmt.Errorf("prompt-cache-storage-access-key and prompt-cache-storage-secret-key must both be set or both empty")
+	}
+	if s.URL == "" && c.StorageURL == "" {
+		return fmt.Errorf("prompt-cache-storage-bucket needs prompt-cache-storage-url or storage-url")
+	}
+	return nil
+}
+
+// PromptCacheBucket is the S3 bucket of the cluster copy, with what the file
+// staging gives. ok is false when the copy uses the store of the file staging.
+func (c DistributedConfig) PromptCacheBucket() (s PromptCacheStorage, ok bool) {
+	s = c.PromptCacheStorage
+	if s.Bucket == "" {
+		return s, false
+	}
+	s.URL, s.Region = cmp.Or(s.URL, c.StorageURL), cmp.Or(s.Region, c.StorageRegion)
+	if s.AccessKey == "" {
+		s.AccessKey, s.SecretKey = c.StorageAccessKey, c.StorageSecretKey
+	}
+	return s, true
+}
+
+// PromptCacheOpenToWorkers reports whether the credentials that the workers
+// have for the file staging open the bucket of the cluster copy too. LocalAI
+// cannot see the rights of another key, so false is no proof.
+func (c DistributedConfig) PromptCacheOpenToWorkers() bool {
+	s, ok := c.PromptCacheBucket()
+	return c.StorageURL != "" &&
+		(!ok || s.AccessKey == c.StorageAccessKey || (s.URL == c.StorageURL && s.Bucket == c.StorageBucket))
+}
+
+// WorkersShareNATS reports whether a worker can read the messages that the
+// NATS server at natsURL carries to other workers: only a credential for each
+// worker limits it to its own subjects. LocalAI cannot see whether the server
+// also takes clients without one, so false is no proof.
+func (c DistributedConfig) WorkersShareNATS(natsURL string) bool {
+	return natsURL != "" && !c.NatsAuthConfig().CanMintWorkers()
 }
 
 // Distributed config options
@@ -404,6 +473,14 @@ func WithStorageAccessKey(key string) AppOption {
 func WithStorageSecretKey(key string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.Distributed.StorageSecretKey = key
+	}
+}
+
+// WithPromptCacheStorage sets the bucket of the cluster copy of the prompt
+// cache.
+func WithPromptCacheStorage(s PromptCacheStorage) AppOption {
+	return func(o *ApplicationConfig) {
+		o.Distributed.PromptCacheStorage = s
 	}
 }
 

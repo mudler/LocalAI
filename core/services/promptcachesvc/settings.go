@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"github.com/mudler/LocalAI/core/config"
@@ -12,9 +13,10 @@ import (
 
 // WireSettings turns the settings of the frontends into what a worker
 // applies. authOn and users feed the automatic per-user quota, which the
-// worker computes from its own cap. Version is a hash of the values, so every
+// worker computes from its own cap. optOut are the models (model16) kept out
+// of the cluster copy. Version is a hash of the values, so every
 // frontend gives the same version for the same settings without a counter.
-func WireSettings(c config.PromptCacheConfig, authOn bool, users int) workerctl.PromptCacheSettings {
+func WireSettings(c config.PromptCacheConfig, authOn bool, users int, optOut ...string) workerctl.PromptCacheSettings {
 	s := workerctl.PromptCacheSettings{
 		Disabled:        c.DiskDisabled,
 		MaxSizeMiB:      c.MaxSizeMiB,
@@ -28,6 +30,11 @@ func WireSettings(c config.PromptCacheConfig, authOn bool, users int) workerctl.
 		ReclaimDryRun:   c.ReclaimDryRun,
 		AuthOn:          authOn,
 		Users:           users,
+	}
+	if c.Cluster && !c.DiskDisabled {
+		sorted := slices.Clone(optOut)
+		slices.Sort(sorted)
+		s.Cluster = &workerctl.PromptCacheCluster{UploadMbps: c.ClusterUploadMbps, OptOut: slices.Compact(sorted)}
 	}
 	return versioned(s)
 }
@@ -70,5 +77,9 @@ func ConfigOf(s workerctl.PromptCacheSettings) config.PromptCacheConfig {
 	c.CriticalFreeMiB = s.CriticalFreeMiB
 	c.ReclaimDisabled = s.ReclaimOff
 	c.ReclaimDryRun = s.ReclaimDryRun
+	if s.Cluster != nil {
+		c.Cluster = true
+		c.ClusterUploadMbps = s.Cluster.UploadMbps
+	}
 	return c
 }

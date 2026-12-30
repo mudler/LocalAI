@@ -6,6 +6,7 @@ import (
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/promptcache"
+	"github.com/mudler/LocalAI/core/services/workerctl"
 	pc "github.com/mudler/LocalAI/pkg/promptcache"
 )
 
@@ -39,6 +40,70 @@ type NodeStatus struct {
 	Namespaces int          `json:"namespaces"`
 	Status     pc.Status    `json:"status"`
 	Models     []ModelUsage `json:"models"`
+	// Cluster is what the node does for the cluster copy; absent for a node
+	// that did not answer, and outside distributed mode.
+	Cluster *NodeClusterStatus `json:"cluster,omitempty"`
+}
+
+// NodeClusterStatus is what one node does for the cluster copy. The counters
+// start at the start of the worker.
+type NodeClusterStatus struct {
+	// Supported is false for a worker of a version without the cluster copy.
+	Supported bool `json:"supported"`
+	// BacklogFiles and BacklogBytes wait for their upload.
+	BacklogFiles  int   `json:"backlog_files"`
+	BacklogBytes  int64 `json:"backlog_bytes"`
+	UploadedBytes int64 `json:"uploaded_bytes"`
+	// Pulls counts the entries fetched from the store. A pulled entry that
+	// the backend read is a hit, one that it did not read in time a miss.
+	Pulls  int64 `json:"pulls"`
+	Hits   int64 `json:"hits"`
+	Misses int64 `json:"misses"`
+	// Skipped counts the entries not uploaded, by reason: too_large,
+	// superseded, opt_out or purged.
+	Skipped        map[string]int64 `json:"skipped,omitempty"`
+	LastError      string           `json:"last_error,omitempty"`
+	LastErrorAgeMs int64            `json:"last_error_age_ms,omitempty"`
+}
+
+// ClusterStatus is the state of the cluster copy of a distributed cluster.
+type ClusterStatus struct {
+	// Enabled is true when the switch is on and nothing stands in the way.
+	Enabled bool `json:"enabled"`
+	// OffReason says why the copy does not run although the switch is on:
+	// disk_cache_off or no_common_store.
+	OffReason string `json:"off_reason,omitempty"`
+	// Store is what the central store holds; absent while the switch is off.
+	Store *StoreStatus `json:"store,omitempty"`
+	// Pulls, Hits and Misses sum the nodes that answered.
+	Pulls  int64 `json:"pulls"`
+	Hits   int64 `json:"hits"`
+	Misses int64 `json:"misses"`
+}
+
+// StoreStatus is what the central store holds.
+type StoreStatus struct {
+	// Kind is s3 or frontend.
+	Kind     string `json:"kind"`
+	Files    int    `json:"files"`
+	Bytes    int64  `json:"bytes"`
+	MaxBytes int64  `json:"max_bytes"`
+}
+
+// clusterReporter is a Nodes that has a cluster copy.
+type clusterReporter interface {
+	ClusterStatus(ctx context.Context) *ClusterStatus
+}
+
+func nodeCluster(u *workerctl.PromptCacheClusterUsage) *NodeClusterStatus {
+	if u == nil {
+		return &NodeClusterStatus{}
+	}
+	return &NodeClusterStatus{
+		Supported: true, BacklogFiles: u.BacklogFiles, BacklogBytes: u.BacklogBytes, UploadedBytes: u.UploadedBytes,
+		Pulls: u.Pulled, Hits: u.PullHits, Misses: u.PullMisses, Skipped: u.Skipped,
+		LastError: u.LastError, LastErrorAgeMs: u.LastErrorAgeMs,
+	}
 }
 
 // StatusReport is the disk prompt cache of every node a Nodes reaches.
@@ -54,6 +119,8 @@ type StatusReport struct {
 	// the banner and the inbox items show them next to the link to the
 	// settings.
 	Reclaim ReclaimSwitches `json:"reclaim"`
+	// Cluster is the cluster copy; absent outside distributed mode.
+	Cluster *ClusterStatus `json:"cluster,omitempty"`
 }
 
 // ReclaimSwitches are the settings that decide what happens when the disk
@@ -103,6 +170,9 @@ func Report(ctx context.Context, nodes Nodes, enabled, shared bool, names map[st
 	if err != nil {
 		return resp, err
 	}
+	if c, ok := nodes.(clusterReporter); ok {
+		resp.Cluster = c.ClusterStatus(ctx)
+	}
 	for _, r := range reports {
 		ns := NodeStatus{
 			Node: r.Node, NodeID: r.NodeID, Enabled: r.Enabled, OffReason: r.OffReason, Error: r.Error, CanReclaim: r.CanReclaim, Bytes: r.Bytes, Files: r.Files, Namespaces: len(r.Namespaces),
@@ -115,6 +185,12 @@ func Report(ctx context.Context, nodes Nodes, enabled, shared bool, names map[st
 			resp.Total.Bytes += r.Bytes
 			resp.Total.Files += r.Files
 			resp.Total.CapBytes += r.Status.EffectiveCapBytes
+		}
+		if resp.Cluster != nil && r.Error == "" {
+			ns.Cluster = nodeCluster(r.Cluster)
+			resp.Cluster.Pulls += ns.Cluster.Pulls
+			resp.Cluster.Hits += ns.Cluster.Hits
+			resp.Cluster.Misses += ns.Cluster.Misses
 		}
 		for id, u := range r.Models {
 			ns.Models = append(ns.Models, ModelUsage{Model: names[id], Model16: id, Bytes: u.Bytes, Files: u.Files})
