@@ -1,7 +1,7 @@
 diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
 --- a/tests/test-backend-ops/fusion.cpp
 +++ b/tests/test-backend-ops/fusion.cpp
-@@ -2164,6 +2164,70 @@
+@@ -2198,6 +2198,70 @@
      }
  };
  
@@ -72,7 +72,7 @@ diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.c
  // the gated delta net of a recurrent layer and its inputs (build_recurrent_attn), with the nodes in the order of the
  // CUDA graph_optimize: q, k = rms_norm + scale of the conv output, the gate = softplus(alpha + dt)*a, beta = sigmoid
  // of its logits, the gdn, then the store of the new state and, with replay rollback, of the inputs
-@@ -5072,6 +5136,12 @@
+@@ -5289,6 +5353,12 @@
      test_cases.emplace_back(new test_gdn_prologue(16, 3,  8, 1, false, false, false));
      test_cases.emplace_back(new test_gdn_prologue(4,  3,  3, 2, false, false, true));
      test_cases.emplace_back(new test_gdn_prologue(16, 3, 65, 1, false, false, false));
@@ -82,6 +82,6 @@ diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.c
 +    test_cases.emplace_back(new test_qkv_conv({ 512, 256 }, 64, 2));
 +    test_cases.emplace_back(new test_qkv_conv({ 128, 128, 256 }, 513, 3));
 +    test_cases.emplace_back(new test_qkv_conv({ 256, 512, 384 }, 8, 1));
-     // BF16 q, k, v: the prologue is not fused, the stores are
      test_cases.emplace_back(new test_gdn_prologue(16, 2,  4, 1, true,  true,  false, GGML_TYPE_BF16));
+     test_cases.emplace_back(new test_gdn_prologue(16, 3,  1, 1, false, false, false, GGML_TYPE_BF16));
  

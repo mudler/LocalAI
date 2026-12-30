@@ -214,14 +214,24 @@ static int localai_ext_hc_pre_decide(const llm_graph_context & g, ggml_tensor * 
     return flags;
 }
 
+bool localai_ext_act_f32(const llm_graph_context & g) {
+    return g.cparams.act_type == GGML_TYPE_F32;
+}
+
 bool localai_ext_hc_pre_would_build(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
         ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject, float eps, int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return false;
+    }
     return localai_ext_hc_pre_decide(g, x, w_norm, w_down, w_up, w_inject, w_down_inject, eps, il, true) >= 0;
 }
 
 bool localai_ext_build_hc_pre(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * w_norm,
         ggml_tensor * w_down, ggml_tensor * w_up, ggml_tensor * w_inject, ggml_tensor * w_down_inject,
         float eps, int il, ggml_tensor ** mixed, ggml_tensor ** inject) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return false;
+    }
     // 0. a decode or verify step: the few-row node of the same mix (localai.hc.few)
     if (x != nullptr && x->ne[3] == 1 && x->ne[2] < 32) {
         return localai_ext_build_hc_few(g, x, w_norm, w_down, w_up, w_inject, w_down_inject, eps, il, mixed, inject);

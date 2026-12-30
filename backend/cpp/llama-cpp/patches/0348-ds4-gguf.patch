@@ -66,7 +66,7 @@ the same path as before.
              const std::string arch = gguf_get_val_str(ctx, arch_id);
 --- a/src/llama-arch.cpp
 +++ b/src/llama-arch.cpp
-@@ -945,6 +945,9 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+@@ -948,6 +948,9 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
      { LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,                 "markov_ctx_norm" },
      { LLM_TENSOR_ENGRAM_KV,                              "blk.%d.engram_kv" },
      { LLM_TENSOR_ENGRAM_GATE,                            "blk.%d.engram_gate" },
@@ -76,7 +76,7 @@ the same path as before.
      { LLM_TENSOR_ENGRAM_KV_B,                            "blk.%d.engram_kv_b" },
      { LLM_TENSOR_ENGRAM_LOOKUP_NORM,                     "blk.%d.engram_lookup_norm" },
      { LLM_TENSOR_ENGRAM_PRE_GAMMA,                       "blk.%d.engram_pre_gamma" },
-@@ -1395,6 +1398,9 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+@@ -1400,6 +1403,9 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
      {LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,     {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
      {LLM_TENSOR_ENGRAM_KV,                  {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
      {LLM_TENSOR_ENGRAM_GATE,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
@@ -88,7 +88,7 @@ the same path as before.
      {LLM_TENSOR_ENGRAM_PRE_GAMMA,           {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
 --- a/src/llama-arch.h
 +++ b/src/llama-arch.h
-@@ -948,6 +948,9 @@ enum llm_tensor {
+@@ -951,6 +951,9 @@ enum llm_tensor {
      LLM_TENSOR_DSPARK_MARKOV_CTX_NORM,
      LLM_TENSOR_ENGRAM_KV,
      LLM_TENSOR_ENGRAM_GATE,
@@ -127,7 +127,7 @@ the same path as before.
  
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
-@@ -2044,6 +2044,16 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+@@ -2050,6 +2050,16 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
          can_prefetch.insert(per_layer_tok_embd);
      }
  
@@ -142,8 +142,8 @@ the same path as before.
 +    }
 +
      // populate tensors_by_name
-     for (auto & [_, ctx_ptr] : ml.ctx_map) {
-         for (auto * cur = ggml_get_first_tensor(ctx_ptr.get()); cur != NULL; cur = ggml_get_next_tensor(ctx_ptr.get(), cur)) {
+     bool has_host_exps = false;
+     for (auto & [ctx_key, ctx_ptr] : ml.ctx_map) {
 --- a/src/llama-model.h
 +++ b/src/llama-model.h
 @@ -610,6 +610,10 @@ struct llama_layer {

@@ -18,7 +18,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmq-few-start.cuh b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
 new file mode 100644
-index 000000000..bf8b1c121
+index 000000000000..bf8b1c1215da
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmq-few-start.cuh
 @@ -0,0 +1,54 @@
@@ -77,13 +77,13 @@ index 000000000..bf8b1c121
 +    return min_ncols;
 +}
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index 6d67446a3..f882c689a 100644
+index edbe7db99f80..a569cbe70118 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -10,6 +10,7 @@
  #include "mmvq.cuh"
  #include "quantize.cuh"
- #include "vecdotq.cuh"
+ #include "quantize-unpack.cuh"
 +#include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
  
  #include <type_traits>

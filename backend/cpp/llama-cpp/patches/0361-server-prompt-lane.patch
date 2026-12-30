@@ -73,7 +73,7 @@ normal path.
 +}
 +#endif
 +
- #if CUDART_VERSION >= 12000 || defined(GGML_USE_MUSA)
+ #if CUDART_VERSION >= 12000 || defined(GGML_USE_MUSA) || defined(GGML_USE_HGGC)
      static const char * cublas_get_error_str(const cublasStatus_t err) {
          return cublasGetStatusString(err);
 @@ -296,6 +310,15 @@ struct ggml_backend_cuda_context {
@@ -94,7 +94,7 @@ normal path.
          return streams[device][stream];
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -4393,11 +4393,21 @@ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int
+@@ -4443,11 +4443,21 @@ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int
  } // namespace localai_greedy
  #endif
  
@@ -171,8 +171,8 @@ normal path.
  #include <atomic>
  #include <cstdlib>
  #include <thread>
-@@ -1227,6 +1231,240 @@ static bool add_mtmd_chunk(const server_slot & slot, const mtmd_input_chunk * ch
-     return true;
+@@ -1233,6 +1237,240 @@ static int process_mtmd_chunk(const server_slot & slot, server_mbatch & mbatch,
+             llama_n_batch(slot.ctx_tgt), &new_n_past, slot.spec ? cb : nullptr, &data);
  }
  
 +// LocalAI 0361: prompt lane. Mark the calling thread as a lane thread for ggml-cuda, whose streams then get the
@@ -412,7 +412,7 @@ normal path.
  //
  // server_context_impl (private implementation)
  //
-@@ -1416,6 +1654,8 @@ private:
+@@ -1422,6 +1660,8 @@ private:
      }
  
      void destroy() {
@@ -421,7 +421,7 @@ normal path.
          // LocalAI: bounded, so a stop never races the next model load for long
          flush_prompt_cache(ggml_time_us() + 3000000);
  
-@@ -2100,6 +2340,13 @@ private:
+@@ -2106,6 +2346,13 @@ private:
              SRV_TRC("%s", "context checkpoints disabled\n");
          }
  
@@ -435,7 +435,7 @@ normal path.
          model_name = server_get_model_name(params_base);
  
          model_aliases = params_base.model_alias;
-@@ -2579,6 +2826,298 @@ private:
+@@ -2583,6 +2830,298 @@ private:
      int32_t spec_vocab_tokens = 0;     // LocalAI: tokens the verifies of this step produced
      int64_t spec_vocab_us     = 0;     // LocalAI: drafter time of this step
  
@@ -734,7 +734,7 @@ normal path.
      // start a prompt from the cells of another slot that holds a longer prefix of it, busy or idle:
      // seq_cp shares the cells, nothing is copied or computed again. Returns the new n_past.
      int32_t paged_attach(server_slot & slot, int32_t n_past) {
-@@ -2880,7 +3419,7 @@ private:
+@@ -2884,7 +3423,7 @@ private:
                  const auto type = slot.task->type;
                  // score requests are short forks of one prompt: never a victim
                  if (type != SERVER_TASK_TYPE_TTS && type != SERVER_TASK_TYPE_REALTIME && type != SERVER_TASK_TYPE_TRANSCRIBE_RT &&
@@ -743,7 +743,7 @@ normal path.
                      cands.push_back({ slot.id, slot.task->id, paged_resumable(slot), slot.paged_n_preempted, paged_n_cells(slot) });
                  }
              }
-@@ -4061,7 +4600,10 @@ private:
+@@ -4104,7 +4643,10 @@ private:
      }
  
      // n_tokens_cur: the number of tokens added to the batch for the current slot
@@ -755,7 +755,7 @@ normal path.
          const int id_task = slot.task->id;
  
          // the checkpoints of the current task, of the last min-step tokens and the oldest one are kept
-@@ -4115,7 +4657,8 @@ private:
+@@ -4158,7 +4700,8 @@ private:
              }
          }
  
@@ -765,7 +765,7 @@ normal path.
          auto & cur = *ckpt;
  
          cur.id_task = id_task;
-@@ -4125,17 +4668,19 @@ private:
+@@ -4168,17 +4711,19 @@ private:
          //       this is not true for SWA models: https://github.com/ggml-org/llama.cpp/pull/24411#issuecomment-4677983225
          cur.update_pos(slot.prompt.n_tokens() - n_tokens_cur, pos_min, pos_max);
  
@@ -790,7 +790,7 @@ normal path.
      }
  
      // checkpoints are appended to the slot save file, after the llama state payload
-@@ -5022,6 +5567,9 @@ private:
+@@ -5065,6 +5610,9 @@ private:
                          break;
                      }
                  }
@@ -800,7 +800,7 @@ normal path.
              }
          } catch (const std::exception & e) {
              SRV_ERR("pre_decode() failed: %s\n", e.what());
-@@ -5068,6 +5616,21 @@ private:
+@@ -5111,6 +5659,21 @@ private:
              llama_set_embeddings(ctx_tgt, slot_batched->need_embd());
          }
  
@@ -822,7 +822,7 @@ normal path.
          int32_t off_next = 0;
          int32_t n_batch = llama_n_batch(ctx_tgt);
          const int64_t t_step = ggml_time_us(); // LocalAI: spec_adaptive
-@@ -5115,6 +5678,9 @@ private:
+@@ -5158,6 +5721,9 @@ private:
                  break; // stop any further processing
              }
          }
@@ -832,7 +832,7 @@ normal path.
          if (spec_lookup_enabled) {
              spec_lookup.finish(ggml_time_us(), batch.size() == spec_n_decode); // LocalAI: include verification cost
          }
-@@ -5250,6 +5816,7 @@ private:
+@@ -5293,6 +5859,7 @@ private:
  
      void pre_decode() {
          start_waiting_slots();
@@ -840,7 +840,7 @@ normal path.
          // the recomputed tokens of a paused request are decoded by now, it goes on where it was
          iterate(slots, [&](server_slot & slot) {
              if (slot.state == SLOT_STATE_PREEMPTED && slot.prompt.n_tokens() == (int32_t) slot.preempt_tokens.size()) {
-@@ -5712,6 +6279,9 @@ private:
+@@ -5755,6 +6322,9 @@ private:
  
                  // this slot still has a prompt to be processed
                  if (slot.state == SLOT_STATE_PROCESSING_PROMPT || slot.state == SLOT_STATE_STARTED) {
@@ -850,7 +850,7 @@ normal path.
                      // LocalAI paged serving: admission, then the recompute of a preempted slot
                      if (params_base.paged_serving) {
                          const int64_t n_need = slot.paged_stashed ?
-@@ -5736,8 +6306,11 @@ private:
+@@ -5779,8 +6349,11 @@ private:
                      // used to determine the number of tokens added to the batch for the current slot
                      const auto n_tokens_prev = batch.size();
  
@@ -862,7 +862,7 @@ normal path.
                          slot.stats.update_prompt_start();
  
                          slot.state = SLOT_STATE_PROCESSING_PROMPT;
-@@ -6064,6 +6637,11 @@ private:
+@@ -6107,6 +6680,11 @@ private:
                          }
                      } // end of SLOT_STATE_STARTED
  
@@ -874,7 +874,7 @@ normal path.
                      if (!slot.can_split()) {
                          // cannot fit the prompt in the current batch - will try next iter
                          // with non-causal attention the whole batch must fit in one ubatch, see llama_decode
-@@ -6435,6 +7013,11 @@ private:
+@@ -6478,6 +7056,11 @@ private:
                              n_tokens_start > slot.prompt.checkpoints.back()->n_tokens + params_base.checkpoint_min_step);
                      SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
  

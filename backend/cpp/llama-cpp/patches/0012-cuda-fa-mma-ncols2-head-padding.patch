@@ -18,11 +18,11 @@ ggml/src/ggml-cuda/localai-fa-ncols2.cuh; the hooks in fattn.cu carry
 backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
-index 9515082e7..dd8163e5b 100644
+index 55f66c469103..d2de316ba570 100644
 --- a/ggml/src/ggml-cuda/fattn.cu
 +++ b/ggml/src/ggml-cuda/fattn.cu
-@@ -263,6 +263,8 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_ncols1(ggml_backend_cuda_con
-     ggml_cuda_flash_attn_ext_mma_f16_case<DKQ, DV, 64/ncols2, ncols2, type_K, type_V>(ctx, dst);
+@@ -532,6 +532,8 @@ static constexpr int ggml_cuda_flash_attn_ext_mma_f16_ncols2_max(const int dkq)
+     }
  }
  
 +#include "localai-fa-ncols2.cuh" // LocalAI: switch of the least-padding ncols2 (0012)
@@ -30,9 +30,9 @@ index 9515082e7..dd8163e5b 100644
  static int ggml_cuda_flash_attn_ext_mma_f16_get_ncols2(const int cc, const ggml_tensor * dst) {
      const ggml_tensor * KQV     = dst;
      const ggml_tensor * Q       = dst->src[0];
-@@ -315,6 +317,19 @@ static int ggml_cuda_flash_attn_ext_mma_f16_get_ncols2(const int cc, const ggml_
-     while (gqa_ratio > ncols2 && ncols2 < ncols2_max) {
-         ncols2 *= 2;
+@@ -590,6 +592,22 @@ static int ggml_cuda_flash_attn_ext_mma_f16_get_ncols2(const int cc, const ggml_
+     if (Q->ne[0] == 80 && ncols2 == 2) { // Gap in the compiled ncols2 values.
+         return 1;
      }
 +
 +    // For large batches use the ncols2 with the least head padding, ties go to the larger ncols2.
@@ -42,6 +42,9 @@ index 9515082e7..dd8163e5b 100644
 +            Q->ne[1] >= 32 && ggml_get_op_params_i32(dst, 4) == 0) {
 +        const auto padded = [&](const int n) { return (gqa_ratio + n - 1) / n * n; };
 +        for (const int n : {4, 2}) {
++            if (Q->ne[0] == 80 && n == 2) { // LocalAI: ncols2 == 2 is not compiled for head size 80 (0012)
++                continue;
++            }
 +            if (padded(n) < padded(ncols2)) {
 +                ncols2 = n;
 +            }
@@ -52,7 +55,7 @@ index 9515082e7..dd8163e5b 100644
  
 diff --git a/ggml/src/ggml-cuda/localai-fa-ncols2.cuh b/ggml/src/ggml-cuda/localai-fa-ncols2.cuh
 new file mode 100644
-index 000000000..ae397f8de
+index 000000000000..ae397f8dee53
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-fa-ncols2.cuh
 @@ -0,0 +1,19 @@

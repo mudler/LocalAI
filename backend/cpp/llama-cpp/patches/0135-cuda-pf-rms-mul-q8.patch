@@ -15,10 +15,10 @@ localai_prefill_fusion:true) or LLAMA_LOCALAI_PF_RMS_MUL_Q8=1.
 
 diff --git a/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu b/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu
 new file mode 100644
-index 0000000..0c8357b
+index 000000000000..c2a3a1be444b
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-pf-fam-rms_mul_q8.cu
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,261 @@
 +// LocalAI: the self-test family of the prefill framework (patch 0135), see localai-pf.cuh.
 +//
 +// RMS_NORM -> MUL (an F32 norm weight) of a prompt batch, whose output is read by quantized matmuls that run in full
@@ -73,8 +73,8 @@ index 0000000..0c8357b
 +    tmp = block_reduce<block_reduce_method::SUM, block_size>(tmp, s_sum);
 +    const float scale = rsqrtf(tmp / ncols + eps);
 +
-+    constexpr int vals_per_scale = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 64 : 32;
-+    constexpr int vals_per_sum   = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 16 : 32;
++    constexpr int vals_per_scale = 32;
++    constexpr int vals_per_sum   = 32;
 +
 +#pragma unroll
 +    for (int k = 0; k < vpt; k++) {
@@ -126,14 +126,7 @@ index 0000000..0c8357b
 +            const int     iqs = i0 % QK8_1_MMQ;
 +
 +            ((char4 *) img[ib].qs)[iqs/4] = q;
-+            if (ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6) {
-+                if (iqs % 16 == 0 && iqs < 96) {
-+                    img[ib].d2s6[2 + iqs/16] = sum;
-+                    if (iqs % 64 == 0) {
-+                        img[ib].d2s6[iqs/64] = d;
-+                    }
-+                }
-+            } else if (iqs % 32 == 0) {
++            if (iqs % 32 == 0) {
 +                if (ds_layout == MMQ_Q8_1_DS_LAYOUT_DS4) {
 +                    img[ib].ds4[iqs/32] = make_half2(d, sum);
 +                } else {
@@ -238,11 +231,6 @@ index 0000000..0c8357b
 +            break;
 +        case MMQ_Q8_1_DS_LAYOUT_DS4:
 +            ggml_cuda_kernel_launch(localai_pf_rms_mul_q8<block_size, vpt, MMQ_Q8_1_DS_LAYOUT_DS4>, params,
-+                (const float *) a.x->data, (const float *) a.w->data, (float *) a.mul->data, (block_q8_1_mmq *) image,
-+                (int) a.x->ne[0], s_row, nrows, eps);
-+            break;
-+        case MMQ_Q8_1_DS_LAYOUT_D2S6:
-+            ggml_cuda_kernel_launch(localai_pf_rms_mul_q8<block_size, vpt, MMQ_Q8_1_DS_LAYOUT_D2S6>, params,
 +                (const float *) a.x->data, (const float *) a.w->data, (float *) a.mul->data, (block_q8_1_mmq *) image,
 +                (int) a.x->ne[0], s_row, nrows, eps);
 +            break;

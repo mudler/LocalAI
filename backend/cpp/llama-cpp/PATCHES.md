@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-`a1798caa4710c4e0a59bdad63f2e8aae69e1b65f`. Before the build, `prepare.sh`
+`a83f1919fa053dd218e2bec17b59624feb70541a`. Before the build, `prepare.sh`
 applies all 139 patches through `0362-prompt-cache-disk-live-speed.patch` in filename order.
 If a patch fails to apply, the build stops.
 
@@ -170,7 +170,7 @@ description. `patch` ignores all of it.
 | `0351-moe-fit-user-tier.patch` | `common/`, all backends. A MoE cache size that the user sets (`moe_cache_mib`) without a host tier size is kept exactly. The streaming fit (0083) used it as a minimum and grew it to the room on the GPU. Only a cache that the fit reserved itself is sized again. A user size also stays when the prompt ubatch does not fit (0089), and the read-ahead slots (0084) come on top of it, or read-ahead goes off. The rules are `grown_device_tier`, `device_tier_floor` and `place_read_ahead` in `moe_stream_policy.h` (unit tested). No switch: it is a fix. |
 | `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below: "Rules for 0352". |
 | `0353-cuda-qkv-conv-replay.patch` | CUDA, the in-place convolution of 0322 in a context that keeps rollback snapshots (a drafter is loaded: MTP, a draft model or n-gram drafting), prompt batches of 64 tokens or more. In such a context the conv state of a recurrent layer is a history (`build_conv_state_replay`): `GET_ROWS` takes the window columns from the history and the store writes the last columns back, so the pattern of 0322 did not match and a NemoChonk Nano prompt kept the `CONCAT` copies of the q, k and v projections and the upstream kernel. `graph_optimize` now moves the `CONCAT` nodes in front of the `GET_ROWS`, and the kernel of 0322 reads the window through the column indices and writes the store with the strides of the history, with the arithmetic of `ssm_conv_state_f32`, so the output is bit-identical. On when unset wherever 0322 runs; it never runs where 0322 does not. `LLAMA_LOCALAI_QKV_CONV_REPLAY=0` (`localai_qkv_conv_replay:false`) keeps the `CONCAT` copy and the upstream kernel in such a context. `LLAMA_LOCALAI_QKV_CONV_TRACE` is for debugging. Rules below. |
-| `0354-cuda-mul-mat-strided-batched-dim3.patch` | Backport of ggml-org/llama.cpp#35989 (merged as `3c13a6e30951f860e91391cc898ed1407daa3c73`, 2026-12-27; not in the pin), by Pascal (@ServeurpersoCom). CUDA, the cuBLAS route of `MUL_MAT`: a batched product whose src0 is broadcast across dim 3 only (`r2 == 1`, `ne03 == 1`, `ne02 > 1`, src0 and src1 contiguous across dim 2) runs one `cublasGemmStridedBatchedEx` per dim 3 index, where the pin builds a pointer list for every matrix and calls `cublasGemmBatchedEx`. The Qwen4 conv layers of a prompt batch with many sequences have this shape. No switch (see "Rules for 0354"). **Drop it when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`.** |
+| ~~`0354-cuda-mul-mat-strided-batched-dim3.patch`~~ | Dropped at the bump to `a83f1919f` (December 2026): the pin contains ggml-org/llama.cpp#35989 as `3c13a6e30951f860e91391cc898ed1407daa3c73`. The lines the patch and its test overlay added are identical to the added lines of that commit (checked line by line: the `else if` branch of `ggml_cuda_mul_mat_cublas_impl` and the `BF16 x F32 1x37x4` test case). Nothing else of the patch remains. |
 | `0355-prompt-cache-disk-content-id.patch` | `tools/server/`, all backends. The compat id of the disk prompt cache identifies a model file (also mmproj, draft, LoRA, control vector) by base name, size and the sha256 in `<file>.sha256`, when that file is not older than the model file; else by path, size and mtime as upstream. A copy of the same weights on another machine can then read an entry. Every shard of a split GGUF (`split.count`, `gguf_shards.h`) is identified this way, because the first shard can hold metadata only. Covered by `prompt_cache_disk_check`. |
 | `0356-logprobs-top-only.patch` | `tools/server/`, all backends; replies with log-probabilities. The server computes only the probabilities a reply reads: an exact path (always on) with upstream's steps into a kept array, dividing only the entries it returns, so every value is bit-identical; and a one-pass path that selects the top tokens with the top-k scan of 0021 and sums the exponentials with a vector exponential, with no candidate array. The one-pass probabilities differ from upstream's in the last digits; tokens and order do not. Automatic: on for a load whose GPUs share the memory of the CPU (measured on Jetson Thor), off elsewhere; `LLAMA_LOCALAI_FAST_LOGPROBS=0` (`localai_fast_logprobs:false`) keeps the exact path and `LLAMA_LOCALAI_FAST_LOGPROBS=1` (`localai_fast_logprobs:true`) takes the one pass on any device. See "Rules for 0356". |
 | `0357-sampler-chain-no-reserve.patch` | llama.cpp library, all backends; requests sampled on the backend. `set_sampler()` asks for a scheduler reserve only when the chains do not fit the chains that the last reserve counted (each chain no more backend nodes than a different counted chain, on any sequence), not for every request, and not when a sampler is removed; it marks the graphs of every arena as not allocated instead. Follows upstream ggml-org/llama.cpp#35544 (open), changed for the graph arenas of this series. Same output, so no switch. **Drop it when the pin contains #35544.** See "Rules for 0357". |
@@ -5751,6 +5751,47 @@ than force the old hunk in.
    - Bench smoke against the last recorded numbers.
 5. Record the result in the bump pull request.
 
+## Pin bump to `a83f1919f` (December 2026)
+
+The bump moved the pin from `a1798caa4` over 136 upstream commits (20 touch `ggml/src/ggml-cuda`, 9 `src/llama-*`, 8
+`tools/server`, 10 `common/`). The series then went through 0361 (master moved while the bump was prepared). All 136
+patches are kept, in the same order, except 0354, which was dropped (see below). 16 patches needed a hand port, 16 more
+were regenerated because earlier context moved, and the rest apply unchanged at fuzz 0.
+
+| Patch | Upstream change | Port |
+|---|---|---|
+| 0001 | `slot.set_batch_decision` is `set_batch_span` | context line and the hunk in the prompt loop |
+| 0018 | BF16 activations (`--act-type bf16`) add `f32_act` to `build_lora_mm` | the reduced head rows are chosen before the matmul |
+| 0022 | `graph_reserve` clears the arenas in another function | `gf_res_invalidate()` in the second reset |
+| 0080 | `act_type` sits between the cache types and the MoE cache fields | one field in `common_params` |
+| 0134 | `enable_graph_optimization` became `ggml_cuda_graph_opt_enabled()` | the call of `localai_pf_optimize` |
+| 0144 | `type_act` in `llama_context_params`, `--act-type` option; `llama_kv_cache_dsa_iswa` takes the SWA cache types | the two SWA cache types go after `type_act` and the option; `glm-dsa.cpp` passes them |
+| 0135 | the D2S6 q8_1 layout is gone from MMQ | the rms-mul-q8 kernel writes the plain layout only |
+| 0348 | `load_tensors` has `bool has_host_exps` between the PLE prefetch block and the `ml.ctx_map` loop | the Engram prefetch block stays after the PLE block; the later hunk context follows |
+| 0155 | `vecdotq.cuh` include in `mmq-few.cu` became `quantize-unpack.cuh` | the include hunk |
+| 0322 | the SSM conv fusion also takes a cast (`ggml_cuda_is_cast`) | the qkv conv try-fuse stays on `CONCAT` only |
+| 0328 | MMQ tiles are chosen by `ggml_cuda_mmq_get_load_tiles` | the PTQ1_0 loader is a case there; MMVQ through `mmvq_get_src1_q8_1` |
+| 0333 | the same MMVQ restructure | the planar path calls the new helper |
+| 0337 | the same | the planar-image lookup and its assert |
+| 0353 | the SSM conv fusion also takes a cast, so 0322 keeps its own `CONCAT` block | the call of `try_fuse_hist` follows the one of 0322 in that block |
+| 0359 | the vision-token branch of the batch loop in `speculative.cpp` has a `t.source` case | the skip of tokens that the tail cuts goes before that branch |
+| 0361 | `common-context.cuh` has `GGML_USE_HGGC` in its `#if`; `add_mtmd_chunk` moved | the two blocks go before the `#if` and before `server_context_impl` |
+| 0354 | dropped: the pin contains #35989 (`3c13a6e30`) | the added lines of the patch and of its test overlay are identical to the added lines of that commit, checked line by line; the patch and the overlay are removed |
+
+The patches 0012, 0014, 0015, 0016, 0025, 0026, 0092, 0109, 0115, 0119, 0120, 0121, 0125, 0140, 0149 and 0150 are
+regenerated for the new context. The `patches/tests` overlays 0109, 0140, 0240
+and 0322 follow the new `test_ssm_conv_state` signature and a changed neighbour line. The ext test cases of `ffn.post` and
+`hc.link` declare group `other`, where they are registered (upstream's `--check-groups` test now checks this).
+
+The extension needed three changes. The hook of `localai.q8.few` moved into `mmvq_get_src1_q8_1`, which also serves the
+grouped mat-vec, so the one image of an input now also serves a MUL_MAT_ID step of one token (it was limited to
+`ids == nullptr`). `check-hooks.sh` follows two changed Qwen4 lines. Upstream's BF16 support sets a compute type from the stream type in `build_hc_mix` (`qwen4exp_compute_type`, which accepts F32 or BF16 only) and casts `block_out` and `inject` to the residual type in `build_hc_combine`. With the 16-bit rows of the extension (F16 streams) that asserted at model load, so the hook of `localai.hc.pre` now sits in front of the compute type and converts the streams to F32 there, and the hook of `localai.hc.post` sits in front of the casts. The `localai.moe.down` quantiser (`localai-ext-moe-down.cu`) loses its D2S6 case, as upstream removed that q8_1 layout, and its hook check line is dropped. Upstream's opt-in BF16 activations make every
+extension helper return before it builds a node (`localai_ext_act_f32`): the extension ops read F32 streams.
+
+Upstream overlap to decide on a later bump (only 0354 was dropped): ggml-org/llama.cpp#32458 (top-k candidates straight from
+the logits, after the pin of this bump) overlaps 0021; `c75707e2f` (CUDA mul_mat kernels for skinny matrices at few
+columns, #36014) overlaps the few-row MMQ patches 0015, 0155 and 0156.
+
 ## Upstream watch
 
 When one of these lands upstream, part of 0002 can go. The probe is a grep on
@@ -11247,25 +11288,9 @@ Tests: apply `patches/tests/0322-qkv-conv-tests.diff` and `patches/tests/0353-qk
 tile, and a batch too short to fuse. `LLAMA_LOCALAI_QKV_CONV_TRACE` prints the runs ("localai qkv conv replay").
 Also `patch_switches_test` and `patch_report_test`.
 
-## Rules for 0354 (strided batched GEMM for a MUL_MAT broadcast across dim 3, backport of #35989)
+## Rules for 0354 (dropped)
 
-Carried as the pull request has it: one new `else if` before the `cublasGemmBatchedEx` branch of
-`ggml_cuda_mul_mat_cublas_impl` (`ggml/src/ggml-cuda/mm.cu`), and one test case (`tests/0354-mul-mat-strided-batched-dim3-tests.diff`:
-`MUL_MAT` bf16 x f32, m 1, n 37, k 4, 8 matrices in dim 2, src1 repeated 3 times in dim 3).
-
-- **No switch.** The series does not require a switch for an upstream backport that is carried as the pull request has
-  it (0081 is the example: "unmodified ... No switch"). This one only chooses another way to run the same product, and
-  it is merged upstream, so it is not ours to keep optional. The arithmetic is the same: the same cuBLAS compute type and the same operand layout, only the call form
-  changes. cuBLAS may pick another kernel for the strided call, so the last bits of a result are not promised to be
-  the same; `test-backend-ops` compares them to the CPU with its usual error bound.
-- **Discrete GPUs.** The branch is not gated by the device: it is upstream's rule. Upstream measured it on an RTX PRO 6000
-  (prefill of 48 sequences 12,450 to 22,250 t/s, decode and one sequence unchanged).
-- **What the pin gains is not the upstream figure.** Upstream's base of the pull request called `cublasGemmEx` once per
-  matrix when the batch pointers were not 16-byte aligned. The pin has no such loop: it calls `cublasGemmBatchedEx` once
-  with a pointer list. The new branch makes `ne13` strided calls instead, so the gain on the pin is not known from the
-  upstream numbers.
-- **Drop** the patch and its test diff when the pin contains `3c13a6e30951f860e91391cc898ed1407daa3c73`; the new case then
-  comes with the pin.
+The pin carries #35989 (`3c13a6e30951f860e91391cc898ed1407daa3c73`). The patch and its test overlay were dropped at the bump to `a83f1919f`; the lines they added are identical to the added lines of that commit. The rules that stood here (no switch, discrete GPUs, what the pin gained) moved to upstream with the commit.
 
 ## Rules for 0356 (log-probabilities of the top tokens only)
 

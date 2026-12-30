@@ -123,6 +123,9 @@ static ggml_tensor * localai_ext_build_moe_few(const llm_graph_context & g, ggml
 
 ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
         ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch: LLAMA_LOCALAI_EXT_MOE_FP4 (unset or 0 off, 1 on where it was measured, 2 on for every device that
     //    has the kernel)
     if (ggml_tensor * few = localai_ext_build_moe_few(g, x, ids, weights, w_gate, w_up, w_down, n_expert, n_expert_used, plain, il)) {

@@ -12,10 +12,10 @@ Switch: LLAMA_LOCALAI_QKV_CONV (auto, 1, 0); auto is on for Jetson Thor and GB10
 discrete cards included, keep the upstream path unless the switch is 1.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 29de0cc..0cebe7c 100644
+index b318e430e377..c00fdc538fd7 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2001,6 +2001,8 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
+@@ -2054,6 +2054,8 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
      }
  }
  
@@ -24,17 +24,20 @@ index 29de0cc..0cebe7c 100644
  // MUL -> ADD -> SIGMOID -> SCALE of the hyper-connection pre/post weights (deepseek4, glm5-next)
  static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
      const ggml_op ops[4] = { GGML_OP_MUL, GGML_OP_ADD, GGML_OP_UNARY, GGML_OP_SCALE };
-@@ -2136,6 +2138,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2299,6 +2301,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         }
      }
  
-     if (node->op == GGML_OP_CONCAT) {
++    if (node->op == GGML_OP_CONCAT) {
 +        if (int n = localai_qkv_conv::try_fuse(cuda_ctx, cgraph, i)) { // LocalAI: 0322
 +            return n;
 +        }
++    }
++
+     if (node->op == GGML_OP_CONCAT || ggml_cuda_is_cast(node)) {
          if (int n = ggml_cuda_try_fuse_ssm_conv_state(cuda_ctx, cgraph, i)) {
              return n;
-         }
-@@ -2750,6 +2755,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+@@ -2920,6 +2928,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
      ggml_cuda_set_device(cuda_ctx->device);
      for (int i = 0; i < cgraph->n_nodes; ++i) {
          ggml_cuda_gather_ssm_conv_state(cgraph, i, params);
@@ -43,7 +46,7 @@ index 29de0cc..0cebe7c 100644
          ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
      }
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index c69d050..fb3ecc6 100644
+index c69d05020d34..fb3ecc62f88a 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -10,6 +10,7 @@
@@ -67,7 +70,7 @@ index c69d050..fb3ecc6 100644
                  localai_li_small_tile_enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
 new file mode 100644
-index 0000000..44a66a1
+index 000000000000..44a66a131266
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
 @@ -0,0 +1,49 @@
@@ -122,7 +125,7 @@ index 0000000..44a66a1
 +} // namespace localai_qkv_conv
 diff --git a/ggml/src/ggml-cuda/localai-qkv-conv.cuh b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
 new file mode 100644
-index 0000000..2c33b3b
+index 000000000000..2c33b3b3fbb0
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
 @@ -0,0 +1,297 @@

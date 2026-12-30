@@ -80,7 +80,7 @@ static bool localai_ext_rows_weight_ok(const llm_graph_context & g, ggml_backend
 }
 
 ggml_tensor * localai_ext_rows_f32(const llm_graph_context & g, ggml_tensor * x) {
-    if (x == nullptr || x->type != LOCALAI_EXT_ROW16_TYPE) {
+    if (x == nullptr || x->type != LOCALAI_EXT_ROW16_TYPE || !localai_ext_act_f32(g)) {
         return x;
     }
     return ggml_cast(g.ctx0, x, GGML_TYPE_F32);
@@ -104,6 +104,9 @@ bool localai_ext_build_hc_post(const llm_graph_context & g, ggml_tensor * residu
 
 bool localai_ext_build_hc_post_node(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
         ggml_tensor * inject, const int il, ggml_tensor ** out) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return false;
+    }
     // 1. the switch, the model (other models reuse build_hc_combine and read the residual with ops of their own), the layer
     if (localai_ext::hc_post_mode() == 0 || !localai_ext_rows_layer_ok(g, il) || g.model.arch != LLM_ARCH_QWEN4EXP) {
         return false;
@@ -174,6 +177,9 @@ static bool localai_ext_sm_wanted(const llm_graph_context & g, const ggml_tensor
 }
 
 ggml_tensor * localai_ext_build_sm_read(const llm_graph_context & g, ggml_tensor * w, ggml_tensor * streams, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     ggml_backend_dev_t     dev     = nullptr;
     localai_ext_allowed_fn allowed = nullptr;
     if (!localai_ext_sm_wanted(g, streams, il, &dev, &allowed) || !localai_ext_rows_weight_ok(g, dev, w)) {
@@ -202,6 +208,9 @@ ggml_tensor * localai_ext_build_sm_read(const llm_graph_context & g, ggml_tensor
 
 ggml_tensor * localai_ext_build_sm_write(const llm_graph_context & g, ggml_tensor * mix, ggml_tensor * w,
         ggml_tensor * streams, ggml_tensor * update) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     ggml_backend_dev_t     dev     = nullptr;
     localai_ext_allowed_fn allowed = nullptr;
     const int il = localai_ext_rows_layer_of(mix);

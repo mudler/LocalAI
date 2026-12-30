@@ -24,6 +24,9 @@
 typedef bool (*localai_ext_link_allowed_fn)(ggml_backend_dev_t dev, const ggml_tensor * op);
 
 ggml_tensor * localai_ext_build_hc_link(const llm_graph_context & g, ggml_tensor * post, ggml_tensor * inject, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch, the model, a layer of the trunk
     if (localai_ext::hc_link_mode() == 0 || post == nullptr || inject == nullptr || g.model.arch != LLM_ARCH_QWEN4EXP ||
             il < 0 || il >= g.n_layer) {

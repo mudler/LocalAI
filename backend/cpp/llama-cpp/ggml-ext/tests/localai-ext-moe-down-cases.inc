@@ -122,7 +122,7 @@ static void localai_ext_register_moe_down_tests(std::vector<std::unique_ptr<test
     }
     test_cases.emplace_back(new test_localai_moe_down(GGML_TYPE_MXFP4, 4096, 768, 64, 10, 256, LOCALAI_EXT_MOE_DOWN_ACT_SOFTCAP, true));
     test_cases.emplace_back(new test_localai_moe_down(GGML_TYPE_MXFP4, 1024, 256, 32, 10, 130, LOCALAI_EXT_MOE_DOWN_ACT_SOFTCAP, true, true));
-    // other weight types: the three q8_1 layouts of MMQ (D4: Q4_0, DS4: Q4_K, D2S6: Q2_K on a GPU with MMA). NVFP4 needs a
+    // other weight types: the q8_1 layouts of MMQ (D4 and DS4). NVFP4 needs a
     // weight scale (ggml_mul_mat_id_ext), which the node refuses.
     for (ggml_type type : { GGML_TYPE_Q4_0, GGML_TYPE_Q8_0, GGML_TYPE_Q4_K, GGML_TYPE_Q2_K }) {
         test_cases.emplace_back(new test_localai_moe_down(type, 1024, 256, 32, 8, 200, LOCALAI_EXT_MOE_DOWN_ACT_SOFTCAP, true));

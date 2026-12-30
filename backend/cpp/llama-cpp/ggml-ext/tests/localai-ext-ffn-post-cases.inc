@@ -39,7 +39,7 @@ struct test_localai_ffn_post : public test_case {
     }
 
     bool run_whole_graph() override { return true; }
-    test_group group(ggml_tensor *) override { return mode >= 2 ? TEST_GROUP_FUSION : TEST_GROUP_OTHER; }
+    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp, perf cases too
 
     size_t op_size(ggml_tensor * t) override {
         return mode >= 2 ? (size_t) 64 << 30 : test_case::op_size(t);

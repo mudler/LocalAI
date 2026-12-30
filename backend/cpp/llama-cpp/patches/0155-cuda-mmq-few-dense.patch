@@ -18,7 +18,7 @@ localai-patch-report.cu carry "LocalAI" comments. See
 backend/cpp/llama-cpp/PATCHES.md.
 diff --git a/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh b/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh
 new file mode 100644
-index 000000000..2804f3d14
+index 000000000000..fba1f01f6e95
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmq-few-dense.cuh
 @@ -0,0 +1,69 @@
@@ -92,7 +92,7 @@ index 000000000..2804f3d14
 +    return 0;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 1c0a0f8aa..cdf031b8c 100644
+index 6e8f63a29b0b..95a1c068fe57 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -20,6 +20,7 @@
@@ -114,11 +114,11 @@ index 1c0a0f8aa..cdf031b8c 100644
              {
                  char types[256] = {0};
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index 08fed29e3..908b4420c 100644
+index bebb121fca01..2018261768ca 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -12,6 +12,7 @@
- #include "vecdotq.cuh"
+ #include "quantize-unpack.cuh"
  #include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
  #include "localai-moe-group-range.cuh" // LocalAI: MUL_MAT_ID token range of few-row MMQ (0121)
 +#include "localai-mmq-few-dense.cuh" // LocalAI: L2 prefetch on Thor (0155)

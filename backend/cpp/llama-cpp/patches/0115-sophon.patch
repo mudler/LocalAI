@@ -8,7 +8,7 @@ audio and reasoning boundaries. Select the talker's speaker embedding
 per request and decode short batches for streaming speech.
 
 diff --git a/tools/mtmd/models/qwen3a.cpp b/tools/mtmd/models/qwen3a.cpp
-index 1d21ec1e7..2dd628abe 100644
+index 1d21ec1e73e5..2dd628abe6e5 100644
 --- a/tools/mtmd/models/qwen3a.cpp
 +++ b/tools/mtmd/models/qwen3a.cpp
 @@ -59,12 +59,24 @@ ggml_tensor * mtmd_graph_qwen3a::build_conv_stem(ggml_tensor * inp) {
@@ -43,7 +43,7 @@ index 1d21ec1e7..2dd628abe 100644
      return cur;
  }
 diff --git a/tools/mtmd/models/qwen3tts-gen.cpp b/tools/mtmd/models/qwen3tts-gen.cpp
-index 8cee94407..6e192de5c 100644
+index 8cee94407bb0..6e192de5c999 100644
 --- a/tools/mtmd/models/qwen3tts-gen.cpp
 +++ b/tools/mtmd/models/qwen3tts-gen.cpp
 @@ -819,7 +819,8 @@ ggml_cgraph * mtmd_graph_qwen3tts_gen::build() {
@@ -57,7 +57,7 @@ index 8cee94407..6e192de5c 100644
      ggml_tensor * inp_codes = ggml_new_tensor_2d(ctx0, GGML_TYPE_I32, n_frames, n_codes);
      ggml_set_name(inp_codes, "inp_codes");
 diff --git a/tools/mtmd/mtmd-helper-gen.cpp b/tools/mtmd/mtmd-helper-gen.cpp
-index 9326bf2ec..821d74452 100644
+index a3fb461724e1..67181ce69e73 100644
 --- a/tools/mtmd/mtmd-helper-gen.cpp
 +++ b/tools/mtmd/mtmd-helper-gen.cpp
 @@ -204,6 +204,7 @@ public:
@@ -114,10 +114,10 @@ index 9326bf2ec..821d74452 100644
      std::vector<float>   audio_pcm;
      std::vector<float> overlay;
 diff --git a/tools/mtmd/mtmd-helper-impl.h b/tools/mtmd/mtmd-helper-impl.h
-index 32ab6fb05..b747fc430 100644
+index 371cddc24d6c..3cd8361bfcf7 100644
 --- a/tools/mtmd/mtmd-helper-impl.h
 +++ b/tools/mtmd/mtmd-helper-impl.h
-@@ -27,3 +27,18 @@ bool mtmd_helper_fish_dac_decode(mtmd_gen_audio_type type, size_t n_frames, size
+@@ -32,3 +32,18 @@ bool mtmd_helper_fish_dac_decode(mtmd_gen_audio_type type, size_t n_frames, size
      }
      return true;
  }
@@ -137,7 +137,7 @@ index 32ab6fb05..b747fc430 100644
 +    return sophon_stream ? std::min<size_t>(first ? 8 : 10, full_window) : full_window;
 +}
 diff --git a/tools/mtmd/mtmd-helper.cpp b/tools/mtmd/mtmd-helper.cpp
-index e71043641..a8c46e63e 100644
+index c9a4efa9d173..c0d077a17b4c 100644
 --- a/tools/mtmd/mtmd-helper.cpp
 +++ b/tools/mtmd/mtmd-helper.cpp
 @@ -18,6 +18,7 @@
@@ -148,7 +148,7 @@ index e71043641..a8c46e63e 100644
  #include <numeric>
  #include <cinttypes>
  #include <vector>
-@@ -1136,6 +1137,17 @@ mtmd_helper_cap mtmd_helper_get_capabilities(const llama_model * model, const mt
+@@ -1201,6 +1202,17 @@ mtmd_helper_cap mtmd_helper_get_capabilities(const llama_model * model, const mt
      cap.audio_gen = gen_audio_type != MTMD_GEN_AUDIO_TYPE_NONE;
      cap.audio_gen_spk_ref = gen_audio_type == MTMD_GEN_AUDIO_TYPE_QWEN3TTS
                           || gen_audio_type == MTMD_GEN_AUDIO_TYPE_POCKETTTS;
@@ -167,7 +167,7 @@ index e71043641..a8c46e63e 100644
  
      // a tts model without a chat template only outputs audio, it cannot be used for chat
 diff --git a/tools/mtmd/mtmd-helper.h b/tools/mtmd/mtmd-helper.h
-index b4639de3b..9c0589fff 100644
+index adfe581416d3..aafe1648d806 100644
 --- a/tools/mtmd/mtmd-helper.h
 +++ b/tools/mtmd/mtmd-helper.h
 @@ -1,5 +1,6 @@
@@ -177,7 +177,7 @@ index b4639de3b..9c0589fff 100644
  
  #include "ggml.h"
  #include "llama.h"
-@@ -270,6 +271,7 @@ struct mtmd_helper_cap {
+@@ -283,6 +284,7 @@ struct mtmd_helper_cap {
      // output capabilities
      bool text_gen; // false for an audio-only model (tts-only, no chat template)
      bool audio_gen;
@@ -185,7 +185,7 @@ index b4639de3b..9c0589fff 100644
      bool audio_gen_spk_ref; // accepts a speaker reference audio for voice cloning
  };
  typedef struct mtmd_helper_cap mtmd_helper_cap;
-@@ -317,6 +319,7 @@ struct mtmd_helper_gen_audio_inp {
+@@ -330,6 +332,7 @@ struct mtmd_helper_gen_audio_inp {
  
      mtmd_bitmap * speaker_ref; // optional, can be NULL: audio to clone, or a voice bitmap
      const char * speaker_ref_text; // optional, can be NULL: transcript of speaker_ref, for models that use it to clone the voice (e.g. Fish S2, Qwen3-TTS)
@@ -193,7 +193,7 @@ index b4639de3b..9c0589fff 100644
      const char * lang; // optional, can be NULL
  
      int32_t  top_k;
-@@ -442,6 +445,8 @@ struct gen_audio {
+@@ -455,6 +458,8 @@ struct gen_audio {
          mtmd_helper_gen_audio_inp data = mtmd_helper_gen_audio_inp_default();
          std::string prompt_str;
          std::string lang_str;
@@ -202,7 +202,7 @@ index b4639de3b..9c0589fff 100644
          std::string speaker_ref_text_str;
          mtmd::bitmap_ptr speaker_ref_ptr;
  
-@@ -452,6 +457,10 @@ struct gen_audio {
+@@ -465,6 +470,10 @@ struct gen_audio {
          inp & operator=(const inp &)      = delete;
  
          void set_prompt     (std::string p)        { prompt_str = std::move(p); }
@@ -213,7 +213,7 @@ index b4639de3b..9c0589fff 100644
          void set_lang       (std::string l)        { lang_str   = std::move(l); }
          void set_speaker_ref(mtmd::bitmap_ptr bmp) { speaker_ref_ptr = std::move(bmp); }
          void set_speaker_ref_text(std::string t)   { speaker_ref_text_str = std::move(t); }
-@@ -460,6 +469,7 @@ struct gen_audio {
+@@ -473,6 +482,7 @@ struct gen_audio {
          const mtmd_helper_gen_audio_inp * get() {
              data.prompt      = prompt_str.c_str();
              data.prompt_len  = prompt_str.size();
@@ -222,10 +222,10 @@ index b4639de3b..9c0589fff 100644
              data.speaker_ref = speaker_ref_ptr.get();
              data.speaker_ref_text = speaker_ref_text_str.empty() ? nullptr : speaker_ref_text_str.c_str();
 diff --git a/tools/mtmd/mtmd-model.cpp b/tools/mtmd/mtmd-model.cpp
-index 02ab84f05..25331c792 100644
+index d770d249528b..83da120b6c6f 100644
 --- a/tools/mtmd/mtmd-model.cpp
 +++ b/tools/mtmd/mtmd-model.cpp
-@@ -2676,9 +2676,18 @@ struct mtmd_model_loader {
+@@ -2693,9 +2693,18 @@ struct mtmd_model_loader {
                      model.downsample_conv_w = get_tensor(mtmd_format(TN_A_DOWNSAMPLE_CONV, "weight"));
                      model.downsample_conv_b = get_tensor(mtmd_format(TN_A_DOWNSAMPLE_CONV, "bias"));
                      model.mm_1_w = get_tensor(mtmd_format(TN_MM_AUDIO_MLP, 1, "weight"));
@@ -246,7 +246,7 @@ index 02ab84f05..25331c792 100644
                  } break;
              case PROJECTOR_TYPE_QWEN3A:
              case PROJECTOR_TYPE_FISH_RT_A:
-@@ -5276,6 +5285,9 @@ int mtmd_model::n_output_tokens(const mtmd_image_f32 * img) const {
+@@ -5310,6 +5319,9 @@ int mtmd_model::n_output_tokens(const mtmd_image_f32 * img, bool is_video) const
          case PROJECTOR_TYPE_FISH_RT_A:
              {
                  n_patches = (int) mtmd_graph_qwen3a::qwen3a_tokens_for_frames(img->nx());
@@ -257,10 +257,10 @@ index 02ab84f05..25331c792 100644
          case PROJECTOR_TYPE_GLMA:
              {
 diff --git a/tools/mtmd/mtmd-subcontext.cpp b/tools/mtmd/mtmd-subcontext.cpp
-index 500ac7864..8b46b5f2e 100644
+index bd63da1ea689..45b7a08b60b8 100644
 --- a/tools/mtmd/mtmd-subcontext.cpp
 +++ b/tools/mtmd/mtmd-subcontext.cpp
-@@ -2624,7 +2624,8 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
+@@ -2713,7 +2713,8 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
  
                      // frame-major input to group-major, rear-padded with code 0 up to one window
                      const int64_t n_codes  = model.gen_code_head_w->ne[2] + 1;
@@ -270,7 +270,7 @@ index 500ac7864..8b46b5f2e 100644
                      const int64_t n_frames   = (int64_t) params->codes->size() / n_codes;
                      GGML_ASSERT(n_frames > 0 && n_frames <= n_frames_w);
  
-@@ -3539,7 +3540,8 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
+@@ -3632,7 +3633,8 @@ bool mtmd_subcontext::encode(mtmd_subctx_encode_params * params) {
          if (model.proj_type != PROJECTOR_TYPE_DRAMA3_GEN && model.proj_type != PROJECTOR_TYPE_FISH_S2_GEN && model.proj_type != PROJECTOR_TYPE_YUE2_GEN &&
                  model.proj_type != PROJECTOR_TYPE_MINIMAX_MUSIC3_GEN && model.proj_type != PROJECTOR_TYPE_REVERB_GEN) {
              const int64_t n_codes    = params->codes ? model.gen_code_head_w->ne[2] + 1 : 0;
@@ -281,10 +281,10 @@ index 500ac7864..8b46b5f2e 100644
              if (n_frames < n_frames_w) {
                  const size_t hop = out_audio.size() / n_frames_w;
 diff --git a/tools/mtmd/mtmd.cpp b/tools/mtmd/mtmd.cpp
-index f9dbfad28..e1082247d 100644
+index 2c899af790b0..c79836453d99 100644
 --- a/tools/mtmd/mtmd.cpp
 +++ b/tools/mtmd/mtmd.cpp
-@@ -1467,8 +1467,10 @@ struct mtmd_context {
+@@ -1503,8 +1503,10 @@ struct mtmd_context {
                  } break;
              case PROJECTOR_TYPE_QWEN3A:
                  {
@@ -297,7 +297,7 @@ index f9dbfad28..e1082247d 100644
                      audio_preproc = std::make_unique<mtmd_audio_preprocessor_qwen3a>(models.a.get());
                  } break;
              case PROJECTOR_TYPE_FISH_RT_A:
-@@ -4764,9 +4766,18 @@ static int32_t mtmd_gen_audio_process_impl(mtmd_context * ctx, mtmd_gen_state *
+@@ -4860,9 +4862,18 @@ static int32_t mtmd_gen_audio_process_impl(mtmd_context * ctx, mtmd_gen_state *
  
      // gen_wav has no hidden-state input, the batch entry is an unused placeholder
      // TODO @ngxson : some models in the future may require hidden-state input, need to update this code later
@@ -318,7 +318,7 @@ index f9dbfad28..e1082247d 100644
  
      mtmd_image_f32_batch batch;
      batch.is_audio = true;
-@@ -4983,6 +4994,11 @@ bool mtmd_support_vision(const mtmd_context * ctx) {
+@@ -5084,6 +5095,11 @@ bool mtmd_support_vision(const mtmd_context * ctx) {
      return ctx->ctx_v != nullptr;
  }
  
@@ -331,10 +331,10 @@ index f9dbfad28..e1082247d 100644
      return ctx->ctx_a != nullptr;
  }
 diff --git a/tools/mtmd/mtmd.h b/tools/mtmd/mtmd.h
-index ff2edf984..dbd4e01a6 100644
+index 52c694553dd8..d1c00a12dc42 100644
 --- a/tools/mtmd/mtmd.h
 +++ b/tools/mtmd/mtmd.h
-@@ -157,6 +157,8 @@ MTMD_API bool mtmd_decode_use_mrope(const mtmd_context * ctx);
+@@ -158,6 +158,8 @@ MTMD_API bool mtmd_decode_use_mrope(const mtmd_context * ctx);
  // whether the current model supports vision input
  MTMD_API bool mtmd_support_vision(const mtmd_context * ctx);
  
@@ -343,7 +343,7 @@ index ff2edf984..dbd4e01a6 100644
  // whether the current model supports audio input
  MTMD_API bool mtmd_support_audio(const mtmd_context * ctx);
  
-@@ -546,6 +548,7 @@ struct mtmd_gen_inp {
+@@ -561,6 +563,7 @@ struct mtmd_gen_inp {
      size_t    n_codes;
      const float * feats;
      size_t        n_feats;
@@ -352,10 +352,10 @@ index ff2edf984..dbd4e01a6 100644
  
      // voxcpm2 GEN_CODE: embd is the hidden state of a backbone row and feats its input row (n_text_embd elements, null for a text row)
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 33754c9c1..c09ca46ea 100644
+index 58ae5dce4433..1942a7f452f4 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -5673,6 +5673,20 @@ private:
+@@ -6102,6 +6102,20 @@ private:
                          }
                      }
  
@@ -376,7 +376,7 @@ index 33754c9c1..c09ca46ea 100644
                      bool has_mtmd = false;
  
                      // check if we should process the mtmd chunk
-@@ -5685,6 +5699,10 @@ private:
+@@ -6115,6 +6129,10 @@ private:
                              break;
                          }
  
@@ -387,7 +387,7 @@ index 33754c9c1..c09ca46ea 100644
                          // process the mtmd chunk
                          // note: it submits its own decode, potentially be async
                          //       so the timing is queued and flushed on the next sync
-@@ -5716,6 +5734,25 @@ private:
+@@ -6146,6 +6164,25 @@ private:
                          }
  
                          has_mtmd = true;
@@ -413,8 +413,8 @@ index 33754c9c1..c09ca46ea 100644
                      }
  
                      const auto & spans = slot.task->params.message_spans;
-@@ -5773,6 +5810,10 @@ private:
-                         slot.set_batch_decision(batch, slot.prompt.n_tokens());
+@@ -6208,6 +6245,10 @@ private:
+                         slot.set_batch_span(batch, slot.prompt.n_tokens());
                          slot.prompt.tokens.push_back(cur_tok);
  
 +                        if (think_tail > 0 && (int32_t) slot.prompt.n_tokens() == think_tail) {
@@ -424,7 +424,7 @@ index 33754c9c1..c09ca46ea 100644
                          // score tasks: break at the shared-prompt boundary so the checkpoint
                          // below lands exactly there — the other candidates of the same
                          // scoring call re-process only their own tokens. Also break at the
-@@ -5851,6 +5892,7 @@ private:
+@@ -6286,6 +6327,7 @@ private:
                                                                                n_ckpt, n_ubatch, n_batch);
                      }
  
@@ -432,7 +432,7 @@ index 33754c9c1..c09ca46ea 100644
                      const bool is_user_start = spans.is_user_start(n_tokens_start);
                      const bool is_last_user_message = n_tokens_start == last_user_pos;
  
-@@ -5884,7 +5926,7 @@ private:
+@@ -6319,7 +6361,7 @@ private:
                      } else {
                          // skip ordinary mid-prompt checkpoints, unless the batch starts a user
                          // message, the score boundary, or we are near the end of the prompt
@@ -441,7 +441,7 @@ index 33754c9c1..c09ca46ea 100644
                              do_checkpoint = false;
                          }
                      }
-@@ -5904,7 +5946,7 @@ private:
+@@ -6339,7 +6381,7 @@ private:
                      // no need to create checkpoints that are too close together, unless it's the last user message or the score boundary
                      do_checkpoint = do_checkpoint && (
                              slot.prompt.checkpoints.empty() ||

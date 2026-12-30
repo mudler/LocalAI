@@ -47,7 +47,7 @@ struct test_localai_hc_link : public test_case {
 
     bool run_whole_graph() override { return true; }
     bool perf() const { return mode == 2 || mode == 3 || mode == 5; }
-    test_group group(ggml_tensor *) override { return perf() ? TEST_GROUP_FUSION : TEST_GROUP_OTHER; }
+    test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp, perf cases too
 
     size_t op_size(ggml_tensor * t) override {
         return perf() ? (size_t) 64 << 30 : test_case::op_size(t);

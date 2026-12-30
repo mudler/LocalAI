@@ -15,7 +15,7 @@ new file mode 100644
 index 000000000..3bebf0197
 --- /dev/null
 +++ b/tests/test-localai-ternary.cpp
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,225 @@
 +// LocalAI: ternary weights. The conversions of the loader keep every value, the CPU kernels of PQ2_0 and Q1_0 agree with
 +// a reference, and a file that stores group-128 blocks under the type id of Q2_0 is recognized.
 +
@@ -102,6 +102,9 @@ index 000000000..3bebf0197
 +    ggml_tensor * a = ggml_new_tensor_2d(ctx_w.get(), type, k, rows);
 +    ggml_backend_buffer_ptr buf_w { ggml_backend_alloc_ctx_tensors_from_buft(ctx_w.get(), buft) };
 +    ggml_backend_buffer_set_usage(buf_w.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++    if (a->extra == nullptr && std::string(ggml_backend_buft_name(buft)) == "CPU_REPACK") {
++        return {}; // this CPU has no repack for the type: the buffer cannot take the tensor
++    }
 +    ggml_backend_tensor_set(a, w.data(), 0, w.size());
 +    ggml_tensor * b = ggml_new_tensor_2d(ctx.get(), GGML_TYPE_F32, k, cols);
 +    ggml_tensor * c = ggml_mul_mat(ctx.get(), a, b);
@@ -153,6 +156,9 @@ index 000000000..3bebf0197
 +                            continue; // not repacked
 +                        }
 +                        const auto y = mul_mat(backend.get(), buft, type, w, x, k, rows, cols);
++                        if (y.empty()) {
++                            continue;
++                        }
 +                        double err = 0, sum = 0;
 +                        for (int64_t c = 0; c < cols; ++c) {
 +                            for (int64_t r = 0; r < rows; ++r) {

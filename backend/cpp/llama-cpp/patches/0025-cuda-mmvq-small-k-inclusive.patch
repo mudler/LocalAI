@@ -12,7 +12,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh b/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh
 new file mode 100644
-index 0000000..c2865b4
+index 000000000000..c2865b40edc6
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-small-k-limit.cuh
 @@ -0,0 +1,26 @@
@@ -43,7 +43,7 @@ index 0000000..c2865b4
 +    return info.cc == 1100 && info.type == GGML_BACKEND_DEVICE_TYPE_IGPU;
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 4fcf84a..7398ab1 100644
+index d17ae788f601..4bb8b2dff4b7 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -10,6 +10,7 @@
@@ -54,13 +54,13 @@ index 4fcf84a..7398ab1 100644
  #include "localai-mmvq-split-gate.cuh" // LocalAI: separate gate loop for small k (0024)
  #include "localai-pdl-stage.cuh" // LocalAI: PDL weight staging (0014)
  
-@@ -1392,7 +1393,8 @@ static void mul_mat_vec_q_switch_ncols_dst(
+@@ -1390,7 +1391,8 @@ static std::pair<bool, bool> mmvq_flags_ncols_dst_1(const int cc, const mmvq_par
          // When K is small, increase rows_per_block to match nwarps so each warp has more work to do
          // Trigger when the full thread block covers all K blocks in a single loop iteration.
-         const int  nwarps = calc_nwarps(type, c_ncols_dst, table_id);
+         const int  nwarps = calc_nwarps(type, 1, table_id);
 -        bool       use    = nwarps > 1 && blocks_per_row_x <= nwarps * blocks_per_iter_1warp;
 +        bool       use    = nwarps > 1 && (blocks_per_row_x < nwarps * blocks_per_iter_1warp ||
-+            (blocks_per_row_x == nwarps * blocks_per_iter_1warp && localai_small_k_inclusive(device))); // LocalAI: (0025)
++            (blocks_per_row_x == nwarps * blocks_per_iter_1warp && localai_small_k_inclusive(ggml_cuda_get_device()))); // LocalAI: (0025)
  
          constexpr std::array<ggml_type, 2> iq_slow_turing = {
              GGML_TYPE_IQ3_XXS,

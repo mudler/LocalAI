@@ -747,6 +747,10 @@ variable from the option before it loads the model. A change applies the next
 time the model loads. A variable that is already set in the environment of
 LocalAI wins over the option.
 
+The Qwen4 extension switches (the `localai_ext_*` rows) only act on the default
+F32 activations. When llama.cpp runs with `--act-type bf16`, the extension steps
+decline and the upstream graph runs, whatever the switch says.
+
 On a single CUDA GPU with compute capability 12.0, such as an RTX 5090,
 `localai_fast_sample` can also select the next token on the GPU. This
 requires four to eight independent greedy decode rows and a vocabulary

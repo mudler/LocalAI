@@ -71,6 +71,9 @@ public:
 ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
         ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
         int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch: LLAMA_LOCALAI_EXT_GDN (0 off, 1 on for every NVIDIA GPU with the kernels, unset Automatic)
     const int mode = localai_ext::gdn_mode();
     if (mode == 0 || il < 0) {

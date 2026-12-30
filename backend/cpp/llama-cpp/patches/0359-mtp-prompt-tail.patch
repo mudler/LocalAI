@@ -19,19 +19,6 @@ the output of the model is the same. Only the drafts can change: the MTP
 block no longer attends to the cells of the early prompt. Off when the
 variable is unset; a prompt with images is read whole.
 
---- a/common/speculative.h
-+++ b/common/speculative.h
-@@ -95,6 +95,10 @@
- // optionally call once at the beginning of a new generation
- void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt);
- 
-+// LocalAI: localai_mtp_prompt_tail. The prompt of seq_id ends before position n_prompt (-1: the positions are not
-+// token counts). A drafter that needs only the end of a long prompt may skip the earlier prompt tokens.
-+void common_speculative_set_prompt_end(common_speculative * spec, llama_seq_id seq_id, llama_pos n_prompt);
-+
- // process the batch and update the internal state of the speculative context
- bool common_speculative_process(common_speculative * spec, const common_batch & batch);
- 
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
 @@ -3,6 +3,7 @@
@@ -42,7 +29,7 @@ variable is unset; a prompt with images is read whole.
  #include "ggml.h"
  #include "ggml-cpp.h"
  #include "llama.h"
-@@ -214,6 +215,9 @@
+@@ -214,6 +215,9 @@ struct common_speculative_impl {
  
      virtual bool process(const common_batch & batch) = 0;
  
@@ -52,7 +39,7 @@ variable is unset; a prompt with images is read whole.
      virtual void draft(common_speculative_draft_params_vec & dparams) = 0;
  
      virtual void accept(llama_seq_id seq_id, uint16_t n_accepted, bool is_other) = 0;
-@@ -2053,6 +2057,13 @@
+@@ -2057,6 +2061,13 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
      int32_t n_batch_tgt = 0;
      std::vector<int32_t> verify_row0; // [n_seq] device row of the first verify row, see verify_h_rows
  
@@ -66,7 +53,7 @@ variable is unset; a prompt with images is read whole.
      common_speculative_impl_draft_mtp(const common_params_speculative & params, uint32_t n_seq)
          : common_speculative_impl(COMMON_SPECULATIVE_TYPE_DRAFT_MTP, n_seq, params.draft.n_max)
          , params(params.draft)
-@@ -2131,6 +2142,12 @@
+@@ -2135,6 +2146,12 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
          n_batch_tgt = (int32_t) llama_n_batch(ctx_tgt);
          verify_row0.assign(n_seq, -1);
  
@@ -79,7 +66,7 @@ variable is unset; a prompt with images is read whole.
          // shared memory and chained heads keep the host rows
          if (!is_mem_shared && !chain_heads) {
              dev_rows = llama_set_embeddings_nextn_dev(ctx_tgt, true) && llama_set_ctx_state_src(ctx_dft, ctx_tgt);
-@@ -2160,10 +2177,23 @@
+@@ -2164,10 +2181,23 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
          backend_chains.clear();
      }
  
@@ -103,7 +90,7 @@ variable is unset; a prompt with images is read whole.
          const int32_t N = (int32_t) prompt.size();
          if (N <= 0) {
              return;
-@@ -2172,7 +2202,7 @@
+@@ -2176,7 +2206,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
          auto * ctx_dft = this->params.ctx_dft;
          const llama_pos pos_max = llama_memory_seq_pos_max(llama_get_memory(ctx_dft), seq_id);
  
@@ -112,7 +99,7 @@ variable is unset; a prompt with images is read whole.
              SPC_WRN("ctx_dft pos_max=%d < N-1=%d - "
                      "process() hook may not have run on every prefill ubatch "
                      "(need_embd / output flag on every prompt position?). "
-@@ -2212,8 +2242,47 @@
+@@ -2216,8 +2246,47 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
  
          const size_t row_bytes = (size_t) n_embd * sizeof(float);
  
@@ -161,7 +148,7 @@ variable is unset; a prompt with images is read whole.
              batch.clear();
  
              // pair each token with the tgt embedding shifted right by one position, and
-@@ -2225,7 +2294,7 @@
+@@ -2229,7 +2298,7 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
              if (dev_rows) {
                  GGML_ASSERT(n_tokens <= n_batch_tgt && "the target batch exceeds the h_nextn device buffer");
                  for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
@@ -170,7 +157,7 @@ variable is unset; a prompt with images is read whole.
                          llama_set_embeddings_nextn_rows(ctx_tgt, n_batch_tgt + seq_id, 1, pending_h[seq_id].data());
                      }
                  }
-@@ -2238,6 +2307,10 @@
+@@ -2242,6 +2311,10 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
  
                  const llama_seq_id seq_id = t.seq_id;
  
@@ -179,9 +166,9 @@ variable is unset; a prompt with images is read whole.
 +                }
 +
                  // vision tokens carry an embedding instead of an id
-                 const int32_t idx = t.id != LLAMA_TOKEN_NULL
-                     ? batch.add(t.id, t.pos[0], seq_id, false)
-@@ -2257,6 +2330,22 @@
+                 int32_t idx;
+                 if (t.id != LLAMA_TOKEN_NULL) {
+@@ -2266,6 +2339,22 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
  
              auto * mem_dft = llama_get_memory(ctx_dft);
  
@@ -204,7 +191,7 @@ variable is unset; a prompt with images is read whole.
              bool ok = true;
              for (int head = 0; head < n_mtp_layers; ++head) {
                  if (chain_heads) {
-@@ -2292,6 +2381,11 @@
+@@ -2301,6 +2390,11 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
                  continue;
              }
  
@@ -216,7 +203,7 @@ variable is unset; a prompt with images is read whole.
              const int32_t n_rows = i_batch_end[seq_id] - i_batch_beg[seq_id] + 1;
              if (is_mem_shared && !batch_in.tokens[i_batch_end[seq_id]].output) {
                  verify_h_rows[seq_id] = 0;
-@@ -3724,6 +3818,15 @@
+@@ -3733,6 +3827,15 @@ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, co
      }
  }
  
@@ -232,9 +219,22 @@ variable is unset; a prompt with images is read whole.
  bool common_speculative_process(common_speculative * spec, const common_batch & batch) {
      bool result = true;
  
+--- a/common/speculative.h
++++ b/common/speculative.h
+@@ -95,6 +95,10 @@ common_speculative_draft_params & common_speculative_get_draft_params(common_spe
+ // optionally call once at the beginning of a new generation
+ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt);
+ 
++// LocalAI: localai_mtp_prompt_tail. The prompt of seq_id ends before position n_prompt (-1: the positions are not
++// token counts). A drafter that needs only the end of a long prompt may skip the earlier prompt tokens.
++void common_speculative_set_prompt_end(common_speculative * spec, llama_seq_id seq_id, llama_pos n_prompt);
++
+ // process the batch and update the internal state of the speculative context
+ bool common_speculative_process(common_speculative * spec, const common_batch & batch);
+ 
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -6238,6 +6238,11 @@
+@@ -6277,6 +6277,11 @@ private:
  
                      const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
  

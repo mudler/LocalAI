@@ -32,6 +32,9 @@ static ggml_tensor * localai_ext_qsa_refuse(const char * why, const int il) {
 ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tensor * score, ggml_tensor * blocks,
         ggml_tensor * extra, const int64_t n_top, const int64_t n_kv, const int64_t n_res, const int64_t n_group,
         const ggml_type type_mask, ggml_tensor ** sel_rows, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch: LLAMA_LOCALAI_EXT_QSA_PICK (0 off, 1 on for every NVIDIA GPU, unset Automatic)
     const int mode = localai_ext::qsa_pick_mode();
     if (mode == 0 || sel_rows == nullptr) {
@@ -117,6 +120,9 @@ static ggml_tensor * localai_ext_qsa_score_refuse(const char * why, const int il
 }
 
 ggml_tensor * localai_ext_build_qsa_score(const llm_graph_context & g, ggml_tensor * score, const int64_t n_group, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch: LLAMA_LOCALAI_EXT_QSA_SCORE (0 off, 1 on for every NVIDIA GPU, unset Automatic)
     const int mode = localai_ext::qsa_score_mode();
     if (mode == 0 || score == nullptr || score->op != GGML_OP_LIGHTNING_INDEXER) {

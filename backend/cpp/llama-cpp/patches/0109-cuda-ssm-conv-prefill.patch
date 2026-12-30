@@ -3,7 +3,7 @@ Author: Ettore Di Giacinto <mudler@localai.io>
 CUDA: fuse prefill convolution and state updates on long Qwen4 batches.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 91f21762e..aaee985ba 100644
+index 8471dd6a7f85..1bb815fcda93 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
 @@ -18,6 +18,7 @@
@@ -14,21 +14,21 @@ index 91f21762e..aaee985ba 100644
  #include "ssm-scan.cuh"
  #include "topk-moe.cuh"
  #include "unary.cuh"
-@@ -1627,6 +1628,12 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
+@@ -1655,6 +1656,12 @@ static int ggml_cuda_try_fuse_ssm_conv_state(ggml_backend_cuda_context * cuda_ct
          }
      }
  
-+    // LocalAI: 0109. Long prompt batches of the shapes it supports: its kernel; any other batch: the upstream tiled kernel.
-+    if (n_t > 32 && localai_ssm_conv::eligible(cuda_ctx->device, x, w, store)) {
++    // LocalAI: 0109. Long prompt batches of the shapes it supports (F32): its kernel; any other batch: the upstream tiled kernel.
++    if (type_x == GGML_TYPE_F32 && n_t > 32 && localai_ssm_conv::eligible(cuda_ctx->device, x, w, store)) {
 +        localai_ssm_conv::launch(cuda_ctx->stream(), x, w, store, silu);
-+        return n - 1;
++        return n_cast + n - 1;
 +    }
 +
-     ggml_cuda_ssm_conv_state args = {};
-     args.state    = (const float *) state->data;
-     args.state_sc = n_conv;
+     const auto launch = [&](auto type_tag) {
+         using T = decltype(type_tag);
+         ggml_cuda_ssm_conv_state<T> args = {};
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 219511398..5923099be 100644
+index 219511398828..5923099befed 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -5,6 +5,7 @@
@@ -52,7 +52,7 @@ index 219511398..5923099be 100644
                  const int mode = localai_gdn_mma_mode();
 diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
 new file mode 100644
-index 000000000..098a84f1e
+index 000000000000..098a84f1ef5b
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-ssm-conv-policy.cuh
 @@ -0,0 +1,27 @@
@@ -85,7 +85,7 @@ index 000000000..098a84f1e
 +} // namespace localai_ssm_conv
 diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 new file mode 100644
-index 000000000..8069f8420
+index 000000000000..8069f8420634
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 @@ -0,0 +1,75 @@

@@ -36,8 +36,8 @@ localai_ext_hooks() {
         '#include "llama-memory-recurrent.h"' \
         '#include "localai-ext-builder.h" // LocalAI ext:'
     hook src/models/qwen4exp.cpp before \
-        '    // grouped RMSNorm: reduce over one stream, then scale all streams with the [n_embd, hc] gamma' \
-        '    { ggml_tensor * ext_mixed = nullptr; ggml_tensor * ext_inject = nullptr; if (localai_ext_build_hc_pre(*this, x, w_norm, w_down, w_up, w_inject, w_down_inject, hparams.f_norm_rms_eps, il, &ext_mixed, &ext_inject)) { return { ext_mixed, ext_inject }; } } // LocalAI ext:'
+        '    qwen4exp_compute_type ct(ctx0, x->type);' \
+        '    { ggml_tensor * ext_mixed = nullptr; ggml_tensor * ext_inject = nullptr; if (localai_ext_build_hc_pre(*this, x, w_norm, w_down, w_up, w_inject, w_down_inject, hparams.f_norm_rms_eps, il, &ext_mixed, &ext_inject)) { return { ext_mixed, ext_inject }; } } x = localai_ext_rows_f32(*this, x); // LocalAI ext: the compute type below takes F32 or BF16 streams'
 
     # H4: 16-bit rows (LLAMA_LOCALAI_EXT_ROWS16). qwen4exp: the stream update of build_hc_combine as a node that writes the
     # rows, and a cast in front of every upstream reader of the residual. nemochonk: the read and the write of the streams.
@@ -50,7 +50,7 @@ localai_ext_hooks() {
         '    // the converter folded each gamma to (1 + w)' \
         '    x = localai_ext_rows_f32(*this, x); // LocalAI ext:'
     hook src/models/qwen4exp.cpp before \
-        '    // 2*sigmoid centres the scatter weights on 1, so a zero injection is a plain residual add' \
+        '    block_out = qwen4exp_to_type(ctx0, block_out, residual->type);' \
         '    { ggml_tensor * ext_out = nullptr; if (localai_ext_build_hc_post(*this, residual, block_out, inject, il, &ext_out)) { cb(ext_out, "hc_combine", il); return ext_out; } residual = localai_ext_rows_f32(*this, residual); } // LocalAI ext:'
     hook src/models/qwen4exp.cpp before \
         '            res->t_layer_inp[il] = hc_stream_mean(ctx0, res_hc);' \
@@ -170,8 +170,8 @@ localai_ext_hooks() {
         '#include "mmvq.cuh"' \
         '#include "../localai-ext/localai-ext.h" // LocalAI ext:'
     hook ggml/src/ggml-cuda/mmvq.cu before \
-        '    if (src1_q8_1_d == nullptr) {' \
-        '    if (src1_q8_1_d == nullptr && ids == nullptr) { src1_q8_1_d = localai_ext_q8_few_mmvq(ctx, src1, ne10_padded); } // LocalAI ext: one image of an input'
+        '    const size_t  ts_src1     = ggml_type_size(src1->type);' \
+        '    if (const void * ext_img = localai_ext_q8_few_mmvq(ctx, src1, GGML_PAD(src1->ne[0], MATRIX_ROW_PADDING))) { return ext_img; } // LocalAI ext: one image of an input'
     # H17: half a warp per row in the MUL_MAT_ID mat-vec of 2 to 8 tokens (localai-ext-moe-half.cuh): the kernel is
     # included after the upstream one, and the launcher asks it first
     hook ggml/src/ggml-cuda/mmvq.cu before \

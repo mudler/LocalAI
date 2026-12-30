@@ -1,8 +1,8 @@
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 811f185fc..315f9c328 100644
+index 4d98d7e780c4..2dc94856bead 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -1534,6 +1534,12 @@ static int ggml_cuda_try_fuse_ssm_conv_hist(ggml_backend_cuda_context * cuda_ctx
+@@ -1539,6 +1539,12 @@ static int ggml_cuda_try_fuse_ssm_conv_hist(ggml_backend_cuda_context * cuda_ctx
          }
      }
  
@@ -12,11 +12,11 @@ index 811f185fc..315f9c328 100644
 +        return n - 1;
 +    }
 +
-     ggml_cuda_ssm_conv_state args = {};
+     ggml_cuda_ssm_conv_state<float> args = {};
      args.state    = (const float *) hist->data;
      args.state_sc = 1;
 diff --git a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
-index 2ca3bdc48..0feb073c3 100644
+index 2ca3bdc48aa7..0feb073c33cc 100644
 --- a/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 +++ b/ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh
 @@ -31,6 +31,31 @@ static inline bool eligible(int device, const ggml_tensor * x, const ggml_tensor

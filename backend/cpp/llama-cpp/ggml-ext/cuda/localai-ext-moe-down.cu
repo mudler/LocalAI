@@ -57,8 +57,8 @@ static __global__ void localai_moe_down_q8_1(
         const float * __restrict__ x, const int32_t * __restrict__ ids, void * __restrict__ vy,
         const int64_t ne00, const int64_t s01, const int64_t ne0, const int ne1, const float scale, const float cap) {
 
-    constexpr int vals_per_scale = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 64 : 32;
-    constexpr int vals_per_sum   = ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6 ? 16 : 32;
+    constexpr int vals_per_scale = 32;
+    constexpr int vals_per_sum   = 32;
 
     const int64_t i0 = ((int64_t)blockDim.x*blockIdx.y + threadIdx.x)*4;
 
@@ -119,14 +119,7 @@ static __global__ void localai_moe_down_q8_1(
 
     ggml_cuda_memcpy_1<4>(y[ib].qs + iqs, &q);
 
-    if (ds_layout == MMQ_Q8_1_DS_LAYOUT_D2S6) {
-        if (iqs % 16 == 0 && iqs < 96) {
-            y[ib].d2s6[2 + iqs/16] = sum;
-            if (iqs % 64 == 0) {
-                y[ib].d2s6[iqs/64] = d;
-            }
-        }
-    } else if (iqs % 32 == 0) {
+    if (iqs % 32 == 0) {
         if (ds_layout == MMQ_Q8_1_DS_LAYOUT_DS4) {
             y[ib].ds4[iqs/32] = make_half2(d, sum);
         } else {
@@ -257,9 +250,6 @@ static void localai_moe_down_launch(const bool native_fp4, const int ds_layout, 
             break;
         case MMQ_Q8_1_DS_LAYOUT_DS4:
             localai_moe_down_q8_1<MMQ_Q8_1_DS_LAYOUT_DS4, act><<<num_blocks, block_size, 0, stream>>>(x, ids, vy, ne00, s01, ne0, (int) ne1, scale, cap);
-            break;
-        case MMQ_Q8_1_DS_LAYOUT_D2S6:
-            localai_moe_down_q8_1<MMQ_Q8_1_DS_LAYOUT_D2S6, act><<<num_blocks, block_size, 0, stream>>>(x, ids, vy, ne00, s01, ne0, (int) ne1, scale, cap);
             break;
         default:
             GGML_ABORT("localai.moe.down: unknown q8_1 layout");

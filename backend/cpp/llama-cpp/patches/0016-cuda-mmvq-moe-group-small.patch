@@ -17,7 +17,7 @@ See backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
 new file mode 100644
-index 000000000..59c384add
+index 000000000000..59c384addb12
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
 @@ -0,0 +1,252 @@
@@ -274,21 +274,21 @@ index 000000000..59c384add
 +    }
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 7afaedec1..e61c76117 100644
+index 3cfae2621a23..d9d09f0e0711 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1326,6 +1326,8 @@ static void mul_mat_vec_q_moe_launch(
+@@ -1372,6 +1372,8 @@ static void mul_mat_vec_q_moe_launch(
      }
  }
  
 +#include "localai-mmvq-moe-group.cuh" // LocalAI: MUL_MAT_ID for 2-8 tokens reads each expert once (0016)
 +
+ // The small_k and halve_iters flags of the ncols_dst == 1 kernel, halve_iters not yet masked by can_halve_iters.
  template <ggml_type type>
- static void mul_mat_vec_q_switch_ncols_dst(
-         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, void * dst,
-@@ -1416,6 +1418,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
-         return idle * 8 <= iters_wide * 2;
-     };
+ static std::pair<bool, bool> mmvq_flags_ncols_dst_1(const int cc, const mmvq_parameter_table_id table_id, const int warp_size, const int ncols_x,
+@@ -1469,6 +1471,11 @@ static void mul_mat_vec_q_switch_ncols_dst(
+ 
+     const bool has_ids = ids != nullptr;
  
 +    if (has_ids && ncols_dst > 1 && type_dst == GGML_TYPE_F32 && localai_mul_mat_vec_q_moe_group_launch<type>( // LocalAI: grouped by expert (0016), F32 results only
 +            vx, vy, ids, fusion, (float *) dst, ncols_x, nchannels_y_fd, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, // LocalAI

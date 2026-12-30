@@ -22,10 +22,10 @@ GPUs. Discrete GPUs keep the upstream kernel because none was measured. HIP
 compiles it out, MUSA never selects it.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index 5573fd23f..5a8954393 100644
+index 15933c08beb0..deddbebe11dc 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2934,7 +2934,7 @@ static int ggml_cuda_convert_chain_end(const ggml_cgraph * cgraph, int j) {
+@@ -3112,7 +3112,7 @@ static int ggml_cuda_convert_chain_end(const ggml_cgraph * cgraph, int j) {
      return end;
  }
  
@@ -34,7 +34,7 @@ index 5573fd23f..5a8954393 100644
      static const bool enabled = [] {
          const char * env = getenv("GGML_CUDA_CONVERT_SCRATCH");
          return env == nullptr || atoi(env) != 0;
-@@ -2978,6 +2978,9 @@ void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_opti
+@@ -3156,6 +3156,9 @@ void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_opti
          if (!ggml_is_quantized(src0->type) || !ggml_is_contiguous(src1)) {
              continue;
          }
@@ -45,7 +45,7 @@ index 5573fd23f..5a8954393 100644
          if (it != producers.end() && j > it->second.norm + 1 && it->first->ne[0] == src1->ne[0]) {
              it->second.last = std::max(it->second.last, ggml_cuda_convert_chain_end(cgraph, j));
 diff --git a/ggml/src/ggml-cuda/fusion.cuh b/ggml/src/ggml-cuda/fusion.cuh
-index 5756178d4..cb688e789 100644
+index f0c50471ddcc..26f5f3af051a 100644
 --- a/ggml/src/ggml-cuda/fusion.cuh
 +++ b/ggml/src/ggml-cuda/fusion.cuh
 @@ -33,7 +33,7 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
@@ -58,20 +58,20 @@ index 5756178d4..cb688e789 100644
  // [TAG_CONVERT_SCRATCH] the rows of src1 as type, written by its producer in this evaluation, or nullptr
  const void * ggml_cuda_convert_lookup(const ggml_backend_cuda_context & ctx, const ggml_tensor * src1, ggml_type type);
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index f94e5557f..e7bd2a780 100644
+index 16b76df5e797..d15f20c15fed 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -3042,7 +3042,7 @@ static void ggml_backend_cuda_graph_optimize(ggml_backend_t backend, ggml_cgraph
+@@ -3082,7 +3082,7 @@ static void ggml_backend_cuda_graph_optimize(ggml_backend_t backend, ggml_cgraph
  
          // the concurrent-stream reordering can move the matmuls past the end of the scratch lifetime
-         if (!enable_graph_optimization) {
+         if (!ggml_cuda_graph_opt_enabled()) {
 -            ggml_cuda_convert_add_scratch(cgraph, params);
 +            ggml_cuda_convert_add_scratch(cgraph, params, cuda_ctx->device); // LocalAI: device
          }
      }
  
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index e55c7f72b..a7a90268d 100644
+index e55c7f72bc7a..a7a90268dc8a 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -14,6 +14,7 @@
@@ -95,7 +95,7 @@ index e55c7f72b..a7a90268d 100644
                  const bool hw = GGML_CUDA_CC_IS_NVIDIA(cc) && cc >= GGML_CUDA_CC_TURING;
 diff --git a/ggml/src/ggml-cuda/localai-q1-mmvq.cuh b/ggml/src/ggml-cuda/localai-q1-mmvq.cuh
 new file mode 100644
-index 000000000..cb397ad9e
+index 000000000000..cb397ad9e222
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-q1-mmvq.cuh
 @@ -0,0 +1,28 @@
@@ -128,7 +128,7 @@ index 000000000..cb397ad9e
 +#endif // defined(GGML_USE_HIP)
 +}
 diff --git a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
-index 6c66df4e4..b73fa0f4a 100644
+index 6c66df4e444c..b73fa0f4aaf9 100644
 --- a/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
 +++ b/ggml/src/ggml-cuda/mmvq-ptq1_0.cuh
 @@ -22,6 +22,7 @@
@@ -288,12 +288,12 @@ index 6c66df4e4..b73fa0f4a 100644
      }
      return true;
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index d870bea08..2771befca 100644
+index 43ad0a044fe8..f141e62b3805 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
-@@ -1736,6 +1736,15 @@ static void mul_mat_vec_q_switch_type(
-     }
- }
+@@ -1961,6 +1961,15 @@ bool ggml_cuda_mul_mat_vec_q_group_supports_type(const ggml_type type) {
+ 
+ #endif // !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
  
 +bool ggml_cuda_mmvq_reads_planar(const ggml_type type, const int device) {
 +#if defined(GGML_USE_HIP)
@@ -307,7 +307,7 @@ index d870bea08..2771befca 100644
  void ggml_cuda_mul_mat_vec_q(
          ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
          const ggml_cuda_mm_fusion_args_host * fusion) {
-@@ -1847,20 +1856,21 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -2070,20 +2079,21 @@ void ggml_cuda_mul_mat_vec_q(
  #if !defined(GGML_USE_HIP)
      // PTQ1_0, plain 2D, up to 8 columns: dedicated kernel that decodes each weight block once for all columns
      // and reads planar-transposed activations (mmvq-ptq1_0.cuh). Only the fusions it implements.
@@ -321,7 +321,7 @@ index d870bea08..2771befca 100644
              (ne11 == 1 || (fusion_local.gate == nullptr && fusion_local.x_bias == nullptr && fusion_local.gate_bias == nullptr)) &&
              ptq1_0_pt_smem_bytes(ne00 / QK_PTQ1_0, ne11, ne01, fusion_local.gate != nullptr) <=
 -                ggml_cuda_info().devices[ggml_cuda_get_device()].smpb &&
--            src1_q8_1_d == nullptr) {
+-            ggml_cuda_convert_lookup(ctx, src1, GGML_TYPE_Q8_1) == nullptr) {
 +                ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
          src1_q8_1.alloc(ne11*ne10_padded * sizeof(block_q8_1)/QK8_1);
 -        quantize_row_q8_1_ptq1_0_pt_cuda(src1->data, src1->type, src1_q8_1.get(), ne10,
@@ -335,10 +335,10 @@ index d870bea08..2771befca 100644
              src0->nb[1] / ts_src0, ne10_padded / QK8_1, dst->nb[1] / ts_dst, 1, 1, stream);
          GGML_ASSERT(done);
 diff --git a/ggml/src/ggml-cuda/mmvq.cuh b/ggml/src/ggml-cuda/mmvq.cuh
-index 0fbe23d3d..633c297fa 100644
+index 2b83dbb10031..e9113f643ea0 100644
 --- a/ggml/src/ggml-cuda/mmvq.cuh
 +++ b/ggml/src/ggml-cuda/mmvq.cuh
-@@ -9,6 +9,10 @@ bool ggml_cuda_should_use_mmvq(enum ggml_type type, int cc, int64_t ne11);
+@@ -11,6 +11,10 @@ bool ggml_cuda_should_use_mmvq(enum ggml_type type, int cc, int64_t ne11);
  // based on the quantization type and GPU architecture (compute capability).
  int get_mmvq_mmid_max_batch(ggml_type type, int cc);
  
@@ -350,10 +350,10 @@ index 0fbe23d3d..633c297fa 100644
      const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst, const ggml_cuda_mm_fusion_args_host * fusion = nullptr);
  
 diff --git a/ggml/src/ggml-cuda/quantize.cu b/ggml/src/ggml-cuda/quantize.cu
-index 401f27a63..9e41b387a 100644
+index cbb6d09d631f..1878af27897e 100644
 --- a/ggml/src/ggml-cuda/quantize.cu
 +++ b/ggml/src/ggml-cuda/quantize.cu
-@@ -220,7 +220,8 @@ static __global__ void quantize_q8_1(
+@@ -224,7 +224,8 @@ static __global__ void quantize_q8_1(
  // Per column: 8 planes of nblk*16 int8 values, value e of 128-block kb at ((e/16)*nblk + kb)*16 + e%16,
  // then nblk*4 half2 {d, isum} where isum is the exact integer sum of the 32 quantized values, stored as
  // raw int16 bits.
@@ -363,7 +363,7 @@ index 401f27a63..9e41b387a 100644
  __launch_bounds__(CUDA_QUANTIZE_BLOCK_SIZE, 1)
  static __global__ void quantize_q8_1_ptq1_0_pt(
          const src_t * x_ptr, void * vy_ptr,
-@@ -254,7 +255,8 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
+@@ -258,7 +259,8 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
      char * ycol = (char *) vy + row_cont * (ne0 * 9 / 8);
      const int64_t nblk = ne0 / QK_PTQ1_0;
      const int64_t kb   = i0 / QK_PTQ1_0;
@@ -373,7 +373,7 @@ index 401f27a63..9e41b387a 100644
      ycol[((e / 16)*nblk + kb) * 16 + (e % 16)] = q;
  
      if (i0 % QK8_1 > 0) {
-@@ -262,7 +264,7 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
+@@ -266,7 +268,7 @@ static __global__ void quantize_q8_1_ptq1_0_pt(
      }
  
      // |isum| <= 32*127 fits int16; the raw bits go in the half slot (read back with __half_as_short).
@@ -382,7 +382,7 @@ index 401f27a63..9e41b387a 100644
      *ds = make_half2(__float2half(d), __short_as_half((short) isum));
  }
  #endif // !defined(GGML_USE_HIP)
-@@ -789,7 +791,7 @@ void quantize_row_q8_1_cuda(
+@@ -786,7 +788,7 @@ void quantize_row_q8_1_cuda(
  
  #if !defined(GGML_USE_HIP)
  void quantize_row_q8_1_ptq1_0_pt_cuda(
@@ -391,7 +391,7 @@ index 401f27a63..9e41b387a 100644
          const int64_t ne00, const int64_t s01, const int64_t s02, const int64_t s03,
          const int64_t ne0, const int64_t ne1, const int64_t ne2, const int64_t ne3, cudaStream_t stream) {
      GGML_ASSERT(ne0 % QK_PTQ1_0 == 0);
-@@ -802,7 +804,7 @@ void quantize_row_q8_1_ptq1_0_pt_cuda(
+@@ -799,7 +801,7 @@ void quantize_row_q8_1_ptq1_0_pt_cuda(
      const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(num_blocks, block_size, 0, stream);
      quantize_launch_typed(x, type_src1, [&](auto * x_t) {
          using src_t = std::remove_cv_t<std::remove_pointer_t<decltype(x_t)>>;
@@ -401,7 +401,7 @@ index 401f27a63..9e41b387a 100644
  }
  #endif // !defined(GGML_USE_HIP)
 diff --git a/ggml/src/ggml-cuda/quantize.cuh b/ggml/src/ggml-cuda/quantize.cuh
-index 3c109b158..301e3c929 100644
+index 3c109b158c59..301e3c929df3 100644
 --- a/ggml/src/ggml-cuda/quantize.cuh
 +++ b/ggml/src/ggml-cuda/quantize.cuh
 @@ -24,7 +24,7 @@ void quantize_row_q8_1_cuda(

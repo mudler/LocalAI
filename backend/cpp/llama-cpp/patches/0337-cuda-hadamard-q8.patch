@@ -21,10 +21,10 @@ Switch: LLAMA_LOCALAI_PREFILL_FUSION, as the other exact families; auto is on
 for the NVIDIA GB10 and Jetson Thor.
 
 diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
-index e7bd2a780..88a422c17 100644
+index d15f20c15fed..9bf1ab09fcae 100644
 --- a/ggml/src/ggml-cuda/ggml-cuda.cu
 +++ b/ggml/src/ggml-cuda/ggml-cuda.cu
-@@ -2555,6 +2555,8 @@ static bool ggml_cuda_graph_update_required(ggml_backend_cuda_context * cuda_ctx
+@@ -2592,6 +2592,8 @@ static bool ggml_cuda_graph_update_required(ggml_backend_cuda_context * cuda_ctx
          // [TAG_CONVERT_SCRATCH] the scratch is not a src of any node, but the captured kernels use its data
          if (const ggml_tensor * scratch = ggml_cuda_convert_scratch(cgraph->nodes[i])) {
              prop.extra_data = scratch->data;
@@ -35,7 +35,7 @@ index e7bd2a780..88a422c17 100644
          for (int j = 0; j < GGML_MAX_SRC; ++j) {
 diff --git a/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu b/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu
 new file mode 100644
-index 000000000..93e444684
+index 000000000000..93e444684ec6
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-pf-fam-hadamard_q8.cu
 @@ -0,0 +1,332 @@
@@ -372,7 +372,7 @@ index 000000000..93e444684
 +    localai_pf_register(f);
 +}
 diff --git a/ggml/src/ggml-cuda/localai-pf-image.cu b/ggml/src/ggml-cuda/localai-pf-image.cu
-index 6ff30f2d2..2ca351910 100644
+index 6ff30f2d2bde..2ca351910d6e 100644
 --- a/ggml/src/ggml-cuda/localai-pf-image.cu
 +++ b/ggml/src/ggml-cuda/localai-pf-image.cu
 @@ -118,8 +118,9 @@ void localai_pf_image_pool_release_last(localai_pf_state * st) {
@@ -396,10 +396,10 @@ index 6ff30f2d2..2ca351910 100644
      }
      return &img;
 diff --git a/ggml/src/ggml-cuda/localai-pf-registry.cu b/ggml/src/ggml-cuda/localai-pf-registry.cu
-index ab7fbc6d5..9a5c9f470 100644
+index 6d3fbc6ac9da..4eef86115d56 100644
 --- a/ggml/src/ggml-cuda/localai-pf-registry.cu
 +++ b/ggml/src/ggml-cuda/localai-pf-registry.cu
-@@ -161,7 +161,16 @@ localai_pf_state * state_of(ggml_backend_cuda_context * ctx) {
+@@ -163,7 +163,16 @@ localai_pf_state * state_of(ggml_backend_cuda_context * ctx) {
  constexpr int32_t PF_SCRATCH_MAGIC = 0x4c504631; // "LPF1"
  enum { PF_PARAM_MAGIC = 0, PF_PARAM_FORMAT = 1, PF_PARAM_FAMILY = 2 };
  
@@ -417,7 +417,7 @@ index ab7fbc6d5..9a5c9f470 100644
  ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
      ggml_tensor * s = (ggml_tensor *) anchor->extra;
      if (s == nullptr || s->op != GGML_OP_NONE || s->type != GGML_TYPE_I8 || s->extra != anchor ||
-@@ -175,8 +184,9 @@ ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
+@@ -177,8 +186,9 @@ ggml_tensor * linked_scratch(const ggml_tensor * anchor) {
  
  void localai_pf_register(const localai_pf_family & family) {
      GGML_ASSERT(g_registering && "localai_pf_register: call it from a localai_pf_family_<name>() listed in localai-pf-families.inc");
@@ -429,7 +429,7 @@ index ab7fbc6d5..9a5c9f470 100644
      GGML_ASSERT(family.match != nullptr && family.launch != nullptr && family.name != nullptr);
      families().push_back(new family_entry(family));
  }
-@@ -187,6 +197,11 @@ void localai_pf_register_provider(const localai_pf_provider & provider) {
+@@ -189,6 +199,11 @@ void localai_pf_register_provider(const localai_pf_provider & provider) {
      providers().push_back(new provider_entry(provider));
  }
  
@@ -441,7 +441,7 @@ index ab7fbc6d5..9a5c9f470 100644
  int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
      localai_pf_state * st = state_of(ctx);
      if (st == nullptr || ctx->curr_stream_no != 0) {
-@@ -199,14 +214,14 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
+@@ -201,14 +216,14 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
              continue;
          }
          localai_pf_plan plan;
@@ -458,7 +458,7 @@ index ab7fbc6d5..9a5c9f470 100644
                  if (ggml_get_op_params_i32(s, PF_PARAM_FORMAT) == plan.format && ggml_nbytes(s) >= plan.nbytes) {
                      image = s->data;
                  }
-@@ -226,7 +241,7 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
+@@ -228,7 +243,7 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
          }
          GGML_ASSERT(n == plan.nodes - 1);
          if (image != nullptr) {
@@ -467,7 +467,7 @@ index ab7fbc6d5..9a5c9f470 100644
          }
          e.fired.fetch_add(1, std::memory_order_relaxed);
          if (trace_on()) {
-@@ -249,7 +264,7 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
+@@ -251,7 +266,7 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
      for (int i = 0; i < cgraph->n_nodes; ++i) {
          ggml_tensor * node = cgraph->nodes[i];
          for (size_t k = 0; k < families().size(); ++k) {
@@ -476,7 +476,7 @@ index ab7fbc6d5..9a5c9f470 100644
                  node->extra = nullptr;
                  break;
              }
-@@ -270,14 +285,16 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
+@@ -272,14 +287,16 @@ void localai_pf_optimize(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph,
              if (!e.f.match(cgraph, i, st->cc, &plan) || plan.nodes < 2) {
                  continue;
              }
@@ -497,7 +497,7 @@ index ab7fbc6d5..9a5c9f470 100644
              break;
          }
 diff --git a/ggml/src/ggml-cuda/localai-pf-state.cuh b/ggml/src/ggml-cuda/localai-pf-state.cuh
-index 59c82fb20..1143eeba5 100644
+index 59c82fb207c1..1143eeba5089 100644
 --- a/ggml/src/ggml-cuda/localai-pf-state.cuh
 +++ b/ggml/src/ggml-cuda/localai-pf-state.cuh
 @@ -23,6 +23,7 @@ struct localai_pf_state {
@@ -518,7 +518,7 @@ index 59c82fb20..1143eeba5 100644
  
  // localai-pf-registry.cu
 diff --git a/ggml/src/ggml-cuda/localai-pf.cuh b/ggml/src/ggml-cuda/localai-pf.cuh
-index e8c503c04..1c7a5b036 100644
+index e8c503c04453..1c7a5b0363e6 100644
 --- a/ggml/src/ggml-cuda/localai-pf.cuh
 +++ b/ggml/src/ggml-cuda/localai-pf.cuh
 @@ -59,6 +59,7 @@ enum localai_pf_format : int32_t {
@@ -562,7 +562,7 @@ index e8c503c04..1c7a5b036 100644
  int  localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i);
  // H2: images allowed: graph_optimize does not reorder the nodes onto concurrent streams
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index 2771befca..93f97ef95 100644
+index f141e62b3805..6246c6e26410 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -10,6 +10,7 @@
@@ -573,7 +573,7 @@ index 2771befca..93f97ef95 100644
  #endif // !defined(GGML_USE_HIP)
  #include "unary.cuh"
  #include "vecdotq.cuh"
-@@ -1745,6 +1746,22 @@ bool ggml_cuda_mmvq_reads_planar(const ggml_type type, const int device) {
+@@ -1970,6 +1971,22 @@ bool ggml_cuda_mmvq_reads_planar(const ggml_type type, const int device) {
  #endif // defined(GGML_USE_HIP)
  }
  
@@ -596,7 +596,7 @@ index 2771befca..93f97ef95 100644
  void ggml_cuda_mul_mat_vec_q(
          ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
          const ggml_cuda_mm_fusion_args_host * fusion) {
-@@ -1865,17 +1882,24 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -2088,17 +2105,24 @@ void ggml_cuda_mul_mat_vec_q(
              (ne11 == 1 || (fusion_local.gate == nullptr && fusion_local.x_bias == nullptr && fusion_local.gate_bias == nullptr)) &&
              ptq1_0_pt_smem_bytes(ne00 / QK_PTQ1_0, ne11, ne01, fusion_local.gate != nullptr) <=
                  ggml_cuda_info().devices[ggml_cuda_get_device()].smpb) {
@@ -624,12 +624,12 @@ index 2771befca..93f97ef95 100644
 +    GGML_ASSERT(ids || !localai_pf_image_lookup(ctx, src1, LOCALAI_PF_FMT_NONE)); // LocalAI 0337: src1 has F32 values
  #endif // !defined(GGML_USE_HIP)
  
-     if (src1_q8_1_d == nullptr) {
+     const void * src1_q8_1_d = mmvq_get_src1_q8_1(ctx, src1, src1_q8_1, stream);
 diff --git a/ggml/src/ggml-cuda/mmvq.cuh b/ggml/src/ggml-cuda/mmvq.cuh
-index 633c297fa..a30e382f1 100644
+index e9113f643ea0..1b897a774b7d 100644
 --- a/ggml/src/ggml-cuda/mmvq.cuh
 +++ b/ggml/src/ggml-cuda/mmvq.cuh
-@@ -12,6 +12,8 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
+@@ -14,6 +14,8 @@ int get_mmvq_mmid_max_batch(ggml_type type, int cc);
  // LocalAI: whether plain matrix-vector products of this type run on the kernel of mmvq-ptq1_0.cuh, which reads
  // planar-transposed activations and not block_q8_1
  bool ggml_cuda_mmvq_reads_planar(ggml_type type, int device);

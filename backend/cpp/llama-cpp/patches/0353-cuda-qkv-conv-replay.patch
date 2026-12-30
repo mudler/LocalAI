@@ -16,20 +16,20 @@ acts only where LLAMA_LOCALAI_QKV_CONV acts, and unset it follows that switch. T
 has its row.
 
 diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
-index d1446d3..9c97062 100644
+index deddbebe1..d63137790 100644
 --- a/ggml/src/ggml-cuda/fusion.cu
 +++ b/ggml/src/ggml-cuda/fusion.cu
-@@ -2142,6 +2142,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+@@ -2306,6 +2306,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
          if (int n = localai_qkv_conv::try_fuse(cuda_ctx, cgraph, i)) { // LocalAI: 0322
              return n;
          }
 +        if (int n = localai_qkv_conv::try_fuse_hist(cuda_ctx, cgraph, i)) { // LocalAI: 0353
 +            return n;
 +        }
-         if (int n = ggml_cuda_try_fuse_ssm_conv_state(cuda_ctx, cgraph, i)) {
-             return n;
-         }
-@@ -2757,6 +2760,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
+     }
+ 
+     if (node->op == GGML_OP_CONCAT || ggml_cuda_is_cast(node)) {
+@@ -2930,6 +2933,7 @@ void ggml_cuda_fusion_add_alloc_deps(ggml_backend_cuda_context * cuda_ctx, ggml_
      for (int i = 0; i < cgraph->n_nodes; ++i) {
          ggml_cuda_gather_ssm_conv_state(cgraph, i, params);
          localai_qkv_conv::gather(cgraph, i, params); // LocalAI: 0322
@@ -38,7 +38,7 @@ index d1446d3..9c97062 100644
          ggml_cuda_hc_norm_add_alloc_deps(cuda_ctx, cgraph, i, params);
          localai_gdn_close_order::gather(cuda_ctx, cgraph, i); // LocalAI: 0327
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 72bc398..24f4518 100644
+index 72bc39854..32f039b4b 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -226,6 +226,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
@@ -53,7 +53,7 @@ index 72bc398..24f4518 100644
              localai_report_switch(out, first, "localai_li_small_tile",
                  localai_li_small_tile_enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
-index 44a66a1..80efc75 100644
+index 44a66a131..39d3d6c27 100644
 --- a/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
 +++ b/ggml/src/ggml-cuda/localai-qkv-conv-policy.cuh
 @@ -46,4 +46,31 @@ static inline bool enabled(int device) {
@@ -89,7 +89,7 @@ index 44a66a1..80efc75 100644
 +
  } // namespace localai_qkv_conv
 diff --git a/ggml/src/ggml-cuda/localai-qkv-conv.cuh b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
-index 2c33b3b..590dca1 100644
+index 2c33b3b3f..a9b801dc5 100644
 --- a/ggml/src/ggml-cuda/localai-qkv-conv.cuh
 +++ b/ggml/src/ggml-cuda/localai-qkv-conv.cuh
 @@ -8,6 +8,14 @@

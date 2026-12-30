@@ -19,7 +19,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-pdl-stage.cuh b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
 new file mode 100644
-index 000000000..aef4ea575
+index 000000000000..2c894676523e
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-pdl-stage.cuh
 @@ -0,0 +1,101 @@
@@ -125,7 +125,7 @@ index 000000000..aef4ea575
 +#endif // defined(GGML_CUDA_USE_PDL) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= GGML_CUDA_CC_HOPPER
 +}
 diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
-index e3f98d3dc..1063782b1 100644
+index e3f98d3dce63..1063782b15e6 100644
 --- a/ggml/src/ggml-cuda/mm.cuh
 +++ b/ggml/src/ggml-cuda/mm.cuh
 @@ -29,6 +29,7 @@ struct ggml_cuda_mm_fusion_args_device {
@@ -137,7 +137,7 @@ index e3f98d3dc..1063782b1 100644
  
  void ggml_cuda_op_mul_mat(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
-index a1c274227..93819fa40 100644
+index 1c40c7e36e45..3cfae2621a23 100644
 --- a/ggml/src/ggml-cuda/mmvq.cu
 +++ b/ggml/src/ggml-cuda/mmvq.cu
 @@ -10,6 +10,7 @@
@@ -148,7 +148,7 @@ index a1c274227..93819fa40 100644
  
  #include <algorithm>
  #include <cstdint>
-@@ -799,6 +800,11 @@ static __global__ void mul_mat_vec_q(
+@@ -862,6 +863,11 @@ static __global__ void mul_mat_vec_q(
      uint32_t channel_y;
      uint32_t sample_dst;
  
@@ -160,7 +160,7 @@ index a1c274227..93819fa40 100644
      ggml_cuda_pdl_sync();
      sample_dst = blockIdx.z;
      if (ncols_dst == 1 && ids) {
-@@ -955,6 +961,8 @@ static __global__ void mul_mat_vec_q(
+@@ -1041,6 +1047,8 @@ static __global__ void mul_mat_vec_q(
          }
      }
  
@@ -169,7 +169,7 @@ index a1c274227..93819fa40 100644
      __shared__ float tmp_shared[nwarps-1 > 0 ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
      [[maybe_unused]] __shared__ float tmp_shared_gate[(has_fusion && (nwarps-1 > 0)) ? nwarps-1 : 1][ncols_dst][rows_per_cuda_block][warp_size];
  
-@@ -1760,6 +1768,10 @@ void ggml_cuda_mul_mat_vec_q(
+@@ -1948,6 +1956,10 @@ void ggml_cuda_mul_mat_vec_q(
          }
      }
  
@@ -178,5 +178,5 @@ index a1c274227..93819fa40 100644
 +        (fusion && fusion->gate && localai_pdl_stage_tensor(fusion->gate) ? LOCALAI_PDL_STAGE_GATE : 0); // LocalAI
 +
      const int64_t ne10_padded = GGML_PAD(ne10, MATRIX_ROW_PADDING);
-     // [TAG_CONVERT_SCRATCH] the producer of src1 may have written the q8_1 rows already
-     const void * src1_q8_1_d = ggml_cuda_convert_lookup(ctx, src1, GGML_TYPE_Q8_1);
+     ggml_cuda_pool_alloc<char> src1_q8_1(ctx.pool());
+     const void * src1_q8_1_d = mmvq_get_src1_q8_1(ctx, src1, src1_q8_1, stream);

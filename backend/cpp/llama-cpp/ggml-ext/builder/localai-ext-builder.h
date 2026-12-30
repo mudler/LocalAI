@@ -11,6 +11,10 @@
 
 struct llm_graph_context;
 
+// the graph runs in F32 activations (the default). With upstream's opt-in BF16 activations (--act-type bf16) every extension
+// helper returns before it creates a node: the extension ops read F32 streams, so the graph is the upstream graph.
+bool localai_ext_act_f32(const llm_graph_context & g);
+
 // localai.hc.pre for the mix of a hyper-connection layer (qwen4exp build_hc_mix). w_down_inject is the merged weight,
 // or null with w_down and w_inject for the split layout. On true, *mixed is the [n_embd, T] stream and *inject the
 // [hc, T] scatter weights.

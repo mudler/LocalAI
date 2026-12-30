@@ -21,9 +21,11 @@ LLAMA_LOCALAI_NVFP4_MMVQ_GEOM=0 restores the upstream geometry; unset
 runs on NVIDIA GB10 and Jetson Thor only, so an RTX 5090 (compute
 capability 12.0) keeps the upstream geometry; 1 runs on every NVIDIA GPU.
 
-diff -ruN a/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh b/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh
---- a/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh	1970-01-01 00:00:00.000000000 +0000
-+++ b/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh	2026-12-19 23:21:31.356728970 +0000
+diff --git a/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh b/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh
+new file mode 100644
+index 000000000000..d7bbe78649db
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh
 @@ -0,0 +1,102 @@
 +#pragma once
 +
@@ -127,18 +129,19 @@ diff -ruN a/ggml/src/ggml-cuda/localai-mmvq-nvfp4-geom.cuh b/ggml/src/ggml-cuda/
 +        return false;
 +    }
 +}
-diff -ruN a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
---- a/ggml/src/ggml-cuda/mmvq.cu	2026-12-19 23:21:31.342294609 +0000
-+++ b/ggml/src/ggml-cuda/mmvq.cu	2026-12-19 23:21:31.347567784 +0000
-@@ -1357,6 +1357,7 @@
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index d647cdec95ff..baa6992f9ee3 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1387,6 +1387,7 @@ static void mul_mat_vec_q_moe_launch(
  
  #include "localai-mmvq-moe-group.cuh" // LocalAI: MUL_MAT_ID for 2-8 tokens reads each expert once (0016)
  #include "localai-mmvq-geom-launch.cuh" // LocalAI: Thor launch geometry (0026)
 +#include "localai-mmvq-nvfp4-geom.cuh" // LocalAI: one warp per row for NVFP4 experts (0149)
  
+ // The small_k and halve_iters flags of the ncols_dst == 1 kernel, halve_iters not yet masked by can_halve_iters.
  template <ggml_type type>
- static void mul_mat_vec_q_switch_ncols_dst(
-@@ -1464,6 +1465,13 @@
+@@ -1501,6 +1502,13 @@ static void mul_mat_vec_q_switch_ncols_dst(
          return;
      }
  

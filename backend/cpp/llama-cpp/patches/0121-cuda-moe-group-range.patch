@@ -32,7 +32,7 @@ backend/cpp/llama-cpp/PATCHES.md.
 
 diff --git a/ggml/src/ggml-cuda/localai-moe-group-range.cuh b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
 new file mode 100644
-index 000000000..f856ad44f
+index 000000000000..f856ad44f0d4
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/localai-moe-group-range.cuh
 @@ -0,0 +1,50 @@
@@ -87,7 +87,7 @@ index 000000000..f856ad44f
 +    return localai_moe_groups_enabled(cc) && n_tokens >= 24 && n_tokens <= 128 ? 16 : 0;
 +}
 diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
-index 6173b3bf2..fe33d52a3 100644
+index 6173b3bf2e4a..fe33d52a3486 100644
 --- a/ggml/src/ggml-cuda/localai-patch-report.cu
 +++ b/ggml/src/ggml-cuda/localai-patch-report.cu
 @@ -13,6 +13,7 @@
@@ -110,12 +110,12 @@ index 6173b3bf2..fe33d52a3 100644
              localai_report_switch(out, first, "localai_direct_pack",
                  !localai_direct_pack::supported(id) ? "not_used" : localai_direct_pack::enabled(id) ? "on" : "off");
 diff --git a/ggml/src/ggml-cuda/mmq-few.cu b/ggml/src/ggml-cuda/mmq-few.cu
-index f882c689a..08fed29e3 100644
+index a569cbe70118..bebb121fca01 100644
 --- a/ggml/src/ggml-cuda/mmq-few.cu
 +++ b/ggml/src/ggml-cuda/mmq-few.cu
 @@ -11,6 +11,7 @@
  #include "quantize.cuh"
- #include "vecdotq.cuh"
+ #include "quantize-unpack.cuh"
  #include "localai-mmq-few-start.cuh" // LocalAI: few-row MMQ start per GPU (0015)
 +#include "localai-moe-group-range.cuh" // LocalAI: MUL_MAT_ID token range of few-row MMQ (0121)
  
@@ -136,7 +136,7 @@ index f882c689a..08fed29e3 100644
          return false;
      }
 diff --git a/ggml/src/ggml-cuda/mmq.cu b/ggml/src/ggml-cuda/mmq.cu
-index cd4b26601..c3b319023 100644
+index 2d8ecd407499..66e0192e198d 100644
 --- a/ggml/src/ggml-cuda/mmq.cu
 +++ b/ggml/src/ggml-cuda/mmq.cu
 @@ -3,6 +3,7 @@

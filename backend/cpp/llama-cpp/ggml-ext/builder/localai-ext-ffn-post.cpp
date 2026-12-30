@@ -46,6 +46,9 @@ static bool localai_ext_is_f32_rows(const ggml_tensor * t, const int64_t ne0, co
 }
 
 ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     if (!localai_ext_ffn_post_wanted(g, il) || weighted == nullptr || weighted->op != GGML_OP_MUL) {
         return nullptr;
     }
@@ -82,6 +85,9 @@ ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor
 
 ggml_tensor * localai_ext_build_ffn_post(const llm_graph_context & g, ggml_tensor * residual, ggml_tensor * block_out,
         ggml_tensor * inject, const int il) {
+    if (!localai_ext_act_f32(g)) { // upstream BF16 activations (--act-type bf16): the extension ops read F32 streams
+        return nullptr;
+    }
     // 1. the switch, the model, the layer
     if (!localai_ext_ffn_post_wanted(g, il) || residual == nullptr || block_out == nullptr || inject == nullptr) {
         return nullptr;
