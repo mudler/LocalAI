@@ -469,6 +469,13 @@ message Reply {
   int32 progress_tokens = 10;
   // A metadata-only reply must never reach output or usage callbacks.
   bool progress_only = 11;
+
+  // Sample rate in Hz of the PCM in the audio field (field 6). The audio
+  // field of a chat reply carries raw signed 16-bit little-endian mono PCM:
+  // no header, no container. Zero means the backend did not say and the
+  // server assumes 24000 Hz. On a streamed reply every chunk carries one
+  // slice of the same stream, so the rate repeats on each chunk that has audio.
+  int32 audio_sample_rate = 12;
 }
 
 message GrammarTrigger {

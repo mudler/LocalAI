@@ -1587,6 +1587,8 @@ known_output_modalities:
 
 Valid modality values are `text`, `image`, `audio`, and `video`. Explicit values are combined with modalities LocalAI can infer from the model use cases and configuration. The resulting canonical, de-duplicated lists are exposed by `GET /v1/models/capabilities`.
 
+A chat model that declares `audio` in `known_output_modalities` can return speech from `/v1/chat/completions`; see [Chat audio output]({{% relref "/api/openai-chat-audio" %}}).
+
 ## PII filtering
 
 PII redaction is NER-based and runs on the **request** (input) side. It has two halves:

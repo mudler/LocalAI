@@ -130,7 +130,7 @@ func ComputeChoices(
 
 	const maxRetries = 5
 
-	for range n {
+	for completion := range n {
 		var prediction backend.LLMResponse
 		// Choices of the earlier completions of this request. A retry of
 		// this completion drops only what this completion appended.
@@ -143,6 +143,9 @@ func ComputeChoices(
 				return result, backend.TokenUsage{}, nil, err
 			}
 			prediction = p
+			if req.AudioOutput != nil {
+				req.AudioOutput.Set(completion, p.Audio, p.AudioSampleRate)
+			}
 
 			// budgetExhausted is true when the model stopped because it reached
 			// the configured max_tokens ceiling. None of the retry paths below

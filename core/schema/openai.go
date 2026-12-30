@@ -274,6 +274,19 @@ type OpenAIRequest struct {
 
 	Stream bool `json:"stream,omitempty"`
 
+	// Modalities lists the output types the caller wants from a chat
+	// completion: "text", "audio" or both. Missing means text only.
+	Modalities []string `json:"modalities,omitempty"`
+
+	// Audio holds the options of the spoken answer; the chat endpoint reads
+	// it when Modalities contains "audio".
+	Audio *AudioOutputOptions `json:"audio,omitempty"`
+
+	// AudioOutput is set by the chat endpoint once the request asked for
+	// audio and the model may produce it. It collects the audio of each
+	// completion for the response. Never serialized.
+	AudioOutput *AudioOutputState `json:"-"`
+
 	// StreamOptions opts into OpenAI streaming extensions, e.g. include_usage.
 	StreamOptions *StreamOptions `json:"stream_options,omitempty" yaml:"stream_options,omitempty"`
 
@@ -355,4 +368,44 @@ type ModelCapabilities struct {
 type ModelCapabilitiesResponse struct {
 	Object string              `json:"object"`
 	Data   []ModelCapabilities `json:"data"`
+}
+
+// AudioOutputOptions is the "audio" request object of a chat completion.
+type AudioOutputOptions struct {
+	// Voice is passed to the backend as a hint. Its meaning is the backend's.
+	Voice string `json:"voice,omitempty"`
+	// Format is "wav" (default) or "pcm16".
+	Format string `json:"format,omitempty"`
+}
+
+// AudioOutputState holds the resolved audio output of one chat request and
+// the audio the backend returned for each completion. A retry of a completion
+// overwrites the clip of its earlier attempt.
+type AudioOutputState struct {
+	Voice  string
+	Format string
+
+	completions []AudioClip
+}
+
+// AudioClip is raw signed 16-bit little-endian mono PCM and its sample rate.
+type AudioClip struct {
+	PCM        []byte
+	SampleRate int
+}
+
+// Set stores the audio of completion i, replacing an earlier attempt.
+func (a *AudioOutputState) Set(i int, pcm []byte, sampleRate int) {
+	for len(a.completions) <= i {
+		a.completions = append(a.completions, AudioClip{})
+	}
+	a.completions[i] = AudioClip{PCM: pcm, SampleRate: sampleRate}
+}
+
+// Clip returns the audio of completion i, if the backend returned any.
+func (a *AudioOutputState) Clip(i int) (AudioClip, bool) {
+	if i < 0 || i >= len(a.completions) || len(a.completions[i].PCM) == 0 {
+		return AudioClip{}, false
+	}
+	return a.completions[i], true
 }

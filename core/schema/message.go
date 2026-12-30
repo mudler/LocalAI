@@ -36,6 +36,23 @@ type Message struct {
 
 	// Reasoning content extracted from <thinking>...</thinking> tags
 	Reasoning *string `json:"reasoning,omitempty" yaml:"reasoning,omitempty"`
+
+	// Audio is the spoken answer of a request that asked for audio output.
+	// On a streamed chunk it carries one slice of the audio.
+	Audio *MessageAudio `json:"audio,omitempty" yaml:"audio,omitempty"`
+}
+
+// MessageAudio is the OpenAI audio object of a chat message. Data is base64.
+// In a streamed delta ExpiresAt is left out and Transcript holds the text
+// that came with this slice of audio.
+type MessageAudio struct {
+	ID         string `json:"id,omitempty"`
+	Data       string `json:"data,omitempty"`
+	Transcript string `json:"transcript,omitempty"`
+	ExpiresAt  int64  `json:"expires_at,omitempty"`
+	// SampleRate is a LocalAI extension: the rate in Hz of the audio, which
+	// OpenAI fixes at 24000 and a local model may not.
+	SampleRate int `json:"sample_rate,omitempty"`
 }
 
 // UnmarshalJSON decodes Message, accepting reasoning_content as an inbound

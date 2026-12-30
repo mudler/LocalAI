@@ -32,8 +32,13 @@ type LLMResponse struct {
 	Response    string // should this be []byte?
 	Usage       TokenUsage
 	AudioOutput string
-	Logprobs    *schema.Logprobs   // Logprobs from the backend response
-	ChatDeltas  []*proto.ChatDelta // Pre-parsed tool calls/content from C++ autoparser
+	// Audio is the PCM the backend returned next to the text (raw signed
+	// 16-bit little-endian mono, see Reply.audio_sample_rate), concatenated
+	// over all replies of the prediction.
+	Audio           []byte
+	AudioSampleRate int
+	Logprobs        *schema.Logprobs   // Logprobs from the backend response
+	ChatDeltas      []*proto.ChatDelta // Pre-parsed tool calls/content from C++ autoparser
 }
 
 type TokenUsage struct {
@@ -43,6 +48,12 @@ type TokenUsage struct {
 	TimingPromptProcessing float64
 	TimingTokenGeneration  float64
 	ChatDeltas             []*proto.ChatDelta // per-chunk deltas from C++ autoparser (only set during streaming)
+
+	// Audio and AudioSampleRate carry the PCM of the current reply while
+	// streaming (raw signed 16-bit little-endian mono). Like ChatDeltas they
+	// describe one chunk and are empty on the next.
+	Audio           []byte
+	AudioSampleRate int
 }
 
 // ApplyReply copies token counts, timings and cached prompt tokens from a
@@ -349,6 +360,8 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 			var allChatDeltas []*proto.ChatDelta
 
 			var runes runeAssembler
+			var audio []byte
+			audioRate := 0
 			measure := startLocalMeasure(inferenceModel, c.ModelID(), true)
 			defer measure.abandon()
 			opts.ReportTokenProgress = true
@@ -366,6 +379,12 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 
 				// Attach per-chunk chat deltas to tokenUsage so the callback can use them
 				tokenUsage.ChatDeltas = reply.ChatDeltas
+				if len(reply.Audio) > 0 {
+					tokenUsage.Audio = reply.Audio
+					tokenUsage.AudioSampleRate = int(reply.GetAudioSampleRate())
+					audio = append(audio, reply.Audio...)
+					audioRate = tokenUsage.AudioSampleRate
+				}
 
 				// Parse logprobs from reply if present (collect from last chunk that has them)
 				if len(reply.Logprobs) > 0 {
@@ -387,6 +406,8 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 
 				// Clear per-chunk deltas so they don't leak to the next chunk
 				tokenUsage.ChatDeltas = nil
+				tokenUsage.Audio = nil
+				tokenUsage.AudioSampleRate = 0
 			})
 			if err == nil {
 				measure.done()
@@ -395,10 +416,12 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 				xlog.Debug("[ChatDeltas] streaming completed, accumulated deltas from C++ autoparser", "total_deltas", len(allChatDeltas))
 			}
 			return LLMResponse{
-				Response:   ss.String(),
-				Usage:      tokenUsage,
-				Logprobs:   logprobs,
-				ChatDeltas: allChatDeltas,
+				Response:        ss.String(),
+				Usage:           tokenUsage,
+				Logprobs:        logprobs,
+				ChatDeltas:      allChatDeltas,
+				Audio:           audio,
+				AudioSampleRate: audioRate,
 			}, err
 		} else {
 			// TODO: Is the chicken bit the only way to get here? is that acceptable?
@@ -430,10 +453,12 @@ func ModelInference(ctx context.Context, s string, messages schema.Messages, ima
 				xlog.Debug("[ChatDeltas] non-streaming Predict received deltas from C++ autoparser", "total_deltas", len(reply.ChatDeltas))
 			}
 			return LLMResponse{
-				Response:   response,
-				Usage:      tokenUsage,
-				Logprobs:   logprobs,
-				ChatDeltas: reply.ChatDeltas,
+				Response:        response,
+				Usage:           tokenUsage,
+				Logprobs:        logprobs,
+				ChatDeltas:      reply.ChatDeltas,
+				Audio:           reply.Audio,
+				AudioSampleRate: int(reply.GetAudioSampleRate()),
 			}, err
 		}
 	}

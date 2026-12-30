@@ -35424,14 +35424,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
-                "drafting",
                 "command-line",
-                "tensor-placement"
+                "tensor-placement",
+                "drafting"
             ],
             "x-enum-varnames": [
-                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement"
+                "CapabilityTensorPlacement",
+                "CapabilityDrafting"
             ]
         },
         "enginesettings.Choice": {
@@ -46475,6 +46475,19 @@ const docTemplate = `{
                 },
                 "output_tokens": {
                     "type": "integer"
+                }
+            }
+        },
+        "schema.AudioOutputOptions": {
+            "type": "object",
+            "properties": {
+                "format": {
+                    "description": "Format is \"wav\" (default) or \"pcm16\".",
+                    "type": "string"
+                },
+                "voice": {
+                    "description": "Voice is passed to the backend as a hint. Its meaning is the backend's.",
+                    "type": "string"
                 }
             }
         },
@@ -59648,6 +59661,14 @@ const docTemplate = `{
         "schema.Message": {
             "type": "object",
             "properties": {
+                "audio": {
+                    "description": "Audio is the spoken answer of a request that asked for audio output.\nOn a streamed chunk it carries one slice of the audio.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.MessageAudio"
+                        }
+                    ]
+                },
                 "content": {
                     "description": "The message content"
                 },
@@ -59674,6 +59695,27 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/schema.ToolCall"
                     }
+                }
+            }
+        },
+        "schema.MessageAudio": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "sample_rate": {
+                    "description": "SampleRate is a LocalAI extension: the rate in Hz of the audio, which\nOpenAI fixes at 24000 and a local model may not.",
+                    "type": "integer"
+                },
+                "transcript": {
+                    "type": "string"
                 }
             }
         },
@@ -60683,6 +60725,14 @@ const docTemplate = `{
                 "file"
             ],
             "properties": {
+                "audio": {
+                    "description": "Audio holds the options of the spoken answer; the chat endpoint reads\nit when Modalities contains \"audio\".",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.AudioOutputOptions"
+                        }
+                    ]
+                },
                 "backend": {
                     "type": "string"
                 },
@@ -60796,6 +60846,13 @@ const docTemplate = `{
                 },
                 "min_p": {
                     "type": "number"
+                },
+                "modalities": {
+                    "description": "Modalities lists the output types the caller wants from a chat\ncompletion: \"text\", \"audio\" or both. Missing means text only.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "model": {
                     "type": "string"

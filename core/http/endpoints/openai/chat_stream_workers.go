@@ -218,6 +218,13 @@ func processStream(
 			}
 		}
 
+		hasAudio := req.AudioOutput != nil && len(tokenUsage.Audio) > 0
+		// A reply that carries only audio has no text chunk to send.
+		if hasAudio && contentDelta == "" && reasoningDelta == "" {
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, tokenUsage.Audio, tokenUsage.AudioSampleRate, "")
+			return true
+		}
+
 		delta := &schema.Message{}
 		if contentDelta != "" {
 			delta.Content = &contentDelta
@@ -232,6 +239,9 @@ func processStream(
 			Model:   req.Model, // we have to return what the user sent here, due to OpenAI spec.
 			Choices: []schema.Choice{{Delta: delta, Index: 0, FinishReason: nil}},
 			Object:  "chat.completion.chunk",
+		}
+		if hasAudio {
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, tokenUsage.Audio, tokenUsage.AudioSampleRate, contentDelta)
 		}
 		return true
 	})
@@ -356,6 +366,21 @@ func processStreamWithTools(
 				Object: "chat.completion.chunk",
 			}
 			sentReasoning = true
+		}
+
+		// Audio does not depend on tool parsing: send each slice as it comes,
+		// after the role chunk. The transcript is left empty here because the
+		// text of a tool-call request is only known once it is classified.
+		if req.AudioOutput != nil && len(usage.Audio) > 0 {
+			if !sentInitialRole {
+				responses <- schema.OpenAIResponse{
+					ID: id, Created: created, Model: req.Model,
+					Choices: []schema.Choice{{Delta: &schema.Message{Role: "assistant"}, Index: 0}},
+					Object:  "chat.completion.chunk",
+				}
+				sentInitialRole = true
+			}
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, usage.Audio, usage.AudioSampleRate, "")
 		}
 
 		// Strict grammar output may put arguments before the function name.
