@@ -588,7 +588,11 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 		_ = outR.Close()
 		_ = errR.Close()
 	}
-	if e = s.ledger.put(pkg.Manifest.ID, processIdentity{Incarnation: r.Incarnation, Pending: true}); e != nil {
+	pending, e := pendingIdentity(r.Incarnation)
+	if e == nil {
+		e = s.ledger.put(pkg.Manifest.ID, pending)
+	}
+	if e != nil {
 		closeOutput()
 		_ = parent.Close()
 		return nil, failed(StageLedgerWrite, "the process ledger cannot record the launch: "+reasonOf(e))

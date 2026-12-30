@@ -46,8 +46,47 @@ func identity(pid int) (processIdentity, error) {
 	}
 	return processIdentity{PID: pid, Boot: strings.TrimSpace(string(boot)), Start: f[19]}, nil
 }
+
+// pendingIdentity is the record that precedes exec.
+func pendingIdentity(incarnation string) (processIdentity, error) {
+	self, e := identity(os.Getpid())
+	if e != nil {
+		return processIdentity{}, e
+	}
+	return pendingFrom(self, incarnation), nil
+}
+
+func pendingFrom(owner processIdentity, incarnation string) processIdentity {
+	p := processIdentity{Boot: owner.Boot, Incarnation: incarnation, Pending: true}
+	if owner.PID == 1 {
+		p.OwnerStart = owner.Start
+	}
+	return p
+}
+
+// recoverPending accepts a pending record only when the process it may stand
+// for cannot be running: the host has rebooted, or the writer was an init that
+// has ended. In every other case the child has no recorded identity, so
+// recovery stays fenced.
+func recoverPending(p processIdentity) error {
+	if p.Boot == "" {
+		return ErrRuntime
+	}
+	self, e := identity(os.Getpid())
+	if e != nil {
+		return e
+	}
+	if p.Boot != self.Boot || (p.OwnerStart != "" && p.OwnerStart != self.Start) {
+		return nil
+	}
+	return ErrRuntime
+}
+
 func recoverProcess(ctx context.Context, p processIdentity) error {
-	if p.Pending || p.PID <= 0 || p.Start == "" || p.Boot == "" || p.Incarnation == "" {
+	if p.Pending {
+		return recoverPending(p)
+	}
+	if p.PID <= 0 || p.Start == "" || p.Boot == "" || p.Incarnation == "" {
 		return ErrRuntime
 	}
 	// Open the handle BEFORE reading identity. If the PID exits/recycles while
