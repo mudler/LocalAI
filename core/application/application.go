@@ -1281,6 +1281,7 @@ func (a *Application) start() (startErr error) {
 		a.galleryService,
 		nodeRegistry,
 	)
+	assistantClient.ModelRevisionLifecycle = a.ModelRevisionLifecycle
 	// Read at each call: the history starts after the assistant is built.
 	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool

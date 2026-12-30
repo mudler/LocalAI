@@ -243,6 +243,14 @@ type Client struct {
 	// Searcher with the built-in source only.
 	ModelSearch func() *modelsearch.Host
 
+	// ModelRevisionLifecycle returns what applies a config change to a model
+	// that runs, the same as for the REST routes. In a cluster it publishes the
+	// new config revision to the node registry: without that the router rejects
+	// every request for the model, because this process already serves the new
+	// config. Read at each call: the cluster starts after the assistant. Nil
+	// changes the config only.
+	ModelRevisionLifecycle func() modeladmin.ModelRevisionLifecycle
+
 	modelAdmin *modeladmin.ConfigService
 }
 
@@ -263,6 +271,23 @@ func New(appConfig *config.ApplicationConfig, systemState *system.SystemState, c
 		Gallery:      gs,
 		NodeRegistry: registry,
 		modelAdmin:   modeladmin.NewConfigService(cl, appConfig),
+	}
+}
+
+// modelConfigs returns the service that changes model configs, with the current
+// lifecycle.
+func (c *Client) modelConfigs() *modeladmin.ConfigService {
+	if c.ModelRevisionLifecycle == nil {
+		return c.modelAdmin
+	}
+	return modeladmin.NewConfigService(c.ConfigLoader, c.AppConfig, c.ModelRevisionLifecycle())
+}
+
+// broadcastModelChange tells the other frontends to read the config of a model
+// again. It does nothing on a single machine.
+func (c *Client) broadcastModelChange(name, revision string) {
+	if c.Gallery != nil {
+		c.Gallery.BroadcastModelsChangedRevision(name, "install", revision)
 	}
 }
 
@@ -570,8 +595,12 @@ func (c *Client) DeleteModel(ctx context.Context, name string) error {
 }
 
 func (c *Client) EditModelConfig(ctx context.Context, name string, patch map[string]any) error {
-	_, err := c.modelAdmin.PatchConfig(ctx, name, patch)
-	return err
+	res, err := c.modelConfigs().PatchConfig(ctx, name, patch)
+	if err != nil {
+		return err
+	}
+	c.broadcastModelChange(name, res.ConfigRevision)
+	return nil
 }
 
 func (c *Client) ReloadModels(_ context.Context) error {
@@ -604,8 +633,9 @@ func (c *Client) SetAlias(ctx context.Context, name, target string) error {
 	if target == "" {
 		return errors.New("target is required")
 	}
-	_, err := c.modelAdmin.PatchConfig(ctx, name, map[string]any{"alias": target})
+	res, err := c.modelConfigs().PatchConfig(ctx, name, map[string]any{"alias": target})
 	if err == nil {
+		c.broadcastModelChange(name, res.ConfigRevision)
 		return nil
 	}
 	if !errors.Is(err, modeladmin.ErrNotFound) {
@@ -1404,8 +1434,12 @@ func (c *Client) VRAMEstimate(ctx context.Context, req localaitools.VRAMEstimate
 // ---- State ----
 
 func (c *Client) ToggleModelState(ctx context.Context, name string, action modeladmin.Action) error {
-	_, err := c.modelAdmin.ToggleState(ctx, name, action)
-	return err
+	res, err := c.modelConfigs().ToggleState(ctx, name, action)
+	if err != nil {
+		return err
+	}
+	c.broadcastModelChange(name, res.ConfigRevision)
+	return nil
 }
 
 func (c *Client) ToggleModelPinned(ctx context.Context, name string, action modeladmin.Action) error {
