@@ -1132,7 +1132,12 @@
           "writes a tag in its canonical case and refuses what is not a tag",
           "prefers the explicit tag, then Accept-Language by quality, and takes no wildcard",
           "travels in the context, and an invalid tag is not stored",
-          "has a feature level above the one that added the requester"
+          "has a feature level above the one that added the requester",
+          "means no choice when the binding chose nothing",
+          "reads a count and a size in KiB",
+          "reads unlimited as HistoryUnlimited",
+          "treats a value that does not parse or is out of range as no choice",
+          "ignores options that the kind does not declare"
         ]
       },
       {
@@ -2283,7 +2288,8 @@
       "unsigned",
       "replaced by a package with no recorded signer",
       "replaced by a package of another issuer",
-      "replaced by a package signed by a pattern"
+      "replaced by a package signed by a pattern",
+      "turns on an add-on that waits for its next restart at once"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -2324,7 +2330,6 @@
           "rejects forged registration nonloopback and stale incarnation handshakes",
           "bounds readiness and handles exit during start and stop",
           "withdraws immediately drains boundedly and rejects stale process identities",
-          "exhausts restart budget without retaining dead registrations",
           "does not inherit secrets and exits when the private parent channel closes",
           "rejects foreign supervisor handles and numeric PID substitutions",
           "resets restart budget only after sustained authenticated health",
@@ -2342,7 +2347,6 @@
           "refuses a missing established ledger and fences failed cleanup publication",
           "withdraws and initiates every live slot before a cleanup timeout",
           "reports stopped, running, failed, starting and running again across a crash and a restart",
-          "keeps reporting failed once the restart budget is exhausted",
           "creates one private data directory per addon and passes its path in the startup object",
           "gives no data directory without a data root and refuses an unsafe root or addon ID",
           "gives an add-on that the host setting names a host endpoint of its own",
@@ -2498,7 +2502,18 @@
           "is sent to an add-on of the level, on a read and a preview",
           "is sent with the apply that follows a confirmation, which writes the undo summary",
           "is not sent to an add-on of an older level",
-          "is absent when the host does not know it, and drops what a caller put in the request"
+          "is absent when the host does not know it, and drops what a caller put in the request",
+          "starts again after more failed restarts than the quick attempts",
+          "waits the retry interval once the quick attempts are spent",
+          "closes at once during the wait",
+          "starts at once when it is asked to retry during the wait",
+          "ignores a retry of an add-on that runs",
+          "keeps a process that does not answer for less than the grace period",
+          "kills and restarts a process that does not answer for the whole grace period",
+          "sees an exit at once while a health probe is pending",
+          "selects the defaults for times that are not set and refuses negative ones",
+          "spends the quick restarts without retaining dead registrations",
+          "reports failed while it waits for the retry interval"
         ]
       },
       {
@@ -3629,7 +3644,12 @@
           "omits data URLs in a refusal and in escaped JSON",
           "does not take a call of another tool for one that had no id yet",
           "keeps its own copy of the tools",
-          "fails that turn only and leaves other chats and later turns working"
+          "fails that turn only and leaves other chats and later turns working",
+          "a word straddles the cap",
+          "the cap falls on a dash",
+          "one long word is cut inside the word",
+          "a title at the cap is kept",
+          "gives the same name for the same title, so a long title stays stable"
         ]
       }
     ]
@@ -6077,7 +6097,8 @@
           "unsigned",
           "replaced by a package with no recorded signer",
           "replaced by a package of another issuer",
-          "replaced by a package signed by a pattern"
+          "replaced by a package signed by a pattern",
+          "turns on an add-on that waits for its next restart at once"
         ]
       },
       {
@@ -6089,13 +6110,11 @@
           "rejects forged registration nonloopback and stale incarnation handshakes",
           "bounds readiness and handles exit during start and stop",
           "withdraws immediately drains boundedly and rejects stale process identities",
-          "exhausts restart budget without retaining dead registrations",
           "does not inherit secrets and exits when the private parent channel closes",
           "fails closed on ambiguous launch identities and preserves unrelated reused PIDs",
           "retains a canceled restart slot until cleanup completes and rejects duplicate supervisors",
           "rejects nonloopback endpoints and bounds oversized streams and concurrency",
           "reports stopped, running, failed, starting and running again across a crash and a restart",
-          "keeps reporting failed once the restart budget is exhausted",
           "rejects foreign supervisor handles and numeric PID substitutions",
           "resets restart budget only after sustained authenticated health",
           "kills the exact paused child of a killed owner before launching its replacement",
@@ -6263,7 +6282,18 @@
           "is sent to an add-on of the level, on a read and a preview",
           "is sent with the apply that follows a confirmation, which writes the undo summary",
           "is not sent to an add-on of an older level",
-          "is absent when the host does not know it, and drops what a caller put in the request"
+          "is absent when the host does not know it, and drops what a caller put in the request",
+          "reports failed while it waits for the retry interval",
+          "starts again after more failed restarts than the quick attempts",
+          "waits the retry interval once the quick attempts are spent",
+          "closes at once during the wait",
+          "starts at once when it is asked to retry during the wait",
+          "ignores a retry of an add-on that runs",
+          "keeps a process that does not answer for less than the grace period",
+          "kills and restarts a process that does not answer for the whole grace period",
+          "sees an exit at once while a health probe is pending",
+          "selects the defaults for times that are not set and refuses negative ones",
+          "spends the quick restarts without retaining dead registrations"
         ]
       },
       {
@@ -6690,6 +6720,7 @@
       "unit: the installed list puts what needs a person first and filters by state",
       "unit: an add-on without an icon gets a stable letter and hue, and a dev build says so",
       "unit: app chips never turn an unknown state into running",
+      "unit: a retry is offered to an administrator for an add-on that is on and down",
       "unit: titles follow the language, then the default text, then the id",
       "unit: update status comes only from an authoritative check",
       "unit: the api sends one dispatch shape and classifies refusals",
