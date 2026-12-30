@@ -6,7 +6,7 @@ import SideSheet from '../SideSheet'
 import ConfirmDialog from '../ConfirmDialog'
 import UnsavedChangesGuard from '../UnsavedChangesGuard'
 import { Button, Callout, LoadingSpinner } from '../ui'
-import { canSaveMCP, formFingerprint, isAuthError, nameProblem, sentence, urlProblem } from '../../utils/chatMCP'
+import { canSaveMCP, formFingerprint, formOf, isAuthError, nameProblem, sentence, urlProblem } from '../../utils/chatMCP'
 import { PairRows, SecretInput, ToolList } from './ConnectorBits'
 
 // Add or edit a connector in the shared side sheet, in two steps:
@@ -52,10 +52,31 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
 
   const close = () => { if (dirty) setAsking(true); else onClose(saved) }
 
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
+
   const runTest = async (c) => {
     setTesting(true)
     setCheck(null)
-    try { setCheck(await onTest(c)) } finally { setTesting(false) }
+    setError('')
+    try {
+      const auto = c.transport === 'http' && form.authMode === 'auto'
+      const result = await onTest(c, auto)
+      if (auto && result.oauthAvailable && active.current) {
+        // Upgrade the saved connector in place so the callback and test use the same ID.
+        const next = await onSave({ ...formOf(c), authMode: 'oauth', enabled: false })
+        if (active.current) onConnect(next)
+        return
+      }
+      setCheck(result)
+    } catch (err) {
+      setCheck({ ok: false, error: err?.message || t('errors.send') })
+    } finally {
+      setTesting(false)
+    }
   }
 
   const submit = async (e) => {
@@ -84,8 +105,7 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
   // Back to the form of what was just saved: secrets are not read back, so
   // their fields start empty and the saved flags say what is stored.
   const backToForm = () => {
-    const next = { ...form, id: saved.id, token: '', headers: [], env: [], clearToken: false, clearHeaders: false, clearEnv: false,
-      has_token: saved.has_token, has_headers: saved.has_headers, has_env: saved.has_env, enabled: saved.enabled, agents_only: saved.agents_only, updated: saved.updated }
+    const next = { ...formOf(saved), authMode: form.authMode }
     start.current = formFingerprint(next)
     setForm(next)
     setCheck(null)
@@ -114,7 +134,7 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
       <>
         <Button variant="ghost" onClick={close}>{t('mcpPage.sheet.cancel')}</Button>
         <Button type="submit" form="mcp-sheet-form" variant="primary" busy={saving} data-testid="mcp-save">
-          {saving ? t('mcpPage.sheet.saving') : !stdio && form.oauth && form.oauth.state !== 'connected' ? t('connectorsPage.oauth.connect') : t('mcpPage.sheet.saveAndTest')}
+          {saving ? t('mcpPage.sheet.saving') : !stdio && form.authMode === 'oauth' && form.oauth?.state !== 'connected' ? t('connectorsPage.oauth.connect') : t('mcpPage.sheet.saveAndTest')}
         </Button>
       </>
     )
@@ -225,15 +245,23 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
             <div className="mcp-group" role="group" aria-labelledby="mcp-g-signin">
               <h3 className="mcp-group__title" id="mcp-g-signin">{t('mcpPage.sheet.signIn')}</h3>
               {!stdio && (
-                <label className="dk-choice mcp-choice">
-                  <input type="checkbox" className="dk-check" checked={Boolean(form.oauth)} onChange={(e) => set({ oauth: e.target.checked })} data-testid="mcp-oauth" />
-                  <span>OAuth 2.0 · {t('addons:oauthClient.title')}</span>
-                </label>
+                <>
+                  <div className="dk-select-wrap">
+                    <select className="dk-select" aria-labelledby="mcp-g-signin" data-testid="mcp-auth" value={form.authMode}
+                      onChange={(e) => set({ authMode: e.target.value })}>
+                      <option value="auto">{t('mcpPage.sheet.authAuto')}</option>
+                      <option value="none">{t('mcpPage.sheet.authNone')}</option>
+                      <option value="oauth">OAuth 2.0</option>
+                      <option value="token">{t('mcpPage.sheet.authToken')}</option>
+                    </select>
+                  </div>
+                  {form.authMode === 'auto' && <p className="mcp-group__help">{t('mcpPage.sheet.authAutoHint')}</p>}
+                  {form.authMode !== 'token' && (form.has_token || form.has_headers) && <Callout tone="warn">{t('mcpPage.sheet.oauthReplace')}</Callout>}
+                </>
               )}
-              {!stdio && form.oauth && (
+              {!stdio && form.authMode === 'oauth' && (
                 <>
                   <p className="mcp-group__help">{t('mcpPage.sheet.oauthHint')}</p>
-                  {(form.has_token || form.has_headers) && <Callout tone="warn">{t('mcpPage.sheet.oauthReplace')}</Callout>}
                   <div className="dk-field">
                     <label className="dk-label" htmlFor="mcp-client-id" data-optional>{t('addons:oauthClient.clientId')}</label>
                     <input id="mcp-client-id" className="dk-input dk-input--mono" autoComplete="off" value={form.client_id || ''} onChange={(e) => set({ client_id: e.target.value })} />
@@ -245,8 +273,8 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
                   </div>
                 </>
               )}
-              {(stdio || !form.oauth) && <p className="mcp-group__help">{stdio ? t('mcpPage.sheet.envIntro') : t('mcpPage.sheet.signInHelp')}</p>}
-              {!stdio && !form.oauth && (
+              {(stdio || form.authMode === 'token') && <p className="mcp-group__help">{stdio ? t('mcpPage.sheet.envIntro') : t('mcpPage.sheet.signInHelp')}</p>}
+              {!stdio && form.authMode === 'token' && (
                 <>
                   <div className="dk-field">
                     <label className="dk-label" htmlFor="mcp-token" data-optional>{t('mcpPage.sheet.token')}</label>

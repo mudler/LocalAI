@@ -682,7 +682,7 @@ export const chatMCPConnectorsApi = {
   remove: (id) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'DELETE' }),
   enable: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/enable`, {}),
   disable: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/disable`, {}),
-  test: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/test`, {}),
+  test: (id, detectOAuth = false) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/test${detectOAuth ? '?detect_oauth=true' : ''}`, {}),
 }
 
 // Projects: a folder of files and memory with tool defaults and chats.

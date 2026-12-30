@@ -20,9 +20,11 @@ function api(page, initial = [], { refuse = [], tests = {} } = {}) {
     async install() {
       await page.route('**/api/chats/connectors*', r => r.fulfill({ json: { connectors: [] } }))
       await page.route('**/api/chats/agents*', r => r.fulfill({ json: { agents: [] } }))
-      await page.route(/\/api\/chats\/mcp-connectors\/[^/?]+\/test$/, r => {
+      await page.route(/\/api\/chats\/mcp-connectors\/[^/?]+\/test(?:\?detect_oauth=true)?$/, r => {
         const id = new URL(r.request().url()).pathname.split('/').at(-2)
+        const detect = new URL(r.request().url()).searchParams.get('detect_oauth')
         rec('POST', r.request().url(), null)
+        s.detectOAuth = detect
         return r.fulfill({ json: s.tests[id] || s.test })
       })
       await page.route(/\/api\/chats\/mcp-connectors\/[^/?]+\/(enable|disable)$/, r => {
@@ -39,7 +41,7 @@ function api(page, initial = [], { refuse = [], tests = {} } = {}) {
         rec(req.method(), req.url(), req.postDataJSON?.())
         if (req.method() === 'DELETE') { s.items = s.items.filter(x => x.id !== id); return r.fulfill({ status: 204, body: '' }) }
         const b = req.postDataJSON()
-        s.items = s.items.map(x => (x.id === id ? { ...x, name: b.name, url: b.url, enabled: b.enabled } : x))
+        s.items = s.items.map(x => (x.id === id ? { ...x, name: b.name, url: b.url, enabled: b.enabled, oauth: b.oauth ? { state: 'not_connected' } : undefined } : x))
         return r.fulfill({ json: s.items.find(x => x.id === id) })
       })
       await page.route(/\/api\/chats\/mcp-connectors(\?.*)?$/, r => {
@@ -96,6 +98,39 @@ test.describe('Chat MCP connectors', () => {
     await expect(page).toHaveURL(/\/app\/mcp-connectors$/)
   })
 
+  test('Auto tries public access first and upgrades the same connector when OAuth is available', async ({ page }) => {
+    const a = api(page)
+    await a.install()
+    a.s.test = { ok: false, error: 'Unauthorized', oauth_available: true }
+    await page.route('**/api/chats/mcp-connectors/m1/oauth/start', r => r.fulfill({ json: { authorize_url: 'https://provider.example/consent' } }))
+    await page.route('https://provider.example/consent', r => r.fulfill({ contentType: 'text/html', body: 'Consent' }))
+    await page.goto('/app/mcp-connectors')
+    await page.getByTestId('mcp-add').click()
+    const sheet = page.getByTestId('mcp-sheet')
+    await sheet.getByLabel('Name', { exact: true }).fill('Mail')
+    await sheet.getByLabel('Address').fill('https://mail.example/mcp')
+    await expect(sheet.getByRole('combobox', { name: 'Authentication' })).toHaveValue('auto')
+    await sheet.getByTestId('mcp-save').click()
+    await expect(page).toHaveURL('https://provider.example/consent')
+    expect(a.s.items).toHaveLength(1)
+    expect(a.s.detectOAuth).toBe('true')
+    expect(a.s.calls.find(c => c.method === 'PUT').body).toMatchObject({ oauth: true, enabled: false })
+  })
+
+  test('None tests public access without requesting OAuth discovery', async ({ page }) => {
+    const a = api(page)
+    await a.install()
+    await page.goto('/app/mcp-connectors')
+    await page.getByTestId('mcp-add').click()
+    const sheet = page.getByTestId('mcp-sheet')
+    await sheet.getByLabel('Name', { exact: true }).fill('Public')
+    await sheet.getByLabel('Address').fill('https://public.example/mcp')
+    await sheet.getByTestId('mcp-auth').selectOption('none')
+    await sheet.getByTestId('mcp-save').click()
+    await expect(sheet.getByTestId('mcp-sheet-ok')).toBeVisible()
+    expect(a.s.detectOAuth).toBeNull()
+  })
+
   test('OAuth opens the provider and tests the connector when the browser returns', async ({ page }) => {
     const a = api(page)
     await a.install()
@@ -107,7 +142,7 @@ test.describe('Chat MCP connectors', () => {
     const sheet = page.getByTestId('mcp-sheet')
     await sheet.getByLabel('Name', { exact: true }).fill('Mail')
     await sheet.getByLabel('Address').fill('https://mail.example/mcp')
-    await sheet.getByTestId('mcp-oauth').check()
+    await sheet.getByTestId('mcp-auth').selectOption('oauth')
     await expect(sheet.getByLabel('Bearer token')).toHaveCount(0)
     await sheet.getByTestId('mcp-save').click()
     await expect(page).toHaveURL('https://provider.example/consent')
@@ -138,6 +173,7 @@ test.describe('Chat MCP connectors', () => {
     await expect(sheet).toContainText('stored encrypted on the server')
     await sheet.getByLabel('Name', { exact: true }).fill('Docs')
     await sheet.getByLabel('Address').fill('https://mcp.example/mcp')
+    await sheet.getByTestId('mcp-auth').selectOption('token')
     await sheet.getByLabel('Bearer token').fill('SPEC-token-123')
     await expect(sheet.getByLabel('Bearer token')).toHaveAttribute('type', 'password')
     await sheet.getByRole('button', { name: 'Show the value' }).first().click()

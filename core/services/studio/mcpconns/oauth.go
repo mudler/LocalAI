@@ -76,7 +76,7 @@ func configureOAuth(c *Connector, old Connector, in Input, sec *Secrets) error {
 		sec.Redact = nil
 		return nil
 	}
-	if c.Transport != TransportHTTP || !secureEndpoint(c.URL) || strings.Contains(c.URL, "?") {
+	if !supportsOAuth(*c) {
 		return bad("OAuth requires an HTTPS MCP address without query or fragment (HTTP is allowed on loopback)")
 	}
 	if sec.Token != "" || len(sec.Headers) > 0 {

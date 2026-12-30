@@ -127,11 +127,13 @@ export default function ChatMCPConnectors() {
     })
   }, [])
 
-  const test = useCallback(async (c) => {
+  const test = useCallback(async (c, detectOAuth = false) => {
     setTesting(x => ({ ...x, [c.id]: true }))
     let record
     try {
-      record = checkRecord(c, await chatMCPConnectorsApi.test(c.id))
+      const result = await chatMCPConnectorsApi.test(c.id, detectOAuth)
+      record = checkRecord(c, result)
+      if (detectOAuth && !record.ok && result.oauth_available === true) record.oauthAvailable = true
     } catch (e) {
       if (e?.status === 403) { fail(e); setTesting(x => ({ ...x, [c.id]: false })); return null }
       record = checkRecord(c, { ok: false, error: e?.message || t('errors.send') })
@@ -225,7 +227,7 @@ export default function ChatMCPConnectors() {
   const openSheet = (form, focus) => { setError(''); setNote(''); setSheet({ form, focus, key: Date.now() }) }
   const openAdd = () => openSheet(emptyMCP())
   const openEdit = (c) => openSheet(formOf(c))
-  const openReauth = (c) => c.oauth ? oauth.connect(c) : openSheet(formOf(c), 'token')
+  const openReauth = (c) => c.oauth ? oauth.connect(c) : openSheet({ ...formOf(c), authMode: 'token' }, 'token')
   const closeSheet = () => { setSheet(null); load() }
 
   const detailId = params.get('detail') || ''
@@ -409,7 +411,7 @@ export default function ChatMCPConnectors() {
             openDetail(c.id)
             oauth.connect(c)
           }}
-          onTest={async (c) => (await test(c)) || checkRecord(c, { ok: false, error: t('errors.send') })}
+          onTest={async (c, detectOAuth) => (await test(c, detectOAuth)) || checkRecord(c, { ok: false, error: t('errors.send') })}
           onTurnOn={turnOn}
           onClose={closeSheet}
         />

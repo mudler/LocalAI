@@ -32,10 +32,14 @@ A side sheet opens:
 2. Give it a name (unique among your connectors) and an address. The sheet
    checks the address as you type: it must start with `http://` or `https://`
    and must not hold a user name or password.
-3. Under **Sign-in**, choose [OAuth 2.0](#oauth-sign-in) to sign in at the provider,
-   or add a bearer token or other headers if the server asks for
-   a key. Secret fields are masked; the eye button shows what you typed. They
-   are stored encrypted on the server and never shown again.
+3. Under **Authentication**, leave **Auto** selected to try the new remote
+   server without credentials. If the server rejects initialization with
+   HTTP 401 or 403 and provides matching OAuth metadata, LocalAI switches
+   the saved connector to OAuth and opens the provider’s sign-in page.
+   Other failures show the test error. You can also choose **None** to skip
+   OAuth discovery, [OAuth 2.0](#oauth-sign-in) to sign in directly, or
+   **Token or headers** to supply credentials. Switching away from **Token
+   or headers** removes stored credentials when you save.
 4. **Save and test** saves the connector switched off, then connects with what
    was saved and lists the tools, each with the description its server gives.
    If the test works, **Turn on** switches it on; **Keep it off** closes the
@@ -51,6 +55,11 @@ curl -X POST .../api/chats/mcp-connectors/<id>/test
 curl -X POST .../api/chats/mcp-connectors/<id>/enable
 ```
 
+
+To check for OAuth in an API client, test an anonymous connector with
+`POST /api/chats/mcp-connectors/{id}/test?detect_oauth=true`. If the response
+includes `"oauth_available": true`, update that connector with `"oauth": true`
+and [start sign-in](#oauth-sign-in). The test itself never changes the connector.
 
 With authentication on, add `-H "Authorization: Bearer $API_KEY"` to each request.
 
@@ -110,9 +119,12 @@ by spaces. Saving with OAuth replaces any bearer token and custom headers.
    pane. Turn the connector on when you want chats or agents to use it.
 
 LocalAI uses the authorization code flow with PKCE (S256). It prefers a
-supplied public client ID, then an HTTPS client metadata document at
-`/.well-known/localai-mcp-client.json`, then dynamic registration. A provider
-that fetches the document needs to reach that URL. If you register a client
+supplied public client ID, then dynamic client registration (DCR), then an
+HTTPS client metadata document at `/.well-known/localai-mcp-client.json`.
+When the provider supports both methods, LocalAI registers directly so the
+provider does not need network access to a private LocalAI instance.
+LocalAI reuses the issued client ID for the same issuer and callback. Your
+browser must still be able to reach the callback. If you register a client
 manually, select a public client without a secret and register the exact
 callback address, including any proxy path prefix. For example,
 `https://localai.example/api/chats/mcp-connectors/oauth/callback`.

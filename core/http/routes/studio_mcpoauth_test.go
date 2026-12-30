@@ -201,6 +201,17 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 		return back
 	}
 
+	It("discovers OAuth only on request and leaves the anonymous connector unchanged", func() {
+		rec := s.do("alice", "POST", "/api/chats/mcp-connectors", map[string]any{"name": "auto", "transport": "http", "url": provider.URL + "/mcp"})
+		Expect(rec.Code).To(Equal(201))
+		auto := "/api/chats/mcp-connectors/" + decodeJSON(rec)["id"].(string)
+		Expect(decodeJSON(s.do("alice", "POST", auto+"/test", nil))).NotTo(HaveKey("oauth_available"))
+		result := decodeJSON(s.do("alice", "POST", auto+"/test?detect_oauth=true", nil))
+		Expect(result).To(HaveKeyWithValue("ok", false))
+		Expect(result).To(HaveKeyWithValue("oauth_available", true))
+		Expect(decodeJSON(s.do("alice", "GET", auto, nil))).NotTo(HaveKey("oauth"))
+	})
+
 	It("follows browser consent through PKCE, lists and calls tools, rotates tokens and disconnects", func() {
 		back := login("yes")
 		cookies := browser.Jar.Cookies(mustParseOAuthURL(local.URL))

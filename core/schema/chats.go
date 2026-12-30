@@ -3307,8 +3307,9 @@ type ChatsMCPConnectorList struct {
 // ChatsMCPConnectorTest is the outcome of a connection test: the names of the
 // tools the server offers, or why it could not be used.
 type ChatsMCPConnectorTest struct {
-	OK    bool     `json:"ok"`
-	Tools []string `json:"tools"`
+	OAuthAvailable bool     `json:"oauth_available,omitempty"`
+	OK             bool     `json:"ok"`
+	Tools          []string `json:"tools"`
 	// ToolDetails is each tool with the description its server gives, in the
 	// order of tools.
 	ToolDetails []ChatsMCPConnectorTool `json:"tool_details"`

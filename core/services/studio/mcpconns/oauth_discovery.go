@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/httpclient"
 	"github.com/mudler/LocalAI/pkg/mcpauth"
+	"github.com/mudler/LocalAI/pkg/mcptransport"
 	"github.com/mudler/LocalAI/pkg/web/safehttp"
 )
 
@@ -42,6 +44,26 @@ func secureEndpoint(raw string) bool {
 	return err == nil && (u.Scheme == "https" || u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback())
 }
 
+func supportsOAuth(c Connector) bool {
+	return c.Transport == TransportHTTP && secureEndpoint(c.URL) && !strings.Contains(c.URL, "?")
+}
+
+// Reuse the failed initialization's challenge. A timeout, TLS failure or
+// arbitrary message from the server must never trigger browser sign-in.
+func (s *Service) oauthAvailable(ctx context.Context, c Connector, failure error) bool {
+	var authErr *mcptransport.AuthError
+	if !errors.As(failure, &authErr) || !supportsOAuth(c) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.o.ConnectTimeout)
+	defer cancel()
+	hc := s.oauthHTTP()
+	defer hc.CloseIdleConnections()
+	u, _ := url.Parse(c.URL)
+	meta, _, err := lookupResource(ctx, hc, c.URL, u, mcpauth.Challenge(authErr.Challenge))
+	return err == nil && secureEndpoint(meta.AuthorizationServers[0])
+}
+
 func resourceMetadata(ctx context.Context, hc *http.Client, resource string) (*oauthex.ProtectedResourceMetadata, string, error) {
 	// An unauthenticated initialize obtains the server's least-privilege challenge.
 	const initBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"LocalAI","version":"1"}}}`
@@ -61,8 +83,12 @@ func resourceMetadata(ctx context.Context, hc *http.Client, resource string) (*o
 		params = mcpauth.Challenge(res.Header)
 	}
 
-	base := req.URL.Scheme + "://" + req.URL.Host + "/.well-known/oauth-protected-resource"
-	locations := []string{base + req.URL.EscapedPath(), base}
+	return lookupResource(ctx, hc, resource, req.URL, params)
+}
+
+func lookupResource(ctx context.Context, hc *http.Client, resource string, u *url.URL, params map[string]string) (*oauthex.ProtectedResourceMetadata, string, error) {
+	base := u.Scheme + "://" + u.Host + "/.well-known/oauth-protected-resource"
+	locations := []string{base + u.EscapedPath(), base}
 	if advertised := params["resource_metadata"]; advertised != "" {
 		locations = []string{advertised}
 	}
@@ -190,10 +216,10 @@ func (s *Service) discover(ctx context.Context, c Connector, o *oauthSecrets, ca
 		TokenURL: m.TokenEndpoint, RevokeURL: m.RevocationEndpoint,
 		ClientID: o.ClientID, Callback: callback, Resource: c.URL,
 	}
+	// A private LocalAI deployment can register outbound even when the
+	// provider cannot fetch its HTTPS client metadata document.
 	if p.ClientID == "" {
 		switch {
-		case m.ClientIDMetadataDocumentSupported && strings.HasPrefix(document, "https://"):
-			p.ClientID = document
 		case o.Registered != nil && o.Registered.Issuer == p.Issuer && o.Registered.Callback == callback:
 			p.ClientID = o.Registered.ClientID
 		case m.RegistrationEndpoint != "":
@@ -209,6 +235,8 @@ func (s *Service) discover(ctx context.Context, c Connector, o *oauthSecrets, ca
 			}
 			p.ClientID = result.ClientID
 			o.Registered = &p
+		case m.ClientIDMetadataDocumentSupported && strings.HasPrefix(document, "https://"):
+			p.ClientID = document
 		default:
 			return p, "", nil, bad("register a public OAuth client with callback %s and enter its client ID", callback)
 		}

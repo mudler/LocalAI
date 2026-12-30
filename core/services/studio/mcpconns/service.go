@@ -85,7 +85,8 @@ type Input struct {
 
 // Probe is the outcome of a connection test. Error is empty when it worked.
 type Probe struct {
-	Tools []string
+	OAuthAvailable bool
+	Tools          []string
 	// Details holds the name and the description of each tool, in the order
 	// of Tools, so a person can see what a tool does before switching it on.
 	Details []ToolInfo
@@ -563,6 +564,12 @@ func (s *Service) remove(ctx context.Context, user, id string) (Connector, error
 // session is not kept. It works for a connector that is switched off, so a
 // person can check one before turning it on.
 func (s *Service) Test(ctx context.Context, user, id string) (Probe, error) {
+	return s.TestWithDiscovery(ctx, user, id, false)
+}
+
+// TestWithDiscovery optionally checks an anonymous challenge for matching
+// OAuth metadata. Testing never registers a client or changes the connector.
+func (s *Service) TestWithDiscovery(ctx context.Context, user, id string, detectOAuth bool) (Probe, error) {
 	if err := s.permit(ctx, user); err != nil {
 		return Probe{}, err
 	}
@@ -582,7 +589,11 @@ func (s *Service) Test(ctx context.Context, user, id string) (Probe, error) {
 	cn, err := s.openConn(ctx, c, sec)
 	if err != nil {
 		msg, out := stderrtail.Split(err)
-		return Probe{Error: redact(reason(errors.New(msg)), c, sec), Output: redact(out, c, sec)}, nil
+		p := Probe{Error: redact(reason(errors.New(msg)), c, sec), Output: redact(out, c, sec)}
+		if detectOAuth && !c.OAuth && c.PluginInstallID == "" && sec.Token == "" && len(sec.Headers) == 0 {
+			p.OAuthAvailable = s.oauthAvailable(ctx, c, err)
+		}
+		return p, nil
 	}
 	defer cn.close()
 	sec.Redact = cn.secrets(sec.Redact)

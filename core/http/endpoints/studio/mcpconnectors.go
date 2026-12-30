@@ -187,6 +187,7 @@ func (h *Handlers) DisableMCPConnector(c echo.Context) error { return h.setMCPEn
 // @Description Connects with the stored definition, with the same address and credential checks as a chat, and lists the tools, with the description each one has in tool_details. It works for a connector that is switched off. A server that cannot be used is a 200 with ok false and the reason, which never holds a header value. When a local command fails, output holds the last text it wrote to its error stream, with secrets removed.
 // @Tags chats
 // @Param id path string true "the connector's id"
+// @Param detect_oauth query bool false "Check for OAuth metadata when anonymous initialization returns 401 or 403"
 // @Success 200 {object} schema.ChatsMCPConnectorTest "The tools, or the reason"
 // @Router /api/chats/mcp-connectors/{id}/test [post]
 func (h *Handlers) TestMCPConnector(c echo.Context) error {
@@ -194,7 +195,7 @@ func (h *Handlers) TestMCPConnector(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	p, err := host.Test(c.Request().Context(), userID(c), c.Param("id"))
+	p, err := host.TestWithDiscovery(c.Request().Context(), userID(c), c.Param("id"), c.QueryParam("detect_oauth") == "true")
 	if err != nil {
 		return failMCP(c, err)
 	}
@@ -206,7 +207,7 @@ func (h *Handlers) TestMCPConnector(c echo.Context) error {
 	for _, d := range p.Details {
 		details = append(details, schema.ChatsMCPConnectorTool{Name: d.Name, Description: d.Description})
 	}
-	return c.JSON(http.StatusOK, schema.ChatsMCPConnectorTest{OK: p.Error == "", Tools: tools, ToolDetails: details, Error: p.Error, Output: p.Output})
+	return c.JSON(http.StatusOK, schema.ChatsMCPConnectorTest{OAuthAvailable: p.OAuthAvailable, OK: p.Error == "", Tools: tools, ToolDetails: details, Error: p.Error, Output: p.Output})
 }
 
 func toolsPanel(c echo.Context, h *Handlers) error {
