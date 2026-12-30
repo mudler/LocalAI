@@ -196,6 +196,7 @@ The UI uses these routes. They need the `chats` and `pages` features (the dock r
 | `GET /api/chats/pages/{name}/file?path=` | `files.read`. With `encoding=base64` the file must be an image (by extension) and `content` is its bytes in base64, with `media_type`. The UI uses it to put images into the page; the bridge reads text only. |
 | `PUT /api/chats/pages/{name}/file` | `files.write`, body `{path, content, base}` |
 | `POST /api/chats/pages/{name}/chat` | `chat.send` after you chose Send, body `{text, chat_id, model}` |
+| `POST /api/chats/pages/{name}/ai` | `ai.call`: a call of the page to a model, a saved agent or its chat. See [Calls to models and agents](#calls-to-models-and-agents). |
 | `POST /api/chats/pages/{name}/errors` | An error that the script of your own page threw, body `{message, stack, file, line, column, count}`. The UI sends it; the assistant reads the errors with `page_errors`. `200` with `recorded` (false for browser noise), `429` when reported too fast. There is no route to read them back and none for shared pages. |
 | `GET /api/chats/{id}/dock` | The dock of a chat: `{open, tabs: [{page, folder}], active, width}`, or `null`. The chat's detail (`GET /api/chats/{id}`) carries it as `dock`. |
 | `PUT /api/chats/{id}/dock` | Replace the dock of a chat: at most 6 tabs, each page once (`folder` is the `folder_id` of a shared page, absent for your own), `active` the index of the tab in front, `width` 0 (the default) or 320 to 4096. A dock with no tab clears it. `400` out of bounds, `409` for a sub-agent run. The chat's event stream sends `dock` when it changes. |
@@ -215,6 +216,7 @@ The UI uses these routes. They need the `chats` and `pages` features (the dock r
 | `GET /api/chats/shared-pages/{folder_id}/{name}` | A shared page with `html`, `lines` and `consent` (`state`, and for the version you allowed `allowed_at`, `size`, `meta_size`, `lines`, and `embed` when you allowed it on Home, in the slots and in the dock). |
 | `PUT /api/chats/shared-pages/{folder_id}/{name}/consent` | Allow a version, body `{hash, once, embed}`. `409` when the page changed since you read it. A visit (`once`) answers with a `token`. `embed` also allows it on Home, in the slots and in the dock (a lasting consent, so not with `once`: `400`); a lasting consent to the same version keeps `embed`. |
 | `DELETE /api/chats/shared-pages/{folder_id}/{name}/consent` | Stop allowing it. |
+| `POST /api/chats/shared-pages/{folder_id}/{name}/ai` | `ai.call` of a shared page. See [Calls to models and agents](#calls-to-models-and-agents). |
 | `GET .../files`, `GET` and `PUT .../file`, `POST .../chat` | The bridge of a shared page, as above. Each call sends `X-LocalAI-Page-Hash` (the version that runs) and, for a visit, `X-LocalAI-Page-Visit`. Without a consent: `403 page_not_allowed`. A read of a file of code by a frame of an older version: `409`. |
 
 With shared pages off, every shared-pages route but the list and the revoke
@@ -243,6 +245,70 @@ A page can ask to call a model or a saved agent. It lists what it needs in the `
 - An agent that the author publishes is one shared agent: all viewers talk to the same agent with the same context.
 
 `PUT /api/chats/pages/{name}/grants/published` and the `page_grant` card have the same effect.
+
+#### Calling a model or an agent
+
+The page stays offline: the UI makes the call for it with `POST .../ai`. A call
+that `page.json` does not declare is refused.
+
+Who the call runs as:
+
+- **Viewer mode.** The call runs as the person who views the page, with their
+  model allowlist, quota and features. An `agent` grant names one of the
+  viewer's own agents.
+- **Author mode.** On your own page the call runs as you. On a page that a
+  person shared with you, the call runs as that person (the author), for
+  signed-in viewers only. The grant in `page.json` is only a request: it works
+  after the author publishes it for the current version of the page. A change
+  to the page's code needs a new publish, and the author can revoke a publish;
+  the next call is refused. A page of a folder that an administrator shared has
+  no author, so its author-mode grants never run.
+- **Limits.** Each viewer of an author-mode grant has a rate per minute and a
+  token budget per day (UTC). The limits are those the author published, not
+  those in `page.json`. A missing or zero limit is 20 calls a minute and 50,000
+  tokens a day. The tokens are counted from the answer as it streams, also when
+  the call is aborted. The budget is kept in the auth database, so the
+  frontends of a cluster share it; the rate limit counts on each frontend.
+- **One shared conversation.** An author's `agent` or `chat` grant is one chat
+  in the author's account that every viewer shares. The author can read it, and
+  the agent remembers what earlier viewers wrote.
+
+The body is `{kind, id, request}`. Each call sends `X-LocalAI-Page-Hash`, the
+hash of the page as `GET /api/chats/pages/{name}` or the shared pages list gives
+it, and for a visit allowed once `X-LocalAI-Page-Visit`. A shared page and an
+own page that others can edit also need your consent to that version.
+
+- `model`: `request` is an OpenAI chat completion request. Only the messages
+  and the sampling fields are kept (`messages`, `temperature`, `top_p`,
+  `top_k`, `max_tokens`, `max_completion_tokens`, `stop`, `seed`,
+  `presence_penalty`, `frequency_penalty`, `response_format`, `tools`,
+  `tool_choice`, `reasoning_effort`). The server sets `model` to the grant's
+  model and always streams. An image must be a `data:image/` URL. In author
+  mode, `max_tokens` is at most what is left of the day's budget. The answer is
+  a stream of OpenAI chat completion chunks that ends with `data: [DONE]`.
+- `agent` and `chat`: `request` is `{"message": "..."}`, at most 4,000
+  characters. With `chat` in viewer mode, `model` can choose the model of a new
+  chat; otherwise the chat takes the model of the most recent chat. The message
+  goes to a chat of the page (one for each page, kind and agent). The answer is
+  a stream of `{"type":"text","text":"..."}` and `{"type":"tool","name":"..."}`
+  lines, then `{"type":"done"}` and `data: [DONE]`. One call at a time runs in
+  such a chat on a frontend; the next one waits.
+
+A refusal before the stream answers with JSON
+`{"error":{"code":"...","message":"..."}}`. A failure during the stream is a
+`data:` line with the same object. The codes:
+
+| Status and code | When |
+|---|---|
+| `403 not_declared` | `page.json` does not declare this `kind` and `id`. |
+| `403 no_access` | No pages feature, no consent to this version, no such page, or the account the call runs as may not use the model or agent. A page you cannot reach answers `404 no_access`. |
+| `403 not_published` | An author-mode grant that the author has not published for the current version, or revoked, or an author whose account is no longer active. |
+| `429 rate_limited` | Too many calls a minute, or the quota of the model is spent. |
+| `429 budget_exceeded` | The viewer's daily budget of this grant is spent. |
+| `409 page_changed` | `X-LocalAI-Page-Hash` is missing or is not the current version: reload the page. |
+| `400 invalid_request` | The body or `request` cannot be read, or a message or image is not allowed. |
+| `503 unavailable` | The model, the agent or a store cannot answer now. |
+| `aborted` | The page stopped the call. The server never sends it; the page SDK reports it. |
 
 ### Sharing one of your pages
 

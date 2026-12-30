@@ -56,6 +56,8 @@ type Handlers struct {
 	models ModelChecker
 	pages  *pages.Service
 	trust  *pages.Trust
+	// meter bounds the author-mode calls of the page SDK (see pageai.go).
+	meter *pages.Meter
 	// previews keeps the recent file previews of this frontend.
 	previews *previewCache
 	// oauth wires the OAuth routes of the connections to the add-on owner.
@@ -83,6 +85,7 @@ func New(svc *studiosvc.Service, models ModelChecker) *Handlers {
 			store, _ = pages.NewJSONConsents("")
 		}
 		h.trust = pages.NewTrust(h.pages, store)
+		h.meter = pages.NewMeter(svc.PageUsage())
 	}
 	return h
 }

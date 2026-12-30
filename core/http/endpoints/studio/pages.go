@@ -202,6 +202,13 @@ func (h *Handlers) GetPage(c echo.Context) error {
 			}
 		}
 	}
+	// The version that the page SDK checks (X-LocalAI-Page-Hash), for a page
+	// that is not shared too.
+	if out.Page.Hash == "" {
+		if st, err := h.pages.OwnShareState(ctx, fc.p, p.Name); err == nil {
+			out.Page.Hash = st.Hash
+		}
+	}
 	return c.JSON(http.StatusOK, out)
 }
 

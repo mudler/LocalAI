@@ -11899,6 +11899,83 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/pages/{name}/ai": {
+            "post": {
+                "description": "The page SDK. The UI calls it for the page in its frame, for every call and every mode; the page stays offline. page.json must declare a grant for kind and id (\"grants\"); a call it does not declare is refused with not_declared. On your own page every grant runs as you. X-LocalAI-Page-Hash must be the hash of the current version of the page (page_changed otherwise); a page that others may edit also needs your consent to that version, and X-LocalAI-Page-Visit for a visit allowed once. For kind model, request is an OpenAI chat completion request: only messages (roles system, user and assistant; text, or text and images as data: URLs) and the sampling fields are kept; model and stream are set by the server, and tools, tool_choice, tool messages, metadata and every other field are dropped. The stream is OpenAI chat completion chunks ending with data: [DONE]. For kind agent and chat, request is {\"message\": \"...\"}; the message goes to a chat of the page (one per page and agent) that has no tools, and the stream is {\"type\":\"text\",\"text\":...} lines, then {\"type\":\"done\"} and data: [DONE]. A refusal before the stream is JSON {\"error\":{\"code\",\"message\"}}; a failure during the stream is such an object as a data line. Codes: not_declared, no_access, not_published, rate_limited, budget_exceeded, aborted, page_changed, unavailable, invalid_request.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared or no_access",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed: the page changed since the frame loaded it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/pages/{name}/chat": {
             "post": {
                 "description": "The UI calls this after the person saw the message and chose Send. The message is added to the chat as a user message that says which page it comes from, so it shows in the chat before the assistant answers. Without chat_id it goes to the page's own chat, created on first use with model (or the model of your most recent chat). Rate limited per page.",
@@ -13777,6 +13854,90 @@ const docTemplate = `{
                         "description": "No such page, or no access to its folder",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/shared-pages/{folder}/{name}/ai": {
+            "post": {
+                "description": "As for your own pages, with your consent to the version that runs (X-LocalAI-Page-Hash, and X-LocalAI-Page-Visit for a visit allowed once; no_access without it). A viewer-mode grant runs as you, with your model allowlist, quota and permissions. An author-mode grant runs as the person who shared the page, only for a signed-in viewer, only when that person published the grant for the current version of the page (not_published otherwise; a change of the page's code needs a new publish), and within the limits they set for each viewer: at most 2 calls at once and calls per minute (rate_limited), and tokens per day, UTC (budget_exceeded). A call reserves its share of the day's tokens when it starts and gives back what it did not use; the tokens are counted from the stream, also when the call is aborted. The calls at once and the rate are counted on each server; only the daily budget is stored. A page of a folder that an administrator shared has no author: its author-mode grants are not_published. An author's agent is one conversation that every viewer shares, and its author can read it; one turn runs at most 2 minutes, and a viewer has at most one turn running or waiting. A chat grant runs as the viewer only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a shared page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "shared folder id",
+                        "name": "folder",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared, no_access or not_published",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited or budget_exceeded",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
                         }
                     }
                 }
@@ -61197,6 +61358,42 @@ const docTemplate = `{
                 },
                 "role": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/schema.PagesAIErrorBody"
+                }
+            }
+        },
+        "schema.PagesAIErrorBody": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model name or the saved agent ID; empty for chat.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is model, agent or chat.",
+                    "type": "string"
+                },
+                "request": {
+                    "description": "Request is, for model, an OpenAI chat completion request (messages and\nsampling fields; model and stream are set by the server; tools,\ntool_choice, tool messages and every other field are dropped), and for\nagent and chat a PagesAIMessage.",
+                    "type": "object"
                 }
             }
         },
