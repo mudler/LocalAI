@@ -49,6 +49,52 @@ var _ = Describe("Runtime lifecycle", func() {
 		Expect(e).To(MatchError(ErrNotOwner))
 	})
 
+	It("turns on an add-on that waits for its next restart at once", func() {
+		cfg, c, installer := fixture()
+		dir := GinkgoT().TempDir()
+		out, e := exec.Command("go", "build", "-o", filepath.Join(dir, "fixture"), "../../../tests/addons/fixture/cmd").CombinedOutput()
+		Expect(e).NotTo(HaveOccurred(), string(out))
+		data, e := os.ReadFile("../../../tests/addons/fixtures/contracts/service.json")
+		Expect(e).NotTo(HaveOccurred())
+		manifest, e := contract.ParseManifest(data)
+		Expect(e).NotTo(HaveOccurred())
+		manifest.Executable = "fixture"
+		data, e = json.Marshal(packages.PackageReceipt{Directory: dir, Manifest: manifest})
+		Expect(e).NotTo(HaveOccurred())
+		file := filepath.Join(dir, "receipt.json")
+		Expect(os.WriteFile(file, data, 0400)).To(Succeed())
+		m, e := NewManager(ctx, cfg, c, installer, admin)
+		Expect(e).NotTo(HaveOccurred())
+		DeferCleanup(m.Close)
+		m.journal.Addons["sample"] = Status{AddonID: "sample", Installed: true, DesiredEnabled: true, Generation: 1, Generations: []Generation{{Number: 1, Receipt: packages.PackageReceipt{Directory: dir, Manifest: manifest}}}}
+		Expect(m.persist("test")).To(Succeed())
+		limits := contract.DefaultLimits()
+		limits.BackoffInitial, limits.BackoffMax, limits.BackoffAttempts = 10*time.Millisecond, 10*time.Millisecond, 1
+		s, e := addonruntime.NewSupervisor(addonruntime.Config{StateRoot: filepath.Join(cfg.Root, "runtime"), Limits: limits, ReadyTimeout: 5 * time.Second, StableHealth: time.Minute, RetryInterval: time.Hour})
+		Expect(e).NotTo(HaveOccurred())
+		DeferCleanup(func() { Expect(s.Close(ctx)).To(Succeed()) })
+		Expect(m.AttachRuntime(ctx, s)).To(Succeed())
+		running, e := m.Runtime(ctx, "sample")
+		Expect(e).NotTo(HaveOccurred())
+
+		// The process dies and cannot be launched, as on a stalled host.
+		Expect(os.Rename(file, file+".away")).To(Succeed())
+		process, e := os.FindProcess(running.PID)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(process.Kill()).To(Succeed())
+		Eventually(func() int { return s.Attempts("sample") }, 5*time.Second).Should(Equal(2))
+		Expect(os.Rename(file+".away", file)).To(Succeed())
+		list, e := m.Installed(ctx, actor)
+		Expect(e).NotTo(HaveOccurred())
+		Expect(list).To(HaveLen(1))
+		Expect(list[0].State).To(Equal(addonruntime.StateFailed))
+		Expect(list[0].Restarts).To(Equal(2))
+
+		_, e = m.Submit(ctx, actor, LifecycleCommand{OperationID: "retry", AddonID: "sample", Action: "enable", Generation: 1})
+		Expect(e).NotTo(HaveOccurred())
+		Eventually(func() string { return s.State("sample", 1) }, 5*time.Second).Should(Equal(addonruntime.StateRunning))
+	})
+
 	It("executes enabled owner intent on startup and stops on disable and close without forwarder execution", func() {
 		cfg, c, installer := fixture()
 		dir := GinkgoT().TempDir()

@@ -1742,6 +1742,11 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 			continue
 		}
 		if _, ok := m.instances[id]; ok {
+			// The supervisor keeps restarting an add-on that went down. A
+			// command on it means a person wants it now, not after the wait.
+			if id == target {
+				m.runtime.Retry(id, state.Generation)
+			}
 			continue
 		}
 		if _, failed := m.startFailed[id]; failed && id != target {

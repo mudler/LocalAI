@@ -98,6 +98,16 @@ type Config struct {
 	DataRoot                   string
 	Limits                     contract.Limits
 	ReadyTimeout, StableHealth time.Duration
+	// HealthInterval is the time between two health probes of a running add-on
+	// and HealthTimeout how long one probe may take. The supervisor kills a
+	// process only when its probes failed without a break for HealthGrace. A
+	// busy host can delay an answer by seconds, and a kill drops the work the
+	// add-on is serving. Zero selects the default.
+	HealthInterval, HealthTimeout, HealthGrace time.Duration
+	// RetryInterval is the wait between two launches once the quick restarts
+	// (Limits.BackoffAttempts) are spent. Zero selects the default. It is not
+	// in Limits because an add-on receives those and has no use for it.
+	RetryInterval time.Duration
 	// HostOps, when set, gives each add-on that holds a host operation, or
 	// declares one in its manifest, a host operation endpoint. Nil means no
 	// add-on gets one.
@@ -191,6 +201,8 @@ type process struct {
 	client       *Client
 	registration Registration
 	readyAt      time.Time
+	// began is the time of the exec.
+	began time.Time
 }
 type slot struct {
 	owner      *Supervisor
@@ -203,7 +215,9 @@ type slot struct {
 	original   *process
 	// launching is true while a launch of this slot is between exec and
 	// readiness, for the first start and for every restart.
-	launching  bool
+	launching bool
+	// retry ends the wait before the next launch. It holds one token.
+	retry      chan struct{}
 	workerDone chan struct{}
 	stopDone   chan struct{}
 	stopErr    error
@@ -234,9 +248,43 @@ type Supervisor struct {
 	hostDataDirs map[string]string
 }
 
+// Defaults of the health and retry times of Config.
+const (
+	defaultHealthInterval = time.Second
+	defaultHealthTimeout  = 5 * time.Second
+	defaultHealthGrace    = 30 * time.Second
+	defaultRetryInterval  = 3 * time.Minute
+)
+
+// minHealthMisses is how many probes in a row must fail before a kill, however
+// long ago the first one was: when the owner itself was suspended, the time
+// passed without a probe says nothing about the add-on.
+const minHealthMisses = 3
+
+// readinessProbeTimeout bounds one probe of a launch. It is shorter than the
+// timeout of a running add-on: a launch asks again at once, and ReadyTimeout
+// already gives a slow start its time.
+const readinessProbeTimeout = time.Second
+
 func NewSupervisor(c Config) (*Supervisor, error) {
 	if c.Limits.Validate() != nil || c.ReadyTimeout <= 0 || c.StableHealth <= 0 {
 		return nil, ErrRuntime
+	}
+	for _, d := range []struct {
+		value    *time.Duration
+		fallback time.Duration
+	}{
+		{&c.HealthInterval, defaultHealthInterval},
+		{&c.HealthTimeout, defaultHealthTimeout},
+		{&c.HealthGrace, defaultHealthGrace},
+		{&c.RetryInterval, defaultRetryInterval},
+	} {
+		if *d.value < 0 {
+			return nil, ErrRuntime
+		}
+		if *d.value == 0 {
+			*d.value = d.fallback
+		}
 	}
 	l, e := openLedger(c.StateRoot, c.Limits.ShutdownTimeout)
 	if e != nil {
@@ -316,7 +364,7 @@ func (s *Supervisor) start(ctx context.Context, pkg packages.PackageReceipt, gen
 		return Instance{}, failed(StageStartRefused, "the add-on already has a running or starting generation")
 	}
 	life, cancel := context.WithCancel(context.Background())
-	slot := &slot{owner: s, pkg: pkg, generation: generation, cancel: cancel, workerDone: make(chan struct{}), stopDone: make(chan struct{})}
+	slot := &slot{owner: s, pkg: pkg, generation: generation, cancel: cancel, retry: make(chan struct{}, 1), workerDone: make(chan struct{}), stopDone: make(chan struct{})}
 	slot.launching = true
 	s.slots[pkg.Manifest.ID] = slot
 	s.workers.Add(1)
@@ -603,7 +651,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	// In the stdio way the startup stream replaces the standard input as
 	// the parent channel once the session runs.
 	parent = ch.parent
-	p := &process{cmd: cmd, parent: parent, tree: tree, done: make(chan struct{}), registration: r}
+	p := &process{cmd: cmd, parent: parent, tree: tree, done: make(chan struct{}), registration: r, began: began}
 	c, e := newClient(r, hex.EncodeToString(credential), s.config.Limits)
 	if e != nil {
 		detail := how()
@@ -686,7 +734,7 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 	// the answers the process gave before it.
 	var rejected *LaunchFailure
 	for {
-		probe := c.health(ctx, r)
+		probe := p.probe(ctx, readinessProbeTimeout)
 		if probe == nil {
 			select {
 			case <-p.done:
@@ -715,10 +763,8 @@ func (s *Supervisor) launch(ctx context.Context, pkg packages.PackageReceipt, ge
 			if lastProbe == "no probe was made" {
 				lastProbe = "no probe ended before the deadline"
 			}
-		case errors.Is(probe, ErrNotSent):
-			lastProbe = "the process did not accept a connection"
 		default:
-			lastProbe = "the health call failed"
+			lastProbe = probeText(probe)
 		}
 		select {
 		case <-ctx.Done():
@@ -779,48 +825,53 @@ func (s *Supervisor) terminate(p *process) {
 	_ = s.ledger.remove(p.registration.AddonID, p.registration.Incarnation)
 }
 
-// healthMissesToKill is how many probes in a row must fail before the
-// supervisor kills a running add-on.
-const healthMissesToKill = 3
+// probe makes one health probe. The end of the process ends it at once, so an
+// exit never waits for the timeout of a probe that nobody will answer.
+func (p *process) probe(ctx context.Context, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	go func() {
+		select {
+		case <-p.done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	e := p.client.health(ctx, p.registration)
+	if e != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%w within %s", errNoHealthAnswer, timeout)
+	}
+	return e
+}
 
+var errNoHealthAnswer = errors.New("no health answer")
+
+// probeText says why a health probe failed, for the owner log.
+func probeText(e error) string {
+	var lf *LaunchFailure
+	switch {
+	case errors.As(e, &lf):
+		return lf.Cause()
+	case errors.Is(e, errNoHealthAnswer):
+		return printableLine(e.Error())
+	case errors.Is(e, ErrNotSent):
+		return "the process did not accept a connection"
+	default:
+		return "the health call failed: " + printableLine(e.Error())
+	}
+}
+
+// monitor watches one add-on until it is stopped or the supervisor closes. It
+// never gives up on it: whatever took the process down, a stalled host for
+// one, can pass, and nothing else would start the add-on again.
 func (s *Supervisor) monitor(ctx context.Context, slot *slot, p *process) {
 	defer close(slot.workerDone)
 	defer s.workers.Done()
 	for {
-		misses := 0
-		ticker := time.NewTicker(100 * time.Millisecond)
-	healthLoop:
-		for {
-			select {
-			case <-ctx.Done():
-				ticker.Stop()
-				return
-			case <-p.done:
-				break healthLoop
-			case <-ticker.C:
-				if p.client.health(ctx, p.registration) != nil {
-					if ctx.Err() != nil {
-						ticker.Stop()
-						return
-					}
-					// One missed probe is a busy add-on, not a dead one:
-					// killing it would drop the work it is serving.
-					misses++
-					if misses < healthMissesToKill {
-						continue
-					}
-					s.terminate(p)
-					break healthLoop
-				}
-				misses = 0
-				if time.Since(p.readyAt) >= s.config.StableHealth {
-					s.mu.Lock()
-					slot.attempts = 0
-					s.mu.Unlock()
-				}
-			}
+		reason, ended := s.watch(ctx, slot, p)
+		if !ended {
+			return
 		}
-		ticker.Stop()
 		s.mu.Lock()
 		if slot.stopped || s.closed {
 			s.mu.Unlock()
@@ -829,53 +880,147 @@ func (s *Supervisor) monitor(ctx context.Context, slot *slot, p *process) {
 		slot.current = nil
 		s.mu.Unlock()
 		s.terminate(p)
-		for {
-			s.mu.Lock()
-			if slot.stopped || s.closed || int64(slot.attempts) >= s.config.Limits.BackoffAttempts {
-				s.mu.Unlock()
-				return
-			}
-			slot.attempts++
-			n := slot.attempts
-			s.mu.Unlock()
-			delay := s.config.Limits.BackoffInitial
-			for j := 1; j < n && delay < s.config.Limits.BackoffMax; j++ {
-				if delay > s.config.Limits.BackoffMax/2 {
-					delay = s.config.Limits.BackoffMax
-				} else {
-					delay *= 2
-				}
-			}
-			timer := time.NewTimer(delay)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
-			case <-timer.C:
-			}
-			s.mu.Lock()
-			slot.launching = true
-			s.mu.Unlock()
-			next, e := s.launch(ctx, slot.pkg, slot.generation)
-			// The launch flag is cleared in the same critical section that
-			// publishes the process, so an observer never sees neither.
-			s.mu.Lock()
-			slot.launching = false
-			if e != nil {
-				s.mu.Unlock()
-				xlog.Warn("[" + slot.pkg.Manifest.ID + "] restart did not start: " + Cause(e))
-				continue
-			}
-			if slot.stopped || s.closed {
-				s.mu.Unlock()
-				s.terminate(next)
-				return
-			}
-			slot.current = next
-			s.mu.Unlock()
-			p = next
-			break
+		if p = s.relaunch(ctx, slot, reason); p == nil {
+			return
 		}
+	}
+}
+
+// watch returns when the process ended, with the reason for the log. It kills
+// a process whose health probes fail for HealthGrace. ended is false when ctx
+// was canceled first.
+func (s *Supervisor) watch(ctx context.Context, slot *slot, p *process) (reason string, ended bool) {
+	ticker := time.NewTicker(s.config.HealthInterval)
+	defer ticker.Stop()
+	exit := func() string { return "the process " + exitText(p.cmd.ProcessState, time.Since(p.began)) }
+	misses := 0
+	var failing time.Time // start of the first probe of the current misses
+	for {
+		select {
+		case <-ctx.Done():
+			return "", false
+		case <-p.done:
+			return exit(), true
+		case <-ticker.C:
+		}
+		began := time.Now()
+		e := p.probe(ctx, s.config.HealthTimeout)
+		if e == nil {
+			misses = 0
+			if time.Since(p.readyAt) >= s.config.StableHealth {
+				s.mu.Lock()
+				slot.attempts = 0
+				s.mu.Unlock()
+			}
+			continue
+		}
+		if ctx.Err() != nil {
+			return "", false
+		}
+		select {
+		case <-p.done:
+			return exit(), true
+		default:
+		}
+		if misses == 0 {
+			failing = began
+		}
+		misses++
+		down := time.Since(failing)
+		if misses < minHealthMisses || down < s.config.HealthGrace {
+			continue
+		}
+		xlog.Warn("An add-on did not pass its health probes and is stopped", "addon", slot.pkg.Manifest.ID, "failingFor", down.Round(time.Millisecond), "probes", misses, "lastError", probeText(e))
+		s.terminate(p)
+		return "the health probes failed for " + down.Round(time.Millisecond).String(), true
+	}
+}
+
+// relaunch starts the add-on again, after a growing delay for the first
+// BackoffAttempts launches and at RetryInterval from then on. It returns nil
+// when the add-on is stopped or the supervisor closes. Each round writes one
+// line with the reason, so a permanent failure costs one line per interval.
+func (s *Supervisor) relaunch(ctx context.Context, slot *slot, reason string) *process {
+	id := slot.pkg.Manifest.ID
+	for {
+		s.mu.Lock()
+		if slot.stopped || s.closed {
+			s.mu.Unlock()
+			return nil
+		}
+		slot.attempts++
+		n := slot.attempts
+		s.mu.Unlock()
+		delay := s.restartDelay(n)
+		xlog.Warn("An add-on is down and will be restarted", "addon", id, "reason", reason, "attempt", n, "delay", delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil
+		case <-slot.retry:
+			timer.Stop()
+		case <-timer.C:
+		}
+		s.mu.Lock()
+		slot.launching = true
+		// A request to retry that arrived with the timer is served by this
+		// launch and must not shorten the next wait.
+		select {
+		case <-slot.retry:
+		default:
+		}
+		s.mu.Unlock()
+		next, e := s.launch(ctx, slot.pkg, slot.generation)
+		// The launch flag is cleared in the same critical section that
+		// publishes the process, so an observer never sees neither.
+		s.mu.Lock()
+		slot.launching = false
+		if e != nil {
+			s.mu.Unlock()
+			reason = "the restart failed: " + Cause(e)
+			continue
+		}
+		if slot.stopped || s.closed {
+			s.mu.Unlock()
+			s.terminate(next)
+			return nil
+		}
+		slot.current = next
+		s.mu.Unlock()
+		xlog.Info("An add-on was restarted", "addon", id, "attempt", n)
+		return next
+	}
+}
+
+// restartDelay is the wait before the restart attempt n, counted from 1.
+func (s *Supervisor) restartDelay(n int) time.Duration {
+	l := s.config.Limits
+	if int64(n) > l.BackoffAttempts {
+		return s.config.RetryInterval
+	}
+	delay := l.BackoffInitial
+	for j := 1; j < n && delay < l.BackoffMax; j++ {
+		if delay > l.BackoffMax/2 {
+			return l.BackoffMax
+		}
+		delay *= 2
+	}
+	return delay
+}
+
+// Retry launches a failed add-on now instead of after its wait. It does
+// nothing when the generation runs, is starting or is not held, and it does
+// not wait for the launch: State and Attempts show how it goes.
+func (s *Supervisor) Retry(id string, generation uint64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stateLocked(id, generation) != StateFailed {
+		return
+	}
+	select {
+	case s.slots[id].retry <- struct{}{}:
+	default:
 	}
 }
 
@@ -894,12 +1039,15 @@ const (
 //   - running: the incarnation is alive and admitting calls.
 //   - starting: a launch is between exec and readiness.
 //   - failed: the process is not serving and no launch is under way. The
-//     supervisor restarts it after its backoff while the budget lasts, so
-//     failed can be followed by starting; once the budget is spent it stays.
+//     supervisor launches it again after a wait, which is longer once the
+//     quick restarts are spent, so failed is followed by starting.
 //   - stopped: no process of this generation is held, or it is draining.
 func (s *Supervisor) State(id string, generation uint64) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.stateLocked(id, generation)
+}
+func (s *Supervisor) stateLocked(id string, generation uint64) string {
 	slot := s.slots[id]
 	if s.closed || slot == nil || slot.generation != generation || slot.stopped {
 		return StateStopped
@@ -921,6 +1069,8 @@ func (s *Supervisor) State(id string, generation uint64) string {
 	}
 	return StateRunning
 }
+
+// Attempts counts the restarts of the add-on since it last ran stably.
 func (s *Supervisor) Attempts(id string) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

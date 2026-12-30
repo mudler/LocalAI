@@ -365,7 +365,7 @@ Each entry of `addons-installed` has `id`, `title`, `description`, `icon`, `vers
 `digest`, `platform` (`os`, `arch`), `compatibility` (the `host`, `api`, `protocol` and
 `dataFormat` ranges of the manifest), `tools`, `toolCount`, `hasUI`, `mainPage`,
 `launchMode`, `generations` (retained installed generations), `restarts` (supervisor restart
-attempts), `storage` (`bytes` and `truncated` for the retained data) and `update`.
+attempts since the add-on last ran stably), `storage` (`bytes` and `truncated` for the retained data) and `update`.
 
 The size of the retained data is read in small batches, never follows symbolic links, and
 stops after 20000 entries or about 0.75 seconds, whichever comes first; `truncated` is then

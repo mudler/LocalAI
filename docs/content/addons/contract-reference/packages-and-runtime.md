@@ -442,9 +442,18 @@ Every local HTTP request requires the bearer credential and
 `X-LocalAI-Incarnation`. The authenticated `/health` response must exactly match
 the supplied registration, including protocol 1, endpoint, generation, incarnation,
 and manifest capabilities. Capabilities are visible only after readiness and are
-withdrawn on stop, exit, or failed health. Health is checked periodically. A restart
-uses a fresh credential and incarnation, bounded exponential backoff, and the
-configured attempt budget; sustained authenticated health resets that budget.
+withdrawn on stop, on exit, and when the supervisor stops a process that fails its
+health probes. Health is checked every second, and one probe waits up to 5 seconds for
+its answer. Late or missing answers alone do not withdraw an add-on: a busy host can
+delay them. The supervisor stops the process only when the probes fail without a break
+for 30 seconds. A process that exits is restarted without that wait.
+
+A restart uses a fresh credential and incarnation. The first restarts follow a bounded
+exponential backoff, up to the configured number of attempts. After those, the
+supervisor tries again every 3 minutes until the add-on runs, is turned off or is
+removed. Sustained authenticated health resets the count. The owner log has a line for
+each stop by the supervisor (with the last probe error and how long the probes failed)
+and for each restart (with the reason).
 
 The protocol uses POST with JSON on `/read`, `/preview`, `/apply`, `/receipt`, and
 `/output`, and on `/act`, `/connector`, `/client` and `/client/stream` for the add-ons that
@@ -477,8 +486,8 @@ rejects calls after withdrawal. No stale mutation is transparently replayed on a
 replacement; callers must use the existing operation/receipt recovery protocol.
 
 Default shutdown is 10 seconds;
-readiness is 30 seconds, restart delays range from 250 milliseconds to 30 seconds,
-and the restart budget is five attempts. Runtime startup failure leaves durable
+readiness is 30 seconds, and the delays of the first five restarts range from
+250 milliseconds to 30 seconds. Runtime startup failure leaves durable
 enabled intent intact for explicit reconciliation; it does not claim healthy service.
 
 Shutdown withdraws admission and starts cleanup for **all** managed addons before

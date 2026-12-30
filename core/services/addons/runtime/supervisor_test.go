@@ -226,13 +226,13 @@ var _ = Describe("Managed subprocess", func() {
 		Expect(r).To(HaveLen(1))
 		Expect(r[0].Incarnation).To(Equal(j.Incarnation))
 	})
-	It("exhausts restart budget without retaining dead registrations", func() {
+	It("spends the quick restarts without retaining dead registrations", func() {
 		s := supervisor()
 		i, e := s.Start(context.Background(), fixture("crash", service), 1)
 		Expect(e).NotTo(HaveOccurred())
-		Eventually(func() int { return s.Attempts("sample") }, 3*time.Second).Should(Equal(2))
+		Eventually(func() int { return s.Attempts("sample") }, 3*time.Second).Should(Equal(3))
 		Eventually(func() int { r, _ := s.Registry.Snapshot(context.Background()); return len(r) }, 3*time.Second).Should(BeZero())
-		Consistently(func() int { return s.Attempts("sample") }, 200*time.Millisecond).Should(Equal(2))
+		Consistently(func() int { return s.Attempts("sample") }, 200*time.Millisecond).Should(Equal(3))
 		Expect(s.Stop(context.Background(), i)).To(Succeed())
 	})
 	It("does not inherit secrets and exits when the private parent channel closes", func() {
@@ -435,7 +435,7 @@ var _ = Describe("Process state observation", func() {
 		Expect(s.Stop(context.Background(), i)).To(Succeed())
 		Expect(s.State("sample", 1)).To(Equal(StateStopped))
 	})
-	It("keeps reporting failed once the restart budget is exhausted", func() {
+	It("reports failed while it waits for the retry interval", func() {
 		s := supervisor()
 		i, e := s.Start(context.Background(), fixture("normal", service), 1)
 		Expect(e).NotTo(HaveOccurred())
@@ -459,11 +459,11 @@ var _ = Describe("Process state observation", func() {
 				}, time.Second).Should(And(Not(BeEmpty()), Not(Equal(previous))))
 			}
 		}
-		// The monitor returns only when the budget is spent.
-		Eventually(slot.workerDone, 5*time.Second).Should(BeClosed())
-		Expect(s.Attempts("sample")).To(Equal(2))
+		// The next launch, the third, waits for the retry interval.
+		Eventually(func() int { return s.Attempts("sample") }, 5*time.Second).Should(Equal(3))
 		Expect(s.State("sample", 1)).To(Equal(StateFailed))
 		Consistently(func() string { return s.State("sample", 1) }, 300*time.Millisecond).Should(Equal(StateFailed))
+		Expect(slot.workerDone).NotTo(BeClosed(), "nothing would start the add-on again")
 	})
 })
 
