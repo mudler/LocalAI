@@ -2774,6 +2774,13 @@ func commitUtteranceWithTranscript(ctx context.Context, utt []byte, live *liveUt
 			return
 		}
 		slot.appended = true
+		// turn_detection.create_response=false: commit the turn and leave the
+		// response to the client's response.create.
+		if slot.source == respcoord.SourceVAD && !session.createResponseEnabled() {
+			item := appendUserItem(conv, t, utt, transcript, speaker)
+			announceSpeaker(t, session, item.User.ID, speaker)
+			return
+		}
 		generateResponse(ctx, session, utt, transcript, speaker, conv, t)
 	}
 }
