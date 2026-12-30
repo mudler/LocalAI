@@ -45,6 +45,9 @@ const (
 	HostNotFound        = "not_found"
 	HostConflict        = "conflict"
 	HostUnavailable     = "unavailable"
+	// HostTimeout (HTTP 504) says that the operation ran into the limit the
+	// host has for it. Nothing says that a repeat would be faster.
+	HostTimeout = "timeout"
 	// HostNotCommitted answers a change of a registry credential from an
 	// upgrade that has not committed yet. Retry until it succeeds.
 	HostNotCommitted = "not_committed"

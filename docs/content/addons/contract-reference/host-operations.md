@@ -148,7 +148,8 @@ The rules:
 The answer is `{"result": ...}` or `{"error": {"code", "message"}}`. The error
 codes are `no_live_operation`, `scope`, `feature`, `unknown_op`, `bad_request`,
 `too_large`, `not_found`, `conflict`, `agent_paused` (only `agent.run`: see
-[a paused agent](#a-paused-agent)), `unavailable` and `not_committed` (only
+[a paused agent](#a-paused-agent)), `timeout` (the operation ran into the limit
+of the host), `unavailable` (the LocalAI log has the cause) and `not_committed` (only
 for [registry credentials](#registry-credentials) and the
 [instance operations](#instance-operations)).
 

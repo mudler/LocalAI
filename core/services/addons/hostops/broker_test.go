@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"time"
 
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -117,6 +120,23 @@ var _ = Describe("Host operation broker", func() {
 		Expect(code).To(Equal(http.StatusOK))
 		Expect(f.seen.Actor.UserID).To(Equal("u1"), "the operation did not run as the envelope's actor: %+v", f.seen)
 		Expect(f.seen.AddonID).To(Equal("fine-tuning"))
+	})
+
+	It("logs the cause of an outage and does not send it to the add-on", func() {
+		var log bytes.Buffer
+		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(&log, nil), xlog.LogLevelInfo))
+		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		f := newFixture(always)
+		Expect(f.b.Register(Spec{Op: "finetune.broken", Scope: "read", Feature: "fine_tuning", Handler: func(context.Context, Call) (json.RawMessage, error) {
+			return nil, errors.New("open /srv/data/x: no space left on device")
+		}})).To(Succeed())
+		live(f, "read")
+		code, out := f.call("secret", "op1", "finetune.broken", `{}`)
+		Expect(code).To(Equal(http.StatusServiceUnavailable))
+		Expect(out.Error).ToNot(BeNil())
+		Expect(out.Error.Code).To(Equal("unavailable"))
+		Expect(out.Error.Message).To(Equal("operation unavailable"))
+		Expect(log.String()).To(And(ContainSubstring("finetune.broken"), ContainSubstring("no space left on device")))
 	})
 
 	It("refuses an operation outside the allowed prefix", func() {
