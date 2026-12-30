@@ -927,6 +927,13 @@ See the [Backend & Model Compatibility Table]({{%relref "/models/compatibility-t
 
 The `ds4` backend runs upstream's `ds4-server`; see [the ds4 backend]({{%relref "/models/engines/ds4" %}}).
 
+### llama-cpp-omni backend
+
+The `llama-cpp-omni` backend serves MiniCPM-o as one any-to-any model (text,
+image, audio and video in; text and speech out; realtime voice) through the
+`llama-omni-server` of the llama.cpp-omni fork; see
+[the llama-cpp-omni backend]({{%relref "/models/engines/llama-cpp-omni" %}}).
+
 ### llama.cpp request cancellation
 
 The llama.cpp backend stops a streaming generation as soon as the response can

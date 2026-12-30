@@ -151,6 +151,7 @@ var _ = Describe("Backend Endpoints", func() {
 			expectPrefOnly("sglang", "text")
 			expectPrefOnly("trl", "text")
 			expectPrefOnly("mlx-vlm", "text")
+			expectPrefOnly("llama-cpp-omni", "text")
 			expectPrefOnly("mlx-audio", "tts")
 			expectPrefOnly("whisperx", "asr")
 			expectPrefOnly("crispasr", "asr")

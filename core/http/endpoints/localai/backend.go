@@ -36,6 +36,12 @@ var knownPrefOnlyBackends = []schema.KnownBackend{
 	{Name: "sglang", Modality: "text", AutoDetect: false, Description: "SGLang runtime (preference-only)"},
 	{Name: "trl", Modality: "text", AutoDetect: false, Description: "Transformers Reinforcement Learning (preference-only)"},
 	{Name: "mlx-vlm", Modality: "text", AutoDetect: false, Description: "MLX vision-language models (preference-only)"},
+	// llama-cpp-omni serves MiniCPM-o, whose LLM GGUF looks like any other
+	// llama.cpp GGUF; only the module folders beside it (audio/, vision/, tts/,
+	// token2wav-gguf/) set it apart, and an importer cannot rely on a remote
+	// repository keeping that layout. "text" is the modality the import form
+	// knows; speech and realtime voice are named in the description.
+	{Name: "llama-cpp-omni", Modality: "text", AutoDetect: false, Description: "llama.cpp-omni: MiniCPM-o any-to-any (text, image, audio and video in; text and speech out; realtime voice) (preference-only)"},
 	// ASR
 	{Name: "whisperx", Modality: "asr", AutoDetect: false, Description: "WhisperX transcription (preference-only)"},
 	{Name: "crispasr", Modality: "asr", AutoDetect: false, Description: "CrispASR multi-architecture transcription (preference-only)"},

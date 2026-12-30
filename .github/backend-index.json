@@ -93,6 +93,10 @@
       "path": "backend/cpp/llama-cpp/",
       "os": ["linux", "darwin", "windows"]
     },
+    "llama-cpp-omni": {
+      "path": "backend/go/llama-cpp-omni/",
+      "os": ["linux"]
+    },
     "llama-cpp-quantization": {
       "path": "backend/python/llama-cpp-quantization/",
       "os": ["linux", "darwin"]
