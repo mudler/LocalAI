@@ -239,7 +239,7 @@ An entry can be read only with the same backend build, settings and model files.
 
 For a split GGUF model, the backend applies this rule to every shard.
 
-A frontend that sends a model to a worker over HTTP writes this file. A worker that gets its models from S3 does not, so it uses the path, size and modification time.
+A worker writes this file for each model file that it gets from a frontend over HTTP or from S3. A model file that was already on the worker can have no such file; you can add it.
 
 ### Worker setup
 

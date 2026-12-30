@@ -85,6 +85,78 @@ func (fm *FileManager) recordPath(key string) (string, error) {
 	return fm.cachePath(verifiedDir + "/" + key)
 }
 
+// recordedSHA256 returns the sha256 recorded for the cached file under key,
+// "" when there is none or the file changed since.
+func (fm *FileManager) recordedSHA256(key string, info os.FileInfo) string {
+	rec, err := fm.recordPath(key)
+	if err != nil {
+		return ""
+	}
+	// #nosec G304 -- rec is the record path of recordPath, which cachePath
+	// confines to the cache directory (a key that escapes it is an error).
+	data, err := os.ReadFile(rec)
+	if err != nil {
+		return ""
+	}
+	fields := strings.Fields(string(data))
+	if len(fields) == 3 && fields[1] == strconv.FormatInt(info.Size(), 10) && fields[2] == strconv.FormatInt(info.ModTime().UnixNano(), 10) {
+		return fields[0]
+	}
+	return ""
+}
+
+// SHA256SidecarSuffix names the file beside a model file that holds its sha256.
+// The llama.cpp backend reads it to identify the weights by their content.
+const SHA256SidecarSuffix = ".sha256"
+
+// WriteSHA256Sidecar writes sha to "<path>.sha256". The sidecar is never older
+// than the file at path: a reader takes an older one for a leftover of an
+// earlier version of the file and ignores it.
+func WriteSHA256Sidecar(path, sha string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	sidecar := path + SHA256SidecarSuffix
+	if err := atomicfile.Write(sidecar, []byte(strings.ToLower(sha)), 0640); err != nil {
+		return err
+	}
+	written, err := os.Stat(sidecar)
+	if err != nil {
+		return err
+	}
+	if written.ModTime().Before(info.ModTime()) {
+		return os.Chtimes(sidecar, info.ModTime(), info.ModTime())
+	}
+	return nil
+}
+
+// SyncSHA256Sidecar makes the sidecar of a cached file match the sha256 of its
+// last download or check. It never hashes the file: without a record that is
+// still valid it does nothing, and the file has no content identity.
+func (fm *FileManager) SyncSHA256Sidecar(key string) error {
+	path, err := fm.cachePath(key)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	sha := fm.recordedSHA256(key, info)
+	if sha == "" {
+		return nil
+	}
+	sidecar := path + SHA256SidecarSuffix
+	if side, err := os.Stat(sidecar); err == nil && !side.ModTime().Before(info.ModTime()) {
+		// #nosec G304 -- a fixed suffix on a path that cachePath confines
+		if data, err := os.ReadFile(sidecar); err == nil && string(data) == sha {
+			return nil
+		}
+	}
+	return WriteSHA256Sidecar(path, sha)
+}
+
 // cachedMatches reports whether the cached file has the sha256 sha. It trusts
 // the record when the file still has the size and modification time recorded
 // with it, and hashes the file (and records the result) otherwise.
@@ -94,15 +166,8 @@ func (fm *FileManager) cachedMatches(key, localPath, sha string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if rec, err := fm.recordPath(key); err == nil {
-		// #nosec G304 -- rec is the record path of recordPath, which cachePath
-		// confines to the cache directory (a key that escapes it is an error).
-		if data, err := os.ReadFile(rec); err == nil {
-			fields := strings.Fields(string(data))
-			if len(fields) == 3 && fields[1] == strconv.FormatInt(info.Size(), 10) && fields[2] == strconv.FormatInt(info.ModTime().UnixNano(), 10) {
-				return fields[0] == sha, nil
-			}
-		}
+	if recorded := fm.recordedSHA256(key, info); recorded != "" {
+		return recorded == sha, nil
 	}
 	sum, err := fileSHA256(localPath)
 	if err != nil {
@@ -147,6 +212,7 @@ func (fm *FileManager) evictVerified(key, localPath string) {
 	if err := os.Remove(localPath); err != nil && !os.IsNotExist(err) {
 		xlog.Warn("Could not drop a cached file", "key", key, "error", err)
 	}
+	_ = os.Remove(localPath + SHA256SidecarSuffix)
 	if rec, err := fm.recordPath(key); err == nil {
 		_ = os.Remove(rec)
 	}

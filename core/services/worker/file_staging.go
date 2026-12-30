@@ -244,6 +244,12 @@ func (v *fileStagingVerbs) listDir(_ context.Context, req workerctl.FileListDirR
 			return err
 		}
 		if !d.IsDir() {
+			// The sidecar of a staged file is not a file of the model.
+			if base, ok := strings.CutSuffix(path, storage.SHA256SidecarSuffix); ok {
+				if info, err := os.Stat(base); err == nil && info.Mode().IsRegular() {
+					return nil
+				}
+			}
 			rel, err := filepath.Rel(dirPath, path)
 			if err != nil {
 				return err
@@ -399,7 +405,15 @@ type ephemeralStagingCapacity interface {
 // the file must have; a cached copy with another one is downloaded again.
 func ensureWorkerFile(ctx context.Context, fm *storage.FileManager, capacity *EphemeralCapacityGuard, key, sha string) (string, error) {
 	if !strings.HasPrefix(key, "ephemeral/") {
-		return fm.DownloadVerified(ctx, key, sha)
+		localPath, err := fm.DownloadVerified(ctx, key, sha)
+		if err == nil && strings.HasPrefix(key, storage.ModelKeyPrefix) && !strings.HasSuffix(key, storage.SHA256SidecarSuffix) {
+			// Without it the file still loads, but prompt cache entries of
+			// other workers do not match.
+			if err := fm.SyncSHA256Sidecar(key); err != nil {
+				xlog.Warn("Could not write the sha256 file of a staged model file", "key", key, "error", err)
+			}
+		}
+		return localPath, err
 	}
 	if capacity == nil {
 		return fm.Download(ctx, key)

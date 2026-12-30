@@ -2,6 +2,8 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
@@ -138,7 +140,15 @@ func (fm *FileManager) Download(ctx context.Context, key string) (string, error)
 			return "", fmt.Errorf("creating temp file for %s: %w", key, err)
 		}
 
-		if _, err := io.Copy(f, r); err != nil {
+		// The sha256 of a model file identifies it on every node. Computing it
+		// here spares a second read of a file of many GB.
+		var src io.Reader = r
+		hash := sha256.New()
+		isModel := strings.HasPrefix(key, ModelKeyPrefix)
+		if isModel {
+			src = io.TeeReader(r, hash)
+		}
+		if _, err := io.Copy(f, src); err != nil {
 			f.Close()
 			os.Remove(tmpPath)
 			return "", fmt.Errorf("writing %s to cache: %w", key, err)
@@ -152,6 +162,11 @@ func (fm *FileManager) Download(ctx context.Context, key string) (string, error)
 		if err := os.Rename(tmpPath, localPath); err != nil {
 			os.Remove(tmpPath)
 			return "", fmt.Errorf("renaming temp file for %s: %w", key, err)
+		}
+		if isModel {
+			if err := RecordCacheSHA256(fm.cacheDir, key, hex.EncodeToString(hash.Sum(nil))); err != nil {
+				xlog.Warn("Could not record the sha256 of a cached file", "key", key, "error", err)
+			}
 		}
 
 		xlog.Debug("Downloaded file from object storage", "key", key, "path", localPath)
@@ -193,6 +208,7 @@ func (fm *FileManager) Delete(ctx context.Context, key string) error {
 	localPath, err := fm.cachePath(key)
 	if err == nil {
 		os.Remove(localPath)
+		_ = os.Remove(localPath + SHA256SidecarSuffix)
 	}
 
 	return fm.store.Delete(ctx, key)
@@ -228,6 +244,7 @@ func (fm *FileManager) EvictCache(key string) error {
 	if err != nil {
 		return err
 	}
+	_ = os.Remove(p + SHA256SidecarSuffix)
 	return os.Remove(p)
 }
 
