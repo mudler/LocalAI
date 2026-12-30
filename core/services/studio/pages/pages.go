@@ -131,6 +131,10 @@ type Page struct {
 	// Widget is the page's tile on Home, from the widget block of page.json;
 	// nil when the page has none, and then it cannot be a tile.
 	Widget *Widget
+	// Grants are what the page asks to use (models, agents, the chat), from
+	// the grants block of page.json. They grant nothing by themselves: see
+	// grants.go.
+	Grants []Grant
 	// A shared page also has its shared folder (Folder, a workspace path, and
 	// FolderID, the folder's node ID), whether the viewer may write in it, the
 	// node ID of the page's own folder (PageID) and the hash of its code
@@ -479,6 +483,7 @@ func (s *Service) readMeta(ctx context.Context, a workspace.Actor, folder string
 		Icon        string          `json:"icon"`
 		Description string          `json:"description"`
 		Widget      json.RawMessage `json:"widget"`
+		Grants      json.RawMessage `json:"grants"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r, maxMetaBytes)).Decode(&m); err != nil {
 		return n
@@ -491,6 +496,7 @@ func (s *Service) readMeta(ctx context.Context, a workspace.Actor, folder string
 	}
 	p.Description = clip(m.Description, maxDesc)
 	p.Widget = parseWidget(m.Widget)
+	p.Grants = grantsOf(m.Grants)
 	return n
 }
 
