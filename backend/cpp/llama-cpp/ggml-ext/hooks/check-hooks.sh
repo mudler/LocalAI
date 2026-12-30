@@ -106,6 +106,28 @@ need ggml/src/ggml-cuda/mmvq.cu '            tmp[i] += vec_dot_q_cuda(vx, &y[kby
 need ggml/src/ggml-cuda/mmvq.cu '        tmp[i] = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[i]) : warp_reduce_sum<warp_size>(tmp[i]);'
 need ggml/src/ggml-cuda/mmvq.cu '    for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {'
 need ggml/src/ggml-cuda/cp-async.cuh 'static __device__ __forceinline__ void cp_async_cg_16(const unsigned int dst, const void * src) {' # the pipelined gate kernel
+# the tile of mul_mat_q_process_tile and the driver of mul_mat_q, which localai_ext_moe_tiles repeats with persistent blocks
+# over the tiles in use (localai-ext-moe-tiles.cuh), and the weight tile of ggml_cuda_mmq_load_tiles_nvfp4_nvfp4, which its
+# asynchronous copies write: when a pin bump changes them, the copy has to change with them
+need ggml/src/ggml-cuda/mmq.cuh '    int * tile_y = data_mul_mat_q + J;'
+need ggml/src/ggml-cuda/mmq.cuh '    float sum[J*I / (nwarps*warp_size)] = {0.0f};'
+need ggml/src/ggml-cuda/mmq.cuh '        load_tiles(x, x_gate, tile_x, offset_x + kb0, tile_x_i_max, stride_row_x);'
+need ggml/src/ggml-cuda/mmq.cuh '            const int * by0 = y + ncols_y * (kb0 * qk / ne_block) * sz;'
+need ggml/src/ggml-cuda/mmq.cuh '            const int * by0 = y + ncols_y * ((kb0 * qk / ne_block) * sz + sz);'
+need ggml/src/ggml-cuda/mmq.cuh '        vec_dot(tile_x, tile_y, sum, 0);'
+need ggml/src/ggml-cuda/mmq.cuh '        vec_dot(tile_x, tile_y, sum, MMQ_TILE_NE_K);'
+need ggml/src/ggml-cuda/mmq.cuh '                sum, ids_dst, (float *) dst + offset_dst, y_scale, stride_col_dst, tile_x_i_max, tile_y_j_sup,'
+need ggml/src/ggml-cuda/mmq.cuh '        const int offset_x = fastdiv(wt, sample_ratio)*stride_sample_x + fastdiv(zt, channel_ratio)*stride_channel_x + it*I_dst*stride_row_x;'
+need ggml/src/ggml-cuda/mmq.cuh '                ids_dst_shared[j] = direct_pack ? j : ids_dst[col_low + j];'
+need ggml/src/ggml-cuda/mmq.cuh '        const float * x_scale_tile    = x_scale    && ids_dst ? x_scale    + zt : x_scale;'
+need ggml/src/ggml-cuda/mmq.cuh '    extern __shared__ int ids_dst_shared[]; // Stored at beginning of shared memory.'
+need ggml/src/ggml-cuda/mmq-load-tiles.cuh '            x_u32[i*sram_stride + 8*kbx + 2 * sub + 0] = src_qs[2 * sub + 0];'
+need ggml/src/ggml-cuda/mmq-load-tiles.cuh '        x_u32_scale[i*sram_stride] = get_int_b4(bxi->d, 0);'
+need ggml/src/ggml-cuda/mmq-load-tiles.cuh '    uint32_t * x_u32_scale = x_u32 + 64 + kbx;'
+need ggml/src/ggml-cuda/mmq-load-tiles.cuh '        return (const block_t *) x_src + kbx0 + ((i / (2*R))*R + i % R)*stride;'
+need ggml/src/ggml-cuda/mmq-config.cuh '    return nbs_ids + nbs_x + y_buffers*GGML_PAD(nbs_y, config.nthreads*sizeof(int));'
+need ggml/src/ggml-cuda/mmq.cu '    const int ntj = ggml_cuda_mm_ids_n_tiles(ne02, ne_get_rows, J_best);'
+need ggml/src/ggml-cuda/mmid.cuh '    return std::min(ne_get_rows, (ne_get_rows + tile_width - 1) / tile_width + n_experts);'
 need ggml/src/ggml-cuda/common.cuh '#define AMPERE_MMA_AVAILABLE'
 need ggml/src/ggml-cuda/common-arch.cuh 'constexpr int ggml_cuda_highest_compiled_arch(const int arch) {'
 need ggml/src/ggml-cuda/ggml-cuda.cu 'case GGML_OP_CUSTOM:'

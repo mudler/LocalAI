@@ -198,6 +198,17 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu before \
         '            localai_report_switch(out, first, "localai_ext_q8_few", localai_ext_cuda_q8_few_switch_state(id)); localai_report_switch(out, first, "localai_ext_hc_few_tr", localai_ext_cuda_hc_few_tr_switch_state(id)); // LocalAI ext: one image of an input' \
         '            localai_report_switch(out, first, "localai_ext_moe_half", localai_ext_cuda_moe_half_switch_state(id)); // LocalAI ext: half a warp per row'
+    # H18: persistent blocks over the expert tiles in use in the MUL_MAT_ID matmul of 9 to 32 tokens
+    # (localai-ext-moe-tiles.cuh): the kernel is included after mmq.cuh, and the host asks it in front of the upstream launch
+    hook ggml/src/ggml-cuda/mmq.cu after \
+        '#include "mmq.cuh" // LocalAI: 0114, the kernel is instantiated here' \
+        '#include "localai-ext-moe-tiles.cuh" // LocalAI ext:'
+    hook ggml/src/ggml-cuda/mmq.cu before \
+        '    if (direct_pack) {' \
+        '    if (!direct_pack && localai_ext_moe_tiles_run(ctx, args, fallback, prec_src1, stream)) { return false; } // LocalAI ext: the expert tiles in use'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu before \
+        '            localai_report_switch(out, first, "localai_ext_moe_half", localai_ext_cuda_moe_half_switch_state(id)); // LocalAI ext: half a warp per row' \
+        '            localai_report_switch(out, first, "localai_ext_moe_tiles", localai_ext_cuda_moe_tiles_switch_state(id)); // LocalAI ext: the expert tiles in use'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -230,6 +241,9 @@ cuda/localai-ext-hc-few.cu ggml/src/ggml-cuda/localai-ext-hc-few.cu
 cuda/localai-ext-q8-few.cu ggml/src/ggml-cuda/localai-ext-q8-few.cu
 cuda/localai-ext-moe-half.cu ggml/src/ggml-cuda/localai-ext-moe-half.cu
 cuda/localai-ext-moe-half.cuh ggml/src/ggml-cuda/localai-ext-moe-half.cuh
+cuda/localai-ext-moe-tiles.cu ggml/src/ggml-cuda/localai-ext-moe-tiles.cu
+cuda/localai-ext-moe-tiles.cuh ggml/src/ggml-cuda/localai-ext-moe-tiles.cuh
+core/localai-ext-moe-tiles.h ggml/src/localai-ext/localai-ext-moe-tiles.h
 core/localai-ext-moe-half.h ggml/src/localai-ext/localai-ext-moe-half.h
 core/localai-ext-hc-few-tr.h ggml/src/localai-ext/localai-ext-hc-few-tr.h
 core/localai-ext-q8-few.h ggml/src/localai-ext/localai-ext-q8-few.h
@@ -279,6 +293,7 @@ tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.i
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
 tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
 tests/localai-ext-moe-down-cases.inc tests/test-backend-ops/localai-ext-moe-down-cases.inc
+tests/localai-ext-moe-tiles-cases.inc tests/test-backend-ops/localai-ext-moe-tiles-cases.inc
 tests/localai-ext-hc-link-cases.inc tests/test-backend-ops/localai-ext-hc-link-cases.inc
 tests/localai-ext-qsa-cases.inc tests/test-backend-ops/localai-ext-qsa-cases.inc
 '

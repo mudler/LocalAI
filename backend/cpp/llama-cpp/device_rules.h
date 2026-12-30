@@ -147,6 +147,15 @@ inline bool auto_ext_hc_few_tr(const props & d) {
 inline bool auto_ext_moe_half(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_moe_tiles (bit-identical: persistent blocks over the expert tiles in use in the MUL_MAT_ID
+// matmul of 9 to 32 tokens over NVFP4 experts). Measured faster on GB10, where the activations of these steps are FP4
+// (12.0 and newer). Not measured on Jetson Thor (11.0, 8-bit activations). On a discrete card (RTX 5090) it measured
+// 0.5% to 2.4% slower, so a discrete card is outside the rule.
+constexpr int nvidia_unified_moe_tiles_cc = 1200;
+
+inline bool auto_ext_moe_tiles(const props & d) {
+    return nvidia_unified_at_least(d, nvidia_unified_moe_tiles_cc);
+}
 // extension localai_ext_gdn (bit-identical while 0109 and 0128 run; the node also needs both of them on)
 inline bool auto_ext_gdn(const props & d) {
     return nvidia_unified_measured(d);

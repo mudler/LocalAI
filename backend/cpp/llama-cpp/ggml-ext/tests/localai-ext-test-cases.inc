@@ -23,6 +23,7 @@
 //   LOCALAI_GDN, LOCALAI_GDN_EXACT             see localai-ext-gdn-cases.inc
 //   LOCALAI_HC_LINK, LOCALAI_HC_LINK_EXACT     see localai-ext-hc-link-cases.inc
 //   LOCALAI_QSA_PICK_EXACT                     see localai-ext-qsa-cases.inc
+//   LOCALAI_MOE_TILES                          see localai-ext-moe-tiles-cases.inc
 // The perf cases (test-backend-ops perf -o 'LOCALAI_.*') time one node each, with the shapes of a 2048 token batch.
 
 #include "../../ggml/src/localai-ext/localai-ext-ops.h"
@@ -789,6 +790,7 @@ struct test_localai_sm : public test_case {
 #include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-gdn-cases.inc"      // localai.gdn
 #include "localai-ext-moe-down-cases.inc" // localai.moe.down
+#include "localai-ext-moe-tiles-cases.inc" // the expert tiles in use
 #include "localai-ext-hc-link-cases.inc"  // the hc link
 #include "localai-ext-qsa-cases.inc"      // localai.qsa.pick and localai.qsa.mask
 
@@ -906,6 +908,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_ffn_post_tests(test_cases);
     localai_ext_register_gdn_tests(test_cases);
     localai_ext_register_moe_down_tests(test_cases);
+    localai_ext_register_moe_tiles_tests(test_cases);
     localai_ext_register_hc_link_tests(test_cases);
     localai_ext_register_qsa_tests(test_cases);
 }

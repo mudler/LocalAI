@@ -147,6 +147,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_q8_few",       per_device(old_thor_or_gb10), per_device(auto_ext_q8_few) },
         { "localai_ext_hc_few_tr",    per_device(old_thor_or_gb10), per_device(auto_ext_hc_few_tr) },
         { "localai_ext_moe_half",     per_device(old_thor_or_gb10), per_device(auto_ext_moe_half) },
+        { "localai_ext_moe_tiles",    per_device(old_gb10), per_device(auto_ext_moe_tiles) },
         { "localai_ext_rows16",        per_device(old_thor_or_gb10), per_device(auto_ext_rows16) },
         { "localai_ext_hc_link",       per_device(old_thor_or_gb10), per_device(auto_ext_hc_link) },
         { "localai_yield_park",        old_unified_load, auto_yield_park },
@@ -199,6 +200,9 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }
         c[{ "localai_prefill_fusion", "discrete NVIDIA cc 11.0 (hypothetical)" }] = disc;
+        // localai_ext_moe_tiles is new: "NVIDIA, shares the CPU memory, cc >= 12.0", measured on GB10
+        c[{ "localai_ext_moe_tiles", "integrated NVIDIA cc 13.0 (hypothetical)" }] = "integrated NVIDIA at or above the measured 12.0: the generic rule admits it (no such device yet)";
+        c[{ "localai_ext_moe_tiles", "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         // the bit-identical switches whose op tests pass on Jetson AGX Orin: floor 8.0 with shared memory
         // the measured draft length is new: on for a discrete NVIDIA load, where fixed 3 and fixed 4 beat automatic mode
         // and stock llama.cpp by 4% to 16% (RTX 5090, Qwen4-35B-A3B NVFP4 MTP, 3 rounds)

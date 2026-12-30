@@ -93,6 +93,10 @@ const char * localai_ext_cuda_q8_few_switch_state(int device);
 // (cuda/localai-ext-moe-half.cuh) is included into mmvq.cu by a hook line and asks it per launch
 bool localai_ext_cuda_moe_half_on(int device);
 const char * localai_ext_cuda_moe_half_switch_state(int device);
+// ---- CUDA (cuda/localai-ext-moe-tiles.cu): the switch of the persistent blocks of the MUL_MAT_ID matmul of a short step;
+// the kernel (cuda/localai-ext-moe-tiles.cuh) is included into mmq.cu by a hook line and asks it per launch
+bool localai_ext_cuda_moe_tiles_on(int device);
+const char * localai_ext_cuda_moe_tiles_switch_state(int device);
 
 // ---- CUDA (cuda/localai-ext-moe-down.cu): localai.moe.down, the activation and the down product of the routed experts
 bool localai_ext_cuda_moe_down_supported(const ggml_tensor * op);
