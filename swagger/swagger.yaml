@@ -7775,6 +7775,46 @@ definitions:
           $ref: '#/definitions/voiceprofile.Profile'
         type: array
     type: object
+  mcpconns.Discovery:
+    properties:
+      anonymous:
+        type: boolean
+      capabilities:
+        items:
+          type: string
+        type: array
+      name:
+        type: string
+      oauth:
+        $ref: '#/definitions/mcpconns.OAuthDiscovery'
+      protocol_version:
+        type: string
+      version:
+        type: string
+    type: object
+  mcpconns.OAuthDiscovery:
+    properties:
+      cimd:
+        type: boolean
+      dcr:
+        type: boolean
+      default_scopes:
+        items:
+          type: string
+        type: array
+      issuer:
+        type: string
+      pkce_s256:
+        type: boolean
+      refresh_token:
+        type: boolean
+      revocation:
+        type: boolean
+      scopes_supported:
+        items:
+          type: string
+        type: array
+    type: object
   middleware.TraceBucket:
     properties:
       count:
@@ -16994,6 +17034,8 @@ definitions:
         type: boolean
       id:
         type: string
+      loopback_callback:
+        type: boolean
       name:
         type: string
       oauth:
@@ -17043,6 +17085,8 @@ definitions:
     properties:
       error:
         type: string
+      oauth_available:
+        type: boolean
       ok:
         type: boolean
       output:
@@ -17094,6 +17138,8 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      loopback_callback:
+        type: boolean
       name:
         type: string
       oauth:
@@ -17111,6 +17157,25 @@ definitions:
     properties:
       text:
         type: string
+    type: object
+  schema.ChatsMCPDiscoveryRequest:
+    properties:
+      url:
+        type: string
+    type: object
+  schema.ChatsMCPLoopbackReturn:
+    properties:
+      callback_url:
+        type: string
+    type: object
+  schema.ChatsMCPOAuthStarted:
+    properties:
+      authorize_url:
+        type: string
+      expires:
+        type: string
+      loopback_callback:
+        type: boolean
     type: object
   schema.ChatsMCPPrompt:
     properties:
@@ -36383,7 +36448,8 @@ paths:
         an agent; a saved agent that names it still uses it. At most 20 connectors;
         names are unique per user. Set oauth to true for browser sign-in on HTTPS
         servers. Optionally supply a public client_id and space-separated requested_scopes.
-        OAuth connectors start disabled.
+        Set loopback_callback for manual OAuth completion in the same browser. OAuth
+        connectors start disabled.
       parameters:
       - description: the connector
         in: body
@@ -36496,6 +36562,32 @@ paths:
       summary: Switch an MCP connector on.
       tags:
       - chats
+  /api/chats/mcp-connectors/{id}/oauth/complete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Connector ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Full loopback redirect URL
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsMCPLoopbackReturn'
+      responses:
+        "204":
+          description: Connected
+        "400":
+          description: Invalid or expired login
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Complete an MCP loopback login in the browser that started it
+      tags:
+      - chats
   /api/chats/mcp-connectors/{id}/oauth/disconnect:
     post:
       parameters:
@@ -36524,7 +36616,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/schema.ChatsConnectorOAuthStarted'
+            $ref: '#/definitions/schema.ChatsMCPOAuthStarted'
       summary: Start OAuth for a personal MCP connector
       tags:
       - chats
@@ -36542,12 +36634,42 @@ paths:
         name: id
         required: true
         type: string
+      - description: Check for OAuth metadata when anonymous initialization returns
+          401 or 403
+        in: query
+        name: detect_oauth
+        type: boolean
       responses:
         "200":
           description: The tools, or the reason
           schema:
             $ref: '#/definitions/schema.ChatsMCPConnectorTest'
       summary: Test an MCP connector.
+      tags:
+      - chats
+  /api/chats/mcp-connectors/discover:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Remote MCP server address
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsMCPDiscoveryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/mcpconns.Discovery'
+        "400":
+          description: Invalid address or resource metadata
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Discover authentication and capabilities of a remote MCP server
       tags:
       - chats
   /api/chats/mcp-connectors/oauth/callback:

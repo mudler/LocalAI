@@ -8,11 +8,11 @@ import { filterTools, mcpAddress, mcpTarget, sentence, testedWhen as when } from
 import { CommandOutput, StateChip, ToolList } from './ConnectorBits'
 
 // The details of one connector in the shared side pane (docked beside the list
-// from 1280 px, over the page below, a bottom sheet on a phone): its switch,
+// from 1280 px, over the page below, a bottom sheet on a phone): its switches,
 // the last test with the reason when it failed, the tools it offers, how it
 // connects and what is saved for it. Remove is at the foot, apart from the
 // actions that keep it.
-export default function ConnectorDetails({ c, oauth, state, check, testing, busy, onClose, onToggle, onTest, onEdit, onReauth, onRemove, pluginName = '' }) {
+export default function ConnectorDetails({ c, oauth, state, check, testing, busy, onClose, onToggle, onChatAccess, onTest, onEdit, onReauth, onRemove, pluginName = '' }) {
   const { t, i18n } = useTranslation('chats')
   const [query, setQuery] = useState('')
   const stdio = c.transport === 'stdio'
@@ -56,11 +56,16 @@ export default function ConnectorDetails({ c, oauth, state, check, testing, busy
         {c.oauth && <OAuthConnection binding={c} starting={oauth.starting === c.id} disabled={busy || oauth.disconnecting}
           onConnect={oauth.connect} onDisconnect={oauth.setLeaving} />}
         <div className="mcp-use">
+          <span className="mcp-use__label" id={`${switchId}-enabled`}>{t('mcpPage.row.toggle', { name: c.name })}</span>
+          <Switch checked={c.enabled} disabled={busy || owned || Boolean(c.oauth && !c.enabled && c.oauth.state !== 'connected')} onChange={(on) => onToggle(c, on)} labelledBy={`${switchId}-enabled`} testId="mcp-details-switch" />
+        </div>
+        <div className="mcp-use">
           <div className="mcp-use__text">
             <span className="mcp-use__label" id={`${switchId}-label`}>{t('mcpPage.details.use')}</span>
             <span className="mcp-use__help" id={`${switchId}-help`}>{t('mcpPage.details.useHelp')}</span>
           </div>
-          <Switch checked={c.enabled} disabled={busy || owned || Boolean(c.oauth && !c.enabled && c.oauth.state !== 'connected')} onChange={(on) => onToggle(c, on)} labelledBy={`${switchId}-label`} describedBy={`${switchId}-help`} testId="mcp-details-switch" />
+          <Switch checked={!c.agents_only} disabled={busy || owned} onChange={on => onChatAccess(c, on)}
+            labelledBy={`${switchId}-label`} describedBy={`${switchId}-help`} testId="mcp-details-chats" />
         </div>
 
         <section className="mcp-section" aria-labelledby="mcp-sec-check">

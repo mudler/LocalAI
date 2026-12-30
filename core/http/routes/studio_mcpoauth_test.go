@@ -29,6 +29,9 @@ import (
 
 var _ = Describe("Chats MCP connectors OAuth", func() {
 	var (
+		registrations                 atomic.Int32
+		loopback                      atomic.Bool
+		authorizedRedirect            atomic.Value
 		local, provider               *httptest.Server
 		s                             *studioServer
 		store                         mcpconns.Store
@@ -41,6 +44,8 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 		key                           []byte
 	)
 	BeforeEach(func() {
+		registrations.Store(0)
+		loopback.Store(false)
 		clock.Store(time.Now().Unix())
 		refreshed.Store(0)
 		revoked.Store(0)
@@ -101,17 +106,25 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 					"issuer":                                         base,
 					"authorization_endpoint":                         base + "/authorize?tenant=demo",
 					"token_endpoint":                                 base + "/token",
+					"client_id_metadata_document_supported":          true,
+					"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 					"registration_endpoint":                          base + "/register",
 					"revocation_endpoint":                            base + "/revoke",
 					"code_challenge_methods_supported":               []string{"S256"},
 					"authorization_response_iss_parameter_supported": true,
 				})
 			case "/register":
+				registrations.Add(1)
 				var in struct {
 					Redirects []string `json:"redirect_uris"`
 					Auth      string   `json:"token_endpoint_auth_method"`
+					Scope     string   `json:"scope"`
 				}
-				if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Redirects) != 1 || in.Redirects[0] != callback || in.Auth != "none" {
+				registered := callback
+				if loopback.Load() {
+					registered = "http://localhost" + mcpconns.OAuthCallbackPath
+				}
+				if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Redirects) != 1 || in.Redirects[0] != registered || in.Auth != "none" || in.Scope != "read" {
 					w.WriteHeader(400)
 					return
 				}
@@ -119,7 +132,13 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 				reply(map[string]string{"client_id": "localai"})
 			case "/authorize":
 				q := r.URL.Query()
-				if q.Get("tenant") != "demo" || q.Get("client_id") != "localai" || q.Get("redirect_uri") != callback || q.Get("resource") != resource || q.Get("scope") != "read" || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("state") == "" {
+				redirect := q.Get("redirect_uri")
+				valid := redirect == callback
+				if loopback.Load() {
+					u, err := url.Parse(redirect)
+					valid = err == nil && u.Scheme == "http" && u.Hostname() == "127.0.0.1" && u.Port() != "" && u.Path == mcpconns.OAuthCallbackPath
+				}
+				if q.Get("tenant") != "demo" || q.Get("client_id") != "localai" || !valid || q.Get("resource") != resource || q.Get("scope") != "read" || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || q.Get("state") == "" {
 					w.WriteHeader(400)
 					return
 				}
@@ -127,6 +146,7 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 					_, _ = fmt.Fprint(w, "Sign in and allow read access")
 					return
 				}
+				authorizedRedirect.Store(redirect)
 				challenge.Store(q.Get("code_challenge"))
 				result := url.Values{"state": {q.Get("state")}, "iss": {base}}
 				if r.FormValue("approve") == "yes" {
@@ -134,13 +154,13 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 				} else {
 					result.Set("error", "access_denied")
 				}
-				http.Redirect(w, r, callback+"?"+result.Encode(), 303)
+				http.Redirect(w, r, redirect+"?"+result.Encode(), 303)
 			case "/token":
 				if r.PostFormValue("resource") != resource || r.PostFormValue("client_id") != "localai" {
 					w.WriteHeader(400)
 					return
 				}
-				if r.PostFormValue("grant_type") == "authorization_code" && r.PostFormValue("code") == "one-time-code" && r.PostFormValue("redirect_uri") == callback && oauth2.S256ChallengeFromVerifier(r.PostFormValue("code_verifier")) == challenge.Load() {
+				if r.PostFormValue("grant_type") == "authorization_code" && r.PostFormValue("code") == "one-time-code" && r.PostFormValue("redirect_uri") == authorizedRedirect.Load() && oauth2.S256ChallengeFromVerifier(r.PostFormValue("code_verifier")) == challenge.Load() {
 					exchanged.Add(1)
 					reply(map[string]any{"access_token": "access-one", "refresh_token": "refresh-one", "token_type": "Bearer", "expires_in": 5, "scope": "read"})
 				} else if r.PostFormValue("grant_type") == "refresh_token" && r.PostFormValue("refresh_token") == "refresh-one" {
@@ -178,7 +198,11 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 	request := func(method, target, body string, status int) (string, string) {
 		req, err := http.NewRequest(method, target, strings.NewReader(body))
 		Expect(err).NotTo(HaveOccurred())
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if strings.HasSuffix(target, "/oauth/complete") {
+			req.Header.Set("Content-Type", "application/json")
+		} else {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
 		resp, err := browser.Do(req)
 		Expect(err).NotTo(HaveOccurred())
 		defer func() { _ = resp.Body.Close() }()
@@ -200,6 +224,63 @@ var _ = Describe("Chats MCP connectors OAuth", func() {
 		Expect(back).To(HavePrefix(callback + "?"))
 		return back
 	}
+
+	It("binds a pasted loopback URL to one browser, connector, state and redirect", func() {
+		loopback.Store(true)
+		rec := s.do("alice", "PUT", path, map[string]any{"name": "mail", "url": provider.URL + "/mcp", "transport": "http", "oauth": true, "loopback_callback": true})
+		Expect(rec.Code).To(Equal(200))
+		Expect(decodeJSON(rec)).To(HaveKeyWithValue("loopback_callback", true))
+		begin := func() string {
+			data, _ := request("POST", local.URL+path+"/oauth/start", "", 200)
+			var start struct {
+				URL    string `json:"authorize_url"`
+				Manual bool   `json:"loopback_callback"`
+			}
+			Expect(json.Unmarshal([]byte(data), &start)).To(Succeed())
+			Expect(start.Manual).To(BeTrue())
+			_, back := request("POST", start.URL, "approve=yes", 303)
+			Expect(back).To(HavePrefix("http://127.0.0.1:"))
+			return back
+		}
+		complete := func(idPath, raw string, status int) {
+			body, _ := json.Marshal(map[string]string{"callback_url": raw})
+			data, _ := request("POST", local.URL+idPath+"/oauth/complete", string(body), status)
+			Expect(data).NotTo(ContainSubstring("one-time-code"))
+		}
+		back := begin()
+		complete(path, strings.Replace(back, "127.0.0.1", "localhost", 1), 400)
+		complete(path, back+"#fragment", 400)
+		complete(path, back+"&state=wrong", 400)
+		complete(path+"x", back, 400)
+		Expect(s.do("alice", "POST", path+"/oauth/complete", map[string]string{"callback_url": back}).Code).To(Equal(400))
+		Expect(exchanged.Load()).To(BeZero())
+		complete(path, back, 204)
+		Expect(exchanged.Load()).To(Equal(int32(1)))
+		complete(path, back, 400)
+		Expect(decodeJSON(s.do("alice", "GET", path, nil))["oauth"]).To(HaveKeyWithValue("state", "connected"))
+		back = begin()
+		Expect(registrations.Load()).To(Equal(int32(1)))
+		clock.Add(3600)
+		complete(path, back, 400)
+		Expect(exchanged.Load()).To(Equal(int32(1)))
+	})
+
+	It("previews resource scopes separately from the challenge without registering a client", func() {
+		endpoint := "/api/chats/mcp-connectors/discover"
+		rec := s.do("alice", "POST", endpoint, map[string]string{"url": provider.URL + "/mcp"})
+		Expect(rec.Code).To(Equal(200), rec.Body.String())
+		preview := decodeJSON(rec)
+		Expect(preview["anonymous"]).To(BeFalse())
+		result := preview["oauth"].(map[string]any)
+		Expect(result["issuer"]).To(Equal(provider.URL))
+		for _, field := range []string{"dcr", "cimd", "pkce_s256", "refresh_token", "revocation"} {
+			Expect(result[field]).To(BeTrue(), field)
+		}
+		Expect(registrations.Load()).To(BeZero())
+		Expect(result["scopes_supported"]).To(Equal([]any{"read", "write"}))
+		Expect(result["default_scopes"]).To(Equal([]any{"read"}))
+		Expect(s.do("alice", "POST", endpoint, map[string]string{"url": provider.URL + "/mcp?token=hidden"}).Code).To(Equal(400))
+	})
 
 	It("discovers OAuth only on request and leaves the anonymous connector unchanged", func() {
 		rec := s.do("alice", "POST", "/api/chats/mcp-connectors", map[string]any{"name": "auto", "transport": "http", "url": provider.URL + "/mcp"})

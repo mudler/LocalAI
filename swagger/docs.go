@@ -11119,7 +11119,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. OAuth connectors start disabled.",
+                "description": "transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. Set loopback_callback for manual OAuth completion in the same browser. OAuth connectors start disabled.",
                 "tags": [
                     "chats"
                 ],
@@ -11144,6 +11144,45 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "The request is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/mcp-connectors/discover": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Discover authentication and capabilities of a remote MCP server",
+                "parameters": [
+                    {
+                        "description": "Remote MCP server address",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsMCPDiscoveryRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/mcpconns.Discovery"
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid address or resource metadata",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -11327,6 +11366,46 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/chats/mcp-connectors/{id}/oauth/complete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "chats"
+                ],
+                "summary": "Complete an MCP loopback login in the browser that started it",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Connector ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Full loopback redirect URL",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.ChatsMCPLoopbackReturn"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Connected"
+                    },
+                    "400": {
+                        "description": "Invalid or expired login",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/mcp-connectors/{id}/oauth/disconnect": {
             "post": {
                 "tags": [
@@ -11371,7 +11450,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/schema.ChatsConnectorOAuthStarted"
+                            "$ref": "#/definitions/schema.ChatsMCPOAuthStarted"
                         }
                     }
                 }
@@ -11391,6 +11470,12 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Check for OAuth metadata when anonymous initialization returns 401 or 403",
+                        "name": "detect_oauth",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -40627,6 +40712,67 @@ const docTemplate = `{
                 }
             }
         },
+        "mcpconns.Discovery": {
+            "type": "object",
+            "properties": {
+                "anonymous": {
+                    "type": "boolean"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "oauth": {
+                    "$ref": "#/definitions/mcpconns.OAuthDiscovery"
+                },
+                "protocol_version": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "mcpconns.OAuthDiscovery": {
+            "type": "object",
+            "properties": {
+                "cimd": {
+                    "type": "boolean"
+                },
+                "dcr": {
+                    "type": "boolean"
+                },
+                "default_scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "pkce_s256": {
+                    "type": "boolean"
+                },
+                "refresh_token": {
+                    "type": "boolean"
+                },
+                "revocation": {
+                    "type": "boolean"
+                },
+                "scopes_supported": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "middleware.TraceBucket": {
             "type": "object",
             "properties": {
@@ -52242,6 +52388,9 @@ const docTemplate = `{
                 "id": {
                     "type": "string"
                 },
+                "loopback_callback": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -52311,6 +52460,9 @@ const docTemplate = `{
                 "error": {
                     "type": "string"
                 },
+                "oauth_available": {
+                    "type": "boolean"
+                },
                 "ok": {
                     "type": "boolean"
                 },
@@ -52379,6 +52531,9 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "loopback_callback": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
@@ -52404,6 +52559,36 @@ const docTemplate = `{
             "properties": {
                 "text": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.ChatsMCPDiscoveryRequest": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsMCPLoopbackReturn": {
+            "type": "object",
+            "properties": {
+                "callback_url": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.ChatsMCPOAuthStarted": {
+            "type": "object",
+            "properties": {
+                "authorize_url": {
+                    "type": "string"
+                },
+                "expires": {
+                    "type": "string"
+                },
+                "loopback_callback": {
+                    "type": "boolean"
                 }
             }
         },

@@ -104,9 +104,28 @@ func lookupResource(ctx context.Context, hc *http.Client, resource string, u *ur
 	return nil, "", bad("the MCP server did not provide matching OAuth resource metadata")
 }
 
+// defaultScopes keeps the challenge's requested permissions ahead of the
+// resource's full list. An issuer can also serve unrelated resources.
+func defaultScopes(meta *oauthex.ProtectedResourceMetadata, challenge string) []string {
+	if requested := strings.Fields(challenge); len(requested) > 0 {
+		// Ask for renewal without adding unrelated optional permissions.
+		if slices.Contains(meta.ScopesSupported, "offline_access") && !slices.Contains(requested, "offline_access") {
+			requested = append(requested, "offline_access")
+		}
+		return requested
+	}
+	return meta.ScopesSupported
+}
+
 type issuerMetadata struct {
 	oauthex.AuthServerMeta
 	RequireIssuer bool `json:"authorization_response_iss_parameter_supported"`
+}
+
+type registrationResponse struct {
+	ClientID string `json:"client_id"`
+	Method   string `json:"token_endpoint_auth_method"`
+	Error    string `json:"error"`
 }
 
 // Limit both discovery and registration answers. Provider errors can contain
@@ -139,6 +158,10 @@ func metadataJSON(ctx context.Context, hc *http.Client, endpoint string, body, a
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if result, ok := answer.(*registrationResponse); ok && resp.StatusCode == http.StatusBadRequest {
+			// Only use known error codes. Descriptions can echo credentials.
+			_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(result)
+		}
 		return resp.StatusCode
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20+1))
@@ -166,9 +189,6 @@ func discoverIssuer(ctx context.Context, hc *http.Client, issuer string) (issuer
 			!secureEndpoint(m.TokenEndpoint) || (m.RevocationEndpoint != "" && !secureEndpoint(m.RevocationEndpoint)) {
 			break
 		}
-		if !slices.Contains(m.CodeChallengeMethodsSupported, "S256") {
-			return m, bad("OAuth requires PKCE with S256")
-		}
 		return m, nil
 	}
 	return m, bad("could not verify OAuth authorization server metadata")
@@ -184,6 +204,7 @@ func ClientMetadata(callback string) oauthex.ClientRegistrationMetadata {
 }
 
 type oauthProvider struct {
+	RegistrationScope                                         string
 	Issuer, TokenURL, RevokeURL, ClientID, Callback, Resource string
 	RequireIssuer                                             bool
 }
@@ -201,10 +222,10 @@ func (s *Service) discover(ctx context.Context, c Connector, o *oauthSecrets, ca
 		return p, "", nil, err
 	}
 
-	scopes := strings.Fields(scope)
-	if len(scopes) == 0 {
-		scopes = meta.ScopesSupported
+	if !slices.Contains(m.CodeChallengeMethodsSupported, "S256") {
+		return p, "", nil, bad("OAuth requires PKCE with S256")
 	}
+	scopes := defaultScopes(meta, scope)
 	if o.Scopes != "" {
 		scopes = strings.Fields(o.Scopes)
 	}
@@ -219,19 +240,35 @@ func (s *Service) discover(ctx context.Context, c Connector, o *oauthSecrets, ca
 	// A private LocalAI deployment can register outbound even when the
 	// provider cannot fetch its HTTPS client metadata document.
 	if p.ClientID == "" {
+		p.RegistrationScope = strings.Join(scopes, " ")
 		switch {
-		case o.Registered != nil && o.Registered.Issuer == p.Issuer && o.Registered.Callback == callback:
+		case o.Registered != nil && o.Registered.Issuer == p.Issuer && o.Registered.Callback == callback && o.Registered.RegistrationScope == p.RegistrationScope:
 			p.ClientID = o.Registered.ClientID
-		case m.RegistrationEndpoint != "":
+		case secureEndpoint(m.RegistrationEndpoint):
 			registration := ClientMetadata(callback)
-			var result struct {
-				ClientID string `json:"client_id"`
-				Method   string `json:"token_endpoint_auth_method"`
-			}
+			registration.Scope = p.RegistrationScope
+			var result registrationResponse
 			status := metadataJSON(ctx, hc, m.RegistrationEndpoint, registration, &result)
-			if (status != 201 && status != 200) || result.ClientID == "" || len(result.ClientID) > MaxValueBytes ||
-				!contract.GraphicASCII(result.ClientID) || (result.Method != "" && result.Method != "none") {
-				return p, "", nil, bad("public OAuth client registration failed, enter a registered client ID")
+			if status == 0 {
+				return p, "", nil, bad("could not reach the OAuth registration endpoint or read its response")
+			}
+			if status != 201 && status != 200 {
+				switch result.Error {
+				case "invalid_redirect_uri":
+					if o.LoopbackCallback {
+						return p, "", nil, bad("OAuth provider rejected the loopback callback URL %s (invalid_redirect_uri). Check whether the provider accepts localhost callbacks.", callback)
+					}
+					return p, "", nil, bad("OAuth provider rejected the callback URL %s (invalid_redirect_uri). Check the LocalAI base URL. If it is correct, try enabling “Use a loopback callback” under OAuth 2.0 or register the web callback manually and enter the public client ID.", callback)
+				case "invalid_scope":
+					return p, "", nil, bad("OAuth provider rejected the requested scopes (invalid_scope). Use Discover settings to check supported scopes.")
+				}
+				return p, "", nil, bad("OAuth client registration failed (HTTP %d), check the requested scopes and callback URL", status)
+			}
+			if result.Method != "" && result.Method != "none" {
+				return p, "", nil, bad("OAuth provider requires client authentication, enter a registered public client ID")
+			}
+			if result.ClientID == "" || len(result.ClientID) > MaxValueBytes || !contract.GraphicASCII(result.ClientID) {
+				return p, "", nil, bad("OAuth provider did not return a valid client ID")
 			}
 			p.ClientID = result.ClientID
 			o.Registered = &p

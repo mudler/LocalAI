@@ -10,6 +10,7 @@ import ConnectionsTabs from '../components/connectors/ConnectionsTabs'
 import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, PageLoading } from '../components/ui'
 import ConnectorRow from '../components/mcp/ConnectorRow'
 import ConnectorDetails from '../components/mcp/ConnectorDetails'
+import LoopbackSheet from '../components/mcp/LoopbackSheet'
 import ConnectorSheet from '../components/mcp/ConnectorSheet'
 import { useAuth } from '../context/AuthContext'
 import { chatMCPConnectorsApi } from '../utils/api'
@@ -145,7 +146,8 @@ export default function ChatMCPConnectors() {
   }, [fail, load, remember, t])
 
   const location = useLocation()
-  const oauth = useOAuthConnections({ t, location, setParams, setError, fail, load, api: chatMCPConnectorsApi })
+  const [loopback, setLoopback] = useState(null)
+  const oauth = useOAuthConnections({ t, location, setParams, setError, fail, load, onLoopback: setLoopback, api: chatMCPConnectorsApi })
   const checkAfterLogin = useRef(oauth.returned?.outcome === 'ok' ? params.get('detail') : '')
   useEffect(() => {
     const c = items?.find(x => x.id === checkAfterLogin.current)
@@ -174,6 +176,24 @@ export default function ChatMCPConnectors() {
       addToast?.(on ? t('mcpPage.toasts.on', { name: c.name }) : t('mcpPage.toasts.off', { name: c.name }), 'success')
     } catch (e) {
       setItems(list => list.map(x => (x.id === c.id ? { ...x, enabled: !on } : x)))
+      fail(e)
+    } finally {
+      setBusy(x => ({ ...x, [c.id]: false }))
+    }
+  }
+
+  const setChatAccess = async (c, useInChats) => {
+    setError('')
+    setBusy(x => ({ ...x, [c.id]: true }))
+    try {
+      // PUT replaces the public settings. Omit credentials and OAuth fields
+      // to preserve the stored login, and keep command arguments verbatim.
+      const { name, transport, url, command, args, enabled } = c
+      const updated = await chatMCPConnectorsApi.update(c.id, {
+        name, transport, url, command, args, enabled, agents_only: !useInChats,
+      })
+      setItems(list => list.map(x => x.id === c.id ? updated : x))
+    } catch (e) {
       fail(e)
     } finally {
       setBusy(x => ({ ...x, [c.id]: false }))
@@ -377,7 +397,7 @@ export default function ChatMCPConnectors() {
               </ul>
             )}
           </div>
-          {detail && (
+          {detail && !loopback && (
             <ConnectorDetails
               key={detail.id}
               c={detail}
@@ -387,6 +407,7 @@ export default function ChatMCPConnectors() {
               testing={Boolean(testing[detail.id])}
               busy={Boolean(busy[detail.id])}
               onClose={closeDetail}
+              onChatAccess={setChatAccess}
               onToggle={toggle}
               onTest={test}
               onEdit={openEdit}
@@ -398,6 +419,13 @@ export default function ChatMCPConnectors() {
         </PaneLayout>
       )}
 
+      {loopback && (
+        <LoopbackSheet login={loopback} onClose={() => setLoopback(null)} onConnected={() => {
+          checkAfterLogin.current = loopback.id
+          setLoopback(null)
+          load()
+        }} />
+      )}
       {sheet && (
         <ConnectorSheet
           key={sheet.key}

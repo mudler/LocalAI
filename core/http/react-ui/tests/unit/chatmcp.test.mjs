@@ -218,6 +218,10 @@ test('OAuth replaces static credentials and invalidates old checks on disconnect
   const oauth = { ...form, authMode: 'oauth', client_id: ' mail ', requested_scopes: ' read ', token: 'hidden' }
   assert.notEqual(formFingerprint(form), formFingerprint(oauth))
   assert.deepEqual(mcpPayload(oauth), { name: 'Mail', url: c.url, transport: 'http', oauth: true, client_id: 'mail', requested_scopes: 'read', enabled: false, agents_only: false, token: '', headers: {} })
+  const loopback = { ...oauth, loopback_callback: true }
+  assert.notEqual(formFingerprint(loopback), formFingerprint(oauth))
+  assert.equal(mcpPayload(loopback).loopback_callback, true)
+  assert.equal(mcpPayload({ ...loopback, authMode: 'none' }).loopback_callback, undefined)
   const linked = { ...c, oauth: { state: 'connected' } }
   assert.equal(mcpPayload({ ...formOf(linked), authMode: 'none' }).oauth, false)
   assert.notEqual(connectorSig(linked), connectorSig({ ...linked, oauth: { state: 'not_connected' } }))

@@ -40,6 +40,7 @@ export function mcpPayload(form) {
   body.url = (form.url || '').trim()
   if (form.authMode === 'oauth') {
     body.oauth = true
+    if (form.loopback_callback) body.loopback_callback = true
     body.client_id = (form.client_id || '').trim()
     body.requested_scopes = (form.requested_scopes || '').trim()
   } else if (form.oauth) body.oauth = false
@@ -105,7 +106,7 @@ export function nameProblem(value, taken = []) {
 export function formFingerprint(form) {
   if (!form) return ''
   const rows = (list) => (list || []).filter(r => (r.name || '').trim() || (r.value || '')).map(r => [r.name, r.value])
-  return JSON.stringify([form.authMode, form.client_id, form.requested_scopes, form.name, form.transport, form.url, form.command, form.argsText, form.token,
+  return JSON.stringify([form.authMode, Boolean(form.loopback_callback), form.client_id, form.requested_scopes, form.name, form.transport, form.url, form.command, form.argsText, form.token,
     rows(form.headers), rows(form.env), form.clearToken, form.clearHeaders, form.clearEnv, Boolean(form.agents_only)])
 }
 

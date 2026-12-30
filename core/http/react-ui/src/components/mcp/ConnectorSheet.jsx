@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { chatMCPConnectorsApi } from '../../utils/api'
 import Icon from '../Icon'
 import SideSheet from '../SideSheet'
 import ConfirmDialog from '../ConfirmDialog'
@@ -8,6 +9,55 @@ import UnsavedChangesGuard from '../UnsavedChangesGuard'
 import { Button, Callout, LoadingSpinner } from '../ui'
 import { canSaveMCP, formFingerprint, formOf, isAuthError, nameProblem, sentence, urlProblem } from '../../utils/chatMCP'
 import { PairRows, SecretInput, ToolList } from './ConnectorBits'
+
+function DiscoveredSettings({ settings }) {
+  const { t } = useTranslation('chats', { keyPrefix: 'mcpPage.sheet' })
+  const { oauth } = settings
+  const methods = [oauth?.dcr && t('dcr') + ' (DCR)', oauth?.cimd && t('cimd') + ' (CIMD)'].filter(Boolean)
+  const features = [oauth?.pkce_s256 && 'PKCE (S256)', oauth?.refresh_token && t('refresh'), oauth?.revocation && t('revoke')].filter(Boolean)
+  return (
+    <div role="status" data-testid="mcp-discovered">
+      <dl className="mcp-kv">
+        {settings.name && <><dt>{t('remote')}</dt><dd>{settings.name} {settings.version}</dd></>}
+        {settings.anonymous && <><dt>MCP</dt><dd>{[t('publicAccess'), settings.protocol_version, ...(settings.capabilities || [])].filter(Boolean).join(' · ')}</dd></>}
+        {oauth && (
+          <>
+            <dt>{t('issuer')}</dt><dd>{oauth.issuer}</dd>
+            <dt>{t('registration')}</dt><dd>{methods.map(method => <div key={method}>{method}</div>)}{!methods.length && t('manualID')}</dd>
+            {features.length > 0 && <><dt>OAuth 2.0</dt><dd>{features.join(' · ')}</dd></>}
+          </>
+        )}
+      </dl>
+      {oauth && !oauth.pkce_s256 && <Callout tone="warn">{t('noPKCE')}</Callout>}
+    </div>
+  )
+}
+
+function OAuthScopes({ metadata, value, onChange }) {
+  const { t } = useTranslation('chats')
+  const selected = value.trim() ? value.trim().split(/\s+/) : metadata?.default_scopes || []
+  const toggle = (scope, checked) => {
+    const next = checked ? [...selected, scope] : selected.filter(s => s !== scope)
+    onChange(next.join(' '))
+  }
+
+  return (
+    <div className="dk-field">
+      <label className="dk-label" htmlFor="mcp-scopes" data-optional>{t('mcpPage.sheet.oauthScopes')}</label>
+      <input id="mcp-scopes" className="dk-input dk-input--mono" autoComplete="off" value={value}
+        aria-describedby="mcp-scopes-hint" onChange={(e) => onChange(e.target.value)} />
+      <p className="dk-hint" id="mcp-scopes-hint">{t('mcpPage.sheet.scopeHint')}</p>
+      {metadata?.scopes_supported?.length === 0 && <p className="dk-hint" role="status">{t('mcpPage.sheet.noScopes')}</p>}
+      {metadata?.scopes_supported?.map(scope => (
+        <label key={scope} className="dk-choice mcp-choice mcp-scope">
+          <input type="checkbox" className="dk-check" checked={selected.includes(scope)}
+            onChange={e => toggle(scope, e.target.checked)} />
+          <span>{scope}{scope === 'offline_access' && <span className="dk-hint"> · {t('mcpPage.sheet.offlineAccess')}</span>}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
 
 // Add or edit a connector in the shared side sheet, in two steps:
 //   1. the form: the kind first, then the fields in groups, checked as the
@@ -23,6 +73,8 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
   const [form, setForm] = useState(initial)
   const [step, setStep] = useState('form')
   const [saved, setSaved] = useState(null)
+  const [discovery, setDiscovery] = useState(null)
+  const discoveryRequest = useRef(0)
   const [check, setCheck] = useState(null)
   const [testing, setTesting] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -58,6 +110,21 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
     return () => { active.current = false }
   }, [])
 
+  const discover = async () => {
+    const request = ++discoveryRequest.current
+    setDiscovery({ loading: true })
+    try {
+      const result = await chatMCPConnectorsApi.discover(form.url.trim())
+      if (!active.current || request !== discoveryRequest.current) return
+      setDiscovery({ result })
+      if (!result.anonymous && result.oauth?.pkce_s256) {
+        setForm(current => current.authMode === 'auto' ? { ...current, authMode: 'oauth' } : current)
+      }
+    } catch (err) {
+      if (request === discoveryRequest.current) setDiscovery({ error: err?.message || t('errors.send') })
+    }
+  }
+
   const runTest = async (c) => {
     setTesting(true)
     setCheck(null)
@@ -82,7 +149,7 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
   const submit = async (e) => {
     e?.preventDefault()
     setTried(true)
-    if (!canSaveMCP(form, taken)) return
+    if (discovery?.loading || !canSaveMCP(form, taken)) return
     setSaving(true)
     setError('')
     try {
@@ -133,8 +200,8 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
     footer = (
       <>
         <Button variant="ghost" onClick={close}>{t('mcpPage.sheet.cancel')}</Button>
-        <Button type="submit" form="mcp-sheet-form" variant="primary" busy={saving} data-testid="mcp-save">
-          {saving ? t('mcpPage.sheet.saving') : !stdio && form.authMode === 'oauth' && form.oauth?.state !== 'connected' ? t('connectorsPage.oauth.connect') : t('mcpPage.sheet.saveAndTest')}
+        <Button type="submit" form="mcp-sheet-form" variant="primary" busy={saving} disabled={discovery?.loading} data-testid="mcp-save">
+          {saving ? t('mcpPage.sheet.saving') : !stdio && form.authMode === 'oauth' && (form.oauth?.state !== 'connected' || Boolean(form.loopback_callback) !== Boolean(initial.loopback_callback)) ? t('connectorsPage.oauth.connect') : t('mcpPage.sheet.saveAndTest')}
         </Button>
       </>
     )
@@ -215,7 +282,11 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
                   <label className="dk-label" htmlFor="mcp-url">{t('mcpPage.sheet.url')}</label>
                   <input id="mcp-url" className="dk-input dk-input--mono" type="url" inputMode="url" value={form.url} placeholder="https://" autoComplete="off" spellCheck={false} required
                     aria-invalid={Boolean(show('url', urlErr)) || undefined} aria-describedby="mcp-url-hint"
-                    onBlur={() => touch('url')} onChange={(e) => set({ url: e.target.value })} />
+                    onBlur={() => touch('url')} onChange={(e) => {
+                      discoveryRequest.current++
+                      setDiscovery(null)
+                      set({ url: e.target.value, requested_scopes: '' })
+                    }} />
                   {show('url', urlErr)
                     ? <p className="dk-field-error" id="mcp-url-hint"><Icon name="alert-circle" />{show('url', urlErr)}</p>
                     : <p className="dk-hint" id="mcp-url-hint">{t('mcpPage.sheet.urlHelp')}</p>}
@@ -256,21 +327,34 @@ export default function ConnectorSheet({ initial, isAdmin, items, focus, onSave,
                     </select>
                   </div>
                   {form.authMode === 'auto' && <p className="mcp-group__help">{t('mcpPage.sheet.authAutoHint')}</p>}
+                  <Button type="button" size="sm" busy={discovery?.loading} disabled={Boolean(urlErr) || saving}
+                    onClick={discover} data-testid="mcp-discover-settings">
+                    {t('mcpPage.sheet.discoverSettings')}
+                  </Button>
+                  {discovery?.error && <p className="dk-field-error" role="alert">{discovery.error}</p>}
+                  {discovery?.result && <DiscoveredSettings settings={discovery.result} />}
                   {form.authMode !== 'token' && (form.has_token || form.has_headers) && <Callout tone="warn">{t('mcpPage.sheet.oauthReplace')}</Callout>}
                 </>
               )}
               {!stdio && form.authMode === 'oauth' && (
                 <>
-                  <p className="mcp-group__help">{t('mcpPage.sheet.oauthHint')}</p>
+                  {!form.loopback_callback && <p className="mcp-group__help">{t('mcpPage.sheet.oauthHint')}</p>}
                   <div className="dk-field">
                     <label className="dk-label" htmlFor="mcp-client-id" data-optional>{t('addons:oauthClient.clientId')}</label>
                     <input id="mcp-client-id" className="dk-input dk-input--mono" autoComplete="off" value={form.client_id || ''} onChange={(e) => set({ client_id: e.target.value })} />
                     <p className="dk-hint">{t('addons:oauthClient.auth.none')}</p>
                   </div>
                   <div className="dk-field">
-                    <label className="dk-label" htmlFor="mcp-scopes" data-optional>{t('mcpPage.sheet.oauthScopes')}</label>
-                    <input id="mcp-scopes" className="dk-input dk-input--mono" placeholder="read write" autoComplete="off" value={form.requested_scopes || ''} onChange={(e) => set({ requested_scopes: e.target.value })} />
+                    <label className="dk-choice mcp-choice">
+                      <input type="checkbox" className="dk-check" checked={Boolean(form.loopback_callback)}
+                        aria-describedby="mcp-loopback-hint" data-testid="mcp-loopback"
+                        onChange={e => set({ loopback_callback: e.target.checked })} />
+                      <span>{t('mcpPage.sheet.loopback')}</span>
+                    </label>
+                    <p className="dk-hint" id="mcp-loopback-hint">{t('mcpPage.sheet.loopbackHint')}</p>
                   </div>
+                  <OAuthScopes metadata={discovery?.result?.oauth}
+                    value={form.requested_scopes || ''} onChange={requested_scopes => set({ requested_scopes })} />
                 </>
               )}
               {(stdio || form.authMode === 'token') && <p className="mcp-group__help">{stdio ? t('mcpPage.sheet.envIntro') : t('mcpPage.sheet.signInHelp')}</p>}

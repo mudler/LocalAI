@@ -66,13 +66,14 @@ type Options struct {
 
 // Input is a connector as its owner writes it.
 type Input struct {
-	OAuth           *bool
-	ClientID        string
-	Scopes          string
-	Name, Transport string
-	URL             string
-	Command         string
-	Args            []string
+	OAuth            *bool
+	LoopbackCallback bool
+	ClientID         string
+	Scopes           string
+	Name, Transport  string
+	URL              string
+	Command          string
+	Args             []string
 	// Token, Headers and Env are write-only. Nil keeps what is stored; an empty
 	// value clears it.
 	Token   *string
