@@ -2518,7 +2518,13 @@
           "sees an exit at once while a health probe is pending",
           "selects the defaults for times that are not set and refuses negative ones",
           "spends the quick restarts without retaining dead registrations",
-          "reports failed while it waits for the retry interval"
+          "reports failed while it waits for the retry interval",
+          "drops a record written before a reboot",
+          "drops a record whose writer was an init that has ended",
+          "keeps a record whose writer is the running init",
+          "keeps a record whose writer was not an init",
+          "keeps a record with no boot identity",
+          "names the writer only when the writer is an init"
         ]
       },
       {
@@ -6303,7 +6309,13 @@
           "kills and restarts a process that does not answer for the whole grace period",
           "sees an exit at once while a health probe is pending",
           "selects the defaults for times that are not set and refuses negative ones",
-          "spends the quick restarts without retaining dead registrations"
+          "spends the quick restarts without retaining dead registrations",
+          "drops a record written before a reboot",
+          "drops a record whose writer was an init that has ended",
+          "keeps a record whose writer is the running init",
+          "keeps a record whose writer was not an init",
+          "keeps a record with no boot identity",
+          "names the writer only when the writer is an init"
         ]
       },
       {

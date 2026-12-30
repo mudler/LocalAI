@@ -22,6 +22,10 @@ type processIdentity struct {
 	Start       string `json:"start"`
 	Incarnation string `json:"incarnation"`
 	Pending     bool   `json:"pending"`
+	// OwnerStart is set on a pending record whose writer was the init of its
+	// PID namespace: the start time of that writer. The kernel kills every
+	// process of a namespace when its init ends.
+	OwnerStart string `json:"owner_start,omitempty"`
 }
 type processLedger struct {
 	mu      sync.Mutex

@@ -108,3 +108,9 @@ func recoverProcess(ctx context.Context, p processIdentity) error {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// pendingIdentity is the record that precedes exec. Recovery on this platform
+// never accepts it.
+func pendingIdentity(incarnation string) (processIdentity, error) {
+	return processIdentity{Incarnation: incarnation, Pending: true}, nil
+}

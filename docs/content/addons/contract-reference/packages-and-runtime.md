@@ -418,9 +418,13 @@ kernel start time, and incarnation of each child before startup credentials
 are sent. A pending record is persisted **before exec**. A restarted owner recovers
 all recorded children, checks exact identity, sends termination, and waits for
 confirmed exit before any replacement launch. Reused PIDs are not signaled.
-Corrupt, incomplete, unreadable, or uncertain pending
-records fail closed; operators must establish that prior children are gone before
-repairing the ledger. Do not delete runtime metadata to bypass recovery.
+A pending record names no child. On Linux, the owner
+drops it when the host has rebooted, or when the process that wrote it was PID 1
+of its PID namespace (the usual case in a container) and has ended, because the
+kernel then ends every process of that namespace. Corrupt, incomplete, unreadable,
+or other pending records fail closed; operators must establish that prior children
+are gone before repairing the ledger. Do not delete runtime metadata to bypass
+recovery.
 
 How identity is read and how a child is stopped depends on the platform:
 
