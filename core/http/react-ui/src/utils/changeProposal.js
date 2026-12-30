@@ -27,13 +27,31 @@ export function changeProposalView(p, err, now = Date.now()) {
   if (!known.includes(p?.status)) return { kind: 'error', message: `unknown change state ${p?.status}` }
   let kind = p.status
   if (kind === 'pending' && p.expires && Date.parse(p.expires) <= now) kind = 'expired'
-  return { kind, proposal: p, canUndo: kind === 'applied' && (!!p.rev || p?.kind === 'knowledge') }
+  return { kind, proposal: p, canUndo: kind === 'applied' && (!!p.rev || p?.kind === 'knowledge' || p?.kind === 'page_grant') }
 }
 
 // A knowledge change adds an entry to a collection instead of writing a file of
 // the home, so it has no change set (rev stays 0) and its target is the name
 // of the collection, not a path. Undo removes the entry.
-export const writesElsewhere = (p) => p?.kind === 'knowledge' || isVoiceProfile(p) || isPluginAction(p) || isDelivery(p)
+export const writesElsewhere = (p) => p?.kind === 'knowledge' || isVoiceProfile(p) || isPluginAction(p) || isDelivery(p) || isPageGrant(p)
+
+// A page_grant proposal publishes one model or saved agent of the person for
+// one of their pages: the viewers of the page call it as the person, within
+// limits. It writes no file and has nothing to edit; Undo revokes it.
+export const isPageGrant = (p) => p?.kind === 'page_grant'
+
+// What the card shows of a page_grant proposal, or null when it cannot be
+// read: the page (the target), what is published and the limits of each viewer.
+export function pageGrantFields(p) {
+  try {
+    const c = JSON.parse(p?.content || '{}')
+    if ((c.kind !== 'model' && c.kind !== 'agent') || typeof c.id !== 'string' || c.id === '') return null
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0)
+    return { page: String(p.target || ''), kind: c.kind, id: c.id, rate: n(c.limits?.rate_per_minute), tokens: n(c.limits?.daily_tokens) }
+  } catch {
+    return null
+  }
+}
 
 // A voice profile proposal saves a recording as a voice-cloning profile. The
 // person confirms that the speaker agreed; there is nothing to edit, and Undo is
@@ -199,7 +217,7 @@ export function timeLeft(p, now = Date.now()) {
 }
 
 // A kind the card has no wording for is shown by its raw name.
-export const KNOWN_KINDS = ['memory', 'profile', 'skill', 'page', 'dashboard', 'knowledge', 'voice_profile', 'plugin', 'delivery']
+export const KNOWN_KINDS = ['memory', 'profile', 'skill', 'page', 'page_grant', 'dashboard', 'knowledge', 'voice_profile', 'plugin', 'delivery']
 export const KNOWN_SCOPES = ['user', 'agent', 'channel', 'project']
 
 // A short, readable size.
