@@ -24,6 +24,7 @@ import {
   GESTURE_INPUT_TYPES,
   hasRecentGesture,
   isServerOrigin,
+  oauthBrowserHandoff,
   OAuthSignInFlow,
   sanitizeFileName,
   type PermissionChoice,
@@ -172,7 +173,12 @@ export class WebuiHost {
       const d = oauthFlow.onNavigate(e.url, frame, Date.now())
       if (d.action === 'allow') return
       e.preventDefault()
-      if (d.action === 'external') this.d.openExternal(d.url)
+      if (d.action === 'external') {
+        // A server page leaving to authorize at a service: run the login in the system browser.
+        const handoff = frame === 'main' ? oauthBrowserHandoff(e.url, this.currentUrl(), origin) : undefined
+        this.d.openExternal(handoff ?? d.url)
+        if (handoff) this.d.signal('webui-oauth-handoff')
+      }
       this.d.signal(`webui-nav ${frame} ${d.action}${d.action === 'deny' ? ` ${d.reason}` : ''}`)
     })
     wc.on('will-redirect', (e) => {

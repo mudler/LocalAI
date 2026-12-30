@@ -223,6 +223,22 @@ describe('hostile navigation through the Electron handlers', () => {
     expect(external).toEqual([])
   })
 
+  it('a connectors page that leaves for a service reopens in the system browser', () => {
+    const { wc, external } = setup()
+    wc.url = `${SERVER}/app/chats/connectors`
+    expect(navigate(wc, 'will-frame-navigate', 'https://accounts.example.test/auth?state=s&redirect_uri=x')).toBe(true)
+    expect(external).toEqual([`${SERVER}/app/chats/connectors`])
+    expect(navigate(wc, 'will-frame-navigate', 'https://docs.example.test/help')).toBe(true)
+    expect(external).toEqual([`${SERVER}/app/chats/connectors`, 'https://docs.example.test/help'])
+  })
+
+  it.each(['/app/addons/mail/accounts', '/localai/app/mcp-connectors'])('a login from %s reopens that page in the system browser', (path) => {
+    const { wc, external } = setup()
+    wc.url = `${SERVER}${path}`
+    expect(navigate(wc, 'will-frame-navigate', 'https://accounts.example.test/auth?state=s&redirect_uri=x')).toBe(true)
+    expect(external).toEqual([`${SERVER}${path}`])
+  })
+
   it('a redirect to another origin is stopped', () => {
     const { wc, external } = setup()
     expect(navigate(wc, 'will-redirect', 'https://evil.example.test/')).toBe(true)
