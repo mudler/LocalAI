@@ -90,3 +90,8 @@ ggml_tensor * localai_ext_build_qsa_pick(const llm_graph_context & g, ggml_tenso
 // localai.qsa.score (localai-ext-qsa.cpp) for the block scores of a prompt batch of qwen4exp (build_qsa_mask, the grouped
 // path), in place of the ggml_lightning_indexer node `score`. Returns the node, or null: the caller keeps `score`.
 ggml_tensor * localai_ext_build_qsa_score(const llm_graph_context & g, ggml_tensor * score, int64_t n_group, int il);
+
+// localai.head.screen (localai-ext-head-screen.cpp) for the output head of a step whose only consumer is the greedy pick
+// (llm_graph_params::localai_greedy_head): the node in place of mul_mat(w, cur), or null: the caller builds the upstream
+// head. Every column of the node has the largest value of mul_mat(w, cur) with its bits; see localai-ext-head-screen.h.
+ggml_tensor * localai_ext_build_head_screen(const llm_graph_context & g, ggml_tensor * w, ggml_tensor * cur);

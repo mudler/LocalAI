@@ -42,6 +42,7 @@ words of upstream's own parameters are not touched.
 | `localai.qsa.score` | the block scores of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_SCORE` |
 | `localai.qsa.score` | qwen4exp | The lightning indexer scores of the blocks for a prompt batch (`build_qsa_mask`). |
 | `localai.moe.down` | nemochonk, any MoE block with a squared ReLU and no gate | The squared ReLU (soft-capped or not) of the routed experts and their down `MUL_MAT_ID` in a prompt batch (`build_moe_ffn`). The product is the upstream MMQ code; its quantiser applies the activation. |
+| `localai.head.screen` | qwen4exp | The output head (`build_lora_mm(model.output, ...)`) of a decoding step whose logits only feed the device greedy pick: a screen over 5- or 6-bit planes of the Q8_0 head, then the upstream mat-vec arithmetic for the rows that can hold the largest value; the other rows are minus infinity. |
 
 `localai.hc.post` and `localai.ffn.post` have a linked form (the hc link, `core/localai-ext-hc-link.h`): the update also
 writes the q8_1 image and the row scales of the norm of the next mix, and that `localai.hc.pre` node starts at its matmuls.
@@ -124,6 +125,7 @@ that bumps the pin or changes the series.
 | `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
 | linked `localai.hc.post`, `localai.ffn.post` | the update and the norm and int8 image of the next `localai.hc.pre` (the hc link), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_HC_LINK`, `LLAMA_LOCALAI_EXT_HC_LINK_INJECT` |
 | `localai.qsa.pick`, `localai.qsa.mask` | the block selection of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_PICK`, `LLAMA_LOCALAI_EXT_QSA_KV_MAX` |
+| `localai.head.screen` | the output head of a greedy decoding step of 1 row (1 to 8 when forced) (`build_lora_mm(model.output, ...)`) | CUDA (Ampere and newer) | `LLAMA_LOCALAI_EXT_HEAD_SCREEN` |
 
 `localai.moe.fp4` takes any layer with three NVFP4 expert tensors whose sizes fit the tiles of the
 kernel: width and feed-forward size multiples of 256, 32 to 1024 experts in multiples of 32, top-k up

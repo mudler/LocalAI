@@ -793,6 +793,7 @@ struct test_localai_sm : public test_case {
 #include "localai-ext-moe-tiles-cases.inc" // the expert tiles in use
 #include "localai-ext-hc-link-cases.inc"  // the hc link
 #include "localai-ext-qsa-cases.inc"      // localai.qsa.pick and localai.qsa.mask
+#include "localai-ext-head-screen-cases.inc" // localai.head.screen
 
 // the perf cases: one node each, the shapes of a batch of 2048 tokens of the two models
 static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
@@ -801,6 +802,7 @@ static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & 
     localai_ext_register_moe_down_perf(test_cases);
     localai_ext_register_hc_link_perf(test_cases);
     localai_ext_register_qsa_perf(test_cases);
+    localai_ext_register_head_screen_perf(test_cases);
     for (bool rows16 : { false, true }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 2048, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, rows16));
     }
@@ -909,6 +911,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_gdn_tests(test_cases);
     localai_ext_register_moe_down_tests(test_cases);
     localai_ext_register_moe_tiles_tests(test_cases);
+    localai_ext_register_head_screen_tests(test_cases);
     localai_ext_register_hc_link_tests(test_cases);
     localai_ext_register_qsa_tests(test_cases);
 }

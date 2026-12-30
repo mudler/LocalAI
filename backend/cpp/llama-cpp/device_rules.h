@@ -186,6 +186,13 @@ inline bool auto_ext_qsa_kv_max(const props & d) {
 inline bool auto_ext_moe_down(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_head_screen (the greedy token is the same: the largest logit of each column keeps its bits; the
+// other values of a greedy step are not read). The node needs the device greedy pick (Ampere and newer) and memory for
+// its planes. Measured on Jetson Thor; a discrete card is outside the rule (it reads fewer bytes there too, but the
+// planes take memory of the card and the kernel was not measured there).
+inline bool auto_ext_head_screen(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

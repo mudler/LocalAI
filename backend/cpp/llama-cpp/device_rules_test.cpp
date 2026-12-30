@@ -161,6 +161,8 @@ const std::vector<rule> & rules() {
         // new with its rule: the state measured on GB10 and Jetson Thor is the first state of the table
         { "localai_mtp_prompt_lite",   auto_mtp_prompt_lite, auto_mtp_prompt_lite },
         { "localai_fast_logprobs",     auto_fast_logprobs, auto_fast_logprobs },
+        // new with its rule: the state measured on Jetson Thor (and GB10 by the same rule) is the first state of the table
+        { "localai_ext_head_screen",   per_device(auto_ext_head_screen), per_device(auto_ext_head_screen) },
     };
     static bool filled = false;
     if (!filled) {

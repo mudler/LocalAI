@@ -285,6 +285,7 @@ static bool ext_moe_planes(const int device, const ggml_tensor * gate, const ggm
 
 // a CUDA buffer is freed: drop the planes of the weights that lived in it
 void localai_ext_cuda_forget(const void * base, const size_t size) {
+    localai_ext_cuda_head_screen_forget(base, size); // the planes of localai.head.screen
     if (base == nullptr || size == 0) {
         return;
     }
@@ -895,8 +896,7 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
 #else // the node is not available in this build (HIP, MUSA, no driver API, a CUDA toolkit before 12.8)
 
 void localai_ext_cuda_forget(const void * base, const size_t size) {
-    GGML_UNUSED(base);
-    GGML_UNUSED(size);
+    localai_ext_cuda_head_screen_forget(base, size); // the planes of localai.head.screen
 }
 
 bool localai_ext_cuda_moe_fp4_supported(const ggml_tensor * op) {
@@ -935,6 +935,7 @@ bool localai_ext_cuda_allowed(const int device, const ggml_tensor * op) {
     if (strcmp(id, LOCALAI_EXT_OP_MOE_FEW) == 0) { return localai_ext_cuda_moe_few_allowed(device, op); } // localai-ext-moe-few.cu
     if (strcmp(id, LOCALAI_EXT_OP_MOE_DOWN) == 0) { return localai_ext_cuda_moe_down_allowed(device, op); } // localai-ext-moe-down.cu
     if (strcmp(id, LOCALAI_EXT_OP_HC_FEW) == 0) { return localai_ext_cuda_hc_few_allowed(device, op); } // localai-ext-hc-few.cu
+    if (strcmp(id, LOCALAI_EXT_OP_HEAD_SCREEN) == 0) { return localai_ext_cuda_head_screen_allowed(device, op); } // localai-ext-head-screen.cu
     if (strcmp(id, LOCALAI_EXT_OP_QSA_PICK) == 0 || strcmp(id, LOCALAI_EXT_OP_QSA_MASK) == 0) { return localai_ext_cuda_qsa_allowed(device, op); } // localai-ext-qsa.cu
     if (strcmp(id, LOCALAI_EXT_OP_QSA_SCORE) == 0) { return localai_ext_cuda_qsa_score_allowed(device, op); } // localai-ext-qsa-score.cu
     if (strcmp(id, LOCALAI_EXT_OP_MOE_SUM) == 0 || strcmp(id, LOCALAI_EXT_OP_FFN_POST) == 0) { return localai_ext_cuda_ffn_post_allowed(device, op); } // localai-ext-ffn-post.cu

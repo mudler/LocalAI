@@ -105,6 +105,12 @@ need ggml/src/ggml-cuda/mma.cuh 'return (l * 4) + (threadIdx.x % 4);'
 need ggml/src/ggml-cuda/mmvq.cu '            tmp[i] += vec_dot_q_cuda(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);'
 need ggml/src/ggml-cuda/mmvq.cu '        tmp[i] = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[i]) : warp_reduce_sum<warp_size>(tmp[i]);'
 need ggml/src/ggml-cuda/mmvq.cu '    for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {'
+# localai.head.screen: its exact pass is the generic mat-vec of one row (the load check also compares the bits)
+need ggml/src/ggml-cuda/mmvq.cu '    for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {'
+need ggml/src/ggml-cuda/mmvq.cu '                    tmp[j][i] += vec_dot_q_cuda('
+need ggml/src/ggml-cuda/mmvq.cu '                    tmp[j][i] += tmp_shared[l][j][i][threadIdx.x];'
+need ggml/src/ggml-cuda/mmvq.cu '                tmp[j][i] = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[j][i]) : warp_reduce_sum<warp_size>(tmp[j][i]);'
+need ggml/src/ggml-cuda/vecdotq.cuh '    return vec_dot_q8_0_q8_1_impl<float, VDR_Q8_0_Q8_1_MMVQ>(v, u, bq8_0->d, __low2half(bq8_1->ds));'
 need ggml/src/ggml-cuda/cp-async.cuh 'static __device__ __forceinline__ void cp_async_cg_16(const unsigned int dst, const void * src) {' # the pipelined gate kernel
 # the tile of mul_mat_q_process_tile and the driver of mul_mat_q, which localai_ext_moe_tiles repeats with persistent blocks
 # over the tiles in use (localai-ext-moe-tiles.cuh), and the weight tile of ggml_cuda_mmq_load_tiles_nvfp4_nvfp4, which its

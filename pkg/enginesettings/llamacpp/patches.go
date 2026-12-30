@@ -506,6 +506,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Reply speed of mixture-of-experts models with NVFP4 experts for steps of 9 to 32 tokens (the check of drafted tokens for several replies at once): the expert matmul started one block for each possible tile of each token and expert pair, and with few tokens most of these blocks found no expert and stopped. Now a fixed number of blocks stays on the GPU for the whole product and takes only the tiles of the experts in use; a block copies the weights of a tile without waiting for each load, and asks the cache for the weights it reads next. Each tile runs the same operations on the same values in the same order, so the output is bit-identical (same logits on DGX Spark and on an RTX 5090). On DGX Spark (SM clock 2,197 MHz), a step of 12 to 32 tokens was 4.6% to 8.3% faster in two rounds; with drafted tokens, in three rounds, 4 streams were 3.5% to 8.8% faster and 8 streams 4.1% to 7.5% faster, and one stream, which runs other kernels, was unchanged. Automatic runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 12.0 or newer (measured on DGX Spark). On runs it on every NVIDIA GPU. Off keeps the upstream launch. Discrete GPUs keep the upstream launch unless the option is on: on an RTX 5090 it measured 0.5% to 2.4% slower.",
 	},
 	{
+		Row:    RowReplies,
+		Option: "localai_ext_head_screen", Env: "LLAMA_LOCALAI_EXT_HEAD_SCREEN",
+		Patch: "ggml-ext/core/localai-ext-head-screen.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "Reply speed of greedy replies on models whose output head is stored as Q8_0 (Qwen4), for steps of 1 to 3 tokens whose logits only feed the token pick of the GPU (no sampler reads them, no drafter loaded): the head reads a 5-bit copy of its weights made from the Q8_0 values at load, keeps only the rows that can hold the largest value, and computes those rows exactly; the other rows are minus infinity. The picked token does not change. The copy takes 350 MB of GPU memory for the head of Qwen4-35B-A3B. Automatic runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on Jetson Thor). On runs it on every NVIDIA GPU of compute capability 8.0 or newer. Off keeps the full head. The full head also runs when memory is short and in every step that needs the logits.",
+	},
+
+	{
 		Option: "localai_mxfp4_gb10", Env: "LLAMA_LOCALAI_MXFP4_GB10",
 		Patch: "0150-cuda-mxfp4-gb10.patch", Default: PatchOff, Hardware: "NVIDIA GB10",
 		ChangesOutput: true,
