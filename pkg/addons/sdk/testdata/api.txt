@@ -695,6 +695,7 @@ contract: method (ConnectorKind) Option(id string) (contract.ConnectorOption, bo
 contract: method (ConnectorKind) ResolveOptions(chosen map[string]string) (map[string]string, error)
 contract: method (ConnectorKind) Role(id string) (contract.ConnectorRole, bool)
 contract: method (ConnectorKind) ServesThreadHistory() bool
+contract: method (ConnectorKind) ThreadContextLimits(chosen map[string]string) (messages int, bytes int)
 contract: type DataSettings struct
 contract: field DataSettings.Portable *contract.PortableData "json:\"portable,omitempty\""
 contract: field DataSettings.Cache []string "json:\"cache,omitempty\""
