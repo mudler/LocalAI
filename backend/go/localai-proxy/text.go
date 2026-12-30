@@ -32,6 +32,9 @@ type textRequest struct {
 	Stop        []string        `json:"stop,omitempty"`
 	Tools       json.RawMessage `json:"tools,omitempty"`
 	ToolChoice  json.RawMessage `json:"tool_choice,omitempty"`
+	// The penalties, like the sampling values above, are omitted at 0.
+	FrequencyPenalty float32 `json:"frequency_penalty,omitempty"`
+	PresencePenalty  float32 `json:"presence_penalty,omitempty"`
 	// StreamOptions is set on streamed requests: the upstream sends the
 	// usage trailer only when include_usage asks for it.
 	StreamOptions *streamOptions `json:"stream_options,omitempty"`
@@ -109,6 +112,8 @@ func (p *LocalAIProxy) textRequest(opts *pb.PredictOptions, stream bool) (string
 		Tools:       rawJSON(opts.GetTools()),
 		ToolChoice:  rawJSON(opts.GetToolChoice()),
 	}
+	req.FrequencyPenalty = opts.GetFrequencyPenalty()
+	req.PresencePenalty = opts.GetPresencePenalty()
 	if stream {
 		req.StreamOptions = &streamOptions{IncludeUsage: true}
 	}
