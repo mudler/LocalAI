@@ -39,6 +39,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/buildtrace"
 	"github.com/mudler/LocalAI/core/services/studio/hostmsg"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	websearch "github.com/mudler/LocalAI/pkg/web/search"
 	"github.com/mudler/xlog"
 )
 
@@ -603,6 +604,70 @@ func (t *ToolAdapter) visible(ctx context.Context, actor contract.Actor) ([]apps
 	return out, nil
 }
 
+// searchOptionsTool is the page-only read of an add-on that shadows web_search
+// to say whether its active provider accepts the optional objective. The host
+// adds only that fixed property; the manifest schema stays the authority for
+// everything else.
+const searchOptionsTool = "search-options"
+
+func isSearchOptionsReader(d contract.ToolDefinition) bool {
+	if d.Name != searchOptionsTool || d.Kind != contract.ToolKindRead || !d.UIOnly || d.Shadows != "" || d.Preparation != nil || d.Progress || d.Enumerates {
+		return false
+	}
+	if contract.ValidateDefinitionSchema(d) != nil {
+		return false
+	}
+	var schema struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	return json.Unmarshal(d.InputSchema, &schema) == nil && len(schema.Properties) == 0
+}
+
+// supportsSearchObjective asks the page-only reader; any failure or malformed
+// answer keeps the search schema without the optional property.
+func (t *ToolAdapter) supportsSearchObjective(ctx context.Context, actor contract.Actor, app apps.App) bool {
+	if !slices.Contains(app.Tools, searchOptionsTool) || !slices.ContainsFunc(app.ToolDefinitions, isSearchOptionsReader) {
+		return false
+	}
+	op, err := t.newID()
+	if err != nil {
+		return false
+	}
+	res, err := t.backend.Dispatch(ctx, actor, contract.Request{
+		AddonID: app.ID, Generation: app.Generation, OperationID: op, Action: "read",
+		Arguments: json.RawMessage(`{"tool":"` + searchOptionsTool + `"}`),
+	})
+	if err != nil {
+		return false
+	}
+	var payload struct {
+		OK        bool `json:"ok"`
+		Objective bool `json:"objective"`
+	}
+	if json.Unmarshal(res.Payload, &payload) != nil || !payload.OK {
+		return false
+	}
+	return payload.Objective
+}
+
+// modelDefinition uses the same schema for discovery and argument validation.
+// definition decodes a fresh parameters map from the manifest for each call.
+func (t *ToolAdapter) modelDefinition(ctx context.Context, actor contract.Actor, app apps.App, d contract.ToolDefinition) (ToolDefinition, bool) {
+	def, ok := definition(app, d)
+	if !ok || def.Shadows != "web_search" {
+		return def, ok
+	}
+	props, _ := def.Parameters["properties"].(map[string]any)
+	if _, exists := props["objective"]; !exists && props != nil && t.supportsSearchObjective(ctx, actor, app) {
+		props["objective"] = map[string]any{
+			"type":        "string",
+			"description": "Describe what you want to find in one to three sentences. The provider uses this goal to rank results.",
+			"maxLength":   websearch.MaxObjectiveChars,
+		}
+	}
+	return def, true
+}
+
 // Controls returns the host controls the apps list draws for one add-on the
 // actor can see (see contract.EntitledControls), or nil when it is not
 // listed, has no UI or is not entitled to any.
@@ -989,7 +1054,7 @@ func (t *ToolAdapter) DiscoverWithReport(ctx context.Context, actor contract.Act
 			if d.Kind == contract.ToolKindAction && !t.actions {
 				continue
 			}
-			if def, ok := definition(a, d); ok {
+			if def, ok := t.modelDefinition(ctx, actor, a, d); ok {
 				if def.Shadows != "" {
 					replacing = append(replacing, def)
 				} else {
@@ -1173,7 +1238,7 @@ func (t *ToolAdapter) executeTool(ctx context.Context, actor contract.Actor, con
 			if d.Kind == contract.ToolKindAction && !t.actions {
 				continue // not offered to this consumer, so not there
 			}
-			if x, ok := definition(a, d); ok {
+			if x, ok := t.modelDefinition(ctx, actor, a, d); ok {
 				app, def, found = a, x, true
 			}
 		}

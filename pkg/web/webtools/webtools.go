@@ -111,10 +111,16 @@ func (t Tools) WebSearch(ctx context.Context, user string, raw json.RawMessage) 
 	if err := strictDecode(raw, &a); err != nil {
 		return "", err
 	}
+	return t.RunSearch(ctx, user, search.Query{Text: a.Query, MaxResults: a.MaxResults, Freshness: a.Freshness, Site: a.Site})
+}
+
+// RunSearch runs an already parsed search for user. Callers whose schema may
+// include provider-specific fields, such as the Web add-on, use it directly.
+func (t Tools) RunSearch(ctx context.Context, user string, q search.Query) (string, error) {
 	if t.Search == nil {
 		return "", t.noProvider()
 	}
-	res, host, err := t.Search.SearchHost(ctx, user, search.Query{Text: a.Query, MaxResults: a.MaxResults, Freshness: a.Freshness, Site: a.Site})
+	res, host, err := t.Search.SearchHost(ctx, user, q)
 	if err != nil {
 		return "", t.SearchError(err)
 	}

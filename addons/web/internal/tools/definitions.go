@@ -28,7 +28,8 @@ type obj = map[string]any
 // Definitions returns what a model and the page see of each tool. The chat
 // tools have the bounds of the built-in tools; the contract allows no
 // underscore in an argument name, so max_results and max_chars are
-// maxResults and maxChars here.
+// maxResults and maxChars here. The host adds the optional objective to the
+// search schema when the search-options reader reports support.
 func Definitions() []contract.ToolDefinition {
 	names := make([]any, len(providers.Names))
 	for i, n := range providers.Names {
@@ -98,6 +99,11 @@ func Definitions() []contract.ToolDefinition {
 				"type": "object", "additionalProperties": false,
 				"properties": obj{"query": obj{"type": "string", "maxLength": 400, "description": "What to search for. Default LocalAI."}},
 			}),
+		},
+		{
+			Name: ToolSearchOptions, Kind: contract.ToolKindRead, UIOnly: true,
+			Description: "Tell the host whether the active search provider accepts an objective.",
+			InputSchema: schema(obj{"type": "object", "properties": obj{}, "additionalProperties": false}),
 		},
 	}
 }

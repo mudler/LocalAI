@@ -215,6 +215,17 @@
           "type": "object"
         },
         "uiOnly": true
+      },
+      {
+        "name": "search-options",
+        "description": "Tell the host whether the active search provider accepts an objective.",
+        "kind": "read",
+        "inputSchema": {
+          "additionalProperties": false,
+          "properties": {},
+          "type": "object"
+        },
+        "uiOnly": true
       }
     ],
     "tools": [
@@ -222,7 +233,8 @@
       "fetch",
       "status",
       "set-settings",
-      "test-search"
+      "test-search",
+      "search-options"
     ],
     "ui": {
       "controls": [

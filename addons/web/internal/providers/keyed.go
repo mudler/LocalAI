@@ -255,6 +255,9 @@ var keenableFreshness = map[string]string{"day": "1d", "week": "7d", "month": "1
 
 func (k *keenable) Search(ctx context.Context, q search.Query) ([]search.Result, error) {
 	in := map[string]any{"query": q.Text, "max_results": q.MaxResults}
+	if objective := strings.Join(strings.Fields(q.Objective), " "); objective != "" {
+		in["objective"] = objective
+	}
 	if f := keenableFreshness[q.Freshness]; f != "" {
 		in["published_after"] = f
 	}

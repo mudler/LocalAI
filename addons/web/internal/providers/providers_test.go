@@ -43,6 +43,7 @@ func fake(status int, body string) (*httptest.Server, *seen) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.method, s.path, s.query, s.header = r.Method, r.URL.Path, r.URL.Query(), r.Header.Clone()
 		if b, _ := io.ReadAll(r.Body); len(b) > 0 {
+			s.body = nil
 			_ = json.Unmarshal(b, &s.body)
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -53,7 +54,7 @@ func fake(status int, body string) (*httptest.Server, *seen) {
 	return srv, s
 }
 
-var q = search.Query{Text: "local ai", MaxResults: 3, Freshness: "week", Site: "github.com"}
+var q = search.Query{Text: "local ai", MaxResults: 3, Freshness: "week", Site: "github.com", Objective: "find the release notes"}
 
 var _ = Describe("Brave Search", func() {
 	It("sends the key in its header, the query with site, count and freshness, and reads the results", func() {
@@ -142,6 +143,7 @@ var _ = Describe("Keenable", func() {
 		Expect(got.body).To(HaveKeyWithValue("max_results", BeNumerically("==", 3)))
 		Expect(got.body).To(HaveKeyWithValue("published_after", "7d"))
 		Expect(got.body).To(HaveKeyWithValue("site", "github.com"))
+		Expect(got.body).To(HaveKeyWithValue("objective", "find the release notes"))
 		Expect(p.Name()).To(Equal("keenable"))
 	})
 
@@ -157,6 +159,14 @@ var _ = Describe("Keenable", func() {
 		Expect(got.header.Get("X-API-Key")).To(BeEmpty())
 		Expect(got.body).NotTo(HaveKey("published_after"))
 		Expect(got.body).NotTo(HaveKey("site"))
+		Expect(got.body).NotTo(HaveKey("objective"))
+		_, err = p.Search(context.Background(), search.Query{Text: "local ai", MaxResults: 5, Objective: "  choose the docs page  "})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.path).To(Equal("/v1/search/public"))
+		Expect(got.body).To(HaveKeyWithValue("objective", "choose the docs page"))
+		_, err = p.Search(context.Background(), search.Query{Text: "local ai", MaxResults: 5, Objective: "   "})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.body).NotTo(HaveKey("objective"))
 	})
 
 	It("refuses a malformed key", func() {

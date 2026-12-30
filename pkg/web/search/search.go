@@ -21,15 +21,20 @@ type Query struct {
 	Freshness string
 	// Site limits results to one host name.
 	Site string
+	// Objective is an optional short goal behind the search. Only providers
+	// that declare support send it; the others ignore it. It is written by the
+	// model, never derived from the query.
+	Objective string
 }
 
 // Bounds of a query.
 const (
-	DefaultResults = 5
-	MaxResults     = 10
-	MaxQueryChars  = 400
-	MaxSnippet     = 300
-	MaxTitle       = 200
+	DefaultResults    = 5
+	MaxResults        = 10
+	MaxQueryChars     = 400
+	MaxObjectiveChars = 600
+	MaxSnippet        = 300
+	MaxTitle          = 200
 )
 
 // Result is one hit.
@@ -124,6 +129,10 @@ func Normalize(q Query) (Query, error) {
 	q.Site = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(q.Site)), ".")
 	if q.Site != "" && !siteShape.MatchString(q.Site) {
 		return q, fmt.Errorf("%w: site must be a host name such as example.com", ErrBadQuery)
+	}
+	q.Objective = strings.Join(strings.Fields(q.Objective), " ")
+	if len([]rune(q.Objective)) > MaxObjectiveChars {
+		return q, fmt.Errorf("%w: objective is longer than %d characters", ErrBadQuery, MaxObjectiveChars)
 	}
 	return q, nil
 }
@@ -230,7 +239,7 @@ func (s *Searcher) SearchHost(ctx context.Context, user string, q Query) ([]Resu
 	if err != nil {
 		return nil, "", err
 	}
-	key := s.p.Name() + "\x00" + strings.ToLower(q.Text) + "\x00" + fmt.Sprint(q.MaxResults) + "\x00" + q.Freshness + "\x00" + q.Site
+	key := s.p.Name() + "\x00" + strings.ToLower(q.Text) + "\x00" + fmt.Sprint(q.MaxResults) + "\x00" + q.Freshness + "\x00" + q.Site + "\x00" + q.Objective
 	if r, host, ok := s.cached(key); ok {
 		return r, host, nil
 	}
