@@ -931,9 +931,10 @@
   "attention": {
     "label": "需要处理",
     "failedTitle": "{{name}} 已停止。",
-    "failedRestarts_one": "连续 {{count}} 次启动失败。",
-    "failedRestarts_other": "连续 {{count}} 次启动失败。",
-    "failedOnce": "它没有启动。",
+    "failedRestarts_one": "它已连续 {{count}} 次停止或启动失败。LocalAI 会继续尝试启动它。",
+    "failedRestarts_other": "它已连续 {{count}} 次停止或启动失败。LocalAI 会继续尝试启动它。",
+    "failedOnce": "它已停止或没有启动。",
+    "retry": "重试",
     "toolsOff_one": "在它重新运行前,它的 {{count}} 个聊天工具不可用。",
     "toolsOff_other": "在它重新运行前,它的 {{count}} 个聊天工具不可用。",
     "pageOff": "在它重新运行前,它的页面不可用。",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} 个需要你处理",
     "reviewAll": "全部查看",
     "hide": "收起列表",
-    "sumFailed": "{{name}} 启动失败",
+    "sumFailed": "{{name}} 未在运行",
     "sumSetup": "{{name}} 需要设置"
   },
   "meta": {

@@ -180,7 +180,7 @@ A plugin installed for everyone starts off for you: turn it on under **Installed
 
 | You see | Do this |
 |---|---|
-| A strip at the top says an add-on failed to start | Choose **Set up** or open **Details**. The reason is there. Other add-ons keep running. |
+| A strip at the top says an add-on is not running | It stopped or failed to start. LocalAI restarts an add-on that stopped, and keeps trying. An administrator can choose **Review**, then **Try again** to start it at once. Other add-ons keep running. |
 | "This add-on needs a newer LocalAI" | The add-on needs a feature that your version does not have. Update LocalAI. |
 | "Could not read the host access this add-on asks for", or "Add-ons are not available right now" | Try again. When it keeps failing on a server without a separate owner, look in its log for an `Addon request failed` line. The server writes one for a failure it cannot classify, with the action, the add-on and the reason. |
 | Install from file is refused with `locked_by_deployment` | Sign-in is off or the grants are locked. Turn on sign-in, or set `--addon-host-ui-grants-without-auth` knowingly. |

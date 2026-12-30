@@ -931,9 +931,10 @@
   "attention": {
     "label": "확인 필요",
     "failedTitle": "{{name}}이(가) 중지되었습니다.",
-    "failedRestarts_one": "연속 {{count}}번 시작에 실패했습니다.",
-    "failedRestarts_other": "연속 {{count}}번 시작에 실패했습니다.",
-    "failedOnce": "시작되지 않았습니다.",
+    "failedRestarts_one": "연속 {{count}}번 중지되었거나 시작에 실패했습니다. LocalAI가 계속 시작을 시도합니다.",
+    "failedRestarts_other": "연속 {{count}}번 중지되었거나 시작에 실패했습니다. LocalAI가 계속 시작을 시도합니다.",
+    "failedOnce": "중지되었거나 시작되지 않았습니다.",
+    "retry": "다시 시도",
     "toolsOff_one": "다시 실행될 때까지 채팅 도구 {{count}}개가 꺼져 있습니다.",
     "toolsOff_other": "다시 실행될 때까지 채팅 도구 {{count}}개가 꺼져 있습니다.",
     "pageOff": "다시 실행될 때까지 페이지를 사용할 수 없습니다.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}}개에 확인이 필요합니다",
     "reviewAll": "모두 검토",
     "hide": "목록 숨기기",
-    "sumFailed": "{{name}} 시작 실패",
+    "sumFailed": "{{name}}이(가) 실행 중이 아닙니다",
     "sumSetup": "{{name}} 설정 필요"
   },
   "meta": {

@@ -931,9 +931,10 @@
   "attention": {
     "label": "Perlu perhatian",
     "failedTitle": "{{name}} berhenti.",
-    "failedRestarts_one": "Gagal dimulai {{count}} kali berturut-turut.",
-    "failedRestarts_other": "Gagal dimulai {{count}} kali berturut-turut.",
-    "failedOnce": "Add-on tidak dimulai.",
+    "failedRestarts_one": "Add-on berhenti atau gagal dimulai {{count}} kali berturut-turut. LocalAI terus mencoba memulainya.",
+    "failedRestarts_other": "Add-on berhenti atau gagal dimulai {{count}} kali berturut-turut. LocalAI terus mencoba memulainya.",
+    "failedOnce": "Add-on berhenti atau tidak dimulai.",
+    "retry": "Coba lagi",
     "toolsOff_one": "{{count}} alat chat-nya mati sampai add-on berjalan lagi.",
     "toolsOff_other": "{{count}} alat chat-nya mati sampai add-on berjalan lagi.",
     "pageOff": "Halamannya tidak tersedia sampai add-on berjalan lagi.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} perlu perhatian Anda",
     "reviewAll": "Tinjau semua",
     "hide": "Sembunyikan daftar",
-    "sumFailed": "{{name}} gagal dimulai",
+    "sumFailed": "{{name}} tidak berjalan",
     "sumSetup": "{{name}} perlu disiapkan"
   },
   "meta": {

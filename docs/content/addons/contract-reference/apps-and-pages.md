@@ -42,7 +42,7 @@ addon's own endpoint is returned.
 |---|---|
 | `running` | The process is alive and admitting calls. |
 | `starting` | A launch is between exec and readiness, at first start or restart. |
-| `failed` | The process is not serving and no launch is under way. The supervisor restarts it after its backoff while its budget lasts, so `failed` can be followed by `starting`; when the budget is spent it stays `failed` until an administrator stops and starts the addon. |
+| `failed` | The process is not serving and no launch is under way. The supervisor launches it again after its backoff, and every 3 minutes once the quick restarts are spent, so `failed` is followed by `starting`. An add-on whose first launch failed (its turn on, or the start of the server) is not launched again until an administrator starts it. |
 | `stopped` | The addon is disabled, or no process of this generation is held. |
 
 An app can also carry `update: "update-pending"`. It is a separate observation from
@@ -81,6 +81,8 @@ the process and keeps data.
   response, keep the `operationId` and poll `operation-status` with it.
 - Health stays a separate observation: a successful start records intent and starts the
   process; the list's `state` says whether it is running.
+- Start on an add-on that is enabled and `failed` launches it at once, without the wait
+  before the next automatic restart. The **Try again** button of the add-on's page uses it.
 
 The typed `enable` and `disable` actions of `POST /api/addons/dispatch` accept the same
 generation precondition through the request's `generation` field when it is not zero.

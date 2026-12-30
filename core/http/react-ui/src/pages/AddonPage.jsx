@@ -27,7 +27,7 @@ import ApproveUpgradeDialog, { WaitingBanner } from '../components/addons/Approv
 import MoveSourceDialog from '../components/addons/MoveSourceDialog'
 import { OperatorFacts } from '../components/addons/OperatorFacts'
 import { UpgradeConfirm } from '../components/addons/UpgradeControls'
-import { addedByAddon, appActions, attentionOf, formatBytes, localizedText, localizeRecord } from '../components/addons/addonState'
+import { addedByAddon, appActions, attentionOf, canRetry, formatBytes, localizedText, localizeRecord } from '../components/addons/addonState'
 import { describeError, describeOutcome } from '../components/addons/errors'
 import { isLocalFile } from '../components/addons/fileInstall'
 import { pendingApprovals } from '../components/addons/hostGrantsState'
@@ -287,7 +287,7 @@ function Found({ app, actor, reloadRef, stale }) {
       </header>
 
       {stale && <Callout tone="warn" testId="addons-stale">{t('apps.stale')}</Callout>}
-      <Notices app={app} title={title} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} actions={actions} startKey={startKey} stopKey={stopKey} working={working} onMove={setMoving} />
+      <Notices app={app} title={title} isAdmin={isAdmin} source={source} update={update} upgrade={upgrade} actions={actions} startKey={startKey} stopKey={stopKey} working={working} locked={locked} onRetry={canRetry(app) ? () => startStop('start') : null} onMove={setMoving} />
       {removal && removal.outcome && removal.outcome !== 'completed' && !actions.unknown[id] && <Callout tone="error" role="alert" testId="remove-error">{describeOutcome(removal.outcome, t, removal.error)}</Callout>}
       {approval && <WaitingBanner addon={approval} busy={Boolean(actions.unknown[id])} op={upgrade.opOf(id)} upgrade={upgrade} onReview={() => setApproving(approval)} />}
 
@@ -432,7 +432,7 @@ function EnableFailed({ title, outcome, reason, fix }) {
 
 // What needs a decision now, whatever tab shows: a failure, an update, an
 // action that did not go through.
-function Notices({ app, title, isAdmin, source, update, upgrade, actions, startKey, stopKey, working, onMove }) {
+function Notices({ app, title, isAdmin, source, update, upgrade, actions, startKey, stopKey, working, locked, onRetry, onMove }) {
   const { t } = useTranslation('addons')
   const added = addedByAddon(app)
   const pending = Boolean(actions.unknown[app.id])
@@ -448,7 +448,8 @@ function Notices({ app, title, isAdmin, source, update, upgrade, actions, startK
   return (
     <>
       {attention === 'failed' && (
-        <Callout tone="error" title={t('attention.failedTitle', { name: title })} testId="pane-failed">
+        <Callout tone="error" title={t('attention.failedTitle', { name: title })} testId="pane-failed"
+          actions={onRetry && <Button size="sm" icon="refresh" busy={working} disabled={locked} onClick={onRetry} data-testid="pane-retry">{t('attention.retry')}</Button>}>
           {restarts > 0 ? t('attention.failedRestarts', { count: restarts }) : t('attention.failedOnce')}{' '}
           {added.tools > 0 ? t('attention.toolsOff', { count: added.tools }) : added.page ? t('attention.pageOff') : ''}
         </Callout>

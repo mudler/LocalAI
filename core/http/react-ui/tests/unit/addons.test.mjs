@@ -10,7 +10,7 @@ import {
   validateSourceDraft, draftToSource, sourceToDraft,
 } from '../../src/components/catalog/catalogState.js'
 import {
-  resolveTab, visibleTabs, resolveManage, stateChip, appActions, localizedText, toolSummary,
+  resolveTab, visibleTabs, resolveManage, stateChip, appActions, canRetry, localizedText, toolSummary,
   shortDigest, updateStatus, formatBytes, rangeText, parseEntryKey, addedByAddon, addedByEntry, screenshotsOf, listState, featuredEntries,
   attentionOf, sortByAttention, filterByState, hueOf, monogram, versionLabel, skillShadowNotes, skillsOf, localizeEntry, localizeRecord, sortEntriesByTitle, untrustedSource, signedBy,
   operationOf, upgradingTitles, staleKind, saveLastKnown, loadLastKnown,
@@ -127,6 +127,16 @@ test('app chips never turn an unknown state into running', () => {
   assert.equal(stateChip({ state: 'update-pending' }).key, 'update-pending')
   assert.deepEqual(appActions({ admin: { canStart: true, canStop: false, managementUrl: '/app/addons?manage=n' } }), { start: true, stop: false, manage: '/app/addons?manage=n' })
   assert.deepEqual(appActions({}), { start: false, stop: false, manage: '' })
+})
+
+test('a retry is offered to an administrator for an add-on that is on and down', () => {
+  const admin = { canStart: false, canStop: true }
+  assert.equal(canRetry({ enabled: true, state: 'failed', admin }), true)
+  assert.equal(canRetry({ enabled: true, state: 'failed', admin: { canStart: false, canStop: false, required: true } }), true, 'a required add-on cannot be stopped, but can be retried')
+  assert.equal(canRetry({ enabled: true, state: 'failed' }), false, 'not an administrator')
+  for (const state of ['running', 'starting', 'stopped']) assert.equal(canRetry({ enabled: true, state, admin }), false)
+  assert.equal(canRetry({ enabled: false, state: 'failed', admin }), false)
+  assert.equal(canRetry(null), false)
 })
 
 test('titles follow the language, then the default text, then the id', () => {

@@ -70,6 +70,13 @@ export function appActions(app) {
   return { start: Boolean(admin.canStart), stop: Boolean(admin.canStop), manage: typeof admin.managementUrl === 'string' ? admin.managementUrl : '' }
 }
 
+// canRetry says whether to offer a start at once for an add-on that is turned
+// on and down. Turning on an add-on that is on starts it when it is not
+// running, so the retry needs no action of its own.
+export function canRetry(app) {
+  return Boolean(app && app.admin && app.enabled !== false && app.state === 'failed')
+}
+
 // The localized title or description of an app: the user's language, then the
 // default text the server sent, then the identifier.
 export function localizedText(app, field, language) {

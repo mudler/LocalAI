@@ -931,9 +931,10 @@
   "attention": {
     "label": "Dikkat gerektiriyor",
     "failedTitle": "{{name}} durdu.",
-    "failedRestarts_one": "Üst üste {{count}} kez başlatılamadı.",
-    "failedRestarts_other": "Üst üste {{count}} kez başlatılamadı.",
-    "failedOnce": "Başlamadı.",
+    "failedRestarts_one": "Üst üste {{count}} kez durdu veya başlatılamadı. LocalAI başlatmayı denemeye devam ediyor.",
+    "failedRestarts_other": "Üst üste {{count}} kez durdu veya başlatılamadı. LocalAI başlatmayı denemeye devam ediyor.",
+    "failedOnce": "Durdu veya başlamadı.",
+    "retry": "Yeniden dene",
     "toolsOff_one": "{{count}} sohbet aracı, eklenti yeniden çalışana kadar kapalı.",
     "toolsOff_other": "{{count}} sohbet aracı, eklenti yeniden çalışana kadar kapalı.",
     "pageOff": "Sayfası, eklenti yeniden çalışana kadar kullanılamaz.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} eklenti dikkatini bekliyor",
     "reviewAll": "Hepsini incele",
     "hide": "Listeyi gizle",
-    "sumFailed": "{{name}} başlatılamadı",
+    "sumFailed": "{{name}} çalışmıyor",
     "sumSetup": "{{name}} için kurulum gerekiyor"
   },
   "meta": {

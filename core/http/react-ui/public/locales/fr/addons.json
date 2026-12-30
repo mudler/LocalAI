@@ -935,9 +935,10 @@
   "attention": {
     "label": "À traiter",
     "failedTitle": "{{name}} s’est arrêté.",
-    "failedRestarts_one": "Son démarrage a échoué {{count}} fois de suite.",
-    "failedRestarts_other": "Son démarrage a échoué {{count}} fois de suite.",
-    "failedOnce": "Il n’a pas démarré.",
+    "failedRestarts_one": "Il s’est arrêté ou n’a pas démarré {{count}} fois de suite. LocalAI continue d’essayer de le démarrer.",
+    "failedRestarts_other": "Il s’est arrêté ou n’a pas démarré {{count}} fois de suite. LocalAI continue d’essayer de le démarrer.",
+    "failedOnce": "Il s’est arrêté ou n’a pas démarré.",
+    "retry": "Réessayer",
     "toolsOff_one": "Son outil de chat ({{count}}) est désactivé jusqu’à ce qu’il redémarre.",
     "toolsOff_other": "Ses {{count}} outils de chat sont désactivés jusqu’à ce qu’il redémarre.",
     "pageOff": "Sa page n’est pas disponible jusqu’à ce qu’il redémarre.",
@@ -951,7 +952,7 @@
     "count_other": "{{count}} demandent votre attention",
     "reviewAll": "Tout examiner",
     "hide": "Masquer la liste",
-    "sumFailed": "{{name}} n’a pas démarré",
+    "sumFailed": "{{name}} n’est pas en cours d’exécution",
     "sumSetup": "{{name}} est à configurer"
   },
   "meta": {

@@ -931,9 +931,10 @@
   "attention": {
     "label": "Needs attention",
     "failedTitle": "{{name}} stopped.",
-    "failedRestarts_one": "It failed to start {{count}} time in a row.",
-    "failedRestarts_other": "It failed to start {{count}} times in a row.",
-    "failedOnce": "It did not start.",
+    "failedRestarts_one": "It stopped or failed to start {{count}} time in a row. LocalAI keeps trying to start it.",
+    "failedRestarts_other": "It stopped or failed to start {{count}} times in a row. LocalAI keeps trying to start it.",
+    "failedOnce": "It stopped or did not start.",
+    "retry": "Try again",
     "toolsOff_one": "Its {{count}} chat tool is off until it runs again.",
     "toolsOff_other": "Its {{count}} chat tools are off until it runs again.",
     "pageOff": "Its page is not available until it runs again.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} need your attention",
     "reviewAll": "Review all",
     "hide": "Hide list",
-    "sumFailed": "{{name}} failed to start",
+    "sumFailed": "{{name}} is not running",
     "sumSetup": "{{name}} needs setup"
   },
   "meta": {

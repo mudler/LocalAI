@@ -931,9 +931,10 @@
   "attention": {
     "label": "Requiere atención",
     "failedTitle": "{{name}} se detuvo.",
-    "failedRestarts_one": "No pudo iniciarse {{count}} vez seguida.",
-    "failedRestarts_other": "No pudo iniciarse {{count}} veces seguidas.",
-    "failedOnce": "No se inició.",
+    "failedRestarts_one": "Se detuvo o no pudo iniciarse {{count}} vez seguida. LocalAI sigue intentando iniciarlo.",
+    "failedRestarts_other": "Se detuvo o no pudo iniciarse {{count}} veces seguidas. LocalAI sigue intentando iniciarlo.",
+    "failedOnce": "Se detuvo o no se inició.",
+    "retry": "Reintentar",
     "toolsOff_one": "Su {{count}} herramienta de chat está apagada hasta que vuelva a ejecutarse.",
     "toolsOff_other": "Sus {{count}} herramientas de chat están apagadas hasta que vuelva a ejecutarse.",
     "pageOff": "Su página no está disponible hasta que vuelva a ejecutarse.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} necesitan tu atención",
     "reviewAll": "Revisar todo",
     "hide": "Ocultar lista",
-    "sumFailed": "{{name}} no pudo iniciarse",
+    "sumFailed": "{{name}} no está en ejecución",
     "sumSetup": "{{name}} necesita configuración"
   },
   "meta": {

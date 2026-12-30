@@ -17,7 +17,7 @@ and the one action that fits the state: **Open**, **Update** or **Set up**.
 **Pin**, **Details** and **Remove** are in the menu of the row.
 
 When something needs setup, one strip above the list says so. It names each
-add-on that failed to start and each add-on with a connection that cannot answer
+add-on that is not running and each add-on with a connection that cannot answer
 yet, for example because no token is saved. **Set up** opens the details of that
 add-on.
 

@@ -931,9 +931,10 @@
   "attention": {
     "label": "Braucht Aufmerksamkeit",
     "failedTitle": "{{name}} wurde angehalten.",
-    "failedRestarts_one": "Der Start ist {{count}}-mal in Folge fehlgeschlagen.",
-    "failedRestarts_other": "Der Start ist {{count}}-mal in Folge fehlgeschlagen.",
-    "failedOnce": "Es ist nicht gestartet.",
+    "failedRestarts_one": "Es wurde {{count}}-mal in Folge beendet oder konnte nicht starten. LocalAI versucht weiter, es zu starten.",
+    "failedRestarts_other": "Es wurde {{count}}-mal in Folge beendet oder konnte nicht starten. LocalAI versucht weiter, es zu starten.",
+    "failedOnce": "Es wurde beendet oder ist nicht gestartet.",
+    "retry": "Erneut versuchen",
     "toolsOff_one": "Sein {{count}} Chat-Werkzeug ist aus, bis es wieder läuft.",
     "toolsOff_other": "Seine {{count}} Chat-Werkzeuge sind aus, bis es wieder läuft.",
     "pageOff": "Seine Seite ist nicht verfügbar, bis es wieder läuft.",
@@ -947,7 +948,7 @@
     "count_other": "{{count}} brauchen deine Aufmerksamkeit",
     "reviewAll": "Alle ansehen",
     "hide": "Liste ausblenden",
-    "sumFailed": "{{name}} ließ sich nicht starten",
+    "sumFailed": "{{name}} läuft nicht",
     "sumSetup": "{{name}} braucht Einrichtung"
   },
   "meta": {
