@@ -198,6 +198,21 @@ inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);
 }
 
+// 0026 localai_mmvq_geom and 0121 localai_moe_groups (change the output in the last bits): Automatic runs them on
+// Jetson Thor only, an NVIDIA GPU of compute capability 11.0 that shares the memory of the CPU (the test the two
+// patches write as `cc == 1100 && integrated`). On GB10 mmvq_geom measured 2% to 4% slower in plain decode and
+// moe_groups measured within noise, so neither is a default there. The Maximum rows of both switches use these
+// two rules (max_rules()), so Maximum never admits a device that Automatic leaves out.
+inline bool nvidia_unified_thor(const props & d) {
+    return is_nvidia(d) && d.shares_cpu_memory && d.cc == 1100;
+}
+inline bool auto_mmvq_geom(const props & d) {
+    return nvidia_unified_thor(d);
+}
+inline bool auto_moe_groups(const props & d) {
+    return nvidia_unified_thor(d);
+}
+
 // ---- rules over all the devices of a load (grpc-server.cpp)
 
 // Every GPU of the load shares the memory of the CPU, and there is at least one. gpus holds the GPU devices only
@@ -300,7 +315,9 @@ struct max_rule {
 
 inline const std::vector<max_rule> & max_rules() {
     // The Maximum rows were measured on Jetson Thor and GB10 (PATCHES.md, the speed rows and the rules of each
-    // patch). Nothing else is admitted yet. On the RTX 5090 (cc 12.0, 3 alternated rounds): mmvq_geom loses 3% decode
+    // patch). Nothing else is admitted yet. mmvq_geom and moe_groups follow their Automatic rules (Thor only): on GB10
+    // mmvq_geom loses 2% to 4% of plain decode and moe_groups is within noise, so Maximum leaves both off there.
+    // On the RTX 5090 (cc 12.0, 3 alternated rounds): mmvq_geom loses 3% decode
     // alone and 14% with int8_dense_wide under MTP, so both stay out; int8_dense and gdn_ninfer move the output past
     // the accepted KL; li_small_tile, moe_groups, prompt_chunk and gdn_heads have one round only; ext_moe_fp4 and
     // ext_rows16 do not run on 12.0. Admit a discrete class here only with a measurement of more than one round.
@@ -312,9 +329,9 @@ inline const std::vector<max_rule> & max_rules() {
         { "localai_int8_dense_wide", speed_row::prompts, nvidia_unified_measured, "0146 rules, Thor and GB10" },
         { "localai_ext_rows16",      speed_row::prompts, nvidia_unified_measured, "rows16 rules, Thor and GB10" },
         { "localai_prompt_chunk",    speed_row::prompts, nvidia_unified_measured, "prompt chunk rules, GB10 and Thor" },
-        { "localai_mmvq_geom",       speed_row::replies, nvidia_unified_measured, "0026 rules, Thor; GB10 kept on for Maximum as before" },
+        { "localai_mmvq_geom",       speed_row::replies, auto_mmvq_geom,          "0026 rules, Thor only (the Automatic rule); GB10 plain decode 2% to 4% slower" },
         { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },
-        { "localai_moe_groups",      speed_row::replies, nvidia_unified_measured, "0121 rules, Thor; GB10 kept on for Maximum as before" },
+        { "localai_moe_groups",      speed_row::replies, auto_moe_groups,         "0121 rules, Thor only (the Automatic rule); GB10 within noise" },
     };
     return rules;
 }
@@ -330,6 +347,34 @@ inline bool max_admits(const max_rule & r, const std::vector<props> & gpus) {
         }
     }
     return true;
+}
+
+// Turns on the Maximum steps of one row for a load. gpus_fn returns the GPU devices of the load; skip(rule) says
+// that the step is not Maximum's to turn on (the model or the environment set it, or this build has no such
+// switch); turn_on(rule) writes the variable of the step. Returns the number of steps turned on.
+//
+// The order matters and the test holds it: the devices are asked once, before the first turn_on, and only when a
+// step is a candidate. gpus_fn must not run any switch reader or build the patch report, because the patches read
+// each variable once, the first time their code runs, and the report fixes its text at its first call: a variable
+// written after that is not seen by the readers that already ran, and the report shows the step as off.
+template <class GpusFn, class SkipFn, class OnFn>
+inline int apply_maximum(speed_row row, GpusFn && gpus_fn, SkipFn && skip, OnFn && turn_on) {
+    const std::vector<props> * gpus = nullptr;
+    int turned = 0;
+    for (const max_rule & m : max_rules()) {
+        if (m.row != row || skip(m)) {
+            continue;
+        }
+        if (gpus == nullptr) {
+            gpus = &gpus_fn();
+        }
+        if (!max_admits(m, *gpus)) {
+            continue;
+        }
+        turn_on(m);
+        turned++;
+    }
+    return turned;
 }
 
 // ---- the memory a device can take now

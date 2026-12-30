@@ -566,7 +566,8 @@ Maximum steps of the row. These steps change the output slightly. The backend
 turns on a step only when every GPU of the load is in the device class where
 that step was measured. Today that class is NVIDIA GPUs that share memory with
 the CPU, at compute capability 11.0 or newer: Jetson Thor and DGX Spark (GB10).
-On other devices Maximum turns nothing on, and the row works as on
+Two replies steps, `mmvq_geom` and `moe_groups`, use the class of their Automatic
+rule, which is Jetson Thor only. On other devices Maximum turns nothing on, and the row works as on
 **Automatic**. A step that the model file or an `LLAMA_LOCALAI_*` variable sets
 keeps that value. The load report gives a step that Maximum turned on the
 origin `maximum`.
@@ -574,7 +575,8 @@ origin `maximum`.
 Maximum shows one line with the measured difference. When the model is loaded,
 the line also says how many of the Maximum steps apply on its device, for
 example "Maximum: 7 of 7 steps apply on this device." On a device of no
-measured class it says 0.
+measured class it says 0. On DGX Spark the replies row counts 1 of 3, because
+`mmvq_geom` and `moe_groups` stay off there.
 
 Older model files wrote Maximum as each Maximum switch set to `true`. Such a
 file still reads **Maximum**, and it keeps its values until you pick another
@@ -589,7 +591,9 @@ the new form.
 
 **Maximum** can turn on `gdn_ninfer`, `gdn_heads`, `int8_dense`, `int8_dense_wide`, `ext_rows16`, `prompt_chunk` and `ext_moe_fp4` for prompts, and
 `mmvq_geom`, `li_small_tile` and `moe_groups` for replies, on the devices where
-they were measured. The options of Maximum are not switches: the editor shows
+they were measured. `mmvq_geom` and `moe_groups` follow their Automatic rule: they are
+on for Maximum on Jetson Thor only, because on DGX Spark (GB10) `mmvq_geom` made plain
+decode 2% to 4% slower and `moe_groups` was within noise. The options of Maximum are not switches: the editor shows
 them only as the Maximum level of their row. The switches for one
 kind of hardware (`mxfp4_gb10`, `drop_page_cache` and the RDNA3.5 and Metal ones) and the
 prompt lane prototype (`prompt_lane`) are only in the Advanced fold. **Use plain upstream llama.cpp** sets every row to Off. The

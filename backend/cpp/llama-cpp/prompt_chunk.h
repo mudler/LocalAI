@@ -56,6 +56,8 @@ struct prompt_chunk_in {
     bool         batch_managed = false;   // LocalAI chose the batch, the user did not
     int32_t      n_batch       = 0;       // the batch size the request carries
     int32_t      n_ubatch      = 0;       // the micro-batch size after the model options
+    bool         ubatch_option = false;   // the model options carry ubatch (n_ubatch): the user chose the micro-batch,
+                                          // also when it is the same number as the batch
     int32_t      n_ctx         = 0;       // the context size, 0 when it is chosen later
     bool         gpu           = false;   // the model runs on a GPU
     bool         embedding     = false;   // an embedding or a rerank model
@@ -99,6 +101,14 @@ inline bool prompt_chunk_moe_fp4_expected(const prompt_chunk_moe_fp4_in & in) {
     return in.free_bytes >= in.model_bytes + 2 * in.expert_bytes + prompt_chunk_moe_fp4_margin;
 }
 
+// Whether the micro-batch is the one LocalAI chose: the user did not set ubatch, and it is the batch. A user-set
+// micro-batch that is as large as the batch is the user's all the same, so the option decides, not the sizes. Every
+// rule that raises the chunk asks this (the explicit chunk, the rule of the localai.moe.fp4 node, and any later
+// Automatic rule), so they leave the same loads alone.
+inline bool prompt_chunk_ubatch_is_default(const prompt_chunk_in & in) {
+    return !in.ubatch_option && in.n_ubatch == in.n_batch;
+}
+
 // prompt_chunk_target returns the size to give to the batch and the micro-batch,
 // or 0 when they stay as they are.
 inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
@@ -110,7 +120,7 @@ inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
         return 0;
     }
     // Only a size that LocalAI chose is raised: an explicit batch or micro-batch is the user's.
-    if (!in.batch_managed || in.n_ubatch != in.n_batch || !in.gpu || in.embedding) {
+    if (!in.batch_managed || !prompt_chunk_ubatch_is_default(in) || !in.gpu || in.embedding) {
         return 0;
     }
     int32_t chunk = prompt_chunk_default;

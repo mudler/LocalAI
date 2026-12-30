@@ -4,8 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-`a83f1919fa053dd218e2bec17b59624feb70541a`. Before the build, `prepare.sh`
-applies all 139 patches through `0363-cuda-mmvq-group-keeps-tuned-launch.patch` in filename order.
+applies all 140 patches through `0364-localai-device-report.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -180,6 +179,7 @@ description. `patch` ignores all of it.
 | `0360-reuse-prompt-buffers.patch` | On a forced eviction of the sole RAM entry, reuse its exclusive target and draft buffers when their individual sizes, namespace and LoRA match. Requires persistable prompts and the disk tier off. Host RAM only, no GPU path, so no switch and no card is affected. Rules below: "Rules for 0360". |
 | `0361-prompt-cache-disk-device-class.patch` | `tools/server/`, `src/llama-ext.h`, all backends. The compat id of the disk prompt cache includes the device class of the model (`prompt_cache_policy::device_class`: `gpu` for CUDA and ROCm, `cpu`, `metal`, `vulkan`, `sycl`, others by registry name, `gpu+cpu` for a split model), from the device of each layer and of the output layer. Tensors that a buffer type override puts on another device do not count. Entries written before this patch are not read again. `has_better` reads the directory again when it changed, so a file that another process added is found on a warm slot too. Covered by `prompt_cache_policy_test` and `prompt_cache_disk_check`. |
 | `0362-prompt-cache-disk-live-speed.patch` | `tools/server/`, all backends. The disk prompt cache writes `.speed` (the measured prompt speed) before an entry, when the file is missing or the speed changed by a tenth or more, and not only when the cache is destroyed. The cluster copy of LocalAI reads it for each entry it uploads, and another node needs it to decide whether a request waits for the entry. A process that was killed also keeps its speed. Covered by `prompt_cache_disk_check`. |
+| `0364-localai-device-report.patch` | CUDA and HIP. The backend registry also hands out `ggml_backend_localai_device_report`: the `devices` part of the report of 0090 (index, name, architecture, integrated) and nothing else, so it runs no switch reader. `grpc-server.cpp` asks it for the compute capability before it applies the model options, because the Maximum level of a speed row decides from it which switch variables to write. The report of 0090 builds its text once, at its first call, and the readers it runs (0026, 0121 and others) cache their variable at that call: asked first, it printed the steps that Maximum turned on as off, and 0026 and 0121 never saw the variable. The server now writes the variables first and builds the report after them. A tree without 0364 falls back to the report of 0090 for the devices. No switch, no change of any decision. See "Rules for 0364". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -309,9 +309,16 @@ writes one option for the row, `localai_maximum_prompts` or
 that option. For each switch of the row in `max_rules()` of `device_rules.h`
 that the model and the environment do not set, it sets the variable to 1 only
 when the device class of the rule admits every GPU of the load. The patch
-report gives such a switch the origin `maximum`. Today every class is "NVIDIA,
-shares the CPU memory, compute capability 11.0 or newer", so Jetson Thor and
-GB10 get the Maximum switches, and other devices get nothing from Maximum. Add a
+report gives such a switch the origin `maximum`. Today the class of every
+switch is "NVIDIA, shares the CPU memory, compute capability 11.0 or newer", so
+Jetson Thor and GB10 get the Maximum switches, and other devices get nothing from
+Maximum. Two switches follow their Automatic rule instead: `localai_mmvq_geom`
+(plain decode 2% to 4% slower on GB10) and `localai_moe_groups` (within noise on
+GB10) are on for Maximum on Jetson Thor only. Maximum never admits a device that
+the Automatic rule of a switch leaves out, unless a measurement says it should.
+The micro-batch rule of the prompt chunk looks at the option `ubatch`, not at the
+sizes: a user who sets `ubatch` to the same number as the batch keeps it
+(`prompt_chunk_ubatch_is_default`). Add a
 class to `max_rules()` only with a measurement, and give its source. A switch
 marked `Maximum` in `patches.go` needs a rule in `max_rules()` for the same
 row; `patches_test.go` checks this. A new switch needs a row (or an entry in the
@@ -3944,6 +3951,25 @@ the switches without a GPU test:
 
 A switch's variable set to `0` is `off`. A fork without 0090 sends no CUDA part,
 so those switches are left out and the editor shows the plain default.
+
+## Rules for 0364 (device report)
+
+The report of 0090 is built once per process, at its first call, and it asks the
+reader of each switch, which caches its variable the same way (a `static`). So
+it must come after every step that writes a switch variable. The Maximum level
+of a speed row writes variables, and it needs the compute capability of the GPUs
+to decide which. 0364 gives it the devices alone:
+`ggml_backend_localai_device_report` returns `{"devices":[{"index","name","arch","integrated"}]}`
+and runs no switch reader. `grpc-server.cpp` (`localai_device_report`) uses it
+for every load rule that runs before the model options are applied, writes the
+Maximum variables, and the patch report of 0090 is built after them, at the end
+of the load. A tree without 0364 falls back to the report of 0090 for the
+devices; the Maximum states in its report are then those of the first call.
+`device_rules_test.cpp` holds the order (`apply_maximum`, with a fake backend
+that caches like the real one). Before this change the report was built before
+the variables were written: it printed `localai_ext_moe_fp4` as `off` on GB10
+although Maximum had turned it on, and 0026 and 0121 read their variable as unset
+(their Automatic rule, Jetson Thor only), whatever Maximum wrote.
 
 On a single gfx1151 GPU, start a fresh gRPC backend with the three switch
 variables unset. Install `grpcio` and `grpcio-tools` in your test environment.

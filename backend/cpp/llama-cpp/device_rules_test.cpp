@@ -55,6 +55,11 @@ props apple() {
     return p;
 }
 
+// The Maximum rows that follow an Automatic rule that admits Jetson Thor only (device_rules.h: auto_mmvq_geom, auto_moe_groups).
+bool thor_only_row(const std::string & option) {
+    return option == "localai_mmvq_geom" || option == "localai_moe_groups";
+}
+
 const std::vector<device_class> & classes() {
     static const std::vector<device_class> c = {
         { "GB10 (DGX Spark, cc 12.1, integrated)",           { nvidia(1210, true, 48, 24, true) } },
@@ -163,6 +168,9 @@ const std::vector<rule> & rules() {
         { "localai_fast_logprobs",     auto_fast_logprobs, auto_fast_logprobs },
         // new with its rule: the state measured on Jetson Thor (and GB10 by the same rule) is the first state of the table
         { "localai_ext_head_screen",   per_device(auto_ext_head_screen), per_device(auto_ext_head_screen) },
+        // the Automatic rules of 0026 and 0121 (`cc == 1100 && integrated` in the patches), now written once here
+        { "localai_mmvq_geom",         per_device(old_thor), per_device(auto_mmvq_geom) },
+        { "localai_moe_groups",        per_device(old_thor), per_device(auto_moe_groups) },
     };
     static bool filled = false;
     if (!filled) {
@@ -228,21 +236,150 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         // Automatic. On the RTX 5090 Maximum with MTP was 17% slower than stock MTP and int8_dense moved the output
         // past the accepted KL.
         const char * unmeasured = "no Maximum measurement on this class: Maximum leaves the switch to Automatic";
+        // mmvq_geom and moe_groups follow their Automatic rule (Jetson Thor only): on GB10 mmvq_geom costs 2% to 4% of
+        // plain decode and moe_groups is within noise, so Maximum no longer turns them on there.
+        const char * gb10_off   = "GB10: mmvq_geom loses 2% to 4% of plain decode, moe_groups is within noise: Maximum follows the Automatic rule (Thor only)";
+        const char * thor_only  = "the Automatic rule of the switch is Jetson Thor (compute capability 11.0, shared memory) only";
         const char * rtx5090    = "RTX 5090, 3 rounds: Maximum with MTP 17% below stock MTP (mmvq_geom + int8_dense_wide), int8_dense and gdn_ninfer past the KL floor, the rest one round only";
         for (const max_rule & m : max_rules()) {
             const std::string o = std::string("max:") + m.option;
             for (const device_class & dc : classes()) {
-                // admitted: the measured devices and a later integrated NVIDIA part; a CPU load gets nothing either way
-                // (Maximum wrote the switch before, but no CUDA switch acts there)
-                if (dc.gpus.empty() || std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
-                    std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0) {
+                const bool gb10   = std::strncmp(dc.name, "GB10", 4) == 0;
+                const bool thor   = std::strncmp(dc.name, "Jetson Thor", 11) == 0;
+                const bool future = std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0;
+                // admitted: the measured devices and a later integrated NVIDIA part (Jetson Thor only for the two rows
+                // that follow their Automatic rule); a CPU load gets nothing either way (Maximum wrote the switch
+                // before, but no CUDA switch acts there)
+                if (dc.gpus.empty() || thor || (!thor_only_row(m.option) && (gb10 || future))) {
                     continue;
                 }
-                c[{ o, dc.name }] = std::strncmp(dc.name, "RTX 5090", 8) == 0 ? rtx5090 : unmeasured;
+                c[{ o, dc.name }] = std::strncmp(dc.name, "RTX 5090", 8) == 0 ? rtx5090
+                                  : !thor_only_row(m.option) ? unmeasured
+                                  : gb10 ? gb10_off
+                                  : future ? thor_only : unmeasured;
             }
         }
     }
     return c;
+}
+
+
+// ---- the order of the Maximum level and the patch report
+//
+// A fake of the CUDA backend as the patches build it: the device report lists the devices and runs no switch reader;
+// the patch report (0090) builds its text once, at its first call, and every reader of a switch caches its
+// variable at its first call (a `static const` in the patch). apply_maximum must find the devices without the
+// patch report, or a variable that it writes after the first call is missing from the report and from the readers.
+struct fake_cuda {
+    std::map<std::string, std::string> env;      // the process environment
+    bool                               built = false;
+    std::map<std::string, bool>        report;   // option -> state, fixed at the first patch_report() call
+    std::vector<props>                 devices;
+    int                                device_report_calls = 0;
+    int                                patch_report_calls  = 0;
+
+    bool env_on(const std::string & option) const { // localai_ext_moe_fp4: off unless the variable asks (Automatic is off)
+        const auto it = env.find(option);
+        return it != env.end() && it->second == "1";
+    }
+    const std::vector<props> & device_report() { // no switch reader runs here
+        device_report_calls++;
+        return devices;
+    }
+    const std::vector<props> & patch_report() { // the old source of the devices: it builds the whole report
+        patch_report_calls++;
+        if (!built) {
+            built = true;
+            for (const max_rule & m : max_rules()) {
+                report[m.option] = env_on(m.option);
+            }
+        }
+        return devices;
+    }
+};
+
+int test_maximum_order() {
+    int failures = 0;
+    const auto skip_none = [](const max_rule &) { return false; };
+    const std::vector<props> gb10 = { nvidia(1210, true, 48, 24, true) };
+    const std::vector<props> thor = { nvidia(1100, true, 20, 32, false) };
+    const std::vector<props> disc = { nvidia(1200, false, 170, 96, true) };
+    const auto state = [](fake_cuda & f, const char * option) { // what the report prints after the load
+        f.patch_report();
+        return f.report[option];
+    };
+    // The way grpc-server.cpp does it: devices from the device report, then the variables, then the patch report.
+    for (const auto & c : { std::make_pair("GB10", gb10), std::make_pair("Jetson Thor", thor), std::make_pair("discrete", disc) }) {
+        for (const speed_row row : { speed_row::prompts, speed_row::replies }) {
+            fake_cuda f;
+            f.devices = c.second;
+            int turned = apply_maximum(row, [&]() -> const std::vector<props> & { return f.device_report(); }, skip_none,
+                [&](const max_rule & m) { f.env[m.option] = "1"; });
+            if (f.patch_report_calls != 0) {
+                std::fprintf(stderr, "FAIL: Maximum built the patch report before it set the variables (%s)\n", c.first);
+                failures++;
+            }
+            int on = 0;
+            for (const max_rule & m : max_rules()) {
+                if (m.row != row) {
+                    continue;
+                }
+                const bool admitted = max_admits(m, c.second);
+                if (state(f, m.option) != admitted) {
+                    std::fprintf(stderr, "FAIL: the report prints %s %s on %s, Maximum %s it\n", m.option,
+                        state(f, m.option) ? "on" : "off", c.first, admitted ? "turned on" : "left off");
+                    failures++;
+                }
+                on += admitted ? 1 : 0;
+            }
+            if (turned != on) {
+                std::fprintf(stderr, "FAIL: apply_maximum turned on %d steps, the rules admit %d (%s)\n", turned, on, c.first);
+                failures++;
+            }
+        }
+    }
+    // The old order, to show the test sees the bug: the devices came from the patch report, which was built before
+    // the first variable was written, so the step that Maximum turned on shows as off.
+    {
+        fake_cuda f;
+        f.devices = gb10;
+        apply_maximum(speed_row::prompts, [&]() -> const std::vector<props> & { return f.patch_report(); }, skip_none,
+            [&](const max_rule & m) { f.env[m.option] = "1"; });
+        if (state(f, "localai_ext_moe_fp4")) {
+            std::fprintf(stderr, "FAIL: the old order printed localai_ext_moe_fp4 on; the test cannot see the bug\n");
+            failures++;
+        }
+    }
+    // A step that the model or the environment set is not Maximum's: no variable is written, no device asked.
+    {
+        fake_cuda f;
+        f.devices = thor;
+        const int turned = apply_maximum(speed_row::replies, [&]() -> const std::vector<props> & { return f.device_report(); },
+            [](const max_rule &) { return true; }, [&](const max_rule & m) { f.env[m.option] = "1"; });
+        if (turned != 0 || !f.env.empty() || f.device_report_calls != 0) {
+            std::fprintf(stderr, "FAIL: Maximum wrote a step that was set, or asked the devices for nothing\n");
+            failures++;
+        }
+    }
+    // The devices are asked once for a row, before the first variable.
+    {
+        fake_cuda f;
+        f.devices = thor;
+        int calls_at_first_write = -1;
+        apply_maximum(speed_row::prompts, [&]() -> const std::vector<props> & { return f.device_report(); }, skip_none,
+            [&](const max_rule & m) {
+                if (calls_at_first_write < 0) {
+                    calls_at_first_write = f.device_report_calls;
+                }
+                f.env[m.option] = "1";
+            });
+        if (calls_at_first_write != 1 || f.device_report_calls != 1) {
+            std::fprintf(stderr, "FAIL: the devices were asked %d times before the first write, %d in all (want 1 and 1)\n",
+                calls_at_first_write, f.device_report_calls);
+            failures++;
+        }
+    }
+    return failures;
 }
 
 } // namespace
@@ -301,7 +438,10 @@ int main(int argc, char ** argv) {
         for (const device_class & dc : classes()) {
             // the Maximum rows were measured on GB10 and Jetson Thor only
             const bool max_row  = r.option.compare(0, 4, "max:") == 0;
-            const bool measured = std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
+            const bool gb10     = std::strncmp(dc.name, "GB10", 4) == 0;
+            // the two rows that follow a Thor-only Automatic rule are off on GB10 on purpose (see changes())
+            const bool measured = (gb10 && !(max_row && thor_only_row(r.option.substr(4)))) ||
+                                  std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
                                   (!max_row && std::strncmp(dc.name, "Strix Halo", 10) == 0);
             if (measured && r.before(dc.gpus) != r.after(dc.gpus)) {
                 std::fprintf(stderr, "FAIL: %s changed on %s, a device it was measured on\n", r.option.c_str(), dc.name);
@@ -309,6 +449,40 @@ int main(int argc, char ** argv) {
             }
         }
     }
+    // The Maximum rows of mmvq_geom and moe_groups admit what their Automatic rule admits: Jetson Thor, not GB10, not a
+    // discrete card. The other Maximum rows still admit GB10.
+    for (const max_rule & m : max_rules()) {
+        if (!thor_only_row(m.option)) {
+            continue;
+        }
+        const std::vector<props> gb10 = { nvidia(1210, true, 48, 24, true) };
+        const std::vector<props> thor = { nvidia(1100, true, 20, 32, false) };
+        const std::vector<props> disc = { nvidia(1200, false, 170, 96, true) };
+        if (max_admits(m, gb10)) {
+            std::fprintf(stderr, "FAIL: Maximum admits %s on a GB10-like device (Automatic does not)\n", m.option);
+            failures++;
+        }
+        if (!max_admits(m, thor)) {
+            std::fprintf(stderr, "FAIL: Maximum does not admit %s on a Thor-like device\n", m.option);
+            failures++;
+        }
+        if (max_admits(m, disc)) {
+            std::fprintf(stderr, "FAIL: Maximum admits %s on a discrete card\n", m.option);
+            failures++;
+        }
+        if (std::string(m.option) == "localai_mmvq_geom" ? !(auto_mmvq_geom(thor[0]) && !auto_mmvq_geom(gb10[0])) :
+                                                          !(auto_moe_groups(thor[0]) && !auto_moe_groups(gb10[0]))) {
+            std::fprintf(stderr, "FAIL: the Automatic rule of %s is not Thor only\n", m.option);
+            failures++;
+        }
+    }
+    for (const max_rule & m : max_rules()) {
+        if (!thor_only_row(m.option) && !max_admits(m, { nvidia(1210, true, 48, 24, true) })) {
+            std::fprintf(stderr, "FAIL: Maximum no longer admits %s on GB10\n", m.option);
+            failures++;
+        }
+    }
+    failures += test_maximum_order();
     // The free memory for an allocation: the kernel estimate counts only on a device that shares the memory of the CPU.
     {
         const char * text = "MemTotal:       125000000 kB\nMemFree:          900000 kB\nMemAvailable:   80000000 kB\nHugePages_Total:       0\n";

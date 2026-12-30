@@ -37,6 +37,23 @@ int main() {
         expect(prompt_chunk_target(in) == 0, "a micro-batch the user set stays");
     }
     {
+        // The user set ubatch to the same number as the batch (2048 and 2048): the sizes alone cannot tell it
+        // from the default, the option does.
+        auto in = base("1"); in.ubatch_option = true;
+        expect(prompt_chunk_target(in) == 0, "a micro-batch the user set to the batch size stays");
+        in.env = "4096";
+        expect(prompt_chunk_target(in) == 0, "an explicit size does not raise a micro-batch the user set");
+        in.env = nullptr; in.moe_fp4 = true;
+        expect(prompt_chunk_target(in) == 0, "the node rule does not raise a micro-batch the user set");
+        in.ubatch_option = false;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "the same load without the option gets the chunk");
+        expect(!prompt_chunk_ubatch_is_default([] { auto x = base("1"); x.ubatch_option = true; return x; }()),
+            "ubatch_is_default is false when the option is set");
+        expect(prompt_chunk_ubatch_is_default(base("1")), "ubatch_is_default is true for the batch the load chose");
+        expect(!prompt_chunk_ubatch_is_default([] { auto x = base("1"); x.n_ubatch = 512; return x; }()),
+            "ubatch_is_default is false for another size");
+    }
+    {
         auto in = base("1"); in.gpu = false;
         expect(prompt_chunk_target(in) == 0, "a CPU model stays");
     }

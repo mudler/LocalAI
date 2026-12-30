@@ -1,0 +1,131 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+LocalAI: list the devices of the CUDA and HIP backend without running a switch reader.
+
+The backend registry of ggml-cuda hands out one more function under the name
+"ggml_backend_localai_device_report": a JSON object with, per device, its index,
+name, architecture (sm_121, gfx1151) and whether it is integrated. It is the
+"devices" part of the patch report of 0090, and nothing else.
+
+The server needs the architecture before it applies the model options: the
+Maximum level of a speed row decides from it which switch variables to write.
+It used to ask the patch report. That report builds its whole text at its first
+call, and so do the readers of the switches it runs (each patch reads its
+variable once, with a static): the variables that the Maximum level wrote
+afterwards were not seen, the report printed those steps as off, and a step
+whose reader ran at that call (0026, 0121) kept the value of an unset variable.
+With this function the server learns the devices first, writes the variables,
+and the patch report is built after them.
+
+New files ggml/src/ggml-cuda/localai-device-report.{cu,cuh}; one include and one
+proc-address entry in ggml-cuda.cu carry "LocalAI" comments. It changes no
+decision, so it has no switch. See backend/cpp/llama-cpp/PATCHES.md in LocalAI.
+
+diff --git a/ggml/src/ggml-cuda/localai-device-report.cu b/ggml/src/ggml-cuda/localai-device-report.cu
+new file mode 100644
+index 000000000..c63e9dd8a
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-device-report.cu
+@@ -0,0 +1,58 @@
++// LocalAI: the devices of this process as JSON, without the state of any switch (see localai-device-report.cuh).
++
++#include "common-arch.cuh"
++#include "common-context.cuh"
++#include "localai-device-report.cuh"
++
++#include <cstdio>
++#include <string>
++
++static void localai_device_report_string(std::string & out, const char * s) {
++    out += '"';
++    for (; s != nullptr && *s; s++) {
++        const char c = *s;
++        if (c == '"' || c == '\\') {
++            out += '\\';
++            out += c;
++        } else if ((unsigned char) c < 0x20) {
++            out += ' ';
++        } else {
++            out += c;
++        }
++    }
++    out += '"';
++}
++
++// "sm_121" for NVIDIA, "gfx1151" for AMD, empty for others (the same text as the patch report).
++static std::string localai_device_report_arch(const int cc) {
++    char buf[32] = {0};
++    if (GGML_CUDA_CC_IS_NVIDIA(cc)) {
++        snprintf(buf, sizeof(buf), "sm_%d", cc / 10);
++    } else if (GGML_CUDA_CC_IS_AMD(cc)) {
++        snprintf(buf, sizeof(buf), "gfx%x", cc - GGML_CUDA_CC_OFFSET_AMD);
++    }
++    return buf;
++}
++
++const char * ggml_backend_cuda_localai_device_report(void) {
++    static const std::string report = [] {
++        std::string out = "{\"devices\":[";
++        const ggml_cuda_device_info & info = ggml_cuda_info();
++        for (int id = 0; id < info.device_count; id++) {
++            cudaDeviceProp prop;
++            const bool have_prop = cudaGetDeviceProperties(&prop, info.devices[id].physical_device) == cudaSuccess;
++
++            out += id == 0 ? "{" : ",{";
++            out += "\"index\":" + std::to_string(id) + ",\"name\":";
++            localai_device_report_string(out, have_prop ? prop.name : "");
++            out += ",\"arch\":";
++            localai_device_report_string(out, localai_device_report_arch(info.devices[id].cc).c_str());
++            out += ",\"integrated\":";
++            out += info.devices[id].integrated ? "true" : "false";
++            out += "}";
++        }
++        out += "]}";
++        return out;
++    }();
++    return report.c_str();
++}
+diff --git a/ggml/src/ggml-cuda/localai-device-report.cuh b/ggml/src/ggml-cuda/localai-device-report.cuh
+new file mode 100644
+index 000000000..c1fd331b3
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-device-report.cuh
+@@ -0,0 +1,16 @@
++#pragma once
++
++// LocalAI: the devices of this process, for the load rules of LocalAI's grpc-server (patch 0364).
++//
++// ggml_backend_cuda_localai_device_report() returns a JSON object that the backend registry hands out under the
++// name "ggml_backend_localai_device_report" (ggml_backend_reg_get_proc_address):
++//
++//   {"devices":[{"index":0,"name":"...","arch":"sm_121","integrated":true}]}
++//
++// It is the "devices" part of the patch report (0090) and nothing else. It runs no switch reader. The patches read
++// each switch variable once, the first time their code runs, and the patch report builds its text once from all of
++// them; so whoever asks the report before the variables are set (the Maximum level of a speed row sets some after it
++// found the devices) fixes every switch at the value it had then. This function lets the server learn the compute
++// capability first and ask the patch report after the variables are set. Changes no decision, so it has no switch.
++
++const char * ggml_backend_cuda_localai_device_report(void);
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 1fca744ab..ab26a0105 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -59,6 +59,7 @@
+ #include "ggml-cuda/unary.cuh"
+ #include "ggml-cuda/upscale.cuh"
+ #include "ggml-cuda/localai-patch-report.cuh" // LocalAI: patch report
++#include "ggml-cuda/localai-device-report.cuh" // LocalAI 0364: devices only
+ #include "ggml-cuda/localai-pf.cuh" // LocalAI 0134: prefill framework
+ #include "ggml-cuda/wkv.cuh"
+ #include "ggml-cuda/gla.cuh"
+@@ -4442,6 +4443,9 @@
+     if (strcmp(name, "ggml_backend_localai_patch_report") == 0) { // LocalAI: what the patches do per device
+         return (void *)ggml_backend_cuda_localai_patch_report;   // LocalAI
+     }                                                             // LocalAI
++    if (strcmp(name, "ggml_backend_localai_device_report") == 0) { // LocalAI 0364: the devices, no switch state
++        return (void *)ggml_backend_cuda_localai_device_report;   // LocalAI
++    }                                                              // LocalAI
+     return nullptr;
+ }
+ 
