@@ -14,6 +14,11 @@ type PagesPage struct {
 	// (a widget of type page in LocalAI/home.json). Absent when the page has
 	// none.
 	Widget *PagesWidget `json:"widget,omitempty"`
+	// Grants is what the page asks to call, from the grants block of its
+	// page.json: models, saved agents and the chat of the person. A page
+	// without grants has no access. They are a request: a grant in author
+	// mode works only after the author published it.
+	Grants []PageGrant `json:"grants,omitempty"`
 	// Source is "own" for a page in the user's home and "shared" for a page of
 	// a shared folder.
 	Source string `json:"source"`

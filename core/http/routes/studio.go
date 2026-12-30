@@ -266,6 +266,11 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.POST(base+"/pages/:name/errors", h.ReportPageError)
 	e.PUT(base+"/pages/:name/consent", h.AllowOwnPage)
 	e.DELETE(base+"/pages/:name/consent", h.RevokeOwnPage)
+	// The author grants of a page: the owner's own browser session only, never
+	// a tool. The route without an id is for a grant that has none.
+	e.GET(base+"/pages/:name/grants", h.ListPageGrants)
+	e.PUT(base+"/pages/:name/grants/published", h.PublishPageGrant)
+	e.DELETE(base+"/pages/:name/grants/published/:kind/:id", h.RevokePageGrant)
 	// A person shares one page of their own home (never a tool).
 	e.GET(base+"/pages/shares/search", h.SearchPageShareUsers)
 	e.GET(base+"/pages/:name/shares", h.ListPageShares)
