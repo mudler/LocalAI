@@ -1278,6 +1278,7 @@
       "profile": "Perfil",
       "skill": "Habilidad",
       "page": "Página",
+      "page_grant": "Acceso de página",
       "dashboard": "Panel",
       "knowledge": "Conocimiento",
       "voice_profile": "Perfil de voz",
@@ -1437,6 +1438,26 @@
         "still": "Los ajustes propios de {{addon}} todavía pueden enviar allí o a otro lugar.",
         "stillDefault": "{{bots}} es una conexión predeterminada de {{addon}} y sigue recibiendo sus mensajes. Sus ajustes propios todavía pueden enviar allí o a otro lugar."
       }
+    },
+    "pageGrant": {
+      "label": "Acceso que se va a publicar para una página",
+      "page": "Página",
+      "what": "Uso",
+      "runsAs": "Se ejecuta como",
+      "runsAsYou": "Tú: las llamadas usan tu cuenta y tu cuota",
+      "limits": "Límites por persona",
+      "limitsValue": "{{rate}} llamadas por minuto, {{tokens}} tokens al día",
+      "limitsDefault": "Los límites que declara la página",
+      "kind": {
+        "model": "Modelo",
+        "agent": "Agente"
+      },
+      "warn": "Cualquiera que pueda abrir esta página puede usar esto como tú, dentro de estos límites, hasta que lo revoques.",
+      "sharedAgent": "Este es un agente compartido: todas las personas que usan la página hablan con el mismo agente y comparten su contexto.",
+      "help": "Solo vale para esta versión de la página. Un cambio en la página necesita una confirmación nueva. Puedes revocarlo en los ajustes de acceso a IA de la página o con Deshacer.",
+      "confirm": "Publicar",
+      "unread": "No se puede leer este acceso. No lo confirmes.",
+      "direct": "Cualquier persona que haya iniciado sesión y pueda abrir la página puede llamarlo directamente, dentro de estos límites."
     }
   },
   "proposalsPage": {

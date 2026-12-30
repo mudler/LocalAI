@@ -1681,6 +1681,7 @@
       "profile": "Profil",
       "skill": "Yetenek",
       "page": "Sayfa",
+      "page_grant": "Sayfa erişimi",
       "dashboard": "Pano",
       "knowledge": "Bilgi",
       "voice_profile": "Ses profili",
@@ -1840,6 +1841,26 @@
         "still": "{{addon}} ayarları yine de oraya veya başka bir yere gönderebilir.",
         "stillDefault": "{{bots}}, {{addon}} için varsayılan bağlantıdır ve mesajlarını almaya devam eder. Eklentinin kendi ayarları yine de oraya veya başka bir yere gönderebilir."
       }
+    },
+    "pageGrant": {
+      "label": "Bir sayfa için yayımlanacak erişim",
+      "page": "Sayfa",
+      "what": "Kullanım",
+      "runsAs": "Çalışma hesabı",
+      "runsAsYou": "Sen: çağrılar senin hesabını ve kotanı kullanır",
+      "limits": "Kişi başına sınırlar",
+      "limitsValue": "Dakikada {{rate}} çağrı, günde {{tokens}} token",
+      "limitsDefault": "Sayfanın bildirdiği sınırlar",
+      "kind": {
+        "model": "Model",
+        "agent": "Ajan"
+      },
+      "warn": "Bu sayfayı açabilen herkes bunu senin adına, bu sınırlar içinde, sen geri çekene kadar kullanabilir.",
+      "sharedAgent": "Bu ortak tek bir ajandır: sayfayı kullanan herkes aynı ajanla konuşur ve bağlamını paylaşır.",
+      "help": "Yalnızca sayfanın bu sürümü için geçerlidir. Sayfada yapılan bir değişiklik yeni bir onay gerektirir. Sayfanın yapay zekâ erişimi ayarlarından veya Geri al ile geri çekebilirsin.",
+      "confirm": "Yayımla",
+      "unread": "Bu erişim okunamıyor. Onaylama.",
+      "direct": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir."
     }
   },
   "proposalsPage": {
