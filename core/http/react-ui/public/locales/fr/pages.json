@@ -294,6 +294,92 @@
     "sending": "Envoi",
     "sent": "Envoyé à {{title}}",
     "openChat": "Ouvrir le chat",
-    "failed": "Non envoyé : {{message}}"
+    "failed": "Non envoyé : {{message}}",
+    "aiChat": "Vers le chat de cette page. La réponse revient à la page."
+  },
+  "ai": {
+    "someone": "l’auteur de la page",
+    "kind": {
+      "model": "Modèle",
+      "agent": "Agent",
+      "chat": "Chat"
+    },
+    "mode": {
+      "viewer": "Visiteur",
+      "author": "Auteur"
+    },
+    "limits": "{{rate}} appels par minute, {{tokens}} tokens par jour",
+    "runsOn": {
+      "viewer": "Utilise votre compte",
+      "author": "Utilise le compte de {{author}}",
+      "authorOwn": "Utilise votre compte, en tant qu’auteur"
+    },
+    "sharedAgent": "Un agent publié est un agent partagé : toutes les personnes qui utilisent cette page parlent au même agent et partagent son contexte.",
+    "consent": {
+      "title": "Cette page veut utiliser l’IA",
+      "body": "Elle ne peut appeler que ce qui est listé ici. Chaque ligne indique sur quel compte l’appel s’exécute.",
+      "changedTitle": "Cette page a changé et veut utiliser l’IA",
+      "changedBody": "Le code a changé depuis votre autorisation. Vérifiez la liste à nouveau avant d’autoriser.",
+      "allow": "Autoriser",
+      "without": "Ouvrir sans IA",
+      "chatNote": "Chaque message va au chat de cette page dans votre compte seulement après que vous avez appuyé sur Envoyer. La page lit la réponse et peut changer ce qu'elle affiche avec elle.",
+      "authorReads": "{{author}} peut lire ce que vous écrivez à cet agent dans le chat de la page.",
+      "agentTools": "Exécute cet agent avec ses propres outils et compétences. Ils agissent avec votre accès.",
+      "agentToolsAuthor": "Exécute cet agent de {{author}} avec ses propres outils et compétences. Ils agissent avec l'accès de {{author}}.",
+      "chatTools": "Le chat a les outils et compétences de vos chats. Ils agissent avec votre accès.",
+      "tools": "La page écrit les messages à ces agents et chats, elle peut donc faire agir leurs outils. Un outil qui demande avant d'agir demande toujours dans le chat, et la page ne peut pas répondre à sa place."
+    },
+    "settings": {
+      "open": "Accès à l’IA",
+      "title": "Que peut utiliser cette page ?",
+      "subtitle": "Les modèles et les agents que cette page peut appeler. Un changement crée une nouvelle version de la page, donc les personnes qui l’utilisent sont interrogées à nouveau.",
+      "close": "Fermer",
+      "done": "Terminé",
+      "loadFailed": "La liste d’accès n’a pas pu être lue : {{message}}",
+      "col": {
+        "kind": "Type",
+        "name": "Nom",
+        "runsAs": "S’exécute en tant que",
+        "limits": "Limites",
+        "actions": "Actions"
+      },
+      "notPublished": "Non publié",
+      "notDeclared": "Absent de la page",
+      "noLimits": "Vos propres limites",
+      "publish": "Publier",
+      "revoke": "Révoquer",
+      "remove": "Retirer",
+      "removeLabel": "Retirer l’accès à {{name}}",
+      "authorWarnTitle": "L’accès auteur utilise votre compte.",
+      "authorWarn": "Les appels avec l’accès auteur consomment votre quota, pas celui de la personne qui ouvre la page. Vous pouvez le révoquer à tout moment.",
+      "add": "Ajouter un accès",
+      "rate": "Appels par minute et par personne",
+      "tokens": "Tokens par jour et par personne",
+      "save": "Ajouter",
+      "saveAndPublish": "Ajouter et publier",
+      "cancel": "Annuler",
+      "modeHelp": {
+        "viewer": "L’appel s’exécute sur le compte de la personne qui ouvre la page, avec ses propres limites.",
+        "author": "L’appel s’exécute sur votre compte. Seules les personnes connectées peuvent l’utiliser."
+      },
+      "errors": {
+        "kind": "Choisissez ce qu’il faut ajouter.",
+        "id": "Indiquez le modèle ou l’agent.",
+        "duplicate": "La page a déjà cet accès.",
+        "rate": "Saisissez un nombre d’appels de 1 à 600.",
+        "tokens": "Saisissez un nombre de tokens de 1 à 10 000 000.",
+        "chatAuthor": "Le chat s’exécute toujours en tant que la personne qui utilise la page. Choisissez cette personne.",
+        "changed": "La page a changé depuis la lecture de cette liste, ou elle ne déclare plus cet accès. Rien n'a été publié. Vérifiez la liste et réessayez."
+      },
+      "chatSwitch": "Laisser cette page discuter avec l'assistant",
+      "chatSwitchHelp": "La page peut envoyer des messages à son propre chat, qui a les outils et compétences des chats de la personne. La personne qui utilise la page confirme chaque message avant son envoi.",
+      "chatSwitchFirst": "Activé : enregistré avec le premier accès que vous ajoutez ci-dessous.",
+      "listTitle": "Accès à l'IA",
+      "none": "Cette page ne peut appeler aucun modèle ni agent.",
+      "stale": "Modifiée depuis la publication",
+      "directWarn": "Toute personne connectée qui peut ouvrir la page peut l'appeler directement, dans ces limites.",
+      "withTools": "S'exécute avec ses outils et compétences",
+      "toolsWarn": "Un agent s'exécute avec ses propres outils et compétences, et le chat de la page avec les outils des chats de la personne. La page écrit les messages, elle peut donc utiliser ces outils : avec l'accès de la personne qui ouvre la page en mode lecteur, et avec votre accès en mode auteur."
+    }
   }
 }

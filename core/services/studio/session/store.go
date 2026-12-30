@@ -114,7 +114,10 @@ type ChatRecord struct {
 	// AgentID is the saved agent this chat runs with; empty for a plain chat.
 	// Origin says what started the chat ("" for a person, OriginTrigger,
 	// OriginConnector) and OriginID names the trigger or the connector binding.
-	// None of the three changes after CreateChat.
+	// A person's chat has an OriginID only when the page SDK made it
+	// ("sdk/<page id>/<kind>/<agent>"): it is a normal chat of the person or
+	// of the agent, and the ID only lets the SDK find it again. None of the
+	// three changes after CreateChat.
 	AgentID  string
 	Origin   string
 	OriginID string

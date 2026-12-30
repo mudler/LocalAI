@@ -49,6 +49,8 @@ var pageRules = []errRule{
 	verbatim(http.StatusConflict, typeConflict, "pages: ", pages.ErrCodeChanged),
 	fixed(http.StatusForbidden, typeUserSharesOff, "pages that people share are turned off by an administrator", pages.ErrUserSharesOff),
 	sentinelText(http.StatusBadRequest, typeInvalid, pages.ErrNoEmbed),
+	sentinelText(http.StatusBadRequest, typeInvalid, pages.ErrBadGrant),
+	verbatim(http.StatusConflict, typeConflict, "pages: ", pages.ErrNotDeclared),
 }
 
 func failPage(c echo.Context, err error) error {
@@ -73,6 +75,9 @@ func pageJSON(p pages.Page) schema.PagesPage {
 	}
 	if p.OthersCanEdit {
 		out.Hash, out.MetaSize, out.CodeFiles = p.Hash, p.MetaSize, append([]string{}, p.CodeFiles...)
+	}
+	for _, g := range p.Grants {
+		out.Grants = append(out.Grants, grantJSON(g))
 	}
 	return out
 }
@@ -195,6 +200,13 @@ func (h *Handlers) GetPage(c echo.Context) error {
 			if out.Page.Hash == "" {
 				out.Page.Hash = sh.Hash
 			}
+		}
+	}
+	// The version that the page SDK checks (X-LocalAI-Page-Hash), for a page
+	// that is not shared too.
+	if out.Page.Hash == "" {
+		if st, err := h.pages.OwnShareState(ctx, fc.p, p.Name); err == nil {
+			out.Page.Hash = st.Hash
 		}
 	}
 	return c.JSON(http.StatusOK, out)

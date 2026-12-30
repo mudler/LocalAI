@@ -87,7 +87,8 @@
     "sending": "Gönderiliyor",
     "sent": "Gönderildi: {{title}}",
     "openChat": "Sohbeti aç",
-    "failed": "Gönderilmedi: {{message}}"
+    "failed": "Gönderilmedi: {{message}}",
+    "aiChat": "Bu sayfanın sohbetine. Yanıt sayfaya geri döner."
   },
   "askNew": "Yeni bir sayfa iste",
   "yours": "Senin",
@@ -294,6 +295,91 @@
       "slot": "Çalıştırmak için {{title}} sayfasını aç",
       "textOwn": "Başkaları bunu düzenleyebilir. Ana Sayfa'da veya bir slotta çalışmaz. Çalıştırmak için aç.",
       "dockOwn": "Başkaları bu sayfayı düzenleyebilir. Çalıştırmak için Sayfalar'dan aç."
+    }
+  },
+  "ai": {
+    "someone": "sayfanın yazarı",
+    "kind": {
+      "model": "Model",
+      "agent": "Ajan",
+      "chat": "Sohbet"
+    },
+    "mode": {
+      "viewer": "Görüntüleyen",
+      "author": "Yazar"
+    },
+    "limits": "Dakikada {{rate}} çağrı, günde {{tokens}} token",
+    "runsOn": {
+      "viewer": "Senin hesabında çalışır",
+      "author": "{{author}} hesabında çalışır",
+      "authorOwn": "Senin hesabında, yazar olarak çalışır"
+    },
+    "sharedAgent": "Yayımlanmış bir ajan ortak tek bir ajandır: bu sayfayı kullanan herkes aynı ajanla konuşur ve bağlamını paylaşır.",
+    "consent": {
+      "title": "Bu sayfa yapay zekâ kullanmak istiyor",
+      "body": "Yalnızca burada listelenenleri çağırabilir. Her satır, çağrının kimin hesabında çalıştığını söyler.",
+      "changedTitle": "Bu sayfa değişti ve yapay zekâ kullanmak istiyor",
+      "changedBody": "Kod, izin vermenden sonra değişti. İzin vermeden önce listeyi tekrar kontrol et.",
+      "allow": "İzin ver",
+      "without": "Yapay zekâsız aç",
+      "chatNote": "Her mesaj, yalnızca Gönder'e bastıktan sonra hesabınızdaki bu sayfanın sohbetine gider. Sayfa yanıtı okur ve gösterdiği şeyi onunla değiştirebilir.",
+      "authorReads": "{{author}}, bu ajana sayfanın sohbetinde yazdıklarınızı okuyabilir.",
+      "agentTools": "Bu ajanı kendi araçları ve becerileriyle çalıştırır. Araçlar senin erişiminle çalışır.",
+      "agentToolsAuthor": "{{author}} kişisinin bu ajanını kendi araçları ve becerileriyle çalıştırır. Araçlar {{author}} kişisinin erişimiyle çalışır.",
+      "chatTools": "Sohbet, sohbetlerinin araçlarına ve becerilerine sahiptir. Araçlar senin erişiminle çalışır.",
+      "tools": "Sayfa bu ajanlara ve sohbetlere mesajları yazar, bu yüzden araçlarını çalıştırabilir. Çalışmadan önce soran bir araç yine sohbette sorar ve sayfa onun yerine yanıt veremez."
+    },
+    "settings": {
+      "open": "Yapay zekâ erişimi",
+      "title": "Bu sayfa neyi kullanabilir?",
+      "subtitle": "Bu sayfanın çağırabileceği modeller ve ajanlar. Bir değişiklik sayfanın yeni bir sürümünü oluşturur, bu yüzden sayfayı kullananlara yeniden sorulur.",
+      "close": "Kapat",
+      "done": "Bitti",
+      "loadFailed": "Erişim listesi okunamadı: {{message}}",
+      "col": {
+        "kind": "Tür",
+        "name": "Ad",
+        "runsAs": "Çalışma hesabı",
+        "limits": "Sınırlar",
+        "actions": "İşlemler"
+      },
+      "notPublished": "Yayımlanmadı",
+      "notDeclared": "Sayfada yok",
+      "noLimits": "Kendi sınırların",
+      "publish": "Yayımla",
+      "revoke": "Geri çek",
+      "remove": "Kaldır",
+      "removeLabel": "{{name}} erişimini kaldır",
+      "authorWarnTitle": "Yazar erişimi senin hesabını kullanır.",
+      "authorWarn": "Yazar erişimiyle yapılan çağrılar, sayfayı açan kişinin değil, senin kotanı harcar. İstediğin zaman geri çekebilirsin.",
+      "add": "Erişim ekle",
+      "rate": "Kişi başına dakikadaki çağrı",
+      "tokens": "Kişi başına günlük token",
+      "save": "Ekle",
+      "saveAndPublish": "Ekle ve yayımla",
+      "cancel": "İptal",
+      "modeHelp": {
+        "viewer": "Çağrı, sayfayı açan kişinin hesabında, kendi sınırlarıyla çalışır.",
+        "author": "Çağrı senin hesabında çalışır. Yalnızca oturum açmış kişiler kullanabilir."
+      },
+      "errors": {
+        "kind": "Neyin ekleneceğini seç.",
+        "id": "Modelin veya ajanın adını yaz.",
+        "duplicate": "Sayfada bu erişim zaten var.",
+        "rate": "1 ile 600 arasında bir çağrı sayısı gir.",
+        "tokens": "1 ile 10.000.000 arasında bir token sayısı gir.",
+        "chatAuthor": "Sohbet her zaman sayfayı kullanan kişi olarak çalışır. O kişiyi seç.",
+        "changed": "Bu liste okunduğundan beri sayfa değişti ya da artık bu erişimi bildirmiyor. Hiçbir şey yayımlanmadı. Listeyi kontrol edip yeniden deneyin."
+      },
+      "chatSwitch": "Bu sayfanın asistanla sohbet etmesine izin ver",
+      "chatSwitchHelp": "Sayfa, kişinin sohbetlerinin araçlarına ve becerilerine sahip kendi sohbetine mesaj gönderebilir. Sayfayı kullanan kişi her mesajı gönderilmeden önce onaylar.",
+      "chatSwitchFirst": "Açık: aşağıda eklediğiniz ilk erişimle birlikte kaydedilir.",
+      "listTitle": "Yapay zekâ erişimi",
+      "none": "Bu sayfa hiçbir modeli veya ajanı çağıramaz.",
+      "stale": "Yayımladığınızdan beri değişti",
+      "directWarn": "Oturum açmış ve sayfayı açabilen herkes onu bu sınırlar içinde doğrudan çağırabilir.",
+      "withTools": "Kendi araçları ve becerileriyle çalışır",
+      "toolsWarn": "Bir ajan kendi araçları ve becerileriyle, sayfanın sohbeti ise kişinin sohbetlerinin araçlarıyla çalışır. Sayfa mesajları yazar, bu yüzden bu araçları kullanabilir: izleyici modunda sayfayı açan kişinin erişimiyle, yazar modunda senin erişiminle."
     }
   }
 }

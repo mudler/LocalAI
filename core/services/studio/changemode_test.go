@@ -401,7 +401,7 @@ var _ = Describe("how a memory note is saved", func() {
 			sent(r.svc, alice, rec.ID, "hi")
 			idle(r.svc, alice, rec.ID)
 			schema := r.h.ToolSchema(rec.ID, "propose_change")
-			Expect(schema).To(ContainSubstring(`"enum":["page"]`))
+			Expect(schema).To(ContainSubstring(`"enum":["page","page_grant"]`))
 			Expect(schema).NotTo(ContainSubstring(`"memory"`))
 		})
 	})

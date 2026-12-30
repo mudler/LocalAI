@@ -137,6 +137,13 @@ const BOOTSTRAP = `(function () {
   function deliver(ev) {
     var m = read(evData, ev, 'data')
     if (!m || typeof m !== 'object') return
+    if (typeof m.id === 'number' && waiting[m.id] && 'chunk' in m) {
+      var onChunk = waiting[m.id][2]
+      if (onChunk) {
+        try { onChunk(m.chunk) } catch (err) { setTimeout(function () { throw err }) }
+      }
+      return
+    }
     if (typeof m.id === 'number' && waiting[m.id]) {
       var w = waiting[m.id]
       delete waiting[m.id]
@@ -204,14 +211,88 @@ const BOOTSTRAP = `(function () {
       try { post({ beat: 1, busy: (b + 0.5) | 0 }) } catch (err) { /* the host closed the port */ }
     }, 1000)
   }
-  function call(method, params) {
-    return new Promise(function (resolve, reject) {
-      var id = ++seq
-      waiting[id] = [resolve, reject]
-      var m = { id: id, method: method, params: params }
-      if (port) post(m)
-      else queue.push(m)
+  function send(m) {
+    if (port) post(m)
+    else queue.push(m)
+  }
+  // start sends a call and gives its id with the promise of its answer;
+  // onChunk gets the partial results of a call that streams.
+  function start(method, params, onChunk) {
+    var id = ++seq
+    var promise = new Promise(function (resolve, reject) {
+      waiting[id] = [resolve, reject, onChunk]
+      send({ id: id, method: method, params: params })
     })
+    return { id: id, promise: promise }
+  }
+  function call(method, params) { return start(method, params).promise }
+
+  // The AI of the page (localai.call and the helpers): the host makes the
+  // call, this frame holds no credential and reaches no network. A page can
+  // use only what page.json declares and the person allowed.
+  function aiError(code, message) {
+    var e = new Error(message)
+    e.code = code
+    return e
+  }
+  function aiStart(kind, id, request, opts, onChunk) {
+    var h = start('ai.call', { kind: kind, id: id, request: request, stream: !!(opts && opts.stream) || !!onChunk }, onChunk)
+    var signal = opts && opts.signal
+    if (signal) {
+      var stop = function () {
+        var w = waiting[h.id]
+        if (!w) return
+        delete waiting[h.id]
+        send({ abort: h.id })
+        w[1](aiError('aborted', 'the call was aborted'))
+      }
+      if (signal.aborted) stop()
+      else signal.addEventListener('abort', stop, { once: true })
+    }
+    h.promise.then(null, function () {})
+    return h
+  }
+  // With {stream: true} the result is an async iterable of the chunks, and
+  // its result property is the promise of the whole answer.
+  function aiCall(kind, id, request, opts) {
+    if (!(opts && opts.stream)) return aiStart(kind, id, request, opts).promise
+    var chunks = [], pull = null, done = false, failure = null
+    function wake(fn) {
+      if (!pull) return
+      var p = pull
+      pull = null
+      fn(p)
+    }
+    var h = aiStart(kind, id, request, opts, function (c) {
+      if (pull) wake(function (p) { p[0]({ value: c, done: false }) })
+      else chunks.push(c)
+    })
+    h.promise.then(function () {
+      done = true
+      wake(function (p) { p[0]({ value: undefined, done: true }) })
+    }, function (e) {
+      done = true
+      failure = e
+      wake(function (p) { p[1](e) })
+    })
+    var it = {
+      next: function () {
+        if (chunks.length) return Promise.resolve({ value: chunks.shift(), done: false })
+        if (failure) return Promise.reject(failure)
+        if (done) return Promise.resolve({ value: undefined, done: true })
+        return new Promise(function (resolve, reject) { pull = [resolve, reject] })
+      }
+    }
+    var out = { result: h.promise }
+    if (typeof Symbol === 'function' && Symbol.asyncIterator) out[Symbol.asyncIterator] = function () { return it }
+    return out
+  }
+  var agentListeners = {}
+  function agentEmit(id, event, data) {
+    var list = (agentListeners[id + '|' + event] || []).slice()
+    for (var i = 0; i < list.length; i++) {
+      try { list[i](data) } catch (err) { setTimeout(function () { throw err }) }
+    }
   }
   // The height of the page's content: the box of <html>, which is as high as
   // what the page draws unless the page makes it fill the frame.
@@ -236,7 +317,50 @@ const BOOTSTRAP = `(function () {
       write: function (path, content, opts) { return call('files.write', { path: path, content: content, base: opts && opts.base }) },
       list: function (dir) { return call('files.list', { dir: dir || '' }) }
     }),
-    chat: Object.freeze({ send: function (text) { return call('chat.send', { text: text }) } }),
+    chat: Object.freeze({
+      send: function (text) { return call('chat.send', { text: text }) },
+      // The chat completions of a model the page declared: localai.chat.completions({model, messages}, {stream, signal})
+      completions: function (request, opts) { return aiCall('model', request && request.model, request, opts) }
+    }),
+    // localai.call(kind, id, request, {stream, signal}) for any declared kind
+    // ('model', 'agent' or 'chat'; id is left out for chat).
+    call: function (kind, id, request, opts) { return aiCall(kind, id, request, opts) },
+    agents: Object.freeze({
+      // Sends a message to a declared agent. The listeners of agents.on hear the
+      // text and the tools as they come; the promise resolves to {text, tools}.
+      send: function (id, text, opts) {
+        var h = aiStart('agent', id, { message: text }, opts, function (c) {
+          if (c && c.type === 'text') agentEmit(id, 'text', c.text)
+          else if (c && c.type === 'tool') agentEmit(id, 'tool', c.name)
+        })
+        h.promise.then(function (r) { agentEmit(id, 'done', r) }, function (e) { agentEmit(id, 'error', e) })
+        return h.promise
+      },
+      on: function (id, event, fn) {
+        if ((event !== 'text' && event !== 'tool' && event !== 'done' && event !== 'error') || typeof fn !== 'function') throw new TypeError('localai.agents.on: unknown event ' + event)
+        var key = id + '|' + event
+        ;(agentListeners[key] = agentListeners[key] || []).push(fn)
+        return function () {
+          var i = (agentListeners[key] || []).indexOf(fn)
+          if (i >= 0) agentListeners[key].splice(i, 1)
+        }
+      }
+    }),
+    ai: Object.freeze({
+      // true when the page declared what is asked for (any grant with no
+      // argument) and the person allowed AI for this page. It says nothing of
+      // the viewer's access: the host checks that at each call.
+      available: function (kind, id) {
+        var ai = info.ai || {}
+        if (!ai.allowed) return false
+        var list = ai.grants || []
+        if (kind === undefined) return list.length > 0
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].kind === kind && (kind === 'chat' || list[i].id === id)) return true
+        }
+        return false
+      }
+    }),
     on: function (event, fn) {
       if (!listeners[event] || typeof fn !== 'function') throw new TypeError('localai.on: unknown event ' + event)
       listeners[event].push(fn)
@@ -554,7 +678,7 @@ export function noticeColours() {
 
 // beat: the frame has a budget (PageFrame's budget), so the bridge sends the
 // beats whatever the mode: a page in the dock is watched as a tile is.
-export function buildPageSrcdoc(html, { name, title, theme, head = '', modules = false, notes = [], banner = '', dismiss = '', mode = 'page', size = '', colors = {}, beat = false } = {}) {
+export function buildPageSrcdoc(html, { name, title, theme, head = '', modules = false, notes = [], banner = '', dismiss = '', mode = 'page', size = '', colors = {}, beat = false, ai = null } = {}) {
   const widget = mode === 'widget'
   const area = mode === 'area'
   const info = scriptJSON({
@@ -565,6 +689,13 @@ export function buildPageSrcdoc(html, { name, title, theme, head = '', modules =
     name: String(name || ''), title: String(title || name || ''), theme: theme === 'dark' ? 'dark' : 'light',
     mode: widget ? 'widget' : area ? 'area' : 'page', size: widget ? (TILE_SIZES.includes(size) ? size : 'medium') : '',
     beat: beat === true,
+    // What the page may ask for, as localai.ai.available() answers it: the
+    // grants it declared and whether the person allowed them. The grants only
+    // name the targets; the host checks every call again.
+    ai: {
+      allowed: Boolean(ai && ai.allowed),
+      grants: ((ai && Array.isArray(ai.grants)) ? ai.grants : []).slice(0, 20).map((g) => ({ kind: String(g.kind || ''), id: String(g.id || '').slice(0, 200) })),
+    },
     notes: (Array.isArray(notes) ? notes : []).slice(0, 50).map((n) => ({ level: n.level === 'error' ? 'error' : 'warn', message: String(n.message || '').slice(0, 500) })),
     banner: String(banner || '').slice(0, 1000), dismiss: String(dismiss || ''),
     colors: Object.fromEntries(['bg', 'fg', 'accent'].filter((k) => /^#[0-9a-fA-F]{3,8}$/.test(colors && colors[k])).map((k) => [k, colors[k]])),
@@ -612,6 +743,10 @@ const okPath = (p, optional) => (optional && (p === undefined || p === '')) || (
 //                     A burst is limited as for links
 //   link.open(url)    resolves to {opened}; only http and https, and the host
 //                     asks the person first (links.open gets the checked target)
+//   ai.call({kind, id, request, stream})
+//                     one call to a model, agent or chat the page declared; ai.call of
+//                     the host (utils/pageAi.js) checks it. Answers {chunk} while a
+//                     streamed call runs, then {result} or {error: {code, message}}
 //   page.resize(h)    the page asks for a height in px; resize(h) (the page area)
 //                     clamps it and returns what it applies, and a frame
 //                     without resize answers {height: null}
@@ -642,8 +777,10 @@ function bucket(now, burst, everyMs) {
   }
 }
 
-export function createPageHost({ post, files, chat, links, errors, resize, onBeat, now = Date.now }) {
+export function createPageHost({ post, files, chat, links, errors, resize, ai, onBeat, now = Date.now }) {
   let closed = false
+  // The calls of ai.call that have not ended, by id, to abort them.
+  const aiRuns = new Map()
   let inFlight = 0
   const linkBudget = bucket(now, LINK_BURST, LINK_EVERY_MS)
   const errorBudget = bucket(now, ERROR_BURST, ERROR_EVERY_MS)
@@ -651,7 +788,7 @@ export function createPageHost({ post, files, chat, links, errors, resize, onBea
 
   const answer = (msg) => { if (!closed) post(msg) }
 
-  async function dispatch(method, p) {
+  async function dispatch(method, p, id) {
     switch (method) {
       case 'files.read':
         if (!okPath(p.path)) throw bad('path')
@@ -686,6 +823,19 @@ export function createPageHost({ post, files, chat, links, errors, resize, onBea
         // The host shows one question: a new link replaces the one before,
         // which answers {opened: false}.
         return { opened: Boolean((await links.open(target))?.opened) }
+      }
+      case 'ai.call': {
+        if (!ai) throw { code: 'unavailable', message: 'AI is not available here' }
+        const controller = new AbortController()
+        aiRuns.set(id, controller)
+        try {
+          return await ai.call(
+            { kind: p.kind, id: p.id, request: p.request, stream: p.stream === true },
+            { signal: controller.signal, onChunk: (chunk) => answer({ id, chunk }) },
+          )
+        } finally {
+          aiRuns.delete(id)
+        }
       }
       case 'page.resize': {
         if (typeof p.height !== 'number' || !Number.isFinite(p.height) || p.height < 0) throw bad('height must be a number of pixels')
@@ -722,13 +872,18 @@ export function createPageHost({ post, files, chat, links, errors, resize, onBea
         onBeat?.(Number.isFinite(data.busy) && data.busy > 0 ? data.busy : 0)
         return
       }
+      // {abort: id} stops a call of ai.call; the call then answers aborted.
+      if (data.id === undefined && Number.isInteger(data.abort)) {
+        aiRuns.get(data.abort)?.abort()
+        return
+      }
       if (!Number.isInteger(data.id) || data.id < 1) return
       const { id, method } = data
       if (typeof method !== 'string' || method.length > 40) return answer({ id, error: bad('method') })
       if (inFlight >= MAX_IN_FLIGHT) return answer({ id, error: { code: 'busy', message: 'too many calls at once' } })
       inFlight++
       try {
-        const result = await dispatch(method, isObject(data.params) ? data.params : {})
+        const result = await dispatch(method, isObject(data.params) ? data.params : {}, id)
         answer({ id, result })
       } catch (e) {
         // The status of a refused read (404, 413, 415) lets fetch() in the
@@ -755,6 +910,9 @@ export function createPageHost({ post, files, chat, links, errors, resize, onBea
         answer({ event, data: { mode, size } })
       }
     },
-    close() { closed = true },
+    close() {
+      closed = true
+      for (const c of aiRuns.values()) c.abort()
+    },
   }
 }

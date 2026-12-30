@@ -263,9 +263,15 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/pages/:name/file", h.ReadPageFile)
 	e.PUT(base+"/pages/:name/file", h.WritePageFile)
 	e.POST(base+"/pages/:name/chat", h.SendFromPage)
+	e.POST(base+"/pages/:name/ai", h.PageAI)
 	e.POST(base+"/pages/:name/errors", h.ReportPageError)
 	e.PUT(base+"/pages/:name/consent", h.AllowOwnPage)
 	e.DELETE(base+"/pages/:name/consent", h.RevokeOwnPage)
+	// The author grants of a page: the owner's own browser session only, never
+	// a tool. The route without an id is for a grant that has none.
+	e.GET(base+"/pages/:name/grants", h.ListPageGrants)
+	e.PUT(base+"/pages/:name/grants/published", h.PublishPageGrant)
+	e.DELETE(base+"/pages/:name/grants/published/:kind/:id", h.RevokePageGrant)
 	// A person shares one page of their own home (never a tool).
 	e.GET(base+"/pages/shares/search", h.SearchPageShareUsers)
 	e.GET(base+"/pages/:name/shares", h.ListPageShares)
@@ -284,6 +290,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	e.GET(base+"/shared-pages/:folder/:name/file", h.ReadSharedPageFile)
 	e.PUT(base+"/shared-pages/:folder/:name/file", h.WriteSharedPageFile)
 	e.POST(base+"/shared-pages/:folder/:name/chat", h.SendFromSharedPage)
+	e.POST(base+"/shared-pages/:folder/:name/ai", h.SharedPageAI)
 	e.GET(base+"/page-starters", h.ListPageStarters)
 	e.POST(base+"/page-starters/:id/copy", h.CopyPageStarter)
 	e.GET(base+"/conversion", h.Conversion)

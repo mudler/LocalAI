@@ -87,7 +87,8 @@
     "sending": "Sending",
     "sent": "Sent to {{title}}",
     "openChat": "Open chat",
-    "failed": "Not sent: {{message}}"
+    "failed": "Not sent: {{message}}",
+    "aiChat": "To this page's chat. The answer goes back to the page."
   },
   "askNew": "Ask for a new page",
   "yours": "Yours",
@@ -294,6 +295,91 @@
       "slot": "Open {{title}} to run it",
       "textOwn": "Others can edit it. It does not run on Home or in a slot. Open it to run it.",
       "dockOwn": "Others can edit this page. Open it from Pages to run it."
+    }
+  },
+  "ai": {
+    "someone": "the page author",
+    "kind": {
+      "model": "Model",
+      "agent": "Agent",
+      "chat": "Chat"
+    },
+    "mode": {
+      "viewer": "Viewer",
+      "author": "Author"
+    },
+    "limits": "{{rate}} calls a minute, {{tokens}} tokens a day",
+    "runsOn": {
+      "viewer": "Runs on your account",
+      "author": "Runs on {{author}}'s account",
+      "authorOwn": "Runs on your account, as the author"
+    },
+    "sharedAgent": "A published agent is one shared agent: everyone who uses this page talks to the same agent and shares its context.",
+    "consent": {
+      "title": "This page wants to use AI",
+      "body": "It can call only what is listed here. Each line says whose account the call runs on.",
+      "changedTitle": "This page changed and wants to use AI",
+      "changedBody": "The code changed since you allowed it. Check the list again before you allow it.",
+      "allow": "Allow",
+      "without": "Open without AI",
+      "chatNote": "Each message goes to this page's chat in your account only after you press Send. The page reads the answer and can change what it shows with it.",
+      "authorReads": "{{author}} can read what you write to this agent in the page's chat.",
+      "agentTools": "Runs this agent with its own tools and skills. They act with your access.",
+      "agentToolsAuthor": "Runs this agent of {{author}} with its own tools and skills. They act with {{author}}'s access.",
+      "chatTools": "The chat has the tools and skills of your chats. They act with your access.",
+      "tools": "The page writes the messages to these agents and chats, so it can make their tools act. A tool that asks before it acts still asks in the chat, and the page cannot answer for it."
+    },
+    "settings": {
+      "open": "AI access",
+      "title": "What can this page use?",
+      "subtitle": "The models and agents this page may call. A change makes a new version of the page, so people who use it are asked again.",
+      "close": "Close",
+      "done": "Done",
+      "loadFailed": "The access list could not be read: {{message}}",
+      "col": {
+        "kind": "Kind",
+        "name": "Name",
+        "runsAs": "Runs as",
+        "limits": "Limits",
+        "actions": "Actions"
+      },
+      "notPublished": "Not published",
+      "notDeclared": "Not in the page",
+      "noLimits": "Your own limits",
+      "publish": "Publish",
+      "revoke": "Revoke",
+      "remove": "Remove",
+      "removeLabel": "Remove access to {{name}}",
+      "authorWarnTitle": "Author access uses your account.",
+      "authorWarn": "Calls with author access spend your quota, not the quota of the person who opens the page. Revoke it at any time.",
+      "add": "Add access",
+      "rate": "Calls a minute for each person",
+      "tokens": "Tokens a day for each person",
+      "save": "Add",
+      "saveAndPublish": "Add and publish",
+      "cancel": "Cancel",
+      "modeHelp": {
+        "viewer": "The call runs on the account of the person who opens the page, with their own limits.",
+        "author": "The call runs on your account. Only people who are signed in can use it."
+      },
+      "errors": {
+        "kind": "Choose what to add.",
+        "id": "Name the model or agent.",
+        "duplicate": "The page already has this access.",
+        "rate": "Enter a number of calls from 1 to 600.",
+        "tokens": "Enter a number of tokens from 1 to 10,000,000.",
+        "chatAuthor": "The chat always runs as the person who uses the page. Choose that person.",
+        "changed": "The page changed since this list was read, or it no longer declares this access. Nothing was published. Check the list and try again."
+      },
+      "chatSwitch": "Let this page chat with the assistant",
+      "chatSwitchHelp": "The page can send messages to its own chat, which has the tools and skills of the person's chats. The person who uses the page confirms each message before it is sent.",
+      "chatSwitchFirst": "On: saved with the first access you add below.",
+      "listTitle": "AI access",
+      "none": "This page cannot call any model or agent.",
+      "stale": "Changed since you published",
+      "directWarn": "Anyone who is signed in and can open the page can call it directly, within these limits.",
+      "withTools": "Runs with its tools and skills",
+      "toolsWarn": "An agent runs with its own tools and skills, and the page's chat with the tools of the person's chats. The page writes the messages, so it can use these tools: with the access of the person who opens the page in viewer mode, and with your access in author mode."
     }
   }
 }

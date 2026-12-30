@@ -3,10 +3,11 @@ import { Suspense, useCallback, useContext, useEffect, useId, useMemo, useState 
 import { Link } from 'react-router-dom'
 import { agentCollectionsApi, chatChangesApi, filesApi } from '../../utils/api'
 import {
-  appliedReceiptKey, askAgainKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
-  pluginActionFields, targetPath, timeLeft, voiceProfileFields, writesElsewhere,
+  appliedReceiptKey, askAgainKey, byteText, changeWhyKey, CHANGES_EVENT, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isDelivery, deliveryFields, deliveryPlace, isPageGrant, isPluginAction, isVoiceProfile, KNOWN_KINDS, KNOWN_SCOPES, previewLines, proposalProject, proposalProposer, scopeOfProposal, sourceOfProposal,
+  pageGrantFields, pluginActionFields, targetPath, timeLeft, voiceProfileFields, writesElsewhere,
 } from '../../utils/changeProposal'
 import { diffLines, diffStats, withContext } from '../../utils/lineDiff'
+import { DEFAULT_LIMITS } from '../../utils/pageAi'
 import Icon from '../Icon'
 import { Button } from '../ui'
 import { useAuth } from '../../context/AuthContext'
@@ -95,6 +96,30 @@ function PluginActionPreview({ p, t }) {
         ))}
       </dl>
       <p className="cx-help" data-testid="change-plugin-help">{t('changes.plugin.help')}</p>
+    </div>
+  )
+}
+
+// A model or agent that the person would publish for one of their pages: what
+// it is, whose account the calls use, and the limits of each viewer. An agent
+// is one shared agent that runs with its tools and skills and the person's
+// access, and the card says so before the person confirms.
+function PageGrantPreview({ f, t }) {
+  if (!f) return <p className="cx-help cx-help--err" data-testid="change-page-grant-unread">{t('changes.pageGrant.unread')}</p>
+  // Without limits the proposal takes the ones the page declares; a limit it
+  // leaves at zero gets the server's default.
+  const limits = f.rate || f.tokens ? t('changes.pageGrant.limitsValue', { rate: f.rate || DEFAULT_LIMITS.rate_per_minute, tokens: (f.tokens || DEFAULT_LIMITS.daily_tokens).toLocaleString() }) : t('changes.pageGrant.limitsDefault')
+  const rows = [['page', <code key="p">{f.page}</code>], ['what', <>{t(`changes.pageGrant.kind.${f.kind}`)} <code>{f.id}</code></>], ['runsAs', t('changes.pageGrant.runsAsYou')], ['limits', limits]]
+  return (
+    <div className="cp-diff cp-knowledge" role="group" aria-label={t('changes.pageGrant.label')} data-testid="change-page-grant-preview">
+      <dl className="cx-plan">
+        {rows.map(([key, value]) => (
+          <div className="cx-plan__row" key={key} data-row={`page-grant-${key}`}><dt>{t(`changes.pageGrant.${key}`)}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
+      <p className="cx-help cx-help--err" data-testid="change-page-grant-warn">{t('changes.pageGrant.warn')} {t('changes.pageGrant.direct')}</p>
+      {f.kind === 'agent' && <p className="cx-help cx-help--err" data-testid="change-page-grant-shared-agent">{t('changes.pageGrant.sharedAgent')} {t('changes.pageGrant.agentTools')}</p>}
+      <p className="cx-help">{t('changes.pageGrant.help')}</p>
     </div>
   )
 }
@@ -274,7 +299,8 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
   const action = isPluginAction(p)
   // A voice profile and a plugin action name no file and have nothing to edit.
   const delivery = isDelivery(p) ? deliveryFields(p) : null
-  const special = voice || action || isDelivery(p)
+  const grant = isPageGrant(p)
+  const special = voice || action || isDelivery(p) || grant
   const summary = delivery ? t(`changes.delivery.title.${delivery.oldAnswer ? 'answer' : delivery.op}`, {
     addon: delivery.addonName, place: deliveryPlace(delivery.item, t),
     ...(delivery.oldAnswer && { old: t(`changes.delivery.who.${delivery.oldAnswer}`), new: t(`changes.delivery.who.${delivery.answer}`) }),
@@ -372,6 +398,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
       {voice && <VoiceProfilePreview p={p} t={t} admin={isAdmin} />}
       {action && <PluginActionPreview p={p} t={t} />}
       {delivery && <DeliveryPreview f={delivery} t={t} />}
+      {grant && <PageGrantPreview f={pageGrantFields(p)} t={t} />}
       {!knowledge && !special && current !== undefined && edit === null && <Diff before={current ?? ''} after={p.content || ''} target={target} t={t} />}
       {!knowledge && !special && current === null && <p className="cx-help">{t('changes.unreadFile')}</p>}
       {edit !== null ? (
@@ -397,7 +424,7 @@ export default function ChangeProposalCard({ id, initial, t, tick = 0 }) {
         <span className="cx-pending__acts">
           <button type="button" className="cx-btn cx-btn--primary" disabled={!!busy}
             onClick={() => act('confirm', () => (isDelivery(p) ? chatChangesApi.confirmDelivery(p.id) : chatChangesApi.confirm(p.id)), t('changes.announce.applied'))}
-          >{t(voice ? 'changes.voice.confirm' : 'changes.confirm')}</button>
+          >{t(voice ? 'changes.voice.confirm' : grant ? 'changes.pageGrant.confirm' : 'changes.confirm')}</button>
           {delivery?.op === 'add' && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setPicking(true)} data-testid="change-choose-another">{t('changes.delivery.another')}</button>}
           {!special && <button type="button" className="cx-btn" disabled={!!busy} onClick={() => setEdit(p.content || '')}>{t('changes.edit')}</button>}
           <button type="button" className="cx-btn" disabled={!!busy}

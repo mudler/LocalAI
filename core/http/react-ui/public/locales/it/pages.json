@@ -294,6 +294,92 @@
     "sending": "Invio",
     "sent": "Inviato a {{title}}",
     "openChat": "Apri chat",
-    "failed": "Non inviato: {{message}}"
+    "failed": "Non inviato: {{message}}",
+    "aiChat": "Alla chat di questa pagina. La risposta torna alla pagina."
+  },
+  "ai": {
+    "someone": "l'autore della pagina",
+    "kind": {
+      "model": "Modello",
+      "agent": "Agente",
+      "chat": "Chat"
+    },
+    "mode": {
+      "viewer": "Visitatore",
+      "author": "Autore"
+    },
+    "limits": "{{rate}} chiamate al minuto, {{tokens}} token al giorno",
+    "runsOn": {
+      "viewer": "Usa il tuo account",
+      "author": "Usa l'account di {{author}}",
+      "authorOwn": "Usa il tuo account, come autore"
+    },
+    "sharedAgent": "Un agente pubblicato è un agente condiviso: chiunque usi questa pagina parla con lo stesso agente e ne condivide il contesto.",
+    "consent": {
+      "title": "Questa pagina vuole usare l'IA",
+      "body": "Può chiamare solo ciò che è elencato qui. Ogni riga dice su quale account gira la chiamata.",
+      "changedTitle": "Questa pagina è cambiata e vuole usare l'IA",
+      "changedBody": "Il codice è cambiato da quando l'hai consentito. Ricontrolla l'elenco prima di consentire.",
+      "allow": "Consenti",
+      "without": "Apri senza IA",
+      "chatNote": "Ogni messaggio va alla chat di questa pagina nel tuo account solo dopo che premi Invia. La pagina legge la risposta e può cambiare ciò che mostra in base a essa.",
+      "authorReads": "{{author}} può leggere ciò che scrivi a questo agente nella chat della pagina.",
+      "agentTools": "Esegue questo agente con i suoi strumenti e le sue skill. Agiscono con il tuo accesso.",
+      "agentToolsAuthor": "Esegue questo agente di {{author}} con i suoi strumenti e le sue skill. Agiscono con l'accesso di {{author}}.",
+      "chatTools": "La chat ha gli strumenti e le skill delle tue chat. Agiscono con il tuo accesso.",
+      "tools": "La pagina scrive i messaggi a questi agenti e chat, quindi può far agire i loro strumenti. Uno strumento che chiede prima di agire chiede ancora nella chat, e la pagina non può rispondere al suo posto."
+    },
+    "settings": {
+      "open": "Accesso all'IA",
+      "title": "Cosa può usare questa pagina?",
+      "subtitle": "I modelli e gli agenti che questa pagina può chiamare. Una modifica crea una nuova versione della pagina, quindi chi la usa deve confermare di nuovo.",
+      "close": "Chiudi",
+      "done": "Fatto",
+      "loadFailed": "Non è stato possibile leggere l'elenco degli accessi: {{message}}",
+      "col": {
+        "kind": "Tipo",
+        "name": "Nome",
+        "runsAs": "Gira come",
+        "limits": "Limiti",
+        "actions": "Azioni"
+      },
+      "notPublished": "Non pubblicato",
+      "notDeclared": "Non nella pagina",
+      "noLimits": "I tuoi limiti",
+      "publish": "Pubblica",
+      "revoke": "Revoca",
+      "remove": "Rimuovi",
+      "removeLabel": "Rimuovi l'accesso a {{name}}",
+      "authorWarnTitle": "L'accesso da autore usa il tuo account.",
+      "authorWarn": "Le chiamate con accesso da autore consumano la tua quota, non quella di chi apre la pagina. Puoi revocarlo in qualsiasi momento.",
+      "add": "Aggiungi accesso",
+      "rate": "Chiamate al minuto per persona",
+      "tokens": "Token al giorno per persona",
+      "save": "Aggiungi",
+      "saveAndPublish": "Aggiungi e pubblica",
+      "cancel": "Annulla",
+      "modeHelp": {
+        "viewer": "La chiamata gira sull'account di chi apre la pagina, con i suoi limiti.",
+        "author": "La chiamata gira sul tuo account. Possono usarla solo le persone che hanno effettuato l'accesso."
+      },
+      "errors": {
+        "kind": "Scegli cosa aggiungere.",
+        "id": "Indica il modello o l'agente.",
+        "duplicate": "La pagina ha già questo accesso.",
+        "rate": "Inserisci un numero di chiamate da 1 a 600.",
+        "tokens": "Inserisci un numero di token da 1 a 10.000.000.",
+        "chatAuthor": "La chat gira sempre come la persona che usa la pagina. Scegli quella persona.",
+        "changed": "La pagina è cambiata da quando l'elenco è stato letto, oppure non dichiara più questo accesso. Non è stato pubblicato nulla. Controlla l'elenco e riprova."
+      },
+      "chatSwitch": "Lascia che questa pagina chatti con l'assistente",
+      "chatSwitchHelp": "La pagina può inviare messaggi alla propria chat, che ha gli strumenti e le skill delle chat della persona. Chi usa la pagina conferma ogni messaggio prima che venga inviato.",
+      "chatSwitchFirst": "Attivo: salvato con il primo accesso che aggiungi qui sotto.",
+      "listTitle": "Accesso all'IA",
+      "none": "Questa pagina non può chiamare alcun modello o agente.",
+      "stale": "Modificata dopo la pubblicazione",
+      "directWarn": "Chiunque abbia effettuato l'accesso e possa aprire la pagina può chiamarlo direttamente, entro questi limiti.",
+      "withTools": "Funziona con i suoi strumenti e le sue skill",
+      "toolsWarn": "Un agente funziona con i suoi strumenti e le sue skill, e la chat della pagina con gli strumenti delle chat della persona. La pagina scrive i messaggi, quindi può usare questi strumenti: con l'accesso di chi apre la pagina in modalità visitatore, e con il tuo accesso in modalità autore."
+    }
   }
 }

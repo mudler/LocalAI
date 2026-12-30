@@ -1278,6 +1278,7 @@
       "profile": "Profil",
       "skill": "Skill",
       "page": "Seite",
+      "page_grant": "Seitenzugriff",
       "dashboard": "Dashboard",
       "knowledge": "Wissen",
       "voice_profile": "Stimmprofil",
@@ -1437,6 +1438,27 @@
         "still": "Die eigenen Einstellungen von {{addon}} können weiterhin dorthin oder anderswohin senden.",
         "stillDefault": "{{bots}} ist eine Standardverbindung von {{addon}} und erhält weiterhin seine Nachrichten. Die eigenen Einstellungen können weiterhin dorthin oder anderswohin senden."
       }
+    },
+    "pageGrant": {
+      "label": "Zugriff zum Veröffentlichen für eine Seite",
+      "page": "Seite",
+      "what": "Nutzen",
+      "runsAs": "Läuft als",
+      "runsAsYou": "Du: Die Aufrufe nutzen dein Konto und dein Kontingent",
+      "limits": "Limits pro Person",
+      "limitsValue": "{{rate}} Aufrufe pro Minute, {{tokens}} Tokens pro Tag",
+      "limitsDefault": "Die Limits, die die Seite angibt",
+      "kind": {
+        "model": "Modell",
+        "agent": "Agent"
+      },
+      "warn": "Alle, die diese Seite öffnen können, dürfen dies in deinem Namen nutzen, innerhalb dieser Limits, bis du es widerrufst.",
+      "sharedAgent": "Das ist ein gemeinsamer Agent: Alle, die die Seite nutzen, sprechen mit demselben Agenten und teilen seinen Kontext.",
+      "help": "Es gilt nur für diese Version der Seite. Eine Änderung der Seite braucht eine neue Bestätigung. Du kannst es in den KI-Zugriffseinstellungen der Seite oder mit Rückgängig widerrufen.",
+      "confirm": "Veröffentlichen",
+      "unread": "Dieser Zugriff kann nicht gelesen werden. Bestätige ihn nicht.",
+      "direct": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen.",
+      "agentTools": "Der Agent läuft mit seinen eigenen Werkzeugen und Skills und deinem Zugriff, für alle, die die Seite nutzen."
     }
   },
   "proposalsPage": {

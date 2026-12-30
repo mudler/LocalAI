@@ -1,6 +1,9 @@
 package schema
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // PagesPage is one page of the user's workspace: the folder pages/<name>/ of
 // the home, with an index.html.
@@ -14,6 +17,11 @@ type PagesPage struct {
 	// (a widget of type page in LocalAI/home.json). Absent when the page has
 	// none.
 	Widget *PagesWidget `json:"widget,omitempty"`
+	// Grants is what the page asks to call, from the grants block of its
+	// page.json: models, saved agents and the chat of the person. A page
+	// without grants has no access. They are a request: a grant in author
+	// mode works only after the author published it.
+	Grants []PageGrant `json:"grants,omitempty"`
 	// Source is "own" for a page in the user's home and "shared" for a page of
 	// a shared folder.
 	Source string `json:"source"`
@@ -250,4 +258,52 @@ type PagesErrorRequest struct {
 // PagesErrorResponse says whether the error was kept.
 type PagesErrorResponse struct {
 	Recorded bool `json:"recorded"`
+}
+
+// PagesAIRequest is a call of a page to a model, a saved agent or its chat
+// through the host (the page SDK). The page's page.json must declare a grant
+// for kind and id.
+type PagesAIRequest struct {
+	// Kind is model, agent or chat.
+	Kind string `json:"kind"`
+	// ID is the model name or the saved agent ID; empty for chat.
+	ID string `json:"id,omitempty"`
+	// Request is, for model, an OpenAI chat completion request (messages and
+	// sampling fields; model and stream are set by the server; tools,
+	// tool_choice, tool messages and every other field are dropped), and for
+	// agent and chat a PagesAIMessage.
+	Request json.RawMessage `json:"request" swaggertype:"object"`
+}
+
+// PagesAIMessage is the request of an agent or chat call.
+type PagesAIMessage struct {
+	// Message is the text to send, at most 4000 characters.
+	Message string `json:"message"`
+	// Model is the model of a new chat (kind chat, viewer mode only). Empty
+	// takes the model of the viewer's most recent chat. An agent always runs
+	// on its own model.
+	Model string `json:"model,omitempty"`
+}
+
+// PagesAIError is the error of a page SDK call, before the stream starts or as
+// a data line of the stream. Code is one of not_declared, no_access,
+// not_published, rate_limited, budget_exceeded, aborted, page_changed,
+// unavailable and invalid_request.
+type PagesAIError struct {
+	Error PagesAIErrorBody `json:"error"`
+}
+
+// PagesAIErrorBody is the code and the message of a PagesAIError.
+type PagesAIErrorBody struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// PagesAIEvent is a data line of the stream of an agent or chat call: type
+// text with a delta of the answer, type tool with the name of a tool the turn
+// started, or done at the end (followed by data: [DONE]).
+type PagesAIEvent struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+	Name string `json:"name,omitempty"`
 }

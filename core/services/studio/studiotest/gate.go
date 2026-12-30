@@ -3,6 +3,7 @@ package studiotest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 
@@ -25,8 +26,15 @@ type GateHarness struct {
 	// PauseSteps, when set, makes every turn end as one that reached a step
 	// limit of that many steps (a paused event before it returns).
 	PauseSteps int
+	// Call, when set, makes every turn call the tool of that name once, with
+	// CallArgs (nil: {}), the way a harness does: a tool_start event, the
+	// run, a tool_end event. A tool the session was not given is an error
+	// result. Called returns what each call got.
+	Call     string
+	CallArgs json.RawMessage
 
 	mu        sync.Mutex
+	called    []CallResult
 	sent      []string
 	delivered [][]string
 	settles   []error
@@ -62,6 +70,19 @@ func (g *GateHarness) Settles() []error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return append([]error(nil), g.settles...)
+}
+
+// CallResult is what one call of GateHarness.Call got.
+type CallResult struct {
+	Output string
+	Err    error
+}
+
+// Called returns the results of the calls of GateHarness.Call, in order.
+func (g *GateHarness) Called() []CallResult {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return append([]CallResult(nil), g.called...)
 }
 
 // Boundaries returns how many model requests the harness has handled.
@@ -100,11 +121,15 @@ func (s *gateSession) Send(ctx context.Context, text string) error {
 	g.mu.Lock()
 	g.sent = append(g.sent, withoutHostNotes(text))
 	n := g.Requests
+	call, args := g.Call, g.CallArgs
 	g.mu.Unlock()
 	if n == 0 {
 		n = 1
 	}
 	s.env.Emit(session.Event{Kind: session.KindText, Text: "working on: " + text})
+	if call != "" {
+		s.callTool(ctx, call, args)
+	}
 	for i := 1; i <= n; i++ {
 		if err := s.wait(ctx, g.Gate); err != nil {
 			return err
@@ -144,6 +169,26 @@ func (s *gateSession) Send(ctx context.Context, text string) error {
 		s.env.Emit(session.Event{Kind: session.KindPaused, Steps: g.PauseSteps})
 	}
 	return nil
+}
+
+// callTool runs the tool name of the session as a harness does, with its
+// events, and records the result.
+func (s *gateSession) callTool(ctx context.Context, name string, args json.RawMessage) {
+	if args == nil {
+		args = json.RawMessage(`{}`)
+	}
+	s.env.Emit(session.Event{Kind: session.KindToolStart, Tool: &session.ToolEvent{Name: name}})
+	res := CallResult{Err: errors.New("no such tool: " + name)}
+	for _, t := range s.env.Tools {
+		if t.Name == name && t.Run != nil {
+			res.Output, res.Err = t.Run(ctx, args)
+			break
+		}
+	}
+	s.env.Emit(session.Event{Kind: session.KindToolEnd, Tool: &session.ToolEvent{Name: name, OK: res.Err == nil, Output: res.Output}})
+	s.g.mu.Lock()
+	s.g.called = append(s.g.called, res)
+	s.g.mu.Unlock()
 }
 
 func (s *gateSession) wait(ctx context.Context, ch chan struct{}) error {

@@ -159,7 +159,9 @@ func (a *Application) initStudioService() {
 		HelperModels:      a.studioHelperModels,
 		RemoteModels:      a.studioRemoteModels,
 		PageConsents:      a.studioPageConsents(),
+		PageGrants:        a.studioPageGrants(),
 		PageErrors:        a.studioPageErrors(),
+		PageUsage:         a.studioPageUsage(),
 		SharedFolderAudit: a.studioSharedFolderAudit(),
 		Proposals:         a.studioProposalStore(),
 		UserSetting:       a.studioUserSetting,
@@ -914,6 +916,30 @@ func (a *Application) studioPageConsents() pages.ConsentStore {
 	return st
 }
 
+// studioPageGrants opens the store of the author grants of pages, like the
+// consents: the auth database (shared by the frontends of a cluster, so a
+// revoke holds on every frontend at the next call), a file under the data
+// path, or memory.
+func (a *Application) studioPageGrants() pages.GrantStore {
+	var (
+		st  pages.GrantStore
+		err error
+	)
+	switch {
+	case a.authDB != nil:
+		st, err = pages.NewGORMGrants(a.authDB)
+	case a.applicationConfig.DataPath != "":
+		st, err = pages.NewJSONGrants(filepath.Join(a.applicationConfig.DataPath, "chats", "pages"))
+	default:
+		st, err = pages.NewJSONGrants("")
+	}
+	if err != nil {
+		xlog.Warn("Chats: the author grants of pages are kept in memory", "error", err)
+		st, _ = pages.NewJSONGrants("")
+	}
+	return st
+}
+
 // studioPageErrors opens the store of the runtime errors of the pages, like the
 // consents: the auth database (shared by the frontends of a cluster), a file
 // under the data path, or memory.
@@ -933,6 +959,22 @@ func (a *Application) studioPageErrors() pages.ErrorStore {
 	if err != nil {
 		xlog.Warn("Chats: the errors of the pages are kept in memory", "error", err)
 		st, _ = pages.NewJSONErrors("")
+	}
+	return st
+}
+
+// studioPageUsage opens the store of the daily token budgets of the
+// author-mode calls of pages: the auth database, shared by the frontends of a
+// cluster, or memory. Without an auth database no viewer is signed in, so no
+// author-mode call runs and memory is enough.
+func (a *Application) studioPageUsage() pages.UsageStore {
+	if a.authDB == nil {
+		return pages.NewMemoryUsage()
+	}
+	st, err := pages.NewGORMUsage(a.authDB)
+	if err != nil {
+		xlog.Warn("Chats: the budgets of the page grants are kept in memory", "error", err)
+		return pages.NewMemoryUsage()
 	}
 	return st
 }

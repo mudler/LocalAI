@@ -7,6 +7,9 @@ import PageFrame from '../components/PageFrame'
 import PageLinkAsk from '../components/PageLinkAsk'
 import { usePageLinks } from '../hooks/usePageLinks'
 import TrustSheet, { SourceSheet } from '../components/pages/TrustSheet'
+import PageAiConsent from '../components/pages/PageAiConsent'
+import { usePageAi } from '../hooks/usePageAi'
+import { sharedPageKey } from '../utils/pageAiConsent'
 import { useTheme } from '../contexts/ThemeContext'
 import { chatsApi, sharedPagesApi } from '../utils/api'
 import { CAP_CHAT } from '../utils/capabilities'
@@ -183,6 +186,17 @@ export default function SharedPageView() {
     list: async (dir) => (await watch(sharedPagesApi.files(folder, name, frame, dir))).entries || [],
   } : null), [folder, name, frame?.hash, frame?.token, watch]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The AI of the page: asked after the version was allowed to run, and again
+  // when its code changes. Author-mode grants run on the author's account.
+  const pageAi = usePageAi({
+    pageKey: sharedPageKey(folder, name),
+    page: run?.page,
+    callPage: (fr, body, signal) => sharedPagesApi.aiCall(folder, name, fr, body, signal),
+    getFrame: () => frame,
+    // onAiConfirm is defined below; it is called only after this render.
+    confirm: (text) => onAiConfirm(text),
+  })
+
   const onPageSend = useCallback((text) => new Promise((resolve, reject) => {
     if (asksRef.current.filter((a) => a.status !== 'sent').length >= MAX_ASKS) {
       reject(new Error('too many messages are waiting'))
@@ -193,8 +207,25 @@ export default function SharedPageView() {
     setAsks((list) => [...list, item])
     chatsApi.list(20, 'chat').then((res) => setChats(res.conversations || [])).catch(() => {})
   }), [])
+  // The chat kind of the page SDK: the same ask, and the message goes to the
+  // page's chat only after the person pressed Send.
+  const onAiConfirm = useCallback((text) => new Promise((resolve) => {
+    if (asksRef.current.filter((a) => a.status !== 'sent').length >= MAX_ASKS) {
+      resolve(false)
+      return
+    }
+    const item = { id: ++nextAsk, text, ai: true, resolve: (r) => resolve(Boolean(r?.sent)), status: 'idle' }
+    asksRef.current = [...asksRef.current, item]
+    setAsks((list) => [...list, item])
+  }), [])
   const patchAsk = (id, patch) => setAsks((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
   const sendAsk = async (a, target) => {
+    if (a.ai) {
+      a.resolve({ sent: true })
+      asksRef.current = asksRef.current.filter((x) => x.id !== a.id)
+      setAsks((list) => list.filter((x) => x.id !== a.id))
+      return
+    }
     patchAsk(a.id, { status: 'sending', error: '' })
     try {
       const res = await sharedPagesApi.send(folder, name, frame, a.text, target, readLastModel(CAP_CHAT))
@@ -311,6 +342,8 @@ export default function SharedPageView() {
         </div>
         {status === 'loading' || !src ? (
           <div className="pg-stage__state" role="status"><Icon name="spinner" spin /> {t('view.loading')}</div>
+        ) : run && (pageAi.state === 'ask' || pageAi.state === 'changed') ? (
+          <PageAiConsent grants={pageAi.grants} changed={pageAi.state === 'changed'} author={authorOf(run.page, t('trust.someone'))} onAllow={pageAi.allow} onWithout={pageAi.openWithout} />
         ) : run && !navigated ? (
           <PageFrame
             key={frameKey}
@@ -325,6 +358,7 @@ export default function SharedPageView() {
             onNavigated={() => setNavigated(true)}
             onLink={links.onLink}
             onRefused={onRefused}
+            ai={pageAi.frameAi}
           />
         ) : run && navigated ? (
           <div className="pg-stage__state" role="alert" data-testid="page-navigated">

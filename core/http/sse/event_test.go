@@ -71,3 +71,28 @@ func BenchmarkWriteEvent(b *testing.B) {
 		}
 	})
 }
+
+// flushBuffer is a Flusher that counts its flushes.
+type flushBuffer struct {
+	bytes.Buffer
+	flushes int
+}
+
+func (f *flushBuffer) Flush() { f.flushes++ }
+
+var _ = Describe("WriteData", func() {
+	It("writes one event without a name and flushes it", func() {
+		var w flushBuffer
+		Expect(WriteData(&w, sampleDelta{Type: "text", Text: "hi"})).To(Succeed())
+		Expect(WriteRaw(&w, "[DONE]")).To(Succeed())
+		Expect(w.String()).To(Equal("data: {\"type\":\"text\",\"text\":\"hi\"}\n\ndata: [DONE]\n\n"))
+		Expect(w.flushes).To(Equal(2))
+	})
+
+	It("writes nothing for a value it cannot encode", func() {
+		var w flushBuffer
+		Expect(WriteData(&w, math.Inf(1))).To(MatchError(ErrEncode))
+		Expect(w.Len()).To(BeZero())
+		Expect(w.flushes).To(BeZero())
+	})
+})

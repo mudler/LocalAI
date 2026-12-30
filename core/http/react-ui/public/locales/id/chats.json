@@ -1278,6 +1278,7 @@
       "profile": "Profil",
       "skill": "Skill",
       "page": "Halaman",
+      "page_grant": "Akses halaman",
       "dashboard": "Dasbor",
       "knowledge": "Pengetahuan",
       "voice_profile": "Profil suara",
@@ -1437,6 +1438,27 @@
         "still": "Pengaturan milik {{addon}} masih dapat mengirim ke sana atau ke tempat lain.",
         "stillDefault": "{{bots}} adalah koneksi default {{addon}} dan masih menerima pesannya. Pengaturannya sendiri masih dapat mengirim ke sana atau ke tempat lain."
       }
+    },
+    "pageGrant": {
+      "label": "Akses yang akan dipublikasikan untuk halaman",
+      "page": "Halaman",
+      "what": "Pakai",
+      "runsAs": "Berjalan sebagai",
+      "runsAsYou": "Kamu: panggilan memakai akun dan kuotamu",
+      "limits": "Batas untuk tiap orang",
+      "limitsValue": "{{rate}} panggilan per menit, {{tokens}} token per hari",
+      "limitsDefault": "Batas yang dideklarasikan halaman",
+      "kind": {
+        "model": "Model",
+        "agent": "Agen"
+      },
+      "warn": "Semua orang yang bisa membuka halaman ini bisa memakainya sebagai kamu, dalam batas ini, sampai kamu mencabutnya.",
+      "sharedAgent": "Ini satu agen bersama: semua orang yang memakai halaman berbicara dengan agen yang sama dan berbagi konteksnya.",
+      "help": "Hanya berlaku untuk versi halaman ini. Perubahan pada halaman perlu konfirmasi baru. Kamu bisa mencabutnya di pengaturan akses AI halaman atau dengan Urungkan.",
+      "confirm": "Publikasikan",
+      "unread": "Akses ini tidak bisa dibaca. Jangan konfirmasi.",
+      "direct": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini.",
+      "agentTools": "Agen berjalan dengan alat dan skill miliknya serta akses Anda, untuk semua orang yang memakai halaman."
     }
   },
   "proposalsPage": {

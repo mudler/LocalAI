@@ -294,6 +294,92 @@
     "sending": "Wird gesendet",
     "sent": "Gesendet an {{title}}",
     "openChat": "Chat öffnen",
-    "failed": "Nicht gesendet: {{message}}"
+    "failed": "Nicht gesendet: {{message}}",
+    "aiChat": "An den Chat dieser Seite. Die Antwort geht an die Seite zurück."
+  },
+  "ai": {
+    "someone": "der Autor der Seite",
+    "kind": {
+      "model": "Modell",
+      "agent": "Agent",
+      "chat": "Chat"
+    },
+    "mode": {
+      "viewer": "Betrachter",
+      "author": "Autor"
+    },
+    "limits": "{{rate}} Aufrufe pro Minute, {{tokens}} Tokens pro Tag",
+    "runsOn": {
+      "viewer": "Läuft mit deinem Konto",
+      "author": "Läuft mit dem Konto von {{author}}",
+      "authorOwn": "Läuft mit deinem Konto, als Autor"
+    },
+    "sharedAgent": "Ein veröffentlichter Agent ist ein gemeinsamer Agent: Alle, die diese Seite nutzen, sprechen mit demselben Agenten und teilen seinen Kontext.",
+    "consent": {
+      "title": "Diese Seite möchte KI nutzen",
+      "body": "Sie kann nur aufrufen, was hier aufgelistet ist. Jede Zeile sagt, mit wessen Konto der Aufruf läuft.",
+      "changedTitle": "Diese Seite wurde geändert und möchte KI nutzen",
+      "changedBody": "Der Code hat sich geändert, seit du es erlaubt hast. Prüfe die Liste noch einmal, bevor du es erlaubst.",
+      "allow": "Erlauben",
+      "without": "Ohne KI öffnen",
+      "chatNote": "Jede Nachricht geht erst an den Chat dieser Seite in deinem Konto, wenn du auf Senden drückst. Die Seite liest die Antwort und kann damit ändern, was sie zeigt.",
+      "authorReads": "{{author}} kann lesen, was du diesem Agenten im Chat der Seite schreibst.",
+      "agentTools": "Führt diesen Agenten mit seinen eigenen Werkzeugen und Skills aus. Sie handeln mit deinem Zugriff.",
+      "agentToolsAuthor": "Führt diesen Agenten von {{author}} mit seinen eigenen Werkzeugen und Skills aus. Sie handeln mit dem Zugriff von {{author}}.",
+      "chatTools": "Der Chat hat die Werkzeuge und Skills deiner Chats. Sie handeln mit deinem Zugriff.",
+      "tools": "Die Seite schreibt die Nachrichten an diese Agenten und Chats und kann so ihre Werkzeuge handeln lassen. Ein Werkzeug, das vor dem Handeln fragt, fragt weiterhin im Chat, und die Seite kann nicht dafür antworten."
+    },
+    "settings": {
+      "open": "KI-Zugriff",
+      "title": "Was darf diese Seite nutzen?",
+      "subtitle": "Die Modelle und Agenten, die diese Seite aufrufen darf. Eine Änderung erzeugt eine neue Version der Seite, deshalb werden die Nutzer erneut gefragt.",
+      "close": "Schließen",
+      "done": "Fertig",
+      "loadFailed": "Die Zugriffsliste konnte nicht gelesen werden: {{message}}",
+      "col": {
+        "kind": "Art",
+        "name": "Name",
+        "runsAs": "Läuft als",
+        "limits": "Limits",
+        "actions": "Aktionen"
+      },
+      "notPublished": "Nicht veröffentlicht",
+      "notDeclared": "Nicht in der Seite",
+      "noLimits": "Deine eigenen Limits",
+      "publish": "Veröffentlichen",
+      "revoke": "Widerrufen",
+      "remove": "Entfernen",
+      "removeLabel": "Zugriff auf {{name}} entfernen",
+      "authorWarnTitle": "Autorenzugriff nutzt dein Konto.",
+      "authorWarn": "Aufrufe mit Autorenzugriff verbrauchen dein Kontingent, nicht das der Person, die die Seite öffnet. Du kannst ihn jederzeit widerrufen.",
+      "add": "Zugriff hinzufügen",
+      "rate": "Aufrufe pro Minute und Person",
+      "tokens": "Tokens pro Tag und Person",
+      "save": "Hinzufügen",
+      "saveAndPublish": "Hinzufügen und veröffentlichen",
+      "cancel": "Abbrechen",
+      "modeHelp": {
+        "viewer": "Der Aufruf läuft mit dem Konto der Person, die die Seite öffnet, und mit deren eigenen Limits.",
+        "author": "Der Aufruf läuft mit deinem Konto. Nur angemeldete Personen können ihn nutzen."
+      },
+      "errors": {
+        "kind": "Wähle, was hinzugefügt werden soll.",
+        "id": "Gib das Modell oder den Agenten an.",
+        "duplicate": "Die Seite hat diesen Zugriff schon.",
+        "rate": "Gib eine Zahl von Aufrufen von 1 bis 600 ein.",
+        "tokens": "Gib eine Zahl von Tokens von 1 bis 10.000.000 ein.",
+        "chatAuthor": "Der Chat läuft immer als die Person, die die Seite nutzt. Wähle diese Person.",
+        "changed": "Die Seite hat sich geändert, seit die Liste gelesen wurde, oder sie deklariert diesen Zugriff nicht mehr. Es wurde nichts veröffentlicht. Prüfe die Liste und versuche es erneut."
+      },
+      "chatSwitch": "Diese Seite mit dem Assistenten chatten lassen",
+      "chatSwitchHelp": "Die Seite kann Nachrichten an ihren eigenen Chat senden, der die Werkzeuge und Skills der Chats der Person hat. Wer die Seite nutzt, bestätigt jede Nachricht, bevor sie gesendet wird.",
+      "chatSwitchFirst": "An: wird mit dem ersten Zugriff gespeichert, den du unten hinzufügst.",
+      "listTitle": "KI-Zugriff",
+      "none": "Diese Seite kann kein Modell und keinen Agenten aufrufen.",
+      "stale": "Seit der Veröffentlichung geändert",
+      "directWarn": "Alle, die angemeldet sind und die Seite öffnen können, können es direkt aufrufen, innerhalb dieser Grenzen.",
+      "withTools": "Läuft mit seinen Werkzeugen und Skills",
+      "toolsWarn": "Ein Agent läuft mit seinen eigenen Werkzeugen und Skills, der Chat der Seite mit den Werkzeugen der Chats der Person. Die Seite schreibt die Nachrichten und kann diese Werkzeuge daher nutzen: im Betrachtermodus mit dem Zugriff der Person, die die Seite öffnet, im Autorenmodus mit deinem Zugriff."
+    }
   }
 }

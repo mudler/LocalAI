@@ -46,6 +46,21 @@ async function handleResponse(response) {
   return response
 }
 
+// A POST whose answer is read as a stream (the AI calls of a page). The same
+// headers and the same 401 handling as fetchJSON; the Response is returned as
+// it is, so the caller reads the body and decides on a refusal.
+async function postStream(endpoint, body, { headers, signal } = {}) {
+  const init = {
+    method: 'POST',
+    headers: languageHeaders(incognitoHeaders({ 'Content-Type': 'application/json', Accept: 'text/event-stream', ...headers })),
+    body: JSON.stringify(body),
+    signal,
+  }
+  const response = await fetch(apiUrl(endpoint), init)
+  if (response.status === 401) reportUnauthorized(response.url)
+  return response
+}
+
 function buildUrl(endpoint, params) {
   const url = new URL(apiUrl(endpoint), window.location.origin)
   if (params) {
@@ -483,6 +498,10 @@ export const pagesApi = {
     method: 'PUT', body: JSON.stringify({ path, content, ...(base ? { base } : {}) }),
   }),
   files: (name, dir) => fetchJSON(`${pageUrl(name)}/files${q({ dir })}`),
+  // page.json of one of your pages, written as a file of your home: the page's
+  // own file route refuses it, since it is code of the page. base is the
+  // version read before; 0 creates the file.
+  writeMeta: (name, content, base) => filesApi.upload(`/pages/${name}/page.json`, new Blob([content], { type: 'application/json' }), { base: base || undefined }),
   // A page that others may edit runs only after its owner allowed the version
   // (the trust sheet): allow records it, stopAllowing takes it back.
   allow: (name, hash, once = false) => fetchJSON(`${pageUrl(name)}/consent`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': name }, body: JSON.stringify({ hash, ...(once ? { once: true } : {}) }) }),
@@ -503,6 +522,24 @@ export const pagesApi = {
   send: (name, text, chatId, model) => postJSON(`${pageUrl(name)}/chat`, {
     text, ...(chatId ? { chat_id: chatId } : {}), ...(model ? { model } : {}),
   }),
+  // The AI calls of a page and the grants the owner publishes for it (author
+  // mode). grants answers {hash, declared, published}; publishGrant binds the grant
+  // to the version named by its hash (409 when the page changed); revokeGrant takes effect on the next call.
+  // The grant routes take only the owner's own browser session, which sends
+  // X-LocalAI-Confirm with the page name. A grant without an id (chat) has the
+  // revoke route without it.
+  grants: (name) => fetchJSON(`${pageUrl(name)}/grants`, { headers: { 'X-LocalAI-Confirm': name } }),
+  publishGrant: (name, grant) => fetchJSON(`${pageUrl(name)}/grants/published`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-LocalAI-Confirm': name }, body: JSON.stringify(grant),
+  }),
+  revokeGrant: (name, kind, id) => fetchJSON(
+    `${pageUrl(name)}/grants/published/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`,
+    { method: 'DELETE', headers: { 'X-LocalAI-Confirm': name } },
+  ),
+  // body is {kind, id, request}; frame is {hash, token} as for the bridge calls.
+  // Every AI call of a page goes here, a viewer-mode model too: the server
+  // keeps only what a page may set and runs the call as the viewer.
+  aiCall: (name, frame, body, signal) => postStream(`${pageUrl(name)}/ai`, body, { headers: frameHeaders(frame), signal }),
   // An error that the page's script threw, for the assistant to read later.
   reportError: (name, error) => postJSON(`${pageUrl(name)}/errors`, error),
   starters: () => fetchJSON('/api/chats/page-starters'),
@@ -537,6 +574,7 @@ export const sharedPagesApi = {
     method: 'PUT', headers: frameHeaders(frame), body: JSON.stringify({ path, content, ...(base ? { base } : {}) }),
   }),
   files: (folder, name, frame, dir) => fetchJSON(`${sharedUrl(folder, name)}/files${q({ dir })}`, { headers: frameHeaders(frame) }),
+  aiCall: (folder, name, frame, body, signal) => postStream(`${sharedUrl(folder, name)}/ai`, body, { headers: frameHeaders(frame), signal }),
   send: (folder, name, frame, text, chatId, model) => fetchJSON(`${sharedUrl(folder, name)}/chat`, {
     method: 'POST', headers: frameHeaders(frame), body: JSON.stringify({ text, ...(chatId ? { chat_id: chatId } : {}), ...(model ? { model } : {}) }),
   }),

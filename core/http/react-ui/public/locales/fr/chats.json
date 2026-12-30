@@ -1278,6 +1278,7 @@
       "profile": "Profil",
       "skill": "Skill",
       "page": "Page",
+      "page_grant": "Accès de page",
       "dashboard": "Tableau de bord",
       "knowledge": "Connaissance",
       "voice_profile": "Profil vocal",
@@ -1437,6 +1438,27 @@
         "still": "Les réglages propres à {{addon}} peuvent encore envoyer là ou ailleurs.",
         "stillDefault": "{{bots}} est une connexion par défaut de {{addon}} et reçoit toujours ses messages. Ses réglages propres peuvent encore envoyer là ou ailleurs."
       }
+    },
+    "pageGrant": {
+      "label": "Accès à publier pour une page",
+      "page": "Page",
+      "what": "Usage",
+      "runsAs": "S’exécute en tant que",
+      "runsAsYou": "Vous : les appels utilisent votre compte et votre quota",
+      "limits": "Limites par personne",
+      "limitsValue": "{{rate}} appels par minute, {{tokens}} tokens par jour",
+      "limitsDefault": "Les limites que la page déclare",
+      "kind": {
+        "model": "Modèle",
+        "agent": "Agent"
+      },
+      "warn": "Toute personne qui peut ouvrir cette page peut l’utiliser en votre nom, dans ces limites, jusqu’à ce que vous le révoquiez.",
+      "sharedAgent": "C’est un agent partagé : toutes les personnes qui utilisent la page parlent au même agent et partagent son contexte.",
+      "help": "Cela ne vaut que pour cette version de la page. Un changement de la page demande une nouvelle confirmation. Vous pouvez le révoquer dans les réglages d’accès à l’IA de la page ou avec Annuler.",
+      "confirm": "Publier",
+      "unread": "Cet accès ne peut pas être lu. Ne le confirmez pas.",
+      "direct": "Toute personne connectée qui peut ouvrir la page peut l'appeler directement, dans ces limites.",
+      "agentTools": "L'agent s'exécute avec ses propres outils et compétences et votre accès, pour toutes les personnes qui utilisent la page."
     }
   },
   "proposalsPage": {

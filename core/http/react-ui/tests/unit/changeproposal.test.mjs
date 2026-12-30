@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   changeWhyKey, askAgainKey,
-  appliedReceiptKey, byteText, changeProposalIds, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isPluginAction, isVoiceProfile, KNOWN_KINDS, pluginActionFields, writesElsewhere, KNOWN_SCOPES, previewLines, sourceOfProposal, targetPath, timeLeft, voiceProfileFields,
+  appliedReceiptKey, byteText, changeProposalIds, changeProposalView, estimatePassages, KNOWLEDGE_MAX_BYTES, knowledgeEntryText, isPageGrant, isPluginAction, isVoiceProfile, KNOWN_KINDS, pageGrantFields, pluginActionFields, writesElsewhere, KNOWN_SCOPES, previewLines, sourceOfProposal, targetPath, timeLeft, voiceProfileFields,
 } from '../../src/utils/changeProposal.js'
 import { diffLines, diffStats, splitLines, withContext } from '../../src/utils/lineDiff.js'
 import { allFiles, groupKind, indexFits, indexUse } from '../../src/utils/memoryFiles.js'
@@ -239,4 +239,16 @@ test('a delivery change that is out of date does not speak of a file', () => {
   assert.equal(changeWhyKey('expired', { kind: 'delivery' }), 'changes.why.expired')
   assert.equal(askAgainKey({ kind: 'delivery' }), 'changes.askAgainDeliveryText')
   assert.equal(askAgainKey({ kind: 'memory' }), 'changes.askAgainText')
+})
+
+test('change proposals: a page_grant names no file, reads its grant and can be undone', () => {
+  const g = proposal({ kind: 'page_grant', target: 'todo', content: '{"kind":"agent","id":"helper","limits":{"rate_per_minute":5,"daily_tokens":2000}}' })
+  assert.ok(KNOWN_KINDS.includes('page_grant'))
+  assert.ok(isPageGrant(g))
+  assert.ok(writesElsewhere(g), 'the card reads no file for its diff')
+  assert.deepEqual(pageGrantFields(g), { page: 'todo', kind: 'agent', id: 'helper', rate: 5, tokens: 2000 })
+  assert.deepEqual(pageGrantFields({ ...g, content: '{"kind":"model","id":"qwen"}' }), { page: 'todo', kind: 'model', id: 'qwen', rate: 0, tokens: 0 })
+  assert.equal(pageGrantFields({ ...g, content: '{"kind":"chat"}' }), null, 'a chat is never published')
+  assert.equal(pageGrantFields({ ...g, content: 'not json' }), null)
+  assert.equal(changeProposalView({ ...g, status: 'applied' }, null, NOW).canUndo, true, 'Undo revokes the grant')
 })

@@ -94,6 +94,12 @@ type Destination struct {
 	Apply func(ctx context.Context, in ApplyInput) error
 	// Undo takes an applied change back.
 	Undo func(ctx context.Context, in ApplyInput) error
+	// Base returns a token of what the change is based on: the version of the
+	// thing the owner looked at. The host keeps it in BaseHash when the
+	// proposal is made and refuses to apply the change when the token is
+	// another one at confirm, so a confirmation never binds to something
+	// that changed after the owner saw the card. Nil: nothing to bind.
+	Base func(ctx context.Context, in ApplyInput) (string, error)
 }
 
 // CheckInput is what Kind.Check judges.

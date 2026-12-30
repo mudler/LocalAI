@@ -294,6 +294,92 @@
     "sending": "Mengirim",
     "sent": "Terkirim ke {{title}}",
     "openChat": "Buka chat",
-    "failed": "Tidak terkirim: {{message}}"
+    "failed": "Tidak terkirim: {{message}}",
+    "aiChat": "Ke obrolan halaman ini. Jawabannya kembali ke halaman."
+  },
+  "ai": {
+    "someone": "penulis halaman",
+    "kind": {
+      "model": "Model",
+      "agent": "Agen",
+      "chat": "Chat"
+    },
+    "mode": {
+      "viewer": "Pengunjung",
+      "author": "Penulis"
+    },
+    "limits": "{{rate}} panggilan per menit, {{tokens}} token per hari",
+    "runsOn": {
+      "viewer": "Berjalan di akunmu",
+      "author": "Berjalan di akun {{author}}",
+      "authorOwn": "Berjalan di akunmu, sebagai penulis"
+    },
+    "sharedAgent": "Agen yang dipublikasikan adalah satu agen bersama: semua orang yang memakai halaman ini berbicara dengan agen yang sama dan berbagi konteksnya.",
+    "consent": {
+      "title": "Halaman ini ingin memakai AI",
+      "body": "Halaman hanya bisa memanggil yang tercantum di sini. Setiap baris menyebut panggilan berjalan di akun siapa.",
+      "changedTitle": "Halaman ini berubah dan ingin memakai AI",
+      "changedBody": "Kode berubah sejak kamu mengizinkannya. Periksa daftarnya lagi sebelum mengizinkan.",
+      "allow": "Izinkan",
+      "without": "Buka tanpa AI",
+      "chatNote": "Setiap pesan masuk ke obrolan halaman ini di akun Anda hanya setelah Anda menekan Kirim. Halaman membaca jawabannya dan dapat mengubah apa yang ditampilkannya.",
+      "authorReads": "{{author}} dapat membaca apa yang Anda tulis ke agen ini di obrolan halaman.",
+      "agentTools": "Menjalankan agen ini dengan alat dan skill miliknya. Alat itu bertindak dengan akses Anda.",
+      "agentToolsAuthor": "Menjalankan agen milik {{author}} ini dengan alat dan skill miliknya. Alat itu bertindak dengan akses {{author}}.",
+      "chatTools": "Obrolan ini punya alat dan skill obrolan Anda. Alat itu bertindak dengan akses Anda.",
+      "tools": "Halaman menulis pesan ke agen dan obrolan ini, jadi halaman dapat membuat alatnya bertindak. Alat yang bertanya sebelum bertindak tetap bertanya di obrolan, dan halaman tidak dapat menjawab untuknya."
+    },
+    "settings": {
+      "open": "Akses AI",
+      "title": "Apa yang boleh dipakai halaman ini?",
+      "subtitle": "Model dan agen yang boleh dipanggil halaman ini. Perubahan membuat versi baru halaman, jadi orang yang memakainya ditanya lagi.",
+      "close": "Tutup",
+      "done": "Selesai",
+      "loadFailed": "Daftar akses tidak bisa dibaca: {{message}}",
+      "col": {
+        "kind": "Jenis",
+        "name": "Nama",
+        "runsAs": "Berjalan sebagai",
+        "limits": "Batas",
+        "actions": "Aksi"
+      },
+      "notPublished": "Belum dipublikasikan",
+      "notDeclared": "Tidak ada di halaman",
+      "noLimits": "Batasmu sendiri",
+      "publish": "Publikasikan",
+      "revoke": "Cabut",
+      "remove": "Hapus",
+      "removeLabel": "Hapus akses ke {{name}}",
+      "authorWarnTitle": "Akses penulis memakai akunmu.",
+      "authorWarn": "Panggilan dengan akses penulis memakai kuotamu, bukan kuota orang yang membuka halaman. Kamu bisa mencabutnya kapan saja.",
+      "add": "Tambah akses",
+      "rate": "Panggilan per menit untuk tiap orang",
+      "tokens": "Token per hari untuk tiap orang",
+      "save": "Tambah",
+      "saveAndPublish": "Tambah dan publikasikan",
+      "cancel": "Batal",
+      "modeHelp": {
+        "viewer": "Panggilan berjalan di akun orang yang membuka halaman, dengan batasnya sendiri.",
+        "author": "Panggilan berjalan di akunmu. Hanya orang yang sudah masuk yang bisa memakainya."
+      },
+      "errors": {
+        "kind": "Pilih apa yang ditambahkan.",
+        "id": "Sebutkan model atau agennya.",
+        "duplicate": "Halaman sudah memiliki akses ini.",
+        "rate": "Masukkan jumlah panggilan dari 1 sampai 600.",
+        "tokens": "Masukkan jumlah token dari 1 sampai 10.000.000.",
+        "chatAuthor": "Chat selalu berjalan sebagai orang yang memakai halaman. Pilih orang itu.",
+        "changed": "Halaman berubah sejak daftar ini dibaca, atau tidak lagi mendeklarasikan akses ini. Tidak ada yang diterbitkan. Periksa daftar dan coba lagi."
+      },
+      "chatSwitch": "Izinkan halaman ini mengobrol dengan asisten",
+      "chatSwitchHelp": "Halaman dapat mengirim pesan ke obrolannya sendiri, yang punya alat dan skill obrolan orang itu. Orang yang memakai halaman mengonfirmasi setiap pesan sebelum dikirim.",
+      "chatSwitchFirst": "Aktif: disimpan bersama akses pertama yang Anda tambahkan di bawah.",
+      "listTitle": "Akses AI",
+      "none": "Halaman ini tidak dapat memanggil model atau agen apa pun.",
+      "stale": "Berubah sejak Anda menerbitkan",
+      "directWarn": "Siapa pun yang sudah masuk dan dapat membuka halaman dapat memanggilnya langsung, dalam batas ini.",
+      "withTools": "Berjalan dengan alat dan skill miliknya",
+      "toolsWarn": "Agen berjalan dengan alat dan skill miliknya, dan obrolan halaman dengan alat obrolan orang itu. Halaman menulis pesannya, jadi halaman dapat memakai alat ini: dengan akses orang yang membuka halaman dalam mode pembaca, dan dengan akses Anda dalam mode penulis."
+    }
   }
 }

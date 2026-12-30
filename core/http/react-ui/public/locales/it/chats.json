@@ -1278,6 +1278,7 @@
       "profile": "Profilo",
       "skill": "Skill",
       "page": "Pagina",
+      "page_grant": "Accesso della pagina",
       "dashboard": "Dashboard",
       "knowledge": "Conoscenza",
       "voice_profile": "Profilo vocale",
@@ -1437,6 +1438,27 @@
         "still": "Le impostazioni di {{addon}} possono ancora inviare lì o altrove.",
         "stillDefault": "{{bots}} è una connessione predefinita di {{addon}} e continua a riceverne i messaggi. Le impostazioni del componente possono ancora inviare lì o altrove."
       }
+    },
+    "pageGrant": {
+      "label": "Accesso da pubblicare per una pagina",
+      "page": "Pagina",
+      "what": "Uso",
+      "runsAs": "Gira come",
+      "runsAsYou": "Tu: le chiamate usano il tuo account e la tua quota",
+      "limits": "Limiti per persona",
+      "limitsValue": "{{rate}} chiamate al minuto, {{tokens}} token al giorno",
+      "limitsDefault": "I limiti che la pagina dichiara",
+      "kind": {
+        "model": "Modello",
+        "agent": "Agente"
+      },
+      "warn": "Chiunque possa aprire questa pagina può usarlo come te, entro questi limiti, finché non lo revochi.",
+      "sharedAgent": "Questo è un agente condiviso: chiunque usi la pagina parla con lo stesso agente e ne condivide il contesto.",
+      "help": "Vale solo per questa versione della pagina. Una modifica alla pagina richiede una nuova conferma. Puoi revocarlo nelle impostazioni di accesso all'IA della pagina o con Annulla.",
+      "confirm": "Pubblica",
+      "unread": "Questo accesso non può essere letto. Non confermarlo.",
+      "direct": "Chiunque abbia effettuato l'accesso e possa aprire la pagina può chiamarlo direttamente, entro questi limiti.",
+      "agentTools": "L'agente funziona con i suoi strumenti e le sue skill e con il tuo accesso, per tutti quelli che usano la pagina."
     }
   },
   "proposalsPage": {

@@ -36,6 +36,7 @@ const proposeChangeDescription = "Ask to change something that lasts: a note in 
 	"kind is memory (a Markdown file under Memory/), profile (the agent's standing rules, at most 4 KiB, scope agent), " +
 	"skill (a full SKILL.md with name and description, target is the skill name, scope user or agent; a skill its owner locked cannot be changed), " +
 	"page (a small app: target is the page name, scope user, files is an object of path to text and must hold index.html), " +
+	"page_grant (lets a page's viewers call one model or agent as the owner: target is the page name, scope user, content is JSON {\"kind\":\"model\"|\"agent\",\"id\":...,\"limits\":{\"rate_per_minute\":N,\"daily_tokens\":N}}; the page must declare the same grant with mode author in page.json first, and the owner alone confirms it, for the version of the page they see), " +
 	"dashboard (the full home.json, scope user; it must follow the schema of the localai-workspace skill) " +
 	"or knowledge (a document or long text to look up later, not a short fact about the person: target is the name of a collection from list_collections, scope user, content is the text, at most 64 KiB; the owner always confirms it before it is indexed). " +
 	scopeSentence +
@@ -53,6 +54,7 @@ var kindScopes = map[contract.ChangeKind][]string{
 	contract.ChangeProfile:   {"agent"},
 	contract.ChangeSkill:     {"user", "agent"},
 	contract.ChangePage:      {"user"},
+	contract.ChangePageGrant: {"user"},
 	contract.ChangeDashboard: {"user"},
 	contract.ChangeKnowledge: {"user"},
 }
@@ -293,7 +295,7 @@ func changeCapability(kind string) string {
 		return contract.CapMemoryWrite
 	case "profile":
 		return contract.CapProfileWrite
-	case "page":
+	case "page", "page_grant":
 		return contract.CapPagesWrite
 	case "dashboard":
 		return contract.CapDashboardWrite

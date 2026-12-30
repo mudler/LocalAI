@@ -206,9 +206,15 @@ func checkPageMeta(text string) error {
 			Size  string `json:"size"`
 			Title string `json:"title"`
 		} `json:"widget"`
+		Grants json.RawMessage `json:"grants"`
 	}
 	if err := json.NewDecoder(bytes.NewReader([]byte(text))).Decode(&m); err != nil {
 		return fmt.Errorf("%s is not a JSON object: %v", pages.MetaFile, err)
+	}
+	// The grants of a page are a request for access: a typo must not pass in
+	// silence, since a grant that is left out simply never works.
+	if _, err := pages.ParseGrants(m.Grants); err != nil {
+		return fmt.Errorf("the grants in %s: %v", pages.MetaFile, strings.TrimPrefix(err.Error(), pages.ErrBadGrant.Error()+": "))
 	}
 	switch {
 	case utf8.RuneCountInString(m.Title) > maxPageTitle:
@@ -232,7 +238,7 @@ func clipText(s string, n int) string {
 
 // registerChangeKinds adds the kinds that go beyond a file name to the host.
 func (c *Changes) registerChangeKinds() error {
-	for _, k := range []proposals.Kind{skillKind, pageKind, dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind(), c.deliveryKind()} {
+	for _, k := range []proposals.Kind{skillKind, pageKind, c.pageGrantKind(), dashboardKind, c.knowledgeKind(), c.voiceProfileKind(), c.pluginKind(), c.deliveryKind()} {
 		if err := c.kinds.Register(k); err != nil {
 			return err
 		}

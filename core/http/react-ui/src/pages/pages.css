@@ -424,3 +424,23 @@
   overflow-wrap: anywhere;
 }
 .pg-source__foot { margin: 0; font-size: var(--text-xs); color: var(--color-text-muted); }
+
+/* AI access: the consent card and the settings sheet of a page */
+.pg-ai__list { list-style: none; margin: 0; padding: 0; width: min(100%, 560px); display: flex; flex-direction: column; gap: var(--spacing-xs); text-align: left; }
+.pg-ai__item { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-sm); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); }
+.pg-ai__what { flex: 1 1 12ch; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pg-ai__kind { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.pg-ai__limits { flex-basis: 100%; color: var(--color-text-secondary); font-size: var(--text-xs); }
+.pg-aiset { display: flex; flex-direction: column; gap: var(--spacing-md); }
+.pg-aiset__switch { display: flex; gap: var(--spacing-sm); align-items: flex-start; font-size: var(--text-sm); }
+.pg-aiset__table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.pg-aiset__table th { text-align: left; color: var(--color-text-secondary); font-weight: var(--font-weight-medium); }
+.pg-aiset__table th, .pg-aiset__table td { padding: var(--spacing-xs) var(--spacing-sm); border-bottom: 1px solid var(--color-border-subtle); vertical-align: middle; }
+.pg-aiset__acts { display: flex; flex-wrap: wrap; gap: var(--spacing-xs); justify-content: flex-end; }
+.pg-aiset__form { display: flex; flex-direction: column; gap: var(--spacing-sm); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); padding: var(--spacing-md); }
+.pg-aiset__form label { display: flex; flex-direction: column; gap: var(--spacing-xs); font-size: var(--text-sm); }
+.pg-aiset__hint { color: var(--color-text-secondary); font-size: var(--text-xs); }
+.pg-aiset__table td .pg-aiset__hint { display: block; }
+.pg-aiset__heading { margin: 0; font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+.pg-ai__note { margin: 0; color: var(--color-text-secondary); font-size: var(--text-xs); }
+.pg-ai__item .pg-ai__note { flex-basis: 100%; }

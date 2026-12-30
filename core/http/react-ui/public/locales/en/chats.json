@@ -1681,6 +1681,7 @@
       "profile": "Profile",
       "skill": "Skill",
       "page": "Page",
+      "page_grant": "Page access",
       "dashboard": "Dashboard",
       "knowledge": "Knowledge",
       "voice_profile": "Voice profile",
@@ -1840,6 +1841,27 @@
         "still": "{{addon}}’s own settings may still send there or elsewhere.",
         "stillDefault": "{{bots}} is a default connection of {{addon}} and still gets its messages. Its own settings may still send there or elsewhere."
       }
+    },
+    "pageGrant": {
+      "label": "Access to publish for a page",
+      "page": "Page",
+      "what": "Use",
+      "runsAs": "Runs as",
+      "runsAsYou": "You: the calls use your account and your quota",
+      "limits": "Limits for each person",
+      "limitsValue": "{{rate}} calls a minute, {{tokens}} tokens a day",
+      "limitsDefault": "The limits that the page declares",
+      "kind": {
+        "model": "Model",
+        "agent": "Agent"
+      },
+      "warn": "Everyone who can open this page can use this as you, within these limits, until you revoke it.",
+      "sharedAgent": "This is one shared agent: everyone who uses the page talks to the same agent and shares its context.",
+      "help": "It works only for this version of the page. A change to the page needs a new confirmation. You can revoke it in the AI access settings of the page or with Undo.",
+      "confirm": "Publish",
+      "unread": "This access cannot be read. Do not confirm it.",
+      "direct": "Anyone who is signed in and can open the page can call it directly, within these limits.",
+      "agentTools": "The agent runs with its own tools and skills and your access, for everyone who uses the page."
     }
   },
   "proposalsPage": {

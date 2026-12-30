@@ -11896,6 +11896,83 @@
                 }
             }
         },
+        "/api/chats/pages/{name}/ai": {
+            "post": {
+                "description": "The page SDK. The UI calls it for the page in its frame, for every call and every mode; the page stays offline. page.json must declare a grant for kind and id (\"grants\"); a call it does not declare is refused with not_declared. On your own page every grant runs as you. X-LocalAI-Page-Hash must be the hash of the current version of the page (page_changed otherwise); a page that others may edit also needs your consent to that version, and X-LocalAI-Page-Visit for a visit allowed once. For kind model, request is an OpenAI chat completion request: only messages (roles system, user and assistant; text, or text and images as data: URLs) and the sampling fields are kept; model and stream are set by the server, and tools, tool_choice, tool messages, metadata and every other field are dropped. The stream is OpenAI chat completion chunks ending with data: [DONE]. For kind agent and chat, request is {\"message\": \"...\"}; the message goes to a chat of the page (one per page and agent) in the account the call runs as. It is a normal chat: an agent runs with its own configured tools and skills, and a chat with the tools of that person, with the usual confirmations. The stream is {\"type\":\"text\",\"text\":...} lines and {\"type\":\"tool\",\"name\":...} lines for each tool the turn starts, then {\"type\":\"done\"} and data: [DONE]. A refusal before the stream is JSON {\"error\":{\"code\",\"message\"}}; a failure during the stream is such an object as a data line. Codes: not_declared, no_access, not_published, rate_limited, budget_exceeded, aborted, page_changed, unavailable, invalid_request.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared or no_access",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed: the page changed since the frame loaded it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/chats/pages/{name}/chat": {
             "post": {
                 "description": "The UI calls this after the person saw the message and chose Send. The message is added to the chat as a user message that says which page it comes from, so it shows in the chat before the assistant answers. Without chat_id it goes to the page's own chat, created on first use with model (or the model of your most recent chat). Rate limited per page.",
@@ -12232,6 +12309,155 @@
                     },
                     "400": {
                         "description": "The path leaves the page's folder",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants": {
+            "get": {
+                "description": "declared is the grants block of the page's page.json: what the page asks to call (a model, a saved agent or the chat), in mode viewer (the call runs as whoever views the page) or author (it runs as you). published is the author grants you confirmed, with the limits each viewer gets; stale is set on one that you confirmed for an earlier version of the page, which does not work until you publish it again. hash is the version of the page that a publish binds to. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). A page that is not yours and a page that does not exist get 404. No MCP tool maps to this route.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "List the grants a page of your home declares and the ones you published (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The declared and the published grants",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants/published": {
+            "put": {
+                "description": "Lets the viewers of the page call the model or saved agent as you, within the limits, for the version of the page that runs now. The page must declare the same grant with mode author in its page.json (409 otherwise). limits default to the ones the page declares; rate_per_minute is 1 to 600 and daily_tokens 1 to 10000000, for each viewer. When hash is sent and the page is another version, the answer is 409 and nothing is published. Any change to the page's code needs a new publish. For an agent, all viewers share one agent and its context. It has the same effect as confirming a page_grant card. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). Safe to repeat. No MCP tool maps to this route: only you can grant author access.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Publish a model or an agent for a page of your home (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The model or agent, and the limits",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagePublishGrantRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants after the change",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "A grant that is not valid",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "The page does not declare this grant in author mode, or it changed since you looked at it",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/pages/{name}/grants/published/{kind}/{id}": {
+            "delete": {
+                "description": "Removes the published grant. It holds from the next call of the page on every frontend: a page that is open stops at that call with the error not_published. Calls that already streamed are not cut. Accepted only from your own browser session (same-origin fetch, X-LocalAI-Confirm equal to the page name, no API key, no tool, agent or MCP marker). Safe to repeat. Only a model or an agent is ever published (a chat runs as the viewer), so the id is required. No MCP tool maps to this route.",
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Take back a model or an agent that you published for a page (owner, UI only).",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "model or agent",
+                        "name": "kind",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "model or agent id",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The grants after the change",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PageGrantsResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Not your own browser session, or the pages feature is off",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
                         }
@@ -13625,6 +13851,90 @@
                         "description": "No such page, or no access to its folder",
                         "schema": {
                             "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/chats/shared-pages/{folder}/{name}/ai": {
+            "post": {
+                "description": "As for your own pages, with your consent to the version that runs (X-LocalAI-Page-Hash, and X-LocalAI-Page-Visit for a visit allowed once; no_access without it). A viewer-mode grant runs as you, with your model allowlist, quota and permissions. An author-mode grant runs as the person who shared the page, only for a signed-in viewer, only when that person published the grant for the current version of the page (not_published otherwise; a change of the page's code needs a new publish), and within the limits they set for each viewer: at most 2 calls at once and calls per minute (rate_limited), and tokens per day, UTC (budget_exceeded). A call reserves its share of the day's tokens when it starts and gives back what it did not use; the tokens are counted from the stream, also when the call is aborted. The calls at once and the rate are counted on each server; only the daily budget is stored. A page of a folder that an administrator shared has no author: its author-mode grants are not_published. An author's agent is one conversation that every viewer shares, and its author can read it; one turn runs at most 2 minutes, and a viewer has at most one turn running or waiting. A chat grant runs as the viewer only.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "pages"
+                ],
+                "summary": "Call a model, an agent or a chat for a shared page (bridge ai.call).",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "shared folder id",
+                        "name": "folder",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "page name",
+                        "name": "name",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the call",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The answer as server-sent events",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "403": {
+                        "description": "not_declared, no_access or not_published",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "404": {
+                        "description": "No such page (no_access)",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "409": {
+                        "description": "page_changed",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited or budget_exceeded",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/schema.PagesAIError"
                         }
                     }
                 }
@@ -34058,6 +34368,7 @@
                 "profile",
                 "skill",
                 "page",
+                "page_grant",
                 "dashboard",
                 "knowledge",
                 "voice_profile",
@@ -34069,6 +34380,7 @@
                 "ChangeProfile",
                 "ChangeSkill",
                 "ChangePage",
+                "ChangePageGrant",
                 "ChangeDashboard",
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
@@ -60892,6 +61204,109 @@
                 }
             }
         },
+        "schema.PageGrant": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model or the saved agent; empty for chat.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is model, agent or chat.",
+                    "type": "string"
+                },
+                "limits": {
+                    "description": "Limits are set on an author grant only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.PageGrantLimits"
+                        }
+                    ]
+                },
+                "mode": {
+                    "description": "Mode is viewer (the call runs as the person who views the page) or\nauthor (it runs as the author of the page, after the author published\nthe grant for this version of the page).",
+                    "type": "string"
+                }
+            }
+        },
+        "schema.PageGrantLimits": {
+            "type": "object",
+            "properties": {
+                "daily_tokens": {
+                    "description": "DailyTokens is the most tokens one viewer uses in a day, counted from\nthe tokens that were streamed.",
+                    "type": "integer"
+                },
+                "rate_per_minute": {
+                    "description": "RatePerMinute is the most calls one viewer makes in a minute.",
+                    "type": "integer"
+                }
+            }
+        },
+        "schema.PageGrantsResponse": {
+            "type": "object",
+            "properties": {
+                "declared": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PageGrant"
+                    }
+                },
+                "hash": {
+                    "description": "Hash is the version of the page that a confirmation binds to.",
+                    "type": "string"
+                },
+                "published": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PagePublishedGrant"
+                    }
+                }
+            }
+        },
+        "schema.PagePublishGrantRequest": {
+            "type": "object",
+            "properties": {
+                "hash": {
+                    "description": "Hash is the version of the page that the author looked at. When it is\nnot the current one the answer is 409 and nothing is published.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "limits": {
+                    "description": "Limits default to the ones the page declares.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/schema.PageGrantLimits"
+                        }
+                    ]
+                }
+            }
+        },
+        "schema.PagePublishedGrant": {
+            "type": "object",
+            "properties": {
+                "confirmed_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "limits": {
+                    "$ref": "#/definitions/schema.PageGrantLimits"
+                },
+                "stale": {
+                    "description": "Stale is set when the page changed after the author confirmed the\ngrant: it does not work until the author confirms it again.",
+                    "type": "boolean"
+                }
+            }
+        },
         "schema.PageShareGrant": {
             "type": "object",
             "properties": {
@@ -60940,6 +61355,42 @@
                 },
                 "role": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIError": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "$ref": "#/definitions/schema.PagesAIErrorBody"
+                }
+            }
+        },
+        "schema.PagesAIErrorBody": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "schema.PagesAIRequest": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "description": "ID is the model name or the saved agent ID; empty for chat.",
+                    "type": "string"
+                },
+                "kind": {
+                    "description": "Kind is model, agent or chat.",
+                    "type": "string"
+                },
+                "request": {
+                    "description": "Request is, for model, an OpenAI chat completion request (messages and\nsampling fields; model and stream are set by the server; tools,\ntool_choice, tool messages and every other field are dropped), and for\nagent and chat a PagesAIMessage.",
+                    "type": "object"
                 }
             }
         },
@@ -61191,6 +61642,13 @@
                 },
                 "folder_id": {
                     "type": "integer"
+                },
+                "grants": {
+                    "description": "Grants is what the page asks to call, from the grants block of its\npage.json: models, saved agents and the chat of the person. A page\nwithout grants has no access. They are a request: a grant in author\nmode works only after the author published it.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/schema.PageGrant"
+                    }
                 },
                 "hash": {
                     "type": "string"

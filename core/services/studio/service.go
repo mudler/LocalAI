@@ -215,10 +215,16 @@ type Deps struct {
 	// PageConsents keeps the consents of the viewers of shared pages. Nil: an
 	// in-memory store, for a single process and tests.
 	PageConsents pages.ConsentStore
+	// PageGrants keeps the author grants that the owners of pages published.
+	// Nil: an in-memory store, for a single process and tests.
+	PageGrants pages.GrantStore
 	// PageErrors keeps the runtime errors of the pages, which the UI records
 	// and the page_errors tool reads. Nil: an in-memory store, for a single
 	// process and tests.
 	PageErrors pages.ErrorStore
+	// PageUsage keeps the daily token budgets of the author-mode calls of
+	// pages. Nil: an in-memory store, for a single process and tests.
+	PageUsage pages.UsageStore
 	// SharedFolderAudit keeps the audit of the shared folders. Nil: an
 	// in-memory audit, for a single process and tests.
 	SharedFolderAudit sharedfolders.AuditStore
@@ -576,6 +582,7 @@ type Service struct {
 	capGate    CapabilityGate // set once by SetCapabilityGate; nil denies
 	ctxfiles   *contextfiles.Loader
 	memory     MemoryProvider // the notes of the chats; see memory.go
+	pageRuns   pageRuns       // the runs of the page chats; see pageai.go
 	// slotWirings is what each provider slot brings to providerslots.go.
 	slotWirings map[string]slotWiring
 	// providerHealth is the circuit breaker of the providers and
@@ -616,6 +623,8 @@ type Service struct {
 	addonRunsState addonRuns
 
 	shared *sharedfolders.Service // the folders an administrator shares
+	// pageGrants publishes the author grants of pages (see pages.Grants).
+	pageGrants *pages.Grants
 
 	egressAuditStore audit.Store // see egress.go
 	egressChats      egressChats // see egresscheck.go
@@ -706,6 +715,12 @@ func New(d Deps) (*Service, error) {
 		// that is taken back drops the consents in the same store.
 		d.PageConsents, _ = pages.NewJSONConsents("")
 	}
+	if d.PageGrants == nil {
+		d.PageGrants, _ = pages.NewJSONGrants("")
+	}
+	if d.PageUsage == nil {
+		d.PageUsage = pages.NewMemoryUsage()
+	}
 	log := d.Logger
 	if log == nil {
 		log = slog.Default()
@@ -776,6 +791,7 @@ func New(d Deps) (*Service, error) {
 	if err := s.registerGiveResult(); err != nil {
 		return nil, err
 	}
+	s.pageGrants = pages.NewGrants(pages.New(d.Files, pages.WithUserShares(s.UserPageSharesOn)), d.PageGrants)
 	changes, err := newChanges(s)
 	if err != nil {
 		return nil, err
@@ -1338,6 +1354,10 @@ func (s *Service) ExtractLimits() files.ExtractLimits {
 	}
 	return s.d.ExtractLimits()
 }
+
+// PageGrants returns the author grants of pages: the one place that publishes
+// and revokes them, shared by the page endpoints and the page_grant change.
+func (s *Service) PageGrants() *pages.Grants { return s.pageGrants }
 
 // PageConsents returns the store of the consents to shared pages, or nil.
 func (s *Service) PageConsents() pages.ConsentStore { return s.d.PageConsents }
