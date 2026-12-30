@@ -9459,7 +9459,10 @@
       "refuses an import and a commit into project memory",
       "refuses parents, control characters, other users and places that are no mount",
       "takes a chat folder file name with outer spaces",
-      "keeps paths literal for a call that no chat made"
+      "keeps paths literal for a call that no chat made",
+      "logs the cause of an outage and does not send it to the add-on",
+      "saves each of two different layers that one call commits",
+      "says that a commit ran out of time, and logs the cause"
     ],
     "report": ".cache/addons/logs/host-admission.json"
   },
