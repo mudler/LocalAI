@@ -102,6 +102,9 @@ var _ = Describe("TestAddonSettingsAuthorityLegacyWrites", Label("addon-settings
 		Expect(json.Unmarshal(w.Body.Bytes(), &got)).To(Succeed())
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(string(got["addon_host_settings_authority"])).To(Equal(`"owner_required"`))
+		var ownerKeys []string
+		Expect(json.Unmarshal(got["addon_owner_settings"], &ownerKeys)).To(Succeed())
+		Expect(ownerKeys).To(Equal(keys))
 		Expect(string(got["chats_egress_audit_days"])).To(Equal("17"))
 		for _, key := range keys {
 			Expect(got).NotTo(HaveKey(key))
@@ -129,5 +132,6 @@ var _ = Describe("TestAddonSettingsAuthorityLegacyWrites", Label("addon-settings
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(string(got["auto_upgrade_addons"])).To(Equal("false"))
 		Expect(got).NotTo(HaveKey("addon_host_settings_authority"))
+		Expect(got).NotTo(HaveKey("addon_owner_settings"))
 	})
 })

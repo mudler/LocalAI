@@ -36,6 +36,8 @@ export interface ServerSettingsHost {
   applyRuntime(patch: RuntimePatch): Promise<'applied' | 'saved' | 'next-start'>
   /** Queues a change for the next start without sending it now. */
   deferRuntime(patch: RuntimePatch): void
+  /** Runtime keys the running server says the add-on owner holds. */
+  ownerSettings(): readonly string[]
   running(): boolean
   restartRequired(): boolean
   /** The startup settings changed. */
@@ -58,6 +60,7 @@ export function savedSettingSecrets(secrets: SecretStore): Record<string, string
 function locks(h: ServerSettingsHost): ServerSettingsView['locked'] {
   const out: ServerSettingsView['locked'] = {}
   const userEnv = h.userEnv()
+  const owner = new Set(h.ownerSettings())
   for (const s of SERVER_SETTINGS) {
     if (!isEditable(s)) continue
     const system = systemValue(s, h.processEnv)
@@ -66,7 +69,12 @@ function locks(h: ServerSettingsHost): ServerSettingsView['locked'] {
       continue
     }
     // A variable wins over runtime_settings.json; a flag wins over a variable.
-    if (isRuntime(s) && systemValue(s, userEnv) !== undefined) out[s.flag] = { by: 'variable' }
+    if (isRuntime(s) && systemValue(s, userEnv) !== undefined) {
+      out[s.flag] = { by: 'variable' }
+      continue
+    }
+    // The add-on owner is the authority for these runtime keys while add-ons are on.
+    if (isRuntime(s) && owner.has(s.option.runtimeKey!)) out[s.flag] = { by: 'owner' }
   }
   return out
 }
@@ -84,9 +92,12 @@ export function serverSettingsView(h: ServerSettingsHost): ServerSettingsView {
   }
   const pending = h.pendingRuntime()
   for (const k of Object.keys(pending)) file[k] = pending[k]
+  const locked = locks(h)
   for (const s of SERVER_SETTINGS) {
     if (!isEditable(s)) continue
     if (isRuntime(s)) {
+      // An owner-held key is policy from the owner, not the local file's copy.
+      if (locked[s.flag]?.by === 'owner') continue
       const v = fromRuntimeValue(s, file[s.option.runtimeKey!])
       if (v === undefined) continue
       if (isSecret(s)) secretsSet.push(s.flag)
@@ -100,7 +111,7 @@ export function serverSettingsView(h: ServerSettingsHost): ServerSettingsView {
   return {
     values,
     secretsSet,
-    locked: locks(h),
+    locked,
     running: h.running(),
     restartRequired: h.restartRequired(),
     runtimeUnreadable,
@@ -127,7 +138,7 @@ export async function saveServerSettings(h: ServerSettingsHost, changes: ServerS
   for (const [flag, raw] of Object.entries(changes)) {
     const s = serverSetting(flag)
     if (!s || !isEditable(s)) return { ok: false, reason: 'invalid', flag }
-    if (locked[flag]) return { ok: false, reason: 'locked', flag }
+    if (locked[flag]) return { ok: false, reason: locked[flag].by === 'owner' ? 'owner' : 'locked', flag }
     const value = raw === '' ? null : raw
     if (value !== null && settingProblem(s, value)) return { ok: false, reason: 'invalid', flag }
     if (isRuntime(s)) {

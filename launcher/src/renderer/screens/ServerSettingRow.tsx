@@ -25,6 +25,7 @@ export function ServerSettingRow({ setting: s, view, drafts, protection, showNam
   const id = useId()
   const [replacing, setReplacing] = useState(false)
   const lock = view.locked[s.flag]
+  const owner = lock?.by === 'owner'
   const live = isRuntime(s)
   const saved = view.values[s.flag]
   const value = shownValue(s, view, drafts)
@@ -60,7 +61,9 @@ export function ServerSettingRow({ setting: s, view, drafts, protection, showNam
   }
 
   let control: React.ReactNode
-  if (s.type === 'bool') {
+  if (owner) {
+    control = null
+  } else if (s.type === 'bool') {
     const on = switchOn(s, value)
     control = (
       <>
@@ -165,10 +168,10 @@ export function ServerSettingRow({ setting: s, view, drafts, protection, showNam
             <Button size="sm" variant="ghost" aria-label={S.server.resetLabel(s.label)} onClick={() => choose(null)}>{S.server.reset}</Button>
           )}
         </div>
-        {lock && <span className="lnr-setting__note dk-muted">{lock.by === 'system' ? S.server.lockedSystem : S.server.lockedVariable}</span>}
-        {waits && <span className="lnr-setting__note dk-muted">{S.server.afterRestart}</span>}
-        {problem && <span className="lnr-setting__note lnr-setting__note--error" role="alert">{problem}</span>}
-        {warning && <span className="lnr-setting__note lnr-setting__note--warn">{warning}</span>}
+        {lock && <span className="lnr-setting__note dk-muted">{lock.by === 'system' ? S.server.lockedSystem : lock.by === 'variable' ? S.server.lockedVariable : S.server.lockedOwner}</span>}
+        {!owner && waits && <span className="lnr-setting__note dk-muted">{S.server.afterRestart}</span>}
+        {!owner && problem && <span className="lnr-setting__note lnr-setting__note--error" role="alert">{problem}</span>}
+        {!owner && warning && <span className="lnr-setting__note lnr-setting__note--warn">{warning}</span>}
       </div>
     </div>
   )

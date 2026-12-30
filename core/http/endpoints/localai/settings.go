@@ -53,10 +53,9 @@ func GetSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			projection["settings_scope"] = json.RawMessage(`"cluster"`)
 			projection["settings_revision"] = json.RawMessage(strconv.FormatInt(settingsRev, 10))
 			if appConfig.Addons.Enabled {
-				for _, key := range addonHostSettingsKeys {
-					delete(projection, key)
+				if err := markAddonOwnerSettings(projection); err != nil {
+					return err
 				}
-				projection["addon_host_settings_authority"] = json.RawMessage(`"owner_required"`)
 			}
 			return c.JSON(http.StatusOK, projection)
 		}
@@ -74,14 +73,28 @@ func GetSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 			if err := json.Unmarshal(body, &projection); err != nil {
 				return err
 			}
-			for _, key := range addonHostSettingsKeys {
-				delete(projection, key)
+			if err := markAddonOwnerSettings(projection); err != nil {
+				return err
 			}
-			projection["addon_host_settings_authority"] = json.RawMessage(`"owner_required"`)
 			return c.JSON(http.StatusOK, projection)
 		}
 		return c.JSON(http.StatusOK, settings)
 	}
+}
+
+// markAddonOwnerSettings removes the owner's settings from a settings
+// projection and tells clients which settings they are.
+func markAddonOwnerSettings(projection map[string]json.RawMessage) error {
+	for _, key := range addonHostSettingsKeys {
+		delete(projection, key)
+	}
+	keys, err := json.Marshal(addonHostSettingsKeys)
+	if err != nil {
+		return err
+	}
+	projection["addon_owner_settings"] = keys
+	projection["addon_host_settings_authority"] = json.RawMessage(`"owner_required"`)
+	return nil
 }
 
 // settingsProjection is settings as a JSON object, for a response that adds

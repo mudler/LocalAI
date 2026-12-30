@@ -1,8 +1,16 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import generated from '../src/core/serverOptions.generated.json'
 import { settingsLaunch } from '../src/core/serverLaunchSettings'
 import { fromRuntimeValue, isRuntime, isSecret, SERVER_SETTINGS, SERVER_SETTINGS_EXCLUDED, serverSetting, settingProblem, toRuntimeValue, type ServerOption } from '../src/core/serverSettings'
 import { SERVER_SETTINGS_CATALOG } from '../src/core/serverSettingsCatalog'
+import type { LauncherConfig } from '../src/main/config'
+import type { ConfigStore } from '../src/main/configStore'
+import { commandPreview, saveServerSettings, serverSettingsView, type ServerSettingsHost } from '../src/main/serverSettings'
+import type { SecretStore } from '../src/main/secretStore'
+import type { RuntimePatch } from '../src/main/runtimeSettings'
+import { tmpDir } from './helpers'
 
 const options = generated as ServerOption[]
 const s = (flag: string) => serverSetting(flag)!
@@ -88,5 +96,73 @@ describe('validation', () => {
     ['machine-tag', 'a\nb', 'line'],
   ])('%s = %j', (flag, value, want) => {
     expect(settingProblem(s(flag), value)).toBe(want)
+  })
+})
+
+describe('add-on owner locks', () => {
+  function host(over: { owner?: string[]; runtime?: Record<string, unknown>; processEnv?: Record<string, string>; userEnv?: Record<string, string>; pending?: RuntimePatch } = {}) {
+    const file = path.join(tmpDir('srv-settings-'), 'runtime_settings.json')
+    fs.writeFileSync(file, JSON.stringify(over.runtime ?? {}))
+    let config = { extra: {} } as unknown as LauncherConfig
+    const applied: RuntimePatch[] = []
+    const h: ServerSettingsHost = {
+      store: {
+        get: () => config,
+        update: async (fn: (c: LauncherConfig) => LauncherConfig) => {
+          config = fn(config)
+        },
+      } as unknown as ConfigStore,
+      secrets: { state: () => ({ backend: 'session', encryptionAvailable: false, plaintextOptIn: false, unreadable: 0 }), has: () => false, get: () => undefined } as unknown as SecretStore,
+      processEnv: over.processEnv ?? {},
+      userEnv: () => over.userEnv ?? {},
+      runtimeFile: () => file,
+      pendingRuntime: () => over.pending ?? {},
+      ownerSettings: () => over.owner ?? [],
+      applyRuntime: async (p) => {
+        applied.push(p)
+        return 'applied'
+      },
+      deferRuntime: () => undefined,
+      running: () => false,
+      restartRequired: () => false,
+      launchChanged: () => undefined,
+      buildLaunch: () => ({ args: [], env: {} }),
+    }
+    return { h, applied }
+  }
+
+  it('marks an owner-held runtime setting as an owner lock with no value', () => {
+    const { h } = host({ owner: ['auto_upgrade_addons'], runtime: { auto_upgrade_addons: true, threads: 6 } })
+    expect(serverSettingsView(h).locked['auto-upgrade-addons']).toEqual({ by: 'owner' })
+  })
+
+  it('keeps the system and variable locks ahead of the owner lock', () => {
+    const system = host({ owner: ['auto_upgrade_addons'], processEnv: { LOCALAI_AUTO_UPGRADE_ADDONS: 'true' } })
+    expect(serverSettingsView(system.h).locked['auto-upgrade-addons']).toEqual({ by: 'system', value: 'true' })
+    const variable = host({ owner: ['auto_upgrade_addons'], userEnv: { LOCALAI_AUTO_UPGRADE_ADDONS: 'false' } })
+    expect(serverSettingsView(variable.h).locked['auto-upgrade-addons']).toEqual({ by: 'variable' })
+  })
+
+  it('leaves owner-held values out of the view and the command preview', () => {
+    const { h } = host({ owner: ['auto_upgrade_addons'], runtime: { auto_upgrade_addons: true, threads: 6 } })
+    const view = serverSettingsView(h)
+    expect(view.values).toEqual({ threads: '6' })
+    expect(view.secretsSet).toEqual([])
+    const preview = commandPreview(h, {})
+    expect(preview.runtime).toEqual({ threads: 6 })
+    expect(preview.terminal).not.toContain('auto-upgrade-addons')
+  })
+
+  it('also leaves an owner-held credential out of secretsSet', () => {
+    const { h } = host({ owner: ['collections_database_url'], runtime: { collections_database_url: 'postgres://u:secret@db/x' } })
+    const view = serverSettingsView(h)
+    expect(view.locked['collections-database-url']).toEqual({ by: 'owner' })
+    expect(view.secretsSet).toEqual([])
+  })
+
+  it('refuses a save of an owner-held setting with reason owner and applies nothing', async () => {
+    const { h, applied } = host({ owner: ['auto_upgrade_addons'] })
+    expect(await saveServerSettings(h, { 'auto-upgrade-addons': 'true' })).toEqual({ ok: false, reason: 'owner', flag: 'auto-upgrade-addons' })
+    expect(applied).toEqual([])
   })
 })
