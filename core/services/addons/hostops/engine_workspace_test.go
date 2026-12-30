@@ -508,6 +508,27 @@ var _ = Describe("Workspace host operations", func() {
 		Expect(string(second.Result)).To(Equal(string(first.Result)))
 	})
 
+	It("saves each of two different layers that one call commits", func() {
+		// A call commits twice when its sandbox is brought up to date first:
+		// what an earlier call left, then what its own command wrote.
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "hello")
+		f.live("alice", "op1", "act")
+		for i, name := range []string{"proj/first.txt", "proj/second.txt"} {
+			dir := "run" + strconv.Itoa(i)
+			Expect(os.MkdirAll(filepath.Join(f.data, "sandbox", dir), 0o700)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(f.data, "sandbox", dir, "upper.tar"), upperTar(name, "x"), 0o600)).To(Succeed())
+			code, out := f.call("secret", "op1", "workspace.commit", `{`+mounts+`,"dir":"`+dir+`","base":0,"title":"run"}`)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		}
+		for _, name := range []string{"/proj/first.txt", "/proj/second.txt"} {
+			abs, err := f.files.Abs("alice", name)
+			Expect(err).ToNot(HaveOccurred())
+			_, err = f.files.Store().Stat(context.Background(), f.files.Actor("alice"), abs)
+			Expect(err).ToNot(HaveOccurred(), "%s was not saved", name)
+		}
+	})
+
 	It("says that a commit ran out of time, and logs the cause", func() {
 		var log bytes.Buffer
 		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(&log, nil), xlog.LogLevelInfo))

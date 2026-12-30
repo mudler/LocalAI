@@ -269,7 +269,9 @@ func RegisterWorkspace(b *Broker, h *WorkspaceHost) error {
 	}
 	specs := []Spec{
 		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: materializeTimeout, Handler: h.materialize},
-		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, Timeout: commitTimeout, Handler: h.commit},
+		// One call commits twice when its sandbox is refreshed first: the
+		// layer from before, then what its command wrote.
+		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, PerArguments: true, Timeout: commitTimeout, Handler: h.commit},
 		{Op: "workspace.export", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.export},
 		{Op: contract.WorkspaceExportChatOp, Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.exportChat},
 		// The apply of a chat's write tool that declares chatFiles may import

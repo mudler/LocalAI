@@ -3,6 +3,7 @@ package hostops
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -124,8 +125,12 @@ const (
 // administrator may run, on top of the feature.
 type Spec struct {
 	Op, Scope, Feature string
-	Idempotent         bool
-	Admin              bool
+	// Idempotent runs the operation once for one operation ID: a repeat gets
+	// the first result. PerArguments counts calls with other arguments as
+	// other calls, for an operation that one request makes more than once.
+	Idempotent   bool
+	PerArguments bool
+	Admin        bool
 	// System marks an operation of the instance itself, under a privileged
 	// name. It also runs in the background: with no live request, with no
 	// actor, on the grant of the add-on alone. With a live request it needs
@@ -798,6 +803,9 @@ func (b *Broker) run(ctx context.Context, spec Spec, call Call) (json.RawMessage
 		return spec.Handler(ctx, call)
 	}
 	k := call.AddonID + "/" + call.OperationID + "/" + spec.Op
+	if spec.PerArguments {
+		k += fmt.Sprintf("/%x", sha256.Sum256(call.Arguments))
+	}
 	// Only an inbound or a background call has no actor.
 	entries := b.done
 	if spec.System && call.Actor == (contract.Actor{}) {

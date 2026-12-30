@@ -141,7 +141,8 @@ The rules:
   middleware does for the same request. In local-owner mode the actor is the
   local owner and holds every feature.
 - A body larger than the payload limit is refused. An operation that is marked
-  idempotent runs once for one operation ID; a repeat gets the first result.
+  idempotent runs once for one operation ID; a repeat gets the first result. For
+  `workspace.commit`, a call with other arguments is not a repeat.
 - A process that does not run the add-on manager offers no endpoint, so the
   operation fails closed.
 
