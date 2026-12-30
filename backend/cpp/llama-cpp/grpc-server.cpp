@@ -923,6 +923,8 @@ static constexpr bool mtp_fixed_default = false;
 static nlohmann::json prefill_budget_report;
 // Whether the prompt chunk of this load is on by its rule with the variable unset (prompt_chunk.h).
 static bool prompt_chunk_auto = false;
+// Which rule turned it on: "moe_fp4" or "one_slot" (the detail of the patch report row).
+static std::string prompt_chunk_auto_detail;
 
 // Whether the model options of this load carry cache_ram, set by params_parse. Without it (and
 // without --cache-ram) LoadModel sizes the RAM prompt cache after the load (prompt_cache_policy.h).
@@ -1110,6 +1112,20 @@ static bool localai_moe_fp4_chunk_expected(const std::string & model_path) {
             in.expert_bytes / 1048576.0, in.model_bytes / 1048576.0, in.free_bytes / 1048576.0,
             on ? "the localai.moe.fp4 node will run, chunk on" : "chunk off");
     return on;
+}
+
+// The architecture of the model file (general.architecture), for the rule for one slot of the prompt chunk
+// (prompt_chunk.h). Read only when the other conditions of that rule hold. Empty when the file cannot be read.
+static std::string localai_model_arch(const std::string & model_path) {
+    std::unique_ptr<gguf_context, decltype(&gguf_free)> ctx(gguf_init_from_file(model_path.c_str(), { true, nullptr }), gguf_free);
+    if (!ctx) {
+        return "";
+    }
+    const int64_t key = gguf_find_key(ctx.get(), "general.architecture");
+    if (key < 0 || gguf_get_kv_type(ctx.get(), key) != GGUF_TYPE_STRING) {
+        return "";
+    }
+    return gguf_get_val_str(ctx.get(), key);
 }
 
 // What a loaded context holds, for the size of the RAM prompt cache: the weights on devices and in
@@ -3060,10 +3076,20 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         if (unset && (in.n_parallel == 1 || in.step_cap) && llama_grpc::prompt_chunk_ubatch_is_default(in) && in.batch_managed && in.gpu && !in.embedding) {
             in.moe_fp4 = localai_moe_fp4_chunk_expected(params.model.path);
         }
+        // Unset, one slot: the rule for one slot, on the devices of its class for a measured architecture.
+        std::string arch;
+        if (unset && !in.moe_fp4 && in.n_parallel == 1 && in.batch_managed && llama_grpc::prompt_chunk_ubatch_is_default(in) && in.gpu && !in.embedding &&
+            localai_dev::auto_prompt_chunk_one_slot(localai_load_gpus())) {
+            arch = localai_model_arch(params.model.path);
+            in.one_slot_rule = llama_grpc::prompt_chunk_arch_measured(arch);
+            SRV_INF("prompt chunk rule for one slot: architecture '%s': %s\n", arch.c_str(),
+                    in.one_slot_rule ? "measured, chunk on" : "not measured, chunk off");
+        }
         if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {
             prompt_chunk_auto = unset;
+            prompt_chunk_auto_detail = in.moe_fp4 ? "moe_fp4" : "one_slot";
             SRV_INF("prompt chunk: batch and micro-batch %d -> %d (localai_prompt_chunk%s)\n", params.n_batch, chunk,
-                    unset ? ", automatic with localai_ext_moe_fp4" : "");
+                    !unset ? "" : in.moe_fp4 ? ", automatic with localai_ext_moe_fp4" : ", automatic with one slot");
 #if LOCALAI_HAS_SERVING_POLICY
             params.prefill_step_cap = llama_grpc::prompt_chunk_step_cap(in, chunk);
             if (params.prefill_step_cap > 0) {
@@ -4484,7 +4510,7 @@ public:
             out["switches"].push_back(prefill_budget_report);
         }
         if (prompt_chunk_auto) {
-            llama_grpc::report_mark_on(out, "localai_prompt_chunk", "moe_fp4");
+            llama_grpc::report_mark_on(out, "localai_prompt_chunk", prompt_chunk_auto_detail);
         }
         if (!prompt_cache_report.is_null() && out.is_object()) {
             out["prompt_cache"] = prompt_cache_report;

@@ -175,6 +175,8 @@ const std::vector<rule> & rules() {
         { "localai_state_arena",       per_device(auto_state_arena), per_device(auto_state_arena) },
         // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: written apart here from the rule
         { "localai_attn_glue",         per_device(old_thor_or_gb10), per_device(auto_attn_glue) },
+        // new with its rule (the one-slot chunk): the state measured on GB10 and Jetson Thor is the first state of the table
+        { "localai_prompt_chunk_one_slot", auto_prompt_chunk_one_slot, auto_prompt_chunk_one_slot },
     };
     static bool filled = false;
     if (!filled) {
@@ -487,6 +489,16 @@ int main(int argc, char ** argv) {
         }
     }
     failures += test_maximum_order();
+    // The rule for one slot of the prompt chunk: GB10 and Jetson Thor (measured) and a later integrated NVIDIA part by the
+    // same rule; every discrete card, Orin, AMD, Apple, a CPU load and a mixed load keep 2048.
+    for (const device_class & dc : classes()) {
+        const bool want = std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
+                          std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0;
+        if (auto_prompt_chunk_one_slot(dc.gpus) != want) {
+            std::fprintf(stderr, "FAIL: prompt chunk for one slot on %s: want %s\n", dc.name, want ? "on" : "off");
+            failures++;
+        }
+    }
     // The free memory for an allocation: the kernel estimate counts only on a device that shares the memory of the CPU.
     {
         const char * text = "MemTotal:       125000000 kB\nMemFree:          900000 kB\nMemAvailable:   80000000 kB\nHugePages_Total:       0\n";

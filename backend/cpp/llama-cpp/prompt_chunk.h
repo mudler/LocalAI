@@ -11,7 +11,11 @@
 // model has NVFP4 experts and the memory is free for the second copy of the
 // experts that the node keeps, the chunk is on. The node reads every expert
 // weight once per micro-batch, so a longer one reads them fewer times.
-// Elsewhere unset is off. With several slots (paged serving gives 8 to a model
+// Unset is also on for a load with one slot (parallel 1) whose GPUs are in the
+// class of device_rules.h auto_prompt_chunk_one_slot and whose model has an
+// architecture where the longer chunk was measured faster with one slot
+// (prompt_chunk_arch_measured): the upstream expert path also reads the expert
+// weights once per micro-batch. Elsewhere unset is off. With several slots (paged serving gives 8 to a model
 // that does not set parallel) the rule needs localai_prompt_chunk_slots
 // (variable LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS, on unless "0" or "false"): a
 // step then holds the whole chunk only while no slot decodes, and the batch
@@ -65,7 +69,20 @@ struct prompt_chunk_in {
     bool         moe_fp4       = false;   // prompt_chunk_moe_fp4_expected: the node will run (the rule when unset)
     bool         step_cap      = false;   // the server can hold a step to n_batch while a slot decodes, and
                                           // localai_prompt_chunk_slots is on
+    bool         one_slot_rule = false;   // the rule for one slot (the rule when unset): the device class and the
+                                          // architecture of the model admit it (prompt_chunk_arch_measured)
 };
+
+// The architectures (general.architecture of the GGUF) where the 4096 chunk was measured faster than 2048 with one slot
+// on the devices of auto_prompt_chunk_one_slot, with the output change inside the accepted budget (PATCHES.md, the rules
+// of the prompt chunk). Add an architecture only with such a measurement.
+inline bool prompt_chunk_arch_measured(const std::string & arch) {
+    return arch == "qwen4exp" || arch == "nemochonk";
+}
+
+// The rule for one slot raises only the batch of 2048 that LocalAI picks for these devices. A smaller batch that
+// LocalAI picked (512 when the compute buffer of a large context would not fit) stays: the rule must not undo that.
+constexpr int32_t prompt_chunk_one_slot_min_batch = 2048;
 
 // The inputs of the rule when the variable is unset. Sizes in bytes.
 struct prompt_chunk_moe_fp4_in {
@@ -113,10 +130,13 @@ inline bool prompt_chunk_ubatch_is_default(const prompt_chunk_in & in) {
 // or 0 when they stay as they are.
 inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
     const bool unset = in.env == nullptr || *in.env == '\0';
-    // Unset: the rule needs one slot, or the step limit. The wider chunk lengthens the gap between
+    // Unset: the node rule needs one slot, or the step limit. The wider chunk lengthens the gap between
     // the tokens of other requests, so with several slots it runs only in steps where no slot
-    // decodes (prompt_chunk_step_cap). An explicit value works for any slot count.
-    if (unset ? (!in.moe_fp4 || (in.n_parallel != 1 && !in.step_cap)) : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
+    // decodes (prompt_chunk_step_cap). The rule for one slot needs one slot. An explicit value works
+    // for any slot count.
+    // The rule for one slot needs exactly one slot: a wide chunk measured slower with several.
+    const bool unset_on = (in.moe_fp4 && (in.n_parallel == 1 || in.step_cap)) || (in.one_slot_rule && in.n_parallel == 1 && in.n_batch >= prompt_chunk_one_slot_min_batch);
+    if (unset ? !unset_on : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
         return 0;
     }
     // Only a size that LocalAI chose is raised: an explicit batch or micro-batch is the user's.

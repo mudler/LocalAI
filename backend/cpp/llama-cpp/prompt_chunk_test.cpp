@@ -118,6 +118,43 @@ int main() {
         expect(prompt_chunk_slots_on(nullptr) && prompt_chunk_slots_on("1") && prompt_chunk_slots_on("true"), "the switch is on unless 0");
         expect(!prompt_chunk_slots_on("0") && !prompt_chunk_slots_on("false"), "0 and false turn the switch off");
     }
+    // Unset, the rule for one slot (device class and architecture measured).
+    {
+        auto in = base(nullptr); in.one_slot_rule = true;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "unset, one slot, rule admits: the default chunk");
+        expect(prompt_chunk_step_cap(in, prompt_chunk_target(in)) == 0, "one slot rule: no step limit");
+        in.n_parallel = 2;
+        expect(prompt_chunk_target(in) == 0, "unset, rule for one slot, two slots: 2048");
+        in.n_parallel = 8; in.step_cap = true;
+        expect(prompt_chunk_target(in) == 0, "unset, rule for one slot, 8 slots with the step limit: 2048");
+        in.n_parallel = 8; in.step_cap = false;
+        expect(prompt_chunk_target(in) == 0, "unset, rule for one slot, 8 slots without the step limit: 2048");
+        in.n_parallel = 1; in.ubatch_option = true;
+        expect(prompt_chunk_target(in) == 0, "rule for one slot: a micro-batch the user set, even equal to the batch, stays");
+        in.ubatch_option = false;
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "rule for one slot: without the option the chunk is back");
+        in.n_parallel = 1; in.step_cap = false; in.env = "0";
+        expect(prompt_chunk_target(in) == 0, "0 wins over the rule for one slot");
+        in.env = "false";
+        expect(prompt_chunk_target(in) == 0, "false wins over the rule for one slot");
+        in.env = nullptr; in.batch_managed = false;
+        expect(prompt_chunk_target(in) == 0, "rule for one slot: a batch the user set stays");
+        in.batch_managed = true; in.embedding = true;
+        expect(prompt_chunk_target(in) == 0, "rule for one slot: an embedding model stays");
+        in.embedding = false; in.gpu = false;
+        expect(prompt_chunk_target(in) == 0, "rule for one slot: a CPU model stays");
+        in.gpu = true; in.n_ctx = 3000;
+        expect(prompt_chunk_target(in) == 3000, "rule for one slot: capped by the context");
+        in.n_ctx = 32768; in.n_batch = 512; in.n_ubatch = 512;
+        expect(prompt_chunk_target(in) == 0, "rule for one slot: a batch of 512 that LocalAI picked for the memory stays");
+        in.env = "1";
+        expect(prompt_chunk_target(in) == prompt_chunk_default, "1 still raises a batch of 512");
+        in.env = nullptr; in.n_batch = 2048; in.n_ubatch = 2048; in.one_slot_rule = false;
+        expect(prompt_chunk_target(in) == 0, "unset, one slot, rule does not admit: 2048");
+        expect(prompt_chunk_arch_measured("qwen4exp") && prompt_chunk_arch_measured("nemochonk"), "the measured architectures");
+        expect(!prompt_chunk_arch_measured("llama") && !prompt_chunk_arch_measured("qwen3moe") && !prompt_chunk_arch_measured(""),
+               "other architectures are not measured");
+    }
     {
         const uint64_t GiB = 1ull << 30;
         prompt_chunk_moe_fp4_in m;
