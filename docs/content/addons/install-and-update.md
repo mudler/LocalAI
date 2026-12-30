@@ -402,7 +402,9 @@ the zip. The server checks the file and shows the install dialog. Then:
   is that an administrator can [move an uploaded add-on to a
   library](#move-an-uploaded-add-on-to-a-library) and keep the data.
 
-From a terminal, `local-ai addons inspect <file>` checks a zip on your machine
+From a terminal, `local-ai addons lint <file>` checks a zip against the add-on
+contract and lists every problem (see [Lint an add-on]({{% relref "/addons/lint" %}})).
+`local-ai addons inspect <file>` checks a zip on your machine
 and prints what it holds. `local-ai addons install <file>` checks it, uploads it
 to a running server and prints the link of the page that finishes the install:
 
