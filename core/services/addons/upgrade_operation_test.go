@@ -201,7 +201,9 @@ var _ = Describe("owner-managed upgrade operations", func() {
 		m.SetRecovery(r)
 		_, e = m.SubmitUpgrade(ctx, actor, command("shutdown-backup", "upgrade"))
 		Expect(e).NotTo(HaveOccurred())
-		Eventually(entered).Should(BeClosed())
+		// The upgrade stages the package before the backup. On a slow disk that
+		// takes most of the default second.
+		Eventually(entered, 10*time.Second).Should(BeClosed())
 		done := make(chan error, 1)
 		go func() { done <- m.Close() }()
 		Eventually(cancelled).Should(BeClosed())
