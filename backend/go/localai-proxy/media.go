@@ -218,10 +218,63 @@ type videoGenerationRequest struct {
 	Step           int32             `json:"step,omitempty"`
 	ResponseFormat string            `json:"response_format,omitempty"`
 	Params         map[string]string `json:"params,omitempty"`
+	RefImages      []string          `json:"ref_images,omitempty"`
+	RefVideos      []videoReference  `json:"ref_videos,omitempty"`
+	RefAudios      []string          `json:"ref_audios,omitempty"`
 }
 
-// GenerateVideo sends the staged local media (StartImage, EndImage, Audio) as
-// base64, asks for a b64_json reply, and writes the result to Dst.
+// videoReference is schema.VideoReference: the frames go inline, in order.
+type videoReference struct {
+	Frames []string `json:"frames"`
+	FPS    int32    `json:"fps,omitempty"`
+	Audio  string   `json:"audio,omitempty"`
+}
+
+// filesToBase64 applies fileToBase64 to every path.
+func filesToBase64(paths []string) ([]string, error) {
+	var out []string
+	for _, path := range paths {
+		encoded, err := fileToBase64(path)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, encoded)
+	}
+	return out, nil
+}
+
+// videoReferences turns the staged frame directories back into inline frame
+// lists. os.ReadDir sorts by file name, the order core staged them in.
+func videoReferences(refs []*pb.VideoReference) ([]videoReference, error) {
+	var out []videoReference
+	for _, ref := range refs {
+		entries, err := os.ReadDir(ref.GetFramesDir())
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "localai-proxy: read %s: %v", ref.GetFramesDir(), err)
+		}
+		var frames []string
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			encoded, err := fileToBase64(filepath.Join(ref.GetFramesDir(), e.Name()))
+			if err != nil {
+				return nil, err
+			}
+			frames = append(frames, encoded)
+		}
+		audio, err := fileToBase64(ref.GetAudio())
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, videoReference{Frames: frames, FPS: ref.GetFps(), Audio: audio})
+	}
+	return out, nil
+}
+
+// GenerateVideo sends the staged local media (StartImage, EndImage, Audio and
+// the references) as base64, asks for a b64_json reply, and writes the result
+// to Dst.
 func (p *LocalAIProxy) GenerateVideo(req *pb.GenerateVideoRequest) error {
 	ctx := context.Background()
 	startImage, err := fileToBase64(req.GetStartImage())
@@ -233,6 +286,18 @@ func (p *LocalAIProxy) GenerateVideo(req *pb.GenerateVideoRequest) error {
 		return err
 	}
 	audio, err := fileToBase64(req.GetAudio())
+	if err != nil {
+		return err
+	}
+	refImages, err := filesToBase64(req.GetRefImages())
+	if err != nil {
+		return err
+	}
+	refVideos, err := videoReferences(req.GetRefVideos())
+	if err != nil {
+		return err
+	}
+	refAudios, err := filesToBase64(req.GetRefAudios())
 	if err != nil {
 		return err
 	}
@@ -252,6 +317,9 @@ func (p *LocalAIProxy) GenerateVideo(req *pb.GenerateVideoRequest) error {
 		Step:           req.GetStep(),
 		ResponseFormat: "b64_json",
 		Params:         req.GetParams(),
+		RefImages:      refImages,
+		RefVideos:      refVideos,
+		RefAudios:      refAudios,
 	}
 	var resp genResponse
 	if err := p.postJSON(ctx, "/video", body, &resp); err != nil {
