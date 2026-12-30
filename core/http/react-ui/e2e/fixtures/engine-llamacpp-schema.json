@@ -2901,6 +2901,19 @@
       "hardware": "Every backend"
     },
     {
+      "key": "localai_state_arena",
+      "target": "option",
+      "path": "options",
+      "option": "localai_state_arena",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt speed on NVIDIA GPUs: the state copies of a prompt (the context checkpoints inside a long prompt, the save of a finished prompt to the RAM prompt cache and the restore of a cached prompt) use one block of host memory that is registered with the GPU once, at load, instead of registering the buffer of every copy again while the GPU waits. On a Jetson Thor with Qwen4-35B-A3B and 8 slots, the wait of a request that comes right after a finished 16K-token prompt went from 58 ms to 20 ms (the save of that prompt from 58 ms to 11 ms), and each checkpoint takes about 6 ms less. On that Thor, requests that find the server idle do not change. On a DGX Spark (GB10) the same wait went from 159 ms to 18 ms, that 16K request answered 6% sooner, and requests of 512 and 4096 tokens answered 3% to 11% sooner. The copies move the same bytes, so the output does not change. The block is the size of the RAM prompt cache plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory that is free after the load, and the system cannot page it out (about 9 GB on that Thor, pinned at load in about half a second). A copy that does not fit uses the previous path. Automatic runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (measured on Jetson Thor and DGX Spark). On runs it on every NVIDIA GPU, also on a card with its own memory, where it was not measured. Off registers every copy, as upstream.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_STATE_ARENA",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_softcap_relu_sqr",
       "target": "option",
       "path": "options",
@@ -3911,6 +3924,9 @@
         },
         {
           "key": "localai_mtp_prompt_tail"
+        },
+        {
+          "key": "localai_state_arena"
         }
       ],
       "quality": "Maximum turns its steps on only on the devices where they were measured: Jetson Thor and GB10 today. Output differs slightly: mean KL 0.006 to 0.014 against the exact path, same top token at 96% to 98% of positions; the wider int8 matrix multiplication adds a change about the size of a change of the batch size; the 16-bit residual streams add a change of that size or less; the NVFP4 expert kernel on DGX Spark adds a larger one, mean KL 0.061 to 0.072 against the default output (Qwen4-35B-A3B).",

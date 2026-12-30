@@ -193,6 +193,12 @@ inline bool auto_ext_moe_down(const props & d) {
 inline bool auto_ext_head_screen(const props & d) {
     return nvidia_unified_measured(d);
 }
+// 0365 localai_state_arena (same output): the host buffers of state saves in one pinned arena that is registered once.
+// Measured on Jetson Thor and GB10. A discrete card is outside the rule: there the arena is host memory that the kernel cannot
+// page out, and the copy over PCIe was not measured.
+inline bool auto_state_arena(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

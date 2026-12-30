@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 140 patches through `0364-localai-device-report.patch` in filename order.
+applies all 141 patches through `0365-state-arena.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -180,6 +180,7 @@ description. `patch` ignores all of it.
 | `0361-prompt-cache-disk-device-class.patch` | `tools/server/`, `src/llama-ext.h`, all backends. The compat id of the disk prompt cache includes the device class of the model (`prompt_cache_policy::device_class`: `gpu` for CUDA and ROCm, `cpu`, `metal`, `vulkan`, `sycl`, others by registry name, `gpu+cpu` for a split model), from the device of each layer and of the output layer. Tensors that a buffer type override puts on another device do not count. Entries written before this patch are not read again. `has_better` reads the directory again when it changed, so a file that another process added is found on a warm slot too. Covered by `prompt_cache_policy_test` and `prompt_cache_disk_check`. |
 | `0362-prompt-cache-disk-live-speed.patch` | `tools/server/`, all backends. The disk prompt cache writes `.speed` (the measured prompt speed) before an entry, when the file is missing or the speed changed by a tenth or more, and not only when the cache is destroyed. The cluster copy of LocalAI reads it for each entry it uploads, and another node needs it to decide whether a request waits for the entry. A process that was killed also keeps its speed. Covered by `prompt_cache_disk_check`. |
 | `0364-localai-device-report.patch` | CUDA and HIP. The backend registry also hands out `ggml_backend_localai_device_report`: the `devices` part of the report of 0090 (index, name, architecture, integrated) and nothing else, so it runs no switch reader. `grpc-server.cpp` asks it for the compute capability before it applies the model options, because the Maximum level of a speed row decides from it which switch variables to write. The report of 0090 builds its text once, at its first call, and the readers it runs (0026, 0121 and others) cache their variable at that call: asked first, it printed the steps that Maximum turned on as off, and 0026 and 0121 never saw the variable. The server now writes the variables first and builds the report after them. A tree without 0364 falls back to the report of 0090 for the devices. No switch, no change of any decision. See "Rules for 0364". |
+| `0365-state-arena.patch` | `ggml/src/ggml-cuda/` (`batch-copy.cu`, new `localai-state-arena.cu{,h}`, the registry and the report) and `common/common.{h,cpp}`, NVIDIA CUDA. The host buffers of state saves (context checkpoints, prompt-cache saves, the idle save of 0138 and the buffers a restore reads) come from one pinned host arena that is registered once at load with the flags of the batched copy; the batched copy of upstream takes the device pointer of a span inside the arena and registers nothing per copy. A freed buffer goes back to the arena and the next save reuses it. The same bytes are copied, so the states are bit-identical. The arena is the RAM prompt cache limit plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory available after the load (`prompt_cache_policy::state_arena_bytes`, `grpc-server.cpp` reserves it); a buffer under 1 MiB or one that does not fit takes the heap and the registration per copy, as upstream. Not on HIP and MUSA (no batched copy there). Automatic when unset: on where every CUDA device is an NVIDIA GPU that shares the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, measured on Jetson Thor); a discrete card keeps the registration per copy. `LLAMA_LOCALAI_STATE_ARENA=0` (`localai_state_arena:false`) registers every copy as upstream, `LLAMA_LOCALAI_STATE_ARENA=1` (`localai_state_arena:true`) reserves the arena on any NVIDIA GPU. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size for tests. See "Rules for 0365". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11566,3 +11567,63 @@ the batches aligned (a prompt of 8 whole chunks plus 1, its reply decoded alone)
 with the switch off; the state that the hand-over copies is byte-identical to the state of the normal read. The CUDA
 lines are not compiled yet.
 
+
+## Rules for 0365 (pinned state arena)
+
+Status: on by Automatic where the device rule `auto_state_arena` (device_rules.h) holds: every CUDA device is an NVIDIA
+GPU that shares the memory of the CPU, compute capability 11.0 or newer. The switch is the model option
+`localai_state_arena` or `LLAMA_LOCALAI_STATE_ARENA` (unset or `auto`: the rule; `0`, `off`, `false`: off; any other
+value: on for every NVIDIA GPU), read once at load. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size, for tests.
+
+What it does:
+
+- The batched state read of upstream (`ggml_cuda_copy_tensor_n`, batch-copy.cu) registers the host span of every copy
+  with `cudaHostRegister` and unregisters it after the copy. On a GPU that shares the memory of the CPU this
+  registration is most of the cost of a state save: about 0.09 ms per MB on Jetson Thor (44 ms for the 486 MB save of a
+  16K Qwen4-35B-A3B prompt, 6 to 7 ms for each 66 MB checkpoint), with the slot loop waiting.
+- With the switch on, the server reserves one host region after the RAM prompt cache is sized
+  (`grpc-server.cpp: reserve_state_arena`), and ggml-cuda registers it once with the flags of the batched copy
+  (`localai-state-arena.cu`). The allocator of `common_state_data` (`common_state_allocator`, common.h) takes a block of
+  the region for a buffer of 1 MiB or more: context checkpoints, prompt-cache saves (also the idle save of 0138) and
+  the buffers a restore reads. For a span inside the region the batched copy takes the device pointer and registers
+  nothing. A freed buffer returns its block; the next save reuses it.
+- The same bytes are copied with the same kernel or DMA split, so a state that is saved and restored is
+  bit-identical. A buffer under 1 MiB, or one that does not fit, takes the heap and the registration per copy, as
+  upstream.
+- libcommon does not link ggml-cuda: grpc-server gets the arena functions from the CUDA registry with
+  `ggml_backend_reg_get_proc_address` and hands them to common with `common_state_arena_attach`.
+
+Size (`prompt_cache_policy::state_arena_bytes`): the RAM prompt cache limit plus a quarter of it (at least 512 MiB)
+for checkpoints and the save in flight; at most an eighth of the host memory and half of the memory available after
+the load; no arena under 256 MiB or when the memory is unknown. The prompt cache would take that memory as it fills;
+the arena pins it at load. On Thor (125 GB, cache 7340 MiB) it is 9176 MiB, reserved in about 0.5 s. A failed `mmap`
+or `cudaHostRegister` logs a warning and the process runs as upstream.
+
+Lifetime: the region lives for the process. LocalAI stops the process to unload a model; `ctx_server` is a local of
+`main()`, so every state buffer is freed before static destructors, and the arena object is not destroyed. A mutex
+guards the block maps; `localai_state_arena_contains` reads two atomics and takes no lock (the disk writer thread of
+the prompt cache frees buffers too).
+
+Discrete cards are outside the rule. There the state is in card memory and the copy is a PCIe DMA either way, and the
+region would take host RAM for the life of the process; it was not measured on such a card. Before a default there:
+the same sequence on an RTX 5090 or RTX PRO 6000, arena forced on against off, and a default only if the wait after a
+long prompt shrinks and no cell is slower. HIP and MUSA: stubs (`not_used`), the batched copy is not built there.
+
+Measured on Jetson Thor (driver 595.78, no clock cap), Qwen4-35B-A3B NVFP4, 8 slots, Maximum prompts, ctx 98304,
+batch 2048, two jobs: the wait of a 16K request sent right after a finished 16K request (release of the slot to
+selection of the next task) is 58.4 ms off (58.6, 57.7, 58.0, 59.1) and 20.4 ms on (20.3, 20.6, 20.3, 20.5), 65%
+shorter; the idle save inside it is 58 ms off and 11 ms on, with 0 registrations on (36 of 36 arena allocations fit).
+The client first token of that request is 7320 ms off and 7295 ms on (0.35% faster). Each checkpoint takes about
+6.4 ms less. Requests at 512 and 4096 tokens that find the server idle do not change (within noise). With the page
+cache filled to under 1 GiB free before the load, the arena is reserved in 2.3 s instead of 0.5 s (the kernel
+reclaims page cache to pin it; the size does not shrink, because page cache counts as available) and the wait is
+21.5 ms, without an out-of-memory kill. With `LLAMA_LOCALAI_STATE_ARENA_MIB=300` the 16K state takes the heap and the
+wait is 59.2 ms, the same as off. The output of 2 greedy replies and 3 restored prompts is the same in every arm.
+
+Measured on DGX Spark (GB10, driver 580.173.02, no clock cap; SM at 2184 to 2190 MHz under load), the same model and
+load, switch off, on, off, on: the wait after a finished 16K request is 159.2 ms off (159.2, 168.9, 156.7, 152.1) and
+17.9 ms on (19.9, 20.1, 15.7, 15.7), 89% shorter (the registration there is 0.3 ms per MB: 138 to 155 ms for the 16K
+save). The client first token of that request is 3008 ms off and 2823 ms on (6.2% faster). Requests that find the
+server idle are faster too: 512 tokens 236 ms to 209 ms (11%), 4096 tokens 758 ms to 732 ms (3.4%); the timed
+checkpoint spans inside the prompts are shorter too (median 252 ms to 227 ms). The arena is 5.9 GB there. The
+output is the same in every arm.

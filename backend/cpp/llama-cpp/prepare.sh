@@ -443,6 +443,13 @@ if grep -q "set_prompt_cache_limit" llama.cpp/tools/server/server-context.cpp; t
 else
     HAS_PROMPT_CACHE_RESIZE=0
 fi
+# The pinned state arena (patches/0365): grpc-server.cpp reserves it after the
+# load and hands it to the allocator of the state buffers in common.
+if grep -q "common_state_arena_attach" llama.cpp/common/common.h; then
+    HAS_STATE_ARENA=1
+else
+    HAS_STATE_ARENA=0
+fi
 # The disk prompt cache directory changes with the llama.cpp commit and the
 # patches, whose state format can change: a new build starts cold.
 LLAMA_PIN=$( (git -C llama.cpp rev-parse HEAD 2>/dev/null || echo unknown; cat patches/*.patch prompt_cache_policy.h 2>/dev/null) | sha256sum | cut -c1-16)
@@ -586,6 +593,7 @@ cat > llama.cpp/tools/grpc-server/llama_compat.h <<EOF
 #define LOCALAI_HAS_PROMPT_CACHE_DISK ${HAS_PROMPT_CACHE_DISK}
 #define LOCALAI_HAS_PROMPT_CACHE_POLICY_ENV ${HAS_PROMPT_CACHE_POLICY_ENV}
 #define LOCALAI_HAS_PROMPT_CACHE_RESIZE ${HAS_PROMPT_CACHE_RESIZE}
+#define LOCALAI_HAS_STATE_ARENA ${HAS_STATE_ARENA}
 #define LOCALAI_LLAMA_PIN "${LLAMA_PIN}"
 #define LOCALAI_HAS_LLG_TEMPLATE_GRAMMARS ${HAS_LLG_TEMPLATE_GRAMMARS}
 #define LOCALAI_HAS_SPEC_ADAPTIVE ${HAS_SPEC_ADAPTIVE}

@@ -1,0 +1,512 @@
+Upstream-PR: none (LocalAI performance change)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Keep the host buffers of state saves in one pinned arena (localai_state_arena).
+The batched state read and write of ggml-cuda (batch-copy.cu) registers the
+host span of every copy with cudaHostRegister and releases it after. A context
+checkpoint, a prompt-cache save, the idle save and a restore pay it again each
+time, on memory the server has just allocated, with the GPU idle: about 0.09 ms
+per MB on Jetson Thor and 0.3 ms per MB on NVIDIA GB10 (the save of a 16K Qwen4
+prompt is 486 MB).
+The arena is one host region that is registered once, at load, with the flags
+of the batched copy. The state buffers of common (common_state_data, the
+checkpoints and the RAM prompt cache) take their memory from it through
+common_state_allocator, and the batched copy takes the device pointer of a span
+inside the arena without registering it again. A freed buffer goes back to the
+arena and the next save reuses the memory. The copies move the same bytes, so
+the saved and restored states are bit-identical.
+The server reserves the arena (grpc-server.cpp, prompt_cache_policy.h). A
+buffer under 1 MiB and a buffer that does not fit take the heap and the
+registration per copy, as upstream. LLAMA_LOCALAI_STATE_ARENA: unset on for
+NVIDIA GPUs that share the memory of the CPU at compute capability 11.0 or
+newer (device_rules.h), 0 off, 1 on. Not on HIP and MUSA (no batched copy).
+
+diff --git a/common/common.cpp b/common/common.cpp
+index d892d4c..1798874 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -19,6 +19,7 @@
+ #include "unicode.h"
+ 
+ #include <algorithm>
++#include <atomic> // LocalAI 0365
+ #include <cinttypes>
+ #include <climits>
+ #include <cmath>
+@@ -3074,6 +3075,27 @@ void common_prompt_checkpoint::update_pos(
+     this->pos_max  = pos_max;
+ }
+ 
++// LocalAI 0365: the pinned state arena, attached by the server after the model load
++static std::atomic<common_state_arena_alloc_fn> g_state_arena_alloc{nullptr};
++static std::atomic<common_state_arena_free_fn>  g_state_arena_free{nullptr};
++// smaller buffers stay on the heap: their registration costs little
++static constexpr size_t common_state_arena_min_bytes = 1u << 20;
++
++void common_state_arena_attach(common_state_arena_alloc_fn alloc, common_state_arena_free_fn free) {
++    g_state_arena_free.store(free);
++    g_state_arena_alloc.store(alloc);
++}
++
++void * common_state_arena_alloc(size_t bytes) {
++    const auto alloc = g_state_arena_alloc.load(std::memory_order_relaxed);
++    return alloc != nullptr && bytes >= common_state_arena_min_bytes ? alloc(bytes) : nullptr;
++}
++
++bool common_state_arena_free(void * p, size_t bytes) {
++    const auto free = g_state_arena_free.load(std::memory_order_relaxed);
++    return free != nullptr && p != nullptr && bytes >= common_state_arena_min_bytes && free(p);
++}
++
+ void common_prompt_checkpoint::update_tgt(
+         llama_context * ctx,
+         llama_seq_id seq_id,
+diff --git a/common/common.h b/common/common.h
+index f7d817c..9d31902 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -1444,8 +1444,40 @@ struct common_no_init_allocator : std::allocator<T> {
+ #endif
+ };
+ 
++// LocalAI 0365 (localai_state_arena): the server can attach a pinned host arena of the GPU backend
++// (ggml_backend_localai_state_arena_* of ggml-cuda), registered once, so that the batched state copy does not
++// register every save again. alloc returns nullptr for no arena, a full arena or a buffer under 1 MiB: the heap.
++using common_state_arena_alloc_fn = void * (*)(size_t bytes);
++using common_state_arena_free_fn  = bool (*)(void * p);
++void   common_state_arena_attach(common_state_arena_alloc_fn alloc, common_state_arena_free_fn free);
++void * common_state_arena_alloc(size_t bytes);
++bool   common_state_arena_free(void * p, size_t bytes);
++
++// LocalAI 0365: the allocator of the state buffers: the arena when it has room, the heap otherwise
++template <typename T>
++struct common_state_allocator : common_no_init_allocator<T> {
++    template <typename U> struct rebind { using other = common_state_allocator<U>; };
++
++    common_state_allocator() = default;
++    template <typename U> common_state_allocator(const common_state_allocator<U> &) {}
++
++    T * allocate(size_t n) {
++        if (void * p = common_state_arena_alloc(n * sizeof(T))) {
++            return (T *) p;
++        }
++        return common_no_init_allocator<T>::allocate(n);
++    }
++
++    void deallocate(T * p, size_t n) {
++        if (common_state_arena_free(p, n * sizeof(T))) {
++            return;
++        }
++        common_no_init_allocator<T>::deallocate(p, n);
++    }
++};
++
+ // sequence state data, filled by llama_state_seq_get_data_ext()
+-using common_state_data = std::vector<uint8_t, common_no_init_allocator<uint8_t>>;
++using common_state_data = std::vector<uint8_t, common_state_allocator<uint8_t>>; // LocalAI 0365
+ 
+ struct common_prompt_checkpoint {
+     int64_t n_tokens;
+diff --git a/ggml/src/ggml-cuda/batch-copy.cu b/ggml/src/ggml-cuda/batch-copy.cu
+index 1ed7c0e..b085046 100644
+--- a/ggml/src/ggml-cuda/batch-copy.cu
++++ b/ggml/src/ggml-cuda/batch-copy.cu
+@@ -2,6 +2,7 @@
+ #include "common-context.cuh"
+ #include "common-math.cuh"
+ #include "ggml-cpp.h"
++#include "localai-state-arena.cuh" // LocalAI 0365
+ 
+ #include <algorithm>
+ #include <climits>
+@@ -55,8 +56,19 @@ static __global__ void ggml_cuda_batch_copy_kernel(const ggml_cuda_batch_copy_de
+ struct ggml_cuda_batch_copy_mapping {
+     void * host = nullptr;
+     unsigned char * device = nullptr;
++    bool owned = true; // LocalAI 0365: false for a span of the state arena
+ 
+     ggml_cuda_batch_copy_mapping(void * host, size_t size) {
++        // LocalAI 0365: a span of the state arena is registered once for the process, with these flags
++        if (localai_state_arena_contains(host, size)) {
++            this->host = host;
++            owned      = false;
++            if (cudaHostGetDevicePointer((void **) &device, host, 0) != cudaSuccess) {
++                (void) cudaGetLastError();
++                device = nullptr;
++            }
++            return;
++        }
+         const cudaError_t err = cudaHostRegister(host, size, cudaHostRegisterMapped | cudaHostRegisterPortable);
+         if (err != cudaSuccess) {
+             (void) cudaGetLastError();
+@@ -76,7 +88,7 @@ struct ggml_cuda_batch_copy_mapping {
+     ggml_cuda_batch_copy_mapping & operator=(const ggml_cuda_batch_copy_mapping &) = delete;
+ 
+     ~ggml_cuda_batch_copy_mapping() {
+-        if (host) {
++        if (host && owned) {
+             // Release only the registration acquired by this object.
+             CUDA_CHECK(cudaHostUnregister(host));
+         }
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 39fc935..7e78e99 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -73,6 +73,7 @@
+ #include "ggml-cuda/fill.cuh"
+ #include "ggml-cuda/lightning-indexer.cuh"
+ #include "ggml-cuda/top-k-mask.cuh"
++#include "ggml-cuda/localai-state-arena.cuh" // LocalAI 0365
+ #include "ggml.h"
+ 
+ #include <algorithm>
+@@ -4412,6 +4413,19 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
+         return (void *) localai_greedy::pick;
+     }
+ #endif
++    // LocalAI 0365: the pinned state arena (localai-state-arena.cuh); its reserve gives 0 where it is not used
++    if (strcmp(name, "ggml_backend_localai_state_arena_reserve") == 0) {
++        return (void *) localai_state_arena_reserve;
++    }
++    if (strcmp(name, "ggml_backend_localai_state_arena_alloc") == 0) {
++        return (void *) localai_state_arena_alloc;
++    }
++    if (strcmp(name, "ggml_backend_localai_state_arena_free") == 0) {
++        return (void *) localai_state_arena_free;
++    }
++    if (strcmp(name, "ggml_backend_localai_state_arena_stats") == 0) {
++        return (void *) localai_state_arena_stats;
++    }
+     GGML_UNUSED(reg);
+     if (strcmp(name, "ggml_backend_comm_init") == 0) {
+         return (void *)ggml_backend_cuda_comm_init;
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 32f039b..fd37f18 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -31,6 +31,7 @@
+ #include "localai-fa-q4-0-rows.cuh"   // 0094
+ #include "localai-rdna35-q6k.cuh"     // 0040
+ #include "localai-rdna35-fa.cuh"      // 0041
++#include "localai-state-arena.cuh"     // 0365
+ 
+ #include <cstdio>
+ #include <string>
+@@ -247,6 +248,9 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_gdn_close_split",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_gdn_close_split_enabled(id) && localai_gdn_close_enabled(id) ? "on" : "off");
+ 
++            // 0365: the pinned host arena of the state saves; NVIDIA GPUs that share the memory of the CPU, 11.0 or newer.
++            localai_report_switch(out, first, "localai_state_arena", localai_state_arena_switch_state(id));
++
+             // 0333: Q1_0 (1-bit) mat-vec on the kernel of PTQ1_0; integrated NVIDIA GPUs.
+             localai_report_switch(out, first, "localai_q1_mmvq",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_q1_mmvq_enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-state-arena.cu b/ggml/src/ggml-cuda/localai-state-arena.cu
+new file mode 100644
+index 0000000..e31ef10
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-state-arena.cu
+@@ -0,0 +1,253 @@
++// LocalAI 0365: a pinned host arena for the buffers of state saves (see localai-state-arena.cuh).
++
++#include "localai-state-arena.cuh"
++#include "localai-device-props.cuh" // localai_dev_props, the rules of localai-device-rules.h
++
++#include <algorithm>
++#include <atomic>
++#include <cstdlib>
++#include <cstring>
++#include <iterator>
++#include <map>
++#include <mutex>
++
++#if defined(__linux__)
++#include <sys/mman.h>
++#endif
++
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++
++namespace {
++
++// -1 off, 0 the device rule, 1 on
++int localai_state_arena_mode() {
++    static const int mode = [] {
++        const char * v = std::getenv("LLAMA_LOCALAI_STATE_ARENA");
++        if (v == nullptr || *v == '\0' || std::strcmp(v, "auto") == 0) {
++            return 0;
++        }
++        if (std::strcmp(v, "0") == 0 || std::strcmp(v, "off") == 0 || std::strcmp(v, "false") == 0) {
++            return -1;
++        }
++        return 1;
++    }();
++    return mode;
++}
++
++// Blocks start on this boundary, so the batched copy finds 16-byte aligned spans, as with a fresh heap buffer.
++constexpr size_t block_align = 64u << 10;
++
++struct state_arena {
++    std::mutex mtx;
++    // Set once, under mtx, before the first block is handed out; read without the lock by contains().
++    std::atomic<uintptr_t> base{0};
++    std::atomic<size_t>    size{0};
++    std::map<size_t, size_t> free_blocks; // offset -> length
++    std::map<size_t, size_t> used_blocks; // offset -> length
++    size_t   used   = 0;
++    size_t   peak   = 0;
++    uint64_t hits   = 0;
++    uint64_t misses = 0;
++    bool     tried  = false;
++};
++
++// Never destroyed: a state buffer can be freed while the process exits.
++state_arena & the_arena() {
++    static state_arena * a = new state_arena();
++    return *a;
++}
++
++void * host_region(size_t bytes) {
++#if defined(__linux__)
++    void * p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++    return p == MAP_FAILED ? nullptr : p;
++#else
++    return std::malloc(bytes);
++#endif
++}
++
++void host_region_free(void * p, size_t bytes) {
++#if defined(__linux__)
++    munmap(p, bytes);
++#else
++    (void) bytes;
++    std::free(p);
++#endif
++}
++
++} // namespace
++
++bool localai_state_arena_enabled(const int device) {
++    const int mode = localai_state_arena_mode();
++    if (mode != 0) {
++        return mode > 0;
++    }
++    return localai_dev::auto_state_arena(localai_dev_props(device));
++}
++
++const char * localai_state_arena_switch_state(const int device) {
++    return localai_state_arena_enabled(device) ? "on" : "off";
++}
++
++size_t localai_state_arena_reserve(size_t bytes) {
++    state_arena & a = the_arena();
++    std::lock_guard<std::mutex> lock(a.mtx);
++    if (a.tried) {
++        return a.size.load();
++    }
++    a.tried = true;
++    const int n_dev = ggml_cuda_info().device_count;
++    if (bytes == 0 || n_dev == 0) {
++        return 0;
++    }
++    for (int id = 0; id < n_dev; id++) {
++        if (!localai_state_arena_enabled(id)) {
++            return 0;
++        }
++    }
++    const size_t page = 2u << 20;
++    bytes = (bytes + page - 1) / page * page;
++    void * p = host_region(bytes);
++    if (p == nullptr) {
++        GGML_LOG_WARN("%s: no host memory for a state arena of %.0f MiB, state saves register their buffers\n", __func__,
++                      bytes / 1048576.0);
++        return 0;
++    }
++    const int64_t t0 = ggml_time_us();
++    ggml_cuda_set_device(0);
++    // The flags of the batched copy (batch-copy.cu), so a span of the arena is copied the way a span it registers is.
++    if (cudaHostRegister(p, bytes, cudaHostRegisterMapped | cudaHostRegisterPortable) != cudaSuccess) {
++        (void) cudaGetLastError();
++        host_region_free(p, bytes);
++        GGML_LOG_WARN("%s: could not register a state arena of %.0f MiB, state saves register their buffers\n", __func__,
++                      bytes / 1048576.0);
++        return 0;
++    }
++    a.free_blocks[0] = bytes;
++    a.size.store(bytes);
++    a.base.store((uintptr_t) p);
++    GGML_LOG_INFO("%s: %.0f MiB of pinned host memory for state saves, registered in %.1f ms\n", __func__,
++                  bytes / 1048576.0, (ggml_time_us() - t0) / 1000.0);
++    return bytes;
++}
++
++void * localai_state_arena_alloc(size_t bytes) {
++    state_arena & a = the_arena();
++    if (a.base.load() == 0 || bytes == 0) {
++        return nullptr;
++    }
++    const size_t need = (bytes + block_align - 1) / block_align * block_align;
++    std::lock_guard<std::mutex> lock(a.mtx);
++    // the smallest free block that fits, the lowest one of equal size
++    auto best = a.free_blocks.end();
++    for (auto it = a.free_blocks.begin(); it != a.free_blocks.end(); ++it) {
++        if (it->second >= need && (best == a.free_blocks.end() || it->second < best->second)) {
++            best = it;
++        }
++    }
++    if (best == a.free_blocks.end()) {
++        a.misses++;
++        return nullptr;
++    }
++    const size_t off = best->first;
++    const size_t len = best->second;
++    a.free_blocks.erase(best);
++    if (len > need) {
++        a.free_blocks[off + need] = len - need;
++    }
++    a.used_blocks[off] = need;
++    a.used += need;
++    a.peak = std::max(a.peak, a.used);
++    a.hits++;
++    return (void *) (a.base.load() + off);
++}
++
++bool localai_state_arena_free(void * p) {
++    state_arena & a = the_arena();
++    const uintptr_t base = a.base.load();
++    const uintptr_t q    = (uintptr_t) p;
++    if (base == 0 || q < base || q >= base + a.size.load()) {
++        return false;
++    }
++    std::lock_guard<std::mutex> lock(a.mtx);
++    const size_t off = q - base;
++    const auto it = a.used_blocks.find(off);
++    GGML_ASSERT(it != a.used_blocks.end() && "free of a pointer inside the state arena that is no block start");
++    size_t start = off;
++    size_t len   = it->second;
++    a.used -= len;
++    a.used_blocks.erase(it);
++    // join the free neighbours
++    auto next = a.free_blocks.lower_bound(start);
++    if (next != a.free_blocks.end() && next->first == start + len) {
++        len += next->second;
++        next = a.free_blocks.erase(next);
++    }
++    if (next != a.free_blocks.begin()) {
++        auto prev = std::prev(next);
++        if (prev->first + prev->second == start) {
++            start = prev->first;
++            len  += prev->second;
++            a.free_blocks.erase(prev);
++        }
++    }
++    a.free_blocks[start] = len;
++    return true;
++}
++
++bool localai_state_arena_contains(const void * p, const size_t size) {
++    const state_arena & a = the_arena();
++    const uintptr_t base = a.base.load();
++    const uintptr_t q    = (uintptr_t) p;
++    return base != 0 && q >= base && size <= a.size.load() && q - base <= a.size.load() - size;
++}
++
++void localai_state_arena_stats(size_t * reserved, size_t * used, size_t * peak, uint64_t * hits, uint64_t * misses) {
++    state_arena & a = the_arena();
++    std::lock_guard<std::mutex> lock(a.mtx);
++    *reserved = a.size.load();
++    *used     = a.used;
++    *peak     = a.peak;
++    *hits     = a.hits;
++    *misses   = a.misses;
++}
++
++#else // HIP and MUSA: no batched copy, no arena
++
++bool localai_state_arena_enabled(const int device) {
++    (void) device;
++    return false;
++}
++
++const char * localai_state_arena_switch_state(const int device) {
++    (void) device;
++    return "not_used";
++}
++
++size_t localai_state_arena_reserve(size_t bytes) {
++    (void) bytes;
++    return 0;
++}
++
++void * localai_state_arena_alloc(size_t bytes) {
++    (void) bytes;
++    return nullptr;
++}
++
++bool localai_state_arena_free(void * p) {
++    (void) p;
++    return false;
++}
++
++bool localai_state_arena_contains(const void * p, size_t size) {
++    (void) p;
++    (void) size;
++    return false;
++}
++
++void localai_state_arena_stats(size_t * reserved, size_t * used, size_t * peak, uint64_t * hits, uint64_t * misses) {
++    *reserved = *used = *peak = 0;
++    *hits = *misses = 0;
++}
++
++#endif
+diff --git a/ggml/src/ggml-cuda/localai-state-arena.cuh b/ggml/src/ggml-cuda/localai-state-arena.cuh
+new file mode 100644
+index 0000000..ef109de
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-state-arena.cuh
+@@ -0,0 +1,43 @@
++#pragma once
++
++// LocalAI 0365: a pinned host arena for the buffers of state saves (localai_state_arena).
++//
++// The batched state read and write of ggml-cuda (batch-copy.cu) registers the host span of every copy with
++// cudaHostRegister and releases it after the copy. A prompt checkpoint, a prompt-cache save, the idle save and a
++// restore each pay that registration again, on memory the server has just allocated: about 0.09 ms per MB on Jetson
++// Thor and 0.3 ms per MB on GB10 with the GPU idle (44 ms and 145 ms for the 486 MB save of a 16K Qwen4 prompt).
++//
++// The arena is one host region that is registered once, at load, with the flags of the batched copy. The server
++// allocates its state buffers from it (common_state_data in common.h) and the batched copy takes the device pointer
++// of a span inside the arena without registering it again. A buffer is freed back to the arena and the next save
++// reuses the memory. The bytes that are copied are the same, so the saved and restored states are bit-identical.
++//
++// Size and fallback: the server reserves the arena once (grpc-server.cpp, prompt_cache_policy::state_arena_bytes:
++// the RAM prompt cache limit plus room for checkpoints, at most an eighth of the host memory and half of the memory
++// available after the load). An allocation that does not fit, and a buffer of less than 1 MiB, takes the heap and
++// the registration per copy, as upstream. The region is kept until the process exits.
++//
++// Switch: LLAMA_LOCALAI_STATE_ARENA (model option localai_state_arena). Unset or "auto": on where every CUDA device
++// of the process passes localai_dev::auto_state_arena (an NVIDIA GPU that shares the memory of the CPU, compute
++// capability 11.0 or newer). "0", "off" or "false": off. Any other value: on, also on a discrete card, where the
++// arena is memory that the kernel cannot page out. Not on HIP and MUSA: their batched copy is not used.
++
++#include <cstddef>
++#include <cstdint>
++
++// The switch with the device rule, for one ggml-cuda device.
++bool localai_state_arena_enabled(int device);
++// "on", "off" or "not_used" for the patch report.
++const char * localai_state_arena_switch_state(int device);
++
++// Registers an arena of at least `bytes` once per process and returns its size, or 0 when the switch is off on a
++// device of the process, the build has no batched copy, or the memory cannot be registered.
++size_t localai_state_arena_reserve(size_t bytes);
++// A block of `bytes` inside the arena, or nullptr (no arena, or no free block that is large enough).
++void * localai_state_arena_alloc(size_t bytes);
++// Returns a block of the arena and true, or false when `p` is not in the arena.
++bool localai_state_arena_free(void * p);
++// Whether [p, p + size) is inside the arena (registered for the life of the process).
++bool localai_state_arena_contains(const void * p, size_t size);
++// The reserved and used bytes, the most bytes used at once, and the allocations served and refused.
++void localai_state_arena_stats(size_t * reserved, size_t * used, size_t * peak, uint64_t * hits, uint64_t * misses);

@@ -313,7 +313,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 37 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 38 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
@@ -367,7 +367,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 37 + 39 + 4)
+    expect(written).toHaveLength(1 + 38 + 39 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -489,6 +489,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_mtp_prompt_lite: 'Every backend; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_fast_logprobs: 'Every backend; Automatic: GPU that shares memory with the CPU',
       localai_mtp_prompt_tail: 'Every backend',
+      localai_state_arena: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_mtp_wide: 'Every backend with native MTP',
       localai_mtp_one_stream: 'DGX Spark (GB10), a model with its MTP head inside the file',
       localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',

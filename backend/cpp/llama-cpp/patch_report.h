@@ -195,6 +195,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_moe_half",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_moe_tiles",       report_rule::cuda           }, // ggml-ext
         { "localai_ext_head_screen",     report_rule::cuda           }, // ggml-ext
+        { "localai_state_arena",         report_rule::cuda           }, // 0365
         { "localai_ext_gdn",             report_rule::cuda           }, // ggml-ext
         { "localai_ext_gdn_replay",      report_rule::every_backend  }, // ggml-ext, localai.gdn in a replay context
         { "localai_ext_hc_link",         report_rule::cuda           }, // ggml-ext

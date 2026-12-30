@@ -109,6 +109,7 @@ int main() {
         { "localai_mtp_prompt_lite",      "LLAMA_LOCALAI_MTP_PROMPT_LITE",      "0350" },
         { "localai_fast_logprobs",        "LLAMA_LOCALAI_FAST_LOGPROBS",        "0356" },
         { "localai_mtp_prompt_tail",      "LLAMA_LOCALAI_MTP_PROMPT_TAIL",      "0359" },
+        { "localai_state_arena",          "LLAMA_LOCALAI_STATE_ARENA",          "0365" },
         { "localai_mmq_few_dense",        "LLAMA_LOCALAI_MMQ_FEW_DENSE",        "0155" },
         { "localai_mmq_few_short",        "LLAMA_LOCALAI_MMQ_FEW_SHORT",        "0156" },
         { "localai_mtp_wide",             "LLAMA_LOCALAI_MTP_WIDE",             "0311" },

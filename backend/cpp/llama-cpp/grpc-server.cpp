@@ -4390,6 +4390,46 @@ public:
 #endif
     }
 
+    // reserve_state_arena (patches/0365, localai_state_arena) asks ggml-cuda for one pinned host arena, after the
+    // RAM prompt cache has its size, and hands it to the allocator of the state buffers (common_state_data). The
+    // batched state copy then registers nothing for a checkpoint, a prompt-cache save or a restore that fits in the
+    // arena. ggml-cuda gives 0 when the switch is off on one of its devices (the device rule: NVIDIA GPUs that share
+    // the memory of the CPU, 11.0 or newer). The size: prompt_cache_policy::state_arena_bytes, or
+    // LLAMA_LOCALAI_STATE_ARENA_MIB. The arena lives until the process exits.
+    void reserve_state_arena(const common_params & params) {
+#if LOCALAI_HAS_STATE_ARENA
+        ggml_backend_reg_t reg = ggml_backend_reg_by_name("CUDA");
+        if (reg == nullptr) {
+            return;
+        }
+        using reserve_fn = size_t (*)(size_t);
+        const auto reserve = (reserve_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_state_arena_reserve");
+        const auto alloc   = (common_state_arena_alloc_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_state_arena_alloc");
+        const auto release = (common_state_arena_free_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_state_arena_free");
+        if (reserve == nullptr || alloc == nullptr || release == nullptr) {
+            return;
+        }
+        long override_mib = 0;
+        if (const char * v = std::getenv("LLAMA_LOCALAI_STATE_ARENA_MIB")) {
+            override_mib = std::strtol(v, nullptr, 10);
+        }
+        const auto mem = localai_host_memory_now(0);
+        const uint64_t bytes = prompt_cache_policy::state_arena_bytes(params.cache_ram_mib, mem.first, mem.second, override_mib);
+        if (bytes == 0) {
+            return;
+        }
+        const size_t got = reserve((size_t) bytes);
+        if (got == 0) {
+            return;
+        }
+        common_state_arena_attach(alloc, release);
+        SRV_INF("state arena: %.0f MiB of pinned host memory for checkpoints and prompt-cache saves (%.0f MiB free of %.0f MiB, cache_ram %d MiB)\n",
+                got / 1048576.0, mem.first / 1048576.0, mem.second / 1048576.0, (int) params.cache_ram_mib);
+#else
+        (void) params;
+#endif
+    }
+
     // engine_defaults_report says which devices the model just loaded is on
     // (shared or separate memory, GPU generation) and what each patch switch
     // does there. The CUDA and HIP patches answer through the function
@@ -4785,6 +4825,7 @@ public:
         bool load_success = ctx_server.load_model(params);
         if (load_success) {
             size_prompt_cache(params);
+            reserve_state_arena(params);
         }
 #if LOCALAI_HAS_PROMPT_CACHE_DISK
         if (load_success && !params.cache_disk_path.empty()) {

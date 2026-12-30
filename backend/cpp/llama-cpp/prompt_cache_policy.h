@@ -263,6 +263,33 @@ inline long auto_cache_ram_mib(uint64_t avail_bytes, uint64_t total_bytes, host_
     return std::max(sized, stash_floor_mib(stash_need_bytes));
 }
 
+// The size of the pinned host arena for state saves (patches/0365,
+// localai_state_arena), in bytes, 0 for no arena. The RAM prompt cache keeps
+// its entries there, so the arena is the cache limit (cache_ram_mib, the
+// llama.cpp default for -1, none for 0) plus a quarter of it, at least
+// 512 MiB, for the checkpoints of the slots. override_mib, when above 0, is
+// the size instead. Pinned memory cannot be paged out, so the arena is at most
+// half of the memory available after the load and, without override_mib, an
+// eighth of the host memory. Unknown memory and less than 256 MiB give no
+// arena: the saves then register their buffers as upstream does.
+constexpr uint64_t state_arena_min_bytes = 256ull << 20;
+inline uint64_t state_arena_bytes(long cache_ram_mib, uint64_t avail_bytes, uint64_t total_bytes, long override_mib = 0) {
+    if (avail_bytes == 0 || total_bytes == 0) {
+        return 0;
+    }
+    uint64_t want = 0;
+    if (override_mib > 0) {
+        want = (uint64_t) override_mib << 20;
+    } else {
+        const long     mib   = cache_ram_mib < 0 ? default_cache_ram_mib : cache_ram_mib;
+        const uint64_t cache = (uint64_t) mib << 20;
+        want = cache + std::max<uint64_t>(cache / 4, 512ull << 20);
+        want = std::min(want, total_bytes / 8);
+    }
+    want = std::min(want, avail_bytes / 2);
+    return want >= state_arena_min_bytes ? want : 0;
+}
+
 // Whether the backend sizes the RAM prompt cache itself: only when the model
 // file says nothing about it (no cache_ram option, no --cache-ram flag).
 inline bool auto_cache_ram(bool option_set, bool flag_set) {

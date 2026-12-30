@@ -164,6 +164,25 @@ static void test_retention() {
     }
 }
 
+static void test_state_arena() {
+    // the cache limit plus a quarter (at least 512 MiB) for the checkpoints
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 128 * GiB) == 10240 * MiB, "8 GiB cache, 70 of 128 GiB free: 10 GiB");
+    EXPECT(state_arena_bytes(1024, 70 * GiB, 128 * GiB) == 1536 * MiB, "1 GiB cache: 512 MiB more");
+    EXPECT(state_arena_bytes(-1, 70 * GiB, 128 * GiB) == 10240 * MiB, "no limit: the llama.cpp default");
+    EXPECT(state_arena_bytes(0, 70 * GiB, 128 * GiB) == 512 * MiB, "no cache: the checkpoints only");
+    // the caps: an eighth of the host, half of the free memory
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 32 * GiB) == 4 * GiB, "32 GiB host: an eighth");
+    EXPECT(state_arena_bytes(8192, 3 * GiB, 128 * GiB) == 1536 * MiB, "3 GiB free: half of it");
+    EXPECT(state_arena_bytes(8192, 400 * MiB, 128 * GiB) == 0, "under 512 MiB free: no arena");
+    EXPECT(state_arena_bytes(8192, 0, 128 * GiB) == 0, "unknown free memory: no arena");
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 0) == 0, "unknown host memory: no arena");
+    // the size override is still at most half of the free memory, and not under 256 MiB
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 128 * GiB, 300) == 300 * MiB, "override 300 MiB");
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 16 * GiB, 4096) == 4 * GiB, "override above an eighth of the host");
+    EXPECT(state_arena_bytes(8192, 2 * GiB, 128 * GiB, 4096) == 1 * GiB, "override above half of the free memory");
+    EXPECT(state_arena_bytes(8192, 70 * GiB, 128 * GiB, 100) == 0, "override under 256 MiB: no arena");
+}
+
 static void test_auto_cache_ram() {
     EXPECT(auto_cache_ram(false, false), "nothing set: the backend sizes the cache");
     EXPECT(!auto_cache_ram(true, false), "cache_ram in the model file wins");
@@ -544,6 +563,7 @@ int main() {
     test_watermarks();
     test_auto_cache_ram();
     test_paged_stash_floor();
+    test_state_arena();
     test_plan_cache_ram();
     test_free_after_load();
     test_memory_kind();
