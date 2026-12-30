@@ -57,6 +57,16 @@ func resolveTranscriptionTranslate(formTranslate string, configTranslate bool) b
 	return configTranslate
 }
 
+// resolveTranscriptionDiarize reads the `diarize` form field. Diarization
+// stays on unless the field is a valid bool that says otherwise, so "0" and
+// "False" (what Python's requests sends for False) turn it off like "false".
+func resolveTranscriptionDiarize(formDiarize string) bool {
+	if b, err := strconv.ParseBool(formDiarize); err == nil {
+		return b
+	}
+	return true
+}
+
 // uploadedFile reads a required multipart file field. Any failure here (no
 // multipart boundary, malformed body, missing field) is caused by the request,
 // so it maps to 400 instead of leaking the parser error as a 500.
@@ -81,7 +91,7 @@ func TranscriptEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, app
 			return echo.ErrBadRequest
 		}
 
-		diarize := c.FormValue("diarize") != "false"
+		diarize := resolveTranscriptionDiarize(c.FormValue("diarize"))
 		prompt := c.FormValue("prompt")
 		responseFormat := schema.TranscriptionResponseFormatType(c.FormValue("response_format"))
 		// OpenAI and the docs call the plain-text format "text"; "txt" is
