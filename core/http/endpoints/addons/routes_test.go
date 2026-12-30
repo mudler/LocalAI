@@ -216,6 +216,7 @@ var _ = Describe("registered addon routes with real authentication", func() {
 		Expect(reads).To(Equal(map[string]bool{"/api/addons/:id/places": true, "/api/addons/proposals": true, "/api/addons/proposals/:id": true, "/api/addons/resources/:resourceId/proposals": true, "/api/addons/artifacts/:id": true, "/api/addons/artifacts/:id/download": true, "/api/addons/apps": true, "/api/addons/apps/:id/icon": true, "/api/addons/apps/:id/glyph": true, "/api/addons/:id/assets/:digest/*": true,
 			"/api/addons/trusted-publishers":      true,
 			"/api/addons/:id/recovery":            true,
+			"/api/addons/recovery/retained":       true,
 			"/api/addons/:id/update":              true,
 			"/api/addons/:id/reminders/:resource": true,
 			"/api/addons/host-grants":             true,

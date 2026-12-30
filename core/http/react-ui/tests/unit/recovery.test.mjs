@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   classifyRecovery, bannerKind, phaseProgress, verificationOf, recoveryErrorKey, restoreBlocked,
-  restoreBody, needsMapping, purgeBody, purgeBlocked, confirmMatches, RECOVERY_TYPES,
+  restoreBody, needsMapping, purgeBody, purgeBlocked, confirmMatches, firstScope, RECOVERY_TYPES,
 } from '../../src/components/addons/recoveryState.js'
 import {
   archiveScope, restoreReady, passphraseLevel, selectableIds, chunk, maxAddons,
@@ -55,6 +55,21 @@ test('recovery: every refusal has words, and an unknown outcome keeps its own', 
     for (const type of RECOVERY_TYPES) assert.ok(d.recovery.errors[type], `${lang} lacks the words for ${type}`)
     for (const key of ['unknownOutcome', 'auth', 'denied', 'network', 'unavailable']) assert.ok(d.recovery.errors[key], `${lang} lacks ${key}`)
   }
+})
+
+test('recovery: the words for a changed identity name the list where the data is deleted, in every locale', () => {
+  for (const lang of readdirSync(join(here, '../../public/locales'))) {
+    const d = JSON.parse(readFileSync(join(here, '../../public/locales', lang, 'addons.json'), 'utf8'))
+    assert.ok(d.retained?.title, `${lang} lacks the title of the list`)
+    assert.ok(d.errors.identityChanged.includes(d.retained.title), `${lang} does not name the list`)
+  }
+})
+
+test('recovery: a purge starts with what is there', () => {
+  assert.deepEqual(firstScope({ hasData: true, backups: 2, previousCopies: 1 }), { data: true, backups: false, recoveryCopies: false })
+  assert.deepEqual(firstScope({ hasData: false, backups: 2, previousCopies: 0 }), { data: false, backups: true, recoveryCopies: false })
+  // The page of an installed add-on says nothing of the data.
+  assert.deepEqual(firstScope({ backups: 2 }), { data: true, backups: false, recoveryCopies: false })
 })
 
 test('recovery: every locale carries the same recovery keys as English', () => {
@@ -110,10 +125,14 @@ test('recovery: the client sends the operation as the confirmation header and ty
     return true
   })
   assert.equal(calls[1].init.headers['X-LocalAI-Confirm'], 'op-2')
+  // The list of what uninstalls kept is a plain GET too.
+  assert.deepEqual(await api.recovery.retained(), [])
+  assert.equal(calls[2].url, '/api/addons/recovery/retained')
+  assert.equal(calls[2].init.method, 'GET')
   // The status read is a plain GET with no confirmation.
   await api.recovery.status('tables')
-  assert.equal(calls[2].init.method, 'GET')
-  assert.equal(calls[2].init.headers['X-LocalAI-Confirm'], undefined)
+  assert.equal(calls[3].init.method, 'GET')
+  assert.equal(calls[3].init.headers['X-LocalAI-Confirm'], undefined)
 })
 
 test('a required add-on that is on can be restored while it runs', () => {

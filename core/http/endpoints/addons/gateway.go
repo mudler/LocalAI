@@ -261,7 +261,7 @@ func operationCauseMessage(code string) string {
 	case managerpkg.CauseInstalledIncompatible:
 		return "This version of the add-on is not compatible with this server, so it cannot be turned on. Upgrade it to a newer version, then turn it on. Nothing was changed"
 	case managerpkg.CauseIdentityChanged:
-		return "This file comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall it and delete its data first. Nothing was installed"
+		return "This build comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall the add-on, then delete its data on the Add-ons page, under Uninstalled add-ons with data. Nothing was installed"
 	case managerpkg.CauseDataFormat:
 		return "This version cannot read the data that the add-on has on this server. Nothing was installed"
 	case managerpkg.CauseNeedsNewerHost:

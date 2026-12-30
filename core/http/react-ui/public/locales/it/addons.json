@@ -202,7 +202,7 @@
     "busy": "Il server dei componenti è occupato e non ha risposto in tempo. Riprova tra poco.",
     "needsNewerHost": "Questo add-on richiede una versione più recente di LocalAI. Aggiorna LocalAI e riprova. Non è stato installato nulla.",
     "requiredByDeployment": "Questo server richiede questo componente aggiuntivo. Non è stato modificato nulla.",
-    "identityChanged": "Questo file viene da una libreria, un canale o un firmatario diversi da quelli del componente installato o che ha dati su questo server. Disinstallalo ed elimina prima i suoi dati.",
+    "identityChanged": "Questa build viene da una libreria, un canale o un firmatario diversi da quelli del componente installato o che ha dati su questo server. Disinstalla il componente, poi elimina i suoi dati nella pagina Componenti aggiuntivi, in “Componenti disinstallati con dati”.",
     "incompatibleData": "Questa versione non può leggere i dati che il componente ha su questo server."
   },
   "installed": {
@@ -598,6 +598,16 @@
     "paused": "Connettori in pausa",
     "stopped": "Ho fermato i listener di origine",
     "resume": "Riprendi i connettori"
+  },
+  "retained": {
+    "title": "Componenti disinstallati con dati",
+    "lead": "La rimozione di un componente ne conserva i dati, così reinstallandolo li ritrovi. Finché i dati sono qui, non si può installare una build di un'altra libreria, un altro canale o un altro firmatario.",
+    "data": "Dati: {{size}}",
+    "backups": "Backup: {{count}} ({{size}})",
+    "copies": "Copie messe da parte: {{count}}",
+    "noData": "I dati sono eliminati, quindi si può installare qualsiasi build di questo componente. Ciò che è elencato qui è ancora conservato.",
+    "delete": "Elimina i dati…",
+    "deleteNamed": "Elimina i dati di {{name}}…"
   },
   "recovery": {
     "title": "Ripristino dei dati",

@@ -70,6 +70,8 @@ export async function stubAddonRoutes(page) {
   // The inbox reads the person's waiting add-on changes on every page; none
   // waits unless a spec answers the route itself.
   await page.context().route(/\/api\/addons\/proposals\?state=pending$/, route => route.fulfill({ json: { proposals: [] } }))
+  // No uninstalled add-on left data unless a spec says so.
+  await page.context().route('**/api/addons/recovery/retained', route => route.fulfill({ json: { addons: [] } }))
   // The shell reads the host-access overview for the Updates badge; with no
   // owner behind the test server it would answer 503 on every page.
   await page.context().route('**/api/addons/host-grants', route => route.fulfill({ json: { revision: 1, addons: [] } }))

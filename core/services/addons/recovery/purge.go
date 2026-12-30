@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 )
 
@@ -32,6 +33,50 @@ type PurgeReceipt struct {
 	At        time.Time  `json:"at"`
 	Resources int        `json:"resources"`
 	Warnings  []string   `json:"warnings"`
+}
+
+// Kept is what is retained of one add-on, by the scopes of a purge.
+type Kept struct {
+	Data           bool
+	Backups        int
+	BackupBytes    int64
+	PreviousCopies int
+}
+
+// Any reports whether a purge would have something to remove.
+func (k Kept) Any() bool { return k.Data || k.Backups > 0 || k.PreviousCopies > 0 }
+
+// Kept reads what is retained of an add-on. It reads the backup manifests
+// only and changes nothing.
+func (r *Recovery) Kept(ctx context.Context, addonID string) (Kept, error) {
+	list, err := r.List(ctx, addonID)
+	if err != nil {
+		return Kept{}, err
+	}
+	k := Kept{Data: r.HasData(addonID), Backups: len(list), PreviousCopies: len(r.previousCopies(addonID))}
+	for _, b := range list {
+		k.BackupBytes += b.Size
+	}
+	return k, nil
+}
+
+// KeptIDs returns the sorted IDs of the add-ons with a data, backup or
+// recovery directory, installed or not. The directory can be empty: ask Kept.
+func (r *Recovery) KeptIDs() ([]string, error) {
+	var ids []string
+	for _, parent := range []string{"data", "backups", "recovery"} {
+		entries, err := os.ReadDir(filepath.Join(r.cfg.Root, parent))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		for _, e := range entries {
+			if e.IsDir() && validID(e.Name()) == nil {
+				ids = append(ids, e.Name())
+			}
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
 }
 
 // Purge removes retained data of an add-on that is uninstalled or disabled.

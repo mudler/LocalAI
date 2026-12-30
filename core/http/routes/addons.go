@@ -109,6 +109,7 @@ func registerAddonRoutes(e *echo.Echo, gw *gateway.Gateway, db *gorm.DB, ownersh
 	// data. Administrator-only, accepted only from the administrator's own
 	// browser session, never a tool; the owner decides.
 	group.GET("/:id/recovery", endpoints.GetRecovery(gw, db, mode))
+	group.GET("/recovery/retained", endpoints.ListRetained(gw, db, mode))
 	group.POST("/recovery/portable/inventory", endpoints.PortableRecovery(gw, db, "inventory", mode))
 	group.POST("/recovery/portable/export", endpoints.PortableRecovery(gw, db, "export", mode))
 	group.POST("/recovery/portable/preview", endpoints.PortableRecovery(gw, db, "preview", mode))

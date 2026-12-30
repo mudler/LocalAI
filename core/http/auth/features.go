@@ -416,6 +416,7 @@ var RouteFeatureRegistry = []RouteFeature{
 	{"DELETE", "/api/addons/:id/places/:destination", FeatureAddons},
 	{"POST", "/api/addons/:id/places/test", FeatureAddons},
 	{"GET", "/api/addons/:id/recovery", FeatureAddons},
+	{"GET", "/api/addons/recovery/retained", FeatureAddons},
 	{"POST", "/api/addons/recovery/portable/inventory", FeatureAddons},
 	{"POST", "/api/addons/recovery/portable/export", FeatureAddons},
 	{"POST", "/api/addons/recovery/portable/preview", FeatureAddons},

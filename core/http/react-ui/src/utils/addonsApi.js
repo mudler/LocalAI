@@ -162,6 +162,11 @@ export function createAddonsApi({ fetch: fetchImpl, base = p => p } = {}) {
       status(id, signal) {
         return call(`/api/addons/${encodeURIComponent(id)}/recovery`, { signal, classify: classifyRecovery })
       },
+      // The add-ons that are not installed and still have data here.
+      async retained(signal) {
+        const out = await call('/api/addons/recovery/retained', { signal, classify: classifyRecovery })
+        return Array.isArray(out?.addons) ? out.addons : []
+      },
       mutate(id, route, body, signal) {
         return call(`/api/addons/${encodeURIComponent(id)}/${route}`, {
           method: 'POST', body, signal, classify: classifyRecovery,

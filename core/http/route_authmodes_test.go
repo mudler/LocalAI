@@ -170,6 +170,7 @@ func newAuthModesServer(ownership string, opts ...config.AppOption) (*applicatio
 var adminOnlyAddonRoutes = []string{
 	"GET /api/addons/apps",
 	"GET /api/addons/:id/recovery",
+	"GET /api/addons/recovery/retained",
 	"POST /api/addons/apps/:id/start",
 	"POST /api/addons/apps/:id/stop",
 	"POST /api/addons/:id/upgrade",

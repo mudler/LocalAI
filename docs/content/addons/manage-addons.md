@@ -615,11 +615,25 @@ Purging the data clears `needs-recovery`. A purge of a
 `required_by_deployment`, except a purge of its data only while it needs recovery. The
 add-on does not have to be off for that purge.
 
+`GET /api/addons/recovery/retained` lists the add-ons that are not installed and still
+have data, backups or data copies on the server, with their size. While `hasData` is
+true, only a package from the same library, channel and signer can be installed. The
+scope `data` alone removes that limit: backups and data copies do not hold an install
+back, and they stay until their own scope is purged. An installed add-on is never in the
+list.
+
+To purge the data of an uninstalled add-on in the web UI:
+
+1. Open **Add-ons** as an administrator and go to **Installed**.
+2. Under **Uninstalled add-ons with data**, select **Delete data…** on the add-on.
+3. Choose the scope, type the add-on ID and select **Purge…**. This cannot be undone.
+
 ### Routes and rules
 
 | Route | What it does |
 |---|---|
 | `GET /api/addons/{id}/recovery` | state, backups with their verification state, retention |
+| `GET /api/addons/recovery/retained` | uninstalled add-ons that still have data, backups or data copies |
 | `POST /api/addons/{id}/recovery/backup` | make a backup |
 | `POST /api/addons/{id}/recovery/verify` | read a backup completely and record the result |
 | `POST /api/addons/{id}/recovery/restore` | restore a backup |
@@ -642,7 +656,7 @@ the manifest of an add-on cannot declare them.
 The Add-ons page shows the recovery state of an installed add-on: the backups with
 their size and verification state, a banner for `needs-recovery` with the actions
 restore and purge, the phase of an upgrade in progress and the warnings of the last
-restore.
+restore. The data of uninstalled add-ons is in a list below the installed ones.
 
 ## Update detection and upgrade
 

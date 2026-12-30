@@ -2289,7 +2289,12 @@
       "replaced by a package with no recorded signer",
       "replaced by a package of another issuer",
       "replaced by a package signed by a pattern",
-      "turns on an add-on that waits for its next restart at once"
+      "turns on an add-on that waits for its next restart at once",
+      "lists an add-on only once it is uninstalled, with its identity and size, for an administrator",
+      "keeps an entry until everything retained is purged",
+      "lists data the owner has no record of by its ID, and nothing that is no add-on",
+      "gives the add-on to another library once its data is purged, and not before",
+      "does not count a backup alone as data of the previous library"
     ],
     "report": ".cache/addons/logs/lifecycle.json"
   },
@@ -6098,7 +6103,12 @@
           "replaced by a package with no recorded signer",
           "replaced by a package of another issuer",
           "replaced by a package signed by a pattern",
-          "turns on an add-on that waits for its next restart at once"
+          "turns on an add-on that waits for its next restart at once",
+          "lists an add-on only once it is uninstalled, with its identity and size, for an administrator",
+          "keeps an entry until everything retained is purged",
+          "lists data the owner has no record of by its ID, and nothing that is no add-on",
+          "gives the add-on to another library once its data is purged, and not before",
+          "does not count a backup alone as data of the previous library"
         ]
       },
       {
@@ -7943,6 +7953,8 @@
       "unit: portable: the passphrase hint reads the length and the list stops at the limit",
       "unit: portable: every locale carries the same portable keys as English",
       "unit: recovery: every locale carries the same recovery keys as English",
+      "unit: recovery: the words for a changed identity name the list where the data is deleted, in every locale",
+      "unit: recovery: a purge starts with what is there",
       "unit: recovery: a restore needs a stopped add-on, the typed ID and, from another mode, an account",
       "unit: recovery: a purge needs a scope and an add-on that is not running",
       "unit: recovery: the client sends the operation as the confirmation header and types the refusals",
@@ -8027,6 +8039,7 @@
       "go: upgrades an add-on with data through a backup and a migration and keeps its databases",
       "go: undoes an upgrade whose package does not start and runs the old generation on its own data",
       "go: hands retained data only to the same trusted source on a reinstall",
+      "go: lists the data an uninstall kept, purges it and then accepts the other library",
       "go: documents every route and every emitted field in the Swagger spec, the instructions and the feature registry",
       "go: backs up its guest images and restores them",
       "go: leaves the declared cache folders out of a backup, keeps everything else and verifies",
@@ -8056,6 +8069,7 @@
       "recovery: a second backup, the sole recovery copy is kept and the keyboard reaches every action",
       "recovery: the page shows a needs-recovery banner with restore and purge as the actions (status mocked)",
       "recovery: a purge needs a scope, the typed ID and a stopped add-on, and removes the data and its shares",
+      "recovery: an uninstall leaves its data in the list of the Add-ons page, for administrators only, until it is purged there",
       "go: moves all supported data directories together, remaps their SQLite owners and excludes declared work directories",
       "go: updates a frozen row and its nested undo record only on the staged copy and preserves its trigger",
       "go: transfers WAL rows, files and ownership to a fresh owner exactly once",

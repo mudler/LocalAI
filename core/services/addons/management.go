@@ -3,6 +3,7 @@ package addons
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/catalog"
@@ -204,4 +205,45 @@ func (m *Manager) Installed(ctx context.Context, actor contract.Actor) ([]apps.I
 		}
 	}
 	return list, ctx.Err()
+}
+
+// Retained lists the add-ons that are not installed and still have data,
+// backups or recovery copies here, sorted by identifier. An installed add-on
+// is never in it: its data is managed with the add-on, under the rules of a
+// required one.
+func (m *Manager) Retained(ctx context.Context, actor contract.Actor) ([]apps.Retained, error) {
+	rec, e := m.Recovery(ctx, actor)
+	if e != nil {
+		return nil, e
+	}
+	v, e := m.readStateLive(ctx)
+	if e != nil {
+		return nil, e
+	}
+	ids, e := rec.KeptIDs()
+	if e != nil {
+		return nil, e
+	}
+	out := []apps.Retained{}
+	for _, id := range ids {
+		st := v.addons[id]
+		if st.Installed {
+			continue
+		}
+		kept, e := rec.Kept(ctx, id)
+		if e != nil {
+			return nil, e
+		}
+		if !kept.Any() {
+			continue
+		}
+		last, _ := lastReceipt(st)
+		r := apps.BuildRetained(id, last)
+		r.HasData, r.Backups, r.BackupBytes, r.PreviousCopies = kept.Data, kept.Backups, kept.BackupBytes, kept.PreviousCopies
+		if kept.Data {
+			r.Storage = m.scanner.size(ctx, filepath.Join(m.config.Root, "data", id))
+		}
+		out = append(out, r)
+	}
+	return out, ctx.Err()
 }
