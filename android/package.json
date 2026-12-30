@@ -23,7 +23,7 @@
     "@capacitor/share": "8.0.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.2",
+    "@capacitor/cli": "8.7.2",
     "@eslint/js": "10.0.1",
     "@fontsource-variable/geist": "^5.2.8",
     "@fontsource-variable/geist-mono": "^5.2.7",
@@ -33,15 +33,15 @@
     "@vitejs/plugin-react": "^6.0.2",
     "eslint": "10.15.0",
     "globals": "17.14.0",
-    "i18next": "^26.0.8",
+    "i18next": "^27.2.17",
     "jsdom": "^26.1.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-i18next": "^17.0.6",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.8",
     "typescript": "~5.9.0",
     "typescript-eslint": "8.74.0",
-    "vite": "^8.0.14",
-    "vitest": "^3.2.0"
+    "vite": "^8.4.6",
+    "vitest": "^4.1.11"
   }
 }
