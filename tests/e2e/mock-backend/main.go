@@ -25,6 +25,8 @@ import (
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/xlog"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // releaseFileMarker names the file whose creation ends a MOCK_LONG_STREAM.
@@ -181,10 +183,25 @@ func (m *MockBackend) LoadModel(ctx context.Context, in *pb.ModelOptions) (*pb.R
 			return nil, ctx.Err()
 		}
 	}
+	if c := openPromptCache(in); c != nil {
+		if err := c.writeManifest(); err != nil {
+			xlog.Warn("mock prompt cache: cannot write the manifest", "error", err)
+		}
+		loadedPromptCache.Store(c)
+	}
 	return &pb.Result{
 		Message: "Model loaded successfully (mocked)",
 		Success: true,
 	}, nil
+}
+
+// Free keeps the last prompt before the process is stopped, and like llama.cpp
+// leaves the rest to the stop.
+func (m *MockBackend) Free(context.Context, *pb.HealthMessage) (*pb.Result, error) {
+	if c := loadedPromptCache.Load(); c != nil {
+		c.flush()
+	}
+	return nil, status.Error(codes.Unimplemented, "the memory is free when the process stops")
 }
 
 func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.Reply, error) {
@@ -581,6 +598,12 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	default:
 		toStream = "This is a mocked streaming response."
 	}
+	promptTokens, cachedTokens := int32(5), int32(0)
+	if c := loadedPromptCache.Load(); c != nil {
+		if total, cached := c.use(in); total >= c.min {
+			promptTokens, cachedTokens = int32(total), int32(cached) // #nosec G115 -- the words of a test prompt
+		}
+	}
 	if wholeChunk {
 		return stream.Send(&pb.Reply{Message: []byte(toStream), Tokens: int32(len(toStream)), PromptTokens: 5}) // #nosec G115 -- the length of a short fixed string
 	}
@@ -588,7 +611,8 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 		if err := stream.Send(&pb.Reply{
 			Message:      []byte(string(r)),
 			Tokens:       int32(i + 1),
-			PromptTokens: 5,
+			PromptTokens: promptTokens,
+			CachedTokens: cachedTokens,
 		}); err != nil {
 			return err
 		}

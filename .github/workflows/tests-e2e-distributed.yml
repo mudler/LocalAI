@@ -131,3 +131,6 @@ jobs:
       - name: Run the distributed e2e suite
         # protogen-go is a prerequisite of the target.
         run: PATH="$PATH:$HOME/go/bin" make test-e2e-distributed
+      - name: Run the prompt cache cluster copy specs
+        # A label of its own: they start local-ai processes and the mock backend.
+        run: PATH="$PATH:$HOME/go/bin" make test-e2e-distributed-prompt-cache

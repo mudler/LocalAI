@@ -172,7 +172,7 @@ COVERAGE_E2E_LABELS?=!real-models
 COVERAGE_EXCLUDE_RE?=grpc/proto/.*[.]pb[.]go
 
 
-.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-worker-pool test-e2e-distributed-worker-shutdown test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
+.PHONY: all test test-coverage test-coverage-baseline test-coverage-check test-backend-cpp test-build-scripts test-ui test-ui-stale-chunk test-ui-unit test-i18n test-postgres test-registry-sqlite test-distributed-fakebus test-p2p test-e2e-p2p test-e2e-distributed-p2p-worker test-e2e-distributed-join-token test-e2e-worker-pool test-e2e-distributed-worker-shutdown test-e2e-distributed-prompt-cache test-e2e-distributed-prompt-cache-real test-addons-suites addons-inventory addons-inventory-write test-ui-coverage-baseline test-ui-coverage-check build vendor lint lint-all
 
 all: help
 
@@ -444,6 +444,23 @@ test-e2e-distributed-worker-shutdown: protogen-go build-mock-backend
 	@echo 'Running the worker shutdown e2e (label WorkerShutdown)'
 	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
 	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='WorkerShutdown' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
+
+## The cluster copy of the disk prompt cache, with real processes: PostgreSQL and
+## NATS in containers (or LOCALAI_E2E_PG_URL and LOCALAI_E2E_NATS_URL), a
+## frontend and two workers, of which one goes away. The mock backend keeps the
+## cache. The specs carry the PromptCacheCluster label.
+test-e2e-distributed-prompt-cache: protogen-go build-mock-backend
+	@echo 'Running the prompt cache cluster copy e2e (label PromptCacheCluster)'
+	LOCALAI_E2E_MOCK_BACKEND=$(abspath tests/e2e/mock-backend/mock-backend) \
+	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='PromptCacheCluster' --flake-attempts $(TEST_FLAKES) -v -r ./tests/e2e/distributed
+
+## The same specs with a real llama.cpp backend, as the acceptance test of the
+## cluster copy. Set LOCALAI_E2E_LLAMA_BACKEND to the directory of its run.sh and
+## LOCALAI_E2E_CACHE_MODEL to a GGUF file. No flake attempts: a difference in the
+## output must show.
+test-e2e-distributed-prompt-cache-real: protogen-go
+	@echo 'Running the prompt cache cluster copy e2e with llama.cpp (label PromptCacheClusterReal)'
+	$(GOCMD) run github.com/onsi/ginkgo/v2/ginkgo --label-filter='PromptCacheClusterReal' --timeout 90m -v -r ./tests/e2e/distributed
 
 # Platform e2e: MCP connectors and apps, collections, the process flags and the
 # permission of the new routes, against the real local-ai binary. The suite builds
@@ -1816,13 +1833,14 @@ test-i18n:
 POSTGRES_STORE_PKGS = ./core/services/studio/agents ./core/services/studio/connectors \
 	./core/services/notify ./core/services/studio/store ./core/services/studio/triggers \
 	./core/services/studio/workspace/gormstore ./core/services/studio/jobs ./core/services/studio/projects ./core/http/auth \
-	./core/services/plugins/store ./core/services/addons/reminders ./core/services/studio/handover
+	./core/services/plugins/store ./core/services/addons/reminders ./core/services/studio/handover \
+	./core/services/promptcachesvc/cluster
 test-postgres:
 	@test -n "$$LOCALAI_TEST_POSTGRES_URL" || { echo 'LOCALAI_TEST_POSTGRES_URL is not set; point it at a database the tests may wipe' >&2; exit 1; }
 	@out=$$($(GOCMD) test -count=1 -v -tags "$(COVERAGE_TAGS)" $(POSTGRES_STORE_PKGS) -ginkgo.focus 'PostgreSQL' -ginkgo.v -ginkgo.no-color 2>&1) || { printf '%s\n' "$$out"; exit 1; }; \
 	printf '%s\n' "$$out" | grep -E '^(Ran [0-9]+ of|ok |FAIL|\s*\[SKIPPED\])' ; \
 	if printf '%s\n' "$$out" | grep -q -- '\[SKIPPED\]'; then echo 'a PostgreSQL test skipped' >&2; exit 1; fi; \
-	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 12 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
+	test "$$(printf '%s\n' "$$out" | grep -c -- '^Ran [1-9]')" -ge 13 || { echo 'fewer PostgreSQL stores ran than expected' >&2; exit 1; }
 
 ## The node registry, the join tokens and the cluster settings also run on a
 ## SQLite file: a single-machine install that accepts workers keeps them there.
