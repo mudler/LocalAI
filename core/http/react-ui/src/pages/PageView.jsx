@@ -6,6 +6,10 @@ import PageFrame from '../components/PageFrame'
 import PageLinkAsk from '../components/PageLinkAsk'
 import PageShareDialog from '../components/pages/PageShareDialog'
 import TrustSheet, { SourceSheet } from '../components/pages/TrustSheet'
+import PageAiConsent from '../components/pages/PageAiConsent'
+import PageAiSettings from '../components/pages/PageAiSettings'
+import { usePageAi } from '../hooks/usePageAi'
+import { ownPageKey } from '../utils/pageAiConsent'
 import { useAuth } from '../context/AuthContext'
 import { refreshPages, usePages } from '../hooks/usePages'
 import { usePageLinks } from '../hooks/usePageLinks'
@@ -25,7 +29,9 @@ const MAX_ASKS = 3
 let nextAsk = 0
 
 // A message the page wants to send. Nothing reaches a chat until the person
-// picks the chat and presses Send; Dismiss answers the page {sent: false}.
+// picks the chat and presses Send; Dismiss answers the page {sent: false}. A
+// message of the page SDK's chat kind (ask.ai) always goes to the page's own
+// chat, and its answer goes back to the page, so there is no chat to pick.
 export function SendAsk({ ask, chats, onSend, onDismiss, t }) {
   const [target, setTarget] = useState('')
   if (ask.status === 'sent') {
@@ -45,13 +51,15 @@ export function SendAsk({ ask, chats, onSend, onDismiss, t }) {
       <span className="pg-ask__label">{t('send.label')}</span>
       <q className="pg-ask__text">{ask.text}</q>
       <span className="pg-ask__actions">
-        <label className="pg-ask__to">
-          <span>{t('send.to')}</span>
-          <select className="input input-sm" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="page-send-target">
-            <option value="">{t('send.pageChat')}</option>
-            {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
-        </label>
+        {ask.ai ? <span className="pg-ask__to">{t('send.aiChat')}</span> : (
+          <label className="pg-ask__to">
+            <span>{t('send.to')}</span>
+            <select className="input input-sm" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="page-send-target">
+              <option value="">{t('send.pageChat')}</option>
+              {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          </label>
+        )}
         <Button variant="primary" size="sm" disabled={ask.status === 'sending'} onClick={() => onSend(target)}>
           {ask.status === 'sending' ? t('send.sending') : t('send.send')}
         </Button>
@@ -253,6 +261,18 @@ export default function PageView() {
     }
   }, [name, frameId?.hash, frameId?.token, onStale]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The AI of the page: what it declares, what the person allowed for this
+  // version, and the handler its frame calls.
+  const [aiSettings, setAiSettings] = useState(false)
+  const pageAi = usePageAi({
+    pageKey: ownPageKey(name),
+    page: source?.page,
+    callPage: (frame, body, signal) => pagesApi.aiCall(name, frame, body, signal),
+    getFrame: () => frameId,
+    // onAiConfirm is defined below; it is called only after this render.
+    confirm: (text) => onAiConfirm(text),
+  })
+
   const ask = () => navigate('/app/chats', { state: { draft: t('view.askPrompt', { name }) } })
 
   // chat.send from the page: shown to the person, never sent by itself.
@@ -267,8 +287,25 @@ export default function PageView() {
     chatsApi.list(20, 'chat').then((res) => setChats(res.conversations || [])).catch(() => {})
   }), [])
 
+  // The chat kind of the page SDK: the same ask, and the message goes to the
+  // page's chat only after the person pressed Send.
+  const onAiConfirm = useCallback((text) => new Promise((resolve) => {
+    if (asksRef.current.filter((a) => a.status !== 'sent').length >= MAX_ASKS) {
+      resolve(false)
+      return
+    }
+    const item = { id: ++nextAsk, text, ai: true, resolve: (r) => resolve(Boolean(r?.sent)), status: 'idle' }
+    asksRef.current = [...asksRef.current, item]
+    setAsks((list) => [...list, item])
+  }), [])
   const patchAsk = (id, patch) => setAsks((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
   const sendAsk = async (a, target) => {
+    if (a.ai) {
+      a.resolve({ sent: true })
+      asksRef.current = asksRef.current.filter((x) => x.id !== a.id)
+      setAsks((list) => list.filter((x) => x.id !== a.id))
+      return
+    }
     patchAsk(a.id, { status: 'sending', error: '' })
     try {
       const res = guarded && frameId
@@ -360,6 +397,9 @@ export default function PageView() {
           <Button variant="ghost" size="sm" icon="refresh" onClick={reload} data-testid="page-reload">
             {t('view.reload')}
           </Button>
+          {page && (
+            <Button size="sm" icon="shield" onClick={() => setAiSettings(true)} data-testid="page-ai-open">{t('ai.settings.open')}</Button>
+          )}
           <Button size="sm" icon="sparkles" onClick={ask} data-testid="page-ask">
             {t('view.ask')}
           </Button>
@@ -428,6 +468,8 @@ export default function PageView() {
               <Button variant="ghost" size="sm" icon="code" onClick={() => setSourceOpen(true)} data-testid="page-source">{t('trust.viewSource')}</Button>
             </div>
           </div>
+        ) : pageAi.state === 'ask' || pageAi.state === 'changed' ? (
+          <PageAiConsent grants={pageAi.grants} changed={pageAi.state === 'changed'} own onAllow={pageAi.allow} onWithout={pageAi.openWithout} />
         ) : navigated ? (
           <div className="pg-stage__state" role="alert" data-testid="page-navigated">
             <span>{t('view.navigated')}</span>
@@ -447,10 +489,14 @@ export default function PageView() {
             files={guarded ? guardedFiles : undefined}
             codeFiles={guarded ? (page.code_files || []) : null}
             onRefused={guarded ? onRefused : undefined}
+            ai={pageAi.frameAi}
           />
         )}
       </section>
 
+      {aiSettings && page && (
+        <PageAiSettings page={page} close={() => setAiSettings(false)} onChanged={() => load({ quiet: true })} />
+      )}
       {sheet && source && (
         <TrustSheet
           src={source} changed={sheet === 'changed'} busy={busy} error={sheetError} covered={sourceOpen}

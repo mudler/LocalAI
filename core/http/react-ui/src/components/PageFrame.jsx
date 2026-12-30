@@ -49,16 +49,20 @@ import { BEAT_MS, createFrameWatch } from '../utils/frameWatch'
 //   (errors)       the page's script errors are recorded for the assistant
 //                  (page_errors) only when the page is the user's own: no
 //                  files and no codeFiles. They never go to the chat.
+//   ai             {grants, allowed, host} from usePageAi: the page's declared
+//                  grants, whether the person allowed them, and the handler of
+//                  ai.call. Without it the page has no AI
 //   onRefused(err) a bridge call was refused because the page may no longer
 //                  run (a shared page whose consent was revoked): the caller
 //                  takes the frame down
+const NO_GRANTS = []
 const plain = (html) => ({ html, head: '', modules: false, notes: [], tooLarge: false })
 
-const PageFrame = forwardRef(function PageFrame({ page, html, theme, title, onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize, codeFiles = null, mode = 'page', size = '', budget = false, className = '', visible = true }, ref) {
+const PageFrame = forwardRef(function PageFrame({ page, html, theme, title, onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize, ai, codeFiles = null, mode = 'page', size = '', budget = false, className = '', visible = true }, ref) {
   const frameRef = useRef(null)
   const live = useRef({ host: null, channel: null, loads: 0, doc: '', watch: null, timer: 0 })
-  const handlers = useRef({ onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize })
-  handlers.current = { onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize }
+  const handlers = useRef({ onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize, ai })
+  handlers.current = { onSend, onWrite, onNavigated, files, onRefused, onLink, onStopped, onReady, onScriptError, onResize, ai }
   // The mode the frame shows now. The document is built with the mode of the
   // moment; a later change is sent to the page, so a tile that grows into a
   // card keeps its state.
@@ -96,6 +100,9 @@ const PageFrame = forwardRef(function PageFrame({ page, html, theme, title, onSe
     throw e
   })
 
+  // What localai.ai.available() tells the page; the handler itself is ai.host.
+  const aiAllowed = Boolean(ai?.allowed)
+  const aiGrants = ai?.grants || NO_GRANTS
   const needsFiles = useMemo(() => pageRefs(html), [html])
   const allowed = useMemo(() => (Array.isArray(codeFiles) ? new Set(codeFiles) : null), [codeFiles?.join('\u0000')]) // eslint-disable-line react-hooks/exhaustive-deps
   const base = `${page.name}\u0000${html}\u0000${codeFiles ? codeFiles.join('\u0000') : '*'}`
@@ -130,8 +137,9 @@ const PageFrame = forwardRef(function PageFrame({ page, html, theme, title, onSe
     return buildPageSrcdoc(ready.html, {
       name: page.name, title: page.title, theme: themeNow.current, head: ready.head, modules: ready.modules,
       notes: ready.notes, banner, dismiss: t('frame.dismiss'), mode: m.mode, size: m.size, colors: noticeColours(), beat: budget,
+      ai: { allowed: aiAllowed, grants: aiGrants },
     })
-  }, [ready, page.name, page.title, t, budget])
+  }, [ready, page.name, page.title, t, budget, aiAllowed, aiGrants])
 
   useImperativeHandle(ref, () => ({
     emit: (event, data) => {
@@ -230,6 +238,7 @@ const PageFrame = forwardRef(function PageFrame({ page, html, theme, title, onSe
         list: (dir) => guard(() => (handlers.current.files || own).list(dir)),
       },
       chat: { send: (text) => handlers.current.onSend(text) },
+      ai: { call: (params, opts) => (handlers.current.ai?.host ? handlers.current.ai.host.call(params, opts) : Promise.reject({ code: 'unavailable', message: 'AI is not available here' })) },
       resize: (h) => (handlers.current.onResize ? handlers.current.onResize(h) : null),
       links: { open: (target) => (handlers.current.onLink ? handlers.current.onLink(target) : { opened: false }) },
       // Only the owner's own run records: a viewer of a shared page is not
