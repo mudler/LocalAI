@@ -1261,7 +1261,75 @@ Configure how the model handles function/tool calls:
 | `function.replace_function_results` | array | | Replace function call results with patterns |
 | `function.replace_llm_results` | array | | Replace LLM results with patterns |
 | `function.capture_llm_results` | array | | Capture LLM results as text (e.g., for "thinking" blocks) |
-| `function.xml_format_preset` | string | | Force an XML tool-call format: `qwen3-coder`, `qwen3.5`, `lfm3`, `glm-4.5`, `minimax-m2`, `kimi-k2` and others. Empty tries all of them |
+| `function.xml_format_preset` | string | | Force an XML tool-call format: `qwen3-coder`, `qwen3.5`, `lfm3`, `glm-4.5`, `minimax-m2`, `kimi-k2` and others. Empty tries all of them. `tagged-xml` is the format of MiniCPM-o 5.5 and Qwen3-Coder with its own parser: see [Tagged XML tool calls](#tagged-xml-tool-calls) |
+
+### Tagged XML tool calls
+
+MiniCPM-o 5.5 and the Qwen3-Coder family write a tool call as plain text:
+
+```
+<tool_call>
+<function=get_weather>
+<parameter=city>
+Rome
+</parameter>
+</function>
+</tool_call>
+```
+
+The tools are declared in the system turn, inside `<tools>`, and the result of a call goes back as a user turn that holds one `<tool_response>` block per result. Set `function.xml_format_preset: tagged-xml` to read this format:
+
+- Several calls in one answer, and text before and after them, are kept (the text is the `content` of the message).
+- A value is the text between the tags, so it can span lines or be a JSON object or array. LocalAI fits each value to the JSON schema of the tool: `42` stays a string when the parameter is a `string`, and `"3"` becomes `3` when it is an `integer`.
+- A call is returned only when its `</function>` tag arrived. An answer cut off inside a call returns no call.
+- LocalAI sends no JSON grammar for the tools with this format, since the grammar would force JSON.
+- A streamed answer never shows a half tag: text that may start a call is held back until the next token decides.
+
+A backend selects the same parser by reporting `tool_format.format_type: "tagged-xml"` in its `ModelMetadataResponse`.
+
+When LocalAI builds the prompt itself (no `use_tokenizer_template`), these templates reproduce the official chat template. `chat_message` runs once per message; `PrevRole` and `NextRole` let it open and close one user turn around a run of `tool` messages, as the parallel results need:
+
+```yaml
+function:
+  xml_format_preset: tagged-xml
+template:
+  chat_message: |
+    {{- if eq .RoleName "tool" -}}
+    {{- if ne .PrevRole "tool" }}<|im_start|>user
+    {{ end -}}
+    <tool_response>
+    {{ trim .Content }}
+    </tool_response>
+    {{- if ne .NextRole "tool" }}<|im_end|>{{ end -}}
+    {{- else if eq .RoleName "assistant" -}}
+    <|im_start|>assistant
+    <think>
+
+    </think>
+
+    {{ trim .Content }}
+    {{- range $i, $tc := .FunctionCall -}}
+    {{- if eq $i 0 }}{{ if trim $.Content }}
+
+    {{ end }}{{ else }}
+    {{ end -}}
+    <tool_call>
+    <function={{ $tc.FunctionCall.Name }}>
+    {{ range $k, $v := fromJson $tc.FunctionCall.Arguments -}}
+    <parameter={{ $k }}>
+    {{ if kindIs "string" $v }}{{ $v }}{{ else if kindIs "bool" $v }}{{ if $v }}True{{ else }}False{{ end }}{{ else }}{{ toJson $v }}{{ end }}
+    </parameter>
+    {{ end -}}
+    </function>
+    </tool_call>
+    {{- end }}<|im_end|>
+    {{- else -}}
+    <|im_start|>{{ .RoleName }}
+    {{ trim .Content }}<|im_end|>
+    {{- end -}}
+```
+
+The `template.function` template writes the system turn with the tools; the complete text is the test fixture `minicpmFunctions` in `core/templates/minicpm_tools_test.go`. Known differences from the Jinja template: a system message of the request becomes its own system turn instead of being appended to the tools turn, and the Go template writes the tool JSON without spaces and escapes `<`, `>` and `&` in it.
 
 ### Grammar Configuration
 

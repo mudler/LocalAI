@@ -632,8 +632,10 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		switch {
-		// Generates grammar with internal's LocalAI engine
-		case !config.FunctionsConfig.GrammarConfig.NoGrammar && shouldUseFn:
+		// Generates grammar with internal's LocalAI engine. Not for the
+		// tagged-xml format: its grammar would force the model to write JSON,
+		// and the model writes XML tags.
+		case !config.FunctionsConfig.GrammarConfig.NoGrammar && shouldUseFn && !functions.UsesTaggedXML(config.FunctionsConfig):
 			noActionGrammar := functions.Function{
 				Name:        noActionName,
 				Description: noActionDescription,

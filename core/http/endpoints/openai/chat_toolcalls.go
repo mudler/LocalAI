@@ -57,6 +57,10 @@ func resolveNonStreamToolCalls(chatDeltas []*pb.ChatDelta, raw, reasoning string
 		out.raw = functions.CleanupLLMResult(out.raw, cfg.FunctionsConfig)
 		out.calls = functions.ParseFunctionCall(out.raw, cfg.FunctionsConfig)
 		parsedFromText = true
+		if len(out.calls) > 0 && functions.UsesTaggedXML(cfg.FunctionsConfig) && out.content == "" {
+			// Keep the text before and after the calls as content.
+			out.content = functions.ParseTaggedXML(out.raw).Content
+		}
 	}
 
 	// Content-based tool call fallback: if no tool calls were found,
