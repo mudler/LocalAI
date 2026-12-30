@@ -41,6 +41,9 @@ func newProbeCache(ttl time.Duration) *probeCache {
 	}
 }
 
+// probeKey names a backend process of a node in the cache.
+func probeKey(nodeID, addr string) string { return nodeID + "|" + addr }
+
 // IsFresh reports whether key was successfully probed within TTL.
 func (c *probeCache) IsFresh(key string) bool {
 	if c.ttl <= 0 {

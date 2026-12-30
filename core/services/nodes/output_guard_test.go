@@ -23,7 +23,7 @@ var _ = Describe("The client of a replica on a worker", func() {
 		}))
 		DeferCleanup(worker.Close)
 		node := &BackendNode{ID: "n1", HTTPAddress: worker.Listener.Addr().String()}
-		router := &SmartRouter{registry: &fakeModelRouter{}, outputHider: NewOutputHider(DirectWorkerNetDialer(), "")}
+		router := &SmartRouter{registry: &fakeModelRouter{}, outputHider: NewOutputHider(DirectWorkerNetDialer(), ""), probeCache: newProbeCache(0)}
 
 		for name, call := range map[string]func(ctx context.Context, b grpc.Backend){
 			"tokenize":   func(ctx context.Context, b grpc.Backend) { _, _ = b.TokenizeString(ctx, &pb.PredictOptions{}) },
@@ -34,7 +34,7 @@ var _ = Describe("The client of a replica on a worker", func() {
 		} {
 			path := fmt.Sprintf("/v1/backend-logs/%s#0/hide", name)
 			// Nothing listens there: the worker is asked before the call is sent.
-			client := router.trackedClient(grpc.NewClient("127.0.0.1:1", true, nil, false), node, name, 0)
+			client := router.trackedClient(grpc.NewClient("127.0.0.1:1", true, nil, false), node, "127.0.0.1:1", name, 0)
 			call(context.Background(), client)
 			_, told := asked.Load(path)
 			Expect(told).To(BeFalse(), name)

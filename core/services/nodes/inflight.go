@@ -3,6 +3,7 @@ package nodes
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
 	"github.com/mudler/xlog"
 	ggrpc "google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // InFlightTrackingClient wraps a grpc.Backend and tracks active inference requests
@@ -39,6 +42,7 @@ type InFlightTrackingClient struct {
 
 	firstOnce       sync.Once // guards onFirstComplete
 	onFirstComplete func()    // called once after the first tracked inference call completes
+	onUnreachable   func()    // called when a tracked call could not connect to the backend
 }
 
 // Compile-time contract: *InFlightTrackingClient must implement the FULL backend
@@ -77,6 +81,29 @@ func (c *InFlightTrackingClient) OnFirstComplete(fn func()) {
 	c.onFirstComplete = fn
 }
 
+// OnUnreachable registers a callback that fires each time a tracked inference
+// call fails because no connection to the backend could be made. It must be
+// set before the client is used.
+func (c *InFlightTrackingClient) OnUnreachable(fn func()) {
+	c.onUnreachable = fn
+}
+
+// neverConnected reports whether err, the error of a call on this client, means
+// that the call found no connection to the backend.
+//
+// The code alone does not say so: a backend also answers Unavailable, for
+// example when the service it forwards to is down. A canceled call or one that
+// ran out of time has another code, whatever the dial was doing. The dial error
+// is known for a custom dialer only; a direct dial is known by the text that
+// gRPC gives it.
+func (c *InFlightTrackingClient) neverConnected(err error) bool {
+	if status.Code(err) != codes.Unavailable {
+		return false
+	}
+	return grpc.LastDialErrorOf(c.Unwrap()) != nil ||
+		strings.Contains(err.Error(), "transport: Error while dialing")
+}
+
 func (c *InFlightTrackingClient) track(ctx context.Context) func() {
 	if err := c.registry.IncrementInFlight(ctx, c.nodeID, c.modelName, c.replicaIndex); err != nil {
 		xlog.Warn("Failed to increment in-flight counter", "node", c.nodeID, "model", c.modelName, "replica", c.replicaIndex, "error", err)
@@ -107,7 +134,13 @@ func (c *InFlightTrackingClient) track(ctx context.Context) func() {
 // another model's backend: the cached row still names that address, and a
 // liveness-only probe cannot tell the stale row from a valid one, so the wrong
 // backend answers (#10952). The two conditions differ in cause but not in cure.
+//
+// A call that could not connect says nothing about the model, so its row stays;
+// onUnreachable hears of it.
 func (c *InFlightTrackingClient) reconcile(err error) error {
+	if err != nil && c.onUnreachable != nil && c.neverConnected(err) {
+		c.onUnreachable()
+	}
 	mismatch := grpcerrors.IsModelMismatch(err)
 	if !grpcerrors.IsModelNotLoaded(err) && !mismatch {
 		return err

@@ -1180,18 +1180,22 @@ func (r *SmartRouter) tryWarmPath(ctx context.Context, att *routeAttempt) *Route
 	r.registry.TouchNodeModel(ctx, node.ID, att.trackingKey, replicaIdx)
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: node.ID, Replica: replicaIdx})
 	grpcClient := r.buildClientForAddr(node, modelAddr, att.parallel)
-	tracked := r.trackedClient(grpcClient, node, att.trackingKey, replicaIdx)
+	tracked := r.trackedClient(grpcClient, node, modelAddr, att.trackingKey, replicaIdx)
 	return r.newRouteResult(node, att.trackingKey, replicaIdx, grpcClient, tracked)
 }
 
-func (r *SmartRouter) trackedClient(client grpc.Backend, node *BackendNode, trackingKey string, replica int) *InFlightTrackingClient {
+func (r *SmartRouter) trackedClient(client grpc.Backend, node *BackendNode, addr, trackingKey string, replica int) *InFlightTrackingClient {
 	// The worker does not see which requests may leave no content.
 	if !grpc.GuardCalls(client, func(ctx context.Context) func() {
 		return r.outputHider.Hide(ctx, node, model.BackendProcessKey(trackingKey, replica))
 	}) {
 		xlog.Error("The output of a backend cannot be hidden during a zero-retention request", "node", node.Name, "model", trackingKey)
 	}
-	return NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
+	tracked := NewInFlightTrackingClient(client, r.registry, node.ID, trackingKey, replica)
+	// The cached probe would send the next requests to the same dead end until
+	// it expires.
+	tracked.OnUnreachable(func() { r.probeCache.Invalidate(probeKey(node.ID, addr)) })
+	return tracked
 }
 
 // lockWarmReplica locks the loaded replica the warm path routes to, or
@@ -1267,7 +1271,7 @@ func (r *SmartRouter) coldLoad(ctx context.Context, att *routeAttempt, initialIn
 	// assignment so subsequent requests with the same prefix prefer it.
 	r.observePrefix(att.trackingKey, att.observeChain, prefixcache.ReplicaKey{NodeID: result.Node.ID, Replica: result.ReplicaIndex})
 
-	tracked := r.trackedClient(result.Client, result.Node, att.trackingKey, result.ReplicaIndex)
+	tracked := r.trackedClient(result.Client, result.Node, result.BackendAddr, att.trackingKey, result.ReplicaIndex)
 	return r.newRouteResult(result.Node, att.trackingKey, result.ReplicaIndex, result.Client, tracked), nil
 }
 
@@ -2770,7 +2774,7 @@ func resolveOptionPath(val, frontendModelsDir, modelDir string) (string, bool) {
 // because the transport failed learned nothing, and it must not read as a dead
 // backend: the caller would remove the row of a model that is loaded.
 func (r *SmartRouter) probeHealth(ctx context.Context, node *BackendNode, addr string) probeVerdict {
-	key := node.ID + "|" + addr
+	key := probeKey(node.ID, addr)
 	return r.probeCache.DoOrCachedVerdict(key, func() probeVerdict {
 		client := r.buildClientForAddr(node, addr, false)
 		defer closeClient(client)

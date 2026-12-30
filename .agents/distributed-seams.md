@@ -531,6 +531,9 @@ it before it acts: the probe of the reconciler (`ProbeUnknown`), the per-model
 check of the health monitor, the warm path of the router (`probeUnknown`), the
 eviction of a remote model and the check of a cached remote model. None of them
 may reap a row, count a miss or shut a model down on a transport failure.
+An inference call that finds no connection only drops the cached probe of its
+replica (`InFlightTrackingClient.OnUnreachable`), so that the next request
+probes it again.
 
 ## The peer link and the relay
 
