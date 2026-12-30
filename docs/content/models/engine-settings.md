@@ -797,7 +797,10 @@ mixture-of-experts models with Q5_K, Q6_K and Q8_0 weights. A row is summed in
 another order, so plain decode can differ from upstream in the last bits of a
 result (MTP output was identical). It has not been measured on a GB10. **On**
 runs it on every NVIDIA GPU; **Off** (`localai_mmvq_geom:false` or
-`LLAMA_LOCALAI_MMVQ_GEOM=0`) runs the upstream geometry.
+`LLAMA_LOCALAI_MMVQ_GEOM=0`) runs the upstream geometry. Off also lets the upstream
+group launch of mat-vecs that read one input run on NVIDIA Hopper and newer
+(RTX 5090, RTX PRO 6000, H100); Auto keeps it off there and on Jetson Thor, so
+the tuned launch and the weight staging are not replaced.
 
 **Faster decoding of several requests on DGX Spark and Jetson Thor** is **Auto** too:
 it runs only on a DGX Spark (GB10) or a Jetson Thor. **On** runs it on every GPU;

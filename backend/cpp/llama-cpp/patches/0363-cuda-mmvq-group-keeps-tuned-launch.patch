@@ -1,0 +1,98 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: do not group the quantized mat-vecs where our mat-vec launch acts.
+
+Upstream groups the MUL_MATs that read one input into one MMVQ launch
+(ggml-org/llama.cpp#34307, e251ff1fd) on every NVIDIA
+device but cc 12.1. The group runs the kernel with the generic launch
+geometry and without the weight staging of 0014, so on Jetson Thor it
+replaced the launch of 0026 and 0014 for the dense Q8_0 projections of
+Qwen4 (the GDN input projections and the attention q, k and v). One decode
+step then took 0.9 ms longer (4.6 percent: 51.5 against 54.6 tokens per
+second at one stream); with the group off the speed of the old pin comes
+back.
+
+The group and its reorder pass now stay off on a device where our launch
+acts: where localai_mmvq_geom_enabled() is true (0026: Thor by default,
+every NVIDIA device with LLAMA_LOCALAI_MMVQ_GEOM=1), and on NVIDIA Hopper
+and newer while 0014 stages the weight rows (LLAMA_LOCALAI_PDL_STAGE not 0).
+That covers discrete cards such as the RTX 5090 and the RTX PRO 6000, which
+then run the mat-vecs as the old pin did. The gain that the group may give
+there is not taken until it is measured. LLAMA_LOCALAI_MMVQ_GEOM=0 gives the
+upstream rule back (group on wherever upstream has it); on a device where
+0026 does not act, LLAMA_LOCALAI_PDL_STAGE=0 does the same. No new switch.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2130,6 +2130,28 @@ static bool ggml_cuda_mul_mat_vec_q_group_supported(const int cc) {
+         ggml_cuda_highest_compiled_arch(cc) >= GGML_CUDA_CC_VOLTA;
+ }
+ 
++#include "localai-mmvq-geom.cuh" // LocalAI: 0363
++#include "localai-pdl-stage.cuh" // LocalAI: 0363 (the switch of 0014)
++
++// LocalAI 0363: no group on a device where our mat-vec launch acts. The group launch runs the kernel with the generic
++// geometry and without the weight staging of 0014, so it would replace the faster launch of every grouped matrix.
++// Off where 0026 tunes the geometry, and on NVIDIA Hopper and newer while 0014 stages the weight rows.
++// LLAMA_LOCALAI_MMVQ_GEOM=0 gives the upstream rule back (group on wherever upstream has it); so does LLAMA_LOCALAI_PDL_STAGE=0 where 0026 does not act.
++static bool localai_mmvq_group_allowed(const int device) {
++    if (localai_mmvq_geom_mode() == 0) {
++        return true;
++    }
++    if (localai_mmvq_geom_enabled(device)) {
++        return false;
++    }
++#if defined(GGML_CUDA_USE_PDL)
++    if (ggml_cuda_info().devices[device].cc >= GGML_CUDA_CC_HOPPER && localai_pdl_stage_mode() != 0) {
++        return false;
++    }
++#endif // defined(GGML_CUDA_USE_PDL)
++    return true;
++}
++
+ // a MUL_MAT that an MMVQ group may take, by checks that do not depend on the batch size or GGML_TENSOR_FLAG_COMPUTE
+ static bool ggml_cuda_mul_mat_vec_q_group_candidate(const ggml_tensor * node) {
+     if (node->op != GGML_OP_MUL_MAT || node->type != GGML_TYPE_F32 || node->src[1]->type != GGML_TYPE_F32) {
+@@ -2205,7 +2227,7 @@ static int ggml_cuda_try_fuse_mul_mat_vec_q_group(ggml_backend_cuda_context * cu
+     ggml_tensor * const * nodes = cgraph->nodes + i;
+     const ggml_tensor *   src1  = nodes[0]->src[1];
+     // no group with concurrent events: their nodes run on other streams
+-    if (!ggml_cuda_mul_mat_vec_q_group_supported(cc) || !cuda_ctx->stream_context().concurrent_events.empty() ||
++    if (!ggml_cuda_mul_mat_vec_q_group_supported(cc) || !localai_mmvq_group_allowed(cuda_ctx->device) || !cuda_ctx->stream_context().concurrent_events.empty() ||
+             !ggml_is_contiguous(src1) || src1->ne[1] > MMVQ_MAX_GROUP_BATCH_SIZE || src1->ne[2] != 1 || src1->ne[3] != 1) {
+         return 0;
+     }
+@@ -3186,7 +3208,7 @@ void ggml_cuda_convert_add_scratch(ggml_cgraph * cgraph, ggml_backend_graph_opti
+ static constexpr int MMVQ_GROUP_LOOKAHEAD = 80;
+ 
+ bool ggml_cuda_fusion_reorder_mul_mat_vec_q(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph) {
+-    if (!ggml_cuda_mul_mat_vec_q_group_supported(ggml_cuda_info().devices[cuda_ctx->device].cc)) {
++    if (!ggml_cuda_mul_mat_vec_q_group_supported(ggml_cuda_info().devices[cuda_ctx->device].cc) || !localai_mmvq_group_allowed(cuda_ctx->device)) {
+         return false;
+     }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-mmvq-geom.cuh b/ggml/src/ggml-cuda/localai-mmvq-geom.cuh
+--- a/ggml/src/ggml-cuda/localai-mmvq-geom.cuh
++++ b/ggml/src/ggml-cuda/localai-mmvq-geom.cuh
+@@ -23,12 +23,17 @@
+ 
+ #include <cstdlib>
+ 
+-static bool localai_mmvq_geom_enabled(const int device) {
+-    // -1 (unset) = only where it measured faster
++// The value of the switch: -1 (unset) = only where it measured faster, 0 = off, 1 = on.
++static int localai_mmvq_geom_mode() {
+     static const int mode = [] {
+         const char * env = getenv("LLAMA_LOCALAI_MMVQ_GEOM");
+         return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
+     }();
++    return mode;
++}
++
++static bool localai_mmvq_geom_enabled(const int device) {
++    const int mode = localai_mmvq_geom_mode();
+     if (mode >= 0) {
+         return mode == 1;
+     }
