@@ -287,8 +287,12 @@ func (hm *HealthMonitor) doCheckAll(ctx context.Context) {
 		hm.clearNoRoute(node.ID)
 
 		// A route is live: the node is reachable, even when another of its
-		// routes, or its heartbeat, is lost.
-		if node.Status == StatusUnhealthy || node.Status == StatusOffline {
+		// routes, or its heartbeat, is lost. A reconnecting tunnel keeps a
+		// healthy node healthy, but it is no reason to promote one: a worker
+		// that was killed looks the same until the grace has passed, and the
+		// router would send requests to it.
+		works := !judged || slices.ContainsFunc(carrying, func(s RouteState) bool { return s.State == RouteLive })
+		if works && (node.Status == StatusUnhealthy || node.Status == StatusOffline) {
 			xlog.Info("Node recovered", "node", node.Name)
 			if err := hm.registry.MarkHealthy(ctx, node.ID); err != nil {
 				xlog.Error("Failed to mark node healthy", "node", node.Name, "error", err)

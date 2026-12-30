@@ -1826,6 +1826,7 @@ A node is healthy while one of its `nats` or `tunnel` routes is live:
 - A node whose heartbeat is stale while a frontend still holds its tunnel stays `healthy`. The heartbeat is shown as `down`.
 - A node that heartbeats and has no live route is marked `unhealthy` once it has been so for the reconnect grace (one minute). A tunnel that has been gone for longer than the grace already counts, so a tunnel-only node is marked at once. A route that comes back inside the grace changes nothing, so a reconnect does not make the node flap. The node is not probed while it is `unhealthy`, and nothing of it is deleted.
 - A node with a stale heartbeat and no live route follows the stale rules: it is marked `offline` (or `unhealthy` with auto-offline off), as described below.
+- A node that is `unhealthy` or `offline` becomes `healthy` again when one of these routes works. A tunnel that is `reconnecting` is not enough, because a worker that was killed looks the same for that minute.
 - A node that has not sent its first route report is judged by its heartbeat alone.
 
 A worker sends no heartbeat while it holds no route, so a worker that loses its only route goes stale and is marked `offline` after `--stale-node-threshold`. Each frontend that runs the health checks counts the grace on its own. A frontend that has not checked the node for three check intervals starts the grace again, which delays the mark.

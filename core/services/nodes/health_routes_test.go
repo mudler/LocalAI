@@ -243,6 +243,32 @@ var _ = Describe("The health monitor judges a node by the routes it holds", func
 		Expect(store.getCalls()).To(ContainElement("MarkOffline:n1"))
 	})
 
+	DescribeTable("promotes a demoted node only when a route works now",
+		func(status, kind string, natsUp bool, tunnel cluster.Presence, promoted bool) {
+			n := node("n1", kind, natsUp, tunnel)
+			n.Status = status
+			store.addNode(n)
+			hm.doCheckAll(context.Background())
+			if promoted {
+				Expect(store.getNode("n1").Status).To(Equal(StatusHealthy))
+				return
+			}
+			Expect(store.getNode("n1").Status).To(Equal(status))
+			Expect(store.getCalls()).ToNot(ContainElement("MarkHealthy:n1"))
+
+			// The worker dialled again.
+			presence.by["n1"] = cluster.PresenceConnected
+			hm.doCheckAll(context.Background())
+			Expect(store.getNode("n1").Status).To(Equal(StatusHealthy))
+		},
+		Entry("unhealthy, tunnel reconnecting", StatusUnhealthy, kindWS, false, cluster.PresenceReconnecting, false),
+		Entry("offline, tunnel reconnecting", StatusOffline, kindWS, false, cluster.PresenceReconnecting, false),
+		Entry("unhealthy over p2p, tunnel reconnecting", StatusUnhealthy, kindP2P, false, cluster.PresenceReconnecting, false),
+		Entry("unhealthy, tunnel reconnecting and nats lost", StatusUnhealthy, kindNATSWS, false, cluster.PresenceReconnecting, false),
+		Entry("unhealthy, tunnel reconnecting while nats lives", StatusUnhealthy, kindNATSWS, true, cluster.PresenceReconnecting, true),
+		Entry("unhealthy, tunnel held", StatusUnhealthy, kindWS, false, cluster.PresenceConnected, true),
+	)
+
 	It("judges a node that has not sent its route report by its heartbeat alone", func() {
 		store.addNode(makeTestNode("n1", "n1", "10.0.0.1:50051", StatusUnhealthy, clock.now()))
 		presence.by["n1"] = cluster.PresenceGone

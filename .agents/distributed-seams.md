@@ -776,7 +776,9 @@ same rows. The node list (`GET /api/nodes`, `GET /api/nodes/:id`, option
 `cluster.DefaultReconnectGrace`) acts on that answer at each tick:
 
 - A route that carries work (`nats` or `tunnel`) is live: the node is healthy,
-  and is promoted if it was not. A lost route next to a live one, or a lost
+  and is promoted if it was not. A route that is only `reconnecting` keeps a
+  healthy node healthy and does not promote another one: a worker that was
+  killed looks the same for the length of the grace. A lost route next to a live one, or a lost
   heartbeat next to a held tunnel, is logged once and shown in `route_state`;
   the status does not change.
 - No such route is live and the heartbeat is stale: the stale rules apply as
