@@ -87,6 +87,91 @@ test.describe('Workspace frame (Images)', () => {
     await expect(page.locator('[data-testid="ws-result"]')).toBeVisible()
   })
 
+  test('Stop ends the run without a failure, keeps the form and adds no history', async ({ page }) => {
+    await setup(page)
+    await seedHistory(page, sampleHistory())
+    let release
+    await page.route('**/v1/images/generations', async route => {
+      await new Promise(r => { release = r })
+      try { await route.fulfill({ json: { data: [{ url: '/generated-images/stopped.png' }] } }) } catch { /* the browser already aborted it */ }
+    })
+    const failed = page.waitForEvent('requestfailed', req => req.url().includes('/v1/images/generations'))
+    await page.goto('/app/addons/studio/studio/images')
+    await prompt(page).fill('a lighthouse')
+    await generate(page).click()
+    const job = page.locator('[data-testid="ws-job"]')
+    await expect(job).toBeVisible()
+    await expect.poll(() => typeof release).toBe('function')
+    await page.locator('[data-testid="ws-stop"]').click()
+    await expect(job).toHaveCount(0)
+    await expect(page.locator('[data-testid="ws-failed"]')).toHaveCount(0)
+    await expect(prompt(page)).toHaveValue('a lighthouse')
+    await expect(generate(page)).toBeEnabled()
+    expect((await failed).failure()?.errorText).toMatch(/abort/i)
+    // The late answer must not be saved either. The history is written a moment
+    // after a result, so give a wrong entry the time to show up.
+    release()
+    await page.waitForTimeout(1000)
+    await expect(tile(page)).toHaveCount(4)
+    expect(await readStore(page, 'localai_image_history')).toHaveLength(4)
+  })
+
+  test('stopping then generating again keeps the second result when the first route answers late', async ({ page }) => {
+    await setup(page)
+    let releaseFirst
+    let calls = 0
+    await page.route('**/v1/images/generations', async route => {
+      calls += 1
+      if (calls === 1) {
+        await new Promise(r => { releaseFirst = r })
+        try { await route.fulfill({ json: { data: [{ url: '/generated-images/first.png' }] } }) } catch { /* the browser already aborted it */ }
+        return
+      }
+      await route.fulfill({ json: { data: [{ url: '/generated-images/second.png' }] } })
+    })
+    await page.goto('/app/addons/studio/studio/images')
+    await prompt(page).fill('a lighthouse')
+    await generate(page).click()
+    const job = page.locator('[data-testid="ws-job"]')
+    await expect(job).toBeVisible()
+    await expect.poll(() => typeof releaseFirst).toBe('function')
+    await page.locator('[data-testid="ws-stop"]').click()
+    await expect(job).toHaveCount(0)
+    await generate(page).click()
+    const result = page.locator('[data-testid="ws-result"]')
+    await expect(result).toBeVisible()
+    await expect(result.locator('img')).toHaveAttribute('src', '/generated-images/second.png')
+    releaseFirst()
+    await page.waitForTimeout(150)
+    await expect(result.locator('img')).toHaveAttribute('src', '/generated-images/second.png')
+    await expect.poll(async () => (await readStore(page, 'localai_image_history'))?.map(e => e.results)).toEqual([[{ url: '/generated-images/second.png' }]])
+  })
+
+  test('pasting a picture into the prompt adds a reference image unless text is on the clipboard', async ({ page }) => {
+    await setup(page)
+    let body
+    await page.route('**/v1/images/generations', route => {
+      body = route.request().postDataJSON()
+      return route.fulfill({ json: { data: [{ url: '/generated-images/pasted.png' }] } })
+    })
+    await page.goto('/app/addons/studio/studio/images')
+    const paste = async (text) => {
+      await prompt(page).evaluate((el, text) => {
+        const dt = new DataTransfer()
+        dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'clip.png', { type: 'image/png' }))
+        if (text) dt.setData('text/plain', text)
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+      }, text || '')
+    }
+    await paste('a caption')
+    await expect(compose(page).getByText('1 image added')).toHaveCount(0)
+    await paste('')
+    await expect(compose(page).getByText('1 image added')).toBeVisible()
+    await prompt(page).fill('a lighthouse')
+    await generate(page).click()
+    await expect.poll(() => body?.ref_images?.length).toBe(1)
+  })
+
   test('a failed run says what the server said, keeps the form and offers one action', async ({ page }) => {
     await setup(page)
     let calls = 0

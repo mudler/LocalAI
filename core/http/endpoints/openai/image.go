@@ -151,6 +151,19 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		// incognito request that may not keep content gets it inline.
 		b64JSON := config.ResponseFormat == "b64_json" || !privacy.Allows(c.Request().Context(), privacy.StoreContent)
 
+		// Only a URL answer that was sent names files the client can fetch later.
+		// Everything else would stay in the directory with nobody to claim it.
+		var outputs []string
+		keepOutputs := false
+		defer func() {
+			if keepOutputs {
+				return
+			}
+			for _, output := range outputs {
+				_ = os.Remove(output)
+			}
+		}()
+
 		// src and clip_skip
 		var result []schema.Item
 		for _, i := range config.PromptStrings {
@@ -193,8 +206,10 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				// Rename the temporary file
 				err = os.Rename(outputFile.Name(), output)
 				if err != nil {
+					_ = os.Remove(outputFile.Name())
 					return err
 				}
+				outputs = append(outputs, output)
 
 				baseURL := middleware.BaseURL(c)
 
@@ -206,7 +221,6 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 
 				fn, err := backend.ImageGeneration(c.Request().Context(), height, width, step, *config.Seed, positive_prompt, negative_prompt, inputSrc, output, ml, *config, appConfig, refImages)
 				if err != nil {
-					_ = os.Remove(output)
 					return err
 				}
 				if err := fn(); err != nil {
@@ -216,7 +230,6 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 				item := &schema.Item{}
 
 				if b64JSON {
-					defer os.RemoveAll(output)
 					data, err := os.ReadFile(output)
 					if err != nil {
 						return err
@@ -257,7 +270,11 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		xlog.Debug("Response", "response", string(jsonResult))
 
 		// Return the prediction in the response body
-		return c.JSON(200, resp)
+		if err := c.JSON(200, resp); err != nil {
+			return err
+		}
+		keepOutputs = !b64JSON
+		return nil
 	}
 }
 

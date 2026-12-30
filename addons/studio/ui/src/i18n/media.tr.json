@@ -318,6 +318,7 @@
       "rerun": "Düzenlemelerle yeniden çalıştır",
       "lineage": "Soy ağacı",
       "download": "İndir",
+      "stop": "Durdur",
       "tools": "Sonuç işlemleri",
       "from": "kaynak:",
       "fromGone": "artık bu tarayıcıda olmayan bir sonuçtan ({{edge}})",
@@ -409,6 +410,7 @@
     "toasts": {
       "noPrompt": "Lütfen bir prompt gir",
       "noModel": "Lütfen bir model seç",
+      "stopped": "Oluşturma durduruldu",
       "noResults": "Görsel üretilmedi"
     }
   },

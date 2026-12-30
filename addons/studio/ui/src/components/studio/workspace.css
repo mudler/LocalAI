@@ -311,6 +311,8 @@
 .studio-ws-empty p { margin: 0; }
 .studio-ws-empty .lai-icon { font-size: 20px; }
 
+.studio-ws-job-row { display: grid; gap: var(--dk-space-3); }
+.studio-ws-job__actions { display: flex; }
 .studio-ws-job {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 260px);

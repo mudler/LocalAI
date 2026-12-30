@@ -334,6 +334,7 @@
       "rerun": "Mit Änderungen erneut ausführen",
       "lineage": "Versionierung",
       "download": "Herunterladen",
+      "stop": "Stopp",
       "tools": "Resultataktionen",
       "from": "von",
       "fromGone": "aus einem Resultat, das sich nicht mehr in diesem Browser befindet ({{edge}})",
@@ -425,6 +426,7 @@
     "toasts": {
       "noPrompt": "Bitte einen Prompt eingeben",
       "noModel": "Bitte ein Modell auswählen",
+      "stopped": "Generierung gestoppt",
       "noResults": "Keine Bilder generiert"
     }
   },

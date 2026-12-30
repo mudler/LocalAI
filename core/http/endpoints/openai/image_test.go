@@ -1,17 +1,27 @@
 package openai
 
 import (
+	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"sync/atomic"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
+	grpcPkg "github.com/mudler/LocalAI/pkg/grpc"
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/model"
+	"github.com/mudler/LocalAI/pkg/system"
+	ggrpc "google.golang.org/grpc"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -133,5 +143,157 @@ var _ = Describe("ImageEndpoint n and step handling", func() {
 		for _, step := range []int{-1, math.MaxInt32 + 1} {
 			expectBadRequest(ImageEndpoint(nil, nil, config.NewApplicationConfig())(newContext(0, step)), fmt.Sprint(step))
 		}
+	})
+})
+
+type imageEndpointTestBackend struct {
+	grpcPkg.Backend
+	generate func(ctx context.Context, req *pb.GenerateImageRequest) (*pb.Result, error)
+}
+
+func (b *imageEndpointTestBackend) HealthCheck(context.Context) (bool, error) { return true, nil }
+func (b *imageEndpointTestBackend) IsBusy() bool                              { return false }
+func (b *imageEndpointTestBackend) GenerateImage(ctx context.Context, in *pb.GenerateImageRequest, _ ...ggrpc.CallOption) (*pb.Result, error) {
+	return b.generate(ctx, in)
+}
+
+var _ = Describe("ImageEndpoint output files", func() {
+	var (
+		appConfig *config.ApplicationConfig
+		tmpDir    string
+	)
+
+	BeforeEach(func() {
+		var err error
+		tmpDir, err = os.MkdirTemp("", "image-endpoint")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(os.MkdirAll(filepath.Join(tmpDir, "images"), 0o755)).To(Succeed())
+		appConfig = config.NewApplicationConfig(config.WithGeneratedContentDir(tmpDir), config.WithSystemState(&system.SystemState{}))
+	})
+
+	AfterEach(func() {
+		Expect(os.RemoveAll(tmpDir)).To(Succeed())
+	})
+
+	newLoader := func(fake grpcPkg.Backend) *model.ModelLoader {
+		loader := model.NewModelLoader(&system.SystemState{})
+		loader.SetModelRouter(func(_ context.Context, id string, _, _, _, _ string, _ *pb.ModelOptions, _ bool) (*model.Model, error) {
+			return model.NewModelWithClient(id, "test://image", fake), nil
+		})
+		return loader
+	}
+
+	newContext := func(ctx context.Context, n int, rec *httptest.ResponseRecorder) echo.Context {
+		req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil).WithContext(ctx)
+		c := echo.New().NewContext(req, rec)
+		input := &schema.OpenAIRequest{Size: "512x512"}
+		input.Model = "image-test"
+		input.N = n
+		cfg := &config.ModelConfig{Name: "image-test", Backend: "test"}
+		cfg.SetDefaults()
+		cfg.Name = "image-test"
+		cfg.Model = "image.gguf"
+		cfg.PromptStrings = []string{"a lighthouse"}
+		c.Set(middleware.CONTEXT_LOCALS_KEY_LOCALAI_REQUEST, input)
+		c.Set(middleware.CONTEXT_LOCALS_KEY_MODEL_CONFIG, cfg)
+		return c
+	}
+
+	It("removes the outputs of the whole request when a later render is cancelled", func() {
+		sentinel := filepath.Join(tmpDir, "unrelated.png")
+		Expect(os.WriteFile(sentinel, []byte("keep"), 0o600)).To(Succeed())
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		var calls atomic.Int32
+		secondStarted := make(chan struct{})
+		fake := &imageEndpointTestBackend{}
+		fake.generate = func(gotCtx context.Context, in *pb.GenerateImageRequest) (*pb.Result, error) {
+			if calls.Add(1) == 1 {
+				if err := os.WriteFile(in.Dst, []byte("first image"), 0o600); err != nil {
+					return nil, err
+				}
+				return &pb.Result{Success: true}, nil
+			}
+			close(secondStarted)
+			<-gotCtx.Done()
+			return nil, gotCtx.Err()
+		}
+
+		rec := httptest.NewRecorder()
+		c := newContext(ctx, 2, rec)
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- ImageEndpoint(nil, newLoader(fake), appConfig)(c)
+		}()
+
+		Eventually(secondStarted, 5*time.Second).Should(BeClosed())
+		cancel()
+
+		var err error
+		Eventually(errCh, 5*time.Second).Should(Receive(&err))
+		Expect(err).To(MatchError(context.Canceled))
+		Expect(calls.Load()).To(Equal(int32(2)))
+
+		entries, err := os.ReadDir(filepath.Join(tmpDir, "images"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(entries).To(BeEmpty())
+		contents, err := os.ReadFile(sentinel)
+		Expect(err).ToNot(HaveOccurred())
+		Expect(string(contents)).To(Equal("keep"))
+	})
+
+	It("keeps both output files and returns their URLs on success", func() {
+		fake := &imageEndpointTestBackend{}
+		fake.generate = func(_ context.Context, in *pb.GenerateImageRequest) (*pb.Result, error) {
+			if err := os.WriteFile(in.Dst, []byte("PNGDATA"), 0o600); err != nil {
+				return nil, err
+			}
+			return &pb.Result{Success: true}, nil
+		}
+
+		rec := httptest.NewRecorder()
+		c := newContext(context.Background(), 2, rec)
+		Expect(ImageEndpoint(nil, newLoader(fake), appConfig)(c)).To(Succeed())
+		Expect(rec.Code).To(Equal(http.StatusOK))
+
+		var response schema.OpenAIResponse
+		Expect(json.Unmarshal(rec.Body.Bytes(), &response)).To(Succeed())
+		Expect(response.Data).To(HaveLen(2))
+		entries, err := os.ReadDir(filepath.Join(tmpDir, "images"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(entries).To(HaveLen(2))
+		for _, item := range response.Data {
+			Expect(item.URL).To(ContainSubstring("/generated-images/"))
+			contents, err := os.ReadFile(filepath.Join(tmpDir, "images", filepath.Base(item.URL)))
+			Expect(err).ToNot(HaveOccurred())
+			Expect(string(contents)).To(Equal("PNGDATA"))
+		}
+	})
+
+	It("gives the backend a context that the request context cancels", func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		seen := make(chan context.Context, 1)
+		fake := &imageEndpointTestBackend{}
+		fake.generate = func(gotCtx context.Context, _ *pb.GenerateImageRequest) (*pb.Result, error) {
+			seen <- gotCtx
+			<-gotCtx.Done()
+			return nil, gotCtx.Err()
+		}
+
+		rec := httptest.NewRecorder()
+		c := newContext(ctx, 1, rec)
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- ImageEndpoint(nil, newLoader(fake), appConfig)(c)
+		}()
+
+		var backendCtx context.Context
+		Eventually(seen, 5*time.Second).Should(Receive(&backendCtx))
+		cancel()
+		Eventually(backendCtx.Done(), 5*time.Second).Should(BeClosed())
+		Expect(backendCtx.Err()).To(MatchError(context.Canceled))
+		Eventually(errCh, 5*time.Second).Should(Receive())
 	})
 })

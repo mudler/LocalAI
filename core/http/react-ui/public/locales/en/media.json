@@ -318,6 +318,7 @@
       "rerun": "Re-run with edits",
       "lineage": "Lineage",
       "download": "Download",
+      "stop": "Stop",
       "tools": "Result actions",
       "from": "from",
       "fromGone": "from a result that is no longer in this browser ({{edge}})",
@@ -409,6 +410,7 @@
     "toasts": {
       "noPrompt": "Please enter a prompt",
       "noModel": "Please select a model",
+      "stopped": "Generation stopped",
       "noResults": "No images generated"
     }
   },

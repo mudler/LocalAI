@@ -334,6 +334,7 @@
       "rerun": "Esegui di nuovo con modifiche",
       "lineage": "Ascendenza",
       "download": "Scarica",
+      "stop": "Interrompi",
       "tools": "Azioni sui risultati",
       "from": "da",
       "fromGone": "da un risultato non più presente in questo browser ({{edge}})",
@@ -425,6 +426,7 @@
     "toasts": {
       "noPrompt": "Inserisci un prompt",
       "noModel": "Seleziona un modello",
+      "stopped": "Generazione interrotta",
       "noResults": "Nessuna immagine generata"
     }
   },

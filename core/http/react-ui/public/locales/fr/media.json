@@ -318,6 +318,7 @@
       "rerun": "Relancer avec modifications",
       "lineage": "Provenance",
       "download": "Télécharger",
+      "stop": "Arrêter",
       "tools": "Actions sur les résultats",
       "from": "de",
       "fromGone": "d'un résultat qui ne se trouve plus dans ce navigateur ({{edge}})",
@@ -409,6 +410,7 @@
     "toasts": {
       "noPrompt": "Veuillez saisir un prompt",
       "noModel": "Veuillez sélectionner un modèle",
+      "stopped": "Génération arrêtée",
       "noResults": "Aucune image générée"
     }
   },

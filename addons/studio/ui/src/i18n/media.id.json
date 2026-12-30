@@ -334,6 +334,7 @@
       "rerun": "Jalankan ulang dengan suntingan",
       "lineage": "Lineage",
       "download": "Unduh",
+      "stop": "Hentikan",
       "tools": "Tindakan hasil",
       "from": "dari",
       "fromGone": "dari hasil yang tidak lagi ada di browser ini ({{edge}})",
@@ -425,6 +426,7 @@
     "toasts": {
       "noPrompt": "Silahkan masukkan prompt",
       "noModel": "Silahkan pilih model",
+      "stopped": "Pembuatan dihentikan",
       "noResults": "Tidak ada gambar yang dihasilkan"
     }
   },

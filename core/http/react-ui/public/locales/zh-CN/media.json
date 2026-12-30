@@ -318,6 +318,7 @@
       "rerun": "使用修改重新运行",
       "lineage": "衍生关系",
       "download": "下载",
+      "stop": "停止",
       "tools": "结果操作",
       "from": "来自",
       "fromGone": "来自此浏览器中已不存在的结果（{{edge}}）",
@@ -409,6 +410,7 @@
     "toasts": {
       "noPrompt": "请输入提示词",
       "noModel": "请选择一个模型",
+      "stopped": "生成已停止",
       "noResults": "未生成图像"
     }
   },
