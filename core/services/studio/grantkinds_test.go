@@ -11,10 +11,16 @@ import (
 
 	"github.com/mudler/LocalAI/core/services/studio"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
+	"github.com/mudler/LocalAI/core/services/studio/proposals"
 	"github.com/mudler/LocalAI/core/services/studio/studiotest"
 	"github.com/mudler/LocalAI/core/services/studio/workspace"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
+
+func bundleContent(page string, files, skills map[string]string) string {
+	b, _ := json.Marshal(map[string]any{"page": page, "files": files, "skills": skills})
+	return string(b)
+}
 
 func pageContent(files map[string]string) string {
 	b, _ := json.Marshal(map[string]any{"files": files})
@@ -136,6 +142,147 @@ var _ = Describe("skill, page and dashboard proposals", func() {
 			Expect(err).NotTo(HaveOccurred())
 			_, err = r.svc.Changes().ConfirmEdited(ctx, alice, p.ID, pageContent(map[string]string{"page.json": "{}"}))
 			Expect(err).To(MatchError(studio.ErrBadChange))
+		})
+	})
+
+	Describe("a bundle", func() {
+		files := map[string]string{"index.html": "<h1>Habits</h1>", "page.json": `{"title":"Habits","icon":"check"}`, "habits.json": "[]"}
+		skill := func(name string) string {
+			return "---\nname: " + name + "\ndescription: How to use the habits page.\n---\nRead habits.json, change it, keep the format.\n"
+		}
+		skillSet := map[string]string{"habits-helper": skill("habits-helper")}
+		good := bundleContent("habits", files, skillSet)
+
+		It("writes the page and the skills as one change set after the owner confirms, and one undo removes all", func() {
+			p, err := propose("bundle", "user", "habits", good)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(p.Kind).To(Equal(contract.ChangeBundle))
+			Expect(p.Target).To(Equal("pages/habits"))
+			_, ok := readHome(r, "pages/habits/index.html")
+			Expect(ok).To(BeFalse(), "nothing is written before the owner confirms")
+			done, err := r.svc.Changes().Confirm(ctx, alice, p.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(done.Rev).To(BeNumerically(">", 0))
+			for rel, text := range files {
+				got, ok := readHome(r, "pages/habits/"+rel)
+				Expect(ok).To(BeTrue(), rel)
+				Expect(got).To(Equal(text))
+			}
+			got, ok := readHome(r, ".skills/habits-helper/SKILL.md")
+			Expect(ok).To(BeTrue())
+			Expect(got).To(Equal(skillSet["habits-helper"]))
+			_, err = r.svc.Changes().Revert(ctx, alice, p.ID)
+			Expect(err).NotTo(HaveOccurred())
+			_, ok = readHome(r, "pages/habits/index.html")
+			Expect(ok).To(BeFalse(), "the page survived the undo")
+			_, ok = readHome(r, ".skills/habits-helper/SKILL.md")
+			Expect(ok).To(BeFalse(), "the skill survived the undo")
+		})
+
+		It("writes up to four skills and refuses a fifth", func() {
+			four := map[string]string{}
+			for _, n := range []string{"skill-a", "skill-b", "skill-c", "skill-d"} {
+				four[n] = skill(n)
+			}
+			_, err := propose("bundle", "user", "habits", bundleContent("habits", files, four))
+			Expect(err).NotTo(HaveOccurred())
+			four["skill-e"] = skill("skill-e")
+			_, err = propose("bundle", "user", "habits", bundleContent("habits", files, four))
+			Expect(err).To(MatchError(studio.ErrBadChange))
+		})
+
+		DescribeTable("refuses a bad bundle and stores nothing",
+			func(target, scope, content string) {
+				_, err := propose("bundle", scope, target, content)
+				Expect(err).To(MatchError(studio.ErrBadChange))
+				list, _ := r.svc.Changes().List(ctx, alice)
+				Expect(list).To(BeEmpty())
+			},
+			Entry("the agent scope", "habits", "agent", good),
+			Entry("the channel scope", "habits", "channel", good),
+			Entry("a target with upper case", "Habits", "user", bundleContent("Habits", files, skillSet)),
+			Entry("a target that climbs", "..", "user", bundleContent("..", files, skillSet)),
+			Entry("a page name that is not the target", "habits", "user", bundleContent("other", files, skillSet)),
+			Entry("no page name", "habits", "user", bundleContent("", files, skillSet)),
+			Entry("no skills", "habits", "user", bundleContent("habits", files, nil)),
+			Entry("no index.html", "habits", "user", bundleContent("habits", map[string]string{"page.json": "{}"}, skillSet)),
+			Entry("a parent path in the page", "habits", "user", bundleContent("habits", map[string]string{"index.html": "x", "../evil.html": "x"}, skillSet)),
+			Entry("a skill name that climbs", "habits", "user", bundleContent("habits", files, map[string]string{"../x": skill("x")})),
+			Entry("a skill name with upper case", "habits", "user", bundleContent("habits", files, map[string]string{"Helper": skill("Helper")})),
+			Entry("a skill whose frontmatter name differs", "habits", "user", bundleContent("habits", files, map[string]string{"habits-helper": skill("other")})),
+			Entry("a skill with no frontmatter", "habits", "user", bundleContent("habits", files, map[string]string{"habits-helper": "just text"})),
+			Entry("a skill with a binary body", "habits", "user", bundleContent("habits", files, map[string]string{"habits-helper": skill("habits-helper") + "\x00"})),
+			Entry("a built-in skill name", "habits", "user", bundleContent("habits", files, map[string]string{"localai-apps": skill("localai-apps")})),
+			Entry("the new tier skill name", "habits", "user", bundleContent("habits", files, map[string]string{"localai-addons": skill("localai-addons")})),
+			Entry("content that is plain text", "habits", "user", "<h1>hi</h1>"),
+			Entry("an unknown key in the content", "habits", "user", `{"page":"habits","files":{"index.html":"x"},"skills":{},"run":"rm -rf /"}`),
+			Entry("two documents", "habits", "user", good+good),
+		)
+
+		It("refuses a bundle with too much text", func() {
+			big := map[string]string{"index.html": strings.Repeat("a", contract.MaxPageChangeBytes)}
+			_, err := propose("bundle", "user", "habits", bundleContent("habits", big, skillSet))
+			Expect(err).To(MatchError(studio.ErrBadChange))
+			_, err = propose("bundle", "user", "habits", bundleContent("habits", files, map[string]string{"habits-helper": skill("habits-helper") + strings.Repeat("a", contract.MaxChangeBytes)}))
+			Expect(err).To(MatchError(studio.ErrBadChange))
+		})
+
+		It("is refused when the owner locked a skill it would replace", func() {
+			write(".skills/habits-helper/SKILL.md", "---\nname: habits-helper\ndescription: Mine.\nlocked: true\n---\nMy steps.\n")
+			_, err := propose("bundle", "user", "habits", good)
+			Expect(err).To(MatchError(studio.ErrBadChange))
+			Expect(err.Error()).To(ContainSubstring("locked"))
+		})
+
+		It("writes nothing when a file changed after the proposal, so a failed item rolls the set back", func() {
+			p, err := propose("bundle", "user", "habits", good)
+			Expect(err).NotTo(HaveOccurred())
+			write(".skills/habits-helper/SKILL.md", "---\nname: habits-helper\ndescription: Mine.\nlocked: true\n---\nMy steps.\n")
+			_, err = r.svc.Changes().Confirm(ctx, alice, p.ID)
+			Expect(err).To(HaveOccurred())
+			_, ok := readHome(r, "pages/habits/index.html")
+			Expect(ok).To(BeFalse(), "the page was written although the skill was refused")
+			text, _ := readHome(r, ".skills/habits-helper/SKILL.md")
+			Expect(text).To(ContainSubstring("My steps."))
+		})
+
+		It("refuses the owner's edit that breaks the rules or moves the page", func() {
+			p, err := propose("bundle", "user", "habits", good)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = r.svc.Changes().ConfirmEdited(ctx, alice, p.ID, bundleContent("habits", files, nil))
+			Expect(err).To(MatchError(studio.ErrBadChange))
+			_, err = r.svc.Changes().ConfirmEdited(ctx, alice, p.ID, bundleContent("elsewhere", files, skillSet))
+			Expect(err).To(MatchError(studio.ErrBadChange))
+			_, ok := readHome(r, "pages/elsewhere/index.html")
+			Expect(ok).To(BeFalse())
+		})
+
+		It("needs the grants of both parts", func() {
+			for _, grants := range [][]string{{"pages.write"}, {"skills.write"}} {
+				only, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Half " + grants[0], Model: "m", Builtins: grants})
+				Expect(err).NotTo(HaveOccurred())
+				_, err = r.svc.Changes().Propose(ctx, studio.ProposeInput{User: alice, Agent: only.ID, Kind: "bundle", Scope: "user", Target: "habits", Content: good, Summary: "s"})
+				Expect(err).To(MatchError(proposals.ErrNotGranted), grants[0])
+			}
+			list, _ := r.svc.Changes().List(ctx, alice)
+			Expect(list).To(BeEmpty())
+		})
+
+		It("is offered by the tool only to a chat that holds both grants", func() {
+			schemaOf := func(grants ...string) string {
+				a, err := r.svc.SaveAgent(ctx, alice, agents.Agent{Name: "Tool " + strings.Join(grants, "+"), Model: "m", Builtins: grants})
+				Expect(err).NotTo(HaveOccurred())
+				rec, err := r.svc.Create(ctx, alice, studio.CreateInput{AgentID: a.ID})
+				Expect(err).NotTo(HaveOccurred())
+				sent(r.svc, alice, rec.ID, "hi")
+				idle(r.svc, alice, rec.ID)
+				return r.h.ToolSchema(rec.ID, "propose_change")
+			}
+			both := schemaOf("pages.write", "skills.write")
+			Expect(both).To(ContainSubstring(`"bundle"`))
+			Expect(both).To(ContainSubstring(`"skills":{`))
+			Expect(schemaOf("pages.write")).NotTo(ContainSubstring(`"bundle"`))
+			Expect(schemaOf("skills.write")).NotTo(ContainSubstring(`"bundle"`))
 		})
 	})
 

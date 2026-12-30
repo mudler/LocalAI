@@ -29,6 +29,11 @@ const (
 	ChangeSkill     ChangeKind = "skill"
 	ChangePage      ChangeKind = "page"
 	ChangeDashboard ChangeKind = "dashboard"
+	// ChangeBundle is a page and the skills that go with it, proposed as one
+	// card and written in one change set. It writes only the files a page
+	// proposal and a skill proposal write, never code that runs outside a
+	// page frame.
+	ChangeBundle ChangeKind = "bundle"
 	// ChangeKnowledge adds a text to a collection of the person's Knowledge.
 	// It is never applied unasked.
 	ChangeKnowledge ChangeKind = "knowledge"
@@ -49,7 +54,7 @@ const (
 
 // ChangeKinds lists every kind in a stable order.
 func ChangeKinds() []ChangeKind {
-	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
+	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangeBundle, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
 }
 
 // ValidChangeKind reports whether s names a kind.
@@ -184,6 +189,8 @@ const (
 	// MaxPageChangeBytes is the largest content of a page proposal: all the
 	// files of the page together.
 	MaxPageChangeBytes = 256 << 10
+	// MaxBundleSkills is the most skills in one bundle proposal.
+	MaxBundleSkills = 4
 	// MaxKnowledgeBytes is the largest text of a knowledge proposal. The host
 	// cuts it into passages and embeds each one, so the bound is also a bound
 	// on compute.

@@ -36,6 +36,7 @@ const proposeChangeDescription = "Ask to change something that lasts: a note in 
 	"kind is memory (a Markdown file under Memory/), profile (the agent's standing rules, at most 4 KiB, scope agent), " +
 	"skill (a full SKILL.md with name and description, target is the skill name, scope user or agent; a skill its owner locked cannot be changed), " +
 	"page (a small app: target is the page name, scope user, files is an object of path to text and must hold index.html), " +
+	"bundle (a page and the skills that use it, as one card: target is the page name, scope user, files as for a page, skills is an object of skill name to the full SKILL.md, 1 to 4 skills; all of it is written together or not at all. It never installs or enables an add-on), " +
 	"dashboard (the full home.json, scope user; it must follow the schema of the localai-workspace skill) " +
 	"or knowledge (a document or long text to look up later, not a short fact about the person: target is the name of a collection from list_collections, scope user, content is the text, at most 64 KiB; the owner always confirms it before it is indexed). " +
 	scopeSentence +
@@ -53,6 +54,7 @@ var kindScopes = map[contract.ChangeKind][]string{
 	contract.ChangeProfile:   {"agent"},
 	contract.ChangeSkill:     {"user", "agent"},
 	contract.ChangePage:      {"user"},
+	contract.ChangeBundle:    {"user"},
 	contract.ChangeDashboard: {"user"},
 	contract.ChangeKnowledge: {"user"},
 }
@@ -97,8 +99,9 @@ func proposeChangeSchemaFor(kinds []contract.ChangeKind, memory []string, projec
 		`"kind":{"type":"string","enum":` + string(enum) + `},` +
 		`"scope":{"type":"string","enum":` + scopes + `},` +
 		`"target":{"type":"string","maxLength":64,"description":"File name for a memory change, such as index.md; the name of a skill or a page; the collection for a knowledge change."},` +
-		`"content":{"type":"string","description":"The full new text of the file. For a page use files instead."},` +
-		`"files":{"type":"object","additionalProperties":{"type":"string"},"description":"For a page: file paths inside the page folder and their text, such as index.html."},` +
+		`"content":{"type":"string","description":"The full new text of the file. For a page or a bundle use files instead."},` +
+		`"files":{"type":"object","additionalProperties":{"type":"string"},"description":"For a page or a bundle: file paths inside the page folder and their text, such as index.html."},` +
+		`"skills":{"type":"object","additionalProperties":{"type":"string"},"description":"For a bundle: skill names and the full SKILL.md of each."},` +
 		`"summary":{"type":"string","minLength":1,"maxLength":160,"description":"One line for the owner."}},` +
 		`"required":` + required + `}`
 }
@@ -293,7 +296,7 @@ func changeCapability(kind string) string {
 		return contract.CapMemoryWrite
 	case "profile":
 		return contract.CapProfileWrite
-	case "page":
+	case "page", "bundle":
 		return contract.CapPagesWrite
 	case "dashboard":
 		return contract.CapDashboardWrite
@@ -336,6 +339,12 @@ func (h *Changes) proposeTool(ctx context.Context, c builtins.Chat, raw json.Raw
 	}
 	if err := c.Require(changeCapability(args.Kind)); err != nil {
 		return "", err
+	}
+	if args.Kind == string(contract.ChangeBundle) {
+		// A bundle writes a page and skills: it needs both capabilities.
+		if err := c.Require(contract.CapSkillsWrite); err != nil {
+			return "", err
+		}
 	}
 	if memoryKindOf(args.Kind) && strings.TrimSpace(args.Content) == "" {
 		// An empty note is never meant: confirmed, it would replace the file
@@ -411,9 +420,21 @@ func (h *Changes) proposeTool(ctx context.Context, c builtins.Chat, raw json.Raw
 			}
 		}
 	}
-	if args.Files != nil {
+	if args.Skills != nil && (args.Kind != string(contract.ChangeBundle) || args.Content != "") {
+		return "", errors.New("skills is for a bundle only, and a bundle has no content")
+	}
+	if args.Kind == string(contract.ChangeBundle) {
+		if args.Content != "" {
+			return "", errors.New("a bundle has no content: give files for the page and skills")
+		}
+		b, err := json.Marshal(bundleDoc{Page: args.Target, Files: args.Files, Skills: args.Skills})
+		if err != nil {
+			return "", fmt.Errorf("bad arguments: %w", err)
+		}
+		args.Content = string(b)
+	} else if args.Files != nil {
 		if args.Kind != string(contract.ChangePage) || args.Content != "" {
-			return "", errors.New("files is for a page only, and a page has no content")
+			return "", errors.New("files is for a page or a bundle only, and they have no content")
 		}
 		// A page is a set of files; the proposal keeps them as one JSON text.
 		b, err := json.Marshal(map[string]any{"files": args.Files})

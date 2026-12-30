@@ -55,6 +55,14 @@ type Kind struct {
 	// Grant is the builtin grant that lets a saved agent propose this kind
 	// (memory.write for memory). Empty: no grant is needed.
 	Grant string
+	// AlsoGrants are more builtin grants that a saved agent must hold, with
+	// Grant, to propose this kind (a bundle needs the grants of both of its
+	// parts).
+	AlsoGrants []string
+	// HomeFiles says that the paths Files returns are relative to the home,
+	// not to the folder Path returned. Path then names the target only. A
+	// kind that writes to more than one folder (a bundle) sets it.
+	HomeFiles bool
 	// Check judges the content before the proposal is stored and again when
 	// the owner confirms, against what the target holds then. Nil: any text
 	// that fits the limit.

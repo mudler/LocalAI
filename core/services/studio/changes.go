@@ -229,9 +229,11 @@ func (c *Changes) Propose(ctx context.Context, in ProposeInput) (contract.Change
 		// project, not the one for the notes of the person.
 		grant = builtins.GrantProjectMemoryWrite
 	}
-	if err := c.s.checkChangeGrant(ctx, actor, in.Agent, in.Source, grant); err != nil {
-		c.audit(ctx, proposals.ActionRefuse, p, 0, err.Error())
-		return contract.ChangeProposal{}, err
+	for _, g := range append([]string{grant}, kind.AlsoGrants...) {
+		if err := c.s.checkChangeGrant(ctx, actor, in.Agent, in.Source, g); err != nil {
+			c.audit(ctx, proposals.ActionRefuse, p, 0, err.Error())
+			return contract.ChangeProposal{}, err
+		}
 	}
 	if err := c.gate.Allow(ctx, proposals.Request{Action: proposals.GatePropose, User: actor, Agent: in.Agent, Kind: p.Kind, Scope: p.Scope, Source: in.Source}); err != nil {
 		c.audit(ctx, proposals.ActionRefuse, p, 0, err.Error())
@@ -399,6 +401,9 @@ func filesOf(kind proposals.Kind, rel, content string) ([]proposals.FileWrite, e
 	fs, err := kind.Files(content)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrBadChange, err)
+	}
+	if kind.HomeFiles {
+		return fs, nil
 	}
 	for i := range fs {
 		fs[i].Path = rel + "/" + fs[i].Path
@@ -849,12 +854,17 @@ func (c *Changes) grantsAKind(grant string) bool {
 	return false
 }
 
+// allHeld reports whether the chat holds every one of the grants.
+func allHeld(ch builtins.Chat, grants []string) bool {
+	return !slices.ContainsFunc(grants, func(g string) bool { return !ch.HoldsGrant(g) })
+}
+
 // kindsHeld lists the kinds a chat may propose: for a chat of a saved agent
 // the ones whose grant it holds.
 func (c *Changes) kindsHeld(ch builtins.Chat) []contract.ChangeKind {
 	var out []contract.ChangeKind
 	for _, n := range c.kinds.Names() {
-		if k, ok := c.kinds.Lookup(string(n)); ok && !k.Internal && (k.Grant == "" || ch.HoldsGrant(k.Grant)) {
+		if k, ok := c.kinds.Lookup(string(n)); ok && !k.Internal && (k.Grant == "" || ch.HoldsGrant(k.Grant)) && allHeld(ch, k.AlsoGrants) {
 			out = append(out, n)
 		}
 	}

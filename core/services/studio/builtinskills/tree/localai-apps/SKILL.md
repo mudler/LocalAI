@@ -235,6 +235,10 @@ A news ticker that is a list in its own view and one rotating line on Home:
 
 Seed `books.json` only if the user gave you data: `{"books": [{"id": "b1", "title": "...", "done": false}]}`.
 
+## A page with a skill: a bundle
+
+When the user also wants you to know how to work with the page (what its data files hold, how to add an entry, what to say when a number looks wrong), do not make two proposals. Propose one bundle with `propose_change`: `kind` bundle, `scope` user, `target` the page name, `files` the page files as for a page, and `skills` an object of skill name to its full SKILL.md (1 to 4). The owner sees one card; the page and the skills are written together or not at all, and one undo removes them. The skill is text that tells you how to use the page's data files. A bundle is still only a page and text: it adds no program and installs nothing. If the idea needs a real program, load the `localai-addons` skill.
+
 ## After you write it
 
 Tell the user in one or two lines: the Page is called "<title>" and is under **Pages** in the sidebar, that they can pin it there, and what it cannot do. To change it later, they can open it and use **Ask the assistant to change this**.
