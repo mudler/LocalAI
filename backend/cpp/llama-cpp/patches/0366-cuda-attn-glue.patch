@@ -1,0 +1,548 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the output gate and the q pad of a Qwen4 full-attention layer.
+
+A prompt batch of a qwen4exp full-attention layer copies q once more to pad it
+to whole groups of rows (0 to 7 extra rows), and gates the attention output
+with the sigmoid of a strided view of the q projection in a kernel of its own,
+which the quantiser of the output projection then reads again. 0125's gate
+fusion anchors on a CONT that the graph no longer has, and it never fed the
+int8 path of 0122.
+
+The graph builds the pad where q is expanded, so the pad follows the fused
+norm and rope of q. The CUDA backend then writes the rope into the padded
+tensor and sets the padding rows to zero. At the SIGMOID of the gate view, one
+kernel computes the gated values and writes the int8 rows and scales of the
+0122 GEMM (or, on MMQ, the q8_1 blocks with the 0125 kernel). The arithmetic is
+that of the unfused kernels, so the output is bit-identical.
+
+LLAMA_LOCALAI_ATTN_GLUE: unset = the rule auto_attn_glue of device_rules.h,
+0 = the upstream nodes and order, 1 = on for every NVIDIA GPU, 2 = only the
+gate, 3 = only the pad.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index fc6e620..bad0c94 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -2003,6 +2003,7 @@ static void ggml_cuda_gather_gdn_prologue(ggml_cgraph * cgraph, int gdn_idx, ggm
+ 
+ #include "localai-qkv-conv.cuh" // LocalAI: 0322
+ #include "localai-gdn-close-order.cuh" // LocalAI: 0327
++#include "localai-attn-pad.cuh" // LocalAI: 0366
+ 
+ // MUL -> ADD -> SIGMOID -> SCALE of the hyper-connection pre/post weights (deepseek4, glm5-next)
+ static int ggml_cuda_try_fuse_hc_weights(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i) {
+@@ -2156,6 +2157,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         }
+     }
+ 
++    if (node->op == GGML_OP_UNARY) {
++        if (int n = ggml_cuda_try_fuse_attn_gate_view(cuda_ctx, cgraph, i)) { // LocalAI 0366
++            return n;
++        }
++    }
++
+     if (node->op == GGML_OP_RMS_NORM) {
+         if (int n = ggml_cuda_try_fuse_hc_norm(cuda_ctx, cgraph, i)) {
+             return n;
+@@ -2166,6 +2173,9 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+         if (int n = ggml_cuda_try_fuse_gdn_close(cuda_ctx, cgraph, i)) { // LocalAI 0125
+             return n;
+         }
++        if (int n = localai_attn_pad::try_fuse(cuda_ctx, cgraph, i)) { // LocalAI 0366
++            return n;
++        }
+     }
+ 
+     // a scaled matmul only takes part in the gate/up/GLU fusion, which passes its weight scale on
+diff --git a/ggml/src/ggml-cuda/localai-attn-gate.cuh b/ggml/src/ggml-cuda/localai-attn-gate.cuh
+new file mode 100644
+index 0000000..398fa81
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-attn-gate.cuh
+@@ -0,0 +1,222 @@
++#pragma once
++
++// LocalAI 0366: the output gate of a full-attention layer in the quantiser of the matmul after it (see localai-attn-glue.cuh).
++// Included by localai-glue.cu after the kernel of 0125 and the int8 close of 0327, whose argument block, sigmoid and q8_1
++// path it uses.
++//
++// The gate is a strided view of the q projection, the attention output a contiguous [head size, heads, tokens] tensor:
++//
++//   SIGMOID(gate view), MUL(attention, sigmoid), [RESHAPE], MUL_MAT(wo)
++//
++// When wo takes the int8 path of 0122, one warp per token computes the products with the expressions of the unfused kernels
++// (the sigmoid of unary.cu, one product) and then the warp quantiser of 0147 (li8d_quant_tok_w: the maximum over the row, one
++// scale per token, lrintf), and writes the int8 image and the scales the int8 GEMM reads. Otherwise the q8_1 kernel of 0125
++// writes the MMQ blocks. The bytes and the scales are those the matmul gets from the unfused nodes.
++
++#include "localai-attn-glue.cuh"
++#include "localai-int8-dense.cuh"
++
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++
++template <int NV>
++static __global__ void __launch_bounds__(256) localai_attn_gate_i8(const localai_glue_args a, int8_t * __restrict__ xq, float * __restrict__ xs) {
++    const int     lane = threadIdx.x % WARP_SIZE;
++    const int64_t tok  = (int64_t) blockIdx.x*8 + threadIdx.x / WARP_SIZE;
++    if (tok >= a.n_tok) {
++        return;
++    }
++    const int H = NV > 0 ? NV : a.n_kb;
++
++    const float * xr = a.x + tok*a.sx2 + 4*lane;
++    const float * zr = a.z + tok*a.sz2 + 4*lane;
++
++    // the product of block c of 128 values: the attention output times the sigmoid of the gate (unary_gated_op_kernel)
++    const auto block = [&](const int c) {
++        const float4 xv = *(const float4 *) (xr + c*a.sx1);
++        const float4 zv = *(const float4 *) (zr + (c / a.kb_per_head)*a.sz1 + (c % a.kb_per_head)*128);
++        float4 r;
++        r.x = localai_glue_sigmoid(zv.x) * xv.x;
++        r.y = localai_glue_sigmoid(zv.y) * xv.y;
++        r.z = localai_glue_sigmoid(zv.z) * xv.z;
++        r.w = localai_glue_sigmoid(zv.w) * xv.w;
++        return r;
++    };
++    // li8d_quant_tok_w: the maximum, the scale and the rounding
++    const auto amax4 = [](const float4 v) {
++        return fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
++    };
++    const auto q4 = [](const float4 v, const float inv) {
++        char4 o;
++        o.x = (signed char) lrintf(v.x*inv);
++        o.y = (signed char) lrintf(v.y*inv);
++        o.z = (signed char) lrintf(v.z*inv);
++        o.w = (signed char) lrintf(v.w*inv);
++        return o;
++    };
++
++    char4 * qr = (char4 *) (xq + tok*(int64_t) H*128);
++    float mx = 0;
++    if constexpr (NV > 0) {
++        float4 v[NV];
++#pragma unroll
++        for (int c = 0; c < NV; ++c) {
++            v[c] = block(c);
++            mx = fmaxf(mx, amax4(v[c]));
++        }
++#pragma unroll
++        for (int o = 16; o; o >>= 1) {
++            mx = fmaxf(mx, __shfl_xor_sync(~0u, mx, o));
++        }
++        const float sc = mx/127.f, inv = mx > 0 ? 127.f/mx : 0;
++        if (lane == 0) {
++            xs[tok] = sc;
++        }
++#pragma unroll
++        for (int c = 0; c < NV; ++c) {
++            qr[lane + c*32] = q4(v[c], inv);
++        }
++    } else {
++        for (int c = 0; c < H; ++c) {
++            mx = fmaxf(mx, amax4(block(c)));
++        }
++#pragma unroll
++        for (int o = 16; o; o >>= 1) {
++            mx = fmaxf(mx, __shfl_xor_sync(~0u, mx, o));
++        }
++        const float sc = mx/127.f, inv = mx > 0 ? 127.f/mx : 0;
++        if (lane == 0) {
++            xs[tok] = sc;
++        }
++        for (int c = 0; c < H; ++c) {
++            qr[lane + c*32] = q4(block(c), inv);
++        }
++    }
++}
++
++static void localai_attn_gate_i8_run(const void * user, int8_t * xq, float * xs, cudaStream_t st) {
++    const localai_glue_args & a = *(const localai_glue_args *) user;
++    const dim3 grid((unsigned) ((a.n_tok + 7)/8));
++    switch (a.n_kb) {
++        case 16: localai_attn_gate_i8<16><<<grid, 256, 0, st>>>(a, xq, xs); break;
++        case 32: localai_attn_gate_i8<32><<<grid, 256, 0, st>>>(a, xq, xs); break;
++        default: localai_attn_gate_i8<0><<<grid, 256, 0, st>>>(a, xq, xs); break;
++    }
++    CUDA_CHECK(cudaGetLastError());
++}
++
++static std::atomic<long> localai_attn_gate_count_i8{0};
++static std::atomic<long> localai_attn_gate_count_q8{0};
++
++// at node i (a SIGMOID): the output gate of a full-attention layer and the matmul after it; returns the number of nodes after i
++// that ran (the matmul is the last one), 0 when nothing ran
++int ggml_cuda_try_fuse_attn_gate_view(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i) {
++    const int n = cgraph->n_nodes;
++    ggml_tensor * sg = cgraph->nodes[i];
++    if (sg->op != GGML_OP_UNARY || ggml_get_unary_op(sg) != GGML_UNARY_OP_SIGMOID || i + 2 >= n) {
++        return 0;
++    }
++    const ggml_tensor * g = sg->src[0];
++    // decode and short drafting batches take the mat-vec path: leave them alone before looking further
++    if (g->type != GGML_TYPE_F32 || g->ne[2] < LOCALAI_GLUE_MIN_TOKENS || g->ne[3] != 1 ||
++            !localai_attn_glue_enabled(ctx->device, LOCALAI_ATTN_GLUE_GATE) || !ctx->stream_context().concurrent_events.empty()) {
++        return 0;
++    }
++
++    // SIGMOID, [views], MUL (attention output), [views], MUL_MAT; nothing else in between
++    int mul = -1;
++    int mm  = -1;
++    for (int j = i + 1; j < std::min(n, i + 1 + 8); ++j) {
++        const ggml_tensor * node = cgraph->nodes[j];
++        if (ggml_cuda_is_view_or_noop(node)) {
++            continue;
++        }
++        if (mul < 0 && node->op == GGML_OP_MUL && (node->src[0] == sg || node->src[1] == sg)) {
++            mul = j;
++        } else if (mul >= 0 && node->op == GGML_OP_MUL_MAT) {
++            mm = j;
++            break;
++        } else {
++            return 0;
++        }
++    }
++    if (mm < 0) {
++        return 0;
++    }
++
++    const ggml_tensor * mulr  = cgraph->nodes[mul];
++    const ggml_tensor * x     = mulr->src[0] == sg ? mulr->src[1] : mulr->src[0];
++    ggml_tensor *       mmn   = cgraph->nodes[mm];
++
++    // the gate: [head size, heads, tokens], rows of whole blocks of 128; the attention output: the same shape, the heads of a
++    // token one after the other
++    const int64_t D = g->ne[0];
++    const int64_t H = g->ne[1];
++    const int64_t T = g->ne[2];
++    const int64_t K = D*H;
++    if (D % 128 != 0 || T > UINT16_MAX || K/128 > INT32_MAX || !ggml_are_same_shape(x, g) || !ggml_are_same_shape(mulr, g) ||
++            !ggml_are_same_shape(sg, g)) {
++        return 0;
++    }
++    if (!localai_glue_f32_rows(g) || !localai_glue_f32_rows(x) || x->nb[1] != (size_t) D*sizeof(float) ||
++            g->nb[1] % 16 != 0 || g->nb[2] % 16 != 0 || x->nb[2] % 16 != 0) {
++        return 0;
++    }
++    for (const ggml_tensor * t : { (const ggml_tensor *) sg, mulr }) {
++        if (t->type != GGML_TYPE_F32 || (t->flags & GGML_TENSOR_FLAG_OUTPUT)) {
++            return 0;
++        }
++    }
++    // the product is the only reader of the sigmoid, the matmul (or a reshape of it) the only reader of the product
++    if (ggml_node_get_use_count(cgraph, i) != 1 || ggml_node_get_use_count(cgraph, mul) != 1) {
++        return 0;
++    }
++    const ggml_tensor * src1 = mmn->src[1];
++    if (src1 != mulr) {
++        if (src1->op != GGML_OP_RESHAPE || src1->src[0] != mulr || !ggml_is_contiguous(src1) || (src1->flags & GGML_TENSOR_FLAG_OUTPUT)) {
++            return 0;
++        }
++        int reshape = -1;
++        for (int j = mul + 1; j < mm; ++j) {
++            if (cgraph->nodes[j] == src1) {
++                reshape = j;
++            }
++        }
++        if (reshape < 0 || ggml_node_get_use_count(cgraph, reshape) != 1) {
++            return 0;
++        }
++    }
++    if (!localai_glue_mm_match(ctx, mmn, K, T)) {
++        return 0;
++    }
++
++    localai_glue_args args = {};
++    args.x           = (const float *) x->data;
++    args.z           = (const float *) g->data;
++    args.sx1         = 128;
++    args.sx2         = x->nb[2] / sizeof(float);
++    args.sx3         = 0;
++    args.sz1         = g->nb[1] / sizeof(float);
++    args.sz2         = g->nb[2] / sizeof(float);
++    args.sz3         = 0;
++    args.kb_per_head = (int) (D / 128);
++    args.n_kb        = (int) (K / 128);
++    args.n_t         = (int) T;
++    args.n_tok       = T;
++
++    // the path ggml_cuda_mul_mat would take: the int8 rows of 0122 first, MMQ otherwise
++    const localai_int8_dense_pre pre = { localai_attn_gate_i8_run, &args };
++    const bool i8 = localai_int8_dense_mul_mat(*ctx, mmn->src[0], mmn->src[1], mmn, &pre);
++    if (!i8) {
++        localai_glue_run_mm<false>(ctx, mmn, mmq_get_q8_1_ds_layout(mmn->src[0]->type, ggml_cuda_info().devices[ctx->device].cc), args, (int) (K / 128), T);
++    }
++
++    if (localai_attn_glue_trace()) {
++        const long c = i8 ? ++localai_attn_gate_count_i8 : ++localai_attn_gate_count_q8;
++        if (c == 1 || c % 64 == 0) {
++            fprintf(stderr, "localai glue: attn gate fused %ld (%s, %d nodes)\n", c, i8 ? "int8" : "q8_1", mm - i);
++        }
++    }
++    return mm - i;
++}
++
++#endif // !GGML_USE_HIP && !GGML_USE_MUSA
+diff --git a/ggml/src/ggml-cuda/localai-attn-glue.cuh b/ggml/src/ggml-cuda/localai-attn-glue.cuh
+new file mode 100644
+index 0000000..bb7c8e0
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-attn-glue.cuh
+@@ -0,0 +1,70 @@
++#pragma once
++
++// LocalAI 0366: the output gate and the q pad of a full-attention layer of a Qwen4 prompt.
++//
++// A prompt batch of a qwen4exp full-attention layer runs, around the attention itself,
++//
++//   q    = ROPE(RMS_NORM(q) * w)            [256, heads, T]   upstream fuses these three, written once
++//   q    = PAD(q) to whole groups of rows   a full copy of q, for 0 to 7 extra rows
++//   o    = ATTN(q, ...)
++//   g    = SIGMOID(gate view) * o           upstream fuses the two, reads gate and o, writes g
++//   y    = MUL_MAT(wo, g)                   the matmul quantises g again (int8 rows of 0122 or q8_1 of MMQ)
++//
++// With the switch on, the fused norm and rope write their result into the tensor of the PAD and the padding rows are set to
++// zero (localai-attn-pad.cuh), so the copy goes away; and the sigmoid, the product and the quantiser of the matmul run as one
++// kernel that writes the int8 rows (or the q8_1 blocks) of the matmul (localai-attn-gate.cuh). Both repeat the arithmetic of
++// the nodes they replace, so the output is bit-identical. The model puts the PAD right after its rope (src/models/qwen4exp.cpp);
++// the values do not change, only the order of the nodes.
++//
++// Switch: LLAMA_LOCALAI_ATTN_GLUE, read once. Unset = the rule auto_attn_glue of device_rules.h. 0 = the upstream nodes (and
++// the upstream node order), 1 = on for every NVIDIA GPU, 2 = only the gate, 3 = only the pad (2 and 3 are for measurements).
++
++#include "common.cuh"
++#include "ggml-backend-impl.h"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
++
++#include <cstdlib>
++
++enum localai_attn_glue_part {
++    LOCALAI_ATTN_GLUE_GATE = 1,
++    LOCALAI_ATTN_GLUE_PAD  = 2,
++};
++
++static inline int localai_attn_glue_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_ATTN_GLUE");
++        if (env == nullptr) {
++            return -1;
++        }
++        const int v = atoi(env);
++        return v >= 0 && v <= 3 ? v : 1;
++    }();
++    return mode;
++}
++
++static inline bool localai_attn_glue_enabled(const int device, const localai_attn_glue_part part) {
++    const auto & info = ggml_cuda_info().devices[device];
++    if (!GGML_CUDA_CC_IS_NVIDIA(info.cc)) {
++        return false;
++    }
++    const int mode = localai_attn_glue_mode();
++    if (mode == 0) {
++        return false;
++    }
++    if (mode < 0) {
++        // the devices where it was measured, as a rule over the device properties (device_rules.h)
++        return localai_dev::auto_attn_glue(localai_dev_props(device));
++    }
++    if (mode == 2) {
++        return part == LOCALAI_ATTN_GLUE_GATE;
++    }
++    if (mode == 3) {
++        return part == LOCALAI_ATTN_GLUE_PAD;
++    }
++    return true;
++}
++
++static inline bool localai_attn_glue_trace() {
++    static const bool trace = getenv("LLAMA_LOCALAI_GLUE_TRACE") != nullptr;
++    return trace;
++}
+diff --git a/ggml/src/ggml-cuda/localai-attn-pad.cuh b/ggml/src/ggml-cuda/localai-attn-pad.cuh
+new file mode 100644
+index 0000000..c07c37b
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-attn-pad.cuh
+@@ -0,0 +1,74 @@
++#pragma once
++
++// LocalAI 0366: the fused norm and rope of q written into the PAD that follows it (see localai-attn-glue.cuh).
++// Included by fusion.cu after the upstream checks of the norm and rope fusion, which it uses.
++//
++// The PAD appends rows of zeros on the outermost dimension of the rope result only, so its first rows have the strides of the
++// rope: the fused kernel writes them as it writes a CPY target (ggml_cuda_op_rms_norm_mul_rope_fused with an output tensor),
++// and a memset writes the padding rows (pad_f32 writes 0.0f there, all bits zero).
++
++#include "localai-attn-glue.cuh"
++
++#include <atomic>
++#include <cstdio>
++
++namespace localai_attn_pad {
++
++static std::atomic<long> count{0};
++
++// at node i: RMS_NORM, MUL, ROPE, PAD; returns 3 when the four nodes ran, 0 when nothing ran
++static int try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
++    if (i + 3 >= cgraph->n_nodes) {
++        return 0;
++    }
++    ggml_tensor * rms  = cgraph->nodes[i];
++    ggml_tensor * mul  = cgraph->nodes[i + 1];
++    ggml_tensor * rope = cgraph->nodes[i + 2];
++    ggml_tensor * pad  = cgraph->nodes[i + 3];
++    if (rms->op != GGML_OP_RMS_NORM || mul->op != GGML_OP_MUL || rope->op != GGML_OP_ROPE || pad->op != GGML_OP_PAD) {
++        return 0;
++    }
++    if (!localai_attn_glue_enabled(ctx->device, LOCALAI_ATTN_GLUE_PAD)) {
++        return 0;
++    }
++    // the norm, its product and the rope: the checks of the upstream fusion of the three
++    if (!ggml_can_fuse(cgraph, i, { GGML_OP_RMS_NORM, GGML_OP_MUL, GGML_OP_ROPE }) || !ggml_cuda_should_fuse_rms_norm_mul_rope(rms, mul, rope)) {
++        return 0;
++    }
++    // the PAD is the only reader of the rope, and the rope result is not kept
++    if (pad->src[0] != rope || (pad->flags & GGML_TENSOR_FLAG_COMPUTE) == 0 || ggml_node_get_use_count(cgraph, i + 2) != 1 ||
++            (rope->flags & GGML_TENSOR_FLAG_OUTPUT) || rope->view_src != nullptr) {
++        return 0;
++    }
++    // F32, contiguous, zeros appended on dimension 2 only: then the first rows of the PAD have the strides of the rope
++    const int32_t * p = (const int32_t *) pad->op_params;
++    if (rope->type != GGML_TYPE_F32 || pad->type != GGML_TYPE_F32 || !ggml_is_contiguous(rope) || !ggml_is_contiguous(pad) ||
++            p[0] != 0 || p[1] != 0 || p[2] != 0 || p[3] != 0 || p[4] != 0 || p[5] < 0 || p[6] != 0 || p[7] != 0 || p[8] != 0) {
++        return 0;
++    }
++    if (pad->ne[0] != rope->ne[0] || pad->ne[1] != rope->ne[1] || pad->ne[2] != rope->ne[2] + p[5] || pad->ne[3] != rope->ne[3] ||
++            rope->ne[3] != 1 || pad->nb[1] != rope->nb[1] || pad->nb[2] != rope->nb[2]) {
++        return 0;
++    }
++    // the kernel reads the inputs of the norm, the weight and the positions while it writes the PAD
++    const int out_node = i + 3;
++    if (!ggml_cuda_check_fusion_memory_ranges(cgraph, i, 4, &out_node, 1, nullptr, true)) {
++        return 0;
++    }
++
++    ggml_cuda_op_rms_norm_mul_rope_fused(*ctx, rms, mul, rope, pad);
++    const size_t head = (size_t) rope->ne[2] * pad->nb[2];
++    if (ggml_nbytes(pad) > head) {
++        CUDA_CHECK(cudaMemsetAsync((char *) pad->data + head, 0, ggml_nbytes(pad) - head, ctx->stream()));
++    }
++
++    if (localai_attn_glue_trace()) {
++        const long c = ++count;
++        if (c == 1 || c % 256 == 0) {
++            fprintf(stderr, "localai glue: attn pad fused %ld\n", c);
++        }
++    }
++    return 3;
++}
++
++} // namespace localai_attn_pad
+diff --git a/ggml/src/ggml-cuda/localai-glue.cu b/ggml/src/ggml-cuda/localai-glue.cu
+index e05fd46..461426a 100644
+--- a/ggml/src/ggml-cuda/localai-glue.cu
++++ b/ggml/src/ggml-cuda/localai-glue.cu
+@@ -209,6 +209,7 @@ static void localai_glue_run_mm(ggml_backend_cuda_context * ctx, ggml_tensor * m
+ }
+ 
+ #include "localai-gdn-close-i8.cuh" // LocalAI 0327
++#include "localai-attn-gate.cuh"   // LocalAI 0366
+ 
+ int ggml_cuda_try_fuse_gdn_close(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i) {
+     const int n = cgraph->n_nodes;
+@@ -432,4 +433,9 @@ int ggml_cuda_try_fuse_attn_gate(ggml_backend_cuda_context * ctx, ggml_cgraph *
+     return 0;
+ }
+ 
++int ggml_cuda_try_fuse_attn_gate_view(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i) { // LocalAI 0366
++    GGML_UNUSED(ctx); GGML_UNUSED(cgraph); GGML_UNUSED(i);
++    return 0;
++}
++
+ #endif // GGML_USE_HIP || GGML_USE_MUSA
+diff --git a/ggml/src/ggml-cuda/localai-glue.cuh b/ggml/src/ggml-cuda/localai-glue.cuh
+index 3aad69c..5dd4f4a 100644
+--- a/ggml/src/ggml-cuda/localai-glue.cuh
++++ b/ggml/src/ggml-cuda/localai-glue.cuh
+@@ -84,3 +84,7 @@ int ggml_cuda_try_fuse_gdn_close(ggml_backend_cuda_context * cuda_ctx, ggml_cgra
+ 
+ // at node i (a CONT): the output gate of a full-attention layer and the matmul after it; same return value
+ int ggml_cuda_try_fuse_attn_gate(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
++
++// LocalAI 0366: at node i (a SIGMOID of a strided gate view): the output gate of a full-attention layer and the matmul after it;
++// same return value (localai-attn-gate.cuh)
++int ggml_cuda_try_fuse_attn_gate_view(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, int i);
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 32f039b..bddc588 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -14,6 +14,7 @@
+ #include "localai-hc-norm.cuh"           // 0097
+ #include "localai-glue.cuh"             // 0125
+ #include "localai-gdn-close-split.cuh"  // 0327
++#include "localai-attn-glue.cuh"       // 0366
+ #include "localai-q1-mmvq.cuh"         // 0333
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+@@ -251,6 +252,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             // 0365: the pinned host arena of the state saves; NVIDIA GPUs that share the memory of the CPU, 11.0 or newer.
+             localai_report_switch(out, first, "localai_state_arena", localai_state_arena_switch_state(id));
+ 
++            // 0366: the output gate of a full-attention layer in the quantiser of wo, and the q pad in the rope; GB10 and Thor.
++            localai_report_switch(out, first, "localai_attn_glue",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" :
++                localai_attn_glue_enabled(id, LOCALAI_ATTN_GLUE_GATE) || localai_attn_glue_enabled(id, LOCALAI_ATTN_GLUE_PAD) ? "on" : "off");
++
+             // 0333: Q1_0 (1-bit) mat-vec on the kernel of PTQ1_0; integrated NVIDIA GPUs.
+             localai_report_switch(out, first, "localai_q1_mmvq",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_q1_mmvq_enabled(id) ? "on" : "off");
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index 3a653fe..ecd7e93 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -4,9 +4,19 @@
+ #include "llama-memory-recurrent.h"
+ 
+ #include <algorithm>
++#include <cstdlib>
+ #include <cinttypes>
+ #include <cstring>
+ 
++// LocalAI 0366: put the pad of q right after its rope (LLAMA_LOCALAI_ATTN_GLUE, read once; 0 keeps the upstream node order)
++static bool localai_attn_glue_order() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_ATTN_GLUE");
++        return env == nullptr || atoi(env) != 0;
++    }();
++    return on;
++}
++
+ // BF16 activations: the hc residual, the hc mixers and the blocks run in the activation type
+ // the gates and the state of the gated delta net, the QSA selection and PLE run in F32
+ // sets the type of the matmul results for a part of the graph
+@@ -1260,7 +1270,13 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+     // these nodes are added to the graph together so that they are not reordered
+     // by doing so, the number of splits in the graph is reduced
+     // expand k later to enable rope fusion which directly writes into k-v cache
+-    ggml_build_forward_expand(gf, q_cur);
++    // LocalAI 0366: the pad of q to whole groups is built where q is expanded, so it follows the rope of q and the CUDA backend
++    // writes the rope into it (LLAMA_LOCALAI_ATTN_GLUE; 0 keeps the upstream order). The nodes and the values are the same.
++    ggml_tensor * q_pad = nullptr;
++    if (sel_rows && localai_attn_glue_order()) {
++        q_pad = ggml_pad(ctx0, q_cur, 0, 0, (sel->ne[1]/sel_rows->ne[1])*sel_rows->ne[1] - q_cur->ne[2], 0);
++    }
++    ggml_build_forward_expand(gf, q_pad ? q_pad : q_cur);
+     ggml_build_forward_expand(gf, v_cur);
+     ggml_build_forward_expand(gf, k_cur);
+ 
+@@ -1297,7 +1313,7 @@ ggml_tensor * llama_model_qwen4exp::graph::build_attn_qsa(
+         // pad the queries to whole groups, the padding rows see no cells and are dropped
+         // decode pads by 0 rows: every graph then has the nodes of the reserved prompt graph and reuses its allocation,
+         // where a view of q in place of the pad would let q's memory be reused before the attention reads it
+-        q = ggml_pad(ctx0, q, 0, 0, n_group*sel_rows->ne[1] - n_tokens, 0);
++        q = q_pad ? q_pad : ggml_pad(ctx0, q, 0, 0, n_group*sel_rows->ne[1] - n_tokens, 0); // LocalAI 0366
+         cb(q, "q_qsa", il);
+ 
+         cur = build_attn_mha(q, k, v, sel, sel_rows, nullptr, nullptr, nullptr, nullptr, 0, kq_scale, il);

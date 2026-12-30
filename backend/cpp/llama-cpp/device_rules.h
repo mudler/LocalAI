@@ -115,6 +115,17 @@ inline bool auto_gdn_close_split(const props & d) {
 inline bool auto_prefill_fusion(const props & d) {
     return nvidia_unified_op_tested(d); // Orin: op tests only
 }
+// An NVIDIA GPU of compute capability 11.0 that shares the memory of the CPU: Jetson Thor (the test that the patches
+// 0026 and 0121 write as `cc == 1100 && integrated`). The Thor-only Automatic rules below use it.
+inline bool nvidia_unified_thor(const props & d) {
+    return is_nvidia(d) && d.shares_cpu_memory && d.cc == 1100;
+}
+// 0366 localai_attn_glue (bit-identical: the output gate in the quantiser of wo, the q pad in the rope). Automatic runs
+// it on Jetson Thor only. On GB10 the 16K prompt was 1.8% faster in both rounds, but the 4K median was 1.3% slower
+// (one round 0.8% slower, spread larger than the gap), so it is not shown there yet. The value 1 turns it on anywhere.
+inline bool auto_attn_glue(const props & d) {
+    return nvidia_unified_thor(d);
+}
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {
     return nvidia_unified_op_tested(d); // Orin: op tests only
@@ -209,9 +220,6 @@ inline bool auto_ext_rows16(const props & d) {
 // patches write as `cc == 1100 && integrated`). On GB10 mmvq_geom measured 2% to 4% slower in plain decode and
 // moe_groups measured within noise, so neither is a default there. The Maximum rows of both switches use these
 // two rules (max_rules()), so Maximum never admits a device that Automatic leaves out.
-inline bool nvidia_unified_thor(const props & d) {
-    return is_nvidia(d) && d.shares_cpu_memory && d.cc == 1100;
-}
 inline bool auto_mmvq_geom(const props & d) {
     return nvidia_unified_thor(d);
 }

@@ -173,6 +173,8 @@ const std::vector<rule> & rules() {
         { "localai_moe_groups",        per_device(old_thor), per_device(auto_moe_groups) },
         // new with its rule: the state measured on Jetson Thor (and GB10 by the same rule) is the first state of the table
         { "localai_state_arena",       per_device(auto_state_arena), per_device(auto_state_arena) },
+        // Thor only: on GB10 the 4K median was 1.3% slower, so the rule is `cc == 1100 && integrated`, written apart here
+        { "localai_attn_glue",         per_device(old_thor), per_device(auto_attn_glue) },
     };
     static bool filled = false;
     if (!filled) {

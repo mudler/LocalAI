@@ -1,0 +1,171 @@
+diff --git a/tests/test-backend-ops/fusion.cpp b/tests/test-backend-ops/fusion.cpp
+index cd64c72..a310825 100644
+--- a/tests/test-backend-ops/fusion.cpp
++++ b/tests/test-backend-ops/fusion.cpp
+@@ -4469,10 +4469,166 @@ struct test_l2_norm_batch : public test_case {
+ #pragma optimize("", off)
+ #endif
+ 
++// LocalAI 0366: the q pad of a Qwen4 full-attention layer written by the fused norm and rope (RMS_NORM, MUL, ROPE, PAD), and the
++// output gate in the quantiser of the output projection (SIGMOID of a strided gate view, MUL, RESHAPE, MUL_MAT). Each test runs two
++// copies of the graph, the second with an extra reader of an intermediate result so that it cannot be fused, and fails when one
++// value of the first copy differs in its bits from the second. Run them with LLAMA_LOCALAI_ATTN_GLUE unset or 1;
++// LLAMA_LOCALAI_GLUE_TRACE=1 prints the fusions that ran.
++static double localai_attn_glue_halves_err(const float * a, size_t n) {
++    const size_t half = n / 2;
++    size_t bad = 0;
++    for (size_t i = 0; i < half; i++) {
++        bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0 && a[i] != a[half + i];
++    }
++    return (double) bad / (double) half;
++}
++
++struct test_localai_attn_pad : public test_case {
++    const int64_t n_head;
++    const int64_t n_tokens;
++    const int64_t n_pad;
++    const int     mode;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return "LOCALAI_ATTN_PAD";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR4(n_head, n_tokens, n_pad, mode);
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        GGML_UNUSED(b);
++        return localai_attn_glue_halves_err(a, n);
++    }
++
++    void initialize_tensors(ggml_context * ctx) override {
++        for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != NULL; t = ggml_get_next_tensor(ctx, t)) {
++            if (t->type == GGML_TYPE_I32) {
++                std::vector<int> data(ggml_nelements(t));
++                for (size_t i = 0; i < data.size(); i++) {
++                    data[i] = rand() % 16384;
++                }
++                ggml_backend_tensor_set(t, data.data(), 0, data.size() * sizeof(int));
++            } else {
++                init_tensor_uniform(t);
++            }
++        }
++    }
++
++    test_localai_attn_pad(int64_t n_head = 16, int64_t n_tokens = 256, int64_t n_pad = 0, int mode = GGML_ROPE_TYPE_IMROPE)
++        : n_head(n_head), n_tokens(n_tokens), n_pad(n_pad), mode(mode) {}
++
++    ggml_tensor * copy(ggml_context * ctx, ggml_tensor * qf, ggml_tensor * w, ggml_tensor * pos, bool spy) {
++        const int64_t D = 256;
++        // the q half of each head of the q projection, as qwen4exp views it
++        ggml_tensor * q = ggml_view_3d(ctx, qf, D, n_head, n_tokens, qf->nb[0]*2*D, qf->nb[0]*2*D*n_head, 0);
++        ggml_tensor * r = ggml_mul(ctx, ggml_rms_norm(ctx, q, 1e-6f), w);
++        if (mode & GGML_ROPE_TYPE_MROPE) {
++            int sections[GGML_MROPE_SECTIONS] = { 11, 11, 10, 0 };
++            r = ggml_rope_multi(ctx, r, pos, nullptr, 64, sections, mode, 0, 10000.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
++        } else {
++            r = ggml_rope_ext(ctx, r, pos, nullptr, 64, mode, 0, 10000.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f);
++        }
++        ggml_tensor * p = ggml_pad(ctx, r, 0, 0, (int) n_pad, 0);
++        if (spy) {
++            p = ggml_add(ctx, p, ggml_scale(ctx, ggml_sum(ctx, r), 0.0f));
++        }
++        return p;
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        const int64_t D = 256;
++        ggml_tensor * qf = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 2*D, n_head, n_tokens);
++        ggml_set_name(qf, "qf");
++        ggml_tensor * w = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, D);
++        ggml_set_name(w, "w");
++        ggml_tensor * pos = ggml_new_tensor_1d(ctx, GGML_TYPE_I32, (mode & GGML_ROPE_TYPE_MROPE) ? 4*n_tokens : n_tokens);
++        ggml_set_name(pos, "pos");
++        ggml_tensor * p  = copy(ctx, qf, w, pos, false);
++        ggml_tensor * p2 = copy(ctx, qf, w, pos, true);
++        ggml_tensor * res = ggml_concat(ctx, ggml_reshape_1d(ctx, p, ggml_nelements(p)), ggml_reshape_1d(ctx, p2, ggml_nelements(p2)), 0);
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
++struct test_localai_attn_gate : public test_case {
++    const int64_t   head_dim;
++    const int64_t   n_head;
++    const int64_t   n_tokens;
++    const ggml_type type_w;
++
++    std::string op_desc(ggml_tensor * t) override {
++        GGML_UNUSED(t);
++        return "LOCALAI_ATTN_GATE";
++    }
++
++    std::string vars() override {
++        return VARS_TO_STR4(type_w, head_dim, n_head, n_tokens);
++    }
++
++    bool run_whole_graph() override { return true; }
++
++    double err(const float * a, const float * b, size_t n) override {
++        GGML_UNUSED(b);
++        return localai_attn_glue_halves_err(a, n);
++    }
++
++    test_localai_attn_gate(int64_t head_dim = 256, int64_t n_head = 16, int64_t n_tokens = 256, ggml_type type_w = GGML_TYPE_Q8_0)
++        : head_dim(head_dim), n_head(n_head), n_tokens(n_tokens), type_w(type_w) {}
++
++    ggml_tensor * copy(ggml_context * ctx, ggml_tensor * qf, ggml_tensor * attn, ggml_tensor * wo, bool spy) {
++        // the gate half of each head of the q projection, as qwen4exp views it
++        ggml_tensor * g = ggml_view_3d(ctx, qf, head_dim, n_head, n_tokens, qf->nb[0]*2*head_dim, qf->nb[0]*2*head_dim*n_head,
++                                       qf->nb[0]*head_dim);
++        ggml_tensor * m = ggml_mul(ctx, attn, ggml_sigmoid(ctx, g));
++        ggml_tensor * y = ggml_mul_mat(ctx, wo, ggml_reshape_2d(ctx, m, head_dim*n_head, n_tokens));
++        if (spy) {
++            y = ggml_add(ctx, y, ggml_scale(ctx, ggml_sum(ctx, m), 0.0f));
++        }
++        return y;
++    }
++
++    ggml_tensor * build_graph(ggml_context * ctx) override {
++        ggml_tensor * qf = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, 2*head_dim, n_head, n_tokens);
++        ggml_set_name(qf, "qf");
++        ggml_tensor * attn = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, head_dim, n_head, n_tokens);
++        ggml_set_name(attn, "attn");
++        // named as the output projection of block 8, so the int8 path of 0122 takes it where it is on
++        ggml_tensor * wo = ggml_new_tensor_2d(ctx, type_w, head_dim*n_head, 2048);
++        ggml_set_name(wo, "blk.8.attn_output.weight");
++        ggml_tensor * y  = copy(ctx, qf, attn, wo, false);
++        ggml_tensor * y2 = copy(ctx, qf, attn, wo, true);
++        ggml_tensor * res = ggml_concat(ctx, ggml_reshape_1d(ctx, y, ggml_nelements(y)), ggml_reshape_1d(ctx, y2, ggml_nelements(y2)), 0);
++        ggml_set_name(res, "res");
++        return res;
++    }
++};
++
+ #include "localai-pf-tests.inc" // LocalAI 0134: prefill framework cases (PF_*)
+ 
+ void add_eval_cases_fusion(std::vector<std::unique_ptr<test_case>> & test_cases) {
+     localai_pf_add_test_cases(test_cases); // LocalAI 0134
++    // LocalAI 0366: the q pad in the fused norm and rope, the output gate in the quantiser of the output projection
++    for (int mode : { GGML_ROPE_TYPE_IMROPE, GGML_ROPE_TYPE_NEOX }) {
++        test_cases.emplace_back(new test_localai_attn_pad(16, 256, 0, mode));
++        test_cases.emplace_back(new test_localai_attn_pad(16, 252, 4, mode));
++    }
++    test_cases.emplace_back(new test_localai_attn_pad(16, 4092, 4, GGML_ROPE_TYPE_IMROPE));
++    test_cases.emplace_back(new test_localai_attn_pad(8, 40, 0, GGML_ROPE_TYPE_IMROPE));
++    test_cases.emplace_back(new test_localai_attn_pad(16, 8, 0, GGML_ROPE_TYPE_IMROPE));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 16, 256, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 16, 4092, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 16, 200, GGML_TYPE_Q6_K));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 16, 64, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_localai_attn_gate(128, 32, 256, GGML_TYPE_Q8_0));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 24, 160, GGML_TYPE_Q5_K));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 8, 128, GGML_TYPE_Q4_K));
++    test_cases.emplace_back(new test_localai_attn_gate(256, 16, 16, GGML_TYPE_Q8_0));
+ 
+     // fused relu + sqr (squared ReLU)
+     for (ggml_type type : {GGML_TYPE_F16, GGML_TYPE_F32}) {
