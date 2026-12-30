@@ -19,6 +19,8 @@ import (
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	localaitools "github.com/mudler/LocalAI/core/services/localaitools"
+	"github.com/mudler/LocalAI/core/services/messaging"
+	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/reclaim"
@@ -523,5 +525,85 @@ var _ = Describe("Storage reclaim", func() {
 
 		_, err = c.StorageReclaim(context.Background(), "cache", true, 0)
 		Expect(err).To(HaveOccurred())
+	})
+})
+
+// revisionBus records what the client tells the other frontends.
+type revisionBus struct {
+	messaging.MessagingClient
+	events []messaging.CacheInvalidateEvent
+}
+
+func (b *revisionBus) Publish(subject string, data any) error {
+	if evt, ok := data.(messaging.CacheInvalidateEvent); ok && subject == messaging.SubjectCacheInvalidateModels {
+		b.events = append(b.events, evt)
+	}
+	return nil
+}
+
+type noReplicaCleanup struct{}
+
+func (noReplicaCleanup) Cleanup(context.Context, []nodes.NodeModel, bool) int { return 0 }
+
+// A chat can change the config of the model it runs on through the assistant's
+// tools. The next request of that chat carries the new revision, so the change
+// must reach the node registry, as it does through the REST routes.
+var _ = Describe("inproc.Client model config changes in a cluster", func() {
+	var (
+		ctx      context.Context
+		registry *nodes.NodeRegistry
+		bus      *revisionBus
+		c        *Client
+	)
+
+	// request does what the router does first with the revision of a request.
+	request := func() error {
+		cfg, err := c.ConfigLoader.LoadModelConfigFileByNameDefaultOptions("chat", c.AppConfig)
+		if err != nil {
+			return err
+		}
+		return registry.EstablishModelConfigRevision(ctx, "chat", cfg.PersistedConfigRevision())
+	}
+
+	BeforeEach(func() {
+		ctx = context.Background()
+		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{})
+		Expect(err).ToNot(HaveOccurred())
+		registry, err = nodes.NewNodeRegistry(db)
+		Expect(err).ToNot(HaveOccurred())
+
+		dir := GinkgoT().TempDir()
+		systemState, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).ToNot(HaveOccurred())
+		appConfig := config.NewApplicationConfig(config.WithSystemState(systemState))
+		Expect(os.WriteFile(filepath.Join(dir, "chat.yaml"), []byte("name: chat\nbackend: llama-cpp\ncontext_size: 4096\n"), 0o600)).To(Succeed())
+		loader := config.NewModelConfigLoader(dir)
+		Expect(loader.LoadModelConfigsFromPath(dir, appConfig.ToConfigLoaderOptions()...)).To(Succeed())
+
+		bus = &revisionBus{}
+		gs := galleryop.NewGalleryService(appConfig, nil)
+		gs.SetNATSClient(bus)
+		c = New(appConfig, systemState, loader, nil, gs, registry)
+		c.ModelRevisionLifecycle = func() modeladmin.ModelRevisionLifecycle {
+			return modeladmin.NewDistributedModelRevisionLifecycle(registry, noReplicaCleanup{})
+		}
+		Expect(request()).To(Succeed(), "precondition: the chat works before the change")
+	})
+
+	expectPublished := func() {
+		Expect(request()).To(Succeed(), "the next request of the chat")
+		revision, err := registry.GetModelConfigRevision(ctx, "chat")
+		Expect(err).ToNot(HaveOccurred())
+		Expect(bus.events).To(ConsistOf(messaging.CacheInvalidateEvent{Element: "chat", Op: "install", ConfigRevision: revision}))
+	}
+
+	It("publishes the revision of an edited config", func() {
+		Expect(c.EditModelConfig(ctx, "chat", map[string]any{"context_size": 8192})).To(Succeed())
+		expectPublished()
+	})
+
+	It("publishes the revision of a disabled model", func() {
+		Expect(c.ToggleModelState(ctx, "chat", modeladmin.ActionDisable)).To(Succeed())
+		expectPublished()
 	})
 })

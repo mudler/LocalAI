@@ -111,7 +111,8 @@ func (s *ConfigService) GetConfig(_ context.Context, name string) (*ConfigView, 
 // Mirrors PatchConfigEndpoint: read raw YAML from disk (not the in-memory
 // config — which has SetDefaults applied and would persist runtime defaults
 // like top_p/temperature/mirostat), deep-merge the patch, validate, write,
-// reload, preload (preload errors are non-fatal — log only).
+// reload. The model's files are prepared first (errors there are non-fatal —
+// log only).
 func (s *ConfigService) PatchConfig(ctx context.Context, name string, patch map[string]any) (*PatchResult, error) {
 	var result *PatchResult
 	err := s.Loader.WithModelConfigMutation(func() error {
@@ -172,16 +173,19 @@ func (s *ConfigService) patchConfig(ctx context.Context, name string, patch map[
 	if err := s.Loader.ValidateFailoverTargets(&updated); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
 	}
+	loaderOpts := s.AppConfig.ToConfigLoaderOptions()
+	prepared, err := s.Loader.PrepareModelConfig(yamlData, s.modelsPath(), loaderOpts...)
+	if err != nil {
+		xlog.Warn("Could not preload the files of a patched model config; saving it anyway", "model", name, "error", err)
+		prepared = &config.PreparedModelConfig{Data: yamlData}
+	}
 	var result *PatchResult
 	err = s.withMutationRollback([]string{configPath, sidecarPathFor(s.modelsPath(), name)}, func() error {
-		if err := writeModelConfig(configPath, name, yamlData); err != nil {
+		if err := writeModelConfig(configPath, name, prepared.Data); err != nil {
 			return fmt.Errorf("write config file: %w", err)
 		}
-		if err := s.Loader.LoadModelConfigsFromPath(s.modelsPath(), s.AppConfig.ToConfigLoaderOptions()...); err != nil {
-			return fmt.Errorf("reload configs: %w", err)
-		}
-		if _, ok := s.Loader.GetModelConfig(updated.Name); !ok {
-			return fmt.Errorf("reload configs: model %q missing", updated.Name)
+		if err := s.Loader.AdoptModelConfig(configPath, prepared, loaderOpts...); err != nil {
+			return fmt.Errorf("reload config: %w", err)
 		}
 		// Resolve the revision the way an inference request does. Hashing the
 		// stored config instead publishes a value no request will ever carry,
@@ -192,7 +196,6 @@ func (s *ConfigService) patchConfig(ctx context.Context, name string, patch map[
 		if err != nil {
 			return err
 		}
-		_ = s.Loader.Preload(s.modelsPath())
 		pending, err := s.applyRevision(ctx, name, updated.Name, revision, updated.IsDisabled())
 		if err != nil {
 			return err
@@ -320,8 +323,17 @@ func (s *ConfigService) editYAML(ctx context.Context, name string, body []byte) 
 		}
 	}
 
+	// Prepare the files before anything changes. From the moment the loader
+	// serves the new config until the registry holds its revision, the router
+	// rejects every request for the model, so nothing slow may run in between.
+	loaderOpts := s.AppConfig.ToConfigLoaderOptions()
+	prepared, err := s.Loader.PrepareModelConfig(body, modelsPath, loaderOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("preload edited config: %w", err)
+	}
+
 	var result *EditResult
-	err := s.withMutationRollback(paths, func() error {
+	err = s.withMutationRollback(paths, func() error {
 		if renamed {
 			newConfigPath := filepath.Join(modelsPath, req.Name+".yaml")
 			// Move the gallery metadata file first so the delete flow can still
@@ -333,7 +345,7 @@ func (s *ConfigService) editYAML(ctx context.Context, name string, body []byte) 
 					return fmt.Errorf("rename gallery metadata: %w", err)
 				}
 			}
-			if err := writeModelConfig(newConfigPath, req.Name, body); err != nil {
+			if err := writeModelConfig(newConfigPath, req.Name, prepared.Data); err != nil {
 				return fmt.Errorf("write new config: %w", err)
 			}
 			if configPath != newConfigPath {
@@ -341,28 +353,22 @@ func (s *ConfigService) editYAML(ctx context.Context, name string, body []byte) 
 					return fmt.Errorf("remove old config: %w", err)
 				}
 			}
-			// Drop the stale in-memory entry before reload so we don't surface
-			// both names between scan steps.
+			// The adopted config has the new name, so the entry of the old name
+			// would stay.
 			s.Loader.RemoveModelConfig(name)
 			configPath = newConfigPath
 		} else {
-			if err := writeModelConfig(configPath, name, body); err != nil {
+			if err := writeModelConfig(configPath, name, prepared.Data); err != nil {
 				return fmt.Errorf("write config: %w", err)
 			}
 		}
 
-		if err := s.Loader.LoadModelConfigsFromPath(modelsPath, s.AppConfig.ToConfigLoaderOptions()...); err != nil {
-			return fmt.Errorf("reload configs: %w", err)
-		}
-		if _, ok := s.Loader.GetModelConfig(req.Name); !ok {
-			return fmt.Errorf("reload configs: model %q missing", req.Name)
+		if err := s.Loader.AdoptModelConfig(configPath, prepared, loaderOpts...); err != nil {
+			return fmt.Errorf("reload config: %w", err)
 		}
 		revision, err := s.Loader.RevisionFor(req.Name, s.AppConfig)
 		if err != nil {
 			return err
-		}
-		if err := s.Loader.Preload(modelsPath); err != nil {
-			return fmt.Errorf("preload after edit: %w", err)
 		}
 		pending, err := s.applyRevision(ctx, name, req.Name, revision, req.IsDisabled())
 		if err != nil {

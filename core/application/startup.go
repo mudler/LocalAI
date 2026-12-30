@@ -649,6 +649,8 @@ func New(opts ...config.AppOption) (*Application, error) {
 		}
 	}
 
+	application.resyncPoolRevisions(options.Context, application.Workers())
+
 	// Catch up on model config changes whose invalidation this frontend
 	// missed. NATS keeps no history, so a change published while this
 	// frontend was disconnected is otherwise never applied here. Every
