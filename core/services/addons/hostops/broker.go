@@ -3,6 +3,7 @@ package hostops
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -124,8 +125,12 @@ const (
 // administrator may run, on top of the feature.
 type Spec struct {
 	Op, Scope, Feature string
-	Idempotent         bool
-	Admin              bool
+	// Idempotent runs the operation once for one operation ID: a repeat gets
+	// the first result. PerArguments counts calls with other arguments as
+	// other calls, for an operation that one request makes more than once.
+	Idempotent   bool
+	PerArguments bool
+	Admin        bool
 	// System marks an operation of the instance itself, under a privileged
 	// name. It also runs in the background: with no live request, with no
 	// actor, on the grant of the add-on alone. With a live request it needs
@@ -515,8 +520,9 @@ func (b *Broker) HandlerForRuntime(addonID, credential string, auth Authority, g
 		defer cancel()
 		call := Call{AddonID: addonID, OperationID: req.OperationID, ResourceID: env.Request.ResourceID, Scope: env.Authority.Scope,
 			ChatID: binding.ChatID, ChatPrincipal: binding.Principal, Actor: actor, Arguments: args, Lease: leased, Credential: credential, Uncommitted: uncommitted, Chain: got.chain, Privacy: got.privacy, ChatFiles: chatFiles, Holds: holds}
+		started := time.Now()
 		result, err := b.run(ctx, spec, call)
-		answer(w, result, err)
+		b.answer(ctx, w, spec, addonID, started, result, err)
 	})
 }
 
@@ -575,10 +581,24 @@ func (b *Broker) holds(auth Authority, addonID string, generation uint64, op str
 	return ok
 }
 
+// outage is the answer for an error that no handler names. The add-on reads
+// only that the time ran out, or nothing: the error can hold a server path.
+// The log has the cause, which nobody could find otherwise.
+func (b *Broker) outage(ctx context.Context, spec Spec, addonID string, started time.Time, limit time.Duration, err error) (status int, code, msg string) {
+	xlog.Warn("add-on host operation failed", "addon", addonID, "op", spec.Op, "duration", time.Since(started).Round(time.Millisecond), "limit", limit, "error", err)
+	// The context is asked, not the error: a database driver returns an error
+	// of its own for a query that the deadline interrupts.
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return http.StatusGatewayTimeout, contract.HostTimeout, fmt.Sprintf("the operation took longer than its limit of %s", limit)
+	}
+	return http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
+}
+
 // answer writes what a handler returned.
-func answer(w http.ResponseWriter, result json.RawMessage, err error) {
+func (b *Broker) answer(ctx context.Context, w http.ResponseWriter, spec Spec, addonID string, started time.Time, result json.RawMessage, err error) {
 	if err != nil {
-		status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
+		var status int
+		var code, msg string
 		switch {
 		case errors.Is(err, ErrAgentPaused):
 			status, code, msg = http.StatusConflict, contract.HostAgentPaused, ErrAgentPaused.Error()
@@ -601,6 +621,8 @@ func answer(w http.ResponseWriter, result json.RawMessage, err error) {
 			// The message names the refused field. Handlers build it from
 			// fixed text and field names, never from a server path.
 			status, code, msg = http.StatusBadRequest, contract.HostBadRequest, err.Error()
+		default:
+			status, code, msg = b.outage(ctx, spec, addonID, started, b.timeout(spec), err)
 		}
 		refuse(w, status, code, msg)
 		return
@@ -640,8 +662,9 @@ func (b *Broker) serveBackground(w http.ResponseWriter, r *http.Request, spec Sp
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 	defer cancel()
+	started := time.Now()
 	result, err := b.run(ctx, spec, Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args, Credential: credential, Uncommitted: uncommitted})
-	answer(w, result, err)
+	b.answer(ctx, w, spec, addonID, started, result, err)
 }
 
 // serveDelegated runs a delegated operation. The caller checked the
@@ -687,8 +710,9 @@ func (b *Broker) serveDelegated(w http.ResponseWriter, r *http.Request, spec Spe
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), b.timeout(spec))
 	defer cancel()
+	started := time.Now()
 	result, err := b.run(ctx, spec, call)
-	answer(w, result, err)
+	b.answer(ctx, w, spec, addonID, started, result, err)
 }
 
 // serveInbound runs an inbound operation. The credential of the incarnation was
@@ -703,9 +727,11 @@ func (b *Broker) serveInbound(w http.ResponseWriter, r *http.Request, spec Spec,
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), b.limits.ApplyTimeout)
 	defer cancel()
+	started := time.Now()
 	result, err := b.run(ctx, spec, Call{AddonID: addonID, OperationID: req.OperationID, Arguments: args})
 	if err != nil {
-		status, code, msg := http.StatusServiceUnavailable, contract.HostUnavailable, "operation unavailable"
+		var status int
+		var code, msg string
 		switch {
 		case errors.Is(err, ErrForbidden):
 			status, code, msg = http.StatusForbidden, contract.HostScope, "not allowed"
@@ -717,6 +743,8 @@ func (b *Broker) serveInbound(w http.ResponseWriter, r *http.Request, spec Spec,
 			status, code, msg = http.StatusConflict, contract.HostConflict, "conflict"
 		case errors.Is(err, ErrBadRequest):
 			status, code, msg = http.StatusBadRequest, contract.HostBadRequest, err.Error()
+		default:
+			status, code, msg = b.outage(ctx, spec, addonID, started, b.limits.ApplyTimeout, err)
 		}
 		refuse(w, status, code, msg)
 		return
@@ -775,6 +803,9 @@ func (b *Broker) run(ctx context.Context, spec Spec, call Call) (json.RawMessage
 		return spec.Handler(ctx, call)
 	}
 	k := call.AddonID + "/" + call.OperationID + "/" + spec.Op
+	if spec.PerArguments {
+		k += fmt.Sprintf("/%x", sha256.Sum256(call.Arguments))
+	}
 	// Only an inbound or a background call has no actor.
 	entries := b.done
 	if spec.System && call.Actor == (contract.Actor{}) {

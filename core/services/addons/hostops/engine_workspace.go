@@ -21,13 +21,18 @@ const (
 	featureChats = "chats"
 	// featureAddons is the value of auth.FeatureAddons.
 	featureAddons = "addons"
-	// actOpTimeout bounds the host operations that move a whole sandbox layer.
+	// actOpTimeout bounds the host operations that copy one file.
 	actOpTimeout = 10 * time.Minute
 	// materializeTimeout is only the backstop of workspace.materialize: how
 	// long to wait for the tree is the add-on's choice, which ends the request
 	// by its own deadline. A shorter value here would cut a limit that an
 	// administrator of the add-on set.
 	materializeTimeout = contract.ActTimeout
+	// commitTimeout is the backstop of workspace.commit. The time follows the
+	// number of files of the layer. A layer that needs longer is never saved,
+	// and the add-on sends all of it again at the next call, which then waits
+	// for the whole limit too, whatever its command is.
+	commitTimeout = contract.ActTimeout
 	// upperName is the archive an add-on leaves in its data directory.
 	upperName    = "upper.tar"
 	maxMounts    = 16
@@ -264,7 +269,9 @@ func RegisterWorkspace(b *Broker, h *WorkspaceHost) error {
 	}
 	specs := []Spec{
 		{Op: "workspace.materialize", Scope: "read", Feature: featureChats, Timeout: materializeTimeout, Handler: h.materialize},
-		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, Timeout: actOpTimeout, Handler: h.commit},
+		// One call commits twice when its sandbox is refreshed first: the
+		// layer from before, then what its command wrote.
+		{Op: "workspace.commit", Scope: "act", Feature: featureChats, Idempotent: true, PerArguments: true, Timeout: commitTimeout, Handler: h.commit},
 		{Op: "workspace.export", Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.export},
 		{Op: contract.WorkspaceExportChatOp, Scope: "read", Feature: featureChats, Timeout: actOpTimeout, Handler: h.exportChat},
 		// The apply of a chat's write tool that declares chatFiles may import

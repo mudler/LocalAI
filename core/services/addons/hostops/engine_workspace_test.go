@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/studio/workspace/gormstore"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
+	"github.com/mudler/xlog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -104,6 +106,15 @@ func (f *wsFixture) live(user, op, scope string) {
 	e := env("sandbox", op, scope, time.Now().Add(time.Minute))
 	e.Authority.Actor.UserID = user
 	DeferCleanup(f.inflight.Begin(e))
+}
+
+// slowCommitStore takes longer to commit than any limit, as a store does for a
+// layer with very many files.
+type slowCommitStore struct{ workspace.Store }
+
+func (slowCommitStore) CommitUpper(ctx context.Context, _ workspace.View, _ workspace.Actor, _ int64, _ workspace.UpperSource, _ workspace.UpperOptions) (workspace.ChangeSet, []workspace.Conflict, error) {
+	<-ctx.Done()
+	return workspace.ChangeSet{}, nil, ctx.Err()
 }
 
 func upperTar(name, content string) []byte {
@@ -497,6 +508,48 @@ var _ = Describe("Workspace host operations", func() {
 		Expect(string(second.Result)).To(Equal(string(first.Result)))
 	})
 
+	It("saves each of two different layers that one call commits", func() {
+		// A call commits twice when its sandbox is brought up to date first:
+		// what an earlier call left, then what its own command wrote.
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "hello")
+		f.live("alice", "op1", "act")
+		for i, name := range []string{"proj/first.txt", "proj/second.txt"} {
+			dir := "run" + strconv.Itoa(i)
+			Expect(os.MkdirAll(filepath.Join(f.data, "sandbox", dir), 0o700)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(f.data, "sandbox", dir, "upper.tar"), upperTar(name, "x"), 0o600)).To(Succeed())
+			code, out := f.call("secret", "op1", "workspace.commit", `{`+mounts+`,"dir":"`+dir+`","base":0,"title":"run"}`)
+			Expect(code).To(Equal(http.StatusOK), "%+v", out.Error)
+		}
+		for _, name := range []string{"/proj/first.txt", "/proj/second.txt"} {
+			abs, err := f.files.Abs("alice", name)
+			Expect(err).ToNot(HaveOccurred())
+			_, err = f.files.Store().Stat(context.Background(), f.files.Actor("alice"), abs)
+			Expect(err).ToNot(HaveOccurred(), "%s was not saved", name)
+		}
+	})
+
+	It("says that a commit ran out of time, and logs the cause", func() {
+		var log bytes.Buffer
+		xlog.SetLogger(xlog.NewLoggerWithHandler(slog.NewTextHandler(&log, nil), xlog.LogLevelInfo))
+		DeferCleanup(func() { xlog.SetLogger(xlog.NewLogger(xlog.LogLevel("info"), "text")) })
+		f := newWSFixture()
+		f.put("alice", "/proj/a.txt", "hello")
+		f.live("alice", "op1", "act")
+		Expect(os.MkdirAll(filepath.Join(f.data, "sandbox", "run1"), 0o700)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(f.data, "sandbox", "run1", "upper.tar"), upperTar("proj/new.txt", "x"), 0o600)).To(Succeed())
+		f.host.Store = slowCommitStore{f.host.Store}
+		spec := f.b.specs["workspace.commit"]
+		spec.Timeout = 50 * time.Millisecond
+		f.b.specs["workspace.commit"] = spec
+		code, out := f.call("secret", "op1", "workspace.commit", `{`+mounts+`,"dir":"run1","base":0,"title":"run"}`)
+		Expect(code).To(Equal(http.StatusGatewayTimeout))
+		Expect(out.Error).ToNot(BeNil())
+		Expect(out.Error.Code).To(Equal("timeout"))
+		Expect(out.Error.Message).To(ContainSubstring("longer than its limit"))
+		Expect(log.String()).To(And(ContainSubstring("workspace.commit"), ContainSubstring("addon=sandbox"), ContainSubstring("deadline exceeded")))
+	})
+
 	It("gives an add-on outside the allowlist no workspace operation", func() {
 		f := newWSFixture()
 		h := f.b.Handler("sandbox", "secret", []string{"finetune."})
@@ -508,7 +561,7 @@ var _ = Describe("Workspace host operations", func() {
 	})
 })
 
-var _ = Describe("The time of workspace.materialize", func() {
+var _ = Describe("The time of the operations that move a whole tree", func() {
 	It("leaves the add-on's own deadline in charge for as long as an action call runs", func() {
 		b := &Broker{specs: map[string]Spec{}}
 		Expect(RegisterWorkspace(b, &WorkspaceHost{
@@ -518,5 +571,6 @@ var _ = Describe("The time of workspace.materialize", func() {
 			Access:    func(context.Context, string, string) (session.Access, error) { return session.Access{}, nil },
 		})).To(Succeed())
 		Expect(b.specs["workspace.materialize"].Timeout).To(BeNumerically(">=", contract.ActTimeout))
+		Expect(b.specs["workspace.commit"].Timeout).To(BeNumerically(">=", contract.ActTimeout))
 	})
 })
