@@ -401,7 +401,7 @@ func defaultTurnDetection(cfg *config.ModelConfig) *types.TurnDetectionUnion {
 	if cfg != nil && cfg.Pipeline.TurnDetectionSemantic() {
 		return &types.TurnDetectionUnion{
 			SemanticVad: &types.RealtimeSessionSemanticVad{
-				CreateResponse: true,
+				CreateResponse: new(true),
 				Eagerness:      cfg.Pipeline.TurnDetection.Eagerness,
 			},
 		}
@@ -411,7 +411,7 @@ func defaultTurnDetection(cfg *config.ModelConfig) *types.TurnDetectionUnion {
 			Threshold:         0.5,
 			PrefixPaddingMs:   300,
 			SilenceDurationMs: 500,
-			CreateResponse:    true,
+			CreateResponse:    new(true),
 		},
 	}
 }
@@ -427,6 +427,23 @@ func (s *Session) interruptResponseEnabled() bool {
 			enabled = td.ServerVad.InterruptResponse
 		} else if td.SemanticVad != nil {
 			enabled = td.SemanticVad.InterruptResponse
+		}
+	}
+	return enabled == nil || *enabled
+}
+
+// createResponseEnabled reports whether a VAD-committed turn should get an
+// automatic response. Omission means true; an explicit false leaves the turn
+// committed and waits for the client's response.create.
+func (s *Session) createResponseEnabled() bool {
+	sessionLock.Lock()
+	defer sessionLock.Unlock()
+	var enabled *bool
+	if td := s.TurnDetection; td != nil {
+		if td.ServerVad != nil {
+			enabled = td.ServerVad.CreateResponse
+		} else if td.SemanticVad != nil {
+			enabled = td.SemanticVad.CreateResponse
 		}
 	}
 	return enabled == nil || *enabled

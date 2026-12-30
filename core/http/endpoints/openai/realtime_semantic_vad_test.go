@@ -43,7 +43,7 @@ var _ = Describe("defaultTurnDetection", func() {
 		Expect(td.ServerVad).NotTo(BeNil())
 		Expect(td.SemanticVad).To(BeNil())
 		Expect(td.ServerVad.SilenceDurationMs).To(Equal(int64(500)))
-		Expect(td.ServerVad.CreateResponse).To(BeTrue())
+		Expect(td.ServerVad.CreateResponse).To(HaveValue(BeTrue()))
 	})
 
 	It("seeds semantic_vad with the pipeline's eagerness", func() {
@@ -54,7 +54,7 @@ var _ = Describe("defaultTurnDetection", func() {
 		Expect(td.SemanticVad).NotTo(BeNil())
 		Expect(td.ServerVad).To(BeNil())
 		Expect(td.SemanticVad.Eagerness).To(Equal("high"))
-		Expect(td.SemanticVad.CreateResponse).To(BeTrue())
+		Expect(td.SemanticVad.CreateResponse).To(HaveValue(BeTrue()))
 	})
 
 	It("treats a nil config as server_vad", func() {

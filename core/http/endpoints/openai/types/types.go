@@ -625,7 +625,7 @@ type ServerVad struct {
 	IdleTimeoutMs int64 `json:"idle_timeout_ms,omitempty"`
 
 	// Whether or not to automatically generate a response when a VAD stop event occurs.
-	CreateResponse bool `json:"create_response,omitempty"`
+	CreateResponse *bool `json:"create_response,omitempty"`
 
 	// Whether or not to automatically interrupt any ongoing response with output to the default conversation (i.e. conversation of auto) when a VAD start event occurs.
 	InterruptResponse *bool `json:"interrupt_response,omitempty"`
@@ -659,7 +659,7 @@ func (r ServerVad) MarshalJSON() ([]byte, error) {
 
 type RealtimeSessionSemanticVad struct {
 	// Whether or not to automatically generate a response when a VAD stop event occurs.
-	CreateResponse bool `json:"create_response,omitempty"`
+	CreateResponse *bool `json:"create_response,omitempty"`
 
 	// Whether or not to automatically interrupt any ongoing response with output to the default conversation (i.e. conversation of auto) when a VAD start event occurs.
 	InterruptResponse *bool `json:"interrupt_response,omitempty"`

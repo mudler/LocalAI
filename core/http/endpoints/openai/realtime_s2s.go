@@ -1463,7 +1463,7 @@ func s2sCommitTurn(ctx context.Context, utt []byte, itemID string, session *Sess
 	}
 	// A turn whose response context is already cancelled (a newer turn, or a
 	// response that is not interrupted) commits its item only.
-	if slot.source == respcoord.SourceVAD && ctx.Err() == nil {
+	if slot.source == respcoord.SourceVAD && ctx.Err() == nil && session.createResponseEnabled() {
 		triggerResponse(ctx, session, conv, t, nil)
 	}
 }
