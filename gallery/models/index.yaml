@@ -8873,7 +8873,7 @@
     files:
       - filename: ds4flash.gguf
         uri: https://huggingface.co/unsloth/DeepSeek-V4-Flash-Vision-Exp-GGUF
-        sha256: 61bc7bf68cd68f4e11b8067cdca372e919f661135974fd6f481305ba63130255
+        sha256: 46a19a7397ba3151cd4afbb4a5abdc1eeceb95c60257249a66019124b8749387
     overrides:
       backend: ds4
       function:
@@ -80215,8 +80215,8 @@
     url: github:mudler/LocalAI/gallery/virtual.yaml@master
     files:
       - filename: llama-cpp/models/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
-        sha256: e0f4cf9c14ff81537cae1f6fd5cc7b098726ae3ed5dce913b69ee789cb88d60e
         uri: https://huggingface.co/mudler/NVIDIA-Nemotron-3-Super-120B-A12B-APEX-GGUF/resolve/main/Nemotron-3-Super-120B-A12B-APEX-I-Mini.gguf
+        sha256: 3e6fbe38a87305b4772a2bf01cd7f04413b2db5d9321b42c95f797c9025b7285
     overrides:
       backend: llama-cpp
       known_usecases:
