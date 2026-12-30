@@ -64,6 +64,7 @@
     "failover": "故障转移",
     "logs": "日志",
     "p2p": "共享",
+    "gallerySimulator": "模型库模拟器",
     "trafficModels": "模型",
     "prometheus": "Prometheus",
     "addons": "附加组件",

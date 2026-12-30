@@ -64,6 +64,7 @@
     "failover": "Yük devretme",
     "logs": "Günlükler",
     "p2p": "Paylaşım",
+    "gallerySimulator": "Galeri simülatörü",
     "trafficModels": "Modeller",
     "prometheus": "Prometheus",
     "addons": "Eklentiler",

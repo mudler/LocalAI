@@ -29,11 +29,11 @@ test('Overview and Changes come first, and Updates and Activity are not items an
 
 test('one group for the machine and what runs on it: named Server, or Cluster with Workers and Placement', () => {
   const single = view({ distributed: false, worker_pool: false, chats: true }, '/app/nodes')
-  assert.deepEqual(single.items.server, ['/app/nodes', '/app/backends', '/app/failover', '/app/backend-logs', '/app/p2p'])
+  assert.deepEqual(single.items.server, ['/app/nodes', '/app/backends', '/app/gallery-simulator', '/app/failover', '/app/backend-logs', '/app/p2p'])
   assert.equal(single.current, 'server:/app/nodes')
   assert.equal(label({ distributed: false }), 'admin.groups.server')
   const cluster = view({ distributed: true, chats: true }, '/app/nodes')
-  assert.deepEqual(cluster.items.server, ['/app/nodes', '/app/scheduling', '/app/backends', '/app/backend-logs', '/app/p2p'])
+  assert.deepEqual(cluster.items.server, ['/app/nodes', '/app/scheduling', '/app/backends', '/app/gallery-simulator', '/app/backend-logs', '/app/p2p'])
   assert.equal(label({ distributed: true }), 'admin.groups.cluster')
   for (const id of ['machine', 'cluster', 'runtime']) assert.ok(!single.ids.includes(id) && !cluster.ids.includes(id), id)
 })

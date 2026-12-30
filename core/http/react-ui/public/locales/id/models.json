@@ -887,6 +887,7 @@
     "entryLabel": "Entri galeri (YAML atau JSON, satu entri atau sebuah daftar)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Konfigurasi dasar (opsional, menggantikan yang ditunjuk oleh url entri)",
+    "baseNeeded": "url: entri ini adalah alamat loopback yang tidak diambil oleh server. Tempel isi konfigurasi itu di sini.",
     "basePlaceholder": "Tempel isi file konfigurasi bersama di sini.",
     "loadEntryFile": "Muat entri dari file",
     "loadBaseFile": "Muat konfigurasi dasar dari file",

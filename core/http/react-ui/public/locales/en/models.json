@@ -1115,6 +1115,7 @@
     "entryLabel": "Gallery entry (YAML or JSON, one entry or a list)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Base config (optional, replaces what the entry's url points at)",
+    "baseNeeded": "This entry's url: is on a loopback address, which the server does not fetch. Paste the content of that config here.",
     "basePlaceholder": "Paste the content of the shared config file here.",
     "loadEntryFile": "Load entry from a file",
     "loadBaseFile": "Load base config from a file",
