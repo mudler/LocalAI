@@ -436,8 +436,8 @@ normal path.
  
          model_aliases = params_base.model_alias;
 @@ -2583,6 +2830,298 @@ private:
-     int32_t spec_vocab_tokens = 0;     // LocalAI: tokens the verifies of this step produced
      int64_t spec_vocab_us     = 0;     // LocalAI: drafter time of this step
+     int32_t spec_vocab_slots  = 0;     // LocalAI: slots that decoded in this step
  
 +    // LocalAI 0361: prompt lane (prompt_lane.h). Nothing below runs unless LLAMA_LOCALAI_PROMPT_LANE=1 created the lane.
 +    prompt_lane::config lane_cfg;

@@ -155,6 +155,24 @@ inline std::vector<int32_t> shortlist(int32_t n_vocab, int32_t size, const std::
 // table reply cut that reply by 12%. So a probe that keeps the head doubles the
 // wait for the next one, up to `period` * `max_backoff` steps; a probe that
 // changes the head sets the wait back to `period`.
+//
+// A probe is short: 32 steps on each head, about one reply, and the tokens per
+// step of a head move by 30% to 50% along one reply. On a GB10 about 4 boots in
+// 22 had a first probe in which the shortlist fell on the poorer part of the
+// text, the full head "won" by 15% to 25%, and the server then ran 13% to 15%
+// slower per round on the full head for the whole of the docs cells (the full
+// head costs about 1.5 ms more for each drafted token and gives 3% to 5% more
+// tokens per round). Three rules keep such a probe from deciding:
+// - cost: the full head wins a probe only if the tokens per step rise by more
+//   than the drafter time it adds, measured in the probe (`full_pays()`). A
+//   stall that only slowed the shortlist steps cannot make the full head win.
+// - vote: the full head replaces the shortlist only when two probes in a row
+//   say so, the second `confirm_wait` steps after the first, on other text. The
+//   shortlist is kept in between. A probe that keeps the shortlist clears the
+//   vote. Going back to the shortlist needs one probe, as before.
+// - load: a probe in which the number of decoding slots changes is dropped, as
+//   the steps of the two heads then do not carry the same work; after
+//   `max_discards` dropped probes in a row the next one is used anyway.
 struct controller {
     int32_t window = 48;
     int32_t period = 512;
@@ -165,6 +183,8 @@ struct controller {
     double  paired_margin = 1.10; // the full head wins a paired probe only by this much
     int32_t first_period  = 128;  // paired: steps before the first probe
     int32_t max_backoff   = 4;    // paired: the longest wait between probes is period * max_backoff
+    int32_t confirm_wait  = 64;   // paired: steps between a probe that favours the full head and the probe that must confirm it
+    int32_t max_discards  = 2;    // paired: probes dropped in a row for a change of the slot count, then the next one counts
 
     bool    use_trim = true; // the head the next step uses
     int32_t n_in_win = 0;
@@ -176,11 +196,20 @@ struct controller {
     int32_t seg      = 0;     // paired: the segment of the probe
     double  p_tokens[2] = { 0.0, 0.0 }; // paired: tokens and time of each head in the probe
     double  p_us[2]     = { 0.0, 0.0 };
+    double  p_draft[2]  = { 0.0, 0.0 }; // paired: drafter time of each head in the probe, over the steps that reported it
+    int32_t p_steps[2]  = { 0, 0 };     // paired: steps of each head in the probe
+    int32_t p_drafted[2] = { 0, 0 };    // paired: steps of each head that reported the drafter time
+    int32_t p_slots  = 0;     // paired: decoding slots at the start of the probe (0 = not reported)
     int32_t backoff  = 0;     // paired: the wait is period * backoff steps; 0 before the first probe
     bool    held     = true;  // paired: the head before the probe
+    int32_t votes    = 0;     // paired: probes in a row that favoured the full head while the shortlist was held
+    int32_t discards = 0;     // paired: probes dropped in a row for a change of the slot count
+    bool    retry    = false; // paired: the next probe follows after `confirm_wait` steps
+    int32_t probes   = 0;     // paired: probes that ended with a verdict
+    int32_t dropped  = 0;     // paired: probes dropped for a change of the slot count
 
     // Paired: the steps between the end of a probe and the start of the next.
-    int32_t wait() const { return backoff == 0 ? first_period : period * backoff; }
+    int32_t wait() const { return retry ? confirm_wait : backoff == 0 ? first_period : period * backoff; }
 
     bool head() const { return use_trim; }
 
@@ -188,6 +217,30 @@ struct controller {
 
     // The head a step should use once both rates are known.
     bool best() const { return !(rate[0] > rate[1] * (pair > 0 ? paired_margin : margin)); }
+
+    // Paired: does the full head pay in the probe that just ended? It must win by the margin, and its tokens per
+    // step must rise by more than the drafter time it adds, as a share of a step with the shortlist. The drafter
+    // time is the one the caller reported for each head; when it was not reported, the whole difference of the
+    // step times counts as the cost. The step time of the shortlist is taken as the smaller of the measured one
+    // and the full head's time less the extra drafter time, so a stall in the shortlist steps does not lower the bar.
+    bool full_pays() const {
+        if (!(rate[0] > rate[1] * paired_margin)) {
+            return false;
+        }
+        if (p_steps[0] <= 0 || p_steps[1] <= 0 || p_us[0] <= 0.0 || p_us[1] <= 0.0) {
+            return true;
+        }
+        const double y0 = p_tokens[0] / p_steps[0], y1 = p_tokens[1] / p_steps[1]; // tokens per step: full, shortlist
+        const double t0 = p_us[0] / p_steps[0],     t1 = p_us[1] / p_steps[1];     // time per step
+        const double extra = p_drafted[0] > 0 && p_drafted[1] > 0
+                                 ? std::max(0.0, p_draft[0] / p_drafted[0] - p_draft[1] / p_drafted[1])
+                                 : std::max(0.0, t0 - t1);
+        if (extra <= 0.0) {
+            return true; // the full head adds no time: the rate rule above decides
+        }
+        const double base = t0 - extra > 0.0 ? std::min(t1, t0 - extra) : t1;
+        return y0 > y1 * (1.0 + extra / base);
+    }
 
     // Paired probes follow the wide MTP drafts: LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1 turns them on, 0 off; without
     // it they are on when LLAMA_LOCALAI_MTP_WIDE is 1 (localai_mtp_wide, the Thor default). Read at the first
@@ -204,13 +257,14 @@ struct controller {
     // The head of segment k of a paired probe.
     static bool segment_trim(int32_t k) { return k % 4 == 0 || k % 4 == 3; }
 
-    // Returns true when the head changes for the next step.
-    bool observe(int32_t n_tokens, double step_us) {
+    // Returns true when the head changes for the next step. `draft_us` is the part of `step_us` the drafter took
+    // (negative: not reported), `n_slots` the slots that decoded in the step (0: not reported).
+    bool observe(int32_t n_tokens, double step_us, double draft_us = -1.0, int32_t n_slots = 0) {
         if (pair < 0) {
             pair = paired_from_env();
         }
         if (pair > 0) {
-            return observe_paired(n_tokens, step_us);
+            return observe_paired(n_tokens, step_us, draft_us, n_slots);
         }
         tokens += n_tokens;
         us     += step_us;
@@ -240,7 +294,7 @@ struct controller {
         return use_trim != before;
     }
 
-    bool observe_paired(int32_t n_tokens, double step_us) {
+    bool observe_paired(int32_t n_tokens, double step_us, double draft_us = -1.0, int32_t n_slots = 0) {
         const bool before = use_trim;
         if (!probing) {
             if (++n_since < wait()) {
@@ -250,12 +304,30 @@ struct controller {
             probing = true;
             seg     = 0;
             n_in_win = 0;
-            p_tokens[0] = p_tokens[1] = p_us[0] = p_us[1] = 0.0;
+            p_slots = n_slots;
+            p_tokens[0] = p_tokens[1] = p_us[0] = p_us[1] = p_draft[0] = p_draft[1] = 0.0;
+            p_steps[0] = p_steps[1] = p_drafted[0] = p_drafted[1] = 0;
             use_trim = segment_trim(0);
             return use_trim != before;
         }
-        p_tokens[use_trim ? 1 : 0] += n_tokens;
-        p_us[use_trim ? 1 : 0]     += step_us;
+        if (n_slots > 0 && p_slots > 0 && n_slots != p_slots && discards < max_discards) {
+            // the two heads no longer carry the same work: drop the probe and look again soon
+            ++discards;
+            ++dropped;
+            probing  = false;
+            retry    = true;
+            n_since  = 0;
+            use_trim = held;
+            return use_trim != before;
+        }
+        const int h = use_trim ? 1 : 0;
+        p_tokens[h] += n_tokens;
+        p_us[h]     += step_us;
+        ++p_steps[h];
+        if (draft_us >= 0.0) {
+            p_draft[h] += draft_us;
+            ++p_drafted[h];
+        }
         if (++n_in_win < pair) {
             return false;
         }
@@ -264,11 +336,27 @@ struct controller {
             use_trim = segment_trim(seg);
             return use_trim != before;
         }
-        for (int h = 0; h < 2; ++h) {
-            rate[h] = p_us[h] > 0.0 ? p_tokens[h] / p_us[h] * 1e6 : 0.0;
+        for (int k = 0; k < 2; ++k) {
+            rate[k] = p_us[k] > 0.0 ? p_tokens[k] / p_us[k] * 1e6 : 0.0;
         }
-        use_trim = best();
-        backoff  = use_trim == held ? std::min(std::max(backoff, 1) * 2, max_backoff) : 1;
+        discards = 0;
+        ++probes;
+        const bool pays = full_pays();
+        use_trim = !pays;
+        retry    = false;
+        if (pays && held) {
+            // the full head pays, and the shortlist is held: it must pay in the next probe too
+            if (++votes < 2) {
+                use_trim = true;
+                retry    = true;
+            }
+        } else {
+            votes = 0;
+        }
+        if (!retry) {
+            backoff = use_trim == held ? std::min(std::max(backoff, 1) * 2, max_backoff) : 1;
+            votes   = 0;
+        }
         probing  = false;
         n_since  = 0;
         return use_trim != before;

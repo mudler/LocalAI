@@ -199,8 +199,8 @@ index 0bf2532..8abd890 100644
 +        }
 +        spec_gate_pending.clear();
          if (params_base.speculative.draft.vocab_auto && ctx_dft && spec_vocab_tokens > 0 && batch.size() == spec_n_decode) { // LocalAI: spec_vocab_trim auto
-             if (spec_vocab.observe(spec_vocab_tokens, (double) (ggml_time_us() - t_step + spec_vocab_us))) {
-                 llama_set_draft_vocab(ctx_dft, spec_vocab.head());
+             const int32_t n_probes = spec_vocab.probes;
+             const bool    changed  = spec_vocab.observe(spec_vocab_tokens, (double) (ggml_time_us() - t_step + spec_vocab_us), (double) spec_vocab_us, spec_vocab_slots);
 @@ -4832,7 +4914,10 @@ private:
              for (const auto & slot : slots) {
                  n_streams += slot.state == SLOT_STATE_GENERATING;
