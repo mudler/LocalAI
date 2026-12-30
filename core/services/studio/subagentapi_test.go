@@ -55,6 +55,9 @@ var _ = Describe("subagentapi", func() {
 					}
 					return steps
 				}
+				if text == "one more" {
+					return nil // A took the message that was meant for B, see below
+				}
 				return []studiotest.ToolStep{{Block: never}}
 			},
 			func(_ workspace.Actor, text string) []studiotest.ToolStep {
@@ -77,8 +80,14 @@ var _ = Describe("subagentapi", func() {
 		})
 
 		// B runs the next turn of the parent and tries a fifth background child.
-		sent(b, alice, id, "one more")
-		idle(b, alice, id)
+		// After its turn A claims the chat for a moment to look for waiting
+		// messages. A message that B gets in that moment waits, and A runs it.
+		// Then B is asked again.
+		until("B to run a turn of the parent", func() bool {
+			sent(b, alice, id, "one more")
+			idle(b, alice, id)
+			return len(hb.ResultsFor("spawn_agent")) > 0
+		})
 		res := hb.ResultsFor("spawn_agent")
 		Expect(res).To(HaveLen(1), "the fifth sub-agent, started from another frontend, got %+v; want the limit error", res)
 		Expect(res[0].Err).NotTo(BeNil(), "the fifth sub-agent, started from another frontend, got %+v; want the limit error", res)
