@@ -22,7 +22,7 @@ var _ = Describe("long lifecycle calls", func() {
 			ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge} {
 			Expect(longCall(a)).To(BeTrue(), a)
 		}
-		for _, a := range []string{"read", "operation-status", ActionUpdateStatus, ActionUpdateCheck, ActionRecoveryStatus, "addons-installed", ActionUpdateQueue} {
+		for _, a := range []string{"read", "operation-status", ActionUpdateStatus, ActionUpdateCheck, ActionRecoveryStatus, ActionRecoveryRetained, "addons-installed", ActionUpdateQueue} {
 			Expect(longCall(a)).To(BeFalse(), a)
 		}
 	})

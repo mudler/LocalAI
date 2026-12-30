@@ -259,4 +259,48 @@ test.describe('Add-on data recovery through the real owner', () => {
     await expect(admin.page.getByTestId('recovery-list').locator('li')).toHaveCount(2)
     await admin.context.close()
   })
+
+  test('recovery: an uninstall leaves its data in the list of the Add-ons page, for administrators only, until it is purged there', async ({ browser }) => {
+    const admin = await browserAs(browser, 'admin')
+    await admin.page.goto('/app/addons')
+    const menu = admin.page.getByRole('button', { name: 'Actions for Tables' })
+    await expect(menu).toBeVisible({ timeout: 25_000 })
+    await expect(admin.page.getByTestId('retained-data')).toHaveCount(0)
+    await menu.click()
+    await admin.page.getByRole('menuitem', { name: 'Remove' }).click()
+    await admin.page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click()
+    const row = admin.page.getByTestId('retained-data').locator('[data-app="tables"]')
+    await expect(row).toBeVisible({ timeout: 60_000 })
+    await expect(row).toHaveAttribute('data-has-data', 'true')
+    await expect(row).toContainText('Backups: 2')
+    await shoot(admin.page, 'retained-list-1280', 'retained-data')
+
+    const member = await browserAs(browser, 'member')
+    await member.page.goto('/app/addons')
+    expect((await pageFetch(member.page, '/api/addons/recovery/retained')).status).toBe(403)
+    await expect(member.page.getByTestId('retained-data')).toHaveCount(0)
+    await member.context.close()
+
+    // The data first: what holds back a package of another library is gone.
+    const purge = async () => {
+      await admin.page.getByTestId('recovery-confirm-input').fill('tables')
+      await admin.page.getByRole('alertdialog').getByRole('button', { name: 'Purge…' }).click()
+    }
+    await row.getByRole('button').click()
+    await expect(admin.page.getByTestId('recovery-purge-dialog')).toContainText('cannot be undone')
+    await shoot(admin.page, 'retained-dialog-1280', 'recovery-purge-dialog')
+    await purge()
+    await expect(row).toHaveAttribute('data-has-data', 'false', { timeout: 60_000 })
+    await shoot(admin.page, 'retained-backups-only-1280', 'retained-data')
+    await admin.page.setViewportSize({ width: 400, height: 800 })
+    await shoot(admin.page, 'retained-backups-only-400', 'retained-data')
+    // Then what is left.
+    await row.getByRole('button').click()
+    await expect(admin.page.getByTestId('scope-data')).not.toBeChecked()
+    await expect(admin.page.getByTestId('scope-backups')).toBeChecked()
+    await purge()
+    await expect(row).toHaveCount(0, { timeout: 60_000 })
+    expect((await pageFetch(admin.page, '/api/addons/recovery/retained')).json).toEqual({ addons: [] })
+    await admin.context.close()
+  })
 })

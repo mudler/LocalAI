@@ -505,9 +505,10 @@ identity or identity pattern, and source repository). A package that an earlier
 release installed records only the label, and only the label is compared.
 Otherwise the install is refused with `identity_changed`
 or `incompatible_data_format`. Data that an unsigned zip wrote is not given to a
-signed file, also after an uninstall that kept the data. Delete the data to
-switch, or [move the add-on to a library](#move-an-uploaded-add-on-to-a-library)
-that offers it.
+signed file, also after an uninstall that kept the data. To switch,
+[delete the data]({{% relref "manage-addons#purge-of-retained-data" %}}), or
+[move the add-on to a library](#move-an-uploaded-add-on-to-a-library) that
+offers it.
 
 `local-ai addons inspect` and `local-ai addons install` read add-on zips only.
 

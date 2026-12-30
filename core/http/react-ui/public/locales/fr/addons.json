@@ -205,7 +205,7 @@
     "busy": "Le serveur de modules est occupé et n'a pas répondu à temps. Réessayez dans un instant.",
     "needsNewerHost": "Cet add-on nécessite une version plus récente de LocalAI. Mettez LocalAI à jour, puis réessayez. Rien n'a été installé.",
     "requiredByDeployment": "Ce serveur exige ce module complémentaire. Rien n'a été modifié.",
-    "identityChanged": "Ce fichier vient d'une autre bibliothèque, d'un autre canal ou d'un autre signataire que l'extension installée ou qui a des données sur ce serveur. Désinstallez-la et supprimez d'abord ses données.",
+    "identityChanged": "Ce build vient d'une autre bibliothèque, d'un autre canal ou d'un autre signataire que le module installé ou qui a des données sur ce serveur. Désinstallez le module, puis supprimez ses données sur la page Modules, sous « Modules désinstallés avec des données ».",
     "incompatibleData": "Cette version ne peut pas lire les données que l'extension a sur ce serveur."
   },
   "installed": {
@@ -602,6 +602,16 @@
     "paused": "Connecteurs en pause",
     "stopped": "J’ai arrêté les listeners de la source",
     "resume": "Reprendre les connecteurs"
+  },
+  "retained": {
+    "title": "Modules désinstallés avec des données",
+    "lead": "Le retrait d'un module conserve ses données, qui sont reprises lors d'une nouvelle installation. Tant que les données sont ici, un build d'une autre bibliothèque, d'un autre canal ou d'un autre signataire ne peut pas être installé.",
+    "data": "Données : {{size}}",
+    "backups": "Sauvegardes : {{count}} ({{size}})",
+    "copies": "Copies mises de côté : {{count}}",
+    "noData": "Les données sont supprimées : tout build de ce module peut être installé. Ce qui est indiqué ici est encore conservé.",
+    "delete": "Supprimer les données…",
+    "deleteNamed": "Supprimer les données de {{name}}…"
   },
   "recovery": {
     "title": "Récupération des données",

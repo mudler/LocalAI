@@ -496,6 +496,10 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 .ao-recovery__acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .ao-recovery__warnings { margin: 0; padding-left: 1.25em; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-small); }
 .ao-recovery__last h4 { margin: 0 0 var(--sp-1); font-size: var(--fs-small); }
+.ao-retained { flex-direction: row; align-items: center; gap: var(--sp-3); }
+.ao-retained__text { flex: 1 1 auto; min-width: 0; }
+.ao-retained__text > p { margin: var(--sp-2) 0 0; }
+.ao-retained__name { overflow-wrap: anywhere; }
 .ao-recovery__purge { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--dk-edge); }
 .ao-recovery__dialog { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .ao-recovery__typed { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-small); }
@@ -521,6 +525,8 @@ th[aria-sort="descending"] { color: var(--dk-text); }
 }
 @media (max-width: 480px) {
   .ao-recovery__acts .dk-btn { flex: 1 1 auto; }
+  .ao-retained { flex-wrap: wrap; }
+  .ao-retained__text { flex-basis: 60%; }
 }
 
 /* ---- The Settings tab of an add-on -----------------------------------------

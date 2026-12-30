@@ -96,7 +96,7 @@ const (
 	// CauseNeedsNewerHost: the add-on needs a higher feature level than this
 	// host has (see contract.HostFeatureLevel).
 	CauseNeedsNewerHost = "needs_newer_host"
-	// CauseIdentityChanged: the signed file comes from another library,
+	// CauseIdentityChanged: the package comes from another library,
 	// channel or signer than the add-on that is installed or has data here.
 	CauseIdentityChanged = "identity_changed"
 	// CauseDataFormat: the signed file cannot read the data of that add-on.
@@ -1059,7 +1059,11 @@ func (m *Manager) submit(ctx context.Context, actor contract.Actor, cmd Lifecycl
 				// upgrade and for a reinstall alike.
 				if last, ok := lastReceipt(m.journal.Addons[cmd.AddonID]); ok && !move {
 					if e := recovery.CheckCompatible(last, staged.Receipt()); e != nil {
-						return fail(logOnly("the package is not compatible with the retained data: " + e.Error()))
+						refusal := logOnly("the package is not compatible with the retained data: " + e.Error())
+						if errors.Is(e, recovery.ErrIdentityChanged) {
+							return fail(&FailureCause{Code: CauseIdentityChanged, detail: refusal})
+						}
+						return fail(refusal)
 					}
 				}
 				if cmd.Action != "upgrade" && !move {

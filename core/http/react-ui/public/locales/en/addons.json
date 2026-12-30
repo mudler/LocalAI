@@ -202,7 +202,7 @@
     "busy": "The add-on server is busy and did not answer in time. Try again in a moment.",
     "needsNewerHost": "This add-on needs a newer LocalAI. Update LocalAI, then try again. Nothing was installed.",
     "requiredByDeployment": "This server requires this add-on. Nothing was changed.",
-    "identityChanged": "This file comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall it and delete its data first.",
+    "identityChanged": "This build comes from another library, channel or signer than the add-on that is installed or has data on this server. Uninstall the add-on, then delete its data on the Add-ons page, under “Uninstalled add-ons with data”.",
     "incompatibleData": "This version cannot read the data that the add-on has on this server."
   },
   "installed": {
@@ -598,6 +598,16 @@
     "paused": "Paused connectors",
     "stopped": "I stopped the source listeners",
     "resume": "Resume connectors"
+  },
+  "retained": {
+    "title": "Uninstalled add-ons with data",
+    "lead": "Removing an add-on keeps its data, so installing it again picks it up. While the data is here, a build from another library, channel or signer cannot be installed.",
+    "data": "Data: {{size}}",
+    "backups": "Backups: {{count}} ({{size}})",
+    "copies": "Copies set aside: {{count}}",
+    "noData": "The data is deleted, so any build of this add-on can be installed. What is listed here is still kept.",
+    "delete": "Delete data…",
+    "deleteNamed": "Delete the data of {{name}}…"
   },
   "recovery": {
     "title": "Data recovery",

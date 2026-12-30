@@ -202,7 +202,7 @@
     "busy": "O servidor de complementos está ocupado e não respondeu a tempo. Tente de novo em instantes.",
     "needsNewerHost": "Este add-on precisa de um LocalAI mais novo. Atualize o LocalAI e tente de novo. Nada foi instalado.",
     "requiredByDeployment": "Este servidor exige este complemento. Nada foi alterado.",
-    "identityChanged": "Este arquivo vem de outra biblioteca, canal ou signatário que o complemento instalado ou com dados neste servidor. Desinstale-o e apague os dados dele primeiro.",
+    "identityChanged": "Esta compilação vem de outra biblioteca, canal ou signatário que o complemento instalado ou com dados neste servidor. Desinstale o complemento e depois apague os dados dele na página Complementos, em “Complementos desinstalados com dados”.",
     "incompatibleData": "Esta versão não consegue ler os dados que o complemento tem neste servidor."
   },
   "installed": {
@@ -598,6 +598,16 @@
     "paused": "Conectores pausados",
     "stopped": "Parei os listeners de origem",
     "resume": "Retomar conectores"
+  },
+  "retained": {
+    "title": "Complementos desinstalados com dados",
+    "lead": "Remover um complemento mantém os dados dele, então instalá-lo novamente os recupera. Enquanto os dados estiverem aqui, não é possível instalar uma compilação de outra biblioteca, canal ou signatário.",
+    "data": "Dados: {{size}}",
+    "backups": "Backups: {{count}} ({{size}})",
+    "copies": "Cópias separadas: {{count}}",
+    "noData": "Os dados foram apagados, então qualquer compilação deste complemento pode ser instalada. O que aparece aqui ainda é mantido.",
+    "delete": "Apagar dados…",
+    "deleteNamed": "Apagar os dados de {{name}}…"
   },
   "recovery": {
     "title": "Recuperação de dados",

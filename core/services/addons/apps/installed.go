@@ -2,9 +2,10 @@
 package apps
 
 import (
-	"github.com/mudler/LocalAI/core/services/addons/hostops"
 	"sort"
 
+	"github.com/mudler/LocalAI/core/services/addons/hostops"
+	"github.com/mudler/LocalAI/core/services/addons/packages"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
 
@@ -83,6 +84,36 @@ type Installed struct {
 	// Required is true when the running deployment requires the add-on: it
 	// cannot be turned off, removed or purged.
 	Required bool `json:"required,omitempty"`
+}
+
+// Retained is an add-on that is not installed and still has data, backups or
+// recovery copies on the owner. A purge removes them.
+type Retained struct {
+	ID string `json:"id" example:"notes"`
+	// Title, Titles, Version, SourceID and Channel are of the package that
+	// was installed last. Without a record of one, Title is the ID.
+	Title    string            `json:"title" example:"Notes"`
+	Titles   map[string]string `json:"titles,omitempty"`
+	Version  string            `json:"version,omitempty" example:"1.2.3"`
+	SourceID string            `json:"sourceId,omitempty"`
+	Channel  string            `json:"channel,omitempty"`
+	// HasData is true while the data directory holds anything. Only then an
+	// install must come from the same library, channel and signer.
+	HasData bool `json:"hasData"`
+	// Storage is the size of the data.
+	Storage Storage `json:"storage"`
+	// Backups counts the backups and BackupBytes is their size.
+	Backups     int   `json:"backups"`
+	BackupBytes int64 `json:"backupBytes"`
+	// PreviousCopies counts the data copies that restores and failed upgrades
+	// set aside.
+	PreviousCopies int `json:"previousCopies"`
+}
+
+// BuildRetained names a retained add-on from its last package, when known.
+func BuildRetained(id string, last packages.PackageReceipt) Retained {
+	a := build(Snapshot{AddonID: id, Receipt: last}, true)
+	return Retained{ID: id, Title: a.Title, Titles: a.Titles, Version: last.Manifest.Version, SourceID: last.SourceID, Channel: last.Channel}
 }
 
 // PreinstallFailure is why an add-on of the deployment's preinstall file was

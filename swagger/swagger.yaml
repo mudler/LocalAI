@@ -1855,6 +1855,48 @@ definitions:
         example: "2026-11-04T17:18:00Z"
         type: string
     type: object
+  apps.Retained:
+    properties:
+      backupBytes:
+        type: integer
+      backups:
+        description: Backups counts the backups and BackupBytes is their size.
+        type: integer
+      channel:
+        type: string
+      hasData:
+        description: |-
+          HasData is true while the data directory holds anything. Only then an
+          install must come from the same library, channel and signer.
+        type: boolean
+      id:
+        example: notes
+        type: string
+      previousCopies:
+        description: |-
+          PreviousCopies counts the data copies that restores and failed upgrades
+          set aside.
+        type: integer
+      sourceId:
+        type: string
+      storage:
+        allOf:
+        - $ref: '#/definitions/apps.Storage'
+        description: Storage is the size of the data.
+      title:
+        description: |-
+          Title, Titles, Version, SourceID and Channel are of the package that
+          was installed last. Without a record of one, Title is the ID.
+        example: Notes
+        type: string
+      titles:
+        additionalProperties:
+          type: string
+        type: object
+      version:
+        example: 1.2.3
+        type: string
+    type: object
   apps.Setup:
     properties:
       addonId:
@@ -1915,6 +1957,13 @@ definitions:
           to poll.
         example: start-notes-1
         type: string
+    type: object
+  apps.Storage:
+    properties:
+      bytes:
+        type: integer
+      truncated:
+        type: boolean
     type: object
   apps.UIView:
     properties:
@@ -5874,6 +5923,13 @@ definitions:
       truncated:
         description: Truncated says more resources exist than the bound lists.
         type: boolean
+    type: object
+  gateway.RetainedAddons:
+    properties:
+      addons:
+        items:
+          $ref: '#/definitions/apps.Retained'
+        type: array
     type: object
   gateway.Selection:
     properties:
@@ -28970,6 +29026,39 @@ paths:
           schema:
             $ref: '#/definitions/addons.AddonErrorResponse'
       summary: Move add-on data between instances
+      tags:
+      - Addons
+  /api/addons/recovery/retained:
+    get:
+      description: 'Administrators only. An uninstall keeps the add-on''s data. Returns
+        every add-on that is not installed and still has data, backups or set-aside
+        data copies on the owner: its ID, the title, version, library and channel
+        of the package installed last, hasData, the size of the data (storage, with
+        truncated when the read stopped at its bound), the number and size of its
+        backups and the number of data copies. While hasData is true, only a package
+        of the same library, channel and signer can be installed; backups and copies
+        do not hold an install back. POST /api/addons/{id}/purge removes what is listed.
+        An installed add-on is never listed. Read-only. No MCP tool maps to this route.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Uninstalled add-ons with retained data
+          schema:
+            $ref: '#/definitions/gateway.RetainedAddons'
+        "401":
+          description: Named authentication required
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "403":
+          description: Feature or administration denied
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+        "503":
+          description: Addons or the owner are unavailable
+          schema:
+            $ref: '#/definitions/addons.AddonErrorResponse'
+      summary: List the uninstalled add-ons that still have retained data (administrators)
       tags:
       - Addons
   /api/addons/relay:

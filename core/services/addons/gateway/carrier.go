@@ -1118,6 +1118,7 @@ var quickReads = map[string]bool{
 	"catalog-sources":              true,
 	ActionUpdateStatus:             true,
 	ActionRecoveryStatus:           true,
+	ActionRecoveryRetained:         true,
 }
 
 // mutationOutcome applies the rule every frontend shares: a mutation that fails
@@ -1136,7 +1137,7 @@ func init() {
 	// The management reads of the typed dispatch change nothing, so a lost
 	// answer is plainly unavailable. The update reads fetch a library and
 	// apply nothing.
-	markRead("catalog-search", "catalog-details", "catalog-sources", "addons-installed", ActionRecoveryStatus, ActionUpdateStatus, ActionUpdateCheck)
+	markRead("catalog-search", "catalog-details", "catalog-sources", "addons-installed", ActionRecoveryStatus, ActionRecoveryRetained, ActionUpdateStatus, ActionUpdateCheck)
 	// The resource management calls that have no operation with an outcome to
 	// report: the reads and the two idempotent selection calls.
 	markRead("resource-list", "resource-grants", "resource-users", "resource-status", "resource-selection-get", "resource-selection-resolve", "resource-selection-put", "resource-selection-clear",

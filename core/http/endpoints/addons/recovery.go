@@ -102,6 +102,16 @@ func recoveryCall(c echo.Context, g *gateway.Gateway, a contract.Actor, id, opID
 	return c.Blob(200, echo.MIMEApplicationJSON, env.Data)
 }
 
+// readOperationID names a read, which has no operation of its own: the
+// forwarding frame needs one to bind the call to.
+func readOperationID() (string, error) {
+	var raw [16]byte
+	if _, e := rand.Read(raw[:]); e != nil {
+		return "", e
+	}
+	return "status-" + hex.EncodeToString(raw[:]), nil
+}
+
 // recoveryRoute is the shared front of the recovery routes: authentication,
 // administration (before the body is read), and for a mutation the human
 // surface bound to the operation ID.
@@ -143,13 +153,9 @@ func recoveryRoute(g *gateway.Gateway, db *gorm.DB, opts []Option, action string
 			return failure(c, 503, "Addons unavailable")
 		}
 		if opID == "" {
-			// A read has no operation of its own; the forwarding frame
-			// needs one to bind the call to.
-			var raw [16]byte
-			if _, e = rand.Read(raw[:]); e != nil {
+			if opID, e = readOperationID(); e != nil {
 				return failure(c, 503, "Addons unavailable")
 			}
-			opID = "status-" + hex.EncodeToString(raw[:])
 		}
 		var args any = struct{}{}
 		if argsOf != nil {
@@ -172,6 +178,41 @@ func recoveryRoute(g *gateway.Gateway, db *gorm.DB, opts []Option, action string
 // @Router /api/addons/{id}/recovery [get]
 func GetRecovery(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
 	return recoveryRoute(g, db, opts, gateway.ActionRecoveryStatus, false, nil, nil, nil)
+}
+
+// ListRetained lists the uninstalled add-ons that still have data.
+// @Summary List the uninstalled add-ons that still have retained data (administrators)
+// @Description Administrators only. An uninstall keeps the add-on's data. Returns every add-on that is not installed and still has data, backups or set-aside data copies on the owner: its ID, the title, version, library and channel of the package installed last, hasData, the size of the data (storage, with truncated when the read stopped at its bound), the number and size of its backups and the number of data copies. While hasData is true, only a package of the same library, channel and signer can be installed; backups and copies do not hold an install back. POST /api/addons/{id}/purge removes what is listed. An installed add-on is never listed. Read-only. No MCP tool maps to this route.
+// @Tags Addons
+// @Produce json
+// @Success 200 {object} gateway.RetainedAddons "Uninstalled add-ons with retained data"
+// @Failure 401 {object} AddonErrorResponse "Named authentication required"
+// @Failure 403 {object} AddonErrorResponse "Feature or administration denied"
+// @Failure 503 {object} AddonErrorResponse "Addons or the owner are unavailable"
+// @Router /api/addons/recovery/retained [get]
+func ListRetained(g *gateway.Gateway, db *gorm.DB, opts ...Option) echo.HandlerFunc {
+	s := resolve(opts)
+	return func(c echo.Context) error {
+		privateHeaders(c)
+		a, e := actor(c, db, s)
+		if e != nil {
+			return denied(c, e)
+		}
+		if e = administrator(c, db, a, s); e != nil {
+			if errors.Is(e, gateway.ErrUnavailable) {
+				return failure(c, 503, "Addons unavailable")
+			}
+			return failure(c, 403, "Addon administration required")
+		}
+		if g == nil {
+			return failure(c, 503, "Addons unavailable")
+		}
+		opID, e := readOperationID()
+		if e != nil {
+			return failure(c, 503, "Addons unavailable")
+		}
+		return recoveryCall(c, g, a, "", opID, gateway.ActionRecoveryRetained, struct{}{})
+	}
 }
 
 // CreateBackup makes a backup.

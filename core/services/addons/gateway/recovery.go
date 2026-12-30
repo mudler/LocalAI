@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/mudler/LocalAI/core/services/addons/apps"
 	"github.com/mudler/LocalAI/core/services/addons/recovery"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
 )
@@ -25,6 +26,7 @@ type PortableCall struct {
 // owner, whatever a frontend checked, and none of them is a tool.
 const (
 	ActionRecoveryStatus       = "recovery-status"
+	ActionRecoveryRetained     = "recovery-retained"
 	ActionRecoveryBackup       = "recovery-backup"
 	ActionRecoveryVerify       = "recovery-verify"
 	ActionRecoveryRestore      = "recovery-restore"
@@ -36,7 +38,7 @@ const (
 // RecoveryAction reports whether an action belongs to the recovery management.
 func RecoveryAction(a string) bool {
 	switch a {
-	case ActionPortable, ActionRecoveryStatus, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
+	case ActionPortable, ActionRecoveryStatus, ActionRecoveryRetained, ActionRecoveryBackup, ActionRecoveryVerify, ActionRecoveryRestore, ActionRecoveryDeleteBackup, ActionRecoveryPrune, ActionRecoveryPurge:
 		return true
 	}
 	return false
@@ -84,6 +86,11 @@ var recoveryFailures = []struct {
 	{recovery.ErrInsufficientStorage, "insufficient_storage", http.StatusServiceUnavailable, "Not enough free storage; nothing was changed"},
 }
 
+// RetainedAddons is the answer of ActionRecoveryRetained.
+type RetainedAddons struct {
+	Addons []apps.Retained `json:"addons"`
+}
+
 // recoveryOutcome turns a recovery error that has a typed answer into the
 // failure of the envelope. Any other error is returned unchanged, and then
 // the usual rules apply: a denial is 403 and the rest is unavailable.
@@ -119,6 +126,14 @@ func (g *Gateway) recoveryAction(ctx context.Context, actor contract.Actor, requ
 			return contract.Result{}, ErrForbidden
 		}
 		data, err = rec.Status(ctx, id)
+	case ActionRecoveryRetained:
+		var args struct{}
+		if id != "" || decode(bytes.NewReader(request.Arguments), &args) != nil {
+			return contract.Result{}, ErrForbidden
+		}
+		var list []apps.Retained
+		list, err = g.Manager.Retained(ctx, actor)
+		data = RetainedAddons{Addons: list}
 	case ActionRecoveryBackup:
 		var args struct{}
 		if decode(bytes.NewReader(request.Arguments), &args) != nil {

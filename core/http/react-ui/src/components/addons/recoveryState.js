@@ -92,6 +92,13 @@ export function purgeBody({ operationId, addonId, scope }) {
   return { operationId, confirm: addonId, scope: { data: Boolean(scope.data), backups: Boolean(scope.backups), recoveryCopies: Boolean(scope.recoveryCopies) } }
 }
 
+// What a purge dialog starts with: the data, or, where the data is known to be
+// gone, what is left.
+export function firstScope(kept) {
+  if (kept.hasData !== false) return { data: true, backups: false, recoveryCopies: false }
+  return { data: false, backups: kept.backups > 0, recoveryCopies: kept.previousCopies > 0 }
+}
+
 export function purgeBlocked(addon, scope, status) {
   if (!scope.data && !scope.backups && !scope.recoveryCopies) return 'scope'
   // A required add-on gives up its data only, and only when it needs recovery.

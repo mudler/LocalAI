@@ -202,7 +202,7 @@
     "busy": "Eklenti sunucusu meşgul ve zamanında yanıt vermedi. Biraz sonra yeniden dene.",
     "needsNewerHost": "Bu eklenti daha yeni bir LocalAI gerektiriyor. LocalAI'yi güncelle, ardından yeniden dene. Hiçbir şey kurulmadı.",
     "requiredByDeployment": "Bu sunucu bu eklentiyi zorunlu tutuyor. Hiçbir şey değiştirilmedi.",
-    "identityChanged": "Bu dosya, bu sunucuda kurulu olan veya verisi bulunan eklentiden farklı bir kitaplık, kanal veya imzalayandan geliyor. Önce eklentiyi kaldırın ve verilerini silin.",
+    "identityChanged": "Bu derleme, bu sunucuda kurulu olan veya verisi bulunan eklentiden farklı bir kitaplık, kanal veya imzalayandan geliyor. Eklentiyi kaldırın, ardından Eklentiler sayfasında “Verisi olan kaldırılmış eklentiler” altında verisini silin.",
     "incompatibleData": "Bu sürüm, eklentinin bu sunucudaki verilerini okuyamıyor."
   },
   "installed": {
@@ -598,6 +598,16 @@
     "paused": "Duraklatılmış bağlayıcılar",
     "stopped": "Kaynak dinleyicileri durdurdum",
     "resume": "Bağlayıcıları sürdür"
+  },
+  "retained": {
+    "title": "Verisi olan kaldırılmış eklentiler",
+    "lead": "Bir eklentiyi kaldırmak verisini saklar; yeniden kurarsan veri kullanılmaya devam eder. Veri burada olduğu sürece başka bir kitaplıktan, kanaldan veya imzalayandan gelen bir derleme kurulamaz.",
+    "data": "Veri: {{size}}",
+    "backups": "Yedekler: {{count}} ({{size}})",
+    "copies": "Kenara ayrılan kopyalar: {{count}}",
+    "noData": "Veri silindi, bu yüzden bu eklentinin her derlemesi kurulabilir. Burada listelenenler hâlâ saklanıyor.",
+    "delete": "Veriyi sil…",
+    "deleteNamed": "{{name}} verisini sil…"
   },
   "recovery": {
     "title": "Veri kurtarma",

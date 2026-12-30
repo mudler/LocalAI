@@ -5,13 +5,13 @@ import Icon from '../Icon'
 import LoadingSpinner from '../LoadingSpinner'
 import LoadError from '../ui/LoadError'
 import ConfirmDialog from '../ConfirmDialog'
-import { newOperationId } from '../catalog/catalogState.js'
 import { Fact } from './AddonBits'
 import PortableRecovery from './PortableRecovery'
 import { formatBytes } from './addonState'
+import { useRecoveryRun } from './useRecoveryRun'
 import {
   bannerKind, phaseProgress, verificationOf, recoveryErrorKey, restoreBlocked, restoreBody,
-  needsMapping, purgeBody, purgeBlocked, confirmMatches,
+  needsMapping, purgeBody, purgeBlocked, confirmMatches, firstScope,
 } from './recoveryState.js'
 
 // The data recovery of one add-on, for administrators: its backups with their
@@ -22,13 +22,7 @@ export default function RecoveryPanel({ api, addon }) {
   const { t, i18n } = useTranslation('addons')
   const [state, setState] = useState({ status: 'loading', data: null, error: null })
   const [reload, setReload] = useState(0)
-  const [notice, setNotice] = useState(null)
-  const [working, setWorking] = useState('')
   const [dialog, setDialog] = useState(null)
-  // One operation ID per user action, kept across retries of that action.
-  const ops = useRef({})
-  const live = useRef(true)
-  useEffect(() => () => { live.current = false }, [])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -49,27 +43,7 @@ export default function RecoveryPanel({ api, addon }) {
 
   const refresh = useCallback(() => setReload(n => n + 1), [])
 
-  const run = useCallback(async (key, call, done) => {
-    const operationId = ops.current[key] || (ops.current[key] = newOperationId())
-    setWorking(key)
-    setNotice(null)
-    try {
-      const out = await call(operationId)
-      delete ops.current[key]
-      if (live.current) setNotice({ tone: 'ok', text: done ? done(out) : t('recovery.done'), result: out })
-      return out
-    } catch (error) {
-      if (!live.current) return null
-      const k = recoveryErrorKey(error)
-      // An unknown outcome keeps its operation ID: the same action repeated
-      // is the same operation, and reading the state shows whether it ran.
-      if (k !== 'unknownOutcome') delete ops.current[key]
-      setNotice({ tone: 'error', text: t(`recovery.errors.${k}`) })
-      return null
-    } finally {
-      if (live.current) { setWorking(''); refresh() }
-    }
-  }, [refresh, t])
+  const { run, working, notice } = useRecoveryRun(refresh)
 
   const when = (iso) => {
     const d = new Date(iso)
@@ -103,16 +77,7 @@ export default function RecoveryPanel({ api, addon }) {
         </div>
       )}
 
-      {notice && (
-        <div className="ao-entry__note" data-tone={notice.tone === 'ok' ? undefined : 'error'} role={notice.tone === 'ok' ? 'status' : 'alert'} data-testid="recovery-notice">
-          <p>{notice.text}</p>
-          {notice.result && Array.isArray(notice.result.warnings) && notice.result.warnings.length > 0 && (
-            <ul className="ao-recovery__warnings" data-testid="recovery-warnings">
-              {notice.result.warnings.map((w, i) => <li key={i}>{w}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
+      <RecoveryNotice notice={notice} />
 
       <div className="ao-recovery__bar">
         <button type="button" className="dk-btn dk-btn--sm" data-testid="recovery-backup"
@@ -196,12 +161,27 @@ export default function RecoveryPanel({ api, addon }) {
           }} />
       )}
       {dialog && dialog.kind === 'purge' && (
-        <PurgeDialog t={t} addon={addon} status={data}
+        <PurgeDialog t={t} addon={addon} status={data} kept={{ backups: backups.length, previousCopies: data.previousCopies }}
           onCancel={() => setDialog(null)}
           onConfirm={(scope) => {
             setDialog(null)
             run('purge', (operationId) => api.recovery.purge(addon.id, purgeBody({ operationId, addonId: addon.id, scope })), () => t('recovery.purged'))
           }} />
+      )}
+    </div>
+  )
+}
+
+// The answer of the last recovery action, with the owner's warnings.
+export function RecoveryNotice({ notice }) {
+  if (!notice) return null
+  return (
+    <div className="ao-entry__note" data-tone={notice.tone === 'ok' ? undefined : 'error'} role={notice.tone === 'ok' ? 'status' : 'alert'} data-testid="recovery-notice">
+      <p>{notice.text}</p>
+      {notice.result && Array.isArray(notice.result.warnings) && notice.result.warnings.length > 0 && (
+        <ul className="ao-recovery__warnings" data-testid="recovery-warnings">
+          {notice.result.warnings.map((w, i) => <li key={i}>{w}</li>)}
+        </ul>
       )}
     </div>
   )
@@ -259,9 +239,12 @@ function RestoreDialog({ t, addon, status, backup, blocked, when, onCancel, onCo
   )
 }
 
-function PurgeDialog({ t, addon, status, onCancel, onConfirm }) {
+// The purge of retained data: the scope, the warning and the typed ID. `kept`
+// says what there is: the numbers of backups and previousCopies, and hasData
+// where the caller knows it.
+export function PurgeDialog({ t, addon, status, kept, onCancel, onConfirm }) {
   const [typed, setTyped] = useState('')
-  const [scope, setScope] = useState({ data: true, backups: false, recoveryCopies: false })
+  const [scope, setScope] = useState(() => firstScope(kept))
   const input = useRef(null)
   useEffect(() => { input.current?.focus() }, [])
   const blocked = purgeBlocked(addon, scope, status)
@@ -283,8 +266,8 @@ function PurgeDialog({ t, addon, status, onCancel, onConfirm }) {
             <label><input type="checkbox" className="dk-check" checked={scope.data} onChange={() => flip('data')} data-testid="scope-data" /> {t('recovery.scopeData')}</label>
             {!addon.required && (
               <>
-                <label><input type="checkbox" className="dk-check" checked={scope.backups} onChange={() => flip('backups')} data-testid="scope-backups" /> {t('recovery.scopeBackups', { count: status.backups?.length || 0 })}</label>
-                <label><input type="checkbox" className="dk-check" checked={scope.recoveryCopies} onChange={() => flip('recoveryCopies')} data-testid="scope-copies" /> {t('recovery.scopeCopies', { count: status.previousCopies || 0 })}</label>
+                <label><input type="checkbox" className="dk-check" checked={scope.backups} onChange={() => flip('backups')} data-testid="scope-backups" /> {t('recovery.scopeBackups', { count: kept.backups || 0 })}</label>
+                <label><input type="checkbox" className="dk-check" checked={scope.recoveryCopies} onChange={() => flip('recoveryCopies')} data-testid="scope-copies" /> {t('recovery.scopeCopies', { count: kept.previousCopies || 0 })}</label>
               </>
             )}
           </fieldset>

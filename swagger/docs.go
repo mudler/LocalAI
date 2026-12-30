@@ -2506,6 +2506,44 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/addons/recovery/retained": {
+            "get": {
+                "description": "Administrators only. An uninstall keeps the add-on's data. Returns every add-on that is not installed and still has data, backups or set-aside data copies on the owner: its ID, the title, version, library and channel of the package installed last, hasData, the size of the data (storage, with truncated when the read stopped at its bound), the number and size of its backups and the number of data copies. While hasData is true, only a package of the same library, channel and signer can be installed; backups and copies do not hold an install back. POST /api/addons/{id}/purge removes what is listed. An installed add-on is never listed. Read-only. No MCP tool maps to this route.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Addons"
+                ],
+                "summary": "List the uninstalled add-ons that still have retained data (administrators)",
+                "responses": {
+                    "200": {
+                        "description": "Uninstalled add-ons with retained data",
+                        "schema": {
+                            "$ref": "#/definitions/gateway.RetainedAddons"
+                        }
+                    },
+                    "401": {
+                        "description": "Named authentication required",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Feature or administration denied",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Addons or the owner are unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/addons.AddonErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/api/addons/relay": {
             "post": {
                 "description": "Streams the response of the designated addon owner through the receiving frontend, bounded per kind by the configured byte and time limits. The kind selects the response: status (JSON), progress (text/event-stream), json, file (a private file result as an attachment: the handle is the artifact ID that a read returned, never an addon handle) or asset (text/javascript or text/css). An owner decision made before the first byte is returned with the same status from every frontend; a failure after the first byte aborts the stream.",
@@ -33182,6 +33220,59 @@ const docTemplate = `{
                 }
             }
         },
+        "apps.Retained": {
+            "type": "object",
+            "properties": {
+                "backupBytes": {
+                    "type": "integer"
+                },
+                "backups": {
+                    "description": "Backups counts the backups and BackupBytes is their size.",
+                    "type": "integer"
+                },
+                "channel": {
+                    "type": "string"
+                },
+                "hasData": {
+                    "description": "HasData is true while the data directory holds anything. Only then an\ninstall must come from the same library, channel and signer.",
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "notes"
+                },
+                "previousCopies": {
+                    "description": "PreviousCopies counts the data copies that restores and failed upgrades\nset aside.",
+                    "type": "integer"
+                },
+                "sourceId": {
+                    "type": "string"
+                },
+                "storage": {
+                    "description": "Storage is the size of the data.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/apps.Storage"
+                        }
+                    ]
+                },
+                "title": {
+                    "description": "Title, Titles, Version, SourceID and Channel are of the package that\nwas installed last. Without a record of one, Title is the ID.",
+                    "type": "string",
+                    "example": "Notes"
+                },
+                "titles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string",
+                    "example": "1.2.3"
+                }
+            }
+        },
         "apps.Setup": {
             "type": "object",
             "properties": {
@@ -33251,6 +33342,17 @@ const docTemplate = `{
                     "description": "OperationID names the lifecycle operation. Repeating it never runs the\nchange twice and, after an outcome_unknown answer, it is the identifier\nto poll.",
                     "type": "string",
                     "example": "start-notes-1"
+                }
+            }
+        },
+        "apps.Storage": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "type": "boolean"
                 }
             }
         },
@@ -38095,6 +38197,17 @@ const docTemplate = `{
                 "truncated": {
                     "description": "Truncated says more resources exist than the bound lists.",
                     "type": "boolean"
+                }
+            }
+        },
+        "gateway.RetainedAddons": {
+            "type": "object",
+            "properties": {
+                "addons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/apps.Retained"
+                    }
                 }
             }
         },

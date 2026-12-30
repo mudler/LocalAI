@@ -401,6 +401,78 @@ var _ = Describe("Add-on data recovery over the real owner", func() {
 		Expect(name).To(Equal("Sales"))
 	})
 
+	It("lists the data an uninstall kept, purges it and then accepts the other library", func() {
+		h := ready(false)
+		h.database("bob", "db-1", "Sales")
+		ctx := context.Background()
+		const path = "/api/addons/recovery/retained"
+		listed := func(r reply) []map[string]any {
+			GinkgoHelper()
+			Expect(r.code).To(Equal(200), r.raw)
+			list, ok := r.body["addons"].([]any)
+			Expect(ok).To(BeTrue(), r.raw)
+			out := []map[string]any{}
+			for _, x := range list {
+				out = append(out, x.(map[string]any))
+			}
+			return out
+		}
+		Expect(listed(h.send("GET", path, "", h.session("alice")))).To(BeEmpty())
+		Expect(h.admin("/api/addons/tables/recovery/backup", "b-1", map[string]any{}).code).To(Equal(200))
+		_, e := h.app.AddonManager().Submit(ctx, h.actor("alice"), addonsvc.LifecycleCommand{OperationID: "uninstall-1", AddonID: "tables", Action: "uninstall"})
+		Expect(e).NotTo(HaveOccurred())
+
+		// Administrators only, and a forwarding frontend gives the same answer.
+		Expect(h.send("GET", path, "").code).To(Equal(401))
+		Expect(h.send("GET", path, "", h.session("bob")).code).To(Equal(403))
+		Expect(h.send("GET", path, "", h.session("erin")).code).To(Equal(403))
+		got := listed(h.send("GET", path, "", h.session("alice")))
+		Expect(got).To(HaveLen(1))
+		Expect(got[0]).To(HaveKeyWithValue("id", "tables"))
+		Expect(got[0]).To(HaveKeyWithValue("hasData", true))
+		Expect(got[0]).To(HaveKeyWithValue("sourceId", "local"))
+		Expect(got[0]).To(HaveKeyWithValue("backups", BeNumerically("==", 1)))
+		Expect(got[0]["storage"]).To(HaveKeyWithValue("bytes", BeNumerically(">", 0)))
+		Expect(listed(serve(h.frontend(), "GET", path, "", h.session("alice")))).To(Equal(got))
+		// The generic dispatch does not carry it.
+		Expect(h.send("POST", "/api/addons/dispatch", `{"operationId":"d-1","action":"recovery-retained","arguments":{}}`, h.bearer("alice")).code).To(Equal(403))
+
+		lib := h.libraryURL
+		Expect(h.app.AddonSources().Save(ctx, h.actor("alice"), catalog.Source{ID: "local", Name: "Local", URL: lib, Enabled: false, AllowLoopbackHTTP: true})).To(Succeed())
+		Expect(h.app.AddonSources().Save(ctx, h.actor("alice"), catalog.Source{ID: "mirror", Name: "Mirror", URL: lib, Enabled: true, AllowLoopbackHTTP: true})).To(Succeed())
+		_, e = h.app.AddonSources().Refresh(ctx, "mirror")
+		Expect(e).NotTo(HaveOccurred())
+		// The steps of the install dialog: the preview, then the approval. A
+		// package of another library is not installed without them.
+		install := func(op string) reply {
+			GinkgoHelper()
+			target := map[string]any{"sourceId": "mirror", "addonId": "tables", "version": "0.1.0"}
+			body, err := json.Marshal(target)
+			Expect(err).NotTo(HaveOccurred())
+			preview := h.send("POST", "/api/addons/host-grants/preview", string(body), h.session("alice"))
+			Expect(preview.code).To(Equal(200), preview.raw)
+			target["operationId"], target["action"] = op, "install"
+			target["approve"] = map[string]any{"digest": preview.body["digest"], "ops": []string{}, "revision": preview.body["revision"], "nonce": preview.body["nonce"]}
+			body, err = json.Marshal(target)
+			Expect(err).NotTo(HaveOccurred())
+			return h.send("POST", "/api/addons/host-grants/install", string(body), h.tab("alice", fmt.Sprintf("tables@%s", preview.body["digest"])))
+		}
+		refused := install("install-1")
+		Expect(refused.code).NotTo(Equal(200))
+		Expect(refused.raw).To(ContainSubstring("identity_changed"))
+		Expect(refused.raw).To(ContainSubstring("Uninstalled add-ons with data"), "the answer says where to delete the data")
+
+		// The scope data is enough: the backup stays listed and holds nothing back.
+		purged := h.admin("/api/addons/tables/purge", "x-1", map[string]any{"scope": map[string]any{"data": true}, "confirm": "tables"})
+		Expect(purged.code).To(Equal(200), purged.raw)
+		left := listed(h.send("GET", path, "", h.session("alice")))
+		Expect(left).To(HaveLen(1))
+		Expect(left[0]).To(HaveKeyWithValue("hasData", false))
+		accepted := install("install-2")
+		Expect(accepted.code).To(Equal(200), accepted.raw)
+		Expect(listed(h.send("GET", path, "", h.session("alice")))).To(BeEmpty())
+	})
+
 	It("documents every route and every emitted field in the Swagger spec, the instructions and the feature registry", func() {
 		spec, err := os.ReadFile("../../../swagger/swagger.json")
 		Expect(err).NotTo(HaveOccurred())
@@ -413,6 +485,7 @@ var _ = Describe("Add-on data recovery over the real owner", func() {
 		Expect(json.Unmarshal(spec, &doc)).To(Succeed())
 		for path, method := range map[string]string{
 			"/api/addons/{id}/recovery":               "get",
+			"/api/addons/recovery/retained":           "get",
 			"/api/addons/{id}/recovery/backup":        "post",
 			"/api/addons/{id}/recovery/verify":        "post",
 			"/api/addons/{id}/recovery/restore":       "post",
@@ -459,12 +532,12 @@ var _ = Describe("Add-on data recovery over the real owner", func() {
 				registered[entry.Method+" "+entry.Pattern] = true
 			}
 		}
-		for _, key := range []string{"GET /api/addons/:id/recovery", "POST /api/addons/:id/recovery/backup", "POST /api/addons/:id/recovery/verify", "POST /api/addons/:id/recovery/restore", "POST /api/addons/:id/recovery/delete-backup", "POST /api/addons/:id/recovery/prune", "POST /api/addons/:id/purge"} {
+		for _, key := range []string{"GET /api/addons/:id/recovery", "GET /api/addons/recovery/retained", "POST /api/addons/:id/recovery/backup", "POST /api/addons/:id/recovery/verify", "POST /api/addons/:id/recovery/restore", "POST /api/addons/:id/recovery/delete-backup", "POST /api/addons/:id/recovery/prune", "POST /api/addons/:id/purge"} {
 			Expect(registered).To(HaveKey(key))
 		}
 		ins := h.send("GET", "/api/instructions/addons", "", h.bearer("alice"))
 		Expect(ins.code).To(Equal(200))
-		for _, want := range []string{"/api/addons/{id}/recovery", "needs-recovery", "purge", "VACUUM"} {
+		for _, want := range []string{"/api/addons/{id}/recovery", "/api/addons/recovery/retained", "needs-recovery", "purge", "VACUUM"} {
 			if want == "VACUUM" {
 				continue
 			}
