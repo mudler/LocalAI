@@ -64,6 +64,7 @@
     "failover": "Failover",
     "logs": "Logs",
     "p2p": "Sharing",
+    "gallerySimulator": "Gallery simulator",
     "trafficModels": "Models",
     "prometheus": "Prometheus",
     "addons": "Add-ons",

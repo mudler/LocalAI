@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelsApi } from '../utils/api'
+import { needsBaseConfig } from '../utils/gallerySimulator'
 import { Button, Page, PageHeader, Tag } from '../components/ui'
 import './gallery-simulator.css'
 
@@ -120,6 +121,8 @@ export default function GallerySimulator() {
     if (f) setter(await f.text())
   }
 
+  const loopback = needsBaseConfig(entry)
+
   const run = async () => {
     setBusy(true)
     setError('')
@@ -155,6 +158,9 @@ export default function GallerySimulator() {
           <label htmlFor="gsim-base">{t('simulator.baseLabel')}</label>
           <textarea id="gsim-base" className="gsim-text gsim-text--base" data-testid="gsim-base-input" spellCheck={false}
             value={base} onChange={(e) => setBase(e.target.value)} placeholder={t('simulator.basePlaceholder')} />
+          {loopback && !base.trim() && (
+            <p role="status" data-testid="gsim-base-needed">{t('simulator.baseNeeded')}</p>
+          )}
           <div className="gsim-bar">
             <input ref={baseFile} type="file" accept=".yaml,.yml,.json,text/*" className="gsim-file-input" data-testid="gsim-base-file" onChange={readFile(setBase)} />
             <Button size="sm" icon="upload" onClick={() => baseFile.current?.click()}>{t('simulator.loadBaseFile')}</Button>

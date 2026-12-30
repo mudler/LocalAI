@@ -1204,6 +1204,7 @@
     "entryLabel": "模型库条目（YAML 或 JSON，单个条目或列表）",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "基础配置（可选，替换条目中 url 指向的内容）",
+    "baseNeeded": "此条目的 url: 是回环地址，服务器不会获取。请在此粘贴该配置的内容。",
     "basePlaceholder": "在此粘贴共享配置文件的内容。",
     "loadEntryFile": "从文件加载条目",
     "loadBaseFile": "从文件加载基础配置",

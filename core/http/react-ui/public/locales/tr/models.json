@@ -1204,6 +1204,7 @@
     "entryLabel": "Galeri girdisi (YAML veya JSON, tek girdi veya liste)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Temel yapılandırma (isteğe bağlı, girdinin url alanının gösterdiğinin yerine geçer)",
+    "baseNeeded": "Bu girdinin url: değeri sunucunun getirmediği bir loopback adresidir. O yapılandırmanın içeriğini buraya yapıştırın.",
     "basePlaceholder": "Ortak yapılandırma dosyasının içeriğini buraya yapıştırın.",
     "loadEntryFile": "Girdiyi dosyadan yükle",
     "loadBaseFile": "Temel yapılandırmayı dosyadan yükle",
