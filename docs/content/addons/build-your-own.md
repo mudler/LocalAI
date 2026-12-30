@@ -274,7 +274,7 @@ sh scripts/addons/zip.sh --addon hello --local-check --out dist/addons
 
 ## 9. Install it
 
-1. Check the file: `local-ai addons inspect dist/addons/hello-0.1.0-linux-amd64.zip`.
+1. Check the file against the contract: `local-ai addons lint dist/addons/hello-0.1.0-linux-amd64.zip`. See [Lint an add-on]({{% relref "/addons/lint" %}}). `local-ai addons inspect` on the same file shows what it asks for.
 2. On the **Add-ons** page, choose **Install from file** and pick the zip.
 3. Read the dialog. It shows "Local file, unsigned". Confirm.
 4. Open a chat, switch `hello` on in the **Tools** menu and ask: "Say hello to Ada."
