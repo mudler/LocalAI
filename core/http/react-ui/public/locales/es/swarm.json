@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Nodo",
       "nodeLabel": "Asignar el worker a",
-      "nodeSub": "Los modelos que cargue este nodo usan el worker. Fija el modelo a este nodo con una regla de ubicación para que se cargue allí. Puedes cambiar el nodo más tarde en la página Nodos.",
+      "nodeSub": "Los modelos que cargue este nodo usan el worker. El planificador cuenta la memoria del worker como parte de la capacidad de este nodo para modelos compatibles; fija el modelo al nodo con una regla de ubicación solo si quieres forzarlo allí. Puedes cambiar el nodo más tarde en la página Nodos.",
       "nodeServer": "Esta instancia (en un clúster no ejecuta modelos)",
       "nodePick": "Elige un servidor de división",
       "nodeOffline": "{{name}} (desconectado)"
@@ -403,7 +403,11 @@
     "replicaCap": "Capacidad de réplicas",
     "replicaCapSub": "Limita cuántas réplicas de un modelo pueden ejecutarse aquí.",
     "labels": "Etiquetas",
-    "labelsSub": "Las etiquetas describen este worker y deciden qué reglas de ubicación pueden usarlo."
+    "labelsSub": "Las etiquetas describen este worker y deciden qué reglas de ubicación pueden usarlo.",
+    "splitCapacityLabel": "Con workers de split ({{engine}})",
+    "splitCapacityNote": "Con workers de split: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} worker adjunto",
+    "splitWorkers_other": "{{count}} workers adjuntos"
   },
   "leave": {
     "reloadDrain": "se carga en otro nodo sano que encaje mientras este lo sigue sirviendo, y luego deja este nodo. Si no tiene regla y está inactivo (no fijado, sin uso reciente), se elimina en su lugar. Aquí no se compara la memoria libre.",
@@ -526,7 +530,8 @@
     "selectGroup": "Seleccionar grupo {{name}}",
     "noMatch": "Ningún nodo coincide con la vista actual.",
     "approve": "Aprobar {{name}}",
-    "memoryAria": "{{used}} de {{total}} usados, {{percent}} por ciento"
+    "memoryAria": "{{used}} de {{total}} usados, {{percent}} por ciento",
+    "withSplitWorkers": "Con workers de split: {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} modelo",

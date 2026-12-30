@@ -55,7 +55,7 @@
       },
       "nodeTitle": "节点",
       "nodeLabel": "把工作节点关联到",
-      "nodeSub": "该节点加载的模型会使用这个工作节点。请用放置规则把模型固定到该节点，让它在那里加载。之后可以在“节点”页面更换节点。",
+      "nodeSub": "该节点加载的模型会使用这个工作节点。对于兼容模型，调度器会把工作节点的内存计入该节点的容量；只有需要强制模型在该节点上加载时，才用放置规则把它固定到该节点。之后可以在“节点”页面更换节点。",
       "nodeServer": "本实例（在集群中不运行模型）",
       "nodePick": "选择拆分服务器",
       "nodeOffline": "{{name}}（离线）"
@@ -214,7 +214,8 @@
     "noMatch": "没有符合当前视图的节点。",
     "approve": "批准 {{name}}",
     "memoryAria": "已用 {{used}} / {{total}}，占 {{percent}}%",
-    "memoryShort": "内存"
+    "memoryShort": "内存",
+    "withSplitWorkers": "含拆分工作节点：{{value}}"
   },
   "bulk": {
     "label": "已选节点",
@@ -398,7 +399,11 @@
     "labels": "标签",
     "labelsSub": "标签描述此工作节点，并决定哪些部署规则可以使用它。",
     "drainingLeaving": "仍在此处的模型：{{count}} 个。到 {{time}} 仍留下的将被移除。",
-    "drainingEmpty": "上面已没有任何模型。现在可以停止该 worker。"
+    "drainingEmpty": "上面已没有任何模型。现在可以停止该 worker。",
+    "splitCapacityLabel": "含拆分工作节点（{{engine}}）",
+    "splitCapacityNote": "含拆分工作节点：{{memory}}（{{engine}}）",
+    "splitWorkers_one": "{{count}} 个已连接工作节点",
+    "splitWorkers_other": "{{count}} 个已连接工作节点"
   },
   "drain": {
     "title": "排空 {{name}}？",

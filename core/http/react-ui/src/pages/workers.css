@@ -96,6 +96,7 @@
 .wk-c-mem { display: flex; flex-direction: column; }
 .wk-c-mem .wk-fig { display: contents; }
 .wk-c-mem .wk-fig__sub { order: 1; }
+.wk-c-mem[data-combined] .wk-fig__sub { height: auto; white-space: normal; overflow-wrap: anywhere; }
 .wk-meter.dk-meter { display: flex; flex: none; height: 4px; margin-top: 3px; }
 .wk-meter[data-dim] { opacity: 0.45; }
 .wk-list .wk-fig__label { display: none; }

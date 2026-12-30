@@ -350,6 +350,29 @@ test.describe('Add a node: model-split worker', () => {
     await expect.poll(() => log.find(e => e.method === 'POST')?.body?.labels).toEqual({ engine: 'llama', node: 'n-edge' })
   })
 
+  test('shows the local and combined capacity of a node with usable split workers', async ({ page }) => {
+    const nodes = splitServerNodes().map(n => (n.id === 'n-gpu1'
+      ? {
+        ...n,
+        split_capacity: [
+          { engine: 'llama', workers: 2, memory_bytes: 48 * GB, local_total_bytes: 48 * GB, local_available_bytes: 19 * GB, combined_total_bytes: 96 * GB, combined_available_bytes: 67 * GB },
+          { engine: 'mlx', workers: 1, memory_bytes: 96 * GB },
+        ],
+      }
+      : n))
+    await mockSwarm(page, { nodes })
+    await mockSplit(page, { distributed: true })
+    await page.goto('/app/nodes')
+    const row = page.locator('[data-row][data-entity="gpu-box-1"]')
+    await expect(row.getByTestId('row-memory')).toContainText('29 / 48GB', { timeout: 15_000 })
+    await expect(row.getByTestId('row-memory')).toContainText('With split workers: 96 GB (llama.cpp RPC) · 144 GB (MLX)')
+    await row.getByRole('link', { name: 'gpu-box-1' }).click()
+    await expect(page.getByTestId('figure-capacity-llama')).toContainText('With split workers (llama.cpp RPC)')
+    await expect(page.getByTestId('figure-capacity-llama')).toContainText('96 GB')
+    await expect(page.getByTestId('figure-capacity-llama')).toContainText('2 attached workers')
+    await expect(page.getByTestId('figure-capacity-mlx')).toContainText('144 GB')
+  })
+
   test('in a cluster with no split server, says so and offers the setup', async ({ page }) => {
     await mockSwarm(page)
     await mockSplit(page)

@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Nœud",
       "nodeLabel": "Rattacher le worker à",
-      "nodeSub": "Les modèles que ce nœud charge utilisent le worker. Fixez le modèle sur ce nœud avec une règle de placement pour qu’il y soit chargé. Vous pourrez changer de nœud plus tard sur la page Nœuds.",
+      "nodeSub": "Les modèles que ce nœud charge utilisent le worker. Le planificateur compte la mémoire du worker dans la capacité de ce nœud pour les modèles compatibles ; fixez le modèle sur ce nœud avec une règle de placement seulement si vous voulez l’y forcer. Vous pourrez changer de nœud plus tard sur la page Nœuds.",
       "nodeServer": "Cette instance (elle n’exécute aucun modèle dans un cluster)",
       "nodePick": "Choisir un serveur de découpage",
       "nodeOffline": "{{name}} (hors ligne)"
@@ -403,7 +403,11 @@
     "replicaCap": "Capacité des réplicas",
     "replicaCapSub": "Limiter le nombre de réplicas d'un modèle pouvant s'exécuter ici.",
     "labels": "Labels",
-    "labelsSub": "Les labels décrivent ce worker et déterminent quelles règles de placement peuvent l'utiliser."
+    "labelsSub": "Les labels décrivent ce worker et déterminent quelles règles de placement peuvent l'utiliser.",
+    "splitCapacityLabel": "Avec les workers de split ({{engine}})",
+    "splitCapacityNote": "Avec les workers de split : {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} worker attaché",
+    "splitWorkers_other": "{{count}} workers attachés"
   },
   "leave": {
     "reloadDrain": "se charge sur un autre nœud sain qui convient pendant que celui-ci continue de le servir, puis quitte ce nœud. S'il n'a pas de règle et qu'il est inactif (non épinglé, pas utilisé récemment), il est retiré à la place. La mémoire libre n'est pas comparée ici.",
@@ -526,7 +530,8 @@
     "selectGroup": "Sélectionner le groupe {{name}}",
     "noMatch": "Aucun nœud ne correspond à la vue actuelle.",
     "approve": "Approuver {{name}}",
-    "memoryAria": "{{used}} sur {{total}} utilisés, {{percent}} pour cent"
+    "memoryAria": "{{used}} sur {{total}} utilisés, {{percent}} pour cent",
+    "withSplitWorkers": "Avec les workers de split : {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} modèle",

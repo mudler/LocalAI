@@ -179,6 +179,10 @@ that names the replacement.
 In a cluster each worker also carries `node_offline` (its node is offline),
 `node_note` (why a worker attached to no node was detached) and `node_relay`
 (`{state, reason, relays}`, see [Relays for the nodes](#relays-for-the-nodes)).
+`GET /api/nodes` and `GET /api/nodes/{id}` add the node's usable
+`split_capacity` per engine, with its local and combined total and available
+memory (also returned by the assistant tool `list_nodes`); see
+[Attach a worker](#attach-a-worker).
 
 A worker invite is `POST /api/p2p/invites` with `kind` `split` and
 `labels: {engine: "llama" | "mlx", node: "<node ID>"}` (default engine `llama`).
@@ -254,10 +258,36 @@ names no node; with two or more, choose one; with none, the page says so and
 offers **Set up a split server**. A worker that is attached to the frontend is
 not used in a cluster, and the page says so. A worker whose node is offline
 stays attached and shows **Node offline**; nothing moves it to another node.
-The router does not count the memory of the workers when it places a model, so
-pin the model to the node with a
+The scheduler counts the usable memory of the workers attached to a node as
+part of that node's capacity for compatible models: llama.cpp models
+(`llama-cpp` and its builds) use the `llama` workers, and `mlx-distributed`
+models use the `mlx` workers. A model that sets its own `grpc_servers` or
+`hostfile` does not use the attached workers and counts none of their memory.
+
+Only workers the node can actually use count: a worker must be online in a
+fresh node report (reports older than one minute count as offline), still
+attached to the node in the database, and on a path the node may use. A worker
+waiting on a slow relay counts only after **Use anyway**; a worker reachable
+only through a public relay never counts. A worker that goes offline, is
+detached, is revoked, or whose node stops being a split server stops counting
+at once, so a model that no longer fits is not placed there again. A model
+that is already loaded keeps the workers it loaded with until it is loaded
+again.
+
+Workers report their memory when they connect. The combined figure is an
+estimate because workers do not report how much memory their loaded models
+use. A local weight file also gives an advisory size estimate, so the router
+may still try a load when no node appears to have room.
+
+The node's VRAM budget still caps its own local memory, and the scheduler's
+soft reservations apply to the combined capacity. The **Workers** page shows
+the local capacity and the capacity with each engine's workers beside it, and
+`GET /api/nodes` and `GET /api/nodes/{id}` carry the same figures as
+`split_capacity` (`engine`, `workers`, `memory_bytes`, `local_total_bytes`,
+`local_available_bytes`, `combined_total_bytes`, `combined_available_bytes`).
+You can still pin a model to the node with a
 [placement rule]({{% relref "/administration/distributed-mode" %}}) (a node
-selector), and load it again after a worker joins, leaves or moves.
+selector) when you want to.
 
 How the parts find each other:
 

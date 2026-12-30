@@ -4,7 +4,7 @@ import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 
 import { useTranslation } from 'react-i18next'
 import { nodesApi, settingsApi } from '../utils/api'
 import { capacityReading, nodeLifecycleAction, vramReading } from '../utils/nodeFleet'
-import { attentionOf, isDown, leavePreview, memoryOf, shortPeer, updateTargets } from '../utils/swarm'
+import { attentionOf, combinedMemoriesOf, isDown, leavePreview, memoryOf, shortPeer, updateTargets } from '../utils/swarm'
 import { nodeConnections } from '../utils/workerRoster'
 import { weightsInForce } from '../utils/connectionWeights'
 import { hardwareOf, statusOf } from '../utils/workerStatus'
@@ -33,7 +33,7 @@ import NodeStorage, { NO_DRAFTS } from '../components/nodes/NodeStorage'
 import UnsavedChangesGuard from '../components/UnsavedChangesGuard'
 import KeyValueChips from '../components/nodes/KeyValueChips'
 import { canEditEviction, clusterEviction } from '../components/nodes/nodeEviction'
-import { formatVRAM, timeAgo } from '../components/nodes/nodeStatus'
+import { formatBytes, formatVRAM, timeAgo } from '../components/nodes/nodeStatus'
 import SwarmDialog from '../components/swarm/SwarmDialog'
 import LeaveList from '../components/swarm/LeaveList'
 import NodeEviction from '../components/swarm/NodeEviction'
@@ -259,8 +259,19 @@ export default function NodeDetail() {
 
   const figure = (key, label, value, sub, unit) => ({ id: key, label, value, sub, unit, dim: down })
   const notReported = (key, label) => figure(key, label, NO_VALUE, tc('reading.unreported'))
+  const combinedMemory = isAgent ? [] : combinedMemoriesOf(node)
+  const engineLabel = engine => t(`split.engine.${engine === 'mlx' ? 'mlx' : 'llama'}`)
+  const splitMemoryNote = combinedMemory
+    .map(c => t('detail.splitCapacityNote', { memory: formatBytes(c.total), engine: engineLabel(c.engine) }))
+    .join(' · ')
   const figures = [
     ...(isAgent ? [] : rateFigures({ reading: telemetry, history, down, t: tc, now })),
+    ...combinedMemory.map(c => figure(
+      `capacity-${c.engine}`,
+      t('detail.splitCapacityLabel', { engine: engineLabel(c.engine) }),
+      formatBytes(c.total),
+      t('detail.splitWorkers', { count: c.workers }),
+    )),
     figure('flight', t('detail.inFlight'), String(node.in_flight_count ?? NO_VALUE)),
     cpuPercent === null
       ? notReported('cpu', 'CPU')
@@ -348,7 +359,7 @@ export default function NodeDetail() {
           <MachineBand
             lastSeen={Date.parse(node.last_heartbeat)}
             reading={telemetry} memory={memoryOf(node)} history={history} plotted={charts.plotted} window={charts.window} down={down} now={now}
-            memoryNote={vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null}
+            memoryNote={[vram?.detected ? t('detail.vramBudgetOf', { detected: formatVRAM(vram.detected) }) : null, splitMemoryNote].filter(Boolean).join(' · ') || null}
           />
         </div>
       )}

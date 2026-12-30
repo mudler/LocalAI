@@ -63,6 +63,69 @@ export function memoryOf(node) {
   return null
 }
 
+const finiteNumber = value => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+const positiveNumber = value => {
+  const n = finiteNumber(value)
+  return n !== null && n > 0 ? n : null
+}
+
+// The usable memory attached model-split workers add to a node, one entry per
+// engine the controller counted. The controller derives it from fresh reports
+// and current attachments; the UI only renders what it reports.
+export function splitCapacitiesOf(node) {
+  const list = Array.isArray(node?.split_capacity) ? node.split_capacity : []
+  const seen = new Set()
+  const out = []
+  for (const row of list) {
+    if (!row || typeof row.engine !== 'string' || !row.engine || seen.has(row.engine)) continue
+    const memory = positiveNumber(row.memory_bytes)
+    if (!memory) continue
+    seen.add(row.engine)
+    const workers = positiveNumber(row.workers)
+    out.push({
+      engine: row.engine,
+      workers: workers ?? 0,
+      memory,
+      localTotal: positiveNumber(row.local_total_bytes),
+      localAvailable: finiteNumber(row.local_available_bytes),
+      combinedTotal: positiveNumber(row.combined_total_bytes),
+      combinedAvailable: finiteNumber(row.combined_available_bytes),
+    })
+  }
+  return out
+}
+
+// The capacity of a node with each engine's usable split workers added to its
+// local memory. One entry per engine, so llama.cpp and MLX are never summed
+// together when they cannot serve the same model.
+export function combinedMemoriesOf(node) {
+  const local = memoryOf(node)
+  const localTotal = local?.total ?? null
+  const localAvailable = local?.available ?? null
+  const out = []
+  for (const cap of splitCapacitiesOf(node)) {
+    const nodeTotal = cap.localTotal ?? localTotal
+    const nodeAvailable = cap.localAvailable ?? localAvailable
+    const total = cap.combinedTotal ?? ((nodeTotal ?? 0) + cap.memory)
+    if (!(total > 0)) continue
+    const availableRaw = cap.combinedAvailable ?? ((nodeAvailable ?? 0) + cap.memory)
+    const available = Math.min(total, Math.max(0, availableRaw))
+    const used = total - available
+    out.push({
+      engine: cap.engine,
+      workers: cap.workers,
+      memory: cap.memory,
+      localTotal: nodeTotal ?? total - cap.memory,
+      localAvailable: nodeAvailable ?? Math.max(0, available - cap.memory),
+      total,
+      available,
+      used,
+      usagePercent: total > 0 ? (used / total) * 100 : 0,
+    })
+  }
+  return out
+}
+
 // ---- Rules ------------------------------------------------------------------
 
 export function selectorOf(rule) {

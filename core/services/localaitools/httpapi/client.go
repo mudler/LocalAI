@@ -26,6 +26,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/localaitools"
 	"github.com/mudler/LocalAI/core/services/modeladmin"
 	"github.com/mudler/LocalAI/core/services/modelupdates"
+	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/previousversions"
 	"github.com/mudler/LocalAI/core/services/upgraderun"
 	"github.com/mudler/LocalAI/pkg/httpclient"
@@ -832,14 +833,15 @@ func (c *Client) GetWorkerHistory(ctx context.Context, q localaitools.WorkerHist
 
 func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 	var raw []struct {
-		ID          string                        `json:"id"`
-		Address     string                        `json:"address"`
-		HTTPAddress string                        `json:"http_address"`
-		Status      string                        `json:"status"`
-		Attached    string                        `json:"attached"`
-		PeerID      string                        `json:"peer_id"`
-		SplitServer bool                          `json:"split_server"`
-		RouteState  []localaitools.NodeRouteState `json:"route_state"`
+		ID            string                        `json:"id"`
+		Address       string                        `json:"address"`
+		HTTPAddress   string                        `json:"http_address"`
+		Status        string                        `json:"status"`
+		Attached      string                        `json:"attached"`
+		PeerID        string                        `json:"peer_id"`
+		SplitServer   bool                          `json:"split_server"`
+		SplitCapacity []nodes.NodeSplitCapacity     `json:"split_capacity"`
+		RouteState    []localaitools.NodeRouteState `json:"route_state"`
 		// The drain of the node, when it drains.
 		DrainDeadline   string `json:"drain_deadline"`
 		LeavingReplicas int    `json:"leaving_replicas"`
@@ -861,6 +863,7 @@ func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 			Route:           localaitools.NodeRoute(strings.Split(n.Attached, ","), n.PeerID),
 			PeerID:          n.PeerID,
 			SplitServer:     n.SplitServer,
+			SplitCapacity:   n.SplitCapacity,
 			Routes:          n.RouteState,
 			Status:          n.Status,
 			DrainDeadline:   n.DrainDeadline,

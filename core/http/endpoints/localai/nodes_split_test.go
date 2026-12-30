@@ -91,6 +91,35 @@ var _ = Describe("The split exchange of a backend node", func() {
 		Expect(rep.Report.Workers[0].State).To(Equal("online"))
 	})
 
+	It("exposes the usable split capacity of a node with its local and combined figures", func() {
+		id := register(&nodes.BackendNode{
+			Name: "gpu-capacity", NodeType: nodes.NodeTypeBackend, SplitServer: true,
+			TotalVRAM: 16 << 30, AvailableVRAM: 8 << 30,
+		})
+		registry.SetSplitAttachmentSource(func(context.Context) ([]nodes.SplitAttachment, error) {
+			return []nodes.SplitAttachment{{DeviceID: "d1", NodeID: id, Engine: "llama"}}, nil
+		})
+		code, _ := exchange(id, `{"peer_id":"peer-n","workers":[{"device_id":"d1","state":"online","engine":"llama","memory_bytes":25769803776,"path":{"kind":"direct"}}]}`, WithSplitNodes(splitSource{}))
+		Expect(code).To(Equal(http.StatusOK))
+
+		e := echo.New()
+		rec := httptest.NewRecorder()
+		c := e.NewContext(httptest.NewRequest(http.MethodGet, "/api/nodes", nil), rec)
+		Expect(ListNodesEndpoint(registry)(c)).To(Succeed())
+		var listed []nodes.NodeWithExtras
+		Expect(json.Unmarshal(rec.Body.Bytes(), &listed)).To(Succeed())
+		Expect(listed).To(HaveLen(1))
+		Expect(listed[0].SplitCapacity).To(HaveLen(1))
+		cap := listed[0].SplitCapacity[0]
+		Expect(cap.Engine).To(Equal("llama"))
+		Expect(cap.Workers).To(Equal(1))
+		Expect(cap.MemoryBytes).To(Equal(uint64(24 << 30)))
+		Expect(cap.LocalTotalBytes).To(Equal(uint64(16 << 30)))
+		Expect(cap.LocalAvailableBytes).To(Equal(uint64(8 << 30)))
+		Expect(cap.CombinedTotalBytes).To(Equal(uint64(40 << 30)))
+		Expect(cap.CombinedAvailableBytes).To(Equal(uint64(32 << 30)))
+	})
+
 	It("writes nothing for a node that runs no host, and still answers", func() {
 		id := register(&nodes.BackendNode{Name: "gpu-2", NodeType: nodes.NodeTypeBackend})
 		code, a := exchange(id, `{}`, WithSplitNodes(splitSource{}))

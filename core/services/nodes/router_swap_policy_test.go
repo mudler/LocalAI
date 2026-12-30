@@ -217,7 +217,7 @@ var _ = Describe("Scheduler memory policy", func() {
 		// two frontends that pick the node at the same time.
 		var placed []*replicaPlacement
 		for _, m := range []string{"cold-1", "cold-2"} {
-			p, err := r.placeNewReplica(ctx, m, &pb.ModelOptions{}, nil, nil)
+			p, err := r.placeNewReplica(ctx, "", m, &pb.ModelOptions{}, nil, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(p.node.ID).To(Equal(a.ID))
 			_, claimed, err := registry.ClaimLoadJobOn(ctx, m, p.node.ID, "frontend-"+m)

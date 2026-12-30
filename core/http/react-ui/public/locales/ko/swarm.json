@@ -55,7 +55,7 @@
       },
       "nodeTitle": "노드",
       "nodeLabel": "워커를 연결할 노드",
-      "nodeSub": "이 노드가 로드하는 모델이 워커를 사용합니다. 모델이 이 노드에서 로드되도록 배치 규칙으로 모델을 이 노드에 고정하세요. 노드는 나중에 노드 페이지에서 바꿀 수 있습니다.",
+      "nodeSub": "이 노드가 로드하는 모델이 워커를 사용합니다. 스케줄러는 호환되는 모델의 경우 워커 메모리를 이 노드 용량의 일부로 계산합니다. 강제로 이 노드에서 로드하려는 경우에만 배치 규칙으로 모델을 고정하세요. 노드는 나중에 노드 페이지에서 바꿀 수 있습니다.",
       "nodeServer": "이 인스턴스 (클러스터에서는 모델을 실행하지 않음)",
       "nodePick": "분할 서버 선택",
       "nodeOffline": "{{name}} (오프라인)"
@@ -403,7 +403,11 @@
     "replicaCap": "복제본 용량",
     "replicaCapSub": "여기에서 실행할 수 있는 단일 모델 복제본 수를 제한합니다.",
     "labels": "레이블",
-    "labelsSub": "레이블은 이 워커를 설명하고 어떤 배치 규칙에서 이를 사용할지 결정합니다."
+    "labelsSub": "레이블은 이 워커를 설명하고 어떤 배치 규칙에서 이를 사용할지 결정합니다.",
+    "splitCapacityLabel": "분할 워커 포함 ({{engine}})",
+    "splitCapacityNote": "분할 워커 포함: {{memory}} ({{engine}})",
+    "splitWorkers_one": "연결된 워커 {{count}}개",
+    "splitWorkers_other": "연결된 워커 {{count}}개"
   },
   "leave": {
     "reloadDrain": "이 노드가 계속 제공하는 동안 조건에 맞는 다른 정상 노드에 로드된 뒤 이 노드를 떠납니다. 규칙이 없고 유휴 상태이면(고정되지 않았고 최근에 사용되지 않음) 대신 제거됩니다. 여기서는 여유 메모리를 비교하지 않습니다.",
@@ -526,7 +530,8 @@
     "selectGroup": "{{name}} 그룹 선택",
     "noMatch": "현재 보기와 일치하는 노드가 없습니다.",
     "approve": "{{name}} 승인",
-    "memoryAria": "{{used}} / {{total}} 사용됨, {{percent}}퍼센트"
+    "memoryAria": "{{used}} / {{total}} 사용됨, {{percent}}퍼센트",
+    "withSplitWorkers": "분할 워커 포함: {{value}}"
   },
   "row": {
     "modelCount_one": "모델 {{count}}개",

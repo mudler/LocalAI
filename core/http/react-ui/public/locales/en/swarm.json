@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Node",
       "nodeLabel": "Attach the worker to",
-      "nodeSub": "Models that this node loads use the worker. Pin the model to the node with a placement rule, so that it loads there. You can change the node later on the Nodes page.",
+      "nodeSub": "Models that this node loads use the worker. The scheduler counts the worker's memory as part of this node's capacity for compatible models. Use a placement rule to pin a model to this node. You can change the node later on the Nodes page.",
       "nodeServer": "This instance (it runs no models in a cluster)",
       "nodePick": "Choose a split server",
       "nodeOffline": "{{name}} (offline)"
@@ -214,7 +214,8 @@
     "noMatch": "No nodes match the current view.",
     "approve": "Approve {{name}}",
     "memoryAria": "{{used}} of {{total}} used, {{percent}} percent",
-    "memoryShort": "Memory"
+    "memoryShort": "Memory",
+    "withSplitWorkers": "With split workers: {{value}}"
   },
   "bulk": {
     "label": "Selected nodes",
@@ -398,7 +399,11 @@
     "labels": "Labels",
     "labelsSub": "Labels describe this worker and decide which placement rules may use it.",
     "drainingLeaving": "Models still here: {{count}}. Anything left at {{time}} is removed.",
-    "drainingEmpty": "Nothing is left on it. You can stop the worker now."
+    "drainingEmpty": "Nothing is left on it. You can stop the worker now.",
+    "splitCapacityLabel": "With split workers ({{engine}})",
+    "splitCapacityNote": "With split workers: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} attached worker",
+    "splitWorkers_other": "{{count}} attached workers"
   },
   "drain": {
     "title": "Drain {{name}}?",
