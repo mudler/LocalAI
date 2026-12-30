@@ -158,7 +158,8 @@ int vad(float pcmf32[], size_t pcmf32_len, float **segs_out,
 }
 
 int transcribe(uint32_t threads, char *lang, bool translate, bool tdrz,
-               float pcmf32[], size_t pcmf32_len, size_t *segs_out_len, char *prompt) {
+               float pcmf32[], size_t pcmf32_len, size_t *segs_out_len, char *prompt,
+               float temperature) {
   whisper_full_params wparams =
       whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
 
@@ -174,6 +175,9 @@ int transcribe(uint32_t threads, char *lang, bool translate, bool tdrz,
   wparams.print_progress = true;
   wparams.tdrz_enable = tdrz;
   wparams.initial_prompt = prompt;
+  // 0 keeps whisper.cpp's default: start greedy and fall back to higher
+  // temperatures on decode failure, which is what OpenAI does for 0 too.
+  wparams.temperature = temperature;
   wparams.vad = !vad_model.empty();
   wparams.vad_model_path = vad_model.c_str();
 
