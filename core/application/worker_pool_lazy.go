@@ -97,13 +97,15 @@ func (a *Application) buildWorkers() (*WorkerPool, error) {
 	if err != nil || pool == nil {
 		return nil, err
 	}
-	a.attachWorkerPool(pool)
-	hookLoadOutcomes(a.loadOutcomes, pool.Router)
-	a.workers.Store(pool)
 	ctx := cfg.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	// Before the router of the pool sees a request.
+	a.resyncPoolRevisions(ctx, pool)
+	a.attachWorkerPool(pool)
+	hookLoadOutcomes(a.loadOutcomes, pool.Router)
+	a.workers.Store(pool)
 	pool.Start(ctx)
 	return pool, nil
 }
