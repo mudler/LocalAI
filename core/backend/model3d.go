@@ -31,7 +31,11 @@ type Model3DGenerationOptions struct {
 // outlives the request, but keeps its privacy level.
 func Model3DGeneration(ctx context.Context, options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
 	ctx = privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx))
-	opts := ModelOptions(modelConfig, appConfig)
+	return Model3DGenerationContext(ctx, options, loader, modelConfig, appConfig)
+}
+
+func Model3DGenerationContext(ctx context.Context, options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
+	opts := ModelOptions(modelConfig, appConfig, model.WithContext(ctx))
 	inferenceModel, err := loader.Load(opts...)
 	if err != nil {
 		recordModelLoadFailure(appConfig, modelConfig.Name, modelConfig.Backend, err, nil)
@@ -62,11 +66,12 @@ func Model3DGeneration(ctx context.Context, options Model3DGenerationOptions, lo
 		traceType := trace.BackendTrace3DGeneration
 		traceSummary := "3d: " + options.Quality
 		traceData := map[string]any{}
-		if options.Params["operation"] == "print_remesh" {
+		if options.Params["operation"] == "print_remesh" || options.Params["operation"] == "remesh" {
 			traceType = trace.BackendTrace3DRemesh
 			traceSummary = "3d: remesh"
 			traceData["detail_percent"] = options.Params["detail_percent"]
 			traceData["has_mesh"] = options.Image != ""
+			traceData["parameters"] = maps.Clone(options.Params)
 		} else {
 			traceData = map[string]any{
 				"seed":          options.Seed,

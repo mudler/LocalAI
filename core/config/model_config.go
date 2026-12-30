@@ -3037,12 +3037,12 @@ func (c *ModelConfig) GuessUsecases(u ModelConfigUsecase) bool {
 	}
 
 	if (u & FLAG_3D) == FLAG_3D {
-		threeDBackends := []string{"trellis2cpp"}
+		threeDBackends := []string{"trellis2cpp", "meshremesh"}
 		if !slices.Contains(threeDBackends, backend) {
 			return false
 		}
 	}
-	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && backend != "kimodocpp" {
+	if (u&FLAG_3D_ANIMATION) == FLAG_3D_ANIMATION && backend != "kimodocpp" && backend != "skintokenscpp" {
 		return false
 	}
 
