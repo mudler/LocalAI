@@ -191,6 +191,18 @@ func TestExecutable(t *testing.T) {
 			t.Fatalf("got %+v", r.Findings)
 		}
 	})
+	t.Run("the package's execute bit wins over the file mode", func(t *testing.T) {
+		// What a zip unpacked on Windows looks like: no bit on disk.
+		d := pkg(t, hello(), map[string][]byte{"hello": []byte("x")})
+		r := lint.Dir(d, lint.Options{Host: host(), ExecBit: func(string) bool { return true }})
+		if codes(r, lint.Error)[lint.CodeExecutableMode] {
+			t.Fatalf("got %+v", r.Findings)
+		}
+		r = lint.Dir(good(t), lint.Options{Host: host(), ExecBit: func(string) bool { return false }})
+		if !codes(r, lint.Error)[lint.CodeExecutableMode] {
+			t.Fatalf("got %+v", r.Findings)
+		}
+	})
 	t.Run("source tree skips the executable", func(t *testing.T) {
 		r := lint.Dir(pkg(t, hello(), map[string][]byte{}), lint.Options{Host: host(), Source: true})
 		if !r.OK() {
