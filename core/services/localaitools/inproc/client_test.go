@@ -27,7 +27,6 @@ import (
 	"github.com/mudler/LocalAI/core/services/testutil"
 	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
@@ -281,7 +280,7 @@ var _ = Describe("inproc.Client model scheduling", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		registry, err = nodes.NewNodeRegistry(db)
 		Expect(err).ToNot(HaveOccurred())
@@ -567,7 +566,7 @@ var _ = Describe("inproc.Client model config changes in a cluster", func() {
 
 	BeforeEach(func() {
 		ctx = context.Background()
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "nodes.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		registry, err = nodes.NewNodeRegistry(db)
 		Expect(err).ToNot(HaveOccurred())

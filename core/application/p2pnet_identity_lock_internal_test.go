@@ -10,7 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	sqlite "github.com/glebarez/sqlite"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
@@ -20,6 +19,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/messaging"
 	"github.com/mudler/LocalAI/core/services/p2pnet"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
@@ -34,7 +34,7 @@ var _ = Describe("P2P identity of frontends", func() {
 
 	BeforeEach(func() {
 		var err error
-		db, err = gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		db, err = sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		// The P2P host may still write below the data path while it stops.
 		data, err = os.MkdirTemp("", "p2p-shared-data-*")

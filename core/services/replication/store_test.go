@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,11 +36,9 @@ func writeTest(file string, b []byte) {
 
 func testDB(file string) *sql.DB {
 	GinkgoHelper()
-	driver := "sqlite3"
-	if !slices.Contains(sql.Drivers(), driver) {
-		driver = "sqlite"
-	}
-	db, err := sql.Open(driver, file)
+	// GORM registers a sqlite3 stub even when cgo is disabled. Exercise
+	// the same pure-Go driver as the primary in both build configurations.
+	db, err := sql.Open("sqlite", file)
 	Expect(err).NotTo(HaveOccurred())
 	DeferCleanup(db.Close)
 	_, err = db.Exec("PRAGMA journal_mode=WAL")

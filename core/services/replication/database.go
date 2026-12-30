@@ -12,24 +12,28 @@ import (
 	"strings"
 	"time"
 
-	_ "github.com/glebarez/go-sqlite" // the same SQLite engine as in-process LocalAI writers
 	bolt "go.etcd.io/bbolt"
+	_ "modernc.org/sqlite" // the same SQLite engine as in-process LocalAI writers
 )
 
 // LocalAI's main databases use the pure Go engine even in cgo builds. A
 // second SQLite library in the same process would not share lock bookkeeping.
 // Never open the live file with os.Open just to probe its header either.
 func snapshotCore(ctx context.Context, name, dst string) error {
-	// Keep drive letters in the path instead of a URL authority on
-	// Windows. SQLite accepts slashes on all supported platforms.
-	escaped := strings.ReplaceAll(url.PathEscape(filepath.ToSlash(name)), "%2F", "/")
-	db, err := sql.Open("sqlite", "file:"+escaped+"?mode=ro&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", sqliteReadOnlyURI(name))
 	if err != nil {
 		return err
 	}
 	defer func() { _ = db.Close() }()
 	_, err = db.ExecContext(ctx, "VACUUM INTO ?", dst)
 	return err
+}
+
+func sqliteReadOnlyURI(name string) string {
+	// Keep drive letters in the path instead of a URL authority on
+	// Windows. SQLite accepts slashes on all supported platforms.
+	escaped := strings.ReplaceAll(url.PathEscape(filepath.ToSlash(name)), "%2F", "/")
+	return "file:" + escaped + "?mode=ro&_pragma=busy_timeout(5000)"
 }
 
 func sqlitePath(dsn string) (string, error) {

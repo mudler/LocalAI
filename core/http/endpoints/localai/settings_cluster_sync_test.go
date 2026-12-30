@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 
-	sqlite "github.com/glebarez/sqlite"
 	"github.com/labstack/echo/v4"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -20,6 +19,7 @@ import (
 	. "github.com/mudler/LocalAI/core/http/endpoints/localai"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
@@ -44,7 +44,7 @@ var _ = Describe("Cluster-wide settings on two frontends", func() {
 		ctx, cancel = context.WithCancel(context.Background())
 		DeferCleanup(cancel)
 		bus = testutil.NewFakeBus()
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		store, err = clustersettings.NewDBStore(db)
 		Expect(err).ToNot(HaveOccurred())

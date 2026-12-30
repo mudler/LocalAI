@@ -4,12 +4,12 @@ import (
 	"context"
 	"path/filepath"
 
-	sqlite "github.com/glebarez/sqlite"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
 
 	"github.com/mudler/LocalAI/core/config"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 )
 
 var _ = Describe("P2P owner record", func() {
@@ -17,7 +17,7 @@ var _ = Describe("P2P owner record", func() {
 	var s p2pOwnerStore
 
 	BeforeEach(func() {
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "owners.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "owners.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(migrateP2POwners(ctx, db)).To(Succeed())
 		s = newP2POwnerStore(db)
