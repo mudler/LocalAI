@@ -732,11 +732,15 @@ func addResponseGrammar(cfg *config.ModelConfig, funcs functions.Functions, shou
 		funcsWithNoAction := make(functions.Functions, len(funcs))
 		copy(funcsWithNoAction, funcs)
 
-		if !cfg.FunctionsConfig.DisableNoAction {
+		// tool_choice "required" names no tool: keep every tool, but leave
+		// out the no-action function so the model has to call one of them.
+		toolRequired := !cfg.ShouldCallSpecificFunction() && cfg.FunctionToCall() == "required"
+
+		if !cfg.FunctionsConfig.DisableNoAction && !toolRequired {
 			funcsWithNoAction = append(funcsWithNoAction, noActionGrammar)
 		}
 
-		if cfg.FunctionToCall() != "" {
+		if cfg.ShouldCallSpecificFunction() {
 			funcsWithNoAction = funcsWithNoAction.Select(cfg.FunctionToCall())
 		}
 

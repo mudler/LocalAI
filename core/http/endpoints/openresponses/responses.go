@@ -217,13 +217,17 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 			funcsWithNoAction := make(functions.Functions, len(funcs))
 			copy(funcsWithNoAction, funcs)
 
+			// tool_choice "required" names no tool: keep every tool, but leave
+			// out the no-action function so the model has to call one of them.
+			toolRequired := !cfg.ShouldCallSpecificFunction() && cfg.FunctionToCall() == "required"
+
 			// Append no-action function unless disabled
-			if !cfg.FunctionsConfig.DisableNoAction {
+			if !cfg.FunctionsConfig.DisableNoAction && !toolRequired {
 				funcsWithNoAction = append(funcsWithNoAction, noActionGrammar)
 			}
 
 			// Force picking one of the functions by the request
-			if cfg.FunctionToCall() != "" {
+			if cfg.ShouldCallSpecificFunction() {
 				funcsWithNoAction = funcsWithNoAction.Select(cfg.FunctionToCall())
 			}
 
