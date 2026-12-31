@@ -171,3 +171,43 @@ class TestBackendServicer(unittest.TestCase):
             self.fail("Embedding service failed")
         finally:
             self.tearDown()
+    def test_chat_template_receives_message_dicts(self):
+        """
+        With use_tokenizer_template, the chat template must get plain dicts
+        with tool_calls decoded: proto Messages keep tool_calls as a JSON
+        string, so templates that walk message.tool_calls fail.
+        """
+        import asyncio, sys, os
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from backend import BackendServicer
+
+        class Captured(Exception):
+            pass
+
+        class FakeTokenizer:
+            def apply_chat_template(self, messages, **kwargs):
+                self.messages = messages
+                raise Captured()
+
+        servicer = BackendServicer()
+        servicer.tokenizer = FakeTokenizer()
+        request = backend_pb2.PredictOptions(
+            UseTokenizerTemplate=True,
+            Messages=[
+                backend_pb2.Message(role="user", content="Weather in Paris?"),
+                backend_pb2.Message(
+                    role="assistant",
+                    tool_calls='[{"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{\\"city\\":\\"Paris\\"}"}}]',
+                ),
+                backend_pb2.Message(role="tool", content="21C", name="get_weather", tool_call_id="call_1"),
+            ],
+        )
+        with self.assertRaises(Captured):
+            asyncio.run(servicer.Predict(request, None))
+        self.assertEqual(servicer.tokenizer.messages, [
+            {"role": "user", "content": "Weather in Paris?"},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": {"city": "Paris"}}},
+            ]},
+            {"role": "tool", "content": "21C", "name": "get_weather", "tool_call_id": "call_1"},
+        ])
