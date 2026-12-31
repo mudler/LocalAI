@@ -115,8 +115,9 @@ curl http://localhost:8080/v1/chat/completions \
 ```
 
 The reply has `tool_calls` with the function name and its arguments. Send the
-result back as a `tool` message and the model answers in text. Tools and
-speech output do not work in the same request (see [Limits](#limits)).
+result back as a `tool` message and the model answers in text. With
+`modalities: ["text", "audio"]` the same request also returns speech, but the
+model calls the tool less often (see [Limits](#limits)).
 
 ### Chat with audio output
 
@@ -175,13 +176,19 @@ A call arrives as `response.function_call_arguments.done`. Answer it with a
   to talk about one second after the session opens, before the user says
   anything. In a session with tools it can make up a question and its
   answer. Wait for that reply to end, or cancel it, before the user speaks.
-- **Tools with speech output.** A request with tools and
-  `modalities: ["text", "audio"]` does not call the tools. The model answers
-  in speech and can make up the result the tool would give. Send tool
-  requests without audio output.
-- **Speech output is plain.** With `modalities: ["text", "audio"]` the server
-  uses its own voice prompt, so a system prompt and tools have no effect on
-  that request. The voice is not selectable.
+- **Tools with speech output.** With tools and
+  `modalities: ["text", "audio"]` the model sometimes speaks a sentence such
+  as "Let me check the weather" and stops without the call. In test runs on
+  Jetson Thor it called the tool in all 6 requests whose system prompt named
+  the task, in 4 of 7 with no system prompt, and in 3 of 5 with a generic
+  one; without audio output it called the tool every time. When it stops
+  without a call, it does not make up a result. A system prompt that says
+  what the assistant is for helps.
+- **Language of speech replies.** With `modalities: ["text", "audio"]`, no
+  system prompt and no tools, the server uses its default voice prompt, which
+  is in Chinese, and the model can answer an English question in Chinese. Set
+  a system prompt, for example "Always answer in English". The voice is not
+  selectable.
 - **No user transcript** in realtime sessions.
 
 ## Model configuration
@@ -236,8 +243,9 @@ speech-to-speech model (see
   input works only where `ffmpeg` is on the `PATH`.
 - **Speech.** With `"modalities": ["text", "audio"]` the reply has 16-bit PCM
   audio at 24 kHz. The voice is the model's default voice; `audio.voice` is
-  ignored. In this mode the server replaces the system prompt with its own
-  voice prompt, so a system prompt and tools have no effect.
+  ignored. The system prompt and the tools stay in the prompt. Without either,
+  the server uses its default voice prompt, which is in Chinese (see
+  [Limits](#limits)).
 - **Sampling.** `temperature`, `top_p`, `top_k`, `repeat_penalty`, `seed` and
   `max_tokens` (default 512) are sent to the server.
 - **Tools.** The tool list is put in the system prompt in the format the
