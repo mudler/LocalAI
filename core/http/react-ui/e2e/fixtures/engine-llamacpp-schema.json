@@ -3076,6 +3076,19 @@
       "hardware": "Any GPU, a model with its MTP head inside the file"
     },
     {
+      "key": "localai_dflash_one_stream",
+      "target": "option",
+      "path": "options",
+      "option": "localai_dflash_one_stream",
+      "type": "bool",
+      "default": "auto",
+      "doc": "A DFlash-family drafter (spec_type draft-dflash2 and the like), one request at a time: the drafter drafts 3 tokens at every step, 7 while the first two draft positions are accepted at about 0.84 or more (for example on structured text), and does not rest, where before automatic mode timed its drafting arms and rested the drafter between them (on structured text 40% of the steps were plain steps). The model verifies every draft token. Several requests keep their own rule. Automatic turns it on for a GPU that shares memory with the CPU (NVIDIA, compute capability 11.0 or newer) when no draft length is set; discrete cards keep the arms until they are measured. false keeps the arms.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_DFLASH_ONE_STREAM",
+      "hardware": "Any GPU, a DFlash-family drafter; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_prompt_chunk",
       "target": "option",
       "path": "options",
@@ -4120,6 +4133,9 @@
         },
         {
           "key": "localai_draft_accept_gate"
+        },
+        {
+          "key": "localai_dflash_one_stream"
         },
         {
           "key": "localai_gpu_sample_temp",

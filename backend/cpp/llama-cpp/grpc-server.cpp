@@ -3346,6 +3346,33 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     SRV_INF("%s", "spec_mode: the draft length of each round is priced on this machine (localai_draft_window_price)\n");
                 }
             }
+            // localai_dflash_one_stream (draft_policy.h, mode_params::one_fixed_len): a DFlash-family drafter alone, automatic
+            // mode by default, no draft length set. One decoding stream drafts a fixed 3 tokens at every step on the
+            // many-stream path, 7 while its acceptance gate is open (no arms, no rests of the drafter, no verdicts); two
+            // and more streams keep their verdicts.
+            // The arms rested the drafter on 40% of the steps of structured output (GB10, Qwen4-35B-A3B NVFP4, DFlash2).
+            // Unset: the device rule (device_rules.h, auto_dflash_one_stream). 0 keeps the arms, 1 turns it on.
+            const bool block_only = !drafters.empty() && std::all_of(drafters.begin(), drafters.end(),
+                [](serving_policy::drafter_kind k) { return k == serving_policy::drafter_kind::block; });
+            if (block_only && by_default && !spec_n_max_set && request->ngpulayers() != 0) {
+                const char * os = std::getenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM");
+                const bool on = os != nullptr ? !strcmp(os, "1") : localai_dev::auto_dflash_one_stream(localai_load_gpus());
+                if (on) {
+                    localai_default_env("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "1");
+                    localai_default_env("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1");
+                    SRV_INF("%s", "spec_mode: one stream drafts a fixed block at every step (localai_dflash_one_stream)\n");
+                }
+            }
+            // any other load: the switch is off (an MTP head on the GB10 also starts the path at one stream)
+            const char * os_any = std::getenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM");
+            if (os_any != nullptr && !strcmp(os_any, "1") && !(block_only && by_default && !spec_n_max_set && request->ngpulayers() != 0)) {
+#ifdef _WIN32
+                _putenv_s("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0");
+#else
+                setenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0", 1);
+#endif
+                SRV_INF("%s", "spec_mode: localai_dflash_one_stream acts only for a DFlash-family drafter in automatic mode with no draft length set; it is off for this load\n");
+            }
 #endif
 #if LOCALAI_HAS_SERVING_POLICY
             // Automatic mode decides per number of streams, so it pauses only where the

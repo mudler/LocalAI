@@ -322,6 +322,23 @@ inline bool auto_gpu_sample_penalty(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
 
+// localai_dflash_one_stream (draft_policy.h, mode_params::one_fixed_len; drafting only changes how many tokens the model
+// checks at once): a DFlash-family drafter at one decoding stream drafts a fixed block at every step instead of the
+// arms of automatic mode, which rest the drafter between drafts. On for a load whose GPUs are NVIDIA GPUs that share
+// the memory of the CPU, compute capability 11.0 or newer, where it was measured faster. A discrete card keeps the
+// arms until it is measured.
+inline bool auto_dflash_one_stream(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!nvidia_unified_at_least(d, 1100)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // localai_mtp_len_tune (draft_policy.h, same output: drafting only changes how many tokens the model checks at once):
 // the draft length of an MTP head is measured on the machine instead of fixed. On for a load whose every GPU is an
 // NVIDIA card with its own memory. The unified-memory NVIDIA parts (Jetson Thor, GB10) keep the fixed lengths that

@@ -636,6 +636,12 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "A model with a multi-token prediction (MTP) head inside its file drafts a fixed number of tokens per round on some devices. With this switch the drafter drafts a longer window (5 tokens) while the measured acceptance of the first two draft positions is high (about 0.84 or more, for example on structured output) and returns to the fixed length when it falls (about 0.79 or less). The model verifies every draft token, so each emitted token is the model's own choice. Off by default. A draft length that you set turns it off. The window price (localai_draft_window_price) replaces it when both are on.",
 	},
 	{
+		Row:    RowReplies,
+		Option: "localai_dflash_one_stream", Env: "LLAMA_LOCALAI_DFLASH_ONE_STREAM",
+		Patch: "draft_policy.h", Default: PatchAuto, Hardware: "Any GPU, a DFlash-family drafter; Automatic: NVIDIA with shared memory, 11.0 or newer",
+		Doc: "A DFlash-family drafter (spec_type draft-dflash2 and the like), one request at a time: the drafter drafts 3 tokens at every step, 7 while the first two draft positions are accepted at about 0.84 or more (for example on structured text), and does not rest, where before automatic mode timed its drafting arms and rested the drafter between them (on structured text 40% of the steps were plain steps). The model verifies every draft token. Several requests keep their own rule. Automatic turns it on for a GPU that shares memory with the CPU (NVIDIA, compute capability 11.0 or newer) when no draft length is set; discrete cards keep the arms until they are measured. false keeps the arms.",
+	},
+	{
 		Row: RowPrompts, ChangesOutput: true, Maximum: true,
 		Quality: "A change of the micro-batch alone (2048 to 1024) gives mean KL 0.040 at a 4K and 0.053 at a 16K context against the default output, the same top token at 93.0% and 93.3% (Qwen4-35B-A3B on GB10); the 4096 chunk gives 0.042 and 0.060, the same top token at 93.2% and 93.1%; with localai_ext_moe_fp4 on, the 4096 chunk against the 2048 chunk gives 0.071 and 0.062, the same top token at 89.3% and 89.9%; on Jetson Thor the 4096 chunk alone gives 0.021 and 0.018 against the 2048 chunk on Qwen4-35B-A3B, where a change of 2048 to 1024 gives 0.020 and 0.018, and 0.0022 and 0.0023 on NemoChonk Nano (0.0023 and 0.0021).",
 		Option:  "localai_prompt_chunk", Env: "LLAMA_LOCALAI_PROMPT_CHUNK",

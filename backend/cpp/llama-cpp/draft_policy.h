@@ -341,6 +341,12 @@ inline int32_t env_int_or(const char * name, int32_t def) {
     return (end != v && *end == '\0' && n >= 0 && n <= 64) ? (int32_t) n : def;
 }
 
+// LLAMA_LOCALAI_DFLASH_ONE_STREAM=1 (model option localai_dflash_one_stream): see mode_params::one_fixed_len.
+inline bool dflash_one_stream_from_env() {
+    const char * v = std::getenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM");
+    return v != nullptr && v[0] == '1' && v[1] == '\0';
+}
+
 // LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1 (model option localai_draft_accept_gate): where the many-stream path drafts a
 // fixed length, it drafts a longer one while the measured acceptance of the first two draft positions is high
 // (mode_params::accept_gate). Off when unset.
@@ -460,6 +466,17 @@ struct mode_params {
                                   // draft in the step). Measured on the GB10 and Thor with length 2.
     int32_t multi_few_len = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", 0);      // multi_fixed, few streams: this length (0 = multi_len)
     int32_t multi_few_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_FEW_STREAMS", 4); // "few" is up to this many streams
+    // LLAMA_LOCALAI_DFLASH_ONE_STREAM=1 (localai_dflash_one_stream; the LocalAI server sets it, and multi_streams 1, for
+    // a DFlash-family drafter by its device rule): with the path started at one stream, one decoding stream drafts
+    // one_fixed_len tokens at every step, with no verdicts and no probe steps, as multi_fixed does, and the acceptance
+    // gate below drafts one_gate_len tokens instead while the first two draft positions are accepted at gate_open or
+    // more (structured text). Two and more streams keep their own rule (multi_fixed or the verdicts). It wins over
+    // multi_few_len at one stream. GB10, Qwen4-35B-A3B NVFP4, DFlash2, one stream: a fixed 3 was the fastest length
+    // on documents and conversation, a fixed 7 on structured text (5 lost 1% on documents).
+    // LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN=N and LLAMA_LOCALAI_SPEC_ONE_GATE_LEN=N (0: no gate) set the lengths (tests and
+    // measurements). 0: off.
+    int32_t one_fixed_len = env_int_or("LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN", dflash_one_stream_from_env() ? 3 : 0);
+    int32_t one_gate_len  = env_int_or("LLAMA_LOCALAI_SPEC_ONE_GATE_LEN", 7);
     // Measured draft length of the many-stream path (LLAMA_LOCALAI_SPEC_LEN_TUNE=1). The path starts at
     // multi_len and, every tune_every windows, drafts one window at the next longer and one at the next
     // shorter length. The step time of each length is a running average of its own steps (it depends on the
@@ -1257,7 +1274,8 @@ public:
         // rested): it holds everything these streams decode, so a rest at the end of the earlier requests
         // (their last plain steps) needs no wake. On the GB10 (Qwen4-35B-A3B, 4 streams) that wake made a
         // quarter of the rounds plain. One stream already does this (mode_controller::new_request).
-        bool all_new = rest_fix();
+        const int32_t n_in = (int32_t) in.size();
+        bool all_new = rest_fix(n_in);
         for (const auto & s : in) {
             all_new = all_new && new_task(s);
         }
@@ -1276,7 +1294,7 @@ public:
             // the drafter skipped batches (a rest at one stream, or a pause): wake it before it drafts
             modes.woken();
             multi_wake_left = mode_par.wake;
-            if (mode_par.multi_fixed && multi_events < 16) {
+            if (fixed_at(n_in) && multi_events < 16) {
                 char nb[160];
                 multi_events++;
                 std::snprintf(nb, sizeof(nb), "spec_auto: %d decoding streams, the drafter rested: %d plain steps before it drafts again\n", (int) in.size(), (int) multi_wake_left);
@@ -1291,7 +1309,8 @@ public:
             last.multi_kind = -1;
             return out;
         }
-        if (!mode_par.multi_fixed && !m.drafting) {
+        const bool fixed = fixed_at(n_in);
+        if (!fixed && !m.drafting) {
             if (m.probe_left > 0 || m.hold > 0) {
                 if (m.probe_left == 0) {
                     m.hold--;
@@ -1305,19 +1324,22 @@ public:
             }
             m.drafting = true;
         }
-        if (!mode_par.multi_fixed && m.probe_left > 0) {
+        if (!fixed && m.probe_left > 0) {
             last.multi_kind = 2; // the plain step time is measured before the first verdict
             return out;
         }
-        int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && (int32_t) in.size() <= mode_par.multi_few_streams
+        int32_t want = mode_par.multi_fixed && mode_par.multi_few_len > 0 && n_in <= mode_par.multi_few_streams
                            ? mode_par.multi_few_len : mode_par.multi_len;
+        if (one_fixed(n_in)) {
+            want = mode_par.one_fixed_len;
+        }
         if (gate_on((int32_t) in.size())) {
             want = gate_plan(m, want, (int32_t) in.size());
         }
         const bool wp = wp_on((int32_t) in.size());
         if (wp) {
             want = wp_len(m, want, (int32_t) in.size());
-        } else if (mode_par.len_tune && !mode_par.multi_fixed) {
+        } else if (mode_par.len_tune && !fixed) {
             if (m.len <= 0) {
                 m.len   = std::max<int32_t>(1, std::min(want, tune_cap()));
                 m.since = std::max<int32_t>(0, mode_par.tune_every - 2); // the first probes come early
@@ -1326,7 +1348,7 @@ public:
         }
         const int32_t len = std::max<int32_t>(1, std::min(want, ceiling_seen));
         last.multi_len = len;
-        if ((mode_par.multi_fixed || wp) && !m.fixed_noted && multi_events < 16) {
+        if ((fixed || wp) && !m.fixed_noted && multi_events < 16) {
             char nb[160];
             m.fixed_noted = true;
             multi_events++;
@@ -1360,7 +1382,7 @@ public:
         if (gate_on((int32_t) mp.slots) && kind == 1 && mp.us > 0.0) {
             gate_fold(multi_[mp.key]);
         }
-        if (mode_par.multi_fixed || kind == 0 || kind == -1 || mp.us <= 0.0) {
+        if (fixed_at((int32_t) mp.slots) || kind == 0 || kind == -1 || mp.us <= 0.0) {
             return;
         }
         multi_state & m = multi_[mp.key];
@@ -1421,8 +1443,21 @@ public:
     // ---- acceptance gate (mode_params::accept_gate)
 
     bool gate_on(int32_t n_slots) const {
+        if (one_gate(n_slots)) {
+            return true;
+        }
         return mode_par.accept_gate && mode_par.multi_fixed && !mode_par.window_price &&
                !(mode_par.gate_yields && n_slots <= 1);
+    }
+
+    // localai_dflash_one_stream: the acceptance gate of one stream (mode_params::one_gate_len), with the thresholds
+    // and the guard of the gate.
+    bool one_gate(int32_t n_slots) const {
+        return one_fixed(n_slots) && mode_par.one_gate_len > mode_par.one_fixed_len && !mode_par.window_price;
+    }
+
+    bool gate_counting() const {
+        return mode_par.accept_gate || (mode_par.one_fixed_len > 0 && mode_par.multi_streams == 1 && mode_par.one_gate_len > mode_par.one_fixed_len);
     }
 
     // The draft length of this round for every slot: the fixed length, or the long one while the gate is open.
@@ -1446,7 +1481,8 @@ public:
             m.g_off_left--;
             return floor_len;
         }
-        const int32_t long_len = std::min(m.g_cap > 0 ? std::min(m.g_cap, mode_par.gate_len) : mode_par.gate_len, ceiling_seen);
+        const int32_t g_len = one_gate(n_slots) ? mode_par.one_gate_len : mode_par.gate_len;
+        const int32_t long_len = std::min(m.g_cap > 0 ? std::min(m.g_cap, g_len) : g_len, ceiling_seen);
         if (!open || long_len <= floor_len) {
             return floor_len;
         }
@@ -1530,8 +1566,18 @@ public:
     // rests) act where the many-stream path drafts a fixed length and wakes for 32 plain steps after a rest.
     // With the measured length (NVIDIA cards with their own memory) the same fixes measured 1% to 4% slower at
     // 4 and 8 streams on an RTX 5090, so that path keeps the old reading.
-    bool rest_fix() const {
-        return mode_par.multi_fixed && !mode_par.pending_rest;
+    bool rest_fix(int32_t n_slots) const {
+        return fixed_at(n_slots) && !mode_par.pending_rest;
+    }
+
+    // One decoding stream with a fixed draft of one_fixed_len tokens (mode_params::one_fixed_len).
+    bool one_fixed(int32_t n_slots) const {
+        return mode_par.one_fixed_len > 0 && mode_par.multi_streams == 1 && n_slots == 1;
+    }
+
+    // The many-stream path drafts a fixed length at this number of streams: no verdicts, no probes.
+    bool fixed_at(int32_t n_slots) const {
+        return mode_par.multi_fixed || one_fixed(n_slots);
     }
 
     bool wp_on(int32_t n_slots) const {
@@ -1852,7 +1898,7 @@ public:
             return;
         }
         last.valid = false;
-        if (last.paused && clean && n_tokens > last.n_base && rest_fix()) {
+        if (last.paused && clean && n_tokens > last.n_base && rest_fix(last.n_base)) {
             // no slot could draft because every slot still held a draft: the batch carried those drafts, so the
             // server ran the drafter on it (it rests only on a batch without drafts). Not a rest, no wake. On the
             // GB10 (Qwen4-35B-A3B, 4 streams) such steps after each new prompt cost 25% of the rounds in plain steps.
@@ -1915,7 +1961,7 @@ public:
         st.counts.add(n_draft, n_accepted);
         global.decay(par.decay_global);
         global.add(n_draft, n_accepted);
-        if (mode_par.accept_gate) {
+        if (gate_counting()) {
             gate_counts.decay(mode_par.gate_decay);
             gate_counts.add(n_draft, n_accepted);
         }

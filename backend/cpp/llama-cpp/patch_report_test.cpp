@@ -286,6 +286,16 @@ int main() {
         EXPECT(state_of(cpu, "localai_prompt_lane") == "on");
     }
 
+    // One stream with a DFlash-family drafter: off unless the variable is "1" (the server writes it by the device rule).
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DFLASH_ONE_STREAM", "1"}}));
+        EXPECT(state_of(on, "localai_dflash_one_stream") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0"}}));
+        EXPECT(state_of(zero, "localai_dflash_one_stream") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_dflash_one_stream") == "off");
+    }
+
     // The acceptance gate of the draft length: off unless the variable is "1"; no Automatic rule on any device.
     {
         const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1"}}));

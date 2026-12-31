@@ -1179,6 +1179,66 @@ static void test_multi_fixed_from_one_stream() {
     EXPECT(mode_params().multi_streams == 2, "two streams when unset");
 }
 
+static void test_one_fixed_len_one_stream_only() {
+    // localai_dflash_one_stream: one stream drafts a fixed block (no arms, no rests, no verdicts); two and more
+    // streams keep the verdicts of the many-stream path
+    mode_params mp = waking_multi();
+    mp.multi_len = 3;
+    mp.multi_fixed = false;
+    mp.multi_streams = 1;
+    mp.one_fixed_len = 3;
+    mp.one_gate_len = 7;
+    multi_sim one;
+    one.n = 1;
+    one.acc = 0.3; // drafts that lose: the fixed length is drafted anyway, and the gate stays closed
+    policy pol(params(), true, mp);
+    run_multi(pol, one, 500);
+    EXPECT(one.draft_steps >= one.steps - mp.wake - 1, "one stream drafts at every step");
+    EXPECT(one.max_len == 3, "one stream drafts the fixed length while few drafts are accepted");
+    EXPECT(!one.idle_seen, "the drafter never rests");
+    EXPECT(!pol.mode().settled(1), "the arms of one stream are not used");
+    multi_sim good;
+    good.n = 1;
+    good.acc = 2.8; // the first two positions are nearly always accepted: the gate opens
+    policy pg(params(), true, mp);
+    run_multi(pg, good, 600);
+    EXPECT(good.max_len == 7, "one stream drafts the gate length on text that accepts the drafts");
+    mp.one_gate_len = 0;
+    multi_sim nogate;
+    nogate.n = 1;
+    nogate.acc = 2.8;
+    policy pn(params(), true, mp);
+    run_multi(pn, nogate, 600);
+    EXPECT(nogate.max_len == 3, "without the gate length one stream keeps the fixed length");
+    mp.one_gate_len = 7;
+    multi_sim many;
+    many.n = 4;
+    many.acc = 0.3;
+    policy p4(params(), true, mp);
+    run_multi(p4, many, 4000);
+    EXPECT(many.max_len == 3, "four streams keep the many-stream length");
+    EXPECT(many.draft_steps < 0.15 * many.steps, "four streams keep the verdicts");
+    mp.multi_streams = 2; // the path does not start at one stream: the length is not used
+    multi_sim off;
+    off.n = 1;
+    policy po(params(), true, mp);
+    for (int i = 0; i < 400; ++i) {
+        const auto q = po.plan({ { 0, 1, 8, 100 } });
+        po.observe_step(10000 + 2000 * q[0], 1 + q[0], true);
+    }
+    EXPECT(po.mode().settled(1), "without the path at one stream, one stream keeps the controller");
+    setenv("LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN", "7", 1);
+    EXPECT(mode_params().one_fixed_len == 7, "the variable sets the length");
+    unsetenv("LLAMA_LOCALAI_SPEC_ONE_FIXED_LEN");
+    EXPECT(mode_params().one_fixed_len == 0, "off when unset");
+    setenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "1", 1);
+    EXPECT(mode_params().one_fixed_len == 3, "the switch drafts 3 tokens");
+    EXPECT(mode_params().one_gate_len == 7, "and 7 while the gate is open");
+    setenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM", "0", 1);
+    EXPECT(mode_params().one_fixed_len == 0, "the switch at 0 is off");
+    unsetenv("LLAMA_LOCALAI_DFLASH_ONE_STREAM");
+}
+
 static void test_short_mtp_group() {
     short_mtp_group group;
     std::vector<slot_in> in;
@@ -1713,6 +1773,7 @@ int main() {
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();
     test_multi_fixed_from_one_stream();
+    test_one_fixed_len_one_stream_only();
     test_multi_takes_the_users_length();
     test_tune_finds_the_best_length();
     test_tune_follows_the_text();
