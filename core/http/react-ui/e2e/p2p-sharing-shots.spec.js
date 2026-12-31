@@ -8,6 +8,9 @@ import { mockAdmin, mockSharing } from './p2p-share-fixtures.js'
 
 const dir = process.env.SHOTS_DIR
 
+// Let the modal and page transitions finish so the shots are not caught mid-fade.
+const settle = page => page.waitForTimeout(700)
+
 for (const theme of ['light', 'dark']) {
   test.describe(`sharing center screenshots, ${theme}`, () => {
     test.skip(!dir, 'SHOTS_DIR is not set')
@@ -24,9 +27,11 @@ for (const theme of ['light', 'dark']) {
     })
 
     test('sharing center', async ({ page }) => {
+      await settle(page)
       await page.screenshot({ path: `${dir}/sharing-center-${theme}.png`, fullPage: true })
       await page.getByTestId('sharing-tab-theirs').click()
       await expect(page.getByTestId('sharing-in-r-3')).toBeVisible()
+      await settle(page)
       await page.screenshot({ path: `${dir}/shared-with-me-${theme}.png`, fullPage: true })
     })
 
@@ -38,12 +43,14 @@ for (const theme of ['light', 'dark']) {
       await modal.getByTestId('sharing-audience-peers').click()
       await modal.getByTestId('sharing-audience-list').getByLabel("Alex's laptop").check()
       await modal.getByTestId('sharing-tool-addon:notes').check()
+      await settle(page)
       await page.screenshot({ path: `${dir}/share-modal-${theme}.png` })
     })
 
     test('worker join modal', async ({ page }) => {
       await page.getByTestId('sharing-lease-review').click()
       await expect(page.getByTestId('sharing-join-modal')).toBeVisible()
+      await settle(page)
       await page.screenshot({ path: `${dir}/worker-join-modal-${theme}.png` })
     })
   })
