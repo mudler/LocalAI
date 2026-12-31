@@ -1976,6 +1976,40 @@ against 122.5 is one stream, which does not use this path; its spread comes from
 (boots 111.9 and 125.8). Jetson Thor (two to four boots per arm): docs8 22.3 against 21.8, struct8 27.4 against 26.9,
 docs1 and struct1 level. No cell is slower beyond the spread of the boots.
 
+### The acceptance gate forgets the earlier requests (draft_policy.h, LLAMA_LOCALAI_SPEC_GATE_FORGET)
+
+The acceptance gate (`localai_draft_accept_gate`, and the gate of one stream with `localai_dflash_one_stream`) counts
+the verified drafts of all slots with `gate_decay` 0.993, a memory of about 140 verified drafts. At one stream that is
+more than a whole request, so the gate opened by a structured request stayed open through the next documents. On
+NVIDIA GB10 (Qwen4-35B-A3B NVFP4, DFlash2, one stream), documents after structured requests drafted 1,202 tokens for
+768 emitted (acceptance 0.41), against 848 (0.56) when the gate closed in time.
+
+When half of the decoding streams are new requests and the gate is open, the verified drafts of the new requests
+are also counted apart. After 48 of them (`gate_fresh`), if their score is under the close mark (0.79), the gate
+closes and keeps only them as its memory; else nothing changes. A closed gate keeps its memory: opening still
+needs `gate_min_seen` (48) verified drafts. The check waits for 48 drafts because the first drafts of a reply
+accept less on all text: a first version that shrank the old memory to the weight of 12 drafts closed the gate at
+the start of the next structured request too (structured text 13% slower on GB10). The target verifies every draft
+token. `LLAMA_LOCALAI_SPEC_GATE_FORGET=0` keeps one memory for all requests.
+
+Where it acts: only where the acceptance gate runs. By default, that is one stream with a DFlash-family drafter
+under `localai_dflash_one_stream`, whose device rule turns it on for NVIDIA GPUs that share the memory of the CPU,
+compute capability 11.0 or newer. The gate also runs where `LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1` is set by hand. A
+discrete card has no gate by default, so this rule does not change it; it has not been measured on one.
+
+NVIDIA GB10 (SM clock 2,184 to 2,197 MHz), Qwen4-35B-A3B NVFP4 with the DFlash2 drafter (its Q8_0 copy in both arms),
+the default load (batch 2048 managed by the server, ubatch at its default, 8 slots, context 98,304), on the tree of
+this commit with the next one (`localai_draft_quant`). Cells in one server in the order struct1, docs1, conv1, docs8,
+struct8; two boots per arm in ABBA order. Client tokens/s per stream, on against off:
+
+| cell | on | off |
+|---|---|---|
+| struct1 | 118.8 | 116.5 |
+| docs1 | 99.4 | 93.3 |
+| conv1 | 82.5 | 82.6 |
+| docs8 | 34.0 | 32.8 |
+| struct8 | 42.2 | 37.8 |
+
 ### No false rests of the drafter on the fixed-length path (draft_policy.h)
 
 Where the many-stream path drafts a fixed length (GB10 and Jetson Thor, `multi_fixed`), a rest of the drafter is followed by 32 plain "wake" steps before it drafts again, because a drafter that skipped batches cannot catch up. Two kinds of step were booked as rests although the drafter had processed everything:

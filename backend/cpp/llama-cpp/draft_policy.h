@@ -527,6 +527,16 @@ struct mode_params {
     double  gate_decay    = 0.993; // weight of the past verified drafts in the gate's acceptance, per verified draft
     double  gate_min_seen = 48.0; // verified drafts (decayed) before the gate may open
     int32_t gate_warm     = 2;    // first rounds of a length that are not timed (a new batch shape builds its graph)
+    // The gate's memory belongs to the text of the requests it measured (gate_decay keeps about 140 verified drafts,
+    // more than a whole request at one stream). When half of the decoding streams are new requests and the gate is
+    // open, the drafts of the new requests are also counted apart. After gate_fresh of them, if their score is under
+    // gate_close, the gate closes and keeps only them as its memory; else nothing changes. NVIDIA GB10 (Qwen4-35B-A3B,
+    // DFlash2, one stream): after structured requests the gate stayed open at 7 drafts for about 136 verified drafts
+    // of the next documents, which accept less (documents 13% slower). The first drafts of a new reply accept less
+    // than the rest on all text, so the check waits for gate_fresh drafts (a short memory closed the gate on the
+    // next structured request). LLAMA_LOCALAI_SPEC_GATE_FORGET=0 keeps one memory for all requests.
+    bool    gate_forget      = env_int_or("LLAMA_LOCALAI_SPEC_GATE_FORGET", 1) != 0;
+    int32_t gate_fresh       = 48;
     int32_t gate_check    = 32;   // timed rounds of the floor length before the long one runs,
     int32_t gate_check_long = 64; // and of the long length before the guard compares them
     double  gate_stretch  = 1.5;  // the long round may take this many times the floor round
@@ -1316,6 +1326,14 @@ public:
         const int32_t key_b = slot_bucket((int32_t) in.size());
         multi_state & m = multi_[key_b];
         last.multi_key = key_b;
+        if (mode_par.gate_forget && gate_counting()) {
+            gate_new += n_new;
+            if (n_new > 0 && 2 * gate_new >= n_in) {
+                gate_new = 0;
+                gate_fresh_on = gate_open; // a closed gate keeps its memory: opening needs gate_min_seen drafts
+                gate_fresh_counts.clear();
+            }
+        }
         if (mode_par.multi_hold_fix) {
             m.new_since += n_new;
             if (!m.drafting && m.hold > mode_par.multi_backoff_min && 2 * m.new_since >= n_in) {
@@ -1985,6 +2003,21 @@ public:
         if (gate_counting()) {
             gate_counts.decay(mode_par.gate_decay);
             gate_counts.add(n_draft, n_accepted);
+            if (gate_fresh_on && !gate_open) {
+                gate_fresh_on = false; // the gate closed on its own
+            } else if (gate_fresh_on) {
+                gate_fresh_counts.add(n_draft, n_accepted);
+                const accept_counts & f = gate_fresh_counts;
+                if (f.den[0] >= mode_par.gate_fresh) {
+                    const double f2 = f.den.size() > 1 ? f.den[1] : 0.0;
+                    const bool keep = accept_gate_next(true, f.num[0] / f.den[0], f2 > 0.0 ? f.num[1] / f2 : 0.0, f.den[0], f2,
+                                                       mode_par.gate_open, mode_par.gate_close, mode_par.gate_min_seen);
+                    if (!keep) {
+                        gate_counts = gate_fresh_counts; // the gate closes at the next plan, on the new requests only
+                    }
+                    gate_fresh_on = false;
+                }
+            }
         }
         if (mode_par.len_tune) {
             tune_counts.decay(mode_par.tune_decay);
@@ -2165,6 +2198,9 @@ private:
     accept_counts wp_counts;   // verified drafts for the window price (short memory)
     accept_counts gate_counts; // verified drafts for the acceptance gate (short memory)
     bool gate_open = false;    // acceptance gate: the long length is drafted
+    int32_t gate_new = 0;        // gate_forget: new requests since the last fresh start
+    bool          gate_fresh_on = false; // gate_forget: the drafts of the new requests are counted apart
+    accept_counts gate_fresh_counts;     // gate_forget: those drafts
     int  gate_events = 0, gate_off_events = 0; // its log lines
     calibration calib;
     std::map<int32_t, curve> step_cost;  // by slot bucket and context bucket

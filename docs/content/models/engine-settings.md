@@ -460,8 +460,12 @@ so the lookup is off with `LLAMA_LOCALAI_MTP_FIXED=1`.
 With several requests, Automatic times steps with drafts against plain steps. A loss that is inside
 the error of that timing now keeps the plain hold at 32 steps, and the hold ends when half of the
 requests are new. Before, each loss doubled the hold, up to 512 steps, and the hold went on into
-the next requests. The backend environment variable `LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0` gives back
-the earlier behavior. The model verifies every draft token, so the output does not change.
+the next requests. The acceptance gate of one request (`localai_dflash_one_stream`,
+`localai_draft_accept_gate`) now also checks the first 48 drafts of a new request, and closes
+when they accept too few. Before, the gate kept the memory of the earlier requests, so documents
+after structured text drafted too many tokens. The backend environment variables
+`LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0` and `LLAMA_LOCALAI_SPEC_GATE_FORGET=0` give back the earlier
+behavior. The model verifies every draft token, so the output does not change.
 
 In Automatic, an MTP draft has at most 6 tokens. On Jetson Thor, for a
 model with the MTP head in its own file, the limit is 16, and text that

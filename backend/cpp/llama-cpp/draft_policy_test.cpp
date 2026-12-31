@@ -858,6 +858,9 @@ struct multi_sim {
     bool   idle_seen = false;
     int    cap = 8;
     int64_t task = 1;  // the request of every stream; a new value is a new request on each
+    int    long_steps = 0; // steps with a draft of 7 or more
+    int    start_steps = 0;  // the first steps of each run_multi call (a new request) accept start_acc
+    double start_acc = 1.0;
 };
 
 static void run_multi(policy & pol, multi_sim & m, int steps) {
@@ -879,7 +882,8 @@ static void run_multi(policy & pol, multi_sim & m, int steps) {
         for (int i = 0; i < m.n; ++i) {
             if (k[i] > 0) {
                 m.max_len = std::max(m.max_len, (int) k[i]);
-                m.carry += m.acc;
+                m.long_steps += (i == 0 && k[i] >= 7) ? 1 : 0;
+                m.carry += s < m.start_steps ? m.start_acc : m.acc;
                 const int a = std::min((int) m.carry, (int) k[i]);
                 m.carry -= a;
                 pol.observe_accept(i, k[i], a, nullptr);
@@ -961,6 +965,72 @@ static void test_multi_hold_fix() {
     EXPECT(!mode_params().multi_hold_fix, "LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0 turns it off");
     unsetenv("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX");
     EXPECT(mode_params().multi_hold_fix, "on by default");
+}
+
+// The acceptance gate forgets the text of the earlier requests (gate_forget). One stream, a fixed block of 3 and a
+// gate length of 7. Every request starts with 12 steps that accept one token a draft (the first drafts of a reply
+// accept less on all text). Structured requests accept 2.8 tokens a draft, documents 1.5 (score 0.75, under the
+// close mark). The gate must stay open from one structured request to the next and close early on documents.
+static void test_gate_forgets_across_requests() {
+    int struct_long[2] = { 0, 0 }, docs_long[2] = { 0, 0 };
+    for (int fg = 0; fg < 2; ++fg) {
+        mode_params mp = waking_multi();
+        mp.multi_len = 3;
+        mp.multi_fixed = false;
+        mp.multi_streams = 1;
+        mp.one_fixed_len = 3;
+        mp.one_gate_len = 7;
+        mp.gate_forget = fg != 0;
+        policy pol(params(), true, mp);
+        multi_sim m;
+        m.n = 1;
+        m.start_steps = 12;
+        m.start_acc = 1.0;
+        for (int r = 0; r < 5; ++r) { // structured requests
+            m.task++;
+            m.acc = 2.8;
+            m.long_steps = 0;
+            run_multi(pol, m, 150);
+            if (r >= 2) {
+                struct_long[fg] += m.long_steps;
+            }
+        }
+        m.task++; // the first documents request after them
+        m.acc = 1.5;
+        m.long_steps = 0;
+        run_multi(pol, m, 150);
+        docs_long[fg] = m.long_steps;
+        if (std::getenv("DPT_DEBUG")) {
+            std::fprintf(stderr, "gate_forget %d: long steps in structured requests 3 to 5: %d of 450; in the documents: %d of 150\n",
+                         fg, struct_long[fg], docs_long[fg]);
+        }
+    }
+    EXPECT(struct_long[1] >= struct_long[0] - 10, "the gate stays open from one structured request to the next");
+    EXPECT(struct_long[1] > 400, "structured requests draft the gate length");
+    EXPECT(docs_long[1] < 70, "documents after structured requests close the gate after the fresh drafts");
+    EXPECT(docs_long[0] > docs_long[1] + 30, "without gate_forget the old memory keeps the gate open longer");
+    // a closed gate does not open on the fresh drafts: prose that never opens it stays at the fixed length
+    {
+        mode_params mp = waking_multi();
+        mp.multi_len = 3;
+        mp.multi_fixed = false;
+        mp.multi_streams = 1;
+        mp.one_fixed_len = 3;
+        mp.one_gate_len = 7;
+        policy pol(params(), true, mp);
+        multi_sim m;
+        m.n = 1;
+        m.acc = 1.5;
+        for (int r = 0; r < 6; ++r) {
+            m.task++;
+            run_multi(pol, m, 100);
+        }
+        EXPECT(m.max_len == 3, "documents alone never open the gate");
+    }
+    setenv("LLAMA_LOCALAI_SPEC_GATE_FORGET", "0", 1);
+    EXPECT(!mode_params().gate_forget, "LLAMA_LOCALAI_SPEC_GATE_FORGET=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_GATE_FORGET");
+    EXPECT(mode_params().gate_forget, "on by default");
 }
 
 static void test_multi_respects_caps_and_one_stream() {
@@ -1807,6 +1877,7 @@ int main() {
     test_multi_falls_back_to_plain();
     test_multi_recovers();
     test_multi_hold_fix();
+    test_gate_forgets_across_requests();
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();
