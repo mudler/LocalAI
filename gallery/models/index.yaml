@@ -64098,6 +64098,122 @@
         model: qwen_image_2.1-Q8_0.gguf
       step: 25
 - kind: model
+  id: qwen-image-2.1-turbo-q4_k_m-ggml
+  name: qwen-image-2.1-turbo-q4_k_m-ggml
+  version: 0.0.0-gallery.68f6de67a36f
+  description: |
+    Qwen-Image 2.1 Turbo is the 8-step distilled version of the Qwen-Image 2.1 image generation model, with strong prompt adherence and accurate text rendering (English and Chinese). It uses Qwen3-VL-8B as the text encoder and its own VAE, and supports both text-to-image and image editing: pass reference images to edit them.
+
+    This is the Q4_K_M (4-bit) quantization (~4.2GB diffusion model) by Unsloth (Dynamic 2.0) for stable-diffusion.cpp. The bundle also pulls the Qwen3-VL-8B-Instruct text encoder with its vision projector (used for image editing) and the Qwen-Image 2.1 VAE. It is meant for 8 steps at CFG 1. Use image dimensions divisible by 32.
+  license: qwen-research
+  urls:
+    - https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+    - https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
+  tags:
+    - qwen
+    - qwen-image
+    - text-to-image
+    - image-to-image
+    - image-editing
+    - text-rendering
+    - multilingual
+    - gguf
+    - quantized
+    - diffusion
+    - turbo
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/qwen_image_logo.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: qwen-image-2.1-turbo-Q4_K_M.gguf
+        sha256: 8940e8b522af886e0c0f5afddf720e82dd223cb9a43580b5f61c4d740452ac20
+        uri: huggingface://unsloth/Qwen-Image-2.1-Turbo-GGUF/qwen-image-2.1-turbo-Q4_K_M.gguf
+      - filename: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        sha256: 108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+      - filename: mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        sha256: d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/mmproj-F16.gguf
+      - filename: qwen_image_2.1_vae_bf16.safetensors
+        sha256: bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9
+        uri: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors
+    overrides:
+      backend: stablediffusion-ggml
+      cfg_scale: 1
+      options:
+        - diffusion_model
+        - llm_path:Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        - llm_vision_path:mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        - vae_path:qwen_image_2.1_vae_bf16.safetensors
+        - sampler:euler
+        - offload_params_to_cpu:true
+      parameters:
+        model: qwen-image-2.1-turbo-Q4_K_M.gguf
+      step: 8
+    variants:
+      - model: qwen-image-2.1-turbo-q8_0-ggml
+- kind: model
+  id: qwen-image-2.1-turbo-q8_0-ggml
+  name: qwen-image-2.1-turbo-q8_0-ggml
+  version: 0.0.0-gallery.ff4c55206829
+  description: |
+    Qwen-Image 2.1 Turbo is the 8-step distilled version of the Qwen-Image 2.1 image generation model, with strong prompt adherence and accurate text rendering (English and Chinese). It uses Qwen3-VL-8B as the text encoder and its own VAE, and supports both text-to-image and image editing: pass reference images to edit them.
+
+    This is the Q8_0 (8-bit) quantization (~7.6GB diffusion model) by Unsloth (Dynamic 2.0) for stable-diffusion.cpp. The bundle also pulls the Qwen3-VL-8B-Instruct text encoder with its vision projector (used for image editing) and the Qwen-Image 2.1 VAE. It is meant for 8 steps at CFG 1. Use image dimensions divisible by 32.
+  license: qwen-research
+  urls:
+    - https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+    - https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF
+  tags:
+    - qwen
+    - qwen-image
+    - text-to-image
+    - image-to-image
+    - image-editing
+    - text-rendering
+    - multilingual
+    - gguf
+    - quantized
+    - diffusion
+    - turbo
+  icon: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen-Image/qwen_image_logo.png
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: qwen-image-2.1-turbo-Q8_0.gguf
+        sha256: 399d2ddc3636f36456e2f5bfa57187da4e38721bc046430317f42a9eab5b1712
+        uri: huggingface://unsloth/Qwen-Image-2.1-Turbo-GGUF/qwen-image-2.1-turbo-Q8_0.gguf
+      - filename: Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        sha256: 108e7ff92b78eefd3db4741885104acba514255c11b617d3c7b197a5f46efe89
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+      - filename: mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        sha256: d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4
+        uri: huggingface://unsloth/Qwen3-VL-8B-Instruct-GGUF/mmproj-F16.gguf
+      - filename: qwen_image_2.1_vae_bf16.safetensors
+        sha256: bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9
+        uri: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors
+    overrides:
+      backend: stablediffusion-ggml
+      cfg_scale: 1
+      options:
+        - diffusion_model
+        - llm_path:Qwen3-VL-8B-Instruct-Q4_K_M.gguf
+        - llm_vision_path:mmproj/mmproj-Qwen3-VL-8B-Instruct-F16.gguf
+        - vae_path:qwen_image_2.1_vae_bf16.safetensors
+        - sampler:euler
+        - offload_params_to_cpu:true
+      parameters:
+        model: qwen-image-2.1-turbo-Q8_0.gguf
+      step: 8
+- kind: model
   id: qwen-image-2.1-anime-fusal-gguf
   name: qwen-image-2.1-anime-fusal-gguf
   version: 0.0.0-gallery.736ff71bb7df
