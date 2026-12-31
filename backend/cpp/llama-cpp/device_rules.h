@@ -233,6 +233,15 @@ inline bool auto_ext_head_screen(const props & d) {
 inline bool auto_state_arena(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_moe_mxfp4 (changes the output, measured at the accepted level on GB10): the MXFP4 form of
+// localai.moe.fp4 needs the FP4 tensor-core instruction (cc 12.x) and keeps a copy of the expert weights, about as
+// large as the experts. Automatic on an NVIDIA GPU that shares the CPU memory, cc 12.0 or newer, with the FP4
+// instruction in the build; the memory rule of the node then decides at load time (the copy of all the layers and a
+// margin must fit in the free memory). A discrete card is outside the rule: the node was not measured there, and for
+// the model it was measured with the weights and the copy do not fit in the memory of one card.
+inline bool auto_ext_moe_mxfp4(const props & d) {
+    return nvidia_unified_at_least(d, 1200) && d.fp4_mma;
+}
 // extension localai_ext_rows16 (changes the output: 16-bit residual streams; its value 1 is this rule)
 inline bool auto_ext_rows16(const props & d) {
     return nvidia_unified_measured(d);

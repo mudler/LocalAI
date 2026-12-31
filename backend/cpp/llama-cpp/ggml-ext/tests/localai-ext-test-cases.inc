@@ -19,6 +19,7 @@
 //   LOCALAI_SM_READ_UP, LOCALAI_SM_WRITE_UP    the stream ops with F32 rows and the upstream nodes they replace in one
 //                          graph (NMSE between the two: the order of the sums is not the one of the matmul)
 //   LOCALAI_MOE_FP4*       see test_localai_moe_fp4 below
+//   LOCALAI_MOE_MXFP4*     see localai-ext-moe-mxfp4-cases.inc
 //   LOCALAI_FFN_POST*, LOCALAI_MOE_SUM*        see localai-ext-ffn-post-cases.inc
 //   LOCALAI_GDN, LOCALAI_GDN_EXACT             see localai-ext-gdn-cases.inc
 //   LOCALAI_HC_LINK, LOCALAI_HC_LINK_EXACT     see localai-ext-hc-link-cases.inc
@@ -790,6 +791,7 @@ struct test_localai_sm : public test_case {
 #include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-gdn-cases.inc"      // localai.gdn
 #include "localai-ext-moe-down-cases.inc" // localai.moe.down
+#include "localai-ext-moe-mxfp4-cases.inc" // the MXFP4 form of localai.moe.fp4
 #include "localai-ext-moe-tiles-cases.inc" // the expert tiles in use
 #include "localai-ext-hc-link-cases.inc"  // the hc link
 #include "localai-ext-qsa-cases.inc"      // localai.qsa.pick and localai.qsa.mask
@@ -800,6 +802,7 @@ static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & 
     localai_ext_register_ffn_post_perf(test_cases);
     localai_ext_register_gdn_perf(test_cases);
     localai_ext_register_moe_down_perf(test_cases);
+    localai_ext_register_moe_mxfp4_perf(test_cases);
     localai_ext_register_hc_link_perf(test_cases);
     localai_ext_register_qsa_perf(test_cases);
     localai_ext_register_head_screen_perf(test_cases);
@@ -910,6 +913,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_ffn_post_tests(test_cases);
     localai_ext_register_gdn_tests(test_cases);
     localai_ext_register_moe_down_tests(test_cases);
+    localai_ext_register_moe_mxfp4_tests(test_cases);
     localai_ext_register_moe_tiles_tests(test_cases);
     localai_ext_register_head_screen_tests(test_cases);
     localai_ext_register_hc_link_tests(test_cases);

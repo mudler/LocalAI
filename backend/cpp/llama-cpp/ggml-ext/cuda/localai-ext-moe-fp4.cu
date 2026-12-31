@@ -56,14 +56,24 @@ using namespace localai_ext_moe;
 typedef shape<true,  128, 128, 3, 4, 4, 128, false, 1> ext_moe_gate_shape;
 static_assert(ext_moe_gate_shape::warp_features == LOCALAI_EXT_MOE_HIDDEN_PIECE, "a warp of the gate kernel holds one piece of a hidden column");
 typedef shape<false, 128,  64, 2, 2, 4, 256, true,  1> ext_moe_down_rows_shape;
+// the gate kernel of MXFP4 experts with no gate: one branch (the up rows) and the squared ReLU
+typedef shape<true,  128, 128, 3, 4, 4, 128, false, 1, 1> ext_moe_up_shape;
+static_assert(ext_moe_up_shape::warp_features == ext_moe_gate_shape::warp_features, "the pieces of a hidden column are the same in both gate kernels");
 typedef shape<false, 128,  64, 2, 2, 4, 128, false, 2> ext_moe_down_shape;
+// the other down tiles of the MXFP4 form (LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN 2, 3, 4): the row tiles of a job run next
+// to each other, so the hidden columns of the job are read from L2 by every row tile
+typedef shape<false, 128,  64, 2, 2, 4, 256, false, 1> ext_moe_down_s256_shape;
+typedef shape<false, 128, 128, 3, 4, 4, 128, false, 1> ext_moe_down_f128_shape;
+typedef shape<false, 128, 128, 3, 2, 4, 128, false, 1> ext_moe_down_f128w8_shape;
 
 #define EXT_MOE_COLUMNS        128  // assignments of one job, the same for the three tiles
 #define EXT_MOE_MAX_TOP_K      64
 #define EXT_MOE_QUANT_THREADS  256
 
+static_assert(ext_moe_up_shape::columns == EXT_MOE_COLUMNS, "one job list for the tiles");
 static_assert(ext_moe_gate_shape::columns == EXT_MOE_COLUMNS && ext_moe_down_rows_shape::columns == EXT_MOE_COLUMNS &&
-        ext_moe_down_shape::columns == EXT_MOE_COLUMNS, "one job list for the three tiles");
+        ext_moe_down_shape::columns == EXT_MOE_COLUMNS && ext_moe_down_s256_shape::columns == EXT_MOE_COLUMNS &&
+        ext_moe_down_f128_shape::columns == EXT_MOE_COLUMNS && ext_moe_down_f128w8_shape::columns == EXT_MOE_COLUMNS, "one job list for the tiles");
 static_assert(sizeof(block_nvfp4) == LOCALAI_EXT_MOE_BLOCK_BYTES, "block_nvfp4 changed: the repack must follow");
 static_assert(QK_NVFP4 == 64 && QK_NVFP4_SUB == 16, "block_nvfp4 changed: the repack must follow");
 
@@ -127,6 +137,93 @@ static __global__ void ext_moe_row_norm(const uint8_t * src, const int64_t row_b
     atomicMax(norm_sq + e, __float_as_uint(sum));
 }
 
+// MXFP4 (localai-ext-moe-layout.h). One thread per block of 32 values of a matrix [k, rows, n_expert]: the largest E8M0
+// scale of each expert, and the count of scales that are not a number
+static __global__ void ext_moe_mxfp4_top(const uint8_t * src, const int64_t row_bytes, const int64_t expert_bytes, const int rows, const int k,
+        int * top, int * bad, const int64_t n) {
+    const int64_t i = (int64_t) blockIdx.x*blockDim.x + threadIdx.x;
+    if (i >= n) {
+        return;
+    }
+    const int blocks = k/32;
+    const int b = (int) (i % blocks);
+    const int r = (int) ((i/blocks) % rows);
+    const int64_t e = i/blocks/rows;
+    const int x = src[e*expert_bytes + r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES];
+    if (x == 0xFF) {
+        atomicAdd(bad, 1);
+        return;
+    }
+    atomicMax(top + e, x);
+}
+
+// one thread per expert: the factor of its matrix
+static __global__ void ext_moe_mxfp4_scales(const int * top, float * scale, const int n_expert) {
+    const int e = blockIdx.x*blockDim.x + threadIdx.x;
+    if (e < n_expert) {
+        scale[e] = localai_ext_moe_mxfp4_matrix_scale(top[e]);
+    }
+}
+
+// one thread per block of 32 values: its two groups of 16 in the planes, and the count of blocks whose scale became 0
+// although a code is not zero
+static __global__ void ext_moe_pack_mxfp4(const uint8_t * src, const int64_t row_bytes, const int64_t expert_bytes, const int rows, const int k,
+        const int row_offset, const int bank_rows, const int * top, uint8_t * codes, uint8_t * scales, unsigned long long * lost, const int64_t n) {
+    const int64_t i = (int64_t) blockIdx.x*blockDim.x + threadIdx.x;
+    if (i >= n) {
+        return;
+    }
+    const int blocks = k/32;
+    const int b = (int) (i % blocks);
+    const int r = (int) ((i/blocks) % rows);
+    const int64_t e = i/blocks/rows;
+    const uint8_t * blk = src + e*expert_bytes + r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+    uint8_t qs[16];
+    bool nonzero = false;
+#pragma unroll
+    for (int j = 0; j < 16; j++) {
+        qs[j] = blk[1 + j];
+        nonzero = nonzero || (qs[j] & 0x77) != 0;
+    }
+    const uint8_t d = blk[0] == 0xFF ? 0 : localai_ext_moe_mxfp4_scale_code(blk[0], top[e]);
+    if (d == 0 && nonzero) {
+        atomicAdd(lost, 1ull);
+    }
+    const int64_t bank_row = e*bank_rows + row_offset + r;
+#pragma unroll
+    for (int g = 0; g < 2; g++) {
+        *reinterpret_cast<uint64_t *>(codes + bank_row*(k/2) + (2*b + g)*8) = localai_ext_moe_mxfp4_codes(qs, g);
+        scales[e*localai_ext_moe_scale_bytes(bank_rows, k) + localai_ext_moe_scale_offset(row_offset + r, 2*b + g, k)] = d;
+    }
+}
+
+// one thread per row of an MXFP4 matrix [k, rows, n_expert]: the largest squared norm of a row of each expert, in the
+// values of the planes (the factor of the matrix is not in it, as the scale of an NVFP4 expert is not)
+static __global__ void ext_moe_row_norm_mxfp4(const uint8_t * src, const int64_t row_bytes, const int64_t expert_bytes, const int rows, const int k,
+        const int * top, unsigned * norm_sq, const int64_t n) {
+    const int64_t i = (int64_t) blockIdx.x*blockDim.x + threadIdx.x;
+    if (i >= n) {
+        return;
+    }
+    const int     r = (int) (i % rows);
+    const int64_t e = i/rows;
+    const uint8_t * row = src + e*expert_bytes + r*row_bytes;
+    float sum = 0.0f;
+    for (int b = 0; b < k/32; b++) {
+        const uint8_t * blk = row + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+        const float d = blk[0] == 0xFF ? 0.0f : localai_ext_moe_e4m3(localai_ext_moe_mxfp4_scale_code(blk[0], top[e]));
+        float s = 0.0f;
+#pragma unroll
+        for (int j = 0; j < 16; j++) {
+            const float v0 = localai_ext_moe_e2m1(blk[1 + j] & 15);
+            const float v1 = localai_ext_moe_e2m1(blk[1 + j] >> 4);
+            s += v0*v0 + v1*v1;
+        }
+        sum += s*d*d;
+    }
+    atomicMax(norm_sq + e, __float_as_uint(sum));
+}
+
 struct ext_moe_packed {
     int          device = -1;
     const void * gate   = nullptr;
@@ -138,6 +235,9 @@ struct ext_moe_packed {
     uint8_t    * dn_codes  = nullptr; // [n_expert*n_embd][n_ff/2]
     uint8_t    * dn_scales = nullptr;
     float      * dn_norm_sq = nullptr; // [n_expert]
+    float      * gu_scale = nullptr; // MXFP4: [n_expert] the factor of the up matrix of each expert
+    float      * dn_scale = nullptr; // MXFP4: [n_expert] the factor of the down matrix
+    bool         mxfp4  = false;     // MXFP4 with no gate: the gate-up bank holds only the up rows (n_ff per expert)
     size_t       bytes = 0;
     bool         ok    = false; // false: the weights have scale codes the kernel can not read, the layer stays upstream
 };
@@ -149,7 +249,8 @@ static std::atomic<int64_t>        ext_moe_fired{0};
 
 static void ext_moe_free(ext_moe_packed & p) {
     ggml_cuda_set_device(p.device);
-    for (void * ptr : { (void *) p.gu_codes, (void *) p.gu_scales, (void *) p.dn_codes, (void *) p.dn_scales, (void *) p.dn_norm_sq }) {
+    for (void * ptr : { (void *) p.gu_codes, (void *) p.gu_scales, (void *) p.dn_codes, (void *) p.dn_scales, (void *) p.dn_norm_sq,
+                        (void *) p.gu_scale, (void *) p.dn_scale }) {
         if (ptr != nullptr) {
             CUDA_CHECK(cudaFree(ptr));
         }
@@ -166,10 +267,24 @@ static void * ext_moe_alloc(const size_t n) {
     return ptr;
 }
 
-// bytes of the planes of one layer
-static size_t ext_moe_plane_bytes(const int64_t n_embd, const int64_t n_ff, const int64_t n_expert) {
-    return (size_t) (n_expert*(localai_ext_moe_code_bytes(2*n_ff, (int) n_embd) + localai_ext_moe_scale_bytes(2*n_ff, (int) n_embd) +
-            localai_ext_moe_code_bytes(n_embd, (int) n_ff) + localai_ext_moe_scale_bytes(n_embd, (int) n_ff)) + n_expert*(int64_t) sizeof(float));
+// the memory the MXFP4 form leaves free on the device when it takes the copy of a layer: the prompt cache and the
+// buffers that a server allocates after the first batch live in the same memory on a GPU that shares it with the CPU
+#define EXT_MOE_MXFP4_RESERVE ((size_t) 8 << 30)
+// the margin of the memory rule (switch at 1): the free memory the device keeps after the copy of all the MXFP4 layers.
+// Measured on GB10 with NemoChonk Nano and the default load (8 slots, context 98304): 15.4 GB were free after the copy;
+// the server then took the RAM prompt cache at its floor and the pinned state arena, and during 16K prompts and 8
+// streams the lowest free memory was 8.1 GB, so the server needed 7.3 GB. The margin adds 4 GiB for other processes and
+// the error of the estimate. Programs that allocate more after the first batch (llama-perplexity at 16K keeps the
+// logits of a whole chunk, 8.6 GB more) need the measurement switch (2) or a smaller context.
+#define EXT_MOE_MXFP4_MARGIN ((size_t) 12 << 30)
+// per device: the memory rule turned the MXFP4 form off for this load (the report row says off, detail "memory")
+static bool ext_moe_mxfp4_memory_off[GGML_CUDA_MAX_DEVICES] = { false };
+
+// bytes of the planes of one layer; branches: 2 (gate and up rows) or 1 (MXFP4 with no gate, and its two factors)
+static size_t ext_moe_plane_bytes(const int64_t n_embd, const int64_t n_ff, const int64_t n_expert, const int branches = 2) {
+    return (size_t) (n_expert*(localai_ext_moe_code_bytes(branches*n_ff, (int) n_embd) + localai_ext_moe_scale_bytes(branches*n_ff, (int) n_embd) +
+            localai_ext_moe_code_bytes(n_embd, (int) n_ff) + localai_ext_moe_scale_bytes(n_embd, (int) n_ff)) +
+            n_expert*(int64_t) sizeof(float)*(branches == 1 ? 3 : 1));
 }
 
 // The planes of a layer, built on the first call. free_mib is the free memory of the device as the caller knows it
@@ -197,7 +312,9 @@ static bool ext_moe_planes(const int device, const ggml_tensor * gate, const ggm
     }
 
     const int64_t n_embd = gate->ne[0], n_ff = gate->ne[1], n_expert = gate->ne[2];
-    const size_t  bytes  = ext_moe_plane_bytes(n_embd, n_ff, n_expert);
+    const bool    mxfp4  = gate == up && gate->type == GGML_TYPE_MXFP4; // the node of localai_ext_moe_mxfp4_new
+    const int     branches = mxfp4 ? 1 : 2;
+    const size_t  bytes  = ext_moe_plane_bytes(n_embd, n_ff, n_expert, branches);
     ext_moe_packed p;
     p.device = device;
     p.gate = gate->data; p.gate_bytes = ggml_nbytes(gate);
@@ -209,11 +326,26 @@ static bool ext_moe_planes(const int device, const ggml_tensor * gate, const ggm
             first = first && !(p.device == device && p.ok);
         }
         const size_t all  = (size_t) std::max(1, n_layers)*bytes;
-        const size_t need = !first ? bytes + ((size_t) 1 << 30) : std::max(all + ((size_t) 2 << 30), forced ? (size_t) 0 : 2*all);
+        // MXFP4 form at 2 (measurement): layer by layer, each copy while EXT_MOE_MXFP4_RESERVE stays free (the layers
+        // that do not fit keep the upstream nodes). MXFP4 form at 1 (the memory rule) and the NVFP4 form: all layers or
+        // none, the first layer decides
+        const bool mx_layers = mxfp4 && localai_ext::moe_mxfp4_mode() == 2;
+        if (mxfp4 && !mx_layers && ext_moe_mxfp4_memory_off[device]) {
+            ext_moe_cache.push_back(p);
+            return false;
+        }
+        const size_t need = mx_layers ? bytes + EXT_MOE_MXFP4_RESERVE :
+            !first ? bytes + ((size_t) 1 << 30) :
+            mxfp4 ? all + EXT_MOE_MXFP4_MARGIN : std::max(all + ((size_t) 2 << 30), forced ? (size_t) 0 : 2*all);
         if ((size_t) free_mib*1024*1024 < need) {
+            if (mxfp4 && !mx_layers && first) {
+                ext_moe_mxfp4_memory_off[device] = true;
+                fprintf(stderr, "localai-ext: localai_ext_moe_mxfp4 is off for this load on device %d: the copy of %d MXFP4 layers (%.0f MiB) and a margin of %.0f MiB need %.0f MiB, %d MiB are free\n",
+                    device, std::max(1, n_layers), (double) all/1048576.0, (double) EXT_MOE_MXFP4_MARGIN/1048576.0, (double) need/1048576.0, free_mib);
+            }
             if (localai_ext::trace()) {
-                fprintf(stderr, "localai-ext: moe.fp4 planes do not fit: %d MiB free, %.0f MiB needed (%d layers of %.1f MiB)\n",
-                    free_mib, (double) need/1048576.0, first ? std::max(1, n_layers) : 1, (double) bytes/1048576.0);
+                fprintf(stderr, "localai-ext: moe.%s planes do not fit: %d MiB free, %.0f MiB needed (%d layers of %.1f MiB)\n", mxfp4 ? "mxfp4" : "fp4",
+                    free_mib, (double) need/1048576.0, first && !mxfp4 ? std::max(1, n_layers) : 1, (double) bytes/1048576.0);
             }
             // remember the answer for this layer: its weights keep the upstream nodes until their buffer is freed
             ext_moe_cache.push_back(p);
@@ -223,38 +355,67 @@ static bool ext_moe_planes(const int device, const ggml_tensor * gate, const ggm
 
     ggml_cuda_set_device(device);
     p.bytes = bytes;
-    p.gu_codes   = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_code_bytes(2*n_ff, (int) n_embd)));
-    p.gu_scales  = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_scale_bytes(2*n_ff, (int) n_embd)));
+    p.mxfp4 = mxfp4;
+    p.gu_codes   = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_code_bytes(branches*n_ff, (int) n_embd)));
+    p.gu_scales  = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_scale_bytes(branches*n_ff, (int) n_embd)));
     p.dn_codes   = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_code_bytes(n_embd, (int) n_ff)));
     p.dn_scales  = (uint8_t *) ext_moe_alloc((size_t) (n_expert*localai_ext_moe_scale_bytes(n_embd, (int) n_ff)));
     p.dn_norm_sq = (float *)   ext_moe_alloc((size_t) n_expert*sizeof(float));
-    int * bad    = (int *)     ext_moe_alloc(sizeof(int));
+    if (mxfp4) {
+        p.gu_scale = (float *) ext_moe_alloc((size_t) n_expert*sizeof(float));
+        p.dn_scale = (float *) ext_moe_alloc((size_t) n_expert*sizeof(float));
+    }
+    // bad[0]: scale codes the kernel can not read; MXFP4: bad[1] the lost blocks (a 64-bit count), then the top scales
+    int * bad    = (int *)     ext_moe_alloc(sizeof(int)*(4 + (mxfp4 ? 2*n_expert : 0)));
     ext_moe_cache_bytes.fetch_add((int64_t) bytes);
-    if (p.gu_codes == nullptr || p.gu_scales == nullptr || p.dn_codes == nullptr || p.dn_scales == nullptr || p.dn_norm_sq == nullptr || bad == nullptr) {
+    if (p.gu_codes == nullptr || p.gu_scales == nullptr || p.dn_codes == nullptr || p.dn_scales == nullptr || p.dn_norm_sq == nullptr || bad == nullptr ||
+            (mxfp4 && (p.gu_scale == nullptr || p.dn_scale == nullptr))) {
         ext_moe_free(p);
         if (bad != nullptr) {
             CUDA_CHECK(cudaFree(bad));
         }
         p.gu_codes = p.gu_scales = p.dn_codes = p.dn_scales = nullptr;
-        p.dn_norm_sq = nullptr;
+        p.dn_norm_sq = p.gu_scale = p.dn_scale = nullptr;
         p.bytes = 0;
         ext_moe_cache.push_back(p); // out of memory: remembered as above
         return false;
     }
 
     cudaStream_t stream = nullptr; // the default stream: the planes are ready when this function returns
-    CUDA_CHECK(cudaMemsetAsync(bad, 0, sizeof(int), stream));
+    CUDA_CHECK(cudaMemsetAsync(bad, 0, sizeof(int)*(4 + (mxfp4 ? 2*n_expert : 0)), stream));
     CUDA_CHECK(cudaMemsetAsync(p.dn_norm_sq, 0, (size_t) n_expert*sizeof(float), stream));
+    unsigned long long n_lost = 0;
+    if (mxfp4) {
+        unsigned long long * lost = reinterpret_cast<unsigned long long *>(bad + 2);
+        int * top_up = bad + 4, * top_dn = bad + 4 + n_expert;
+        const auto pack_mx = [&](const ggml_tensor * w, const int k, const int rows, int * top, float * scale, uint8_t * codes, uint8_t * scales) {
+            const int64_t n = (int64_t) n_expert*rows*(k/32);
+            ext_moe_mxfp4_top<<<(unsigned) ((n + 255)/256), 256, 0, stream>>>((const uint8_t *) w->data, (int64_t) w->nb[1], (int64_t) w->nb[2], rows, k, top, bad, n);
+            ext_moe_mxfp4_scales<<<(unsigned) ((n_expert + 255)/256), 256, 0, stream>>>(top, scale, (int) n_expert);
+            ext_moe_pack_mxfp4<<<(unsigned) ((n + 255)/256), 256, 0, stream>>>((const uint8_t *) w->data, (int64_t) w->nb[1], (int64_t) w->nb[2], rows, k,
+                    0, rows, top, codes, scales, lost, n);
+            CUDA_CHECK(cudaGetLastError());
+        };
+        pack_mx(up,   (int) n_embd, (int) n_ff,   top_up, p.gu_scale, p.gu_codes, p.gu_scales);
+        pack_mx(down, (int) n_ff,   (int) n_embd, top_dn, p.dn_scale, p.dn_codes, p.dn_scales);
+        const int64_t n = n_expert*n_embd;
+        ext_moe_row_norm_mxfp4<<<(unsigned) ((n + 255)/256), 256, 0, stream>>>((const uint8_t *) down->data, (int64_t) down->nb[1], (int64_t) down->nb[2],
+                (int) n_embd, (int) n_ff, top_dn, (unsigned *) p.dn_norm_sq, n);
+        CUDA_CHECK(cudaGetLastError());
+        CUDA_CHECK(cudaMemcpy(&n_lost, lost, sizeof(n_lost), cudaMemcpyDeviceToHost));
+    }
     const auto pack = [&](const ggml_tensor * w, const int k, const int rows, const int row_offset, const int bank_rows, uint8_t * codes, uint8_t * scales) {
         const int64_t n = (int64_t) n_expert*rows*(k/16);
         ext_moe_pack<<<(unsigned) ((n + 255)/256), 256, 0, stream>>>((const uint8_t *) w->data, (int64_t) w->nb[1], (int64_t) w->nb[2], rows, k,
                 row_offset, bank_rows, codes, scales, bad, n);
         CUDA_CHECK(cudaGetLastError());
     };
+    if (!mxfp4) {
     pack(gate, (int) n_embd, (int) n_ff,   0,          (int) (2*n_ff), p.gu_codes, p.gu_scales);
     pack(up,   (int) n_embd, (int) n_ff,   (int) n_ff, (int) (2*n_ff), p.gu_codes, p.gu_scales);
     pack(down, (int) n_ff,   (int) n_embd, 0,          (int) n_embd,   p.dn_codes, p.dn_scales);
-    {
+    }
+    if (!mxfp4) {
         const int64_t n = n_expert*n_embd;
         ext_moe_row_norm<<<(unsigned) ((n + 255)/256), 256, 0, stream>>>((const uint8_t *) down->data, (int64_t) down->nb[1], (int64_t) down->nb[2],
                 (int) n_embd, (int) n_ff, (unsigned *) p.dn_norm_sq, n);
@@ -268,13 +429,14 @@ static bool ext_moe_planes(const int device, const ggml_tensor * gate, const ggm
         // remember the refusal, free the planes
         ext_moe_free(p);
         p.gu_codes = p.gu_scales = p.dn_codes = p.dn_scales = nullptr;
-        p.dn_norm_sq = nullptr;
+        p.dn_norm_sq = p.gu_scale = p.dn_scale = nullptr;
         p.bytes = 0;
     }
     if (localai_ext::trace()) {
-        fprintf(stderr, "localai-ext: moe.fp4 planes %s: %.1f MiB for this layer, %.1f MiB in all (n_embd=%lld n_ff=%lld n_expert=%lld, %d MiB free before)\n",
-            p.ok ? "built" : "refused (scale codes with the sign bit)", (double) p.bytes/1048576.0, (double) ext_moe_cache_bytes.load()/1048576.0,
-            (long long) n_embd, (long long) n_ff, (long long) n_expert, free_mib);
+        fprintf(stderr, "localai-ext: moe.%s planes %s: %.1f MiB for this layer, %.1f MiB in all (n_embd=%lld n_ff=%lld n_expert=%lld, %d MiB free before, %llu blocks below the scale range)\n",
+            mxfp4 ? "mxfp4" : "fp4", p.ok ? "built" : mxfp4 ? "refused (scales that are not a number)" : "refused (scale codes with the sign bit)",
+            (double) p.bytes/1048576.0, (double) ext_moe_cache_bytes.load()/1048576.0,
+            (long long) n_embd, (long long) n_ff, (long long) n_expert, free_mib, n_lost);
     }
     ext_moe_cache.push_back(p);
     if (out != nullptr) {
@@ -302,6 +464,16 @@ void localai_ext_cuda_forget(const void * base, const size_t size) {
             ext_moe_cache.erase(ext_moe_cache.begin() + i);
         } else {
             i++;
+        }
+    }
+    // the memory rule of the MXFP4 form decides again for the next load of a device whose layers are all gone
+    for (int d = 0; d < GGML_CUDA_MAX_DEVICES; ++d) {
+        bool any = false;
+        for (const ext_moe_packed & p : ext_moe_cache) {
+            any = any || p.device == d;
+        }
+        if (!any) {
+            ext_moe_mxfp4_memory_off[d] = false;
         }
     }
 }
@@ -592,9 +764,10 @@ static bool ext_moe_scale_ok(const ggml_tensor * s, const int64_t n_expert) {
     return s != nullptr && s->type == GGML_TYPE_F32 && ggml_is_contiguous(s) && (ggml_nelements(s) == 1 || ggml_nelements(s) == n_expert);
 }
 
-static bool ext_moe_weight_ok(const ggml_tensor * w, const int64_t k, const int64_t rows, const int64_t n_expert) {
-    return w != nullptr && w->type == GGML_TYPE_NVFP4 && w->ne[0] == k && w->ne[1] == rows && w->ne[2] == n_expert && w->ne[3] == 1 &&
-        w->extra == nullptr && (int64_t) w->nb[1] == k/QK_NVFP4*(int64_t) sizeof(block_nvfp4) && w->nb[2] == w->nb[1]*(size_t) rows;
+static bool ext_moe_weight_ok(const ggml_tensor * w, const int64_t k, const int64_t rows, const int64_t n_expert, const bool mxfp4 = false) {
+    const int64_t row_bytes = mxfp4 ? k/QK_MXFP4*(int64_t) sizeof(block_mxfp4) : k/QK_NVFP4*(int64_t) sizeof(block_nvfp4);
+    return w != nullptr && w->type == (mxfp4 ? GGML_TYPE_MXFP4 : GGML_TYPE_NVFP4) && w->ne[0] == k && w->ne[1] == rows && w->ne[2] == n_expert &&
+        w->ne[3] == 1 && w->extra == nullptr && (int64_t) w->nb[1] == row_bytes && w->nb[2] == w->nb[1]*(size_t) rows;
 }
 
 // the structure the kernels take: shapes, types and strides
@@ -615,7 +788,13 @@ static bool ext_moe_check(const ggml_tensor * op) {
             T*top_k > (1 << 28) || n_expert*2*n_ff > INT32_MAX/2 || n_expert*n_embd > INT32_MAX/2) {
         return false;
     }
-    if (!ext_moe_weight_ok(gate, n_embd, n_ff, n_expert) || !ext_moe_weight_ok(up, n_embd, n_ff, n_expert) || !ext_moe_weight_ok(down, n_ff, n_embd, n_expert)) {
+    // MXFP4 with no gate: src[3] is src[4] (the up weights), no weight scales
+    const bool mxfp4 = (p.flags & LOCALAI_EXT_MOE_FP4_NOGATE) != 0;
+    if (mxfp4 && (gate != up || (p.flags & LOCALAI_EXT_MOE_FP4_SCALES) != 0)) {
+        return false;
+    }
+    if (!ext_moe_weight_ok(gate, n_embd, n_ff, n_expert, mxfp4) || !ext_moe_weight_ok(up, n_embd, n_ff, n_expert, mxfp4) ||
+            !ext_moe_weight_ok(down, n_ff, n_embd, n_expert, mxfp4)) {
         return false;
     }
     if (x->type != GGML_TYPE_F32 || !ggml_is_contiguous(x) || x->ne[0] != n_embd || ggml_nelements(x) != n_embd*T) {
@@ -653,6 +832,16 @@ static bool ext_moe_auto_device(const int device) {
     return localai_ext_adapter::cc_of(device) == GGML_CUDA_CC_GB10;
 }
 
+// the devices where the MXFP4 form runs: 0 none; unset (Automatic) the rule localai_dev::auto_ext_moe_mxfp4; 1 and 2
+// every device with the kernel. The memory rule comes after (ext_moe_planes).
+static bool ext_moe_mxfp4_device(const int device) {
+    const int mode = localai_ext::moe_mxfp4_mode();
+    if (mode == 0 || !ext_moe_device_ok(device)) {
+        return false;
+    }
+    return mode > 0 || localai_dev::auto_ext_moe_mxfp4(localai_dev_props(device));
+}
+
 bool localai_ext_cuda_moe_fp4_supported(const ggml_tensor * op) {
     if (op->src[3] == nullptr) {
         return false;
@@ -666,7 +855,12 @@ bool localai_ext_cuda_moe_fp4_allowed(const int device, const ggml_tensor * op) 
         return false;
     }
     const localai_ext_params p = localai_ext_get_params(op);
-    if ((p.flags & LOCALAI_EXT_MOE_FP4_FORCE) == 0 && !ext_moe_auto_device(device)) {
+    // the switch of the MXFP4 form at 1 or 2 acts on every device that has the kernel; Automatic (unset) on the devices
+    // of its rule (the builder asks only when it is not 0)
+    if ((p.flags & (LOCALAI_EXT_MOE_FP4_FORCE | LOCALAI_EXT_MOE_FP4_NOGATE)) == 0 && !ext_moe_auto_device(device)) {
+        return false;
+    }
+    if ((p.flags & LOCALAI_EXT_MOE_FP4_NOGATE) != 0 && !ext_moe_mxfp4_device(device)) {
         return false;
     }
     // GGML_CUDA_MMQ_PREC=q8 asks every quantised matmul for 8-bit activations: the node has NVFP4 activations only
@@ -676,7 +870,20 @@ bool localai_ext_cuda_moe_fp4_allowed(const int device, const ggml_tensor * op) 
         }
     }
     // the planes of the layer, now: a layer whose planes do not fit keeps the upstream nodes
-    return ext_moe_planes(device, op->src[3], op->src[4], op->src[5], p.spare[0], p.spare[1], (p.flags & LOCALAI_EXT_MOE_FP4_FORCE) != 0, nullptr);
+    return ext_moe_planes(device, op->src[3], op->src[4], op->src[5], p.spare[0], p.spare[1],
+            (p.flags & (LOCALAI_EXT_MOE_FP4_FORCE | LOCALAI_EXT_MOE_FP4_FIT)) != 0, nullptr);
+}
+
+const char * localai_ext_cuda_moe_mxfp4_switch_state(const int device) {
+    if (!ext_moe_device_ok(device)) {
+        return "not_used";
+    }
+    return ext_moe_mxfp4_device(device) && !ext_moe_mxfp4_memory_off[device] ? "on" : "off";
+}
+
+const char * localai_ext_cuda_moe_mxfp4_switch_detail(const int device) {
+    const int mode = localai_ext::moe_mxfp4_mode();
+    return ext_moe_mxfp4_device(device) && mode != 2 && ext_moe_mxfp4_memory_off[device] ? "memory" : "";
 }
 
 const char * localai_ext_cuda_moe_fp4_switch_state(const int device) {
@@ -696,6 +903,7 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
     const ggml_tensor * x = dst->src[0], * ids = dst->src[1], * weights = dst->src[2];
     const ggml_tensor * gate = dst->src[3], * up = dst->src[4], * down = dst->src[5];
     const bool has_scales = (p.flags & LOCALAI_EXT_MOE_FP4_SCALES) != 0;
+    const bool mxfp4      = (p.flags & LOCALAI_EXT_MOE_FP4_NOGATE) != 0; // one product (up) in front of the squared ReLU
     const ggml_tensor * s_gate = has_scales ? dst->src[6] : nullptr;
     const ggml_tensor * s_up   = has_scales ? dst->src[7] : nullptr;
     const ggml_tensor * s_down = has_scales ? dst->src[8] : nullptr;
@@ -764,14 +972,24 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
     ggml_cuda_pool_alloc<float>   quantum(ctx.pool(), (size_t) 2*T);
 
     // the tensor maps of the two kernels
-    const bool down_rows = (p.flags & LOCALAI_EXT_MOE_FP4_JOBS) == 0 && localai_ext::moe_fp4_rows() != 0 && n_ff % 512 == 0;
+    // the down tile: 0 rows, 1 jobs, 2 s256, 3 f128, 4 f128w8 (see moe_mxfp4_down); the NVFP4 form takes rows or jobs
+    const bool rows_ok   = (p.flags & LOCALAI_EXT_MOE_FP4_JOBS) == 0 && n_ff % 512 == 0;
+    const int  mx_down   = localai_ext::moe_mxfp4_down();
+    const int  down_tile = mxfp4 ? (mx_down == 0 || mx_down == 2 ? (rows_ok ? mx_down : 1) : mx_down) :
+                                   (rows_ok && localai_ext::moe_fp4_rows() != 0 ? 0 : 1);
+    const bool down_rows = down_tile == 0;
+    static const char * const down_names[] = { "rows", "jobs", "s256", "f128", "f128w8" };
     maps_t gate_maps, down_maps;
     {
-        planes_t pg = { in_codes.get(), in_scales.get(), T, planes->gu_codes, planes->gu_scales, (int64_t) n_expert*2*n_ff };
+        planes_t pg = { in_codes.get(), in_scales.get(), T, planes->gu_codes, planes->gu_scales, (int64_t) n_expert*(mxfp4 ? 1 : 2)*n_ff };
         planes_t pd = { h_codes.get(), h_scales.get(), n_asg, planes->dn_codes, planes->dn_scales, (int64_t) n_expert*n_embd };
-        const bool ok = localai_ext_moe::make_maps<ext_moe_gate_shape>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B) &&
-            (down_rows ? localai_ext_moe::make_maps<ext_moe_down_rows_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
-                         localai_ext_moe::make_maps<ext_moe_down_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE));
+        const bool ok = (mxfp4 ? localai_ext_moe::make_maps<ext_moe_up_shape>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B) :
+                                 localai_ext_moe::make_maps<ext_moe_gate_shape>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B)) &&
+            (down_tile == 0 ? localai_ext_moe::make_maps<ext_moe_down_rows_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
+             down_tile == 2 ? localai_ext_moe::make_maps<ext_moe_down_s256_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
+             down_tile == 3 ? localai_ext_moe::make_maps<ext_moe_down_f128_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
+             down_tile == 4 ? localai_ext_moe::make_maps<ext_moe_down_f128w8_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
+                              localai_ext_moe::make_maps<ext_moe_down_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE));
         if (!ok) {
             GGML_ABORT("localai.moe.fp4: cuTensorMapEncodeTiled failed");
         }
@@ -779,8 +997,8 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
 
     if (level >= 1) {
         // hidden: the hidden columns are quantised by the gate kernel (fused), or by a pass of their own
-        fprintf(stderr, "localai-ext: moe.fp4 fired T=%d n_embd=%d n_ff=%d n_expert=%d top_k=%d down=%s hidden=%s\n", T, n_embd, n_ff, n_expert, top_k,
-            down_rows ? "rows" : "jobs", fused ? "fused" : "pass");
+        fprintf(stderr, "localai-ext: moe.%s fired T=%d n_embd=%d n_ff=%d n_expert=%d top_k=%d down=%s hidden=%s\n", mxfp4 ? "mxfp4" : "fp4", T, n_embd, n_ff,
+            n_expert, top_k, down_names[down_tile], fused ? "fused" : "pass");
     }
     ext_moe_fired.fetch_add(1);
 
@@ -820,19 +1038,26 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         A.steps           = n_embd/ext_moe_gate_shape::step_k;
         A.top_k           = top_k;
         A.in_scale_stride = n_embd/16;
-        A.bank_rows       = 2*n_ff;
+        A.bank_rows       = (mxfp4 ? 1 : 2)*n_ff;
         A.out_stride      = n_ff;
         A.token_scales    = in_scales.get();
         A.col_a           = in_scale.get();
         A.scale_a         = s_gate ? (const float *) s_gate->data : nullptr;
-        A.scale_b         = s_up   ? (const float *) s_up->data   : nullptr;
+        A.scale_b         = mxfp4 ? planes->gu_scale : s_up ? (const float *) s_up->data : nullptr;
         A.scale_a_n       = s_gate ? (int) ggml_nelements(s_gate) : 1;
-        A.scale_b_n       = s_up   ? (int) ggml_nelements(s_up)   : 1;
+        A.scale_b_n       = mxfp4 ? n_expert : s_up ? (int) ggml_nelements(s_up) : 1;
         A.out             = fused ? nullptr : hidden.get();
         A.h_codes         = fused ? h_codes.get() : nullptr;
         A.h_scales        = fused ? h_scales.get() : nullptr;
         A.h_exp           = fused ? h_exp.get() : nullptr;
-        localai_ext_moe::launch<ext_moe_gate_shape>(gate_maps, A, jobs_cap, n_sm, 1, stream);
+        A.act_softcap     = (p.flags & LOCALAI_EXT_MOE_FP4_SOFTCAP) != 0;
+        A.act_scale       = p.eps;
+        A.act_cap         = p.scale;
+        if (mxfp4) {
+            localai_ext_moe::launch<ext_moe_up_shape>(gate_maps, A, jobs_cap, n_sm, 1, stream);
+        } else {
+            localai_ext_moe::launch<ext_moe_gate_shape>(gate_maps, A, jobs_cap, n_sm, 1, stream);
+        }
     }
     mark(2);
 
@@ -846,8 +1071,8 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         P.top_k        = top_k;
         P.n_expert     = n_expert;
         P.weights      = (const float *) weights->data;
-        P.scale_down   = s_down ? (const float *) s_down->data : nullptr;
-        P.scale_down_n = s_down ? (int) ggml_nelements(s_down) : 1;
+        P.scale_down   = mxfp4 ? planes->dn_scale : s_down ? (const float *) s_down->data : nullptr;
+        P.scale_down_n = mxfp4 ? n_expert : s_down ? (int) ggml_nelements(s_down) : 1;
         P.norm_sq      = planes->dn_norm_sq;
         P.coef         = coef.get();
         P.bound        = bound.get();
@@ -880,6 +1105,15 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         if (down_rows) {
             A.steps = n_ff/ext_moe_down_rows_shape::step_k;
             localai_ext_moe::launch<ext_moe_down_rows_shape>(down_maps, A, jobs_cap, n_sm, 1, stream);
+        } else if (down_tile == 2) {
+            A.steps = n_ff/ext_moe_down_s256_shape::step_k;
+            localai_ext_moe::launch<ext_moe_down_s256_shape>(down_maps, A, jobs_cap, n_sm, 1, stream);
+        } else if (down_tile == 3) {
+            A.steps = n_ff/ext_moe_down_f128_shape::step_k;
+            localai_ext_moe::launch<ext_moe_down_f128_shape>(down_maps, A, jobs_cap, n_sm, 1, stream);
+        } else if (down_tile == 4) {
+            A.steps = n_ff/ext_moe_down_f128w8_shape::step_k;
+            localai_ext_moe::launch<ext_moe_down_f128w8_shape>(down_maps, A, jobs_cap, n_sm, 1, stream);
         } else {
             A.steps = n_ff/ext_moe_down_shape::step_k;
             localai_ext_moe::launch<ext_moe_down_shape>(down_maps, A, jobs_cap, n_sm, 2, stream);
@@ -913,6 +1147,16 @@ bool localai_ext_cuda_moe_fp4_allowed(const int device, const ggml_tensor * op) 
 const char * localai_ext_cuda_moe_fp4_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
+}
+
+const char * localai_ext_cuda_moe_mxfp4_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const char * localai_ext_cuda_moe_mxfp4_switch_detail(const int device) {
+    GGML_UNUSED(device);
+    return "";
 }
 
 void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {

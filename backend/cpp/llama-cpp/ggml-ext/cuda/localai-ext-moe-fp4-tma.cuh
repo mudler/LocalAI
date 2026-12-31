@@ -55,11 +55,13 @@ struct alignas(128) maps_t {
 };
 
 // the tile of a kernel. Gate: the input is read by token (gather), two weight branches (gate rows, then up rows of the
-// same expert). Down: the input is one row per packed assignment.
+// same expert) for Act 0, one branch (the up rows) for Act 1. Down: the input is one row per packed assignment.
 // RowMajorDown is the task order of the second down tile of NInfer (over the jobs first, then over the row tiles).
-template <bool Gate, int Columns, int Features, int Stages, int RowWarps, int TokenWarps, int Step, bool RowMajorDown, int MinBlocks>
+// Act (gate kernel): 0 h = silu(gate) * up, 1 h = r*r with r = max(up, 0) or max(tanh(up*act_scale)*act_cap, 0).
+template <bool Gate, int Columns, int Features, int Stages, int RowWarps, int TokenWarps, int Step, bool RowMajorDown, int MinBlocks, int Act = 0>
 struct shape {
     static constexpr bool gate             = Gate;
+    static constexpr int  act              = Act;
     static constexpr bool gather_input     = Gate;
     static constexpr int  min_blocks       = MinBlocks;
     static constexpr int  epilogue_columns = MinBlocks > 1 ? 8 : 16;
@@ -70,7 +72,7 @@ struct shape {
     static constexpr int scale_step = Step/64, scale_box_rows = scale_step*32;
     static constexpr int scale_box_bytes  = 16*scale_box_rows;
     static constexpr int scale_pack_steps = 256/Step;
-    static constexpr int branches = Gate ? 2 : 1, row_warps = RowWarps;
+    static constexpr int branches = Gate && Act == 0 ? 2 : 1, row_warps = RowWarps;
     static constexpr int  warps                  = RowWarps*TokenWarps;
     static constexpr bool redistribute_registers = warps == 16;
     static constexpr int  producer_warps         = redistribute_registers ? 4 : 1;
@@ -137,6 +139,9 @@ struct args_t {
     uint8_t * h_codes;   // [assignments][rows/2]
     uint8_t * h_scales;  // [assignments][rows/16]
     int8_t  * h_exp;     // [assignments][rows/warp_features]
+    // gate kernel with Act 1: the soft cap of the squared ReLU (act_softcap 0: none)
+    float act_scale, act_cap;
+    int   act_softcap;
 };
 
 struct job_t {
@@ -511,6 +516,23 @@ static __device__ __forceinline__ float expert_scale(const float * scale, const 
     return scale == nullptr ? 1.0f : scale[n == 1 ? 0 : expert];
 }
 
+// value i of the fragment n of tile m of the hidden column: Act 0 silu(gate) * up with the expression of the upstream SiLU
+// (unary.cuh) and the product of the split SwiGLU; Act 1 the squared ReLU, with the expressions of the upstream nodes
+// (scale, tanh, scale, relu, sqr), as localai.moe.down has them
+template <class S>
+static __device__ __forceinline__ float hidden_value(const float (&acc)[S::mmas_tokens][S::branches][S::mmas_rows][4], const int m, const int n,
+        const int i, const float fg, const float fu, const args_t & A) {
+    if constexpr (S::act == 0) {
+        const float g = acc[m][0][n][i]*fg, u = acc[m][S::branches - 1][n][i]*fu;
+        return g/(1.0f + expf(-g))*u;
+    } else {
+        GGML_UNUSED(fg);
+        const float u = acc[m][0][n][i]*fu;
+        const float r = fmaxf(A.act_softcap ? tanhf(A.act_scale*u)*A.act_cap : u, 0.0f);
+        return r*r;
+    }
+}
+
 // the gate kernel: h = silu(gate) * up, as FP32 columns [packed assignment][n_ff]
 template <class S>
 static __device__ __forceinline__ void emit_hidden(const job_t job, const args_t & A, const dest_t<S> & dest, int lane, int warp,
@@ -534,11 +556,8 @@ static __device__ __forceinline__ void emit_hidden(const job_t job, const args_t
             float * col        = A.out + (int64_t) (job.packed + column)*A.out_stride;
 #pragma unroll
             for (int n = 0; n < S::mmas_rows; ++n) {
-                const float g0 = acc[m][0][n][2*p]*fg,     u0 = acc[m][1][n][2*p]*fu;
-                const float g1 = acc[m][0][n][2*p + 1]*fg, u1 = acc[m][1][n][2*p + 1]*fu;
-                // the expression of the upstream SiLU (unary.cuh), then the product of the split SwiGLU
-                const float x = g0/(1.0f + expf(-g0))*u0;
-                const float y = g1/(1.0f + expf(-g1))*u1;
+                const float x = hidden_value<S>(acc, m, n, 2*p, fg, fu, A);
+                const float y = hidden_value<S>(acc, m, n, 2*p + 1, fg, fu, A);
                 const int row = warp_row + n*8 + (lane & 3)*2;
                 const float z = __shfl_xor_sync(0xffffffff, x, 1);
                 const float w = __shfl_xor_sync(0xffffffff, y, 1);
@@ -586,11 +605,8 @@ static __device__ __forceinline__ void emit_hidden_fp4(const job_t job, const ar
             float amax = 0.0f;
 #pragma unroll
             for (int n = 0; n < S::mmas_rows; ++n) {
-                const float g0 = acc[m][0][n][2*p]*fg,     u0 = acc[m][1][n][2*p]*fu;
-                const float g1 = acc[m][0][n][2*p + 1]*fg, u1 = acc[m][1][n][2*p + 1]*fu;
-                // the expression of the upstream SiLU (unary.cuh), then the product of the split SwiGLU
-                h[n][0] = g0/(1.0f + expf(-g0))*u0;
-                h[n][1] = g1/(1.0f + expf(-g1))*u1;
+                h[n][0] = hidden_value<S>(acc, m, n, 2*p, fg, fu, A);
+                h[n][1] = hidden_value<S>(acc, m, n, 2*p + 1, fg, fu, A);
                 amax    = fmaxf(amax, fmaxf(fabsf(h[n][0]), fabsf(h[n][1])));
             }
             amax = fmaxf(amax, __shfl_xor_sync(0xffffffff, amax, 1));

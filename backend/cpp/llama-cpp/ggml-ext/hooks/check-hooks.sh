@@ -238,6 +238,14 @@ need src/llama-hparams.h 'std::array<float, LLAMA_MAX_LAYERS> swiglu_clamp_exp;'
 need src/llama-hparams.h 'uint32_t n_expert_used(uint32_t il = 0) const;'
 need src/llama-model.h '    bool no_alloc() const;'
 need src/llama-model.h 'std::unordered_map<const ggml_tensor *, ggml_prec> prec_src1;'
+# the MXFP4 form (localai_ext_moe_mxfp4_new): the squared ReLU of build_moe_ffn with the soft cap of build_relu_clamp,
+# the MXFP4 block of ggml (17 bytes: E8M0 scale, then the codes, value j and j + 16 in one byte), and the layers it counts
+need src/llama-graph.cpp 'cur = build_relu_clamp(ctx0, cur, hparams.relu_clamp);'
+need src/llama-graph.cpp '        x = ggml_scale(ctx, ggml_tanh(ctx, ggml_scale(ctx, x, 1.0f/limit)), limit);'
+need src/llama-hparams.h '    float    relu_clamp = 0.0f;'
+need src/llama-model.h '    std::vector<llama_layer> layers;'
+need ggml/src/ggml-common.h '    uint8_t e; // E8M0'
+need ggml/src/ggml-quants.c '            y[i*qk + j + qk/2] = x1*d;'
 # the quantiser of the upstream NVFP4 matmul, which the node repeats (ext_moe_quantize_group, ext_moe_quantize_column)
 need ggml/src/ggml-cuda/quantize.cu 'warp_amax[0] = amax / (6.0f * 448.0f);'
 need ggml/src/ggml-cuda/quantize.cu 'static constexpr int test_offsets[5] = { 0, -1, 1, -2, 2 };'

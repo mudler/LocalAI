@@ -196,6 +196,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_ext_hc_post",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_ffn_post",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_moe_fp4",         report_rule::cuda           }, // ggml-ext
+        { "localai_ext_moe_mxfp4",       report_rule::cuda           }, // ggml-ext, the MXFP4 form of localai.moe.fp4
         { "localai_ext_moe_few",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_few",          report_rule::cuda           }, // ggml-ext
         { "localai_ext_hc_few_pair",     report_rule::cuda           }, // ggml-ext, patch 0341

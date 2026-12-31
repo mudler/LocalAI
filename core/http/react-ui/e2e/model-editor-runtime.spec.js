@@ -313,7 +313,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 40 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 41 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
@@ -367,7 +367,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 40 + 43 + 4)
+    expect(written).toHaveLength(1 + 41 + 43 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -460,6 +460,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_hc_gate_mma: 'NVIDIA CUDA',
       localai_ext_hc_gate_tile: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_ext_moe_fp4: 'NVIDIA CUDA',
+      localai_ext_moe_mxfp4: 'NVIDIA CUDA, FP4 tensor cores (compute capability 12.0 and 12.1)',
       localai_ext_hc_post: 'NVIDIA CUDA',
       localai_ext_ffn_post: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_int8_dense_wide: 'NVIDIA CUDA',

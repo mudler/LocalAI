@@ -119,6 +119,43 @@ static inline int moe_fp4_mode() {
     }();
     return mode;
 }
+// The switch of localai.moe.fp4 for MXFP4 expert weights with no gate (NemoChonk Nano): LLAMA_LOCALAI_EXT_MOE_MXFP4 (the
+// model option localai_ext_moe_mxfp4 writes 0 or 1). It changes the output (measured at the accepted level) and keeps a
+// copy of the expert weights about as large as the expert weights. It acts only on GPUs that have the FP4 tensor-core
+// instruction (sm_120a, sm_121a). The memory rule: the copy of every MXFP4 layer is taken when, after the load, the free
+// memory of the device holds the copy of all the layers and EXT_MOE_MXFP4_MARGIN; otherwise no layer takes it, a log
+// line says why and the report row says off with the detail "memory". Unset (-1), Automatic: the memory rule on the
+// devices of localai_dev::auto_ext_moe_mxfp4 (device_rules.h). 1: the memory rule on every GPU with the instruction.
+// 2, for measurement only: layer by layer, each copy while 8 GiB stay free. Returns -1, 0, 1 or 2. Read once.
+static inline int moe_mxfp4_mode() {
+    static const int mode = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_MXFP4");
+        if (v == nullptr || *v == '\0') {
+            return -1;
+        }
+        const int x = std::atoi(v);
+        return x >= 2 ? 2 : x != 0 ? 1 : 0;
+    }();
+    return mode;
+}
+// Measurement knob of the MXFP4 form, not a model option: LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN=n picks the tile of its down
+// kernel (the NVFP4 form keeps its own tiles). All tiles give the same bits: each term is rounded to the quantum of its
+// token before the add. 0: the rows tile of the NVFP4 form (256 values of a step, 64 rows, the tasks go over the jobs
+// first). 1: the jobs tile of the NVFP4 form (128 values, 64 rows, the row tiles of a job first, two blocks per SM).
+// 2: 256 values, 64 rows, the row tiles of a job first. 3: 128 values, 128 rows, the row tiles of a job first, 16 warps,
+// 3 stages. 4: as 3 with 8 warps. Unset: LOCALAI_EXT_MOE_MXFP4_DOWN_DEFAULT, tile 2: on GB10 with NemoChonk Nano at 2048
+// tokens the down product took 6.50 (0), 4.19 (1), 3.87 (2), 4.04 (3) and 4.11 ms (4) per layer. Read once.
+#ifndef LOCALAI_EXT_MOE_MXFP4_DOWN_DEFAULT
+#define LOCALAI_EXT_MOE_MXFP4_DOWN_DEFAULT 2
+#endif
+static inline int moe_mxfp4_down() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN");
+        const int x = v != nullptr ? std::atoi(v) : LOCALAI_EXT_MOE_MXFP4_DOWN_DEFAULT;
+        return x >= 0 && x <= 4 ? x : LOCALAI_EXT_MOE_MXFP4_DOWN_DEFAULT;
+    }();
+    return n;
+}
 // Measurement knob of localai.moe.fp4: LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T, the smallest batch in tokens that the model
 // builder gives to the node. Unset: LOCALAI_EXT_MOE_FP4_MIN_TOKENS. Not a model option. Read once.
 #define LOCALAI_EXT_MOE_FP4_MIN_TOKENS 256

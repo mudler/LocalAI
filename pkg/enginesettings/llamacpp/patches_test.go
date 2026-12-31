@@ -94,6 +94,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_EXT_TRACE":                "prints one line per run of an extension op (localai.hc.pre) and the reason a model graph did not take it, for debugging and tests",
 	"LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE":   "prints one line per fused clamped squared ReLU node (0154), for debugging and tests",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T":        "the smallest prompt batch that takes the node localai.moe.fp4 (256 tokens), for tuning",
+	"LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN":       "development selector of the down tile of localai_ext_moe_mxfp4 (0 to 4, unset 2): the tiles give the same sums, only the time changes, for A/B tests",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_ROWS":         "0 keeps the first tile of the down kernel of localai.moe.fp4 (same bits, slower), for measurement",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_FUSE":         "0 quantises the hidden columns of localai.moe.fp4 in a pass of their own, for measurement",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_STEP_BITS":    "the rounding step of the sum of localai.moe.fp4 (8 to 22 bits under the bound), for measurement",
@@ -167,6 +168,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_ext_hc_gate_mma":      "LLAMA_LOCALAI_EXT_HC_GATE_MMA",
 			"localai_ext_hc_gate_tile":     "LLAMA_LOCALAI_EXT_HC_GATE_TILE",
 			"localai_ext_moe_fp4":          "LLAMA_LOCALAI_EXT_MOE_FP4",
+			"localai_ext_moe_mxfp4":        "LLAMA_LOCALAI_EXT_MOE_MXFP4",
 			"localai_ext_hc_post":          "LLAMA_LOCALAI_EXT_HC_POST",
 			"localai_ext_ffn_post":         "LLAMA_LOCALAI_EXT_FFN_POST",
 			"localai_int8_dense_wide":      "LLAMA_LOCALAI_INT8_DENSE_WIDE",
@@ -324,7 +326,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_reduce_order", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_attn_glue", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_ext_moe_tiles", "localai_ext_head_screen", "localai_verify_ids", "localai_verify_ids_taps", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_prompt_lite", "localai_fast_logprobs", "localai_state_arena", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_dflash_one_stream", "localai_draft_quant", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_gpu_sample_temp", "localai_gpu_sample_penalty"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_reduce_order", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_attn_glue", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_mxfp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_ext_moe_tiles", "localai_ext_head_screen", "localai_verify_ids", "localai_verify_ids_taps", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_prompt_lite", "localai_fast_logprobs", "localai_state_arena", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_dflash_one_stream", "localai_draft_quant", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_gpu_sample_temp", "localai_gpu_sample_penalty"}))
 		// The prompt chunk is Auto only with the NVFP4 expert node and one slot, and its text says so.
 		for _, s := range lc.PatchSwitches {
 			if s.Option == "localai_prompt_chunk" {
@@ -460,7 +462,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			want := map[string][]string{
 				"prompts": {
 					"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_mmq_fused_iq", "localai_mmq_group", "localai_gdn_mma",
-					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_qkv_conv_replay", "localai_gdn_close_split", "localai_attn_glue", "localai_ssm_conv_prefill", "localai_ext_gdn", "localai_ext_gdn_replay", "localai_gdn_qkv_bf16", "localai_ext_hc_link", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_moe_down", "localai_softcap_relu_sqr", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_mtp_prompt_lite", "localai_mtp_prompt_tail", "localai_state_arena",
+					"localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_qkv_conv_replay", "localai_gdn_close_split", "localai_attn_glue", "localai_ssm_conv_prefill", "localai_ext_gdn", "localai_ext_gdn_replay", "localai_gdn_qkv_bf16", "localai_ext_hc_link", "localai_hc_norm", "localai_direct_pack", "localai_glue", "localai_int8_dense", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_moe_fp4", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_moe_down", "localai_ext_moe_mxfp4", "localai_softcap_relu_sqr", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_mtp_prompt_lite", "localai_mtp_prompt_tail", "localai_state_arena",
 				},
 				"replies": {
 					"localai_pdl_stage", "localai_mmq_few_start", "localai_moe_group_small", "localai_fast_sample", "localai_graph_arenas",
@@ -510,7 +512,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			} {
 				Expect(sw[option].ChangesOutput).To(BeFalse(), option)
 			}
-			for _, option := range []string{"localai_int8_dense", "localai_int8_dense_wide", "localai_ext_rows16", "localai_gdn_ninfer", "localai_gdn_mma", "localai_mmq_few_start", "localai_li_small_tile", "localai_mmvq_geom", "localai_mmq_few_short", "localai_ext_moe_fp4", "localai_gdn_heads", "localai_gdn_qkv_bf16"} {
+			for _, option := range []string{"localai_int8_dense", "localai_int8_dense_wide", "localai_ext_rows16", "localai_gdn_ninfer", "localai_gdn_mma", "localai_mmq_few_start", "localai_li_small_tile", "localai_mmvq_geom", "localai_mmq_few_short", "localai_ext_moe_fp4", "localai_ext_moe_mxfp4", "localai_gdn_heads", "localai_gdn_qkv_bf16"} {
 				Expect(sw[option].ChangesOutput).To(BeTrue(), option)
 			}
 		})

@@ -122,6 +122,7 @@ that bumps the pin or changes the series.
 |---|---|---|---|
 | `localai.hc.pre` | norm, low-rank gate and stream mix of a hyper-connection layer (`build_hc_mix`) | CUDA | `LLAMA_LOCALAI_EXT_HC_PRE`, `LLAMA_LOCALAI_EXT_HC_GATE_MMA` |
 | `localai.moe.fp4` | the routed experts of a MoE block with NVFP4 expert weights (`build_moe_ffn`), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_FP4` |
+| `localai.moe.fp4`, MXFP4 form | the routed experts of a MoE block with MXFP4 expert weights, no gate and a squared ReLU, soft-capped or not (`build_moe_ffn`, nemochonk), prompt batches | CUDA sm_120a, sm_121a | `LLAMA_LOCALAI_EXT_MOE_MXFP4` |
 | `localai.ffn.post`, `localai.moe.sum` | the weighted sum of the experts, the shared-expert tail and `localai.hc.post` of the feed-forward block (`build_moe_ffn`, `build_layer_ffn`, `build_hc_combine`), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_FFN_POST` |
 | linked `localai.hc.post`, `localai.ffn.post` | the update and the norm and int8 image of the next `localai.hc.pre` (the hc link), prompt batches | CUDA | `LLAMA_LOCALAI_EXT_HC_LINK`, `LLAMA_LOCALAI_EXT_HC_LINK_INJECT` |
 | `localai.qsa.pick`, `localai.qsa.mask` | the block selection of the sparse attention of a prompt batch (`build_qsa_mask`) | CUDA | `LLAMA_LOCALAI_EXT_QSA_PICK`, `LLAMA_LOCALAI_EXT_QSA_KV_MAX` |
@@ -134,6 +135,15 @@ reads the weights from planes that it builds once per layer on the device (a sec
 expert weights of that layer); the builder passes the free memory of the device and the number of
 layers, and the first layer is taken only when the copies of all the layers fit, so a model gets
 the node in every layer or in none.
+
+The MXFP4 form (`localai_ext_moe_mxfp4_new`) is the same node with one product in front of the
+activation: the gate kernel reads only the up rows and applies the squared ReLU in its epilogue. Its
+planes hold the MXFP4 blocks exactly: a block of 32 values with the E8M0 scale e takes the E4M3 scale
+2^(e - top + 8) for its two groups of 16, top being the largest e of the matrix of the expert, and the
+matrix takes the factor 2^(top - 135). A block more than 17 binades below the largest block of its
+matrix gets the scale 0; the trace prints how many there are. The copy is taken layer by layer, each
+while 8 GiB of the device memory stays free, so a model whose copies do not all fit gets the node in
+its first layers and the upstream nodes in the others (the switch is off by default).
 
 ## Attribution
 

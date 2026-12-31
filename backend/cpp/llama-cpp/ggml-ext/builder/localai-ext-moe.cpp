@@ -248,6 +248,102 @@ ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor
     return out;
 }
 
+// localai.moe.fp4 for MXFP4 experts with no gate (LLAMA_LOCALAI_EXT_MOE_MXFP4). The same order as above: the switch, the
+// layout, the batch, the weights, the device. A layer refuses once in the log (every layer with the trace).
+ggml_tensor * localai_ext_build_moe_mxfp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, float relu_clamp, bool plain, int il) {
+    if (!localai_ext_act_f32(g)) {
+        return nullptr;
+    }
+    // 1. the switch: 0 off; unset (Automatic, the device decides) or on
+    if (localai_ext::moe_mxfp4_mode() == 0 || il < 0 || g.model.no_alloc()) {
+        return nullptr;
+    }
+    // 2. the layout: two MXFP4 expert tensors, the squared ReLU and nothing else in the block
+    if (x == nullptr || ids == nullptr || weights == nullptr || w_up == nullptr || w_down == nullptr ||
+            w_up->type != GGML_TYPE_MXFP4 || w_down->type != GGML_TYPE_MXFP4) {
+        return nullptr;
+    }
+    if (!plain) {
+        return localai_ext_moe_refuse("the block has a part the MXFP4 node does not compute (gate, bias, norm, cache, another activation)", il);
+    }
+    if (w_up->ne[2] != n_expert || ids->ne[0] != n_expert_used) {
+        return nullptr;
+    }
+    // 3. the batch: prompt processing (decode and short batches stay upstream)
+    if (ids->ne[1] < localai_ext::moe_fp4_min_tokens()) {
+        return nullptr;
+    }
+    if (!ggml_is_contiguous(x) || !ggml_is_contiguous(weights)) {
+        return localai_ext_moe_refuse("the expert input or the router weights are not contiguous", il);
+    }
+    // 4. plain weights: no adapter, no Hadamard fold, no weight scale, no precision hint for the activations
+    if (g.hdmd != nullptr || (g.loras != nullptr && !g.loras->empty())) {
+        return localai_ext_moe_refuse("an adapter or a Hadamard fold is active", il);
+    }
+    for (ggml_tensor * w : { w_up, w_down }) {
+        const auto src1 = g.prec_policy.prec_src1.find(w);
+        if (src1 != g.prec_policy.prec_src1.end() && src1->second != GGML_PREC_UNDEFINED) {
+            return localai_ext_moe_refuse("a weight has a precision hint for its activations", il);
+        }
+        if (g.get_weight_scale(w) != nullptr) {
+            return localai_ext_moe_refuse("an MXFP4 expert weight has a scale tensor", il);
+        }
+    }
+    // 5. the device of the layer, through the backend
+    ggml_backend_dev_t dev = g.model.dev_layer(il);
+    if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
+        return localai_ext_moe_refuse("the layer runs on the CPU", il);
+    }
+    ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
+    const localai_ext_moe_allowed_fn allowed = reg ? (localai_ext_moe_allowed_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_ext_allowed") : nullptr;
+    if (allowed == nullptr) {
+        return localai_ext_moe_refuse("the backend does not provide the op", il);
+    }
+    for (ggml_tensor * w : { w_up, w_down }) {
+        if (w->buffer == nullptr || !ggml_backend_dev_supports_buft(dev, ggml_backend_buffer_get_type(w->buffer))) {
+            return localai_ext_moe_refuse("a weight is not in a buffer of the device of the layer", il);
+        }
+    }
+    // the layers that will ask: the copy of the first layer is taken only when the copies of all of them fit
+    int n_layers = 0;
+    for (const auto & layer : g.model.layers) {
+        n_layers += layer.ffn_up_exps != nullptr && layer.ffn_up_exps->type == GGML_TYPE_MXFP4 && layer.ffn_gate_exps == nullptr;
+    }
+    const bool  softcap = relu_clamp > 0.0f;
+    const float scale = softcap ? 1.0f/relu_clamp : 1.0f; // build_relu_clamp: scale(tanh(scale(x, 1/limit)), limit)
+    const int   flags = LOCALAI_EXT_MOE_FP4_FIT;
+    int  free_mib = -1;
+    bool ok       = false;
+    for (int pass = 0; pass < 2 && !ok; pass++) {
+        if (pass == 1) {
+            size_t mem_free = 0, mem_total = 0;
+            ggml_backend_dev_memory(dev, &mem_free, &mem_total);
+            free_mib = (int) std::max<size_t>(1, std::min<size_t>(mem_free/(1024*1024), (size_t) INT32_MAX));
+        }
+        ggml_init_params ip = {};
+        ip.mem_size   = 8*ggml_tensor_overhead() + 1024;
+        ip.no_alloc   = true;
+        ggml_context * sctx = ggml_init(ip);
+        if (sctx == nullptr) {
+            return nullptr;
+        }
+        ggml_tensor * proto = localai_ext_moe_mxfp4_new(sctx, x, ids, weights, w_up, w_down, softcap, scale, relu_clamp, flags, free_mib, std::max(1, n_layers));
+        ok = allowed(dev, proto);
+        ggml_free(sctx);
+    }
+    if (!ok) {
+        return localai_ext_moe_refuse("the device does not take these shapes and types (MXFP4), or the copy of the expert weights does not fit", il);
+    }
+    ggml_tensor * out = localai_ext_moe_mxfp4_new(g.ctx0, x, ids, weights, w_up, w_down, softcap, scale, relu_clamp, flags, free_mib, std::max(1, n_layers));
+    static std::atomic<bool> logged{false};
+    if (!logged.exchange(true)) {
+        LLAMA_LOG_INFO("%s: localai.moe.fp4 used for MXFP4 experts (%d tokens in the first batch, %d experts, top %d, %s)\n", __func__, (int) ids->ne[1],
+            (int) n_expert, (int) n_expert_used, softcap ? "soft-capped squared ReLU" : "squared ReLU");
+    }
+    return out;
+}
+
 // localai.moe.down (LLAMA_LOCALAI_EXT_MOE_DOWN): the down MUL_MAT_ID of a block without a gate, with its squared ReLU. The
 // same order as above: the switch, the layout, the batch, the weights, the device. It refuses silently: a decoding step,
 // a gated block or a layer on the CPU keeps the upstream nodes.

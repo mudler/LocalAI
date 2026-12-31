@@ -43,6 +43,9 @@
 #define LOCALAI_EXT_MOE_FP4_SCALES 2 // src[6..8] are the F32 scales of the gate, up and down experts
 #define LOCALAI_EXT_MOE_FP4_JOBS   8 // the down kernel takes its first tile (128 values of a step) also where the second one fits: tests and measurement
 #define LOCALAI_EXT_MOE_FP4_EXACT  4 // tests only: the CPU reference does not quantise the activations (the CUDA op ignores it)
+#define LOCALAI_EXT_MOE_FP4_NOGATE 16 // MXFP4 experts with no gate (localai_ext_moe_mxfp4_new): src[3] and src[4] are both the up weights
+#define LOCALAI_EXT_MOE_FP4_SOFTCAP 32 // with NOGATE: the squared ReLU has the soft cap of eps and scale (see localai_ext_moe_mxfp4_new)
+#define LOCALAI_EXT_MOE_FP4_FIT    64 // without the half-of-memory rule (the MXFP4 form takes its copy layer by layer, with 8 GiB to spare)
 
 // the variant of localai.moe.fp4: the sums of the expert products have another order than the upstream nodes
 #define LOCALAI_EXT_MOE_FP4_VARIANT 1
@@ -229,6 +232,36 @@ static inline ggml_tensor * localai_ext_moe_fp4_new(ggml_context * ctx, ggml_ten
     p.version  = LOCALAI_EXT_PARAMS_VERSION;
     p.variant  = LOCALAI_EXT_MOE_FP4_VARIANT;
     p.flags    = flags | (scales ? LOCALAI_EXT_MOE_FP4_SCALES : 0);
+    p.spare[0] = free_mib;
+    p.spare[1] = n_layers;
+    localai_ext_set_params(out, p);
+    return out;
+}
+
+// localai.moe.fp4 for MXFP4 expert weights with no gate (NemoChonk Nano): the same node and kernels, with one product
+// in front of the activation:
+//
+//   u[k]   = mul_mat(w_up[e], x)                        e = ids[k, t], x [n_embd, T]
+//   h[k]   = r*r, r = max(u[k], 0)                      (softcap false)
+//   h[k]   = r*r, r = max(tanh(u[k]*scale)*cap, 0)      (softcap true: build_relu_clamp with limit cap, scale 1/cap)
+//   out    = sum over k of weights[k, t] * mul_mat(w_down[e], h[k])     [n_embd, T]
+//
+// The inputs of both products are quantised to NVFP4 as in localai_ext_moe_fp4_new. The weights are read exactly: the
+// planes hold every MXFP4 block with a power-of-two E4M3 scale and one factor per matrix (localai-ext-moe-layout.h).
+static inline ggml_tensor * localai_ext_moe_mxfp4_new(ggml_context * ctx, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_up, ggml_tensor * w_down, bool softcap, float scale, float cap, int flags, int free_mib, int n_layers = 1) {
+    const int64_t n_embd = w_down->ne[1];
+    const int64_t T      = ids->ne[1];
+
+    ggml_tensor * args[6] = { x, ids, weights, w_up, w_up, w_down };
+    ggml_tensor * out = ggml_custom_4d(ctx, GGML_TYPE_F32, n_embd, T, 1, 1, args, 6, nullptr, 1, (void *) LOCALAI_EXT_OP_MOE_FP4);
+
+    localai_ext_params p = {};
+    p.version  = LOCALAI_EXT_PARAMS_VERSION;
+    p.variant  = LOCALAI_EXT_MOE_FP4_VARIANT;
+    p.flags    = (flags & ~LOCALAI_EXT_MOE_FP4_SCALES) | LOCALAI_EXT_MOE_FP4_NOGATE | (softcap ? LOCALAI_EXT_MOE_FP4_SOFTCAP : 0);
+    p.eps      = softcap ? scale : 1.0f;
+    p.scale    = softcap ? cap : 1.0f;
     p.spare[0] = free_mib;
     p.spare[1] = n_layers;
     localai_ext_set_params(out, p);

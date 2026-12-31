@@ -156,6 +156,9 @@ const std::vector<rule> & rules() {
         { "localai_ext_hc_few_pair",  per_device([](const props & d) { return old_gb10(d) || old_thor(d); }), per_device(auto_ext_hc_few_pair) },
         { "localai_ext_moe_tiles",    per_device(old_gb10), per_device(auto_ext_moe_tiles) },
         { "localai_ext_rows16",        per_device(old_thor_or_gb10), per_device(auto_ext_rows16) },
+        // new with its rule: the state measured on GB10 is the first state of the table (the memory rule of the node then
+        // decides at load time; discrete cards are outside the rule)
+        { "localai_ext_moe_mxfp4",     per_device(auto_ext_moe_mxfp4), per_device(auto_ext_moe_mxfp4) },
         { "localai_ext_hc_link",       per_device(old_thor_or_gb10), per_device(auto_ext_hc_link) },
         { "localai_yield_park",        old_unified_load, auto_yield_park },
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
@@ -481,6 +484,18 @@ int main(int argc, char ** argv) {
                           std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0;
         if (auto_mtp_file_vocab_paired(dc.gpus) != want) {
             std::fprintf(stderr, "FAIL: auto_mtp_file_vocab_paired is %s on %s\n", want ? "off" : "on", dc.name);
+            failures++;
+        }
+    }
+    // localai_ext_moe_mxfp4: Automatic needs shared memory and the FP4 instruction; a discrete cc 12.0 card stays off
+    for (const device_class & dc : classes()) {
+        if (dc.gpus.size() != 1 || dc.gpus.front().v != vendor::nvidia) {
+            continue;
+        }
+        const props & d    = dc.gpus.front();
+        const bool    want = d.shares_cpu_memory && d.cc >= 1200 && d.fp4_mma;
+        if (auto_ext_moe_mxfp4(d) != want || (!d.shares_cpu_memory && auto_ext_moe_mxfp4(d))) {
+            std::fprintf(stderr, "FAIL: localai_ext_moe_mxfp4 Automatic is %d on %s\n", auto_ext_moe_mxfp4(d) ? 1 : 0, dc.name);
             failures++;
         }
     }

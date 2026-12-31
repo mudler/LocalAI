@@ -171,7 +171,14 @@ static void localai_ext_cpu_moe_fp4(const ggml_compute_params * params, ggml_ten
     const ggml_tensor * s_up   = has_scales ? dst->src[7] : nullptr;
     const ggml_tensor * s_down = has_scales ? dst->src[8] : nullptr;
 
-    GGML_ASSERT(gate->type == GGML_TYPE_NVFP4 && up->type == GGML_TYPE_NVFP4 && down->type == GGML_TYPE_NVFP4);
+    // MXFP4 with no gate (localai_ext_moe_mxfp4_new): src[3] is src[4], the up weights; the activation is the squared ReLU
+    const bool nogate  = (p.flags & LOCALAI_EXT_MOE_FP4_NOGATE) != 0;
+    const bool softcap = (p.flags & LOCALAI_EXT_MOE_FP4_SOFTCAP) != 0;
+    const ggml_type wtype = nogate ? GGML_TYPE_MXFP4 : GGML_TYPE_NVFP4;
+    GGML_ASSERT(gate->type == wtype && up->type == wtype && down->type == wtype && (!nogate || (gate == up && !has_scales)));
+    const auto value = [nogate](const uint8_t * row, const int64_t j) {
+        return nogate ? localai_ext_moe_mxfp4_value(row, j) : localai_ext_moe_gguf_value(row, j);
+    };
     GGML_ASSERT(x->type == GGML_TYPE_F32 && weights->type == GGML_TYPE_F32 && ids->type == GGML_TYPE_I32 && dst->type == GGML_TYPE_F32);
     GGML_ASSERT(ggml_is_contiguous(x) && ggml_is_contiguous(weights));
 
@@ -218,8 +225,8 @@ static void localai_ext_cpu_moe_fp4(const ggml_compute_params * params, ggml_ten
             const uint8_t * src_g = (const uint8_t *) gate->data + e*gate->nb[2] + i*gate->nb[1];
             const uint8_t * src_u = (const uint8_t *) up->data   + e*up->nb[2]   + i*up->nb[1];
             for (int64_t j = 0; j < n_embd; j++) {
-                row_g[j] = localai_ext_moe_gguf_value(src_g, j);
-                row_u[j] = localai_ext_moe_gguf_value(src_u, j);
+                row_g[j] = value(src_g, j);
+                row_u[j] = value(src_u, j);
             }
             for (int c = 0; c < n; c++) {
                 const float * a = &xq[(size_t) (asg[c]/top_k)*n_embd];
@@ -235,7 +242,14 @@ static void localai_ext_cpu_moe_fp4(const ggml_compute_params * params, ggml_ten
         for (int c = 0; c < n; c++) {
             for (int64_t i = 0; i < n_ff; i++) {
                 const float gv = g[(size_t) c*n_ff + i];
-                h[(size_t) c*n_ff + i] = gv/(1.0f + expf(-gv))*u[(size_t) c*n_ff + i];
+                const float uv = u[(size_t) c*n_ff + i];
+                if (nogate) {
+                    // the expressions of the upstream nodes: scale, tanh, scale, relu, sqr (localai.moe.down has the same)
+                    const float r = fmaxf(softcap ? tanhf(uv*p.eps)*p.scale : uv, 0.0f);
+                    h[(size_t) c*n_ff + i] = r*r;
+                } else {
+                    h[(size_t) c*n_ff + i] = gv/(1.0f + expf(-gv))*uv;
+                }
             }
             if (exact) {
                 memcpy(&hq[(size_t) c*n_ff], &h[(size_t) c*n_ff], n_ff*sizeof(float));
@@ -250,7 +264,7 @@ static void localai_ext_cpu_moe_fp4(const ggml_compute_params * params, ggml_ten
         for (int64_t i = 0; i < n_embd; i++) {
             const uint8_t * src_d = (const uint8_t *) down->data + e*down->nb[2] + i*down->nb[1];
             for (int64_t j = 0; j < n_ff; j++) {
-                row_d[j] = localai_ext_moe_gguf_value(src_d, j);
+                row_d[j] = value(src_d, j);
             }
             for (int c = 0; c < n; c++) {
                 const float * a = &hq[(size_t) c*n_ff];

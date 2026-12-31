@@ -64,6 +64,13 @@ ggml_tensor * localai_ext_build_sm_write(const llm_graph_context & g, ggml_tenso
 ggml_tensor * localai_ext_build_moe_fp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
         ggml_tensor * w_gate, ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, bool plain, int il);
 
+// localai.moe.fp4 for MXFP4 expert weights with no gate (localai_ext_moe_mxfp4_new): the routed experts of a block whose
+// activation is the squared ReLU, with the soft cap of build_relu_clamp when relu_clamp > 0. `plain` is false when the
+// block has something the node does not compute (a gate, a bias, a norm after the experts, weights before the experts,
+// the MoE cache, an activation other than the squared ReLU). Returns the [n_embd, T] sum, or null.
+ggml_tensor * localai_ext_build_moe_mxfp4(const llm_graph_context & g, ggml_tensor * x, ggml_tensor * ids, ggml_tensor * weights,
+        ggml_tensor * w_up, ggml_tensor * w_down, int64_t n_expert, int64_t n_expert_used, float relu_clamp, bool plain, int il);
+
 // localai.moe.sum (in build_moe_ffn, from the weighted products) and localai.ffn.post (in build_hc_combine of qwen4exp),
 // localai-ext-ffn-post.cpp. Both return null when the node is not emitted.
 ggml_tensor * localai_ext_build_moe_sum(const llm_graph_context & g, ggml_tensor * weighted, int il);

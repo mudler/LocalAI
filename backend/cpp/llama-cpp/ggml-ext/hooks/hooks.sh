@@ -84,6 +84,9 @@ localai_ext_hooks() {
     hook src/llama-graph.cpp before \
         '    ggml_tensor * experts = cache.slots == nullptr ?' \
         '    { ggml_tensor * ext_out = localai_ext_build_moe_fp4(*this, cur, selected_experts, weights, gate_exps, up_exps, down_exps, n_expert, n_expert_used, cache.slots == nullptr && !gate_up_exps && !up_exps_b && !gate_exps_b && !down_exps_b && !gate_up_exps_b && !post_exp_norm && !weight_before_ffn && type_op == LLM_FFN_SILU && !llm_arch_mmid_down_bf16(arch) && il >= 0 && !(hparams.swiglu_clamp_exp[il] > 1e-6f) && n_expert_used == (int64_t) hparams.n_expert_used(il), il); if (ext_out) { cb(ext_out, "ffn_moe_out", il); return ext_out; } } // LocalAI ext:'
+    hook src/llama-graph.cpp before \
+        '    { ggml_tensor * ext_out = localai_ext_build_moe_fp4(*this, cur, selected_experts, weights, gate_exps, up_exps, down_exps, n_expert, n_expert_used, cache.slots == nullptr && !gate_up_exps && !up_exps_b && !gate_exps_b && !down_exps_b && !gate_up_exps_b && !post_exp_norm && !weight_before_ffn && type_op == LLM_FFN_SILU && !llm_arch_mmid_down_bf16(arch) && il >= 0 && !(hparams.swiglu_clamp_exp[il] > 1e-6f) && n_expert_used == (int64_t) hparams.n_expert_used(il), il); if (ext_out) { cb(ext_out, "ffn_moe_out", il); return ext_out; } } // LocalAI ext:' \
+        '    { ggml_tensor * ext_out = localai_ext_build_moe_mxfp4(*this, cur, selected_experts, weights, up_exps, down_exps, n_expert, n_expert_used, hparams.relu_clamp, cache.slots == nullptr && !gate_exps && !gate_up_exps && !up_exps_b && !gate_exps_b && !down_exps_b && !gate_up_exps_b && !post_exp_norm && !weight_before_ffn && type_op == LLM_FFN_RELU_SQR && !llm_arch_mmid_down_bf16(arch) && il >= 0 && n_expert_used == (int64_t) hparams.n_expert_used(il), il); if (ext_out) { cb(ext_out, "ffn_moe_out", il); return ext_out; } } // LocalAI ext: MXFP4'
 
     # H16: localai.moe.down in place of the down MUL_MAT_ID of a block without a gate and of its squared ReLU (the expert
     # lambda of build_moe_ffn, localai-ext-moe.cpp), and the quantise of src1 in the MUL_MAT_ID path of MMQ that applies the
@@ -242,6 +245,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_moe_down", localai_ext_cuda_moe_down_switch_state(id)); // LocalAI ext: moe down' \
         '            localai_report_switch(out, first, "localai_ext_head_screen", localai_ext_cuda_head_screen_switch_state(id)); // LocalAI ext: head screen'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_head_screen", localai_ext_cuda_head_screen_switch_state(id)); // LocalAI ext: head screen' \
+        '            localai_report_switch(out, first, "localai_ext_moe_mxfp4", localai_ext_cuda_moe_mxfp4_switch_state(id), localai_ext_cuda_moe_mxfp4_switch_detail(id)); // LocalAI ext: moe mxfp4'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -329,6 +335,7 @@ tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.i
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
 tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
 tests/localai-ext-moe-down-cases.inc tests/test-backend-ops/localai-ext-moe-down-cases.inc
+tests/localai-ext-moe-mxfp4-cases.inc tests/test-backend-ops/localai-ext-moe-mxfp4-cases.inc
 tests/localai-ext-moe-tiles-cases.inc tests/test-backend-ops/localai-ext-moe-tiles-cases.inc
 tests/localai-ext-hc-link-cases.inc tests/test-backend-ops/localai-ext-hc-link-cases.inc
 tests/localai-ext-qsa-cases.inc tests/test-backend-ops/localai-ext-qsa-cases.inc

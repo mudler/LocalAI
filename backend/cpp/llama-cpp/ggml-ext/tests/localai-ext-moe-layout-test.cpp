@@ -6,11 +6,14 @@
 //   1. the planes of the weights hold the values of the GGUF rows: every value of random NVFP4 rows reads the same from
 //      the GGUF block and from the planes, the scale bytes of a matrix are a permutation, and two matrices in one bank
 //      (gate and up) do not overlap;
-//   2. the routing reference: every valid slot is in the list of its expert exactly once, unused slots are in none, and
+//   2. the same for MXFP4 rows (one E8M0 scale per 32 values): the planes times the factor of the matrix are the value of
+//      the block, exactly, while the blocks are within 17 binades of the largest one; a block below that is counted;
+//   3. the routing reference: every valid slot is in the list of its expert exactly once, unused slots are in none, and
 //      the jobs cover every assignment once with at most `columns` each and never more jobs than the bound.
 //
 //   c++ -std=c++17 -I core tests/localai-ext-moe-layout-test.cpp -o moe-layout-test && ./moe-layout-test
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -72,6 +75,64 @@ static void test_planes(const int k, const int rows, const int branches, std::mt
     // a scale with the sign bit is reported
     src[0][0] = 0x85;
     CHECK(localai_ext_moe_repack_ref(src[0].data(), row_bytes, k, rows, 0, codes.data(), scales.data()) == 1, "a scale with the sign bit was not reported");
+}
+
+static void test_planes_mxfp4(const int k, const int rows, const int span, std::mt19937 & rng) {
+    const int64_t row_bytes = (int64_t) k/32*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+    std::vector<uint8_t> codes((size_t) localai_ext_moe_code_bytes(rows, k), 0xAA);
+    std::vector<uint8_t> scales((size_t) localai_ext_moe_scale_bytes(rows, k), 0xFF);
+    std::vector<uint8_t> src((size_t) rows*row_bytes);
+    for (uint8_t & v : src) {
+        v = (uint8_t) rng();
+    }
+    // E8M0 scales in [top - span, top], top = 127 + 3: a matrix of values around one
+    const int top = 130;
+    for (int r = 0; r < rows; r++) {
+        for (int b = 0; b < k/32; b++) {
+            src[(size_t) r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES] = (uint8_t) (top - (int) (rng() % (unsigned) (span + 1)));
+        }
+    }
+    src[0] = (uint8_t) top;
+    float factor = 0.0f;
+    const int64_t lost = localai_ext_moe_repack_mxfp4_ref(src.data(), row_bytes, k, rows, 0, codes.data(), scales.data(), &factor);
+    CHECK(factor == std::ldexp(1.0f, top - 135), "MXFP4 k=%d: factor %g of the matrix", k, factor);
+    int64_t want_lost = 0;
+    for (int r = 0; r < rows; r++) {
+        for (int b = 0; b < k/32; b++) {
+            const uint8_t * blk = src.data() + (size_t) r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+            bool nonzero = false;
+            for (int j = 0; j < 16; j++) {
+                nonzero = nonzero || (blk[1 + j] & 0x77) != 0;
+            }
+            const bool below = blk[0] < top - 17;
+            want_lost += below && nonzero;
+            for (int j = 0; j < 32; j++) {
+                const float want = below ? 0.0f : localai_ext_moe_mxfp4_value(src.data() + (size_t) r*row_bytes, b*32 + j);
+                const float got  = localai_ext_moe_plane_value(codes.data(), scales.data(), r, b*32 + j, k)*factor;
+                CHECK(want == got, "MXFP4 k=%d row=%d value=%d (scale %d): %g in the block, %g in the planes", k, r, b*32 + j, blk[0], want, got);
+            }
+        }
+    }
+    CHECK(lost == want_lost, "MXFP4 k=%d span=%d: %lld blocks reported below the range, %lld expected", k, span, (long long) lost, (long long) want_lost);
+    // the codes of a block: value j low nibble of byte j, value j + 16 high nibble
+    uint8_t blk[LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES] = { 127 };
+    for (int j = 0; j < 16; j++) {
+        blk[1 + j] = (uint8_t) (j | ((15 - j) << 4));
+    }
+    for (int j = 0; j < 32; j++) {
+        const float want = localai_ext_moe_e2m1(j < 16 ? j : 15 - (j - 16));
+        CHECK(localai_ext_moe_mxfp4_value(blk, j) == want, "MXFP4 value %d of a block with scale 2^0", j);
+    }
+    // a scale that is not a number is reported
+    src[0] = 0xFF;
+    CHECK(localai_ext_moe_repack_mxfp4_ref(src.data(), row_bytes, k, rows, 0, codes.data(), scales.data(), &factor) == -1, "E8M0 0xFF was not reported");
+    // the E4M3 codes of the powers of two
+    for (int x = -9; x <= 8; x++) {
+        CHECK(localai_ext_moe_e4m3(localai_ext_moe_pow2_e4m3(x)) == std::ldexp(1.0f, x), "E4M3 code of 2^%d", x);
+    }
+    CHECK(localai_ext_moe_pow2_e4m3(-10) == 0, "2^-10 is below E4M3");
+    CHECK(localai_ext_moe_mxfp4_matrix_scale(0) == std::ldexp(1.0f, -135) && localai_ext_moe_mxfp4_matrix_scale(254) == std::ldexp(1.0f, 119),
+        "factor of the matrix at the ends of E8M0");
 }
 
 static void test_codes() {
@@ -159,6 +220,9 @@ int main() {
     test_planes(256, 256, 2, rng);
     test_planes(1024, 768, 1, rng);
     test_planes(64, 128, 2, rng);
+    test_planes_mxfp4(768, 256, 12, rng);   // up of NemoChonk Nano (fewer rows): all blocks in range
+    test_planes_mxfp4(4096, 128, 12, rng);  // its down matrix
+    test_planes_mxfp4(256, 128, 30, rng);   // blocks below the range
     test_route(2048, 8, 256, 8, 128, 0, rng);
     test_route(2048, 8, 256, 13, 128, 9, rng);
     test_route(1, 8, 256, 8, 128, 0, rng);

@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -126,6 +127,101 @@ static inline int64_t localai_ext_moe_repack_ref(const uint8_t * src, const int6
         }
     }
     return bad;
+}
+
+// ---- MXFP4 expert weights (the planes are the same as for NVFP4) ----
+//
+// A GGUF MXFP4 row of k values is k/32 blocks of 17 bytes: one E8M0 scale e, then 16 bytes of E2M1 codes; byte j holds
+// value j in its low nibble and value j + 16 in its high nibble. Value i of a block is e2m1(code) * 2^(e - 127) (ggml
+// reads the codes as twice the E2M1 value and the scale as 2^(e - 128)). E8M0 0xFF is not a number.
+//
+// The planes hold one E4M3 scale per 16 values. Both groups of 16 of a block take the scale 2^(e - top + 8), with top the
+// largest e of the matrix of the expert, and the matrix gets the factor 2^(top - 135): the product of the two is the
+// value of the block, exactly. E4M3 holds the powers of two from 2^-9 (a subnormal) to 2^8, so a block more than 17
+// binades below the largest block of its matrix gets the scale 0. localai_ext_moe_mxfp4_scale_code says which ones.
+#define LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES 17
+
+// the E4M3 code of 2^x, x <= 8; 0 below 2^-9
+LOCALAI_EXT_HD static inline uint8_t localai_ext_moe_pow2_e4m3(const int x) {
+    if (x >= -6) {
+        return (uint8_t) ((x + 7) << 3); // normal: exponent field x + 7, no mantissa
+    }
+    return x == -7 ? 4 : x == -8 ? 2 : x == -9 ? 1 : 0; // subnormal: mantissa/8 * 2^-6
+}
+
+// the plane scale of a block with E8M0 scale e in a matrix whose largest E8M0 scale is top
+LOCALAI_EXT_HD static inline uint8_t localai_ext_moe_mxfp4_scale_code(const int e, const int top) {
+    return localai_ext_moe_pow2_e4m3(e - top + 8);
+}
+
+// the factor of a matrix whose largest E8M0 scale is top: 2^(top - 135), built from its exponent (top is at most 254)
+LOCALAI_EXT_HD static inline float localai_ext_moe_mxfp4_matrix_scale(const int top) {
+    union { uint32_t u; float f; } v;
+    const int ex = top - 135; // -135 to 119
+    if (ex >= -126) {
+        v.u = (uint32_t) (ex + 127) << 23;
+    } else {
+        v.u = 1u << (ex + 149); // subnormal float
+    }
+    return v.f;
+}
+
+// The 8 code bytes of the plane of group g (16 values, g = 0 or 1) of an MXFP4 block from its 16 code bytes: group 0
+// is the low nibbles, group 1 the high nibbles; byte p of the plane holds the values 2p and 2p + 1.
+LOCALAI_EXT_HD static inline uint64_t localai_ext_moe_mxfp4_codes(const uint8_t * qs, const int g) {
+    uint64_t out = 0;
+    for (int p = 0; p < 8; p++) {
+        const uint64_t v0 = g == 0 ? (qs[2*p] & 15) : (qs[2*p] >> 4);
+        const uint64_t v1 = g == 0 ? (qs[2*p + 1] & 15) : (qs[2*p + 1] >> 4);
+        out |= (v0 | (v1 << 4)) << (8*p);
+    }
+    return out;
+}
+
+// value i of a GGUF MXFP4 row
+static inline float localai_ext_moe_mxfp4_value(const uint8_t * row, const int64_t i) {
+    const uint8_t * blk = row + (i >> 5)*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+    const int j = (int) (i & 31);
+    const uint8_t q = blk[1 + (j & 15)];
+    return localai_ext_moe_e2m1(j < 16 ? (q & 15) : (q >> 4))*std::ldexp(1.0f, (int) blk[0] - 127);
+}
+
+// The planes of one MXFP4 matrix of n_rows rows of k values, as ext_moe_pack_mxfp4 (CUDA) builds them, and the factor
+// of the matrix. Returns the number of blocks whose scale became 0 although the block has a code that is not zero
+// (more than 17 binades below the largest block), or -1 when a scale is not a number.
+static inline int64_t localai_ext_moe_repack_mxfp4_ref(const uint8_t * src, const int64_t row_bytes, const int k, const int n_rows,
+        const int row_offset, uint8_t * codes, uint8_t * scales, float * matrix_scale) {
+    int top = 0;
+    for (int r = 0; r < n_rows; r++) {
+        for (int b = 0; b < k/32; b++) {
+            const int e = src[r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES];
+            if (e == 0xFF) {
+                return -1;
+            }
+            top = e > top ? e : top;
+        }
+    }
+    *matrix_scale = localai_ext_moe_mxfp4_matrix_scale(top);
+    int64_t lost = 0;
+    for (int r = 0; r < n_rows; r++) {
+        for (int b = 0; b < k/32; b++) {
+            const uint8_t * blk = src + r*row_bytes + b*LOCALAI_EXT_MOE_MXFP4_BLOCK_BYTES;
+            const uint8_t d = localai_ext_moe_mxfp4_scale_code(blk[0], top);
+            bool nonzero = false;
+            for (int j = 0; j < 16; j++) {
+                nonzero = nonzero || (blk[1 + j] & 0x77) != 0;
+            }
+            lost += d == 0 && nonzero;
+            for (int g = 0; g < 2; g++) {
+                scales[localai_ext_moe_scale_offset(row_offset + r, 2*b + g, k)] = d;
+                const uint64_t c = localai_ext_moe_mxfp4_codes(blk + 1, g);
+                for (int j = 0; j < 8; j++) {
+                    codes[(int64_t) (row_offset + r)*(k/2) + (2*b + g)*8 + j] = (uint8_t) (c >> (8*j));
+                }
+            }
+        }
+    }
+    return lost;
 }
 
 // The routing of one batch: the assignments (token*top_k + slot) grouped by expert, and the jobs of at most `columns`

@@ -158,3 +158,7 @@ const char * localai_ext_cuda_rows16_switch_state(int device);
 const char * localai_ext_cuda_hc_post_switch_state(int device);
 // the same for the switch of localai.moe.fp4 (LLAMA_LOCALAI_EXT_MOE_FP4)
 const char * localai_ext_cuda_moe_fp4_switch_state(int device);
+// the same for the switch of the MXFP4 form of localai.moe.fp4 (LLAMA_LOCALAI_EXT_MOE_MXFP4)
+const char * localai_ext_cuda_moe_mxfp4_switch_state(int device);
+// "memory" when the memory rule of localai_ext_moe_mxfp4 turned it off for this load on the device, else empty
+const char * localai_ext_cuda_moe_mxfp4_switch_detail(int device);
