@@ -1287,6 +1287,8 @@ The tools are declared in the system turn, inside `<tools>`, and the result of a
 
 A backend selects the same parser by reporting `tool_format.format_type: "tagged-xml"` in its `ModelMetadataResponse`.
 
+This is the format of the official chat template, for a backend where LocalAI reads the tool calls from the text. The `llama-cpp-omni` backend is different: it prompts the model with the `<function name="...">` markup of its server and returns the calls already parsed, so its models need no preset. See [llama-cpp-omni]({{% relref "/models/engines/llama-cpp-omni" %}}).
+
 When LocalAI builds the prompt itself (no `use_tokenizer_template`), these templates reproduce the official chat template. `chat_message` runs once per message; `PrevRole` and `NextRole` let it open and close one user turn around a run of `tool` messages, as the parallel results need:
 
 ```yaml
