@@ -227,6 +227,21 @@ var _ = Describe("BaseURL", func() {
 			Expect(actualURL).To(Equal("https://proxy.example/"))
 		})
 
+		It("uses the first host of a comma-separated X-Forwarded-Host", func() {
+			app := trustedEcho()
+			actualURL := ""
+			app.GET("/x", func(c echo.Context) error {
+				actualURL = BaseURL(c)
+				return nil
+			})
+			req := httptest.NewRequest("GET", "/x", nil)
+			req.Header.Set("X-Forwarded-Proto", "https, http")
+			req.Header.Set("X-Forwarded-Host", "public.example, internal:8080")
+			rec := httptest.NewRecorder()
+			app.ServeHTTP(rec, req)
+			Expect(actualURL).To(Equal("https://public.example/"))
+		})
+
 		It("prefers X-Forwarded-Host over the Forwarded host directive", func() {
 			app := trustedEcho()
 			actualURL := ""

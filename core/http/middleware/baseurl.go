@@ -100,7 +100,7 @@ func BaseURL(c echo.Context) string {
 	if ForwardedHeadersTrusted(c) {
 		fwdProto, fwdHost = parseForwarded(c.Request().Header.Get("Forwarded"))
 		xfProto = firstToken(c.Request().Header.Get("X-Forwarded-Proto"))
-		xfHost = c.Request().Header.Get("X-Forwarded-Host")
+		xfHost = firstToken(c.Request().Header.Get("X-Forwarded-Host"))
 	}
 
 	scheme := "http"
@@ -152,8 +152,9 @@ func BaseHrefPath(c echo.Context) string {
 }
 
 // firstToken returns the first comma-separated token of v, trimmed of spaces.
-// Reverse-proxy chains can emit X-Forwarded-Proto as "https,http"; only the
-// first hop (closest to the client) is meaningful for scheme detection.
+// Reverse-proxy chains can emit X-Forwarded-Proto as "https,http" (and
+// X-Forwarded-Host as "public.example, internal"); only the first hop
+// (closest to the client) is meaningful for scheme and host detection.
 func firstToken(v string) string {
 	if i := strings.IndexByte(v, ','); i >= 0 {
 		v = v[:i]
