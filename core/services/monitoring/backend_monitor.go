@@ -3,7 +3,6 @@ package monitoring
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
@@ -30,20 +29,14 @@ func NewBackendMonitorService(modelLoader *model.ModelLoader, configLoader *conf
 }
 
 func (bms *BackendMonitorService) SampleLocalBackendProcess(model string) (*schema.BackendMonitorResponse, error) {
-	config, exists := bms.modelConfigLoader.GetModelConfig(model)
-	var backend string
-	if exists {
-		backend = config.Model
-	} else {
-		// Last ditch effort: use it raw, see if a backend happens to match.
-		backend = model
+	// The loader tracks a running backend under the model ID, not the
+	// weights file name.
+	id := model
+	if config, exists := bms.modelConfigLoader.GetModelConfig(model); exists {
+		id = config.ModelID()
 	}
 
-	if !strings.HasSuffix(backend, ".bin") {
-		backend = fmt.Sprintf("%s.bin", backend)
-	}
-
-	pid, err := bms.modelLoader.GetGRPCPID(backend)
+	pid, err := bms.modelLoader.GetGRPCPID(id)
 
 	if err != nil {
 		xlog.Error("failed to find GRPC pid", "error", err, "model", model)
