@@ -495,7 +495,10 @@ func (m *wrappedModel) renderPredictPrompt(input schema.OpenAIRequest, turnCfg *
 				},
 			}
 
-			if !turnCfg.FunctionsConfig.DisableNoAction {
+			// tool_choice "required" names no tool: leave out the no-action
+			// function so the model has to call one of the tools.
+			toolRequired := toolChoice != nil && toolChoice.Function == nil && toolChoice.Mode == types.ToolChoiceModeRequired
+			if !turnCfg.FunctionsConfig.DisableNoAction && !toolRequired {
 				funcs = append(funcs, noActionGrammar)
 			}
 		}
@@ -532,7 +535,7 @@ func (m *wrappedModel) renderPredictPrompt(input schema.OpenAIRequest, turnCfg *
 
 	if !turnCfg.FunctionsConfig.GrammarConfig.NoGrammar && shouldUseFn {
 		// Force picking one of the functions by the request
-		if turnCfg.FunctionToCall() != "" {
+		if turnCfg.ShouldCallSpecificFunction() {
 			funcs = functions.Functions(funcs).Select(turnCfg.FunctionToCall())
 		}
 
