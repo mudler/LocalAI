@@ -191,7 +191,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_state_arena': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_mtp_wide': 'Every backend with native MTP',
     'options.localai_mtp_one_stream': 'DGX Spark (GB10), a model with its MTP head inside the file',
-    'options.localai_mtp_vocab_paired': 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',
+    'options.localai_mtp_vocab_paired': 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file or in a separate draft file',
     'options.localai_mtp_len_tune': 'NVIDIA GPU with its own memory, a model with its MTP head inside the file',
     'options.localai_draft_window_price': 'Any GPU, a model with its MTP head inside the file',
     'options.localai_draft_accept_gate': 'Any GPU, a model with its MTP head inside the file',

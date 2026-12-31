@@ -3303,6 +3303,14 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
                     localai_default_env("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1");
                     localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
                 }
+                // An MTP head in a separate draft file (NemoChonk) on NVIDIA GPUs that share the memory of the CPU: the same
+                // paired probes. Its head scores 262K tokens (1.6 GB read at every drafted token, about 6 ms of a 12 ms
+                // draft on Jetson Thor); the windows of the guard can flip to the full head, the probes vote twice first.
+                // The model verifies every draft token, so the output is the same. A value of the caller stays;
+                // LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0 goes back.
+                if (!request->draftmodel().empty() && localai_dev::auto_mtp_file_vocab_paired(localai_load_gpus())) {
+                    localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
+                }
             }
             // localai_draft_accept_gate (draft_policy.h, mode_params::accept_gate) is opt-in: where the drafter
             // drafts a fixed length, it drafts a longer one while the measured acceptance of the first two draft

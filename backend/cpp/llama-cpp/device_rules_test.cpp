@@ -446,6 +446,16 @@ int main(int argc, char ** argv) {
         std::fprintf(stderr, "FAIL: localai_prompt_lane is on by default for a device class\n");
         failures++;
     }
+    // auto_mtp_file_vocab_paired: integrated NVIDIA at compute capability 11.0 or newer (GB10, Jetson Thor and a later part),
+    // off on every other class. A load of discrete cards keeps the windows.
+    for (const device_class & dc : classes()) {
+        const bool want = std::strncmp(dc.name, "GB10", 4) == 0 || std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
+                          std::strncmp(dc.name, "integrated NVIDIA cc 13.0", 25) == 0;
+        if (auto_mtp_file_vocab_paired(dc.gpus) != want) {
+            std::fprintf(stderr, "FAIL: auto_mtp_file_vocab_paired is %s on %s\n", want ? "off" : "on", dc.name);
+            failures++;
+        }
+    }
     // The measured devices keep their state, whatever the rules become.
     for (const rule & r : rules()) {
         for (const device_class & dc : classes()) {

@@ -495,7 +495,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_state_arena: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_mtp_wide: 'Every backend with native MTP',
       localai_mtp_one_stream: 'DGX Spark (GB10), a model with its MTP head inside the file',
-      localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file',
+      localai_mtp_vocab_paired: 'DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file or in a separate draft file',
       localai_mtp_len_tune: 'NVIDIA GPU with its own memory, a model with its MTP head inside the file',
       localai_draft_window_price: 'Any GPU, a model with its MTP head inside the file',
       localai_draft_accept_gate: 'Any GPU, a model with its MTP head inside the file',

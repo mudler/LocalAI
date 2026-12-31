@@ -361,6 +361,26 @@ inline bool auto_mtp_len_tune(const std::vector<props> & gpus) {
     return true;
 }
 
+// localai_mtp_vocab_paired for an MTP head in a separate draft file (draft_vocab_policy.h; same output: the shortlist only
+// changes which tokens the drafter scores, the model verifies every draft token over the full vocabulary). The guard of
+// the draft vocabulary compares the shortlist and the full head in paired probes, with a cost rule and a vote of two
+// probes, in place of the windows that flip on noise. On for a load whose GPUs are NVIDIA GPUs that share the memory of
+// the CPU, compute capability 11.0 or newer: there the 262K-token head of the draft file reads 1.6 GB at every drafted
+// token and costs about 6 ms of a 12 ms draft. The windows of the earlier rule already held the shortlist for most of a run
+// on Jetson Thor (NemoChonk), so the paired probes change the speed little there; they remove the flips to the full head. A discrete card keeps the windows until it is measured (a head inside the model file has its own
+// rule, see grpc-server.cpp).
+inline bool auto_mtp_file_vocab_paired(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (!nvidia_unified_at_least(d, 1100)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // ---- the Maximum level of a speed row
 //
 // The model editor's Maximum level writes one option per row (localai_maximum_prompts, localai_maximum_replies)
