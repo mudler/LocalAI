@@ -146,6 +146,17 @@ func ImageEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 		if input.Step < 0 || input.Step > math.MaxInt32 {
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'step'")
 		}
+		// response_format is "url" (the default) or "b64_json", as on the edits
+		// route. Any other value would silently get a URL.
+		switch f := input.ResponseFormat.(type) {
+		case nil:
+		case string:
+			if f != "" && f != "url" && f != "b64_json" {
+				return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'response_format'")
+			}
+		default:
+			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'response_format'")
+		}
 
 		// A URL answer keeps the image in the generated-content directory; an
 		// incognito request that may not keep content gets it inline.
