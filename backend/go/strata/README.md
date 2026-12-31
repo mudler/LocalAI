@@ -253,6 +253,10 @@ Checked against upstream commit `9f7d977d` (v0.2.11), `src/program/generate.cpp`
 The protocol has no version field. A later upstream change can break this backend without any
 signal; re-check on each bump.
 
+The process side of the protocol (start, line pump, READY wait, STOP and its resend, QUIT) is in
+`pkg/lineengine`, shared with other backends that drive an engine over a line protocol. `engine.go`
+holds what is Strata's own: the `GEN` and `GENI` lines, the `LP` line and the `DONE` fields.
+
 - Engine to client: `READY <ctx> [stop] [multi=N]` once after load. Then per request:
   `T <id>` per token, `LP <logprob> [id:logprob ...]` after each token when `logprobs=K` was sent,
   `DONE <produced> <prompt_tokens> <prompt_ms> <decode_ms> <finish> <accepted> <offered> <resumed> ...`,

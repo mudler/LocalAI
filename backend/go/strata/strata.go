@@ -382,7 +382,7 @@ func (s *Strata) Status() (pb.StatusResponse, error) {
 		}
 	}
 	st := pb.StatusResponse_READY
-	if s.eng.busy.Get() {
+	if s.eng.Busy() {
 		st = pb.StatusResponse_BUSY
 	}
 	return pb.StatusResponse{State: st, Memory: mem}, nil

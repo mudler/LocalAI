@@ -8,16 +8,13 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
+
+	"github.com/mudler/LocalAI/pkg/lineengine"
 )
 
-// setChildAttrs makes the kernel kill the engine when this process dies, so
-// a crashed or SIGKILLed backend cannot leave an engine holding GPU memory.
-// Closing the engine's stdin (which also happens when we die) ends its serve
-// loop too, but only between requests; PDEATHSIG covers a request in flight.
-func setChildAttrs(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-}
+// setChildAttrs makes the kernel kill a child when this process dies; see
+// lineengine.SetChildAttrs.
+func setChildAttrs(cmd *exec.Cmd) { lineengine.SetChildAttrs(cmd) }
 
 // lockThreadForChild pins the calling goroutine to its OS thread for good.
 // PDEATHSIG fires when the thread that created the child exits, not the
