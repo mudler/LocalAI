@@ -474,7 +474,7 @@ func (a *Application) startAddonGateway() error {
 		xlog.Warn(localOwnerWarning)
 	}
 	account := auth.AccountRevalidate(a.authDB, mode)
-	g := &gateway.Gateway{Transfers: a.transfers(), Limits: c.Limits, Manager: a.addonManager, ConnectorAuthority: connectorAuthority{a}, Revalidate: auth.AddonRevalidate(a.authDB, mode),
+	g := &gateway.Gateway{AdmitMutation: a.AdmitMutation, Transfers: a.transfers(), Limits: c.Limits, Manager: a.addonManager, ConnectorAuthority: connectorAuthority{a}, Revalidate: auth.AddonRevalidate(a.authDB, mode),
 		// The sharing calls of the kinds that are not add-ons check the
 		// account alone; the policy adds the feature the kind names.
 		RevalidateAccount: func(ctx context.Context, actor contract.Actor) error { return account(ctx, actor, "") }}

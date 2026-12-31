@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/pkg/addons/contract"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
@@ -33,7 +33,7 @@ var _ = Describe("who is an administrator for a System add-on operation", func()
 
 	// A pure Go driver, so that this runs in a build without cgo.
 	It("asks for an administrator's own browser session", func() {
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "auth.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "auth.db"), &gorm.Config{})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(db.AutoMigrate(&auth.User{}, &auth.UserAPIKey{}, &auth.Session{}, &auth.UserPermission{})).To(Succeed())
 		for id, role := range map[string]string{"admin": auth.RoleAdmin, "user": auth.RoleUser} {
@@ -71,7 +71,7 @@ var _ = Describe("who is an administrator for a System add-on operation", func()
 	It("never refuses the add-on to an actor it trusts", func() {
 		Expect(auth.NewAddonAccess(nil, auth.AddonModeLocalOwner)(ctx, owner, "any-addon")).To(Succeed())
 
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "auth.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "auth.db"), &gorm.Config{})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(db.AutoMigrate(&auth.User{}, &auth.Session{}, &auth.UserPermission{})).To(Succeed())
 		for id, role := range map[string]string{"admin": auth.RoleAdmin, "user": auth.RoleUser} {

@@ -59,6 +59,9 @@ func (a *Application) autoUpgradeAddons(ctx context.Context) {
 
 // autoUpgradeAddonsWith is the pass once the setting is known to be on.
 func (a *Application) autoUpgradeAddonsWith(ctx context.Context, m addonAutoUpgrader) {
+	if a.AdmitMutation() != nil {
+		return
+	}
 	if runs := a.autoRunner(); runs.available() {
 		var items []upgraderun.StartItem
 		for _, c := range m.AutoUpgradePending(ctx) {

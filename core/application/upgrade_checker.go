@@ -581,6 +581,9 @@ func (uc *UpgradeChecker) runOnDemand(ctx context.Context) {
 // runCheck detects upgrades and fills the cache. With autoUpgrade it also
 // installs them when the setting is on.
 func (uc *UpgradeChecker) runCheck(ctx context.Context, autoUpgrade bool) *upgradePass {
+	// Detection stays available during a replication outage. Only the
+	// installation pass writes, including its inline fallback.
+	autoUpgrade = autoUpgrade && uc.autoRuns.admission() == nil
 	pass := &upgradePass{}
 	if autoUpgrade {
 		defer func() {

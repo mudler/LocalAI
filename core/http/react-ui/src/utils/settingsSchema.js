@@ -31,6 +31,7 @@
 
 export const GROUPS = [
   { id: 'memory', label: 'Models in memory', hint: 'When models stop, what gets evicted, GPU budget', icon: 'memory' },
+  { id: 'replication', label: 'Replication and backup', hint: 'Choose what to copy to a trusted replica', icon: 'hard-drive', i18n: 'replication.group' },
   { id: 'storage', label: 'Storage', hint: 'What is on disk, and what is deleted when a limit is passed', icon: 'hard-drive', i18n: 'storage.group' },
   { id: 'speed', label: 'Speed and defaults', hint: 'Threads, context window, downloads', icon: 'gauge' },
   { id: 'backends', label: 'Backends and galleries', hint: 'Updates, gallery sources, start-up loading', icon: 'boxes' },

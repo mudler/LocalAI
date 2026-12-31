@@ -27060,6 +27060,114 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/replication": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "replication"
+                ],
+                "summary": "List replication datasets, policies and progress (administrator)",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/replication.Status"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "replication"
+                ],
+                "summary": "Change replication policy from the administrator's browser",
+                "parameters": [
+                    {
+                        "description": "Settings and current revision",
+                        "name": "settings",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.ReplicationSettings"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/replication.Status"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/replication/history": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "replication"
+                ],
+                "summary": "List recovery points for one dataset (administrator)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Dataset ID",
+                        "name": "dataset",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/replication.Receipt"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/replication/run": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "replication"
+                ],
+                "summary": "Queue replication or verification (administrator)",
+                "parameters": [
+                    {
+                        "description": "sync or verify",
+                        "name": "action",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/localai.ReplicationRun"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Queued"
+                    }
+                }
+            }
+        },
         "/api/resources/history": {
             "get": {
                 "description": "Returns the points of tokens per second, power draw, GPU utilisation and memory use of the machine that runs this server, oldest first, with a summary of the window. Up to 1h the points are 30 seconds wide and in memory; a longer window reads the stored 5-minute history (steps of 5m up to 6h, 15m up to 24h, 1h beyond). Without a store the answer covers the last hour and says so in window_seconds. A value that was not known at that time is null. Admin only.",
@@ -40677,6 +40785,29 @@ const docTemplate = `{
                 }
             }
         },
+        "localai.ReplicationRun": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "sync",
+                        "verify"
+                    ]
+                }
+            }
+        },
+        "localai.ReplicationSettings": {
+            "type": "object",
+            "properties": {
+                "revision": {
+                    "type": "integer"
+                },
+                "settings": {
+                    "$ref": "#/definitions/replication.Settings"
+                }
+            }
+        },
         "localai.ResumeOperationResponse": {
             "type": "object",
             "properties": {
@@ -46159,6 +46290,205 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "replication.Policy": {
+            "type": "object",
+            "properties": {
+                "continuous": {
+                    "type": "boolean"
+                },
+                "interval_seconds": {
+                    "type": "integer"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "retention_days": {
+                    "type": "integer"
+                }
+            }
+        },
+        "replication.Receipt": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "created": {
+                    "type": "string"
+                },
+                "dataset": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "integer"
+                },
+                "format": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "manifest_sha256": {
+                    "type": "string"
+                },
+                "mode": {
+                    "type": "string"
+                },
+                "pinned": {
+                    "type": "boolean"
+                },
+                "protocol": {
+                    "type": "integer"
+                },
+                "references": {
+                    "type": "integer"
+                },
+                "retention_days": {
+                    "type": "integer"
+                },
+                "skipped_links": {
+                    "type": "integer"
+                },
+                "source_version": {
+                    "type": "string"
+                },
+                "sqlite_streams": {
+                    "type": "integer"
+                },
+                "superseded": {
+                    "type": "string"
+                },
+                "verified": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
+        "replication.Row": {
+            "type": "object",
+            "properties": {
+                "adapter": {
+                    "type": "string"
+                },
+                "default": {
+                    "$ref": "#/definitions/replication.Policy"
+                },
+                "dependencies": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "format": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_attempt": {
+                    "type": "string"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_success": {
+                    "type": "string"
+                },
+                "modes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "policy": {
+                    "$ref": "#/definitions/replication.Policy"
+                },
+                "position": {
+                    "type": "string"
+                },
+                "receipt": {
+                    "$ref": "#/definitions/replication.Receipt"
+                },
+                "running": {
+                    "type": "boolean"
+                },
+                "sent": {
+                    "type": "integer"
+                },
+                "unprotected_since": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "integer"
+                }
+            }
+        },
+        "replication.Settings": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "grace_seconds": {
+                    "type": "integer"
+                },
+                "policies": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/replication.Policy"
+                    }
+                },
+                "protect_writes": {
+                    "type": "boolean"
+                },
+                "verify_hours": {
+                    "type": "integer"
+                }
+            }
+        },
+        "replication.Status": {
+            "type": "object",
+            "properties": {
+                "configured": {
+                    "type": "boolean"
+                },
+                "datasets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/replication.Row"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "last_activation": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "settings": {
+                    "$ref": "#/definitions/replication.Settings"
+                },
+                "write_blocked": {
+                    "type": "boolean"
                 }
             }
         },

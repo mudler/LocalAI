@@ -69,6 +69,7 @@ import (
 	pccluster "github.com/mudler/LocalAI/core/services/promptcachesvc/cluster"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
+	"github.com/mudler/LocalAI/core/services/replication"
 	"github.com/mudler/LocalAI/core/services/routing/admission"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
@@ -124,6 +125,7 @@ const faceEmbeddingDim = 0
 const voiceEmbeddingDim = 0
 
 type Application struct {
+	replica atomic.Pointer[replication.Coordinator]
 	// studioMCPDiscovery reuses, for a short time, what agent workers said
 	// about the MCP servers of a model (see studioMCP). Per instance.
 	studioMCPDiscovery mcpTools.DiscoveryCache
@@ -1283,6 +1285,7 @@ func (a *Application) start() (startErr error) {
 	)
 	assistantClient.ModelRevisionLifecycle = a.ModelRevisionLifecycle
 	// Read at each call: the history starts after the assistant is built.
+	assistantClient.Replication = a.Replication
 	assistantClient.WorkerHistory = a.WorkerHistory
 	// Wire usage tracking so the assistant's get_usage_stats tool
 	// returns real data; nil values keep the tool returning a clear
@@ -1395,7 +1398,7 @@ func (a *Application) start() (startErr error) {
 	// assistantClient.Failover directly once the manager is built;
 	// stash the client so it can reach back into it.
 	a.assistantClient = assistantClient
-	if err := holder.Initialize(a.applicationConfig.Context, assistantClient, localaitools.Options{}); err != nil {
+	if err := holder.Initialize(a.applicationConfig.Context, assistantClient, localaitools.Options{AdmitMutation: a.AdmitMutation}); err != nil {
 		// Why log+continue instead of fail: the assistant is an optional
 		// feature; a failure here must not take down the whole server.
 		xlog.Warn("LocalAI Assistant initialisation failed; feature unavailable", "error", err)

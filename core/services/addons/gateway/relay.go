@@ -186,6 +186,9 @@ func (g *Gateway) resourceless(ctx context.Context, r contract.Request) bool {
 }
 
 func (g *Gateway) Relay(ctx context.Context, a contract.Actor, r RelayRequest, w http.ResponseWriter) error {
+	if err := g.admit(r.Kind == "json"); err != nil {
+		return err
+	}
 	if e := g.revalidate(ctx, a); e != nil {
 		return e
 	}

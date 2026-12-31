@@ -1538,3 +1538,40 @@ var _ = Describe("Storage reclaim", func() {
 		Expect(err.Error()).To(ContainSubstring("storage_limit"))
 	})
 })
+
+var _ = Describe("Replication administration", func() {
+	It("requests the catalog, scoped history and verification", func() {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method + " " + r.URL.RequestURI() {
+			case "GET /api/replication":
+				_, _ = w.Write([]byte(`{"configured":true,"settings":{"enabled":true,"protect_writes":true,"grace_seconds":35},"error":"cannot publish recovery set","datasets":[{"id":"core.models","policy":{"required":true,"mode":"selected","paths":["private-model.gguf"]},"running":true}]}`))
+			case "GET /api/replication/history?dataset=core.state":
+				_, _ = w.Write([]byte(`[{"dataset":"core.state","id":"point"}]`))
+			case "POST /api/replication/run":
+				b, _ := io.ReadAll(r.Body)
+				if string(b) != `{"action":"verify"}` {
+					w.WriteHeader(400)
+					return
+				}
+				w.WriteHeader(202)
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer server.Close()
+		client := New(server.URL, "")
+		status, err := client.ReplicationStatus(context.Background(), "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(status.Error).To(Equal("cannot publish recovery set"))
+		Expect(status.GraceSeconds).To(Equal(35))
+		Expect(status.ProtectWrites).To(BeTrue())
+		Expect(status.Entries).To(ConsistOf(And(HaveField("Running", true), HaveField("Required", true))))
+		out, err := json.Marshal(status)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(out)).NotTo(ContainSubstring("private-model"))
+		report, err := client.ReplicationStatus(context.Background(), "core.state")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(report.Entries).To(ConsistOf(HaveField("Receipt", "point")))
+		Expect(client.RunReplication(context.Background(), "verify")).To(Succeed())
+	})
+})

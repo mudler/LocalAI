@@ -290,6 +290,9 @@ func proposalOutcome(call ProposalCall, id string, e error) error {
 }
 
 func (g *Gateway) proposal(ctx context.Context, a contract.Actor, request contract.Request, call ProposalCall) (Proposal, error) {
+	if err := g.admit(call.stateChanging()); err != nil {
+		return Proposal{}, err
+	}
 	if e := g.revalidate(ctx, a); e != nil {
 		return Proposal{}, e
 	}

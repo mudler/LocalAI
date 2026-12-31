@@ -79,7 +79,7 @@ The four compatibility ranges above are integers that every published add-on sta
 without making every published add-on incompatible, so the host also has a **feature
 level**: one integer that counts the additive manifest features it understands.
 
-- The host declares its level (`contract.HostFeatureLevel`). This version has level 43. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
+- The host declares its level (`contract.HostFeatureLevel`). This version has level 44. Level 23 adds `librarySources` for signed-file installation. Level 29 adds no manifest field: it is [`workspace.export.chat`]({{% relref "/addons/contract-reference/host-operations#export-a-file-of-the-calling-chat-feature-level-29" %}}) and the [files of a message]({{% relref "/addons/contract-reference/host-operations#send-files-with-a-message-feature-level-29" %}}) (`delegation.get` returns `chatExport` and `messageFiles`).
   A host that predates the levels is level 1.
 - A manifest may set `featureLevel` (a positive integer, default 1). It states the level
   the add-on needs. A manifest that uses a field of a higher level must say so: the
@@ -184,6 +184,7 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 43 adds no manifest field. A host sends the `language` field of the request
   envelope to an add-on that declares it. See
   [The language of the person]({{% relref "/addons/contract-reference/owner-forwarding#the-language-of-the-person-feature-level-43" %}}).
+- Level 44 adds [replication datasets](#replication-datasets) in `data.replication`.
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`. The host access preview and the upload of a file answer
@@ -282,6 +283,58 @@ destination blocks restore. Use `optional` for references that can become empty.
 Use `kind: "drop"` on a JSON field to clear a source-only value to null.
 Mark unsupported storage with a reason in `data.portable.unsupported`.
 The host rejects unknown required capabilities. Supported names are `sqlite`, `json` and `hashed`.
+
+### Replication datasets
+
+Level 44 lets an installed add-on split its durable files into independent
+policies in [Replication and backup]({{% relref "/administration/replication" %}}).
+Without any declaration, the host backs up one dataset under `addons.<id>`
+and skips declared cache folders, `tmp` and `exports`. Keep interdependent
+data in the same dataset.
+
+```json
+{
+  "featureLevel": 44,
+  "data": {
+    "cache": ["staging"],
+    "replication": [
+      {
+        "id": "ledger",
+        "path": "books",
+        "each": true,
+        "attachments": {
+          "database": "ledger.db",
+          "directory": "receipts",
+          "table": "attachment",
+          "filename": "stored",
+          "sha256": "checksum"
+        }
+      },
+      {"id": "counters", "path": "stats", "optional": true, "json": true}
+    ]
+  }
+}
+```
+
+Each declaration removes its subtree from the parent. Use a unique `id`
+in the add-on namespace syntax and a clean relative `path`. The host allows
+up to 16 non-overlapping declarations. They cannot include cache directories,
+`tmp` or `exports`. With `each` the host discovers one group per non-hidden
+child directory. Each child name must also be a valid namespace. For example,
+`books/north` gives `addons.<id>.ledger.north`. Groups depend on the parent,
+which depends on `core.addons`. Set `optional` to start a group disabled.
+Use `json` to check JSON documents. Add `"blobs": ["evidence"]` to include a
+sibling directory of opaque files in the same group. It can contain a declared
+cache, which is still skipped. A group with `each` cannot share a blob tree
+across tenants. A group's version follows the add-on
+data format. These settings do not change portable export or import.
+
+`attachments` binds a SQLite database and a directory of blobs within the
+group. The host checks each row's single filename and SHA-256 against the
+captured bytes. Table and column names must be plain SQL identifiers. The
+manifest supplies no SQL, executable code, peer address or host directory.
+Write attachments under their final names before committing rows that
+reference them. A missing or mismatched file stops publication.
 
 ### Cache folders
 

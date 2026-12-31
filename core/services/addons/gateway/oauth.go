@@ -190,6 +190,9 @@ func init() { markRead("oauth-" + OAuthClientGet) }
 // OAuth runs one OAuth call: on the owner itself, or through the carrier. A
 // frontend never answers from its own service.
 func (g *Gateway) OAuth(ctx context.Context, a contract.Actor, call OAuthCall) (OAuthReply, error) {
+	if err := g.admit(mutation(call.wireAction())); err != nil {
+		return OAuthReply{}, err
+	}
 	if !call.valid() {
 		return OAuthReply{}, ErrForbidden
 	}

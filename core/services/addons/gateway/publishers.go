@@ -55,6 +55,9 @@ func (g *Gateway) checkPublisher(ctx context.Context, a contract.Actor, c Publis
 	return ClassifyCheck(g.PublisherAdmin(ctx, a))
 }
 func (g *Gateway) Publishers(ctx context.Context, a contract.Actor, c PublisherCall) (json.RawMessage, error) {
+	if err := g.admit(mutation(c.action())); err != nil {
+		return nil, err
+	}
 	if g.Forward == nil {
 		return g.publisherLocal(ctx, a, c)
 	}

@@ -16,6 +16,7 @@ import ConnectorFilesSettings from '../components/settings/ConnectorFilesSetting
 import OwnerBuiltinToolsSection from '../components/settings/OwnerBuiltinToolsSection'
 import PendingBar from '../components/settings/PendingBar'
 import PromptCacheStatus from '../components/settings/PromptCacheStatus'
+import ReplicationSection from '../components/settings/ReplicationSection'
 import StorageSection from '../components/settings/StorageSection'
 import { localizeField } from '../components/settings/localizeField'
 import ClusterSettings from '../components/cluster/ClusterSettings'
@@ -418,7 +419,8 @@ export default function Settings() {
   const onCluster = group === CLUSTER_GROUP && clusterOn
   // The sections of the cluster form that a search finds.
   const clusterFound = searching && clusterOn ? matchSections(query, id => `${tc(`${id}.title`)} ${tc('group.title')}`) : []
-  const shown = results.length + clusterFound.length
+  const replicationFound = searching && [t('replication.group.label'), t('replication.group.hint'), 'replication backup'].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  const shown = results.length + clusterFound.length + Number(replicationFound)
   const pageFields = fields.filter(onPage).length
   const addonFields = fields.filter(f => f.group === ADDONS_GROUP && onPage(f))
   const groupFields = onAddons || onCluster ? [] : fields.filter(f => f.group === group && onPage(f))
@@ -521,6 +523,7 @@ export default function Settings() {
               ) : (
                 <>
                   {results.length > 0 && <div className="st-list" data-testid="settings-results">{results.map(f => renderField(f, true))}</div>}
+                  {replicationFound && <Button variant="secondary" onClick={() => { setQuery(''); setGroup('replication') }}>{t('replication.group.label')}</Button>}
                   {clusterFound.length > 0 && (
                     <div className="st-cluster-results" data-testid="settings-cluster-results">
                       <h3 className="st-h3">{tc('group.title')}</h3>
@@ -541,6 +544,11 @@ export default function Settings() {
             <section aria-labelledby="st-group-title" data-testid="settings-cluster">
               <h2 className="st-h2" id="st-group-title">{tc('group.title')}<span className="st-sub">{tc('group.hint')}</span></h2>
               <ClusterSettings />
+            </section>
+          ) : group === 'replication' ? (
+            <section aria-labelledby="st-group-title" data-testid="settings-replication">
+              <h2 className="st-h2" id="st-group-title">{groupText(active).label}<span className="st-sub">{groupText(active).hint}</span></h2>
+              <ReplicationSection addon={params.get('addon')} />
             </section>
           ) : group === 'storage' ? (
             <section aria-labelledby="st-group-title">

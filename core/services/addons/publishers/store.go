@@ -100,6 +100,18 @@ func (s *Store) Close() error {
 	defer s.guard.Unlock()
 	return s.db.Close()
 }
+
+// BackupFile takes a consistent view of the trust store without reopening a
+// file already locked by its owner. Finish the transaction before transport.
+func (s *Store) BackupFile(dst string) error {
+	s.guard.RLock()
+	defer s.guard.RUnlock()
+	if err := s.available(); err != nil {
+		return err
+	}
+	return s.db.View(func(tx *bolt.Tx) error { return tx.CopyFile(dst, 0600) })
+}
+
 func (s *Store) Snapshot() (Snapshot, error) {
 	if err := s.available(); err != nil {
 		return Snapshot{}, err

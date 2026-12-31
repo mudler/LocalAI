@@ -62,7 +62,7 @@ var launcherSecretFlags = []string{
 var launcherNotSecretFlags = []string{
 	"tls-key", "nats-tls-key", "default-api-key-expiry", "nats-worker-jwtttl",
 	"disable-api-key-requirement-for-http-get", "use-subtle-key-comparison",
-	"prompt-cache-disk-min-tokens",
+	"prompt-cache-disk-min-tokens", "replication-token-file",
 }
 
 // flag name -> runtime_settings.json field. A leading "!" marks a field that

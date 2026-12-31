@@ -343,6 +343,37 @@ var _ = Describe("Route auth modes", func() {
 			server = s
 		})
 
+		It("limits replication to administrators and policy changes to their own browser", func() {
+			for _, route := range []echo.Route{
+				{Method: http.MethodGet, Path: "/api/replication"},
+				{Method: http.MethodGet, Path: "/api/replication/history"},
+				{Method: http.MethodPut, Path: "/api/replication"},
+				{Method: http.MethodPost, Path: "/api/replication/run"},
+			} {
+				Expect(server.status(&route, "")).To(Equal(http.StatusUnauthorized), route.Path)
+				for _, cred := range []string{"alice", "alice-key"} {
+					Expect(server.status(&route, cred)).To(Equal(http.StatusForbidden), route.Path)
+				}
+				if route.Method == http.MethodPut {
+					Expect(server.status(&route, "root-key")).To(Equal(http.StatusForbidden))
+					req := httptest.NewRequest(route.Method, route.Path, strings.NewReader("{}"))
+					server.creds["root"].header(req)
+					req.Header.Set("Sec-Fetch-Mode", "cors")
+					req.Header.Set("Sec-Fetch-Dest", "empty")
+					w := httptest.NewRecorder()
+					server.e.ServeHTTP(w, req)
+					// Administrator reached the handler on an unpaired node.
+					Expect(w.Code).To(Equal(http.StatusConflict))
+				} else {
+					want := http.StatusConflict
+					if route.Path == "/api/replication" {
+						want = http.StatusOK
+					}
+					Expect(server.status(&route, "root-key")).To(Equal(want), route.Path)
+				}
+			}
+		})
+
 		It("refuses an anonymous caller on every route", func() {
 			problems := []string{}
 			for _, r := range server.routesUnderTest() {

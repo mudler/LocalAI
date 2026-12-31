@@ -9,6 +9,7 @@ import (
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/nodes"
 	"github.com/mudler/LocalAI/core/services/reclaim"
+	"github.com/mudler/LocalAI/core/services/replication"
 	"github.com/mudler/LocalAI/core/services/voiceprofile"
 	"github.com/mudler/LocalAI/core/services/workerctl"
 	"github.com/mudler/LocalAI/pkg/modelsearch"
@@ -1326,4 +1327,57 @@ type SetNodeStorageLimitsRequest struct {
 type ReclaimNodeStorageRequest struct {
 	NodeID   string `json:"node_id" jsonschema:"The node ID."`
 	Category string `json:"category" jsonschema:"models or staging."`
+}
+
+// ReplicationReport deliberately omits model paths, storage roots, peer
+// addresses and credentials. A catalog request returns the newest 20 points.
+type ReplicationReport struct {
+	Configured     bool               `json:"configured"`
+	Enabled        bool               `json:"enabled"`
+	WriteBlocked   bool               `json:"write_blocked"`
+	ProtectWrites  bool               `json:"protect_writes"`
+	GraceSeconds   int                `json:"grace_seconds"`
+	LastActivation time.Time          `json:"last_activation,omitzero"`
+	Error          string             `json:"error,omitempty"`
+	Entries        []ReplicationEntry `json:"entries,omitempty"`
+}
+
+type ReplicationEntry struct {
+	ID               string    `json:"dataset"`
+	Mode             string    `json:"mode"`
+	Continuous       bool      `json:"continuous,omitempty"`
+	SQLiteStreams    int       `json:"sqlite_streams,omitempty"`
+	Required         bool      `json:"required,omitempty"`
+	Running          bool      `json:"running,omitempty"`
+	UnprotectedSince time.Time `json:"unprotected_since,omitzero"`
+	LastSuccess      time.Time `json:"last_success,omitzero"`
+	Error            string    `json:"error,omitempty"`
+	Receipt          string    `json:"receipt,omitempty"`
+	Verified         time.Time `json:"verified,omitzero"`
+	References       int       `json:"references,omitempty"`
+}
+
+func ReplicationView(st replication.Status, points []replication.Receipt) *ReplicationReport {
+	r := &ReplicationReport{
+		Configured: st.Configured, Enabled: st.Settings.Enabled, WriteBlocked: st.WriteBlocked,
+		ProtectWrites: st.Settings.ProtectWrites, GraceSeconds: st.Settings.GraceSeconds,
+		LastActivation: st.LastActivation, Error: st.Error,
+	}
+	for _, d := range st.Datasets {
+		e := ReplicationEntry{
+			ID: d.ID, Mode: d.Policy.Mode, Continuous: d.Policy.Continuous, Required: d.Policy.Required, Running: d.Running,
+			LastSuccess: d.LastSuccess, UnprotectedSince: d.UnprotectedSince, Error: d.LastError,
+		}
+		if p := d.Receipt; p != nil {
+			e.Receipt = p.ID
+			e.Verified = p.Verified
+			e.References = p.References
+			e.SQLiteStreams = p.SQLiteStreams
+		}
+		r.Entries = append(r.Entries, e)
+	}
+	for _, p := range points[:min(20, len(points))] {
+		r.Entries = append(r.Entries, ReplicationEntry{ID: p.Dataset, Mode: p.Mode, LastSuccess: p.Created, Receipt: p.ID, Verified: p.Verified, References: p.References, SQLiteStreams: p.SQLiteStreams})
+	}
+	return r
 }

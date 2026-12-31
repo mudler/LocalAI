@@ -449,6 +449,9 @@ func newResourceOperationID() (string, error) {
 // resourceCall runs one call on the owner, here or through the carrier. id is
 // the operation identifier of a mutation, or empty for a read.
 func (g *Gateway) resourceCall(ctx context.Context, a contract.Actor, id string, call ResourceCall) (json.RawMessage, error) {
+	if err := g.admit(call.mutating() || call.Op == resourceSelPut || call.Op == resourceSelClear); err != nil {
+		return nil, err
+	}
 	// A sharing call of a kind that is not an add-on does not need the
 	// add-ons feature; the owner's policy checks what the kind names.
 	check := g.revalidate

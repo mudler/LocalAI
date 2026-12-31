@@ -105,15 +105,14 @@ func sqliteDSN(path, mode string) string {
 	return "file:" + strings.ReplaceAll(esc, "%2F", "/") + "?mode=" + mode + "&" + sqliteBusyTimeout
 }
 
-// vacuumInto writes a consistent standalone copy of the database at src. The
+// SnapshotSQLite writes a consistent standalone copy of the database at src. The
 // source is opened read-only, so a hot WAL is read and never rewritten.
-func vacuumInto(ctx context.Context, src, dst string) error {
-	db, err := sql.Open(sqliteDriver, sqliteDSN(src, "ro"))
+func SnapshotSQLite(ctx context.Context, src, dst string) error {
+	db, err := OpenSnapshot(src)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-	db.SetMaxOpenConns(1)
 	if _, err = db.ExecContext(ctx, "VACUUM INTO ?", dst); err != nil {
 		_ = os.Remove(dst)
 		return err
@@ -121,15 +120,14 @@ func vacuumInto(ctx context.Context, src, dst string) error {
 	return os.Chmod(dst, 0o600)
 }
 
-// checkSQLite opens a database read-only and runs the integrity check. It
+// CheckSQLite opens a database read-only and runs the integrity check. It
 // returns the schema version of the file.
-func checkSQLite(ctx context.Context, path string) (int64, error) {
-	db, err := sql.Open(sqliteDriver, sqliteDSN(path, "ro"))
+func CheckSQLite(ctx context.Context, path string) (int64, error) {
+	db, err := OpenSnapshot(path)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = db.Close() }()
-	db.SetMaxOpenConns(1)
 	rows, err := db.QueryContext(ctx, "PRAGMA integrity_check")
 	if err != nil {
 		return 0, err
@@ -325,7 +323,7 @@ func copyDataWith(ctx context.Context, src, dst, prefix string, cache cacheSet, 
 		}
 		entry := FileEntry{Path: filepath.ToSlash(filepath.Join(prefix, rel))}
 		if isSQLite(p) {
-			if err = vacuumInto(ctx, p, target); err != nil {
+			if err = SnapshotSQLite(ctx, p, target); err != nil {
 				return fmt.Errorf("%s: %w", rel, err)
 			}
 			entry.SQLite = true
@@ -355,7 +353,7 @@ func describe(ctx context.Context, base string, entries []FileEntry) error {
 		}
 		entries[i].SHA256, entries[i].Size = sum, n
 		if entries[i].SQLite {
-			v, err := checkSQLite(ctx, p)
+			v, err := CheckSQLite(ctx, p)
 			if err != nil {
 				return err
 			}
@@ -374,4 +372,14 @@ func removeAll(path string) error {
 		return nil
 	})
 	return os.RemoveAll(path)
+}
+
+// OpenSnapshot opens a read-only copy using the same driver as SnapshotSQLite.
+func OpenSnapshot(path string) (*sql.DB, error) {
+	db, err := sql.Open(sqliteDriver, sqliteDSN(path, "ro"))
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	return db, nil
 }

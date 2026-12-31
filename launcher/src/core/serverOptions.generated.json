@@ -2633,6 +2633,51 @@
     "secret": true
   },
   {
+    "flag": "replication-collection-standby",
+    "env": [
+      "LOCALAI_REPLICATION_COLLECTION_STANDBY"
+    ],
+    "type": "string",
+    "group": "replication",
+    "help": "Monitor a separate collection database standby"
+  },
+  {
+    "flag": "replication-enable",
+    "env": [
+      "LOCALAI_REPLICATION_ENABLE"
+    ],
+    "type": "bool",
+    "group": "replication",
+    "help": "Enable replication on startup, including after a restart"
+  },
+  {
+    "flag": "replication-postgres-standby",
+    "env": [
+      "LOCALAI_REPLICATION_POSTGRES_STANDBY"
+    ],
+    "type": "string",
+    "group": "replication",
+    "help": "Monitor the named PostgreSQL standby application"
+  },
+  {
+    "flag": "replication-token-file",
+    "env": [
+      "LOCALAI_REPLICATION_TOKEN_FILE"
+    ],
+    "type": "string",
+    "group": "replication",
+    "help": "Dedicated replication pairing token file"
+  },
+  {
+    "flag": "replication-url",
+    "env": [
+      "LOCALAI_REPLICATION_URL"
+    ],
+    "type": "string",
+    "group": "replication",
+    "help": "Trusted replication receiver URL. Configure the pairing token file too"
+  },
+  {
     "flag": "request-phase-timing",
     "env": [
       "LOCALAI_REQUEST_PHASE_TIMING"

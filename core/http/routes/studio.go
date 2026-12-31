@@ -375,7 +375,7 @@ func RegisterStudioRoutes(e *echo.Echo, svc *studiosvc.Service, models studioend
 	// never reaches a binding route.
 	e.POST(base+"/connectors/:id/oauth/start", h.StartConnectorOAuth)
 	e.POST(base+"/connectors/:id/oauth/disconnect", h.DisconnectConnectorOAuth)
-	e.GET(base+"/connectors/oauth/callback", h.ConnectorOAuthCallback)
+	e.GET(studioendpoint.OAuthCallbackPath, h.ConnectorOAuthCallback)
 	e.GET(studioendpoint.MCPClientPath, studioendpoint.MCPClientDocument)
 	e.POST(base+"/mcp-connectors/:id/oauth/start", h.StartMCPOAuth)
 	e.POST(base+"/mcp-connectors/:id/oauth/disconnect", h.DisconnectMCPOAuth)

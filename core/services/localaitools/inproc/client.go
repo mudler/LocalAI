@@ -45,6 +45,7 @@ import (
 	"github.com/mudler/LocalAI/core/services/promptcachesvc"
 	"github.com/mudler/LocalAI/core/services/reclaim"
 	"github.com/mudler/LocalAI/core/services/remotes"
+	"github.com/mudler/LocalAI/core/services/replication"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
 	"github.com/mudler/LocalAI/core/services/routing/corpus"
 	"github.com/mudler/LocalAI/core/services/routing/pii"
@@ -78,6 +79,8 @@ type Client struct {
 	Chains       *failover.Manager
 	Gallery      *galleryop.GalleryService
 	NodeRegistry *nodes.NodeRegistry
+	// Replication resolves the coordinator after application startup.
+	Replication func() *replication.Coordinator
 	// WorkerHistory reads the history of this machine in single mode.
 	WorkerHistory func() *hosthistory.Service
 	// LoadStopper stops the remote work of a cancelled load. It is the same
@@ -2630,4 +2633,29 @@ func (c *Client) ReclaimNodeStorage(ctx context.Context, nodeID, category string
 		return nil, err
 	}
 	return s.Run(ctx, nodeID, category, dryRun)
+}
+
+func (c *Client) ReplicationStatus(ctx context.Context, dataset string) (*localaitools.ReplicationReport, error) {
+	var service *replication.Coordinator
+	if c.Replication != nil {
+		service = c.Replication()
+	}
+	st := service.Status()
+	if dataset == "" || service == nil {
+		return localaitools.ReplicationView(st, nil), nil
+	}
+	history, err := service.History(ctx, dataset)
+	if err != nil {
+		return nil, err
+	}
+	st.Datasets = nil
+	return localaitools.ReplicationView(st, history), nil
+}
+func (c *Client) RunReplication(_ context.Context, action string) error {
+	if c.Replication != nil {
+		if service := c.Replication(); service != nil {
+			return service.Trigger(action)
+		}
+	}
+	return errors.New("replication is not configured")
 }

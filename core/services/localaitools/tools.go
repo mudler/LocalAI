@@ -44,10 +44,12 @@ const (
 	ToolGetChatEgress             = "get_chat_egress"
 	ToolListEgressEvents          = "list_egress_events"
 	ToolGetPromptCache            = "get_prompt_cache"
+	ToolReplicationStatus         = "replication_status"
 	ToolStorageStatus             = "storage_status"
 
 	// Mutating tools — guarded by Options.DisableMutating and the
 	// LLM-side safety prompt (see prompts/10_safety.md).
+	ToolRunReplication           = "run_replication"
 	ToolInstallModel             = "install_model"
 	ToolReclaimStorage           = "reclaim_storage"
 	ToolNodeStorageStatus        = "node_storage_status"
@@ -181,6 +183,7 @@ var mutatingToolNames = []string{
 	ToolSeedRouterCorpus,
 	ToolClearRouterCorpus,
 	ToolClearPromptCache,
+	ToolRunReplication,
 	ToolReclaimStorage,
 	ToolSetNodeStorageLimits,
 	ToolReclaimNodeStorage,

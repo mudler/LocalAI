@@ -38,6 +38,9 @@ var errHandoverMoved = errors.New("studio: the handover job changed")
 // frontend, does nothing twice: the claim of the worker's turn and the state of
 // the stored job decide.
 func (h *Handovers) Pass(ctx context.Context) error {
+	if h.svc.admitMutation() != nil {
+		return nil
+	}
 	// A service that closes cuts its turns: the next leader goes on with them.
 	if h.svc.isClosed() {
 		return nil

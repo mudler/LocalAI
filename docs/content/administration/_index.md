@@ -32,6 +32,7 @@ Set up users and API keys, change settings without a restart, watch traffic, and
 
 ## More than one machine
 
+- [Replication and backup]({{% relref "/administration/replication" %}}) covers a trusted receiver, retained snapshots and recovery drills.
 - [Distributed mode]({{% relref "/administration/distributed-mode" %}})
 - [P2P]({{% relref "/administration/p2p" %}}), [Federation]({{% relref "/administration/federation" %}}) and [Model-split workers over P2P]({{% relref "/administration/p2p-model-split" %}})
 - [Moving from the old P2P network]({{% relref "/administration/p2p-migration" %}})

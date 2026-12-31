@@ -79,6 +79,8 @@ The MCP `tools/list` endpoint also exposes the full input schema for each of the
 - `set_alias` — Create, update, or remove a model alias.
 - `seed_router_corpus` — Add validated labelled exemplars to a KNN router corpus.
 - `clear_router_corpus` — Permanently clear a KNN router corpus and its live index entries.
+- `replication_status` reports the last successful copies, continuous policies, SQLite stream counts and any write block. A dataset ID requests its recovery history.
+- `run_replication` queues a sync or verification after confirmation.
 - `reclaim_storage` — Delete the least recently used items of one storage category until its limits are met.
 - `set_node_storage_limits` — Distributed mode: override or reset the storage reclaim settings of one worker node.
 - `reclaim_node_storage` — Distributed mode: delete the least recently used staged models or output files of one worker node.

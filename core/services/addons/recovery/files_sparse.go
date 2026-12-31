@@ -12,6 +12,11 @@ func copySparse(in, out *os.File) error {
 	if err != nil {
 		return err
 	}
+	// Some filesystems report no data extents for a directory. A successful
+	// sparse seek there does not mean the input was a regular file.
+	if !info.Mode().IsRegular() {
+		return os.ErrInvalid
+	}
 	if err = copySparseData(in, out, info.Size()); err != nil {
 		return err
 	}

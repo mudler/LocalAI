@@ -9,6 +9,7 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/mudler/LocalAI/core/cli"
 	"github.com/mudler/LocalAI/core/cli/removedoptions"
+	"github.com/mudler/LocalAI/core/services/replication"
 	"github.com/mudler/LocalAI/pkg/system"
 	"github.com/mudler/xlog"
 
@@ -16,6 +17,9 @@ import (
 )
 
 func main() {
+	if replication.RunWALWorker() {
+		return
+	}
 	var err error
 
 	// Initialize xlog at a level of INFO, we will set the desired level after we parse the CLI options

@@ -9,18 +9,18 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/glebarez/sqlite"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
+	_ "modernc.org/sqlite"
 )
 
 // maxOpenConns bounds the pool of a file database.
 const maxOpenConns = 16
 
-// Dialector returns the SQLite dialector of LocalAI. It is the pure-Go driver
-// (modernc SQLite, through the glebarez GORM dialector), so a binary built with
-// CGO_ENABLED=0 and no build tag opens SQLite files too.
+// Dialector selects modernc's pure-Go "sqlite" driver explicitly. GORM's
+// default "sqlite3" driver requires cgo and uses a different SQLite engine.
 func Dialector(path string) gorm.Dialector {
-	return &sqlite.Dialector{DriverName: driverName, DSN: buildSQLiteDSN(path)}
+	return dialector{sqlite.Dialector{DriverName: "sqlite", DSN: buildSQLiteDSN(path)}}
 }
 
 // Open opens the SQLite file at path (or ":memory:") with the project settings.
@@ -66,10 +66,8 @@ func IsMemory(path string) bool {
 //     instead of failing at once. Network-backed storage is prone to transient
 //     lock contention during migration (see #10506).
 //   - foreign_keys(1): enforce the foreign keys the schema declares.
-//   - _txlock=immediate takes the write lock at BEGIN, avoiding the failure of
-//     a read transaction that later upgrades to a write. The driver ignores this
-//     option next to _time_format, so the driver of Dialector is wrapped (see
-//     immediate.go) and enforces it.
+//   - _txlock=immediate takes the write lock at BEGIN to avoid a failed
+//     read-to-write upgrade. The driver keeps read-only transactions deferred.
 //   - _time_format=sqlite writes times in the layout the previous (cgo) driver
 //     used, so a database file stays readable by both.
 //

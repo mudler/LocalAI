@@ -140,6 +140,8 @@ type LocalAIClient interface {
 	ReleaseBackendHold(ctx context.Context, name string) error
 
 	// ---- System ----
+	ReplicationStatus(ctx context.Context, dataset string) (*ReplicationReport, error)
+	RunReplication(ctx context.Context, action string) error
 	SystemInfo(ctx context.Context) (*SystemInfo, error)
 	ListNodes(ctx context.Context) ([]Node, error)
 	ListScheduling(ctx context.Context) ([]ModelSchedulingConfig, error)

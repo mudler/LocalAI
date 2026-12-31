@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 
-	sqlite "github.com/glebarez/sqlite"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"gorm.io/gorm"
@@ -13,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/services/clustersettings"
 	"github.com/mudler/LocalAI/core/services/testutil"
+	"github.com/mudler/LocalAI/pkg/sqlitedb"
 	"github.com/mudler/LocalAI/pkg/system"
 )
 
@@ -63,7 +63,7 @@ var _ = Describe("API keys from the watched files", func() {
 	It("does not bring back a key the cluster removed when api_keys.json changes (distributed)", func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		DeferCleanup(cancel)
-		db, err := gorm.Open(sqlite.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db")), &gorm.Config{})
+		db, err := sqlitedb.Open(filepath.Join(GinkgoT().TempDir(), "cluster.db"), &gorm.Config{})
 		Expect(err).ToNot(HaveOccurred())
 		store, err := clustersettings.NewDBStore(db)
 		Expect(err).ToNot(HaveOccurred())

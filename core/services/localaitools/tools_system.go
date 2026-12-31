@@ -43,9 +43,37 @@ func registerSystemTools(s *mcp.Server, client LocalAIClient, opts Options) {
 		return jsonResult(history), nil, nil
 	})
 
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        ToolReplicationStatus,
+		Description: "Report replication health and write protection. Pass dataset for its recovery history.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {
+		Dataset string `json:"dataset,omitempty"`
+	}) (*mcp.CallToolResult, any, error) {
+		status, err := client.ReplicationStatus(ctx, args.Dataset)
+		if err != nil {
+			return errorResult(err), nil, nil
+		}
+		return jsonResult(status), nil, nil
+	})
+
 	if opts.DisableMutating {
 		return
 	}
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        ToolRunReplication,
+		Description: "Queue a sync or verify recovery points. Requires user confirmation per safety rule 1.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {
+		Action string `json:"action" jsonschema:"sync or verify"`
+	}) (*mcp.CallToolResult, any, error) {
+		if args.Action != "sync" && args.Action != "verify" {
+			return errorResultf("action must be sync or verify"), nil, nil
+		}
+		if err := client.RunReplication(ctx, args.Action); err != nil {
+			return errorResult(err), nil, nil
+		}
+		return jsonResult(map[string]string{"queued": args.Action}), nil, nil
+	})
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        ToolSetNodeVRAMBudget,
