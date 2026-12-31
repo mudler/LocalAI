@@ -102579,3 +102579,811 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+- kind: model
+  id: qwen3.8-flash-next-basalt
+  name: qwen3.8-flash-next-basalt
+  version: 0.0.0-gallery.b6bcd6adc45a
+  description: |
+    Qwen3.8-Flash-Next, a hybrid mixture-of-experts model (512 experts per layer,
+    top 10) with reasoning and tool calling, in the NVFP4-DQ6_K pack, Basalt's
+    default pack for this model. The download is about 132 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (132 GB): check the disk and RAM before
+    installing.
+    Licensed under the Qwen Community License 1.0 (inherited from
+    Qwen/Qwen3.8-Flash-Next): a business that offers a Model as a Service or an AI
+    coding or office assistant needs a licence from Qwen. Read the LICENSE file in
+    the repository first.
+  license: qwen-community-1.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+    - https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.8-flash-next-basalt/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+        sha256: 177f9b70c63ecd7efd17fc705ad85a8c8253d59e4f04dd10a001b556d15fad33
+        uri: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt/resolve/b6a694483e1b7b5608b573830874ebaac1134359/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.8-flash-next-basalt/Qwen3.8-FN-NVFP4-DQ6_K.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: deepseek-v4.1-flash-basalt
+  name: deepseek-v4.1-flash-basalt
+  version: 0.0.0-gallery.de8d165fa26f
+  description: |
+    DeepSeek-V4.1-Flash, a mixture-of-experts model (384 experts per layer, top 6,
+    plus one shared) with 1M tokens of context, reasoning and tool calling, in the
+    UD-IQ1_M pack, Basalt's default pack for this model. The pack is very large: use
+    a host with a lot of RAM and fast storage. The download is about 260 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (260 GB): check the disk and RAM before
+    installing.
+    Licensed under the MIT License (DeepSeek's licence, inherited from deepseek-
+    ai/DeepSeek-V4.1-Flash-1214).
+  license: mit
+  urls:
+    - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+    - https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1214-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - deepseek
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/deepseek-v4.1-flash-basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+        sha256: 2417c22e6485749cff27a308d6816ef6a02f1ca95412877e2110f5709846b4c3
+        uri: https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1214-Basalt/resolve/1e350a449593b6c9b260ddd514fce81d7bfa714a/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/deepseek-v4.1-flash-basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen3.8-27b-basalt
+  name: qwen3.8-27b-basalt
+  version: 0.0.0-gallery.9d6a9e17851e
+  description: |
+    Qwen3.8-27B, a dense model with reasoning and tool calling, in the QUASAR NVFP4
+    pack that Basalt builds from QUASAR's checkpoint. The download is about 21 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
+    - https://huggingface.co/jesdga/Qwen3.8-27B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.8-27b-basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt
+        sha256: 5ec89e71b4bd461a5abf607825d3cd99e74d2476b8ba087fd690f09a067919ba
+        uri: https://huggingface.co/jesdga/Qwen3.8-27B-Basalt/resolve/531b0d26ccfb8d144b46d81a4f6ed295e75098b9/Qwen3.8-27B-QUASAR-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.8-27b-basalt/Qwen3.8-27B-QUASAR-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen4-35b-a3b-basalt
+  name: qwen4-35b-a3b-basalt
+  version: 0.0.0-gallery.6e66b525cd33
+  description: |
+    Qwen4-35B-A3B, a mixture-of-experts model (256 experts per layer, top 8, 3B
+    active parameters) with up to 1M tokens of context, reasoning and tool calling,
+    in the NVFP4 pack, Basalt's default pack for this model. The download is about
+    34 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official Qwen release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen4-35B-A3B
+    - https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen4-35b-a3b-basalt/Qwen4-35B-A3B-NVFP4.basalt
+        sha256: 09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0
+        uri: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt/resolve/e986e975935d96b01f491dd9f9bf4ca9dce112d5/Qwen4-35B-A3B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen4-35b-a3b-basalt/Qwen4-35B-A3B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: qwen3.6-35b-a3b-basalt
+  name: qwen3.6-35b-a3b-basalt
+  version: 0.0.0-gallery.c7126430571d
+  description: |
+    Qwen3.6-35B-A3B, a mixture-of-experts model (256 experts per layer, top 8, 3B
+    active parameters) with reasoning and tool calling, in the NVFP4 pack. Basalt
+    deprecates it in favour of Qwen4-35B-A3B. The download is about 23 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official Qwen release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+    - https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - qwen
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/qwen3.6-35b-a3b-basalt/Qwen3.6-35B-A3B-NVFP4.basalt
+        sha256: 57fca1e920fce077e917c5a9d3b9e9f7052a2d94c627d67a8c26ef6472bbd536
+        uri: https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt/resolve/e46bf8b2bb89e82f77b7de6782e1a262ecf45a15/Qwen3.6-35B-A3B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/qwen3.6-35b-a3b-basalt/Qwen3.6-35B-A3B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: hy4-flash-basalt
+  name: hy4-flash-basalt
+  version: 0.0.0-gallery.fa97337cb81d
+  description: |
+    Hy4-flash, a mixture-of-experts model (512 experts per layer, top 16, plus one
+    shared) with up to 1M tokens of context, reasoning and tool calling, in the
+    NVFP4 pack built from Tencent's BF16 checkpoint. The download is about 159 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (159 GB): check the disk and RAM before
+    installing.
+    Licensed under the Tencent Hy License, Version 1.0 (inherited from
+    tencent/Hy4-flash): derived from the Apache License 2.0, with extra commercial
+    terms for very large Model-as-a-Service businesses. Read the LICENSE file in the
+    repository first.
+  license: tencent-hy-license
+  urls:
+    - https://huggingface.co/tencent/Hy4-flash
+    - https://huggingface.co/jesdga/Hy4-flash-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - hunyuan
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/hy4-flash-basalt/Hy4-flash-NVFP4.basalt
+        sha256: f719c779ed92235e74c40cbb5b1555d6007cf51c073d43ca8ff4eb7e9b340178
+        uri: https://huggingface.co/jesdga/Hy4-flash-Basalt/resolve/fc0b6688915872ad3fbb1287372949061677f43c/Hy4-flash-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/hy4-flash-basalt/Hy4-flash-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: hy4.1-flash-basalt
+  name: hy4.1-flash-basalt
+  version: 0.0.0-gallery.9fd43c4ab0c3
+  description: |
+    Hy4.1-flash, a mixture-of-experts model (512 experts per layer, top 16, plus one
+    shared) with up to 1M tokens of context, reasoning and tool calling, in the
+    NVFP4 pack, Basalt's published pack for this model. The download is about 159 GB
+    (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (159 GB): check the disk and RAM before
+    installing.
+    Licensed under the Tencent Hy License, Version 1.0 (inherited from
+    tencent/Hy4.1-flash): derived from the Apache License 2.0, with extra commercial
+    terms for very large Model-as-a-Service businesses. Read the LICENSE file in the
+    repository first.
+  license: tencent-hy-license
+  urls:
+    - https://huggingface.co/tencent/Hy4.1-flash
+    - https://huggingface.co/jesdga/Hy4.1-flash-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - hunyuan
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/hy4.1-flash-basalt/Hy4.1-flash-NVFP4.basalt
+        sha256: 42674d2f959a6d58eefc5b0c3e20f8ebad08a1a5c901623c761bf328befe44eb
+        uri: https://huggingface.co/jesdga/Hy4.1-flash-Basalt/resolve/1386b3f246767544392aa8f3c6ee0312dfd8689a/Hy4.1-flash-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp16
+      parameters:
+        model: basalt/models/hy4.1-flash-basalt/Hy4.1-flash-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: inkling-2-mini-basalt
+  name: inkling-2-mini-basalt
+  version: 0.0.0-gallery.b73c23a3f36c
+  description: |
+    Inkling 2 Mini, a mixture-of-experts model (128 experts per layer, top 8) with
+    up to 1M tokens of context, reasoning and tool calling, in the NVFP4-MX8 pack
+    built from the official release. The download is about 20 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. The pack is not an official release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/thinkingmachines/Inkling-2-Mini
+    - https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/inkling-2-mini-basalt/Inkling-2-Mini-NVFP4-MX8.basalt
+        sha256: 28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99
+        uri: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt/resolve/98f097d09dc22378360ed83602ecf41d7cad417a/Inkling-2-Mini-NVFP4-MX8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/inkling-2-mini-basalt/Inkling-2-Mini-NVFP4-MX8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: ernie-5.5-flash-basalt
+  name: ernie-5.5-flash-basalt
+  version: 0.0.0-gallery.083485dd3f37
+  description: |
+    ERNIE-5.5-Flash-Preview, a text-only mixture-of-experts model (512 experts per
+    layer, top 10) with up to 1M tokens of context, reasoning and tool calling, in
+    the MXFP4 pack that keeps Baidu's expert weights unchanged. The pack is a
+    community conversion, not an official release. It runs one request at a time.
+    The download is about 167 GB (one .basalt file).
+    It has no image input.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project. It is a very large file (167 GB): check the disk and RAM before
+    installing.
+    Licensed under the Apache License 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
+    - https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - ernie
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/ernie-5.5-flash-basalt/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+        sha256: 7af8cd7a90ce86c269c4fbe5a24f0b5f40266d5f72d054ba9999a7edda088728
+        uri: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt/resolve/28dc05ef5eb41e429c247daa914d7ca1ca6d8f0b/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/ernie-5.5-flash-basalt/ERNIE-5.5-Flash-Preview-MXFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: gemma-4-26b-a4b-basalt
+  name: gemma-4-26b-a4b-basalt
+  version: 0.0.0-gallery.d9b206982e1f
+  description: |
+    Gemma 4 26B A4B, an instruction-tuned mixture-of-experts model (128 experts per
+    layer, top 8, 4B active parameters) with reasoning and tool calling, in the
+    NVFP4-F8 pack. The download is about 18 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0 (Gemma 4 licence). The pack is not an
+    official Google release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/google/gemma-4-26B-A4B-it
+    - https://huggingface.co/jesdga/Gemma-4-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - gemma
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/gemma-4-26b-a4b-basalt/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+        sha256: 47b5c5a4fcabee663544a4a6b1f7551bfe780b4925b02b6f1cd0ff5ae8e2db9d
+        uri: https://huggingface.co/jesdga/Gemma-4-Basalt/resolve/7e2073bb9cfd8e5cc94765656d95c03668c3b676/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/gemma-4-26b-a4b-basalt/Gemma-4-26B-A4B-it-NVFP4-F8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: gemma-4-31b-basalt
+  name: gemma-4-31b-basalt
+  version: 0.0.0-gallery.180acb96757e
+  description: |
+    Gemma 4 31B, an instruction-tuned dense model with reasoning and tool calling,
+    in the NVFP4-F8 pack (the MLP in NVFP4). The download is about 26 GB (one
+    .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0 (Gemma 4 licence). The pack is not an
+    official Google release.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/google/gemma-4-31B-it
+    - https://huggingface.co/jesdga/Gemma-4-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - gemma
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/gemma-4-31b-basalt/Gemma-4-31B-it-NVFP4-F8.basalt
+        sha256: acafc6548e0ce2ca604c5940c961d114fa126100c2a74376312ced42b0040e2c
+        uri: https://huggingface.co/jesdga/Gemma-4-Basalt/resolve/7e2073bb9cfd8e5cc94765656d95c03668c3b676/Gemma-4-31B-it-NVFP4-F8.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/gemma-4-31b-basalt/Gemma-4-31B-it-NVFP4-F8.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: muse-glimmer-1.5-basalt
+  name: muse-glimmer-1.5-basalt
+  version: 0.0.0-gallery.b834c5f1040e
+  description: |
+    Muse Glimmer 1.5 30B, a dense model with up to 1M tokens of context, reasoning
+    and tool calling, in the NVFP4 pack built from Meta's NVFP4 release. The
+    download is about 19 GB (one .basalt file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Apache License 2.0. Use is also subject to the Muse Glimmer
+    1.5 Usage Policy that ships with Meta's checkpoint.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+    - https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - dense
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/muse-glimmer-1.5-basalt/Muse-Glimmer-1.5-30B-NVFP4.basalt
+        sha256: 81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e
+        uri: https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt/resolve/cc9927ff66a17699b784c3840ca2537e61a841d3/Muse-Glimmer-1.5-30B-NVFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:int8
+      parameters:
+        model: basalt/models/muse-glimmer-1.5-basalt/Muse-Glimmer-1.5-30B-NVFP4.basalt
+      template:
+        use_tokenizer_template: true
+- kind: model
+  id: mistral-5-nano-basalt
+  name: mistral-5-nano-basalt
+  version: 0.0.0-gallery.8ad5b336cee8
+  description: |
+    Mistral 5 Nano (NemoChonk-Nano-95B-A7B Preview), a 95B-parameter mixture-of-
+    experts model (7B active) with up to 1M tokens of context, reasoning and tool
+    calling, in the MXFP4 preview pack. The download is about 59 GB (one .basalt
+    file).
+    It accepts images in Basalt, but this backend does not send images yet, so it is
+    text-only here.
+    Runs only on the experimental basalt backend, which needs an NVIDIA Blackwell
+    GPU (RTX 50 series, RTX PRO Blackwell or DGX Spark) and a recent NVIDIA driver
+    (CUDA 13). Experimental: this entry has not been loaded on real hardware yet.
+    The backend reads the model family from the file; the pack is made by the Basalt
+    project.
+    Licensed under the Mistral 5 Ecosystem Open-Weight License, a modified MIT
+    licence (inherited from mistralai/NemoChonk-Nano-95B-A7B-Preview): a commercial
+    licence from Mistral is required for Model-as-a-Service businesses and for
+    organizations above 1 billion US dollars of revenue. Read the LICENSE.md file in
+    Mistral's repository first.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+    - https://github.com/jesdga95/basalt
+  tags:
+    - llm
+    - chat
+    - text-to-text
+    - reasoning
+    - function-calling
+    - moe
+    - mistral
+    - basalt
+    - gpu
+    - cuda
+    - nvidia
+    - experimental
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: basalt/models/mistral-5-nano-basalt/Mistral-5-Nano-Preview-MXFP4.basalt
+        sha256: a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200
+        uri: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt/resolve/3a5683425369909fd2b9cb48fb8793567c6e156b/Mistral-5-Nano-Preview-MXFP4.basalt
+    overrides:
+      backend: basalt
+      context_size: 32768
+      function:
+        grammar:
+          disable: true
+      known_input_modalities:
+        - text
+      known_usecases:
+        - chat
+      options:
+        - kv:fp8
+      parameters:
+        model: basalt/models/mistral-5-nano-basalt/Mistral-5-Nano-Preview-MXFP4.basalt
+      template:
+        use_tokenizer_template: true
