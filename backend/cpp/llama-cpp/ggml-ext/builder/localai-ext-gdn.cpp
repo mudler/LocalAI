@@ -42,6 +42,19 @@ static const llama_memory_recurrent_context * localai_ext_gdn_recr(const llama_m
     return nullptr;
 }
 
+// LocalAI 0376: the node can read the qkv rows as BF16, which the int8 matmul of the CUDA backend writes from its epilogue (a
+// cast of the matmul, fused there); the F32 rows are then not written. The values are rounded once more (to BF16) before the
+// convolution: a change of the output. The backend decides (LLAMA_LOCALAI_GDN_QKV_BF16, read there): it accepts a prototype
+// with BF16 rows only while the switch is on and its int8 path takes the weight.
+// The matmul whose result x is (a reshape of it with all its values), or null.
+static ggml_tensor * localai_ext_gdn_x_matmul(ggml_tensor * x) {
+    ggml_tensor * t = x;
+    while (t->op == GGML_OP_RESHAPE) {
+        t = t->src[0];
+    }
+    return t->op == GGML_OP_MUL_MAT && t->type == GGML_TYPE_F32 && ggml_is_contiguous(t) && ggml_nelements(t) == ggml_nelements(x) ? t : nullptr;
+}
+
 // No sequence of the ubatch replays pending tokens (the last ubatch was not a check of drafts, or none was kept).
 static bool localai_ext_gdn_no_replay(const llama_memory_recurrent_context * recr, int64_t n_seqs) {
     if (recr == nullptr) {
@@ -151,7 +164,10 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
     const float qk_scale = 1.0f/sqrtf((float) head_dim);
     const int   flags    = mode == 1 ? LOCALAI_EXT_GDN_FORCE : 0;
 
-    // a prototype node of the real shapes in a scratch context, no data: may the backend run it on this device
+    // a prototype node of the real shapes in a scratch context, no data: may the backend run it on this device. LocalAI 0376:
+    // first with BF16 rows cast from the matmul of x; the backend takes them only while its switch is on and its int8 matmul
+    // writes them (else the F32 rows would be written as well)
+    ggml_tensor * x_mm = localai_ext_gdn_x_matmul(x);
     {
         ggml_init_params ip = {};
         ip.mem_size   = 16*ggml_tensor_overhead() + 1024;
@@ -164,8 +180,15 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
         ggml_tensor * cell   = ggml_new_tensor_2d(sctx, GGML_TYPE_F32, 3*channels, n_seqs);
         ggml_tensor * state  = ggml_new_tensor_4d(sctx, GGML_TYPE_F32, head_dim, head_dim, n_v_heads, n_seqs);
         ggml_tensor * scell  = ggml_new_tensor_2d(sctx, GGML_TYPE_F32, head_dim*head_dim*n_v_heads, n_seqs);
+        if (x_mm != nullptr) {
+            ggml_tensor * xb    = ggml_reshape_3d(sctx, ggml_cast(sctx, x_mm, GGML_TYPE_BF16), channels, n_seq_tokens, n_seqs);
+            ggml_tensor * proto = localai_ext_gdn_new(sctx, xb, window, cell, conv_w, gate, beta, state, scell, eps, qk_scale, flags);
+            if (!allowed(dev, proto)) {
+                x_mm = nullptr;
+            }
+        }
         ggml_tensor * proto  = localai_ext_gdn_new(sctx, x, window, cell, conv_w, gate, beta, state, scell, eps, qk_scale, flags);
-        const bool ok = allowed(dev, proto);
+        const bool ok = x_mm != nullptr || allowed(dev, proto);
         ggml_free(sctx);
         if (!ok) {
             return localai_ext_gdn_refuse("the device does not take these shapes, or it is not one where the switch is on", il);
@@ -176,6 +199,10 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
     // upstream graph copies the new states into
     ggml_context * ctx0 = g.ctx0;
     const auto     head = inp->mctx->get_head();
+    if (x_mm != nullptr) { // LocalAI 0376: the BF16 rows; the matmul has no other reader
+        x = ggml_reshape_3d(ctx0, ggml_cast(ctx0, x_mm, GGML_TYPE_BF16), channels, n_seq_tokens, n_seqs);
+        g.cb(x, "linear_attn_qkv_bf16", il);
+    }
 
     ggml_tensor * window = g.build_rs(inp, conv_states_all, (int32_t) conv_states_all->ne[0], (int32_t) n_seqs);
     g.cb(window, "conv_state_at", il);
@@ -197,6 +224,9 @@ ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input
         // comes after the read of it
         cell = ggml_cont(ctx0, window);
         ggml_tensor * x3   = ggml_view_3d(ctx0, x, channels, 3, n_seqs, x->nb[1], x->nb[2], (n_seq_tokens - 3)*x->nb[1]);
+        if (x3->type != GGML_TYPE_F32) {
+            x3 = ggml_cast(ctx0, x3, GGML_TYPE_F32); // LocalAI 0376: the history keeps F32 values (the BF16 ones, exact)
+        }
         ggml_tensor * cols = ggml_concat(ctx0, wcol, x3, 1);
         ggml_tensor * tail = ggml_view_3d(ctx0, cols, channels, 3, n_seqs, cols->nb[1], cols->nb[2], 3*cols->nb[1]);
         ggml_tensor * hall = ggml_reshape_3d(ctx0, conv_states_all, channels, n_hist, conv_states_all->ne[1]);

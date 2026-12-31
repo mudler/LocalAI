@@ -31,6 +31,26 @@ static bool localai_ext_gdn_f32(const ggml_tensor * t) {
     return t != nullptr && t->type == GGML_TYPE_F32 && t->nb[0] == sizeof(float);
 }
 
+// The qkv rows (src[0]): F32, or BF16 while LLAMA_LOCALAI_GDN_QKV_BF16 is on (0376)
+static bool localai_ext_gdn_x_ok(const ggml_tensor * t) {
+    return localai_ext_gdn_f32(t) ||
+           (t != nullptr && t->type == GGML_TYPE_BF16 && t->nb[0] == sizeof(ggml_bf16_t) && localai_gdn_qkv_bf16_enabled());
+}
+
+// BF16 qkv rows that the int8 matmul writes itself (0376): a reshape or view of a cast to BF16 of a matmul whose weight
+// the int8 path takes. With other BF16 rows the cast would run as a node of its own, and the F32 rows would be written too.
+static bool localai_ext_gdn_x_from_int8(const int device, const ggml_tensor * x) {
+    const ggml_tensor * t = x;
+    while (t != nullptr && (t->op == GGML_OP_RESHAPE || t->op == GGML_OP_VIEW) && t->view_offs == 0) {
+        t = t->src[0];
+    }
+    if (t == nullptr || t->op != GGML_OP_CPY || t->src[1] != t || t->type != GGML_TYPE_BF16) {
+        return false;
+    }
+    const ggml_tensor * mm = t->src[0];
+    return mm != nullptr && mm->op == GGML_OP_MUL_MAT && localai_int8_dense_takes_on(device, mm->src[0], mm->src[1]->ne[1]);
+}
+
 // the head counts of the chain (16 q/k heads and 32 value heads of 128), from the shapes of the sources
 static bool localai_ext_gdn_heads(const ggml_tensor * op, int64_t & H, int64_t & H_k) {
     const int64_t C = op->src[0]->ne[0];
@@ -43,7 +63,10 @@ static bool localai_ext_gdn_check(const ggml_tensor * op, const int device) {
     if (op == nullptr || op->type != GGML_TYPE_F32 || !ggml_is_contiguous(op)) {
         return false;
     }
-    for (int i = 0; i < 8; i++) {
+    if (!localai_ext_gdn_x_ok(op->src[0])) {
+        return false;
+    }
+    for (int i = 1; i < 8; i++) {
         if (!localai_ext_gdn_f32(op->src[i])) {
             return false;
         }
@@ -108,8 +131,9 @@ static bool localai_ext_gdn_check(const ggml_tensor * op, const int device) {
 static bool localai_ext_gdn_conv_eligible(const int device, const ggml_tensor * x, const ggml_tensor * w, const ggml_tensor * store) {
     const int64_t tokens = x->ne[1];
     const int64_t seqs   = x->ne[2];
+    const size_t  ts     = x->nb[0]; // LocalAI 0376: F32 or BF16 rows
     return tokens >= 512 && tokens <= 16384 && seqs >= 1 && seqs <= 4 && x->ne[0] == 8192 && x->ne[3] == 1 &&
-           (x->nb[1] == 8192*sizeof(float) || x->nb[1] == 12288*sizeof(float)) &&
+           (x->nb[1] == 8192*ts || x->nb[1] == 12288*ts) &&
            (seqs == 1 || x->nb[2] == x->nb[1]*tokens) && store->nb[1] == 3*8192*sizeof(float) &&
            ggml_is_contiguous(w) && w->ne[2] == 1 && w->ne[3] == 1 && (uintptr_t) w->data % 16 == 0 &&
            localai_ssm_conv::enabled(device);
@@ -125,9 +149,10 @@ static localai_gdn_chain_args localai_ext_gdn_args(const ggml_tensor * op) {
     localai_ext_gdn_heads(op, H, H_k);
 
     localai_gdn_chain_args a = {};
-    a.x          = (const float *) x->data;
-    a.x_st       = (int64_t) (x->nb[1]/sizeof(float));
-    a.x_ss       = (int64_t) (x->nb[2]/sizeof(float));
+    a.x          = x->data;
+    a.x_st       = (int64_t) (x->nb[1]/x->nb[0]);
+    a.x_ss       = (int64_t) (x->nb[2]/x->nb[0]);
+    a.x_bf16     = x->type == GGML_TYPE_BF16;
     a.conv_state = (const float *) window->data;
     a.cs_ss      = (int64_t) (window->nb[1]/sizeof(float));
     a.conv_store = (float *) cell->data;
@@ -205,6 +230,9 @@ static bool localai_ext_gdn_device_ok(const int device, const bool force) {
 bool localai_ext_cuda_gdn_allowed(const int device, const ggml_tensor * op) {
     const bool force = (localai_ext_get_params(op).flags & LOCALAI_EXT_GDN_FORCE) != 0;
     if (!localai_ext_gdn_device_ok(device, force) || !localai_ext_gdn_check(op, device)) {
+        return false;
+    }
+    if (op->src[0]->type == GGML_TYPE_BF16 && !localai_ext_gdn_x_from_int8(device, op->src[0])) {
         return false;
     }
     // Automatic: only for the batches where the upstream graph runs the convolution kernel of 0109 (the bits are its bits)

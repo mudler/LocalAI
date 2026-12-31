@@ -451,6 +451,7 @@ inline const std::vector<max_rule> & max_rules() {
         { "localai_ext_moe_fp4",     speed_row::prompts, nvidia_unified_measured, "localai.moe.fp4 rules, GB10; the node declines without FP4" },
         { "localai_int8_dense_wide", speed_row::prompts, nvidia_unified_measured, "0146 rules, Thor and GB10" },
         { "localai_ext_rows16",      speed_row::prompts, nvidia_unified_measured, "rows16 rules, Thor and GB10" },
+        { "localai_gdn_qkv_bf16",    speed_row::prompts, nvidia_unified_measured, "0376 rules, Thor and GB10" },
         { "localai_prompt_chunk",    speed_row::prompts, nvidia_unified_measured, "prompt chunk rules, GB10 and Thor" },
         { "localai_mmvq_geom",       speed_row::replies, auto_mmvq_geom,          "0026 rules, Thor only (the Automatic rule); GB10 plain decode 2% to 4% slower" },
         { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },

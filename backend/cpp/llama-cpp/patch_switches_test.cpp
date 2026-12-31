@@ -95,6 +95,7 @@ int main() {
         { "localai_ext_head_screen",      "LLAMA_LOCALAI_EXT_HEAD_SCREEN",      "ggml-ext" },
         { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN",              "ggml-ext" },
         { "localai_ext_gdn_replay",       "LLAMA_LOCALAI_EXT_GDN_REPLAY",       "ggml-ext" },
+        { "localai_gdn_qkv_bf16",         "LLAMA_LOCALAI_GDN_QKV_BF16",         "0376" },
         { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK",          "ggml-ext" },
         { "localai_ext_qsa_pick",         "LLAMA_LOCALAI_EXT_QSA_PICK",         "ggml-ext" },
         { "localai_ext_qsa_score",        "LLAMA_LOCALAI_EXT_QSA_SCORE",        "ggml-ext" },

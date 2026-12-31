@@ -60,7 +60,7 @@ test('speed rows: Off writes every switch of the row false, Automatic writes non
     assert.ok(r.switches.every(s => legacy[s.id] === (s.maximum ? true : null)), r.id)
   }
   const taking = prompts.switches.filter(s => s.maximum).map(s => s.id).sort()
-  assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_heads', 'options.localai_gdn_ninfer', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
+  assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_heads', 'options.localai_gdn_ninfer', 'options.localai_gdn_qkv_bf16', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
   // Only a switch that changes the output takes part in Maximum.
   assert.ok(schema.speedRows.flatMap(r => r.switches).filter(s => s.maximum).every(s => s.changesOutput && s.quality))
   assert.deepEqual(replies.switches.filter(s => s.maximum).map(s => s.option).sort(), ['localai_li_small_tile', 'localai_mmvq_geom', 'localai_moe_groups'])
@@ -82,7 +82,7 @@ test('speed rows: a level is read back from the options, and a mix reads Custom'
   assert.equal(level({ options: ['localai_maximum_prompts:true', 'localai_int8_dense:false'] }), CUSTOM_PROFILE)
   assert.equal(level({ options: ['localai_maximum_prompts:false'] }), CUSTOM_PROFILE)
   // The older form, the Maximum switches on and the rest unset, still reads as Maximum.
-  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_gdn_heads:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true', 'localai_ext_moe_fp4:true'] }), 'max')
+  assert.equal(level({ options: ['localai_int8_dense:true', 'localai_gdn_ninfer:true', 'localai_gdn_heads:true', 'localai_int8_dense_wide:true', 'localai_ext_rows16:true', 'localai_prompt_chunk:true', 'localai_ext_moe_fp4:true', 'localai_gdn_qkv_bf16:true'] }), 'max')
   assert.equal(level({ options: legacyMax(replies) }, replies), 'max')
   // Not with the option of Maximum set as well, nor with another switch of the row set.
   assert.equal(level({ options: [...legacyMax(prompts), 'localai_maximum_prompts:true'] }), CUSTOM_PROFILE)
@@ -205,9 +205,9 @@ test('speed rows: the line under a level says what it does on the loaded hardwar
   // Before a model is loaded the line counts the steps of the schema.
   assert.deepEqual(rowLine(schema, {}, prompts, 'auto', null), { key: 'autoUnknown', params: { count: prompts.switches.length } })
   assert.deepEqual(rowLine(schema, {}, prompts, 'off', null), { key: 'off', params: {} })
-  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 7 } })
+  assert.deepEqual(rowLine(schema, {}, prompts, 'max', null), { key: 'max', params: { count: 8 } })
   // A report that does not know the row keeps the line of the schema.
-  assert.deepEqual(rowLine(schema, {}, prompts, 'max', readEngineDefaults({ id: 'm', engine_defaults: { devices: [], switches: [sw('localai_moe_stream', 'on')] } })), { key: 'max', params: { count: 7 } })
+  assert.deepEqual(rowLine(schema, {}, prompts, 'max', readEngineDefaults({ id: 'm', engine_defaults: { devices: [], switches: [sw('localai_moe_stream', 'on')] } })), { key: 'max', params: { count: 8 } })
   // With a report the line counts the steps that are on, and says when some change the output.
   const line = rowLine(schema, {}, prompts, 'auto', GB10)
   assert.equal(line.params.count, 3)
@@ -235,17 +235,17 @@ test('speed rows: on Maximum the line counts the Maximum steps that apply on thi
   const values = { options: ['localai_maximum_prompts:true', 'localai_maximum_replies:true'] }
   // Thor or GB10: the backend turned every Maximum step on and says so.
   const measured = report(s => (s.maximum ? sw(s.option, 'on', 'maximum') : sw(s.option, 'off')))
-  assert.deepEqual(rowLine(schema, values, prompts, 'max', measured), { key: 'maxApplies', params: { count: 7, total: 7 } })
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', measured), { key: 'maxApplies', params: { count: 8, total: 8 } })
   assert.deepEqual(rowLine(schema, values, replies, 'max', measured), { key: 'maxApplies', params: { count: 3, total: 3 } })
   // A device of no measured class: Maximum turns nothing on. A step that Automatic turns on does not count.
   const other = report(s => sw(s.option, s.option === 'localai_int8_dense' ? 'on' : 'off'))
-  assert.deepEqual(rowLine(schema, values, prompts, 'max', other), { key: 'maxApplies', params: { count: 0, total: 7 } })
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', other), { key: 'maxApplies', params: { count: 0, total: 8 } })
   // A step that the hardware does not use does not count either.
   const some = report(s => (s.option === 'localai_ext_moe_fp4' ? sw(s.option, 'not_used') : s.maximum ? sw(s.option, 'on', 'maximum') : sw(s.option, 'off')))
-  assert.deepEqual(rowLine(schema, values, prompts, 'max', some), { key: 'maxApplies', params: { count: 6, total: 7 } })
+  assert.deepEqual(rowLine(schema, values, prompts, 'max', some), { key: 'maxApplies', params: { count: 7, total: 8 } })
   // The older form forces each step on through the model: those count too.
   const forced = report(s => (maxOf(prompts).includes(s.option) && s.option !== 'localai_prompt_chunk' ? sw(s.option, 'on', 'model') : sw(s.option, 'off')))
-  assert.deepEqual(rowLine(schema, { options: legacyMax(prompts) }, prompts, 'max', forced), { key: 'maxApplies', params: { count: 6, total: 7 } })
+  assert.deepEqual(rowLine(schema, { options: legacyMax(prompts) }, prompts, 'max', forced), { key: 'maxApplies', params: { count: 7, total: 8 } })
 })
 
 test('speed rows: a row is drawn only where it applies to the model', () => {

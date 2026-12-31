@@ -445,6 +445,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt speed of Qwen4 models with a drafter loaded (MTP, a draft model or n-gram drafting). A context that can take back drafted tokens keeps the inputs of short batches so that it can replay them, and localai_ext_gdn did not run in such a context, so every prompt took the separate kernels. Now a prompt batch that replays no kept token, and is too long to be kept itself, runs localai.gdn as it does without a drafter: the window of the convolution is read from the history of the context and its new columns are written back there. The values are the same, so the output does not change. It acts only where localai_ext_gdn runs. Off runs the separate kernels in such a context, as before.",
 	},
 	{
+		Row: RowPrompts, ChangesOutput: true, Maximum: true,
+		Quality: "Mean KL 0.0685 at a 4K and 0.0610 at a 16K context against the exact path, where the F32 rows give 0.0685 and 0.0628, the same top token at 89.7% and 90.2% (89.5% and 90.1% with F32 rows); on code 0.0238 and 0.0206 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10).",
+		Option:  "localai_gdn_qkv_bf16", Env: "LLAMA_LOCALAI_GDN_QKV_BF16",
+		Patch: "0376-cuda-int8-dense-bf16-rows.patch", Default: PatchOff, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt reading of Qwen4 models (qwen4exp) where localai_ext_gdn runs: the int8 matrix multiplication of localai_int8_dense_wide writes the q, k and v rows of each gated delta net layer as BF16 (16 bits) instead of F32, and the chain of localai_ext_gdn reads them, so these rows move half the bytes. Each value is rounded to the nearest BF16 number before the convolution. This changes the numerical output. Only layers whose qkv projection takes the int8 path use it (from block 8 on); the other layers keep F32 rows. Off by default. The Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU, where it was measured. Discrete GPUs keep the F32 rows unless it is on, because none was measured. On runs it wherever localai_ext_gdn and the int8 path run. Off keeps the F32 rows.",
+	},
+	{
 		Row:    RowPrompts,
 		Option: "localai_ext_hc_link", Env: "LLAMA_LOCALAI_EXT_HC_LINK",
 		Patch: "ggml-ext/core/localai-ext-hc-link.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",

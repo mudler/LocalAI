@@ -188,6 +188,8 @@ need ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh 'out[i*channels] = ggml_cud
 need ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh 'return tokens >= 512 && tokens <= 16384 && seqs >= 1 && seqs <= 4 && x->ne[0] == channels && x->ne[3] == 1 &&'
 need ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh '(x->nb[1] == channels*sizeof(float) || x->nb[1] == 12288*sizeof(float)) &&'
 need ggml/src/ggml-cuda/localai-ssm-conv-prefill.cuh '(seqs == 1 || x->nb[2] == x->nb[1]*tokens) && store->nb[1] == 3*channels*sizeof(float) &&'
+need ggml/src/ggml-cuda/localai-gdn-ninfer.cuh 'bool          x_bf16;     // LocalAI 0376: x holds BF16 values (else F32)'
+need ggml/src/ggml-cuda/localai-int8-dense-cast.cuh 'bool localai_int8_dense_takes_on(int device, const ggml_tensor * src0, int64_t T);'
 need ggml/src/ggml-cuda/norm.cu 'tmp += xs[k].x*xs[k].x + xs[k].y*xs[k].y + xs[k].z*xs[k].z + xs[k].w*xs[k].w;'
 need ggml/src/ggml-cuda/norm.cu 'const float scale = rsqrtf(tmp / ncols + eps);'
 # the members of the graph context that the builder reads

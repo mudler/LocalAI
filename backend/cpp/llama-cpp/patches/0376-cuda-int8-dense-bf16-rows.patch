@@ -1,0 +1,432 @@
+Upstream-PR: none (LocalAI performance patch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the int8 prompt matmul writes BF16 rows for a cast that reads it.
+
+The int8 matmul of 0122 and 0146 writes F32 rows. The qkv rows of a gated
+delta net layer of Qwen4 are 8192 values per token, and localai.gdn of the
+ggml extension reads them once: 32 KB per token written and read again, where
+16 KB would do in BF16.
+
+li8d_gemm now takes the output type as a template argument, and
+localai_int8_dense_mul_mat can write BF16 into a second tensor: the round to
+nearest of each F32 value. The 16-bit tile goes through shared memory and
+leaves as whole 16-byte pieces of each token row; the F32 stores are
+unchanged. A MUL_MAT whose only reader is a cast to BF16
+(ggml_cast) runs as one launch of the int8 matmul that writes the BF16 rows,
+when the int8 path takes the weight (localai-int8-dense-cast.cu). The cast
+computes the same rounding, so the fusion is bit-identical to the two nodes.
+The checks of the weight and of the switches move into
+localai_int8_dense_takes, so that a node can ask them before the model
+builder emits the cast.
+
+chain_prepare_kernel of 0128 reads F32 or BF16 rows (localai_gdn_chain_args
+gets x_bf16 and an untyped x). The values are widened to F32 on load, which
+is exact.
+
+Switch: LLAMA_LOCALAI_GDN_QKV_BF16, unset or 0 off, 1 on. Off, no model
+builder emits the cast and nothing of this patch runs; the F32 launches of
+the int8 matmul are unchanged.
+
+diff --git a/ggml/src/ggml-cuda/fusion.cu b/ggml/src/ggml-cuda/fusion.cu
+index 292512b..569455b 100644
+--- a/ggml/src/ggml-cuda/fusion.cu
++++ b/ggml/src/ggml-cuda/fusion.cu
+@@ -10,6 +10,7 @@
+ #include "gated_delta_net.cuh"
+ #include "inkling2.cuh"
+ #include "localai-pf.cuh" // LocalAI 0134
++#include "localai-int8-dense-cast.cuh" // LocalAI 0376
+ #include "localai-direct-pack.cuh" // 0114
+ #include "mm.cuh"
+ #include "mmq-few.cuh"
+@@ -2319,6 +2320,12 @@ int ggml_cuda_try_fuse(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgrap
+ 
+     ggml_tensor * node = cgraph->nodes[i];
+ 
++    if (node->op == GGML_OP_MUL_MAT) {
++        if (int n = localai_int8_dense_try_fuse_cast(cuda_ctx, cgraph, i)) { // LocalAI 0376
++            return n;
++        }
++    }
++
+     if (node->op == GGML_OP_GET_ROWS) {
+         if (int n = ggml_cuda_try_fuse_ssm_conv_hist(cuda_ctx, cgraph, i)) {
+             return n;
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+index 7bb09cc..4267e95 100644
+--- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+@@ -342,7 +342,7 @@ constexpr int kHalfLoads = kHalfRows + 3;      // the raw rows a half reads: its
+ 
+ struct ChainArgs {
+     Args          a;
+-    const float * x;
++    const void *  x;
+     int64_t       x_st, x_ss;
+     const float * conv_state;
+     int64_t       cs_ss;
+@@ -373,7 +373,19 @@ __device__ __forceinline__ float chain_conv(float a, float b, float d, float e,
+ // Block (q/k head, chunk, seq) of 256 threads. Warp w: half w / 4 of the rows of the chunk (8 rows), part w % 4 (q head,
+ // k head, value head qh, value head qh + H_k); lane l: the channels 4l..4l+3 of that head, the lane layout of the float4
+ // path of rms_norm_f32 with 32 threads, so the norm of a row is the same warp sum. The raw rows stay in registers.
+-__global__ __launch_bounds__(256, 2) void chain_prepare_kernel(ChainArgs c, QkChunk * __restrict__ qk_workspace,
++// LocalAI 0376: four channels of a qkv row, F32 or BF16 (then widened to F32, which is exact)
++template <typename XT> __device__ __forceinline__ float4 chain_load4(const XT * p);
++template <> __device__ __forceinline__ float4 chain_load4<float>(const float * p) {
++    return *reinterpret_cast<const float4 *>(p);
++}
++template <> __device__ __forceinline__ float4 chain_load4<__nv_bfloat16>(const __nv_bfloat16 * p) {
++    const uint2  u  = *reinterpret_cast<const uint2 *>(p);
++    const float2 lo = __bfloat1622float2(*reinterpret_cast<const __nv_bfloat162 *>(&u.x));
++    const float2 hi = __bfloat1622float2(*reinterpret_cast<const __nv_bfloat162 *>(&u.y));
++    return make_float4(lo.x, lo.y, hi.x, hi.y);
++}
++
++template <typename XT> __global__ __launch_bounds__(256, 2) void chain_prepare_kernel(ChainArgs c, QkChunk * __restrict__ qk_workspace,
+                                                                ControlChunk * __restrict__ control_workspace,
+                                                                __nv_bfloat16 * __restrict__ v_out) {
+     __shared__ PrepareShared sm;
+@@ -396,7 +408,7 @@ __global__ __launch_bounds__(256, 2) void chain_prepare_kernel(ChainArgs c, QkCh
+     for (int i = 0; i < kHalfLoads; ++i) {
+         const int t = start + r0 - 3 + i;
+         if (t >= 0 && t < T) {
+-            xv[i] = *reinterpret_cast<const float4 *>(c.x + (int64_t) seq * c.x_ss + (int64_t) t * c.x_st + ch);
++            xv[i] = chain_load4<XT>(reinterpret_cast<const XT *>(c.x) + (int64_t) seq * c.x_ss + (int64_t) t * c.x_st + ch);
+         } else if (t < 0) {
+             const float * w = c.conv_state + (int64_t) seq * c.cs_ss + 3 * (int64_t) ch + (t + 3);
+             xv[i] = make_float4(w[0], w[3], w[6], w[9]);
+@@ -452,11 +464,11 @@ __global__ __launch_bounds__(256, 2) void chain_prepare_kernel(ChainArgs c, QkCh
+     if (start == 0) {
+         for (int i = tid; i < 4 * kStateDim; i += 256) {
+             const int cc = chain_channel(i, qh, args.H_k);
+-            const float * p = c.x + (int64_t) seq * c.x_ss + cc;
++            const XT * p = reinterpret_cast<const XT *>(c.x) + (int64_t) seq * c.x_ss + cc;
+             float * s = c.conv_store + (int64_t) seq * c.st_ss + 3 * (int64_t) cc;
+-            s[0] = p[(int64_t) (T - 3) * c.x_st];
+-            s[1] = p[(int64_t) (T - 2) * c.x_st];
+-            s[2] = p[(int64_t) (T - 1) * c.x_st];
++            s[0] = (float) p[(int64_t) (T - 3) * c.x_st];
++            s[1] = (float) p[(int64_t) (T - 2) * c.x_st];
++            s[2] = (float) p[(int64_t) (T - 1) * c.x_st];
+         }
+     }
+ 
+@@ -891,7 +903,11 @@ bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args &
+     c.qk_scale   = a.qk_scale;
+ 
+     const int64_t blocks = (int64_t) a.H_k * chunks * a.n_seqs;
+-    chain_prepare_kernel<<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    if (a.x_bf16) { // LocalAI 0376
++        chain_prepare_kernel<__nv_bfloat16><<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    } else {
++        chain_prepare_kernel<float><<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    }
+     const int sm_count = ggml_cuda_info().devices[device].nsm;
+     switch (select_value_tile(a.H, a.n_tokens, a.n_seqs, chunks, sm_count)) {
+         case 64: launch_recurrence<64, __nv_bfloat16>(c.a, qk, control, stream); break;
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+index 3e290ea..0495c8a 100644
+--- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+@@ -66,8 +66,9 @@ bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> &
+ // producer warp rounds the F32 rows. Every value has the expression of the kernel it replaces, so the output and the
+ // states have the bits of that chain of kernels.
+ struct localai_gdn_chain_args {
+-    const float * x;          // qkv rows: channel c of token t of seq s at x[s*x_ss + t*x_st + c]; q, k, then v channels
+-    int64_t       x_st, x_ss;
++    const void *  x;          // qkv rows: channel c of token t of seq s at x[s*x_ss + t*x_st + c]; q, k, then v channels
++    int64_t       x_st, x_ss; // in elements of x
++    bool          x_bf16;     // LocalAI 0376: x holds BF16 values (else F32)
+     const float * conv_state; // the window: entry j (0..2) of channel c of seq s at conv_state[s*cs_ss + 3*c + j]
+     int64_t       cs_ss;
+     float *       conv_store; // the new window, same layout (may be conv_state itself)
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-cast.cu b/ggml/src/ggml-cuda/localai-int8-dense-cast.cu
+new file mode 100644
+index 0000000..d6ff510
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-int8-dense-cast.cu
+@@ -0,0 +1,65 @@
++// LocalAI 0376: the int8 prompt matmul with a BF16 output, for a matmul whose only reader is a cast to BF16.
++// See localai-int8-dense-cast.cuh.
++
++#include "localai-int8-dense-cast.cuh"
++#include "localai-int8-dense.cuh"
++#include "localai-pf.cuh"
++
++#include <atomic>
++#include <cstdlib>
++
++bool localai_gdn_qkv_bf16_enabled() {
++    static const bool on = [] {
++        const char * v = getenv("LLAMA_LOCALAI_GDN_QKV_BF16");
++        return v != nullptr && *v != '\0' && atoi(v) != 0;
++    }();
++    return on;
++}
++
++bool localai_int8_dense_takes_on(const int device, const ggml_tensor * src0, const int64_t T) {
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    if (device < 0 || device >= ggml_cuda_info().device_count) {
++        return false;
++    }
++    return localai_int8_dense_takes(ggml_cuda_info().devices[device].cc, src0, T);
++#else
++    GGML_UNUSED(device);
++    GGML_UNUSED(src0);
++    GGML_UNUSED(T);
++    return false;
++#endif
++}
++
++int localai_int8_dense_try_fuse_cast(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, const int i) {
++#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
++    if (!localai_gdn_qkv_bf16_enabled() || i + 1 >= cgraph->n_nodes) {
++        return 0;
++    }
++    ggml_tensor * mm   = cgraph->nodes[i];
++    ggml_tensor * cast = cgraph->nodes[i + 1];
++    if (mm->op != GGML_OP_MUL_MAT || cast->op != GGML_OP_CPY || cast->src[1] != cast || cast->src[0] != mm ||
++            mm->type != GGML_TYPE_F32 || cast->type != GGML_TYPE_BF16) {
++        return 0;
++    }
++    if (!ggml_can_fuse(cgraph, i, { GGML_OP_MUL_MAT, GGML_OP_CPY })) {
++        return 0;
++    }
++    // the cases where ggml_cuda_mul_mat runs something other than the int8 path before it is asked
++    if (localai_pf_has_providers || ctx->hc_norm.pending || ctx->hc_norm.gate_mm == mm || ggml_get_src_scale(mm, 0) != nullptr) {
++        return 0;
++    }
++    if (!localai_int8_dense_mul_mat(*ctx, mm->src[0], mm->src[1], mm, nullptr, cast)) {
++        return 0;
++    }
++    static std::atomic<bool> told{false};
++    if (!told.exchange(true)) {
++        GGML_LOG_INFO("%s: %s writes BF16 rows from the int8 matmul\n", __func__, mm->src[0]->name);
++    }
++    return 1;
++#else
++    GGML_UNUSED(ctx);
++    GGML_UNUSED(cgraph);
++    GGML_UNUSED(i);
++    return 0;
++#endif
++}
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-cast.cuh b/ggml/src/ggml-cuda/localai-int8-dense-cast.cuh
+new file mode 100644
+index 0000000..14225fb
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-int8-dense-cast.cuh
+@@ -0,0 +1,22 @@
++#pragma once
++
++// LocalAI 0376: a prompt matmul of the int8 path of 0122/0146 whose only reader is a cast to BF16 (ggml_cast) writes the
++// BF16 values from its epilogue, and the F32 result is not written. Each value is the round to nearest of the F32 value
++// that the matmul would write, which is what the cast computes from it: the fusion is bit-identical to the two nodes.
++//
++// The model graph has such a cast only where a model builder asks for BF16 rows; today the qkv rows of the gated delta
++// net layers of Qwen4 when LLAMA_LOCALAI_GDN_QKV_BF16 is on (localai.gdn of ggml-ext reads BF16 rows). That switch is the
++// switch of this patch: off, no cast is emitted and nothing here runs.
++
++#include "common.cuh"
++#include "common-context.cuh"
++
++// The fusion at node i: returns 1 (the cast at i + 1 was computed too) or 0 (nothing was run).
++int localai_int8_dense_try_fuse_cast(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, int i);
++
++// Whether the int8 path takes the weight src0 for a batch of T tokens on the device, from the weight and the switches
++// only. A node that reads the BF16 rows asks it before the model builder emits the cast.
++bool localai_int8_dense_takes_on(int device, const ggml_tensor * src0, int64_t T);
++
++// LLAMA_LOCALAI_GDN_QKV_BF16: unset or 0 off, 1 on. Read once.
++bool localai_gdn_qkv_bf16_enabled();
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index d054e21..f3730d9 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -48,9 +48,14 @@ __device__ __forceinline__ void li8d_mma_s8(int* c,const uint32_t* a,uint32_t b0
+   asm volatile("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
+     :"+r"(c[0]),"+r"(c[1]),"+r"(c[2]),"+r"(c[3]):"r"(a[0]),"r"(a[1]),"r"(a[2]),"r"(a[3]),"r"(b0),"r"(b1)); }
+ 
+-template<int BN, int STAGES>
++// LocalAI 0376: the output is F32 or BF16 (the round to nearest of the same F32 value)
++template<typename YT> __device__ __forceinline__ YT li8d_out(float v);
++template<> __device__ __forceinline__ float li8d_out<float>(float v){ return v; }
++template<> __device__ __forceinline__ __nv_bfloat16 li8d_out<__nv_bfloat16>(float v){ return __float2bfloat16_rn(v); }
++
++template<int BN, int STAGES, typename YT = float>
+ __global__ __launch_bounds__(256) void li8d_gemm(const int8_t* __restrict__ W,const float* __restrict__ ws,
+-    const int8_t* __restrict__ X,const float* __restrict__ xs,float* __restrict__ Y,int N,int K,int T,int Tvalid,int band){
++    const int8_t* __restrict__ X,const float* __restrict__ xs,YT* __restrict__ Y,int N,int K,int T,int Tvalid,int band){
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800
+   constexpr int BM=128, BK=64, WN=BN/4, NI=WN/8;
+   extern __shared__ __align__(128) uint8_t sm[];
+@@ -101,16 +106,39 @@ __global__ __launch_bounds__(256) void li8d_gemm(const int8_t* __restrict__ W,co
+     }
+   }
+   const int g=lane>>2, q=lane&3;
++  if constexpr (sizeof(YT) == 4) {
+   #pragma unroll
+   for(int mi=0;mi<4;mi++){
+     int nr0=n0+wm*64+mi*16+g, nr1=nr0+8; float s0=ws[nr0], s1=ws[nr1];
+     #pragma unroll
+     for(int nj=0;nj<NI;nj++){
+       int tc=t0+wn*WN+nj*8+q*2; float x0=xs[tc], x1=xs[tc+1];
+-      if(tc<Tvalid){ Y[(size_t)tc*N+nr0]=acc[mi][nj][0]*s0*x0; Y[(size_t)tc*N+nr1]=acc[mi][nj][2]*s1*x0; }
+-      if(tc+1<Tvalid){ Y[(size_t)(tc+1)*N+nr0]=acc[mi][nj][1]*s0*x1; Y[(size_t)(tc+1)*N+nr1]=acc[mi][nj][3]*s1*x1; }
++      if(tc<Tvalid){ Y[(size_t)tc*N+nr0]=li8d_out<YT>(acc[mi][nj][0]*s0*x0); Y[(size_t)tc*N+nr1]=li8d_out<YT>(acc[mi][nj][2]*s1*x0); }
++      if(tc+1<Tvalid){ Y[(size_t)(tc+1)*N+nr0]=li8d_out<YT>(acc[mi][nj][1]*s0*x1); Y[(size_t)(tc+1)*N+nr1]=li8d_out<YT>(acc[mi][nj][3]*s1*x1); }
++    }
++  }
++  } else {
++  // LocalAI 0376: 16-bit rows go through shared memory (the pipeline buffers are free after the last barrier: every copy
++  // that wrote them was waited for, the later groups are empty) and leave as whole 16-byte pieces of a token row. Same
++  // expressions and rounding as the direct stores above.
++  __syncthreads();
++  constexpr int RS = BM + 16/(int)sizeof(YT);   // padded tile row, in elements
++  YT* sY=(YT*)sm;
++  #pragma unroll
++  for(int mi=0;mi<4;mi++){
++    int lr0=wm*64+mi*16+g, lr1=lr0+8; float s0=ws[n0+lr0], s1=ws[n0+lr1];
++    #pragma unroll
++    for(int nj=0;nj<NI;nj++){
++      int lt=wn*WN+nj*8+q*2; float x0=xs[t0+lt], x1=xs[t0+lt+1];
++      sY[lt*RS+lr0]=li8d_out<YT>(acc[mi][nj][0]*s0*x0); sY[lt*RS+lr1]=li8d_out<YT>(acc[mi][nj][2]*s1*x0);
++      sY[(lt+1)*RS+lr0]=li8d_out<YT>(acc[mi][nj][1]*s0*x1); sY[(lt+1)*RS+lr1]=li8d_out<YT>(acc[mi][nj][3]*s1*x1);
+     }
+   }
++  __syncthreads();
++  constexpr int EPV = 16/(int)sizeof(YT), VPR = BM/EPV;   // elements per 16 bytes, 16-byte pieces per tile row
++  for(int i=tid;i<BN*VPR;i+=256){ const int lt=i/VPR, c=i%VPR, tc=t0+lt;
++    if(tc<Tvalid){ *(uint4*)(Y+(size_t)tc*N+n0+c*EPV)=*(const uint4*)(sY+lt*RS+c*EPV); } }
++  }
+ #else
+   NO_DEVICE_CODE;
+ #endif // __CUDA_ARCH__ >= 800
+@@ -262,10 +290,10 @@ struct localai_int8_dense_pre {
+     const void * user;
+ };
+ 
+-// Returns true when it computed dst = src0 * src1 with the int8 path.
+-static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst,
+-        const localai_int8_dense_pre * pre = nullptr) {
+-    const int cc = ggml_cuda_info().devices[ctx.device].cc;
++// LocalAI 0376: the int8 path takes the weight src0 for a batch of T tokens on a device of compute capability cc: the
++// checks of the weight (type, shape, name, block) and of the switches. localai_int8_dense_mul_mat adds the checks of src1 and
++// dst and the run-time ones (memory, capture). A model builder asks it through localai_int8_dense_would_take.
++static bool localai_int8_dense_takes(const int cc, const ggml_tensor * src0, const int64_t T) {
+     const bool wide = localai_int8_dense_wide_enabled(cc);
+     if (!wide && !localai_int8_dense_enabled(cc)) {
+         return false;
+@@ -273,17 +301,11 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     if (src0->type != GGML_TYPE_Q6_K && src0->type != GGML_TYPE_Q8_0 && src0->type != GGML_TYPE_Q5_K) {
+         return false;
+     }
+-    if (src1->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32) {
++    const int64_t K = src0->ne[0], N = src0->ne[1];
++    if (src0->ne[2] != 1 || src0->ne[3] != 1) {
+         return false;
+     }
+-    const int64_t K = src0->ne[0], N = src0->ne[1], T = src1->ne[1];
+-    if (src0->ne[2] != 1 || src0->ne[3] != 1 || src1->ne[2] != 1 || src1->ne[3] != 1) {
+-        return false;
+-    }
+-    if (K % 64 != 0 || N % 128 != 0 || T < 128 || N * K > (int64_t) 1 << 31) {
+-        return false;
+-    }
+-    if (!ggml_is_contiguous(src0) || src1->nb[0] != 4 || src1->nb[1] != (size_t) K * 4 || dst->nb[0] != 4 || dst->nb[1] != (size_t) N * 4) {
++    if (K % 64 != 0 || N % 128 != 0 || T < 128 || N * K > (int64_t) 1 << 31 || !ggml_is_contiguous(src0)) {
+         return false;
+     }
+     const int cls = src0->view_src != nullptr ? 0 : localai_int8_dense_class(src0->name);
+@@ -298,6 +320,46 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     if (blk != nullptr && atoi(blk + 4) < ((mask & LOCALAI_INT8_WIDE_EARLY) ? 0 : localai_int8_dense_first_layer())) {
+         return false;
+     }
++    return true;
++}
++
++// LocalAI 0376: the launch of li8d_gemm for an output type other than F32 (the F32 launches below are unchanged)
++template<typename YT, int STAGES>
++static void localai_int8_dense_launch(const int bn, const localai_int8_dense_weight & w, const int8_t * xq, const float * xs, YT * y,
++        const int64_t N, const int64_t K, const int64_t Tpad, const int64_t T, const int band, cudaStream_t st) {
++    if (bn == 128) {
++        constexpr size_t sh = STAGES * (128 * 64 + 128 * 64);
++        static_assert(sizeof(YT) == 4 || 128 * (128 + 16 / sizeof(YT)) * sizeof(YT) <= sh, "the staged tile fits the pipeline buffers");
++        static bool set = false;
++        if (!set) { CUDA_CHECK(cudaFuncSetAttribute(li8d_gemm<128, STAGES, YT>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sh)); set = true; }
++        li8d_gemm<128, STAGES, YT><<<(N / 128) * (Tpad / 128), 256, sh, st>>>(w.q, w.s, xq, xs, y, (int) N, (int) K, (int) Tpad, (int) T, band);
++    } else {
++        constexpr size_t sh = STAGES * (128 * 64 + 64 * 64);
++        static_assert(sizeof(YT) == 4 || 64 * (128 + 16 / sizeof(YT)) * sizeof(YT) <= sh, "the staged tile fits the pipeline buffers");
++        static bool set = false;
++        if (!set) { CUDA_CHECK(cudaFuncSetAttribute(li8d_gemm<64, STAGES, YT>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sh)); set = true; }
++        li8d_gemm<64, STAGES, YT><<<(N / 128) * (Tpad / 64), 256, sh, st>>>(w.q, w.s, xq, xs, y, (int) N, (int) K, (int) Tpad, (int) T, band);
++    }
++}
++
++// Returns true when it computed dst = src0 * src1 with the int8 path. LocalAI 0376: with out_bf16 (a contiguous BF16 tensor of the
++// shape of dst) the result goes there as BF16, the round to nearest of each F32 value, and dst is not written.
++static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst,
++        const localai_int8_dense_pre * pre = nullptr, ggml_tensor * out_bf16 = nullptr) {
++    const int cc = ggml_cuda_info().devices[ctx.device].cc;
++    const int64_t K = src0->ne[0], N = src0->ne[1], T = src1->ne[1];
++    if (!localai_int8_dense_takes(cc, src0, T)) {
++        return false;
++    }
++    if (src1->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 || src1->ne[2] != 1 || src1->ne[3] != 1) {
++        return false;
++    }
++    if (src1->nb[0] != 4 || src1->nb[1] != (size_t) K * 4 || dst->nb[0] != 4 || dst->nb[1] != (size_t) N * 4) {
++        return false;
++    }
++    if (out_bf16 != nullptr && (out_bf16->type != GGML_TYPE_BF16 || !ggml_are_same_shape(out_bf16, dst) || !ggml_is_contiguous(out_bf16))) {
++        return false;
++    }
+ 
+     cudaStream_t st = ctx.stream();
+     localai_int8_dense_cache & c = localai_int8_dense_state();
+@@ -401,7 +463,10 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+         xq_ptr = xq_pool.get(); xs_ptr = xs_pool.get();
+     }
+     constexpr int STAGES = 4;
+-    if (bn == 128) {
++    if (out_bf16 != nullptr) { // LocalAI 0376
++        localai_int8_dense_launch<__nv_bfloat16, STAGES>(bn, w, xq_ptr, xs_ptr, (__nv_bfloat16 *) out_bf16->data, N, K, Tpad, T,
++            localai_int8_dense_band_tiles(ctx.device, cc, K, Tpad, bn), st);
++    } else if (bn == 128) {
+         constexpr size_t sh = STAGES * (128 * 64 + 128 * 64);
+         static bool set128 = false;
+         if (!set128) { CUDA_CHECK(cudaFuncSetAttribute(li8d_gemm<128, STAGES>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) sh)); set128 = true; }
+@@ -421,6 +486,6 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+ static void localai_int8_dense_forget(const void *, const size_t) {}
+ static void localai_int8_dense_graph_begin(ggml_backend_cuda_context *) {}
+ struct localai_int8_dense_pre;
+-static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *, const localai_int8_dense_pre * = nullptr) { return false; }
++static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *, const localai_int8_dense_pre * = nullptr, ggml_tensor * = nullptr) { return false; }
+ 
+ #endif
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 59d56be..b20fb57 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -23,6 +23,7 @@
+ #include "localai-mxfp4-gb10.h"
+ #include "localai-expert-prefetch.cuh" // 0120
+ #include "localai-int8-dense-policy.cuh" // 0122
++#include "localai-int8-dense-cast.cuh"  // 0376
+ #include "localai-moe-group-range.cuh" // 0121
+ #include "localai-pf.cuh"             // 0134
+ #include "localai-mmq-few-start.cuh"  // 0015
+@@ -193,6 +194,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used"
+                 : localai_int8_dense_band_enabled(cc) && localai_int8_dense_enabled(cc) ? "on" : "off");
+ 
++            // 0376: BF16 qkv rows of the gated delta net layers from the int8 GEMM; off unless set to 1.
++            localai_report_switch(out, first, "localai_gdn_qkv_bf16",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_AMPERE ? "not_used"
++                : localai_gdn_qkv_bf16_enabled() && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
++
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+                 std::string detail;

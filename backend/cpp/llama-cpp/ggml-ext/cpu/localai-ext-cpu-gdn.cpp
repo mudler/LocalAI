@@ -22,7 +22,8 @@ static void localai_ext_cpu_gdn(const ggml_compute_params * params, ggml_tensor 
     const ggml_tensor * beta   = dst->src[5];
     const ggml_tensor * state  = dst->src[6];
     ggml_tensor *       scell  = dst->src[7];
-    for (int i = 0; i < 8; i++) {
+    GGML_ASSERT(x->type == GGML_TYPE_F32 || x->type == GGML_TYPE_BF16); // BF16 rows: LLAMA_LOCALAI_GDN_QKV_BF16
+    for (int i = 1; i < 8; i++) {
         GGML_ASSERT(dst->src[i]->type == GGML_TYPE_F32);
     }
     GGML_ASSERT(ggml_is_contiguous(w) && ggml_is_contiguous(state) && ggml_is_contiguous(dst));
@@ -40,7 +41,8 @@ static void localai_ext_cpu_gdn(const ggml_compute_params * params, ggml_tensor 
     // the input of the convolution at token t (t < 0: the window) of channel c
     const auto xin = [&](int64_t s, int64_t t, int64_t c) -> float {
         if (t >= 0) {
-            return *(const float *) ((const char *) x->data + s*x->nb[2] + t*x->nb[1] + c*sizeof(float));
+            const char * p = (const char *) x->data + s*x->nb[2] + t*x->nb[1] + c*x->nb[0];
+            return x->type == GGML_TYPE_BF16 ? ggml_bf16_to_fp32(*(const ggml_bf16_t *) p) : *(const float *) p;
         }
         return *(const float *) ((const char *) window->data + s*window->nb[1] + (3*c + t + 3)*sizeof(float));
     };

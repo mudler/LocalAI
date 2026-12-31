@@ -9,6 +9,8 @@
 //                       SSM_CONV, SILU, the views, RMS_NORM with SCALE, GATED_DELTA_NET) in one graph, on the same backend:
 //                       every value of the three results must have the same bits. Valid where the upstream graph runs
 //                       the kernels of 0109 and 0128 (Thor, GB10, the RTX 5090 with the automatic choice).
+//   LOCALAI_GDN with bf16=1: the qkv rows as BF16 (0376, LLAMA_LOCALAI_GDN_QKV_BF16=1; the backend skips the case while
+//                       the switch is off) against the CPU reference of the same BF16 rows
 //
 // The node writes its cells in place, as in the model: the window of the node is its convolution cell and its state is
 // its state cell. The upstream side has its own copies of both, with the same values (initialize_tensors fills a tensor
@@ -19,6 +21,7 @@ struct test_localai_gdn : public test_case {
     const int64_t n_seqs;
     const bool    wide;  // x is the qkv part of the wider qkvz rows (12288 floats per token), as in the model
     const bool    exact;
+    const bool    bf16;  // x is BF16 (a cast of the F32 rows), 0376
 
     static constexpr int64_t D   = 128;
     static constexpr int64_t H_k = 16;
@@ -31,7 +34,7 @@ struct test_localai_gdn : public test_case {
     }
 
     std::string vars() override {
-        return VARS_TO_STR3(n_tokens, n_seqs, wide);
+        return bf16 ? VARS_TO_STR4(n_tokens, n_seqs, wide, bf16) : VARS_TO_STR3(n_tokens, n_seqs, wide);
     }
 
     // the reference sums the norms in F64 and keeps q, k and v in F32; the kernels round them to BF16
@@ -55,8 +58,10 @@ struct test_localai_gdn : public test_case {
         return (double) bad / (double) half;
     }
 
-    test_localai_gdn(int64_t n_tokens = 512, int64_t n_seqs = 1, bool wide = true, bool exact = false)
-        : n_tokens(n_tokens), n_seqs(n_seqs), wide(wide), exact(exact) {}
+    test_localai_gdn(int64_t n_tokens = 512, int64_t n_seqs = 1, bool wide = true, bool exact = false, bool bf16 = false)
+        : n_tokens(n_tokens), n_seqs(n_seqs), wide(wide), exact(exact), bf16(bf16) {
+        GGML_ASSERT(!(exact && bf16));
+    }
 
     // equal values for the tensors of the two sides: the seed is the name without its last character
     void initialize_tensors(ggml_context * ctx) override {
@@ -94,6 +99,9 @@ struct test_localai_gdn : public test_case {
             ggml_tensor * xr = ggml_new_tensor_3d(ctx, GGML_TYPE_F32, row, T, S);
             ggml_set_name(xr, "xx");
             x = wide ? ggml_view_3d(ctx, xr, C, T, S, xr->nb[1], xr->nb[2], 0) : xr;
+            if (bf16) {
+                x = ggml_cast(ctx, x, GGML_TYPE_BF16);
+            }
         }
         ggml_tensor * w    = ggml_new_tensor_2d(ctx, GGML_TYPE_F32, 4, C);      ggml_set_name(w, "ww");
         ggml_tensor * g    = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, 1, H, T, S); ggml_set_name(g, "gg");
@@ -164,6 +172,9 @@ static void localai_ext_register_gdn_tests(std::vector<std::unique_ptr<test_case
     test_cases.emplace_back(new test_localai_gdn(64, 1, true, false));
     test_cases.emplace_back(new test_localai_gdn(77, 2, false, false));
     test_cases.emplace_back(new test_localai_gdn(512, 1, true, false));
+    // 0376: BF16 qkv rows
+    test_cases.emplace_back(new test_localai_gdn(512, 1, false, false, true));
+    test_cases.emplace_back(new test_localai_gdn(77, 2, false, false, true));
 }
 
 static void localai_ext_register_gdn_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
