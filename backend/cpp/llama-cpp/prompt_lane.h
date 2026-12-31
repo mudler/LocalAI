@@ -282,18 +282,18 @@ inline read_plan plan_read(const checkpoint_inputs & in) {
         if (!in.on) {
             continue;
         }
-        bool near = n < e + in.n_ubatch;
-        if (near && in.near_end_once) {
-            near = serving_policy::near_end_checkpoint(n, s, own, in.n_ubatch, in.n_batch);
+        bool near_end = n < e + in.n_ubatch;
+        if (near_end && in.near_end_once) {
+            near_end = serving_policy::near_end_checkpoint(n, s, own, in.n_ubatch, in.n_batch);
         }
         const bool think = in.think_tail > 0 && s == in.think_tail;
         const bool user  = is_user(s);
         bool ckpt = true;
-        if (e != n && !user && !near && !think) {
+        if (e != n && !user && !near_end && !think) {
             ckpt = false;
         }
         ckpt = ckpt && s > 0;
-        ckpt = ckpt && (last < 0 || s == in.last_user || near || think || s > last + in.min_step);
+        ckpt = ckpt && (last < 0 || s == in.last_user || near_end || think || s > last + in.min_step);
         if (ckpt) {
             p.checkpoints.push_back(s);
             last = s;
