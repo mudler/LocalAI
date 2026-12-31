@@ -20,6 +20,7 @@ import (
 // turn is one chat request in the server's terms.
 type turn struct {
 	messages  []map[string]any
+	visual    bool // the request has images or video
 	wantAudio bool
 	tools     []toolDef
 	maxTokens int
@@ -109,6 +110,7 @@ func buildTurn(opts *pb.PredictOptions) (*turn, error) {
 	for _, v := range opts.GetVideos() {
 		media = append(media, map[string]any{"type": "video", "data": stripDataURL(v)})
 	}
+	t.visual = len(opts.GetImages())+len(opts.GetVideos()) > 0
 	if len(media) > 0 {
 		if last < 0 {
 			add("user", "")
@@ -256,6 +258,9 @@ func (b *Omni) run(ctx context.Context, opts *pb.PredictOptions, emit func(*pb.R
 		"streaming":        true,
 		"generation":       map[string]any{"max_new_tokens": t.maxTokens},
 		"use_tts_template": t.wantAudio,
+	}
+	if t.visual && cfg.maxSliceNums > 0 {
+		input["max_slice_nums"] = cfg.maxSliceNums
 	}
 	if err := s.send(map[string]any{"type": "input.append", "input": input}); err != nil {
 		s.stop()

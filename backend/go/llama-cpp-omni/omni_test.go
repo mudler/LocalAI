@@ -303,7 +303,9 @@ var _ = Describe("Chat", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(joinText(rs)).To(ContainSubstring("[images=1 audios=1 samples=8000 videos=1]"))
 
-		msgs := e.received("input.append")[0]["input"].(map[string]any)["messages"].([]any)
+		input := e.received("input.append")[0]["input"].(map[string]any)
+		Expect(input).To(HaveKeyWithValue("max_slice_nums", BeNumerically("==", 1)), "images are encoded in one slice by default")
+		msgs := input["messages"].([]any)
 		parts := msgs[len(msgs)-1].(map[string]any)["content"].([]any)
 		Expect(parts[0]).To(HaveKeyWithValue("data", img), "the data URL prefix is stripped")
 		audio, _ := base64.StdEncoding.DecodeString(parts[1].(map[string]any)["data"].(string))
@@ -314,6 +316,23 @@ var _ = Describe("Chat", func() {
 			peak = max(peak, math.Float32frombits(binary.LittleEndian.Uint32(audio[i:])))
 		}
 		Expect(peak).To(BeNumerically("~", 8000.0/32768, 0.01))
+	})
+
+	It("leaves the slices to the server for text and with max_slice_nums:0", func() {
+		_, err := stream(context.Background(), b, chat("hi"))
+		Expect(err).ToNot(HaveOccurred())
+		Expect(e.received("input.append")[0]["input"]).ToNot(HaveKey("max_slice_nums"))
+
+		b = e.load("max_slice_nums:0")
+		opts := chat("what is this")
+		opts.Images = []string{base64.StdEncoding.EncodeToString([]byte("\xff\xd8jpeg"))}
+		_, err = stream(context.Background(), b, opts)
+		Expect(err).ToNot(HaveOccurred())
+		appends := e.received("input.append")
+		Expect(appends[len(appends)-1]["input"]).ToNot(HaveKey("max_slice_nums"))
+
+		Expect(NewOmni().Load(&pb.ModelOptions{ModelFile: e.model, Options: []string{"max_slice_nums:12"}})).
+			To(MatchError(ContainSubstring("max_slice_nums")))
 	})
 
 	It("refuses audio that is not WAV", func() {

@@ -132,5 +132,6 @@ Set them under `options:` as `key:value`.
 | `stop_timeout` | `30` | Seconds to wait for the server to stop before it is killed. |
 | `vad_threshold` | `500` | RMS level of 16-bit input that counts as speech in realtime sessions. |
 | `max_pad_units` | `20` | Seconds of silence fed to the model after a manual commit before the reply ends empty. |
+| `max_slice_nums` | `1` | Most slices the vision encoder cuts an image or video frame into in chat requests, from 1 to 9. `0` lets the server choose. More slices keep more detail of large images, but on a CUDA build on Jetson Thor they made the model answer with garbage, so the default is one. |
 
 `context_size`, `gpu_layers` and `threads` are passed to the server.

@@ -41,6 +41,9 @@ type loadConfig struct {
 	// The most silent units the backend feeds the model while it waits for a
 	// reply that the model has not started yet.
 	maxPadUnits int
+	// The most slices the vision encoder cuts an image or video frame into,
+	// beside its overview; 0 leaves the choice to the server.
+	maxSliceNums int
 }
 
 // modulePaths are the files the server finds beside the LLM GGUF. The
@@ -67,6 +70,12 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 		warmupTimeout: defaultWarmupTimeout,
 		vadThreshold:  defaultVADThreshold,
 		maxPadUnits:   20,
+		// On a CUDA build on Jetson Thor, images that the server cuts into
+		// slices (an overview and two or more chunks) make the next decode
+		// return a run of underscores, every request after it too, and in
+		// some runs crash the server; one slice gave correct answers in
+		// every run. One slice costs detail on large images.
+		maxSliceNums: 1,
 	}
 	model, err := modelPath(opts)
 	if err != nil {
@@ -122,6 +131,12 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 				return c, fmt.Errorf("%s: max_pad_units must be a whole number", backendName)
 			}
 			c.maxPadUnits = n
+		case "max_slice_nums":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || n > 9 {
+				return c, fmt.Errorf("%s: max_slice_nums must be a whole number from 0 to 9", backendName)
+			}
+			c.maxSliceNums = n
 		default:
 			xlog.Warn(backendName+": ignoring unknown model option", "option", k)
 		}
