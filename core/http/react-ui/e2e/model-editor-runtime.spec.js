@@ -500,6 +500,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_draft_window_price: 'Any GPU, a model with its MTP head inside the file',
       localai_draft_accept_gate: 'Any GPU, a model with its MTP head inside the file',
       localai_dflash_one_stream: 'Any GPU, a DFlash-family drafter; Automatic: NVIDIA with shared memory, 11.0 or newer',
+      localai_draft_quant: 'Any GPU with a full-precision drafter file; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_prompt_lane: 'Every backend',
       localai_softcap_relu_sqr: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_mxfp4_gb10: 'NVIDIA GB10',

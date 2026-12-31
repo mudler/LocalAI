@@ -205,6 +205,7 @@ cp -r option_parse_test.cpp llama.cpp/tools/grpc-server/
 # targets in CMakeLists.txt build them from this directory, with the header
 # next to them.
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r draft_quant.h draft_quant_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_stream_io.h moe_stream_io_test.cpp llama.cpp/tools/grpc-server/
 cp -r moe_stream_policy.h moe_stream_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r prompt_sweep.h prompt_sweep_test.cpp llama.cpp/tools/grpc-server/
@@ -249,6 +250,7 @@ cp -r draft_policy_test.cpp llama.cpp/tools/grpc-server/
 cp -r ngram_gate.h ngram_gate_test.cpp llama.cpp/tools/grpc-server/
 cp -r mtp_lookup.h mtp_lookup_test.cpp llama.cpp/tools/grpc-server/
 cp -r draft_vocab_policy.h draft_vocab_policy_test.cpp llama.cpp/tools/grpc-server/
+cp -r draft_quant.h draft_quant_test.cpp llama.cpp/tools/grpc-server/
 cp -r slot_cache_test.cpp llama.cpp/tools/grpc-server/
 # Load progress tracker of the LoadProgress RPC (included by grpc-server.cpp)
 # and its standalone unit test.

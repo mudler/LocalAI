@@ -126,6 +126,7 @@ int main() {
         { "localai_draft_window_price",   "LLAMA_LOCALAI_SPEC_WINDOW_PRICE",    "draft_policy.h" },
         { "localai_draft_accept_gate",    "LLAMA_LOCALAI_SPEC_ACCEPT_GATE",     "draft_policy.h" },
         { "localai_dflash_one_stream",    "LLAMA_LOCALAI_DFLASH_ONE_STREAM",    "draft_policy.h" },
+        { "localai_draft_quant",          "LLAMA_LOCALAI_DRAFT_QUANT",          "grpc-server" },
     };
     for (const auto & e : expected) {
         const auto * sw = find_patch_switch(e.option);

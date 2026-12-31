@@ -101,6 +101,8 @@
 #include "patch_switches.h"
 #include "patch_report.h"
 #include "device_rules.h"
+#include "draft_quant.h"
+#include "gguf.h"
 #include "prefill_recipes.h"
 #include "passthrough_options.h"
 #include "cached_tokens.h"
@@ -123,6 +125,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <list>
@@ -1291,6 +1294,87 @@ static bool localai_on_strix_vulkan() {
     return strix;
 }
 
+// localai_draft_quant (draft_quant.h): a full-precision drafter (BF16, F16, F32 weight matrices) is quantized
+// once to Q8_0 into `.localai-draft-cache/` next to it and that copy is loaded. Its weights are read at every
+// drafted round: Qwen4-35B-A3B's DFlash2 drafter is 754 MiB in BF16 and 401 MiB in Q8_0, and one stream decoded
+// 3.5 to 4.8% faster with the copy on Jetson Thor. Unset: the device rule (auto_draft_quant); 0 loads the file as
+// it is. Any error loads the file as it is.
+static bool localai_gguf_full_precision(const std::string & path) {
+    gguf_init_params gp = { /*no_alloc=*/true, /*ctx=*/nullptr };
+    gguf_context * g = gguf_init_from_file(path.c_str(), gp);
+    if (g == nullptr) {
+        return false;
+    }
+    bool full = true;
+    int64_t matrices = 0;
+    for (int64_t i = 0; i < gguf_get_n_tensors(g); ++i) {
+        const ggml_type t = gguf_get_tensor_type(g, i);
+        const std::string name = gguf_get_tensor_name(g, i);
+        if (name.size() > 5 && name.compare(name.size() - 5, 5, ".bias") == 0) {
+            continue;
+        }
+        if (t == GGML_TYPE_BF16 || t == GGML_TYPE_F16) {
+            matrices++;
+        } else if (t != GGML_TYPE_F32) {
+            full = false;
+        }
+    }
+    gguf_free(g);
+    return full && matrices > 0;
+}
+
+static std::string localai_draft_quant_path(const std::string & src) {
+    const char * e = std::getenv("LLAMA_LOCALAI_DRAFT_QUANT");
+    const bool on = e != nullptr ? !strcmp(e, "1") : localai_dev::auto_draft_quant(localai_load_gpus());
+    if (!on || src.empty()) {
+        return src;
+    }
+    if (e == nullptr) {
+        localai_default_env("LLAMA_LOCALAI_DRAFT_QUANT", "1");   // the report shows the switch on
+    }
+    draft_quant::io f;
+    f.full_precision = localai_gguf_full_precision;
+    f.make_dir = [](const std::string & d) {
+        std::error_code ec;
+        std::filesystem::create_directories(d, ec);
+        return !ec && std::filesystem::is_directory(d, ec);
+    };
+    f.read_text = [](const std::string & p, std::string & t) {
+        std::ifstream in(p);
+        if (!in) {
+            return false;
+        }
+        std::getline(in, t);
+        return true;
+    };
+    f.write_text = [](const std::string & p, const std::string & t) {
+        std::ofstream out(p, std::ios::trunc);
+        out << t << "\n";
+        out.close();
+        return (bool) out;
+    };
+    f.quantize = [](const std::string & s, const std::string & d) {
+        llama_model_quantize_params qp = llama_model_quantize_default_params();
+        qp.ftype = LLAMA_FTYPE_MOSTLY_Q8_0;
+        qp.nthread = (int32_t) std::max(1u, std::thread::hardware_concurrency());
+        return llama_model_quantize(s.c_str(), d.c_str(), &qp) == 0;
+    };
+    f.rename = [](const std::string & a, const std::string & b) {
+        std::error_code ec;
+        std::filesystem::rename(a, b, ec);
+        return !ec;
+    };
+    f.remove = [](const std::string & p) {
+        std::error_code ec;
+        std::filesystem::remove(p, ec);
+    };
+    const auto t0 = std::chrono::steady_clock::now();
+    const draft_quant::result r = draft_quant::resolve(src, "q8_0", f);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    SRV_INF("localai_draft_quant: %s (%.0f ms)\n", r.note.c_str(), ms);
+    return r.path;
+}
+
 static void params_parse(server_context& /*ctx_server*/, const backend::ModelOptions* request,
                                 common_params & params) {
 
@@ -1424,7 +1508,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
     // Draft model for speculative decoding
     if (!request->draftmodel().empty()) {
-        params.speculative.draft.mparams.path = request->draftmodel();
+        params.speculative.draft.mparams.path = localai_draft_quant_path(request->draftmodel());
         // Default to draft type if a draft model is set but no explicit type.
         // Upstream made the speculative type a vector (ggml-org/llama.cpp#22838)
         // and renamed COMMON_SPECULATIVE_TYPE_DRAFT -> ..._DRAFT_SIMPLE (#22964).

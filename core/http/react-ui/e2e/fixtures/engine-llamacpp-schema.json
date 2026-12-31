@@ -3102,6 +3102,19 @@
       "hardware": "Any GPU, a DFlash-family drafter; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_draft_quant",
+      "target": "option",
+      "path": "options",
+      "option": "localai_draft_quant",
+      "type": "bool",
+      "default": "auto",
+      "doc": "A drafter file with full-precision weights (BF16, F16 or F32), for example a DFlash-family drafter or an MTP draft model that you give as the draft model: the server quantizes it once to Q8_0 and loads that copy. The drafter reads its weights at every drafted round, so the smaller copy is faster: a DFlash2 drafter of Qwen4-35B-A3B goes from 754 MiB (BF16) to 401 MiB, and one request decoded 3.5% to 4.8% faster on Jetson Thor, with the same greedy reply in 24 of 24 prompts. The model verifies every draft token, so each emitted token is the model's own choice. The copy is written to a folder named .localai-draft-cache next to the drafter file, with a hash of the source file and the type in its name. A second file next to it holds the hash of the copy, which the server checks at every load. It costs about 400 MiB of disk and a few seconds at the first load. Any error loads the original file. A drafter that is already quantized is not changed. Automatic turns it on for a GPU that shares memory with the CPU (NVIDIA, compute capability 11.0 or newer); other GPUs load the file as it is until they are measured. false loads the file as it is.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_DRAFT_QUANT",
+      "hardware": "Any GPU with a full-precision drafter file; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_prompt_chunk",
       "target": "option",
       "path": "options",
@@ -4152,6 +4165,9 @@
         },
         {
           "key": "localai_dflash_one_stream"
+        },
+        {
+          "key": "localai_draft_quant"
         },
         {
           "key": "localai_gpu_sample_temp",

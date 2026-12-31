@@ -119,6 +119,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_draft_window_price",   "LLAMA_LOCALAI_SPEC_WINDOW_PRICE"    }, // draft_policy.h
     { "localai_draft_accept_gate",    "LLAMA_LOCALAI_SPEC_ACCEPT_GATE"     }, // draft_policy.h
     { "localai_dflash_one_stream",    "LLAMA_LOCALAI_DFLASH_ONE_STREAM"    }, // draft_policy.h
+    { "localai_draft_quant",          "LLAMA_LOCALAI_DRAFT_QUANT"          }, // grpc-server.cpp, draft_quant.h (no patch)
     { "localai_prompt_chunk",         "LLAMA_LOCALAI_PROMPT_CHUNK"         }, // grpc-server.cpp, prompt_chunk.h (no patch)
     { "localai_prompt_chunk_slots",   "LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS"   }, // grpc-server.cpp, prompt_chunk.h (no patch)
     { "localai_gpu_sample_temp",      "LLAMA_LOCALAI_GPU_SAMPLE_TEMP"      }, // grpc-server.cpp, backend_sampling.h (no patch)

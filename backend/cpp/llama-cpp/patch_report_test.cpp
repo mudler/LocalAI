@@ -296,6 +296,17 @@ int main() {
         EXPECT(state_of(unset, "localai_dflash_one_stream") == "off");
     }
 
+    // A quantized copy of a full-precision drafter: the report shows the variable only ("1" on, "0" and unset off).
+    // The server reads the variable and the device rule (auto_draft_quant) itself and does not write the variable back.
+    {
+        const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DRAFT_QUANT", "1"}}));
+        EXPECT(state_of(on, "localai_draft_quant") == "on");
+        const auto zero = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_DRAFT_QUANT", "0"}}));
+        EXPECT(state_of(zero, "localai_draft_quant") == "off");
+        const auto unset = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({}));
+        EXPECT(state_of(unset, "localai_draft_quant") == "off");
+    }
+
     // The acceptance gate of the draft length: off unless the variable is "1"; no Automatic rule on any device.
     {
         const auto on = build_engine_defaults({{"CUDA0", "CUDA", "NVIDIA GB10", true}}, gb10_report(), {}, env_of({{"LLAMA_LOCALAI_SPEC_ACCEPT_GATE", "1"}}));
