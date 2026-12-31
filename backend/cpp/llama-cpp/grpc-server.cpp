@@ -3295,7 +3295,11 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         const auto mtp_fixed_env = serving_policy::parse_mtp_fixed_env(std::getenv("LLAMA_LOCALAI_MTP_FIXED"));
         const bool mtp_only = !drafters.empty() && std::all_of(drafters.begin(), drafters.end(),
             [](serving_policy::drafter_kind k) { return k == serving_policy::drafter_kind::mtp; });
-        const bool mtp_device = mtp_only && !mtp_fixed_env && request->ngpulayers() != 0 && (localai_on_gb10() || localai_on_thor());
+        // A GPU that shares the memory of the CPU and is not NVIDIA (an AMD APU) takes the GB10 fixed drafts (device_rules.h,
+        // auto_mtp_shared_fixed). The device is asked only for an MTP load on a GPU.
+        const bool mtp_shared_fixed = mtp_only && !mtp_fixed_env && request->ngpulayers() != 0 &&
+                                      localai_dev::auto_mtp_shared_fixed(localai_load_gpus());
+        const bool mtp_device = mtp_only && !mtp_fixed_env && request->ngpulayers() != 0 && (localai_on_gb10() || localai_on_thor() || mtp_shared_fixed);
         // Wide MTP drafts (serving_policy.h mtp_auto_ceiling, patches/0311): a ceiling of 16 and the floor arm of
         // automatic mode. Measured faster on NVIDIA Thor with the MTP head of the model file (Qwen4) and not on
         // the GB10, so on for such a load on Thor. A separate MTP draft file (NemoChonk) was slower with wide drafts
@@ -3354,7 +3358,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             params.spec_auto_p_min = p_min_auto;
             // a length the user set is also the many-stream length (it still has to pay)
             params.spec_auto_len = spec_n_max_set ? params.speculative.draft.n_max : 0;
-            // the MTP default on the GB10 and Thor: from two streams a fixed draft of 2 at every step, no
+            // the MTP default on the GB10, Thor and an AMD APU: from two streams a fixed draft of 2 at every step, no
             // verdicts (draft_policy.h multi_fixed); one stream keeps the controller. A length the user set stays.
             mtp_fixed_many = mtp_policy == serving_policy::mtp_draft::fixed_many && by_default;
             if (mtp_fixed_many) {
@@ -3367,23 +3371,23 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 #else
                 setenv("LLAMA_LOCALAI_SPEC_MULTI_FIXED", "1", 1);
 #endif
-                // GB10: up to 4 streams draft 3 tokens a step, 2 above (measured 3 rounds, Qwen4-35B-A3B NVFP4,
+                // GB10 and an AMD APU: up to 4 streams draft 3 tokens a step, 2 above (GB10 measured 3 rounds, Qwen4-35B-A3B NVFP4,
                 // against the better of stock llama.cpp lengths 2 and 3; draft_policy.h, multi_few_len). A length
                 // the user set stays at every number of streams, and so does the environment of the caller.
-                if (!spec_n_max_set && localai_on_gb10() && std::getenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN") == nullptr) {
+                if (!spec_n_max_set && (localai_on_gb10() || mtp_shared_fixed) && std::getenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN") == nullptr) {
 #ifdef _WIN32
                     _putenv_s("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3");
 #else
                     setenv("LLAMA_LOCALAI_SPEC_MULTI_FEW_LEN", "3", 1);
 #endif
                 }
-                // GB10, an MTP head inside the model file: one stream takes the same fixed drafts of 3 (no
+                // GB10 and an AMD APU, an MTP head inside the model file: one stream takes the same fixed drafts of 3 (no
                 // arms, no rests of the drafter, no confidence cut), and the draft vocabulary guard compares
                 // the shortlist and the full head in paired probes on the same replies (draft_vocab_policy.h).
                 // Qwen4-35B-A3B NVFP4, one stream: the arms rested the drafter on 15% to 36% of the steps and
                 // the window guard kept the full head (2.7 ms a drafted token against 1.0) on about half the
                 // replies. LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2 and LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0 go back.
-                if (!spec_n_max_set && localai_on_gb10() && request->draftmodel().empty()) {
+                if (!spec_n_max_set && (localai_on_gb10() || mtp_shared_fixed) && request->draftmodel().empty()) {
                     localai_default_env("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", "1");
                     localai_default_env("LLAMA_LOCALAI_SPEC_VOCAB_PAIRED", "1");
                 }
@@ -3410,7 +3414,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             }
             // MTP head, a discrete NVIDIA card: the draft length is measured on the machine (draft_policy.h,
             // mode_params::len_tune) and one stream takes the same path as several, a drafter that never rests.
-            // The unified-memory parts keep the fixed lengths measured on them (mtp_policy above). A length the
+            // The GPUs that share the memory of the CPU keep their fixed lengths (mtp_policy above). A length the
             // user set (spec_n_max, a flag) stays, and so does a value of the caller or of localai_mtp_len_tune; so does
             // LLAMA_LOCALAI_MTP_FIXED, which names the policy for every device.
             if (mtp_only && by_default && request->ngpulayers() != 0 && request->draftmodel().empty()) {

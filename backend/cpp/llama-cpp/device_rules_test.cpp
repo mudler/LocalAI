@@ -161,10 +161,16 @@ const std::vector<rule> & rules() {
         { "localai_gpu_sample_temp",   old_unified_load, auto_gpu_sample_temp },
         { "localai_gpu_sample_penalty", old_unified_load, auto_gpu_sample_penalty },
         { "localai_mtp_len_tune",      [](const std::vector<props> &) { return false; }, auto_mtp_len_tune },
+        // the GB10 rule of grpc-server.cpp (a GB10 load), and the same fixed drafts for an AMD APU
+        { "localai_mtp_one_stream",    per_device(old_gb10), [](const std::vector<props> & g) { return per_device(old_gb10)(g) || auto_mtp_shared_fixed(g); } },
+        { "localai_mtp_vocab_paired",  per_device(old_gb10), [](const std::vector<props> & g) { return per_device(old_gb10)(g) || auto_mtp_shared_fixed(g); } },
         // new with its rule: off on every class (a choice, not a default; see device_rules.h)
         { "localai_prompt_lane",       [](const std::vector<props> &) { return false; }, auto_prompt_lane },
         // new with its rule: the state measured on GB10 and Jetson Thor is the first state of the table
-        { "localai_mtp_prompt_lite",   auto_mtp_prompt_lite, auto_mtp_prompt_lite },
+        { "localai_mtp_prompt_lite",   [](const std::vector<props> & g) { // the rule before the AMD part: every GPU an NVIDIA GPU with shared memory, 11.0 or newer
+            bool all = !g.empty();
+            for (const props & d : g) { all = all && nvidia_unified_at_least(d, 1100); }
+            return all; }, auto_mtp_prompt_lite },
         // new with its rule: the state measured on GB10 and Jetson Thor is the first state of the table
         { "localai_dflash_one_stream", auto_dflash_one_stream, auto_dflash_one_stream },
         { "localai_draft_quant", auto_draft_quant, auto_draft_quant },
@@ -233,12 +239,21 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         c[{ "localai_ext_hc_few_pair", "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
         c[{ "localai_ext_hc_few_pair", "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         // the bit-identical switches whose op tests pass on Jetson AGX Orin: floor 8.0 with shared memory
-        // the measured draft length is new: on for a discrete NVIDIA load, where fixed 3 and fixed 4 beat automatic mode
-        // and stock llama.cpp by 4% to 16% (RTX 5090, Qwen4-35B-A3B NVFP4 MTP, 3 rounds)
+        // the measured draft length is new: on for a discrete NVIDIA card, where fixed 3 and fixed 4 beat automatic mode
+        // and stock llama.cpp by 4% to 16% (RTX 5090, Qwen4-35B-A3B NVFP4 MTP, 3 rounds). A GPU with its own memory of
+        // another vendor (a discrete AMD card) stays off: it was not measured.
         for (const device_class & dc : classes()) {
             if (!dc.gpus.empty() && auto_mtp_len_tune(dc.gpus)) {
                 c[{ "localai_mtp_len_tune", dc.name }] = "discrete NVIDIA card: the draft length is measured on the machine (RTX 5090, MTP, 3 rounds)";
             }
+        }
+        // the fixed one-stream drafts and the paired vocabulary guard of the GB10, for a GPU of the same property
+        // (shares the CPU memory, not NVIDIA): a Strix Halo
+        for (const char * o : { "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_prompt_lite" }) {
+            c[{ o, "Strix Halo (gfx1151, integrated)" }] =
+                std::strcmp(o, "localai_mtp_prompt_lite") == 0
+                    ? "AMD APU (shares the CPU memory): the first token is 1% to 2% shorter, same output (Strix Halo, Qwen4-35B-A3B IQ2_XS, PATCHES.md)"
+                    : "AMD APU: the fixed drafts of 3 and the paired guard replace automatic mode, which decoded below stock llama.cpp (Strix Halo, Qwen4-35B-A3B IQ2_XS, PATCHES.md)";
         }
         const char * orin = "bit-identical, checked on Orin by op tests, no end-to-end speed measurement";
         for (const char * o : { "localai_qkv_conv", "localai_prefill_fusion", "localai_softcap_relu_sqr", "localai_ext_hc_pre",
@@ -467,7 +482,11 @@ int main(int argc, char ** argv) {
             const bool measured = (gb10 && !(max_row && thor_only_row(r.option.substr(4)))) ||
                                   std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
                                   (!max_row && std::strncmp(dc.name, "Strix Halo", 10) == 0);
-            if (measured && r.before(dc.gpus) != r.after(dc.gpus)) {
+            // the two MTP draft rows changed on Strix Halo on purpose: automatic mode decoded below stock llama.cpp
+            // there (PATCHES.md, Measured MTP draft length on a Strix Halo)
+            const bool strix_mtp = (r.option == "localai_mtp_one_stream" || r.option == "localai_mtp_vocab_paired" || r.option == "localai_mtp_prompt_lite") &&
+                                   std::strncmp(dc.name, "Strix Halo", 10) == 0;
+            if (measured && !strix_mtp && r.before(dc.gpus) != r.after(dc.gpus)) {
                 std::fprintf(stderr, "FAIL: %s changed on %s, a device it was measured on\n", r.option.c_str(), dc.name);
                 failures++;
             }

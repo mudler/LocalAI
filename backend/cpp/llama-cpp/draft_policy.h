@@ -458,7 +458,7 @@ struct mode_params {
     // of streams x (1 + length) rows costs the experts of every stream, so on GB10 a draft of 2 or 3
     // tokens won where one of 7 or 16 lost.
     // LLAMA_LOCALAI_SPEC_MULTI_STREAMS=N (set to 1 by the LocalAI server for its MTP default on the NVIDIA
-    // GB10): the path starts at N streams, so 1 also gives one stream the fixed drafts and no rests.
+    // GB10 and on an AMD GPU that shares the memory of the CPU): the path starts at N streams, so 1 also gives one stream the fixed drafts and no rests.
     int32_t multi_streams = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_STREAMS", 2); // 0 turns this off (the arms above at every number of streams)
     int32_t multi_len     = 3;    // the fixed draft length (at most the ceiling); a length the user set wins
     bool    multi_fixed   = multi_fixed_from_env(); // draft multi_len at every step from multi_streams streams:

@@ -2922,11 +2922,11 @@
       "option": "localai_mtp_prompt_lite",
       "type": "bool",
       "default": "auto",
-      "doc": "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Automatic turns it on when every GPU of the load is an NVIDIA GPU that shares its memory with the CPU, compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor). On a GPU with its own memory the block costs little and a short prompt was a little slower, so Automatic keeps it off there. Off runs the whole block, as before.",
+      "doc": "Models with a multi-token prediction (MTP) drafter: while the model reads a prompt, and after each check of drafted tokens, the drafter runs its block over the same tokens only to fill its own key, value and indexer cache, which its next drafts read. It ran the whole block, with the attention, the feed-forward network and its experts, and nothing read the result. Now it computes only what the cache needs, and it prepares this step while the model still reads the prompt. The cache holds the same values, so the drafts and the output are the same. Automatic turns it on when every GPU of the load is an NVIDIA GPU that shares its memory with the CPU, compute capability 11.0 or newer (measured on DGX Spark and Jetson Thor), or an AMD GPU that shares its memory with the CPU (a Strix Halo: the first token 1% to 2% sooner, the same decode speed, 2 rounds). On a GPU with its own memory the block costs little and a short prompt was a little slower, so Automatic keeps it off there. Off runs the whole block, as before.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_MTP_PROMPT_LITE",
-      "hardware": "Every backend; Automatic: NVIDIA with shared memory, 11.0 or newer"
+      "hardware": "Every backend; Automatic: NVIDIA or AMD with shared memory, NVIDIA 11.0 or newer"
     },
     {
       "key": "localai_fast_logprobs",
@@ -3030,11 +3030,11 @@
       "option": "localai_mtp_one_stream",
       "type": "bool",
       "default": "auto",
-      "doc": "A model with a multi-token prediction (MTP) head inside its file, one request at a time: the drafter drafts a fixed 3 tokens at every step and does not rest, as it already does for several requests, where before it timed three drafting arms and rested between them. The model verifies every draft token. Qwen4-35B-A3B NVFP4 on a DGX Spark, one request: documents 22%, conversation 42%, structured text 11% and prose 8% faster, and the speed varies 0.5% from round to round instead of up to 25%. With 4 and 8 requests the speed is between 3% lower and 7% higher. Automatic turns it on only on a GB10 for a model with its MTP head inside the file and no draft length set; other GPUs, Jetson Thor and block drafters keep their defaults. false goes back to the earlier behaviour (the variable is then 2).",
+      "doc": "A model with a multi-token prediction (MTP) head inside its file, one request at a time: the drafter drafts a fixed 3 tokens at every step and does not rest, as it already does for several requests, where before it timed three drafting arms and rested between them. The model verifies every draft token. Qwen4-35B-A3B NVFP4 on a DGX Spark, one request: documents 22%, conversation 42%, structured text 11% and prose 8% faster, and the speed varies 0.5% from round to round instead of up to 25%. With 4 and 8 requests the speed is between 3% lower and 7% higher. Automatic turns it on on a GB10 and on an AMD GPU that shares memory with the CPU (a Strix Halo), for a model with its MTP head inside the file and no draft length set; discrete GPUs, Jetson Thor and block drafters keep their defaults. On a Strix Halo (AMD, shared memory) with Qwen4-35B-A3B IQ2_XS, one request, three 512-token prompts, 2 rounds: documents 92.1 tokens per second against 76.5 for the earlier Automatic mode (20% faster; stock llama.cpp MTP with 2 drafted tokens 84.9 and with 3 tokens 91.0, measured in another run), structured text 100.3 against 98.9 (1% faster; stock 87.3 and 87.5), 4 requests 8% faster in total. false goes back to the earlier behaviour (the variable is then 2).",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_SPEC_MULTI_STREAMS",
-      "hardware": "DGX Spark (GB10), a model with its MTP head inside the file"
+      "hardware": "DGX Spark (GB10) and AMD GPU that shares memory with the CPU, a model with its MTP head inside the file"
     },
     {
       "key": "localai_mtp_vocab_paired",
@@ -3043,11 +3043,11 @@
       "option": "localai_mtp_vocab_paired",
       "type": "bool",
       "default": "auto",
-      "doc": "The guard of the draft vocabulary of an MTP head decides between the short list of tokens (1.0 ms per drafted token) and the full head (2.7 ms). With paired probes it tries both heads on the same replies, in turns of 4 steps, so the choice no longer depends on which text came first; the full head must be 10% faster to win. The model verifies every draft token. With the one-stream drafts on a DGX Spark, one request, it is part of the gain of localai_mtp_one_stream (paired probes alone: +9% to +18% on three kinds of text). Automatic turns it on on a GB10 and, with localai_mtp_wide, on Jetson Thor for a model with its MTP head inside the file, and for a model whose MTP head is a separate draft file (NemoChonk) on NVIDIA GPUs that share the memory of the CPU (compute capability 11.0 or newer). On Jetson Thor, NemoChonk with a separate MTP file, the earlier windows already held the short list for most of a run, so the change is small there (one stream, documents 4% faster, structured text level; four streams within the spread of the runs). A GPU with its own memory keeps the windows for a separate draft file. false keeps the windows that compare the heads one after the other.",
+      "doc": "The guard of the draft vocabulary of an MTP head decides between the short list of tokens (1.0 ms per drafted token) and the full head (2.7 ms). With paired probes it tries both heads on the same replies, in turns of 4 steps, so the choice no longer depends on which text came first; the full head must be 10% faster to win. The model verifies every draft token. With the one-stream drafts on a DGX Spark, one request, it is part of the gain of localai_mtp_one_stream (paired probes alone: +9% to +18% on three kinds of text). On a Strix Halo it is part of the gain of the same switch. Automatic turns it on on a GB10, on an AMD GPU that shares memory with the CPU and, with localai_mtp_wide, on Jetson Thor for a model with its MTP head inside the file, and for a model whose MTP head is a separate draft file (NemoChonk) on NVIDIA GPUs that share the memory of the CPU (compute capability 11.0 or newer). On Jetson Thor, NemoChonk with a separate MTP file, the earlier windows already held the short list for most of a run, so the change is small there (one stream, documents 4% faster, structured text level; four streams within the spread of the runs). A GPU with its own memory keeps the windows for a separate draft file. false keeps the windows that compare the heads one after the other.",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_SPEC_VOCAB_PAIRED",
-      "hardware": "DGX Spark (GB10) and Jetson Thor, a model with its MTP head inside the file or in a separate draft file"
+      "hardware": "DGX Spark (GB10), Jetson Thor and AMD GPU that shares memory with the CPU, a model with its MTP head inside the file (GB10 and Jetson Thor also with the head in a separate draft file)"
     },
     {
       "key": "localai_mtp_len_tune",

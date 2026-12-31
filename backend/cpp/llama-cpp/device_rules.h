@@ -259,15 +259,17 @@ inline bool load_shares_cpu_memory(const std::vector<props> & gpus) {
     return true;
 }
 
-// 0350 localai_mtp_prompt_lite (same output): on for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU,
-// compute capability 11.0 or newer. Measured faster there; on a discrete card the MTP block of a prompt costs little
-// and the 512-token cell was a little slower, so it stays off there.
+// 0350 localai_mtp_prompt_lite (same output): on for a load whose GPUs share the memory of the CPU and are either NVIDIA GPUs
+// of compute capability 11.0 or newer or GPUs of another vendor that a compute backend named (AMD). Measured faster on
+// the NVIDIA parts, and a little faster on a Strix Halo (first token 1% to 2% shorter, same decode speed, 2 rounds).
+// On a discrete card the MTP block of a prompt costs little and the 512-token cell was a little slower, so it stays
+// off there.
 inline bool auto_mtp_prompt_lite(const std::vector<props> & gpus) {
     if (gpus.empty()) {
         return false;
     }
     for (const props & d : gpus) {
-        if (!nvidia_unified_at_least(d, 1100)) {
+        if (!nvidia_unified_at_least(d, 1100) && !(d.v == vendor::amd && d.shares_cpu_memory)) {
             return false;
         }
     }
@@ -363,8 +365,9 @@ inline bool auto_dflash_one_stream(const std::vector<props> & gpus) {
 
 // localai_mtp_len_tune (draft_policy.h, same output: drafting only changes how many tokens the model checks at once):
 // the draft length of an MTP head is measured on the machine instead of fixed. On for a load whose every GPU is an
-// NVIDIA card with its own memory. The unified-memory NVIDIA parts (Jetson Thor, GB10) keep the fixed lengths that
-// were measured on them; other vendors keep the controller of automatic mode.
+// NVIDIA card with its own memory (measured on an RTX 5090). A GPU with its own memory of another vendor keeps the
+// controller of automatic mode: it was not measured. The GPUs that share the memory of the CPU keep fixed lengths
+// (Jetson Thor and GB10, and auto_mtp_shared_fixed below).
 inline bool auto_mtp_len_tune(const std::vector<props> & gpus) {
     if (gpus.empty()) {
         return false;
@@ -391,6 +394,25 @@ inline bool auto_mtp_file_vocab_paired(const std::vector<props> & gpus) {
     }
     for (const props & d : gpus) {
         if (!nvidia_unified_at_least(d, 1100)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// localai_mtp_one_stream and localai_mtp_vocab_paired on a GPU that shares the memory of the CPU and is not NVIDIA
+// (an AMD APU), a model with its MTP head inside the file (draft_policy.h, same output). The drafter drafts a fixed
+// length of 3 tokens at every step of one stream, the draft vocabulary guard compares its two heads on the same replies,
+// and from two streams the fixed drafts of the GB10 policy apply. The NVIDIA parts that share memory keep their own
+// rules: GB10 and Jetson Thor in grpc-server.cpp.
+// Measured on a Strix Halo (Qwen4-35B-A3B IQ2_XS): automatic mode, which drafts up to 6 tokens and flips between
+// lengths, decoded below stock llama.cpp at depth 2 on two of three documents, and a fixed length did not.
+inline bool auto_mtp_shared_fixed(const std::vector<props> & gpus) {
+    if (gpus.empty()) {
+        return false;
+    }
+    for (const props & d : gpus) {
+        if (d.v == vendor::none || d.v == vendor::other || is_nvidia(d) || !d.shares_cpu_memory) {
             return false;
         }
     }

@@ -33,8 +33,8 @@
 //                         which grpc-server.cpp sets on NVIDIA Thor for an MTP head in the model file
 //   ggml-ext gdn_replay   every backend (it acts only where localai.gdn runs, in a context with a drafter)
 //   draft_policy.h, draft_vocab_policy.h (mtp_one_stream, mtp_vocab_paired)
-//                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a GB10
-//                         load with an MTP head in the model file (mtp_one_stream false writes 2)
+//                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a GB10 or
+//                         AMD shared-memory load with an MTP head in the model file (mtp_one_stream false writes 2)
 //   draft_policy.h (mtp_len_tune)
 //                         every backend; off unless the variable is 1, which grpc-server.cpp sets on a load
 //                         whose GPUs are all NVIDIA cards with their own memory, for an MTP head in the model file
@@ -225,7 +225,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_fast_logprobs",       report_rule::every_backend_opt_in }, // 0356
         { "localai_mtp_prompt_tail",     report_rule::every_backend_opt_in }, // 0359
         { "localai_mtp_wide",            report_rule::every_backend_opt_in }, // 0311
-        { "localai_mtp_one_stream",      report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a GB10 MTP load)
+        { "localai_mtp_one_stream",      report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a GB10 or AMD shared-memory MTP load)
         { "localai_mtp_vocab_paired",    report_rule::every_backend_opt_in }, // draft_vocab_policy.h
         { "localai_mtp_len_tune",        report_rule::every_backend_opt_in }, // draft_policy.h (the variable is "1" on a discrete NVIDIA MTP load)
         { "localai_draft_window_price",  report_rule::every_backend_opt_in }, // draft_policy.h (opt-in, no Automatic rule)
