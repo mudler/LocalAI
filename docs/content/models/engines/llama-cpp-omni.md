@@ -170,9 +170,19 @@ A call arrives as `response.function_call_arguments.done`. Answer it with a
 - **Vision slicing is 1 by default.** An image is encoded as one slice
   (`max_slice_nums:1`). Larger values keep more detail of big images, but made
   the model answer with garbage on a CUDA build on Jetson Thor.
-- **Chat after a realtime session.** In rare cases the first chat request
-  after a full-duplex session fails or answers badly. Repeat the request. If
-  it persists, unload and load the model again.
+- **First chat requests after a load.** The first one or two chat requests
+  after the model loads, or after a realtime session, can lose the user
+  message: the server starts to answer before it has read the message, and
+  the model replies as if the message were empty (for example, it introduces
+  itself). It does not happen every time. Repeat the request.
+- **The model can speak first.** In a realtime session the model can start
+  to talk about one second after the session opens, before the user says
+  anything. In a session with tools it can make up a question and its
+  answer. Wait for that reply to end, or cancel it, before the user speaks.
+- **Tools with speech output.** A request with tools and
+  `modalities: ["text", "audio"]` does not call the tools. The model answers
+  in speech and can make up the result the tool would give. Send tool
+  requests without audio output.
 - **Speech output is plain.** With `modalities: ["text", "audio"]` the server
   uses its own voice prompt, so a system prompt and tools have no effect on
   that request. The voice is not selectable.
