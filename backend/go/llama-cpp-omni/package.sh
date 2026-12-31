@@ -59,9 +59,32 @@ fi
 
 # Resolve every dependency through the same loader and library path the
 # from-scratch image uses, and reject any that resolves outside the package.
-resolution=$("$PACKAGE_DIR/lib/ld.so" --library-path "$PACKAGE_DIR/lib" --list "$PACKAGE_DIR/llama-omni-server")
-printf '%s\n' "$resolution" | awk -v prefix="$PACKAGE_DIR/lib/" '
-	$2 == "=>" && $3 ~ /^\// && index($3, prefix) != 1 {
+#
+# A CUDA build links the driver library libcuda.so.1. The driver provides it
+# at run time, so it is never packaged, and a build container has the toolkit
+# but no driver. The loader stops at the first library it cannot find, so on a
+# miss we retry with an empty stand-in libcuda.so.1 on the search path (the
+# directory is outside the package, so the check below still rejects every
+# other library that resolves there).
+resolve_deps() {
+	"$PACKAGE_DIR/lib/ld.so" --library-path "$1" --list "$PACKAGE_DIR/llama-omni-server"
+}
+
+libpath="$PACKAGE_DIR/lib"
+stubdir=""
+trap '[ -z "$stubdir" ] || rm -rf "$stubdir"' EXIT
+if ! resolution=$(resolve_deps "$libpath" 2>&1); then
+	if ! printf '%s\n' "$resolution" | grep -q 'libcuda\.so\.1: cannot open shared object file'; then
+		printf '%s\n' "$resolution" >&2
+		exit 1
+	fi
+	echo "package.sh: libcuda.so.1 comes from the host driver, checking with a stand-in"
+	stubdir=$(mktemp -d "$CURDIR/.libcuda-stub.XXXXXX")
+	echo 'int libcuda_stand_in;' | cc -shared -fPIC -x c - -Wl,-soname,libcuda.so.1 -o "$stubdir/libcuda.so.1"
+	resolution=$(resolve_deps "$libpath:$stubdir")
+fi
+printf '%s\n' "$resolution" | awk -v prefix="$PACKAGE_DIR/lib/" -v stub="$stubdir/" '
+	$2 == "=>" && $3 ~ /^\// && index($3, prefix) != 1 && !(stub != "/" && index($3, stub) == 1 && $1 == "libcuda.so.1") {
 		print "package.sh: dependency resolved outside package: " $0 > "/dev/stderr"
 		invalid = 1
 	}
