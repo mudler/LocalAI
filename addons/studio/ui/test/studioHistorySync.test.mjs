@@ -121,6 +121,44 @@ test('the sync lists each workspace on its own', async () => {
   assert.deepEqual(addon.calls.map(c => c.args.type).sort(), Object.keys(MEDIA_STORAGE_KEYS).sort())
 })
 
+test('the sync never has two calls running: the host refuses calls beyond the limit of an add-on', async () => {
+  const addon = fakeAddon({ entries: [serverEntry('s1', 'image', 50)] })
+  let active = 0
+  let most = 0
+  setup({ transport: async (tool, args) => {
+    active++
+    most = Math.max(most, active)
+    await new Promise(resolve => setTimeout(resolve, 1))
+    try { return await addon.transport(tool, args) } finally { active-- }
+  } })
+  assert.equal(await syncStudioHistory(), true)
+  assert.equal(most, 1)
+})
+
+test('after a failed sync the next result asks again and is saved', async () => {
+  const addon = fakeAddon({ entries: [serverEntry('s1', 'video', 50)], down: true })
+  setup(addon)
+  // This browser held an account before, so a failed sync shows and keeps nothing.
+  globalThis.localStorage.setItem(ACCOUNT_KEY, JSON.stringify('acct1'))
+  globalThis.localStorage.setItem(LEGACY_CLAIM_KEY, JSON.stringify('acct1'))
+  assert.equal(await syncStudioHistory(), false)
+  assert.equal(historyStorageKey('video'), null)
+
+  addon.down = false
+  assert.equal(await saveRemote('video', entry('new', 60)), 1)
+  assert.ok(addon.entries.some(e => e.id === 'new'))
+  assert.equal(historyStorageKey('video'), `${MEDIA_STORAGE_KEYS.video}:acct1`)
+})
+
+test('a sync the add-on answered is not repeated', async () => {
+  const addon = fakeAddon()
+  setup(addon)
+  await syncStudioHistory()
+  const before = addon.calls.length
+  assert.equal(await syncStudioHistory(), true)
+  assert.equal(addon.calls.length, before)
+})
+
 test('with the add-on, the cache is per account and the legacy history is imported once', async () => {
   const addon = fakeAddon({ entries: [serverEntry('s1', 'image', 50)] })
   setup(addon)

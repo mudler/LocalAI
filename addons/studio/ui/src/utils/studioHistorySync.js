@@ -282,10 +282,12 @@ function localOnly(isLocked) {
 }
 
 // listAll reads every workspace: one list per media type, so each answer
-// stays inside the add-on's payload bound.
+// stays inside the add-on's payload bound. The lists go one after the other:
+// LocalAI lets an add-on answer only a few calls at once and refuses the rest
+// with a 503, and one refused list fails the whole sync.
 async function listAll() {
-  const types = Object.keys(MEDIA_STORAGE_KEYS)
-  const answers = await Promise.all(types.map(type => call(TOOLS.list, { type })))
+  const answers = []
+  for (const type of Object.keys(MEDIA_STORAGE_KEYS)) answers.push(await call(TOOLS.list, { type }))
   return {
     cacheKey: answers[0]?.cacheKey,
     entries: answers.flatMap(a => a.entries || []),
@@ -356,14 +358,27 @@ async function uploadEntries(mediaType, entries) {
   }
 }
 
+// startSync runs one sync that every caller shares. A sync the add-on did not
+// answer is forgotten when it ends, so the next caller asks again: otherwise
+// one failed call kept every later result of the page out of the history.
+function startSync() {
+  const run = runSync().then(ok => {
+    if (!ok && syncPromise === run) syncPromise = null
+    return ok
+  })
+  syncPromise = run
+  return run
+}
+
 // syncStudioHistory asks the add-on once per page load (later calls share the
-// answer) and resolves true when the add-on holds the history.
+// answer, until a sync fails) and resolves true when the add-on holds the
+// history.
 export function syncStudioHistory() {
   if (!syncPromise) {
-    syncPromise = runSync()
+    startSync()
     if (!listening && typeof globalThis.addEventListener === 'function') {
       listening = true
-      globalThis.addEventListener('online', () => { syncPromise = runSync() })
+      globalThis.addEventListener('online', startSync)
     }
   }
   return syncPromise
