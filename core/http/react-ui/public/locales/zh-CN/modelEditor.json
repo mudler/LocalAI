@@ -143,6 +143,7 @@
       "options_cont_batching": "连续批处理",
       "options_kv_unified": "统一 KV 缓存",
       "options_swa_full": "完整滑动窗口缓存",
+      "options_act_type": "激活数据类型",
       "options_fit_params_target": "适配余量 (MiB)",
       "options_fit_params_min_ctx": "适配最小上下文",
       "options_n_cpu_ffn": "CPU 上的稠密 FFN 层",

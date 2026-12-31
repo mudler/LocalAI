@@ -107,6 +107,7 @@
             "options_cont_batching": "Batching continuo",
             "options_kv_unified": "Caché KV unificada",
             "options_swa_full": "Caché de ventana deslizante completa",
+            "options_act_type": "Tipo de dato de las activaciones",
             "options_fit_params_target": "Margen de ajuste (MiB)",
             "options_fit_params_min_ctx": "Contexto mínimo de ajuste",
             "options_n_cpu_ffn": "Capas FFN densas en CPU",

@@ -143,6 +143,7 @@
             "options_cont_batching": "Continuous batching",
             "options_kv_unified": "Unified KV cache",
             "options_swa_full": "Full sliding-window cache",
+            "options_act_type": "Activation data type",
             "options_fit_params_target": "Fit margin (MiB)",
             "options_fit_params_min_ctx": "Fit minimum context",
             "options_n_cpu_ffn": "Dense FFN layers on CPU",

@@ -107,6 +107,7 @@
             "options_cont_batching": "연속 배칭",
             "options_kv_unified": "통합 KV 캐시",
             "options_swa_full": "전체 슬라이딩 윈도 캐시",
+            "options_act_type": "활성화 데이터 유형",
             "options_fit_params_target": "맞춤 여유 (MiB)",
             "options_fit_params_min_ctx": "맞춤 최소 컨텍스트",
             "options_n_cpu_ffn": "CPU의 밀집 FFN 레이어",

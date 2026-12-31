@@ -124,6 +124,21 @@ var _ = Describe("ParseCommand", func() {
 		Expect(field(r, "mmlock")).To(BeTrue())
 	})
 
+	It("reads --act-type into the act_type option", func() {
+		r := parse(`llama-server --act-type bf16`)
+		Expect(r.Unmapped).To(BeEmpty())
+		Expect(r.Warnings).To(BeEmpty())
+		Expect(r.Options).To(Equal([]string{"act_type:bf16"}))
+	})
+
+	It("writes the act_type option as --act-type and refuses other values", func() {
+		Expect(build(es.Config{"options": []string{"act_type:bf16"}}).Command).To(Equal("llama-server --act-type bf16"))
+		Expect(build(es.Config{"options": []string{"act_type:f32"}}).Command).To(Equal("llama-server --act-type f32"))
+		b := build(es.Config{"options": []string{"act_type:f16"}})
+		Expect(b.Command).To(Equal("llama-server"))
+		Expect(b.Warnings).ToNot(BeEmpty())
+	})
+
 	It("reads a bare -fa as on and does not eat the next flag", func() {
 		r := parse(`llama-server -fa -t 4`)
 		Expect(field(r, "flash_attention")).To(Equal("on"))

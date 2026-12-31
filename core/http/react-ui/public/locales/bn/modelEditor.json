@@ -143,6 +143,7 @@
       "options_cont_batching": "অবিরাম ব্যাচিং",
       "options_kv_unified": "একীভূত KV ক্যাশ",
       "options_swa_full": "পূর্ণ স্লাইডিং-উইন্ডো ক্যাশ",
+      "options_act_type": "অ্যাক্টিভেশনের ডেটা টাইপ",
       "options_fit_params_target": "ফিট মার্জিন (MiB)",
       "options_fit_params_min_ctx": "ফিটের ন্যূনতম কনটেক্সট",
       "options_n_cpu_ffn": "CPU-তে ঘন FFN লেয়ার",
