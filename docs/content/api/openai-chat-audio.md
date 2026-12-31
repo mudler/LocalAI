@@ -43,7 +43,7 @@ curl http://localhost:8080/v1/chat/completions \
 | `audio.format` | `wav` (default), `pcm16` | `wav` is a RIFF file. `pcm16` is raw signed 16-bit little-endian mono PCM. Other formats are a `400`. |
 | `audio.voice` | string | Passed to the backend as a hint. Its meaning depends on the backend. |
 
-`audio` options without `"audio"` in `modalities` are a `400`. A streaming request accepts only `pcm16` and uses it by default.
+`audio` options with a `modalities` list that does not hold `"audio"` are a `400`. Without `modalities`, the `audio` options are ignored and the answer is text. A streaming request accepts only `pcm16` and uses it by default.
 
 The server tells the backend that audio is wanted with two request metadata keys: `output_modalities` (`text,audio`) and `audio_voice`.
 
