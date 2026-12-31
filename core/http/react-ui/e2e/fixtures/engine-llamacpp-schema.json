@@ -2440,11 +2440,11 @@
       "option": "localai_attn_glue",
       "type": "bool",
       "default": "auto",
-      "doc": "Prompt processing of models with a sigmoid output gate on the attention (Qwen4, qwen4exp). In each full attention layer the gate runs in the kernel that quantizes the input of the output projection (attn_output), also when that projection takes the int8 path of localai_int8_dense. With the selected attention of localai_ext_qsa_pick, the query norm and the rotary embedding also write the query straight into the padded buffer that the attention reads, so the copy of the query is gone. The arithmetic is the same: the output is bit-identical. On Jetson Thor (Qwen4-35B-A3B, public NVFP4 file, prompt chunk at 4096) prompts of 4K and 16K tokens ran 1.2% and 0.9% faster, faster in every round; prompts of 512 tokens did not change. Auto runs it on Jetson Thor only; on GB10 prompts of 4K tokens were not shown faster, so it stays off there. Discrete GPUs, the RTX 5090 included, keep the separate nodes unless it is on, because none was measured. On runs it on every NVIDIA GPU. Off keeps the separate nodes. The variable also takes 2 (the gate only) and 3 (the query buffer only).",
+      "doc": "Prompt processing of models with a sigmoid output gate on the attention (Qwen4, qwen4exp). In each full attention layer the gate runs in the kernel that quantizes the input of the output projection (attn_output), also when that projection takes the int8 path of localai_int8_dense. With the selected attention of localai_ext_qsa_pick, the query norm and the rotary embedding also write the query straight into the padded buffer that the attention reads, so the copy of the query is gone. The arithmetic is the same: the output is bit-identical. On Jetson Thor (Qwen4-35B-A3B, public NVFP4 file, prompt chunk at 4096) prompts of 4K and 16K tokens ran 1.2% and 0.9% faster, faster in every round; prompts of 512 tokens did not change. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer. Discrete GPUs, the RTX 5090 included, keep the separate nodes unless it is on, because none was measured. On runs it on every NVIDIA GPU. Off keeps the separate nodes. The variable also takes 2 (the gate only) and 3 (the query buffer only).",
       "group": "localai_patches",
       "localai_only": true,
       "env": "LLAMA_LOCALAI_ATTN_GLUE",
-      "hardware": "NVIDIA CUDA; Automatic: Jetson Thor only"
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
       "key": "localai_prefill_fusion",

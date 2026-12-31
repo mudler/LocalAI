@@ -121,10 +121,11 @@ inline bool nvidia_unified_thor(const props & d) {
     return is_nvidia(d) && d.shares_cpu_memory && d.cc == 1100;
 }
 // 0366 localai_attn_glue (bit-identical: the output gate in the quantiser of wo, the q pad in the rope). Automatic runs
-// it on Jetson Thor only. On GB10 the 16K prompt was 1.8% faster in both rounds, but the 4K median was 1.3% slower
-// (one round 0.8% slower, spread larger than the gap), so it is not shown there yet. The value 1 turns it on anywhere.
+// it on the unified-memory class measured end to end: Jetson Thor and GB10. On GB10 (new pin, 8 boots) the 4K prompt was
+// 1.4% faster, every round faster, and the 16K prompt 1.0% faster by the mean (3 of 4 rounds faster, the fourth 0.09%
+// slower, inside the boot spread). Discrete cards were not measured.
 inline bool auto_attn_glue(const props & d) {
-    return nvidia_unified_thor(d);
+    return nvidia_unified_measured(d);
 }
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {

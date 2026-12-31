@@ -451,7 +451,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_qkv_conv: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_qkv_conv_replay: 'Where localai_qkv_conv runs',
       localai_gdn_close_split: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
-      localai_attn_glue: 'NVIDIA CUDA; Automatic: Jetson Thor only',
+      localai_attn_glue: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_prefill_fusion: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_ext_hc_pre: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_ext_hc_gate_mma: 'NVIDIA CUDA',

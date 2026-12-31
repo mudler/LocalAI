@@ -173,8 +173,8 @@ const std::vector<rule> & rules() {
         { "localai_moe_groups",        per_device(old_thor), per_device(auto_moe_groups) },
         // new with its rule: the state measured on Jetson Thor (and GB10 by the same rule) is the first state of the table
         { "localai_state_arena",       per_device(auto_state_arena), per_device(auto_state_arena) },
-        // Thor only: on GB10 the 4K median was 1.3% slower, so the rule is `cc == 1100 && integrated`, written apart here
-        { "localai_attn_glue",         per_device(old_thor), per_device(auto_attn_glue) },
+        // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: written apart here from the rule
+        { "localai_attn_glue",         per_device(old_thor_or_gb10), per_device(auto_attn_glue) },
     };
     static bool filled = false;
     if (!filled) {
@@ -211,7 +211,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                                 "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
                                 "localai_ext_rows16", "localai_ext_hc_link",
                                 "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max",
-                                "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half" }) {
+                                "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_attn_glue" }) {
             c[{ o, "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }

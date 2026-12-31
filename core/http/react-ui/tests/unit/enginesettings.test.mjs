@@ -145,7 +145,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_qkv_conv': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
     'options.localai_qkv_conv_replay': 'Where localai_qkv_conv runs',
     'options.localai_gdn_close_split': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
-    'options.localai_attn_glue': 'NVIDIA CUDA; Automatic: Jetson Thor only',
+    'options.localai_attn_glue': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_prefill_fusion': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
     'options.localai_ext_hc_pre': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
     'options.localai_ext_hc_gate_mma': 'NVIDIA CUDA',

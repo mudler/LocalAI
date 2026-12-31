@@ -181,7 +181,7 @@ description. `patch` ignores all of it.
 | `0362-prompt-cache-disk-live-speed.patch` | `tools/server/`, all backends. The disk prompt cache writes `.speed` (the measured prompt speed) before an entry, when the file is missing or the speed changed by a tenth or more, and not only when the cache is destroyed. The cluster copy of LocalAI reads it for each entry it uploads, and another node needs it to decide whether a request waits for the entry. A process that was killed also keeps its speed. Covered by `prompt_cache_disk_check`. |
 | `0364-localai-device-report.patch` | CUDA and HIP. The backend registry also hands out `ggml_backend_localai_device_report`: the `devices` part of the report of 0090 (index, name, architecture, integrated) and nothing else, so it runs no switch reader. `grpc-server.cpp` asks it for the compute capability before it applies the model options, because the Maximum level of a speed row decides from it which switch variables to write. The report of 0090 builds its text once, at its first call, and the readers it runs (0026, 0121 and others) cache their variable at that call: asked first, it printed the steps that Maximum turned on as off, and 0026 and 0121 never saw the variable. The server now writes the variables first and builds the report after them. A tree without 0364 falls back to the report of 0090 for the devices. No switch, no change of any decision. See "Rules for 0364". |
 | `0365-state-arena.patch` | `ggml/src/ggml-cuda/` (`batch-copy.cu`, new `localai-state-arena.cu{,h}`, the registry and the report) and `common/common.{h,cpp}`, NVIDIA CUDA. The host buffers of state saves (context checkpoints, prompt-cache saves, the idle save of 0138 and the buffers a restore reads) come from one pinned host arena that is registered once at load with the flags of the batched copy; the batched copy of upstream takes the device pointer of a span inside the arena and registers nothing per copy. A freed buffer goes back to the arena and the next save reuses it. The same bytes are copied, so the states are bit-identical. The arena is the RAM prompt cache limit plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory available after the load (`prompt_cache_policy::state_arena_bytes`, `grpc-server.cpp` reserves it); a buffer under 1 MiB or one that does not fit takes the heap and the registration per copy, as upstream. Not on HIP and MUSA (no batched copy there). Automatic when unset: on where every CUDA device is an NVIDIA GPU that shares the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, measured on Jetson Thor); a discrete card keeps the registration per copy. `LLAMA_LOCALAI_STATE_ARENA=0` (`localai_state_arena:false`) registers every copy as upstream, `LLAMA_LOCALAI_STATE_ARENA=1` (`localai_state_arena:true`) reserves the arena on any NVIDIA GPU. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size for tests. See "Rules for 0365". |
-| `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for Jetson Thor only (an NVIDIA GPU of compute capability 11.0 that shares memory with the CPU), off elsewhere, GB10 included until its 4K prompts are shown faster. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
+| `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11649,10 +11649,9 @@ output is the same in every arm.
 ## Rules for 0366 (the attention gate in the quantizer of attn_output, and the q pad in the rope)
 
 Status: carried, editor switch `localai_attn_glue` in the row "Faster prompts"; it does not take part in Maximum.
-Unset (Automatic): on for Jetson Thor only, an NVIDIA GPU of compute capability 11.0 that shares memory with the CPU (the
-rule `auto_attn_glue` of `device_rules.h`, the same test as `auto_mmvq_geom`), off elsewhere. GB10 is off: its 4K prompts
-were not shown faster (see "GB10" below). Discrete cards such as the RTX 5090 keep the separate nodes unless the switch is
-set, because none was measured. Values: `1` both parts on every NVIDIA GPU, `2` the
+Unset (Automatic): on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (the rule
+`auto_attn_glue` of `device_rules.h`: Jetson Thor and GB10), off elsewhere. Discrete cards such as the RTX 5090 keep the
+separate nodes unless the switch is set, because none was measured. Values: `1` both parts on every NVIDIA GPU, `2` the
 gate only, `3` the pad only, `0` both off and the upstream node order. The output is bit-identical.
 
 Why. A full attention layer of Qwen4 packs q and the output gate per head in one projection. The gate is a strided view of
@@ -11689,20 +11688,24 @@ rounds, the arms alternated), mean of each round in brackets.
 With both parts on, every round of 4K and 16K was faster than the same round with the switch off. At 512 tokens the
 differences are inside the spread of the requests (450 to 479 ms); the pad adds no row there.
 
-GB10. Same model and harness, 4 boots in the order off, on, on, off (2 per arm), 2 measured prompts each, time to the first
-token in ms, the SM clock capped near 2,184 MHz of 3,003. The text and the top-5 log-probabilities are equal in all 4 boots.
-The op tests (pad 7 of 7, gate 8 of 8) pass on sm_121.
+GB10, first job (previous llama.cpp pin). 4 boots in the order off, on, on, off, 2 measured prompts each; the 4K median was
+1.3% slower (round 1 0.8% slower, a gap smaller than the 15 ms spread) and 16K 1.8% faster, so Automatic stayed off there
+until the next job.
 
-| Prompt tokens | off | on | median of 4, on against off | per round |
-|---:|---:|---:|---|---|
-| 512 | 221 | 221 | flat (0.04% slower) | 0.9% slower / 1.8% faster |
-| 4096 | 905 | 916 | 1.3% slower | 0.8% slower / 0.3% faster |
-| 16384 | 3,593 | 3,528 | 1.8% faster (65 ms) | 1.8% faster / 1.7% faster |
+GB10, second job (this pin, `a83f1919fa`). 8 boots in the order off, on, on, off, off, on, on, off (4 per arm), the SM clock
+capped near 2,184 MHz of 3,003. The text and the top-5 log-probabilities are equal over 13 prompts in all 8 boots. The op tests
+(pad 7 of 7, gate 8 of 8, also on the q8_1 path) pass bit for bit on sm_121. Time to the first token in ms, mean of each boot
+(4K: 6 measured prompts per boot):
 
-The 4K gap is smaller than the spread between boots (15 ms), so 4K is noise around zero, not a proven loss; but it is not
-faster in every round, so Automatic leaves GB10 off. A re-run with 4 boots and about 6 prompts each at 4K settles it; if
-every round is faster and no cell worse, widen `auto_attn_glue` to the measured unified-memory class. The GB10 job ran on
-the tree of the previous llama.cpp pin; the op tests and the equal hashes are not repeated on the new pin.
+| Prompt tokens | off, rounds 1 to 4 | on, rounds 1 to 4 | on against off, per round | median of all requests |
+|---:|---|---|---|---|
+| 512 | 203, 203, 204, 203 | 201, 202, 203, 203 | 1.0%, 0.5%, 0.5% faster, equal | 0.2% faster, flat |
+| 4096 | 925, 915, 914, 913 | 904, 912, 910, 907 | 2.3%, 0.3%, 0.4%, 0.7% faster | 1.4% faster |
+| 16384 | 3,522, 3,481, 3,527, 3,474 | 3,451, 3,472, 3,468, 3,477 | 2.0%, 0.3%, 1.7% faster, 0.09% slower | 0.7% faster; mean of the boots 1.0% faster |
+
+At 4K every round is faster and every boot with the switch on is below every boot with it off. At 16K the fourth round is 3 ms
+slower, inside the 53 ms spread of the off boots; over both GB10 jobs 16K is faster in 5 of 6 rounds and no round is worse
+than 0.1%. The output is bit-identical, so Automatic runs it on GB10 as on Thor.
 
 Tests: apply `patches/tests/0366-attn-glue-tests.diff` and run `test-backend-ops -o LOCALAI_ATTN_PAD` and
 `-o LOCALAI_ATTN_GATE` with `LLAMA_LOCALAI_ATTN_GLUE` unset and `=1`, and the gate with `LLAMA_LOCALAI_INT8_DENSE=0`
