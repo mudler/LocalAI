@@ -1,0 +1,183 @@
+Upstream-PR: none (LocalAI performance change)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Take the greedy token IDs of the verify rows on the device also when a
+block drafter reads layer inputs of the target.
+
+A drafter of the DFlash family (DFlash, DFlash2, DSpark) reads the input
+of some target layers (llama_set_embeddings_layer_inp). 0367 kept the host
+argmax for every step with such a layer read. So the verify step of such a
+drafter copies the logits of every row to the host (7.9 MB for 8 rows of
+248,320 tokens), and the host takes the argmax of each row while the GPU
+waits. The layer inputs leave the device by their own copy (host copies or
+the device buffer of the drafter), not through the logits, so the device
+pick of 0367 gives the same tokens in these steps too. This patch lets a
+verify step take the pick with layer reads on; the plain greedy rows of
+0108 and 0220 keep their condition.
+
+LLAMA_LOCALAI_VERIFY_IDS_TAPS: unset = the rule auto_verify_ids_taps of
+device_rules.h, 0 = the host argmax in the steps with a layer read (as
+0367), 1 = the device pick wherever 0367 takes it. It needs
+localai_verify_ids on, because the server asks for the IDs only then. The
+output does not change: a row with a tie, a NaN or an infinity sends the
+step to the host sampler, as in 0367, and LLAMA_LOCALAI_VERIFY_IDS_CHECK=1
+compares the rows with the host argmax here too.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index fa696f1..6253ce4 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -76,6 +76,7 @@
+ #include "ggml-cuda/top-k-mask.cuh"
+ #include "ggml-cuda/localai-state-arena.cuh" // LocalAI 0365
+ #include "ggml-cuda/localai-verify-ids.cuh" // LocalAI 0367
++#include "ggml-cuda/localai-verify-ids-taps.cuh" // LocalAI 0390
+ #include "ggml.h"
+ 
+ #include <algorithm>
+@@ -4448,6 +4449,11 @@ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int
+ static bool verify_ids_enabled(ggml_backend_dev_t dev) {
+     return localai_verify_ids_enabled(static_cast<ggml_backend_cuda_device_context *>(dev->context)->device);
+ }
++
++// LocalAI 0390: does the context take the device IDs of the verify rows also in a step that hands layer inputs to a drafter
++static bool verify_ids_taps_enabled(ggml_backend_dev_t dev) {
++    return localai_verify_ids_taps_enabled(static_cast<ggml_backend_cuda_device_context *>(dev->context)->device);
++}
+ } // namespace localai_greedy
+ #endif
+ 
+@@ -4472,6 +4478,9 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
+     if (strcmp(name, "ggml_backend_localai_verify_ids") == 0) { // LocalAI 0367
+         return (void *) localai_greedy::verify_ids_enabled;
+     }
++    if (strcmp(name, "ggml_backend_localai_verify_ids_taps") == 0) { // LocalAI 0390
++        return (void *) localai_greedy::verify_ids_taps_enabled;
++    }
+ #endif
+     // LocalAI 0365: the pinned state arena (localai-state-arena.cuh); its reserve gives 0 where it is not used
+     if (strcmp(name, "ggml_backend_localai_state_arena_reserve") == 0) {
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 59d56be..e8b2747 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -16,6 +16,7 @@
+ #include "localai-gdn-close-split.cuh"  // 0327
+ #include "localai-attn-glue.cuh"       // 0366
+ #include "localai-verify-ids.cuh"      // 0367
++#include "localai-verify-ids-taps.cuh" // 0390
+ #include "localai-q1-mmvq.cuh"         // 0333
+ #include "localai-li-small-tile.cuh"     // 0096
+ #include "localai-fa-ncols2.cuh"      // 0012
+@@ -262,6 +263,10 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_verify_ids",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_verify_ids_enabled(id) ? "on" : "off");
+ 
++            // 0390: the device pick of 0367 also in the verify steps that hand layer inputs to a drafter (DFlash family).
++            localai_report_switch(out, first, "localai_verify_ids_taps",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_verify_ids_taps_enabled(id) ? "on" : "off");
++
+             // 0333: Q1_0 (1-bit) mat-vec on the kernel of PTQ1_0; integrated NVIDIA GPUs.
+             localai_report_switch(out, first, "localai_q1_mmvq",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) ? "not_used" : localai_q1_mmvq_enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-verify-ids-taps.cuh b/ggml/src/ggml-cuda/localai-verify-ids-taps.cuh
+new file mode 100644
+index 0000000..cd5c779
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-verify-ids-taps.cuh
+@@ -0,0 +1,37 @@
++#pragma once
++
++// LocalAI 0390: the device picks the greedy token of each verify row also when the context hands layer inputs to a drafter.
++//
++// A block drafter of the DFlash family reads the input of some target layers (llama_set_embeddings_layer_inp), and 0367 kept
++// the host argmax for every step with such a layer read. The layer inputs leave the device by their own copy, not through the
++// logits, so the device pick of 0367 gives the same tokens there too. Without it the verify step of such a drafter copies
++// the logits of every row to the host (7.9 MB for 8 rows of 248,320 tokens) and the host takes the argmax of each row while
++// the GPU waits.
++//
++// Switch: LLAMA_LOCALAI_VERIFY_IDS_TAPS, read once. Unset = the rule auto_verify_ids_taps of device_rules.h. 0 = the host
++// argmax for the steps with a layer read (the 0367 behaviour), 1 = the device pick wherever 0367 takes it. It needs 0367
++// (localai_verify_ids) on: the server asks for the IDs only then.
++
++#include "localai-verify-ids.cuh"
++
++static inline int localai_verify_ids_taps_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_VERIFY_IDS_TAPS");
++        if (env == nullptr) {
++            return -1;
++        }
++        return atoi(env) != 0 ? 1 : 0;
++    }();
++    return mode;
++}
++
++static inline bool localai_verify_ids_taps_enabled(const int device) {
++    if (!localai_verify_ids_enabled(device)) {
++        return false;
++    }
++    const int mode = localai_verify_ids_taps_mode();
++    if (mode < 0) {
++        return localai_dev::auto_verify_ids_taps(localai_dev_props(device)); // the devices where it was measured
++    }
++    return mode == 1;
++}
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index c4f384c..aa07847 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2909,6 +2909,24 @@ bool llama_greedy_rows_verify_enabled(const llama_context * ctx) {
+     return fn && fn(devs[0].dev);
+ }
+ 
++// LocalAI 0390: the device of the context takes the verify IDs also in a step with layer inputs for a drafter
++bool llama_greedy_rows_verify_taps_enabled(const llama_context * ctx) {
++    const auto & devs = ctx->get_model().devices;
++    if (devs.size() != 1) {
++        return false;
++    }
++    using enabled_fn = bool (*)(ggml_backend_dev_t);
++    static ggml_backend_dev_t dev_seen = nullptr;
++    static bool on = false;
++    if (dev_seen != devs[0].dev) { // read once per device: the switch is read once by the backend too
++        auto * reg = ggml_backend_dev_backend_reg(devs[0].dev);
++        auto fn = reg ? (enabled_fn) ggml_backend_reg_get_proc_address(reg, "ggml_backend_localai_verify_ids_taps") : nullptr;
++        on = fn && fn(devs[0].dev);
++        dev_seen = devs[0].dev;
++    }
++    return on;
++}
++
+ int llama_decode_greedy_rows(llama_context * ctx, const llama_batch_ext & batch, llama_greedy_rows & rows) {
+     rows.ready = false;
+     return ctx->decode(batch, &rows);
+@@ -3255,8 +3273,11 @@ int llama_context::decode(const llama_batch_ext & batch_inp, llama_greedy_rows *
+                         !embd_all && (!cparams.embeddings_nextn || greedy->idle_mtp || greedy->verify) && !cparams.cb_eval && !cparams.ctx_other &&
+                         cparams.ctx_type == LLAMA_CONTEXT_TYPE_DEFAULT && !cparams.pipeline_parallel &&
+                         model.devices.size() == 1 && model.devices[0].dev == ggml_backend_get_device(backend_res) &&
+-                        std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(),
+-                                     [](bool on) { return on; })) {
++                        // LocalAI 0390: the layer inputs of a block drafter leave by their own copy, so a verify step may
++                        // take the device pick with them (localai_verify_ids_taps)
++                        (std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(),
++                                      [](bool on) { return on; }) ||
++                         (greedy->verify && llama_greedy_rows_verify_taps_enabled(this)))) {
+                     const auto & ids = balloc->get_out_ids();
+                     bool ordered = ids.size() == (size_t) n_outputs;
+                     for (int i = 0; ordered && i < (int) n_outputs; ++i) {
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+index 1e698f4..6559fda 100644
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -74,6 +74,10 @@ LLAMA_API int llama_decode_greedy_rows(llama_context * ctx, const llama_batch_ex
+ // (LLAMA_LOCALAI_VERIFY_IDS, or the rule of the device when unset).
+ LLAMA_API bool llama_greedy_rows_verify_enabled(const llama_context * ctx);
+ 
++// LocalAI 0390: the device takes the verify IDs also in a step that hands layer inputs to a drafter
++// (LLAMA_LOCALAI_VERIFY_IDS_TAPS, or the rule of the device when unset).
++LLAMA_API bool llama_greedy_rows_verify_taps_enabled(const llama_context * ctx);
++
+ // LocalAI: the fewest decode rows for which the greedy IDs are taken on the device. The device
+ // shortcut serves 1 to 8 rows. LLAMA_LOCALAI_GREEDY_ROWS_MIN raises the lower bound, for A/B tests (9 = off).
+ inline int llama_greedy_rows_min() {

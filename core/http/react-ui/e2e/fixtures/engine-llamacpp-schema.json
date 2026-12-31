@@ -2836,6 +2836,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_verify_ids_taps",
+      "target": "option",
+      "path": "options",
+      "option": "localai_verify_ids_taps",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Reply speed of greedy replies with a block drafter of the DFlash family (DFlash, DFlash2, DSpark) on models with a vocabulary of 248,320 tokens (Qwen4). Such a drafter reads the inputs of some target layers, and the token pick on the GPU of localai_verify_ids skipped those verify steps: the logits of every row went to the host (7.9 MB for 8 rows) and the host looked for the largest logit of each row while the GPU waited. With this switch the GPU picks the token of each verify row in those steps too. The output does not change: a row with a tie, a NaN or an infinity goes to the host sampler, as before. It needs localai_verify_ids on. Automatic: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere; true turns it on wherever localai_verify_ids is on, false keeps the host pick in those steps.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_VERIFY_IDS_TAPS",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_mxfp4_gb10",
       "target": "option",
       "path": "options",
@@ -4090,6 +4103,9 @@
         },
         {
           "key": "localai_verify_ids"
+        },
+        {
+          "key": "localai_verify_ids_taps"
         },
         {
           "key": "localai_result_batch"

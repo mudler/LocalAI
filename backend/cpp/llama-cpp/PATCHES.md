@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 144 patches through `0375-cuda-moe-group-needs-shared-experts.patch` in filename order.
+applies all 145 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -184,6 +184,7 @@ description. `patch` ignores all of it.
 | `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
 | `0367-greedy-verify-rows.patch` | Speculative decoding (an MTP or n-gram drafter), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0108 and 0220: the device picks the token ID of each verify row (the last token and the draft tokens of each reply, up to 64 rows in a step) with the reduction of 0108, and `common_sampler_sample_and_accept_n` takes the IDs, as `common_sampler_sample` already took one. The host argmax over 248,320 logits per row, one row after the other while the GPU waits, is gone from those steps. A tie, a NaN or an infinity in a row sends the whole step to the host sampler, so the accepted tokens are those of the host path (the output is bit-identical). The step takes the IDs only when every row belongs to a reply that samples the argmax and nothing else reads the logits; a replay, a rejection test, a synthetic acceptance, a grammar, token probabilities, a logit bias, an embedding row or a prompt row keep the host path. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS=1` (`localai_verify_ids:true`) turns it on for every NVIDIA GPU of compute capability 8.0 or newer, `LLAMA_LOCALAI_VERIFY_IDS=0` (`localai_verify_ids:false`) keeps the host argmax. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` also reads the logits of each verify step and logs every row whose device ID differs from the host argmax (tests). Rules below. |
 | `0375-cuda-moe-group-needs-shared-experts.patch` | CUDA, MXFP4 and Q5_0 experts at 2 to 8 tokens (extends 0016). On the default setting the grouped expert mat-vec of 0016 runs only while the entries of the window repeat experts: the expected number of entries per distinct expert, `n / (E * (1 - (1 - 1/E)^n))` for `n` = tokens times used experts over `E` experts, must be at least 1.15. A model with many experts and few used (512 with 10 used: 1.02 to 1.08 at 2 to 8 tokens) shares almost nothing, and the grouped kernel (one block of one warp per entry) was 10 to 53 percent slower per call than the upstream kernel at 2 to 6 tokens, which put plain decode at 4 streams a few percent below stock llama.cpp. 32 experts with 4 used (1.18 to 1.55 at 3 to 8 tokens) keeps the grouped kernel. `LLAMA_LOCALAI_MOE_GROUP_SMALL=1` still forces it and `0` turns it off; no new switch. Rules below. |
+| `0390-greedy-verify-rows-taps.patch` | Speculative decoding with a block drafter of the DFlash family (DFlash, DFlash2, DSpark), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0367: such a drafter reads the inputs of some target layers (`cparams.embeddings_layer_inp`), and 0367 kept the host path in those steps, so the logits of every verify row went to the host (7.9 MB for 8 rows) and the host took the argmax of each row while the GPU waited. With the switch the device picks the IDs in those steps too; the layer inputs leave the device by their own copy, as the hidden states of an MTP drafter do in 0367. The conditions of 0367 for the rows and the sampler are unchanged, and a tie, a NaN or an infinity still sends the step to the host sampler (the output is bit-identical). It needs `localai_verify_ids` on. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS_TAPS=1` (`localai_verify_ids_taps:true`) turns it on wherever 0367 is on, `LLAMA_LOCALAI_VERIFY_IDS_TAPS=0` (`localai_verify_ids_taps:false`) keeps the host argmax in those steps. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -4002,6 +4003,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
 | 0366 `localai_attn_glue` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_attn_glue_enabled(id, gate)` or `localai_attn_glue_enabled(id, pad)` is true |
 | 0367 `localai_verify_ids` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_enabled(id)` is true |
+| 0390 `localai_verify_ids_taps` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_taps_enabled(id)` is true (it needs `localai_verify_ids_enabled(id)`) |
 | 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
@@ -11982,3 +11984,55 @@ from 4 tokens on (14 to 57 percent at 5 to 7 tokens) while the rule takes it fro
 model-level run first.
 
 Tests: `device_rules_test` and `patch_switches_test` are unchanged (no new switch, no new device rule).
+
+## Rules for 0390 (the device picks the verify tokens with layer taps)
+
+Status: carried, editor switch `localai_verify_ids_taps` in the row "Faster replies"; it does not take part in Maximum.
+Unset (Automatic): on for the NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer, Jetson Thor and
+GB10 (the rule `auto_verify_ids_taps` of `device_rules.h`, the same class as 0367), off elsewhere. It acts only where
+`localai_verify_ids` (0367) is on. Values: `1` on wherever 0367 is on, `0` the host argmax in the steps with layer taps.
+The output is bit-identical.
+
+Why. A block drafter of the DFlash family (DFlash, DFlash2, DSpark) reads the inputs of some target layers, so the context
+of the target sets `cparams.embeddings_layer_inp`. 0367 kept the host path in every step with such taps. A verify step of
+one reply with a draft of 3 then copied 4 rows of 248,320 logits to the host and took the argmax of each row while the GPU
+waited: on Jetson Thor the host part after the decode was 0.74 ms per step (hostprof `post`), on GB10 the copy of 8 rows is
+7.9 MB (0.15 ms) plus 0.08 ms per row of argmax.
+
+What it does. The condition of `llama_context::decode` that takes the device pick of 0367 also accepts a step with layer
+taps when the rows are verify rows (`greedy->verify`) and `llama_greedy_rows_verify_taps_enabled()` is true. The layer
+inputs leave the device by their own copy, as the hidden states of an MTP drafter do under 0367, so the drafter reads the
+same values. The conditions of the server for the rows and the sampler are those of 0367, and a row with a tie, a NaN or an
+infinity still restores the logits and the host sampler. Plain steps with layer taps (8 replies without drafts) keep the
+host argmax; they are not verify steps.
+
+Output. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` with the switch on compared 4,002 verify rows of DFlash2 steps on Jetson Thor
+with a host argmax: 0 differ.
+
+Speed. Jetson Thor, Qwen4-35B-A3B (public NVFP4 file), the BF16 DFlash2 drafter, the LocalAI gRPC server with 8 slots,
+context 98,304, ubatch 2,048, greedy; 2 boots per arm in the order off, on, on, off; decode tok/s per reply (mean of the
+replies of a group, mean of 3 groups of prompts, the same groups in every boot), means of the two boots of an arm. Plain
+decode and MTP ran with the switch at `0` and unset as controls: 0390 does not act there, so their differences show the
+spread between boots. Thor reports no SM clock; the graphics clock was 873 to 1,260 MHz before each boot and 1,314 to
+1,386 MHz after it, at 26 to 29 W.
+
+| Cell | off | on | on against off | the two pairs |
+|---|---:|---:|---|---|
+| DFlash2, 8 replies, structured text | 26.5 | 28.6 | 7.9% faster | 10.1% / 5.7% faster |
+| DFlash2, 8 replies, documents | 22.1 | 22.8 | 3.4% faster | 4.5% / 2.3% faster |
+| DFlash2, 1 reply, conversation | 70.3 | 71.5 | 1.8% faster | 2.4% / 1.1% faster |
+| DFlash2, 1 reply, documents | 78.1 | 79.2 | 1.4% faster | 2.6% / 0.2% faster |
+| DFlash2, 1 reply, structured text | 111.3 | 109.8 | 1.4% slower | 2.3% / 0.3% slower |
+| plain decode (control), 4 cells | | | 0.7% slower to 1.2% faster | |
+| MTP (control), 2 cells | | | 0.4% slower, 1.9% faster | |
+
+The two cells of 8 replies are faster beyond the spread of the controls. The single-reply cells are inside it. In the
+single-reply structured text all of the loss is in the first group of prompts: the adaptive draft length chose shorter
+windows in the boots with the switch on (mean length 5.8 and 6.0 against 7.6 and 6.6), and the second and third groups were
+faster in both pairs. The 0367 measurements show the same variance of that group between boots. The host profile agrees
+with the cells: in the verify step of 4 rows the host part after the decode fell from 0.74 ms to 0.09 to 0.11 ms.
+
+Discrete GPUs. The rule leaves the switch off there; the host path is unchanged. Before the rule admits a discrete card, a
+DFlash2 decode run with the switch at `0` and `1` on that card must be faster in every round.
+
+Tests: `device_rules_test` has the row of the rule and `patch_switches_test` the row of the variable.

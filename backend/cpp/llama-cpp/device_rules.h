@@ -136,6 +136,12 @@ inline bool auto_attn_glue(const props & d) {
 inline bool auto_verify_ids(const props & d) {
     return nvidia_unified_measured(d);
 }
+// 0390 localai_verify_ids_taps (bit-identical: the device pick of 0367 also in the verify steps that hand layer inputs to a
+// block drafter of the DFlash family). The same class as 0367: Jetson Thor and GB10, where the host argmax of a row costs
+// 0.2 ms and 0.08 ms and the GPU idles meanwhile. A discrete card has its own memory and was not measured.
+inline bool auto_verify_ids_taps(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {
     return nvidia_unified_op_tested(d); // Orin: op tests only
