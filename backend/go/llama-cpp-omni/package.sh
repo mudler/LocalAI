@@ -8,7 +8,8 @@
 #                      the fork's default reference voice, at the path the
 #                      server opens it from its working directory
 #   lib/               on Linux the loader, glibc and every library the
-#                      server links, the CUDA ones on a CUDA build
+#                      server links, the CUDA, ROCm or Vulkan ones on a GPU
+#                      build; empty on Darwin
 #
 # llama-omni-server and default_ref_audio.wav come from `make engine`,
 # grpc-server from `make grpc-server`.
@@ -33,7 +34,9 @@ mkdir -p "$PACKAGE_DIR/tools/omni/assets/default_ref_audio"
 cp -avf "$CURDIR/default_ref_audio.wav" "$PACKAGE_DIR/tools/omni/assets/default_ref_audio/"
 
 if [ "$(uname -s)" = "Darwin" ]; then
-	echo "package.sh: no Darwin image yet; the static server needs only system dylibs"
+	# The server is one static binary with the Metal library embedded, so it
+	# needs only system libraries and frameworks; lib/ stays empty.
+	echo "package.sh: Darwin package has no bundled libraries"
 	exit 0
 fi
 
