@@ -199,7 +199,7 @@ description. `patch` ignores all of it.
 | `backend_sampling.h` | The backend (`grpc-server.cpp`, no patch), replies with a temperature above 0: the token of a plain chain (temperature, top-k, top-p, min-p, a seeded draw) is picked on the GPU by the backend sampler of upstream llama.cpp, so the step does not copy the logits row to the host and does not sample there. **Changes the output** in rare seeded draws (the GPU adds in another order; the distribution is the same). Auto: on when the GPU shares its memory with the CPU and the model does not draft, off elsewhere; `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=0` (`localai_gpu_sample_temp:false`) turns it off and `LLAMA_LOCALAI_GPU_SAMPLE_TEMP=1` (`localai_gpu_sample_temp:true`) turns it on for every GPU. A request with a penalty, DRY, XTC, typical-p, Mirostat, top-n-sigma, adaptive-p, a logit bias, token probabilities or a grammar keeps the host chain, as do more than 8 requests at once. The rules and the figures are in "Rules for the temperature chain". A second switch of the same file, `LLAMA_LOCALAI_GPU_SAMPLE_PENALTY=0` (`localai_gpu_sample_penalty:false`), lets a greedy or temperature chain with a repeat, frequency or presence penalty (window of 1 to 1024 tokens) use the same backend sampler; Auto: on under the same rule, `LLAMA_LOCALAI_GPU_SAMPLE_PENALTY=1` (`localai_gpu_sample_penalty:true`) turns it on for every GPU. Rules in "Rules for penalties on the backend". |
 | `draft_policy.h` | The backend (`grpc-server.cpp`, no patch), a model with its MTP head inside the file and no draft length set, one request at a time: the drafter drafts a fixed 3 tokens at every step with p_min 0, with no arms, no rests and no confidence cut, as it already does for several requests ("Rules for 0017"). The model verifies every draft token, so the output is the same. Auto: on for NVIDIA GB10 and for an AMD GPU that shares the memory of the CPU (`auto_mtp_shared_fixed`, "Fixed MTP drafts on a Strix Halo" below), off elsewhere; `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=1` (`localai_mtp_one_stream:true`) turns it on for any load and `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=2` (`localai_mtp_one_stream:false`) goes back to the earlier behaviour (the path starts at 2 streams); 0 turns the whole multi-stream path off, which no option writes. GB10, Qwen4-35B-A3B NVFP4, one request: documents +22%, conversation +42%, structured text +11%, prose +8%; 4 and 8 requests -3% to +7%. Discrete GPUs, Thor and block drafters are unchanged by this switch. A second switch of the same file, `LLAMA_LOCALAI_SPEC_LEN_TUNE=1` (`localai_mtp_len_tune:true`), measures the draft length instead of fixing it (see "Measured MTP draft length" below); auto: on when every GPU of the load is an NVIDIA card with its own memory and the model has its MTP head inside the file and no draft length set; `LLAMA_LOCALAI_SPEC_LEN_TUNE=0` (`localai_mtp_len_tune:false`) goes back to automatic mode. A third switch, `LLAMA_LOCALAI_SPEC_WINDOW_PRICE=1` (`localai_draft_window_price:true`), prices the draft length of every round of the many-stream path from the measured step time of each length and the chance of each draft position, the same length for every slot of the round, with the length the path drafts without it as a checked floor (see "Window price of the MTP draft length" below); off by default (it measured slower on an RTX 5090); it acts from 2 streams, and a length the user set turns it off. `LLAMA_LOCALAI_SPEC_WINDOW_PRICE=0` (`localai_draft_window_price:false`) keeps the fixed or measured length. A fourth switch, `LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1` (`localai_draft_accept_gate:true`), acts where the many-stream path drafts a fixed length: it drafts 5 tokens while the measured acceptance of the first two draft positions is at or above 0.84 and returns to the fixed length at or below 0.79 (see "Acceptance gate of the fixed draft length" below); off by default; a length the user set turns it off, and the window price replaces it when both are on. `LLAMA_LOCALAI_SPEC_ACCEPT_GATE=0` (`localai_draft_accept_gate:false`) keeps the fixed length. On the fixed-length path (GB10, Thor) new requests whose prompts the drafter read, and a step in which every slot still holds a draft to verify, no longer count as a rest of the drafter (no wake of 32 plain steps); see "No false rests of the drafter" below. `LLAMA_LOCALAI_SPEC_PENDING_REST=1`, env only, restores the old reading. A fifth switch, `localai_dflash_one_stream` (`LLAMA_LOCALAI_DFLASH_ONE_STREAM`), is for a DFlash-family drafter alone in automatic mode with no draft length set: one decoding stream takes the many-stream path and drafts a fixed 3 tokens at every step, 7 while the acceptance gate is open (`mode_params::one_fixed_len` and `one_gate_len`; the gate opens when the first two draft positions are accepted at 0.84 or more on average and closes at 0.79, with the guard of `localai_draft_accept_gate`; no arms, no rests of the drafter, no verdicts), and two and more streams keep their rule; Automatic turns it on for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU at compute capability 11.0 or newer (`auto_dflash_one_stream` in `device_rules.h`), and the server then also writes `LLAMA_LOCALAI_SPEC_MULTI_STREAMS=1`. `LLAMA_LOCALAI_DFLASH_ONE_STREAM=1` (`localai_dflash_one_stream:true`) turns it on for any GPU load with such a drafter, `LLAMA_LOCALAI_DFLASH_ONE_STREAM=0` (`localai_dflash_one_stream:false`) keeps the arms of one stream; for any other drafter the server writes `0`. See "One stream with a DFlash-family drafter" below. The figures are in "Rules for 0017". |
 | `draft_vocab_policy.h` | The backend (`grpc-server.cpp`, no patch), the guard of the draft vocabulary of an MTP head: paired probes compare the shortlist and the full head on the same replies instead of alternating windows. The model verifies every draft token, so the output is the same. Auto: on for NVIDIA GB10 and for an AMD GPU that shares the memory of the CPU, with the one-stream drafts and, without the variable, wherever `localai_mtp_wide` is on (Jetson Thor); and for an MTP head in a separate draft file (NemoChonk) on a load whose GPUs are NVIDIA GPUs that share the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, `auto_mtp_file_vocab_paired`; Jetson Thor, NemoChonk, two boots each way: one stream documents 4% faster and structured text level, four streams within the spread of the runs, because the windows of the earlier rule already held the short list for most of a run); a discrete card keeps the windows; `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=1` (`localai_mtp_vocab_paired:true`) forces them on and `LLAMA_LOCALAI_SPEC_VOCAB_PAIRED=0` (`localai_mtp_vocab_paired:false`) keeps the windows. Paired probes alone: +9% to +18% at one stream on three kinds of text on GB10. The full head replaces the shortlist only when its extra tokens pay for its extra drafter time and two probes in a row say so; a probe in which the slot count changes is dropped (guard fix, rules below). The rules are in "Rules for 0018 and 0019 (draft vocabulary trim)". |
-| `draft_quant.h` | The backend (`grpc-server.cpp`, no patch), a drafter file with full-precision weights (BF16, F16 or F32 matrices) given as the draft model, for example a DFlash-family drafter or an MTP draft model: the file is quantized once to Q8_0 into `.localai-draft-cache/` next to it and that copy is loaded. The model verifies every draft token, so each emitted token is its own pick. Any error loads the original file; a file that is already quantized is not changed. Auto: on for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU at compute capability 11.0 or newer (`auto_draft_quant` in `device_rules.h`), off elsewhere; `LLAMA_LOCALAI_DRAFT_QUANT=1` (`localai_draft_quant:true`) turns it on for any load, `LLAMA_LOCALAI_DRAFT_QUANT=0` (`localai_draft_quant:false`) loads the file as it is. When the device rule turns it on, the server writes the variable, so the report shows it on. Qwen4-35B-A3B, DFlash2 drafter: 754 MiB (BF16) to 401 MiB (Q8_0); one stream 3.5% to 4.8% faster on Jetson Thor; greedy output equal on 24 of 24 prompts. See "A quantized copy of a full-precision drafter" below. |
+| `draft_quant.h` | The backend (`grpc-server.cpp`, no patch), a drafter file given as the draft model whose BF16 or F16 matrices are at least a quarter of its weight bytes, for example a DFlash-family drafter or an MTP draft model: those matrices are quantized once to Q8_0 into `.localai-draft-cache/` next to it, the tensors that are already quantized or F32 keep their type, and that copy is loaded. The model verifies every draft token, so each emitted token is its own pick. Any error loads the original file; a file that is mostly quantized is loaded as it is. Auto: on for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU at compute capability 11.0 or newer (`auto_draft_quant` in `device_rules.h`), off elsewhere; `LLAMA_LOCALAI_DRAFT_QUANT=1` (`localai_draft_quant:true`) turns it on for any load, `LLAMA_LOCALAI_DRAFT_QUANT=0` (`localai_draft_quant:false`) loads the file as it is. When the device rule turns it on, the server writes the variable, so the report shows it on. Qwen4-35B-A3B, DFlash2 drafter: 754 MiB (BF16) to 401 MiB (Q8_0); one stream 3.5% to 4.8% faster on Jetson Thor; greedy output equal on 24 of 24 prompts. NemoChonk Nano, MTP draft file (BF16 matrices, MXFP4 experts): 4,858 to 3,349 MiB; one stream 6.4% to 9.5% faster on GB10. See "A quantized copy of a full-precision drafter" below. |
 
 ## Runtime switches
 
@@ -1975,21 +1975,30 @@ tokens are proposed.
 
 The rules.
 
-- The switch acts only when every weight matrix of the file is BF16, F16 or F32 (bias vectors are ignored). A file with
-  any quantized matrix is loaded as it is.
-- The copy is Q8_0. It is written once to `.localai-draft-cache/` next to the drafter file. Its name holds a hash of the
+- The switch acts when the BF16 and F16 matrices hold at least a quarter of the weight bytes of the file (F32 tensors
+  and bias vectors are not counted; `make_plan` in `draft_quant.h`). A file that is mostly quantized is loaded as it
+  is.
+- In the copy the BF16 and F16 matrices become Q8_0. Every tensor that is already quantized or F32 keeps its type:
+  the quantize step gets one override per such tensor, an exact name with its own type, and an override to the
+  current type copies the tensor unchanged. So no weight is quantized twice (the MXFP4 experts of an MTP file stay
+  MXFP4), and a small F32 projection stays F32. A file with BF16 or F16 matrices only gives the same copy as a plain
+  Q8_0 quantize step.
+- The copy is Q8_0 where it is converted. It is written once to `.localai-draft-cache/` next to the drafter file. Its name holds a hash of the
   source file and of the type, so a changed source or type gives a new name.
 - A side file with the suffix `.ok` holds the hash of the copy. The server checks it at every load, and a copy that
   does not match is made again.
 - Any error (no write access, no disk space, a failed quantize step, a failed check) loads the original file.
-- Costs: about 400 MiB of disk next to the drafter and a few seconds at the first load. Later loads only check the hash.
+- Costs: the disk of the copy next to the drafter (about 400 MiB for the DFlash2 drafter of Qwen4-35B-A3B, 3.3 GB for
+  the MTP file of NemoChonk Nano) and some seconds at the first load (2.3 s and 18.7 s). Later loads only check the hash.
 - Unset: the device rule `auto_draft_quant` in `device_rules.h` (NVIDIA GPUs that share the memory of the CPU, compute
   capability 11.0 or newer). `LLAMA_LOCALAI_DRAFT_QUANT=1` or `localai_draft_quant:true` turns it on for any load.
   `LLAMA_LOCALAI_DRAFT_QUANT=0` or `localai_draft_quant:false` loads the file as it is.
 - When the device rule turns it on, the server writes `LLAMA_LOCALAI_DRAFT_QUANT=1`, so the report of loaded switches
   shows it on.
 - Discrete cards: the device rule keeps it off (the drafter is loaded as it is). It has not been measured on a
-  discrete card.
+  discrete card. The copy is smaller, so it cannot need more memory there, but it changes the drafter's kernels (Q8_0
+  instead of BF16 matrix products), and on a card with its own memory the drafter's weight reads are a smaller part
+  of the round. So the gain is not known and the rule waits for a measurement.
 
 Why. The drafter reads all its weights at every drafted round. Q8_0 halves the bytes of a BF16 file. Qwen4-35B-A3B,
 DFlash2 drafter: 754 MiB (BF16) to 401 MiB (Q8_0). One stream decoded 3.5% to 4.8% faster on Jetson Thor with the
@@ -2015,6 +2024,33 @@ Jetson Thor (same model and drafter, cells struct1, docs1, docs8, struct8 in one
 struct1 93.3 against 91.8, docs1 83.1 against 80.8, docs8 22.3 against 22.6, struct8 27.4 against 27.8. The Thor
 8-stream cells are inside the spread of the boots (docs8 22.1 to 22.9, struct8 26.1 to 28.0). The first load made
 the copy in 2.3 s. Later loads took 0.85 s for the check.
+
+NemoChonk Nano with its MTP draft file (`blk.40` is the MTP layer: BF16 attention, shared expert, head and embedding,
+MXFP4 experts). The file has 13 BF16 matrices (3,220 MiB of 4,858 MiB) and 2 MXFP4 expert matrices, so the old rule
+(every matrix full precision) loaded it as it is. The copy: the 13 BF16 matrices become Q8_0 (the head and the
+embedding 1,536 to 816 MiB each), the 2 MXFP4 expert matrices are copied unchanged, 4,858 to 3,349 MiB, made in 18.7 s
+at the first load.
+
+NVIDIA GB10 (SM clock 2,184 to 2,190 MHz), NemoChonk Nano and its MTP draft file, the default load (8 slots, context
+98,304, ubatch 2,048). Cells in one server in the order docs1, struct1, docs4, struct4; two boots per arm in ABBA order.
+Client tokens/s per stream, mean of the measured groups (the two boots in brackets), Automatic (the copy) against
+`LLAMA_LOCALAI_DRAFT_QUANT=0`:
+
+| cell | copy | MTP file as it is | |
+|---|---|---|---|
+| docs1 | 50.4 (50.1, 50.6) | 46.0 (46.1, 45.9) | 9.5% faster, every group faster in both boots |
+| struct1 | 71.5 (72.2, 70.9) | 67.2 (67.3, 67.0) | 6.4% faster, every group faster in both boots |
+| docs4 | 37.8 (41.0, 34.7) | 39.1 (40.3, 37.9) | inside the spread of the boots |
+| struct4 | 36.9 (37.0, 36.9) | 35.7 (35.8, 35.7) | 3.4% faster, every group faster |
+
+Draft acceptance over each boot: 0.588 and 0.567 with the copy, 0.598 and 0.581 without (2% lower on the mean; one
+boot with the copy is inside the range without it). The copy drafts more tokens per boot (6,039 and 6,646 against
+5,650 and 6,031), because each draft round costs less. Greedy output at one stream (24 prompts) with the automatic
+draft controller is not equal from run to run on this model, even with nothing changed: the file as it is against
+itself gave 16 of 24 equal, the copy against the file as it is 15 and 16 of 24. Every difference starts at a near tie
+of the target (top-2 gap 0.01 to 0.17 nats). The controller times its arms, so the verify batches differ from run to
+run, and the kernels do not give the same bits for every batch shape. The copy gives no more differences than that
+floor.
 
 Discrete GPUs: not measured. With the switch unset they load the file as it is. To turn it on for a class, measure
 it and change `auto_draft_quant` in `device_rules.h`.

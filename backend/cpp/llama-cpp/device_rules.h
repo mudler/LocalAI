@@ -353,8 +353,8 @@ inline bool auto_gpu_sample_penalty(const std::vector<props> & gpus) {
     return load_shares_cpu_memory(gpus);
 }
 
-// localai_draft_quant (draft_quant.h; the target checks every draft token): a full-precision drafter is quantized
-// once to Q8_0 next to it and that copy is loaded. On for a load whose GPUs are NVIDIA GPUs that share the memory of
+// localai_draft_quant (draft_quant.h; the target checks every draft token): the BF16 and F16 matrices of a drafter
+// are quantized once to Q8_0 next to it (quantized and F32 tensors keep their type) and that copy is loaded. On for a load whose GPUs are NVIDIA GPUs that share the memory of
 // the CPU, compute capability 11.0 or newer, where the drafter's weight reads are a measured part of the round. A
 // discrete card loads the drafter as it is until it is measured.
 inline bool auto_draft_quant(const std::vector<props> & gpus) {

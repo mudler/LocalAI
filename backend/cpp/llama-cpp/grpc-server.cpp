@@ -1321,46 +1321,46 @@ static bool localai_on_strix_vulkan() {
     return strix;
 }
 
-// localai_draft_quant (draft_quant.h): a full-precision drafter (BF16, F16, F32 weight matrices) is quantized
-// once to Q8_0 into `.localai-draft-cache/` next to it and that copy is loaded. Its weights are read at every
-// drafted round: Qwen4-35B-A3B's DFlash2 drafter is 754 MiB in BF16 and 401 MiB in Q8_0, and one stream decoded
-// 3.5 to 4.8% faster with the copy on Jetson Thor. Unset: the device rule (auto_draft_quant); 0 loads the file as
-// it is. Any error loads the file as it is.
-static bool localai_gguf_full_precision(const std::string & path) {
+// localai_draft_quant (draft_quant.h): the BF16 and F16 matrices of a drafter are quantized once to Q8_0 into
+// `.localai-draft-cache/` next to it and that copy is loaded; quantized matrices (the MXFP4 experts of an MTP file)
+// keep their type. The weights are read at every drafted round: Qwen4-35B-A3B's DFlash2 drafter is 754 MiB in BF16
+// and 401 MiB in Q8_0, and one stream decoded 3.5 to 4.8% faster with the copy on Jetson Thor. Unset: the device
+// rule (auto_draft_quant); 0 loads the file as it is. Any error loads the file as it is.
+static draft_quant::plan localai_gguf_draft_plan(const std::string & path) {
     gguf_init_params gp = { /*no_alloc=*/true, /*ctx=*/nullptr };
     gguf_context * g = gguf_init_from_file(path.c_str(), gp);
     if (g == nullptr) {
-        return false;
+        return {};
     }
-    bool full = true;
-    int64_t matrices = 0;
+    std::vector<draft_quant::tensor_info> ts;
     for (int64_t i = 0; i < gguf_get_n_tensors(g); ++i) {
         const ggml_type t = gguf_get_tensor_type(g, i);
         const std::string name = gguf_get_tensor_name(g, i);
-        if (name.size() > 5 && name.compare(name.size() - 5, 5, ".bias") == 0) {
-            continue;
+        if (t == GGML_TYPE_F32 || (name.size() > 5 && name.compare(name.size() - 5, 5, ".bias") == 0)) {
+            continue;   // norms, biases and other F32 tensors stay as they are
         }
-        if (t == GGML_TYPE_BF16 || t == GGML_TYPE_F16) {
-            matrices++;
-        } else if (t != GGML_TYPE_F32) {
-            full = false;
-        }
+        draft_quant::tensor_info ti;
+        ti.name = name;
+        ti.full = t == GGML_TYPE_BF16 || t == GGML_TYPE_F16;
+        ti.quantized = ggml_is_quantized(t);
+        ti.bytes = gguf_get_tensor_size(g, i);
+        ts.push_back(ti);
     }
     gguf_free(g);
-    return full && matrices > 0;
+    return draft_quant::make_plan(ts);
 }
 
-static std::string localai_draft_quant_path(const std::string & src) {
+static std::string localai_draft_quant_path(const std::string & src, const std::string & model) {
     const char * e = std::getenv("LLAMA_LOCALAI_DRAFT_QUANT");
     const bool on = e != nullptr ? !strcmp(e, "1") : localai_dev::auto_draft_quant(localai_load_gpus());
-    if (!on || src.empty()) {
-        return src;
+    if (!on || src.empty() || src == model) {
+        return src;   // an MTP head inside the target file: the target is not copied
     }
     if (e == nullptr) {
         localai_default_env("LLAMA_LOCALAI_DRAFT_QUANT", "1");   // the report shows the switch on
     }
     draft_quant::io f;
-    f.full_precision = localai_gguf_full_precision;
+    f.worth = [](const std::string & p) { return localai_gguf_draft_plan(p).worth; };
     f.make_dir = [](const std::string & d) {
         std::error_code ec;
         std::filesystem::create_directories(d, ec);
@@ -1381,9 +1381,32 @@ static std::string localai_draft_quant_path(const std::string & src) {
         return (bool) out;
     };
     f.quantize = [](const std::string & s, const std::string & d) {
+        // every quantized or F32 tensor keeps its type (the MXFP4 experts of an MTP file, a small F32 projection):
+        // an override with its own type copies it unchanged, so only BF16 and F16 matrices become Q8_0
+        std::vector<std::pair<std::string, ggml_type>> keep;
+        {
+            gguf_init_params gp = { /*no_alloc=*/true, /*ctx=*/nullptr };
+            gguf_context * g = gguf_init_from_file(s.c_str(), gp);
+            if (g == nullptr) {
+                return false;
+            }
+            for (int64_t i = 0; i < gguf_get_n_tensors(g); ++i) {
+                const ggml_type t = gguf_get_tensor_type(g, i);
+                if (ggml_is_quantized(t) || t == GGML_TYPE_F32) {
+                    keep.emplace_back(draft_quant::exact_pattern(gguf_get_tensor_name(g, i)), t);
+                }
+            }
+            gguf_free(g);
+        }
+        std::vector<llama_model_tensor_override> ov;
+        for (const auto & k : keep) {
+            ov.push_back({ k.first.c_str(), k.second });
+        }
+        ov.push_back({ nullptr, GGML_TYPE_COUNT });
         llama_model_quantize_params qp = llama_model_quantize_default_params();
         qp.ftype = LLAMA_FTYPE_MOSTLY_Q8_0;
         qp.nthread = (int32_t) std::max(1u, std::thread::hardware_concurrency());
+        qp.tt_overrides = keep.empty() ? nullptr : ov.data();
         return llama_model_quantize(s.c_str(), d.c_str(), &qp) == 0;
     };
     f.rename = [](const std::string & a, const std::string & b) {
@@ -1535,7 +1558,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
     // Draft model for speculative decoding
     if (!request->draftmodel().empty()) {
-        params.speculative.draft.mparams.path = localai_draft_quant_path(request->draftmodel());
+        params.speculative.draft.mparams.path = localai_draft_quant_path(request->draftmodel(), request->modelfile());
         // Default to draft type if a draft model is set but no explicit type.
         // Upstream made the speculative type a vector (ggml-org/llama.cpp#22838)
         // and renamed COMMON_SPECULATIVE_TYPE_DRAFT -> ..._DRAFT_SIMPLE (#22964).
