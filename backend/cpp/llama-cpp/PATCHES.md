@@ -2085,6 +2085,41 @@ struct8; two boots per arm in ABBA order. Client tokens/s per stream, on against
 | docs8 | 34.0 | 32.8 |
 | struct8 | 42.2 | 37.8 |
 
+### The acceptance gate opens on the drafts of a new request (draft_policy.h, LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN)
+
+A closed gate opened only after `gate_min_seen` (48) verified drafts over its long memory (`gate_decay` 0.993). After
+earlier text that accepted less, structured requests at one stream reached the open mark (0.84) after about 120
+verified drafts, often after the request was over. On NVIDIA GB10 (Qwen4-35B-A3B NVFP4, DFlash2, one stream), two
+boots of one build gave struct1 112 and 126 tokens/s per stream, by when the gate first opened.
+
+While the gate is closed and half of the decoding streams are new requests, the drafts of the new requests are also
+counted apart. After 24 of them (`gate_fresh_open_n`), and once more after 48, a score of 0.84 or more opens the gate
+with those drafts as its memory. Then the close mark (0.79) and the fresh-evidence close check apply as before. The
+target verifies every draft token. `LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0` opens on the long memory only.
+
+Where it acts: only where the acceptance gate runs (by default one stream under `localai_dflash_one_stream`, NVIDIA
+GPUs that share the memory of the CPU at compute capability 11.0 or newer). A discrete card has no gate by default.
+
+The unit sim (`test_gate_fresh_open`, random acceptance, 400 seeds) has 3 prose requests, 4 structured, then documents
+and prose. The first structured requests are 7% and 12% faster, and no request is more than 1.5% slower. Prose opens
+the gate in under 6% of its rounds.
+
+NVIDIA GB10 (Qwen4-35B-A3B NVFP4, DFlash2 drafter, SM clock 2,184 to 2,190 MHz). Four boots per arm in ABBA order;
+off means `LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0`. Client tokens/s per stream. A cell is one warm-up request and three
+measured requests on different prompts, so the numbers below are the mean of the three, with the median in brackets:
+
+| cell | off | on |
+|---|---|---|
+| struct1 | 121.2 (121.1) | 144.1 (121.5) |
+| docs1 | 94.2 (99.0) | 93.9 (99.2) |
+| conv1 | 82.9 (82.6) | 83.1 (82.6) |
+| docs8 | 32.7 (32.4) | 33.4 (33.2) |
+| struct8 | 40.7 (41.7) | 41.1 (41.0) |
+
+On, the first measured struct1 request runs at 205.0 tokens/s against 135.6 tokens/s in all four boots, so it is 51%
+faster: the gate opens within that request. The next two requests are level, because the long memory has opened
+the gate by then in both arms. The other cells are level within the spread of the boots.
+
 ### No false rests of the drafter on the fixed-length path (draft_policy.h)
 
 Where the many-stream path drafts a fixed length (GB10 and Jetson Thor, `multi_fixed`), a rest of the drafter is followed by 32 plain "wake" steps before it drafts again, because a drafter that skipped batches cannot catch up. Two kinds of step were booked as rests although the drafter had processed everything:

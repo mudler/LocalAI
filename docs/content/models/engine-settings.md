@@ -463,9 +463,11 @@ requests are new. Before, each loss doubled the hold, up to 512 steps, and the h
 the next requests. The acceptance gate of one request (`localai_dflash_one_stream`,
 `localai_draft_accept_gate`) now also checks the first 48 drafts of a new request, and closes
 when they accept too few. Before, the gate kept the memory of the earlier requests, so documents
-after structured text drafted too many tokens. The backend environment variables
-`LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0` and `LLAMA_LOCALAI_SPEC_GATE_FORGET=0` give back the earlier
-behavior. The model verifies every draft token, so the output does not change.
+after structured text drafted too many tokens. A closed gate also opens on the first 24 or 48 drafts
+of a new request when they accept enough, so structured requests after other text draft long earlier.
+The backend environment variables
+`LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0`, `LLAMA_LOCALAI_SPEC_GATE_FORGET=0` and
+`LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0` give back the earlier behavior. The model verifies every draft token, so the output does not change.
 
 In Automatic, an MTP draft has at most 6 tokens. On Jetson Thor, for a
 model with the MTP head in its own file, the limit is 16, and text that

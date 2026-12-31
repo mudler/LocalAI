@@ -1033,6 +1033,117 @@ static void test_gate_forgets_across_requests() {
     EXPECT(mode_params().gate_forget, "on by default");
 }
 
+// A random one-stream sim of the acceptance gate: position i of a draft is accepted with probability p[i] once the
+// earlier ones were; the first start_rounds rounds of a request accept with p scaled by start_scale (the first drafts
+// of a reply accept less on all text). Returns the share of rounds with a draft of 7 or more.
+struct rand_text {
+    std::vector<double> p;
+};
+static const rand_text TEXT_STRUCT = { { 0.87, 0.87, 0.80, 0.75, 0.70, 0.65, 0.60 } };
+static const rand_text TEXT_DOCS   = { { 0.81, 0.77, 0.70, 0.60, 0.55, 0.50, 0.45 } };
+static const rand_text TEXT_PROSE  = { { 0.72, 0.68, 0.60, 0.50, 0.45, 0.40, 0.35 } };
+
+struct rand_one {
+    uint64_t rng = 1;
+    int64_t  task = 100;
+    int      start_rounds = 10;
+    double   start_scale = 0.8;
+    double   tok = 0.0, us = 0.0; // of the last request
+    double next() {
+        rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+        return (double) (rng >> 11) / (double) (1ULL << 53);
+    }
+    double request(policy & pol, const rand_text & t, int rounds) {
+        task++;
+        int lng = 0;
+        tok = 0.0;
+        us = 0.0;
+        for (int r = 0; r < rounds; ++r) {
+            const auto k = pol.plan({ { 0, task, 8, 100 } });
+            pol.observe_step(30000 + 1000 * k[0], 1 + k[0], true);
+            us += 30000 + 1000 * k[0];
+            tok += 1;
+            if (k[0] <= 0) {
+                continue;
+            }
+            lng += k[0] >= 7;
+            int a = 0;
+            while (a < k[0] && a < (int) t.p.size() && next() < t.p[a] * (r < start_rounds ? start_scale : 1.0)) {
+                a++;
+            }
+            pol.observe_accept(0, k[0], a, nullptr);
+            tok += a;
+        }
+        return (double) lng / rounds;
+    }
+};
+
+static mode_params one_gate_params() {
+    mode_params mp = waking_multi();
+    mp.multi_len = 3;
+    mp.multi_fixed = false;
+    mp.multi_streams = 1;
+    mp.one_fixed_len = 3;
+    mp.one_gate_len = 7;
+    return mp;
+}
+
+// The gate at one stream, random acceptance (rand_one). After 3 prose requests, 4 structured ones, then documents and
+// prose. Mean over seeds of the share of long rounds in each request.
+static void gate_rand_scenario(const mode_params & mp, int seeds, double out[9], double spd[9] = nullptr) {
+    double dummy[9];
+    if (!spd) spd = dummy;
+    for (int i = 0; i < 9; ++i) out[i] = spd[i] = 0.0;
+    for (int sd = 0; sd < seeds; ++sd) {
+        policy pol(params(), true, mp);
+        rand_one g;
+        g.rng = 1000 + 7919 * (uint64_t) sd;
+        for (int i = 0; i < 3; ++i) g.request(pol, TEXT_PROSE, 100);
+        const rand_text * seq[9] = { &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_STRUCT, &TEXT_DOCS, &TEXT_DOCS,
+                                     &TEXT_PROSE, &TEXT_PROSE, &TEXT_DOCS };
+        for (int i = 0; i < 9; ++i) {
+            out[i] += g.request(pol, *seq[i], 100) / seeds;
+            spd[i] += 1e6 * g.tok / g.us / seeds;
+        }
+    }
+}
+
+// gate_fresh_open: structured requests after prose open the gate within the request; documents and prose are not
+// slower (random acceptance, 400 seeds, sim time of a round 30 ms plus 1 ms a draft token).
+static void test_gate_fresh_open() {
+    double o_off[9], v_off[9], o_on[9], v_on[9];
+    mode_params mp = one_gate_params();
+    mp.gate_fresh_open = false;
+    gate_rand_scenario(mp, 400, o_off, v_off);
+    mp.gate_fresh_open = true;
+    gate_rand_scenario(mp, 400, o_on, v_on);
+    EXPECT(v_on[0] > 1.04 * v_off[0] && v_on[1] > 1.04 * v_off[1], "the first structured requests after prose are faster");
+    EXPECT(o_on[1] > 0.5, "the second structured request drafts the gate length for most of its rounds");
+    for (int i = 2; i < 9; ++i) {
+        EXPECT(v_on[i] > 0.985 * v_off[i], "no request is slower");
+    }
+    EXPECT(o_on[6] < 0.06 && o_on[7] < 0.02, "prose seldom opens the gate");
+    setenv("LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN", "0", 1);
+    EXPECT(!mode_params().gate_fresh_open, "LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN");
+    EXPECT(mode_params().gate_fresh_open, "on by default");
+}
+
+static void test_gate_rand_report() {
+    if (!std::getenv("DPT_GATE_RAND")) {
+        return;
+    }
+    for (const double at : { 0.0, 0.84, 0.86, 0.88 }) {
+        mode_params mp = one_gate_params();
+        mp.gate_fresh_open = at > 0.0;
+        mp.gate_fresh_open_at = at;
+        double o[9], v[9];
+        gate_rand_scenario(mp, 400, o, v);
+        std::fprintf(stderr, "fresh_open at %.2f: long share struct %.2f %.2f %.2f %.2f | docs %.3f %.3f | prose %.3f %.3f | docs %.3f\n", at, o[0], o[1], o[2], o[3], o[4], o[5], o[6], o[7], o[8]);
+        std::fprintf(stderr, "                  tok/s    struct %.2f %.2f %.2f %.2f | docs %.3f %.3f | prose %.3f %.3f | docs %.3f\n", v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    }
+}
+
 static void test_multi_respects_caps_and_one_stream() {
     // a slot with cap 2 drafts at most 2; one stream keeps the arms and rests like before
     policy pol(params(), true, waking_multi());
@@ -1878,6 +1989,8 @@ int main() {
     test_multi_recovers();
     test_multi_hold_fix();
     test_gate_forgets_across_requests();
+    test_gate_fresh_open();
+    test_gate_rand_report();
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();

@@ -537,6 +537,16 @@ struct mode_params {
     // next structured request). LLAMA_LOCALAI_SPEC_GATE_FORGET=0 keeps one memory for all requests.
     bool    gate_forget      = env_int_or("LLAMA_LOCALAI_SPEC_GATE_FORGET", 1) != 0;
     int32_t gate_fresh       = 48;
+    // A closed gate opens only after gate_min_seen verified drafts over its long memory, so after earlier text that
+    // accepted less it opened about 120 drafts into structured requests, often after the request was over (NVIDIA
+    // GB10, Qwen4-35B-A3B, DFlash2, one stream: struct1 112 or 126 tokens/s by when the gate opened). With
+    // gate_fresh_open, the drafts of a new request are also counted apart while the gate is closed. After
+    // gate_fresh_open_n of them, and once more after twice as many, a score of gate_fresh_open_at or more opens the
+    // gate, with those drafts as its memory. The fresh-evidence close check above then applies as before.
+    // LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN=0 opens on the long memory only.
+    bool    gate_fresh_open    = env_int_or("LLAMA_LOCALAI_SPEC_GATE_FRESH_OPEN", 1) != 0;
+    int32_t gate_fresh_open_n  = 24;
+    double  gate_fresh_open_at = 0.84;
     int32_t gate_check    = 32;   // timed rounds of the floor length before the long one runs,
     int32_t gate_check_long = 64; // and of the long length before the guard compares them
     double  gate_stretch  = 1.5;  // the long round may take this many times the floor round
@@ -1330,7 +1340,7 @@ public:
             gate_new += n_new;
             if (n_new > 0 && 2 * gate_new >= n_in) {
                 gate_new = 0;
-                gate_fresh_on = gate_open; // a closed gate keeps its memory: opening needs gate_min_seen drafts
+                gate_fresh_on = gate_open || mode_par.gate_fresh_open; // a closed gate keeps its memory unless gate_fresh_open
                 gate_fresh_counts.clear();
             }
         }
@@ -1504,8 +1514,10 @@ public:
         const double seen2 = gate_counts.den.size() > 1 ? gate_counts.den[1] : 0.0;
         const double a1 = seen > 0.0 ? gate_counts.num[0] / seen : 0.0;
         const double a2 = seen2 > 0.0 ? gate_counts.num[1] / seen2 : 0.0;
-        const bool open = accept_gate_next(gate_open, a1, a2, seen, seen2, mode_par.gate_open, mode_par.gate_close,
+        const bool open = gate_open_fresh ||
+                          accept_gate_next(gate_open, a1, a2, seen, seen2, mode_par.gate_open, mode_par.gate_close,
                                            mode_par.gate_min_seen);
+        gate_open_fresh = false;
         if (open != gate_open && gate_events < 16) {
             char nb[200];
             gate_events++;
@@ -2003,7 +2015,24 @@ public:
         if (gate_counting()) {
             gate_counts.decay(mode_par.gate_decay);
             gate_counts.add(n_draft, n_accepted);
-            if (gate_fresh_on && !gate_open) {
+            if (gate_fresh_on && !gate_open && mode_par.gate_fresh_open) {
+                // a closed gate and a new request: the request's own drafts may open it (gate_fresh_open)
+                gate_fresh_counts.add(n_draft, n_accepted);
+                const accept_counts & f = gate_fresh_counts;
+                const int32_t n = (int32_t) f.den[0];
+                if (n == mode_par.gate_fresh_open_n || n == 2 * mode_par.gate_fresh_open_n) {
+                    const double f2 = f.den.size() > 1 ? f.den[1] : 0.0;
+                    const bool open = accept_gate_next(false, f.num[0] / f.den[0], f2 > 0.0 ? f.num[1] / f2 : 0.0, f.den[0], f2,
+                                                       mode_par.gate_fresh_open_at, mode_par.gate_close, 0.0);
+                    if (open) {
+                        gate_counts = gate_fresh_counts; // the request's own drafts become the memory
+                        gate_open_fresh = true;          // gate_plan opens on them
+                        gate_fresh_on = false;
+                    } else if (n == 2 * mode_par.gate_fresh_open_n) {
+                        gate_fresh_on = false;
+                    }
+                }
+            } else if (gate_fresh_on && !gate_open) {
                 gate_fresh_on = false; // the gate closed on its own
             } else if (gate_fresh_on) {
                 gate_fresh_counts.add(n_draft, n_accepted);
@@ -2201,6 +2230,7 @@ private:
     int32_t gate_new = 0;        // gate_forget: new requests since the last fresh start
     bool          gate_fresh_on = false; // gate_forget: the drafts of the new requests are counted apart
     accept_counts gate_fresh_counts;     // gate_forget: those drafts
+    bool          gate_open_fresh = false; // gate_fresh_open: the next plan opens the gate
     int  gate_events = 0, gate_off_events = 0; // its log lines
     calibration calib;
     std::map<int32_t, curve> step_cost;  // by slot bucket and context bucket
