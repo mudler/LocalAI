@@ -1943,6 +1943,39 @@ struct8 42.1 and 41.5, docs8 37.2 and 38.5, all within the spread of the boots.
 Discrete GPUs (RTX 5090, RTX PRO 6000 and others): not measured. With the switch unset the arms are kept there.
 To turn it on for a class, measure it and change `auto_dflash_one_stream` in `device_rules.h`.
 
+### The plain hold of the many-stream verdict (draft_policy.h, LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX)
+
+The many-stream path (`plan_multi`) measures 16 steps with drafts against 8 plain steps and drafts while
+`(1 + accepted per slot) * plain step / step with drafts` is at least `multi_margin` (1.03). A lost verdict held
+plain decoding for `multi_backoff_min` (32) steps, doubled at each loss up to 512, and the hold stayed with the
+number of streams, not with the requests. Two changes, on by default:
+
+- A loss by less than the margin (a ratio from 1/1.03 to 1.03) keeps the hold at 32 steps. Over 16 steps the
+  accepted drafts of 8 streams move the ratio by about 4%, so such a verdict says "level", not "plain wins".
+- When half of the streams of this number of streams are new requests since the verdict, a hold over 32 steps
+  ends at 32 steps. The acceptance belongs to the text of the requests that were measured.
+
+Why: Jetson Thor, Qwen4-35B-A3B NVFP4 with DFlash2, 8 streams. Documents were level (verdicts 0.95x to 1.07x), the
+hold doubled, and it went on into the next structured requests, where drafting gave 1.2x: 41 to 43% of their steps
+were plain in one build, 5 to 23% in another, from the order of the verdicts alone. The token of every step is
+the target's own pick, so the replies do not depend on this rule beyond the draft length (see "Rules for 0017").
+`LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0` restores the old hold.
+
+NVIDIA GB10 (SM clock 2,184 to 2,197 MHz), the Q8_0 drafter, two boots each, documents then structured requests at
+8 streams in one server: drafting pays clearly here (verdicts 1.26x to 1.61x at 8 streams), so the fix acts only on
+the tails at 2 to 4 streams. struct8 40.0 tok/s per stream with the fix, 37.5 without (6.7% faster; boots 37.5 and
+42.5 against 37.5 and 37.4), docs8 32.1 against 33.8 (5.0% slower in the mean, inside the spread of the boots
+without the fix: 35.8 and 31.7). One stream does not use this path.
+
+NVIDIA GB10 again (SM clock 2,184 to 2,197 MHz), the default load (batch 2048 managed by the server, ubatch at its
+default, 8 slots, context 98,304), the BF16 DFlash2 file through `localai_draft_quant`, with the gate-memory rule of
+the next commit. Cells struct1, docs1, conv1, docs8, struct8 in one server; two boots per arm in ABBA order. Client
+tokens/s per stream, with the fix against without: docs8 34.0 against 33.6 (1.2% faster), struct8 42.2 against 42.6
+(boots 41.5 and 42.9 against 42.6 and 42.6), docs1 99.4 against 99.6, conv1 82.5 against 82.5. struct1 118.8
+against 122.5 is one stream, which does not use this path; its spread comes from when the acceptance gate opens
+(boots 111.9 and 125.8). Jetson Thor (two to four boots per arm): docs8 22.3 against 21.8, struct8 27.4 against 26.9,
+docs1 and struct1 level. No cell is slower beyond the spread of the boots.
+
 ### No false rests of the drafter on the fixed-length path (draft_policy.h)
 
 Where the many-stream path drafts a fixed length (GB10 and Jetson Thor, `multi_fixed`), a rest of the drafter is followed by 32 plain "wake" steps before it drafts again, because a drafter that skipped batches cannot catch up. Two kinds of step were booked as rests although the drafter had processed everything:

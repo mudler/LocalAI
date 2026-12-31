@@ -857,12 +857,13 @@ struct multi_sim {
     double carry = 0.0;
     bool   idle_seen = false;
     int    cap = 8;
+    int64_t task = 1;  // the request of every stream; a new value is a new request on each
 };
 
 static void run_multi(policy & pol, multi_sim & m, int steps) {
     std::vector<slot_in> in;
     for (int i = 0; i < m.n; ++i) {
-        in.push_back({ i, 1, m.cap, 100 });
+        in.push_back({ i, m.task, m.cap, 100 });
     }
     for (int s = 0; s < steps; ++s) {
         const auto k = pol.plan(in);
@@ -924,6 +925,42 @@ static void test_multi_recovers() {
     m.draft_steps = 0; m.steps = 0; m.tokens = 0.0; m.us = 0.0;
     run_multi(pol, m, 3000);
     EXPECT(m.draft_steps > 0.7 * m.steps, "drafts again after acceptance rises");
+}
+
+// The hold after a lost verdict: level text (ratio between 1/1.03 and 1.03) keeps the short hold, a clear
+// loss doubles it, and new requests end a long hold (multi_hold_fix).
+static void test_multi_hold_fix() {
+    for (int fix = 0; fix < 2; ++fix) {
+        mode_params mp = waking_multi();
+        mp.multi_hold_fix = fix != 0;
+        // level: (1 + 1.15) * 60 / 130 = 0.99
+        multi_sim lv; lv.acc = 1.15;
+        policy pl(params(), true, mp);
+        run_multi(pl, lv, 4000);
+        const double share = (double) lv.draft_steps / lv.steps;
+        if (fix) {
+            EXPECT(share > 0.2, "level text: drafting is measured again after the short hold");
+        } else {
+            EXPECT(share < 0.12, "level text without the fix: the hold doubles up to 512 steps");
+        }
+        // a clear loss (0.92x) for long, then new requests that draft well (1.66x)
+        multi_sim m; m.acc = 1.0;
+        policy pol(params(), true, mp);
+        run_multi(pol, m, 3000);
+        EXPECT(m.draft_steps < 0.15 * m.steps, "mostly plain while drafts lose clearly");
+        m.task = 2; m.acc = 2.6;
+        m.draft_steps = 0; m.steps = 0;
+        run_multi(pol, m, 300);
+        if (fix) {
+            EXPECT(m.draft_steps > 0.6 * m.steps, "new requests end the long hold");
+        } else {
+            EXPECT(m.draft_steps < 0.5 * m.steps, "without the fix the long hold goes on into new requests");
+        }
+    }
+    setenv("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX", "0", 1);
+    EXPECT(!mode_params().multi_hold_fix, "LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0 turns it off");
+    unsetenv("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX");
+    EXPECT(mode_params().multi_hold_fix, "on by default");
 }
 
 static void test_multi_respects_caps_and_one_stream() {
@@ -1769,6 +1806,7 @@ int main() {
     test_multi_drafts_when_it_pays();
     test_multi_falls_back_to_plain();
     test_multi_recovers();
+    test_multi_hold_fix();
     test_multi_respects_caps_and_one_stream();
     test_multi_fixed_from_two_streams();
     test_multi_fixed_few_streams_length();

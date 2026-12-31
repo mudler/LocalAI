@@ -496,6 +496,15 @@ struct mode_params {
     int32_t multi_backoff_max = 512;  // up to this many
     int32_t multi_refresh = 1024; // drafting steps after which the plain step time is measured again
     double  multi_margin  = 1.03; // drafts must beat plain decoding by this much
+    // A lost verdict doubles the plain hold only when drafting lost clearly (a ratio under 1/multi_margin).
+    // Between 1/multi_margin and multi_margin the two are level within the error of a 16-step window (the
+    // accepted drafts of 8 streams over 16 steps move the ratio by about 4%), and the hold stays at
+    // multi_backoff_min. The hold also belongs to the requests that were measured: when half of the streams
+    // of this number of streams are new requests since the verdict, a hold over multi_backoff_min ends at
+    // multi_backoff_min. On Jetson Thor (Qwen4-35B-A3B, DFlash2, 8 streams) documents were level (0.95x to
+    // 1.07x) and the doubled hold of 512 plain steps went on into the next structured requests, where drafting
+    // was 1.2x: 41% of their steps were plain. LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX=0 restores the old hold.
+    bool    multi_hold_fix = env_int_or("LLAMA_LOCALAI_SPEC_MULTI_HOLD_FIX", 1) != 0;
     // Acceptance gate (LLAMA_LOCALAI_SPEC_ACCEPT_GATE=1): where the many-stream path drafts a fixed length
     // (multi_fixed), it drafts gate_len tokens instead while the acceptance of the first two draft positions,
     // measured on the verified drafts of all slots with a short memory, is at or above gate_open, and goes back
@@ -1230,6 +1239,7 @@ public:
         int64_t since_probe = 0;
         bool    fixed_noted = false; // multi_fixed: the first fixed plan was logged
         double  ratio = 0.0;       // last verdict: tokens per second with drafts over without
+        int32_t new_since = 0;     // new requests among these streams since the last verdict (multi_hold_fix)
         // measured draft length (mode_params::len_tune)
         int32_t len   = 0;         // the length of the steady windows (0: not started)
         int32_t run   = 0;         // the length of a probe window now (0: a steady window)
@@ -1286,7 +1296,9 @@ public:
             }
             prompt_missed = false;
         }
+        int32_t n_new = 0;
         for (const auto & s : in) {
+            n_new += new_task(s) ? 1 : 0;
             slot(s.id, s.task);
         }
         ceiling_seen = std::max(ceiling_seen, max_cap(in));
@@ -1304,6 +1316,13 @@ public:
         const int32_t key_b = slot_bucket((int32_t) in.size());
         multi_state & m = multi_[key_b];
         last.multi_key = key_b;
+        if (mode_par.multi_hold_fix) {
+            m.new_since += n_new;
+            if (!m.drafting && m.hold > mode_par.multi_backoff_min && 2 * m.new_since >= n_in) {
+                m.hold    = mode_par.multi_backoff_min;
+                m.backoff = mode_par.multi_backoff_min;
+            }
+        }
         if (multi_wake_left > 0) {
             multi_wake_left--;
             last.multi_kind = -1;
@@ -1851,6 +1870,7 @@ public:
         }
         // tokens per step of the slots: 1 + accepted per slot with drafts, 1 without
         m.ratio = (1.0 + m.a) * m.tp / m.td;
+        m.new_since = 0;
         const bool pays = m.ratio >= mode_par.multi_margin;
         char b[200];
         if (pays) {
@@ -1858,7 +1878,8 @@ public:
             m.drafting = true;
             m.hold = 0;
         } else {
-            m.backoff = m.backoff <= 0 ? mode_par.multi_backoff_min : std::min(m.backoff * 2, mode_par.multi_backoff_max);
+            const bool level = mode_par.multi_hold_fix && m.ratio * mode_par.multi_margin >= 1.0;
+            m.backoff = (m.backoff <= 0 || level) ? mode_par.multi_backoff_min : std::min(m.backoff * 2, mode_par.multi_backoff_max);
             m.drafting = false;
             m.hold = m.backoff;
             m.probe_left = 0;
