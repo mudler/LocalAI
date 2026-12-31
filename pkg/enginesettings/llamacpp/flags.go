@@ -342,6 +342,11 @@ var flags = []es.Flag{
 		Doc: "Keep the whole context in the sliding-window layers too. Uses much more memory; helps prompt cache reuse.",
 	},
 	{
+		Key: "act_type", Target: es.TargetOption, Path: "options", Option: "act_type",
+		CLI: []string{"--act-type"}, Type: es.TypeEnum, Enum: []string{"f32", "bf16"}, Default: "f32", Group: GroupAdvanced,
+		Doc: "Data type of the activations. bf16 is used only where the model and the devices support it, else f32.",
+	},
+	{
 		Key: "fit_target", Target: es.TargetOption, Path: "options", Option: "fit_params_target",
 		CLI: []string{"-fitt", "--fit-target"}, Type: es.TypeString, Default: "1024", Group: GroupAdvanced,
 		OptionAliases: []string{"fit_target"},

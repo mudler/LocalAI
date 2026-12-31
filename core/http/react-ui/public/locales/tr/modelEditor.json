@@ -135,6 +135,7 @@
             "options_cont_batching": "Sürekli batch",
             "options_kv_unified": "Birleşik KV önbelleği",
             "options_swa_full": "Tam kayan pencere önbelleği",
+            "options_act_type": "Aktivasyon veri türü",
             "options_fit_params_target": "Sığdırma payı (MiB)",
             "options_fit_params_min_ctx": "Sığdırma için en küçük bağlam",
             "options_n_cpu_ffn": "CPU'daki yoğun FFN katmanları",

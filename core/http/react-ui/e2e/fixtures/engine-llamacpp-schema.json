@@ -773,6 +773,23 @@
       "group": "engine_advanced"
     },
     {
+      "key": "act_type",
+      "target": "option",
+      "path": "options",
+      "option": "act_type",
+      "cli": [
+        "--act-type"
+      ],
+      "type": "enum",
+      "enum": [
+        "f32",
+        "bf16"
+      ],
+      "default": "f32",
+      "doc": "Data type of the activations. bf16 is used only where the model and the devices support it, else f32.",
+      "group": "engine_advanced"
+    },
+    {
       "key": "fit_target",
       "target": "option",
       "path": "options",

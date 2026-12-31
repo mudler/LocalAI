@@ -1898,6 +1898,15 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
             } else if (optval_str == "false" || optval_str == "0" || optval_str == "no" || optval_str == "off" || optval_str == "disabled") {
                 params.swa_full = false;
             }
+        } else if (!strcmp(optname, "act_type")) {
+            // upstream --act-type: the data type of the activations, f32 or bf16.
+            if (optval_str == "f32") {
+                params.act_type = GGML_TYPE_F32;
+            } else if (optval_str == "bf16") {
+                params.act_type = GGML_TYPE_BF16;
+            } else {
+                SRV_WRN("act_type: ignoring invalid value '%s' (expected f32 or bf16)\n", optval_str.c_str());
+            }
         } else if (!strcmp(optname, "cont_batching") || !strcmp(optname, "continuous_batching")) {
             if (optval_str == "true" || optval_str == "1" || optval_str == "yes" || optval_str == "on" || optval_str == "enabled") {
                 params.cont_batching = true;

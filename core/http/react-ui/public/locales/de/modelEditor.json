@@ -107,6 +107,7 @@
             "options_cont_batching": "Kontinuierliches Batching",
             "options_kv_unified": "Gemeinsamer KV-Cache",
             "options_swa_full": "Voller Sliding-Window-Cache",
+            "options_act_type": "Datentyp der Aktivierungen",
             "options_fit_params_target": "Fit-Reserve (MiB)",
             "options_fit_params_min_ctx": "Fit-Mindestkontext",
             "options_n_cpu_ffn": "Dichte FFN-Schichten auf der CPU",
