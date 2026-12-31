@@ -89,7 +89,7 @@ export const GB10_DEFAULTS = {
     sw('moe_group_small', 'on', 'default', 'q5_0,mxfp4'),
     sw('gpu_sample_temp', 'on'),
     sw('gpu_sample_penalty', 'on'),
-    ...switches('off', 'verify_ids', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'prompt_lane', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
+    ...switches('off', 'mtp_wide', 'mtp_one_stream', 'mtp_vocab_paired', 'mtp_len_tune', 'draft_window_price', 'draft_accept_gate', 'prompt_lane', 'small_k_inclusive', 'mmvq_geom', 'moe_groups', 'ext_hc_gate_mma', 'ext_moe_fp4', 'ext_hc_post', 'ext_rows16', 'mxfp4_gb10', 'prompt_chunk'),
   ],
 }
 export const DISCRETE_DEFAULTS = {
