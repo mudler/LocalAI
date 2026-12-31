@@ -5967,6 +5967,39 @@ include:
     dockerfile: "./backend/Dockerfile.golang"
     context: "./"
     ubuntu-version: '2404'
+  # basalt (experimental): Go shim plus the prebuilt Basalt release archive,
+  # fetched and checksum-verified by backend/go/basalt/Makefile (`make engine`).
+  # Nothing is compiled from C++. Basalt publishes CUDA 13 builds only: the
+  # x86_64 archive for sm_120 (Blackwell cards), the arm64 one for sm_121 (DGX
+  # Spark). The archive carries no CUDA runtime and the engine loads cuBLAS 13,
+  # so skip-drivers is 'false': package.sh copies cuBLAS from the build image.
+  # Not listed: CUDA 12, cpu, ROCm, Vulkan, Intel and Darwin (no upstream build).
+  - build-type: 'cublas'
+    cuda-major-version: "13"
+    cuda-minor-version: "0"
+    platforms: 'linux/amd64'
+    tag-latest: 'auto'
+    tag-suffix: '-gpu-nvidia-cuda-13-basalt'
+    runs-on: 'ubuntu-latest'
+    base-image: "ubuntu:24.04"
+    skip-drivers: 'false'
+    backend: "basalt"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
+  - build-type: 'cublas'
+    cuda-major-version: "13"
+    cuda-minor-version: "0"
+    platforms: 'linux/arm64'
+    tag-latest: 'auto'
+    tag-suffix: '-nvidia-l4t-cuda-13-arm64-basalt'
+    runs-on: 'ubuntu-24.04-arm'
+    base-image: "ubuntu:24.04"
+    skip-drivers: 'false'
+    backend: "basalt"
+    dockerfile: "./backend/Dockerfile.golang"
+    context: "./"
+    ubuntu-version: '2404'
   # colibri (experimental): Go shim that runs colibri's `coli serve` gateway.
   # backend/go/colibri/Makefile (`make engine`) fetches the pinned, checksum-
   # verified upstream release archive (CPU+Vulkan engines on Linux) and a

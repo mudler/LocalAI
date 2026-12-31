@@ -1,5 +1,5 @@
 # Disable parallel execution for backend builds
-.NOTPARALLEL: backends/diffusers backends/llama-cpp backends/piper backends/stablediffusion-ggml backends/trellis2cpp backends/trellis2cpp-darwin backends/whisper backends/crispasr backends/parakeet-cpp backends/moss-transcribe-cpp backends/avatarforcing-cpp backends/nemo-speech-cpp backends/silero-vad backends/local-store backends/valkey-store backends/qdrant-store backends/cloud-proxy backends/localai-proxy backends/huggingface backends/rfdetr-cpp backends/insightface backends/speaker-recognition backends/kitten-tts backends/kokoro backends/chatterbox backends/llama-cpp-darwin build-darwin-python-backend build-darwin-go-backend backends/mlx backends/mlx-video backends/diffuser-darwin backends/mlx-vlm backends/mlx-audio backends/mlx-distributed backends/stablediffusion-ggml-darwin backends/vllm backends/vllm-omni backends/longcat-video backends/sglang backends/moonshine backends/pocket-tts backends/faster-qwen3-tts backends/qwen-asr backends/voxcpm backends/whisperx backends/acestep-cpp backends/fish-speech backends/voxtral backends/opus backends/trl backends/llama-cpp-quantization backends/kokoros backends/sam3-cpp backends/qwen3-tts-cpp backends/moss-tts-cpp backends/magpie-tts-cpp backends/vllm-cpp backends/omnivoice-cpp backends/vibevoice-cpp backends/localvqe backends/sherpa-onnx backends/ds4 backends/ds4-darwin backends/llama-cpp-omni backends/supertonic backends/depth-anything-cpp backends/timestral-cpp backends/privacy-filter backends/privacy-filter-darwin backends/audio-cpp backends/audio-cpp-darwin backends/strata backends/colibri backends/tinyasr
+.NOTPARALLEL: backends/diffusers backends/llama-cpp backends/piper backends/stablediffusion-ggml backends/trellis2cpp backends/trellis2cpp-darwin backends/whisper backends/crispasr backends/parakeet-cpp backends/moss-transcribe-cpp backends/avatarforcing-cpp backends/nemo-speech-cpp backends/silero-vad backends/local-store backends/valkey-store backends/qdrant-store backends/cloud-proxy backends/localai-proxy backends/huggingface backends/rfdetr-cpp backends/insightface backends/speaker-recognition backends/kitten-tts backends/kokoro backends/chatterbox backends/llama-cpp-darwin build-darwin-python-backend build-darwin-go-backend backends/mlx backends/mlx-video backends/diffuser-darwin backends/mlx-vlm backends/mlx-audio backends/mlx-distributed backends/stablediffusion-ggml-darwin backends/vllm backends/vllm-omni backends/longcat-video backends/sglang backends/moonshine backends/pocket-tts backends/faster-qwen3-tts backends/qwen-asr backends/voxcpm backends/whisperx backends/acestep-cpp backends/fish-speech backends/voxtral backends/opus backends/trl backends/llama-cpp-quantization backends/kokoros backends/sam3-cpp backends/qwen3-tts-cpp backends/moss-tts-cpp backends/magpie-tts-cpp backends/vllm-cpp backends/omnivoice-cpp backends/vibevoice-cpp backends/localvqe backends/sherpa-onnx backends/ds4 backends/ds4-darwin backends/llama-cpp-omni backends/supertonic backends/depth-anything-cpp backends/timestral-cpp backends/privacy-filter backends/privacy-filter-darwin backends/audio-cpp backends/audio-cpp-darwin backends/strata backends/basalt backends/colibri backends/tinyasr
 .NOTPARALLEL: backends/funasr
 .NOTPARALLEL: backends/llama-cpp-windows backends/llama-cpp-windows-all backends/llama-cpp-windows-cpu backends/llama-cpp-windows-vulkan backends/llama-cpp-windows-cuda backends/llama-cpp-windows-rpc backends/llama-cpp-windows-fallback
 
@@ -809,6 +809,7 @@ prepare-test-extra: protogen-python
 	$(MAKE) -C backend/go/valkey-store
 	$(MAKE) -C backend/go/qdrant-store
 	$(MAKE) -C backend/go/strata
+	$(MAKE) -C backend/go/basalt
 	$(MAKE) -C backend/go/colibri
 	$(MAKE) -C backend/go/ds4
 	$(MAKE) -C backend/go/llama-cpp-omni grpc-server
@@ -849,6 +850,7 @@ test-extra: prepare-test-extra
 	$(MAKE) -C backend/go/valkey-store test
 	$(MAKE) -C backend/go/qdrant-store test
 	$(MAKE) -C backend/go/strata test
+	$(MAKE) -C backend/go/basalt test
 	$(MAKE) -C backend/go/colibri test
 	$(MAKE) -C backend/go/ds4 test
 	$(MAKE) -C backend/go/llama-cpp-omni test
@@ -935,6 +937,22 @@ test-extra-backend-strata:
 	BACKEND_TEST_MODEL_FILE=$(abspath backend/go/strata/package-stub/pack) \
 	BACKEND_TEST_CTX_SIZE=4096 \
 	BACKEND_TEST_CAPS=health,load,predict,stream,tools,logprobs,logit_bias,tokenize,long_prefill,context_overflow \
+	$(MAKE) test-extra-backend
+
+## basalt, like strata, runs against a STUB engine: `package-stub` builds the
+## real backend binary and run.sh with a stand-in engine (a Python script) and
+## a synthetic model file. The helper is Basalt's own Python code, fetched at
+## the pinned commit (BASALT_ROOT overrides it), so this checks the gRPC
+## surface, the prompt rendering, the reply parser and the batch slots, and
+## says nothing about the real engine or its output. The Python
+## (BASALT_PYTHON, default python3) needs backend/go/basalt/requirements.txt.
+test-extra-backend-basalt:
+	$(MAKE) -C backend/go/basalt package-stub
+	BACKEND_BINARY=$(abspath backend/go/basalt/package-stub/run.sh) \
+	BACKEND_TEST_MODEL_FILE=$(abspath backend/go/basalt/package-stub/model.basalt) \
+	BACKEND_TEST_CTX_SIZE=4096 \
+	BACKEND_TEST_OPTIONS=slots:2 \
+	BACKEND_TEST_CAPS=health,load,predict,stream,tools,logprobs,tokenize,long_prefill,context_overflow \
 	$(MAKE) test-extra-backend
 
 # Partial Docker build contexts omit tests/ and do not use these targets.
@@ -1529,6 +1547,7 @@ BACKEND_LOCAL_STORE = local-store|golang|.|false|true
 BACKEND_VALKEY_STORE = valkey-store|golang|.|false|true
 BACKEND_QDRANT_STORE = qdrant-store|golang|.|false|true
 BACKEND_STRATA = strata|golang|.|false|true
+BACKEND_BASALT = basalt|golang|.|false|true
 BACKEND_COLIBRI = colibri|golang|.|false|true
 # ds4 runs antirez/ds4's ds4-server, built by backend/go/ds4's Makefile.
 BACKEND_DS4 = ds4|golang|.|false|true
@@ -1634,6 +1653,7 @@ $(eval $(call generate-docker-build-target,$(BACKEND_LOCAL_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_VALKEY_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_QDRANT_STORE)))
 $(eval $(call generate-docker-build-target,$(BACKEND_STRATA)))
+$(eval $(call generate-docker-build-target,$(BACKEND_BASALT)))
 $(eval $(call generate-docker-build-target,$(BACKEND_COLIBRI)))
 $(eval $(call generate-docker-build-target,$(BACKEND_DS4)))
 $(eval $(call generate-docker-build-target,$(BACKEND_LLAMA_CPP_OMNI)))
@@ -1713,7 +1733,7 @@ $(eval $(call generate-docker-build-target,$(BACKEND_TINYASR)))
 docker-save-%: backend-images
 	docker save local-ai-backend:$* -o backend-images/$*.tar
 
-docker-build-backends: docker-build-llama-cpp docker-build-ik-llama-cpp docker-build-ds4 docker-build-llama-cpp-omni docker-build-rerankers docker-build-vllm docker-build-vllm-omni docker-build-longcat-video docker-build-sglang docker-build-transformers docker-build-diffusers docker-build-kokoro docker-build-crispasr docker-build-chatterbox docker-build-moonshine docker-build-pocket-tts docker-build-fish-speech docker-build-faster-qwen3-tts docker-build-qwen-asr docker-build-voxcpm docker-build-whisperx docker-build-acestep-cpp docker-build-voxtral docker-build-mlx-distributed docker-build-trl docker-build-llama-cpp-quantization docker-build-kokoros docker-build-sam3-cpp docker-build-rfdetr-cpp docker-build-qwen3-tts-cpp docker-build-moss-tts-cpp docker-build-magpie-tts-cpp docker-build-vllm-cpp docker-build-omnivoice-cpp docker-build-vibevoice-cpp docker-build-localvqe docker-build-insightface docker-build-speaker-recognition docker-build-sherpa-onnx docker-build-cloud-proxy docker-build-localai-proxy docker-build-supertonic docker-build-depth-anything-cpp docker-build-moss-transcribe-cpp docker-build-avatarforcing-cpp docker-build-nemo-speech-cpp docker-build-privacy-filter docker-build-trellis2cpp docker-build-valkey-store docker-build-qdrant-store docker-build-audio-cpp docker-build-timestral-cpp docker-build-strata docker-build-colibri docker-build-tinyasr
+docker-build-backends: docker-build-llama-cpp docker-build-ik-llama-cpp docker-build-ds4 docker-build-llama-cpp-omni docker-build-rerankers docker-build-vllm docker-build-vllm-omni docker-build-longcat-video docker-build-sglang docker-build-transformers docker-build-diffusers docker-build-kokoro docker-build-crispasr docker-build-chatterbox docker-build-moonshine docker-build-pocket-tts docker-build-fish-speech docker-build-faster-qwen3-tts docker-build-qwen-asr docker-build-voxcpm docker-build-whisperx docker-build-acestep-cpp docker-build-voxtral docker-build-mlx-distributed docker-build-trl docker-build-llama-cpp-quantization docker-build-kokoros docker-build-sam3-cpp docker-build-rfdetr-cpp docker-build-qwen3-tts-cpp docker-build-moss-tts-cpp docker-build-magpie-tts-cpp docker-build-vllm-cpp docker-build-omnivoice-cpp docker-build-vibevoice-cpp docker-build-localvqe docker-build-insightface docker-build-speaker-recognition docker-build-sherpa-onnx docker-build-cloud-proxy docker-build-localai-proxy docker-build-supertonic docker-build-depth-anything-cpp docker-build-moss-transcribe-cpp docker-build-avatarforcing-cpp docker-build-nemo-speech-cpp docker-build-privacy-filter docker-build-trellis2cpp docker-build-valkey-store docker-build-qdrant-store docker-build-audio-cpp docker-build-timestral-cpp docker-build-strata docker-build-basalt docker-build-colibri docker-build-tinyasr
 docker-build-backends:
 docker-build-backends: docker-build-funasr
 

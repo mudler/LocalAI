@@ -27102,3 +27102,141 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-llama-cpp-omni
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-llama-cpp-omni
+- name: basalt
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt
+    nvidia-cuda-13: cuda13-basalt
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt
+- name: cuda13-basalt
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt
+    nvidia-cuda-13: cuda13-basalt
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-basalt
+  mirrors:
+    - localai/localai-backends:latest-gpu-nvidia-cuda-13-basalt
+- name: cuda13-nvidia-l4t-arm64-basalt
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt
+    nvidia-cuda-13: cuda13-basalt
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt
+  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-basalt
+  mirrors:
+    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-basalt
+- name: basalt-development
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt-development
+    nvidia-cuda-13: cuda13-basalt-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt-development
+- name: cuda13-basalt-development
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt-development
+    nvidia-cuda-13: cuda13-basalt-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-basalt
+  mirrors:
+    - localai/localai-backends:master-gpu-nvidia-cuda-13-basalt
+- name: cuda13-nvidia-l4t-arm64-basalt-development
+  alias: basalt
+  license: mit
+  description: |
+    EXPERIMENTAL. Runs the Basalt engine (https://github.com/jesdga95/basalt) as a child process and speaks
+    its stdin/stdout protocol. Text generation only, with Basalt's own chat templates, reasoning and
+    tool-call parsers for every model family it serves, and concurrent requests in engine slots. The image
+    ships the pinned, checksum-verified Basalt release, so no engine build is needed; models are .basalt
+    files. Basalt is CUDA 13 only: NVIDIA Blackwell cards on Linux x86_64 (sm_120) and the DGX Spark
+    (arm64, sm_121), with driver 580 or newer. No CPU, ROCm, Vulkan or macOS build.
+  urls:
+    - https://github.com/jesdga95/basalt
+    - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  tags:
+    - text-to-text
+    - experimental
+    - CUDA
+  capabilities:
+    nvidia: cuda13-basalt-development
+    nvidia-cuda-13: cuda13-basalt-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-basalt-development
+  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-basalt
+  mirrors:
+    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-basalt
