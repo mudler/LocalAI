@@ -13,7 +13,13 @@
 //	client -> engine  QUIT                      leave the serve loop
 //
 // Other lines (INFO, PP, ...) are progress or diagnostics and are skipped.
-// The engine serves one request at a time.
+// The engine serves one request at a time, unless the caller asks for batch
+// mode and the engine reports slots (see [Engine.GenerateBatch]).
+//
+// Some engines print the logprob line before its token line and put the token
+// id in it ([Protocol.LogprobFirst]), use another first word for the token
+// line ([Protocol.TokenPrefix]), or read a text prompt after the request line
+// ([Payloader]).
 //
 // What differs between engines is passed in a [Protocol]: the prefix of the
 // logprob line and how it is parsed, how the DONE and READY lines are parsed,
@@ -30,6 +36,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -60,6 +67,11 @@ type Config struct {
 	// StopResend is how often to send STOP again while waiting for DONE
 	// (default 1.5 s).
 	StopResend time.Duration
+	// Batch turns on the slot protocol when the engine reports slots
+	// (Ready.Slots > 0): GenerateBatch runs requests at the same time, one per
+	// slot. Without it, or with an engine that reports no slots, every request
+	// goes through Generate, one at a time.
+	Batch bool
 }
 
 // DefaultStopTimeout is how long a stopped request may take to end. Upstream
@@ -67,11 +79,17 @@ type Config struct {
 // when the time is up, so the default leaves a wide margin.
 const DefaultStopTimeout = 2 * time.Minute
 
-// Ready is the parsed READY line.
+// Ready is the parsed READY line, with the INFO lines printed before it.
 type Ready struct {
 	CtxLen  int
 	CanStop bool     // the engine understands STOP
 	Words   []string // every word after the context length, as text (stop, multi=N, ...)
+	// Info holds the key=value words of the INFO lines that came before
+	// READY; a later line replaces an earlier value.
+	Info map[string]string
+	// Slots is the number of batch slots the engine runs: INFO batch_slots=N,
+	// else READY multi=N, else 0.
+	Slots int
 }
 
 // Alt is one alternative token of a logprob line.
@@ -114,6 +132,32 @@ type Request interface {
 	WantsLogprobs() bool
 }
 
+// Payloader is a request that sends data after its line, such as the text of a
+// prompt the engine tokenizes itself. The payload follows the line ending as
+// it is, with no line ending of its own; the request line must say its length.
+type Payloader interface {
+	Payload() string
+}
+
+// SlotRequest is a request that can run in a batch slot.
+type SlotRequest interface {
+	Request
+	// SlotLine is the command line that runs the request in slot, without
+	// the line ending.
+	SlotLine(slot int) string
+}
+
+// RequestError is an ERR line that ended one request. The engine is still up
+// and serves the next request.
+type RequestError struct {
+	Engine string // the engine's name
+	Msg    string // the text after ERR
+	Err    error  // a sentinel of this package the error matches, or nil
+}
+
+func (e *RequestError) Error() string { return e.Engine + " engine: " + e.Msg }
+func (e *RequestError) Unwrap() error { return e.Err }
+
 // Protocol holds the parts of the line protocol that differ between engines.
 // The zero value is not usable: LogprobPrefix is required when a request asks
 // for logprobs. Every function is optional.
@@ -127,6 +171,81 @@ type Protocol struct {
 	ParseDone func(line string) Result
 	// ParseReady reads a READY line. Nil: [ParseReady].
 	ParseReady func(line string) (Ready, error)
+	// TokenPrefix is the first word of a token line. Empty: "T".
+	TokenPrefix string
+	// LogprobFirst tells that the logprob line comes before its token line
+	// and names the token, as in "P <id> <lp> [<id>:<lp> ...]". ParseLogprob
+	// then also sets Token.ID, and the logprobs go to the next token whose id
+	// matches. In batch slots the line is "B<prefix> <slot> ..." and the
+	// parser gets it with the slot removed: "<prefix> ...".
+	LogprobFirst bool
+	// ParseSlotDone reads the line that ends a batch slot,
+	// "BDONE <slot> <produced> <finish> <ms> ...". Nil: [ParseSlotDone].
+	ParseSlotDone func(line string) Result
+}
+
+// ParseSlotDone reads: BDONE <slot> <produced> <finish> <decode_ms> ...
+func ParseSlotDone(l string) Result {
+	f := strings.Fields(l)
+	var r Result
+	if len(f) > 2 {
+		r.Produced, _ = strconv.Atoi(f[2])
+	}
+	if len(f) > 3 {
+		r.Finish = f[3]
+	}
+	if len(f) > 4 {
+		r.DecodeMS, _ = strconv.ParseFloat(f[4], 64)
+	}
+	return r
+}
+
+// ParseIDLogprob reads: <prefix> <id> <lp> [<id>:<lp> ...], the logprob line
+// of [Protocol.LogprobFirst]. It sets the token id as well.
+func ParseIDLogprob(l string, t *Token) {
+	f := strings.Fields(l)
+	t.HasLP, t.LP, t.Top = false, 0, nil
+	if len(f) < 3 {
+		return
+	}
+	id, err := strconv.Atoi(f[1])
+	if err != nil {
+		return
+	}
+	t.ID = id
+	v, err := strconv.ParseFloat(f[2], 64)
+	if err != nil || math.IsNaN(v) {
+		return
+	}
+	t.HasLP, t.LP = true, v
+	for _, a := range f[3:] {
+		idStr, lpStr, ok := strings.Cut(a, ":")
+		if !ok {
+			continue
+		}
+		i, err1 := strconv.Atoi(idStr)
+		lp, err2 := strconv.ParseFloat(lpStr, 64)
+		if err1 == nil && err2 == nil {
+			t.Top = append(t.Top, Alt{ID: i, LP: lp})
+		}
+	}
+}
+
+// readyFacts adds the INFO facts and the slot count to r.
+func readyFacts(r Ready, info map[string]string) Ready {
+	r.Info = info
+	if n, err := strconv.Atoi(info["batch_slots"]); err == nil && n > 0 {
+		r.Slots = n
+		return r
+	}
+	for _, w := range r.Words {
+		if v, ok := strings.CutPrefix(w, "multi="); ok {
+			if n, err := strconv.Atoi(v); err == nil && n > 0 {
+				r.Slots = n
+			}
+		}
+	}
+	return r
 }
 
 // ParseReady reads: READY <ctx> [word ...]. The word "stop" tells that the
@@ -174,10 +293,14 @@ type Engine struct {
 	proto Protocol
 	cmd   *exec.Cmd
 
-	stdin   io.WriteCloser
-	lines   chan string   // lines from stdout; closed when the stream ends
-	exited  chan struct{} // closed when the process has been reaped
-	waitErr error         // valid once exited is closed
+	stdin io.WriteCloser
+	lines chan string // lines from stdout; closed when the stream ends
+	// ctl is what Generate and the admissions read: lines itself, or in
+	// batch mode the lines that do not belong to a slot.
+	ctl     chan string
+	info    map[string]string // INFO facts before READY
+	exited  chan struct{}     // closed when the process has been reaped
+	waitErr error             // valid once exited is closed
 
 	ready Ready
 
@@ -187,6 +310,8 @@ type Engine struct {
 	busy atomic.Bool
 
 	pumps sync.WaitGroup // the stdout and stderr readers
+
+	batch *batchState // nil unless batch mode is on
 
 	tailMu sync.Mutex
 	tail   []string // last stderr lines, for error messages
@@ -248,7 +373,9 @@ func Start(cfg Config, proto Protocol) (*Engine, error) {
 		stdin:  stdin,
 		lines:  make(chan string, 1024),
 		exited: make(chan struct{}),
+		info:   map[string]string{},
 	}
+	e.ctl = e.lines
 
 	started := make(chan error, 1)
 	go e.supervise(started)
@@ -266,6 +393,9 @@ func Start(cfg Config, proto Protocol) (*Engine, error) {
 		e.Kill()
 		return nil, err
 	}
+	if cfg.Batch && e.ready.Slots > 0 {
+		e.startBatch(e.ready.Slots)
+	}
 	return e, nil
 }
 
@@ -279,7 +409,7 @@ func (e *Engine) CanStop() bool { return e.ready.CanStop }
 func (e *Engine) Ready() Ready { return e.ready }
 
 // Busy tells whether a request is in flight.
-func (e *Engine) Busy() bool { return e.busy.Load() }
+func (e *Engine) Busy() bool { return e.busy.Load() || e.slotsBusy() }
 
 func (e *Engine) died() error {
 	return &namedError{msg: e.cfg.Name + " engine exited", kind: ErrEngineDied}
@@ -382,6 +512,14 @@ func (e *Engine) waitReady() error {
 				e.errs = append(e.errs, strings.TrimSpace(strings.TrimPrefix(l, "ERR")))
 				continue
 			}
+			if isLine(l, "INFO") {
+				for _, w := range strings.Fields(l)[1:] {
+					if k, v, ok := strings.Cut(w, "="); ok {
+						e.info[k] = v
+					}
+				}
+				continue
+			}
 			if !strings.HasPrefix(l, "READY") {
 				continue
 			}
@@ -389,7 +527,7 @@ func (e *Engine) waitReady() error {
 			if err != nil {
 				return err
 			}
-			e.ready = r
+			e.ready = readyFacts(r, e.info)
 			return nil
 		}
 	}
@@ -449,10 +587,181 @@ func isLine(l, prefix string) bool {
 	return l == prefix || strings.HasPrefix(l, prefix+" ")
 }
 
+// writeRequest writes the request line and, for a [Payloader], its payload,
+// in one write so that a STOP cannot come between them.
+func (e *Engine) writeRequest(line string, req Request) error {
+	msg := line + "\n"
+	if p, ok := req.(Payloader); ok {
+		msg += p.Payload()
+	}
+	e.wmu.Lock()
+	defer e.wmu.Unlock()
+	_, err := io.WriteString(e.stdin, msg)
+	return err
+}
+
+// run is the state of one request that outlives a phase: the stop machinery
+// and the token delivery. A batch request has two phases (the admission on the
+// shared lines, then its slot) and keeps one run across them.
+type run struct {
+	e       *Engine
+	ctx     context.Context
+	onToken func(Token) error
+	wantsLP bool
+
+	stopCmd string // "STOP", or "BSTOP <slot>" once the request is in its slot
+	stopped bool
+	cbErr   error
+	stopBy  <-chan time.Time
+	resend  <-chan time.Time
+
+	stopTimer  *time.Timer
+	resendTick *time.Ticker
+
+	pending *Token // LP after T: the token waiting for its logprob line
+	lpFirst *Token // LP before T: the logprobs waiting for their token line
+	n       int    // tokens delivered or dropped after a stop
+}
+
+func (e *Engine) newRun(ctx context.Context, req Request, onToken func(Token) error) *run {
+	return &run{e: e, ctx: ctx, onToken: onToken, wantsLP: req.WantsLogprobs(), stopCmd: "STOP"}
+}
+
+func (r *run) sendStop() {
+	if !r.e.ready.CanStop {
+		return
+	}
+	if err := r.e.Send(r.stopCmd); err != nil {
+		xlog.Warn(r.e.cfg.Name+": "+r.stopCmd+" write failed", "error", err)
+	}
+}
+
+func (r *run) stop() {
+	if r.stopped {
+		return
+	}
+	r.stopped = true
+	r.sendStop()
+	t := time.NewTimer(r.e.cfg.StopTimeout)
+	r.stopTimer = t
+	r.stopBy = t.C
+	// The engine clears its stop flag when it takes the next request off
+	// its queue, so a STOP that arrives right after the request can be
+	// lost. Send it again until the request ends.
+	if r.e.ready.CanStop {
+		tk := time.NewTicker(r.e.cfg.StopResend)
+		r.resendTick = tk
+		r.resend = tk.C
+	}
+}
+
+func (r *run) close() {
+	if r.stopTimer != nil {
+		r.stopTimer.Stop()
+	}
+	if r.resendTick != nil {
+		r.resendTick.Stop()
+	}
+}
+
+func (r *run) deliver(t Token) {
+	r.n++
+	if r.stopped || r.cbErr != nil {
+		return // late tokens of a cancelled request are discarded
+	}
+	if err := r.onToken(t); err != nil {
+		r.cbErr = err
+		r.stop()
+	}
+}
+
+func (r *run) flush() {
+	if r.pending != nil {
+		t := *r.pending
+		r.pending = nil
+		r.deliver(t)
+	}
+}
+
+// token handles a token line's id.
+func (r *run) token(id int) {
+	r.flush()
+	if r.e.proto.LogprobFirst {
+		t := Token{ID: id}
+		if lp := r.lpFirst; lp != nil && lp.ID == id {
+			t = *lp
+		}
+		r.lpFirst = nil
+		r.deliver(t)
+		return
+	}
+	if r.wantsLP {
+		r.pending = &Token{ID: id}
+	} else {
+		r.deliver(Token{ID: id})
+	}
+}
+
+// logprob handles a logprob line (with the slot removed, in batch slots).
+func (r *run) logprob(l string) {
+	if r.e.proto.ParseLogprob == nil {
+		return
+	}
+	if r.e.proto.LogprobFirst {
+		var t Token
+		r.e.proto.ParseLogprob(l, &t)
+		r.lpFirst = &t
+		return
+	}
+	if r.pending != nil {
+		r.e.proto.ParseLogprob(l, r.pending)
+		r.flush()
+	}
+}
+
+// end is the error of a request that reached its end line.
+func (r *run) end() error {
+	if r.cbErr != nil {
+		return r.cbErr
+	}
+	if err := r.ctx.Err(); err != nil && r.stopped {
+		return err
+	}
+	return nil
+}
+
+func (e *Engine) tokenPrefix() string {
+	if e.proto.TokenPrefix != "" {
+		return e.proto.TokenPrefix
+	}
+	return "T"
+}
+
+func (e *Engine) killedAfterStop() error {
+	xlog.Warn(e.cfg.Name + ": engine did not finish after STOP, killing it")
+	e.Kill()
+	return fmt.Errorf("%s engine did not finish within %s after STOP; it was killed", e.cfg.Name, e.cfg.StopTimeout)
+}
+
+func (e *Engine) diedMidRequest() error {
+	<-e.exited
+	e.drained()
+	return fmt.Errorf("%w mid-request (%v)%s", e.died(), e.waitErr, e.tailSuffix())
+}
+
+func (e *Engine) finish(l string) Result {
+	var res Result
+	if e.proto.ParseDone != nil {
+		res = e.proto.ParseDone(l)
+	}
+	res.Raw, res.Fields = l, strings.Fields(l)
+	return res
+}
+
 // Generate sends one request and calls onToken for each generated token. If
 // onToken returns an error, or ctx ends, the engine is asked to STOP and the
 // request is read to its end so the stream stays in step. It returns the
-// engine's DONE line.
+// engine's DONE line. An ERR line is returned as a *[RequestError].
 func (e *Engine) Generate(ctx context.Context, req Request, onToken func(Token) error) (Result, error) {
 	e.reqMu.Lock()
 	defer e.reqMu.Unlock()
@@ -467,139 +776,57 @@ func (e *Engine) Generate(ctx context.Context, req Request, onToken func(Token) 
 		e.drained()
 		return Result{}, fmt.Errorf("%w%s", e.died(), e.tailSuffix())
 	}
+	e.ownControl(true)
+	defer e.ownControl(false)
 	// A previous request that was read to its end leaves nothing behind but
 	// diagnostics; drop them so they cannot be mistaken for this one's output.
 	for drained := false; !drained; {
 		select {
-		case <-e.lines:
+		case <-e.ctl:
 		default:
 			drained = true
 		}
 	}
-	if err := e.Send(req.Line()); err != nil {
+	if err := e.writeRequest(req.Line(), req); err != nil {
 		return Result{}, fmt.Errorf("write request: %w", err)
 	}
 
-	var (
-		stopped bool
-		cbErr   error
-		stopBy  <-chan time.Time
-		resend  <-chan time.Time
-		pending *Token // with logprobs, a token waits for its logprob line
-
-		stopTimer  *time.Timer
-		resendTick *time.Ticker
-	)
-	wantsLP := req.WantsLogprobs()
+	r := e.newRun(ctx, req, onToken)
+	defer r.close()
+	tokPrefix := e.tokenPrefix() + " "
 	done := ctx.Done()
-	sendStop := func() {
-		if !e.ready.CanStop {
-			return
-		}
-		if err := e.Send("STOP"); err != nil {
-			xlog.Warn(e.cfg.Name+": STOP write failed", "error", err)
-		}
-	}
-	stop := func() {
-		if stopped {
-			return
-		}
-		stopped = true
-		sendStop()
-		t := time.NewTimer(e.cfg.StopTimeout)
-		stopTimer = t
-		stopBy = t.C
-		// The engine clears its stop flag when it takes the next request off
-		// its queue, so a STOP that arrives right after the request can be
-		// lost. Send it again until the request ends.
-		if e.ready.CanStop {
-			tk := time.NewTicker(e.cfg.StopResend)
-			resendTick = tk
-			resend = tk.C
-		}
-	}
-	defer func() {
-		if stopTimer != nil {
-			stopTimer.Stop()
-		}
-		if resendTick != nil {
-			resendTick.Stop()
-		}
-	}()
-	deliver := func(t Token) {
-		if stopped || cbErr != nil {
-			return // late tokens of a cancelled request are discarded
-		}
-		if err := onToken(t); err != nil {
-			cbErr = err
-			stop()
-		}
-	}
-	flush := func() {
-		if pending != nil {
-			t := *pending
-			pending = nil
-			deliver(t)
-		}
-	}
-	finish := func(l string) Result {
-		var res Result
-		if e.proto.ParseDone != nil {
-			res = e.proto.ParseDone(l)
-		}
-		res.Raw, res.Fields = l, strings.Fields(l)
-		return res
-	}
 	for {
 		select {
 		case <-done:
 			done = nil
-			stop()
-		case <-resend:
-			sendStop()
-		case <-stopBy:
-			xlog.Warn(e.cfg.Name + ": engine did not finish after STOP, killing it")
-			e.Kill()
-			return Result{}, fmt.Errorf("%s engine did not finish within %s after STOP; it was killed", e.cfg.Name, e.cfg.StopTimeout)
-		case l, ok := <-e.lines:
+			r.stop()
+		case <-r.resend:
+			r.sendStop()
+		case <-r.stopBy:
+			return Result{}, e.killedAfterStop()
+		case l, ok := <-e.ctl:
 			if !ok {
-				<-e.exited
-				e.drained()
-				return Result{}, fmt.Errorf("%w mid-request (%v)%s", e.died(), e.waitErr, e.tailSuffix())
+				return Result{}, e.diedMidRequest()
 			}
 			switch {
-			case strings.HasPrefix(l, "T "):
-				flush()
-				id, err := strconv.Atoi(strings.TrimSpace(l[2:]))
+			case strings.HasPrefix(l, tokPrefix):
+				id, err := strconv.Atoi(strings.TrimSpace(l[len(tokPrefix):]))
 				if err != nil {
 					return Result{}, fmt.Errorf("malformed token line %q", l)
 				}
-				if wantsLP {
-					pending = &Token{ID: id}
-				} else {
-					deliver(Token{ID: id})
-				}
+				r.token(id)
 			case e.proto.LogprobPrefix != "" && isLine(l, e.proto.LogprobPrefix):
-				if pending != nil && e.proto.ParseLogprob != nil {
-					e.proto.ParseLogprob(l, pending)
-					flush()
-				}
+				r.logprob(l)
 			case l == "DONE" || strings.HasPrefix(l, "DONE "):
-				flush()
-				res := finish(l)
-				if cbErr != nil {
-					return res, cbErr
-				}
-				if err := ctx.Err(); err != nil && stopped {
-					return res, err
-				}
-				return res, nil
+				r.flush()
+				res := e.finish(l)
+				return res, r.end()
 			case strings.HasPrefix(l, "ERR"):
 				msg := strings.TrimSpace(strings.TrimPrefix(l, "ERR"))
-				if cbErr != nil {
-					return Result{}, cbErr
+				if r.cbErr != nil {
+					return Result{}, r.cbErr
 				}
-				return Result{}, fmt.Errorf("%s engine: %s", e.cfg.Name, msg)
+				return Result{}, &RequestError{Engine: e.cfg.Name, Msg: msg}
 			}
 			// PP, INFO and anything unknown: skipped.
 		}

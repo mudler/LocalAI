@@ -13,6 +13,7 @@ package lineengine_test
 //	errexit  prints "ERR why-stdout" and "why-stderr", exits with status 1
 //	err      answers each request with ERR
 //	hang     ignores STOP and never ends a request
+//	batch    the slot protocol (see batch_test.go)
 
 import (
 	"bufio"
@@ -45,6 +46,10 @@ func TestMain(m *testing.M) {
 }
 
 func runStub(mode string) {
+	if mode == "batch" {
+		runBatchStub()
+		return
+	}
 	out := bufio.NewWriter(os.Stdout)
 	say := func(f string, a ...any) {
 		_, _ = fmt.Fprintf(out, f+"\n", a...)
@@ -71,10 +76,9 @@ func runStub(mode string) {
 		case l == "QUIT":
 			return
 		case l == "STOP":
-			if mode == "hang" {
-				continue
-			}
-			say("DONE 0 0 cancel")
+			// The stub answers each request at once, so a STOP always comes
+			// after the request ended. An idle engine prints nothing for it.
+			continue
 		case mode == "err":
 			say("ERR bad request")
 		case mode == "hang":
