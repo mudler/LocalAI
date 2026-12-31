@@ -38837,6 +38837,7 @@
   version: 0.0.0-development
 - alias: llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -38860,12 +38861,14 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
   version: 0.0.0-latest
 - alias: llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni-development
     default: cpu-llama-cpp-omni-development
     nvidia: cuda12-llama-cpp-omni-development
     nvidia-cuda-12: cuda12-llama-cpp-omni-development
@@ -38889,6 +38892,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -38897,6 +38901,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:latest-cpu-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -38924,6 +38929,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -38932,6 +38938,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:master-cpu-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni-development
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -38959,6 +38966,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -38967,6 +38975,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -38994,6 +39003,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -39002,6 +39012,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni-development
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -39029,6 +39040,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -39037,6 +39049,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -39064,6 +39077,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -39072,6 +39086,7 @@
   arch: amd64
   artifact: oci://quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni-development
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -39099,6 +39114,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -39107,6 +39123,7 @@
   arch: arm64
   artifact: oci://quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -39134,6 +39151,7 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
@@ -39142,6 +39160,7 @@
   arch: arm64
   artifact: oci://quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
   capabilities:
+    amd: rocm-llama-cpp-omni-development
     default: cpu-llama-cpp-omni
     nvidia: cuda12-llama-cpp-omni
     nvidia-cuda-12: cuda12-llama-cpp-omni
@@ -39169,6 +39188,81 @@
     - text-to-speech
     - CPU
     - CUDA
+    - ROCm
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  version: 0.0.0-development
+- alias: llama-cpp-omni
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-llama-cpp-omni
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+  channel: latest
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  id: rocm-llama-cpp-omni
+  kind: backend
+  license: mit
+  mirrors:
+    - oci://localai/localai-backends:latest-gpu-rocm-hipblas-llama-cpp-omni
+  mutable: true
+  name: rocm-llama-cpp-omni
+  os: linux
+  schemaVersion: 1
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  version: 0.0.0-latest
+- alias: llama-cpp-omni
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-llama-cpp-omni
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+  channel: development
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  id: rocm-llama-cpp-omni-development
+  kind: backend
+  license: mit
+  mirrors:
+    - oci://localai/localai-backends:master-gpu-rocm-hipblas-llama-cpp-omni
+  mutable: true
+  name: rocm-llama-cpp-omni-development
+  os: linux
+  schemaVersion: 1
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
   urls:
     - https://github.com/tc-mb/llama.cpp-omni
     - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
