@@ -1111,6 +1111,8 @@
     "writeDescription": "Arka ucu, dosyaları ve seçenekleri elle ayarlayın.",
     "importLabel": "Model içe aktar",
     "importDescription": "Bir Hugging Face referansından, URL'den veya bu makinedeki bir yoldan.",
+    "simulateLabel": "Bir galeri girdisini test et",
+    "simulateDescription": "Bir girdiyi yüklemeden hatalarını denetle.",
     "remoteDescription": "Başka bir sunucuda veya hizmette çalışan modelleri kullanın."
   },
   "toolbar": {
@@ -1200,7 +1202,6 @@
   "simulator": {
     "title": "Galeri simülatörü",
     "supporting": "Bir galeri girdisini, hiçbir şey kurmadan, kurulumun yapacağı şekilde denetler.",
-    "openLink": "Bir galeri girdisini simüle et",
     "entryLabel": "Galeri girdisi (YAML veya JSON, tek girdi veya liste)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Temel yapılandırma (isteğe bağlı, girdinin url alanının gösterdiğinin yerine geçer)",

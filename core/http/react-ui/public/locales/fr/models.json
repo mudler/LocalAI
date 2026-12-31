@@ -674,6 +674,8 @@
     "writeDescription": "Définissez à la main le backend, les fichiers et les options.",
     "importLabel": "Importer un modèle",
     "importDescription": "Depuis une référence Hugging Face, une URL ou un chemin sur cet hôte.",
+    "simulateLabel": "Tester une entrée de galerie",
+    "simulateDescription": "Vérifier les erreurs d'une entrée sans l'installer.",
     "remoteDescription": "Utilisez des modèles qui tournent sur un autre serveur ou service."
   },
   "toolbar": {
@@ -882,7 +884,6 @@
   "simulator": {
     "title": "Simulateur de galerie",
     "supporting": "Vérifie une entrée de galerie comme le ferait une installation, sans rien installer.",
-    "openLink": "Simuler une entrée de galerie",
     "entryLabel": "Entrée de galerie (YAML ou JSON, une entrée ou une liste)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Configuration de base (facultative, remplace la cible de l’url de l’entrée)",

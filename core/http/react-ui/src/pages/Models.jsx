@@ -1077,6 +1077,15 @@ export default function Models() {
       onClick: () => navigate('/app/import-model'),
     },
     {
+      key: 'simulate',
+      icon: 'flask',
+      label: t('add.simulateLabel'),
+      description: t('add.simulateDescription'),
+      testId: 'models-add-simulate',
+      hidden: !isAdmin,
+      onClick: () => navigate('/app/gallery-simulator'),
+    },
+    {
       key: 'remote',
       icon: 'plug',
       label: t('remotes.connectButton'),

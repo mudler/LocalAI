@@ -48,8 +48,12 @@ test('an administrator simulates an entry with a pasted base config and reads th
   expect(posts).toEqual([{ entry: 'name: local-model\nurl: http://127.0.0.1:9000/base.yaml\n', base_config: 'backend: llama-cpp\n', probe: false }])
 })
 
-test('the page is in the Administration sidebar', async ({ page }) => {
+test('the page is reached from the import page, not from the Administration sidebar', async ({ page }) => {
   await boot(page)
   await page.goto('/app/operate')
-  await expect(page.locator('[data-testid="admin-nav"] a[data-admin-item="/app/gallery-simulator"]')).toContainText('Gallery simulator')
+  await expect(page.locator('[data-testid="admin-nav"] a[data-admin-item="/app/gallery-simulator"]')).toHaveCount(0)
+  await page.goto('/app/import-model')
+  await page.getByTestId('import-simulator-link').click()
+  await expect(page).toHaveURL(/\/app\/gallery-simulator/)
+  await expect(page.getByTestId('gallery-simulator')).toBeVisible()
 })

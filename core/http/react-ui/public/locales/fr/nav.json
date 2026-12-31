@@ -91,7 +91,6 @@
     "failover": "Bascule",
     "logs": "Journaux",
     "p2p": "Partage",
-    "gallerySimulator": "Simulateur de galerie",
     "prometheus": "Prometheus",
     "trafficModels": "Modèles",
     "addons": "Modules complémentaires",

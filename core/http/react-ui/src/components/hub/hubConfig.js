@@ -117,7 +117,6 @@ export const operateHub = {
         // page; the old failover address leads to the second view.
         { path: '/app/scheduling', labelKey: 'items.scheduling', icon: 'route', adminOnly: true, onlyFeature: 'distributed', match: ['/app/failover'] },
         { path: '/app/backends', labelKey: 'items.backends', icon: 'boxes', adminOnly: true },
-        { path: '/app/gallery-simulator', labelKey: 'items.gallerySimulator', icon: 'flask', adminOnly: true },
         // Failover is a Placement view on a cluster. A single install keeps it
         // here, where its model failover chains still apply.
         { path: '/app/failover', labelKey: 'items.failover', icon: 'shuffle', adminOnly: true, unlessFeature: 'distributed' },

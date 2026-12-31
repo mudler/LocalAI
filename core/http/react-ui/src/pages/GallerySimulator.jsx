@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { modelsApi } from '../utils/api'
 import { needsBaseConfig } from '../utils/gallerySimulator'
-import { Button, Page, PageHeader, Tag } from '../components/ui'
+import { Button, Callout, Page, PageHeader, Tag } from '../components/ui'
 import './gallery-simulator.css'
 
 // A small entry to start from. The file address is a placeholder: turn the
@@ -23,7 +23,7 @@ files:
 const PROBE_TONE = { reachable: 'ok', unreachable: 'error', blocked: 'warn', skipped: 'neutral' }
 
 function IssueList({ issues, t }) {
-  if (!issues || issues.length === 0) return <p>{t('simulator.noIssues')}</p>
+  if (!issues || issues.length === 0) return <p className="dk-hint">{t('simulator.noIssues')}</p>
   return (
     <ul className="gsim-issues" data-testid="gsim-issues">
       {issues.map((i, n) => (
@@ -39,7 +39,7 @@ function IssueList({ issues, t }) {
 function FileDetail({ file, t }) {
   return (
     <div data-testid="gsim-file-detail">
-      <h4>{t('simulator.fileDetail')}</h4>
+      <h4 className="gsim-subhead">{t('simulator.fileDetail')}</h4>
       <dl className="gsim-kv">
         <dt>{t('simulator.filename')}</dt><dd>{file.filename}</dd>
         <dt>{t('simulator.uri')}</dt><dd>{file.uri}</dd>
@@ -64,18 +64,18 @@ function EntryResult({ entry, index, t }) {
     } catch { /* clipboard not available: the text stays selectable */ }
   }
   return (
-    <section className="gsim-entry" data-testid={`gsim-entry-${index}`}>
+    <section className="card gsim-entry" data-testid={`gsim-entry-${index}`}>
       <div className="gsim-entry__head">
         <span className="gsim-entry__name">{entry.name || t('simulator.noName')}</span>
         {entry.backend && <Tag mono title={t('simulator.backend')}>{entry.backend}</Tag>}
         <Tag tone={entry.ok ? 'ok' : 'error'} testId={`gsim-entry-${index}-status`}>{entry.ok ? t('simulator.ok') : t('simulator.notOk')}</Tag>
       </div>
 
-      <h3>{t('simulator.issues')}</h3>
+      <h3 className="section-heading">{t('simulator.issues')}</h3>
       <IssueList issues={entry.issues} t={t} />
 
-      <h3>{t('simulator.files')}</h3>
-      {files.length === 0 ? <p>{t('simulator.noFiles')}</p> : (
+      <h3 className="section-heading">{t('simulator.files')}</h3>
+      {files.length === 0 ? <p className="dk-hint">{t('simulator.noFiles')}</p> : (
         <div className="gsim-files">
           <ul className="gsim-filelist" aria-label={t('simulator.filePicker')}>
             {files.map((f, n) => (
@@ -94,10 +94,10 @@ function EntryResult({ entry, index, t }) {
       {entry.config_yaml && (
         <>
           <div className="gsim-bar">
-            <h3 className="gsim-bar__grow">{t('simulator.config')}</h3>
+            <h3 className="section-heading gsim-bar__grow">{t('simulator.config')}</h3>
             <Button size="sm" variant="ghost" icon="copy" onClick={copy}>{copied ? t('simulator.copied') : t('simulator.copy')}</Button>
           </div>
-          <pre className="gsim-yaml" data-testid={`gsim-config-${index}`}>{entry.config_yaml}</pre>
+          <pre className="gsim-yaml dk-mono" data-testid={`gsim-config-${index}`}>{entry.config_yaml}</pre>
         </>
       )}
     </section>
@@ -142,10 +142,10 @@ export default function GallerySimulator() {
     <Page width="medium" data-testid="gallery-simulator">
       <PageHeader title={t('simulator.title')} supporting={t('simulator.supporting')} />
 
-      <div className="gsim-form">
+      <form className="card gsim-form" onSubmit={(e) => { e.preventDefault(); if (!busy && entry.trim()) run() }}>
         <div className="gsim-field">
-          <label htmlFor="gsim-entry">{t('simulator.entryLabel')}</label>
-          <textarea id="gsim-entry" className="gsim-text" data-testid="gsim-entry-input" spellCheck={false}
+          <label className="dk-label" htmlFor="gsim-entry">{t('simulator.entryLabel')}</label>
+          <textarea id="gsim-entry" className="dk-textarea dk-input--mono gsim-text" data-testid="gsim-entry-input" spellCheck={false}
             value={entry} onChange={(e) => setEntry(e.target.value)} placeholder={t('simulator.entryPlaceholder')} />
           <div className="gsim-bar">
             <input ref={entryFile} type="file" accept=".yaml,.yml,.json,text/*" className="gsim-file-input" data-testid="gsim-entry-file" onChange={readFile(setEntry)} />
@@ -155,11 +155,11 @@ export default function GallerySimulator() {
         </div>
 
         <div className="gsim-field">
-          <label htmlFor="gsim-base">{t('simulator.baseLabel')}</label>
-          <textarea id="gsim-base" className="gsim-text gsim-text--base" data-testid="gsim-base-input" spellCheck={false}
+          <label className="dk-label" htmlFor="gsim-base">{t('simulator.baseLabel')}</label>
+          <textarea id="gsim-base" className="dk-textarea dk-input--mono gsim-text gsim-text--base" data-testid="gsim-base-input" spellCheck={false}
             value={base} onChange={(e) => setBase(e.target.value)} placeholder={t('simulator.basePlaceholder')} />
           {loopback && !base.trim() && (
-            <p role="status" data-testid="gsim-base-needed">{t('simulator.baseNeeded')}</p>
+            <Callout tone="warn" role="status" testId="gsim-base-needed">{t('simulator.baseNeeded')}</Callout>
           )}
           <div className="gsim-bar">
             <input ref={baseFile} type="file" accept=".yaml,.yml,.json,text/*" className="gsim-file-input" data-testid="gsim-base-file" onChange={readFile(setBase)} />
@@ -168,22 +168,23 @@ export default function GallerySimulator() {
         </div>
 
         <div className="gsim-bar">
-          <label className="gsim-bar__grow">
-            <input type="checkbox" className="dk-check" checked={probe} onChange={(e) => setProbe(e.target.checked)} data-testid="gsim-probe" /> {t('simulator.probe')}
+          <label className="dk-choice gsim-bar__grow">
+            <input type="checkbox" className="dk-check" checked={probe} onChange={(e) => setProbe(e.target.checked)} data-testid="gsim-probe" />
+            <span>{t('simulator.probe')}</span>
           </label>
           <Button variant="ghost" onClick={() => { setEntry(''); setBase(''); setReport(null); setError('') }}>{t('simulator.clear')}</Button>
-          <Button variant="primary" icon="play" busy={busy} disabled={busy || !entry.trim()} onClick={run} data-testid="gsim-run">
+          <Button variant="primary" type="submit" icon="play" busy={busy} disabled={busy || !entry.trim()} data-testid="gsim-run">
             {busy ? t('simulator.running') : t('simulator.run')}
           </Button>
         </div>
-      </div>
+      </form>
 
       <div className="gsim-results" aria-live="polite">
-        {error && <div role="alert" data-testid="gsim-error">{t('simulator.failed', { message: error })}</div>}
+        {error && <Callout tone="error" role="alert" testId="gsim-error">{t('simulator.failed', { message: error })}</Callout>}
         {report && (
           <>
             <div className="gsim-bar">
-              <h2 className="gsim-bar__grow">{t('simulator.entries')}</h2>
+              <h2 className="section-heading gsim-bar__grow">{t('simulator.entries')}</h2>
               <Tag tone={report.ok ? 'ok' : 'error'} testId="gsim-report-status">{report.ok ? t('simulator.reportOk') : t('simulator.reportNotOk')}</Tag>
             </div>
             {(report.errors || []).length > 0 && (
