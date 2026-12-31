@@ -34,16 +34,17 @@ test.describe('Models toolbar - header', () => {
     await expect(page.getByText('Find a model that fits this machine')).toHaveClass(/dk-sr-only/)
   })
 
-  test('Add model is one menu with three described items', async ({ page }) => {
+  test('Add model is one menu with four described items', async ({ page }) => {
     await open(page)
     await page.getByTestId('models-add-menu').click()
     const menu = page.getByRole('menu', { name: 'Ways to add a model' })
     await expect(menu).toBeVisible()
     const items = menu.getByRole('menuitem')
-    await expect(items).toHaveCount(3)
+    await expect(items).toHaveCount(4)
     await expect(page.getByTestId('models-add-write')).toContainText('Write a configuration')
     await expect(page.getByTestId('models-add-write')).toContainText('Set the backend')
     await expect(page.getByTestId('models-add-import')).toContainText('Import a model')
+    await expect(page.getByTestId('models-add-simulate')).toContainText('Test a gallery entry')
     await expect(page.getByTestId('models-connect-remote')).toContainText('Connect a remote')
   })
 
@@ -56,6 +57,10 @@ test.describe('Models toolbar - header', () => {
     await page.getByTestId('models-add-menu').click()
     await page.getByTestId('models-add-write').click()
     await expect(page).toHaveURL(/\/app\/model-editor/)
+    await page.goBack()
+    await page.getByTestId('models-add-menu').click()
+    await page.getByTestId('models-add-simulate').click()
+    await expect(page).toHaveURL(/\/app\/gallery-simulator/)
   })
 
   test('the menu answers to the keyboard', async ({ page }) => {

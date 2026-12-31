@@ -11,7 +11,7 @@ import { useResources } from '../hooks/useResources'
 import { detectSource, fitFor, importChecks, importRequest, machineFacts, requestText } from '../utils/tools'
 import { createTransferRateSampler } from '../utils/transferRate'
 import PageHeader from '../components/PageHeader'
-import { Tabs, Tag } from '../components/ui'
+import { Button, Tabs, Tag } from '../components/ui'
 import CodeEditor from '../components/CodeEditor'
 import SearchableSelect from '../components/SearchableSelect'
 import { backendDisplayName } from '../utils/backendRows'
@@ -738,7 +738,10 @@ export default function ImportModel() {
         }
       />
 
-      <p><Link to="/app/gallery-simulator" data-testid="import-simulator-link">{t('models:simulator.openLink')}</Link></p>
+      <p className="text-note">
+        <Button to="/app/gallery-simulator" variant="ghost" size="sm" icon="flask" data-testid="import-simulator-link">{t('models:add.simulateLabel')}</Button>
+        {' '}{t('models:add.simulateDescription')}
+      </p>
 
       {!isYaml && <ToolSteps steps={steps} current={current} label={t('steps.label')} />}
 

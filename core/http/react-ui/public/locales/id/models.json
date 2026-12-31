@@ -675,6 +675,8 @@
     "writeDescription": "Atur backend, file, dan opsi secara manual.",
     "importLabel": "Impor model",
     "importDescription": "Dari referensi Hugging Face, URL, atau path di host ini.",
+    "simulateLabel": "Uji entri galeri",
+    "simulateDescription": "Periksa kesalahan sebuah entri tanpa memasangnya.",
     "remoteDescription": "Gunakan model yang berjalan di server atau layanan lain."
   },
   "toolbar": {
@@ -883,7 +885,6 @@
   "simulator": {
     "title": "Simulator galeri",
     "supporting": "Periksa entri galeri seperti yang dilakukan saat instalasi, tanpa memasang apa pun.",
-    "openLink": "Simulasikan entri galeri",
     "entryLabel": "Entri galeri (YAML atau JSON, satu entri atau sebuah daftar)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "Konfigurasi dasar (opsional, menggantikan yang ditunjuk oleh url entri)",

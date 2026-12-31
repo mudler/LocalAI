@@ -121,7 +121,7 @@ test.describe('Administration sidebar: groups and gating', () => {
     await page.goto('/app/operate')
     await expect(item(page, '/app/nodes')).toContainText('This machine')
     await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Server')
-    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/backends', '/app/gallery-simulator', '/app/failover', '/app/backend-logs', '/app/p2p'])
+    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/backends', '/app/failover', '/app/backend-logs', '/app/p2p'])
   })
 
   test('a cluster: the group is Cluster with Workers and Placement; Failover is a Placement view', async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe('Administration sidebar: groups and gating', () => {
     await page.goto('/app/operate')
     await expect(item(page, '/app/scheduling')).toBeVisible()
     await expect(page.locator(`${NAV} [data-group="server"]`)).toContainText('Cluster')
-    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/scheduling', '/app/backends', '/app/gallery-simulator', '/app/backend-logs', '/app/p2p'])
+    expect(await paths(page, 'server')).toEqual(['/app/nodes', '/app/scheduling', '/app/backends', '/app/backend-logs', '/app/p2p'])
     await expect(item(page, '/app/nodes')).toContainText('Workers')
     await expect(item(page, '/app/scheduling')).toContainText('Placement')
     await expect(item(page, '/app/p2p')).toContainText('Sharing')

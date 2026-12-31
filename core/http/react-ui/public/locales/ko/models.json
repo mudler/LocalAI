@@ -645,6 +645,8 @@
     "writeDescription": "백엔드, 파일, 옵션을 직접 설정합니다.",
     "importLabel": "모델 가져오기",
     "importDescription": "Hugging Face 참조, URL 또는 이 호스트의 경로에서 가져옵니다.",
+    "simulateLabel": "갤러리 항목 테스트",
+    "simulateDescription": "설치하지 않고 항목의 오류를 확인합니다.",
     "remoteDescription": "다른 서버나 서비스에서 실행되는 모델을 사용합니다."
   },
   "toolbar": {
@@ -853,7 +855,6 @@
   "simulator": {
     "title": "갤러리 시뮬레이터",
     "supporting": "아무것도 설치하지 않고 설치 과정과 같은 방식으로 갤러리 항목을 검사합니다.",
-    "openLink": "갤러리 항목 시뮬레이션",
     "entryLabel": "갤러리 항목(YAML 또는 JSON, 항목 하나 또는 목록)",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "기본 설정(선택 사항, 항목의 url이 가리키는 내용을 대체)",

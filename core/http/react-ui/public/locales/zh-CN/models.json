@@ -1111,6 +1111,8 @@
     "writeDescription": "手动设置后端、文件和选项。",
     "importLabel": "导入模型",
     "importDescription": "从 Hugging Face 引用、URL 或本主机上的路径导入。",
+    "simulateLabel": "测试模型库条目",
+    "simulateDescription": "无需安装即可检查条目中的错误。",
     "remoteDescription": "使用在其他服务器或服务上运行的模型。"
   },
   "toolbar": {
@@ -1200,7 +1202,6 @@
   "simulator": {
     "title": "模型库模拟器",
     "supporting": "按照安装时的方式检查模型库条目，但不安装任何内容。",
-    "openLink": "模拟模型库条目",
     "entryLabel": "模型库条目（YAML 或 JSON，单个条目或列表）",
     "entryPlaceholder": "name: my-model\nurl: github:mudler/LocalAI/gallery/chatml.yaml@master\nfiles:\n  - filename: my-model.gguf\n    uri: https://example.com/my-model.gguf\n    sha256: ...",
     "baseLabel": "基础配置（可选，替换条目中 url 指向的内容）",
