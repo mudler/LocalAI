@@ -16,8 +16,32 @@ The backend runs `llama-omni-server` of the
 process on a free port of `127.0.0.1` and talks to it over its WebSocket
 protocol. The server is built from the fork at the commit pinned in
 `backend/go/llama-cpp-omni/Makefile`. This backend does not use the
-`llama-cpp` backend or its patches. Images are built for CPU and NVIDIA CUDA
-12 and 13 (also arm64 with CUDA 13).
+`llama-cpp` backend or its patches.
+
+## Supported hardware
+
+LocalAI picks the image that matches the machine. Every image carries the
+server built for that hardware.
+
+| Hardware | Platform | Image | Status |
+|---|---|---|---|
+| CPU | Linux amd64, arm64 | `cpu-llama-cpp-omni` | Built and tested by the fork. |
+| NVIDIA CUDA 12 and 13 | Linux amd64 | `cuda12-llama-cpp-omni`, `cuda13-llama-cpp-omni` | The fork's main GPU path. |
+| NVIDIA Jetson (CUDA 13) | Linux arm64 | `cuda13-nvidia-l4t-arm64-llama-cpp-omni` | As CUDA. |
+| AMD ROCm (hipblas) | Linux amd64 | `rocm-llama-cpp-omni` | New. Built from the fork's HIP target; not yet run on an AMD GPU. |
+| Vulkan | Linux amd64, arm64 | `vulkan-llama-cpp-omni` | New. Vulkan comes from llama.cpp, not from the fork's own tests; not yet run on a Vulkan GPU. |
+| Apple Silicon (Metal) | macOS arm64 | `metal-llama-cpp-omni` | New. The fork supports Metal on macOS; the image is not yet run on a Mac. |
+
+The speed-ups the fork wrote for CUDA only run on NVIDIA GPUs: the image
+preprocessing on the device, and the CUDA graph variants of the speech
+model. On the other hardware the server runs those steps on the CPU or with
+the plain ggml path. The model files and the configuration are the same on
+every row.
+
+The Metal image is one static server with the Metal shaders inside, so it
+needs nothing but the macOS system libraries. The ROCm image carries the
+rocBLAS and hipBLASLt kernel data in `lib/`, and the backend points the
+libraries at it.
 
 ## Model files
 
