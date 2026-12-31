@@ -54308,6 +54308,32 @@
   variants:
     - model: whisper-small-en-q5_1
 - url: github:mudler/LocalAI/gallery/whisper-base.yaml@master
+  name: whisper-small-sindhi
+  description: |
+    Fine-tuned Whisper Small for offline Perso-Arabic Sindhi speech recognition.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/sahillatif0/whisper-small-sindhi
+    - https://huggingface.co/sahillatif0/whisper-small-sindhi-ggml
+  icon: https://avatars.githubusercontent.com/u/14957082
+  tags:
+    - whisper
+    - small
+    - ggml
+    - speech-recognition
+    - sindhi
+    - whisper.cpp
+    - transcription
+    - asr
+  files:
+    - filename: ggml-small-sindhi.bin
+      sha256: e116093f9b96b74b02b709cc5b8f2a689789d8e965f39f4ec6ca14ed929bd2eb
+      uri: huggingface://sahillatif0/whisper-small-sindhi-ggml/ggml-small-sindhi.bin
+  overrides:
+    parameters:
+      language: sd
+      model: ggml-small-sindhi.bin
+- url: github:mudler/LocalAI/gallery/whisper-base.yaml@master
   name: whisper-tiny
   description: |
     Port of OpenAI's Whisper model in C/C++
