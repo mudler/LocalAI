@@ -102579,3 +102579,59 @@
         top_p: 0.95
       template:
         use_tokenizer_template: true
+- kind: model
+  id: nemochonk-nano-95b-a7b-preview-gsq-rco
+  name: nemochonk-nano-95b-a7b-preview-gsq-rco
+  version: 0.0.0-gallery.6c3156b3c3b6
+  description: |
+    # Mistral 5 Nano - NemoChonk 95B (Preview)
+
+    Mistral 5 Nano Preview, part of the NemoChonk family, matches the frontier performance of other open-source frontier models in a mixture-of-experts package with 95.2B total parameters and 6.7B active parameters, small enough to serve on a single GPU.
+
+    Key strengths:
+
+      - Frontier-class intelligence with only 6.7B active parameters, which keeps inference cost low at high volume.
+      - Small GPU footprint: runs on one H100 or H200.
+      - 1M-token context window for long documents and extended agentic sessions.
+      - Multimodal input: text and image in, text out.
+      - Tunable reasoning effort (low, high, max) to trade response time for accuracy on a per-request basis.
+
+    Mistral 5 Nano Preview is the first model we jointly pretrained with NVIDIA through the Nemotron Coalition.
+
+    To be aware of our future releases, we encourage you to follow Mistral on Hugging Face:
+    [](https://huggingface.co/mistralai)
+
+    ## Specifications
+
+    ## Intended Use
+
+    ...
+  license: other
+  urls:
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+  tags:
+    - llm
+    - gguf
+    - mistral
+  icon: https://huggingface.co/datasets/huggingface/badges/resolve/main/follow-us-on-hf-lg.svg
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+        sha256: ""
+        uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/main/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+    overrides:
+      backend: ds4
+      function:
+        grammar:
+          disable: true
+      known_usecases:
+        - chat
+      parameters:
+        model: NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+      template:
+        use_tokenizer_template: true
