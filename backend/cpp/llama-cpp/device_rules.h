@@ -127,6 +127,15 @@ inline bool nvidia_unified_thor(const props & d) {
 inline bool auto_attn_glue(const props & d) {
     return nvidia_unified_measured(d);
 }
+// 0367 localai_verify_ids (bit-identical: the greedy token of each verify row of speculative decoding is picked on the device
+// by the reduction of 0108, a tie, NaN or infinity leaving the row to the host sampler). Automatic runs it on the unified-memory
+// class measured end to end: Jetson Thor and GB10. On Thor the host argmax over the 248,320 logits of a row costs 0.2 ms per
+// row and the GPU idles meanwhile: 8 streams 5.5% to 5.7% faster. On GB10 (2 boots per arm, ABBA) every group of 8 streams
+// was faster (struct 3.7%, docs 2.3% by the mean), 1 stream 1.4% to 1.5% faster, no cell slower, and the row check compared
+// 18,000 rows with no difference. A discrete card has its own memory and was not measured. The value 1 turns it on anywhere.
+inline bool auto_verify_ids(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // 0154 localai_softcap_relu_sqr (bit-identical)
 inline bool auto_softcap_relu_sqr(const props & d) {
     return nvidia_unified_op_tested(d); // Orin: op tests only

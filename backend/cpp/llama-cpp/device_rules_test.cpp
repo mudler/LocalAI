@@ -177,6 +177,8 @@ const std::vector<rule> & rules() {
         { "localai_attn_glue",         per_device(old_thor_or_gb10), per_device(auto_attn_glue) },
         // new with its rule (the one-slot chunk): the state measured on GB10 and Jetson Thor is the first state of the table
         { "localai_prompt_chunk_one_slot", auto_prompt_chunk_one_slot, auto_prompt_chunk_one_slot },
+        // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: written apart here from the rule
+        { "localai_verify_ids",        per_device(old_thor_or_gb10), per_device(auto_verify_ids) },
     };
     static bool filled = false;
     if (!filled) {
@@ -213,7 +215,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                                 "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
                                 "localai_ext_rows16", "localai_ext_hc_link",
                                 "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max",
-                                "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_attn_glue" }) {
+                                "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_attn_glue", "localai_verify_ids" }) {
             c[{ o, "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
             c[{ o, "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         }

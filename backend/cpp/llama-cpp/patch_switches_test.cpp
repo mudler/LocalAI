@@ -74,6 +74,7 @@ int main() {
         { "localai_prompt_lane",          "LLAMA_LOCALAI_PROMPT_LANE",          "0361" },
         { "localai_gdn_close_split",      "LLAMA_LOCALAI_GDN_CLOSE_SPLIT",      "0327" },
         { "localai_attn_glue",            "LLAMA_LOCALAI_ATTN_GLUE",            "0366" },
+        { "localai_verify_ids",           "LLAMA_LOCALAI_VERIFY_IDS",           "0367" },
         { "localai_q1_mmvq",              "LLAMA_LOCALAI_Q1_MMVQ",              "0333" },
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
         { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },

@@ -9,8 +9,9 @@ build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 
 # Keep one implementation of each reduction. Exclude the backend and model glue.
-sed -n '/^namespace localai_greedy {/,/^static bool pick(/{ /^static bool pick(/!p; }' \
-    "$src/ggml/src/ggml-cuda/ggml-cuda.cu" > "$build/reduce.cuh"
+echo 'namespace localai_greedy {' > "$build/reduce.cuh"
+sed -n '/^struct maximum {/,/^static bool pick(/{ /^static bool pick(/!p; }' \
+    "$src/ggml/src/ggml-cuda/ggml-cuda.cu" >> "$build/reduce.cuh"
 echo '}' >> "$build/reduce.cuh"
 sed -n '/^static inline int32_t localai_fast_sample_row_argmax(/,/^}/p' \
     "$src/common/localai-fast-sample.h" > "$build/reference.h"

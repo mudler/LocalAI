@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 142 patches through `0366-cuda-attn-glue.patch` in filename order.
+applies all 143 patches through `0367-greedy-verify-rows.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -182,6 +182,7 @@ description. `patch` ignores all of it.
 | `0364-localai-device-report.patch` | CUDA and HIP. The backend registry also hands out `ggml_backend_localai_device_report`: the `devices` part of the report of 0090 (index, name, architecture, integrated) and nothing else, so it runs no switch reader. `grpc-server.cpp` asks it for the compute capability before it applies the model options, because the Maximum level of a speed row decides from it which switch variables to write. The report of 0090 builds its text once, at its first call, and the readers it runs (0026, 0121 and others) cache their variable at that call: asked first, it printed the steps that Maximum turned on as off, and 0026 and 0121 never saw the variable. The server now writes the variables first and builds the report after them. A tree without 0364 falls back to the report of 0090 for the devices. No switch, no change of any decision. See "Rules for 0364". |
 | `0365-state-arena.patch` | `ggml/src/ggml-cuda/` (`batch-copy.cu`, new `localai-state-arena.cu{,h}`, the registry and the report) and `common/common.{h,cpp}`, NVIDIA CUDA. The host buffers of state saves (context checkpoints, prompt-cache saves, the idle save of 0138 and the buffers a restore reads) come from one pinned host arena that is registered once at load with the flags of the batched copy; the batched copy of upstream takes the device pointer of a span inside the arena and registers nothing per copy. A freed buffer goes back to the arena and the next save reuses it. The same bytes are copied, so the states are bit-identical. The arena is the RAM prompt cache limit plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory available after the load (`prompt_cache_policy::state_arena_bytes`, `grpc-server.cpp` reserves it); a buffer under 1 MiB or one that does not fit takes the heap and the registration per copy, as upstream. Not on HIP and MUSA (no batched copy there). Automatic when unset: on where every CUDA device is an NVIDIA GPU that shares the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, measured on Jetson Thor); a discrete card keeps the registration per copy. `LLAMA_LOCALAI_STATE_ARENA=0` (`localai_state_arena:false`) registers every copy as upstream, `LLAMA_LOCALAI_STATE_ARENA=1` (`localai_state_arena:true`) reserves the arena on any NVIDIA GPU. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size for tests. See "Rules for 0365". |
 | `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
+| `0367-greedy-verify-rows.patch` | Speculative decoding (an MTP or n-gram drafter), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0108 and 0220: the device picks the token ID of each verify row (the last token and the draft tokens of each reply, up to 64 rows in a step) with the reduction of 0108, and `common_sampler_sample_and_accept_n` takes the IDs, as `common_sampler_sample` already took one. The host argmax over 248,320 logits per row, one row after the other while the GPU waits, is gone from those steps. A tie, a NaN or an infinity in a row sends the whole step to the host sampler, so the accepted tokens are those of the host path (the output is bit-identical). The step takes the IDs only when every row belongs to a reply that samples the argmax and nothing else reads the logits; a replay, a rejection test, a synthetic acceptance, a grammar, token probabilities, a logit bias, an embedding row or a prompt row keep the host path. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS=1` (`localai_verify_ids:true`) turns it on for every NVIDIA GPU of compute capability 8.0 or newer, `LLAMA_LOCALAI_VERIFY_IDS=0` (`localai_verify_ids:false`) keeps the host argmax. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` also reads the logits of each verify step and logs every row whose device ID differs from the host argmax (tests). Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -3946,6 +3947,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0353 `localai_qkv_conv_replay` | `not_used` on a GPU that is not NVIDIA, then `localai_qkv_conv::replay_enabled(id)`: `on` where `localai_qkv_conv::enabled(id)` is true and the variable is not `0` |
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
 | 0366 `localai_attn_glue` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_attn_glue_enabled(id, gate)` or `localai_attn_glue_enabled(id, pad)` is true |
+| 0367 `localai_verify_ids` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_enabled(id)` is true |
 | 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
@@ -11791,3 +11793,75 @@ switch at `0` and `1` on that card must be faster in every round and give the sa
 
 Credit: the trace comparison with Basalt (MIT), which has no gate pass and no q pad in its attention, showed the cost of
 these two copies. No code was taken from it.
+
+## Rules for 0367 (the device picks the token of each verify row)
+
+Status: carried, editor switch `localai_verify_ids` in the row "Faster replies"; it does not take part in Maximum.
+Unset (Automatic): on for the NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer, Jetson Thor and
+GB10 (the rule `auto_verify_ids` of `device_rules.h`, the same class as 0366), off elsewhere (see "GB10" below). Discrete cards
+keep the host argmax unless the switch is set, because none was measured. Values: `1` on for every
+NVIDIA GPU of compute capability 8.0 or newer, `0` the host argmax. The output is bit-identical.
+
+Why. A verify step of the server decodes the last token and the draft tokens of each reply (3 rows for a draft of 2, 24 rows
+for 8 replies). The host then takes the argmax of the 248,320 logits of each row, one row after the other, and the GPU idles
+until it is done: on Jetson Thor 5.3 ms per step of 8 replies (hostprof `post`), 0.2 ms per row, against 0.08 ms per row on
+GB10. 0108 and 0220 already pick the ID of a row on the device for plain greedy decode; they stop at 8 rows of independent
+sequences and at a context without a drafter.
+
+What it does. `llama_greedy_rows` gets a `verify` flag and room for 64 IDs. With the flag, `llama_context::decode` takes
+the device pick for 1 to 64 ordered rows of one micro-batch (several rows may belong to one sequence), also when the context
+extracts the hidden states of the drafter (those leave the device by their own copy, not through the logits). The reduction
+is that of 0108 and leaves a row with a tie, a NaN or an infinity at -1, so one such row restores the transfer of the logits
+and the host sampler. `common_sampler_sample_and_accept_n` takes an array with the ID of each row and calls
+`common_sampler_sample` with it, so the check of the draft tokens, the sampler state and the accepted tokens are those of the
+host path. The server (`verify_ids_rows_ok`) asks for the IDs only when the batch is whole (no sub-batch), every row belongs
+to a reply in the generating state with a sampler that `common_sampler_can_take_id` accepts (temperature 0, no grammar, no
+token probabilities, no backend sampling, no logit bias) and, when it has a draft, a sequence of rows in order with no replay
+after a restored checkpoint, no rejection test and no synthetic acceptance. Any other batch runs as before.
+
+Output. The kernel picks a token only when its logit is the one unique finite maximum of the row, the same condition as the
+host argmax of 0021; the other cases use the host path. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` reads the logits of each verify
+step too and compares every row with a host argmax: 18,001 rows of 8-reply and 1-reply steps on Jetson Thor and 18,000 on GB10, 0 differ.
+Two boots of the same model do not give the same text for every prompt even with the switch at 0 (the draft length follows the
+timing of the steps, and few-row kernels can round a near tie differently for another draft length), so the check of the
+rows is the proof; the texts of the two arms differ about as often as the texts of two boots of one arm.
+
+Speed. Jetson Thor, Qwen4-35B-A3B (public NVFP4 file with the MTP head), the LocalAI gRPC server with 8 slots, MTP drafting,
+greedy, 4 boots in the order off, on, on, off, decode tok/s per reply (mean of 3 groups of prompts, the same groups in every
+boot), means of the two boots of an arm:
+
+| Cell | off | on | on against off | per group |
+|---|---:|---:|---|---|
+| 8 replies, structured text | 27.3 | 28.8 | 5.5% faster | 5.7% / 5.0% / 5.6% faster |
+| 8 replies, documents | 24.8 | 26.3 | 5.7% faster | 7.2% / 1.8% / 8.3% faster |
+| 1 reply, structured text | 96.1 | 99.9 | 4.0% faster | 11.5% faster / 1.4% slower / 1.6% slower |
+| 1 reply, documents | 80.6 | 81.8 | 1.5% faster | 0.9% / 1.0% / 2.7% faster |
+
+Each of the two pairs (off then on, on then off) was faster for 8 replies: 6.7% and 4.2% on structured text, 6.4% and 5.0% on
+documents. The single-reply structured text varies between boots by more than the gap (the first group read 117 to 154 tok/s
+in different boots as the draft length moved), so only the documents cell is a result at one reply. The host profile
+(`LLAMA_LOCALAI_HOSTPROF=1`) agrees: in the step of 24 rows the host part after the decode fell from 5.3 ms to 0.5 ms, and
+in the step of 3 rows from 0.7 ms to 0.08 ms; in these two step sizes 32 of 32 steps of each profile line took the IDs.
+
+GB10, same file, server and prompt groups (2 boots per arm in the order off, on, on, off, decode tok/s per reply, mean of the 3
+groups, means of the two boots of an arm). The host argmax costs 0.08 ms per row there against 0.2 ms on Thor.
+
+| Cell | off | on | on against off | per group |
+|---|---:|---:|---|---|
+| 8 replies, structured text | 40.2 | 41.7 | 3.7% faster | 4.4% / 3.6% / 3.2% faster |
+| 8 replies, documents | 37.0 | 37.8 | 2.3% faster | 6.0% / 0.5% / 0.8% faster |
+| 1 reply, structured text | 122.2 | 124.1 | 1.5% faster | 1.8% / 1.7% / 1.1% faster |
+| 1 reply, documents | 110.2 | 111.8 | 1.4% faster | 1.6% / 1.0% / 1.6% faster |
+
+Every group of every cell was faster and no cell was slower. The host profile agrees: in the step of 24 rows the host part after
+the decode fell from 1.9 ms to 0.2 ms, in the step of 3 rows from 0.31 ms to 0.04 ms. The text of the 24 sequential prompts is
+equal in the two arms (24 of 24) and the row check compared 18,000 rows with 0 differences. This met the condition that
+widened the rule to the measured unified-memory class: faster in every round, no cell slower beyond the spread between boots,
+no difference in the rows check.
+
+Discrete GPUs. The rule leaves the switch off there; the host path is unchanged. Before the rule admits a discrete card, a
+decode run with the switch at `0` and `1` on that card must be faster in every round.
+
+Tests: `bash tests/greedy-rows.sh llama.cpp sm_121a` (sm_110a on Thor; passes for 1 to 64 rows on both) runs the production reduction against the host argmax for 1 to 64 rows
+with ties, NaNs, infinities and signed zeros (the script took the reduction from a range of `ggml-cuda.cu` that no longer
+compiled; the range now starts at `struct maximum`). `device_rules_test` has the row of the rule.

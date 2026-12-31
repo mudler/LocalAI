@@ -31,14 +31,15 @@ int main() {
     maximum * partial;
     float * logits;
     int * ids;
-    check(cudaMalloc(&logits, 8*vocab*sizeof(float)));
-    check(cudaMalloc(&partial, 8*tiles*sizeof(maximum)));
-    check(cudaMalloc(&ids, 8*sizeof(int)));
+    check(cudaMalloc(&logits, 64*vocab*sizeof(float)));
+    check(cudaMalloc(&partial, 64*tiles*sizeof(maximum)));
+    check(cudaMalloc(&ids, 64*sizeof(int)));
     std::mt19937 gen(37);
 
-    for (int rows = 1; rows <= 8; ++rows) {
+    // 1 to 8 rows are the plain greedy rows (0108, 0220); 9 to 64 are the verify rows of speculative decoding (0367)
+    for (const int rows : {1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 24, 32, 33, 48, 64}) {
         std::vector<float> batch(rows*vocab);
-        int result[8];
+        int result[64];
         int fallback = 0;
         int unique = 0;
         for (int test = 0; test < 40; ++test) {
