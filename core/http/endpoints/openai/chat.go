@@ -638,8 +638,12 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				},
 			}
 
+			// tool_choice "required" names no tool: keep every tool, but leave
+			// out the no-action function so the model has to call one of them.
+			toolRequired := !config.ShouldCallSpecificFunction() && config.FunctionToCall() == "required"
+
 			// Append the no action function
-			if !config.FunctionsConfig.DisableNoAction && !strictMode {
+			if !config.FunctionsConfig.DisableNoAction && !strictMode && !toolRequired {
 				if require != nil {
 					g, err := config.SchemaGrammar(config.FunctionsConfig.ToJSONStructure(funcs))
 					if err == nil {
@@ -652,7 +656,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			}
 
 			// Force picking one of the functions by the request
-			if config.FunctionToCall() != "" {
+			if config.ShouldCallSpecificFunction() {
 				funcs = funcs.Select(config.FunctionToCall())
 			}
 
@@ -679,7 +683,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 
 		default:
 			// Force picking one of the functions by the request
-			if config.FunctionToCall() != "" {
+			if config.ShouldCallSpecificFunction() {
 				funcs = funcs.Select(config.FunctionToCall())
 			}
 		}
