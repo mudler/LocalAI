@@ -130,6 +130,23 @@ var _ = BeforeSuite(func() {
 	Expect(err).ToNot(HaveOccurred())
 	Expect(os.WriteFile(configPath, configYAML, 0644)).To(Succeed())
 
+	// A chat model that answers with speech, shaped like the llama-cpp-omni
+	// gallery entry: audio in known_output_modalities lets /v1/chat/completions
+	// take "modalities": ["text", "audio"].
+	omniCfg := map[string]any{
+		"name":                    "mock-omni",
+		"backend":                 "mock-backend",
+		"context_size":            32768,
+		"known_usecases":          []string{"chat", "realtime_audio"},
+		"known_output_modalities": []string{"text", "audio"},
+		"parameters": map[string]any{
+			"model": "mock-omni.bin",
+		},
+	}
+	omniData, err := yaml.Marshal(omniCfg)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(os.WriteFile(filepath.Join(modelsPath, "mock-omni.yaml"), omniData, 0644)).To(Succeed())
+
 	// Failover chains, one per endpoint family: target 0 is a mock model whose
 	// load always fails (the mock rejects models named fail-load*), so every
 	// request exercises the retry onto mock-model.
