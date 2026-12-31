@@ -12150,7 +12150,7 @@ infinity still restores the logits and the host sampler. Plain steps with layer 
 host argmax; they are not verify steps.
 
 Output. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` with the switch on compared 4,002 verify rows of DFlash2 steps on Jetson Thor
-with a host argmax: 0 differ.
+and 6,003 on GB10 with a host argmax: 0 differ.
 
 Speed. Jetson Thor, Qwen4-35B-A3B (public NVFP4 file), the BF16 DFlash2 drafter, the LocalAI gRPC server with 8 slots,
 context 98,304, ubatch 2,048, greedy; 2 boots per arm in the order off, on, on, off; decode tok/s per reply (mean of the
@@ -12174,6 +12174,23 @@ single-reply structured text all of the loss is in the first group of prompts: t
 windows in the boots with the switch on (mean length 5.8 and 6.0 against 7.6 and 6.6), and the second and third groups were
 faster in both pairs. The 0367 measurements show the same variance of that group between boots. The host profile agrees
 with the cells: in the verify step of 4 rows the host part after the decode fell from 0.74 ms to 0.09 to 0.11 ms.
+
+GB10, same file, drafter, server options and cells, 3 boots per arm in the order off, on, on, off, off, on, SM clock 2,184 to
+2,190 MHz in every boot; means of the three boots of an arm. The MTP control arms did not run (time limit of the job).
+
+| Cell | off | on | on against off | the three pairs |
+|---|---:|---:|---|---|
+| DFlash2, 8 replies, structured text | 39.2 | 41.2 | 5.0% faster | 9.0% faster / 5.9% slower / 13.0% faster |
+| DFlash2, 8 replies, documents | 33.0 | 33.7 | 2.0% faster | 0.2% slower / 0.6% faster / 5.5% faster |
+| DFlash2, 1 reply, conversation | 79.0 | 80.3 | 1.6% faster | 1.7% / 1.4% / 1.7% faster |
+| DFlash2, 1 reply, documents | 93.8 | 95.9 | 2.2% faster | 2.2% / 1.5% / 2.9% faster |
+| DFlash2, 1 reply, structured text | 131.5 | 139.1 | 5.7% faster | 5.3% / 6.6% / 5.3% faster |
+| plain decode (control), 4 cells | | | equal to 0.1% faster | |
+
+Every cell is faster on the mean, and every boot with the switch on beat every boot with it off in the single-reply cells.
+The cells of 8 replies vary between boots by more than the gain. The single-reply structured text, 1.4% slower on Thor, is
+5.7% faster on GB10. In the verify step of 4 rows the host part after the decode fell from 0.40 ms to 0.05 ms. The rows
+check compared 6,003 verify rows: 0 differ.
 
 Discrete GPUs. The rule leaves the switch off there; the host path is unchanged. Before the rule admits a discrete card, a
 DFlash2 decode run with the switch at `0` and `1` on that card must be faster in every round.
