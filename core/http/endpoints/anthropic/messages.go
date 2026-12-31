@@ -295,7 +295,7 @@ func handleAnthropicNonStream(c echo.Context, id string, input *schema.Anthropic
 		// Reasoning surfaces as a thinking block only when the client opted in,
 		// matching Anthropic's extended-thinking gating.
 		reasoning := functions.ReasoningFromChatDeltas(chatDeltas)
-		thinkingEnabled := input.Thinking != nil && input.Thinking.Type == "enabled"
+		thinkingEnabled := anthropicThinkingEnabled(input.Thinking)
 
 		var contentBlocks []schema.AnthropicContentBlock
 		var stopReason string
@@ -408,7 +408,7 @@ func handleAnthropicStream(c echo.Context, id string, input *schema.AnthropicReq
 	hasMCPTools := mcpExecutor != nil && mcpExecutor.HasTools()
 
 	// Reasoning streams as a thinking block only when the client opted in.
-	thinkingEnabled := input.Thinking != nil && input.Thinking.Type == "enabled"
+	thinkingEnabled := anthropicThinkingEnabled(input.Thinking)
 
 	// The blocks of every MCP round belong to the same message, so they are
 	// numbered by one blockStream across rounds.
@@ -712,6 +712,14 @@ type buildParams struct {
 	text            string
 	toolCalls       []schema.ToolCall
 	id              string
+}
+
+// anthropicThinkingEnabled reports whether the request asks for thinking
+// blocks: "enabled" sets a token budget, "adaptive" lets the model decide how
+// much to think. Both return thinking content; only "disabled" or no thinking
+// parameter at all keeps it out.
+func anthropicThinkingEnabled(t *schema.AnthropicThinkingParam) bool {
+	return t != nil && (t.Type == "enabled" || t.Type == "adaptive")
 }
 
 // syntheticThinkingSignature returns an opaque, non-cryptographic signature so

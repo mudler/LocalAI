@@ -61,7 +61,7 @@ type AnthropicRequest struct {
 
 // AnthropicThinkingParam is the request-side extended-thinking toggle.
 type AnthropicThinkingParam struct {
-	Type         string `json:"type"` // "enabled" | "disabled"
+	Type         string `json:"type"` // "enabled" | "adaptive" | "disabled"
 	BudgetTokens int    `json:"budget_tokens,omitempty"`
 }
 
