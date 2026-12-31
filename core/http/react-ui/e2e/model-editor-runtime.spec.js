@@ -428,6 +428,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_hc_norm: 'NVIDIA CUDA and AMD ROCm, RDNA3.5; Automatic: NVIDIA with shared memory, 11.0 or newer, and RDNA3.5',
       localai_rdna35_q6k_mmq: 'AMD ROCm, RDNA3.5',
       localai_rdna35_fa_wmma_nogqa: 'AMD ROCm, RDNA3.5',
+      localai_moe_reduce_order: 'AMD ROCm and NVIDIA CUDA; Automatic: AMD RDNA3.5 with shared memory',
       localai_metal_moe_fewrow: 'Apple Metal',
       localai_metal_fa_gqa: 'Apple Metal',
       localai_moe_stream: 'Any GPU, for mixture-of-experts models that run partly from disk',

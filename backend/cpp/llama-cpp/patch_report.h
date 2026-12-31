@@ -185,6 +185,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_qkv_conv_replay",     report_rule::cuda           }, // 0353
         { "localai_gdn_close_split",     report_rule::cuda           }, // 0327
         { "localai_attn_glue",           report_rule::cuda           }, // 0366
+        { "localai_moe_reduce_order",    report_rule::cuda           }, // 0377 (CUDA and HIP)
         { "localai_verify_ids",          report_rule::cuda           }, // 0367
         { "localai_verify_ids_taps",     report_rule::cuda           }, // 0390
         { "localai_q1_mmvq",             report_rule::cuda           }, // 0333

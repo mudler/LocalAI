@@ -187,6 +187,11 @@ var PatchSwitches = []PatchSwitch{
 			"Prompt processing 2% to 6% faster for OLMoE on Strix Halo.",
 	},
 	{
+		Option: "localai_moe_reduce_order", Env: "LLAMA_LOCALAI_MOE_REDUCE_ORDER",
+		Patch: "0377-hip-moe-reduce-order.patch", Default: PatchAuto, Hardware: "AMD ROCm and NVIDIA CUDA; Automatic: AMD RDNA3.5 with shared memory",
+		Doc: "Prompt processing of mixture-of-experts models on AMD RDNA3.5 GPUs that share memory with the CPU. The kernel that adds the outputs of the routed experts of a token, each scaled by its router weight, runs the blocks of one token next to each other, so the blocks that run at the same time read whole expert rows. In the upstream order they read 1 KiB of many rows at power-of-two strides, and with Qwen4 the kernel used only a quarter of the memory bandwidth. Each output value has the same terms in the same order: the output is bit-identical. On Strix Halo (Radeon 8060S, Qwen4-35B-A3B UD-Q4_K_XL) the kernel took 0.7 ms per batch of 2048 tokens, not 2.7 ms; prompts of 4K tokens ran 5.2% faster and prompts of 512 tokens 3.7% faster, faster in every round. Replies did not change, and NemoChonk Nano (narrower rows) did not change. Auto runs it on AMD RDNA3.5 GPUs that share memory with the CPU. Discrete GPUs and NVIDIA GPUs keep the upstream order unless it is on, because none was measured. On runs it on every GPU. Off keeps the upstream order.",
+	},
+	{
 		ChangesOutput: true,
 		Quality:       "No comparison of its output with the upstream kernel is recorded.",
 		Option:        "localai_metal_moe_fewrow", Env: "LLAMA_LOCALAI_METAL_MOE_FEWROW",

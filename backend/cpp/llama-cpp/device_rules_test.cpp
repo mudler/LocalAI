@@ -190,6 +190,8 @@ const std::vector<rule> & rules() {
         { "localai_verify_ids",        per_device(old_thor_or_gb10), per_device(auto_verify_ids) },
         // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: the class of 0367
         { "localai_verify_ids_taps",   per_device(old_thor_or_gb10), per_device(auto_verify_ids_taps) },
+        // new with its rule: AMD RDNA3.5 that shares the CPU memory, measured on Strix Halo; every NVIDIA class stays off
+        { "localai_moe_reduce_order",  per_device(auto_moe_reduce_order), per_device(auto_moe_reduce_order) },
     };
     static bool filled = false;
     if (!filled) {
@@ -461,6 +463,16 @@ int main(int argc, char ** argv) {
     if (prompt_lane_on_shared_memory || prompt_lane_on_own_memory) {
         std::fprintf(stderr, "FAIL: localai_prompt_lane is on by default for a device class\n");
         failures++;
+    }
+    // The block order of the expert sum (0377) is an AMD rule: on Strix Halo only, off for every NVIDIA class, a discrete
+    // AMD card, Apple and the CPU, so the NVIDIA path does not change.
+    for (const device_class & dc : classes()) {
+        const bool on   = per_device(auto_moe_reduce_order)(dc.gpus);
+        const bool want = std::strncmp(dc.name, "Strix Halo", 10) == 0;
+        if (on != want) {
+            std::fprintf(stderr, "FAIL: localai_moe_reduce_order is %s on %s\n", on ? "on" : "off", dc.name);
+            failures++;
+        }
     }
     // auto_mtp_file_vocab_paired: integrated NVIDIA at compute capability 11.0 or newer (GB10, Jetson Thor and a later part),
     // off on every other class. A load of discrete cards keeps the windows.

@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 146 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
+applies all 147 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -185,6 +185,7 @@ description. `patch` ignores all of it.
 | `0367-greedy-verify-rows.patch` | Speculative decoding (an MTP or n-gram drafter), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0108 and 0220: the device picks the token ID of each verify row (the last token and the draft tokens of each reply, up to 64 rows in a step) with the reduction of 0108, and `common_sampler_sample_and_accept_n` takes the IDs, as `common_sampler_sample` already took one. The host argmax over 248,320 logits per row, one row after the other while the GPU waits, is gone from those steps. A tie, a NaN or an infinity in a row sends the whole step to the host sampler, so the accepted tokens are those of the host path (the output is bit-identical). The step takes the IDs only when every row belongs to a reply that samples the argmax and nothing else reads the logits; a replay, a rejection test, a synthetic acceptance, a grammar, token probabilities, a logit bias, an embedding row or a prompt row keep the host path. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS=1` (`localai_verify_ids:true`) turns it on for every NVIDIA GPU of compute capability 8.0 or newer, `LLAMA_LOCALAI_VERIFY_IDS=0` (`localai_verify_ids:false`) keeps the host argmax. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` also reads the logits of each verify step and logs every row whose device ID differs from the host argmax (tests). Rules below. |
 | `0375-cuda-moe-group-needs-shared-experts.patch` | CUDA, MXFP4 and Q5_0 experts at 2 to 8 tokens (extends 0016). On the default setting the grouped expert mat-vec of 0016 runs only while the entries of the window repeat experts: the expected number of entries per distinct expert, `n / (E * (1 - (1 - 1/E)^n))` for `n` = tokens times used experts over `E` experts, must be at least 1.15. A model with many experts and few used (512 with 10 used: 1.02 to 1.08 at 2 to 8 tokens) shares almost nothing, and the grouped kernel (one block of one warp per entry) was 10 to 53 percent slower per call than the upstream kernel at 2 to 6 tokens, which put plain decode at 4 streams a few percent below stock llama.cpp. 32 experts with 4 used (1.18 to 1.55 at 3 to 8 tokens) keeps the grouped kernel. `LLAMA_LOCALAI_MOE_GROUP_SMALL=1` still forces it and `0` turns it off; no new switch. Rules below. |
 | `0376-cuda-int8-dense-bf16-rows.patch` | CUDA, the int8 GEMM of 0122 and 0146 and the GDN chain of 0128, prompt batches of Qwen4 (qwen4exp) where `localai.gdn` of the ggml extension runs. With the switch on, the model builder reads the qkv rows of each gated delta net layer as BF16: it casts the qkv matmul to BF16 (`ggml_cast`) and `localai.gdn` takes the BF16 rows. On CUDA a `MUL_MAT` whose only reader is a cast to BF16 runs as one int8 GEMM that writes the BF16 rows from its epilogue (`localai-int8-dense-cast.cu`; the same rounding as the cast, so the fusion itself is bit-identical), and `chain_prepare_kernel` reads BF16 rows (widened to F32 on load). The rows move 16 KB per token where they moved 32 KB. The values are rounded to BF16 before the convolution, so the output changes. The backend takes the BF16 rows only where the int8 path takes the weight (block 8 on); the other layers keep F32 rows. Off when unset. `LLAMA_LOCALAI_GDN_QKV_BF16=1` (`localai_gdn_qkv_bf16:true`) turns it on; the Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU. Rules below. |
+| `0377-hip-moe-reduce-order.patch` | CUDA and HIP, the weighted sum of the routed experts (`moe_weighted_reduction`, used for prompt batches). A LocalAI kernel with the body of the upstream one and the grid swapped to (column blocks, tokens), so the blocks that run at the same time belong to one token and read whole expert rows. With Qwen4-35B-A3B on a Radeon 8060S (gfx1151) the upstream grid reads 1 KiB of each row at 8 KiB and 64 KiB strides and gets about 55 GB/s; the new grid takes 0.7 ms per 2048-token batch, not 2.7 ms. Bit-identical. New switch `localai_moe_reduce_order`: unset is Automatic (AMD RDNA3.5 that shares the CPU memory), `LLAMA_LOCALAI_MOE_REDUCE_ORDER=0` or `localai_moe_reduce_order:false` keeps the upstream grid, `LLAMA_LOCALAI_MOE_REDUCE_ORDER=1` or `localai_moe_reduce_order:true` runs the new grid on every GPU. Rules below. |
 | `0390-greedy-verify-rows-taps.patch` | Speculative decoding with a block drafter of the DFlash family (DFlash, DFlash2, DSpark), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0367: such a drafter reads the inputs of some target layers (`cparams.embeddings_layer_inp`), and 0367 kept the host path in those steps, so the logits of every verify row went to the host (7.9 MB for 8 rows) and the host took the argmax of each row while the GPU waited. With the switch the device picks the IDs in those steps too; the layer inputs leave the device by their own copy, as the hidden states of an MTP drafter do in 0367. The conditions of 0367 for the rows and the sampler are unchanged, and a tie, a NaN or an infinity still sends the step to the host sampler (the output is bit-identical). It needs `localai_verify_ids` on. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS_TAPS=1` (`localai_verify_ids_taps:true`) turns it on wherever 0367 is on, `LLAMA_LOCALAI_VERIFY_IDS_TAPS=0` (`localai_verify_ids_taps:false`) keeps the host argmax in those steps. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
@@ -12238,3 +12239,53 @@ At 4096 and 16,384 tokens each GB10 boot with the switch on was faster than each
 one arm was 1.1% or less. Decode at 1 and 8 streams (no MTP) is level on both devices (from 0.3% slower to 0.5% faster). Thor gains
 nothing because its kernels here are not limited by memory bandwidth; the rule admits it anyway (the class is the GPUs that share
 memory with the CPU, and Thor is level, not slower).
+
+## Rules for 0377 (the weighted sum of the routed experts, blocks of one token together)
+
+Status: carried, LocalAI kernel, no upstream PR. New switch `localai_moe_reduce_order`, variable `LLAMA_LOCALAI_MOE_REDUCE_ORDER`,
+read once per process. Unset (Automatic): the rule `auto_moe_reduce_order` of `device_rules.h`, an AMD GPU of the RDNA3.5 family
+(`cc` 0x1150 to 0x116f) that shares the memory of the CPU. `0`: the upstream grid on every GPU. `1`: the new grid on every GPU.
+The patch report row is `localai_moe_reduce_order` with `on` or `off` for each device.
+
+Why. `moe_weighted_reduction` (the fusion of the expert `MUL`, the views and the `ADD` chain after the down projection of the routed
+experts) reads `k` expert rows of `n_embd` floats per token and writes one row. Upstream launches grid `(tokens, n_embd / 256)`: the
+blocks that are in flight together are 256-column slices of many tokens, at a token stride of `k * n_embd * 4` bytes and a row stride of
+`n_embd * 4` bytes. With Qwen4-35B-A3B (`n_embd` 2048, 8 used experts) both strides are powers of two (8 KiB and 64 KiB). On a
+Radeon 8060S (gfx1151, Strix Halo, LPDDR5X) the kernel read about 55 GB/s of the about 240 GB/s the GPU reads elsewhere: 2.72 ms per
+2048-token batch, 80 calls and about 8 percent of the GPU time of a 4096-token prompt. With NemoChonk Nano (768-wide rows, 3 KiB stride)
+the same kernel took 0.32 ms per batch, so the slow case is the power-of-two stride, not the kernel body.
+
+Change. `localai-moe-reduce-order.cuh` has a copy of the upstream kernel body with the token in `blockIdx.y` and the column block in
+`blockIdx.x`. The hook at the start of `launch_moe_weighted_reduction` launches it when the switch is on for the current device and the
+batch has 1 to 65535 tokens (the limit of `gridDim.y`); otherwise the upstream launch runs. Each output value sums the same terms in the
+same order, so the output is bit-identical.
+
+Measured (a Strix Halo APU, Radeon 8060S gfx1151, ROCm 7.2, Qwen4-35B-A3B UD-Q4_K_XL, `-fa 1 -b 2048 -ub 2048`, llama-bench 3 repetitions
+per process, the arms in ABBA order, two jobs with 4 and 2 processes per arm, 6 per arm in all, one build). The kernel time from
+per-launch GPU events: 435.4 ms for 160 calls with `0`, 115.2 ms with the switch unset. Throughput in tokens per second, mean of the
+6 processes per arm (range):
+
+| Test | `0` (upstream grid) | unset (Automatic) | Change |
+|---|---|---|---|
+| pp4096 | 1451.9 (1448.0 to 1455.1) | 1527.0 (1522.3 to 1532.7) | 5.2% faster |
+| pp512 | 1345.5 (1333.2 to 1352.8) | 1395.0 (1381.1 to 1401.7) | 3.7% faster |
+| pp4096 at depth 4096 | 1342.8 (1341.5 to 1344.6) | 1406.6 (1404.6 to 1409.2) | 4.8% faster |
+| pp512 at depth 4096 | 1254.8 (1253.1 to 1258.6) | 1292.6 (1288.2 to 1296.4) | 3.0% faster |
+| tg64 | 45.78 (45.71 to 45.81) | 45.79 (45.75 to 45.83) | level |
+| tg64 at depth 4096 | 44.14 (44.14 to 44.15) | 44.14 (44.12 to 44.16) | level |
+
+Every process of the new grid was faster than every process of the upstream grid on all four prompt tests. The GPU clock, sampled every
+10 s while the GPU was busy, was 2.25 to 2.89 GHz (median 2.56 GHz) in both jobs and both arms; edge temperature at most 64 C. NemoChonk Nano (Q6_K), same setup,
+2 processes per arm: pp512 795.2 and 793.9, pp4096 922.1 and 921.6, tg32 33.68 and 33.69 tokens per second (upstream grid, new grid):
+level, within the spread of one arm.
+
+Output: `llama-perplexity` with `--kl-divergence-base` (context 2048, batch 2048, the Markdown files of the llama.cpp tree as the
+text) wrote the same logits file, byte for byte, with `0` and with the switch unset: Qwen4-35B-A3B (508 MB, PPL 4.4116 both) and
+NemoChonk Nano (536 MB, PPL 4.6595 both).
+
+Not covered: discrete AMD cards (none measured; outside the rule), NVIDIA (outside the rule; `1` was compiled for every CUDA
+architecture of the build and is not measured there), and RDNA3.5 parts with less bandwidth (the rule admits them; the cause, a
+power-of-two stride, does not depend on the part).
+
+Tests: `device_rules_test` has a row for the new rule and checks that it is on only for the Strix Halo class and off for every NVIDIA
+class, the discrete AMD class, Apple and the CPU. `patch_switches.h` and `patch_report.h` list the new switch, and `patch_switches_test` checks it.

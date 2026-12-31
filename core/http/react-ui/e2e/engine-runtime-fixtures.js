@@ -69,6 +69,7 @@ const switches = (state, ...options) => options.map(option => sw(option, state))
 const common = [
   ...switches('on', 'prompt_chunk_slots', 'fast_sample', 'graph_arenas', 'moe_stream', 'moe_prefetch', 'moe_cache_preload', 'prompt_sweep', 'ngram_auto', 'mtp_lookup', 'result_batch', 'kpool_reuse', 'kv_pad', 'ext_gdn_replay'),
   sw('mtp_prompt_tail', 'off'),
+  sw('moe_reduce_order', 'off'),
   ...switches('not_used', 'rdna35_q6k_mmq', 'rdna35_fa_wmma_nogqa', 'metal_moe_fewrow', 'metal_fa_gqa'),
 ]
 const nvidia = [

@@ -136,6 +136,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_hc_norm":              "LLAMA_LOCALAI_HC_NORM",
 			"localai_rdna35_q6k_mmq":       "LLAMA_LOCALAI_RDNA35_Q6K_MMQ",
 			"localai_rdna35_fa_wmma_nogqa": "LLAMA_LOCALAI_RDNA35_FA_WMMA_NOGQA",
+			"localai_moe_reduce_order":     "LLAMA_LOCALAI_MOE_REDUCE_ORDER",
 			"localai_metal_moe_fewrow":     "LLAMA_LOCALAI_METAL_MOE_FEWROW",
 			"localai_metal_fa_gqa":         "LLAMA_LOCALAI_METAL_FA_GQA",
 			"localai_moe_stream":           "LLAMA_LOCALAI_MOE_STREAM",
@@ -323,7 +324,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				auto = append(auto, s.Option)
 			}
 		}
-		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_attn_glue", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_ext_moe_tiles", "localai_ext_head_screen", "localai_verify_ids", "localai_verify_ids_taps", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_prompt_lite", "localai_fast_logprobs", "localai_state_arena", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_dflash_one_stream", "localai_draft_quant", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_gpu_sample_temp", "localai_gpu_sample_penalty"}))
+		Expect(auto).To(Equal([]string{"localai_mmq_stream_k_order", "localai_fa_ncols2", "localai_moe_group_small", "localai_split_gate", "localai_small_k_inclusive", "localai_mmvq_geom", "localai_li_small_tile", "localai_hc_norm", "localai_moe_reduce_order", "localai_moe_prefetch", "localai_mmq_group", "localai_gdn_mma", "localai_expert_pf", "localai_moe_groups", "localai_int8_dense", "localai_glue", "localai_gdn_ninfer", "localai_gdn_heads", "localai_qkv_conv", "localai_gdn_close_split", "localai_attn_glue", "localai_prefill_fusion", "localai_ext_hc_pre", "localai_ext_hc_gate_mma", "localai_ext_hc_gate_tile", "localai_ext_hc_post", "localai_ext_ffn_post", "localai_int8_dense_wide", "localai_int8_dense_band", "localai_ext_rows16", "localai_nvfp4_mmvq_geom", "localai_ext_moe_few", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_hc_link", "localai_q1_mmvq", "localai_ext_hc_few_pair", "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max", "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_ext_moe_tiles", "localai_ext_head_screen", "localai_verify_ids", "localai_verify_ids_taps", "localai_softcap_relu_sqr", "localai_mmq_few_short", "localai_yield_park", "localai_mtp_prompt_lite", "localai_fast_logprobs", "localai_state_arena", "localai_mtp_wide", "localai_mtp_one_stream", "localai_mtp_vocab_paired", "localai_mtp_len_tune", "localai_dflash_one_stream", "localai_draft_quant", "localai_prompt_chunk", "localai_prompt_chunk_slots", "localai_gpu_sample_temp", "localai_gpu_sample_penalty"}))
 		// The prompt chunk is Auto only with the NVFP4 expert node and one slot, and its text says so.
 		for _, s := range lc.PatchSwitches {
 			if s.Option == "localai_prompt_chunk" {
@@ -436,6 +437,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 				"localai_mxfp4_gb10",  // Experimental, opt in only for the measured expert shapes.
 				"localai_prompt_lane", // Prototype, opt in only: it costs a second context and a longer prompt for steadier replies.
 				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
+				"localai_moe_reduce_order", // Automatic: AMD RDNA3.5 with shared memory; on other hardware only a test switch.
 				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",
 			}
 			for _, s := range lc.PatchSwitches {

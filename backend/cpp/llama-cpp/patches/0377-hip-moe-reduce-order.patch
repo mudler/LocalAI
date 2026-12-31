@@ -1,0 +1,158 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA/HIP: the weighted sum of the routed experts with the blocks of one token together.
+
+moe_weighted_reduction sums the k expert rows of a token, each scaled by its
+router weight. Upstream launches grid (tokens, column blocks), so the blocks
+that run at the same time belong to different tokens and each reads 1 KiB of
+every expert row. With Qwen4-35B-A3B (n_embd 2048, 8 experts) the row and
+token strides are 8 KiB and 64 KiB, and on a Radeon 8060S (gfx1151) the kernel
+reads 55 GB/s, a quarter of the memory bandwidth: 2.7 ms per 2048-token batch,
+8% of a 4096-token prompt. A model with 768-wide rows (stride 3 KiB) reads at
+full speed with the same kernel.
+
+The new kernel has the body of the upstream one with the token in blockIdx.y
+and the column block in blockIdx.x, so the blocks of one token run next to
+each other and read whole rows. Every output value has the same terms in the
+same order: the output is bit-identical. Batches of more than 65535 tokens
+keep the upstream grid.
+
+LLAMA_LOCALAI_MOE_REDUCE_ORDER: unset = the rule auto_moe_reduce_order of
+device_rules.h (AMD RDNA3.5 GPUs that share the memory of the CPU), 0 = the
+upstream grid, 1 = the new grid on every GPU.
+
+diff --git a/ggml/src/ggml-cuda/localai-moe-reduce-order.cuh b/ggml/src/ggml-cuda/localai-moe-reduce-order.cuh
+new file mode 100644
+index 0000000..bc62fc7
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-moe-reduce-order.cuh
+@@ -0,0 +1,83 @@
++#pragma once
++
++// LocalAI (patch 0377): the weighted sum of the routed experts (moe_weighted_reduction) with the blocks of one token next
++// to each other. Upstream launches grid (tokens, column blocks): neighbouring blocks read the rows of neighbouring tokens,
++// 1 KiB of each of the k expert rows, at a token stride of k * n_embd * 4 bytes. With Qwen4 (n_embd 2048, 8 experts) both
++// strides are powers of two (8 KiB and 64 KiB) and the kernel read 55 GB/s on a Radeon 8060S (gfx1151), a quarter of the
++// memory bandwidth: 2.7 ms for a 2048-token batch. Here the grid is (column blocks, tokens), so the blocks that run at the
++// same time read whole expert rows. Each output value has the same terms in the same order, so the output is bit-identical.
++//
++// Switch: LLAMA_LOCALAI_MOE_REDUCE_ORDER, read once. Unset = the rule auto_moe_reduce_order of device_rules.h (AMD RDNA3.5
++// GPUs that share the memory of the CPU). 0 = the upstream grid. 1 = this grid on every GPU.
++
++#include "common.cuh"
++#include "convert.cuh"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
++
++#include <cstdlib>
++
++static inline int localai_moe_reduce_order_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_MOE_REDUCE_ORDER");
++        if (env == nullptr) {
++            return -1;
++        }
++        return atoi(env) == 0 ? 0 : 1;
++    }();
++    return mode;
++}
++
++static inline bool localai_moe_reduce_order_enabled(const int device) {
++    const int mode = localai_moe_reduce_order_mode();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    return localai_dev::auto_moe_reduce_order(localai_dev_props(device));
++}
++
++// The body of moe_weighted_reduction (moe-weighted-reduction.cu) with the token in blockIdx.y and the column block in
++// blockIdx.x. T: type of the experts and of dst (float or nv_bfloat16), the sum is F32.
++template <typename T>
++static __global__ void localai_moe_reduce_cols(const T *     __restrict__ experts,
++                                               const float * __restrict__ expert_scale,
++                                               const float * __restrict__ weights,
++                                               T *           __restrict__ dst,
++                                               const int64_t n_embd,
++                                               const int     n_expert_used) {
++    const int64_t token = blockIdx.y;
++    const int64_t col   = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
++    if (col >= n_embd) {
++        return;
++    }
++
++    const uint64_t first_row   = (uint64_t) token * n_expert_used;
++    const float    first_scale = expert_scale != nullptr ? expert_scale[first_row] : 1.0f;
++    float          sum         = (ggml_cuda_cast<float>(experts[first_row * n_embd + col]) * first_scale) * weights[first_row];
++
++    for (int expert = 1; expert < n_expert_used; ++expert) {
++        const uint64_t row   = first_row + expert;
++        const float   scale = expert_scale != nullptr ? expert_scale[row] : 1.0f;
++        sum += (ggml_cuda_cast<float>(experts[row * n_embd + col]) * scale) * weights[row];
++    }
++    dst[token * n_embd + col] = ggml_cuda_cast<T>(sum);
++}
++
++// Launches the kernel above when the switch is on for the current device and the token count fits the grid's y
++// dimension. Returns false when the caller should run the upstream grid.
++template <typename T>
++static bool localai_moe_reduce_order_launch(const T * experts, const float * expert_scale, const float * weights, T * dst,
++                                            const int64_t n_embd, const int64_t n_tokens, const int n_expert_used,
++                                            cudaStream_t stream) {
++    constexpr int threads = 256;
++    if (n_tokens < 1 || n_tokens > 65535 || !localai_moe_reduce_order_enabled(ggml_cuda_get_device())) {
++        return false;
++    }
++    const dim3 blocks((n_embd + threads - 1) / threads, n_tokens, 1);
++    localai_moe_reduce_cols<T><<<blocks, threads, 0, stream>>>(experts, expert_scale, weights, dst, n_embd, n_expert_used);
++    return true;
++}
++
++// For the patch report: "on" or "off" on this device.
++static inline const char * localai_moe_reduce_order_state(const int device) {
++    return localai_moe_reduce_order_enabled(device) ? "on" : "off";
++}
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 59d56be..ff6f944 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -33,6 +33,7 @@
+ #include "localai-fa-q4-0-rows.cuh"   // 0094
+ #include "localai-rdna35-q6k.cuh"     // 0040
+ #include "localai-rdna35-fa.cuh"      // 0041
++#include "localai-moe-reduce-order.cuh" // 0377
+ #include "localai-state-arena.cuh"     // 0365
+ 
+ #include <cstdio>
+@@ -285,6 +286,9 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 localai_report_switch(out, first, "localai_rdna35_fa_wmma_nogqa",
+                     !rdna35 ? "not_used" : localai_rdna35_fa_wmma_nogqa() ? "on" : "off");
+             }
++
++            // 0377: the weighted sum of the routed experts with the blocks of one token together; AMD RDNA3.5 APUs.
++            localai_report_switch(out, first, "localai_moe_reduce_order", localai_moe_reduce_order_state(id));
+             out += "}}";
+         }
+         out += "]}";
+diff --git a/ggml/src/ggml-cuda/moe-weighted-reduction.cu b/ggml/src/ggml-cuda/moe-weighted-reduction.cu
+index 637223d..37b6d03 100644
+--- a/ggml/src/ggml-cuda/moe-weighted-reduction.cu
++++ b/ggml/src/ggml-cuda/moe-weighted-reduction.cu
+@@ -1,6 +1,7 @@
+ #include "common-context.cuh"
+ #include "moe-weighted-reduction.cuh"
+ #include "convert.cuh"
++#include "localai-moe-reduce-order.cuh" // LocalAI: 0377
+ 
+ // T: type of the experts and of dst (float or nv_bfloat16), the sum is F32
+ template <typename T>
+@@ -37,6 +38,10 @@ static void launch_moe_weighted_reduction(const T *     experts,
+                                           int64_t       n_tokens,
+                                           int           n_expert_used,
+                                           cudaStream_t  stream) {
++    // LocalAI 0377: the blocks of one token next to each other where the switch is on (localai-moe-reduce-order.cuh)
++    if (localai_moe_reduce_order_launch(experts, expert_scale, weights, dst, n_embd, n_tokens, n_expert_used, stream)) {
++        return;
++    }
+     constexpr int threads = 256;
+     const dim3 blocks(n_tokens, (n_embd + threads - 1) / threads, 1);
+     moe_weighted_reduction<T>

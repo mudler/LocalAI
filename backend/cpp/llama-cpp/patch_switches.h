@@ -71,6 +71,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_prompt_lane",          "LLAMA_LOCALAI_PROMPT_LANE"          }, // patches/0361
     { "localai_gdn_close_split",      "LLAMA_LOCALAI_GDN_CLOSE_SPLIT"      }, // patches/0327
     { "localai_attn_glue",            "LLAMA_LOCALAI_ATTN_GLUE"            }, // patches/0366
+    { "localai_moe_reduce_order",     "LLAMA_LOCALAI_MOE_REDUCE_ORDER"     }, // patches/0377
     { "localai_verify_ids",           "LLAMA_LOCALAI_VERIFY_IDS"           }, // patches/0367
     { "localai_verify_ids_taps",      "LLAMA_LOCALAI_VERIFY_IDS_TAPS"      }, // patches/0390
     { "localai_q1_mmvq",              "LLAMA_LOCALAI_Q1_MMVQ"              }, // patches/0333

@@ -136,6 +136,13 @@ inline bool auto_attn_glue(const props & d) {
 inline bool auto_verify_ids(const props & d) {
     return nvidia_unified_measured(d);
 }
+// 0377 localai_moe_reduce_order (bit-identical: the weighted sum of the routed experts with the blocks of one token
+// together). Automatic runs it on an AMD RDNA3.5 GPU that shares the memory of the CPU (the Ryzen AI and Strix Halo
+// APUs), where the upstream grid read a quarter of the memory bandwidth. A discrete AMD card was not measured and an
+// NVIDIA GPU keeps the upstream grid; the value 1 turns it on anywhere.
+inline bool auto_moe_reduce_order(const props & d) {
+    return amd_rdna3_5(d) && d.shares_cpu_memory;
+}
 // 0390 localai_verify_ids_taps (bit-identical: the device pick of 0367 also in the verify steps that hand layer inputs to a
 // block drafter of the DFlash family). The same class as 0367: Jetson Thor and GB10, where the host argmax of a row costs
 // 0.2 ms and 0.08 ms and the GPU idles meanwhile. A discrete card has its own memory and was not measured.
