@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"net/http"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -61,9 +62,11 @@ func listVisibleModelNames(c echo.Context, bcl *config.ModelConfigLoader, ml *mo
 		policy = galleryop.ALWAYS_INCLUDE // This replicates current behavior. TODO: give more options to the user?
 	}
 
+	// filter is a regular expression; one that does not compile is a bad
+	// request, not a server error.
 	filterFn, err := config.BuildNameFilterFn(filter)
 	if err != nil {
-		return nil, err
+		return nil, echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'filter': "+err.Error())
 	}
 
 	modelNames, err := galleryop.ListModels(bcl, ml, filterFn, policy)
