@@ -3,12 +3,15 @@ GOCMD?=go
 # The llama-cpp-omni backend is a Go program that runs llama-omni-server, the
 # standalone server of the llama.cpp-omni fork
 # (https://github.com/tc-mb/llama.cpp-omni, MIT), as a child process. The
-# server is built here from the fork's source at the pin below. The normal
+# server is built here from the fork's source at the pin below, with the
+# small patch series of patches/ (PATCHES.md). The normal
 # llama-cpp backend and its patch series are not involved.
 #
 # Targets:
 #   grpc-server    the Go binary only
-#   engine-source  the fork's source at the pin, in $(OMNI_SRC)
+#   engine-source  the fork's source at the pin, in $(OMNI_SRC), with the
+#                  patch series of patches/ applied (see PATCHES.md)
+#   check-patches  checks that the series applies to the pin
 #   engine         llama-omni-server, built from that source and copied here
 #                  with the fork's default reference voice, which the server
 #                  opens relative to its working directory.
@@ -66,13 +69,22 @@ else ifeq ($(UNAME_S),Darwin)
 	endif
 endif
 
-.PHONY: grpc-server engine-source engine build package test clean purge
+.PHONY: grpc-server engine-source check-patches engine build package test clean purge
 
 grpc-server:
 	CGO_ENABLED=0 $(GOCMD) build -ldflags "$(LD_FLAGS)" -tags "$(GO_TAGS)" -o grpc-server ./
 
-# Clones the fork at the pin unless the clone is already there, and fails
-# when the checkout is any other commit.
+# The patch series of the fork (patches/*.patch, applied in name order).
+# PATCHES.md lists them and says why each one exists.
+OMNI_PATCHES=$(sort $(wildcard patches/*.patch))
+# Records which series the checkout carries, so a changed series is applied
+# again on a clean checkout of the pin.
+OMNI_PATCH_STAMP=$(OMNI_SRC)/.localai-patches
+
+# Clones the fork at the pin unless the clone is already there, fails when
+# the checkout is any other commit, then applies the patch series. A patch
+# that does not apply fails the target: the build must not ship the pin
+# without a fix the series documents.
 engine-source:
 	@set -e; \
 	if [ "$$(git -C $(OMNI_SRC) rev-parse HEAD 2>/dev/null)" != "$(LLAMA_OMNI_VERSION)" ]; then \
@@ -83,7 +95,24 @@ engine-source:
 	  git -C $(OMNI_SRC) checkout -q FETCH_HEAD; \
 	fi; \
 	got=$$(git -C $(OMNI_SRC) rev-parse HEAD); \
-	if [ "$$got" != "$(LLAMA_OMNI_VERSION)" ]; then echo "llama-cpp-omni: $(OMNI_SRC) is at $$got, expected $(LLAMA_OMNI_VERSION)" >&2; exit 1; fi
+	if [ "$$got" != "$(LLAMA_OMNI_VERSION)" ]; then echo "llama-cpp-omni: $(OMNI_SRC) is at $$got, expected $(LLAMA_OMNI_VERSION)" >&2; exit 1; fi; \
+	want="$(LLAMA_OMNI_VERSION) $$(cat /dev/null $(OMNI_PATCHES) | git hash-object --stdin)"; \
+	if [ "$$(cat $(OMNI_PATCH_STAMP) 2>/dev/null)" != "$$want" ]; then \
+	  rm -f $(OMNI_PATCH_STAMP); git -C $(OMNI_SRC) reset -q --hard; \
+	  for p in $(OMNI_PATCHES); do \
+	    echo "llama-cpp-omni: applying $$p"; \
+	    git -C $(OMNI_SRC) apply --whitespace=nowarn $(CURDIR)/$$p || { echo "llama-cpp-omni: $$p does not apply to $(LLAMA_OMNI_VERSION)" >&2; exit 1; }; \
+	  done; \
+	  echo "$$want" > $(OMNI_PATCH_STAMP); \
+	fi
+
+# Checks that the series applies, in order, to the pinned commit. It reads
+# the commit from the index of the clone, so it works on a patched checkout
+# too and changes no file.
+check-patches: engine-source
+	@set -e; \
+	git -C $(OMNI_SRC) apply --check --cached $(addprefix $(CURDIR)/,$(OMNI_PATCHES)); \
+	echo "llama-cpp-omni: $(words $(OMNI_PATCHES)) patches apply to $(LLAMA_OMNI_VERSION)"
 
 # Plain `cmake` lines, no $(MAKE): Dockerfile.golang probes `make -n engine`.
 engine: engine-source

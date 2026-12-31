@@ -15,8 +15,9 @@ The backend runs `llama-omni-server` of the
 [llama.cpp-omni fork](https://github.com/tc-mb/llama.cpp-omni) as a child
 process on a free port of `127.0.0.1` and talks to it over its WebSocket
 protocol. The server is built from the fork at the commit pinned in
-`backend/go/llama-cpp-omni/Makefile`. This backend does not use the
-`llama-cpp` backend or its patches.
+`backend/go/llama-cpp-omni/Makefile`, with a small patch series of this
+backend on top (`backend/go/llama-cpp-omni/PATCHES.md`). This backend does
+not use the `llama-cpp` backend or its patches.
 
 ## Supported hardware
 
@@ -170,11 +171,6 @@ A call arrives as `response.function_call_arguments.done`. Answer it with a
 - **Vision slicing is 1 by default.** An image is encoded as one slice
   (`max_slice_nums:1`). Larger values keep more detail of big images, but made
   the model answer with garbage on a CUDA build on Jetson Thor.
-- **First chat requests after a load.** The first one or two chat requests
-  after the model loads, or after a realtime session, can lose the user
-  message: the server starts to answer before it has read the message, and
-  the model replies as if the message were empty (for example, it introduces
-  itself). It does not happen every time. Repeat the request.
 - **The model can speak first.** In a realtime session the model can start
   to talk about one second after the session opens, before the user says
   anything. In a session with tools it can make up a question and its

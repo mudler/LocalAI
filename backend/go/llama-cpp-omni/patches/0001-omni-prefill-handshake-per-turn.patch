@@ -1,0 +1,64 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+omni: reset the prefill handshake of a turn before decoding.
+
+stream_decode waits on prefill_done before it writes the assistant prompt.
+The flag starts true on a new context and nothing resets it per session,
+so the first turn after a load (or after a mode switch, which makes a new
+context) did not wait: the decode wrote the assistant prompt at the
+positions of the user message, and the LLM thread's user prefill then
+failed with "M-RoPE ... X = 28, Y = 20". The LLM thread, which saw
+need_speek still armed, then set the flag true again, so the next turn
+could race too. The model answered an empty turn.
+
+stream_decode now clears the flag and arms need_speek under the queue
+lock, and the LLM thread checks and sets them under the same lock, so the
+flag is true only after the LLM thread has drained this turn's queue. The
+wait also ends if the LLM thread is not running, instead of hanging.
+
+Drop this patch when the pin resets the handshake per turn.
+
+diff --git a/tools/omni/omni.cpp b/tools/omni/omni.cpp
+index 9998213..e37876c 100644
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -7794,8 +7794,15 @@ void llm_thread_func(omni_context* ctx_omni, common_params* params){
+                 sliding_window_enforce(ctx_omni);
+             }
+         }
+-        
+ 
++
++        // LocalAI: check and set the handshake under the queue lock, which
++        // stream_decode holds while it arms need_speek and waits. Without
++        // it the store and the notify can fall between the waiter's
++        // predicate check and its sleep.
++        if (!lock.owns_lock()) {
++            lock.lock();
++        }
+         if (queue.empty() && ctx_omni->need_speek){
+             ctx_omni->prefill_done = true;
+             
+@@ -15349,12 +15356,20 @@ bool stream_decode(struct omni_context * ctx_omni, std::string debug_dir, int ro
+             print_with_timestamp("stream_decode: create t2w thread\n");
+         }
+         
++        // LocalAI: clear prefill_done before arming need_speek, both under
++        // the queue lock. The flag starts true on a new context, and it is
++        // set true again after a turn whose decode did not wait, so a stale
++        // true let decoding start before the LLM thread had read the user
++        // message: the decode wrote the assistant prompt first and the
++        // user prefill then failed (M-RoPE position error). Now only the
++        // LLM thread sets it, after it has drained the queue for this turn.
++        std::unique_lock<std::mutex> lock(ctx_omni->llm_thread_info->mtx);
++        ctx_omni->prefill_done = false;
+         ctx_omni->need_speek = true;
+         //ctx_omni->llm_thread.join();
+         ctx_omni->llm_thread_info->cv.notify_all();
+         print_with_timestamp("wait prefill done\n");
+-        std::unique_lock<std::mutex> lock(ctx_omni->llm_thread_info->mtx);
+-        ctx_omni->decode_cv.wait(lock, [&]{ return ctx_omni->prefill_done; });
++        ctx_omni->decode_cv.wait(lock, [&]{ return ctx_omni->prefill_done || !ctx_omni->llm_thread_running; });
+         ctx_omni->prefill_done = false;
+     }
+ 
