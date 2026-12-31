@@ -233,6 +233,27 @@ var _ = Describe("Load", func() {
 	})
 })
 
+var _ = Describe("Server working directory", func() {
+	It("runs the server where it finds the default reference voice", func() {
+		dir := GinkgoT().TempDir()
+		program := filepath.Join(dir, serverName)
+		ref := filepath.Join(dir, refAudioRel)
+		Expect(os.MkdirAll(filepath.Dir(ref), 0o755)).To(Succeed())
+		Expect(os.WriteFile(ref, []byte("RIFF"), 0o644)).To(Succeed())
+
+		Expect(serverDir(program)).To(Equal(dir))
+		Expect(serverEnv(program, []string{"A=1"})).To(ContainElement("OMNI_O5_DEFAULT_REF_AUDIO=" + ref))
+		Expect(serverEnv(program, []string{"OMNI_O5_DEFAULT_REF_AUDIO=/own.wav"})).To(Equal([]string{"OMNI_O5_DEFAULT_REF_AUDIO=/own.wav"}),
+			"a voice the operator sets is kept")
+	})
+
+	It("falls back to the temporary directory without the voice", func() {
+		program := filepath.Join(GinkgoT().TempDir(), serverName)
+		Expect(serverDir(program)).To(Equal(os.TempDir()))
+		Expect(serverEnv(program, []string{"A=1"})).To(Equal([]string{"A=1"}))
+	})
+})
+
 var _ = Describe("Chat", func() {
 	var e *fakeEnv
 	var b *Omni

@@ -75,6 +75,44 @@ func nativeEnv(program string, env []string) []string {
 	return append(env[:len(env):len(env)], "LD_LIBRARY_PATH="+path)
 }
 
+// refAudioRel is the fork's default reference voice, as its server opens
+// it: relative to the working directory, the root of the fork's tree. A
+// turn-based session with use_tts puts this voice in its system prompt.
+// When the file is missing, the system prompt is shorter than the context
+// expects, the first request fails to decode its input and the requests
+// after it answer with garbage. package.sh puts the file beside the server.
+const refAudioRel = "tools/omni/assets/default_ref_audio/default_ref_audio.wav"
+
+// serverDir is the working directory of the server: the directory of the
+// program when the reference voice is there, otherwise the temporary
+// directory. The server writes its session files below $TMPDIR, not here.
+func serverDir(program string) string {
+	dir := filepath.Dir(program)
+	if st, err := os.Stat(filepath.Join(dir, refAudioRel)); err == nil && !st.IsDir() {
+		return dir
+	}
+	xlog.Warn(backendName+": the default reference voice is not beside the server; speech and chat may fail",
+		"missing", filepath.Join(dir, refAudioRel))
+	return os.TempDir()
+}
+
+// serverEnv is the environment of the server: nativeEnv, and the absolute
+// path of the reference voice for the full-duplex sessions, which look for
+// it through OMNI_O5_DEFAULT_REF_AUDIO before the working directory.
+func serverEnv(program string, env []string) []string {
+	env = nativeEnv(program, env)
+	ref := filepath.Join(filepath.Dir(program), refAudioRel)
+	if _, err := os.Stat(ref); err != nil {
+		return env
+	}
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "OMNI_O5_DEFAULT_REF_AUDIO=") {
+			return env
+		}
+	}
+	return append(env[:len(env):len(env)], "OMNI_O5_DEFAULT_REF_AUDIO="+ref)
+}
+
 func packageLoader(program string) (loader, lib string, ok bool) {
 	lib = filepath.Join(filepath.Dir(program), "lib")
 	loader = filepath.Join(lib, "ld.so")
@@ -175,8 +213,8 @@ func (b *Omni) start(ctx context.Context, c loadConfig) (*sidecar.Process, error
 		Command: func(port int) (string, []string) {
 			return nativeCommand(serverProgram, c.argv(port))
 		},
-		Env: nativeEnv(serverProgram, os.Environ()),
-		Dir: os.TempDir(),
+		Env: serverEnv(serverProgram, os.Environ()),
+		Dir: serverDir(serverProgram),
 		Ready: func(ctx context.Context, baseURL string) bool {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()

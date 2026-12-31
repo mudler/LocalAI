@@ -9,7 +9,9 @@ GOCMD?=go
 # Targets:
 #   grpc-server    the Go binary only
 #   engine-source  the fork's source at the pin, in $(OMNI_SRC)
-#   engine         llama-omni-server, built from that source and copied here.
+#   engine         llama-omni-server, built from that source and copied here
+#                  with the fork's default reference voice, which the server
+#                  opens relative to its working directory.
 #                  Dockerfile.golang calls this in its own cacheable layer.
 #   package        package/ for the image (package.sh)
 #   build          engine + grpc-server + package
@@ -88,6 +90,7 @@ engine: engine-source
 	cmake -S $(OMNI_SRC) -B $(OMNI_BUILD) $(CMAKE_ARGS)
 	cmake --build $(OMNI_BUILD) --target llama-omni-server -j $(JOBS)
 	cp -f $(OMNI_BUILD)/bin/llama-omni-server ./
+	cp -f $(OMNI_SRC)/tools/omni/assets/default_ref_audio/default_ref_audio.wav ./
 
 package:
 	bash package.sh
@@ -98,7 +101,7 @@ test:
 	CGO_ENABLED=1 $(GOCMD) test -race -count=1 ./...
 
 clean:
-	rm -rf grpc-server llama-omni-server package $(OMNI_BUILD)
+	rm -rf grpc-server llama-omni-server default_ref_audio.wav package $(OMNI_BUILD)
 
 # Also drops the fork's source.
 purge: clean
