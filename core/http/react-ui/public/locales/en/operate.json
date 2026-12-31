@@ -215,6 +215,7 @@
     "undo": "Undo",
     "pause": "Pause",
     "pauseLabel": "Pause {{name}} and keep downloaded data",
+    "pauseFailed": "Could not pause: {{message}}",
     "resume": "Resume",
     "resumeLabel": "Resume {{name}}",
     "resumeFailed": "Could not resume: {{message}}",

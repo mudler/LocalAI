@@ -299,6 +299,7 @@
     "timeLeft": "sisa {{value}}",
     "pause": "Jeda",
     "pauseLabel": "Jeda {{name}} dan simpan data yang telah diunduh",
+    "pauseFailed": "Tidak dapat menjeda: {{message}}",
     "resume": "Lanjutkan",
     "resumeLabel": "Lanjutkan {{name}}",
     "resumeFailed": "Tidak dapat melanjutkan: {{message}}",

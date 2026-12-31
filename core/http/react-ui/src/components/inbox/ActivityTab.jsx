@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useActivityFeed } from '../../hooks/useActivityFeed'
 import { isRetryable, useOperationActions } from '../../hooks/useOperationActions'
-import { useResume } from '../../hooks/useResume'
+import { usePauseResume } from '../../hooks/usePauseResume'
 import { CANCEL_UNDO_MS, useUndoableCancel } from '../../hooks/useUndoableCancel'
 import { relativeDate } from '../../utils/fileBrowser'
 import { cssVars } from '../../utils/modelLedger'
@@ -20,10 +20,10 @@ import './activity.css'
 const VERB_ICON = { installing: 'download', upgrading: 'arrow-up', removing: 'trash', staging: 'cloud-upload' }
 
 // One operation that runs or waits: a ring, what it does, how far it is, and
-// Cancel. The bar says the same as the percentage and carries the value for a
+// the available actions. The bar says the same as the percentage and carries the value for a
 // screen reader without a live region: it is read on demand, never announced
 // on every poll.
-function RunningRow({ op, t, cancelling, onCancel, onResume, resuming }) {
+function RunningRow({ op, t, cancelling, onCancel, onPause, onResume, installRequest }) {
   const paused = Boolean(op.paused)
   const queued = Boolean(op.isQueued)
   const pct = Math.round(op.progress || 0)
@@ -31,6 +31,7 @@ function RunningRow({ op, t, cancelling, onCancel, onResume, resuming }) {
   const name = nameOf(op)
   const detail = cancelling ? t('activity.cancelling', { ns: 'operate' }) : detailOf(op, t)
   const title = paused ? name : titleOf(op, t)
+  const requesting = Boolean(installRequest && installRequest.jobID === op.jobID)
   return (
     <li className={`nx-op${queued || paused ? ' is-queued' : ''}`} data-testid="inbox-op" data-job={op.jobID}>
       <span className="nx-tile nx-tile--accent nx-op__tile" aria-hidden="true">
@@ -57,9 +58,20 @@ function RunningRow({ op, t, cancelling, onCancel, onResume, resuming }) {
         )}
       </span>
       <span className="nx-op__acts">
+        {!paused && op.pausable && canCancel(op, cancelling) && (
+          <Button
+            variant="ghost" size="sm" className="nx-op__act" busy={requesting && installRequest?.action === 'pause'}
+            disabled={Boolean(installRequest)}
+            aria-label={t('activity.pauseLabel', { ns: 'operate', name })}
+            onClick={() => onPause(op.jobID)}
+          >
+            {t('activity.pause', { ns: 'operate' })}
+          </Button>
+        )}
         {paused && !cancelling && (
           <Button
-            size="sm" icon="play" className="nx-op__act" data-testid="inbox-op-resume" busy={resuming} disabled={resuming}
+            size="sm" icon="play" className="nx-op__act" data-testid="inbox-op-resume"
+            busy={requesting && installRequest?.action === 'resume'} disabled={Boolean(installRequest)}
             aria-label={t('activity.resumeLabel', { ns: 'operate', name })}
             onClick={() => onResume(op.jobID)}
           >
@@ -69,6 +81,7 @@ function RunningRow({ op, t, cancelling, onCancel, onResume, resuming }) {
         {canCancel(op, cancelling) && (
           <Button
             variant="ghost" size="sm" className="nx-op__act" data-testid="inbox-op-cancel"
+            disabled={requesting}
             aria-label={t('activity.cancelLabel', { ns: 'operate', name })}
             onClick={() => onCancel(op.jobID)}
           >
@@ -151,7 +164,7 @@ export default function ActivityTab({ onClose }) {
   const { paused } = feed
   const listed = useMemo(() => [...feed.operations, ...paused], [feed.operations, paused])
   const cancelling = useUndoableCancel({ operations: listed, cancel: feed.cancelOperation })
-  const resume = useResume(feed.resumeOperation, addToast)
+  const { pause, resume, pending } = usePauseResume(feed, addToast)
 
   useEffect(() => { fetchHistory() }, [fetchHistory])
 
@@ -181,6 +194,7 @@ export default function ActivityTab({ onClose }) {
                 key={op.jobID || op.id} op={op} t={t}
                 cancelling={cancelling.waitingFor?.jobID === op.jobID}
                 onCancel={cancelling.request}
+                onPause={(id) => { setNote(''); return pause(id) }} installRequest={pending}
               />
             ))}
           </ul>
@@ -194,7 +208,7 @@ export default function ActivityTab({ onClose }) {
               <RunningRow
                 key={op.jobID} op={op} t={t}
                 cancelling={cancelling.waitingFor?.jobID === op.jobID} onCancel={cancelling.request}
-                onResume={(id) => { setNote(''); return resume.request(id) }} resuming={resume.pending === op.jobID}
+                onResume={(id) => { setNote(''); return resume(id) }} installRequest={pending}
               />
             ))}
           </ul>

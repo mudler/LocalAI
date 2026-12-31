@@ -213,6 +213,7 @@
     "undo": "撤销",
     "pause": "暂停",
     "pauseLabel": "暂停 {{name}} 并保留已下载数据",
+    "pauseFailed": "无法暂停：{{message}}",
     "resume": "继续",
     "resumeLabel": "继续 {{name}}",
     "resumeFailed": "无法继续：{{message}}",

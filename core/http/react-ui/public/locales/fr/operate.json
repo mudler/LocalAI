@@ -299,6 +299,7 @@
     "timeLeft": "{{value}} restant",
     "pause": "Mettre en pause",
     "pauseLabel": "Suspendre {{name}} et conserver les données téléchargées",
+    "pauseFailed": "Impossible de suspendre : {{message}}",
     "resume": "Reprendre",
     "resumeLabel": "Reprendre {{name}}",
     "resumeFailed": "Impossible de reprendre : {{message}}",

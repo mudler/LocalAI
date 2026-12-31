@@ -17,6 +17,7 @@ import { useModelStorage } from '../hooks/useModelStorage'
 import { useLoadedAfterAction } from '../hooks/useLoadedAfterAction'
 import { useModelActions } from '../hooks/useModelActions'
 import { useOperations } from '../hooks/useOperations'
+import { usePauseResume } from '../hooks/usePauseResume'
 import { useResources } from '../hooks/useResources'
 import { useGalleryEntry, useLoadedModels, useModelEstimate, useVariants } from '../hooks/useModelPage'
 import { isTypingTarget } from '../components/models/rowKeys'
@@ -70,6 +71,7 @@ function buildLabel(variant) {
 export default function ModelPage() {
   const { id } = useParams()
   const { t, i18n } = useTranslation('models')
+  const { t: tOperate } = useTranslation('operate')
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -85,7 +87,9 @@ export default function ModelPage() {
   const entry = gallery.entry
   const { loaded, refresh: refreshLoaded } = useLoadedModels()
   const { resources } = useResources()
-  const { operations, cancelOperation, dismissFailedOp } = useOperations()
+  const ops = useOperations()
+  const { operations, paused, cancelOperation, dismissFailedOp } = ops
+  const installControl = usePauseResume(ops, addToast)
 
   const budget = modelBudget(resources)
   const ramAvailable = resources?.ram?.available ?? resources?.ram?.free ?? null
@@ -128,9 +132,11 @@ export default function ModelPage() {
   useLoadedAfterAction(id, loaded, refreshLoaded, actedAt)
 
   const [starting, setStarting] = useState(false)
-  const installOp = operations.find(op => op.name === id && !op.completed && !op.error) || null
-  const failedOp = !installOp ? operations.find(op => op.name === id && op.error) || null : null
+  const modelOps = operations.filter(op => op.name === id && !op.isBackend && !op.isAddon && !op.isPlugin)
+  const installOp = modelOps.find(op => !op.completed && !op.error) || paused.find(op => op.name === id) || null
+  const failedOp = !installOp ? modelOps.find(op => op.error) || null : null
   const installing = starting || !!installOp
+  const installPaused = Boolean(installOp?.paused)
   const wasInstalling = useRef(false)
   useEffect(() => {
     if (installOp) setStarting(false)
@@ -368,6 +374,10 @@ export default function ModelPage() {
   ] : []
 
   const progress = installOp?.progress > 0 ? Math.round(installOp.progress) : 0
+  const pausedLabel = tOperate('activity.verb.paused')
+  const installTitle = installPaused
+    ? pausedLabel
+    : t('page.install.title', { build: buildVariant ? buildLabel(buildVariant) : '' }).trim()
   const bytesLine = Number.isFinite(installOp?.currentBytes) && installOp?.totalBytes > 0
     ? [
       t('page.install.bytes', { done: formatBytes(installOp.currentBytes), total: formatBytes(installOp.totalBytes) }),
@@ -380,7 +390,8 @@ export default function ModelPage() {
     id, t, entry, profile, installed, running, group, backend, license, useCases,
     lede, estimateState, contextSize, setContextSize, fit, budget, ramAvailable, resources, disk, sizeBytes, vramBytes,
     variants, variantsState, build, buildName, pickBuild: setPickedBuild, autoBuild,
-    installing, installOp, progress, failedOp, install: askInstall, retryInstall, leaves,
+    installing, installOp, installPaused, pausedLabel,
+    progress, failedOp, install: askInstall, retryInstall, leaves,
     galleryStatus: gallery.status, location, goTab,
     storage,
     lastUsed: lastUsedAt(reclaimItem) ? agoText(reclaimItem.last_used, i18n.language) : '',
@@ -460,28 +471,43 @@ export default function ModelPage() {
           {installing ? (
             <div className="modelpage-install" data-testid="model-page-installing">
               <div className="modelpage-install__head">
-                <strong>{t('page.install.title', { build: buildVariant ? buildLabel(buildVariant) : '' }).trim()}</strong>
+                <strong>{installTitle}</strong>
                 <span className="dk-mono">{progress > 0 ? `${progress}%` : ''}</span>
               </div>
               <div
                 className="dk-progress"
                 role="progressbar"
-                aria-label={t('page.install.title', { build: '' }).trim()}
+                aria-label={installTitle}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={progress}
-                data-indeterminate={progress > 0 ? undefined : ''}
+                data-indeterminate={!installPaused && progress === 0 ? '' : undefined}
                 style={cssVars({ '--dk-value': `${progress}%` })}
               >
                 <span className="dk-progress-bar" />
               </div>
               <div className="modelpage-install__foot">
                 <span className="modelpage-primary__sub">{bytesLine}</span>
-                {installOp?.cancellable && (
-                  <Button variant="ghost" size="sm" onClick={() => cancelOperation(installOp.jobID)} data-testid="model-page-cancel">
-                    {t('page.install.cancel')}
-                  </Button>
-                )}
+                <span className="modelpage-install__actions">
+                  {installPaused && (
+                    <Button size="sm" icon="play" disabled={Boolean(installControl.pending)} busy={installControl.pending?.action === 'resume'}
+                      onClick={() => installControl.resume(installOp.jobID)} aria-label={tOperate('activity.resumeLabel', { name: id })}>
+                      {tOperate('activity.resume')}
+                    </Button>
+                  )}
+                  {!installPaused && installOp?.pausable && installOp.cancellable && (
+                    <Button variant="ghost" size="sm" disabled={Boolean(installControl.pending)} busy={installControl.pending?.action === 'pause'}
+                      onClick={() => installControl.pause(installOp.jobID)} aria-label={tOperate('activity.pauseLabel', { name: id })}>
+                      {tOperate('activity.pause')}
+                    </Button>
+                  )}
+                  {installOp?.cancellable && (
+                    <Button variant="ghost" size="sm" disabled={installControl.pending?.jobID === installOp.jobID}
+                      onClick={() => cancelOperation(installOp.jobID)} data-testid="model-page-cancel">
+                      {t('page.install.cancel')}
+                    </Button>
+                  )}
+                </span>
               </div>
             </div>
           ) : installed ? (

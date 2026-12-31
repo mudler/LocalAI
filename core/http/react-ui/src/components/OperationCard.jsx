@@ -34,7 +34,7 @@ function formatEta(seconds) {
 // `onReview` is the page's answer to an add-on install that stopped because the
 // verified package asked for more host access than the administrator reviewed:
 // the card then says "needs your review" and offers Review instead of Retry.
-export default function OperationCard({ operation, onCancel, onPause, onResume, resuming = false, onDismiss, onRetry, onReview, cancelling = false }) {
+export default function OperationCard({ operation, onCancel, onPause, onResume, installRequest, onDismiss, onRetry, onReview, cancelling = false }) {
   // updates: the queued text is the one the Changes page shows for a queued row.
   const { t } = useTranslation(['operate', 'updates'])
   const nodes = Array.isArray(operation.nodes) ? operation.nodes : []
@@ -119,6 +119,7 @@ export default function OperationCard({ operation, onCancel, onPause, onResume, 
   // Only the server knows which operation can go on after a pause.
   const canPause = canCancel && Boolean(operation.pausable) && typeof onPause === 'function'
   const canResume = Boolean(operation.paused) && !cancelling && typeof onResume === 'function'
+  const requesting = Boolean(installRequest && installRequest.jobID === operation.jobID)
   // Retrying means reconstructing an install call out of the operation, which
   // is page knowledge. The card offers the button only when the page handed it
   // a handler, so the control can never be present with nothing behind it.
@@ -197,17 +198,20 @@ export default function OperationCard({ operation, onCancel, onPause, onResume, 
         <div className="operation-card__actions">
           {showProgress && <span className="operation-card__pct" aria-hidden="true">{Math.round(operation.progress)}%</span>}
           {canPause && (
-            <button
-              type="button"
-              className="dk-btn dk-btn--ghost dk-btn--sm operation-card__pause"
+            <Button
+              variant="ghost"
+              size="sm"
+              className="operation-card__pause"
+              disabled={Boolean(installRequest)}
+              busy={requesting && installRequest?.action === 'pause'}
               onClick={() => onPause(operation.jobID)}
               aria-label={t('activity.pauseLabel', { name })}
             >
               {t('activity.pause')}
-            </button>
+            </Button>
           )}
           {canResume && (
-            <Button size="sm" variant="secondary" icon="play" busy={resuming} disabled={resuming} onClick={() => onResume(operation.jobID)} aria-label={t('activity.resumeLabel', { name })} data-testid="operation-resume">
+            <Button size="sm" variant="secondary" icon="play" busy={requesting && installRequest?.action === 'resume'} disabled={Boolean(installRequest)} onClick={() => onResume(operation.jobID)} aria-label={t('activity.resumeLabel', { name })} data-testid="operation-resume">
               {t('activity.resume')}
             </Button>
           )}
@@ -217,6 +221,7 @@ export default function OperationCard({ operation, onCancel, onPause, onResume, 
             <button
               type="button"
               className="dk-btn dk-btn--ghost dk-btn--sm operation-card__cancel"
+              disabled={requesting}
               onClick={() => onCancel?.(operation.jobID)}
               aria-label={t('activity.cancelLabel', { name })}
             >
