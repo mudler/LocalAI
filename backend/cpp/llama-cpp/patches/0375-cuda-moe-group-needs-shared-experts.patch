@@ -1,0 +1,96 @@
+Upstream-PR: none (LocalAI performance fix)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the grouped expert mat-vec of 0016 runs only while the window shares experts.
+
+0016 gives each expert of a 2 to 8 token window one read for all the tokens
+routed to it. That saves bytes only when tokens meet in an expert. The kernel
+also runs one block per (token, slot) entry with one warp each, so it fills the
+GPU worse than the upstream kernel (one block per slot, one warp per token).
+With 512 experts and 10 used, 4 tokens pick 40 entries and about 38 distinct
+experts: almost nothing is shared, and the kernel was 39 percent slower per
+call than upstream at 4 tokens, which put plain decode of NemoChonk Nano at 4
+streams a few percent below stock llama.cpp.
+
+On the default setting (switch unset) the grouped kernel now also requires
+that the entries of the window repeat experts: the expected number of entries
+per distinct expert, n / (E * (1 - (1 - 1/E)^n)) for n entries over E experts
+(from the shape of the matrix, no read of the ids), must be at least 1.15.
+Measured per call (MXFP4, GB10): with 32 experts and 4 used the kernel is level
+at 2 and 3 tokens and 5 to 20 percent faster at 4 to 8 tokens, and the rule
+keeps it from 3 tokens on; with 512 experts and 10 used it is 10 to 53 percent
+slower at 2 to 6 tokens, and the rule hands those calls to the upstream kernel.
+A model with many experts and few used runs the upstream kernel.
+LLAMA_LOCALAI_MOE_GROUP_SMALL=1 still forces the grouped kernel and 0 still
+turns it off. No new switch, no change of the types or devices of the default.
+
+--- a/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
++++ b/ggml/src/ggml-cuda/localai-mmvq-moe-group.cuh
+@@ -7,10 +7,11 @@
+ // of an expert collects all entries of that expert (at most one per token) and does their dot products against one
+ // read of the expert rows. The blocks of the other entries of that expert exit.
+ //
+-// Switch: LLAMA_LOCALAI_MOE_GROUP_SMALL, read once. Unset = MXFP4 and Q5_0 experts on GB10 only, 0 = off (upstream kernel),
+-// 1 = on for every supported type.
++// Switch: LLAMA_LOCALAI_MOE_GROUP_SMALL, read once. Unset = MXFP4 and Q5_0 experts on GB10 only, and only while the entries of
++// the window share experts (localai_moe_group_shares_experts), 0 = off (upstream kernel), 1 = on for every supported type.
+ // Included by mmvq.cu after its type tables (get_vec_dot_q_cuda, get_vdr_mmvq).
+ 
++#include <cmath>
+ #include <cstdlib>
+ 
+ // -1 (unset) = auto: only where it measured faster (MXFP4 and Q5_0 experts on GB10), 0 = off, 1 = on for every supported type.
+@@ -30,6 +31,23 @@
+     return (type == GGML_TYPE_MXFP4 || type == GGML_TYPE_Q5_0) && GGML_CUDA_CC_IS_NVIDIA(cc) && cc == GGML_CUDA_CC_GB10;
+ }
+ 
++// Unset switch only: does the window reuse experts enough to pay for the grouped kernel? The kernel reads an expert once for
++// all entries that use it, which saves bytes only when entries meet. It also runs one warp per block and one block per entry,
++// which fills the GPU worse than the upstream kernel (one block per slot, one warp per token). With few entries over many
++// experts (512 experts, 10 used, 2 to 8 tokens: about 1.04 to 1.08 entries per distinct expert) almost no expert is shared and
++// the grouped kernel was 39 percent slower per call at 4 tokens. The count of distinct experts is the expected value for entries
++// drawn at random from the experts of the matrix: E*(1-(1-1/E)^n). The test uses only the shape, so it needs no read of the ids.
++static constexpr double LOCALAI_MOE_GROUP_MIN_REUSE = 1.15; // entries per distinct expert, expected
++
++static bool localai_moe_group_shares_experts(const int n_experts, const int n_entries) {
++    if (n_experts <= 1) {
++        return true;
++    }
++    const double e        = n_experts;
++    const double distinct = e*(1.0 - std::pow(1.0 - 1.0/e, double(n_entries)));
++    return double(n_entries) >= LOCALAI_MOE_GROUP_MIN_REUSE*distinct;
++}
++
+ // the types with an MMVQ dot product, without NVFP4 (its per-expert scale is not handled here)
+ static constexpr bool localai_moe_group_type_supported(const ggml_type type) {
+     switch (type) {
+@@ -224,7 +242,7 @@
+         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
+         const int ncols_x, const uint3 nchannels_y, const int nrows_x, const int stride_row_x, const int stride_col_y,
+         const int stride_col_dst, const int stride_channel_x, const int stride_channel_y, const int stride_channel_dst,
+-        const int ncols_dst, const int nchannels_dst, const int ids_stride, const int warp_size, const int cc, cudaStream_t stream) {
++        const int ncols_dst, const int nchannels_dst, const int ids_stride, const int n_experts, const int warp_size, const int cc, cudaStream_t stream) {
+     if constexpr (!localai_moe_group_type_supported(type)) {
+         return false;
+     } else {
+@@ -232,6 +250,9 @@
+                 nchannels_dst*ncols_dst > LOCALAI_MOE_GROUP_MAX_ENTRIES || fusion.shared_up || fusion.x_scale || fusion.gate_scale) {
+             return false;
+         }
++        if (localai_moe_group_small_mode() < 0 && !localai_moe_group_shares_experts(n_experts, nchannels_dst*ncols_dst)) {
++            return false; // Automatic: too few shared experts for the grouped kernel to win (switch 1 forces it)
++        }
+         constexpr int qk = ggml_cuda_type_traits<type>::qk;
+         constexpr int qi = ggml_cuda_type_traits<type>::qi;
+         constexpr int rows_per_block = 2;
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1532,7 +1532,7 @@
+ 
+     if (has_ids && ncols_dst > 1 && type_dst == GGML_TYPE_F32 && localai_mul_mat_vec_q_moe_group_launch<type>( // LocalAI: grouped by expert (0016), F32 results only
+             vx, vy, ids, fusion, (float *) dst, ncols_x, nchannels_y_fd, nrows_x, stride_row_x, stride_col_y, stride_col_dst, stride_channel_x, // LocalAI
+-            stride_channel_y, stride_channel_dst, ncols_dst, nchannels_dst, ids_stride, warp_size, cc, stream)) { // LocalAI
++            stride_channel_y, stride_channel_dst, ncols_dst, nchannels_dst, ids_stride, nchannels_x, warp_size, cc, stream)) { // LocalAI
+         return; // LocalAI
+     }
+     if (has_ids && ncols_dst > 1) {

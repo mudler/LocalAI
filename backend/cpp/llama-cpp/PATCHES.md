@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 143 patches through `0367-greedy-verify-rows.patch` in filename order.
+applies all 144 patches through `0375-cuda-moe-group-needs-shared-experts.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -183,6 +183,7 @@ description. `patch` ignores all of it.
 | `0365-state-arena.patch` | `ggml/src/ggml-cuda/` (`batch-copy.cu`, new `localai-state-arena.cu{,h}`, the registry and the report) and `common/common.{h,cpp}`, NVIDIA CUDA. The host buffers of state saves (context checkpoints, prompt-cache saves, the idle save of 0138 and the buffers a restore reads) come from one pinned host arena that is registered once at load with the flags of the batched copy; the batched copy of upstream takes the device pointer of a span inside the arena and registers nothing per copy. A freed buffer goes back to the arena and the next save reuses it. The same bytes are copied, so the states are bit-identical. The arena is the RAM prompt cache limit plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory available after the load (`prompt_cache_policy::state_arena_bytes`, `grpc-server.cpp` reserves it); a buffer under 1 MiB or one that does not fit takes the heap and the registration per copy, as upstream. Not on HIP and MUSA (no batched copy there). Automatic when unset: on where every CUDA device is an NVIDIA GPU that shares the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, measured on Jetson Thor); a discrete card keeps the registration per copy. `LLAMA_LOCALAI_STATE_ARENA=0` (`localai_state_arena:false`) registers every copy as upstream, `LLAMA_LOCALAI_STATE_ARENA=1` (`localai_state_arena:true`) reserves the arena on any NVIDIA GPU. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size for tests. See "Rules for 0365". |
 | `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
 | `0367-greedy-verify-rows.patch` | Speculative decoding (an MTP or n-gram drafter), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0108 and 0220: the device picks the token ID of each verify row (the last token and the draft tokens of each reply, up to 64 rows in a step) with the reduction of 0108, and `common_sampler_sample_and_accept_n` takes the IDs, as `common_sampler_sample` already took one. The host argmax over 248,320 logits per row, one row after the other while the GPU waits, is gone from those steps. A tie, a NaN or an infinity in a row sends the whole step to the host sampler, so the accepted tokens are those of the host path (the output is bit-identical). The step takes the IDs only when every row belongs to a reply that samples the argmax and nothing else reads the logits; a replay, a rejection test, a synthetic acceptance, a grammar, token probabilities, a logit bias, an embedding row or a prompt row keep the host path. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS=1` (`localai_verify_ids:true`) turns it on for every NVIDIA GPU of compute capability 8.0 or newer, `LLAMA_LOCALAI_VERIFY_IDS=0` (`localai_verify_ids:false`) keeps the host argmax. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` also reads the logits of each verify step and logs every row whose device ID differs from the host argmax (tests). Rules below. |
+| `0375-cuda-moe-group-needs-shared-experts.patch` | CUDA, MXFP4 and Q5_0 experts at 2 to 8 tokens (extends 0016). On the default setting the grouped expert mat-vec of 0016 runs only while the entries of the window repeat experts: the expected number of entries per distinct expert, `n / (E * (1 - (1 - 1/E)^n))` for `n` = tokens times used experts over `E` experts, must be at least 1.15. A model with many experts and few used (512 with 10 used: 1.02 to 1.08 at 2 to 8 tokens) shares almost nothing, and the grouped kernel (one block of one warp per entry) was 10 to 53 percent slower per call than the upstream kernel at 2 to 6 tokens, which put plain decode at 4 streams a few percent below stock llama.cpp. 32 experts with 4 used (1.18 to 1.55 at 3 to 8 tokens) keeps the grouped kernel. `LLAMA_LOCALAI_MOE_GROUP_SMALL=1` still forces it and `0` turns it off; no new switch. Rules below. |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -2854,6 +2855,10 @@ not kept.
 
 Drop it when the pin contains an equivalent: few-row MMQ for MXFP4, or an
 expert-grouped MMVQ MoE path.
+
+Since 0375 the default (switch unset) also needs the window to share experts:
+the expected entries per distinct expert must be at least 1.15 (see "Rules for
+0375"). `1` still forces the grouped kernel for every shape.
 
 ## Rules for 0020 (drop the page cache after a buffered load)
 
@@ -11946,3 +11951,34 @@ decode run with the switch at `0` and `1` on that card must be faster in every r
 Tests: `bash tests/greedy-rows.sh llama.cpp sm_121a` (sm_110a on Thor; passes for 1 to 64 rows on both) runs the production reduction against the host argmax for 1 to 64 rows
 with ties, NaNs, infinities and signed zeros (the script took the reduction from a range of `ggml-cuda.cu` that no longer
 compiled; the range now starts at `struct maximum`). `device_rules_test` has the row of the rule.
+
+## Rules for 0375 (the grouped expert mat-vec needs shared experts)
+
+Status: carried, fixes the default of 0016; no new switch. The editor switch `localai_moe_group_small` and the variable
+`LLAMA_LOCALAI_MOE_GROUP_SMALL` are those of 0016.
+Unset (Automatic): the grouped kernel of 0016 runs for MXFP4 and Q5_0 on GB10 (unchanged) and only when the window shares experts.
+`1`: the grouped kernel for every supported type on every GPU (unchanged, the shape rule does not apply). `0`: the upstream kernel.
+
+Why. 0016 gives each expert of a 2 to 8 token window one read for all the tokens routed to it. That saves bytes only when tokens
+meet in an expert. The kernel runs one block of one warp per (token, slot) entry, and the first entry of an expert does all the
+dots of that expert, so it fills the GPU worse than the upstream kernel (one block per slot, one warp per token). With 512 experts and
+10 used, 4 tokens pick 40 entries over about 38 distinct experts.
+
+Rule. `reuse = n / (E * (1 - (1 - 1/E)^n))`, the expected number of entries per distinct expert for `n` = tokens times used experts
+over `E` experts with uniform routing; `E` is the expert count of the matrix (`ne02`, passed from the `mmvq.cu` hook). The grouped
+kernel runs when `reuse` is at least 1.15. It reads no ids and keys on the shape, not the model: 512 experts with 10 used gives 1.02
+to 1.08 at 2 to 8 tokens (off), 256 with 8 used 1.03 to 1.13 (off), 128 with 4 used 1.03 to 1.13 (off), 128 with 8 used 1.06 to 1.27
+(on from 5 tokens), 32 with 4 used 1.12 at 2 tokens (off) and 1.18 to 1.57 at 3 to 8 tokens (on), 64 with 8 used 1.12 at 2 tokens (off)
+and 1.19 to 1.58 at 3 to 8 tokens (on).
+
+Measured (GB10, MXFP4, `MUL_MAT_ID` of up and down, median of 20 graph runs, per call): 512 experts with 10 used, grouped against upstream at
+2, 3, 4, 5, 6 tokens, up projection: 9.8, 15.3, 33.3, 43.7, 53.0 percent longer; down projection level to 4.5 percent longer. 32 experts with 4 used: up projection
+level at 2 to 3 tokens and 4.9 to 19.8 percent shorter at 4 to 8 tokens. The rule picks the upstream kernel for the first and
+the grouped kernel for the second.
+
+Known and not changed here: with MXFP4 at 64 and 128 experts and 8 used the down projection is slower with the grouped kernel
+from 4 tokens on (14 to 57 percent at 5 to 7 tokens) while the rule takes it from 3 tokens (64) and 5 tokens (128) while the up projection is level; the shape rule cannot tell those from the
+32-expert shape, and the default of 0016 already took them on GB10. A rule on the projection or the number of used experts needs a
+model-level run first.
+
+Tests: `device_rules_test` and `patch_switches_test` are unchanged (no new switch, no new device rule).
