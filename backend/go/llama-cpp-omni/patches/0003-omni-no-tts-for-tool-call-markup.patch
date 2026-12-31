@@ -1,0 +1,98 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+omni: do not speak the tool-call markup of a turn-based reply.
+
+A turn-based reply with speech output (use_tts_template) that calls a
+tool ends with <tool_call><function name=...>...</function></tool_call>.
+Every reply token goes to the TTS, so the audio read the markup aloud
+after the spoken sentence.
+
+stream_decode now stops passing tokens to the TTS from the token that
+starts "<tool_call>" or "<function" to the end of the reply. The text
+stream still carries the markup, so the caller parses the call as
+before. A chunk with no TTS tokens is sent only when it ends the turn,
+with no text, so the TTS ends the round as for any reply. Duplex
+sessions are unchanged.
+
+Drop this patch when the pin keeps tool calls out of the TTS input.
+
+diff --git a/tools/omni/omni.cpp b/tools/omni/omni.cpp
+index e37876c..2af3a40 100644
+--- a/tools/omni/omni.cpp
++++ b/tools/omni/omni.cpp
+@@ -15459,6 +15459,12 @@ bool stream_decode(struct omni_context * ctx_omni, std::string debug_dir, int ro
+     
+     bool local_is_end_of_turn = false;
+     int current_chunk_tokens = 0;
++    // LocalAI: a turn-based reply with speech can end with a tool call
++    // (<tool_call><function name=...>). The text keeps the markup for the
++    // caller to parse, but its tokens do not go to the TTS, which would
++    // read the markup aloud. tts_turn_text is the reply so far.
++    std::string tts_turn_text;
++    bool tts_tool_muted = false;
+     for (int il = 0; il < max_tgt_len; ) {
+         if (ctx_omni->break_event.load() || ctx_omni->session_stop_event.load()) {
+             llm_finish = true;
+@@ -15475,6 +15481,7 @@ bool stream_decode(struct omni_context * ctx_omni, std::string debug_dir, int ro
+         std::vector<llama_token> chunk_token_ids;
+         std::vector<float> chunk_hidden_states;
+         int llm_n_embd = llama_n_embd(llama_get_model(ctx_omni->ctx_llama));
++        std::vector<size_t> chunk_token_ends; // end of each chunk token in tts_turn_text
+         
+         local_is_end_of_turn = false;
+         
+@@ -15499,8 +15506,31 @@ bool stream_decode(struct omni_context * ctx_omni, std::string debug_dir, int ro
+                 
+                 if (hidden_states != nullptr) {
+                     if (is_valid_tts_token(ctx_omni, sampled_token)) {
+-                        chunk_token_ids.push_back(sampled_token);
+-                        chunk_hidden_states.insert(chunk_hidden_states.end(), hidden_states, hidden_states + llm_n_embd);
++                        bool to_tts = true;
++                        if (!ctx_omni->duplex_mode) {
++                            tts_turn_text += tmp;
++                            if (!tts_tool_muted) {
++                                const size_t pos = std::min(tts_turn_text.find("<tool_call>"),
++                                                            tts_turn_text.find("<function"));
++                                if (pos != std::string::npos) {
++                                    tts_tool_muted = true;
++                                    // Drop the tokens of this chunk that hold the start of the markup.
++                                    while (!chunk_token_ends.empty() && chunk_token_ends.back() > pos) {
++                                        chunk_token_ends.pop_back();
++                                        chunk_token_ids.pop_back();
++                                        chunk_hidden_states.resize(chunk_hidden_states.size() - llm_n_embd);
++                                    }
++                                }
++                            }
++                            to_tts = !tts_tool_muted;
++                        }
++                        if (to_tts) {
++                            chunk_token_ids.push_back(sampled_token);
++                            chunk_hidden_states.insert(chunk_hidden_states.end(), hidden_states, hidden_states + llm_n_embd);
++                            if (!ctx_omni->duplex_mode) {
++                                chunk_token_ends.push_back(tts_turn_text.size());
++                            }
++                        }
+                         jl++;
+                         
+                         
+@@ -15669,14 +15699,18 @@ bool stream_decode(struct omni_context * ctx_omni, std::string debug_dir, int ro
+         if (ctx_omni->async){
+             fflush(stdout);
+             
+-            if (ctx_omni->use_tts && ctx_omni->tts_thread_info && (!response.empty() || llm_finish)) {
++            // LocalAI: a chunk of tool-call markup has no TTS tokens; send
++            // it only when it ends the turn, with no text, so the TTS ends.
++            const bool tts_skip_chunk = tts_tool_muted && chunk_token_ids.empty();
++            if (ctx_omni->use_tts && ctx_omni->tts_thread_info && (!response.empty() || llm_finish)
++                && (!tts_skip_chunk || llm_finish)) {
+                 // LLM chunk timing
+                 auto llm_chunk_time = std::chrono::high_resolution_clock::now();
+                 auto llm_elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     llm_chunk_time - ctx_omni->stream_decode_start_time).count();
+                 fflush(stdout);
+                 auto llm_out = std::make_unique<LLMOut>();
+-                llm_out->text = response;
++                llm_out->text = tts_skip_chunk ? std::string() : response;
+ 
+                 llm_out->llm_finish = llm_finish;
+                 llm_out->debug_dir = debug_dir;

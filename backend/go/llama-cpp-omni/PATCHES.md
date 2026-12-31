@@ -27,6 +27,7 @@ ignores the text before the first `diff --git` line.
 |---|---|
 | `0001-omni-prefill-handshake-per-turn.patch` | Resets the prefill handshake (`prefill_done`) of a turn-based turn under the queue lock before decoding. Without it, the first chat requests after a load or a mode switch could start to decode before the user message was read, and the model answered an empty turn. |
 | `0002-server-speech-prompt-keeps-system.patch` | Keeps the caller's system text in the speech prompt of a turn-based turn (`use_tts_template`). Without it, a chat request with audio output lost its system prompt and its tool definitions. |
+| `0003-omni-no-tts-for-tool-call-markup.patch` | Keeps the tool-call markup of a turn-based reply out of the speech model. The text still carries the markup, so the backend parses the call. Without it, the audio of a reply that calls a tool read the markup aloud. |
 
 ## Bumping the pin
 

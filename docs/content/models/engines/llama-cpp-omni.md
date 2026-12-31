@@ -183,7 +183,9 @@ A call arrives as `response.function_call_arguments.done`. Answer it with a
   the task, in 4 of 7 with no system prompt, and in 3 of 5 with a generic
   one; without audio output it called the tool every time. When it stops
   without a call, it does not make up a result. A system prompt that says
-  what the assistant is for helps.
+  what the assistant is for helps. A streamed reply that calls a tool streams
+  the spoken sentence only, not the call; a non-streamed reply with
+  `tool_calls` has no audio.
 - **Language of speech replies.** With `modalities: ["text", "audio"]`, no
   system prompt and no tools, the server uses its default voice prompt, which
   is in Chinese, and the model can answer an English question in Chinese. Set
