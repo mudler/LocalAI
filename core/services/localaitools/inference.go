@@ -846,7 +846,7 @@ func (v *videoMedia) list(refs []string, what string, audio bool) ([]string, err
 
 // GenerateVideo makes a video from a prompt (POST /video). The route reads
 // width, height, num_frames, fps, seed, cfg_scale and step; it ignores the
-// size and seconds of the OpenAI video API, so they are converted here.
+// size of the OpenAI video API, so it is converted here, and so is seconds.
 func (i *Inference) GenerateVideo(ctx context.Context, req GenerateVideoRequest) (*VideoResult, error) {
 	spec := clientSpec(ToolGenerateVideo)
 	if strings.TrimSpace(req.Prompt) == "" {

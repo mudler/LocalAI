@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -271,6 +272,39 @@ func validateVideoRequestNumbers(input *schema.VideoRequest) error {
 	return nil
 }
 
+const (
+	// maxVideoSeconds bounds seconds as the generate_video client tool does.
+	maxVideoSeconds = 30
+	// defaultVideoFPS gives seconds a frame rate when the request has none.
+	defaultVideoFPS = 24
+)
+
+// applyVideoSeconds turns seconds into the number of frames the backends read.
+// A request that sets num_frames keeps it, and a request without fps gets
+// defaultVideoFPS, because a length needs a frame rate to mean anything.
+func applyVideoSeconds(input *schema.VideoRequest) error {
+	s := strings.TrimSpace(input.Seconds)
+	if s == "" {
+		return nil
+	}
+	seconds, err := strconv.ParseFloat(s, 64)
+	if err != nil || !(seconds > 0 && seconds <= maxVideoSeconds) {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("invalid value for 'seconds': it must be a number above 0, at most %d", maxVideoSeconds))
+	}
+	if input.NumFrames > 0 {
+		return nil
+	}
+	if input.FPS == 0 {
+		input.FPS = defaultVideoFPS
+	}
+	frames := math.Round(seconds * float64(input.FPS))
+	if frames > math.MaxInt32 {
+		return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'fps'")
+	}
+	input.NumFrames = int32(max(1, frames))
+	return nil
+}
+
 // VideoEndpoint
 // @Summary Creates a video from a prompt and optional image or audio conditioning.
 // @Tags video
@@ -291,6 +325,9 @@ func VideoEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, appConfi
 			return echo.ErrBadRequest
 		}
 		if err := validateVideoRequestNumbers(input); err != nil {
+			return err
+		}
+		if err := applyVideoSeconds(input); err != nil {
 			return err
 		}
 

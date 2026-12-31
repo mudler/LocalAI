@@ -58,7 +58,7 @@ The request body is JSON with the following fields:
 | `height`          | `int`    | No       | backend | Video height in pixels; omit it to get the model's own default canvas |
 | `num_frames`      | `int`    | No       |         | Number of frames                                         |
 | `fps`             | `int`    | No       |         | Frames per second                                        |
-| `seconds`         | `string` | No       |         | Duration in seconds                                      |
+| `seconds`         | `string` | No       |         | Duration in seconds, above 0 and at most 30. LocalAI multiplies it by `fps` (24 when unset) to get `num_frames`; ignored when `num_frames` is set |
 | `size`            | `string` | No       |         | Size specification (alternative to width/height)         |
 | `input_reference` | `string` | No       |         | Input reference for the generation                       |
 | `seed`            | `int`    | No       | config  | Random seed for reproducibility. Without it, the `seed` of the model configuration applies; if that is not set, the backend picks its default (random on `stablediffusion`) |
