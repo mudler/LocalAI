@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { modelsApi } from '../utils/api'
 
 // How many estimates to ask for at once. The same reason as the gallery page:
@@ -13,17 +13,32 @@ const CONCURRENCY = 4
 // and the Explore rows all ask about the same models.
 const cache = new Map()
 const inflight = new Set()
+const listeners = new Set()
+let revision = 0
+
+function subscribe(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+const getRevision = () => revision
+const never = () => () => {}
 
 export function rememberSize(id, bytes) {
-  if (id && typeof bytes === 'number' && bytes > 0) cache.set(id, bytes)
+  if (!id || !Number.isFinite(bytes) || bytes <= 0 || cache.get(id) === bytes) return
+  cache.set(id, bytes)
+  revision++
+  for (const listener of listeners) listener()
 }
 
 // useModelSizes returns { id: bytes } for the ids it knows so far, filling in
 // the rest in the background. Only ids the gallery lists are asked about: any
 // other would answer 404 and waste a slot.
 export function useModelSizes(ids, enabled = true) {
-  const [, bump] = useState(0)
   const key = enabled ? ids.join('\n') : ''
+  // A request can finish after its original view was closed. Wake the
+  // current readers of the shared cache whenever a size becomes available.
+  useSyncExternalStore(key ? subscribe : never, getRevision)
 
   useEffect(() => {
     if (!enabled) return undefined
@@ -34,16 +49,16 @@ export function useModelSizes(ids, enabled = true) {
     const worker = async () => {
       while (!cancelled && cursor < queue.length) {
         const id = queue[cursor++]
+        if (cache.has(id) || inflight.has(id)) continue
         inflight.add(id)
         try {
           const est = await modelsApi.estimate(id, [8192])
-          if (typeof est?.sizeBytes === 'number' && est.sizeBytes > 0) cache.set(id, est.sizeBytes)
+          rememberSize(id, est?.sizeBytes)
         } catch {
           // No figure is a legitimate answer: the row shows "unknown".
         } finally {
           inflight.delete(id)
         }
-        if (!cancelled) bump(n => n + 1)
       }
     }
     for (let i = 0; i < Math.min(CONCURRENCY, queue.length); i++) worker()

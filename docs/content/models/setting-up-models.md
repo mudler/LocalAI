@@ -577,7 +577,8 @@ a file removed by hand) is marked on the model and in the cleanup review.
 
 Only an admin can read the report. For anyone else, or if the read fails, the
 Size column shows the size of the files the gallery lists, and "size unknown"
-for a model the gallery does not list.
+for a model the gallery does not list. Gallery sizes update as estimates
+arrive, including estimates that were already running when the view opened.
 
 The report behind these views is available directly (admin only):
 
