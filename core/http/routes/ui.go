@@ -41,7 +41,7 @@ func RegisterUIRoutes(app *echo.Echo,
 		}
 
 		pipelineModels := cl.GetModelConfigsByFilter(func(_ string, cfg *config.ModelConfig) bool {
-			if cfg.Pipeline.IsAnyToAny() && cfg.HasUsecases(config.FLAG_REALTIME_AUDIO) {
+			if cfg.RealtimeAnyToAny() && cfg.HasUsecases(config.FLAG_REALTIME_AUDIO) {
 				return true
 			}
 			p := cfg.Pipeline
@@ -54,7 +54,7 @@ func RegisterUIRoutes(app *echo.Echo,
 
 		models := make([]pipelineModelInfo, 0, len(pipelineModels))
 		for _, cfg := range pipelineModels {
-			if cfg.Pipeline.IsAnyToAny() && cfg.HasUsecases(config.FLAG_REALTIME_AUDIO) {
+			if cfg.RealtimeAnyToAny() && cfg.HasUsecases(config.FLAG_REALTIME_AUDIO) {
 				models = append(models, pipelineModelInfo{
 					Name:          cfg.Name,
 					VAD:           cfg.Pipeline.VAD,

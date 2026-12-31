@@ -32,6 +32,16 @@ import (
 //     LFM3 template for a tool call, the transcript otherwise.
 //   - response.cancel: stops the reply at once and sends response.done with
 //     status cancelled.
+//   - turn detection (only for a model loaded with the option
+//     s2s_turn_detection:true, and only when the config asks for it with
+//     params turn_detection=server_vad): session.created says
+//     "turn_detection": true, and the mock detects the turns itself. A 20 ms
+//     window above an RMS of mockS2SSpeechRMS starts a turn
+//     (input_audio_buffer.speech_started); mockS2SSilenceMs of quiet ends it
+//     with speech_stopped, committed and an input transcript. It keeps
+//     listening while a reply plays and leaves the barge-in to the endpoint,
+//     which cancels the reply. session.update turn_detection=none goes back to
+//     manual commits.
 //
 // Where it matters, it keeps the limits of the llama-cpp session:
 //
@@ -58,7 +68,23 @@ const (
 	mockS2SToneHz        = 440
 	mockS2SToneAmplitude = 8000
 	mockS2SDefaultFrames = 50
+	mockS2SSpeechRMS     = 200
+	mockS2SSilenceMs     = 400
+	mockS2SWindowBytes   = mockS2SInputRate * 20 / 1000 * 2
 )
+
+// s2sTurnDetection is true when the model was loaded with the option
+// s2s_turn_detection:true. A mock backend process serves one model.
+var s2sTurnDetection atomic.Bool
+
+// noteS2SOptions reads the options of the mock speech-to-speech model.
+func noteS2SOptions(in *pb.ModelOptions) {
+	for _, o := range in.GetOptions() {
+		if o == "s2s_turn_detection:true" {
+			s2sTurnDetection.Store(true)
+		}
+	}
+}
 
 // s2sReplyFrames is how many tone frames a reply has. The specs of this package
 // change it to get a short or a long reply; the mock reads it once per reply.
@@ -84,6 +110,13 @@ type s2sStream struct {
 	toolOutputSeen   bool
 	calls            int
 	resp             *s2sResponse
+
+	// Turn detection of its own (see the package comment).
+	detectTurns bool
+	speaking    bool
+	silentMs    int
+	window      []byte
+	turnSeq     int
 }
 
 // s2sResponse is one reply in flight. cancel is closed by the receive loop;
@@ -159,10 +192,13 @@ func (s *s2sStream) configure(c *pb.AudioToAudioConfig) bool {
 		s.toolOutputSeen = false
 		s.calls = 0
 		s.configured = true
+		s.detectTurns = s2sTurnDetection.Load() && c.GetParams()["turn_detection"] == "server_vad"
+		s.speaking, s.silentMs, s.window = false, 0, nil
 		s.send("session.created", nil, 0, map[string]any{
 			"input_sample_rate":  mockS2SInputRate,
 			"output_sample_rate": mockS2SOutputRate,
 			"voices":             []string{"female", "male"},
+			"turn_detection":     s.detectTurns,
 		})
 	}
 	s.tools = tools
@@ -173,6 +209,10 @@ func (s *s2sStream) configure(c *pb.AudioToAudioConfig) bool {
 }
 
 func (s *s2sStream) frame(f *pb.AudioToAudioFrame) {
+	if s.detectTurns {
+		s.listen(f.GetPcm())
+		return
+	}
 	s.turnPCM = append(s.turnPCM, f.GetPcm()...)
 	if f.GetEndOfInput() {
 		s.commit()
@@ -189,6 +229,44 @@ func (s *s2sStream) commit() {
 	s.turnPCM = nil
 	s.send("input_audio_buffer.committed", nil, 0, nil)
 }
+
+// listen detects the turns in the input audio, 20 ms at a time.
+func (s *s2sStream) listen(pcm []byte) {
+	s.window = append(s.window, pcm...)
+	for len(s.window) >= mockS2SWindowBytes {
+		w := s.window[:mockS2SWindowBytes]
+		loud := rmsS16LE(w) > mockS2SSpeechRMS
+		switch {
+		case !s.speaking && loud:
+			s.speaking, s.silentMs = true, 0
+			s.turnSeq++
+			s.send("input_audio_buffer.speech_started", nil, 0, map[string]any{"item_id": s.turnItem()})
+		case s.speaking && loud:
+			s.silentMs = 0
+		case s.speaking:
+			s.silentMs += 20
+		}
+		if s.speaking {
+			s.turnPCM = append(s.turnPCM, w...)
+		}
+		s.window = s.window[mockS2SWindowBytes:]
+		if s.speaking && s.silentMs >= mockS2SSilenceMs {
+			s.speaking = false
+			id := s.turnItem()
+			s.send("input_audio_buffer.speech_stopped", nil, 0, map[string]any{"item_id": id})
+			s.started = true
+			s.lastRMS = rmsS16LE(s.turnPCM)
+			s.turnPCM = nil
+			s.send("input_audio_buffer.committed", nil, 0, map[string]any{"item_id": id})
+			s.send("conversation.item.input_audio_transcription.completed", nil, 0, map[string]any{
+				"item_id":    id,
+				"transcript": fmt.Sprintf("mock input rms=%d", int(math.Round(s.lastRMS))),
+			})
+		}
+	}
+}
+
+func (s *s2sStream) turnItem() string { return fmt.Sprintf("mock_turn_%d", s.turnSeq) }
 
 func (s *s2sStream) control(c *pb.AudioToAudioControl) {
 	switch c.GetEvent() {
@@ -207,6 +285,9 @@ func (s *s2sStream) control(c *pb.AudioToAudioControl) {
 		s.itemCreate(c.GetPayload())
 	case "session.update":
 		s.sessionUpdate(c.GetPayload())
+	case "input_audio_buffer.clear":
+		s.turnPCM, s.window, s.speaking, s.silentMs = nil, nil, false, 0
+		s.send("input_audio_buffer.cleared", nil, 0, nil)
 	default:
 		s.sendError("invalid_request_error", "unknown control event "+c.GetEvent())
 	}
@@ -237,10 +318,15 @@ func (s *s2sStream) sessionUpdate(payload []byte) {
 		Instructions     string          `json:"instructions"`
 		Voice            string          `json:"voice"`
 		OutputModalities []string        `json:"output_modalities"`
+		TurnDetection    string          `json:"turn_detection"`
 	}
 	if err := json.Unmarshal(payload, &upd); err != nil {
 		s.sendError("invalid_request_error", "session.update: "+err.Error())
 		return
+	}
+	if upd.TurnDetection != "" && s2sTurnDetection.Load() {
+		s.detectTurns = upd.TurnDetection == "server_vad"
+		s.speaking, s.silentMs, s.window = false, 0, nil
 	}
 	if s.started {
 		for _, f := range []struct {

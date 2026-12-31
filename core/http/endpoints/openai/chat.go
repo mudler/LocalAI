@@ -368,6 +368,15 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			return echo.NewHTTPError(http.StatusBadRequest, "invalid value for 'n'")
 		}
 
+		audioOut, err := resolveAudioOutput(input, config, input.Stream)
+		if err != nil {
+			return err
+		}
+		if audioOut != nil {
+			input.AudioOutput = audioOut
+			applyAudioOutputHints(input, audioOut)
+		}
+
 		xlog.Debug("Chat endpoint configuration read", "config", config)
 
 		// Drop blank system turns from the web UI (and similar clients) so they
@@ -623,8 +632,10 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 		}
 
 		switch {
-		// Generates grammar with internal's LocalAI engine
-		case !config.FunctionsConfig.GrammarConfig.NoGrammar && shouldUseFn:
+		// Generates grammar with internal's LocalAI engine. Not for the
+		// tagged-xml format: its grammar would force the model to write JSON,
+		// and the model writes XML tags.
+		case !config.FunctionsConfig.GrammarConfig.NoGrammar && shouldUseFn && !functions.UsesTaggedXML(config.FunctionsConfig):
 			noActionGrammar := functions.Function{
 				Name:        noActionName,
 				Description: noActionDescription,
@@ -1394,6 +1405,7 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 				}
 
 				evidence.apply(result)
+				attachAudio(input.AudioOutput, id, result, time.Now())
 
 				// No MCP tools to execute (or no MCP tools configured), return response
 				usage := streamUsageFromTokenUsage(tokenUsage, extraUsage)

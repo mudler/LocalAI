@@ -218,6 +218,13 @@ func processStream(
 			}
 		}
 
+		hasAudio := req.AudioOutput != nil && len(tokenUsage.Audio) > 0
+		// A reply that carries only audio has no text chunk to send.
+		if hasAudio && contentDelta == "" && reasoningDelta == "" {
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, tokenUsage.Audio, tokenUsage.AudioSampleRate, "")
+			return true
+		}
+
 		delta := &schema.Message{}
 		if contentDelta != "" {
 			delta.Content = &contentDelta
@@ -232,6 +239,9 @@ func processStream(
 			Model:   req.Model, // we have to return what the user sent here, due to OpenAI spec.
 			Choices: []schema.Choice{{Delta: delta, Index: 0, FinishReason: nil}},
 			Object:  "chat.completion.chunk",
+		}
+		if hasAudio {
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, tokenUsage.Audio, tokenUsage.AudioSampleRate, contentDelta)
 		}
 		return true
 	})
@@ -287,6 +297,12 @@ func processStreamWithTools(
 	// is the content already sent, so the reply that replaces a dropped call
 	// can follow it. A call to a declared tool is emitted even when its
 	// arguments do not fit; only a call to an undeclared tool is dropped.
+	// The tagged-xml format is written as plain text: hold back anything that
+	// may be the start of a call, so no half tag is sent as content.
+	var tagFilter *functions.TaggedXMLContentFilter
+	if functions.UsesTaggedXML(cfg.FunctionsConfig) {
+		tagFilter = &functions.TaggedXMLContentFilter{}
+	}
 	declared := functions.DeclaredFunctions(req.Functions, req.Tools)
 	validateCalls := functions.ValidatesToolCalls(cfg.Grammar, cfg.FunctionsConfig, declared)
 	detectedCalls := 0
@@ -358,6 +374,21 @@ func processStreamWithTools(
 			sentReasoning = true
 		}
 
+		// Audio does not depend on tool parsing: send each slice as it comes,
+		// after the role chunk. The transcript is left empty here because the
+		// text of a tool-call request is only known once it is classified.
+		if req.AudioOutput != nil && len(usage.Audio) > 0 {
+			if !sentInitialRole {
+				responses <- schema.OpenAIResponse{
+					ID: id, Created: created, Model: req.Model,
+					Choices: []schema.Choice{{Delta: &schema.Message{Role: "assistant"}, Index: 0}},
+					Object:  "chat.completion.chunk",
+				}
+				sentInitialRole = true
+			}
+			responses <- audioDeltaChunk(id, audioStreamID(id), req.Model, created, usage.Audio, usage.AudioSampleRate, "")
+		}
+
 		// Strict grammar output may put arguments before the function name.
 		// Classify the complete response before publishing content or partial calls.
 		if strictMode {
@@ -367,6 +398,9 @@ func processStreamWithTools(
 		// Stream content deltas (cleaned of reasoning tags) while no tool calls
 		// have been detected. Once the incremental parser finds tool calls,
 		// content stops: per OpenAI spec, content and tool_calls don't mix.
+		if tagFilter != nil && !preferAutoparser {
+			contentDelta = tagFilter.Push(contentDelta)
+		}
 		if lastEmittedCount == 0 && detectedCalls == 0 && contentDelta != "" {
 			if !sentInitialRole {
 				responses <- schema.OpenAIResponse{
@@ -474,6 +508,9 @@ func processStreamWithTools(
 					"reasoning_len", len(extractor.Reasoning()), "attempt", attempt+1)
 				extractor.ResetAndSuppressReasoning()
 				toolParser.Reset()
+				if tagFilter != nil {
+					tagFilter.Reset()
+				}
 				lastEmittedCount = 0
 				detectedCalls = 0
 				streamedContent.Reset()
@@ -521,6 +558,22 @@ func processStreamWithTools(
 		*textContentToReturn = functions.ParseTextContent(cleanedResult, cfg.FunctionsConfig)
 		cleanedResult = functions.CleanupLLMResult(cleanedResult, cfg.FunctionsConfig)
 		functionResults = functions.ParseFunctionCall(cleanedResult, cfg.FunctionsConfig)
+		if tagFilter != nil {
+			// The text around the calls is the content, parsed from the answer.
+			if len(functionResults) > 0 {
+				*textContentToReturn = functions.ParseTaggedXML(cleanedResult).Content
+			} else {
+				// No call: send what the filter held back.
+				if rest := tagFilter.Flush(); rest != "" && sentInitialRole {
+					streamedContent.WriteString(rest)
+					responses <- schema.OpenAIResponse{
+						ID: id, Created: created, Model: req.Model,
+						Choices: []schema.Choice{{Delta: &schema.Message{Content: &rest}, Index: 0}},
+						Object:  "chat.completion.chunk",
+					}
+				}
+			}
+		}
 		if strictMode && hasRealCall(functionResults, noAction) {
 			// Content-only autoparser fallback can still carry the raw tool JSON.
 			*textContentToReturn = ""

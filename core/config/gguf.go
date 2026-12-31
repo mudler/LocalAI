@@ -241,6 +241,11 @@ func DetectThinkingSupportFromBackend(ctx context.Context, cfg *ModelConfig, bac
 		// Thinking / tool-format detection only applies when we rely on the
 		// backend-side tokenizer template — otherwise the rendered-template based
 		// heuristics below aren't meaningful.
+		// A backend that names the tagged-xml tool format means it whatever the
+		// template mode: the name describes what the model writes.
+		if tf := metadata.GetToolFormat(); tf != nil && tf.FormatType == functions.TaggedXMLFormat {
+			cfg.FunctionsConfig.ToolFormatMarkers = &functions.ToolFormatMarkers{FormatType: tf.FormatType}
+		}
 		if !cfg.TemplateConfig.UseTokenizerTemplate {
 			return true
 		}

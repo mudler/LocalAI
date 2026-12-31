@@ -3457,14 +3457,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
-    - drafting
     - command-line
     - tensor-placement
+    - drafting
     type: string
     x-enum-varnames:
-    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
+    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -11896,6 +11896,16 @@ definitions:
         type: integer
       output_tokens:
         type: integer
+    type: object
+  schema.AudioOutputOptions:
+    properties:
+      format:
+        description: Format is "wav" (default) or "pcm16".
+        type: string
+      voice:
+        description: Voice is passed to the backend as a hint. Its meaning is the
+          backend's.
+        type: string
     type: object
   schema.BackendMonitorRequest:
     properties:
@@ -22357,6 +22367,12 @@ definitions:
     type: object
   schema.Message:
     properties:
+      audio:
+        allOf:
+        - $ref: '#/definitions/schema.MessageAudio'
+        description: |-
+          Audio is the spoken answer of a request that asked for audio output.
+          On a streamed chunk it carries one slice of the audio.
       content:
         description: The message content
       function_call:
@@ -22376,6 +22392,22 @@ definitions:
         items:
           $ref: '#/definitions/schema.ToolCall'
         type: array
+    type: object
+  schema.MessageAudio:
+    properties:
+      data:
+        type: string
+      expires_at:
+        type: integer
+      id:
+        type: string
+      sample_rate:
+        description: |-
+          SampleRate is a LocalAI extension: the rate in Hz of the audio, which
+          OpenAI fixes at 24000 and a local model may not.
+        type: integer
+      transcript:
+        type: string
     type: object
   schema.Model3DAnimationRequest:
     properties:
@@ -23111,6 +23143,12 @@ definitions:
     type: object
   schema.OpenAIRequest:
     properties:
+      audio:
+        allOf:
+        - $ref: '#/definitions/schema.AudioOutputOptions'
+        description: |-
+          Audio holds the options of the spoken answer; the chat endpoint reads
+          it when Modalities contains "audio".
       backend:
         type: string
       batch:
@@ -23204,6 +23242,13 @@ definitions:
         type: object
       min_p:
         type: number
+      modalities:
+        description: |-
+          Modalities lists the output types the caller wants from a chat
+          completion: "text", "audio" or both. Missing means text only.
+        items:
+          type: string
+        type: array
       model:
         type: string
       model_base_name:

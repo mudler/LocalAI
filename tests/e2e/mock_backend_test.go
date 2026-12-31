@@ -3,6 +3,7 @@ package e2e_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -81,6 +82,98 @@ var _ = Describe("Mock Backend E2E Tests", Label("MockBackend"), func() {
 				}
 				Expect(chunks).To(BeNumerically(">=", 2))
 			})
+		})
+	})
+
+	// The chat audio path of an any-to-any model such as llama-cpp-omni: the
+	// request asks for speech, the backend returns PCM next to the text.
+	Describe("Chat audio output", Label("ChatAudio"), func() {
+		post := func(body string) (int, []byte) {
+			req, err := http.NewRequest("POST", apiURL+"/chat/completions", strings.NewReader(body))
+			Expect(err).ToNot(HaveOccurred())
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := http.DefaultClient.Do(req)
+			Expect(err).ToNot(HaveOccurred())
+			defer func() { _ = resp.Body.Close() }()
+			data, err := io.ReadAll(resp.Body)
+			Expect(err).ToNot(HaveOccurred())
+			return resp.StatusCode, data
+		}
+
+		It("returns a WAV clip and its transcript", func() {
+			status, data := post(`{"model":"mock-omni","modalities":["text","audio"],` +
+				`"messages":[{"role":"user","content":"Say hello"}]}`)
+			Expect(status).To(Equal(http.StatusOK), string(data))
+			var out struct {
+				Choices []struct {
+					Message struct {
+						Content string `json:"content"`
+						Audio   struct {
+							Data       string `json:"data"`
+							Transcript string `json:"transcript"`
+							SampleRate int    `json:"sample_rate"`
+						} `json:"audio"`
+					} `json:"message"`
+				} `json:"choices"`
+			}
+			Expect(json.Unmarshal(data, &out)).To(Succeed())
+			Expect(out.Choices).To(HaveLen(1))
+			msg := out.Choices[0].Message
+			Expect(msg.Content).To(Equal("This is a spoken mock reply."))
+			Expect(msg.Audio.Transcript).To(Equal(msg.Content))
+			Expect(msg.Audio.SampleRate).To(Equal(24000))
+			wav, err := base64.StdEncoding.DecodeString(msg.Audio.Data)
+			Expect(err).ToNot(HaveOccurred())
+			// 44-byte header, then 200 ms of 16-bit mono PCM at 24 kHz.
+			Expect(string(wav[:4])).To(Equal("RIFF"))
+			Expect(wav).To(HaveLen(44 + 2*24000*200/1000))
+		})
+
+		It("streams PCM16 audio deltas", func() {
+			status, data := post(`{"model":"mock-omni","modalities":["text","audio"],"stream":true,` +
+				`"audio":{"format":"pcm16","voice":"default"},` +
+				`"messages":[{"role":"user","content":"Say hello"}]}`)
+			Expect(status).To(Equal(http.StatusOK), string(data))
+			pcmBytes := 0
+			for _, line := range strings.Split(string(data), "\n") {
+				payload, ok := strings.CutPrefix(line, "data: ")
+				if !ok || payload == "[DONE]" {
+					continue
+				}
+				var chunk struct {
+					Choices []struct {
+						Delta struct {
+							Audio *struct {
+								Data string `json:"data"`
+							} `json:"audio"`
+						} `json:"delta"`
+					} `json:"choices"`
+				}
+				Expect(json.Unmarshal([]byte(payload), &chunk)).To(Succeed(), payload)
+				for _, c := range chunk.Choices {
+					if c.Delta.Audio == nil {
+						continue
+					}
+					raw, err := base64.StdEncoding.DecodeString(c.Delta.Audio.Data)
+					Expect(err).ToNot(HaveOccurred())
+					pcmBytes += len(raw)
+				}
+			}
+			Expect(pcmBytes).To(BeNumerically(">", 0), string(data))
+		})
+
+		It("refuses audio output from a model that does not declare it", func() {
+			status, data := post(`{"model":"mock-model","modalities":["text","audio"],` +
+				`"messages":[{"role":"user","content":"Say hello"}]}`)
+			Expect(status).To(Equal(http.StatusBadRequest), string(data))
+			Expect(string(data)).To(ContainSubstring("known_output_modalities"))
+		})
+
+		It("answers text only when audio is not asked for", func() {
+			status, data := post(`{"model":"mock-omni","messages":[{"role":"user","content":"Hello"}]}`)
+			Expect(status).To(Equal(http.StatusOK), string(data))
+			Expect(string(data)).ToNot(ContainSubstring(`"audio"`))
+			Expect(string(data)).To(ContainSubstring("mocked response"))
 		})
 	})
 

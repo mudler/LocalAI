@@ -1,0 +1,45 @@
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+server: keep the caller's system prompt in the turn-based speech prompt.
+
+With use_tts_template a turn-based session replaced the caller's system
+message with a fixed Chinese voice-assistant persona. A request with
+speech output lost its instructions and the tool definitions that the
+client puts in the system message: the model called no tool, made up the
+results and answered in Chinese to English questions.
+
+When the turn has system text, the speech prompt keeps the voice-clone
+prefix and the reference audio, then a one-line voice instruction (the
+fork's English wording), then the caller's system text. Without system
+text the prompt is unchanged.
+
+Drop this patch when the pin honours the system message in speech turns.
+
+diff --git a/tools/server/ws_handler.cpp b/tools/server/ws_handler.cpp
+index a9556e4..b7bafbf 100644
+--- a/tools/server/ws_handler.cpp
++++ b/tools/server/ws_handler.cpp
+@@ -993,6 +993,23 @@ static void configure_turn_based_prompt(omni_context * octx,
+         return;
+     }
+ 
++    if (use_tts_template && !system_text.empty()) {
++        // LocalAI: the caller's system text (its instructions and, for a
++        // request with tools, the tool definitions) stays in the speech
++        // prompt. It goes after the reference voice and the voice
++        // instruction, in place of the built-in assistant persona, which
++        // otherwise replaced it: the model ignored the instructions, called
++        // no tool and answered in the persona's language.
++        const std::string voice_clone = "<|im_start|>system\n模仿音频样本的音色并生成新的内容。\n<|audio_start|>";
++        const std::string assistant = "<|audio_end|>Please assist users while maintaining this voice style.\n\n" +
++                                      system_text + "<|im_end|>\n<|im_start|>user\n";
++        octx->audio_voice_clone_prompt = voice_clone;
++        octx->audio_assistant_prompt = assistant;
++        octx->omni_voice_clone_prompt = voice_clone;
++        octx->omni_assistant_prompt = assistant;
++        return;
++    }
++
+     if (use_tts_template) {
+         octx->audio_voice_clone_prompt = "<|im_start|>system\n模仿音频样本的音色并生成新的内容。\n<|audio_start|>";
+         octx->audio_assistant_prompt = "<|audio_end|>你的任务是用这种声音模式来当一个助手。请认真、高质量地回复用户的问题。请用高自然度的方式和用户聊天。你是由面壁智能开发的人工智能助手：面壁小钢炮。<|im_end|>\n<|im_start|>user\n";

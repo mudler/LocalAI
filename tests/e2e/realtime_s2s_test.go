@@ -32,7 +32,9 @@ import (
 // Variants, chosen by environment:
 //   - mock (label Realtime): all four shapes at once, from the fixtures in
 //     e2e_suite_test.go (realtime-s2s-mock, realtime-s2s-mock-novad,
-//     realtime-pipeline, realtime-pipeline-novad), served by the mock backend.
+//     realtime-pipeline, realtime-pipeline-novad), served by the mock backend,
+//     plus realtime-s2s-mock-duplex, an any-to-any model whose backend detects
+//     the turns itself.
 //   - real (labels Realtime and real-models, only when REALTIME_S2S_MODEL is
 //     set): one shape of a real model per run, manual on GPU with
 //     `make test-realtime-s2s-real` (it runs the four shapes one after the
@@ -652,6 +654,8 @@ var _ = func() bool {
 	for _, v := range []s2sVariant{
 		{label: "mock any-to-any vad", model: "realtime-s2s-mock", vad: true},
 		{label: "mock any-to-any no-vad", model: "realtime-s2s-mock-novad"},
+		// The backend detects the turns: it runs the server VAD specs.
+		{label: "mock any-to-any backend turns", model: "realtime-s2s-mock-duplex", vad: true},
 		{label: "mock pipeline vad", model: "realtime-pipeline", pipeline: true, vad: true},
 		{label: "mock pipeline no-vad", model: "realtime-pipeline-novad", pipeline: true},
 	} {

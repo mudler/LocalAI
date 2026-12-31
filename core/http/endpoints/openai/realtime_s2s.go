@@ -104,6 +104,11 @@ type s2sConfig struct {
 	ToolsJSON        string
 	ToolChoice       string   // "auto", "none" or "required"; empty: the backend default
 	OutputModalities []string // nil: the model chooses
+	// TurnDetection is "server_vad" when the session has no VAD model: a
+	// backend that can detect turns itself then does, and says so in
+	// session.created. Other backends ignore it. Empty: the endpoint detects
+	// the turns or the client commits them.
+	TurnDetection string
 }
 
 // s2sWireModalities maps the OpenAI output modalities to what the backend
@@ -165,12 +170,44 @@ type s2sSession struct {
 	forwarding   bool
 	turnHasAudio bool
 
+	// serverTurns is true when the backend said in session.created that it
+	// detects the turns itself ("turn_detection": true in the meta). It is
+	// written before created is closed and only read after that.
+	serverTurns bool
+	// duplex is true while the backend detects the turns of the session: it
+	// can, the session has no VAD model and turn detection is on. All input
+	// audio is then forwarded as it arrives, also while a response plays, and
+	// the backend's input_audio_buffer.* events drive the turns (see
+	// s2sOnTurnEvent). Written with AudioBufferLock held.
+	duplex atomic.Bool
+	// turnStart is where the user turn the backend is hearing starts in the
+	// input buffer, in bytes (AudioBufferLock).
+	turnStart int
+	// openedAt is the time base of audio_start_ms and audio_end_ms when the
+	// backend does not send them.
+	openedAt time.Time
+
 	mu        sync.Mutex
 	sentItems map[string]struct{}
 	// Only backends requesting return_call_id need the original ID. Keep
 	// backend IDs private, even for calls handled by the server.
 	callIDs map[string]s2sPendingCall
 	last    s2sSentConfig
+
+	// pendingItem is the id of the user item the backend is hearing, from its
+	// speech_started to its committed, so the speech and commit events of one
+	// turn name one item. lastInputItem is the newest committed user item, which
+	// an input transcription event without an item_id is about. inputItems maps
+	// the backend's own item ids to ours.
+	pendingItem   string
+	lastInputItem string
+	inputItems    map[string]string
+	// earlyTranscripts holds a backend transcript that came before its user
+	// item was added; s2sCommitTurn reports it after conversation.item.added.
+	// Written with the conversation lock held.
+	earlyTranscripts map[string]string
+	// onTurn handles the turn and input transcription events of the backend.
+	onTurn func(*proto.AudioToAudioResponse)
 
 	onError func(errType, message string)
 	// onDead is called when the stream ends outside a response and the
@@ -219,6 +256,9 @@ type s2sSentConfig struct {
 	tools        string
 	toolChoice   string
 	modalities   string
+	// turnDetection is "server_vad" or "none" when the backend detects turns,
+	// "" otherwise.
+	turnDetection string
 }
 
 func newS2SSession(stream S2SStream, cancel context.CancelFunc, onError func(errType, message string)) *s2sSession {
@@ -230,6 +270,7 @@ func newS2SSession(stream S2SStream, cancel context.CancelFunc, onError func(err
 		dead:      make(chan struct{}),
 		sem:       make(chan struct{}, 1),
 		sentItems: map[string]struct{}{},
+		openedAt:  time.Now(),
 		onError:   onError,
 		outWake:   make(chan struct{}, 1),
 		quit:      make(chan struct{}),
@@ -344,16 +385,31 @@ func (s *s2sSession) pump() {
 		switch resp.GetEvent() {
 		case "session.created":
 			var meta struct {
-				InputRate  int `json:"input_sample_rate"`
-				OutputRate int `json:"output_sample_rate"`
+				InputRate     int  `json:"input_sample_rate"`
+				OutputRate    int  `json:"output_sample_rate"`
+				TurnDetection bool `json:"turn_detection"`
 			}
 			_ = json.Unmarshal(resp.GetMeta(), &meta)
 			createdOnce.Do(func() {
 				s.inputRate, s.outputRate = meta.InputRate, meta.OutputRate
+				s.serverTurns = meta.TurnDetection
 				close(s.created)
 			})
 		case "input_audio_buffer.committed":
+			// Without duplex the commit answers our own commit control, and the
+			// endpoint already recorded the turn.
+			if s.duplex.Load() {
+				s.turnEvent(resp)
+				continue
+			}
 			xlog.Debug("s2s: backend committed the input audio")
+		case "input_audio_buffer.speech_started", "input_audio_buffer.speech_stopped",
+			"conversation.item.input_audio_transcription.delta",
+			"conversation.item.input_audio_transcription.completed",
+			"conversation.item.input_audio_transcription.failed":
+			// Not part of a response: a user can start to speak, and the
+			// backend can transcribe a turn, while a response plays.
+			s.turnEvent(resp)
 		default:
 			if s.active.Load() {
 				select {
@@ -378,6 +434,23 @@ func (s *s2sSession) pump() {
 			xlog.Debug("s2s: dropping an event outside a response", "event", resp.GetEvent())
 		}
 	}
+}
+
+// turnEvent passes a turn or input transcription event to the session. It runs
+// on the pump, so the events of a turn keep the order the backend sent them in.
+func (s *s2sSession) turnEvent(resp *proto.AudioToAudioResponse) {
+	s.mu.Lock()
+	f := s.onTurn
+	s.mu.Unlock()
+	if f != nil {
+		f(resp)
+	}
+}
+
+func (s *s2sSession) setOnTurn(f func(*proto.AudioToAudioResponse)) {
+	s.mu.Lock()
+	s.onTurn = f
+	s.mu.Unlock()
 }
 
 // s2sErrorMeta reads an error event. responseScoped is true when the error
@@ -411,6 +484,9 @@ func (s *s2sSession) open(ctx context.Context, cfg s2sConfig) error {
 	if cfg.ToolChoice != "" {
 		params["tool_choice"] = cfg.ToolChoice
 	}
+	if cfg.TurnDetection != "" {
+		params["turn_detection"] = cfg.TurnDetection
+	}
 	if err := s.send(&proto.AudioToAudioRequest{Payload: &proto.AudioToAudioRequest_Config{Config: &proto.AudioToAudioConfig{
 		SystemPrompt: cfg.Instructions,
 		Voice:        cfg.Voice,
@@ -433,6 +509,9 @@ func (s *s2sSession) open(ctx context.Context, cfg s2sConfig) error {
 		tools:        cfg.ToolsJSON,
 		toolChoice:   cfg.ToolChoice,
 		modalities:   strings.Join(cfg.OutputModalities, ","),
+	}
+	if s.serverTurns && cfg.TurnDetection != "" {
+		s.last.turnDetection = cfg.TurnDetection
 	}
 	s.mu.Unlock()
 	return nil
@@ -698,15 +777,31 @@ func openS2SForSession(session *Session, opener s2sOpener, t Transport) error {
 	toolsJSON, _ := realtimeToolsJSON(session.Tools, nil)
 	octx, ocancel := context.WithTimeout(ctx, s2sOpenTimeout)
 	defer ocancel()
+	turnDetection := ""
+	if !s2sHasVADModel(session) {
+		turnDetection = "server_vad"
+	}
 	if err := st.open(octx, s2sConfig{
 		Instructions:     session.Instructions,
 		Voice:            session.Voice,
 		ToolsJSON:        toolsJSON,
 		ToolChoice:       s2sToolChoiceMode(session.ToolChoice),
 		OutputModalities: s2sWireModalities(session.OutputModalities),
+		TurnDetection:    turnDetection,
 	}); err != nil {
 		st.close()
 		return err
+	}
+	st.setOnTurn(func(ev *proto.AudioToAudioResponse) { session.s2sOnTurnEvent(ev, t) })
+	session.s2s = st
+	if session.s2sBackendTurns() {
+		// The backend detects the turns, so the session starts with server
+		// VAD like one with a VAD model of its own.
+		xlog.Debug("s2s: the backend detects the turns of the session")
+		sessionLock.Lock()
+		session.TurnDetection = defaultTurnDetection(session.ModelConfig)
+		sessionLock.Unlock()
+		session.s2sSetDuplex(true)
 	}
 	if toolsJSON != "" {
 		xlog.Debug("s2s: opened the stream with session tools", "count", s2sToolCount(toolsJSON))
@@ -719,8 +814,53 @@ func openS2SForSession(session *Session, opener s2sOpener, t Transport) error {
 		_ = t.Close()
 	})
 	st.setOnFatal(func() { _ = t.Close() })
-	session.s2s = st
 	return nil
+}
+
+// s2sHasVADModel reports whether the session names a VAD model of its own.
+func s2sHasVADModel(session *Session) bool {
+	return session.ModelConfig != nil && session.ModelConfig.Pipeline.VAD != ""
+}
+
+// s2sBackendTurns reports whether the backend, not a VAD model of the session,
+// detects the turns when turn detection is on.
+func (s *Session) s2sBackendTurns() bool {
+	return s.s2s != nil && s.s2s.serverTurns && !s2sHasVADModel(s)
+}
+
+// localVADActive reports whether the handleVAD loop should run: turn detection
+// is on and the endpoint, not the backend, detects the turns.
+func (s *Session) localVADActive() bool {
+	sessionLock.Lock()
+	active := turnDetectionActive(s.TurnDetection)
+	sessionLock.Unlock()
+	return active && !s.s2sBackendTurns()
+}
+
+// s2sSetDuplex starts or stops forwarding all input audio as it arrives. When
+// it starts, the audio buffered so far goes first, so the backend hears what
+// the client sent before. When it stops, the buffer is dropped: the backend
+// already has it, and a later manual commit must carry only new audio.
+func (s *Session) s2sSetDuplex(on bool) {
+	st := s.s2s
+	if st == nil {
+		return
+	}
+	s.AudioBufferLock.Lock()
+	defer s.AudioBufferLock.Unlock()
+	if st.duplex.Load() == on {
+		return
+	}
+	st.duplex.Store(on)
+	st.turnStart = 0
+	if on {
+		st.forwardPCM(s.InputAudioBuffer, s.InputSampleRate)
+		return
+	}
+	s.InputAudioBuffer = nil
+	st.mu.Lock()
+	st.pendingItem = ""
+	st.mu.Unlock()
 }
 
 // closeS2S ends the backend stream.
@@ -748,7 +888,18 @@ func (s *Session) s2sSyncConfig() {
 	toolsJSON, _ := realtimeToolsJSON(s.Tools, nil)
 	cur.tools = toolsJSON
 	cur.toolChoice = s2sToolChoiceMode(s.ToolChoice)
+	backendTurns := s.s2sBackendTurns()
+	duplex := backendTurns && turnDetectionActive(s.TurnDetection)
+	if backendTurns {
+		cur.turnDetection = "none"
+		if duplex {
+			cur.turnDetection = "server_vad"
+		}
+	}
 	sessionLock.Unlock()
+	if backendTurns {
+		s.s2sSetDuplex(duplex)
+	}
 
 	st.mu.Lock()
 	prev := st.last
@@ -774,6 +925,9 @@ func (s *Session) s2sSyncConfig() {
 	}
 	if cur.modalities != prev.modalities && wireMods != nil {
 		payload["output_modalities"] = wireMods
+	}
+	if cur.turnDetection != prev.turnDetection && cur.turnDetection != "" {
+		payload["turn_detection"] = cur.turnDetection
 	}
 	if len(payload) == 0 {
 		return
@@ -811,6 +965,18 @@ func (s *Session) s2sManualTurns() bool {
 func (s *Session) s2sOnAppendLocked(chunk []byte) {
 	st := s.s2s
 	if st == nil || len(chunk) == 0 {
+		return
+	}
+	if st.duplex.Load() {
+		st.forwardPCM(chunk, s.InputSampleRate)
+		// The buffer only keeps the audio of the user item. No VAD loop trims
+		// it, so bound it here; cutting to half the bound keeps the copies rare.
+		limit := int(maxTurnBufferSec*float64(s.InputSampleRate)) * 2
+		if limit > 0 && len(s.InputAudioBuffer) > limit {
+			cut := (len(s.InputAudioBuffer) - limit/2) &^ 1
+			s.InputAudioBuffer = append([]byte(nil), s.InputAudioBuffer[cut:]...)
+			st.turnStart = max(0, st.turnStart-cut)
+		}
 		return
 	}
 	if st.forwarding && st.forwardPCM(chunk, s.InputSampleRate) > 0 {
@@ -944,6 +1110,286 @@ func (s *Session) s2sAbortTurn() {
 	s.AudioBufferLock.Unlock()
 }
 
+// s2sTurnMeta is the meta of a turn or input transcription event of the
+// backend. Every field is optional.
+type s2sTurnMeta struct {
+	ItemID       string `json:"item_id"`
+	AudioStartMs *int64 `json:"audio_start_ms"`
+	AudioEndMs   *int64 `json:"audio_end_ms"`
+	Delta        string `json:"delta"`
+	Transcript   string `json:"transcript"`
+	Type         string `json:"type"`
+	Message      string `json:"message"`
+}
+
+// s2sOnTurnEvent maps a turn or input transcription event of the backend to
+// the client events. It runs on the stream's reader, in the order the backend
+// sent the events.
+//
+// While the backend detects the turns (duplex), it sends
+// input_audio_buffer.speech_started, input_audio_buffer.speech_stopped and
+// input_audio_buffer.committed for each user turn. The session then does what
+// it does for a turn of its own VAD: a barge-in cancels the response in flight,
+// the commit adds the user item, and the response follows with response.create
+// to the backend, so one response at a time runs on the stream. Input
+// transcription events name the user item by the backend's item_id, or, with
+// none, the newest committed user item.
+func (s *Session) s2sOnTurnEvent(ev *proto.AudioToAudioResponse, t Transport) {
+	st := s.s2s
+	if st == nil {
+		return
+	}
+	var meta s2sTurnMeta
+	_ = json.Unmarshal(ev.GetMeta(), &meta)
+	ms := func(v *int64) int64 {
+		if v != nil {
+			return *v
+		}
+		return time.Since(st.openedAt).Milliseconds()
+	}
+
+	switch ev.GetEvent() {
+	case "input_audio_buffer.speech_started":
+		if !st.duplex.Load() {
+			return
+		}
+		id := st.pendingInputItem(meta.ItemID)
+		if s.interruptResponseEnabled() {
+			s.respSink.cancel(respcoord.SourceVAD)
+		}
+		prerollMs := int64(s2sDefaultPrerollMs)
+		sessionLock.Lock()
+		if td := s.TurnDetection; td != nil && td.ServerVad != nil && td.ServerVad.PrefixPaddingMs > 0 {
+			prerollMs = td.ServerVad.PrefixPaddingMs
+		}
+		sessionLock.Unlock()
+		s.AudioBufferLock.Lock()
+		st.turnStart = max(0, len(s.InputAudioBuffer)-int(prerollMs*int64(s.InputSampleRate)/1000)*2)
+		s.AudioBufferLock.Unlock()
+		sendEvent(t, types.InputAudioBufferSpeechStartedEvent{
+			ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+			AudioStartMs:    ms(meta.AudioStartMs),
+			ItemID:          id,
+		})
+
+	case "input_audio_buffer.speech_stopped":
+		if !st.duplex.Load() {
+			return
+		}
+		sendEvent(t, types.InputAudioBufferSpeechStoppedEvent{
+			ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+			AudioEndMs:      ms(meta.AudioEndMs),
+			ItemID:          st.pendingInputItem(meta.ItemID),
+		})
+
+	case "input_audio_buffer.committed":
+		id := st.commitInputItem(meta.ItemID)
+		s.AudioBufferLock.Lock()
+		start := min(st.turnStart, len(s.InputAudioBuffer)) &^ 1
+		utt := append([]byte(nil), s.InputAudioBuffer[start:]...)
+		s.InputAudioBuffer = nil
+		st.turnStart = 0
+		s.AudioBufferLock.Unlock()
+		sendEvent(t, types.InputAudioBufferCommittedEvent{
+			ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+			ItemID:          id,
+		})
+		conv := s.Conversations[s.DefaultConversationID]
+		if conv == nil {
+			return
+		}
+		sctx := s.sessionCtx
+		if sctx == nil {
+			sctx = context.Background()
+		}
+		s.issueCommit(sctx, respcoord.SourceVAD, func(ctx context.Context, slot *commitSlot) {
+			s2sCommitBackendTurn(ctx, utt, id, s, conv, t, slot)
+		})
+
+	case "conversation.item.input_audio_transcription.delta":
+		if id := st.inputItemFor(meta.ItemID); id != "" && meta.Delta != "" {
+			sendEvent(t, types.ConversationItemInputAudioTranscriptionDeltaEvent{
+				ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+				ItemID:          id,
+				Delta:           meta.Delta,
+			})
+		}
+
+	case "conversation.item.input_audio_transcription.completed":
+		id := st.inputItemFor(meta.ItemID)
+		if id == "" {
+			return
+		}
+		if conv := s.Conversations[s.DefaultConversationID]; conv != nil {
+			found := false
+			conv.Lock.Lock()
+			for _, it := range conv.Items {
+				if it.User != nil && it.User.ID == id && len(it.User.Content) > 0 {
+					it.User.Content[0].Transcript = meta.Transcript
+					found = true
+				}
+			}
+			if !found {
+				// The commit adds the item on its own goroutine. Keep the
+				// transcript for it, so the client gets the item first.
+				st.mu.Lock()
+				if st.earlyTranscripts == nil || len(st.earlyTranscripts) >= 64 {
+					// A transcript of a turn that is never added must not stay.
+					st.earlyTranscripts = map[string]string{}
+				}
+				st.earlyTranscripts[id] = meta.Transcript
+				st.mu.Unlock()
+			}
+			conv.Lock.Unlock()
+			if !found {
+				return
+			}
+		}
+		sendInputTranscriptCompleted(t, id, meta.Transcript)
+
+	case "conversation.item.input_audio_transcription.failed":
+		id := st.inputItemFor(meta.ItemID)
+		if id == "" {
+			return
+		}
+		msg := meta.Message
+		if msg == "" {
+			msg = "the speech-to-speech backend could not transcribe the input"
+		}
+		sendEvent(t, types.ConversationItemInputAudioTranscriptionFailedEvent{
+			ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+			ItemID:          id,
+			Error: types.Error{
+				Type:    "server_error",
+				Code:    "transcription_failed",
+				Message: msg,
+			},
+		})
+	}
+}
+
+func sendInputTranscriptCompleted(t Transport, itemID, transcript string) {
+	sendEvent(t, types.ConversationItemInputAudioTranscriptionCompletedEvent{
+		ServerEventBase: types.ServerEventBase{EventID: "event_TODO"},
+		ItemID:          itemID,
+		Transcript:      transcript,
+	})
+}
+
+// takeEarlyTranscript returns the backend transcript kept for a user item that
+// did not exist yet. Call it with the conversation lock held.
+func (s *s2sSession) takeEarlyTranscript(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tr, ok := s.earlyTranscripts[id]
+	if ok {
+		delete(s.earlyTranscripts, id)
+	}
+	return tr, ok
+}
+
+// pendingInputItem returns the id of the user item the backend is hearing, and
+// makes one at the first event of the turn.
+func (s *s2sSession) pendingInputItem(backendID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.pendingItem == "" {
+		s.pendingItem = generateItemID()
+	}
+	s.mapInputItemLocked(backendID, s.pendingItem)
+	return s.pendingItem
+}
+
+// commitInputItem ends the turn the backend was hearing and returns the id of
+// its user item.
+func (s *s2sSession) commitInputItem(backendID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	id := s.pendingItem
+	if id == "" {
+		id = generateItemID()
+	}
+	s.pendingItem = ""
+	s.mapInputItemLocked(backendID, id)
+	s.lastInputItem = id
+	return id
+}
+
+// setLastInputItem records a user item committed by the client, so the
+// backend's transcript of it finds it.
+func (s *s2sSession) setLastInputItem(id string) {
+	s.mu.Lock()
+	s.lastInputItem = id
+	s.mu.Unlock()
+}
+
+func (s *s2sSession) mapInputItemLocked(backendID, id string) {
+	if backendID == "" {
+		return
+	}
+	if s.inputItems == nil {
+		s.inputItems = map[string]string{}
+	}
+	// One entry per user turn is kept; a long session must not grow the map
+	// without end, and a transcript comes soon after its turn.
+	if len(s.inputItems) >= 64 {
+		clear(s.inputItems)
+	}
+	s.inputItems[backendID] = id
+}
+
+// inputItemFor returns our id of the user item a backend event is about, or ""
+// when the session has none.
+func (s *s2sSession) inputItemFor(backendID string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id, ok := s.inputItems[backendID]; ok && backendID != "" {
+		return id
+	}
+	return s.lastInputItem
+}
+
+// s2sClearInput asks a backend that detects turns to drop the audio of the turn
+// it is hearing, after the client cleared the input buffer.
+func (s *Session) s2sClearInput() {
+	st := s.s2s
+	if st == nil || !st.duplex.Load() {
+		return
+	}
+	s.AudioBufferLock.Lock()
+	st.turnStart = 0
+	s.AudioBufferLock.Unlock()
+	st.sendAsync(&proto.AudioToAudioRequest{Payload: &proto.AudioToAudioRequest_Control{
+		Control: &proto.AudioToAudioControl{Event: "input_audio_buffer.clear"},
+	}})
+}
+
+// s2sCommitBackendTurn records a user turn the backend committed itself. The
+// audio is the session's copy of the turn; the backend has its own. It then
+// runs like a turn of the session's VAD (s2sCommitTurn), which responds.
+func s2sCommitBackendTurn(ctx context.Context, utt []byte, itemID string, session *Session, conv *Conversation, t Transport, slot *commitSlot) {
+	sctx := session.sessionCtx
+	if sctx == nil {
+		sctx = context.Background()
+	}
+	// Release the slot only after the previous commit is done, as
+	// commitUtteranceWithTranscript does.
+	defer func() {
+		if slot.prevDone != nil {
+			select {
+			case <-slot.prevDone:
+			case <-sctx.Done():
+			}
+		}
+		close(slot.done)
+	}()
+	// A VAD turn is kept at the local rate (s2sCommitTurn labels it so).
+	if rate := session.InputSampleRate; rate > 0 && rate != localSampleRate && len(utt) > 0 {
+		utt = sound.Int16toBytesLE(sound.ResampleInt16(sound.BytesToInt16sLE(utt), rate, localSampleRate))
+	}
+	s2sCommitTurn(ctx, utt, itemID, session, conv, t, slot)
+}
+
 // s2sCommitTurn records a committed user turn: the user item, the input
 // transcription on the side, and, for a VAD turn, the response. A client commit
 // does not respond; the client sends response.create. The backend commit
@@ -981,10 +1427,17 @@ func s2sCommitTurn(ctx context.Context, utt []byte, itemID string, session *Sess
 		},
 	}
 	conv.Lock.Lock()
+	early, hasEarly := session.s2s.takeEarlyTranscript(itemID)
+	if hasEarly {
+		item.User.Content[0].Transcript = early
+	}
 	conv.Items = append(conv.Items, &item)
 	conv.Lock.Unlock()
 	slot.appended = true
 	sendEvent(t, types.ConversationItemAddedEvent{Item: item})
+	if hasEarly {
+		sendInputTranscriptCompleted(t, itemID, early)
+	}
 
 	// The transcript is for the client only: the model already has the audio.
 	// It runs detached under the session context, so the commit slot is
@@ -1000,7 +1453,7 @@ func s2sCommitTurn(ctx context.Context, utt []byte, itemID string, session *Sess
 	// client response.create waits for the commit slot) starts once the
 	// transcript is out. The transcript event therefore comes before any output
 	// of that response. A transcription model of its own runs in parallel.
-	transcribe := session.InputAudioTranscription != nil && !session.TranscriptionOnly
+	transcribe := session.InputAudioTranscription != nil && !session.TranscriptionOnly && len(utt) > 0
 	if transcribe {
 		if s2sTranscribesOnStreamModel(session) {
 			s2sTranscribeInput(sctx, session, conv, t, itemID, utt, rate)
@@ -1602,7 +2055,7 @@ func checkS2SUpdate(session *Session, rt *types.RealtimeSession) error {
 			if td.SemanticVad != nil {
 				return errors.New("semantic_vad is not supported for any-to-any models")
 			}
-			if td.ServerVad != nil {
+			if td.ServerVad != nil && !session.s2sBackendTurns() {
 				if m, ok := session.ModelInterface.(*anyToAnyModel); ok && m.VADConfig == nil {
 					return errors.New("server_vad needs a VAD model; set pipeline.vad on the model, or commit turns manually")
 				}

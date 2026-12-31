@@ -170,6 +170,7 @@ func (m *MockBackend) LoadModel(ctx context.Context, in *pb.ModelOptions) (*pb.R
 		"draft_model", in.DraftModel,
 		"mmproj", in.MMProj)
 	recordLoadParams(in)
+	noteS2SOptions(in)
 	// Lets e2e specs build a failover target whose backend cannot load.
 	if strings.HasPrefix(in.Model, "fail-load") {
 		return &pb.Result{Message: "mock: load failure", Success: false}, nil
@@ -218,6 +219,15 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 	xlog.Debug("Predict called", "prompt", in.Prompt)
 	if strings.Contains(in.Prompt, "MOCK_ERROR_CONTEXT_OVERFLOW") {
 		return nil, errMockContextOverflow
+	}
+	if wantsAudioOutput(in) {
+		return &pb.Reply{
+			Message:         []byte(mockAudioReplyText),
+			Tokens:          10,
+			PromptTokens:    5,
+			Audio:           mockSpeechPCM(mockAudioReplyMs),
+			AudioSampleRate: mockAudioReplyRate,
+		}, nil
 	}
 	if strings.Contains(in.Prompt, "MOCK_ERROR") {
 		return nil, fmt.Errorf("mock backend predict error: simulated failure")
@@ -396,6 +406,32 @@ func (m *MockBackend) Predict(ctx context.Context, in *pb.PredictOptions) (*pb.R
 	}, nil
 }
 
+// A chat request for speech output reaches the backend with the metadata key
+// output_modalities set to "text,audio". The mock then answers like an
+// any-to-any model: text and raw 16-bit mono PCM in Reply.audio, with the rate
+// in Reply.audio_sample_rate.
+const (
+	mockAudioReplyText = "This is a spoken mock reply."
+	mockAudioReplyRate = 24000
+	mockAudioReplyMs   = 200
+)
+
+func wantsAudioOutput(in *pb.PredictOptions) bool {
+	return in.GetMetadata()["output_modalities"] == "text,audio"
+}
+
+// mockSpeechPCM is ms milliseconds of a 440 Hz tone as 16-bit little-endian
+// mono PCM at mockAudioReplyRate.
+func mockSpeechPCM(ms int) []byte {
+	n := mockAudioReplyRate * ms / 1000
+	out := make([]byte, 2*n)
+	for i := 0; i < n; i++ {
+		v := int16(8000 * math.Sin(2*math.Pi*440*float64(i)/mockAudioReplyRate))
+		binary.LittleEndian.PutUint16(out[2*i:], uint16(v))
+	}
+	return out
+}
+
 // errMockContextOverflow is llama.cpp's error for a prompt that does not fit
 // the slot's context (tools/server/server-context.cpp).
 var errMockContextOverflow = fmt.Errorf("request (9739 tokens) exceeds the available context size (8192 tokens), try increasing it")
@@ -410,6 +446,22 @@ func (m *MockBackend) PredictStream(in *pb.PredictOptions, stream pb.Backend_Pre
 	xlog.Debug("PredictStream called", "prompt", in.Prompt)
 	if strings.Contains(in.Prompt, "MOCK_ERROR_CONTEXT_OVERFLOW") {
 		return errMockContextOverflow
+	}
+	if wantsAudioOutput(in) {
+		// Two slices, as llama-cpp-omni streams: text with the audio made
+		// while it was written.
+		for i, word := range strings.SplitAfter(mockAudioReplyText, " ") {
+			if err := stream.Send(&pb.Reply{
+				Message:         []byte(word),
+				Tokens:          int32(i + 1), // #nosec G115 -- a small loop counter
+				PromptTokens:    5,
+				Audio:           mockSpeechPCM(mockAudioReplyMs / 2),
+				AudioSampleRate: mockAudioReplyRate,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 	if strings.Contains(in.Prompt, "MOCK_ERROR_IMMEDIATE") {
 		return fmt.Errorf("mock backend stream error: simulated failure")

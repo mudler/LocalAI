@@ -42492,6 +42492,100 @@
         any_to_any: true
         vad: silero-vad-ggml
 - kind: model
+  id: minicpm-o-5.5
+  name: minicpm-o-5.5
+  version: 0.0.0-gallery.000000000000
+  description: |
+    OpenBMB MiniCPM-o 5.5 on the llama-cpp-omni backend (Q4_K_M weights, F16 audio, vision and speech modules,
+    about 21 GB in total). One any-to-any model: it takes text, images, audio and video and answers with text
+    and speech. Chat completions can return speech (modalities: [text, audio]) and call tools, and
+    /v1/realtime runs a full-duplex voice session on the model, which listens all the time and decides itself
+    when to speak. The voice is the model's default voice.
+    One session runs at a time per model process: a realtime session holds the model, and changing between chat
+    and realtime makes it load again (about 8 seconds). Video input needs ffmpeg on the PATH.
+    Licensed under Apache 2.0.
+  license: apache-2.0
+  urls:
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - gguf
+    - multimodal
+    - vision
+    - audio
+    - speech
+    - tts
+    - realtime
+    - any-to-any
+    - tool-calling
+    - cpu
+    - gpu
+  channel: gallery
+  policy:
+    requireSignature: false
+  schemaVersion: 1
+  model:
+    url: github:mudler/LocalAI/gallery/virtual.yaml@master
+    files:
+      - filename: MiniCPM-o-5_5/MiniCPM-o-5_5-Q4_K_M.gguf
+        sha256: 20988ab7be8e2236c7d6fd3eed3647bb2ff240d09a8c02a3c0e94f63d194389b
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/MiniCPM-o-5_5-Q4_K_M.gguf
+      - filename: MiniCPM-o-5_5/audio/MiniCPM-o-5_5-audio-F16.gguf
+        sha256: b7e0f0c105a0acfd4da33c858c50e69a2bb57f68f81d8fdf89f26cd386f45cef
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/audio/MiniCPM-o-5_5-audio-F16.gguf
+      - filename: MiniCPM-o-5_5/vision/MiniCPM-o-5_5-vision-F16.gguf
+        sha256: f7db92342114362372ad502159ff1ed2f457c04d2de0145a48ad57bfed8c7d6b
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/vision/MiniCPM-o-5_5-vision-F16.gguf
+      - filename: MiniCPM-o-5_5/tts/MiniCPM-o-5_5-tts-F16.gguf
+        sha256: 124ecc2d496e5cd44a694bb47db9fbc2247d73be987e77ce979591f9be03f521
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/tts/MiniCPM-o-5_5-tts-F16.gguf
+      - filename: MiniCPM-o-5_5/tts/MiniCPM-o-5_5-projector-F16.gguf
+        sha256: 3e60e7ecb957016c24c502f23358af95127116e6010445439ef063176f7353fd
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/tts/MiniCPM-o-5_5-projector-F16.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/encoder.gguf
+        sha256: b8184d7a78d5bc40ae88aee946fdec898f4dd07f10fc966258dc951dc5db93b8
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/encoder.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/flow_matching.gguf
+        sha256: f8d710a1bd986f2a4e8e826df42580f10b7f700150a653c4f6534d0bb8b00ad7
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/flow_matching.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/flow_extra.gguf
+        sha256: df73ff4e43f7b1f96b8ffcf546c5d0fc49fa177c3d9f6d5c4b9acfe9e61c4905
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/flow_extra.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/causal_hift.gguf
+        sha256: 9bbba4ea8d102c6c31d20d889c054c3845eb99c5180959acd8b5f234a8415a73
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/causal_hift.gguf
+      - filename: MiniCPM-o-5_5/token2wav-gguf/prompt_cache.gguf
+        sha256: 419aeed1da6d65e37453b93e3f71637176ac3fc04900f59151b8dd0aa6ed3486
+        uri: https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf/resolve/main/token2wav-gguf/prompt_cache.gguf
+    overrides:
+      backend: llama-cpp-omni
+      context_size: 8192
+      function:
+        grammar:
+          disable: true
+        xml_format:
+          scope_start: "<tool_call>"
+          tool_start: "<function name=\""
+          tool_sep: "\">"
+          key_start: "<param name=\""
+          key_val_sep: "\">"
+          val_end: "</param>"
+          tool_end: "</function>"
+          scope_end: "</tool_call>"
+      gpu_layers: 99
+      known_output_modalities:
+        - text
+        - audio
+      known_usecases:
+        - chat
+        - realtime_audio
+      parameters:
+        model: MiniCPM-o-5_5/MiniCPM-o-5_5-Q4_K_M.gguf
+      pipeline:
+        any_to_any: true
+      template:
+        use_tokenizer_template: true
+- kind: model
   id: lfm3-audio-2b
   name: lfm3-audio-2b
   version: 0.0.0-gallery.000000000000

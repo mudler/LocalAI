@@ -164,6 +164,10 @@ func SplitFuncCallsFor(dc DropContext, calls []FuncCallResults, declared Functio
 			forward = append(forward, c)
 			continue
 		}
+		if dc.Source == DropSourceText {
+			// Text models write every value as text; fit them to the schema.
+			c = CoerceArguments(c, declared)
+		}
 		err := ValidateFuncCall(c, declared)
 		if err == nil {
 			forward = append(forward, c)

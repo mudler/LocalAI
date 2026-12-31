@@ -37,6 +37,11 @@ type ChatMessageTemplateData struct {
 	Function     bool
 	FunctionCall any
 	LastMessage  bool
+	// PrevRole and NextRole are the roles of the neighbouring messages, empty
+	// at the ends. A template needs them to wrap a run of messages in one
+	// turn, such as the tool results of parallel calls.
+	PrevRole string
+	NextRole string
 }
 
 const (
@@ -95,6 +100,13 @@ func (e *Evaluator) evaluateTemplateForChatMessage(templateName string, messageD
 	return e.cache.evaluateTemplate(ChatMessageTemplate, templateName, messageData)
 }
 
+func neighbourRole(messages []schema.Message, i int) string {
+	if i < 0 || i >= len(messages) {
+		return ""
+	}
+	return messages[i].Role
+}
+
 func (e *Evaluator) TemplateMessages(input schema.OpenAIRequest, messages []schema.Message, config *config.ModelConfig, funcs []functions.Function, shouldUseFn bool) string {
 	var predInput string
 	suppressConfigSystemPrompt := false
@@ -134,6 +146,8 @@ func (e *Evaluator) TemplateMessages(input schema.OpenAIRequest, messages []sche
 				FunctionCall: fcall,
 				FunctionName: i.Name,
 				LastMessage:  messageIndex == (len(messages) - 1),
+				PrevRole:     neighbourRole(messages, messageIndex-1),
+				NextRole:     neighbourRole(messages, messageIndex+1),
 				Function:     config.Grammar != "" && (messageIndex == (len(messages) - 1)),
 				MessageIndex: messageIndex,
 			}

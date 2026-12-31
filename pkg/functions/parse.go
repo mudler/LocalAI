@@ -110,7 +110,7 @@ type FunctionsConfig struct {
 	FunctionNameKey      string `yaml:"function_name_key,omitempty" json:"function_name_key,omitempty"`
 	FunctionArgumentsKey string `yaml:"function_arguments_key,omitempty" json:"function_arguments_key,omitempty"`
 
-	// XMLFormatPreset is an optional preset format name to force (e.g., "qwen3-coder", "glm-4.5", "minimax-m2", "lfm3")
+	// XMLFormatPreset is an optional preset format name to force (e.g., "qwen3-coder", "glm-4.5", "minimax-m2", "lfm3", or "tagged-xml" for MiniCPM-o)
 	// If empty, auto-detection will try all formats
 	XMLFormatPreset string `yaml:"xml_format_preset,omitempty" json:"xml_format_preset,omitempty"`
 	// XMLFormat is an optional custom XML format configuration
@@ -491,6 +491,10 @@ func parseJSONLegacy(s string) ([]map[string]any, error) {
 // GetXMLFormatPreset returns a preset XML format by name, or nil if not found
 // This is exported for use in chat.go streaming integration
 func GetXMLFormatPreset(name string) *XMLToolCallFormat {
+	if name == TaggedXMLFormat {
+		// The same tags as qwen3-coder; ParseTaggedXML reads them.
+		name = "qwen3-coder"
+	}
 	formats := getAllXMLFormats()
 	for _, format := range formats {
 		if format.name == name {
@@ -1177,6 +1181,12 @@ func appendFunctionCalls(result []FuncCallResults, ss []map[string]any, function
 // finds in llmresult, or the iterative XML parser when the PEG parser finds
 // none and the output holds an XML tool-call tag.
 func mergeMarkupFunctionCalls(llmresult string, functionConfig FunctionsConfig, results []FuncCallResults) []FuncCallResults {
+	// The tagged-xml format has its own parser. It returns only closed calls,
+	// so the generic parsers, which also return a call that is cut off, are
+	// not tried.
+	if UsesTaggedXML(functionConfig) {
+		return mergeResults(results, ParseTaggedXML(llmresult).Calls)
+	}
 	// Try PEG parser (unless disabled) — this is the primary tool call parser
 	pegFound := false
 	if !functionConfig.DisablePEGParser {

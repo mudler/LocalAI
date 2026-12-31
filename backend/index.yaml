@@ -26580,3 +26580,525 @@
   uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-tinyasr
   mirrors:
     - localai/localai-backends:master-metal-darwin-arm64-tinyasr
+- name: llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+- name: llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni-development
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni-development
+    nvidia-cuda-12: cuda12-llama-cpp-omni-development
+    nvidia-cuda-13: cuda13-llama-cpp-omni-development
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni-development
+    vulkan: vulkan-llama-cpp-omni-development
+- name: cpu-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-cpu-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-cpu-llama-cpp-omni
+- name: cpu-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-cpu-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-cpu-llama-cpp-omni
+- name: cuda12-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-12-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-gpu-nvidia-cuda-12-llama-cpp-omni
+- name: cuda12-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-12-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-gpu-nvidia-cuda-12-llama-cpp-omni
+- name: cuda13-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-nvidia-cuda-13-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-gpu-nvidia-cuda-13-llama-cpp-omni
+- name: cuda13-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-nvidia-cuda-13-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-gpu-nvidia-cuda-13-llama-cpp-omni
+- name: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
+- name: cuda13-nvidia-l4t-arm64-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-llama-cpp-omni
+- name: rocm-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-gpu-rocm-hipblas-llama-cpp-omni
+- name: rocm-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-gpu-rocm-hipblas-llama-cpp-omni
+- name: vulkan-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-vulkan-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-gpu-vulkan-llama-cpp-omni
+- name: vulkan-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-vulkan-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-gpu-vulkan-llama-cpp-omni
+- name: metal-llama-cpp-omni
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni
+  uri: quay.io/go-skynet/local-ai-backends:latest-metal-darwin-arm64-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:latest-metal-darwin-arm64-llama-cpp-omni
+- name: metal-llama-cpp-omni-development
+  alias: llama-cpp-omni
+  license: mit
+  description: |
+    tc-mb/llama.cpp-omni - a llama.cpp fork that runs MiniCPM-o as one
+    any-to-any model: text, image, audio and video in, text and speech out,
+    plus full-duplex realtime voice. Runs the fork's llama-omni-server.
+    Needs the GGUF layout published at huggingface.co/openbmb/MiniCPM-o-5_5-gguf.
+  urls:
+    - https://github.com/tc-mb/llama.cpp-omni
+    - https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf
+  tags:
+    - any-to-any
+    - multimodal
+    - text-to-text
+    - text-to-speech
+    - CPU
+    - CUDA
+    - ROCm
+    - Vulkan
+    - Metal
+  capabilities:
+    amd: rocm-llama-cpp-omni-development
+    default: cpu-llama-cpp-omni
+    metal: metal-llama-cpp-omni-development
+    nvidia: cuda12-llama-cpp-omni
+    nvidia-cuda-12: cuda12-llama-cpp-omni
+    nvidia-cuda-13: cuda13-llama-cpp-omni
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-llama-cpp-omni
+    vulkan: vulkan-llama-cpp-omni-development
+  uri: quay.io/go-skynet/local-ai-backends:master-metal-darwin-arm64-llama-cpp-omni
+  mirrors:
+    - localai/localai-backends:master-metal-darwin-arm64-llama-cpp-omni

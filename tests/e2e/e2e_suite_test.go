@@ -130,6 +130,23 @@ var _ = BeforeSuite(func() {
 	Expect(err).ToNot(HaveOccurred())
 	Expect(os.WriteFile(configPath, configYAML, 0644)).To(Succeed())
 
+	// A chat model that answers with speech, shaped like the llama-cpp-omni
+	// gallery entry: audio in known_output_modalities lets /v1/chat/completions
+	// take "modalities": ["text", "audio"].
+	omniCfg := map[string]any{
+		"name":                    "mock-omni",
+		"backend":                 "mock-backend",
+		"context_size":            32768,
+		"known_usecases":          []string{"chat", "realtime_audio"},
+		"known_output_modalities": []string{"text", "audio"},
+		"parameters": map[string]any{
+			"model": "mock-omni.bin",
+		},
+	}
+	omniData, err := yaml.Marshal(omniCfg)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(os.WriteFile(filepath.Join(modelsPath, "mock-omni.yaml"), omniData, 0644)).To(Succeed())
+
 	// Failover chains, one per endpoint family: target 0 is a mock model whose
 	// load always fails (the mock rejects models named fail-load*), so every
 	// request exercises the retry onto mock-model.
@@ -322,6 +339,24 @@ var _ = BeforeSuite(func() {
 	s2sNoVADData, err := yaml.Marshal(s2sNoVADCfg)
 	Expect(err).ToNot(HaveOccurred())
 	Expect(os.WriteFile(filepath.Join(modelsPath, "realtime-s2s-mock-novad.yaml"), s2sNoVADData, 0644)).To(Succeed())
+
+	// An any-to-any model that detects the turns itself and names no pipeline
+	// at all: realtime_audio plus audio output is enough to run it on the
+	// speech-to-speech stream, and with no VAD model the backend's own turn
+	// detection drives the session (the full-duplex shape).
+	s2sDuplexCfg := map[string]any{
+		"name":                    "realtime-s2s-mock-duplex",
+		"backend":                 "mock-backend",
+		"known_usecases":          []string{"FLAG_REALTIME_AUDIO", "FLAG_CHAT"},
+		"known_output_modalities": []string{"text", "audio"},
+		"options":                 []string{"s2s_turn_detection:true"},
+		"parameters": map[string]any{
+			"model": "mock-s2s.bin",
+		},
+	}
+	s2sDuplexData, err := yaml.Marshal(s2sDuplexCfg)
+	Expect(err).ToNot(HaveOccurred())
+	Expect(os.WriteFile(filepath.Join(modelsPath, "realtime-s2s-mock-duplex.yaml"), s2sDuplexData, 0644)).To(Succeed())
 
 	// Chained pipeline without a VAD slot (the lfm3-audio-2b-pipeline gallery
 	// shape). realtime-pipeline above is the chained form with a VAD.
