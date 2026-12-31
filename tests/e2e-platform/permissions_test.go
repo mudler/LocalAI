@@ -188,8 +188,8 @@ var _ = Describe("Permissions and the registry of the new routes", Label("platfo
 			if strings.HasPrefix(r.Pattern, "/api/chats/files/shares") {
 				continue // folder sharing answers 403 to anything but the owner's own browser session
 			}
-			if strings.HasPrefix(r.Pattern, "/api/chats/pages/") && (strings.HasSuffix(r.Pattern, "/consent") || strings.Contains(r.Pattern, "/shares")) {
-				continue // page sharing and consent answer 403 to anything but the owner's own browser session
+			if strings.HasPrefix(r.Pattern, "/api/chats/pages/") && (strings.HasSuffix(r.Pattern, "/consent") || strings.Contains(r.Pattern, "/shares") || strings.Contains(r.Pattern, "/grants")) {
+				continue // page sharing, consent and grants answer 403 to anything but the owner's own browser session
 			}
 			if strings.HasSuffix(r.Pattern, "/agents/:agent_id/approve") {
 				continue // approving a sub-agent's request answers 403 to anything but the owner's own browser session
