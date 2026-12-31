@@ -43,6 +43,117 @@ are not needed.
 The full set is about 21 GB. The backend loads all of it when the model loads
 (see `warmup`), so the first request does not wait for it.
 
+## Install MiniCPM-o 5.5 from the gallery
+
+The gallery has an entry that downloads the official files of
+[openbmb/MiniCPM-o-5_5-gguf](https://huggingface.co/openbmb/MiniCPM-o-5_5-gguf)
+into one folder: the Q4_K_M LLM and the audio, vision, speech and
+`token2wav-gguf` modules, about 21 GB. Every file has a checksum.
+
+```bash
+local-ai models install minicpm-o-5.5
+```
+
+The entry selects the `llama-cpp-omni` backend, which LocalAI installs on
+first use. It sets what the model needs, so no other flag is required:
+
+| Setting | Why |
+|---|---|
+| `known_output_modalities: [text, audio]` | Chat completions can answer with speech. |
+| `known_usecases: [chat, realtime_audio]` and `pipeline.any_to_any: true` | `/v1/realtime` runs on the model as one speech-to-speech model. |
+| `function.xml_format` | Describes the `<tool_call><function name="...">` markup the model writes for tool calls. |
+| `function.grammar.disable: true` | The server takes no grammar. |
+
+The examples below use the model name `minicpm-o-5.5`.
+
+### Chat with tools
+
+```bash
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "minicpm-o-5.5",
+    "messages": [{"role": "user", "content": "What is the weather in Rome?"}],
+    "tools": [{
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city",
+        "parameters": {
+          "type": "object",
+          "properties": {"city": {"type": "string"}},
+          "required": ["city"]
+        }
+      }
+    }]
+  }'
+```
+
+The reply has `tool_calls` with the function name and its arguments. Send the
+result back as a `tool` message and the model answers in text. Tools and
+speech output do not work in the same request (see [Limits](#limits)).
+
+### Chat with audio output
+
+```bash
+curl http://localhost:8080/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "minicpm-o-5.5",
+    "modalities": ["text", "audio"],
+    "messages": [{"role": "user", "content": "Say hello in one sentence."}]
+  }' | jq -r '.choices[0].message.audio.data' | base64 -d > hello.wav
+```
+
+The audio is a WAV file at 24 kHz, or raw `pcm16` when the request sets
+`"audio": {"format": "pcm16"}` or `"stream": true`. A user message can also
+carry audio (`input_audio`, WAV) or an image, and the model hears or sees it.
+See [audio in chat completions]({{%relref "/api/openai-chat-audio" %}}) for the
+response shape.
+
+### Realtime any-to-any
+
+Connect a WebSocket client to the realtime endpoint with the model name:
+
+```
+ws://localhost:8080/v1/realtime?model=minicpm-o-5.5
+```
+
+Stream the microphone as `input_audio_buffer.append` events with 24 kHz PCM.
+No VAD model is needed: the model listens all the time and decides itself when
+the user has finished. LocalAI sends `input_audio_buffer.speech_started`,
+`speech_stopped` and `committed`, and then the reply as
+`response.output_audio.delta` events with its transcript. If the user speaks
+while the model answers, the reply is cancelled and the model listens again.
+
+To let the model call tools in a session, send them in `session.update`
+before the first audio, as in [the realtime API]({{%relref "/api/openai-realtime" %}}).
+A call arrives as `response.function_call_arguments.done`. Answer it with a
+`function_call_output` item and `response.create`.
+
+### Limits
+
+- **One session per process.** The server runs one session at a time. A
+  realtime session holds the model until it closes, and chat requests made
+  during it fail with `FAILED_PRECONDITION`. Chat requests wait for each
+  other.
+- **Mode switch.** Changing between chat, a realtime session and a realtime
+  session with tools makes the server load the model again. This takes about
+  8 seconds on the first request after the change.
+- **Video needs `ffmpeg`.** The server decodes video with `ffmpeg`, which the
+  backend image does not contain. Put it on the `PATH` of the host or the image,
+  or send images and audio only.
+- **Vision slicing is 1 by default.** An image is encoded as one slice
+  (`max_slice_nums:1`). Larger values keep more detail of big images, but made
+  the model answer with garbage on a CUDA build on Jetson Thor.
+- **Chat after a realtime session.** In rare cases the first chat request
+  after a full-duplex session fails or answers badly. Repeat the request. If
+  it persists, unload and load the model again.
+- **Speech output is plain.** With `modalities: ["text", "audio"]` the server
+  uses its own voice prompt, so a system prompt and tools have no effect on
+  that request. The voice is not selectable.
+- **No user transcript** in realtime sessions.
+
 ## Model configuration
 
 ```yaml
@@ -57,9 +168,22 @@ template:
 function:
   grammar:
     disable: true
+  xml_format:
+    scope_start: "<tool_call>"
+    tool_start: "<function name=\""
+    tool_sep: "\">"
+    key_start: "<param name=\""
+    key_val_sep: "\">"
+    val_end: "</param>"
+    tool_end: "</function>"
+    scope_end: "</tool_call>"
 known_usecases: [chat, realtime_audio]
 known_output_modalities: [text, audio]
+pipeline:
+  any_to_any: true
 ```
+
+The gallery entry above writes this file for you.
 
 `use_tokenizer_template: true` makes LocalAI send the messages, which the
 server formats with the model's own chat format. `function.grammar.disable`
