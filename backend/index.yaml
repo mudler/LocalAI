@@ -515,8 +515,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -2932,8 +2934,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp-development
     default: cpu-trellis2cpp-development
     metal: metal-trellis2cpp-development
     nvidia: cuda12-trellis2cpp-development
@@ -12324,8 +12328,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12352,8 +12358,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12380,8 +12388,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12408,8 +12418,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12436,8 +12448,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12464,8 +12478,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12492,8 +12508,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12520,8 +12538,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12548,8 +12568,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12576,8 +12598,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12604,8 +12628,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12632,8 +12658,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12660,8 +12688,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12688,8 +12718,10 @@
     - CPU
     - GPU
     - CUDA
+    - HIP
     - Metal
   capabilities:
+    amd: rocm-trellis2cpp
     default: cpu-trellis2cpp
     metal: metal-trellis2cpp
     nvidia: cuda12-trellis2cpp
@@ -12702,6 +12734,66 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-trellis2cpp
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-trellis2cpp
+- name: rocm-trellis2cpp
+  alias: trellis2cpp
+  license: mit
+  description: |
+    TRELLIS.2 image-to-3D generation (GLB meshes with PBR textures) in C++/ggml
+  urls:
+    - https://github.com/localai-org/trellis2cpp
+    - https://github.com/microsoft/TRELLIS.2
+  tags:
+    - image-to-3d
+    - 3d-generation
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Metal
+  capabilities:
+    amd: rocm-trellis2cpp
+    default: cpu-trellis2cpp
+    metal: metal-trellis2cpp
+    nvidia: cuda12-trellis2cpp
+    nvidia-cuda-12: cuda12-trellis2cpp
+    nvidia-cuda-13: cuda13-trellis2cpp
+    nvidia-l4t: nvidia-l4t-arm64-trellis2cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-trellis2cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-trellis2cpp
+    vulkan: vulkan-trellis2cpp
+  uri: quay.io/go-skynet/local-ai-backends:latest-gpu-rocm-hipblas-trellis2cpp
+  mirrors:
+    - localai/localai-backends:latest-gpu-rocm-hipblas-trellis2cpp
+- name: rocm-trellis2cpp-development
+  alias: trellis2cpp
+  license: mit
+  description: |
+    TRELLIS.2 image-to-3D generation (GLB meshes with PBR textures) in C++/ggml
+  urls:
+    - https://github.com/localai-org/trellis2cpp
+    - https://github.com/microsoft/TRELLIS.2
+  tags:
+    - image-to-3d
+    - 3d-generation
+    - CPU
+    - GPU
+    - CUDA
+    - HIP
+    - Metal
+  capabilities:
+    amd: rocm-trellis2cpp
+    default: cpu-trellis2cpp
+    metal: metal-trellis2cpp
+    nvidia: cuda12-trellis2cpp
+    nvidia-cuda-12: cuda12-trellis2cpp
+    nvidia-cuda-13: cuda13-trellis2cpp
+    nvidia-l4t: nvidia-l4t-arm64-trellis2cpp
+    nvidia-l4t-cuda-12: nvidia-l4t-arm64-trellis2cpp
+    nvidia-l4t-cuda-13: cuda13-nvidia-l4t-arm64-trellis2cpp
+    vulkan: vulkan-trellis2cpp
+  uri: quay.io/go-skynet/local-ai-backends:master-gpu-rocm-hipblas-trellis2cpp
+  mirrors:
+    - localai/localai-backends:master-gpu-rocm-hipblas-trellis2cpp
 - name: cpu-privacy-filter
   alias: privacy-filter
   license: apache-2.0

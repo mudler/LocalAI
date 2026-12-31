@@ -21,6 +21,8 @@ local-ai run trellis2-4b          # full pipeline: 1024³ cascade + PBR textures
 local-ai run trellis2-4b-geometry # 512³ untextured geometry only (~7 GB)
 ```
 
+On Linux, LocalAI installs a CUDA (NVIDIA), ROCm (AMD) or Vulkan build of the backend to match the GPU, and a CPU build otherwise.
+
 The backend detects which component GGUFs are present and degrades gracefully: without the texture models it produces untextured geometry, and without the fine-flow models it falls back to a coarse marching-cubes preview.
 
 ## API
