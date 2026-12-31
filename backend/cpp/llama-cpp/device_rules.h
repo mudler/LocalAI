@@ -268,9 +268,10 @@ inline bool auto_mtp_prompt_lite(const std::vector<props> & gpus) {
     return true;
 }
 
-// localai_prompt_chunk, the rule for one slot (prompt_chunk.h; changes the output as any change of the batch size): the
-// 4096 chunk with the variable unset, for a load with one slot whose model has a measured architecture
-// (prompt_chunk_arch_measured). On for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU, compute
+// localai_prompt_chunk, the rule of the device class (prompt_chunk.h; changes the output as any change of the batch
+// size): the 4096 chunk with the variable unset, for a load whose model has a measured architecture
+// (prompt_chunk_arch_measured), with one slot or with the step limit of localai_prompt_chunk_slots (several slots: the
+// chunk is held only in steps where no slot decodes). On for a load whose GPUs are NVIDIA GPUs that share the memory of the CPU, compute
 // capability 11.0 or newer, where it was measured faster. A discrete card keeps 2048: there the micro-batch of 2048
 // already fills the GPU and it was not measured.
 inline bool auto_prompt_chunk_one_slot(const std::vector<props> & gpus) {

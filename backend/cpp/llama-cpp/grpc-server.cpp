@@ -3061,7 +3061,7 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
 
     // Maximum level: a longer prompt chunk (prompt_chunk.h). Decided here, on the
     // final batch sizes and after paged serving chose the slot count (the rule
-    // with the variable unset needs one slot), before the memory fit sizes the
+    // with the variable unset needs one slot or the step limit), before the memory fit sizes the
     // compute buffer from them.
     {
         llama_grpc::prompt_chunk_in in;
@@ -3085,13 +3085,13 @@ static void params_parse(server_context& /*ctx_server*/, const backend::ModelOpt
         if (unset && (in.n_parallel == 1 || in.step_cap) && llama_grpc::prompt_chunk_ubatch_is_default(in) && in.batch_managed && in.gpu && !in.embedding) {
             in.moe_fp4 = localai_moe_fp4_chunk_expected(params.model.path);
         }
-        // Unset, one slot: the rule for one slot, on the devices of its class for a measured architecture.
+        // Unset: the rule of the device class, for a measured architecture, with one slot or with the step limit.
         std::string arch;
-        if (unset && !in.moe_fp4 && in.n_parallel == 1 && in.batch_managed && llama_grpc::prompt_chunk_ubatch_is_default(in) && in.gpu && !in.embedding &&
+        if (unset && !in.moe_fp4 && (in.n_parallel == 1 || in.step_cap) && in.batch_managed && llama_grpc::prompt_chunk_ubatch_is_default(in) && in.gpu && !in.embedding &&
             localai_dev::auto_prompt_chunk_one_slot(localai_load_gpus())) {
             arch = localai_model_arch(params.model.path);
             in.one_slot_rule = llama_grpc::prompt_chunk_arch_measured(arch);
-            SRV_INF("prompt chunk rule for one slot: architecture '%s': %s\n", arch.c_str(),
+            SRV_INF("prompt chunk rule of the device class: architecture '%s': %s\n", arch.c_str(),
                     in.one_slot_rule ? "measured, chunk on" : "not measured, chunk off");
         }
         if (const int32_t chunk = llama_grpc::prompt_chunk_target(in)) {

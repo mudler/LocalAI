@@ -11,17 +11,17 @@
 // model has NVFP4 experts and the memory is free for the second copy of the
 // experts that the node keeps, the chunk is on. The node reads every expert
 // weight once per micro-batch, so a longer one reads them fewer times.
-// Unset is also on for a load with one slot (parallel 1) whose GPUs are in the
-// class of device_rules.h auto_prompt_chunk_one_slot and whose model has an
-// architecture where the longer chunk was measured faster with one slot
-// (prompt_chunk_arch_measured): the upstream expert path also reads the expert
-// weights once per micro-batch. Elsewhere unset is off. With several slots (paged serving gives 8 to a model
-// that does not set parallel) the rule needs localai_prompt_chunk_slots
-// (variable LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS, on unless "0" or "false"): a
-// step then holds the whole chunk only while no slot decodes, and the batch
-// the load had before the chunk while one does (serving_policy.h,
-// step_batch_limit), so the gap between the tokens of the decoding slots
-// stays what it was. With the switch off the rule needs one slot.
+// Unset is also on for a load whose GPUs are in the class of device_rules.h
+// auto_prompt_chunk_one_slot and whose model has an architecture where the
+// longer chunk was measured faster (prompt_chunk_arch_measured): the upstream
+// expert path also reads the expert weights once per micro-batch. Elsewhere
+// unset is off. With several slots (paged serving gives 8 to a model that
+// does not set parallel) both rules need localai_prompt_chunk_slots (variable
+// LLAMA_LOCALAI_PROMPT_CHUNK_SLOTS, on unless "0" or "false"): a step then
+// holds the whole chunk only while no slot decodes, and the batch the load had
+// before the chunk while one does (serving_policy.h, step_batch_limit), so the
+// gap between the tokens of the decoding slots stays what it was. With the
+// switch off both rules need one slot.
 //
 // A prompt is read in micro-batches of n_ubatch tokens. Each micro-batch reads
 // every weight of the model again, so on a mixture-of-experts model a longer
@@ -69,7 +69,7 @@ struct prompt_chunk_in {
     bool         moe_fp4       = false;   // prompt_chunk_moe_fp4_expected: the node will run (the rule when unset)
     bool         step_cap      = false;   // the server can hold a step to n_batch while a slot decodes, and
                                           // localai_prompt_chunk_slots is on
-    bool         one_slot_rule = false;   // the rule for one slot (the rule when unset): the device class and the
+    bool         one_slot_rule = false;   // the rule of the device class (the rule when unset): the device class and the
                                           // architecture of the model admit it (prompt_chunk_arch_measured)
 };
 
@@ -130,12 +130,12 @@ inline bool prompt_chunk_ubatch_is_default(const prompt_chunk_in & in) {
 // or 0 when they stay as they are.
 inline int32_t prompt_chunk_target(const prompt_chunk_in & in) {
     const bool unset = in.env == nullptr || *in.env == '\0';
-    // Unset: the node rule needs one slot, or the step limit. The wider chunk lengthens the gap between
-    // the tokens of other requests, so with several slots it runs only in steps where no slot
-    // decodes (prompt_chunk_step_cap). The rule for one slot needs one slot. An explicit value works
-    // for any slot count.
-    // The rule for one slot needs exactly one slot: a wide chunk measured slower with several.
-    const bool unset_on = (in.moe_fp4 && (in.n_parallel == 1 || in.step_cap)) || (in.one_slot_rule && in.n_parallel == 1 && in.n_batch >= prompt_chunk_one_slot_min_batch);
+    // Unset: the node rule and the rule of the device class need one slot, or the step limit. The wider
+    // chunk lengthens the gap between the tokens of other requests, so with several slots it runs only
+    // in steps where no slot decodes (prompt_chunk_step_cap). An explicit value works for any slot
+    // count.
+    const bool unset_on = (in.moe_fp4 && (in.n_parallel == 1 || in.step_cap)) ||
+                          (in.one_slot_rule && (in.n_parallel == 1 || in.step_cap) && in.n_batch >= prompt_chunk_one_slot_min_batch);
     if (unset ? !unset_on : (std::string(in.env) == "0" || std::string(in.env) == "false")) {
         return 0;
     }
