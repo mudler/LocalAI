@@ -38,6 +38,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -216,14 +217,20 @@ func (d *duplex) run(in <-chan *pb.AudioToAudioRequest) error {
 }
 
 func (d *duplex) configure(c *pb.AudioToAudioConfig) error {
-	d.inRate = int(c.GetInputSampleRate())
-	if d.inRate <= 0 {
-		d.inRate = inputRate
+	in, out := int(c.GetInputSampleRate()), int(c.GetOutputSampleRate())
+	if in <= 0 {
+		in = inputRate
 	}
-	d.outRate = int(c.GetOutputSampleRate())
-	if d.outRate <= 0 {
-		d.outRate = outputRate
+	if out <= 0 {
+		out = outputRate
 	}
+	// Checked before anything is set, so a refused update keeps the session
+	// as it was.
+	if !validSampleRate(in) || !validSampleRate(out) {
+		return fmt.Errorf("sample rates %d Hz in and %d Hz out: each must be %d to %d Hz",
+			in, out, minSampleRate, maxSampleRate)
+	}
+	d.inRate, d.outRate = in, out
 	d.system = c.GetSystemPrompt()
 	d.wantAudio = true
 	params := c.GetParams()

@@ -8,6 +8,8 @@ import (
 	"math"
 	"strings"
 
+	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -67,6 +69,28 @@ var _ = Describe("Audio conversion", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(f).To(HaveLen(16000))
 		Expect(f[100]).To(BeNumerically("~", 0.25, 1e-6))
+	})
+
+	It("refuses a WAV whose rate would blow up the resampled buffer", func() {
+		for _, rate := range []uint32{1, minSampleRate - 1, maxSampleRate + 1} {
+			w := wav16(int(rate), 1, 0)
+			w = w[:44]
+			data := make([]byte, 2000)
+			binary.LittleEndian.PutUint32(w[40:], uint32(len(data)))
+			_, err := wavToFloat32(append(w, data...))
+			Expect(err).To(MatchError(ContainSubstring("the rate must be")), "rate %d", rate)
+		}
+	})
+
+	It("refuses a session config with a rate out of range and keeps the old rates", func() {
+		d := &duplex{}
+		Expect(d.configure(&pb.AudioToAudioConfig{})).To(Succeed())
+		Expect(d.inRate).To(Equal(inputRate))
+		Expect(d.outRate).To(Equal(outputRate))
+		Expect(d.configure(&pb.AudioToAudioConfig{InputSampleRate: 1})).To(MatchError(ContainSubstring("each must be")))
+		Expect(d.configure(&pb.AudioToAudioConfig{OutputSampleRate: maxSampleRate + 1})).To(MatchError(ContainSubstring("each must be")))
+		Expect(d.inRate).To(Equal(inputRate))
+		Expect(d.outRate).To(Equal(outputRate))
 	})
 
 	It("clips float samples into 16-bit PCM", func() {

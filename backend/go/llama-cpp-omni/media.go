@@ -16,7 +16,19 @@ const (
 	// outputRate is the rate of the speech decoder (Token2Wav); the server
 	// sends audio as 24 kHz mono float32 PCM and says so only on the FC path.
 	outputRate = 24000
+
+	// minSampleRate and maxSampleRate bound the rates the backend accepts
+	// from a WAV header or a session config. Resampling scales the buffer by
+	// the ratio of the rates, so a header that claims a rate of a few Hz
+	// would make a small input grow to gigabytes.
+	minSampleRate = 4000
+	maxSampleRate = 192000
 )
+
+// validSampleRate reports whether rate is in the range the backend resamples.
+func validSampleRate(rate int) bool {
+	return rate >= minSampleRate && rate <= maxSampleRate
+}
 
 // stripDataURL drops a "data:...;base64," prefix.
 func stripDataURL(s string) string {
@@ -70,8 +82,8 @@ func wavToFloat32(data []byte) ([]float32, error) {
 	if !haveFmt || pcm == nil {
 		return nil, errors.New("WAV has no fmt or data chunk")
 	}
-	if channels <= 0 || rate <= 0 {
-		return nil, fmt.Errorf("WAV has %d channels at %d Hz", channels, rate)
+	if channels <= 0 || !validSampleRate(rate) {
+		return nil, fmt.Errorf("WAV has %d channels at %d Hz; the rate must be %d to %d Hz", channels, rate, minSampleRate, maxSampleRate)
 	}
 	var sample func(b []byte) float32
 	switch {
