@@ -464,6 +464,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "Prompt reading of Qwen4 models (qwen4exp) where localai_ext_gdn runs: the int8 matrix multiplication of localai_int8_dense_wide writes the q, k and v rows of each gated delta net layer as BF16 (16 bits) instead of F32, and the chain of localai_ext_gdn reads them, so these rows move half the bytes. Each value is rounded to the nearest BF16 number before the convolution. This changes the numerical output. Only layers whose qkv projection takes the int8 path use it (from block 8 on); the other layers keep F32 rows. Off by default. The Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU, where it was measured. Discrete GPUs keep the F32 rows unless it is on, because none was measured. On runs it wherever localai_ext_gdn and the int8 path run. Off keeps the F32 rows.",
 	},
 	{
+		Row: RowPrompts, ChangesOutput: true, Maximum: true,
+		Quality: "Mean KL 0.0684 at a 4K and 0.0615 at a 16K context against the exact path, where F32 gates give 0.0685 and 0.0628, the same top token at 89.2% and 90.0% (89.5% and 90.1% with F32 gates); on code 0.0237 and 0.0212 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10).",
+		Option:  "localai_gdn_z_bf16", Env: "LLAMA_LOCALAI_GDN_Z_BF16",
+		Patch: "0391-cuda-gdn-close-bf16-gate.patch", Default: PatchOff, Hardware: "NVIDIA CUDA",
+		Doc: "Prompt reading of Qwen4 models (qwen4exp) where localai_gdn_close_split runs the closing norm of a gated delta net layer into the int8 matrix multiplication of localai_int8_dense: the int8 matrix multiplication of the gate z writes it as BF16 (16 bits) instead of F32, and the closing norm reads those values, so the gate moves half the bytes. Each gate value is rounded to the nearest BF16 number before the sigmoid. This changes the numerical output. Only gates whose closing norm and matrix multiplications take the int8 path use it; the other layers keep F32 gates. Off by default. The Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer (GB10), where it was measured. Jetson Thor keeps it off, because MTP speculative decoding was slower there with it. Discrete GPUs keep the F32 gates unless it is on, because none was measured. On runs it wherever localai_gdn_close_split and the int8 path run. Off keeps the F32 gates.",
+	},
+	{
 		Row:    RowPrompts,
 		Option: "localai_ext_hc_link", Env: "LLAMA_LOCALAI_EXT_HC_LINK",
 		Patch: "ggml-ext/core/localai-ext-hc-link.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",

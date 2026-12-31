@@ -60,6 +60,11 @@ bool thor_only_row(const std::string & option) {
     return option == "localai_mmvq_geom" || option == "localai_moe_groups";
 }
 
+// the Maximum row that leaves Jetson Thor out on purpose: 0391 made MTP on structured prompts slower there (see changes())
+bool thor_off_row(const std::string & option) {
+    return option == "localai_gdn_z_bf16";
+}
+
 const std::vector<device_class> & classes() {
     static const std::vector<device_class> c = {
         { "GB10 (DGX Spark, cc 12.1, integrated)",           { nvidia(1210, true, 48, 24, true) } },
@@ -286,6 +291,10 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                 // admitted: the measured devices and a later integrated NVIDIA part (Jetson Thor only for the two rows
                 // that follow their Automatic rule); a CPU load gets nothing either way (Maximum wrote the switch
                 // before, but no CUDA switch acts there)
+                if (thor && thor_off_row(m.option)) {
+                    c[{ o, dc.name }] = "Jetson Thor: MTP on the structured prompts was 5.3% slower with 0391 (4 boots, beyond the boot spread in both pairs): Maximum leaves it off";
+                    continue;
+                }
                 if (dc.gpus.empty() || thor || (!thor_only_row(m.option) && (gb10 || future))) {
                     continue;
                 }
@@ -509,7 +518,7 @@ int main(int argc, char ** argv) {
             const bool gb10     = std::strncmp(dc.name, "GB10", 4) == 0;
             // the two rows that follow a Thor-only Automatic rule are off on GB10 on purpose (see changes())
             const bool measured = (gb10 && !(max_row && thor_only_row(r.option.substr(4)))) ||
-                                  std::strncmp(dc.name, "Jetson Thor", 11) == 0 ||
+                                  (std::strncmp(dc.name, "Jetson Thor", 11) == 0 && !(max_row && thor_off_row(r.option.substr(4)))) ||
                                   (!max_row && std::strncmp(dc.name, "Strix Halo", 10) == 0);
             // the two MTP draft rows changed on Strix Halo on purpose: automatic mode decoded below stock llama.cpp
             // there (PATCHES.md, Measured MTP draft length on a Strix Halo)

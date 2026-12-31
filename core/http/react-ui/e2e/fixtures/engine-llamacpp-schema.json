@@ -2708,6 +2708,21 @@
       "quality": "Mean KL 0.0685 at a 4K and 0.0610 at a 16K context against the exact path, where the F32 rows give 0.0685 and 0.0628, the same top token at 89.7% and 90.2% (89.5% and 90.1% with F32 rows); on code 0.0238 and 0.0206 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10)."
     },
     {
+      "key": "localai_gdn_z_bf16",
+      "target": "option",
+      "path": "options",
+      "option": "localai_gdn_z_bf16",
+      "type": "bool",
+      "default": "off",
+      "doc": "Prompt reading of Qwen4 models (qwen4exp) where localai_gdn_close_split runs the closing norm of a gated delta net layer into the int8 matrix multiplication of localai_int8_dense: the int8 matrix multiplication of the gate z writes it as BF16 (16 bits) instead of F32, and the closing norm reads those values, so the gate moves half the bytes. Each gate value is rounded to the nearest BF16 number before the sigmoid. This changes the numerical output. Only gates whose closing norm and matrix multiplications take the int8 path use it; the other layers keep F32 gates. Off by default. The Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer (GB10), where it was measured. Jetson Thor keeps it off, because MTP speculative decoding was slower there with it. Discrete GPUs keep the F32 gates unless it is on, because none was measured. On runs it wherever localai_gdn_close_split and the int8 path run. Off keeps the F32 gates.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_GDN_Z_BF16",
+      "hardware": "NVIDIA CUDA",
+      "changes_output": true,
+      "quality": "Mean KL 0.0684 at a 4K and 0.0615 at a 16K context against the exact path, where F32 gates give 0.0685 and 0.0628, the same top token at 89.2% and 90.0% (89.5% and 90.1% with F32 gates); on code 0.0237 and 0.0212 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10)."
+    },
+    {
       "key": "localai_ext_hc_link",
       "target": "option",
       "path": "options",
@@ -4026,6 +4041,12 @@
           "key": "localai_gdn_qkv_bf16",
           "changes_output": true,
           "quality": "Mean KL 0.0685 at a 4K and 0.0610 at a 16K context against the exact path, where the F32 rows give 0.0685 and 0.0628, the same top token at 89.7% and 90.2% (89.5% and 90.1% with F32 rows); on code 0.0238 and 0.0206 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10).",
+          "maximum": true
+        },
+        {
+          "key": "localai_gdn_z_bf16",
+          "changes_output": true,
+          "quality": "Mean KL 0.0684 at a 4K and 0.0615 at a 16K context against the exact path, where F32 gates give 0.0685 and 0.0628, the same top token at 89.2% and 90.0% (89.5% and 90.1% with F32 gates); on code 0.0237 and 0.0212 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10).",
           "maximum": true
         },
         {

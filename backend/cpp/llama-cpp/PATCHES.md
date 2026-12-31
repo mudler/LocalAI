@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 148 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
+applies all 149 patches through `0391-cuda-gdn-close-bf16-gate.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -188,6 +188,7 @@ description. `patch` ignores all of it.
 | `0376-cuda-int8-dense-bf16-rows.patch` | CUDA, the int8 GEMM of 0122 and 0146 and the GDN chain of 0128, prompt batches of Qwen4 (qwen4exp) where `localai.gdn` of the ggml extension runs. With the switch on, the model builder reads the qkv rows of each gated delta net layer as BF16: it casts the qkv matmul to BF16 (`ggml_cast`) and `localai.gdn` takes the BF16 rows. On CUDA a `MUL_MAT` whose only reader is a cast to BF16 runs as one int8 GEMM that writes the BF16 rows from its epilogue (`localai-int8-dense-cast.cu`; the same rounding as the cast, so the fusion itself is bit-identical), and `chain_prepare_kernel` reads BF16 rows (widened to F32 on load). The rows move 16 KB per token where they moved 32 KB. The values are rounded to BF16 before the convolution, so the output changes. The backend takes the BF16 rows only where the int8 path takes the weight (block 8 on); the other layers keep F32 rows. Off when unset. `LLAMA_LOCALAI_GDN_QKV_BF16=1` (`localai_gdn_qkv_bf16:true`) turns it on; the Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU. Rules below. |
 | `0377-hip-moe-reduce-order.patch` | CUDA and HIP, the weighted sum of the routed experts (`moe_weighted_reduction`, used for prompt batches). A LocalAI kernel with the body of the upstream one and the grid swapped to (column blocks, tokens), so the blocks that run at the same time belong to one token and read whole expert rows. With Qwen4-35B-A3B on a Radeon 8060S (gfx1151) the upstream grid reads 1 KiB of each row at 8 KiB and 64 KiB strides and gets about 55 GB/s; the new grid takes 0.7 ms per 2048-token batch, not 2.7 ms. Bit-identical. New switch `localai_moe_reduce_order`: unset is Automatic (AMD RDNA3.5 that shares the CPU memory), `LLAMA_LOCALAI_MOE_REDUCE_ORDER=0` or `localai_moe_reduce_order:false` keeps the upstream grid, `LLAMA_LOCALAI_MOE_REDUCE_ORDER=1` or `localai_moe_reduce_order:true` runs the new grid on every GPU. Rules below. |
 | `0390-greedy-verify-rows-taps.patch` | Speculative decoding with a block drafter of the DFlash family (DFlash, DFlash2, DSpark), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0367: such a drafter reads the inputs of some target layers (`cparams.embeddings_layer_inp`), and 0367 kept the host path in those steps, so the logits of every verify row went to the host (7.9 MB for 8 rows) and the host took the argmax of each row while the GPU waited. With the switch the device picks the IDs in those steps too; the layer inputs leave the device by their own copy, as the hidden states of an MTP drafter do in 0367. The conditions of 0367 for the rows and the sampler are unchanged, and a tie, a NaN or an infinity still sends the step to the host sampler (the output is bit-identical). It needs `localai_verify_ids` on. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS_TAPS=1` (`localai_verify_ids_taps:true`) turns it on wherever 0367 is on, `LLAMA_LOCALAI_VERIFY_IDS_TAPS=0` (`localai_verify_ids_taps:false`) keeps the host argmax in those steps. Rules below. |
+| `0391-cuda-gdn-close-bf16-gate.patch` | CUDA, the int8 GDN close of 0327 and the int8 GEMM of 0122, prompt batches of Qwen4 (qwen4exp) whose gate z is a matmul of its own. With the switch on, the int8 matmul of the gate writes BF16 values (the round to nearest, the BF16 output of 0376) into the first half of its F32 tensor, and the int8 close reads them and widens them on load: half the bytes for the gate. The gate matmul looks ahead for its close at its own node (`localai_gdn_zb_mark`, through the matcher of the close, now `localai_gdn_close_match`); any other reader, and the close when its int8 path refuses, first gets the F32 values back (`localai_gdn_zb_widen`). Switch `LLAMA_LOCALAI_GDN_Z_BF16`, off when unset, on with `LLAMA_LOCALAI_GDN_Z_BF16=1` or the option `localai_gdn_z_bf16:true`; changes the output (the gate is rounded before the sigmoid). Depends on 0327 and 0376. See "Rules for 0391". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -4221,6 +4222,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0390 `localai_verify_ids_taps` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_taps_enabled(id)` is true (it needs `localai_verify_ids_enabled(id)`) |
 | 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0376 `localai_gdn_qkv_bf16` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_gdn_qkv_bf16_enabled()` is true and the int8 path of 0122 or 0146 is on for the GPU (`localai_int8_dense_enabled(cc)` or `localai_int8_dense_wide_enabled(cc)`), else `off` |
+| 0391 `localai_gdn_z_bf16` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_gdn_z_bf16_enabled()` is true, the GDN close of 0125 and 0327 is on (`localai_gdn_close_enabled`, `localai_gdn_close_split_enabled`) and the int8 path of 0122 or 0146 is on for the GPU, else `off` |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
@@ -12506,3 +12508,71 @@ build gives the same statistics as the stock one, and its default-level figures 
 Every cell is within 5% of the default-level KLD and within 0.5 points of its same-top-token rate. With the copy,
 `llama-perplexity` at 16K kept 8.2 GB free at its lowest. The op test (`LOCALAI_MOE_MXFP4`, 15 cases, and
 `LOCALAI_MOE_MXFP4_SAME`) passes against the CPU reference with every tile.
+
+## Rules for 0391 (BF16 gate of the GDN close)
+
+Status: carried, off by default, Maximum level of the prompts row on NVIDIA GPUs with shared memory at compute capability 12.0
+or newer (GB10; rule `max_gdn_z_bf16` of device_rules.h). Jetson Thor is left out: see MTP on Jetson Thor below. Switch
+`LLAMA_LOCALAI_GDN_Z_BF16`, read once by the CUDA backend: unset or `0` off, `1` on. The model option `localai_gdn_z_bf16` writes
+it. Depends on 0327 (the int8 close) and 0376 (the BF16 output of the int8 GEMM).
+
+What. A gated delta net layer of Qwen4 closes with an RMS norm of 128 values a head, a product with its weight and a product with the
+sigmoid of the gate z, a matmul of its own (4096 values per token). 0327 runs the close as the quantiser of the int8 image of the
+ssm_out matmul, so the gate is written once by the int8 GEMM and read once by the close: 16 KB per token each way in F32.
+
+How. At the `MUL_MAT` node of a gate, `localai_gdn_zb_mark` (called from `ggml_cuda_try_fuse`; it runs nothing) looks ahead for the
+sigmoid that reads the matmul, through views that nothing else reads, then for the RMS norm of the close before it, and asks the
+matcher of the close fusion (`localai_gdn_close_match`, the pattern part of `ggml_cuda_try_fuse_gdn_close`, moved into a function of
+its own without a change). It marks the gate only when the close is found, its gate is the whole matmul at offset 0, and the int8 path
+takes both matmuls. `ggml_cuda_mul_mat` then runs the int8 GEMM of the marked gate with the BF16 output of 0376 into the first half
+of the memory of the F32 tensor; the close kernel reads the BF16 values (`localai_gdn_close_i8<NH, true>`) and widens them on load.
+When the graph does not run as found, the values are put back: before a node runs, `localai_gdn_zb_guard` looks at it and at the
+nodes a fusion there could take (up to 16, up to the close), and when one reads the gate it writes the F32 values of the BF16 ones
+into the tensor first (`localai_gdn_zb_widen`, through a pool copy). The close does the same when its int8 path refuses. The state
+is three pointers in the backend context, reset at the start of each graph; no buffer lives between nodes, so a captured CUDA graph
+replays the same kernels on the same tensors.
+
+Numerics. The gate is rounded to BF16 before the sigmoid. KLD against the exact path, Qwen4-35B-A3B, two texts, the default level
+(F32 gate) against the default level with the switch on (BF16 gate), and with 0376 on as well (both, the pair that Maximum runs); the
+relative bar is 5% of the KLD of the default level and 0.5 points of top-1:
+
+| Device, text, context | KLD default | KLD 0391 | KLD 0391 + 0376 | top-1 default | top-1 0391 | top-1 0391 + 0376 |
+|---|---|---|---|---|---|---|
+| GB10, prose, 4K | 0.0685 | 0.0684 | 0.0694 | 89.5% | 89.2% | 89.7% |
+| GB10, prose, 16K | 0.0628 | 0.0615 | 0.0619 | 90.1% | 90.0% | 90.2% |
+| GB10, code, 4K | 0.0242 | 0.0237 | 0.0244 | 95.18% | 95.41% | 95.27% |
+| GB10, code, 16K | 0.0204 | 0.0212 | 0.0203 | 96.15% | 95.81% | 95.83% |
+| Thor, prose, 4K | 0.0199 | 0.0197 | 0.0195 | 94.28% | 94.63% | 94.27% |
+| Thor, prose, 16K | 0.0183 | 0.0181 | 0.0179 | 94.70% | 94.80% | 94.64% |
+| Thor, code, 4K | 0.0079 | 0.0078 | 0.0079 | 97.34% | 97.30% | 97.28% |
+| Thor, code, 16K | 0.0070 | 0.0069 | 0.0069 | 97.57% | 97.56% | 97.71% |
+
+The largest KLD change is 3.5% higher (GB10, code, 16K, the switch alone), the largest top-1 change 0.33 points lower (the same
+cell); every cell is inside the bar.
+
+Discrete GPUs: no Maximum rule admits them and the switch is off when unset, so they keep the F32 gate unless the variable or the
+option turns it on. Not measured on a discrete card.
+
+NemoChonk: its GDP blocks gate with silu before the norm, which the close fusion of 0125 and 0327 does not match, so the switch has
+no effect there.
+
+Measured. End to end, Qwen4-35B-A3B NVFP4 at the Maximum level (0376 on in both arms), 8 slots, two boots per arm in ABBA order,
+first token of one stream:
+
+| Device | 512 | 4096 | 16,384 |
+|---|---|---|---|
+| GB10, off | 194.4 ms | 700.7 ms | 2743.4 ms |
+| GB10, on | 193.3 ms (0.6% shorter) | 691.4 ms (1.3% shorter) | 2714.6 ms (1.0% shorter) |
+| Thor, off | 451.3 ms | 1789.2 ms | 7204.7 ms |
+| Thor, on | 447.1 ms (0.9% shorter) | 1782.8 ms (0.4% shorter) | 7184.0 ms (0.3% shorter) |
+
+At 4096 and 16,384 tokens each GB10 boot with the switch on was faster than each boot with it off (the spread between boots of one
+arm was 1.1% or less; clocks 2,184 to 2,190 MHz). On Jetson Thor each boot with the switch on was faster at every length, by less
+(Thor is not limited by memory bandwidth here). Decode at 1 and 8 streams (no MTP) is level on both devices (from 0.2% slower to
+0.5% faster).
+
+MTP on Jetson Thor. Four boots (without, with, with, without; Maximum level, 0376 on in both arms), speculative decoding with
+the MTP head, tok/s per stream: structured prompts at one stream 103.34 without (101.21 and 105.46) and 97.83 with (96.39 and
+99.27), 5.3% slower, with both boots with the switch under both boots without; at 8 streams 1.6% faster; documents at one
+stream 1.8% slower, inside the boot spread (2.3%), at 8 streams 0.6% faster. The switch runs nothing in decode; the prompt
+numerics move the draft acceptance. The Maximum rule of 0391 therefore admits compute capability 12.0 or newer only.

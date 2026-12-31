@@ -97,6 +97,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN"              }, // ggml-ext, op localai.gdn
     { "localai_ext_gdn_replay",       "LLAMA_LOCALAI_EXT_GDN_REPLAY"       }, // ggml-ext, localai.gdn in a replay context
     { "localai_gdn_qkv_bf16",         "LLAMA_LOCALAI_GDN_QKV_BF16"         }, // patches/0376
+    { "localai_gdn_z_bf16",           "LLAMA_LOCALAI_GDN_Z_BF16"           }, // patches/0391
     { "localai_ext_hc_link",          "LLAMA_LOCALAI_EXT_HC_LINK"          }, // ggml-ext, linked localai.hc.post / localai.ffn.post
     { "localai_ext_qsa_pick",         "LLAMA_LOCALAI_EXT_QSA_PICK"         }, // ggml-ext, ops localai.qsa.pick and localai.qsa.mask
     { "localai_ext_qsa_score",        "LLAMA_LOCALAI_EXT_QSA_SCORE"        }, // ggml-ext, op localai.qsa.score
