@@ -47,9 +47,9 @@ var _ = Describe("ListModelFiles", func() {
 		res, err := list(modeladmin.ModelFileListRequest{})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.Files).To(Equal([]modeladmin.ModelFileEntry{
-			{Path: "base.gguf", Bytes: 5},
-			{Path: "loras/old/ink.safetensors", Bytes: 1},
-			{Path: "loras/style.safetensors", Bytes: 3},
+			{Path: "base.gguf", Bytes: 5, LoRA: modeladmin.LoRAUnknown},
+			{Path: "loras/old/ink.safetensors", Bytes: 1, LoRA: modeladmin.LoRAUnknown},
+			{Path: "loras/style.safetensors", Bytes: 3, LoRA: modeladmin.LoRAUnknown},
 		}))
 		Expect(res.Truncated).To(BeFalse())
 	})
@@ -137,8 +137,8 @@ var _ = Describe("ListModelFiles", func() {
 		res, err := list(modeladmin.ModelFileListRequest{Folder: "adapters"})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(res.Files).To(ContainElements(
-			modeladmin.ModelFileEntry{Path: "adapters/alias.gguf", Bytes: 5},
-			modeladmin.ModelFileEntry{Path: "adapters/style.safetensors", Bytes: 3},
+			modeladmin.ModelFileEntry{Path: "adapters/alias.gguf", Bytes: 5, LoRA: modeladmin.LoRAUnknown},
+			modeladmin.ModelFileEntry{Path: "adapters/style.safetensors", Bytes: 3, LoRA: modeladmin.LoRAUnknown},
 		))
 	})
 })

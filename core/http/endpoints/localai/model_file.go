@@ -37,8 +37,10 @@ type ListModelFilesResponse struct {
 	// Folder is the folder that was listed; empty for the whole directory.
 	Folder string           `json:"folder,omitempty"`
 	Files  []ModelFileEntry `json:"files"`
-	// Truncated says that there are more files than Files.
+	// Truncated says that more files match than Files holds.
 	Truncated bool `json:"truncated"`
+	// NextOffset is the offset of the next page when truncated is true.
+	NextOffset int `json:"next_offset,omitempty"`
 }
 
 // ModelFileEntry is one file of the models directory.
@@ -46,14 +48,20 @@ type ModelFileEntry struct {
 	// Path is relative to the models directory.
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
+	// LoRA is yes, no or unknown, read from the content of the file.
+	LoRA string `json:"lora" enums:"yes,no,unknown"`
 }
 
 // ListModelFilesEndpoint lists the files under the models directory.
 //
 //	@Summary	List the files of the models directory
-//	@Description	Returns the relative path and size of the files under the models directory, such as installed LoRA adapters, in all sub-folders. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.
+//	@Description	Returns the relative path, size and LoRA status of the files under the models directory, in all sub-folders, ordered by folder and name. The LoRA status (yes, no or unknown) comes from the tensor names and metadata in the safetensors or GGUF header, not from the file name; LoHa and LoKr adapters count as yes, and pickle formats are unknown. Filters apply before offset and limit. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.
 //	@Tags		models
 //	@Param		folder	query	string	false	"Folder relative to the models directory"
+//	@Param		extension	query	string	false	"Only files with this extension"
+//	@Param		name	query	string	false	"Only files whose name contains this text, any letter case"
+//	@Param		lora	query	string	false	"Only files with this LoRA status"	Enums(yes, no, unknown)
+//	@Param		offset	query	int		false	"Matching files to skip"
 //	@Param		limit	query	int		false	"Maximum number of files (default 200, at most 1000)"
 //	@Success	200	{object}	localai.ListModelFilesResponse
 //	@Failure	400	{object}	schema.ErrorResponse
@@ -62,16 +70,26 @@ type ModelFileEntry struct {
 //	@Router		/api/models/files [get]
 func ListModelFilesEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFunc {
 	return func(c echo.Context) error {
-		limit := 0
-		if v := c.QueryParam("limit"); v != "" {
+		numbers := map[string]int{"offset": 0, "limit": 0}
+		for key := range numbers {
+			v := c.QueryParam(key)
+			if v == "" {
+				continue
+			}
 			n, err := strconv.Atoi(v)
 			if err != nil {
-				return modelFileError(c, http.StatusBadRequest, "limit must be a number")
+				return modelFileError(c, http.StatusBadRequest, key+" must be a number")
 			}
-			limit = n
+			numbers[key] = n
 		}
-		res, err := modeladmin.ListModelFiles(c.Request().Context(), appConfig.SystemState.Model.ModelsPath,
-			modeladmin.ModelFileListRequest{Folder: c.QueryParam("folder"), Limit: limit})
+		res, err := modeladmin.ListModelFiles(c.Request().Context(), appConfig.SystemState.Model.ModelsPath, modeladmin.ModelFileListRequest{
+			Folder:    c.QueryParam("folder"),
+			Extension: c.QueryParam("extension"),
+			Name:      c.QueryParam("name"),
+			LoRA:      modeladmin.LoRAStatus(c.QueryParam("lora")),
+			Offset:    numbers["offset"],
+			Limit:     numbers["limit"],
+		})
 		if err != nil {
 			status := http.StatusInternalServerError
 			switch {
@@ -82,9 +100,9 @@ func ListModelFilesEndpoint(appConfig *config.ApplicationConfig) echo.HandlerFun
 			}
 			return modelFileError(c, status, err.Error())
 		}
-		out := ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, Files: make([]ModelFileEntry, 0, len(res.Files))}
+		out := ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, NextOffset: res.NextOffset, Files: make([]ModelFileEntry, 0, len(res.Files))}
 		for _, f := range res.Files {
-			out.Files = append(out.Files, ModelFileEntry{Path: f.Path, Bytes: f.Bytes})
+			out.Files = append(out.Files, ModelFileEntry{Path: f.Path, Bytes: f.Bytes, LoRA: string(f.LoRA)})
 		}
 		return c.JSON(http.StatusOK, out)
 	}

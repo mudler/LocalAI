@@ -21336,7 +21336,7 @@ const docTemplate = `{
         },
         "/api/models/files": {
             "get": {
-                "description": "Returns the relative path and size of the files under the models directory, such as installed LoRA adapters, in all sub-folders. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.",
+                "description": "Returns the relative path, size and LoRA status of the files under the models directory, in all sub-folders, ordered by folder and name. The LoRA status (yes, no or unknown) comes from the tensor names and metadata in the safetensors or GGUF header, not from the file name; LoHa and LoKr adapters count as yes, and pickle formats are unknown. Filters apply before offset and limit. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.",
                 "tags": [
                     "models"
                 ],
@@ -21346,6 +21346,35 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Folder relative to the models directory",
                         "name": "folder",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only files with this extension",
+                        "name": "extension",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only files whose name contains this text, any letter case",
+                        "name": "name",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "yes",
+                            "no",
+                            "unknown"
+                        ],
+                        "type": "string",
+                        "description": "Only files with this LoRA status",
+                        "name": "lora",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Matching files to skip",
+                        "name": "offset",
                         "in": "query"
                     },
                     {
@@ -40234,7 +40263,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "truncated": {
-                    "description": "Truncated says that there are more files than Files.",
+                    "description": "Truncated says that more files match than Files holds.",
                     "type": "boolean"
                 }
             }
@@ -40264,6 +40293,10 @@ const docTemplate = `{
                 },
                 "routes": {
                     "description": "Routes limits the connections of the worker: nats, websocket. Empty allows any.",
+                "next_offset": {
+                    "description": "NextOffset is the offset of the next page when truncated is true.",
+                    "type": "integer"
+                },
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -40389,6 +40422,15 @@ const docTemplate = `{
                 },
                 "pending_cleanup": {
                     "type": "integer"
+                },
+                "lora": {
+                    "description": "LoRA is yes, no or unknown, read from the content of the file.",
+                    "type": "string",
+                    "enum": [
+                        "yes",
+                        "no",
+                        "unknown"
+                    ]
                 },
                 "success": {
                     "type": "boolean"

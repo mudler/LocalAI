@@ -615,11 +615,19 @@ var _ = Describe("inproc.Client model files", func() {
 		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.safetensors"), []byte("abc"), 0o600)).To(Succeed())
 		c := &Client{SystemState: &system.SystemState{Model: system.Model{ModelsPath: dir}}}
 
-		out, err := c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{Folder: "loras"})
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "b.safetensors"), []byte("abc"), 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.txt"), nil, 0o600)).To(Succeed())
+
+		out, err := c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{
+			Folder: "loras", Extension: "safetensors", Name: "safe", LoRA: "unknown", Limit: 1,
+		})
 		Expect(err).ToNot(HaveOccurred())
 		Expect(out).To(Equal(&localaitools.ListModelFilesResponse{
-			Folder: "loras",
-			Files:  []localaitools.ModelFile{{Path: "loras/a.safetensors", Bytes: 3}},
+			Folder: "loras", Truncated: true, NextOffset: 1,
+			Files: []localaitools.ModelFile{{Path: "loras/a.safetensors", Bytes: 3, LoRA: "unknown"}},
 		}))
+		out, err = c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{Folder: "loras", Extension: "safetensors", Offset: 1})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out.Files).To(Equal([]localaitools.ModelFile{{Path: "loras/b.safetensors", Bytes: 3, LoRA: "unknown"}}))
 	})
 })

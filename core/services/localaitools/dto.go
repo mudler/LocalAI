@@ -403,22 +403,29 @@ type InstallModelFileResponse struct {
 
 // ListModelFilesRequest is the input for list_model_files.
 type ListModelFilesRequest struct {
-	Folder string `json:"folder,omitempty" jsonschema:"Optional folder relative to the models directory, for example loras. Empty lists the whole directory."`
-	Limit  int    `json:"limit,omitempty"  jsonschema:"Optional maximum number of files. Default 200, at most 1000."`
+	Folder    string `json:"folder,omitempty"    jsonschema:"Folder relative to the models directory. Empty searches the whole directory."`
+	Extension string `json:"extension,omitempty" jsonschema:"Only files with this extension, for example safetensors."`
+	Name      string `json:"name,omitempty"      jsonschema:"Only files whose name contains this text, any letter case."`
+	LoRA      string `json:"lora,omitempty"      jsonschema:"Only files with this LoRA status: yes, no or unknown."`
+	Offset    int    `json:"offset,omitempty"    jsonschema:"Matching files to skip; pass next_offset for the next page."`
+	Limit     int    `json:"limit,omitempty"     jsonschema:"Maximum number of files. Default 200, at most 1000."`
 }
 
 // ListModelFilesResponse is what list_model_files returns.
 type ListModelFilesResponse struct {
 	Folder string      `json:"folder,omitempty"`
 	Files  []ModelFile `json:"files"`
-	// Truncated says that there are more files than Files.
-	Truncated bool `json:"truncated"`
+	// Truncated says that more files match than Files holds.
+	Truncated  bool `json:"truncated"`
+	NextOffset int  `json:"next_offset,omitempty"`
 }
 
 // ModelFile is one file of the models directory.
 type ModelFile struct {
 	Path  string `json:"path"`
 	Bytes int64  `json:"bytes"`
+	// LoRA is yes, no or unknown, read from the content of the file.
+	LoRA string `json:"lora"`
 }
 
 // Branding is the LLM-facing view of the instance's whitelabel settings.

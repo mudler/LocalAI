@@ -63,7 +63,20 @@ For a remote instance, `list_installed_models` returns model names, backends, ca
 
 **Mutating** (require user confirmation per the assistant's safety prompt): `install_model`, `reclaim_storage`, `import_model_uri`, `install_model_file`, `delete_model`, `edit_model_config`, `reload_models`, `cancel_model_load`, `load_model`, `install_backend`, `upgrade_backend`, `upgrade_model`, `roll_back`, `install_library_backend`, `toggle_model_state`, `toggle_model_pinned`, `set_branding`, `set_alias`, `seed_router_corpus`, `clear_router_corpus`, `create_shared_folder`, `rename_shared_folder`, `delete_shared_folder`, `restore_shared_folder`, `set_shared_folder_member`, `remove_shared_folder_member`, `set_node_vram_budget`, `set_node_limits`, `set_model_memory_policy`, `set_scheduling`, `delete_scheduling`, `pin_failover_target`, `unpin_failover_target`, `set_chat_egress_ceiling`, `set_carrier_weights`.
 
-`list_model_files` lists the files under the models directory with their size, so the assistant knows which weights and LoRA adapters are installed. It takes an optional `folder` relative to the models directory and an optional `limit` (default 200, at most 1000), and it says when the list is truncated. It refuses absolute paths, `..` and hidden names, and it leaves out hidden entries, unfinished downloads and symbolic links that lead out of the models directory. The REST route is `GET /api/models/files` (administrators only).
+`list_model_files` lists the files under the models directory, in all sub-folders, with their size and whether each one is a LoRA, so the assistant can answer "which LoRAs do I have?". The REST route is `GET /api/models/files` (administrators only).
+
+| Parameter | Meaning |
+| --- | --- |
+| `folder` | One folder, relative to the models directory. Empty means the whole directory. |
+| `extension` | Files with this extension, with or without the dot. |
+| `name` | Files whose name contains this text, in any letter case. |
+| `lora` | `yes`, `no` or `unknown`. |
+| `offset` | Matching files to skip. Use `next_offset` of the answer to read the next page. |
+| `limit` | Files in one answer. Default 200, at most 1000. |
+
+The filters apply before `offset` and `limit`. The `lora` status comes from the file header, not from the file name: the tensor names of a `.safetensors` file, and the metadata and tensor names of a `.gguf` file. Tensor data is not read. Kohya, PEFT and diffusers LoRAs, llama.cpp GGUF adapters, and LoHa and LoKr adapters are `yes`. The status is `unknown` for `.pt`, `.pth`, `.ckpt`, `.bin`, `.ggml` and `.onnx` files, for a header that cannot be read, and for tensor names that do not settle it, such as adapter tensors beside full weights.
+
+The tool refuses absolute paths, `..` and hidden names, and it leaves out hidden entries, unfinished downloads and symbolic links that lead out of the models directory.
 
 `install_model_file` downloads one weight file, such as a LoRA adapter, into the models directory and waits until it is done. It takes an `https` URL (a Hugging Face `resolve` URL works), a `path` relative to the models directory (for example `loras/style.safetensors`), an optional `sha256`, an optional `max_bytes` cap and `overwrite`. It refuses absolute paths, `..`, hidden names, an `http` URL, a host that is not public (loopback, private and link-local addresses, also after a redirect), a target that is not a weight file (only `.safetensors`, `.gguf`, `.bin`, `.pt`, `.pth`, `.ckpt` and `.onnx`, never a YAML config), a file larger than the cap (default 2 GiB, at most 8 GiB; the size is checked before and after the download) and an existing file unless `overwrite` is true. The REST route is `POST /api/models/files` (administrators only).
 
@@ -73,10 +86,10 @@ Ask the assistant, for example, "install the image model from this Hugging Face 
 
 1. `search_models` and `inspect_remote_model` find the repository. A repository with a `.gguf` file works best: the importer picks the `.gguf` of such a repository.
 2. `import_model_uri` with `backend_preference` set to `stablediffusion-ggml`. The import installs the backend too, when automatic backend install is on (the default, `LOCALAI_AUTOLOAD_BACKEND_GALLERIES`). If it is off, the assistant calls `install_backend`.
-3. `get_model_config` reads the `lora_dir` of the model, and `list_model_files` shows the LoRAs that are already in that folder.
-4. If the LoRA is not there, `install_model_file` puts the LoRA in a subfolder, such as `loras/style.safetensors`.
-5. `edit_model_config` adds the entry `lora_dir:loras` to the `options` list of the model. The stable-diffusion.cpp backend ignores `lora_adapter` and `lora_adapters` in the config. It reads `lora_dir:<folder>` and joins a relative folder onto the models directory, so the folder must be relative: an absolute `lora_dir` leaves the models directory.
-6. A test image with the tag `<lora:style:0.8>` in the prompt. The LoRA is chosen by the tag when the image is generated (file name without extension, then the weight); without the tag no LoRA is applied.
+3. `get_model_config` reads the `lora_dir` of the model, and `list_model_files` with `lora` `yes` finds the LoRAs in the whole models directory.
+4. If the LoRA is already there, it is not downloaded again. If not, `install_model_file` puts it in the `lora_dir` folder, or in `loras/`.
+5. The stable-diffusion.cpp backend reads the option `lora_dir:<folder>` and joins a relative folder onto the models directory. Without the option it uses the whole models directory. It ignores `lora_adapter` and `lora_adapters` in the config. A LoRA in the folder or any of its sub-folders can be used. For a LoRA outside it, the assistant says so and offers to change `lora_dir` with `edit_model_config`. Keep the folder relative: an absolute `lora_dir` leaves the models directory.
+6. A test image with a tag such as `<lora:anime/style:0.8>` in the prompt: the path of the file relative to the `lora_dir` folder, without the extension, then the weight. Without the tag no LoRA is applied.
 
 `edit_model_config` merges maps but replaces a list as a whole. A patch that holds only `["lora_dir:loras"]` as `options` removes the other options of the model, so the patch must carry the full list. A config edit reloads a model that is loaded.
 

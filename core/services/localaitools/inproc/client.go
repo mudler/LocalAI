@@ -569,13 +569,15 @@ func (c *Client) ListModelFiles(ctx context.Context, req localaitools.ListModelF
 	if c.SystemState == nil {
 		return nil, errors.New("system state not available")
 	}
-	res, err := modeladmin.ListModelFiles(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileListRequest{Folder: req.Folder, Limit: req.Limit})
+	res, err := modeladmin.ListModelFiles(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileListRequest{
+		Folder: req.Folder, Extension: req.Extension, Name: req.Name, LoRA: modeladmin.LoRAStatus(req.LoRA), Offset: req.Offset, Limit: req.Limit,
+	})
 	if err != nil {
 		return nil, err
 	}
-	out := &localaitools.ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, Files: make([]localaitools.ModelFile, 0, len(res.Files))}
+	out := &localaitools.ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, NextOffset: res.NextOffset, Files: make([]localaitools.ModelFile, 0, len(res.Files))}
 	for _, f := range res.Files {
-		out.Files = append(out.Files, localaitools.ModelFile{Path: f.Path, Bytes: f.Bytes})
+		out.Files = append(out.Files, localaitools.ModelFile{Path: f.Path, Bytes: f.Bytes, LoRA: string(f.LoRA)})
 	}
 	return out, nil
 }

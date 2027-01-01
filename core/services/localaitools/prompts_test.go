@@ -157,16 +157,28 @@ var _ = Describe("admin recipes", func() {
 })
 
 var _ = Describe("the image LoRA recipe", func() {
-	It("reads lora_dir and lists the LoRAs before it downloads one", func() {
+	recipe := func() string {
 		text := SystemPrompt(Options{})
 		start := strings.Index(text, "# Skill: Install an image model with a LoRA")
 		Expect(start).To(BeNumerically(">=", 0))
-		recipe := text[start:]
-		read := strings.Index(recipe, "`get_model_config`")
-		list := strings.Index(recipe, "`list_model_files`")
-		download := strings.Index(recipe, "`install_model_file`")
+		return text[start:]
+	}
+
+	It("looks for LoRAs in the whole models directory before it downloads one", func() {
+		text := recipe()
+		read := strings.Index(text, "`get_model_config`")
+		list := strings.Index(text, "`list_model_files` with `lora` set to `yes`")
+		download := strings.Index(text, "`install_model_file`")
 		Expect(read).To(BeNumerically(">=", 0))
 		Expect(list).To(BeNumerically(">", read))
 		Expect(download).To(BeNumerically(">", list))
+	})
+
+	It("names a LoRA in a sub-folder by its path and does not download one that is outside lora_dir", func() {
+		text := recipe()
+		Expect(text).To(ContainSubstring("<lora:PATH:WEIGHT>"))
+		Expect(text).To(ContainSubstring("outside `lora_dir`"))
+		Expect(text).To(ContainSubstring("do not download it again"))
+		Expect(text).ToNot(ContainSubstring("only the files directly"))
 	})
 })

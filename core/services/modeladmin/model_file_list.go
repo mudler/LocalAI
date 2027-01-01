@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/mudler/LocalAI/pkg/utils"
@@ -36,6 +35,16 @@ type ModelFileListRequest struct {
 	// Limit caps the number of files. Zero means DefaultModelFileListLimit;
 	// a larger value than MaxModelFileListLimit is reduced to it.
 	Limit int
+	// Offset skips this many matching files, to read the next page.
+	Offset int
+	// Extension keeps the files with this extension, with or without the dot,
+	// in any letter case.
+	Extension string
+	// Name keeps the files whose name (not folder) contains this text, in any
+	// letter case.
+	Name string
+	// LoRA keeps the files with this status. Empty keeps all.
+	LoRA LoRAStatus
 }
 
 // ModelFileEntry is one file of the models directory.
@@ -43,6 +52,8 @@ type ModelFileEntry struct {
 	// Path is relative to the models directory, slash separated.
 	Path  string
 	Bytes int64
+	// LoRA is read from the content of the file.
+	LoRA LoRAStatus
 }
 
 // ModelFileList is the answer of ListModelFiles.
@@ -50,12 +61,15 @@ type ModelFileList struct {
 	// Folder is the cleaned folder of the request.
 	Folder string
 	Files  []ModelFileEntry
-	// Truncated says that the directory holds more files than Files.
+	// Truncated says that more files match than Files holds.
 	Truncated bool
+	// NextOffset is the Offset of the next page when Truncated is set.
+	NextOffset int
 }
 
-// ListModelFiles returns the path and size of the files under the models
-// directory, in all sub-folders. It confines the folder the way
+// ListModelFiles returns the path, size and LoRA status of the files under
+// the models directory, in all sub-folders, ordered by folder and name. The
+// filters apply before Offset and Limit. It confines the folder the way
 // InstallModelFile confines its target, and it leaves out hidden entries,
 // unfinished downloads and symbolic links that lead out of the models
 // directory. A folder that does not exist has no files.
@@ -72,6 +86,17 @@ func ListModelFiles(ctx context.Context, modelsPath string, req ModelFileListReq
 	case limit > MaxModelFileListLimit:
 		limit = MaxModelFileListLimit
 	}
+	if req.Offset < 0 {
+		return nil, invalidModelFile("offset must not be negative")
+	}
+	switch req.LoRA {
+	case "", LoRAYes, LoRANo, LoRAUnknown:
+	default:
+		return nil, invalidModelFile("lora must be yes, no or unknown")
+	}
+	ext := strings.ToLower(strings.TrimPrefix(req.Extension, "."))
+	name := strings.ToLower(req.Name)
+	skipped := 0
 	out := &ModelFileList{Files: []ModelFileEntry{}}
 	if f := strings.TrimRight(req.Folder, `/\`); f != "" && f != "." {
 		clean, err := cleanModelRelPath(f)
@@ -115,25 +140,44 @@ func ListModelFiles(ctx context.Context, modelsPath string, req ModelFileListReq
 		if d.IsDir() || strings.HasSuffix(d.Name(), partialSuffix) {
 			return nil
 		}
-		size, ok := modelFileSize(p, d, realBase)
+		lower := strings.ToLower(d.Name())
+		if !strings.Contains(lower, name) || ext != "" && strings.TrimPrefix(filepath.Ext(lower), ".") != ext {
+			return nil
+		}
+		real, size, ok := regularModelFile(p, d, realBase)
 		if !ok {
+			return nil
+		}
+		// The header is read only when the answer needs it: to filter, or
+		// for a file of this page.
+		var status LoRAStatus
+		if req.LoRA != "" {
+			if status = loraStatus(real, d.Name()); status != req.LoRA {
+				return nil
+			}
+		}
+		if skipped < req.Offset {
+			skipped++
 			return nil
 		}
 		if len(out.Files) == limit {
 			out.Truncated = true
+			out.NextOffset = req.Offset + limit
 			return fs.SkipAll
+		}
+		if status == "" {
+			status = loraStatus(real, d.Name())
 		}
 		rel, err := filepath.Rel(root, p)
 		if err != nil {
 			return err
 		}
-		out.Files = append(out.Files, ModelFileEntry{Path: path.Join(out.Folder, filepath.ToSlash(rel)), Bytes: size})
+		out.Files = append(out.Files, ModelFileEntry{Path: path.Join(out.Folder, filepath.ToSlash(rel)), Bytes: size, LoRA: status})
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list model files: %w", err)
 	}
-	slices.SortFunc(out.Files, func(a, b ModelFileEntry) int { return strings.Compare(a.Path, b.Path) })
 	return out, nil
 }
 
@@ -170,20 +214,21 @@ func resolveModelFolder(realBase, folder string) (string, error) {
 	return dir, nil
 }
 
-// modelFileSize returns the size of a regular file, or of the regular file a
-// symbolic link leads to when that file is inside the models directory. The
-// walk does not descend into linked folders, so a link cannot make it loop.
-func modelFileSize(p string, d fs.DirEntry, realBase string) (int64, bool) {
+// regularModelFile returns the real path and size of a regular file, or of
+// the regular file a symbolic link leads to when that file is inside the
+// models directory. The walk does not descend into linked folders, so a link
+// cannot make it loop.
+func regularModelFile(p string, d fs.DirEntry, realBase string) (string, int64, bool) {
 	if d.Type()&fs.ModeSymlink != 0 {
 		target, err := filepath.EvalSymlinks(p)
 		if err != nil || utils.VerifyResolvedPath(target, realBase) != nil {
-			return 0, false
+			return "", 0, false
 		}
 		p = target
 	}
 	fi, err := os.Stat(p)
 	if err != nil || !fi.Mode().IsRegular() {
-		return 0, false
+		return "", 0, false
 	}
-	return fi.Size(), true
+	return p, fi.Size(), true
 }

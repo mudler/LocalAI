@@ -64,7 +64,14 @@ var _ = Describe("ListModelFilesEndpoint", func() {
 	It("answers the files of a folder", func() {
 		rec := get("?folder=loras")
 		Expect(rec.Code).To(Equal(http.StatusOK))
-		Expect(rec.Body.String()).To(MatchJSON(`{"folder":"loras","files":[{"path":"loras/a.safetensors","bytes":3}],"truncated":false}`))
+		Expect(rec.Body.String()).To(MatchJSON(`{"folder":"loras","files":[{"path":"loras/a.safetensors","bytes":3,"lora":"unknown"}],"truncated":false}`))
+	})
+
+	It("passes the filters and the offset on", func() {
+		Expect(get("?extension=gguf&name=m&lora=unknown").Body.String()).To(ContainSubstring(`"path":"m.gguf"`))
+		Expect(get("?lora=yes").Body.String()).To(ContainSubstring(`"files":[]`))
+		Expect(get("?limit=1").Body.String()).To(ContainSubstring(`"next_offset":1`))
+		Expect(get("?offset=1").Body.String()).ToNot(ContainSubstring("loras/a.safetensors"))
 	})
 
 	It("passes the limit on", func() {
@@ -79,6 +86,9 @@ var _ = Describe("ListModelFilesEndpoint", func() {
 		Entry("absolute folder", "?folder=/etc"),
 		Entry("limit that is not a number", "?limit=many"),
 		Entry("negative limit", "?limit=-1"),
+		Entry("offset that is not a number", "?offset=x"),
+		Entry("negative offset", "?offset=-1"),
+		Entry("unknown lora value", "?lora=maybe"),
 	)
 
 	It("answers 403 for a folder that leads out of the models directory", func() {

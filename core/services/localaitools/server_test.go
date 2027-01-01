@@ -157,6 +157,24 @@ var _ = Describe("Server tool catalog", func() {
 
 		Expect(listToolNames(ctx, sess)).To(Equal(expectedReadOnlyCatalog))
 	})
+
+	// A chat loads a recipe only when the model asks for it, so a model that
+	// just lists files never sees the lora_dir rule unless the tool says it.
+	It("tells the model in list_model_files that a LoRA must be under lora_dir", func() {
+		ctx, sess, done := connectInMemory(&fakeClient{}, Options{})
+		DeferCleanup(done)
+
+		res, err := sess.ListTools(ctx, nil)
+		Expect(err).ToNot(HaveOccurred())
+		var description string
+		for _, tl := range res.Tools {
+			if tl.Name == ToolListModelFiles {
+				description = tl.Description
+			}
+		}
+		Expect(description).To(ContainSubstring("lora_dir"))
+		Expect(description).To(ContainSubstring("relative to that folder"))
+	})
 })
 
 var _ = Describe("Tool dispatch", func() {

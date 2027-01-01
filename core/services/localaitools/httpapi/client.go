@@ -411,11 +411,15 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 
 func (c *Client) ListModelFiles(ctx context.Context, req localaitools.ListModelFilesRequest) (*localaitools.ListModelFilesResponse, error) {
 	q := url.Values{}
-	if req.Folder != "" {
-		q.Set("folder", req.Folder)
+	for key, value := range map[string]string{"folder": req.Folder, "extension": req.Extension, "name": req.Name, "lora": req.LoRA} {
+		if value != "" {
+			q.Set(key, value)
+		}
 	}
-	if req.Limit != 0 {
-		q.Set("limit", strconv.Itoa(req.Limit))
+	for key, value := range map[string]int{"offset": req.Offset, "limit": req.Limit} {
+		if value != 0 {
+			q.Set(key, strconv.Itoa(value))
+		}
 	}
 	path := routeModelsFiles
 	if len(q) > 0 {
