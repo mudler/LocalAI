@@ -18,7 +18,7 @@ var _ = Describe("TranscriptionResponse", func() {
 
 	It("keeps the minutes of an SRT timestamp under 60 past the first hour", func() {
 		out := schema.TranscriptionResponse(tr, schema.TranscriptionResponseFormatSrt)
-		Expect(out).To(Equal("\n\n1\n01:05:03,250 --> 01:05:07,500\nhello"))
+		Expect(out).To(Equal("1\n01:05:03,250 --> 01:05:07,500\nhello"))
 	})
 
 	It("keeps the minutes of a VTT timestamp under 60 past the first hour", func() {
@@ -32,5 +32,24 @@ var _ = Describe("TranscriptionResponse", func() {
 		textOnly := &schema.TranscriptionResult{Text: "hello world"}
 		out := schema.TranscriptionResponse(textOnly, schema.TranscriptionResponseFormatText)
 		Expect(out).To(Equal("hello world"))
+	})
+
+	// Two segments, the way whisper returns a short recording.
+	two := &schema.TranscriptionResult{
+		Text: "hello world",
+		Segments: []schema.TranscriptionSegment{
+			{Start: 0, End: time.Second, Text: " hello"},
+			{Start: time.Second, End: 2 * time.Second, Text: " world"},
+		},
+	}
+
+	It("does not start the plain-text format with a newline", func() {
+		out := schema.TranscriptionResponse(two, schema.TranscriptionResponseFormatText)
+		Expect(out).To(Equal("hello\nworld"))
+	})
+
+	It("starts an SRT file with the number of its first cue", func() {
+		out := schema.TranscriptionResponse(two, schema.TranscriptionResponseFormatSrt)
+		Expect(out).To(Equal("1\n00:00:00,000 --> 00:00:01,000\nhello\n\n2\n00:00:01,000 --> 00:00:02,000\nworld"))
 	})
 })
