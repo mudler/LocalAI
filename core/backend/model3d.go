@@ -31,7 +31,11 @@ type Model3DGenerationOptions struct {
 // outlives the request, but keeps its privacy level.
 func Model3DGeneration(ctx context.Context, options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
 	ctx = privacy.WithLevel(appConfig.Context, privacy.FromContext(ctx))
-	opts := ModelOptions(modelConfig, appConfig)
+	return Model3DGenerationContext(ctx, options, loader, modelConfig, appConfig)
+}
+
+func Model3DGenerationContext(ctx context.Context, options Model3DGenerationOptions, loader *model.ModelLoader, modelConfig config.ModelConfig, appConfig *config.ApplicationConfig) (func() error, error) {
+	opts := ModelOptions(modelConfig, appConfig, model.WithContext(ctx))
 	inferenceModel, err := loader.Load(opts...)
 	if err != nil {
 		recordModelLoadFailure(appConfig, modelConfig.Name, modelConfig.Backend, err, nil)
