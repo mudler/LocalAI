@@ -12,7 +12,6 @@ keywords = ["faq","questions"]
 
 Here are answers to some of the most common questions.
 
-
 ### Do I need to install all the backends?
 
 No. You install only the backends your models use. LocalAI's core is a single binary (or container) that provides the OpenAI-compatible API, request routing, the web UI, and agents. Each inference backend (llama.cpp, vLLM, whisper.cpp, stable-diffusion, MLX, and others) is a separate artifact, installed only when a model needs it.
