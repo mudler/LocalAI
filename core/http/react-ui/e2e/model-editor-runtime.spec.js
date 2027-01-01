@@ -460,7 +460,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_hc_gate_mma: 'NVIDIA CUDA',
       localai_ext_hc_gate_tile: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_ext_moe_fp4: 'NVIDIA CUDA',
-      localai_ext_moe_mxfp4: 'NVIDIA CUDA, FP4 tensor cores (compute capability 12.0 and 12.1)',
+      localai_ext_moe_mxfp4: 'NVIDIA CUDA, FP4 tensor cores (compute capability 12.0 and 12.1); Automatic: NVIDIA with shared memory, 12.0 or newer, when the copy fits',
       localai_ext_hc_post: 'NVIDIA CUDA',
       localai_ext_ffn_post: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_int8_dense_wide: 'NVIDIA CUDA',
