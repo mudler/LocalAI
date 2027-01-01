@@ -1143,7 +1143,12 @@ __global__ void hsk_col_sums(const block_q8_0 * w, const int64_t stride_row, con
             const block_q8_0 & q = w[i*stride_row + j/QK8_0];
             s += (double) __half2float(q.d)*q.qs[j%QK8_0];
         }
-        atomicAdd(&sum[j], s);
+#if defined(GGML_USE_HIP) || !defined(__CUDA_ARCH__) || __CUDA_ARCH__ >= 600
+        atomicAdd(&sum[j], s); // atomicAdd on a double needs compute capability 6.0 (the sketch runs from 8.0)
+#else
+        GGML_UNUSED(s);
+        NO_DEVICE_CODE;
+#endif
     }
     GGML_UNUSED(nb);
 }
