@@ -236,12 +236,17 @@ func (e *Engine) GenerateBatch(ctx context.Context, req SlotRequest, onToken fun
 	defer r.close()
 	b.q[slot].drop()
 	for {
+		// Taken before the admission, so a slot that ends while a BWAIT is on
+		// its way back still counts as the room the request waits for.
+		b.mu.Lock()
+		ended := b.ended
+		b.mu.Unlock()
 		adm, cont, wait, err := e.admit(r, req, slot)
 		if err != nil {
 			return Result{}, err
 		}
 		if wait {
-			if err := e.waitRoom(ctx, slot); err != nil {
+			if err := e.waitRoom(ctx, slot, ended); err != nil {
 				return Result{}, err
 			}
 			continue
@@ -258,12 +263,17 @@ func (e *Engine) GenerateBatch(ctx context.Context, req SlotRequest, onToken fun
 	}
 }
 
-// waitRoom waits until a slot ends, after a BWAIT.
-func (e *Engine) waitRoom(ctx context.Context, slot int) error {
+// waitRoom waits until a slot ends, after a BWAIT. ended is the end channel
+// taken before the admission: if a slot ended since, it returns at once.
+func (e *Engine) waitRoom(ctx context.Context, slot int, ended chan struct{}) error {
+	select {
+	case <-ended:
+		return nil
+	default:
+	}
 	b := e.batch
 	b.mu.Lock()
 	others := b.inFlight > 1
-	ended := b.ended
 	b.mu.Unlock()
 	if !others {
 		return &RequestError{Engine: e.cfg.Name, Err: ErrNoRoom,

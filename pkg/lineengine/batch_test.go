@@ -16,7 +16,9 @@ package lineengine_test
 // T line and a BP line before each slot token. A text request (GENT, BGENT)
 // reads its payload and its first token is the payload's length. A line with
 // "bad" gets a request ERR. STUB_BWAIT=N sends the Nth admission back with
-// BWAIT. STUB_DIE=1 makes the engine exit after a request's first window.
+// BWAIT. STUB_BWAIT_END=1 makes the other slots end right after that BWAIT, as
+// when a slot finishes while an admission is refused. STUB_DIE=1 makes the
+// engine exit after a request's first window.
 
 import (
 	"bufio"
@@ -59,7 +61,20 @@ func runBatchStub() {
 	bwait := envInt("STUB_BWAIT", 0)
 	admissions := 0
 	die := os.Getenv("STUB_DIE") == "1"
+	bwaitEnd := os.Getenv("STUB_BWAIT_END") == "1"
 	stops := make([]atomic.Bool, slots)
+	// running and ended guard a slot's BDONE, so a slot ended early by
+	// STUB_BWAIT_END sends no second one.
+	running := make([]bool, slots)
+	endSlot := func(slot, produced int, finish string) {
+		mu.Lock()
+		was := running[slot]
+		running[slot] = false
+		mu.Unlock()
+		if was {
+			say("BDONE %d %d %s 12.5 0 0 2", slot, produced, finish)
+		}
+	}
 
 	say("INFO engine=stub batch_slots=%d text_prompt=1", slots)
 	say("READY 128 stop")
@@ -144,6 +159,13 @@ func runBatchStub() {
 			admissions++
 			if admissions == bwait {
 				say("BWAIT %d", slot)
+				if bwaitEnd {
+					for other := range slots {
+						if other != slot {
+							endSlot(other, 1, "stop")
+						}
+					}
+				}
 				continue
 			}
 			stops[slot].Store(false)
@@ -157,11 +179,20 @@ func runBatchStub() {
 				say("BADM %d 0", slot)
 				continue
 			}
+			mu.Lock()
+			running[slot] = true
+			mu.Unlock()
 			say("BADM %d 1", slot)
 			go func(slot int, rest []int) {
 				produced, finish := 1, "stop"
 				for i := 0; i < len(rest); i += 2 {
 					time.Sleep(tick)
+					mu.Lock()
+					live := running[slot]
+					mu.Unlock()
+					if !live {
+						return
+					}
 					if stops[slot].Load() {
 						finish = "cancel"
 						break
@@ -180,7 +211,7 @@ func runBatchStub() {
 						os.Exit(3)
 					}
 				}
-				say("BDONE %d %d %s 12.5 0 0 2", slot, produced, finish)
+				endSlot(slot, produced, finish)
 			}(slot, append([]int(nil), tokens[1:]...))
 		}
 	}
@@ -552,6 +583,38 @@ var _ = Describe("lineengine batch mode", func() {
 		wg.Wait()
 		// The second request ran only after the first one ended.
 		Expect(admitted.After(firstEnd)).To(BeTrue())
+	})
+
+	It("admits a request again when a slot ends right after its BWAIT", func() {
+		// The slot may end while the refused admission is still on its way
+		// back. That end is the room the request waits for, so it must not
+		// be missed: the request is admitted again at once.
+		for i := range 30 {
+			e := batchEngine("STUB_BWAIT=2", "STUB_BWAIT_END=1", "STUB_N=41", "STUB_TICK=5")
+			started := make(chan struct{})
+			firstDone := make(chan error, 1)
+			go func() {
+				defer GinkgoRecover()
+				once := sync.Once{}
+				_, err := e.GenerateBatch(context.Background(), slotReq{tag: 1}, func(lineengine.Token) error {
+					once.Do(func() { close(started) })
+					return nil
+				})
+				firstDone <- err
+			}()
+			<-started
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			var got []int
+			_, err := e.GenerateBatch(ctx, slotReq{tag: 2}, func(t lineengine.Token) error {
+				got = append(got, t.ID)
+				return nil
+			})
+			cancel()
+			Expect(err).ToNot(HaveOccurred(), "iteration %d", i)
+			Expect(got).To(HaveLen(41), "iteration %d", i)
+			Expect(<-firstDone).ToNot(HaveOccurred())
+			e.Close()
+		}
 	})
 
 	It("fails every request when the engine dies in a slot", func() {
