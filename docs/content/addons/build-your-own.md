@@ -281,6 +281,21 @@ sh scripts/addons/zip.sh --addon hello --local-check --out dist/addons
 
 The install needs sign-in to be on, or `--addon-host-ui-grants-without-auth`. See [Install from a file]({{% relref "/addons/install-and-update#install-from-a-file" %}}).
 
+## Script add-ons (preview)
+
+A tool that only reads can be a script instead of a Go program. The source is a folder of plain text: `addon.json` (`id`, `version`, `title`, `description`), `script/main.js` that registers the tools, and optional `tests/*.js` and `skills/<name>/SKILL.md`. It has at most 32 files and 256 KiB together. The `scriptrt` host runs the script in a small JavaScript engine with no file, process, timer or network access, and derives `manifest.json` from the registrations, so the author writes no versions, ranges or schemas.
+
+The host turns the source into the same zip as any other add-on, with `scriptrt` as the executable (`pkg/addons/scripted`):
+
+1. **Check.** The file names and sizes are judged, with no code run.
+2. **Derive.** `scriptrt --check` and `scriptrt --describe` run in a child process with a time limit and a cleared environment.
+3. **Lint.** The derived manifest must ask for nothing beyond read tools: no host operations, credentials, network, provider slots, connectors or UI. A finding of severity `error` stops the build.
+4. **Assemble.** The zip of this server's platform is written with the `scriptrt` binary of the release. The same source gives the same bytes.
+
+The change kind `script_addon` does this for a source that a chat wrote. The proposal holds `{"files": {path: text}}`. When the owner confirms the card, the source is saved in the home folder `scripts/<id>`, and the zip is staged where **Install from file** reads it, for an hour. `scripts/<id>/build.json` holds the link to the install dialog (`/app/addons?file=<id>`), the digest, the tools and the findings. Nothing is installed by the confirmation: an administrator installs from the dialog, which shows "Local file, unsigned" and the access the add-on asks for, as for any file.
+
+This needs a server that ships `scriptrt` for its platform and has script add-ons turned on. Without them the card refuses with "script add-ons are not turned on on this server".
+
 ## Next steps
 
 - A tool that changes something uses another `kind`. See [Action tools]({{% relref "/addons/contract-reference/host-operations#action-tools" %}}) and [Proposals and confirmation]({{% relref "/addons/contract-reference/proposals-and-resources#proposals-and-confirmation" %}}).
