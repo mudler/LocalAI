@@ -1254,6 +1254,8 @@
     "unsignedTitle": "Fichier local, non signé",
     "unsignedNotice": "Personne ne signe ce fichier, donc LocalAI ne peut pas savoir qui l’a créé. Ne l’installez que si vous faites confiance à son origine.",
     "unsignedControlAck": "Je fais confiance à ce fichier et je veux lui donner ce contrôle.",
+    "unsignedThemeAck": "Je fais confiance à ce fichier et je veux ajouter ce thème.",
+    "unsignedThemeNotice": "Rien ne signe ce fichier, LocalAI ne peut donc pas savoir qui l’a créé. C’est un thème : il n’exécute aucun code, mais il change les couleurs de l’interface pour toute personne qui le choisit.",
     "unsignedControlNotice": "Rien ne signe ce fichier, LocalAI ne peut donc pas savoir qui l’a créé. Il demande le contrôle de cette instance, y compris ses identifiants de téléchargement.",
     "unsignedShort": "Fichier local, non signé",
     "badge": "Fichier local, non signé",

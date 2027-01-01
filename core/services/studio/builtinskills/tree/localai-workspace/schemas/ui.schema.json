@@ -11,6 +11,13 @@
       "description": "The colours of the interface. Each theme has a dark and a light mode. localai is the default.",
       "x-ui": { "widget": "palette" }
     },
+    "addonTheme": {
+      "type": "string",
+      "title": "Add-on theme",
+      "description": "The id of an installed theme add-on whose colours replace the theme above. Empty keeps the theme above. If the add-on is turned off or removed, the theme above shows.",
+      "pattern": "^$|^[a-z][a-z0-9-]{0,63}$",
+      "x-ui": { "widget": "addonTheme" }
+    },
     "theme": {
       "enum": ["dark", "light", "system"],
       "title": "Mode",

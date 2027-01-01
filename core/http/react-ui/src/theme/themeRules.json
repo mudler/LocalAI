@@ -1,0 +1,233 @@
+{
+ "schema": 1,
+ "minTextContrast": 4.5,
+ "required": [
+  "canvas",
+  "card",
+  "text",
+  "muted",
+  "accent",
+  "on-accent"
+ ],
+ "roles": [
+  "canvas",
+  "inset",
+  "card",
+  "hover",
+  "text",
+  "muted",
+  "edge",
+  "control-edge",
+  "accent",
+  "on-accent",
+  "accent-text",
+  "accent-wash",
+  "ok",
+  "on-ok",
+  "ok-text",
+  "ok-wash",
+  "warn",
+  "on-warn",
+  "warn-text",
+  "warn-wash",
+  "error",
+  "on-error",
+  "error-text",
+  "error-wash",
+  "inverse",
+  "on-inverse",
+  "series-1",
+  "series-2",
+  "series-3",
+  "series-4",
+  "series-5",
+  "series-6",
+  "grid"
+ ],
+ "textPairs": [
+  [
+   "text",
+   "canvas"
+  ],
+  [
+   "text",
+   "inset"
+  ],
+  [
+   "text",
+   "card"
+  ],
+  [
+   "text",
+   "hover"
+  ],
+  [
+   "text",
+   "accent-wash"
+  ],
+  [
+   "muted",
+   "canvas"
+  ],
+  [
+   "muted",
+   "inset"
+  ],
+  [
+   "muted",
+   "card"
+  ],
+  [
+   "on-accent",
+   "accent"
+  ],
+  [
+   "accent-text",
+   "canvas"
+  ],
+  [
+   "accent-text",
+   "card"
+  ],
+  [
+   "accent-text",
+   "accent-wash"
+  ],
+  [
+   "on-ok",
+   "ok"
+  ],
+  [
+   "ok-text",
+   "canvas"
+  ],
+  [
+   "ok-text",
+   "card"
+  ],
+  [
+   "on-warn",
+   "warn"
+  ],
+  [
+   "warn-text",
+   "canvas"
+  ],
+  [
+   "warn-text",
+   "card"
+  ],
+  [
+   "on-error",
+   "error"
+  ],
+  [
+   "error-text",
+   "canvas"
+  ],
+  [
+   "error-text",
+   "card"
+  ],
+  [
+   "ok-text",
+   "ok-wash"
+  ],
+  [
+   "warn-text",
+   "warn-wash"
+  ],
+  [
+   "error-text",
+   "error-wash"
+  ],
+  [
+   "muted",
+   "hover"
+  ],
+  [
+   "muted",
+   "accent-wash"
+  ],
+  [
+   "error-text",
+   "hover"
+  ],
+  [
+   "on-inverse",
+   "inverse"
+  ]
+ ],
+ "base": {
+  "light": {
+   "canvas": "#fff4dc",
+   "inset": "#f9e6bd",
+   "card": "#fffdf7",
+   "hover": "#f3dca8",
+   "text": "#232a52",
+   "muted": "#4d5478",
+   "edge": "#e6d9bd",
+   "control-edge": "#6c78b0",
+   "accent": "#4a5aa0",
+   "on-accent": "#ffffff",
+   "accent-text": "#3d4c93",
+   "accent-wash": "#dfe4f7",
+   "ok": "#1f7a4c",
+   "on-ok": "#ffffff",
+   "ok-text": "#1d6e46",
+   "ok-wash": "#dcefe3",
+   "warn": "#8c5400",
+   "on-warn": "#ffffff",
+   "warn-text": "#7a4a00",
+   "warn-wash": "#f8e6c4",
+   "error": "#b3261e",
+   "on-error": "#ffffff",
+   "error-text": "#a51d16",
+   "error-wash": "#f8dcd8",
+   "inverse": "#232a52",
+   "on-inverse": "#fff4dc",
+   "series-1": "#3a732c",
+   "series-2": "#6e519d",
+   "series-3": "#9a4729",
+   "series-4": "#006d93",
+   "series-5": "#c26e16",
+   "series-6": "#97386b",
+   "grid": "#e8dcc2"
+  },
+  "dark": {
+   "canvas": "#0c1211",
+   "inset": "#080d0c",
+   "card": "#141c1b",
+   "hover": "#1f2a29",
+   "text": "#fff4dc",
+   "muted": "#b9bfd0",
+   "edge": "#27332f",
+   "control-edge": "#6f7fbd",
+   "accent": "#7f8fd0",
+   "on-accent": "#0c1211",
+   "accent-text": "#9aa8e0",
+   "accent-wash": "#1d2442",
+   "ok": "#7fd39b",
+   "on-ok": "#0c1211",
+   "ok-text": "#8fdcaa",
+   "ok-wash": "#14291f",
+   "warn": "#ffc93c",
+   "on-warn": "#0c1211",
+   "warn-text": "#ffd466",
+   "warn-wash": "#2b2410",
+   "error": "#ff9d92",
+   "on-error": "#0c1211",
+   "error-text": "#ffaea5",
+   "error-wash": "#33191a",
+   "inverse": "#fff4dc",
+   "on-inverse": "#0c1211",
+   "series-1": "#69a45c",
+   "series-2": "#9e80d1",
+   "series-3": "#d07758",
+   "series-4": "#299fcd",
+   "series-5": "#cf7b26",
+   "series-6": "#a54477",
+   "grid": "#222d2b"
+  }
+ }
+}

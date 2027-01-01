@@ -249,8 +249,12 @@ type App struct {
 	// its pages.
 	MainPage string `json:"mainPage,omitempty" example:"/app/addons/notes/home"`
 	// HasUI is true when the addon contributes any UI.
-	HasUI      bool   `json:"hasUI"`
-	LaunchMode string `json:"launchMode" example:"always"`
+	HasUI bool `json:"hasUI"`
+	// Theme is the validated colour data of a theme add-on (kind "theme"),
+	// from the verified manifest. The web UI lists it in the Appearance tab
+	// and validates it again before it draws it; it is data, with no code.
+	Theme      *contract.ThemeData `json:"theme,omitempty"`
+	LaunchMode string              `json:"launchMode" example:"always"`
 	// Tools are the tool names of the manifest, at most 32. ToolCount is the
 	// full number. The manifest carries no tool descriptions.
 	Tools     []string `json:"tools"`
@@ -563,6 +567,15 @@ func build(s Snapshot, admin bool) App {
 	if m.Setup != nil {
 		a.Setup, a.Setups = m.Setup.Default(), m.Setup.ByLanguage
 	}
+	if t := m.Capabilities.Theme; t != nil && m.IsTheme() {
+		a.Theme = t.Clone()
+		if t.Title != nil {
+			a.Title, a.Titles = t.Title.Default(), t.Title.ByLanguage
+		}
+		if t.Description != nil {
+			a.Description, a.Descriptions = t.Description.Default(), t.Description.ByLanguage
+		}
+	}
 	if u := m.Capabilities.UI; u != nil {
 		a.HasUI = true
 		if u.Title != nil {
@@ -627,6 +640,10 @@ func networkView(title string, n *contract.NetworkCapability, controls []string)
 func state(s Snapshot) string {
 	if !s.Enabled {
 		return "stopped"
+	}
+	// A theme add-on has no process: an enabled one is in effect.
+	if s.Receipt.Manifest.IsTheme() {
+		return "running"
 	}
 	switch s.State {
 	case "running", "starting", "failed", "stopped":

@@ -1250,6 +1250,8 @@
     "unsignedTitle": "Berkas lokal, tanpa tanda tangan",
     "unsignedNotice": "Tidak ada yang menandatangani berkas ini, jadi LocalAI tidak bisa tahu siapa yang membuatnya. Pasang hanya jika Anda memercayai asalnya.",
     "unsignedControlAck": "Saya memercayai berkas ini dan ingin memberinya kendali tersebut.",
+    "unsignedThemeAck": "Saya memercayai berkas ini dan ingin menambahkan tema ini.",
+    "unsignedThemeNotice": "Tidak ada tanda tangan pada berkas ini, sehingga LocalAI tidak dapat mengetahui pembuatnya. Berkas ini adalah tema: tidak menjalankan kode, tetapi mengubah warna antarmuka bagi semua orang yang memilihnya.",
     "unsignedControlNotice": "Tidak ada tanda tangan pada berkas ini, sehingga LocalAI tidak dapat mengetahui pembuatnya. Berkas ini meminta kendali atas instance ini, termasuk kredensial unduhannya.",
     "unsignedShort": "Berkas lokal, tanpa tanda tangan",
     "badge": "Berkas lokal, tanpa tanda tangan",

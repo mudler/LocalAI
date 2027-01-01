@@ -51,6 +51,8 @@ export default function SchemaFields({ name, fields, values, onChange, notes = {
   const pre = idPrefix || `wk-${name}`
 
   return fields.map(f => {
+    // The theme add-on chosen is set by the palette picker, which has no field of its own for it.
+    if (f.widget === 'addonTheme') return null
     const id = `${pre}-${f.key}`
     const value = values?.[f.key] ?? ''
     const label = t(`wellKnown.fields.${name}.${f.key}.label`, { defaultValue: f.label })
@@ -99,7 +101,13 @@ export default function SchemaFields({ name, fields, values, onChange, notes = {
         control = <EmptyChatField id={id} name={name} value={values?.[f.key]} properties={f.properties} disabled={disabled} describedBy={describedBy} onChange={v => onChange(f.key, v)} />
         break
       case 'palette':
-        control = <PaletteField id={id} name={name} value={values?.[f.key]} theme={values?.theme} disabled={disabled} label={label} describedBy={describedBy} onChange={v => onChange(f.key, v)} />
+        control = (
+          <PaletteField
+            id={id} name={name} value={values?.[f.key]} addonTheme={values?.addonTheme} theme={values?.theme} disabled={disabled} label={label} describedBy={describedBy}
+            onChange={v => { onChange(f.key, v); if (values?.addonTheme) onChange('addonTheme', '') }}
+            onPickAddon={a => onChange('addonTheme', a)}
+          />
+        )
         break
       case 'look':
         control = <LookField id={id} name={name} value={values?.[f.key]} disabled={disabled} describedBy={describedBy} onChange={v => onChange(f.key, v)} />

@@ -1250,6 +1250,8 @@
     "unsignedTitle": "Local file, unsigned",
     "unsignedNotice": "Nothing signs this file, so LocalAI cannot tell who made it. Install it only if you trust where it came from.",
     "unsignedControlAck": "I trust this file and want to give it this control.",
+    "unsignedThemeAck": "I trust this file and want to add this theme.",
+    "unsignedThemeNotice": "Nothing signs this file, so LocalAI cannot tell who made it. It is a theme: it runs no code, but it changes the colours of the interface for everyone who picks it.",
     "unsignedControlNotice": "Nothing signs this file, so LocalAI cannot tell who made it. It asks for control of this instance, including its download credentials.",
     "unsignedShort": "Local file, unsigned",
     "badge": "Local file, unsigned",

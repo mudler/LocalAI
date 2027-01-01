@@ -1,5 +1,6 @@
 import { readStored, writeStored } from './storage.js'
 import { DEFAULT_PALETTE, isPalette, normalizePalette } from './palette.js'
+import { isAddonThemeId, themesFromApps } from '../theme/addonThemes.js'
 
 // The theme is kept in three places, each with one job:
 //   ui.json `theme`            the choice itself, when the person may use that file
@@ -52,6 +53,51 @@ export function writePalette(account, palette, storage) {
 }
 
 export const paletteStorageNames = (account) => ['palette', ...(account ? [paletteName(account)] : [])]
+
+// A theme add-on chosen in place of a bundled palette: ui.json `addonTheme`
+// holds the add-on id, and this browser keeps a copy per account like the
+// palette. The bundled palette stays what the page shows when the add-on is
+// turned off or removed. An id that is not an add-on id reads as none.
+const addonThemeName = (account) => (account ? `addon-theme:${account}` : 'addon-theme')
+
+export function readAddonTheme(account, storage) {
+  const own = account ? readStored(addonThemeName(account), [], storage) : null
+  const v = own ?? readStored('addon-theme', [], storage)
+  return isAddonThemeId(v) ? v : ''
+}
+
+export function writeAddonTheme(account, id, storage) {
+  if (id !== '' && !isAddonThemeId(id)) return
+  if (account) writeStored(addonThemeName(account), id, storage)
+  writeStored('addon-theme', id, storage)
+}
+
+export const addonThemeStorageNames = (account) => ['addon-theme', ...(account ? [addonThemeName(account)] : [])]
+
+// The add-on id of ui.json to apply, '' for none, or null when nothing is to
+// be applied: only a value that differs from the one applied last counts, as
+// for the theme and the palette. A key that is absent or not an id is left.
+export function uiAddonThemeToApply(applied, uiValue) {
+  if (uiValue !== '' && !isAddonThemeId(uiValue)) return null
+  return uiValue === applied ? null : uiValue
+}
+
+// The themes of the last answer of the apps list, kept per account so the
+// first paint after a reload shows the chosen theme before the list is read
+// again. Only what the page needs is kept, and it is checked again on read.
+const themeListName = (account) => (account ? `addon-themes:${account}` : 'addon-themes')
+
+export function readAddonThemeList(account, storage) {
+  try {
+    const apps = JSON.parse(readStored(themeListName(account), [], storage) || '[]')
+    return themesFromApps(apps)
+  } catch { return [] }
+}
+
+export function writeAddonThemeList(account, list, storage) {
+  const apps = list.map((t) => ({ id: t.id, enabled: true, version: t.version, theme: t.theme }))
+  writeStored(themeListName(account), JSON.stringify(apps), storage)
+}
 
 // The palette to apply from ui.json, or null when nothing is to be applied,
 // by the same rule as the theme. A name this build does not know means

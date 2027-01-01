@@ -618,7 +618,9 @@ func (m *Manager) approvedGrant(ctx context.Context, cmd LifecycleCommand, r pac
 // operation of the package off. There is then no control to confirm, and
 // nobody who could confirm it.
 func (m *Manager) lockedOut(r packages.PackageReceipt) bool {
-	if !m.grantsLocked.Load() {
+	// A theme holds no privileged operation, so a lock of the grants leaves
+	// nothing off: the acknowledgement stays.
+	if !m.grantsLocked.Load() || r.Manifest.IsTheme() {
 		return false
 	}
 	auth := hostops.ForPackage(m.hostAuthority(), r.HostPackage())

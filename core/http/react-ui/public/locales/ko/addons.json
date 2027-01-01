@@ -1250,6 +1250,8 @@
     "unsignedTitle": "로컬 파일, 서명 없음",
     "unsignedNotice": "이 파일에는 서명한 사람이 없어서 LocalAI는 누가 만들었는지 알 수 없습니다. 출처를 신뢰할 때만 설치하세요.",
     "unsignedControlAck": "이 파일을 신뢰하며 이 제어 권한을 부여하겠습니다.",
+    "unsignedThemeAck": "이 파일을 신뢰하며 이 테마를 추가하겠습니다.",
+    "unsignedThemeNotice": "이 파일에는 서명이 없어 LocalAI가 누가 만들었는지 알 수 없습니다. 이 파일은 테마입니다. 코드를 실행하지는 않지만, 이 테마를 고른 모든 사람에게 인터페이스 색상을 바꿉니다.",
     "unsignedControlNotice": "이 파일에는 서명이 없어 LocalAI가 누가 만들었는지 알 수 없습니다. 이 파일은 다운로드 자격 증명을 포함해 이 인스턴스의 제어 권한을 요청합니다.",
     "unsignedShort": "로컬 파일, 서명 없음",
     "badge": "로컬 파일, 서명 없음",

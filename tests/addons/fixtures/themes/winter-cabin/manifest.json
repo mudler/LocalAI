@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "winter-cabin",
+  "version": "1.0.0",
+  "kind": "theme",
+  "os": "any",
+  "arch": "any",
+  "featureLevel": 44,
+  "host": { "min": 1, "max": 1 },
+  "api": { "min": 2, "max": 2 },
+  "protocol": { "min": 1, "max": 1 },
+  "dataFormat": { "min": 1, "max": 1 },
+  "capabilities": {
+    "theme": {
+      "schema": 1,
+      "title": { "en": "Winter cabin", "it": "Baita d'inverno" },
+      "description": { "en": "A cold blue night with a warm lamp." },
+      "roles": {
+        "dark": {
+          "canvas": "#0d1520", "inset": "#0a1119", "card": "#152131", "hover": "#1d2d42",
+          "text": "#e6edf5", "muted": "#9fb0c3", "edge": "#243650", "control-edge": "#7f95b0",
+          "accent": "#7fb8ff", "on-accent": "#06111e", "accent-text": "#a9cfff", "accent-wash": "#1a3050",
+          "ok": "#7fd6a0", "warn": "#f0c36a", "error": "#ff8f8f"
+        },
+        "light": {
+          "canvas": "#eef3f8", "inset": "#e2eaf2", "card": "#ffffff", "hover": "#d6e1ed",
+          "text": "#0f1c2b", "muted": "#3c4f63", "edge": "#c9d6e3", "control-edge": "#5d7389",
+          "accent": "#1f5fae", "on-accent": "#ffffff", "accent-text": "#1a5193", "accent-wash": "#dbe8f6"
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,12 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, u
 import { AuthContext } from '../context/authState'
 import { wellKnownStore } from '../hooks/useWellKnown'
 import { onStored } from '../utils/storage'
-import { isTheme, readTheme, writeTheme, saveUiTheme, themeStorageNames, readPalette, writePalette, paletteStorageNames } from '../utils/theme'
+import { isTheme, readTheme, writeTheme, saveUiTheme, themeStorageNames, readPalette, writePalette, paletteStorageNames,
+  readAddonTheme, writeAddonTheme, addonThemeStorageNames, readAddonThemeList, writeAddonThemeList } from '../utils/theme'
+import { isAddonThemeId, addonThemeSheet, themeRoles } from '../theme/addonThemes'
+import { readAddonThemes } from '../theme/readAddonThemes'
+import { apiUrl } from '../utils/basePath'
+import { FEATURE_ADDONS } from '../utils/capabilities'
 import { DEFAULT_PALETTE, isPalette } from '../utils/palette'
 import { themeOf } from '../theme/palettes'
 
@@ -24,12 +29,31 @@ function crossFade(change) {
 // The browser chrome of a phone takes the page colour. index.html names the
 // two of LocalAI by the OS setting; another palette puts its own colour in
 // both, and LocalAI puts them back.
-function paintBrowserChrome(palette, theme) {
+function paintBrowserChrome(palette, theme, addon) {
   const mode = theme === 'light' ? 'light' : 'dark'
+  // A theme add-on that defines this mode paints the chrome with its canvas.
+  const addonCanvas = addon?.theme?.roles?.[mode] ? themeRoles(addon.theme, mode).canvas : null
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     if (meta.dataset.localai === undefined) meta.dataset.localai = meta.content
-    meta.content = palette === DEFAULT_PALETTE ? meta.dataset.localai : themeOf(palette)[mode].canvas
+    if (addonCanvas) meta.content = addonCanvas
+    else meta.content = palette === DEFAULT_PALETTE ? meta.dataset.localai : themeOf(palette)[mode].canvas
   }
+}
+
+const STYLE_ID = 'localai-addon-theme'
+
+// One style element holds the block of the theme in use and the swatches of
+// every listed theme. The text comes from addonThemeSheet, which builds it
+// from checked colours only.
+function paintAddonSheet(css) {
+  let el = document.getElementById(STYLE_ID)
+  if (!css) { el?.remove(); return }
+  if (!el) {
+    el = document.createElement('style')
+    el.id = STYLE_ID
+    document.head.appendChild(el)
+  }
+  if (el.textContent !== css) el.textContent = css
 }
 
 // ThemeProvider sits below AuthProvider: the browser copy of the theme and the
@@ -41,36 +65,85 @@ export function ThemeProvider({ children }) {
   const auth = useContext(AuthContext)
   const account = auth?.user?.id || ''
   const canUseUi = !!auth && (!auth.hasFeature || auth.hasFeature('chats'))
-  const read = (a) => ({ account: a, theme: readTheme(a), palette: readPalette(a) })
+  const read = (a) => ({ account: a, theme: readTheme(a), palette: readPalette(a), addon: readAddonTheme(a), themes: readAddonThemeList(a) })
   const [state, setState] = useState(() => read(account))
   const [preview, setPreview] = useState(null)
   const [palettePreview, setPalettePreview] = useState(null)
   // The account is known after the first paint: take its own copy, in the
   // same render, so the copy of the other account is never overwritten.
   if (state.account !== account) setState(read(account))
-  const { theme, palette } = state.account === account ? state : read(account)
+  const { theme, palette, addon, themes } = state.account === account ? state : read(account)
   const shown = preview || theme
   const shownPalette = palettePreview || palette
+  // A theme add-on replaces the bundled palette only while it is installed,
+  // turned on and valid: otherwise the palette shows, and the choice stays
+  // so the theme comes back with the add-on.
+  const [addonPreview, setAddonPreview] = useState(null)
+  const wantedAddon = addonPreview !== null ? addonPreview : addon
+  const shownAddon = themes.find((t) => t.id === wantedAddon) || null
   const setThemeState = useCallback((next) => setState((s) => (s.theme === next ? s : { ...s, theme: next })), [])
 
   const setPaletteState = useCallback((next) => setState((s) => (s.palette === next ? s : { ...s, palette: next })), [])
 
+  const setAddonState = useCallback((next) => setState((s) => (s.addon === next ? s : { ...s, addon: next })), [])
+  const setThemesState = useCallback((next) => setState((s) => (JSON.stringify(s.themes) === JSON.stringify(next) ? s : { ...s, themes: next })), [])
+
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', shown)
-    document.documentElement.setAttribute('data-palette', shownPalette)
-    paintBrowserChrome(shownPalette, shown)
-  }, [shown, shownPalette])
+    const root = document.documentElement
+    root.setAttribute('data-theme', shown)
+    if (shownAddon) {
+      // The theme is checked against the LocalAI colours, so it sits on them.
+      root.setAttribute('data-palette', DEFAULT_PALETTE)
+      root.setAttribute('data-addon-theme', shownAddon.id)
+    } else {
+      root.setAttribute('data-palette', shownPalette)
+      root.removeAttribute('data-addon-theme')
+    }
+    paintBrowserChrome(shownPalette, shown, shownAddon)
+  }, [shown, shownPalette, shownAddon])
+  useEffect(() => { paintAddonSheet(addonThemeSheet(themes, shownAddon?.id)) }, [themes, shownAddon])
   useEffect(() => {
     writeTheme(state.account, state.theme)
     writePalette(state.account, state.palette)
+    writeAddonTheme(state.account, state.addon)
+    writeAddonThemeList(state.account, state.themes)
   }, [state])
+
+  // The list of theme add-ons: read when the account is known, when the tab
+  // comes back and when the Appearance tab opens, so an add-on that was
+  // turned off or removed stops showing on the next read.
+  const allowed = !!auth && (!auth.hasFeature || auth.hasFeature(FEATURE_ADDONS))
+  const allowedRef = useRef(allowed)
+  allowedRef.current = allowed
+  const reading = useRef(null)
+  const refreshAddonThemes = useCallback(async () => {
+    if (!allowedRef.current) { setThemesState([]); return }
+    reading.current?.abort()
+    const ctl = new AbortController()
+    reading.current = ctl
+    const out = await readAddonThemes({ url: apiUrl('/api/addons/apps'), signal: ctl.signal })
+    if (ctl.signal.aborted || out.failed) return
+    setThemesState(out.list)
+  }, [setThemesState])
+  // Only a settled session reads: while it loads, the copy of the last answer
+  // stays on the page, and it is never replaced by an empty list.
+  // Without authentication the status is 'anonymous' and the list is readable.
+  const settled = !!auth && auth.status !== 'loading' && auth.status !== 'unreachable'
+  useEffect(() => {
+    if (!settled) return undefined
+    refreshAddonThemes()
+    const again = () => { if (!document.hidden) refreshAddonThemes() }
+    document.addEventListener('visibilitychange', again)
+    return () => { document.removeEventListener('visibilitychange', again); reading.current?.abort() }
+  }, [settled, account, allowed, refreshAddonThemes])
 
   // Another tab changed the choice.
   useEffect(() => {
     const offs = themeStorageNames(account).map((name) => onStored(name, (v) => { if (isTheme(v)) setThemeState(v) }))
     offs.push(...paletteStorageNames(account).map((name) => onStored(name, (v) => { if (isPalette(v)) setPaletteState(v) })))
+    offs.push(...addonThemeStorageNames(account).map((name) => onStored(name, (v) => { if (v === '' || isAddonThemeId(v)) setAddonState(v) })))
     return () => offs.forEach((off) => off())
-  }, [account, setThemeState, setPaletteState])
+  }, [account, setThemeState, setPaletteState, setAddonState])
 
   const setTheme = useCallback((next) => { if (isTheme(next)) setThemeState(next) }, [setThemeState])
   // A preview equal to the real theme is no preview: a later toggle must show.
@@ -85,6 +158,8 @@ export function ThemeProvider({ children }) {
   paletteRef.current = palette
   const shownPaletteRef = useRef(shownPalette)
   shownPaletteRef.current = shownPalette
+  const shownAddonRef = useRef(shownAddon)
+  shownAddonRef.current = shownAddon
   const previewPalette = useCallback((next) => {
     const wanted = isPalette(next) && next !== paletteRef.current ? next : null
     const showing = wanted || paletteRef.current
@@ -93,9 +168,20 @@ export function ThemeProvider({ children }) {
       return
     }
     crossFade(() => {
-      document.documentElement.setAttribute('data-palette', showing)
+      // Under a theme add-on the page sits on LocalAI; the effect above sets it.
+      if (!shownAddonRef.current) document.documentElement.setAttribute('data-palette', showing)
       setPalettePreview(wanted)
     })
+  }, [])
+
+  const setAddonTheme = useCallback((next) => { if (next === '' || isAddonThemeId(next)) setAddonState(next) }, [setAddonState])
+  useEffect(() => { setAddonPreview(null) }, [addon])
+  const addonRef = useRef(addon)
+  addonRef.current = addon
+  // previewAddonTheme shows a theme add-on (or '' for none) without keeping
+  // it, as previewPalette does; null puts the real choice back.
+  const previewAddonTheme = useCallback((next) => {
+    setAddonPreview(typeof next === 'string' && next !== addonRef.current ? next : null)
   }, [])
 
   // The toggle switches dark and light inside the palette. The choice goes to
@@ -113,8 +199,12 @@ export function ThemeProvider({ children }) {
   }, [theme, setThemeState])
 
   const value = useMemo(
-    () => ({ theme: shown, toggleTheme, setTheme, previewTheme, palette: shownPalette, setPalette, previewPalette }),
-    [shown, toggleTheme, setTheme, previewTheme, shownPalette, setPalette, previewPalette],
+    () => ({
+      theme: shown, toggleTheme, setTheme, previewTheme, palette: shownPalette, setPalette, previewPalette,
+      addonThemes: themes, addonTheme: shownAddon ? shownAddon.id : '', chosenAddonTheme: addon,
+      setAddonTheme, previewAddonTheme, refreshAddonThemes,
+    }),
+    [shown, toggleTheme, setTheme, previewTheme, shownPalette, setPalette, previewPalette, themes, shownAddon, addon, setAddonTheme, previewAddonTheme, refreshAddonThemes],
   )
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

@@ -1250,6 +1250,8 @@
     "unsignedTitle": "Yerel dosya, imzasız",
     "unsignedNotice": "Hiçbir şey bu dosyayı imzalamıyor, bu yüzden LocalAI kimin yaptığını söyleyemez. Yalnızca geldiği yere güveniyorsan kur.",
     "unsignedControlAck": "Bu dosyaya güveniyorum ve ona bu denetimi vermek istiyorum.",
+    "unsignedThemeAck": "Bu dosyaya güveniyorum ve bu temayı eklemek istiyorum.",
+    "unsignedThemeNotice": "Bu dosyayı hiçbir şey imzalamıyor, bu yüzden LocalAI onu kimin yaptığını bilemez. Bu bir temadır: kod çalıştırmaz, ancak onu seçen herkes için arayüzün renklerini değiştirir.",
     "unsignedControlNotice": "Bu dosyayı hiçbir şey imzalamıyor, bu yüzden LocalAI onu kimin yaptığını bilemez. Dosya, indirme kimlik bilgileri dahil bu örneğin denetimini istiyor.",
     "unsignedShort": "Yerel dosya, imzasız",
     "badge": "Yerel dosya, imzasız",

@@ -383,7 +383,11 @@ func (i *Installer) inspectStage(dir string, signedBundle bool) (contract.Manife
 	if e = contract.ValidateManifest(m, i.Host); e != nil {
 		return contract.Manifest{}, stagedImages{}, nil, e
 	}
-	assets := []string{m.Executable}
+	// A theme add-on has no executable: its colours are in the manifest.
+	var assets []string
+	if !m.IsTheme() {
+		assets = append(assets, m.Executable)
+	}
 	if u := m.Capabilities.UI; u != nil {
 		assets = append(assets, u.Entry)
 		assets = append(assets, u.CSS...)

@@ -513,6 +513,10 @@ picked. Each theme has a dark and a light variant.
   the browser only.
 - A theme in `ui.json` wins over the browser copy. An id that LocalAI does not
   know shows the LocalAI theme.
+- An installed [theme add-on]({{% relref "/addons/theme-addons" %}}) shows in the
+  same picker after the themes above. Picking one saves `addonTheme` (the id
+  of the add-on) in `ui.json` and keeps your `palette`, which shows again if
+  the add-on is turned off or removed.
 - A font you set in `look` replaces the monospace font of Terminal in messages
   and the message box.
 - The accent colours that an administrator sets in the branding apply on every
