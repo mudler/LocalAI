@@ -17,6 +17,7 @@ Install the server with a script, a binary, a container or Helm. Windows has a P
 | Windows on amd64 | PowerShell script or binary | [Windows]({{% relref "/start/install/windows" %}}) |
 | An Intel Mac, a server, or a GPU image | Container | [Containers]({{% relref "/start/install/containers" %}}) |
 | A cluster | Helm chart | [Kubernetes]({{% relref "/start/install/kubernetes" %}}) |
+| An x86-64 computer to dedicate to LocalAI | Appliance ISO | [Appliance]({{% relref "/start/install/appliance" %}}) |
 | An Android phone, and a server to connect to | Android app | [Android app]({{% relref "/start/install/android" %}}) |
 | A change to the code | Source | [Build from source]({{% relref "/contributing/build-from-source" %}}) |
 

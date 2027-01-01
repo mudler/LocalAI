@@ -1,0 +1,21 @@
+# Creates the localai user from the extension's sysusers.d entry.
+#
+# systemd merges the extension (systemd-sysext.service) after
+# systemd-sysusers.service has run, so the entry in /usr/lib/sysusers.d would
+# never be applied by the regular boot. ExecStartPre=+systemd-sysusers in
+# local-ai.service does not work either, because systemd resolves User=localai
+# before it runs the command (status 217/USER). This unit runs it first.
+#
+# /etc is not persistent on the appliance, so the user is created again on
+# every boot. StateDirectory= in local-ai.service keeps /var/lib/local-ai owned
+# by the user if its UID ever changes.
+[Unit]
+Description=Create the LocalAI user
+DefaultDependencies=no
+After=systemd-sysusers.service
+Before=local-ai.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemd-sysusers /usr/lib/sysusers.d/local-ai.conf

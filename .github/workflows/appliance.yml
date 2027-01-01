@@ -1,0 +1,281 @@
+name: 'appliance ISO'
+# Builds the LocalAI appliance, an installable ISO of Kairos on Hadron with
+# LocalAI started at boot (appliance/Dockerfile,
+# docs/content/start/install/appliance.md).
+#
+#   pull request   the ISO is an artifact of the run, to try the change (a
+#                  pull request from a fork or Dependabot builds no ISO)
+#   push to master the same, to try the latest master
+#   release        release.yaml calls this workflow after goreleaser, and the
+#                  ISO and its checksum are attached to the release
+#
+# LocalAI is not in the OS image. The `extension` job packs the binary into a
+# systemd system extension (local-ai.sysext.raw) and pushes it to
+# ghcr.io/mudler/localai-appliance-extension. The ISO carries the digest-pinned
+# reference, and the installer downloads the extension from there.
+#
+# The workflow token of a pull request from a fork or opened by Dependabot is
+# read-only and cannot push packages. For such a run, and for a run with
+# `embed_extension`, the extension is an artifact of the run and no ISO is
+# built.
+#
+# The ISO is built by Kairos's reusable factory workflow, the one Kairos builds
+# its own images with, on GitHub-hosted runners. It is a standard-boot image
+# (GRUB, no Secure Boot signing).
+on:
+  pull_request:
+    paths:
+      - 'appliance/**'
+      - '.github/workflows/appliance.yml'
+  push:
+    branches:
+      - master
+    # Same filter as master-dev-binary.yml: gallery metadata, docs, examples
+    # and markdown never enter the binary.
+    paths-ignore:
+      - 'gallery/**'
+      - 'docs/**'
+      - 'examples/**'
+      - '**/*.md'
+  workflow_call:
+    inputs:
+      release:
+        description: 'Attach the ISO to the release of the tag being built'
+        type: boolean
+        default: false
+      embed_extension:
+        description: 'Keep the extension as an artifact of the run instead of pushing it to ghcr.io (no ISO is built)'
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      embed_extension:
+        description: 'Keep the extension as an artifact of the run instead of pushing it to ghcr.io (no ISO is built). Always on for a branch other than master'
+        type: boolean
+        default: false
+
+concurrency:
+  group: appliance-${{ github.event.pull_request.number || github.ref }}-${{ github.repository }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master') }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The LocalAI binary of this commit, built as the release builds it
+  # (.goreleaser.yaml, static, CGO_ENABLED=0: Hadron is a musl system).
+  binary:
+    if: github.repository == 'mudler/LocalAI'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      base_image: ${{ steps.base.outputs.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # The Hadron image is written once, in the FROM line of
+      # appliance/Dockerfile, where Dependabot updates it. The factory gets the
+      # same one as base_image.
+      - name: Read the base image
+        id: base
+        run: |
+          set -euo pipefail
+          image="$(sed -n -E 's/^FROM (ghcr\.io\/kairos-io\/hadron:[^ ]+)$/\1/p' appliance/Dockerfile)"
+          [ -n "$image" ] || { echo "::error::appliance/Dockerfile has no 'FROM ghcr.io/kairos-io/hadron:...' line"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      # A tag build is named after its tag. Anything else is named like
+      # `git describe` in the Makefile, matching only release tags so the
+      # moving dev-master tag never names it.
+      - name: Set the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then version="$REF_NAME"; else version="$(git describe --tags --match 'v*' --always)"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install goreleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: v2.11.0
+          install-only: true
+      # The same target a local `make appliance` runs, so CI and local builds
+      # make the binary the same way.
+      - name: Build the server binary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: make appliance-binary GORELEASER=goreleaser APPLIANCE_VERSION="$VERSION"
+      - name: Check the binary is static
+        run: |
+          file build/appliance/binary/local-ai | grep -q 'statically linked' ||
+            { echo "::error::local-ai is not statically linked, and Hadron has no glibc"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: appliance-localai-binary
+          path: build/appliance/binary/local-ai
+          if-no-files-found: error
+          retention-days: 1
+
+  # Packs the binary into the system extension. The extension is pushed to
+  # ghcr.io, and the ISO gets its digest-pinned reference. A pull request from
+  # a fork or opened by Dependabot has a read-only token and cannot push, so
+  # there (and when embed_extension is set, and on a manual run of another
+  # branch than master) the extension is kept as an artifact of the run and no
+  # ISO is built.
+  extension:
+    needs: binary
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      # oci://ghcr.io/mudler/localai-appliance-extension@sha256:<digest>, empty
+      # when the extension is not pushed.
+      ref: ${{ steps.push.outputs.ref }}
+      embed: ${{ steps.mode.outputs.embed }}
+    env:
+      REPOSITORY: ghcr.io/mudler/localai-appliance-extension
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Decide whether to push the extension
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          RELEASE: ${{ inputs.release }}
+          EMBED_INPUT: ${{ inputs.embed_extension }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          embed=false
+          tags=""
+          if [ "$EMBED_INPUT" = true ]; then
+            embed=true
+          elif [ "$RELEASE" = true ] && [ "$REF_TYPE" = tag ]; then
+            tags="$REF_NAME"
+          elif [ "$EVENT" = pull_request ]; then
+            if [ "$HEAD_REPO" != "$REPO" ] || [ "$PR_AUTHOR" = 'dependabot[bot]' ]; then embed=true; else tags="pr-$PR_NUMBER"; fi
+          elif [ "$REF" = refs/heads/master ]; then
+            tags="master,master-${SHA:0:7}"
+          else
+            embed=true
+          fi
+          echo "embed=$embed" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with:
+          name: appliance-localai-binary
+          path: ${{ runner.temp }}/binary
+      # The artifact does not keep the executable bit.
+      - name: Build the extension
+        run: |
+          set -euo pipefail
+          chmod +x "$RUNNER_TEMP/binary/local-ai"
+          make appliance-extension APPLIANCE_BINARY="$RUNNER_TEMP/binary/local-ai" \
+            AURORABOOT_IMAGE=quay.io/kairos/auroraboot:v4.9.3
+      - name: Keep the extension as an artifact
+        if: steps.mode.outputs.embed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/extension"
+          cp build/appliance/local-ai.sysext.raw "$RUNNER_TEMP/extension/"
+          {
+            echo "The extension was not pushed to ghcr.io and no ISO was built for this run."
+            echo "The token of a pull request from a fork or opened by Dependabot cannot push packages, and the ISO factory cannot yet carry an extension on the ISO itself."
+            echo "The extension is the artifact \`appliance-localai-extension\` of this run."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: steps.mode.outputs.embed == 'true'
+        with:
+          name: appliance-localai-extension
+          path: ${{ runner.temp }}/extension
+          if-no-files-found: error
+          retention-days: 7
+      - uses: oras-project/setup-oras@v2.0.5
+        if: steps.mode.outputs.embed != 'true'
+        with:
+          version: 1.5.0
+      - name: Log in to ghcr.io
+        if: steps.mode.outputs.embed != 'true'
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+      # Run from the directory of the file so that the layer title is the bare
+      # file name. An ISO built with an empty or malformed reference would
+      # have no LocalAI and still pass the image check, so the reference is
+      # checked before it is published as an output. The installer pulls
+      # without credentials, so the pushed digest must also be fetchable
+      # after a logout.
+      - name: Push the extension
+        id: push
+        if: steps.mode.outputs.embed != 'true'
+        env:
+          TAGS: ${{ steps.mode.outputs.tags }}
+        run: |
+          set -euo pipefail
+          [ -n "$TAGS" ] || { echo "::error::no tag for this run"; exit 1; }
+          cd build/appliance
+          digest="$(oras push --artifact-type application/vnd.kairos.sysext.raw \
+            --format go-template='{{.digest}}' \
+            "$REPOSITORY:$TAGS" local-ai.sysext.raw:application/vnd.kairos.sysext.raw)"
+          ref="oci://$REPOSITORY@$digest"
+          [[ "$ref" =~ ^oci://ghcr\.io/mudler/localai-appliance-extension@sha256:[0-9a-f]{64}$ ]] ||
+            { echo "::error::unexpected extension reference: $ref"; exit 1; }
+          oras logout ghcr.io
+          oras manifest fetch "$REPOSITORY@$digest" >/dev/null ||
+            { echo "::error::the installer pulls the extension anonymously, so the package ghcr.io/mudler/localai-appliance-extension must be public. An org admin changes that once in the package settings."; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "The extension is \`$ref\` (tags: $TAGS)." >> "$GITHUB_STEP_SUMMARY"
+
+  iso:
+    needs: [binary, extension]
+    # The ISO is built only for a pushed extension: with an empty reference
+    # the ISO would have no LocalAI. The embedded case waits for the factory
+    # to take the extension as an input and carry it on the ISO.
+    if: needs.extension.outputs.embed != 'true' && needs.extension.outputs.ref != ''
+    # The factory declares these for its build and sign jobs, and a caller
+    # must grant at least what a called job declares. Nothing here pushes an
+    # image or signs: registry_domain and cosign are unset. On a pull request
+    # from a fork GitHub hands the token read-only access anyway.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+      security-events: write
+      actions: read
+    # A Kairos master commit: no release has yet the runs_on input, test keys
+    # for outside callers and bare file names in the .sha256 files. Pin to
+    # the release tag once one has them.
+    uses: kairos-io/kairos/.github/workflows/reusable-factory.yaml@e77385f381ca63e1752b1bb649bb0b7b6ef9aa8c
+    with:
+      dockerfile_path: appliance/Dockerfile
+      # The Dockerfile builds FROM this image itself; the factory reads it to
+      # name and label what it builds.
+      base_image: ${{ needs.binary.outputs.base_image }}
+      model: generic
+      arch: amd64
+      version: ${{ needs.binary.outputs.version }}
+      trusted_boot: false
+      iso: true
+      build_args: LOCALAI_EXTENSION=${{ needs.extension.outputs.ref }}
+      custom_artifact_format: local-ai-appliance-$VERSION-$ARCH
+      release: ${{ inputs.release || false }}
