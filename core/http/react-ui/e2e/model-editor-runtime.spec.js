@@ -367,7 +367,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 41 + 43 + 4)
+    expect(written).toHaveLength(1 + 41 + 44 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
