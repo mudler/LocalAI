@@ -165,9 +165,14 @@ const CauseUnsignedNotAcknowledged = "unsigned_not_acknowledged"
 
 // needsUnsignedAck reports whether a package nothing signs asks to control the
 // instance, by a privileged operation (ticked or not) or a credential host.
+// An unsigned theme asks for nothing, but it changes what everyone sees, so
+// it needs the acknowledgement too.
 func needsUnsignedAck(r packages.PackageReceipt) bool {
 	if r.Verification != zipformat.Verification && r.Verification != packages.ManualVerification {
 		return false
+	}
+	if r.Manifest.IsTheme() {
+		return true
 	}
 	required, optional := declared(r)
 	return len(r.Manifest.Capabilities.CredentialHosts) > 0 ||

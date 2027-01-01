@@ -1250,6 +1250,8 @@
     "unsignedTitle": "本地文件，未签名",
     "unsignedNotice": "没有人为此文件签名，因此 LocalAI 无法确定它由谁制作。只有在你信任其来源时才安装。",
     "unsignedControlAck": "我信任此文件，并愿意授予它这一控制权。",
+    "unsignedThemeAck": "我信任此文件，并愿意添加此主题。",
+    "unsignedThemeNotice": "此文件没有任何签名，因此 LocalAI 无法判断它由谁制作。它是一个主题：不运行任何代码，但会为选择它的所有人更改界面颜色。",
     "unsignedControlNotice": "此文件没有任何签名，因此 LocalAI 无法判断它由谁制作。它请求控制此实例，包括其下载凭据。",
     "unsignedShort": "本地文件，未签名",
     "badge": "本地文件，未签名",

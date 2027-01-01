@@ -14,7 +14,8 @@ fields, duplicate keys, trailing values, and nesting beyond 64 levels.
 See `tests/addons/fixtures/contracts` for service-only, headless service/tool,
 page/navigation, chat-action-only, and incompatible-host fixtures.
 
-The required fields are `schemaVersion` (1), `id`, `version`, `executable`, `os`,
+The required fields are `schemaVersion` (1), `id`, `version`, `executable` (not for a
+[theme add-on]({{% relref "/addons/theme-addons" %}}), which has `kind: "theme"` and none), `os`,
 `arch`, `host`, `api`, `protocol`, `dataFormat`, and `capabilities`. The optional
 `osSettings` block holds OS-specific runtime settings (see [OS settings](#os-settings)). Compatibility
 ranges are inclusive positive integer `{min,max}` pairs, not semver expressions.
@@ -184,6 +185,9 @@ level**: one integer that counts the additive manifest features it understands.
 - Level 43 adds no manifest field. A host sends the `language` field of the request
   envelope to an add-on that declares it. See
   [The language of the person]({{% relref "/addons/contract-reference/owner-forwarding#the-language-of-the-person-feature-level-43" %}}).
+- Level 44 adds the top-level `kind` (only `"theme"`) and `capabilities.theme`. A theme
+  add-on has no `executable`, the platform `any`, and no other capability. See
+  [Theme add-ons]({{% relref "/addons/theme-addons" %}}).
 - A host with a lower level refuses the add-on with the plain reason **needs a newer
   LocalAI**. The add-on is not installed and not upgraded. A failed install or upgrade has
   the cause `needs_newer_host`. The host access preview and the upload of a file answer

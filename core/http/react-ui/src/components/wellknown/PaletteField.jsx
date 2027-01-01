@@ -1,6 +1,8 @@
 /* eslint-disable no-unused-vars -- components used only inside JSX look unused to this config, which has no eslint-plugin-react */
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useTheme } from '../../contexts/ThemeContext'
+import { ADDON_PREFIX, titleOf } from '../../theme/addonThemes'
 import Icon from '../Icon'
 import { PALETTE_IDS, normalizePalette } from '../../utils/palette'
 import { pageMode, pagePalette } from './contrast'
@@ -34,18 +36,34 @@ function Preview({ id, mode }) {
 const KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 // PaletteField picks the colour theme: a radio group of previews, each drawn
-// in the mode the form shows. One tile is in the tab order; the arrow keys,
-// Home and End move and pick, as in any radio group.
-export default function PaletteField({ id, name, value, theme, label, describedBy, disabled, onChange }) {
-  const { t } = useTranslation('workspace')
+// in the mode the form shows, the bundled palettes first and then the theme
+// add-ons that are installed and turned on. One tile is in the tab order; the
+// arrow keys, Home and End move and pick, as in any radio group. A theme
+// add-on is a value of its own (`addon:<id>`): picking one tells the form
+// through onPickAddon and leaves the palette alone, which stays what shows
+// when the add-on goes away.
+export default function PaletteField({ id, name, value, addonTheme, theme, label, describedBy, disabled, onChange, onPickAddon }) {
+  const { t, i18n } = useTranslation('workspace')
+  const { addonThemes, refreshAddonThemes } = useTheme()
   const refs = useRef({})
   const mode = pageMode(theme)
+  // The list is read again when the tab opens, so a theme that was turned off
+  // meanwhile is not offered.
+  useEffect(() => { refreshAddonThemes?.() }, [refreshAddonThemes])
+  const themes = addonThemes || []
+  const entries = [...PALETTE_IDS.map((p) => ({ key: p, addon: false })), ...themes.map((a) => ({ key: `${ADDON_PREFIX}${a.id}`, addon: true, theme: a }))]
   // A file without the key shows what the page shows.
-  const current = value ? normalizePalette(value) : pagePalette()
+  const currentPalette = value ? normalizePalette(value) : pagePalette()
+  const current = addonTheme && themes.some((a) => a.id === addonTheme) ? `${ADDON_PREFIX}${addonTheme}` : currentPalette
 
+  const pick = (entry) => {
+    if (entry.addon) onPickAddon?.(entry.theme.id)
+    else onChange(entry.key)
+    refs.current[entry.key]?.focus()
+  }
   const onKeyDown = (e) => {
-    const at = PALETTE_IDS.indexOf(current)
-    const n = PALETTE_IDS.length
+    const at = Math.max(0, entries.findIndex((x) => x.key === current))
+    const n = entries.length
     let next
     if (e.key in KEYS) {
       const rtl = e.currentTarget.matches(':dir(rtl)') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
@@ -54,22 +72,22 @@ export default function PaletteField({ id, name, value, theme, label, describedB
     else if (e.key === 'End') next = n - 1
     else return
     e.preventDefault()
-    onChange(PALETTE_IDS[next])
-    refs.current[PALETTE_IDS[next]]?.focus()
+    pick(entries[next])
   }
 
   return (
     <div className="wk-pal" id={id} role="radiogroup" aria-label={label} aria-describedby={describedBy} data-testid={`wk-field-${name}-palette`}>
-      {PALETTE_IDS.map((p) => (
+      {entries.map((entry) => (
         <button
-          key={p} type="button" role="radio" aria-checked={current === p} tabIndex={current === p ? 0 : -1}
-          ref={(el) => { refs.current[p] = el }} className="wk-pal__tile" disabled={disabled}
-          data-testid={`wk-palette-${p}`} onClick={() => onChange(p)} onKeyDown={onKeyDown}
+          key={entry.key} type="button" role="radio" aria-checked={current === entry.key} tabIndex={current === entry.key ? 0 : -1}
+          ref={(el) => { refs.current[entry.key] = el }} className="wk-pal__tile" disabled={disabled}
+          data-testid={entry.addon ? `wk-palette-addon-${entry.theme.id}` : `wk-palette-${entry.key}`}
+          onClick={() => pick(entry)} onKeyDown={onKeyDown}
         >
-          <Preview id={p} mode={mode} />
+          <Preview id={entry.key} mode={mode} />
           <span className="wk-pal__name">
-            <span>{t(`wellKnown.fields.ui.palette.options.${p}`)}</span>
-            {current === p && <Icon name="check" className="wk-pal__check" />}
+            <span>{entry.addon ? titleOf(entry.theme.theme, i18n.language) || entry.theme.id : t(`wellKnown.fields.ui.palette.options.${entry.key}`)}</span>
+            {current === entry.key && <Icon name="check" className="wk-pal__check" />}
           </span>
         </button>
       ))}

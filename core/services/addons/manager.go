@@ -1765,6 +1765,11 @@ func (m *Manager) syncRuntime(ctx context.Context, target string) error {
 		}
 		for _, generation := range state.Generations {
 			if generation.Number == state.Generation {
+				// A theme add-on is data: it has no process to start, and
+				// its failure state is never "not running".
+				if generation.Receipt.Manifest.IsTheme() {
+					break
+				}
 				launches = append(launches, &launch{id: id, generation: generation})
 				break
 			}

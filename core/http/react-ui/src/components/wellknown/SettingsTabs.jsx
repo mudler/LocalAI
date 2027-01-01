@@ -86,7 +86,7 @@ export function AppearanceTab() {
 // puts the saved look back.
 function AppearanceFile() {
   const { t } = useTranslation('workspace')
-  const { previewTheme, previewPalette } = useTheme()
+  const { previewTheme, previewPalette, previewAddonTheme } = useTheme()
   const saved = useRef({})
 
   // The theme and palette of an unsaved change are only shown (previewTheme):
@@ -95,20 +95,24 @@ function AppearanceFile() {
     appearanceDraft.current = null
     previewTheme(null)
     previewPalette(null)
+    previewAddonTheme(null)
     applyAppearance(saved.current)
-  }, [previewTheme, previewPalette])
+  }, [previewTheme, previewPalette, previewAddonTheme])
   const onChange = useCallback((v) => {
     // The form is empty until the file is read.
     appearanceDraft.current = Object.keys(v).length ? v : null
     if (!v.palette) previewPalette(null)
     applyAppearance(v, previewTheme, previewPalette)
-  }, [previewTheme, previewPalette])
+    // A theme add-on picked in the form shows at once, '' shows the palette.
+    previewAddonTheme(typeof v.addonTheme === 'string' ? v.addonTheme : null)
+  }, [previewTheme, previewPalette, previewAddonTheme])
   const onSaved = useCallback((doc) => {
     saved.current = doc.data
     appearanceDraft.current = null
     previewTheme(null)
     previewPalette(null)
-  }, [previewTheme, previewPalette])
+    previewAddonTheme(null)
+  }, [previewTheme, previewPalette, previewAddonTheme])
   const prefill = useCallback((doc) => { saved.current = doc.data; return { values: {}, notes: {} } }, [])
 
   return (
@@ -121,7 +125,7 @@ function AppearanceFile() {
 
 function AppearanceBrowser() {
   const { t } = useTranslation('workspace')
-  const { theme, setTheme, palette, setPalette } = useTheme()
+  const { theme, setTheme, palette, setPalette, addonTheme, setAddonTheme } = useTheme()
   const themeLabel = t('wellKnown.fields.ui.palette.label')
   const modeLabel = t('wellKnown.fields.ui.theme.label')
   return (
@@ -136,7 +140,7 @@ function AppearanceBrowser() {
         <div className="wk-fields">
           <div className="dk-field wk-field">
             <span className="dk-label">{themeLabel}</span>
-            <PaletteField id="wk-browser-palette" name="ui" label={themeLabel} value={palette} theme={theme} onChange={setPalette} />
+            <PaletteField id="wk-browser-palette" name="ui" label={themeLabel} value={palette} addonTheme={addonTheme} theme={theme} onChange={(v) => { setPalette(v); setAddonTheme('') }} onPickAddon={setAddonTheme} />
           </div>
           <div className="dk-field wk-field">
             <span className="dk-label">{modeLabel}</span>

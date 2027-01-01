@@ -1250,6 +1250,8 @@
     "unsignedTitle": "Lokale Datei, nicht signiert",
     "unsignedNotice": "Niemand signiert diese Datei, deshalb kann LocalAI nicht erkennen, wer sie erstellt hat. Installiere sie nur, wenn du ihrer Herkunft vertraust.",
     "unsignedControlAck": "Ich vertraue dieser Datei und möchte ihr diese Kontrolle geben.",
+    "unsignedThemeAck": "Ich vertraue dieser Datei und möchte dieses Theme hinzufügen.",
+    "unsignedThemeNotice": "Diese Datei ist nicht signiert, daher kann LocalAI nicht erkennen, wer sie erstellt hat. Sie ist ein Theme: Sie führt keinen Code aus, ändert aber die Farben der Oberfläche für alle, die sie wählen.",
     "unsignedControlNotice": "Diese Datei ist nicht signiert, daher kann LocalAI nicht erkennen, wer sie erstellt hat. Sie verlangt die Kontrolle über diese Instanz, einschließlich ihrer Zugangsdaten für Downloads.",
     "unsignedShort": "Lokale Datei, nicht signiert",
     "badge": "Lokale Datei, nicht signiert",

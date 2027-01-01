@@ -140,7 +140,7 @@ func Dir(dir string, opt Options) Report {
 			rep.add(Error, CodeHostIncompatible, "manifest.json", "%v", err)
 		}
 	}
-	if opt.Host == nil && (m.OS != runtime.GOOS || m.Arch != runtime.GOARCH) {
+	if opt.Host == nil && !m.IsTheme() && (m.OS != runtime.GOOS || m.Arch != runtime.GOARCH) {
 		rep.add(Warning, CodeOtherPlatform, "manifest.json", "the package is for %s/%s; this machine is %s/%s, so it cannot be installed here", m.OS, m.Arch, runtime.GOOS, runtime.GOARCH)
 	}
 
@@ -148,7 +148,8 @@ func Dir(dir string, opt Options) Report {
 	if goos == "" {
 		goos = m.OS
 	}
-	if !opt.Source {
+	// A theme add-on is data: it has no executable to check.
+	if !opt.Source && !m.IsTheme() {
 		lintExecutable(root, m, goos, &rep)
 	}
 	if u := m.Capabilities.UI; u != nil {

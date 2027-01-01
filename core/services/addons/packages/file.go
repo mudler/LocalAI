@@ -307,7 +307,11 @@ func (i *Installer) StageFile(ctx context.Context, p, name string, progress func
 	var written int64
 	accept := func(zm zipformat.Manifest) error {
 		// Refuse another platform before the first byte is written.
-		if zm.OS != i.Host.OS || zm.Arch != i.Host.Arch {
+		// A theme add-on is data for every platform; the manifest is checked
+		// against the contract in inspectStage, which refuses "any" for a
+		// package that has an executable.
+		theme := zm.Executable == "" && zm.OS == zipformat.AnyPlatform && zm.Arch == zipformat.AnyPlatform
+		if !theme && (zm.OS != i.Host.OS || zm.Arch != i.Host.Arch) {
 			return fileErr(FileWrongPlatform, "This file is for %s/%s; this host is %s/%s", zm.OS, zm.Arch, i.Host.OS, i.Host.Arch)
 		}
 		return nil

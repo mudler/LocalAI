@@ -25,6 +25,9 @@ import (
 // file of the package and the installer does not extract it.
 const ManifestName = "zip-manifest.json"
 
+// AnyPlatform is the os and the arch of a package that fits every host: a theme.
+const AnyPlatform = "any"
+
 // Schema is the version of the digest manifest.
 const Schema = 1
 
@@ -84,7 +87,12 @@ func ParseManifest(b []byte) (Manifest, error) {
 	if _, err := d.Token(); err != io.EOF {
 		return Manifest{}, errors.New("trailing data after the digest manifest")
 	}
-	if m.Schema != Schema || m.ID == "" || m.Version == "" || m.OS == "" || m.Arch == "" || m.Executable == "" || len(m.Files) == 0 {
+	if m.Schema != Schema || m.ID == "" || m.Version == "" || m.OS == "" || m.Arch == "" || len(m.Files) == 0 {
+		return Manifest{}, errors.New("incomplete digest manifest")
+	}
+	// Only a theme add-on, which is data and fits every platform, has no
+	// executable (the manifest of the add-on says so and is checked apart).
+	if m.Executable == "" && (m.OS != AnyPlatform || m.Arch != AnyPlatform) {
 		return Manifest{}, errors.New("incomplete digest manifest")
 	}
 	seen := map[string]bool{}

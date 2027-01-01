@@ -1250,6 +1250,8 @@
     "unsignedTitle": "Arquivo local, sem assinatura",
     "unsignedNotice": "Ninguém assina este arquivo, então o LocalAI não sabe quem o criou. Instale só se confiar na origem.",
     "unsignedControlAck": "Confio neste arquivo e quero dar a ele esse controle.",
+    "unsignedThemeAck": "Confio neste arquivo e quero adicionar este tema.",
+    "unsignedThemeNotice": "Nada assina este arquivo, então o LocalAI não tem como saber quem o criou. Ele é um tema: não executa código, mas muda as cores da interface para todas as pessoas que o escolherem.",
     "unsignedControlNotice": "Nada assina este arquivo, então o LocalAI não tem como saber quem o criou. Ele pede o controle desta instância, incluindo suas credenciais de download.",
     "unsignedShort": "Arquivo local, sem assinatura",
     "badge": "Arquivo local, sem assinatura",

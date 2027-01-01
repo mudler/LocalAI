@@ -213,7 +213,9 @@ func (r VersionRange) isHostAPI() bool {
 // RequesterFeatureLevel.
 // Level 43: Request.Language. Not a manifest field, see
 // LanguageFeatureLevel.
-const HostFeatureLevel uint64 = 43
+// Level 44: kind "theme" and capabilities.theme, a package with no
+// executable that carries colours for the web UI, see ThemeFeatureLevel.
+const HostFeatureLevel uint64 = 44
 
 // NotificationDestinationsFeatureLevel lets an add-on target an approved
 // destination within one delegated connection.
@@ -268,6 +270,9 @@ func (m Manifest) RequiredFeatureLevel() uint64 {
 // usedFeatureLevel is the lowest level that holds every optional field the
 // manifest uses.
 func (m Manifest) usedFeatureLevel() uint64 {
+	if m.Kind != "" || m.Capabilities.Theme != nil {
+		return ThemeFeatureLevel
+	}
 	if d := m.Capabilities.Delegation; d != nil && d.RunTools != "" {
 		return RunToolsFeatureLevel
 	}
@@ -404,9 +409,12 @@ type Manifest struct {
 	SchemaVersion  int             `json:"schemaVersion"`
 	ID             string          `json:"id"`
 	Version        string          `json:"version"`
-	Executable     string          `json:"executable"`
-	OS             string          `json:"os"`
-	Arch           string          `json:"arch"`
+	// Kind is absent for an add-on that runs, or "theme" for a package of
+	// colour data that has no executable (feature level 44).
+	Kind       string `json:"kind,omitempty"`
+	Executable string `json:"executable,omitempty"`
+	OS         string `json:"os"`
+	Arch       string `json:"arch"`
 	// OSSettings is absent for an executable that runs natively on OS and Arch
 	// with no OS-specific setting (feature level 10). With
 	// osSettings.windows.execution "wsl2", OS and Arch are those of the Windows
@@ -478,8 +486,10 @@ type Capabilities struct {
 	Connector *ConnectorCapability `json:"connector,omitempty"`
 	// SkillDefinitions are the skills the package ships under skills/ (see
 	// skills.go). The chat's skill index offers them while the add-on runs.
-	SkillDefinitions  []SkillDefinition  `json:"skillDefinitions,omitempty"`
-	UI                *UI                `json:"ui,omitempty"`
+	SkillDefinitions []SkillDefinition `json:"skillDefinitions,omitempty"`
+	UI               *UI               `json:"ui,omitempty"`
+	// Theme is the colour data of a theme add-on (see theme.go).
+	Theme             *ThemeData         `json:"theme,omitempty"`
 	ExecutionProvider *ExecutionProvider `json:"executionProvider,omitempty"`
 	HostOperations    *HostOperations    `json:"hostOperations,omitempty"`
 	// Network declares the network policy of the commands the add-on runs
@@ -794,7 +804,7 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if ReservedAddonID(m.ID) {
 		return fmt.Errorf("add-on ID %q is reserved for a host route", m.ID)
 	}
-	if m.SchemaVersion != SchemaVersion || !namespace.MatchString(m.ID) || !immutableVersion.MatchString(m.Version) || !relativePath(m.Executable) {
+	if m.SchemaVersion != SchemaVersion || !namespace.MatchString(m.ID) || !immutableVersion.MatchString(m.Version) || !(relativePath(m.Executable) || (m.IsTheme() && m.Executable == "")) {
 		return fmt.Errorf("invalid manifest identity, version or executable")
 	}
 	// on-demand is reserved: accepting it would promise behavior the owner does
@@ -802,7 +812,8 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	if m.LaunchMode != "" && m.LaunchMode != LaunchModeAlways {
 		return fmt.Errorf("unsupported launch mode")
 	}
-	if !namespace.MatchString(m.OS) || !namespace.MatchString(m.Arch) || m.OS != h.OS || m.Arch != h.Arch {
+	// A theme is data and fits every platform (validateTheme checks its own).
+	if !namespace.MatchString(m.OS) || !namespace.MatchString(m.Arch) || (!m.IsTheme() && (m.OS != h.OS || m.Arch != h.Arch)) {
 		return fmt.Errorf("incompatible platform")
 	}
 	if err := m.OSSettings.validate(m.OS, m.Arch); err != nil {
@@ -825,6 +836,12 @@ func ValidateManifest(m Manifest, h HostCompatibility) error {
 	}
 	if need := m.RequiredFeatureLevel(); need > h.EffectiveFeatureLevel() {
 		return &FeatureLevelRefusal{Need: need, Host: h.EffectiveFeatureLevel()}
+	}
+	if e := m.validateTheme(); e != nil {
+		return e
+	}
+	if m.IsTheme() {
+		return nil
 	}
 	if e := m.Data.validate(); e != nil {
 		return e

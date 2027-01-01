@@ -77,6 +77,8 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
   const showHost = host.status === 'ready' && needsStep(host.preview)
   const block = host.status === 'ready' ? installBlock(host.preview) : null
   const needsAck = host.status === 'ready' && host.preview.acknowledgeUnsignedRequired
+  // A theme add-on is data for every platform: it has no executable.
+  const isTheme = Boolean(local) && local.platform === 'any/any'
   const ackKey = needsAck ? `${entry.key}/${host.preview.nonce}` : ''
   const acked = needsAck && ackedFor === ackKey
   const sources = host.preview?.librarySources || []
@@ -161,8 +163,8 @@ export default function InstallDialog({ entry, flow, actions, onClose, installed
           </Callout>}
           {local && !local.signed && (
             <Callout tone="warn" testId="install-unsigned" title={t('file.unsignedTitle')}>
-              {needsAck ? t('file.unsignedControlNotice') : t('file.unsignedNotice')}
-              {needsAck && !host.preview.locked && <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" />}
+              {needsAck ? t(isTheme ? 'file.unsignedThemeNotice' : 'file.unsignedControlNotice') : t('file.unsignedNotice')}
+              {needsAck && !host.preview.locked && <UnsignedTick checked={acked} onChange={(on) => setAckedFor(on ? ackKey : '')} testId="install-unsigned-ack" theme={isTheme} />}
             </Callout>
           )}
           {!local && needsAck && (
