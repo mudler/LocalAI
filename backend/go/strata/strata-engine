@@ -24,18 +24,12 @@
 set -eu
 
 HERE=$(dirname "$(realpath "$0")")
+# Every family named here has its packages in engines-<family>/ and its program strata-<family>. A family
+# whose program is named otherwise gets its own case before this one. To add a family: add its name here.
 case "${STRATA_ENGINE_FAMILY:-}" in
-hy4)
-	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-hy4}"
-	BIN="${STRATA_ENGINE_BIN:-strata-hy4}"
-	;;
-inkling)
-	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-inkling}"
-	BIN="${STRATA_ENGINE_BIN:-strata-inkling}"
-	;;
-glimmer)
-	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-glimmer}"
-	BIN="${STRATA_ENGINE_BIN:-strata-glimmer}"
+hy4 | inkling | glimmer)
+	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-$STRATA_ENGINE_FAMILY}"
+	BIN="${STRATA_ENGINE_BIN:-strata-$STRATA_ENGINE_FAMILY}"
 	;;
 *)
 	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines}"
@@ -50,7 +44,7 @@ die() {
 
 [ -d "$ENGINES" ] || die "no engines directory in $HERE"
 if [ "${STRATA_ENGINE_FAMILY:-}" = glimmer ] && [ -z "$(ls -A "$ENGINES")" ]; then
-	die "Strata publishes no Muse-Glimmer engine for this build for this build; use a build that ships one"
+	die "Strata publishes no Muse-Glimmer engine for this build; use a build that ships one"
 fi
 
 # gfx name of every AMD GPU the amdgpu driver lists (gfx_target_version is
