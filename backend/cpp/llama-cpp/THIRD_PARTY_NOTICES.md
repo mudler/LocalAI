@@ -87,6 +87,10 @@ A second set of files is derived from a later commit of the same project:
   source of the idea only (release v0.11.0, its int8 head screen): a pass over a smaller copy of the output head bounds
   every logit, and only the rows that can hold the largest value are computed exactly. The planes, the bounds and the
   exact pass are our own. No Basalt code is copied.
+- Also used by: patch `0392-cuda-int8-dense-tma.patch` (`LLAMA_LOCALAI_INT8_DENSE_TMA`), as a source of the
+  design only (its int8 prefill GEMM, itself after NInfer, Apache-2.0): one producer warp loads the tiles with the
+  Tensor Memory Accelerator into a ring of stages with mbarriers, and consumer warps run the int8 sums. The kernel
+  is written for this patch. No Basalt or NInfer code is copied.
 
 ## PrismML llama.cpp fork
 

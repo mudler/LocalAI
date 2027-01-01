@@ -200,6 +200,8 @@ const std::vector<rule> & rules() {
         { "localai_verify_ids",        per_device(old_thor_or_gb10), per_device(auto_verify_ids) },
         // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: the class of 0367
         { "localai_verify_ids_taps",   per_device(old_thor_or_gb10), per_device(auto_verify_ids_taps) },
+        // new with its rule: the state measured on GB10 and Jetson Thor is the first state of the table
+        { "localai_int8_dense_tma",    per_device(auto_int8_dense_tma), per_device(auto_int8_dense_tma) },
         // new with its rule: AMD RDNA3.5 that shares the CPU memory, measured on Strix Halo; every NVIDIA class stays off
         { "localai_moe_reduce_order",  per_device(auto_moe_reduce_order), per_device(auto_moe_reduce_order) },
     };

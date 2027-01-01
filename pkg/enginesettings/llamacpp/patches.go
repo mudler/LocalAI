@@ -472,6 +472,12 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Row:    RowPrompts,
+		Option: "localai_int8_dense_tma", Env: "LLAMA_LOCALAI_INT8_DENSE_TMA",
+		Patch: "0392-cuda-int8-dense-tma.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 12.0 or newer",
+		Doc: "Prompt reading on NVIDIA GPUs of compute capability 9.0 or newer: the int8 matrix multiplication of localai_int8_dense and localai_int8_dense_wide loads its tiles with the Tensor Memory Accelerator (TMA) instead of 16-byte copies from each thread. One producer warp asks for a whole tile of 128 tokens and 128 or 256 weight rows into a ring of stages, 8 consumer warps run the int8 sums, and one block per SM walks the output tiles, so each byte copied feeds more sums. The int32 sums and the output expression are those of the kernel it replaces, so the output is bit-identical: an F32 result has the same bits and a BF16 result is the same round to nearest. It runs where the int8 path runs, when K and N are multiples of 128; the other matrix multiplications keep the old kernel. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 12.0 or newer (DGX Spark, GB10). Jetson Thor and discrete GPUs, the RTX 5090 included, keep the cp.async kernel unless it is on, because it was not measured yet. On runs it on every NVIDIA GPU of compute capability 9.0 or newer. Off keeps the cp.async kernel.",
+	},
+	{
+		Row:    RowPrompts,
 		Option: "localai_ext_hc_link", Env: "LLAMA_LOCALAI_EXT_HC_LINK",
 		Patch: "ggml-ext/core/localai-ext-hc-link.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
 		Doc: "Prompt speed of Qwen4 models where localai_ext_hc_pre runs, for batches of 32 tokens or more: the step that writes the hyper-connection streams after a block (localai_ext_hc_post or localai_ext_ffn_post) also computes the norm and the 8-bit copy of the streams that the next mix reads, so the next mix does not read the streams again. The output is bit-identical. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer: on Jetson Thor a prompt of 4K tokens is 2.6% faster and one of 16K tokens 1.8% faster. On runs it on every NVIDIA GPU. Off keeps the norm in the next mix. Discrete GPUs keep it off unless the option is on, because none was measured.",

@@ -2723,6 +2723,19 @@
       "quality": "Mean KL 0.0684 at a 4K and 0.0615 at a 16K context against the exact path, where F32 gates give 0.0685 and 0.0628, the same top token at 89.2% and 90.0% (89.5% and 90.1% with F32 gates); on code 0.0237 and 0.0212 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10)."
     },
     {
+      "key": "localai_int8_dense_tma",
+      "target": "option",
+      "path": "options",
+      "option": "localai_int8_dense_tma",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading on NVIDIA GPUs of compute capability 9.0 or newer: the int8 matrix multiplication of localai_int8_dense and localai_int8_dense_wide loads its tiles with the Tensor Memory Accelerator (TMA) instead of 16-byte copies from each thread. One producer warp asks for a whole tile of 128 tokens and 128 or 256 weight rows into a ring of stages, 8 consumer warps run the int8 sums, and one block per SM walks the output tiles, so each byte copied feeds more sums. The int32 sums and the output expression are those of the kernel it replaces, so the output is bit-identical: an F32 result has the same bits and a BF16 result is the same round to nearest. It runs where the int8 path runs, when K and N are multiples of 128; the other matrix multiplications keep the old kernel. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 12.0 or newer (DGX Spark, GB10). Jetson Thor and discrete GPUs, the RTX 5090 included, keep the cp.async kernel unless it is on, because it was not measured yet. On runs it on every NVIDIA GPU of compute capability 9.0 or newer. Off keeps the cp.async kernel.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_INT8_DENSE_TMA",
+      "hardware": "NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 12.0 or newer"
+    },
+    {
       "key": "localai_ext_hc_link",
       "target": "option",
       "path": "options",
@@ -4048,6 +4061,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.0684 at a 4K and 0.0615 at a 16K context against the exact path, where F32 gates give 0.0685 and 0.0628, the same top token at 89.2% and 90.0% (89.5% and 90.1% with F32 gates); on code 0.0237 and 0.0212 (0.0242 and 0.0204) (Qwen4-35B-A3B on GB10).",
           "maximum": true
+        },
+        {
+          "key": "localai_int8_dense_tma"
         },
         {
           "key": "localai_ext_hc_link"

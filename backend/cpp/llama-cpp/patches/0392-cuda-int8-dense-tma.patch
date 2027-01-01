@@ -1,0 +1,415 @@
+Upstream-PR: none (LocalAI performance patch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the int8 dense GEMM loads its tiles with the TMA.
+
+The int8 GEMM of 0122 copies its tiles with cp.async, 16 bytes a thread,
+and its tile of 128 weight rows by 64 tokens gives few sums for each byte
+it copies. On GB10 it reaches about 115 TOPS of int8, the card can do 183.
+
+A second kernel does the same sums with a different load: one producer
+warp asks the Tensor Memory Accelerator for a whole tile of 128 tokens and
+128 or 256 weight rows (128 bytes of K at a time, 128-byte swizzle) into a
+ring of 2 or 3 stages with mbarriers, and 8 consumer warps read it with
+ldmatrix and run mma.sync m16n8k32 s8. One block per SM walks the output
+tiles. The design follows the int8 prefill GEMM of Basalt (MIT), itself
+after NInfer (Apache-2.0); the code is written for this patch.
+
+The int32 sums and the output expression are those of li8d_gemm: an F32
+result has the same bits, a BF16 result (0376) is the round to nearest of
+the same value.
+
+It runs where li8d_gemm runs, when K is a multiple of 128, on an NVIDIA GPU
+of compute capability 9.0 or newer that gives a block 99 KB of shared
+memory, and when the build has device code for 9.0 or newer. Else
+li8d_gemm runs as before.
+
+Switch: LLAMA_LOCALAI_INT8_DENSE_TMA, read once. Unset = the rule
+auto_int8_dense_tma of device_rules.h (NVIDIA GPUs that share memory with
+the CPU, compute capability 12.0 or newer: GB10, where it was measured),
+0 = off, 1 = on for every NVIDIA GPU of compute capability 9.0 or newer.
+
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+index 9e07374..68dc166 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -4,6 +4,7 @@
+ // can include it. See localai-int8-dense.cuh.
+ 
+ #include "common.cuh"
++#include "localai-device-props.cuh" // 0392: the rule of the automatic default (device_rules.h)
+ 
+ #include <algorithm>
+ #include <cstdlib>
+@@ -94,6 +95,25 @@ static int localai_int8_dense_tile(const int64_t T) {
+     return force == 128 && T >= 1024 ? 128 : 64;
+ }
+ 
++// LocalAI 0392: LLAMA_LOCALAI_INT8_DENSE_TMA, read once: the int8 GEMM loads its tiles with the TMA (localai-int8-dense-tma.cuh)
++// where the device and the matmul allow it, with the same bits as li8d_gemm. Unset = the rule auto_int8_dense_tma of
++// device_rules.h, 0 = off, 1 = on for every NVIDIA GPU of compute capability 9.0 or newer.
++static int localai_int8_dense_tma_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_TMA");
++        return env == nullptr ? -1 : (atoi(env) != 0 ? 1 : 0);
++    }();
++    return mode;
++}
++
++static bool localai_int8_dense_tma_enabled(const int device) {
++    const int mode = localai_int8_dense_tma_mode();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    return localai_dev::auto_int8_dense_tma(localai_dev_props(device));
++}
++
+ // LLAMA_LOCALAI_INT8_DENSE_QUANT (default on, 0 = the block quantiser of 0122 for every K): the warp quantiser has the same
+ // expressions and gives the same bytes. The variable is for the tests that check that.
+ static bool localai_int8_dense_warp_quant_enabled() {
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-tma.cuh b/ggml/src/ggml-cuda/localai-int8-dense-tma.cuh
+new file mode 100644
+index 0000000..a079311
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-int8-dense-tma.cuh
+@@ -0,0 +1,298 @@
++#pragma once
++
++// LocalAI 0392: the int8 GEMM of 0122 with its tiles loaded by the Tensor Memory Accelerator (TMA).
++//
++// li8d_gemm loads its tiles with cp.async: every thread copies 16 bytes at a time, computes the swizzled address and
++// waits for its groups, and the tile of 128 weight rows by 64 tokens gives 64 KB of copies for 128 x 64 x K sums. Here
++// one producer warp asks the TMA for a whole tile of 128 tokens and 128 or 256 weight rows of 128 bytes of K at a time,
++// into a ring of 2 or 3 stages with an mbarrier for "full" and one for "empty" each. The consumer warps (8 of them)
++// only wait on the barriers, read the fragments with ldmatrix and run mma.sync m16n8k32 s8, as li8d_gemm does. The grid is
++// persistent: one block per SM walks the output tiles, the token tiles of one weight tile first.
++//
++// The sums are the same int32 sums over all of K, and the output expression is the one of li8d_gemm,
++// (float) acc * weight scale * token scale, so an F32 result has the same bits and a BF16 result (0376) is the round to
++// nearest of the same value.
++//
++// Design after Basalt's int8 prefill GEMM (MIT, src/prefill/i8_gemm.cu), itself after NInfer (Apache-2.0): a producer
++// warp with TMA into a 128-byte-swizzled mbarrier ring and consumer warps with ldmatrix and mma.sync. The code here is
++// written for this patch; no code of either project is copied.
++//
++// Which matmuls: the ones that li8d_gemm runs, with K a multiple of 128, on an NVIDIA GPU of compute capability 9.0 or
++// newer (TMA) whose blocks can take 99 KB of shared memory, when the kernel of the build has device code for 9.0 or newer.
++// Tile: 128 tokens x 128 weight rows, 3 stages, for a BF16 result and for an F32 result with K < 4096; 128 x 256, 2
++// stages, for an F32 result with K >= 4096 and N a multiple of 256.
++//
++// Switch: LLAMA_LOCALAI_INT8_DENSE_TMA (localai_int8_dense_tma_enabled, localai-int8-dense-policy.cuh): unset = the rule
++// auto_int8_dense_tma of device_rules.h, 0 off, 1 on.
++
++#include <cuda.h>
++
++#define LOCALAI_I8T_SUPPORTED (CUDART_VERSION >= 12000)
++
++#if LOCALAI_I8T_SUPPORTED
++
++constexpr int LI8T_BK = 128; // K bytes of one stage: one row of the 128-byte swizzle
++
++__device__ __forceinline__ uint32_t li8t_sa(const void * p) { return (uint32_t) __cvta_generic_to_shared(p); }
++
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++__device__ __forceinline__ void li8t_bar_init(uint64_t * b, int n) {
++    asm volatile("mbarrier.init.shared::cta.b64 [%0], %1;" ::"r"(li8t_sa(b)), "r"(n) : "memory");
++}
++__device__ __forceinline__ void li8t_bar_wait(uint64_t * b, uint32_t parity) {
++    asm volatile("{\n\t.reg .pred p;\n\tLI8T_WAIT_%=:\n\tmbarrier.try_wait.parity.shared::cta.b64 p, [%0], %1;\n\t@!p bra LI8T_WAIT_%=;\n\t}\n"
++                 ::"r"(li8t_sa(b)), "r"(parity) : "memory");
++}
++__device__ __forceinline__ void li8t_bar_arrive(uint64_t * b) {
++    asm volatile("mbarrier.arrive.shared::cta.b64 _, [%0];" ::"r"(li8t_sa(b)) : "memory");
++}
++__device__ __forceinline__ void li8t_bar_expect(uint64_t * b, uint32_t bytes) {
++    asm volatile("mbarrier.arrive.expect_tx.shared::cta.b64 _, [%0], %1;" ::"r"(li8t_sa(b)), "r"(bytes) : "memory");
++}
++// a box of the 2D tensor map at column x (bytes of K) and row y into shared memory; the barrier counts its bytes
++__device__ __forceinline__ void li8t_load(void * dst, const CUtensorMap * map, int x, int y, uint64_t * b) {
++    asm volatile("cp.async.bulk.tensor.2d.shared::cluster.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3}], [%4];"
++                 ::"r"(li8t_sa(dst)), "l"((uint64_t) map), "r"(x), "r"(y), "r"(li8t_sa(b)) : "memory");
++}
++__device__ __forceinline__ void li8t_ldsm4(uint32_t & r0, uint32_t & r1, uint32_t & r2, uint32_t & r3, uint32_t a) {
++    asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];" : "=r"(r0), "=r"(r1), "=r"(r2), "=r"(r3) : "r"(a));
++}
++__device__ __forceinline__ void li8t_mma(int (&c)[4], const uint32_t (&a)[4], uint32_t b0, uint32_t b1) {
++    asm volatile("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};"
++                 : "+r"(c[0]), "+r"(c[1]), "+r"(c[2]), "+r"(c[3]) : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
++}
++// the offset of byte `byte` of row `row` of a [rows][128] tile that the TMA wrote with the 128-byte swizzle: the 16-byte
++// piece index is XORed with the row modulo 8
++__device__ __forceinline__ int li8t_swz(int row, int byte) { return row * LI8T_BK + (byte ^ ((row & 7) << 4)); }
++#endif
++
++// BT tokens x BR weight rows a tile, WT x WR consumer warps, ST stages
++template <int BT, int BR, int WT, int WR, int ST>
++struct li8t_cfg {
++    static constexpr int NW = WT * WR, NT = NW * 32 + 32;
++    static constexpr int WTOK = BT / WT, WROW = BR / WR, MT = WTOK / 16, MR = WROW / 8;
++    static constexpr int ACT = BT * LI8T_BK, STAGE = ACT + BR * LI8T_BK;
++    static constexpr int SMEM = 1024 + ST * STAGE + 2 * ST * 8; // 1024: room to align the ring to 1024 bytes (the swizzle)
++    static_assert(WTOK % 16 == 0 && WROW % 16 == 0 && BT <= 256 && BR <= 256 && SMEM <= 99 * 1024, "the tile");
++};
++
++// Y[t][n] = acc(t, n) * ws[n] * xs[t] for the tokens t < T. The tensor maps: mx over the int8 tokens (Tpad rows of K
++// bytes), mw over the int8 weight rows (N rows of K bytes).
++template <int BT, int BR, int WT, int WR, int ST, typename YT>
++__global__ void __launch_bounds__(li8t_cfg<BT, BR, WT, WR, ST>::NT, 1)
++li8t_gemm(const __grid_constant__ CUtensorMap mx, const __grid_constant__ CUtensorMap mw, const float * __restrict__ ws,
++          const float * __restrict__ xs, YT * __restrict__ Y, int N, int K, int Tpad, int T) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++    using C = li8t_cfg<BT, BR, WT, WR, ST>;
++    extern __shared__ uint8_t li8t_raw[];
++    uint8_t *  sm    = (uint8_t *) (((uintptr_t) li8t_raw + 1023) & ~(uintptr_t) 1023);
++    uint64_t * full  = (uint64_t *) (sm + ST * C::STAGE);
++    uint64_t * empty = full + ST;
++    const int tok_tiles = (Tpad + BT - 1) / BT, tiles = (N / BR) * tok_tiles, KT = K / LI8T_BK;
++    if (threadIdx.x == 0) {
++        for (int s = 0; s < ST; ++s) {
++            li8t_bar_init(full + s, 1);
++            li8t_bar_init(empty + s, C::NW);
++        }
++        asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
++    }
++    __syncthreads();
++    if (threadIdx.x < 32) { // the producer warp: one thread asks for the copies
++        if (threadIdx.x == 0) {
++            int n = 0; // stages asked so far: the slot and the phase of the ring run on from tile to tile
++            for (int tile = blockIdx.x; tile < tiles; tile += gridDim.x) {
++                const int row0 = (tile / tok_tiles) * BR, tok0 = (tile % tok_tiles) * BT;
++                for (int kt = 0; kt < KT; ++kt, ++n) {
++                    const int s = n % ST;
++                    li8t_bar_wait(empty + s, ((n / ST) & 1) ^ 1); // the first pass of a slot does not wait
++                    uint8_t * st = sm + s * C::STAGE;
++                    li8t_bar_expect(full + s, C::STAGE); // rows past Tpad are filled with zeros and still count
++                    li8t_load(st, &mx, kt * LI8T_BK, tok0, full + s);
++                    li8t_load(st + C::ACT, &mw, kt * LI8T_BK, row0, full + s);
++                }
++            }
++        }
++        return;
++    }
++    const int tid = threadIdx.x - 32, lane = tid & 31, warp = tid >> 5, wt = warp / WR, wr = warp % WR;
++    // A (tokens): matrices rows 0-7 and 8-15 of bytes 0-15, then the same rows of bytes 16-31 of a k32 step
++    const int am = lane >> 3, a_row = (lane & 7) + ((am & 1) << 3), a_col = (am >> 1) * 16;
++    // B (weight rows): two 8-row groups a ldmatrix.x4, bytes 0-15 then 16-31 of each
++    const int b_row = (lane & 7) + ((lane >> 4) << 3), b_col = ((lane >> 3) & 1) * 16;
++    const int g = lane >> 2, q = lane & 3;
++    int n = 0;
++    for (int tile = blockIdx.x; tile < tiles; tile += gridDim.x) {
++        const int row0 = (tile / tok_tiles) * BR, tok0 = (tile % tok_tiles) * BT;
++        int acc[C::MT][C::MR][4];
++#pragma unroll
++        for (int i = 0; i < C::MT; ++i) {
++#pragma unroll
++            for (int j = 0; j < C::MR; ++j) {
++                acc[i][j][0] = acc[i][j][1] = acc[i][j][2] = acc[i][j][3] = 0;
++            }
++        }
++        for (int kt = 0; kt < KT; ++kt, ++n) {
++            const int s = n % ST;
++            li8t_bar_wait(full + s, (n / ST) & 1);
++            const uint8_t * as = sm + s * C::STAGE;
++            const uint8_t * bs = as + C::ACT;
++#pragma unroll
++            for (int ks = 0; ks < LI8T_BK / 32; ++ks) {
++                uint32_t af[C::MT][4];
++#pragma unroll
++                for (int mt = 0; mt < C::MT; ++mt) {
++                    li8t_ldsm4(af[mt][0], af[mt][1], af[mt][2], af[mt][3], li8t_sa(as + li8t_swz(wt * C::WTOK + mt * 16 + a_row, ks * 32 + a_col)));
++                }
++                uint32_t bf[2][4];
++                li8t_ldsm4(bf[0][0], bf[0][1], bf[0][2], bf[0][3], li8t_sa(bs + li8t_swz(wr * C::WROW + b_row, ks * 32 + b_col)));
++#pragma unroll
++                for (int mr = 0; mr < C::MR; mr += 2) {
++                    const int cur = (mr >> 1) & 1;
++                    if (mr + 2 < C::MR) { // the next two 8-row groups while these run
++                        li8t_ldsm4(bf[cur ^ 1][0], bf[cur ^ 1][1], bf[cur ^ 1][2], bf[cur ^ 1][3],
++                                   li8t_sa(bs + li8t_swz(wr * C::WROW + (mr + 2) * 8 + b_row, ks * 32 + b_col)));
++                    }
++#pragma unroll
++                    for (int mt = 0; mt < C::MT; ++mt) {
++                        li8t_mma(acc[mt][mr], af[mt], bf[cur][0], bf[cur][1]);
++                        li8t_mma(acc[mt][mr + 1], af[mt], bf[cur][2], bf[cur][3]);
++                    }
++                }
++            }
++            // the reads of this stage come before the next TMA write of the slot (another proxy)
++            asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
++            __syncwarp();
++            if (lane == 0) {
++                li8t_bar_arrive(empty + s);
++            }
++        }
++        // c0, c1: token g, weight rows 2q and 2q+1; c2, c3: token g+8
++#pragma unroll
++        for (int mt = 0; mt < C::MT; ++mt) {
++            const int t_a = tok0 + wt * C::WTOK + mt * 16 + g, t_b = t_a + 8;
++            const float xa = t_a < T ? xs[t_a] : 0.0f, xb = t_b < T ? xs[t_b] : 0.0f;
++#pragma unroll
++            for (int mr = 0; mr < C::MR; ++mr) {
++                const int r = row0 + wr * C::WROW + mr * 8 + 2 * q;
++                const float s0 = ws[r], s1 = ws[r + 1];
++                const float v0 = acc[mt][mr][0] * s0 * xa, v1 = acc[mt][mr][1] * s1 * xa;
++                const float v2 = acc[mt][mr][2] * s0 * xb, v3 = acc[mt][mr][3] * s1 * xb;
++                if constexpr (sizeof(YT) == 4) {
++                    if (t_a < T) { *(float2 *) (Y + (size_t) t_a * N + r) = make_float2(v0, v1); }
++                    if (t_b < T) { *(float2 *) (Y + (size_t) t_b * N + r) = make_float2(v2, v3); }
++                } else {
++                    if (t_a < T) { *(__nv_bfloat162 *) (Y + (size_t) t_a * N + r) = __halves2bfloat162(__float2bfloat16_rn(v0), __float2bfloat16_rn(v1)); }
++                    if (t_b < T) { *(__nv_bfloat162 *) (Y + (size_t) t_b * N + r) = __halves2bfloat162(__float2bfloat16_rn(v2), __float2bfloat16_rn(v3)); }
++                }
++            }
++        }
++    }
++#else
++    GGML_UNUSED_VARS(mx, mw, ws, xs, Y, N, K, Tpad, T);
++    NO_DEVICE_CODE;
++#endif
++}
++
++typedef CUresult (*localai_i8t_encode_fn)(CUtensorMap *, CUtensorMapDataType, cuuint32_t, void *, const cuuint64_t *, const cuuint64_t *,
++    const cuuint32_t *, const cuuint32_t *, CUtensorMapInterleave, CUtensorMapSwizzle, CUtensorMapL2promotion, CUtensorMapFloatOOBfill);
++
++// cuTensorMapEncodeTiled of the driver, found once through the runtime (no link to the driver library)
++static localai_i8t_encode_fn localai_i8t_encode() {
++    static const localai_i8t_encode_fn fn = [] {
++        void * p = nullptr;
++        cudaDriverEntryPointQueryResult q = cudaDriverEntryPointSymbolNotFound;
++#if CUDART_VERSION >= 12050
++        const cudaError_t e = cudaGetDriverEntryPointByVersion("cuTensorMapEncodeTiled", &p, 12000, cudaEnableDefault, &q);
++#else
++        const cudaError_t e = cudaGetDriverEntryPoint("cuTensorMapEncodeTiled", &p, cudaEnableDefault, &q);
++#endif
++        if (e != cudaSuccess || q != cudaDriverEntryPointSuccess) {
++            cudaGetLastError();
++            p = nullptr;
++        }
++        return (localai_i8t_encode_fn) p;
++    }();
++    return fn;
++}
++
++// a map of `rows` rows of K int8 bytes, boxes of 128 bytes by box_rows rows, the 128-byte swizzle
++static bool localai_i8t_map(CUtensorMap & m, const int8_t * p, const int64_t rows, const int64_t K, const int box_rows) {
++    const localai_i8t_encode_fn enc = localai_i8t_encode();
++    if (enc == nullptr) {
++        return false;
++    }
++    memset(&m, 0, sizeof(m));
++    const cuuint64_t dim[2] = { (cuuint64_t) K, (cuuint64_t) rows }, stride[1] = { (cuuint64_t) K };
++    const cuuint32_t box[2] = { (cuuint32_t) LI8T_BK, (cuuint32_t) box_rows }, es[2] = { 1, 1 };
++    return enc(&m, CU_TENSOR_MAP_DATA_TYPE_UINT8, 2, (void *) p, dim, stride, box, es, CU_TENSOR_MAP_INTERLEAVE_NONE,
++               CU_TENSOR_MAP_SWIZZLE_128B, CU_TENSOR_MAP_L2_PROMOTION_L2_256B, CU_TENSOR_MAP_FLOAT_OOB_FILL_NONE) == CUDA_SUCCESS;
++}
++
++// whether one kernel of this build can run on the device: device code for 9.0 or newer (a build for an older architecture
++// would run the PTX of that architecture, which has no body), and the shared memory of the ring
++template <int BT, int BR, int WT, int WR, int ST, typename YT>
++static bool localai_i8t_ready(const int device) {
++    static int ok[GGML_CUDA_MAX_DEVICES] = {}; // 0 unknown, 1 yes, -1 no
++    if (device < 0 || device >= GGML_CUDA_MAX_DEVICES) {
++        return false;
++    }
++    if (ok[device] == 0) {
++        auto k = li8t_gemm<BT, BR, WT, WR, ST, YT>;
++        cudaFuncAttributes a = {};
++        bool yes = cudaFuncGetAttributes(&a, k) == cudaSuccess && a.binaryVersion >= 90 && (a.ptxVersion == 0 || a.ptxVersion >= 90) &&
++                   (size_t) li8t_cfg<BT, BR, WT, WR, ST>::SMEM <= ggml_cuda_info().devices[device].smpbo &&
++                   cudaFuncSetAttribute(k, cudaFuncAttributeMaxDynamicSharedMemorySize, li8t_cfg<BT, BR, WT, WR, ST>::SMEM) == cudaSuccess;
++        if (!yes) {
++            cudaGetLastError();
++        }
++        ok[device] = yes ? 1 : -1;
++        GGML_LOG_INFO("%s: int8 TMA GEMM %d x %d, %d stages, %s output on device %d: %s (binary %d, PTX %d)\n", __func__, BT, BR, ST,
++            sizeof(YT) == 4 ? "F32" : "BF16", device, yes ? "used" : "not used", a.binaryVersion, a.ptxVersion);
++    }
++    return ok[device] == 1;
++}
++
++template <int BT, int BR, int WT, int WR, int ST, typename YT>
++static bool localai_i8t_run(const int device, const int8_t * wq, const float * wsc, const int8_t * xq, const float * xs, YT * y,
++        const int64_t N, const int64_t K, const int64_t Tpad, const int64_t T, cudaStream_t st) {
++    if (!localai_i8t_ready<BT, BR, WT, WR, ST, YT>(device)) {
++        return false;
++    }
++    CUtensorMap mx, mw;
++    if (!localai_i8t_map(mx, xq, Tpad, K, BT) || !localai_i8t_map(mw, wq, N, K, BR)) {
++        return false;
++    }
++    const int64_t tiles = (N / BR) * ((Tpad + BT - 1) / BT);
++    const int grid = (int) std::min<int64_t>(tiles, ggml_cuda_info().devices[device].nsm);
++    li8t_gemm<BT, BR, WT, WR, ST, YT><<<grid, li8t_cfg<BT, BR, WT, WR, ST>::NT, li8t_cfg<BT, BR, WT, WR, ST>::SMEM, st>>>(
++        mx, mw, wsc, xs, y, (int) N, (int) K, (int) Tpad, (int) T);
++    CUDA_CHECK(cudaGetLastError());
++    return true;
++}
++
++// Runs the matmul of the int8 path with the TMA kernel. False: not for this matmul or this device, nothing ran, the caller
++// runs li8d_gemm.
++template <typename YT>
++static bool localai_int8_dense_tma(const int device, const int cc, const int8_t * wq, const float * wsc, const int8_t * xq,
++        const float * xs, YT * y, const int64_t N, const int64_t K, const int64_t Tpad, const int64_t T, cudaStream_t st) {
++    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || !localai_int8_dense_tma_enabled(device) || cc < GGML_CUDA_CC_HOPPER || K % LI8T_BK != 0 || N % 128 != 0) {
++        return false;
++    }
++    if (((uintptr_t) wq | (uintptr_t) xq) % 16 != 0) {
++        return false;
++    }
++    if (sizeof(YT) == 4 && K >= 4096 && N % 256 == 0) {
++        return localai_i8t_run<128, 256, 2, 4, 2, YT>(device, wq, wsc, xq, xs, y, N, K, Tpad, T, st);
++    }
++    return localai_i8t_run<128, 128, 4, 2, 3, YT>(device, wq, wsc, xq, xs, y, N, K, Tpad, T, st);
++}
++
++#else // !LOCALAI_I8T_SUPPORTED
++
++template <typename YT>
++static bool localai_int8_dense_tma(const int, const int, const int8_t *, const float *, const int8_t *, const float *, YT *,
++        const int64_t, const int64_t, const int64_t, const int64_t, cudaStream_t) {
++    return false;
++}
++
++#endif // LOCALAI_I8T_SUPPORTED
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index f3730d9..dae7d7b 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -38,6 +38,8 @@
+ 
+ #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+ 
++#include "localai-int8-dense-tma.cuh" // LocalAI 0392
++
+ __device__ __forceinline__ uint32_t li8d_smem_u32(const void* p){ return (uint32_t)__cvta_generic_to_shared(p); }
+ __device__ __forceinline__ void li8d_cp16(uint32_t dst, const void* src){ asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n"::"r"(dst),"l"(src)); }
+ __device__ __forceinline__ void li8d_cp_commit(){ asm volatile("cp.async.commit_group;\n"::); }
+@@ -463,7 +465,11 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+         xq_ptr = xq_pool.get(); xs_ptr = xs_pool.get();
+     }
+     constexpr int STAGES = 4;
+-    if (out_bf16 != nullptr) { // LocalAI 0376
++    if (out_bf16 != nullptr && localai_int8_dense_tma<__nv_bfloat16>(ctx.device, cc, w.q, w.s, xq_ptr, xs_ptr, (__nv_bfloat16 *) out_bf16->data, N, K, Tpad, T, st)) {
++        // LocalAI 0392: the TMA kernel wrote the BF16 result
++    } else if (out_bf16 == nullptr && localai_int8_dense_tma<float>(ctx.device, cc, w.q, w.s, xq_ptr, xs_ptr, (float *) dst->data, N, K, Tpad, T, st)) {
++        // LocalAI 0392: the TMA kernel wrote the F32 result
++    } else if (out_bf16 != nullptr) { // LocalAI 0376
+         localai_int8_dense_launch<__nv_bfloat16, STAGES>(bn, w, xq_ptr, xs_ptr, (__nv_bfloat16 *) out_bf16->data, N, K, Tpad, T,
+             localai_int8_dense_band_tiles(ctx.device, cc, K, Tpad, bn), st);
+     } else if (bn == 128) {
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 9dbfb0e..70da49e 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -202,6 +202,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_AMPERE ? "not_used"
+                 : localai_gdn_qkv_bf16_enabled() && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
+ 
++            // 0392: the int8 GEMM of 0122 with TMA loads (compute capability 9.0 or newer); the automatic rule of device_rules.h.
++            localai_report_switch(out, first, "localai_int8_dense_tma",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_HOPPER ? "not_used"
++                : localai_int8_dense_tma_enabled(id) && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
++
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+                 std::string detail;

@@ -121,7 +121,7 @@ test('speed rows: picking a level writes or removes only the switches of its row
   assert.equal(rowLevel(schema, max, prompts), 'max')
   assert.equal(rowLevel(schema, max, replies), 'auto')
   const maxOff = pick(max, prompts, 'off')
-  assert.deepEqual(maxOff.options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false', 'localai_int8_dense_band:false'])
+  assert.deepEqual(maxOff.options.filter(e => e.startsWith('localai_int8')), ['localai_int8_dense:false', 'localai_int8_dense_wide:false', 'localai_int8_dense_band:false', 'localai_int8_dense_tma:false'])
   assert.ok(!maxOff.options.some(e => e.startsWith('localai_maximum')))
   assert.deepEqual(pick(max, prompts, 'auto').options, ['keep:1', 'localai_metal_fa_gqa:false'])
   // From Off, Maximum removes the false switches.
