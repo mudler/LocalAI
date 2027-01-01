@@ -201,7 +201,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_draft_window_price': 'Any GPU, a model with its MTP head inside the file',
     'options.localai_draft_accept_gate': 'Any GPU, a model with its MTP head inside the file',
     'options.localai_dflash_one_stream': 'Any GPU, a DFlash-family drafter; Automatic: NVIDIA with shared memory, 11.0 or newer',
-    'options.localai_draft_quant': 'Any GPU with a full-precision drafter file; Automatic: NVIDIA with shared memory, 11.0 or newer',
+    'options.localai_draft_quant': 'Any GPU, a drafter file with full-precision matrices; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_softcap_relu_sqr': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
     'options.localai_mmq_few_dense': 'NVIDIA Thor',
     'options.localai_mmq_few_short': 'NVIDIA GB10 and Thor',
