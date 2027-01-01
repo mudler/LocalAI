@@ -42,11 +42,13 @@ func page(ct, body string) *safehttp.Response {
 type fakeProvider struct {
 	res []search.Result
 	err error
+	got search.Query
 }
 
 func (*fakeProvider) Name() string { return "fake" }
 func (*fakeProvider) Host() string { return "search.example" }
-func (p *fakeProvider) Search(context.Context, search.Query) ([]search.Result, error) {
+func (p *fakeProvider) Search(_ context.Context, q search.Query) ([]search.Result, error) {
+	p.got = q
 	return p.res, p.err
 }
 
@@ -162,6 +164,15 @@ var _ = Describe("web_search", func() {
 		Expect(out).To(Equal("Search results from search.example " + label + "\n1. A\n   https://a.example/\n   about a\n\n2. B\n   https://b.example/\nEnd of content from search.example."))
 	})
 
+	It("runs a typed search with an objective through RunSearch", func() {
+		p := &fakeProvider{res: []search.Result{{Title: "A", URL: "https://a.example/"}}}
+		s := search.NewSearcher(p, search.Limits{})
+		out, err := webtools.Tools{Search: s}.RunSearch(context.Background(), "alice", search.Query{Text: "x", Objective: "find docs"})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(out).To(ContainSubstring("1. A"))
+		Expect(p.got.Objective).To(Equal("find docs"))
+	})
+
 	It("says there are no results", func() {
 		s := search.NewSearcher(&fakeProvider{}, search.Limits{})
 		out, err := webtools.Tools{Search: s}.WebSearch(context.Background(), "alice", json.RawMessage(`{"query":"x"}`))
@@ -199,7 +210,7 @@ var _ = Describe("web_search", func() {
 
 	It("refuses bad arguments, including a provider chosen by the model", func() {
 		s := search.NewSearcher(&fakeProvider{}, search.Limits{})
-		for _, raw := range []string{`{"query":""}`, `{"query":"x","max_results":50}`, `{"query":"x","provider":"brave"}`, `{"query":"x","api_key":"k"}`} {
+		for _, raw := range []string{`{"query":""}`, `{"query":"x","max_results":50}`, `{"query":"x","provider":"brave"}`, `{"query":"x","api_key":"k"}`, `{"query":"x","objective":"find docs"}`} {
 			_, err := webtools.Tools{Search: s}.WebSearch(context.Background(), "alice", json.RawMessage(raw))
 			Expect(errors.Is(err, webtools.ErrArguments)).To(BeTrue(), raw)
 		}

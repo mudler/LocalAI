@@ -100,25 +100,52 @@ func pdf(texts ...string) []byte {
 	return b.Bytes()
 }
 
+type keenableRequest struct {
+	path, key, title string
+	body             map[string]any
+}
+
 type fixture struct {
 	rt    contract.Runtime
 	store *settings.Store
 	web   *pages
 	brave *httptest.Server
 	// braveStatus is what the fake Brave answers.
-	braveStatus int
-	braveCalls  int
+	braveStatus  int
+	braveCalls   int
+	braveQueries []url.Values
+
+	keenable       *httptest.Server
+	keenableMu     sync.Mutex
+	keenableStatus int
+	keenableReqs   []keenableRequest
 }
 
 func newFixture() *fixture {
 	f := &fixture{braveStatus: 200}
 	f.brave = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.braveCalls++
+		f.braveQueries = append(f.braveQueries, r.URL.Query())
 		Expect(r.Header.Get("X-Subscription-Token")).To(Equal(key))
 		w.WriteHeader(f.braveStatus)
 		_, _ = w.Write([]byte(`{"web":{"results":[{"title":"LocalAI","url":"https://localai.io/","description":"Run models."},{"title":"Docs","url":"https://localai.io/docs/","description":""}]}}`))
 	}))
 	DeferCleanup(f.brave.Close)
+	f.keenable = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.keenableMu.Lock()
+		f.keenableReqs = append(f.keenableReqs, keenableRequest{path: r.URL.Path, key: r.Header.Get("X-API-Key"), title: r.Header.Get("X-Keenable-Title"), body: body})
+		status := f.keenableStatus
+		f.keenableMu.Unlock()
+		if status == 0 {
+			status = 200
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"results":[{"title":"Keenable","url":"https://localai.io/","snippet":"Run models locally."}]}`))
+	}))
+	DeferCleanup(f.keenable.Close)
 	var err error
 	f.store, err = settings.Open(GinkgoT().TempDir())
 	Expect(err).NotTo(HaveOccurred())
@@ -138,7 +165,8 @@ func newFixture() *fixture {
 		Admin:    fakeAdmin{"opadmin": true},
 		Fetch:    f.web,
 		Endpoints: tools.Endpoints{Brave: f.brave.URL + "/v1", Tavily: f.brave.URL + "/tavily", Google: f.brave.URL + "/google",
-			Keyless: search.KeylessEndpoints{DuckDuckGo: "https://ddg.test/html/", Brave: "https://bravepage.test/search", Bing: "https://bing.test/search"}},
+			Keenable: f.keenable.URL + "/v1/search",
+			Keyless:  search.KeylessEndpoints{DuckDuckGo: "https://ddg.test/html/", Brave: "https://bravepage.test/search", Bing: "https://bing.test/search"}},
 	})
 	return f
 }
@@ -408,6 +436,85 @@ var _ = Describe("search", func() {
 		Expect(search(map[string]any{"query": "x", "max_results": 3})["error"]).To(ContainSubstring("the arguments are not valid"))
 		Expect(search(map[string]any{"query": " "})["error"]).To(ContainSubstring("query is empty"))
 		Expect(search(map[string]any{"query": "x", "maxResults": 11})["error"]).To(ContainSubstring("max_results must be 1 to 10"))
+	})
+})
+
+var _ = Describe("Keenable objective", func() {
+	var f *fixture
+	BeforeEach(func() { f = newFixture() })
+
+	options := func() bool {
+		GinkgoHelper()
+		out := read(f.rt, env(tools.ToolSearchOptions, "op1", "alice", nil))
+		Expect(out["ok"]).To(BeTrue())
+		return out["objective"].(bool)
+	}
+
+	It("reports objective support only when Keenable is the active provider, with a static base schema", func() {
+		Expect(string(tools.Definitions()[0].InputSchema)).NotTo(ContainSubstring(`"objective"`))
+		Expect(options()).To(BeFalse())
+
+		Expect(f.store.Apply(settings.Change{Order: []string{"keenable", "duckduckgo"}})).To(Succeed())
+		Expect(options()).To(BeTrue())
+
+		Expect(f.store.Apply(settings.Change{Keys: map[string]string{"brave": key}, Order: []string{"brave", "keenable"}})).To(Succeed())
+		Expect(options()).To(BeFalse())
+	})
+
+	It("passes objective to keyed and keyless Keenable, omits it when blank, and keeps other providers unchanged", func() {
+		Expect(f.store.Apply(settings.Change{Order: []string{"keenable", "duckduckgo"}})).To(Succeed())
+		out := read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai", "objective": " compare local model runtimes "}))
+		Expect(out["ok"]).To(BeTrue())
+		f.keenableMu.Lock()
+		got := f.keenableReqs[len(f.keenableReqs)-1]
+		f.keenableMu.Unlock()
+		Expect(got.path).To(Equal("/v1/search/public"))
+		Expect(got.title).To(Equal("LocalAI"))
+		Expect(got.key).To(BeEmpty())
+		Expect(got.body).To(HaveKeyWithValue("objective", "compare local model runtimes"))
+
+		out = read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai", "objective": "   "}))
+		Expect(out["ok"]).To(BeTrue())
+		f.keenableMu.Lock()
+		got = f.keenableReqs[len(f.keenableReqs)-1]
+		f.keenableMu.Unlock()
+		Expect(got.body).NotTo(HaveKey("objective"))
+
+		Expect(f.store.Apply(settings.Change{Keys: map[string]string{"keenable": key}})).To(Succeed())
+		out = read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai", "objective": "find docs"}))
+		Expect(out["ok"]).To(BeTrue())
+		f.keenableMu.Lock()
+		got = f.keenableReqs[len(f.keenableReqs)-1]
+		f.keenableMu.Unlock()
+		Expect(got.path).To(Equal("/v1/search"))
+		Expect(got.key).To(Equal(key))
+		Expect(got.title).To(BeEmpty())
+		Expect(got.body).To(HaveKeyWithValue("objective", "find docs"))
+
+		Expect(f.store.Apply(settings.Change{Keys: map[string]string{"brave": key}, Order: []string{"brave"}})).To(Succeed())
+		out = read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai", "objective": "find docs"}))
+		Expect(out["ok"]).To(BeFalse())
+		Expect(out["error"]).To(ContainSubstring("objective is only available"))
+		Expect(f.braveCalls).To(BeZero(), "an argument outside the schema is refused before any provider")
+		out = read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai"}))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(f.braveCalls).To(Equal(1))
+		Expect(f.braveQueries[0]).NotTo(HaveKey("objective"))
+	})
+
+	It("drops objective when Keenable falls back to another provider", func() {
+		Expect(f.store.Apply(settings.Change{Keys: map[string]string{"brave": key}, Order: []string{"keenable", "brave"}})).To(Succeed())
+		f.keenableStatus = http.StatusInternalServerError
+		out := read(f.rt, env("search", "op1", "alice", map[string]any{"query": "localai", "objective": "find docs"}))
+		Expect(out["ok"]).To(BeTrue())
+		Expect(out["output"]).To(ContainSubstring("Search results from 127.0.0.1"))
+		f.keenableMu.Lock()
+		got := f.keenableReqs[len(f.keenableReqs)-1]
+		f.keenableMu.Unlock()
+		Expect(got.body).To(HaveKeyWithValue("objective", "find docs"))
+		Expect(f.braveCalls).To(Equal(1))
+		Expect(f.braveQueries[0].Get("q")).To(Equal("localai"))
+		Expect(f.braveQueries[0]).NotTo(HaveKey("objective"))
 	})
 })
 

@@ -191,6 +191,20 @@ var _ = Describe("Normalize", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(q).To(Equal(search.Query{Text: "a b", MaxResults: 5, Site: "example.com"}))
 	})
+
+	It("trims and collapses the optional objective, and omits a blank one", func() {
+		q, err := search.Normalize(search.Query{Text: "x", Objective: "  compare\n release   notes  "})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(q.Objective).To(Equal("compare release notes"))
+		q, err = search.Normalize(search.Query{Text: "x", Objective: "   "})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(q.Objective).To(BeEmpty())
+	})
+
+	It("refuses an objective that is too long", func() {
+		_, err := search.Normalize(search.Query{Text: "x", Objective: string(bytes.Repeat([]byte("a"), search.MaxObjectiveChars+1))})
+		Expect(errors.Is(err, search.ErrBadQuery)).To(BeTrue())
+	})
 })
 
 var _ = Describe("Searcher", func() {
@@ -224,6 +238,14 @@ var _ = Describe("Searcher", func() {
 		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x", Site: "a.example"})
 		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x", Freshness: "day"})
 		Expect(p.calls).To(Equal(3))
+	})
+
+	It("keeps objectives apart and treats a blank objective as absent", func() {
+		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x"})
+		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x", Objective: "compare pricing"})
+		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x", Objective: "compare pricing"})
+		_, _ = s.Search(context.Background(), "alice", search.Query{Text: "x", Objective: "   "})
+		Expect(p.calls).To(Equal(2))
 	})
 
 	It("limits each user per minute and does not count cache hits", func() {

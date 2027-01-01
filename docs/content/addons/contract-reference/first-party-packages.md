@@ -305,9 +305,9 @@ chat and how to set it up.
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `search` | read | Replaces `web_search`. Arguments `query`, `maxResults`, `freshness`, `site`. |
+| `search` | read | Replaces `web_search`. Arguments `query`, `maxResults`, `freshness`, `site`, and the optional `objective` shown only while Keenable is the active provider. |
 | `fetch` | read | Replaces `web_fetch`. Arguments `url`, `maxChars`, `format`. Reads PDF too. |
-| `status`, `set-settings`, `test-search` | read, page only (`uiOnly`) | The settings of the add-on, on the Settings tab of its page in Add-ons: the providers, their order and keys, and a test of each provider. A change and a test need an administrator, which the add-on asks the host with `workspace.admin`. |
+| `status`, `set-settings`, `test-search`, `search-options` | read, page only (`uiOnly`) | The settings of the add-on, on the Settings tab of its page in Add-ons: the providers, their order and keys, and a test of each provider. `search-options` tells the host whether the active provider accepts the optional search `objective`; the host then adds only that fixed property to the search schema. A change and a test need an administrator, which the add-on asks the host with `workspace.admin`. |
 
 The contract allows no underscore in an argument name, so the add-on's tools name
 `max_results` and `max_chars` of the built-in tools `maxResults` and `maxChars`. The model

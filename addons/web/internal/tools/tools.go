@@ -38,16 +38,17 @@ import (
 
 // The tools of the manifest.
 const (
-	ToolSearch      = "search"
-	ToolFetch       = "fetch"
-	ToolStatus      = "status"
-	ToolSetSettings = "set-settings"
-	ToolTestSearch  = "test-search"
+	ToolSearch        = "search"
+	ToolFetch         = "fetch"
+	ToolStatus        = "status"
+	ToolSetSettings   = "set-settings"
+	ToolTestSearch    = "test-search"
+	ToolSearchOptions = "search-options"
 )
 
 // Declared is everything the manifest lists under capabilities.tools.
 func Declared() []string {
-	return []string{ToolSearch, ToolFetch, ToolStatus, ToolSetSettings, ToolTestSearch}
+	return []string{ToolSearch, ToolFetch, ToolStatus, ToolSetSettings, ToolTestSearch, ToolSearchOptions}
 }
 
 // MaxDownloadBytes is the download cap of fetch. It is larger than the 2 MiB
@@ -266,6 +267,8 @@ func (r *runtime) Read(ctx context.Context, env contract.Envelope) (contract.Res
 		return r.fetch(ctx, env)
 	case ToolStatus, ToolSetSettings, ToolTestSearch:
 		return r.settingsTool(ctx, env, head.Tool, op)
+	case ToolSearchOptions:
+		return r.searchOptions(env)
 	}
 	return contract.Result{}, protocol.ErrBadRequest
 }
@@ -286,19 +289,38 @@ func (r *runtime) search(ctx context.Context, env contract.Envelope) (contract.R
 		MaxResults int    `json:"maxResults,omitempty"`
 		Freshness  string `json:"freshness,omitempty"`
 		Site       string `json:"site,omitempty"`
+		Objective  string `json:"objective,omitempty"`
 	}
 	if err := strict(env.Request.Arguments, &a); err != nil {
 		return refuse(err.Error()), nil
 	}
-	// The manifest names the arguments in camel case (the contract allows no
-	// underscore); the built-in code reads its own names.
-	raw := protocol.Payload(map[string]any{"query": a.Query, "max_results": a.MaxResults, "freshness": a.Freshness, "site": a.Site})
-	t, _ := r.current()
-	out, err := t.WebSearch(ctx, env.Authority.Actor.UserID, omitZero(raw))
+	t, chain := r.current()
+	objective := strings.TrimSpace(a.Objective)
+	if objective != "" && !supportsObjective(chain) {
+		return refuse(fmt.Sprintf("%s: objective is only available when %s is the active search provider", webtools.ErrArguments, providers.Keenable)), nil
+	}
+	out, err := t.RunSearch(ctx, env.Authority.Actor.UserID, search.Query{Text: a.Query, MaxResults: a.MaxResults, Freshness: a.Freshness, Site: a.Site, Objective: objective})
 	if err != nil {
 		return chatError(err)
 	}
 	return answer(out), nil
+}
+
+// searchOptions tells the host whether the active provider accepts the
+// optional objective, so the search schema exposes it only then.
+func (r *runtime) searchOptions(env contract.Envelope) (contract.Result, error) {
+	var a struct {
+		Tool string `json:"tool"`
+	}
+	if err := strict(env.Request.Arguments, &a); err != nil {
+		return refuse(err.Error()), nil
+	}
+	_, chain := r.current()
+	return contract.Result{Payload: protocol.Payload(map[string]any{"ok": true, "objective": supportsObjective(chain)})}, nil
+}
+
+func supportsObjective(chain []search.Provider) bool {
+	return len(chain) > 0 && chain[0].Name() == providers.Keenable
 }
 
 func (r *runtime) fetch(ctx context.Context, env contract.Envelope) (contract.Result, error) {

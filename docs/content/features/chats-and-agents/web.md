@@ -337,6 +337,14 @@ The add-on's tools have the arguments of the built-in tools, with the names in c
 because the add-on contract allows no underscore in an argument name: `maxResults` for
 `max_results` and `maxChars` for `max_chars`. The model reads the add-on's schema.
 
+When Keenable is the active search provider, the schema also offers an optional `objective`
+string: one to three sentences on what the model is trying to achieve with the search,
+which Keenable uses to rank results. The model writes it; it is never copied from the user's
+message. A missing or blank objective is left out of the Keenable request. With any other
+active provider the schema and request are unchanged, and an objective is not accepted. When
+Keenable fails and the search falls back to the next provider, that provider still receives
+only the query and its usual arguments.
+
 ### The add-on in a cluster
 
 The add-on runs on the add-on owner, one process for the whole cluster. Its settings are in
