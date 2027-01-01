@@ -563,6 +563,23 @@ func (c *Client) ImportModelURI(ctx context.Context, req localaitools.ImportMode
 	}, nil
 }
 
+// ListModelFiles reads the models directory. The same code serves GET
+// /api/models/files.
+func (c *Client) ListModelFiles(ctx context.Context, req localaitools.ListModelFilesRequest) (*localaitools.ListModelFilesResponse, error) {
+	if c.SystemState == nil {
+		return nil, errors.New("system state not available")
+	}
+	res, err := modeladmin.ListModelFiles(ctx, c.SystemState.Model.ModelsPath, modeladmin.ModelFileListRequest{Folder: req.Folder, Limit: req.Limit})
+	if err != nil {
+		return nil, err
+	}
+	out := &localaitools.ListModelFilesResponse{Folder: res.Folder, Truncated: res.Truncated, Files: make([]localaitools.ModelFile, 0, len(res.Files))}
+	for _, f := range res.Files {
+		out.Files = append(out.Files, localaitools.ModelFile{Path: f.Path, Bytes: f.Bytes})
+	}
+	return out, nil
+}
+
 // InstallModelFile downloads one weight file into the models directory. The
 // same code serves POST /api/models/files.
 func (c *Client) InstallModelFile(ctx context.Context, req localaitools.InstallModelFileRequest) (*localaitools.InstallModelFileResponse, error) {

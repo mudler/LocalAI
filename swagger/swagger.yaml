@@ -7178,6 +7178,19 @@ definitions:
           $ref: '#/definitions/library.Info'
         type: array
     type: object
+  localai.ListModelFilesResponse:
+    properties:
+      files:
+        items:
+          $ref: '#/definitions/localai.ModelFileEntry'
+        type: array
+      folder:
+        description: Folder is the folder that was listed; empty for the whole directory.
+        type: string
+      truncated:
+        description: Truncated says that there are more files than Files.
+        type: boolean
+    type: object
   localai.LoadOutcomesResponse:
     properties:
       outcomes:
@@ -7266,6 +7279,14 @@ definitions:
           path of the add-on owner. It is the same value as the model_exports key
           of GET /api/features.
         type: boolean
+    type: object
+  localai.ModelFileEntry:
+    properties:
+      bytes:
+        type: integer
+      path:
+        description: Path is relative to the models directory.
+        type: string
     type: object
   localai.ModelResponse:
     properties:
@@ -42446,6 +42467,40 @@ paths:
       tags:
       - models
   /api/models/files:
+    get:
+      description: Returns the relative path and size of the files under the models
+        directory, such as installed LoRA adapters, in all sub-folders. Hidden entries,
+        unfinished downloads and symbolic links that lead out of the models directory
+        are left out. A folder that does not exist has no files.
+      parameters:
+      - description: Folder relative to the models directory
+        in: query
+        name: folder
+        type: string
+      - description: Maximum number of files (default 200, at most 1000)
+        in: query
+        name: limit
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/localai.ListModelFilesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: List the files of the models directory
+      tags:
+      - models
     post:
       description: Fetches a file such as a LoRA adapter (.safetensors) from an https
         URL on a public host into a path under the models directory. The path must

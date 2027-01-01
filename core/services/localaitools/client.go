@@ -42,6 +42,9 @@ type LocalAIClient interface {
 	ListGalleries(ctx context.Context) ([]config.Gallery, error)
 	GetJobStatus(ctx context.Context, jobID string) (*JobStatus, error)
 	GetModelConfig(ctx context.Context, name string) (*ModelConfigView, error)
+	// ListModelFiles returns the files under the models directory. It tells
+	// which weights and adapters are installed, which no config shows.
+	ListModelFiles(ctx context.Context, req ListModelFilesRequest) (*ListModelFilesResponse, error)
 
 	// ---- Models / gallery (write) ----
 	InstallModel(ctx context.Context, req InstallModelRequest) (jobID string, err error)

@@ -607,3 +607,19 @@ var _ = Describe("inproc.Client model config changes in a cluster", func() {
 		expectPublished()
 	})
 })
+
+var _ = Describe("inproc.Client model files", func() {
+	It("lists the files of the models directory", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.Mkdir(filepath.Join(dir, "loras"), 0o750)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.safetensors"), []byte("abc"), 0o600)).To(Succeed())
+		c := &Client{SystemState: &system.SystemState{Model: system.Model{ModelsPath: dir}}}
+
+		out, err := c.ListModelFiles(context.Background(), localaitools.ListModelFilesRequest{Folder: "loras"})
+		Expect(err).ToNot(HaveOccurred())
+		Expect(out).To(Equal(&localaitools.ListModelFilesResponse{
+			Folder: "loras",
+			Files:  []localaitools.ModelFile{{Path: "loras/a.safetensors", Bytes: 3}},
+		}))
+	})
+})

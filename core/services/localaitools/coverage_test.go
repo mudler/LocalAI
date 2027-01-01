@@ -30,6 +30,7 @@ var toolToHTTPRoute = map[string]string{
 	ToolSearchModels:              "GET /api/models/search",
 	ToolInspectRemoteModel:        "GET /api/models/remote/files", // and GET /api/models/remote/estimate when estimate is set
 	ToolListInstalledModels:       "GET /api/models/capabilities",
+	ToolListModelFiles:            "GET /api/models/files",
 	ToolListGalleries:             "GET /models/galleries",
 	ToolGetJobStatus:              "GET /models/jobs/:uuid",
 	ToolGetModelConfig:            "(none) — no JSON-only REST yet; httpapi.Client returns a documented stub",

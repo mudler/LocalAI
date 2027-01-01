@@ -137,6 +137,21 @@ func ValidateModelFileRequest(req ModelFileRequest) (relPath string, maxBytes in
 }
 
 func cleanModelFilePath(p string) (string, error) {
+	clean, err := cleanModelRelPath(p)
+	if err != nil {
+		return "", err
+	}
+	if _, ok := allowedModelFileExts[strings.ToLower(filepath.Ext(clean))]; !ok {
+		return "", invalidModelFile("path must end in one of %s; configuration files are not installed this way",
+			strings.Join(AllowedModelFileExtensions(), ", "))
+	}
+	return clean, nil
+}
+
+// cleanModelRelPath checks the shape of a caller's path under the models
+// directory and returns it slash separated. Installing and listing share it,
+// so both confine a path the same way.
+func cleanModelRelPath(p string) (string, error) {
 	if strings.TrimSpace(p) == "" {
 		return "", invalidModelFile("path is required")
 	}
@@ -161,10 +176,6 @@ func cleanModelFilePath(p string) (string, error) {
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(slashed)))
 	if clean == "" || clean == "." {
 		return "", invalidModelFile("path is required")
-	}
-	if _, ok := allowedModelFileExts[strings.ToLower(filepath.Ext(clean))]; !ok {
-		return "", invalidModelFile("path must end in one of %s; configuration files are not installed this way",
-			strings.Join(AllowedModelFileExtensions(), ", "))
 	}
 	return clean, nil
 }

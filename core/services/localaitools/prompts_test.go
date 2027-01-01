@@ -155,3 +155,18 @@ var _ = Describe("admin recipes", func() {
 		Expect(len(compact)*10).To(BeNumerically("<", len(full)*4), "the compact prompt must be at least 60%% smaller than the full one")
 	})
 })
+
+var _ = Describe("the image LoRA recipe", func() {
+	It("reads lora_dir and lists the LoRAs before it downloads one", func() {
+		text := SystemPrompt(Options{})
+		start := strings.Index(text, "# Skill: Install an image model with a LoRA")
+		Expect(start).To(BeNumerically(">=", 0))
+		recipe := text[start:]
+		read := strings.Index(recipe, "`get_model_config`")
+		list := strings.Index(recipe, "`list_model_files`")
+		download := strings.Index(recipe, "`install_model_file`")
+		Expect(read).To(BeNumerically(">=", 0))
+		Expect(list).To(BeNumerically(">", read))
+		Expect(download).To(BeNumerically(">", list))
+	})
+})

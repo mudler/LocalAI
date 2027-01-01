@@ -401,6 +401,26 @@ type InstallModelFileResponse struct {
 	SHA256 string `json:"sha256"`
 }
 
+// ListModelFilesRequest is the input for list_model_files.
+type ListModelFilesRequest struct {
+	Folder string `json:"folder,omitempty" jsonschema:"Optional folder relative to the models directory, for example loras. Empty lists the whole directory."`
+	Limit  int    `json:"limit,omitempty"  jsonschema:"Optional maximum number of files. Default 200, at most 1000."`
+}
+
+// ListModelFilesResponse is what list_model_files returns.
+type ListModelFilesResponse struct {
+	Folder string      `json:"folder,omitempty"`
+	Files  []ModelFile `json:"files"`
+	// Truncated says that there are more files than Files.
+	Truncated bool `json:"truncated"`
+}
+
+// ModelFile is one file of the models directory.
+type ModelFile struct {
+	Path  string `json:"path"`
+	Bytes int64  `json:"bytes"`
+}
+
 // Branding is the LLM-facing view of the instance's whitelabel settings.
 // Only the configurable text fields and the resolved asset URLs are
 // surfaced — the backing filenames on disk stay an implementation detail.

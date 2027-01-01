@@ -3,6 +3,8 @@ package localai_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/labstack/echo/v4"
@@ -37,4 +39,50 @@ var _ = Describe("InstallModelFileEndpoint", func() {
 		Entry("loopback host", `{"uri":"https://127.0.0.1/a.safetensors","path":"a.safetensors"}`),
 		Entry("missing uri", `{"path":"a.safetensors"}`),
 	)
+})
+
+var _ = Describe("ListModelFilesEndpoint", func() {
+	var dir string
+
+	get := func(query string) *httptest.ResponseRecorder {
+		st, err := system.GetSystemState(system.WithModelPath(dir))
+		Expect(err).ToNot(HaveOccurred())
+		e := echo.New()
+		req := httptest.NewRequest(http.MethodGet, "/api/models/files"+query, nil)
+		rec := httptest.NewRecorder()
+		Expect(ListModelFilesEndpoint(&config.ApplicationConfig{SystemState: st})(e.NewContext(req, rec))).To(Succeed())
+		return rec
+	}
+
+	BeforeEach(func() {
+		dir = GinkgoT().TempDir()
+		Expect(os.Mkdir(filepath.Join(dir, "loras"), 0o750)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "loras", "a.safetensors"), []byte("abc"), 0o600)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "m.gguf"), []byte("a"), 0o600)).To(Succeed())
+	})
+
+	It("answers the files of a folder", func() {
+		rec := get("?folder=loras")
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(rec.Body.String()).To(MatchJSON(`{"folder":"loras","files":[{"path":"loras/a.safetensors","bytes":3}],"truncated":false}`))
+	})
+
+	It("passes the limit on", func() {
+		Expect(get("?limit=1").Body.String()).To(ContainSubstring(`"truncated":true`))
+	})
+
+	DescribeTable("answers 400 for a bad request",
+		func(query string) {
+			Expect(get(query).Code).To(Equal(http.StatusBadRequest))
+		},
+		Entry("parent segment", "?folder=.."),
+		Entry("absolute folder", "?folder=/etc"),
+		Entry("limit that is not a number", "?limit=many"),
+		Entry("negative limit", "?limit=-1"),
+	)
+
+	It("answers 403 for a folder that leads out of the models directory", func() {
+		Expect(os.Symlink(GinkgoT().TempDir(), filepath.Join(dir, "out"))).To(Succeed())
+		Expect(get("?folder=out").Code).To(Equal(http.StatusForbidden))
+	})
 })

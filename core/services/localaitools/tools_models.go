@@ -76,6 +76,17 @@ func registerModelTools(s *mcp.Server, client LocalAIClient, opts Options) {
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
+		Name:        ToolListModelFiles,
+		Description: "List the files under the models directory with their size, such as installed LoRA adapters. Optional folder. When truncated is true there are more files: ask for one folder.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args ListModelFilesRequest) (*mcp.CallToolResult, any, error) {
+		resp, err := client.ListModelFiles(ctx, args)
+		if err != nil {
+			return errorResult(err), nil, nil
+		}
+		return jsonResult(resp), nil, nil
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
 		Name:        ToolGetJobStatus,
 		Description: "Poll the status of an install/delete/upgrade job by id. Returns processed, progress, message, and error fields.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args struct {

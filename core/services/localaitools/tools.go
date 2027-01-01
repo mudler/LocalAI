@@ -13,6 +13,7 @@ const (
 	ToolInspectRemoteModel        = "inspect_remote_model"
 	ToolListInstalledModels       = "list_installed_models"
 	ToolListGalleries             = "list_galleries"
+	ToolListModelFiles            = "list_model_files"
 	ToolGetJobStatus              = "get_job_status"
 	ToolGetModelConfig            = "get_model_config"
 	ToolListBackends              = "list_backends"

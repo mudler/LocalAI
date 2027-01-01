@@ -273,6 +273,23 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		})
 	})
 
+	Describe("ListModelFiles", func() {
+		It("gets /api/models/files with the folder and limit", func() {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				Expect(r.Method).To(Equal(http.MethodGet))
+				Expect(r.URL.Path).To(Equal("/api/models/files"))
+				Expect(r.URL.Query().Get("folder")).To(Equal("my loras"))
+				Expect(r.URL.Query().Get("limit")).To(Equal("5"))
+				_, _ = w.Write([]byte(`{"folder":"my loras","files":[{"path":"my loras/a.safetensors","bytes":42}],"truncated":true}`))
+			}))
+			defer srv.Close()
+			out, err := New(srv.URL, "").ListModelFiles(ctx, localaitools.ListModelFilesRequest{Folder: "my loras", Limit: 5})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(out.Files).To(Equal([]localaitools.ModelFile{{Path: "my loras/a.safetensors", Bytes: 42}}))
+			Expect(out.Truncated).To(BeTrue())
+		})
+	})
+
 	Describe("SearchModels", func() {
 		It("sends the query and parses the response", func() {
 			var got url.Values

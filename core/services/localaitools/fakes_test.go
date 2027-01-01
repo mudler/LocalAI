@@ -134,6 +134,11 @@ func (f *fakeClient) ListInstalledModels(_ context.Context, capability Capabilit
 	return nil, nil
 }
 
+func (f *fakeClient) ListModelFiles(_ context.Context, req ListModelFilesRequest) (*ListModelFilesResponse, error) {
+	f.record("ListModelFiles", req)
+	return &ListModelFilesResponse{Folder: req.Folder, Files: []ModelFile{{Path: "loras/l.safetensors", Bytes: 10}}}, nil
+}
+
 func (f *fakeClient) ListGalleries(_ context.Context) ([]config.Gallery, error) {
 	f.record("ListGalleries", nil)
 	if f.listGalleries != nil {

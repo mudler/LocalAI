@@ -21332,6 +21332,53 @@
             }
         },
         "/api/models/files": {
+            "get": {
+                "description": "Returns the relative path and size of the files under the models directory, such as installed LoRA adapters, in all sub-folders. Hidden entries, unfinished downloads and symbolic links that lead out of the models directory are left out. A folder that does not exist has no files.",
+                "tags": [
+                    "models"
+                ],
+                "summary": "List the files of the models directory",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Folder relative to the models directory",
+                        "name": "folder",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Maximum number of files (default 200, at most 1000)",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/localai.ListModelFilesResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/schema.ErrorResponse"
+                        }
+                    }
+                }
+            },
             "post": {
                 "description": "Fetches a file such as a LoRA adapter (.safetensors) from an https URL on a public host into a path under the models directory. The path must be relative, must not contain \"..\", and must end in a weight extension (.safetensors, .gguf, .bin, .pt, .pth, .ckpt, .onnx). An existing file is not replaced unless overwrite is true. The size is checked against max_bytes (default 2 GiB, at most 8 GiB) before and after the download. The call returns when the download ends.",
                 "tags": [
@@ -40170,6 +40217,25 @@
                 }
             }
         },
+        "localai.ListModelFilesResponse": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/localai.ModelFileEntry"
+                    }
+                },
+                "folder": {
+                    "description": "Folder is the folder that was listed; empty for the whole directory.",
+                    "type": "string"
+                },
+                "truncated": {
+                    "description": "Truncated says that there are more files than Files.",
+                    "type": "boolean"
+                }
+            }
+        },
         "localai.LoadOutcomesResponse": {
             "type": "object",
             "properties": {
@@ -40281,6 +40347,18 @@
                 "model_exports": {
                     "description": "ModelExports is false only when this instance does not see the models\npath of the add-on owner. It is the same value as the model_exports key\nof GET /api/features.",
                     "type": "boolean"
+                }
+            }
+        },
+        "localai.ModelFileEntry": {
+            "type": "object",
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "path": {
+                    "description": "Path is relative to the models directory.",
+                    "type": "string"
                 }
             }
         },
