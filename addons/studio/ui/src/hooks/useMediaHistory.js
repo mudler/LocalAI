@@ -166,9 +166,14 @@ export function useMediaHistory(mediaType) {
     return entry.id
   }, [mediaType])
 
+  // A delete is written to the browser at once, not with the debounced save:
+  // deleteRemote and clearRemote may ask the add-on again first, and that sync
+  // ends with a reload of the stored list, which would bring the entry back.
   const deleteEntry = useCallback((id) => {
     pendingIds.current.delete(id)
     dirty.current = true
+    entriesRef.current = entriesRef.current.filter(e => e.id !== id)
+    saveEntries(keyRef.current, entriesRef.current)
     setEntries(prev => prev.filter(e => e.id !== id))
     setSelectedId(prev => prev === id ? null : prev)
     deleteRemote(mediaType, id)
@@ -177,6 +182,8 @@ export function useMediaHistory(mediaType) {
   const clearAll = useCallback(() => {
     pendingIds.current.clear()
     dirty.current = true
+    entriesRef.current = []
+    saveEntries(keyRef.current, [])
     setEntries([])
     setSelectedId(null)
     clearRemote(mediaType)

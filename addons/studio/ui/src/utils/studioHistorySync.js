@@ -361,8 +361,11 @@ async function uploadEntries(mediaType, entries) {
 // startSync runs one sync that every caller shares. A sync the add-on did not
 // answer is forgotten when it ends, so the next caller asks again: otherwise
 // one failed call kept every later result of the page out of the history.
+// A sync asked for while one is running (the browser is online again) starts
+// when that one ends: two at once would add up their calls and write the same
+// cache.
 function startSync() {
-  const run = runSync().then(ok => {
+  const run = (syncPromise ? syncPromise.then(runSync) : runSync()).then(ok => {
     if (!ok && syncPromise === run) syncPromise = null
     return ok
   })
@@ -378,7 +381,7 @@ export function syncStudioHistory() {
     startSync()
     if (!listening && typeof globalThis.addEventListener === 'function') {
       listening = true
-      globalThis.addEventListener('online', startSync)
+      globalThis.addEventListener('online', () => { startSync() })
     }
   }
   return syncPromise
