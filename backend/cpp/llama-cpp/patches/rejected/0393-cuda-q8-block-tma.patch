@@ -1,0 +1,611 @@
+Upstream-PR: none (LocalAI performance patch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: a block-scaled int8 GEMM for the Q8_0 projections left on MMQ.
+
+The int8 path of 0122 and 0146 gives each weight row one scale. In the
+first blocks of a model (below block 8) that moved the output too much,
+so the Q8_0 projections there stay on MMQ, and so do the Q8_0 weights it
+never takes: the latent projections of a latent MoE and a dense MLP. On
+Qwen4-35B-A3B the GDN projections of blocks 0 to 7 alone are about 28 ms
+of MMQ in a 4096-token prompt on GB10.
+
+A second kernel keeps the Q8_0 blocks. The weight is copied once into an
+int8 plane and a plane of its half block scales (the bytes are not
+rounded again). The activation is quantised as the q8_1 quantiser of MMQ
+does it, one float scale per 32 values, into an int8 plane and a scale
+plane; the planes are kept for the next matmul that reads the same input
+in the same graph. One mma.sync m16n8k32 covers one block of 32 values,
+so its int32 sum is scaled by both block scales and added to a float sum,
+as MMQ does. The loads use the TMA ring of 0392 (one producer warp, full
+and empty mbarriers, 8 consumer warps with ldmatrix), tile 128 tokens by
+128 weight rows, 2 stages, one block per SM. Row and token tails are
+filled with zeros by the TMA.
+
+The float sums run in another order than in MMQ, so the output is not
+the same bits. It is as close to the exact product as the MMQ result.
+
+Which matmuls: 2D Q8_0 weights with K a multiple of 128 and N a multiple
+of 8, F32 input and output, 128 tokens or more and at least 2^20
+outputs (smaller products are as fast on MMQ), on an NVIDIA GPU of
+compute capability 9.0 or newer with a build that has device code for
+it; of them the dense classes of the int8 path in the blocks below its
+first block, and in every block ffn_latent_down, ffn_latent_up and the
+dense ffn_gate, ffn_up and ffn_down. Cost: the planes take about the size
+of the Q8_0 weights they copy, in the budget and free-memory checks of
+the int8 path.
+
+Switch: LLAMA_LOCALAI_Q8_BLOCK_TMA, read once. Unset or 0 = off, 1 = on.
+The Maximum level of the prompts row sets it where the rule
+max_q8_block_tma of device_rules.h allows it.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index 38cb2d7..2eac17e 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -1212,6 +1212,7 @@ struct ggml_backend_cuda_buffer_context {
+ static void ggml_backend_cuda_buffer_free_buffer(ggml_backend_buffer_t buffer) {
+     ggml_backend_cuda_buffer_context * ctx = (ggml_backend_cuda_buffer_context *)buffer->context;
+     localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122
++    localai_q8b_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0393
+     delete ctx;
+ }
+ 
+@@ -2725,6 +2726,7 @@ static void ggml_cuda_graph_launch_chunk(ggml_backend_cuda_context * cuda_ctx, g
+ static void ggml_cuda_graph_evaluate_and_capture(ggml_backend_cuda_context * cuda_ctx, ggml_cgraph * cgraph, const bool use_cuda_graph, const bool cuda_graph_update_required, const void * graph_key) {
+     cuda_ctx->q8_keep.valid = false; // LocalAI 0125: a tensor of the last graph may have the address of one of this graph
+     localai_int8_dense_graph_begin(cuda_ctx); // LocalAI 0146
++    localai_q8b_graph_begin(cuda_ctx); // LocalAI 0393
+     localai_gdn_zb_graph_begin(*cuda_ctx); // LocalAI 0391
+     bool graph_evaluated_or_captured = false;
+ 
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+index 68dc166..f47ac63 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -114,6 +114,18 @@ static bool localai_int8_dense_tma_enabled(const int device) {
+     return localai_dev::auto_int8_dense_tma(localai_dev_props(device));
+ }
+ 
++// LocalAI 0393: LLAMA_LOCALAI_Q8_BLOCK_TMA, read once: the Q8_0 dense projections of the blocks below the first block of
++// the int8 path run as the block-scaled int8 GEMM of localai-q8-block-tma.cuh instead of MMQ. 1 = on (NVIDIA, compute
++// capability 9.0 or newer), unset or 0 = off. The output is not the same bits as MMQ; the Maximum level of the prompts row
++// sets it where the rule max_q8_block_tma of device_rules.h allows it.
++static int localai_q8_block_tma_mode() {
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_Q8_BLOCK_TMA");
++        return env != nullptr && atoi(env) != 0 ? 1 : 0;
++    }();
++    return mode;
++}
++
+ // LLAMA_LOCALAI_INT8_DENSE_QUANT (default on, 0 = the block quantiser of 0122 for every K): the warp quantiser has the same
+ // expressions and gives the same bytes. The variable is for the tests that check that.
+ static bool localai_int8_dense_warp_quant_enabled() {
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense.cuh b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+index dae7d7b..421d3ac 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense.cuh
+@@ -487,8 +487,14 @@ static bool localai_int8_dense_mul_mat(ggml_backend_cuda_context & ctx, const gg
+     return true;
+ }
+ 
++#include "localai-q8-block-tma.cuh" // LocalAI 0393
++
+ #else // HIP and MUSA: not built
+ 
++static void localai_q8b_forget(const void *, const size_t) {}
++static void localai_q8b_graph_begin(const void *) {}
++static bool localai_q8_block_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *) { return false; }
++
+ static void localai_int8_dense_forget(const void *, const size_t) {}
+ static void localai_int8_dense_graph_begin(ggml_backend_cuda_context *) {}
+ struct localai_int8_dense_pre;
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 70da49e..2313f77 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -206,6 +206,9 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+             localai_report_switch(out, first, "localai_int8_dense_tma",
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_HOPPER ? "not_used"
+                 : localai_int8_dense_tma_enabled(id) && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
++            // 0393: the block-scaled int8 GEMM for the Q8_0 projections that stay on MMQ (compute capability 9.0 or newer); off unless set to 1.
++            localai_report_switch(out, first, "localai_q8_block_tma",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_HOPPER ? "not_used" : localai_q8_block_tma_mode() == 1 ? "on" : "off");
+ 
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+diff --git a/ggml/src/ggml-cuda/localai-q8-block-tma.cuh b/ggml/src/ggml-cuda/localai-q8-block-tma.cuh
+new file mode 100644
+index 0000000..0e53e62
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-q8-block-tma.cuh
+@@ -0,0 +1,474 @@
++#pragma once
++
++// LocalAI 0393: the Q8_0 dense projections that the int8 path of 0122/0146 leaves on MMQ (the blocks below
++// localai_int8_dense_first_layer, where the int8 rows of one scale per weight row moved the output too much), run as an
++// int8 GEMM that keeps the Q8_0 blocks, fed by the Tensor Memory Accelerator.
++//
++// The weight keeps its Q8_0 bytes: an int8 plane [N][K] and the half scale of each block of 32 values, stored block-major
++// [K/32][Np] (copied once per weight, the bytes are not rounded again). The activation is quantised as ggml's q8_1
++// quantiser of MMQ does it: one float scale per 32 values, d = 1 / (127 / amax), q = roundf(x * 127 / amax), into an int8
++// plane [T][K] and a scale plane [K/32][Tp]. One mma.sync m16n8k32 covers exactly one block of 32 values, so its int32 sum
++// is multiplied by dx * dw and added to a float sum: the arithmetic of MMQ's sum += C * dA * dB. The order of the float
++// sums is another one, so the output is not the same bits as MMQ; it is as close to the exact product as MMQ's.
++//
++// Loads: the ring of localai-int8-dense-tma.cuh (0392): one producer warp asks the TMA for the int8 tiles (128-byte
++// swizzle) and the two scale tiles of a stage, 8 consumer warps wait on the full barrier, read the fragments with
++// ldmatrix and release the stage on the empty barrier. Tile 128 tokens x 128 weight rows, 2 stages, persistent grid.
++// Rows past N and tokens past T are filled with zeros by the TMA; the row groups past N skip their mma.
++//
++// Design of the ring after Basalt's int8 prefill GEMM (MIT, src/prefill/i8_gemm.cu), itself after NInfer (Apache-2.0); the
++// block-scaled form is ours. No code of either project is copied.
++//
++// Switch: LLAMA_LOCALAI_Q8_BLOCK_TMA (localai_q8_block_tma_enabled, localai-int8-dense-policy.cuh): unset or 0 off, 1 on.
++// The Maximum level of the prompts row sets it where the rule max_q8_block_tma of device_rules.h allows it.
++
++#include <cuda.h>
++#include <cuda_fp16.h>
++
++#if LOCALAI_I8T_SUPPORTED
++
++#define LI8B_BT 128
++#define LI8B_BR 128
++#define LI8B_WT 2
++#define LI8B_WR 4
++#define LI8B_ST 2
++#define LI8B_KB (LI8T_BK / 32)   // blocks of 32 values in one stage
++
++struct li8b_cfg {
++    static constexpr int NW = LI8B_WT * LI8B_WR, NT = NW * 32 + 32;
++    static constexpr int WTOK = LI8B_BT / LI8B_WT, WROW = LI8B_BR / LI8B_WR, MT = WTOK / 16, MR = WROW / 8;
++    static constexpr int ACT = LI8B_BT * LI8T_BK, WGT = LI8B_BR * LI8T_BK, SX = LI8B_KB * LI8B_BT * 4, SW = LI8B_KB * LI8B_BR * 2;
++    static constexpr int BYTES = ACT + WGT + SX + SW;          // what one stage receives
++    static constexpr int STAGE = (BYTES + 1023) / 1024 * 1024; // every stage on a 1024-byte boundary (the swizzle)
++    static constexpr int SMEM = 1024 + LI8B_ST * STAGE + 2 * LI8B_ST * 8;
++    static_assert(MT >= 1 && MR % 2 == 0 && SMEM <= 99 * 1024, "tile");
++};
++
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++// mma.sync m16n8k32 s8 into a fresh int32 fragment (one block of 32 values)
++__device__ __forceinline__ void li8b_mma0(int (&c)[4], const uint32_t (&a)[4], uint32_t b0, uint32_t b1) {
++    const int z = 0;
++    asm volatile("mma.sync.aligned.m16n8k32.row.col.s32.s8.s8.s32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%10,%10,%10,%10};"
++                 : "=r"(c[0]), "=r"(c[1]), "=r"(c[2]), "=r"(c[3]) : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1), "r"(z));
++}
++#endif
++
++static __global__ void __launch_bounds__(li8b_cfg::NT, 1)
++li8b_gemm(const __grid_constant__ CUtensorMap mx, const __grid_constant__ CUtensorMap mw, const __grid_constant__ CUtensorMap msx,
++          const __grid_constant__ CUtensorMap msw, float * __restrict__ Y, const int N, const int K, const int T) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 900
++    using C = li8b_cfg;
++    extern __shared__ uint8_t li8b_smraw[];
++    uint8_t * sm = (uint8_t *) (((uintptr_t) li8b_smraw + 1023) & ~(uintptr_t) 1023);
++    uint64_t * full  = (uint64_t *) (sm + LI8B_ST * C::STAGE);
++    uint64_t * empty = full + LI8B_ST;
++    const int tok_tiles = (T + LI8B_BT - 1) / LI8B_BT, tiles = ((N + LI8B_BR - 1) / LI8B_BR) * tok_tiles, KT = K / LI8T_BK;
++    if (threadIdx.x == 0) {
++        for (int s = 0; s < LI8B_ST; ++s) {
++            li8t_bar_init(full + s, 1);
++            li8t_bar_init(empty + s, C::NW);
++        }
++        asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
++    }
++    __syncthreads();
++    if (threadIdx.x < 32) { // producer warp: one thread issues the copies
++        if (threadIdx.x == 0) {
++            int n = 0;
++            for (int tile = blockIdx.x; tile < tiles; tile += gridDim.x) {
++                const int row0 = (tile / tok_tiles) * LI8B_BR, tok0 = (tile % tok_tiles) * LI8B_BT;
++                for (int kt = 0; kt < KT; ++kt, ++n) {
++                    const int s = n % LI8B_ST;
++                    li8t_bar_wait(empty + s, ((n / LI8B_ST) & 1) ^ 1); // a fresh barrier passes the parity-1 wait
++                    uint8_t * st = sm + s * C::STAGE;
++                    li8t_bar_expect(full + s, C::BYTES);
++                    li8t_load(st, &mx, kt * LI8T_BK, tok0, full + s);
++                    li8t_load(st + C::ACT, &mw, kt * LI8T_BK, row0, full + s);
++                    li8t_load(st + C::ACT + C::WGT, &msx, tok0, kt * LI8B_KB, full + s);
++                    li8t_load(st + C::ACT + C::WGT + C::SX, &msw, row0, kt * LI8B_KB, full + s);
++                }
++            }
++        }
++        return;
++    }
++    const int tid = threadIdx.x - 32, lane = tid & 31, warp = tid >> 5, wt = warp / LI8B_WR, wr = warp % LI8B_WR;
++    const int am = lane >> 3, a_row = (lane & 7) + ((am & 1) << 3), a_col = (am >> 1) * 16;
++    const int b_row = (lane & 7) + ((lane >> 4) << 3), b_col = ((lane >> 3) & 1) * 16;
++    const int g = lane >> 2, q = lane & 3;
++    int n = 0;
++    for (int tile = blockIdx.x; tile < tiles; tile += gridDim.x) {
++        const int row0 = (tile / tok_tiles) * LI8B_BR, tok0 = (tile % tok_tiles) * LI8B_BT;
++        const int live = N - row0 - wr * C::WROW; // rows of this warp inside N (the same for the whole warp)
++        const int nmr = live <= 0 ? 0 : (live >= C::WROW ? C::MR : (live + 7) / 8);
++        float acc[C::MT][C::MR][4];
++#pragma unroll
++        for (int i = 0; i < C::MT; ++i) {
++#pragma unroll
++            for (int j = 0; j < C::MR; ++j) {
++                acc[i][j][0] = acc[i][j][1] = acc[i][j][2] = acc[i][j][3] = 0.0f;
++            }
++        }
++        for (int kt = 0; kt < KT; ++kt, ++n) {
++            const int s = n % LI8B_ST;
++            li8t_bar_wait(full + s, (n / LI8B_ST) & 1);
++            const uint8_t * as = sm + s * C::STAGE;
++            const uint8_t * bs = as + C::ACT;
++            const float *  sxs = (const float *) (bs + C::WGT);
++            const __half * sws = (const __half *) ((const uint8_t *) sxs + C::SX);
++            if (nmr > 0) {
++#pragma unroll
++                for (int ks = 0; ks < LI8B_KB; ++ks) {
++                    uint32_t af[C::MT][4];
++                    float xa[C::MT], xb[C::MT];
++#pragma unroll
++                    for (int mt = 0; mt < C::MT; ++mt) {
++                        const int t = wt * C::WTOK + mt * 16;
++                        li8t_ldsm4(af[mt][0], af[mt][1], af[mt][2], af[mt][3], li8t_sa(as + li8t_swz(t + a_row, ks * 32 + a_col)));
++                        xa[mt] = sxs[ks * LI8B_BT + t + g];
++                        xb[mt] = sxs[ks * LI8B_BT + t + g + 8];
++                    }
++                    uint32_t bf[2][4];
++                    li8t_ldsm4(bf[0][0], bf[0][1], bf[0][2], bf[0][3], li8t_sa(bs + li8t_swz(wr * C::WROW + b_row, ks * 32 + b_col)));
++#pragma unroll
++                    for (int mr = 0; mr < C::MR; mr += 2) {
++                        const int cur = (mr >> 1) & 1;
++                        if (mr + 2 < C::MR) {
++                            li8t_ldsm4(bf[cur ^ 1][0], bf[cur ^ 1][1], bf[cur ^ 1][2], bf[cur ^ 1][3],
++                                       li8t_sa(bs + li8t_swz(wr * C::WROW + (mr + 2) * 8 + b_row, ks * 32 + b_col)));
++                        }
++                        if (mr < nmr) {
++                            const float2 w0 = __half22float2(*(const __half2 *) (sws + ks * LI8B_BR + wr * C::WROW + mr * 8 + 2 * q));
++                            const float2 w1 = __half22float2(*(const __half2 *) (sws + ks * LI8B_BR + wr * C::WROW + (mr + 1) * 8 + 2 * q));
++#pragma unroll
++                            for (int mt = 0; mt < C::MT; ++mt) {
++                                int c[4], d[4];
++                                li8b_mma0(c, af[mt], bf[cur][0], bf[cur][1]);
++                                li8b_mma0(d, af[mt], bf[cur][2], bf[cur][3]);
++                                acc[mt][mr][0]     = fmaf((float) c[0], xa[mt] * w0.x, acc[mt][mr][0]);
++                                acc[mt][mr][1]     = fmaf((float) c[1], xa[mt] * w0.y, acc[mt][mr][1]);
++                                acc[mt][mr][2]     = fmaf((float) c[2], xb[mt] * w0.x, acc[mt][mr][2]);
++                                acc[mt][mr][3]     = fmaf((float) c[3], xb[mt] * w0.y, acc[mt][mr][3]);
++                                acc[mt][mr + 1][0] = fmaf((float) d[0], xa[mt] * w1.x, acc[mt][mr + 1][0]);
++                                acc[mt][mr + 1][1] = fmaf((float) d[1], xa[mt] * w1.y, acc[mt][mr + 1][1]);
++                                acc[mt][mr + 1][2] = fmaf((float) d[2], xb[mt] * w1.x, acc[mt][mr + 1][2]);
++                                acc[mt][mr + 1][3] = fmaf((float) d[3], xb[mt] * w1.y, acc[mt][mr + 1][3]);
++                            }
++                        }
++                    }
++                }
++            }
++            // the reads of this stage come before the next TMA write of the slot (another proxy)
++            asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
++            __syncwarp();
++            if (lane == 0) {
++                li8t_bar_arrive(empty + s);
++            }
++        }
++        // c0, c1: token g, weight rows 2q and 2q+1; c2, c3: token g+8
++#pragma unroll
++        for (int mt = 0; mt < C::MT; ++mt) {
++            const int t_a = tok0 + wt * C::WTOK + mt * 16 + g, t_b = t_a + 8;
++#pragma unroll
++            for (int mr = 0; mr < C::MR; ++mr) {
++                const int r = row0 + wr * C::WROW + mr * 8 + 2 * q;
++                if (r >= N) {
++                    continue; // N is even: r < N means r + 1 < N
++                }
++                if (t_a < T) { *(float2 *) (Y + (size_t) t_a * N + r) = make_float2(acc[mt][mr][0], acc[mt][mr][1]); }
++                if (t_b < T) { *(float2 *) (Y + (size_t) t_b * N + r) = make_float2(acc[mt][mr][2], acc[mt][mr][3]); }
++            }
++        }
++    }
++#else
++    GGML_UNUSED_VARS(mx, mw, msx, msw, Y, N, K, T);
++    NO_DEVICE_CODE;
++#endif
++}
++
++// the q8_1 quantiser of MMQ in planes: one warp per 128 values of a token, 8 lanes per block of 32, the same expressions.
++// X [T][K] float (row stride K) -> Xq [T][K] int8, Xs [K/32][Tp] float. grid (ceil(K/512), T), block 128.
++static __global__ void li8b_quant(const float * __restrict__ X, int8_t * __restrict__ Xq, float * __restrict__ Xs, const int K, const int Tp) {
++    const int t = blockIdx.y, kb = blockIdx.x * 4 + (threadIdx.x >> 5);
++    if (kb >= K / 128) {
++        return;
++    }
++    const int k = kb * 128 + (threadIdx.x & 31) * 4;
++    const float4 v = *(const float4 *) (X + (size_t) t * K + k);
++    float amax = fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
++#pragma unroll
++    for (int o = 4; o > 0; o >>= 1) {
++        amax = fmaxf(amax, __shfl_xor_sync(0xffffffff, amax, o));
++    }
++    const float d_inv = 127.0f / amax;
++    char4 qv;
++    qv.x = amax == 0.0f ? 0 : (signed char) roundf(v.x * d_inv);
++    qv.y = amax == 0.0f ? 0 : (signed char) roundf(v.y * d_inv);
++    qv.z = amax == 0.0f ? 0 : (signed char) roundf(v.z * d_inv);
++    qv.w = amax == 0.0f ? 0 : (signed char) roundf(v.w * d_inv);
++    *(char4 *) (Xq + (size_t) t * K + k) = qv;
++    if ((threadIdx.x & 7) == 0) {
++        Xs[(size_t) (k / 32) * Tp + t] = amax == 0.0f ? 0.0f : 1.0f / d_inv;
++    }
++}
++
++// the Q8_0 bytes of a weight as an int8 plane [N][K] and the block scales [K/32][Np]; one thread per block
++static __global__ void li8b_repack(const block_q8_0 * __restrict__ w, int8_t * __restrict__ q, __half * __restrict__ s, const int N,
++        const int K, const int Np) {
++    const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x, nb = K / 32;
++    if (i >= (int64_t) N * nb) {
++        return;
++    }
++    const int r = (int) (i / nb), b = (int) (i % nb);
++    const block_q8_0 & x = w[i];
++    s[(size_t) b * Np + r] = *(const __half *) &x.d;
++#pragma unroll
++    for (int j = 0; j < 32; ++j) {
++        q[(size_t) r * K + b * 32 + j] = x.qs[j];
++    }
++}
++
++struct localai_q8b_weight {
++    int8_t * q     = nullptr;
++    __half * s     = nullptr;
++    size_t   bytes = 0;
++};
++
++struct localai_q8b_cache {
++    std::mutex mtx;
++    std::unordered_map<const void *, localai_q8b_weight> map;
++    size_t bytes = 0;
++};
++
++// inline, not static: one cache for the whole library (mm.cu builds the planes, ggml-cuda.cu forgets them)
++inline localai_q8b_cache & localai_q8b_state() {
++    static localai_q8b_cache * c = new localai_q8b_cache; // never destroyed: the driver may be gone at exit
++    return *c;
++}
++
++// the activation planes of the last matmul, for the next matmul of the same graph that reads the same tensor (qkv and z)
++struct localai_q8b_keep {
++    bool            valid = false;
++    const void *    src1  = nullptr;
++    const void *    data  = nullptr;
++    int64_t         K = 0, T = 0;
++    cudaStream_t    stream = nullptr;
++    int8_t *        xq = nullptr;
++    float *         xs = nullptr;
++    size_t          cap_q = 0, cap_s = 0;
++};
++
++inline localai_q8b_keep & localai_q8b_keep_of(const void * ctx) { // inline: one instance, as above
++    static std::mutex mtx;
++    static std::unordered_map<const void *, localai_q8b_keep *> * m = new std::unordered_map<const void *, localai_q8b_keep *>;
++    std::lock_guard<std::mutex> lock(mtx);
++    localai_q8b_keep *& k = (*m)[ctx];
++    if (k == nullptr) {
++        k = new localai_q8b_keep;
++    }
++    return *k;
++}
++
++// Backend buffer freed: forget and free the planes of the weights inside it.
++static void localai_q8b_forget(const void * base, const size_t size) {
++    localai_q8b_cache & c = localai_q8b_state();
++    std::lock_guard<std::mutex> lock(c.mtx);
++    for (auto it = c.map.begin(); it != c.map.end();) {
++        const char * p = (const char *) it->first;
++        if (p >= (const char *) base && p < (const char *) base + size) {
++            cudaFree(it->second.q);
++            cudaFree(it->second.s);
++            c.bytes -= it->second.bytes;
++            it = c.map.erase(it);
++        } else {
++            ++it;
++        }
++    }
++}
++
++static void localai_q8b_graph_begin(const void * ctx) {
++    if (localai_q8_block_tma_mode() == 1) {
++        localai_q8b_keep_of(ctx).valid = false;
++    }
++}
++
++// a 2D map without swizzle: `outer` rows of `inner` elements of es bytes, row pitch `pitch` elements, boxes of box_in x box_out
++static bool localai_q8b_map(CUtensorMap & m, const CUtensorMapDataType dt, const int es, const void * p, const int64_t inner,
++        const int64_t outer, const int64_t pitch, const int box_in, const int box_out) {
++    const localai_i8t_encode_fn enc = localai_i8t_encode();
++    if (enc == nullptr) {
++        return false;
++    }
++    memset(&m, 0, sizeof(m));
++    const cuuint64_t dim[2] = { (cuuint64_t) inner, (cuuint64_t) outer }, stride[1] = { (cuuint64_t) (pitch * es) };
++    const cuuint32_t box[2] = { (cuuint32_t) box_in, (cuuint32_t) box_out }, est[2] = { 1, 1 };
++    return enc(&m, dt, 2, (void *) p, dim, stride, box, est, CU_TENSOR_MAP_INTERLEAVE_NONE, CU_TENSOR_MAP_SWIZZLE_NONE,
++               CU_TENSOR_MAP_L2_PROMOTION_L2_256B, CU_TENSOR_MAP_FLOAT_OOB_FILL_NONE) == CUDA_SUCCESS;
++}
++
++// whether the kernel of this build runs on the device (device code for 9.0 or newer, the shared memory of the ring)
++static bool localai_q8b_ready(const int device) {
++    static int ok[GGML_CUDA_MAX_DEVICES] = {}; // 0 unknown, 1 yes, -1 no
++    if (device < 0 || device >= GGML_CUDA_MAX_DEVICES) {
++        return false;
++    }
++    if (ok[device] == 0) {
++        cudaFuncAttributes a = {};
++        bool yes = cudaFuncGetAttributes(&a, li8b_gemm) == cudaSuccess && a.binaryVersion >= 90 && (a.ptxVersion == 0 || a.ptxVersion >= 90) &&
++                   (size_t) li8b_cfg::SMEM <= ggml_cuda_info().devices[device].smpbo &&
++                   cudaFuncSetAttribute(li8b_gemm, cudaFuncAttributeMaxDynamicSharedMemorySize, li8b_cfg::SMEM) == cudaSuccess;
++        if (!yes) {
++            cudaGetLastError();
++        }
++        ok[device] = yes ? 1 : -1;
++        GGML_LOG_INFO("%s: Q8_0 block-scaled TMA GEMM on device %d: %s (binary %d, PTX %d)\n", __func__, device,
++            yes ? "used" : "not used", a.binaryVersion, a.ptxVersion);
++    }
++    return ok[device] == 1;
++}
++
++// Which weights, all of them in blocks ("blk.N."): the dense classes of the int8 path (not the hyper-connection mixes) in the
++// blocks below the first block of the int8 path, which stay on MMQ there (Qwen4: the GDN qkv, gate and out projections and the
++// attention and shared expert projections of blocks 0 to 7); and in every block the weights that the int8 path never takes:
++// the latent projections of a latent MoE and the dense MLP (NemoChonk: ffn_latent_down, ffn_latent_up, and ffn_gate, ffn_up
++// and ffn_down of the dense blocks; the expert tensors are 3D and do not come here).
++static bool localai_q8b_takes_name(const char * name) {
++    const char * blk = strstr(name, "blk.");
++    if (blk == nullptr) {
++        return false;
++    }
++    if (strstr(name, "ffn_latent_down") || strstr(name, "ffn_latent_up") || strstr(name, ".ffn_gate.") || strstr(name, ".ffn_up.") ||
++            strstr(name, ".ffn_down.")) {
++        return true;
++    }
++    const int cls = localai_int8_dense_class(name);
++    return (cls == 1 || cls == LOCALAI_INT8_WIDE_ATTN || cls == LOCALAI_INT8_WIDE_SHEXP) && atoi(blk + 4) < localai_int8_dense_first_layer();
++}
++
++// Returns true when it computed dst = src0 * src1. False: not for this matmul, nothing ran.
++static bool localai_q8_block_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
++    if (localai_q8_block_tma_mode() != 1) {
++        return false;
++    }
++    const int cc = ggml_cuda_info().devices[ctx.device].cc;
++    if (!GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_HOPPER || src0->type != GGML_TYPE_Q8_0 || src0->view_src != nullptr) {
++        return false;
++    }
++    const int64_t K = src0->ne[0], N = src0->ne[1], T = src1->ne[1];
++    if (src0->ne[2] != 1 || src0->ne[3] != 1 || K % LI8T_BK != 0 || N % 8 != 0 || T < 128 || N * K > (int64_t) 1 << 31 || !ggml_is_contiguous(src0)) {
++        return false;
++    }
++    if (src1->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 || src1->ne[2] != 1 || src1->ne[3] != 1 || T > (1 << 20)) {
++        return false;
++    }
++    if (src1->nb[0] != 4 || src1->nb[1] != (size_t) K * 4 || dst->nb[0] != 4 || dst->nb[1] != (size_t) N * 4 ||
++            ((uintptr_t) src1->data | (uintptr_t) dst->data) % 16 != 0) {
++        return false;
++    }
++    if (N * T < ((int64_t) 1 << 20)) {
++        return false; // a small product: MMQ is as fast (N 264 by 333 tokens on GB10: 33 us with MMQ, 40 us here)
++    }
++    if (!localai_q8b_takes_name(src0->name)) {
++        return false;
++    }
++    if (!localai_q8b_ready(ctx.device)) {
++        return false;
++    }
++
++    cudaStream_t st = ctx.stream();
++    cudaStreamCaptureStatus cap = cudaStreamCaptureStatusNone;
++    const bool capturing = cudaStreamIsCapturing(st, &cap) != cudaSuccess || cap != cudaStreamCaptureStatusNone;
++    const int64_t Np = (N + 7) / 8 * 8, Tp = (T + 3) / 4 * 4;
++
++    localai_q8b_cache & c = localai_q8b_state();
++    localai_q8b_weight w = {};
++    std::unique_lock<std::mutex> build_lock(c.mtx);
++    {
++        const auto it = c.map.find(src0->data);
++        if (it != c.map.end()) {
++            w = it->second;
++        }
++    }
++    if (w.q == nullptr) {
++        if (capturing) {
++            return false; // the planes are built outside graph capture
++        }
++        const size_t bytes = (size_t) N * K + (size_t) (K / 32) * Np * sizeof(__half);
++        if (c.bytes + bytes > LOCALAI_INT8_DENSE_BUDGET) {
++            return false;
++        }
++        const size_t free_b = localai_dev_free_for_allocation(ctx.device, localai_int8_dense_count_reclaimable());
++        if (free_b < bytes + ((size_t) 1 << 30)) {
++            return false;
++        }
++        if (cudaMalloc(&w.q, (size_t) N * K) != cudaSuccess) {
++            cudaGetLastError();
++            return false;
++        }
++        if (cudaMalloc(&w.s, (size_t) (K / 32) * Np * sizeof(__half)) != cudaSuccess) {
++            cudaGetLastError();
++            cudaFree(w.q);
++            return false;
++        }
++        w.bytes = bytes;
++        CUDA_CHECK(cudaMemsetAsync(w.s, 0, (size_t) (K / 32) * Np * sizeof(__half), st));
++        const int64_t blocks = N * (K / 32);
++        li8b_repack<<<(unsigned) ((blocks + 255) / 256), 256, 0, st>>>((const block_q8_0 *) src0->data, w.q, w.s, (int) N, (int) K, (int) Np);
++        CUDA_CHECK(cudaGetLastError());
++        CUDA_CHECK(cudaStreamSynchronize(st)); // the planes are complete before another stream can find them
++        c.map.emplace(src0->data, w);
++        c.bytes += bytes;
++    }
++    build_lock.unlock();
++
++    // the activation planes: kept for the next matmul that reads the same tensor in the same graph, else from the pool
++    const int8_t * xq = nullptr;
++    const float *  xs = nullptr;
++    ggml_cuda_pool_alloc<int8_t> xq_pool;
++    ggml_cuda_pool_alloc<float>  xs_pool;
++    const size_t need_q = (size_t) (T * K), need_s = (size_t) ((K / 32) * Tp);
++    const dim3 qgrid((unsigned) ((K / 128 + 3) / 4), (unsigned) T);
++    if (!capturing) {
++        localai_q8b_keep & k = localai_q8b_keep_of(&ctx);
++        const bool hit = k.valid && k.src1 == src1 && k.data == src1->data && k.K == K && k.T == T && k.stream == st;
++        if (!hit) {
++            if (k.cap_q < need_q || k.cap_s < need_s) {
++                ggml_cuda_set_device(ctx.device);
++                cudaFree(k.xq); cudaFree(k.xs);
++                k.xq = nullptr; k.xs = nullptr; k.cap_q = 0; k.cap_s = 0; k.valid = false;
++                if (cudaMalloc(&k.xq, need_q + need_q / 4) != cudaSuccess || cudaMalloc(&k.xs, (need_s + need_s / 4) * sizeof(float)) != cudaSuccess) {
++                    cudaGetLastError();
++                    cudaFree(k.xq); k.xq = nullptr; k.xs = nullptr;
++                    return false; // the weight planes stay: the next call may find memory
++                }
++                k.cap_q = need_q + need_q / 4; k.cap_s = need_s + need_s / 4;
++            }
++            li8b_quant<<<qgrid, 128, 0, st>>>((const float *) src1->data, k.xq, k.xs, (int) K, (int) Tp);
++            k.valid = true; k.src1 = src1; k.data = src1->data; k.K = K; k.T = T; k.stream = st;
++        }
++        xq = k.xq; xs = k.xs;
++    } else {
++        xq_pool.alloc(ctx.pool(), need_q);
++        xs_pool.alloc(ctx.pool(), need_s);
++        li8b_quant<<<qgrid, 128, 0, st>>>((const float *) src1->data, xq_pool.get(), xs_pool.get(), (int) K, (int) Tp);
++        xq = xq_pool.get(); xs = xs_pool.get();
++    }
++
++    CUtensorMap mx, mw, msx, msw;
++    if (!localai_i8t_map(mx, xq, T, K, LI8B_BT) || !localai_i8t_map(mw, w.q, N, K, LI8B_BR) ||
++            !localai_q8b_map(msx, CU_TENSOR_MAP_DATA_TYPE_FLOAT32, 4, xs, Tp, K / 32, Tp, LI8B_BT, LI8B_KB) ||
++            !localai_q8b_map(msw, CU_TENSOR_MAP_DATA_TYPE_FLOAT16, 2, w.s, Np, K / 32, Np, LI8B_BR, LI8B_KB)) {
++        GGML_ABORT("%s: tensor map of %s failed after the checks passed", __func__, src0->name);
++    }
++    const int64_t tiles = ((N + LI8B_BR - 1) / LI8B_BR) * ((T + LI8B_BT - 1) / LI8B_BT);
++    const int grid = (int) std::min<int64_t>(tiles, ggml_cuda_info().devices[ctx.device].nsm);
++    li8b_gemm<<<grid, li8b_cfg::NT, li8b_cfg::SMEM, st>>>(mx, mw, msx, msw, (float *) dst->data, (int) N, (int) K, (int) T);
++    CUDA_CHECK(cudaGetLastError());
++    return true;
++}
++
++#else // !LOCALAI_I8T_SUPPORTED
++
++static void localai_q8b_forget(const void *, const size_t) {}
++static void localai_q8b_graph_begin(const void *) {}
++static bool localai_q8_block_mul_mat(ggml_backend_cuda_context &, const ggml_tensor *, const ggml_tensor *, ggml_tensor *) { return false; }
++
++#endif // LOCALAI_I8T_SUPPORTED
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index 00573d3..ea1f9e2 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -526,6 +526,9 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+     if (localai_int8_dense_mul_mat(ctx, src0, src1, dst)) { // LocalAI 0122: int8 W8A8 for dense prompt projections
+         return false;
+     }
++    if (localai_q8_block_mul_mat(ctx, src0, src1, dst)) { // LocalAI 0393: the Q8_0 projections that stay on MMQ above
++        return false;
++    }
+ 
+     // mmvq and mmq can fold the weight scale (src[2]) into their epilogue for NVFP4 per-tensor scales, few-row mmq for F8_E4M3
+     const bool scale_fold = ggml_get_src_scale(dst, 0) != NULL &&

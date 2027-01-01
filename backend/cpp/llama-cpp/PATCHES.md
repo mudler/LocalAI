@@ -9,7 +9,9 @@ applies all 150 patches through `0392-cuda-int8-dense-tma.patch` in filename ord
 If a patch fails to apply, the build stops.
 
 This file is for the maintainer who bumps llama.cpp and has to keep the
-patches alive. Other files in `patches/` are not applied.
+patches alive. Other files in `patches/` are not applied. `patches/rejected/`
+keeps patches that were measured and not carried (see "Measured and not
+carried"), so they can be measured again.
 
 ## Patch headers
 
@@ -425,6 +427,23 @@ measured by LocalAI**):
 
 Measured and not carried (do not add them back without new numbers):
 
+- `patches/rejected/0393-cuda-q8-block-tma.patch` (a block-scaled int8 GEMM for the
+  Q8_0 projections that the int8 path of 0122 and 0146 leaves on MMQ: blocks 0 to 7
+  of Qwen4, and the latent projections, dense MLP and shared expert of NemoChonk;
+  switch `LLAMA_LOCALAI_Q8_BLOCK_TMA`). It keeps the Q8_0 blocks of the weight and a
+  float scale per 32 input values, with the TMA ring of 0392. On GB10 one matmul
+  with its quantiser is 12% to 25% faster than MMQ on those shapes, and the output
+  is as close to the exact product as MMQ's. End to end at the Maximum level on
+  GB10, switch off against on, 2 boots per arm in ABBA order: Qwen4-35B-A3B NVFP4
+  first token 678.8 to 672.9 ms at 4K (-0.9%) and 2679 to 2654 ms at 16K (-0.9%);
+  NemoChonk Nano 95B-A7B 1538.7 to 1528.8 ms at 4K (-0.6%), 6285 to 6226 ms at 16K
+  (-0.9%), level at 512. Every boot with the switch was faster, but the gain is
+  under the 1% bar for Qwen4 and the 2% bar for NemoChonk. Decode was level. Output:
+  mean KL against the exact path within 1.6% of the default level and top-1
+  within 0.3 points at 4K and 16K on two texts (Qwen4), 0.0190 against 0.0196 at 4K
+  on prose (NemoChonk). Memory: about 0.6 GiB more on the 8-slot NemoChonk load
+  (the second copy of the Q8_0 weights it takes). Not measured on Jetson Thor or
+  on discrete GPUs. The patch applies on top of 0392.
 - 0117 (the gate of a hyper-connection mix inside the `DSV4_HC_PRE` kernel with dp4a)
   on AMD RDNA3.5 (Strix Halo, HIP): Qwen4-35B-A3B prompt reading 5% to 12% slower
   with 0097, 0116 and 0117 together than with the upstream nodes (4K 5%, 16K 12%,
