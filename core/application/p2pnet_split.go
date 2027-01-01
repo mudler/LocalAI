@@ -32,7 +32,7 @@ var splitPorts = p2psplit.NewPortBook()
 
 // splitReportStale is the age past which the report of a node is not used:
 // its workers read as offline, and no worker is sent to it.
-const splitReportStale = time.Minute
+const splitReportStale = nodes.SplitReportStale
 
 // splitNodeRegistry is what the split workers read about the backend nodes.
 // *nodes.NodeRegistry is one.
@@ -85,6 +85,44 @@ func (rt *p2pRuntime) stopSplit() {
 func (rt *p2pRuntime) refreshSplit() {
 	if rt.split != nil {
 		rt.split.Refresh()
+	}
+}
+
+// splitAttachments lists the active split devices attached to backend nodes,
+// with their engine and slow-path choice. The node registry derives usable
+// split capacity from it and the node's fresh report.
+func (rt *p2pRuntime) splitAttachments(ctx context.Context) ([]nodes.SplitAttachment, error) {
+	if rt.pair == nil {
+		return nil, nil
+	}
+	devs, err := rt.pair.ListDevices(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []nodes.SplitAttachment
+	for _, d := range devs {
+		if d.Kind != p2ppair.KindSplit || d.RevokedAt != nil || d.NodeID == "" {
+			continue
+		}
+		out = append(out, nodes.SplitAttachment{
+			DeviceID: d.ID, NodeID: d.NodeID, Engine: string(splitEngine(d.Scope)),
+			AllowSlowPath: d.AllowSlowPath,
+		})
+	}
+	return out, nil
+}
+
+// setSplitAttachments wires the node registry to this runtime's current
+// attachments, so placement and node views count the same usable workers.
+func (rt *p2pRuntime) setSplitAttachments(source nodes.SplitAttachmentSource) {
+	reg := rt.net.splitNodes()
+	if reg == nil {
+		return
+	}
+	if setter, ok := reg.(interface {
+		SetSplitAttachmentSource(nodes.SplitAttachmentSource)
+	}); ok {
+		setter.SetSplitAttachmentSource(source)
 	}
 }
 

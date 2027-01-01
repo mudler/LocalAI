@@ -903,7 +903,7 @@ func (r *SmartRouter) PrepareReplica(ctx context.Context, modelName string, cand
 	if err != nil {
 		return nil, fmt.Errorf("reading the loads of model %s: %w", modelName, err)
 	}
-	placed, err := r.placeNewReplica(ctx, modelName, &modelOpts, candidateNodeIDs, busyLoadNodes(jobs, time.Now()))
+	placed, err := r.placeNewReplica(ctx, backendType, modelName, &modelOpts, candidateNodeIDs, busyLoadNodes(jobs, time.Now()))
 	if err != nil {
 		return nil, err
 	}
@@ -1590,6 +1590,11 @@ type replicaPlacement struct {
 	replicaIdx    int
 	estimatedVRAM uint64
 	sched         *ModelSchedulingConfig
+	// splitEngine and splitBytes are the usable attached split-worker memory
+	// of the placement, derived for a compatible model.
+	splitEngine   string
+	splitBytes    uint64
+	minSplitBytes uint64
 	// room is the eviction the node needs before the load can go there. It is
 	// only a plan: makeRoom runs it after the caller owns the load. Evicting
 	// while choosing the node cost idle models their place for a load that
@@ -1631,7 +1636,7 @@ type roomPlan struct {
 // restrictTo, when non-empty, narrows the candidates to those nodes. When no
 // node is left after that, it fails instead of falling back to any node.
 func (r *SmartRouter) scheduleNewModel(ctx context.Context, backendType, modelID string, modelOpts *pb.ModelOptions, restrictTo []string) (*BackendNode, string, int, error) {
-	p, err := r.placeNewReplica(ctx, modelID, modelOpts, restrictTo, nil)
+	p, err := r.placeNewReplica(ctx, backendType, modelID, modelOpts, restrictTo, nil)
 	if err != nil {
 		return nil, "", 0, err
 	}
@@ -1657,7 +1662,8 @@ func (r *SmartRouter) scheduleNewModel(ctx context.Context, backendType, modelID
 // exclude names nodes that already run or hold a load of this model; they are
 // not candidates. When they were the only candidates it fails with
 // ErrLoadInProgress.
-func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, modelOpts *pb.ModelOptions, restrictTo, exclude []string) (*replicaPlacement, error) {
+func (r *SmartRouter) placeNewReplica(ctx context.Context, backendType, modelID string, modelOpts *pb.ModelOptions, restrictTo, exclude []string) (*replicaPlacement, error) {
+	splitEngine := SplitEngineForModel(backendType, modelOpts)
 	// Estimate VRAM required for the model
 	var estimatedVRAM uint64
 	if modelOpts != nil {
@@ -1774,11 +1780,7 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 			// (its fit cannot be judged from GPU memory). It is never placed
 			// on a GPU node that is known to lack the room: that load fails
 			// on the worker, or pushes out a model that is serving.
-			if candidateNodeIDs != nil {
-				candidate, selErr = r.registry.FindNodeWithVRAMFromSet(ctx, estimatedVRAM, candidateNodeIDs)
-			} else {
-				candidate, selErr = r.registry.FindNodeWithVRAM(ctx, estimatedVRAM)
-			}
+			candidate, selErr = r.findNodeWithVRAM(ctx, estimatedVRAM, splitEngine, candidateNodeIDs)
 			if candidate != nil {
 				return candidate
 			}
@@ -1791,7 +1793,7 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 				// (distributed_memory_eviction). When no node can make
 				// room, the old placement applies: the estimate can be too
 				// high, so it never refuses the load.
-				plan, perr := r.planAdvisoryMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict)
+				plan, perr := r.planAdvisoryMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict, splitEngine)
 				if perr != nil {
 					xlog.Warn("Could not plan an eviction to make room for a model", "model", modelID, "error", perr)
 				} else if plan != nil {
@@ -1800,14 +1802,14 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 					if len(plan.evict) > 0 {
 						xlog.Info("No node has the free memory the model's weight file suggests; planning to evict idle models",
 							"model", modelID, "node", plan.node.Name, "required_vram", vram.FormatBytes(estimatedVRAM),
-							"free_vram", vram.FormatBytes(freeVRAM(&plan.node)), "evict", replicaModelNames(plan.evict))
+							"free_vram", vram.FormatBytes(freeVRAMWithExtra(&plan.node, plan.split)), "evict", replicaModelNames(plan.evict))
 					}
 					node := plan.node
 					return &node
 				}
 				return r.selectByLoad(ctx, candidateNodeIDs, &selectErr)
 			}
-			plan, perr := r.planMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict)
+			plan, perr := r.planMemoryFit(ctx, estimatedVRAM, candidateNodeIDs, groupEvict, splitEngine)
 			if perr != nil {
 				xlog.Warn("Could not plan an eviction to make room for a model", "model", modelID, "error", perr)
 			} else if plan != nil {
@@ -1933,7 +1935,21 @@ func (r *SmartRouter) placeNewReplica(ctx context.Context, modelID string, model
 		room.group = nil
 	}
 
-	return &replicaPlacement{node: node, replicaIdx: replicaIdx, estimatedVRAM: estimatedVRAM, sched: sched, room: room}, nil
+	var splitBytes, minSplitBytes uint64
+	if splitEngine != "" && estimatedVRAM > 0 && node.TotalVRAM > 0 {
+		// Eviction frees local memory before the next heartbeat records it.
+		// Remember the minimum worker contribution before makeRoom clears the plan.
+		local := freeVRAMWithExtra(node, 0)
+		if len(room.memory) > 0 {
+			local = nodeMemoryCeiling(node)
+			splitBytes = r.splitMemoryForNode(ctx, node.ID, splitEngine)
+		}
+		if !advisoryEstimate && estimatedVRAM > local {
+			minSplitBytes = estimatedVRAM - local
+		}
+	}
+	return &replicaPlacement{node: node, replicaIdx: replicaIdx, estimatedVRAM: estimatedVRAM, sched: sched, room: room,
+		splitEngine: splitEngine, splitBytes: splitBytes, minSplitBytes: minSplitBytes}, nil
 }
 
 // installPlacement reserves the estimated VRAM on the placed node and sends
@@ -1948,8 +1964,13 @@ func (r *SmartRouter) installPlacement(ctx context.Context, p *replicaPlacement,
 	// window between reservation and a successful install.
 	reserved := false
 	if estimatedVRAM > 0 {
-		reserveErr := r.registry.ReserveVRAM(ctx, node.ID, estimatedVRAM)
+		reserveErr := r.reserveVRAM(ctx, node.ID, estimatedVRAM, p.splitEngine)
 		if reserveErr != nil {
+			// A split worker can leave between selection and installation.
+			// For a strict fit that depended on it, recheck before loading.
+			if p.minSplitBytes > 0 && r.splitMemoryForNode(ctx, node.ID, p.splitEngine) < p.minSplitBytes {
+				return "", insufficientMemoryError(modelID, estimatedVRAM)
+			}
 			// ErrInsufficientVRAM races with another scheduler — log and
 			// proceed without a reservation rather than failing the load.
 			// FindNodeWithVRAM already accounted for reserved_vram, so this

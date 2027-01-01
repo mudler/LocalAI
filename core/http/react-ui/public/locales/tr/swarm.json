@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Düğüm",
       "nodeLabel": "Worker'ı şuna bağla",
-      "nodeSub": "Bu düğümün yüklediği modeller worker'ı kullanır. Modelin orada yüklenmesi için onu bir yerleşim kuralıyla düğüme sabitle. Düğümü daha sonra Düğümler sayfasından değiştirebilirsin.",
+      "nodeSub": "Bu düğümün yüklediği modeller worker'ı kullanır. Zamanlayıcı, uyumlu modeller için worker belleğini bu düğümün kapasitesinin bir parçası olarak sayar; modeli yalnızca orada çalışmaya zorlamak istiyorsanız bir yerleşim kuralıyla düğüme sabitleyin. Düğümü daha sonra Düğümler sayfasından değiştirebilirsiniz.",
       "nodeServer": "Bu örnek (kümede model çalıştırmaz)",
       "nodePick": "Bir bölme sunucusu seç",
       "nodeOffline": "{{name}} (çevrimdışı)"
@@ -214,7 +214,8 @@
     "noMatch": "Geçerli görünümle eşleşen düğüm yok.",
     "approve": "{{name}} onayla",
     "memoryAria": "{{total}} içinden {{used}} kullanımda, yüzde {{percent}}",
-    "memoryShort": "Bellek"
+    "memoryShort": "Bellek",
+    "withSplitWorkers": "Bölünmüş worker'larla: {{value}}"
   },
   "bulk": {
     "label": "Seçili düğümler",
@@ -398,7 +399,11 @@
     "labels": "Etiketler",
     "labelsSub": "Etiketler bu worker'ı tanımlar ve hangi yerleşim kurallarının onu kullanabileceğini belirler.",
     "drainingLeaving": "Hâlâ burada olan modeller: {{count}}. {{time}} itibarıyla kalanlar kaldırılır.",
-    "drainingEmpty": "Üzerinde hiçbir şey kalmadı. Worker'ı artık durdurabilirsiniz."
+    "drainingEmpty": "Üzerinde hiçbir şey kalmadı. Worker'ı artık durdurabilirsiniz.",
+    "splitCapacityLabel": "Bölünmüş worker'larla ({{engine}})",
+    "splitCapacityNote": "Bölünmüş worker'larla: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} bağlı worker",
+    "splitWorkers_other": "{{count}} bağlı worker"
   },
   "drain": {
     "title": "{{name}} boşaltılsın mı?",

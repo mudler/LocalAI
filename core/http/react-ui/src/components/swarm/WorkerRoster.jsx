@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { groupNodes, nodeLifecycleAction } from '../../utils/nodeFleet'
-import { isDown, memoryOf } from '../../utils/swarm'
+import { combinedMemoriesOf, isDown, memoryOf } from '../../utils/swarm'
 import { isSplit } from '../../utils/workerRoster'
 import { evictionException, hardwareOf, statusOf } from '../../utils/workerStatus'
 import { NO_VALUE, formatRate, readTelemetry, tempLevel } from '../../utils/nodeTelemetry'
@@ -80,6 +80,13 @@ export default function WorkerRoster({
     const watts = of('watts', telemetry.watts)
     const memory = memoryOf(node)
     const percent = memory ? Math.round(memory.usagePercent) : null
+    const combined = combinedMemoriesOf(node)
+    const splitLabel = combined.length > 0
+      ? t('table.withSplitWorkers', {
+        value: combined.map(c => `${formatBytes(c.total)} (${t(`split.engine.${c.engine === 'mlx' ? 'mlx' : 'llama'}`)})`).join(' · '),
+      })
+      : ''
+    const memorySub = [splitLabel, down && node.last_heartbeat ? age(Date.parse(node.last_heartbeat)) : ''].filter(Boolean).join(' · ')
     const models = modelsByNode ? modelsByNode.get(node.id) || [] : null
     const tag = evictionException(node, cluster)
     const figure = (reading, format, unit) => (reading.value === null
@@ -124,8 +131,8 @@ export default function WorkerRoster({
         <span className="wk-c-gpu" role="cell" data-testid="row-gpu">
           <Figure label="GPU" {...figure(gpu, v => String(Math.round(v)), '%')} sub={gpuSub} dim={isDim(gpu)} level={gpu.state === 'live' ? tempLevel(telemetry.tempC) : null} state={gpu.state} />
         </span>
-        <span className="wk-c-mem" role="cell" data-testid="row-memory">
-          <Memory label={t('table.memoryShort')} memory={memory} percent={percent} dim={down} sub={down && node.last_heartbeat ? age(Date.parse(node.last_heartbeat)) : ''} t={t} />
+        <span className="wk-c-mem" data-combined={splitLabel ? true : undefined} role="cell" data-testid="row-memory">
+          <Memory label={t('table.memoryShort')} memory={memory} percent={percent} dim={down} sub={memorySub} t={t} />
         </span>
         <span className="wk-c-power" role="cell" data-testid="row-power">
           <Figure label={tc('telemetry.power')} {...figure(watts, v => String(Math.round(v)), 'W')} sub={second(watts)} dim={isDim(watts)} state={watts.state} />

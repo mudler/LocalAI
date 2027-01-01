@@ -26,6 +26,9 @@ var ErrInsufficientMemory = errors.New("no node has enough free memory")
 type memoryFitPlan struct {
 	node  BackendNode
 	evict []NodeModel
+	// split is the usable attached split-worker memory counted for the node
+	// in this plan.
+	split uint64
 }
 
 // nodeMemoryCeiling is the most GPU memory a node can ever give one model: its
@@ -35,14 +38,6 @@ func nodeMemoryCeiling(n *BackendNode) uint64 {
 		return n.VRAMBudgetBytes
 	}
 	return n.TotalVRAM
-}
-
-// freeVRAM is the GPU memory the scheduler may still hand out on a node.
-func freeVRAM(n *BackendNode) uint64 {
-	if n.ReservedVRAM+n.HeadroomVRAM >= n.AvailableVRAM {
-		return 0
-	}
-	return n.AvailableVRAM - n.ReservedVRAM - n.HeadroomVRAM
 }
 
 // planMemoryFit finds the candidate node where evicting idle models frees
@@ -60,8 +55,8 @@ func freeVRAM(n *BackendNode) uint64 {
 // the most free memory already. evictFirst, when set, is a replica already
 // planned for eviction (a concurrency-group conflict): on its node it is
 // counted first, so the plan does not pick another replica in its place.
-func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
-	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, false)
+func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, engine string) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, false, engine)
 }
 
 // planAdvisoryMemoryFit is planMemoryFit for an advisory size estimate, one
@@ -71,11 +66,11 @@ func (r *SmartRouter) planMemoryFit(ctx context.Context, need uint64, candidateN
 // force_eviction_when_busy: the estimate can be too high, and a guess must
 // not interrupt a request. The order and the protections are those of every
 // other eviction (evictionOrder, evictableReplicas, model_swap).
-func (r *SmartRouter) planAdvisoryMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel) (*memoryFitPlan, error) {
-	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, true)
+func (r *SmartRouter) planAdvisoryMemoryFit(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, engine string) (*memoryFitPlan, error) {
+	return r.planMemoryFitOf(ctx, need, candidateNodeIDs, evictFirst, true, engine)
 }
 
-func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, advisory bool) (*memoryFitPlan, error) {
+func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidateNodeIDs []string, evictFirst *NodeModel, advisory bool, engine string) (*memoryFitPlan, error) {
 	if r.db == nil {
 		return nil, nil // no row locks, so no safe eviction
 	}
@@ -91,6 +86,11 @@ func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidat
 	if err := q.Order("name ASC").Find(&nodes).Error; err != nil {
 		return nil, fmt.Errorf("listing nodes for a memory fit: %w", err)
 	}
+	splitMemory, err := r.splitMemoryForEngine(ctx, engine, candidateNodeIDs)
+	if err != nil {
+		xlog.Warn("Could not read the attached split workers; planning with local memory only", "engine", engine, "error", err)
+		splitMemory = nil
+	}
 
 	var best *memoryFitPlan
 	for i := range nodes {
@@ -98,14 +98,16 @@ func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidat
 		if advisory && !r.nodePolicy(n).DistributedMemoryEviction {
 			continue
 		}
-		ceiling := nodeMemoryCeiling(n)
+		split := splitMemory[n.ID]
+		localCeiling := nodeMemoryCeiling(n)
+		ceiling := saturatingAdd(localCeiling, split)
 		if ceiling < need {
 			continue // even empty, this node cannot hold the model
 		}
-		free := freeVRAM(n)
+		free := freeVRAMWithExtra(n, split)
 		if free >= need {
-			plan := &memoryFitPlan{node: *n}
-			if best == nil || len(best.evict) > 0 || freeVRAM(&best.node) < free {
+			plan := &memoryFitPlan{node: *n, split: split}
+			if best == nil || len(best.evict) > 0 || freeVRAMWithExtra(&best.node, best.split) < free {
 				best = plan
 			}
 			continue
@@ -120,8 +122,8 @@ func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidat
 			continue // the memory is used by something the scheduler cannot evict
 		}
 		used := uint64(0)
-		if ceiling > n.AvailableVRAM {
-			used = ceiling - n.AvailableVRAM
+		if localCeiling > n.AvailableVRAM {
+			used = localCeiling - n.AvailableVRAM
 		}
 		share := used / uint64(loaded)
 		if share == 0 {
@@ -157,8 +159,8 @@ func (r *SmartRouter) planMemoryFitOf(ctx context.Context, need uint64, candidat
 			continue
 		}
 		if best == nil || len(evict) < len(best.evict) ||
-			(len(evict) == len(best.evict) && free > freeVRAM(&best.node)) {
-			best = &memoryFitPlan{node: *n, evict: evict}
+			(len(evict) == len(best.evict) && free > freeVRAMWithExtra(&best.node, best.split)) {
+			best = &memoryFitPlan{node: *n, evict: evict, split: split}
 		}
 	}
 	return best, nil
@@ -229,7 +231,7 @@ func (r *SmartRouter) runRoomPlan(ctx context.Context, modelID string, p *replic
 				reason = "size estimate from the weight file (distributed_memory_eviction)"
 			}
 			xlog.Info("Evicted idle models to make room for a model", "model", modelID, "node", p.node.Name,
-				"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAM(p.node)),
+				"required_vram", vram.FormatBytes(p.estimatedVRAM), "free_vram", vram.FormatBytes(freeVRAMWithExtra(p.node, p.splitBytes)),
 				"evicted", replicaModelNames(evicted), "reason", reason)
 			r.announceMemoryEviction(MemoryEvictionEvent{Node: p.node.Name, NodeID: p.node.ID, Model: modelID,
 				Evicted: replicaModelNames(evicted), Advisory: room.advisory})
@@ -280,7 +282,11 @@ func (r *SmartRouter) stillShortOfMemory(ctx context.Context, p *replicaPlacemen
 	if err != nil || node == nil {
 		return true
 	}
-	return freeVRAM(node) < p.estimatedVRAM
+	split := uint64(0)
+	if p.splitEngine != "" {
+		split = r.splitMemoryForNode(ctx, node.ID, p.splitEngine)
+	}
+	return freeVRAMWithExtra(node, split) < p.estimatedVRAM
 }
 
 // evictReplica removes one replica if it is still evictable, and unloads it

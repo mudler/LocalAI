@@ -404,7 +404,7 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 		It("carries the live state of each route of a node", func() {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				Expect(r.URL.Path).To(Equal("/api/nodes"))
-				_, _ = w.Write([]byte(`[{"id":"n1","status":"healthy","attached":"tunnel","route_state":[{"route":"heartbeat","state":"live"},{"route":"nats","state":"down","reason":"connecting"},{"route":"tunnel","transport":"websocket","state":"live"}]}]`))
+				_, _ = w.Write([]byte(`[{"id":"n1","status":"healthy","attached":"tunnel","route_state":[{"route":"heartbeat","state":"live"},{"route":"nats","state":"down","reason":"connecting"},{"route":"tunnel","transport":"websocket","state":"live"}],"split_capacity":[{"engine":"llama","workers":1,"memory_bytes":25769803776,"local_total_bytes":17179869184,"local_available_bytes":8589934592,"combined_total_bytes":42949672960,"combined_available_bytes":34359738368}]}]`))
 			}))
 			defer srv.Close()
 			list, err := New(srv.URL, "").ListNodes(ctx)
@@ -417,6 +417,10 @@ var _ = Describe("httpapi.Client against the LocalAI admin REST surface", func()
 				{Route: "nats", State: "down", Reason: "connecting"},
 				{Route: "tunnel", Transport: "websocket", State: "live"},
 			}))
+			Expect(list[0].SplitCapacity).To(HaveLen(1))
+			Expect(list[0].SplitCapacity[0].Engine).To(Equal("llama"))
+			Expect(list[0].SplitCapacity[0].MemoryBytes).To(Equal(uint64(24 << 30)))
+			Expect(list[0].SplitCapacity[0].CombinedTotalBytes).To(Equal(uint64(40 << 30)))
 		})
 	})
 

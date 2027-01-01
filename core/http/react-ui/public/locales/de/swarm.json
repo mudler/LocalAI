@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Knoten",
       "nodeLabel": "Worker zuordnen zu",
-      "nodeSub": "Modelle, die dieser Knoten lädt, nutzen den Worker. Lege das Modell mit einer Platzierungsregel auf diesen Knoten fest, damit es dort geladen wird. Den Knoten kannst du später auf der Seite Knoten ändern.",
+      "nodeSub": "Modelle, die dieser Knoten lädt, nutzen den Worker. Der Scheduler rechnet den Speicher des Workers bei kompatiblen Modellen zur Kapazität dieses Knotens hinzu; lege das Modell nur dann mit einer Platzierungsregel auf dem Knoten fest, wenn es unbedingt dort laufen soll. Den Knoten kannst du später auf der Seite Knoten ändern.",
       "nodeServer": "Diese Instanz (sie führt in einem Cluster keine Modelle aus)",
       "nodePick": "Split-Server wählen",
       "nodeOffline": "{{name}} (offline)"
@@ -403,7 +403,11 @@
     "replicaCap": "Replikat-Kapazität",
     "replicaCapSub": "Legen Sie fest, wie viele Replikate eines Modells hier laufen dürfen.",
     "labels": "Labels",
-    "labelsSub": "Labels beschreiben diesen Worker und entscheiden, welche Placement-Regeln ihn nutzen dürfen."
+    "labelsSub": "Labels beschreiben diesen Worker und entscheiden, welche Placement-Regeln ihn nutzen dürfen.",
+    "splitCapacityLabel": "Mit Split-Workern ({{engine}})",
+    "splitCapacityNote": "Mit Split-Workern: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} angehängter Worker",
+    "splitWorkers_other": "{{count}} angehängte Worker"
   },
   "leave": {
     "reloadDrain": "wird auf einem anderen passenden gesunden Knoten geladen, während dieser es weiter bedient, und verlässt dann diesen Knoten. Hat es keine Regel und ist es unbenutzt (nicht angeheftet, nicht kürzlich genutzt), wird es stattdessen entfernt. Freier Speicher wird hier nicht verglichen.",
@@ -526,7 +530,8 @@
     "selectGroup": "{{name}} Gruppe auswählen",
     "noMatch": "Keine Knoten entsprechen der aktuellen Ansicht.",
     "approve": "{{name}} genehmigen",
-    "memoryAria": "{{used}} von {{total}} verwendet, {{percent}} Prozent"
+    "memoryAria": "{{used}} von {{total}} verwendet, {{percent}} Prozent",
+    "withSplitWorkers": "Mit Split-Workern: {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} Modell",

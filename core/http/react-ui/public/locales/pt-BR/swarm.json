@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Nó",
       "nodeLabel": "Vincular o worker a",
-      "nodeSub": "Os modelos que este nó carregar usam o worker. Fixe o modelo neste nó com uma regra de alocação para que ele seja carregado lá. Você pode trocar o nó depois na página Nós.",
+      "nodeSub": "Os modelos que este nó carregar usam o worker. O agendador conta a memória do worker como parte da capacidade deste nó para modelos compatíveis; fixe o modelo neste nó com uma regra de alocação apenas se quiser forçá-lo lá. Você pode trocar o nó depois na página Nós.",
       "nodeServer": "Esta instância (em um cluster ela não roda modelos)",
       "nodePick": "Escolha um servidor de divisão",
       "nodeOffline": "{{name}} (offline)"
@@ -403,7 +403,11 @@
     "replicaCap": "Capacidade de réplicas",
     "replicaCapSub": "Limite quantas réplicas de um modelo podem rodar aqui.",
     "labels": "Rótulos",
-    "labelsSub": "Os rótulos descrevem este worker e decidem quais regras de placement podem usá-lo."
+    "labelsSub": "Os rótulos descrevem este worker e decidem quais regras de placement podem usá-lo.",
+    "splitCapacityLabel": "Com workers de split ({{engine}})",
+    "splitCapacityNote": "Com workers de split: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} worker conectado",
+    "splitWorkers_other": "{{count}} workers conectados"
   },
   "leave": {
     "reloadDrain": "é carregado em outro nó saudável adequado enquanto este continua a servi-lo, e depois deixa este nó. Se não tiver regra e estiver ocioso (não fixado, sem uso recente), é removido em vez disso. A memória livre não é comparada aqui.",
@@ -526,7 +530,8 @@
     "selectGroup": "Selecionar grupo {{name}}",
     "noMatch": "Nenhum nó corresponde à visualização atual.",
     "approve": "Aprovar {{name}}",
-    "memoryAria": "{{used}} de {{total}} usados, {{percent}} por cento"
+    "memoryAria": "{{used}} de {{total}} usados, {{percent}} por cento",
+    "withSplitWorkers": "Com workers de split: {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} modelo",

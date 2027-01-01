@@ -181,6 +181,9 @@ type Node struct {
 	PeerID string `json:"peer_id,omitempty"`
 	// SplitServer is true when the node may serve model-split workers.
 	SplitServer bool `json:"split_server,omitempty"`
+	// SplitCapacity is the usable memory of the model-split workers attached
+	// to the node, per engine, with its local and combined capacity.
+	SplitCapacity []nodes.NodeSplitCapacity `json:"split_capacity,omitempty"`
 	// Status is the node status: healthy, unhealthy, offline, draining or
 	// pending.
 	Status string `json:"status,omitempty"`

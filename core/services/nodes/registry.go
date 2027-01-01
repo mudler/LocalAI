@@ -499,6 +499,10 @@ type NodeWithExtras struct {
 	// node for a model with an advisory size estimate, and where that value
 	// comes from (see NodePolicy).
 	MemoryEviction NodeMemoryEviction `json:"distributed_memory_eviction"`
+	// SplitCapacity is the usable memory of the model-split workers attached
+	// to this node, per engine, with the local and combined capacities it
+	// gives. It is transient and absent when no usable worker is attached.
+	SplitCapacity []NodeSplitCapacity `json:"split_capacity,omitempty"`
 }
 
 // NodeMemoryEviction is the distributed_memory_eviction value in force on a
@@ -685,6 +689,10 @@ type NodeRegistry struct {
 	// memoryPolicy reads the cluster memory settings (see node_limits.go);
 	// nil means DefaultMemoryPolicy.
 	memoryPolicy atomic.Pointer[MemoryPolicySource]
+
+	// splitAttachments reads the active model-split workers attached to the
+	// nodes (see split_capacity.go); nil counts no split memory.
+	splitAttachments atomic.Pointer[SplitAttachmentSource]
 
 	// heartbeatCheckpoint bounds how often a beat that carries only a fresher
 	// timestamp reaches the database. Zero writes every beat.
@@ -1868,6 +1876,7 @@ func (r *NodeRegistry) GetWithExtras(ctx context.Context, nodeID string) (*NodeW
 		Telemetry:       r.Telemetry().LiveTelemetry(nodeID),
 		LeavingReplicas: leavingReplicas(node.Status, int(modelCount)),
 		MemoryEviction:  r.memoryEvictionOf(node),
+		SplitCapacity:   r.splitCapacitiesForNodes(ctx, []BackendNode{*node})[node.ID],
 	}, nil
 }
 
@@ -3491,6 +3500,7 @@ func (r *NodeRegistry) ListWithExtras(ctx context.Context) ([]NodeWithExtras, er
 
 	// Build result
 	result := make([]NodeWithExtras, len(nodes))
+	splitCapacity := r.splitCapacitiesForNodes(ctx, nodes)
 	for i, n := range nodes {
 		result[i] = NodeWithExtras{
 			BackendNode:     n,
@@ -3501,6 +3511,7 @@ func (r *NodeRegistry) ListWithExtras(ctx context.Context) ([]NodeWithExtras, er
 			Telemetry:       r.Telemetry().LiveTelemetry(n.ID),
 			LeavingReplicas: leavingReplicas(n.Status, countMap[n.ID]),
 			MemoryEviction:  r.memoryEvictionOf(&nodes[i]),
+			SplitCapacity:   splitCapacity[n.ID],
 		}
 	}
 	return result, nil

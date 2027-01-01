@@ -677,6 +677,7 @@ func (rt *p2pRuntime) startShare() error {
 		return err
 	}
 	rt.pair = svc
+	rt.setSplitAttachments(rt.splitAttachments)
 	rt.reload()
 	if err := rt.startSplit(); err != nil {
 		return err
@@ -730,6 +731,9 @@ func (rt *p2pRuntime) startShare() error {
 // is returned; otherwise it is released.
 func (rt *p2pRuntime) close(keep bool) *heldIdentity {
 	rt.cancel()
+	if rt.pair != nil {
+		rt.setSplitAttachments(nil)
+	}
 	if rt.sub != nil {
 		_ = rt.sub.Unsubscribe()
 	}

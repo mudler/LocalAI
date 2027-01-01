@@ -114,7 +114,7 @@ func (r *SmartRouter) joinOrStartLoad(ctx context.Context, att *routeAttempt) (l
 
 	// No live load that makes progress on a matching node: start one on a
 	// node that has no load of this model.
-	placed, perr := r.placeNewReplica(ctx, att.trackingKey, att.modelOpts, nil, busyLoadNodes(jobs, now))
+	placed, perr := r.placeNewReplica(ctx, att.backendType, att.trackingKey, att.modelOpts, nil, busyLoadNodes(jobs, now))
 	if perr != nil {
 		// Nowhere to start another load. A live load, even a stalled one, is
 		// still the best chance; then a recent failure explains the wait.

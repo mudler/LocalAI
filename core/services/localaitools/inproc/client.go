@@ -1126,6 +1126,7 @@ func (c *Client) ListNodes(ctx context.Context) ([]localaitools.Node, error) {
 			Route:           localaitools.NodeRoute(strings.Split(n.Attached, ","), n.PeerID),
 			PeerID:          n.PeerID,
 			SplitServer:     n.SplitServer,
+			SplitCapacity:   n.SplitCapacity,
 			Status:          n.Status,
 			LeavingReplicas: n.LeavingReplicas,
 		}

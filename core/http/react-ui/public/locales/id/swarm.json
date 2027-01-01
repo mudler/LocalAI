@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Node",
       "nodeLabel": "Pasang worker ke",
-      "nodeSub": "Model yang dimuat node ini memakai worker. Tetapkan model ke node ini dengan aturan penempatan agar dimuat di sana. Anda bisa mengganti node nanti di halaman Node.",
+      "nodeSub": "Model yang dimuat node ini memakai worker. Penjadwal menghitung memori worker sebagai bagian dari kapasitas node ini untuk model yang kompatibel; tetapkan model ke node dengan aturan penempatan hanya jika Anda ingin memaksanya di sana. Anda bisa mengganti node nanti di halaman Node.",
       "nodeServer": "Instans ini (tidak menjalankan model dalam kluster)",
       "nodePick": "Pilih server split",
       "nodeOffline": "{{name}} (offline)"
@@ -403,7 +403,11 @@
     "replicaCap": "Kapasitas replika",
     "replicaCapSub": "Batasi berapa banyak replika satu model boleh berjalan di sini.",
     "labels": "Label",
-    "labelsSub": "Label mendeskripsikan worker ini dan menentukan aturan penempatan mana yang dapat menggunakannya."
+    "labelsSub": "Label mendeskripsikan worker ini dan menentukan aturan penempatan mana yang dapat menggunakannya.",
+    "splitCapacityLabel": "Dengan worker split ({{engine}})",
+    "splitCapacityNote": "Dengan worker split: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} worker terpasang",
+    "splitWorkers_other": "{{count}} worker terpasang"
   },
   "leave": {
     "reloadDrain": "dimuat di node sehat lain yang cocok sementara node ini tetap melayaninya, lalu meninggalkan node ini. Jika tidak punya aturan dan sedang tidak dipakai (tidak disematkan, tidak dipakai baru-baru ini), model ini langsung dihapus. Memori bebas tidak dibandingkan di sini.",
@@ -526,7 +530,8 @@
     "selectGroup": "Pilih grup {{name}}",
     "noMatch": "Tidak ada node yang cocok dengan tampilan saat ini.",
     "approve": "Setujui {{name}}",
-    "memoryAria": "{{used}} dari {{total}} digunakan, {{percent}} persen"
+    "memoryAria": "{{used}} dari {{total}} digunakan, {{percent}} persen",
+    "withSplitWorkers": "Dengan worker split: {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} model",

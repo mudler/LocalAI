@@ -31,7 +31,7 @@ For one LocalAI that only needs the GPU of another machine, there is a smaller o
 The SmartRouter uses **idle-first** scheduling with **preemptive eviction**:
 1. If the model is already loaded on a node, use it (per-model gRPC address).
 2. Drop any node without room to **store** the model on its models filesystem (see [Disk headroom](#disk-headroom)).
-3. If no node has the model, prefer nodes with enough free VRAM.
+3. If no node has the model, prefer nodes with enough free VRAM. For a compatible model, the usable memory of the [model-split workers]({{% relref "/administration/p2p-model-split" %}}#distributed-mode) attached to a node adds to that node's capacity: `llama` workers for llama.cpp models and `mlx` workers for `mlx-distributed` models. Only online workers in fresh reports count. A slow relay requires **Use anyway**, and a data-limited public relay never qualifies. The node's VRAM budget still caps its local memory, and soft reservations cover the combined capacity.
 4. When the model has a size estimate and no node has that much free VRAM, **evict idle models on the one node where that makes room** (fewest evictions first). The models that eviction protects (in-flight requests, `min_replicas` floors, pinned models and failover targets) are never evicted for it. Nodes that report no GPU memory at all (CPU-only workers) stay eligible, since their fit cannot be judged from VRAM. When nothing can make room, the request fails with `503`, a `Retry-After` header and `no node has enough free memory for model ...`. The model is never placed on a GPU node that is known to lack the room. The registry does not know the memory of each replica, so the plan charges each loaded replica an equal share of the node's used VRAM; the worker's next heartbeat reports the real figure.
    This strict fit does not apply when the estimate is read from a local model file (a GGUF file on the frontend). That estimate can be too high for some models, so it is advisory: the model goes to a node with that much free VRAM when there is one, and otherwise falls back as in step 5, without a refusal or an eviction for memory. The estimate uses the model's `cache_type_k` and `cache_type_v`.
 5. A model with no size estimate (or an advisory one) falls back to idle nodes (zero models), then least-loaded nodes, then, if no node has capacity, **evicts the least-recently-used model with zero in-flight requests** to free a node.
@@ -92,7 +92,7 @@ The Workers page lists every machine of the cluster in one list. Each row opens 
 - **Status**: one word (**Healthy**, **Degraded**, **Offline**, **Draining**, **Pending**) with the reason under it, for example **NATS down** or the time of a late heartbeat. A connection that works is not mentioned. A pending worker has its **Approve** button there.
 - **Models**: the models loaded on it.
 - **Throughput** shows the last 10 seconds of output beside a bar graph of the last hour. All rows use the same scale.
-- **GPU**, **Memory** and **GPU power**.
+- **GPU**, **Memory** and **GPU power**. The memory cell shows the node's own local memory and, when usable model-split workers are attached, the combined capacity with each engine's workers (`With split workers: ...`). The node page shows the same combined capacity per engine.
 
 Next to **List**, **Map** and **Running models**, the **History** view shows the
 tokens of the cluster for each day, the speed, the time to first token and the
@@ -1347,8 +1347,8 @@ Used by the WebUI and admin API consumers. Requires admin authentication.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/nodes` | List all registered workers |
-| `GET` | `/api/nodes/:id` | Get a single worker by ID |
+| `GET` | `/api/nodes` | List all registered workers. Each node carries `split_capacity` (per engine: usable attached split-worker memory, and its local and combined total and available memory) when it has usable workers |
+| `GET` | `/api/nodes/:id` | Get a single worker by ID, with the same `split_capacity` |
 | `GET` | `/api/nodes/:id/models` | List models loaded on a worker |
 | `GET` | `/api/nodes/models` | List loaded model replicas on healthy workers |
 | `GET` | `/api/nodes/summary` | Cluster totals of the [telemetry](#throughput-latency-power-and-gpu-telemetry): tokens per second and power |
@@ -1674,7 +1674,7 @@ curl -X DELETE http://frontend:8080/api/nodes/<node-id>/vram-budget \
 
 The value accepts the same formats as the standalone budget: a percentage (`80%`) or an absolute amount (`12GB`, `12GiB`, `12000MB`, or raw bytes). It is a **hard ceiling**: the budget keeps `total - budget` of the node's VRAM out of reach, so the free VRAM the scheduler sees is the reported free VRAM minus that reserve. A node with a `12GB` budget on 24 GB that already uses 4 GB has 8 GB left for new models, not 12. A budget can only lower the number, never raise it above the hardware. When no admin budget and no worker budget is set, the **GPU memory budget** of Settings → Models in memory applies to each worker (see [Per-node memory limits](#per-node-memory-limits)). An admin-set node budget is **sticky across worker restarts**: it is stored in the node registry and reapplied when the worker re-registers, so it wins over whatever the worker reports on reconnect. For the underlying semantics and the standalone equivalent, see [VRAM Budget]({{%relref "/models/vram-management#vram-budget-allocation-ceiling" %}}).
 
-The Nodes page draws the VRAM bar of a node with a budget against the budget, and shows the detected total next to it, so an idle node with a `40GB` budget reads 0 of 40 GB in use, not 148 of 188 GB.
+The Nodes page draws the VRAM bar of a node with a budget against the budget, and shows the detected total next to it, so an idle node with a `40GB` budget reads 0 of 40 GB in use, not 148 of 188 GB. When [model-split workers]({{% relref "/administration/p2p-model-split" %}}#distributed-mode) are attached to the node, the page also shows the combined capacity with each engine's usable workers; the same figures are in `GET /api/nodes` and `GET /api/nodes/{id}` as `split_capacity`.
 
 Each hybrid worker chooses its own GPUs and reports memory for that selection. By default it prefers discrete cards unless an integrated GPU has at least twice the usable free memory of the best discrete card. The worker uses its startup budget to compare GPUs. It reports the selected total and current free memory without deducting that budget. The frontend enforces the allocation limit once, including any admin override. Set `LOCALAI_GPU_PREFERENCE=discrete`, `integrated` or `all` on the worker to override it. A model's explicit llama.cpp device setting still wins. See [Choosing GPUs on hybrid hosts]({{%relref "/models/vram-management#choosing-gpus-on-hybrid-hosts" %}}).
 

@@ -55,7 +55,7 @@
       },
       "nodeTitle": "Nodo",
       "nodeLabel": "Assegna il worker a",
-      "nodeSub": "I modelli che questo nodo carica usano il worker. Fissa il modello su questo nodo con una regola di posizionamento, così viene caricato lì. Puoi cambiare nodo più tardi nella pagina Nodi.",
+      "nodeSub": "I modelli che questo nodo carica usano il worker. Lo scheduler conta la memoria del worker come parte della capacità di questo nodo per i modelli compatibili; fissa il modello su questo nodo con una regola di posizionamento solo se vuoi forzarlo lì. Puoi cambiare nodo più tardi nella pagina Nodi.",
       "nodeServer": "Questa istanza (in un cluster non esegue modelli)",
       "nodePick": "Scegli un server di split",
       "nodeOffline": "{{name}} (offline)"
@@ -403,7 +403,11 @@
     "replicaCap": "Capacità delle repliche",
     "replicaCapSub": "Limita il numero di repliche di un modello che possono essere eseguite qui.",
     "labels": "Etichette",
-    "labelsSub": "Le etichette descrivono questo worker e decidono quali regole di posizionamento possono usarlo."
+    "labelsSub": "Le etichette descrivono questo worker e decidono quali regole di posizionamento possono usarlo.",
+    "splitCapacityLabel": "Con i worker split ({{engine}})",
+    "splitCapacityNote": "Con i worker split: {{memory}} ({{engine}})",
+    "splitWorkers_one": "{{count}} worker collegato",
+    "splitWorkers_other": "{{count}} worker collegati"
   },
   "leave": {
     "reloadDrain": "viene caricato su un altro nodo sano adatto mentre questo continua a servirlo, poi lascia questo nodo. Se non ha una regola ed è inattivo (non fissato, non usato di recente), viene invece rimosso. La memoria libera qui non viene confrontata.",
@@ -526,7 +530,8 @@
     "selectGroup": "Seleziona gruppo {{name}}",
     "noMatch": "Nessun nodo corrisponde alla vista corrente.",
     "approve": "Approva {{name}}",
-    "memoryAria": "{{used}} di {{total}} usati, {{percent}} percento"
+    "memoryAria": "{{used}} di {{total}} usati, {{percent}} percento",
+    "withSplitWorkers": "Con i worker split: {{value}}"
   },
   "row": {
     "modelCount_one": "{{count}} modello",
