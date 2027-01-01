@@ -68,6 +68,19 @@ describe('server settings pages', () => {
     expect(screen.getAllByText('Set by the system environment')).toHaveLength(1)
   })
 
+  it('shows only the owner note for an owner-locked setting, with no switch', async () => {
+    await open('Add-ons', (s) => void (s.serverSettings = { locked: { 'auto-upgrade-addons': { by: 'owner' } } }))
+    expect(within(row('auto-upgrade-addons')).queryByRole('switch')).toBeNull()
+    expect(within(row('auto-upgrade-addons')).getByText('Managed by the add-on owner. Change it in the web app, under Settings → Add-ons, signed in as an administrator.')).toBeTruthy()
+  })
+
+  it('keeps the switch and saves the add-on update setting when the owner does not hold it', async () => {
+    const b = await open('Add-ons')
+    fireEvent.click(within(row('auto-upgrade-addons')).getByRole('switch'))
+    await settle()
+    expect(saved(b)).toEqual([{ 'auto-upgrade-addons': 'true' }])
+  })
+
   it('warns about a choice with a safety cost', async () => {
     await open('Chats and agents')
     fireEvent.click(within(row('chats-host-exec')).getByRole('radio', { name: 'Always' }))

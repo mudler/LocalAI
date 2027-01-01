@@ -54,6 +54,29 @@ export async function postRuntimeSettings(endpoint: string, apiKey: string | und
 }
 
 /**
+ * The runtime keys the running server says the add-on owner holds. The settings
+ * body holds API keys, so only the key names leave this function.
+ */
+export async function fetchOwnerSettings(endpoint: string, apiKey: string | undefined, fetchFn: typeof fetch = fetch): Promise<string[]> {
+  const res = await fetchFn(`${endpoint}/api/settings`, {
+    headers: { ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
+    signal: AbortSignal.timeout(3_000),
+  })
+  if (!res.ok) throw new Error(`the server refused the settings (HTTP ${res.status})`)
+  let body: unknown
+  try {
+    body = await res.json()
+  } catch {
+    throw new Error('the server settings answer is not valid JSON')
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Error('the server settings answer is not a JSON object')
+  const fields = body as Record<string, unknown>
+  if (Array.isArray(fields.addon_owner_settings)) return fields.addon_owner_settings.filter((k): k is string => typeof k === 'string')
+  if (fields.addon_host_settings_authority === 'owner_required') return ['auto_upgrade_addons']
+  return []
+}
+
+/**
  * The changes that could not be sent yet: the server was starting. They are
  * kept in a file of mode 0600 (the destination, runtime_settings.json, holds
  * the same values), so quitting the app does not lose them.

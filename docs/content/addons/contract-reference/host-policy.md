@@ -58,9 +58,11 @@ abort the turn. With add-ons disabled, Studio continues to use its local
 The legacy `/api/settings` route does not read or update owner policy. With
 add-ons enabled, `GET /api/settings` omits the eight migrated fields listed below
 and returns `addon_host_settings_authority: "owner_required"`, even if the owner
-is unavailable. `POST /api/settings` returns `409 Conflict` if any migrated field
-is present, including `null`, case-insensitive names or duplicate keys. A mixed
-patch is rejected atomically before any local setting is applied or persisted.
+is unavailable. It also returns `addon_owner_settings`, the list of those fields,
+so a client can tell which settings to disable. `POST /api/settings` returns
+`409 Conflict` if any migrated field is present, including `null`, case-insensitive
+names or duplicate keys. A mixed patch is rejected atomically before any local
+setting is applied or persisted.
 Unrelated local settings remain readable and writable; `chats_egress_audit_days`
 is local audit retention, not migrated owner policy. With add-ons disabled, the
 legacy GET and POST behavior is unchanged. The settings UI is not yet connected

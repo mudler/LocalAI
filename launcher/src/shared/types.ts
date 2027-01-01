@@ -300,8 +300,8 @@ export interface ServerSettingsView {
   values: Record<string, string>
   /** The credentials that have a saved value. */
   secretsSet: string[]
-  /** Options the screen cannot change: the system environment or a user variable sets them. No credential values. */
-  locked: Record<string, { by: 'system' | 'variable'; value?: string }>
+  /** Options the screen cannot change: the system environment or a user variable sets them, or the add-on owner does. No credential values. */
+  locked: Record<string, { by: 'system' | 'variable' | 'owner'; value?: string }>
   running: boolean
   restartRequired: boolean
   runtimeUnreadable: boolean
@@ -312,7 +312,7 @@ export interface ServerSettingsView {
 
 export type SaveServerSettingsResult =
   | { ok: true; view: ServerSettingsView; nextStart: boolean }
-  | { ok: false; reason: 'invalid' | 'locked' | 'needs' | 'server'; flag?: string }
+  | { ok: false; reason: 'invalid' | 'locked' | 'owner' | 'needs' | 'server'; flag?: string }
 
 export interface CommandPreview {
   /** What the launcher runs, credentials masked. */

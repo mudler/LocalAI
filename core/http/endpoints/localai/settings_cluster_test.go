@@ -40,7 +40,7 @@ var _ = Describe("Settings endpoints with cluster memory settings", func() {
 		store  *clustersettings.DBStore
 	)
 
-	newFrontend := func() *frontend {
+	newFrontend := func(withAddons ...bool) *frontend {
 		dir := GinkgoT().TempDir()
 		st, err := system.GetSystemState(
 			system.WithModelPath(filepath.Join(dir, "models")),
@@ -50,6 +50,9 @@ var _ = Describe("Settings endpoints with cluster memory settings", func() {
 		app, err := application.New(config.WithContext(ctx), config.WithSystemState(st))
 		Expect(err).ToNot(HaveOccurred())
 		app.ApplicationConfig().DynamicConfigsDir = dir
+		if len(withAddons) > 0 && withAddons[0] {
+			app.ApplicationConfig().Addons.Enabled = true
+		}
 		Expect(app.StartClusterSettings(ctx, bus, store)).To(Succeed())
 		DeferCleanup(func() { _ = app.ClusterSettings().Close() })
 		e := echo.New()
@@ -104,6 +107,21 @@ var _ = Describe("Settings endpoints with cluster memory settings", func() {
 		Expect(err).ToNot(HaveOccurred())
 		Expect(string(persisted)).ToNot(ContainSubstring("model_swap"))
 		Expect(string(persisted)).To(ContainSubstring("threads"))
+	})
+
+	It("reports the add-on owner settings in the cluster projection when add-ons are enabled", func() {
+		f := newFrontend(true)
+		rec, got := do(f, http.MethodGet, "")
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(got["addon_host_settings_authority"]).To(Equal("owner_required"))
+		body, err := json.Marshal(got["addon_owner_settings"])
+		Expect(err).ToNot(HaveOccurred())
+		var ownerKeys []string
+		Expect(json.Unmarshal(body, &ownerKeys)).To(Succeed())
+		Expect(ownerKeys).To(Equal(config.AddonOwnerSettingKeys))
+		for _, key := range config.AddonOwnerSettingKeys {
+			Expect(got).NotTo(HaveKey(key))
+		}
 	})
 
 	It("refuses a save made from a stale read with 409", func() {

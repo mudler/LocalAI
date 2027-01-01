@@ -129,7 +129,7 @@ import {
   type ReleaseSource,
   type SupervisorHandle,
 } from './serverInstall'
-import { mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch, PendingRuntime } from './runtimeSettings'
+import { fetchOwnerSettings, mergeRuntimeSettings, postRuntimeSettings, readRuntimeSettings, runtimeSettingsFile, type RuntimePatch, PendingRuntime } from './runtimeSettings'
 import { commandPreview, savedSettingSecrets, saveServerSettings, serverSettingsView, type ServerSettingsHost } from './serverSettings'
 import { serverSettingValues } from './configStore'
 import { settingForEnv } from '../core/serverSettings'
@@ -990,16 +990,42 @@ export class LauncherCore {
 
   /** Changes that could not be sent while the server was starting; sent when it is ready, or saved before the next start. */
   private pendingStore?: PendingRuntime
+  /** The last owner-held runtime keys the server reported; kept while it is stopped. */
+  private ownerSettingsKeys: string[] = []
 
   private get pendingRuntime(): PendingRuntime {
     return (this.pendingStore ??= new PendingRuntime(path.join(this.layout().launcherDir, 'runtime-pending.json')))
   }
 
-  private async sendPendingRuntime(): Promise<void> {
-    // A removal cannot be posted: it waits for the file, before the next start.
-    const send = Object.fromEntries(Object.entries(this.pendingRuntime.get()).filter(([, v]) => v !== undefined))
-    if (Object.keys(send).length === 0) return
+  /** Asks a ready server which runtime keys its add-on owner holds. Failure keeps the last answer. */
+  private async refreshOwnerSettings(): Promise<void> {
+    const supervisor = this.supervisor
+    if (supervisor.state !== 'ready') return
     try {
+      const keys = await fetchOwnerSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), this.d.fetch)
+      if (this.supervisor !== supervisor || supervisor.state !== 'ready') return
+      this.ownerSettingsKeys = keys
+    } catch {
+      if (this.supervisor !== supervisor || supervisor.state !== 'ready') return
+      this.launcherLog('settings: could not read the add-on owner settings from the server', 'warn')
+    }
+  }
+
+  private async sendPendingRuntime(): Promise<void> {
+    if (Object.keys(this.pendingRuntime.get()).length === 0) return
+    await this.refreshOwnerSettings()
+    try {
+      // Read after the request: a save made meanwhile has replaced what waited.
+      const waiting = Object.entries(this.pendingRuntime.get())
+      const owned = waiting.filter(([k]) => this.ownerSettingsKeys.includes(k))
+      if (owned.length > 0) {
+        // One of these keys makes the server refuse the whole patch.
+        this.launcherLog(`settings: the add-on owner holds ${owned.map(([k]) => k).join(', ')}; dropped the waiting changes`, 'warn')
+        await this.pendingRuntime.done(Object.fromEntries(owned))
+      }
+      // A removal cannot be posted: it waits for the file, before the next start.
+      const send = Object.fromEntries(waiting.filter(([k, v]) => v !== undefined && !this.ownerSettingsKeys.includes(k)))
+      if (Object.keys(send).length === 0) return
       await postRuntimeSettings(this.endpoint, this.secrets.get(API_KEY_SECRET), send, this.d.fetch)
       await this.pendingRuntime.done(send)
     } catch {
@@ -1383,6 +1409,7 @@ export class LauncherCore {
         void this.pendingRuntime.add(p)
         if (this.serverRunning()) this.launchStale = true
       },
+      ownerSettings: () => this.ownerSettingsKeys,
       running: () => this.serverRunning(),
       restartRequired: () => this.restartRequired(),
       launchChanged: () => void this.launchChanged(),
@@ -1393,7 +1420,8 @@ export class LauncherCore {
     }
   }
 
-  serverSettingsView(): ServerSettingsView {
+  async serverSettingsView(): Promise<ServerSettingsView> {
+    await this.refreshOwnerSettings()
     return serverSettingsView(this.settingsHost())
   }
 

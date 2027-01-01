@@ -47,7 +47,8 @@ export function describeValue(s: UiSetting, value: string | null | undefined): s
 
 /** True when the setting has a value now, saved or drafted. */
 function isSet(s: UiSetting, view: ServerSettingsView, drafts: ServerSettingsChanges): boolean {
-  if (view.locked[s.flag]) return true
+  const lock = view.locked[s.flag]
+  if (lock && lock.by !== 'owner') return true
   if (isSecret(s)) return drafts[s.flag] !== undefined ? !!drafts[s.flag] : view.secretsSet.includes(s.flag)
   const v = shownValue(s, view, drafts)
   return !!v && v !== 'false'
@@ -75,6 +76,7 @@ const isLoopback = (address: string) => /^(127\.|localhost:|\[::1\]:)/.test(addr
 
 /** A one-line warning for a value with a safety cost, or undefined. */
 export function warningText(s: UiSetting, view: ServerSettingsView, drafts: ServerSettingsChanges, p: Protection): string | undefined {
+  if (view.locked[s.flag]?.by === 'owner') return undefined
   if (s.flag === 'address') {
     const auth = uiSetting('auth-enabled')!
     return !isLoopback(p.address) && !p.apiKeySet && !isSet(auth, view, drafts) ? S.server.warnings.open : undefined

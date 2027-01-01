@@ -791,8 +791,10 @@ the same ID and do not submit a new upgrade.
 By default add-ons upgrade only when an administrator starts the upgrade. The
 setting **Update add-ons automatically** (`auto_upgrade_addons` in the runtime
 settings, flag `--auto-upgrade-addons` or `LOCALAI_AUTO_UPGRADE_ADDONS`) is off by
-default, like the matching setting for backends. When you turn it on, the owner checks
-the library of every installed add-on shortly after start and then every six hours,
+default, like the matching setting for backends. With add-ons enabled, the desktop
+launcher does not change this setting; change it in the web app under Settings →
+Add-ons. When you turn it on, the owner checks the library of every installed
+add-on shortly after start and then every six hours,
 the same schedule as the backend update check. When a library lists a newer version
 for the channel the add-on was installed from, the owner runs the same pinned upgrade
 that the **Update** action runs. The digest and signature checks, the compatibility
