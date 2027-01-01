@@ -90,6 +90,17 @@ struct llm_graph_input_rs;
 ggml_tensor * localai_ext_build_gdn(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * conv_states_all,
         ggml_tensor * ssm_states_all, ggml_tensor * x, ggml_tensor * conv_w, ggml_tensor * gate, ggml_tensor * beta,
         int64_t n_k_heads, int64_t n_v_heads, int64_t head_dim, float eps_norm, int il);
+// localai.gdp for the prompt chain of a GDP layer of nemochonk (build_gdp), localai-ext-gdp.cpp. localai_ext_build_gdp (the
+// full form) builds the q, k and v projections and the gates itself and returns the core output [V H, T S] (the live value
+// columns of the last step); localai_ext_build_gdp_mixed (the development forms 1 and 2 of LLAMA_LOCALAI_EXT_GDP_FORM)
+// starts from the output of the convolution of the model graph. The node writes the new convolution window (full form)
+// and the new state into the cells of the cache. Both return null, before they create any node, when the node is not
+// emitted.
+ggml_tensor * localai_ext_build_gdp(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * x, ggml_tensor * wq,
+        ggml_tensor * wk, ggml_tensor * wv, ggml_tensor * conv_w, ggml_tensor * w_beta, ggml_tensor * w_alpha, ggml_tensor * dt_b,
+        ggml_tensor * a, float decay_min, int64_t h, int64_t d, int64_t v, int64_t r, int il);
+ggml_tensor * localai_ext_build_gdp_mixed(const llm_graph_context & g, llm_graph_input_rs * inp, ggml_tensor * mixed,
+        ggml_tensor * value, ggml_tensor * gg, ggml_tensor * beta, int64_t h, int64_t d, int64_t v, int64_t r, int il);
 // localai.qsa.pick and localai.qsa.mask (localai-ext-qsa.cpp) for the block selection of the sparse attention of qwen4exp
 // (build_qsa_mask, the grouped path of a prompt batch), in place of ggml_top_k and the two ggml_internal_top_k_rows
 // nodes. Returns the F16 mask of the rows and sets *sel_rows to the I32 cell lists, or returns null: the caller then

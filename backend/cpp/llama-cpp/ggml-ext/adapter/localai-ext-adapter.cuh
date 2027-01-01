@@ -35,6 +35,9 @@
 #include "localai-gdn-ninfer.cuh"
 #include "localai-int8-dense-cast.cuh" // 0376: the BF16 qkv rows of the int8 matmul (localai.gdn)
 #include "localai-ssm-conv-policy.cuh"
+// the kernels of the patch series that localai.gdp runs or stands for (0320, 0322, 0395)
+#include "localai-gdn-heads.cuh"
+#include "localai-qkv-conv-policy.cuh"
 
 #include "../localai-ext/localai-ext.h"
 #include "localai-device-props.cuh" // the rules of the automatic defaults (backend/cpp/llama-cpp/device_rules.h)

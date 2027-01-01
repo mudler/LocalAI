@@ -22,6 +22,7 @@
 //   LOCALAI_MOE_MXFP4*     see localai-ext-moe-mxfp4-cases.inc
 //   LOCALAI_FFN_POST*, LOCALAI_MOE_SUM*        see localai-ext-ffn-post-cases.inc
 //   LOCALAI_GDN, LOCALAI_GDN_EXACT             see localai-ext-gdn-cases.inc
+//   LOCALAI_GDP, LOCALAI_GDP_EXACT             see localai-ext-gdp-cases.inc
 //   LOCALAI_HC_LINK, LOCALAI_HC_LINK_EXACT     see localai-ext-hc-link-cases.inc
 //   LOCALAI_QSA_PICK_EXACT                     see localai-ext-qsa-cases.inc
 //   LOCALAI_MOE_TILES                          see localai-ext-moe-tiles-cases.inc
@@ -790,6 +791,7 @@ struct test_localai_sm : public test_case {
 
 #include "localai-ext-ffn-post-cases.inc" // localai.moe.sum and localai.ffn.post
 #include "localai-ext-gdn-cases.inc"      // localai.gdn
+#include "localai-ext-gdp-cases.inc"      // localai.gdp
 #include "localai-ext-moe-down-cases.inc" // localai.moe.down
 #include "localai-ext-moe-mxfp4-cases.inc" // the MXFP4 form of localai.moe.fp4
 #include "localai-ext-moe-tiles-cases.inc" // the expert tiles in use
@@ -801,6 +803,7 @@ struct test_localai_sm : public test_case {
 static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
     localai_ext_register_ffn_post_perf(test_cases);
     localai_ext_register_gdn_perf(test_cases);
+    localai_ext_register_gdp_perf(test_cases);
     localai_ext_register_moe_down_perf(test_cases);
     localai_ext_register_moe_mxfp4_perf(test_cases);
     localai_ext_register_hc_link_perf(test_cases);
@@ -912,6 +915,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
     localai_ext_register_moe_tests(test_cases);
     localai_ext_register_ffn_post_tests(test_cases);
     localai_ext_register_gdn_tests(test_cases);
+    localai_ext_register_gdp_tests(test_cases);
     localai_ext_register_moe_down_tests(test_cases);
     localai_ext_register_moe_mxfp4_tests(test_cases);
     localai_ext_register_moe_tiles_tests(test_cases);

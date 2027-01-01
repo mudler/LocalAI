@@ -76,6 +76,15 @@ localai_ext_hooks() {
     hook src/models/nemochonk.cpp before \
         '        auto * w = ggml_reshape_2d(ctx0, weights, 1, n_stream);' \
         '        if (ggml_tensor * ext_streams = localai_ext_build_sm_write(*this, mix, weights, streams, update)) { streams = ext_streams; return; } streams = localai_ext_rows_f32(*this, streams); // LocalAI ext:'
+    # H16: localai.gdp, the prompt chain of a GDP layer of nemochonk (localai-ext-gdp.cpp): the full form in front of the
+    # projections, the development forms after the convolution; the tail of the layer (the gate, the norm and the output
+    # projection) is the upstream tail, repeated in the hook line
+    hook src/models/nemochonk.cpp before \
+        '    auto * qkv = ggml_concat(ctx0, build_lora_mm(l.wq, x), build_lora_mm(l.wk, x), 0);' \
+        '    if (ggml_tensor * ext_core = localai_ext_build_gdp(*this, inp, x, l.wq, l.wk, l.wv, l.ssm_conv1d, l.ssm_beta, l.ssm_alpha, l.ssm_dt_b, l.ssm_a, hparams.ssm_decay_min, h, d, v, r, il)) { auto * ext_o = ggml_mul(ctx0, ext_core, ggml_silu(ctx0, build_lora_mm(l.wg, x))); ext_o = ggml_rms_norm(ctx0, ggml_reshape_3d(ctx0, ext_o, v, h, n_tokens), hparams.f_norm_rms_eps); ext_o = ggml_mul(ctx0, ggml_reshape_2d(ctx0, ext_o, v*h, n_tokens), l.ssm_norm); return build_lora_mm(l.wo, ext_o); } // LocalAI ext:'
+    hook src/models/nemochonk.cpp before \
+        '    // decay on the first update, read on the last one' \
+        '    if (ggml_tensor * ext_core = localai_ext_build_gdp_mixed(*this, inp, mixed, value, g, beta, h, d, v, r, il)) { auto * ext_o = ggml_mul(ctx0, ext_core, ggml_silu(ctx0, build_lora_mm(l.wg, x))); ext_o = ggml_rms_norm(ctx0, ggml_reshape_3d(ctx0, ext_o, v, h, n_tokens), hparams.f_norm_rms_eps); ext_o = ggml_mul(ctx0, ggml_reshape_2d(ctx0, ext_o, v*h, n_tokens), l.ssm_norm); return build_lora_mm(l.wo, ext_o); } // LocalAI ext: the forms after the convolution'
 
     # H8: the model builder of the routed experts (one call in build_moe_ffn, in front of the expert nodes)
     hook src/llama-graph.cpp after \
@@ -257,6 +266,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_head_screen_rows", localai_ext_cuda_head_screen_rows_switch_state(id)); // LocalAI ext: head screen rows' \
         '            localai_report_switch(out, first, "localai_ext_head_sketch", localai_ext_cuda_head_sketch_switch_state(id)); // LocalAI ext: head sketch'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_head_sketch", localai_ext_cuda_head_sketch_switch_state(id)); // LocalAI ext: head sketch' \
+        '            localai_report_switch(out, first, "localai_ext_gdp", localai_ext_cuda_gdp_switch_state(id)); // LocalAI ext: gdp'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \
@@ -314,6 +326,9 @@ cuda/localai-ext-moe-few.cu ggml/src/ggml-cuda/localai-ext-moe-few.cu
 core/localai-ext-gdn.h ggml/src/localai-ext/localai-ext-gdn.h
 cuda/localai-ext-gdn.cu ggml/src/ggml-cuda/localai-ext-gdn.cu
 builder/localai-ext-gdn.cpp src/models/localai-ext-gdn.cpp
+core/localai-ext-gdp.h ggml/src/localai-ext/localai-ext-gdp.h
+cuda/localai-ext-gdp.cu ggml/src/ggml-cuda/localai-ext-gdp.cu
+builder/localai-ext-gdp.cpp src/models/localai-ext-gdp.cpp
 cuda/localai-ext-qsa.cu ggml/src/ggml-cuda/localai-ext-qsa.cu
 cuda/localai-ext-qsa-score.cu ggml/src/ggml-cuda/localai-ext-qsa-score.cu
 core/localai-ext-qsa.h ggml/src/localai-ext/localai-ext-qsa.h
@@ -343,6 +358,7 @@ tests/localai-ext-test-cases.inc tests/test-backend-ops/localai-ext-test-cases.i
 tests/localai-ext-perf-cases.inc tests/test-backend-ops/localai-ext-perf-cases.inc
 tests/localai-ext-ffn-post-cases.inc tests/test-backend-ops/localai-ext-ffn-post-cases.inc
 tests/localai-ext-gdn-cases.inc tests/test-backend-ops/localai-ext-gdn-cases.inc
+tests/localai-ext-gdp-cases.inc tests/test-backend-ops/localai-ext-gdp-cases.inc
 tests/localai-ext-moe-down-cases.inc tests/test-backend-ops/localai-ext-moe-down-cases.inc
 tests/localai-ext-moe-mxfp4-cases.inc tests/test-backend-ops/localai-ext-moe-mxfp4-cases.inc
 tests/localai-ext-moe-tiles-cases.inc tests/test-backend-ops/localai-ext-moe-tiles-cases.inc

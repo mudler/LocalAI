@@ -2693,6 +2693,19 @@
       "hardware": "Where localai_ext_gdn runs"
     },
     {
+      "key": "localai_ext_gdp",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_gdp",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt speed of NemoChonk models (Mistral 5 Nano) in their GDP layers (24 heads, three steps per token, 64 value columns), for batches of 512 to 16,384 tokens and up to 4 sequences: the convolution of the q, k and v projections with its window, the SiLU, the norm of q and k, the padding of q, of the gate and of the values to the square state, and the preparation of the chunks of the delta rule run as one kernel; the recurrence reads the 64 live value columns as BF16, the precision it already used, and writes only the live columns of the last step. Each value keeps the expression and the order of the kernels it replaces, so the output is bit-identical (the op test on Jetson Thor). Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer, while the in-place convolution, the NInfer delta rule and its head layouts are on: on Jetson Thor the chain of one layer takes 6.9 ms instead of 15.9 ms at a microbatch of 4,096, and a prompt of 4K tokens is 6.9% faster, one of 16K tokens 6.2% faster; on DGX Spark (GB10) a prompt of 4K tokens is 13.1% faster, one of 16K tokens 12.9% faster. On runs it on every NVIDIA GPU from Hopper on. Off runs the separate kernels.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_GDP",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_gdn_qkv_bf16",
       "target": "option",
       "path": "options",
@@ -4064,6 +4077,9 @@
         },
         {
           "key": "localai_ext_gdn_replay"
+        },
+        {
+          "key": "localai_ext_gdp"
         },
         {
           "key": "localai_gdn_qkv_bf16",

@@ -1,0 +1,603 @@
+Upstream-PR: none (LocalAI kernel)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: the GDP chain of NemoChonk in the chunked gated delta net kernels of 0128. A GDP layer
+(24 heads, three steps per token, 64 of 128 value columns) runs a convolution, a SiLU, the q/k
+l2 norms, the pads of q, g and v and the chunked kernels of 0128 with 0320, each as its own
+pass over memory. This patch adds the entry points that the LocalAI op localai.gdp
+(ggml-ext/cuda/localai-ext-gdp.cu) calls: one prepare kernel that does the convolution and
+its window store (or reads the convolution output in place), the norms, the BF16 q/k packets
+of the three steps (zeros for the q of the first two), the gates of the first step and the
+BF16 value rows, then the recurrence of 0128 that reads the value rows unpadded and writes
+only the 64 live columns of the last step. The arithmetic is the one of the upstream nodes
+and of 0128 with 0320, so the results have the same bits (test LOCALAI_GDP_EXACT).
+The idea of one chain kernel comes from Basalt (MIT, jesdga95/basalt, localai.gdn); no code
+was copied.
+Switch: LLAMA_LOCALAI_EXT_GDP of the op (auto, 1, 0); auto is on for Jetson Thor and GB10.
+
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+index 4267e95..588bd6f 100644
+--- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cu
+@@ -34,6 +34,10 @@
+ //     then packs the chunk like the prepare kernel and writes the value rows as BF16. The gate and
+ //     solve part of the prepare kernel is a device function that both kernels call. The recurrence
+ //     takes the BF16 value rows through a template parameter.
++//   - Added gdp_prepare_kernel and a GDP form of the recurrence for the localai.gdp node (LocalAI 0395): the layers of
++//     NemoChonk with 3 Householder steps per token. The prepare kernel reads the projections (or the convolution output)
++//     once per 16 tokens and writes the packets of 3 chunks; the recurrence reads the 64 live value columns of each step
++//     where they are and writes the live columns of the last step only.
+ 
+ #include "localai-gdn-ninfer.cuh"
+ #include "gated-delta-net-mma.cuh"
+@@ -44,6 +48,7 @@
+ #include <cuda_bf16.h>
+ 
+ #include <algorithm>
++#include <climits>
+ #include <cmath>
+ #include <map>
+ #include <mutex>
+@@ -189,6 +194,13 @@ struct Args {
+     int           H, H_k, tokens, n_seqs, rq3, chunks;
+     int64_t       sq1, sq2, sq3, sv1, sv2, sv3, sb1, sb2, sb3;
+     float         scale;
++    // LocalAI 0395 (the GDP layers of NemoChonk, localai.gdp): `steps` op tokens per model token (the Householder steps;
++    // op token tau = steps*t + j), read through the kernels instantiated with GDP = true. v row of (tau, head) at
++    // sv3*seq + sv2*t + sv_step*j + sv1*head; columns from v_live on are zero. g [H, T, S] is the gate of step 0 (the other
++    // steps have none), beta [steps*H, T, S]. The output keeps the columns below out_live of the last step:
++    // out[((seq*T + t)*H + head)*out_live + col].
++    int           steps, v_live, out_live;
++    int64_t       sv_step, sg1, sg2, sg3;
+ };
+ 
+ __device__ __forceinline__ int ggml_head(int j, int group, int H_k) {
+@@ -212,6 +224,7 @@ struct PrepareShared {
+ 
+ // The Gram matrices, the gates and the solve of one chunk from the BF16 q/k chunk in shared memory (block of 256
+ // threads, after a barrier that follows the writes of qk). Shared by prepare_kernel and chain_prepare_kernel.
++template <bool GDP = false>
+ __device__ __forceinline__ void prepare_control(const Args & args, const QkChunk & qk, PrepareScratch & sm,
+                                                 ControlChunk * __restrict__ control_workspace, int qh, int chunk, int seq,
+                                                 int start, int length) {
+@@ -246,9 +259,18 @@ __device__ __forceinline__ void prepare_control(const Args & args, const QkChunk
+         const int  hg   = ggml_head(live ? head : base, group, args.H_k);
+         auto * control  = control_workspace + ((int64_t) seq * args.H + (live ? head : base)) * chunks + chunk;
+         if (live && lt < kChunk) {
+-            const int64_t off = (int64_t) seq * args.sb3 + (int64_t) hg * args.sb1 + (int64_t) (start + (lt < length ? lt : 0)) * args.sb2;
+-            float gate     = lt < length ? args.g[off] : 0.f;
+-            sm.beta[h][lt] = lt < length ? args.beta[off] : 0.f;
++            float gate;
++            if constexpr (GDP) { // the gate of step 0 only, beta of each step (the padded g of the model graph has zeros)
++                const int tau = start + (lt < length ? lt : 0);
++                const int t = tau / args.steps, j = tau - t * args.steps;
++                gate = lt < length && j == 0 ? args.g[(int64_t) seq * args.sg3 + (int64_t) t * args.sg2 + (int64_t) hg * args.sg1] : 0.f;
++                sm.beta[h][lt] = lt < length ? args.beta[(int64_t) seq * args.sb3 + (int64_t) t * args.sb2 +
++                                                         (int64_t) (j * args.H + hg) * args.sb1] : 0.f;
++            } else {
++                const int64_t off = (int64_t) seq * args.sb3 + (int64_t) hg * args.sb1 + (int64_t) (start + (lt < length ? lt : 0)) * args.sb2;
++                gate           = lt < length ? args.g[off] : 0.f;
++                sm.beta[h][lt] = lt < length ? args.beta[off] : 0.f;
++            }
+ #pragma unroll
+             for (int stride = 1; stride < 16; stride *= 2) {
+                 const float prev = __shfl_up_sync(0xffff, gate, stride, 16);
+@@ -483,6 +505,250 @@ template <typename XT> __global__ __launch_bounds__(256, 2) void chain_prepare_k
+     prepare_control(args, sm.qk, sm.p, control_workspace, qh, chunk, seq, start, length);
+ }
+ 
++// ----- the GDP chain: NemoChonk's Householder layers (LocalAI 0395, the localai.gdp node) -----
++//
++// A GDP layer of NemoChonk runs GGML_OP_GATED_DELTA_NET over `steps` (3) op tokens per model token: op token 3t + j
++// takes k of step j, beta of step j, the gate of the token at step 0 only, q of the token at the last step only (zeros
++// before), and v of step j padded from 64 to the 128 columns of the square state. The graph of the model computes the
++// convolution (0322), the L2 norms of q and k, the PAD of q, g and v, then the op and a copy of the live columns of the
++// last step. The kernels below read what the op needs where it is.
++//
++// A block takes 16 model tokens of one q/k head = 48 op rows = 3 whole chunks (gdp_tokens*steps = 3*kChunk).
++
++constexpr int kGdpTokens = 16; // model tokens per block of gdp_prepare_kernel
++constexpr int kGdpSteps  = 3;  // the steps the kernel takes (the layout of NemoChonk)
++constexpr int kGdpChunks = kGdpTokens * kGdpSteps / kChunk;
++static_assert(kGdpTokens * kGdpSteps % kChunk == 0);
++
++struct GdpArgs {
++    Args          a;           // the packets, gates and recurrence (GDP fields set)
++    // the rows: channel c of token t of seq s at x[p][s*x_ss[p] + t*x_st[p] + c - x_c0[p]], piece p the last with
++    // x_c0[p] <= c (the convolution input: the q, k and v projections; or the output of the convolution, one piece)
++    const float * x[3];
++    int64_t       x_st[3], x_ss[3];
++    int           x_c0[3];
++    const float * conv_state;  // CONV: the window, entry j (0..2) of channel c of seq s at conv_state[s*cs_ss + 3*c + j]
++    int64_t       cs_ss;
++    float *       conv_store;  // CONV: the new window, same layout (may be conv_state)
++    int64_t       st_ss;
++    const float * conv_w;      // CONV: the 4 taps of channel c at conv_w[4*c]
++    int           T;           // model tokens
++    int           V;           // live value columns of a head (64)
++    float         eps, qk_scale;
++};
++
++// the rows of channel `ch` (a multiple of 4: its four channels are in one piece)
++__device__ __forceinline__ const float * gdp_row(const GdpArgs & c, int ch, int seq) {
++    const int p = ch >= c.x_c0[2] ? 2 : ch >= c.x_c0[1] ? 1 : 0;
++    return c.x[p] + (int64_t) seq * c.x_ss[p] + (ch - c.x_c0[p]);
++}
++
++__device__ __forceinline__ int64_t gdp_st(const GdpArgs & c, int ch) {
++    return ch >= c.x_c0[2] ? c.x_st[2] : ch >= c.x_c0[1] ? c.x_st[1] : c.x_st[0];
++}
++
++struct GdpShared {
++    QkChunk        qk[kGdpChunks];
++    PrepareScratch p;
++};
++
++// Block (q/k head qh, 16 model tokens, seq) of 256 threads. CONV: the input is the raw projections (the convolution, the
++// SiLU, the window and its store happen here, the value rows go out as BF16); else the input is the output of the
++// convolution of the model graph (after its SiLU) and the recurrence reads v itself.
++//   1. warp w: half w / 4 of the tokens (8), part w % 4 (q, k of step 0, 1, 2); lane l: channels 4l..4l+3 of the head.
++//      Each row: the convolution and SiLU (CONV), the norm with the expressions of rms_norm_f32 (32 threads, float4, the
++//      fused scale), the BF16 pairs of prepare_kernel, into op row 3t + j of the packets (q: step 2; zeros at 0 and 1).
++//   2. CONV: the value rows (3 steps x 64 channels) of the 16 tokens as BF16, the rounding of the recurrence producer.
++//   3. CONV, first block of a sequence: the store of the new window of the channels of qh.
++//   4. per chunk: the packet, then the gates, Gram and solve of prepare_kernel.
++// With one value head per q/k head (H = H_k), the value head of qh is qh.
++template <bool CONV> __global__ __launch_bounds__(256, 2) void gdp_prepare_kernel(GdpArgs c, QkChunk * __restrict__ qk_workspace,
++                                                                                 ControlChunk * __restrict__ control_workspace,
++                                                                                 __nv_bfloat16 * __restrict__ v_out) {
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
++    // the BF16 packing needs sm_80, and the recurrence that reads the packets sm_90: the host never launches this below 9.0
++    (void) c; (void) qk_workspace; (void) control_workspace; (void) v_out;
++    NO_DEVICE_CODE;
++#else
++    __shared__ GdpShared sm;
++    const Args & args = c.a;
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid / 32;
++    const int qh    = blockIdx.x % args.H_k;
++    const int rest  = blockIdx.x / args.H_k;
++    const int nblk  = (c.T + kGdpTokens - 1) / kGdpTokens;
++    const int blk   = rest % nblk;
++    const int seq   = rest / nblk;
++    const int t0    = blk * kGdpTokens;
++    const int T     = c.T;
++    const int R     = kGdpSteps;
++    const int key   = args.H_k * kStateDim;
++    const int half  = warp / 4, part = warp % 4;
++    const int ch    = (part == 0 ? qh * kStateDim : key + (part - 1) * key + qh * kStateDim) + 4 * lane;
++
++    // 1. q and k
++    {
++        constexpr int rows  = kGdpTokens / 2;
++        constexpr int loads = CONV ? rows + 3 : rows;
++        const float * xp = gdp_row(c, ch, seq);
++        const int64_t st = gdp_st(c, ch);
++        const int     tb = t0 + half * rows; // first token of the half
++        float4 xv[loads];
++#pragma unroll
++        for (int i = 0; i < loads; ++i) {
++            const int t = tb - (CONV ? 3 : 0) + i;
++            if (t >= 0 && t < T) {
++                xv[i] = *reinterpret_cast<const float4 *>(xp + (int64_t) t * st);
++            } else if (CONV && t < 0) {
++                const float * w = c.conv_state + (int64_t) seq * c.cs_ss + 3 * (int64_t) ch + (t + 3);
++                xv[i] = make_float4(w[0], w[3], w[6], w[9]);
++            } else {
++                xv[i] = make_float4(0.f, 0.f, 0.f, 0.f);
++            }
++        }
++        float4 tp[4];
++        if constexpr (CONV) {
++#pragma unroll
++            for (int i = 0; i < 4; ++i) {
++                tp[i] = reinterpret_cast<const float4 *>(c.conv_w)[ch + i];
++            }
++        }
++        const uint2 zero = make_uint2(0u, 0u);
++#pragma unroll
++        for (int i = 0; i < rows; ++i) {
++            const int tt = half * rows + i; // token of the block
++            float4 v;
++            if constexpr (CONV) {
++                v.x = chain_conv(xv[i].x, xv[i + 1].x, xv[i + 2].x, xv[i + 3].x, tp[0]);
++                v.y = chain_conv(xv[i].y, xv[i + 1].y, xv[i + 2].y, xv[i + 3].y, tp[1]);
++                v.z = chain_conv(xv[i].z, xv[i + 1].z, xv[i + 2].z, xv[i + 3].z, tp[2]);
++                v.w = chain_conv(xv[i].w, xv[i + 1].w, xv[i + 2].w, xv[i + 3].w, tp[3]);
++            } else {
++                v = xv[i];
++            }
++            if (t0 + tt < T) { // the same for the whole warp
++                float tmp = 0.0f;
++                tmp += v.x*v.x + v.y*v.y + v.z*v.z + v.w*v.w;
++                tmp = warp_reduce_sum(tmp);
++                const float scale = rsqrtf(tmp / kStateDim + c.eps);
++                v = make_float4(scale*v.x, scale*v.y, scale*v.z, scale*v.w);
++                v.x *= c.qk_scale;
++                v.y *= c.qk_scale;
++                v.z *= c.qk_scale;
++                v.w *= c.qk_scale;
++            } else {
++                v = make_float4(0.f, 0.f, 0.f, 0.f);
++            }
++            uint2 packed;
++            packed.x = pack_bf16x2(v.x, v.y);
++            packed.y = pack_bf16x2(v.z, v.w);
++            const int rr = R * tt + (part == 0 ? R - 1 : part - 1); // op row in the block
++            __nv_bfloat16 * dst = part == 0 ? sm.qk[rr / kChunk].q : sm.qk[rr / kChunk].k;
++            *reinterpret_cast<uint2 *>(dst + vector_index(rr % kChunk, 4 * lane)) = packed;
++            if (part == 0) { // q of the steps before the last: zeros (the PAD of the model graph)
++#pragma unroll
++                for (int j = 0; j < R - 1; ++j) {
++                    const int rz = R * tt + j;
++                    *reinterpret_cast<uint2 *>(sm.qk[rz / kChunk].q + vector_index(rz % kChunk, 4 * lane)) = zero;
++                }
++            }
++        }
++    }
++
++    // 2. the value rows: [seq][t][step][head][V] BF16
++    if constexpr (CONV) {
++        const int quads = c.V / 4;             // per step
++        const int items = R * quads;           // per token group
++        const int vbase = key * (1 + R);       // first value channel
++        constexpr int group = 4;               // tokens per thread
++        for (int it = tid; it < items * (kGdpTokens / group); it += 256) {
++            const int q4 = it % items, tg = it / items;
++            const int j  = q4 / quads;
++            const int c4 = (q4 % quads) * 4;
++            const int vc = vbase + j * args.H * c.V + qh * c.V + c4;
++            const float * xp = gdp_row(c, vc, seq);
++            const int64_t st = gdp_st(c, vc);
++            const int tb = t0 + tg * group;
++            float4 xv[group + 3];
++#pragma unroll
++            for (int i = 0; i < group + 3; ++i) {
++                const int t = tb - 3 + i;
++                if (t >= 0 && t < T) {
++                    xv[i] = *reinterpret_cast<const float4 *>(xp + (int64_t) t * st);
++                } else if (t < 0) {
++                    const float * w = c.conv_state + (int64_t) seq * c.cs_ss + 3 * (int64_t) vc + (t + 3);
++                    xv[i] = make_float4(w[0], w[3], w[6], w[9]);
++                } else {
++                    xv[i] = make_float4(0.f, 0.f, 0.f, 0.f);
++                }
++            }
++            const float4 w0 = reinterpret_cast<const float4 *>(c.conv_w)[vc + 0];
++            const float4 w1 = reinterpret_cast<const float4 *>(c.conv_w)[vc + 1];
++            const float4 w2 = reinterpret_cast<const float4 *>(c.conv_w)[vc + 2];
++            const float4 w3 = reinterpret_cast<const float4 *>(c.conv_w)[vc + 3];
++#pragma unroll
++            for (int i = 0; i < group; ++i) {
++                const int t = tb + i;
++                if (t < T) {
++                    float4 v;
++                    v.x = chain_conv(xv[i].x, xv[i + 1].x, xv[i + 2].x, xv[i + 3].x, w0);
++                    v.y = chain_conv(xv[i].y, xv[i + 1].y, xv[i + 2].y, xv[i + 3].y, w1);
++                    v.z = chain_conv(xv[i].z, xv[i + 1].z, xv[i + 2].z, xv[i + 3].z, w2);
++                    v.w = chain_conv(xv[i].w, xv[i + 1].w, xv[i + 2].w, xv[i + 3].w, w3);
++                    uint2 packed;
++                    packed.x = pack_bf16x2(v.x, v.y);
++                    packed.y = pack_bf16x2(v.z, v.w);
++                    *reinterpret_cast<uint2 *>(v_out + (((int64_t) seq * T + t) * R + j) * args.H * c.V + qh * c.V + c4) = packed;
++                }
++            }
++        }
++    }
++    __syncthreads();
++
++    // 3. the store of the new window: the last three tokens of each channel of qh. The window entries of these channels
++    //    are read only by this block (the first of its sequence), before the barrier, so the store may be the window.
++    if constexpr (CONV) {
++        if (blk == 0) {
++            const int per = kStateDim * (1 + R) + R * c.V; // channels of qh
++            for (int i = tid; i < per; i += 256) {
++                int cc;
++                if (i < kStateDim) {
++                    cc = qh * kStateDim + i;
++                } else if (i < kStateDim * (1 + R)) {
++                    const int j = (i - kStateDim) / kStateDim;
++                    cc = key + j * key + qh * kStateDim + (i - kStateDim) % kStateDim;
++                } else {
++                    const int r = i - kStateDim * (1 + R), j = r / c.V;
++                    cc = key * (1 + R) + j * args.H * c.V + qh * c.V + r % c.V;
++                }
++                const float * p = gdp_row(c, cc & ~3, seq) + (cc & 3);
++                const int64_t st = gdp_st(c, cc & ~3);
++                float * s = c.conv_store + (int64_t) seq * c.st_ss + 3 * (int64_t) cc;
++                s[0] = p[(int64_t) (T - 3) * st];
++                s[1] = p[(int64_t) (T - 2) * st];
++                s[2] = p[(int64_t) (T - 1) * st];
++            }
++        }
++    }
++
++    // 4. the packets, the gates, Gram and solve of each chunk of the block
++    const int first = blk * kGdpChunks;
++    const int op_tokens = R * T;
++#pragma unroll 1
++    for (int ci = 0; ci < kGdpChunks && first + ci < args.chunks; ++ci) {
++        const int chunk = first + ci;
++        const int start = chunk * kChunk;
++        {
++            auto * dst = reinterpret_cast<uint4 *>(qk_workspace + ((int64_t) seq * args.H_k + qh) * args.chunks + chunk);
++            const auto * src = reinterpret_cast<const uint4 *>(&sm.qk[ci]);
++            for (int i = tid; i < (int) (sizeof(QkChunk) / 16); i += 256) {
++                dst[i] = src[i];
++            }
++        }
++        prepare_control<true>(args, sm.qk[ci], sm.p, control_workspace, qh, chunk, seq, start, min(kChunk, op_tokens - start));
++    }
++#endif
++}
++
+ // ----- recurrence: one block per (sequence, value head, value stripe) -----
+ 
+ template <int DV> inline constexpr int kThreads = (DV / 8 + 1) * 32;
+@@ -535,7 +801,7 @@ template <int DV> struct RecurrenceShared {
+     uint64_t full[kStages], empty[kStages];
+ };
+ 
+-template <int DV> __device__ __forceinline__ void consume(RecurrenceShared<DV> & sm, const Args & args, int seq, int head,
++template <int DV, bool GDP = false> __device__ __forceinline__ void consume(RecurrenceShared<DV> & sm, const Args & args, int seq, int head,
+                                                           int hg, int value_start, int chunks, int warp, int lane) {
+     const int g = lane / 4, t = lane & 3;
+     const int64_t state_base = ((int64_t) seq * args.H + hg) * kStateDim * kStateDim;
+@@ -588,6 +854,18 @@ template <int DV> __device__ __forceinline__ void consume(RecurrenceShared<DV> &
+             // FP32 output in the ggml layout [seq][token][head][value].
+             const int row = lane / 4, ocol = value_start + warp * 8 + (lane & 3) * 2;
+             const int t0  = chunk * kChunk + row;
++            if constexpr (GDP) { // LocalAI 0395: the live columns of the last step of each model token
++                const int T = args.tokens / args.steps;
++#pragma unroll
++                for (int k = 0; k < 2; ++k) {
++                    const int tau = t0 + 8 * k;
++                    const int t = tau / args.steps;
++                    if (tau < args.tokens && tau - t * args.steps == args.steps - 1 && ocol < args.out_live) {
++                        const int64_t o = (((int64_t) seq * T + t) * args.H + hg) * args.out_live + ocol;
++                        *reinterpret_cast<float2 *>(args.out + o) = make_float2(history[2 * k] * args.scale, history[2 * k + 1] * args.scale);
++                    }
++                }
++            } else {
+             const int64_t o0 = (((int64_t) seq * args.tokens + t0) * args.H + hg) * kStateDim + ocol;
+             if (t0 < args.tokens) {
+                 *reinterpret_cast<float2 *>(args.out + o0) = make_float2(history[0] * args.scale, history[1] * args.scale);
+@@ -596,6 +874,7 @@ template <int DV> __device__ __forceinline__ void consume(RecurrenceShared<DV> &
+                 *reinterpret_cast<float2 *>(args.out + o0 + (int64_t) 8 * args.H * kStateDim) =
+                     make_float2(history[2] * args.scale, history[3] * args.scale);
+             }
++            }
+         }
+         const unsigned d0 = transposed_pair(delta[0] * p.suffix[g], delta[1] * p.suffix[g]);
+         const unsigned d1 = transposed_pair(delta[2] * p.suffix[g + 8], delta[3] * p.suffix[g + 8]);
+@@ -627,7 +906,8 @@ template <int DV> __device__ __forceinline__ void consume(RecurrenceShared<DV> &
+ 
+ // VT: the type of the value rows. float: the F32 v of the op, rounded to BF16 here; __nv_bfloat16: the rows of the
+ // chain kernel, rounded there with the same instruction.
+-template <int DV, typename VT = float> __global__ __launch_bounds__(kThreads<DV>, (DV >= 32 ? 2 : 4)) void chunk_recurrence_kernel(
++// GDP: the layout of the GDP layers (LocalAI 0395, fields `steps` and after of Args).
++template <int DV, typename VT = float, bool GDP = false> __global__ __launch_bounds__(kThreads<DV>, (DV >= 32 ? 2 : 4)) void chunk_recurrence_kernel(
+     Args args, const QkChunk * __restrict__ qk_workspace, const ControlChunk * __restrict__ control_workspace) {
+ #if defined(__CUDA_ARCH__) && __CUDA_ARCH__ < 900
+     return;  // mbarrier.try_wait.parity and the cluster fence need sm_90; the host never launches this below compute capability 9.0
+@@ -675,7 +955,14 @@ template <int DV, typename VT = float> __global__ __launch_bounds__(kThreads<DV>
+                 if (i < vectors) {
+                     const int row = i / (DV / 4), c4 = (i % (DV / 4)) * 4;
+                     const int token = chunk * kChunk + row;
+-                    if (token < args.tokens) {
++                    if constexpr (GDP) { // LocalAI 0395: the row of (token, step); the columns from v_live on are zero
++                        const int t = token / args.steps, j = token - t * args.steps;
++                        if (token < args.tokens && value_start + c4 < args.v_live) {
++                            const int64_t off = (int64_t) seq * args.sv3 + (int64_t) t * args.sv2 + (int64_t) j * args.sv_step +
++                                                (int64_t) hg * args.sv1 + value_start + c4;
++                            vreg[m] = *reinterpret_cast<const vec_t *>(reinterpret_cast<const VT *>(args.v) + off);
++                        }
++                    } else if (token < args.tokens) {
+                         const int64_t off = (int64_t) seq * args.sv3 + (int64_t) token * args.sv2 + (int64_t) hg * args.sv1 + value_start + c4;
+                         vreg[m] = *reinterpret_cast<const vec_t *>(reinterpret_cast<const VT *>(args.v) + off);
+                     }
+@@ -725,7 +1012,7 @@ template <int DV, typename VT = float> __global__ __launch_bounds__(kThreads<DV>
+             }
+         }
+     } else {
+-        consume<DV>(sm, args, seq, head, hg, value_start, chunks, warp, lane);
++        consume<DV, GDP>(sm, args, seq, head, hg, value_start, chunks, warp, lane);
+     }
+     __syncthreads();
+ #endif
+@@ -762,12 +1049,12 @@ static int select_value_tile(int H, int tokens, int n_seqs, int chunks_per_seq,
+     return best;
+ }
+ 
+-template <int DV, typename VT = float> static void launch_recurrence(const Args & args, const QkChunk * qk, const ControlChunk * control,
+-                                                cudaStream_t stream) {
++template <int DV, typename VT = float, bool GDP = false> static void launch_recurrence(const Args & args, const QkChunk * qk,
++                                                const ControlChunk * control, cudaStream_t stream) {
+     constexpr size_t shared_bytes = sizeof(RecurrenceShared<DV>);
+     static_assert(shared_bytes <= 48 * 1024);
+     const int64_t blocks = (int64_t) args.n_seqs * args.H * (kStateDim / DV);
+-    chunk_recurrence_kernel<DV, VT><<<(unsigned) blocks, kThreads<DV>, shared_bytes, stream>>>(args, qk, control);
++    chunk_recurrence_kernel<DV, VT, GDP><<<(unsigned) blocks, kThreads<DV>, shared_bytes, stream>>>(args, qk, control);
+ }
+ 
+ // A captured CUDA graph keeps the pointer of the workspace that it was captured with and uses it at every
+@@ -846,7 +1133,8 @@ bool localai_gdn_ninfer_launch(int device, const ggml_cuda_gdn_mma_args<float> &
+         return false;
+     }
+     Args args = { a.q, a.k, a.v, a.g, a.beta, a.state, a.state_out, a.dst, (int) a.H, (int) a.H_k, (int) a.n_tokens,
+-                  (int) a.n_seqs, (int) a.rq3, chunks, a.sq1, a.sq2, a.sq3, a.sv1, a.sv2, a.sv3, a.sb1, a.sb2, a.sb3, a.scale };
++                  (int) a.n_seqs, (int) a.rq3, chunks, a.sq1, a.sq2, a.sq3, a.sv1, a.sv2, a.sv3, a.sb1, a.sb2, a.sb3, a.scale,
++                  1, 0, 0, 0, 0, 0, 0 }; // one update per token: the GDP fields (0395) are not read
+     auto * qk      = reinterpret_cast<QkChunk *>(ws);
+     auto * control = reinterpret_cast<ControlChunk *>(ws + qk_bytes);
+     const int64_t blocks = (int64_t) a.H_k * chunks * a.n_seqs;
+@@ -890,7 +1178,7 @@ bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args &
+     const int64_t sv1 = kStateDim, sv2 = (int64_t) a.H * kStateDim, sv3 = sv2 * a.n_tokens;
+     ChainArgs c = {};
+     c.a = { nullptr, nullptr, reinterpret_cast<const float *>(v), a.g, a.beta, a.state, a.state_out, a.out, a.H, a.H_k, a.n_tokens,
+-            a.n_seqs, 1, chunks, 0, 0, 0, sv1, sv2, sv3, a.sb1, a.sb2, a.sb3, a.scale };
++            a.n_seqs, 1, chunks, 0, 0, 0, sv1, sv2, sv3, a.sb1, a.sb2, a.sb3, a.scale, 1, 0, 0, 0, 0, 0, 0 };
+     c.x          = a.x;
+     c.x_st       = a.x_st;
+     c.x_ss       = a.x_ss;
+@@ -919,8 +1207,113 @@ bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args &
+     return true;
+ }
+ 
++bool localai_gdn_ninfer_gdp_shape_ok(const localai_gdp_args & a) {
++    // 16 model tokens of a block are 3 chunks: the kernels take 3 steps; one value head per q/k head; 64 live columns
++    if (a.steps != kGdpSteps || a.H < 1 || a.H > 256 || a.V != 64 || a.n_tokens < 64 || a.n_tokens > (1 << 22) || a.n_seqs <= 0 ||
++        a.n_seqs > 4096 || a.n_seqs > INT32_MAX / (a.H * 4)) {
++        return false;
++    }
++    const int channels = a.H * (kStateDim * (1 + a.steps) + a.steps * a.V);
++    if (a.x_c0[0] != 0 || a.x_c0[1] < a.x_c0[0] || a.x_c0[2] < a.x_c0[1] || a.x_c0[2] > channels) {
++        return false;
++    }
++    for (int p = 0; p < 3; ++p) { // 16-byte loads of four channels, pieces at multiples of 4 channels
++        if (a.x[p] == nullptr || ((uintptr_t) a.x[p] & 15) != 0 || ((a.x_st[p] | a.x_ss[p]) & 3) != 0 || (a.x_c0[p] & 3) != 0) {
++            return false;
++        }
++    }
++    if (!a.g || !a.beta || !a.state || !a.state_out || !a.out) {
++        return false;
++    }
++    if (a.conv) {
++        return a.conv_state && a.conv_store && a.conv_w && ((uintptr_t) a.conv_w & 15) == 0;
++    }
++    return a.v && ((uintptr_t) a.v & 15) == 0 && ((a.sv1 | a.sv2 | a.sv_step | a.sv3) & 3) == 0 && a.v_live > 0 &&
++           a.v_live <= kStateDim && a.v_live % 4 == 0;
++}
++
++bool localai_gdn_ninfer_gdp_launch(int device, const localai_gdp_args & a, cudaStream_t stream) {
++    const int op_tokens = a.steps * a.n_tokens;
++    const int chunks    = (op_tokens + kChunk - 1) / kChunk;
++    const size_t qk_bytes      = (size_t) a.n_seqs * a.H * chunks * sizeof(QkChunk);
++    const size_t control_bytes = (size_t) a.n_seqs * a.H * chunks * sizeof(ControlChunk);
++    const size_t v_bytes       = a.conv ? (size_t) a.n_seqs * a.n_tokens * a.steps * a.H * a.V * sizeof(__nv_bfloat16) : 0;
++    char * ws = workspace_for(device, stream, qk_bytes + control_bytes + v_bytes);
++    if (ws == nullptr) {
++        return false;
++    }
++    auto * qk      = reinterpret_cast<QkChunk *>(ws);
++    auto * control = reinterpret_cast<ControlChunk *>(ws + qk_bytes);
++    auto * v       = a.conv ? reinterpret_cast<__nv_bfloat16 *>(ws + qk_bytes + control_bytes) : nullptr;
++
++    GdpArgs c = {};
++    c.a = { nullptr, nullptr, a.conv ? reinterpret_cast<const float *>(v) : a.v, a.g, a.beta, a.state, a.state_out, a.out, a.H, a.H,
++            op_tokens, a.n_seqs, 1, chunks, 0, 0, 0, 0, 0, 0, a.sb1, a.sb2, a.sb3, a.scale, 1, 0, 0, 0, 0, 0, 0 };
++    c.a.steps    = a.steps;
++    c.a.out_live = a.V;
++    c.a.sg1      = a.sg1;
++    c.a.sg2      = a.sg2;
++    c.a.sg3      = a.sg3;
++    if (a.conv) { // the value rows of the chain: [seq][t][step][head][V] BF16
++        c.a.sv1     = a.V;
++        c.a.sv_step = (int64_t) a.H * a.V;
++        c.a.sv2     = c.a.sv_step * a.steps;
++        c.a.sv3     = c.a.sv2 * a.n_tokens;
++        c.a.v_live  = a.V;
++    } else {
++        c.a.sv1     = a.sv1;
++        c.a.sv_step = a.sv_step;
++        c.a.sv2     = a.sv2;
++        c.a.sv3     = a.sv3;
++        c.a.v_live  = a.v_live;
++    }
++    for (int p = 0; p < 3; ++p) {
++        c.x[p]    = a.x[p];
++        c.x_st[p] = a.x_st[p];
++        c.x_ss[p] = a.x_ss[p];
++        c.x_c0[p] = a.x_c0[p];
++    }
++    c.conv_state = a.conv_state;
++    c.cs_ss      = a.cs_ss;
++    c.conv_store = a.conv_store;
++    c.st_ss      = a.st_ss;
++    c.conv_w     = a.conv_w;
++    c.T          = a.n_tokens;
++    c.V          = a.V;
++    c.eps        = a.eps;
++    c.qk_scale   = a.qk_scale;
++
++    const int64_t blocks = (int64_t) a.H * ((a.n_tokens + kGdpTokens - 1) / kGdpTokens) * a.n_seqs;
++    if (a.conv) {
++        gdp_prepare_kernel<true><<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    } else {
++        gdp_prepare_kernel<false><<<(unsigned) blocks, 256, 0, stream>>>(c, qk, control, v);
++    }
++    const int sm_count = ggml_cuda_info().devices[device].nsm;
++    const int tile = select_value_tile(a.H, op_tokens, a.n_seqs, chunks, sm_count);
++    if (a.conv) {
++        switch (tile) {
++            case 64: launch_recurrence<64, __nv_bfloat16, true>(c.a, qk, control, stream); break;
++            case 32: launch_recurrence<32, __nv_bfloat16, true>(c.a, qk, control, stream); break;
++            case 16: launch_recurrence<16, __nv_bfloat16, true>(c.a, qk, control, stream); break;
++            default: launch_recurrence<8, __nv_bfloat16, true>(c.a, qk, control, stream); break;
++        }
++    } else {
++        switch (tile) {
++            case 64: launch_recurrence<64, float, true>(c.a, qk, control, stream); break;
++            case 32: launch_recurrence<32, float, true>(c.a, qk, control, stream); break;
++            case 16: launch_recurrence<16, float, true>(c.a, qk, control, stream); break;
++            default: launch_recurrence<8, float, true>(c.a, qk, control, stream); break;
++        }
++    }
++    CUDA_CHECK(cudaGetLastError());
++    return true;
++}
++
+ #else
+ 
++bool localai_gdn_ninfer_gdp_shape_ok(const localai_gdp_args &) { return false; }
++bool localai_gdn_ninfer_gdp_launch(int, const localai_gdp_args &, cudaStream_t) { return false; }
+ bool localai_gdn_ninfer_shape_ok(const ggml_cuda_gdn_mma_args<float> &) { return false; }
+ bool localai_gdn_ninfer_launch(int, const ggml_cuda_gdn_mma_args<float> &, cudaStream_t) { return false; }
+ bool localai_gdn_ninfer_chain_shape_ok(const localai_gdn_chain_args &) { return false; }
+diff --git a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+index 0495c8a..51f419c 100644
+--- a/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
++++ b/ggml/src/ggml-cuda/localai-gdn-ninfer.cuh
+@@ -90,3 +90,43 @@ struct localai_gdn_chain_args {
+ bool localai_gdn_ninfer_chain_shape_ok(const localai_gdn_chain_args & args);
+ // Runs the chain, also while a CUDA graph is captured. Returns false (and runs nothing) when the workspace cannot be allocated.
+ bool localai_gdn_ninfer_chain_launch(int device, const localai_gdn_chain_args & args, cudaStream_t stream);
++
++// LocalAI 0395. The GDP layers of NemoChonk (the localai.gdp node of the LocalAI ggml extension, which owns the decision):
++// H q/k heads and H value heads of 128, `steps` (3) Householder steps per token, V (64) live value columns of 128. The
++// op runs the gated delta net over steps*T op tokens: op token 3t + j takes k and beta of step j, the gate of the token at
++// step 0, q of the token at the last step (zeros before) and v of step j (zeros from column V on). Every value has the
++// expressions of the kernels of the model graph it replaces (the convolution of 0322 with its window and store, the
++// L2 norms, the PADs, prepare_kernel, the recurrence, the copy of the live output columns), so the output and the states
++// have their bits.
++struct localai_gdp_args {
++    bool          conv;        // x: the q, k and v projections (the chain does the convolution, the SiLU and the store);
++                               // else x is the output of the convolution after its SiLU, one piece
++    // channel c of token t of seq s at x[p][s*x_ss[p] + t*x_st[p] + c - x_c0[p]], p the last piece with x_c0[p] <= c
++    const float * x[3];
++    int64_t       x_st[3], x_ss[3]; // in floats
++    int           x_c0[3];
++    const float * conv_state;  // conv: the window, entry j (0..2) of channel c of seq s at conv_state[s*cs_ss + 3*c + j]
++    int64_t       cs_ss;
++    float *       conv_store;  // conv: the new window, same layout (may be conv_state itself)
++    int64_t       st_ss;
++    const float * conv_w;      // conv: the 4 taps of channel c at conv_w[4*c]
++    const float * v;           // !conv: v of (token t, step j, head h) at v[s*sv3 + t*sv2 + j*sv_step + h*sv1 + col]
++    int64_t       sv1, sv2, sv_step, sv3;
++    int           v_live;      // !conv: the columns of v read (the rest are zero)
++    const float * g;           // [H, T, S]: g of (head, token, seq) at g[s*sg3 + t*sg2 + h*sg1]
++    int64_t       sg1, sg2, sg3;
++    const float * beta;        // [steps*H, T, S]: beta of (step j, head h) at beta[s*sb3 + t*sb2 + (j*H + h)*sb1]
++    int64_t       sb1, sb2, sb3;
++    const float * state;       // [128, 128, H, S] contiguous, may be state_out itself
++    float *       state_out;
++    float *       out;         // [V, H, T, S] contiguous: the live columns of the last step
++    int           H, V, steps, n_tokens, n_seqs;
++    float         eps;         // the epsilon of the RMS norm of q and k (eps/128 of the model)
++    float         qk_scale;    // the factor after the norm (1/sqrt(128))
++    float         scale;       // the output factor of the recurrence (1/sqrt(128))
++};
++
++// True when the shape, the strides and the pointers suit the GDP kernels.
++bool localai_gdn_ninfer_gdp_shape_ok(const localai_gdp_args & args);
++// Runs the GDP chain, also while a CUDA graph is captured. Returns false (and runs nothing) when the workspace cannot be allocated.
++bool localai_gdn_ninfer_gdp_launch(int device, const localai_gdp_args & args, cudaStream_t stream);

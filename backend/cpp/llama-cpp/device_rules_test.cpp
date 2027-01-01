@@ -150,6 +150,7 @@ const std::vector<rule> & rules() {
         { "localai_ext_ffn_post",      per_device(old_thor_or_gb10), per_device(auto_ext_ffn_post) },
         { "localai_ext_hc_few",        per_device(old_thor_or_gb10), per_device(auto_ext_hc_few) },
         { "localai_ext_gdn",           per_device(old_thor_or_gb10), per_device(auto_ext_gdn) },
+        { "localai_ext_gdp",           per_device(old_thor_or_gb10), per_device(auto_ext_gdp) },
         { "localai_ext_qsa_pick",      per_device(old_thor_or_gb10), per_device(auto_ext_qsa_pick) },
         { "localai_ext_qsa_score",     per_device(old_thor_or_gb10), per_device(auto_ext_qsa_score) },
         { "localai_ext_qsa_kv_max",    per_device(old_thor_or_gb10), per_device(auto_ext_qsa_kv_max) },
@@ -237,7 +238,7 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         const char * disc  = "a discrete card is outside the rule; no discrete card of this compute capability exists";
         for (const char * o : { "localai_li_small_tile", "localai_hc_norm", "localai_gdn_heads", "localai_qkv_conv",
                                 "localai_gdn_close_split", "localai_prefill_fusion", "localai_softcap_relu_sqr",
-                                "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn",
+                                "localai_ext_hc_pre", "localai_ext_hc_gate_tile", "localai_ext_ffn_post", "localai_ext_hc_few", "localai_ext_gdn", "localai_ext_gdp",
                                 "localai_ext_rows16", "localai_ext_hc_link",
                                 "localai_ext_qsa_pick", "localai_ext_qsa_score", "localai_ext_qsa_kv_max",
                                 "localai_ext_q8_few", "localai_ext_hc_few_tr", "localai_ext_moe_down", "localai_ext_moe_half", "localai_attn_glue", "localai_verify_ids",

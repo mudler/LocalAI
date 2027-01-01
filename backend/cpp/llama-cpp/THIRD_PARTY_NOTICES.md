@@ -23,8 +23,9 @@ patch credits the idea and this file has no entry.
   a producer that converts the value tile from FP32 to BF16, and the removal of the ragged,
   BF16-state and normalising variants. LocalAI also added a chain kernel for the ggml extension
   operation `localai.gdn` (the convolution, the norm of q and k and the prepare packets in one
-  kernel, our own code around the shared prepare part) and a BF16 value input of the recurrence;
-  the header lists these changes too.
+  kernel, our own code around the shared prepare part) and a BF16 value input of the recurrence,
+  then (patch `0395-cuda-gdn-ninfer-gdp.patch`) a prepare kernel and a form of the recurrence for
+  the GDP layers of the operation `localai.gdp`; the header lists these changes too.
 
 A second set of files is derived from a later commit of the same project:
 

@@ -164,6 +164,23 @@ need src/models/nemochonk.cpp 'auto * u = ggml_reshape_2d(ctx0, update, 1, n_emb
 need src/models/nemochonk.cpp 'streams = ggml_add(ctx0, build_lora_mm(mix, streams), build_lora_mm(w, u));'
 need src/models/nemochonk.cpp 'return read(model.hc_head_read, model.output_norm, -1);'
 # the graph of build_layer_attn_linear that localai.gdn stands for, and the kernels whose expressions it repeats (0109, 0128)
+# the arithmetic of build_gdp that localai.gdp reproduces (its builder repeats the gates, its hook lines the tail)
+need src/models/nemochonk.cpp 'auto * mixed = ggml_silu(ctx0, ggml_ssm_conv(ctx0, conv, l.ssm_conv1d));'
+need src/models/nemochonk.cpp 'auto * q     = build_gdn_l2_norm(ctx0, part(0,   d, 1), 1e-6f);'
+need src/models/nemochonk.cpp 'auto * k     = build_gdn_l2_norm(ctx0, part(h*d, d, r), 1e-6f);'
+need src/models/nemochonk.cpp 'auto * value = part(h*d*(1 + r), v, r);'
+need src/models/nemochonk.cpp 'auto * beta = ggml_sigmoid(ctx0, build_lora_mm(l.ssm_beta, x));'
+need src/models/nemochonk.cpp 'auto * g = ggml_softplus(ctx0, ggml_add(ctx0, build_lora_mm(l.ssm_alpha, x), l.ssm_dt_b));'
+need src/models/nemochonk.cpp 'g = ggml_mul(ctx0, g, l.ssm_a);'
+need src/models/nemochonk.cpp 'g = ggml_clamp(ctx0, g, hparams.ssm_decay_min, 0.0f);'
+need src/models/nemochonk.cpp 'q = ggml_pad_ext(ctx0, q, 0, 0, 0, 0, r - 1, 0, 0, 0);'
+need src/models/nemochonk.cpp 'g = ggml_pad(ctx0, ggml_reshape_3d(ctx0, g, h, 1, n_tokens), 0, r - 1, 0, 0);'
+need src/models/nemochonk.cpp 'value = ggml_pad(ctx0, value, d - v, 0, 0, 0);'
+need src/models/nemochonk.cpp 'out = ggml_view_3d(ctx0, out, v, h, n_tokens, out->nb[1], r*out->nb[2], (r - 1)*out->nb[2]);'
+need src/models/nemochonk.cpp 'out = ggml_mul(ctx0, out, ggml_silu(ctx0, build_lora_mm(l.wg, x)));'
+need src/models/nemochonk.cpp 'out = ggml_rms_norm(ctx0, ggml_reshape_3d(ctx0, out, v, h, n_tokens), hparams.f_norm_rms_eps);'
+need src/models/nemochonk.cpp 'out = ggml_mul(ctx0, ggml_reshape_2d(ctx0, out, v*h, n_tokens), l.ssm_norm);'
+need src/models/nemochonk.cpp 'return build_lora_mm(l.wo, out);'
 need src/models/qwen4exp.cpp 'ggml_tensor * conv_output_proper = ggml_ssm_conv(ctx0, conv_input, conv_kernel);'
 need src/models/qwen4exp.cpp 'ggml_tensor * conv_output_silu = ggml_silu(ctx0, conv_output_proper);'
 need src/models/qwen4exp.cpp 'q_conv = build_gdn_l2_norm(ctx0, q_conv, eps_norm);'
@@ -297,7 +314,7 @@ for f in "$EXT"/cuda/*.cu "$EXT"/cuda/*.cuh "$EXT"/builder/*.cpp "$EXT"/builder/
         case "$inc" in
             localai-ext-*|../localai-ext/*|../../ggml/src/localai-ext/*|models.h|llama-impl.h|ggml.h) ;;
             # the memory contexts, for localai.gdn in a replay context only: the members it reads are pinned in part 2
-            llama-memory-recurrent.h|llama-memory-hybrid.h) [ "$(basename "$f")" = localai-ext-gdn.cpp ] || fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
+            llama-memory-recurrent.h|llama-memory-hybrid.h) case "$(basename "$f")" in localai-ext-gdn.cpp|localai-ext-gdp.cpp) ;; *) false;; esac || fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
             *) fail "$(basename "$f"): includes an upstream header other than the adapter: $inc" ;;
         esac
     done < <(grep -E '^[[:space:]]*#[[:space:]]*include[[:space:]]*"' "$f")

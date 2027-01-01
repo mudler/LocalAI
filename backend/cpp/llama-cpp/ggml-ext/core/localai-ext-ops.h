@@ -279,6 +279,7 @@ static inline ggml_tensor * localai_ext_moe_mxfp4_new(ggml_context * ctx, ggml_t
 #include "localai-ext-hc-few-pair.h" // the pair of localai.hc.few
 #include "localai-ext-head-screen.h" // localai.head.screen
 #include "localai-ext-gdn.h"      // localai.gdn
+#include "localai-ext-gdp.h"      // localai.gdp
 #include "localai-ext-hc-link.h"  // the linked form of localai.hc.post and localai.ffn.post
 #include "localai-ext-qsa.h"     // localai.qsa.pick, localai.qsa.mask
 #include "localai-ext-qsa-score.h" // localai.qsa.score

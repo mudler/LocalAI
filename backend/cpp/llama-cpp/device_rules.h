@@ -201,6 +201,10 @@ inline bool auto_ext_moe_tiles(const props & d) {
 inline bool auto_ext_gdn(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_gdp (bit-identical while 0128, 0320 and 0322 run; the node also needs them on)
+inline bool auto_ext_gdp(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // extension localai_ext_hc_link (bit-identical; acts only where localai.hc.post or localai.ffn.post runs)
 inline bool auto_ext_hc_link(const props & d) {
     return nvidia_unified_measured(d);

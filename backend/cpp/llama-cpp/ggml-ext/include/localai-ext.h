@@ -60,6 +60,11 @@ bool localai_ext_cuda_gdn_supported(const ggml_tensor * op);
 void localai_ext_cuda_gdn(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
 bool localai_ext_cuda_gdn_allowed(int device, const ggml_tensor * op);
 const char * localai_ext_cuda_gdn_switch_state(int device);
+// ---- CUDA (cuda/localai-ext-gdp.cu): localai.gdp, the prompt chain of a GDP layer (NemoChonk)
+bool localai_ext_cuda_gdp_supported(const ggml_tensor * op);
+void localai_ext_cuda_gdp(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+bool localai_ext_cuda_gdp_allowed(int device, const ggml_tensor * op);
+const char * localai_ext_cuda_gdp_switch_state(int device);
 // ---- CUDA (cuda/localai-ext-qsa.cu): localai.qsa.pick and localai.qsa.mask, the block selection of the sparse attention
 bool localai_ext_cuda_qsa_pick_supported(const ggml_tensor * op);
 void localai_ext_cuda_qsa_pick(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
@@ -130,6 +135,7 @@ const char * localai_ext_cuda_head_sketch_switch_state(int device);
     { LOCALAI_EXT_OP_MOE_FEW,  localai_ext_cuda_moe_few_supported,  localai_ext_cuda_moe_few  }, \
     { LOCALAI_EXT_OP_HC_FEW,   localai_ext_cuda_hc_few_supported,   localai_ext_cuda_hc_few   }, \
     { LOCALAI_EXT_OP_GDN,      localai_ext_cuda_gdn_supported,      localai_ext_cuda_gdn      }, \
+    { LOCALAI_EXT_OP_GDP,      localai_ext_cuda_gdp_supported,      localai_ext_cuda_gdp      }, \
     { LOCALAI_EXT_OP_QSA_PICK, localai_ext_cuda_qsa_pick_supported, localai_ext_cuda_qsa_pick }, \
     { LOCALAI_EXT_OP_QSA_MASK, localai_ext_cuda_qsa_mask_supported, localai_ext_cuda_qsa_mask }, \
     { LOCALAI_EXT_OP_QSA_SCORE, localai_ext_cuda_qsa_score_supported, localai_ext_cuda_qsa_score }, \

@@ -367,7 +367,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
     const written = lastPatch(state).options
-    expect(written).toHaveLength(1 + 43 + 45 + 4)
+    expect(written).toHaveLength(1 + 44 + 45 + 4)
     // The steps for one kind of hardware are not written.
     expect(written).not.toContain('localai_metal_fa_gqa:false')
   })
@@ -473,6 +473,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_hc_few: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 8.0 or newer',
       localai_ext_gdn: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_ext_gdn_replay: 'Where localai_ext_gdn runs',
+      localai_ext_gdp: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_gdn_qkv_bf16: 'NVIDIA CUDA',
       localai_gdn_z_bf16: 'NVIDIA CUDA',
       localai_int8_dense_tma: 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 11.0 or newer',
