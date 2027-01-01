@@ -94,7 +94,7 @@
 #include "ban_scripts.h"
 #include "model_bias.h"
 #include "fit_report.h"
-#if LOCALAI_HAS_FIT_REPORT || LOCALAI_HAS_MODEL_DEVICES || LOCALAI_HAS_MEMORY_BREAKDOWN
+#if LOCALAI_HAS_FIT_REPORT || LOCALAI_HAS_MODEL_DEVICES || LOCALAI_HAS_MEMORY_BREAKDOWN || LOCALAI_HAS_GREEDY_ROWS_VOCAB
 #include "src/llama-ext.h" // llama_model_n_devices, llama_model_get_device
 #endif
 #include "option_parse.h"
@@ -325,7 +325,7 @@ static bool localai_head_screen_rows_on() {
 
 // configure_backend_sampling records, at load, what backend_sampling:auto
 // needs to know about the model.
-static void configure_backend_sampling(const common_params & params) {
+static void configure_backend_sampling(const common_params & params, int n_vocab) {
     // No option: a greedy request with a plain chain is sampled on the backend
     // while few requests run (backend_sampling.h). A raw -bs flag already
     // asked for it on every request, and backend_sampling:off keeps the CPU.
@@ -350,8 +350,15 @@ static void configure_backend_sampling(const common_params & params) {
         llama_grpc::backend_sampling_penalty_env(), localai_dev::auto_gpu_sample_penalty(localai_load_gpus()));
     backend_sampling_auto_model.penalty_chain = penalty_default;
     // localai_ext_head_screen_rows (with localai_ext_head_screen): greedy requests keep the device greedy pick, where the
-    // screen of the output head runs (backend_sampling.h)
-    backend_sampling_auto_model.greedy_device_ids = !speculative && localai_head_screen_rows_on();
+    // screen of the output head runs (backend_sampling.h). Only for a vocabulary the device pick serves (patch 0394):
+    // for another one the pick and the screen do not run, and the request keeps backend sampling.
+#if LOCALAI_HAS_GREEDY_ROWS_VOCAB
+    const bool pick_vocab = llama_greedy_rows_vocab(n_vocab);
+#else
+    const bool pick_vocab = false;
+    (void) n_vocab;
+#endif
+    backend_sampling_auto_model.greedy_device_ids = !speculative && pick_vocab && localai_head_screen_rows_on();
     if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default || penalty_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;
@@ -5215,7 +5222,7 @@ public:
         loaded_model = true;
         loaded_model_identity = request->model();
 #if LOCALAI_HAS_BACKEND_SAMPLING
-        configure_backend_sampling(params);
+        configure_backend_sampling(params, llama_vocab_n_tokens(ctx_server.impl->vocab));
 #endif
         // Store copy of params_base for use in parse_options and other methods
         params_base = params;

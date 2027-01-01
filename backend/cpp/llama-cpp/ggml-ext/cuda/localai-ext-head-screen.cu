@@ -37,6 +37,7 @@
 #include "localai-ext-adapter.cuh"
 #include "../localai-ext/localai-ext-switches.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -1079,6 +1080,25 @@ int hs_nsm(const int device) {
 }
 
 // the planes of a head on a device (the lock is held). False: no planes.
+// MemAvailable of /proc/meminfo in bytes, 0 when it cannot be read
+size_t hs_mem_available() {
+    size_t kb = 0;
+#if defined(__linux__)
+    if (FILE * f = std::fopen("/proc/meminfo", "r")) {
+        char line[256];
+        while (std::fgets(line, sizeof(line), f) != nullptr) {
+            unsigned long long v = 0;
+            if (std::sscanf(line, "MemAvailable: %llu kB", &v) == 1) {
+                kb = (size_t) v;
+                break;
+            }
+        }
+        std::fclose(f);
+    }
+#endif
+    return kb*1024;
+}
+
 bool hs_build(hs_head & h, const ggml_tensor * w, const bool force) {
     const int nb   = (int) (w->ne[0]/QK8_0);
     h.bits      = localai_ext::head_screen_bits();
@@ -1089,6 +1109,17 @@ bool hs_build(hs_head & h, const ggml_tensor * w, const bool force) {
     if (cudaMemGetInfo(&free_b, &total_b) != cudaSuccess) {
         (void) cudaGetLastError();
         free_b = 0;
+    }
+    // a GPU that shares the memory of the CPU: cudaMemGetInfo leaves out the page cache, which the kernel gives back on
+    // demand (after the load of a large model file it holds most of the memory), so count the memory the system reports
+    // as available, as the CUDA backend of ggml does for such a device
+    int integrated = 0;
+    if (cudaDeviceGetAttribute(&integrated, cudaDevAttrIntegrated, h.device) != cudaSuccess) {
+        (void) cudaGetLastError();
+        integrated = 0;
+    }
+    if (integrated) {
+        free_b = std::max(free_b, hs_mem_available());
     }
     if (!force && free_b < h.bytes + ((size_t) 1 << 30)) {
         if (localai_ext::trace()) {

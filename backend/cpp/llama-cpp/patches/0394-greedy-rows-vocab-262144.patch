@@ -1,0 +1,91 @@
+Upstream-PR: none (LocalAI performance change)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Take the greedy token IDs on the device also for a vocabulary of 262,144
+tokens.
+
+The device pick of 0108, 0220, 0367 and 0390 served only a vocabulary of
+248,320 tokens: the reduction had the size as a constant. A model with a
+vocabulary of 262,144 tokens (NemoChonk Nano) kept the host argmax, and the
+screen of the output head (localai.head.screen), which runs only in a step
+whose IDs the device picks, could not run for it.
+
+The reduction now reads the rows with the stride of the logits tensor, so
+it serves any size. Which sizes take the pick is one test in llama-ext.h,
+llama_greedy_rows_vocab: 248,320 and 262,144, the sizes where the pick and
+the screen are measured. The screen of the output head uses the same test,
+so the two agree. The switches of the patches it extends are unchanged
+(LLAMA_LOCALAI_GREEDY_ROWS_MIN, LLAMA_LOCALAI_VERIFY_IDS,
+LLAMA_LOCALAI_VERIFY_IDS_TAPS). The output does not change: a row with a
+tie, a NaN or an infinity sends the step to the host sampler.
+
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -4383,10 +4383,9 @@
+ 
+ constexpr int threads = 256;
+ constexpr int tiles = 128;
+-constexpr int vocab = 248320;
+ 
+ template<bool final_pass>
+-static __global__ void reduce(const float * logits, maximum * partial, int * ids) {
++static __global__ void reduce(const float * logits, maximum * partial, int * ids, const int vocab) {
+     __shared__ maximum warps[threads/32];
+     const int row = blockIdx.y;
+     const int tid = threadIdx.x;
+@@ -4424,9 +4423,12 @@
+ 
+ static bool pick(ggml_backend_t backend, const ggml_tensor * t, void * host, int rows) {
+     if (!ggml_backend_is_cuda(backend) || rows < 1 || rows > 64 || t->type != GGML_TYPE_F32 ||
+-            t->ne[0] != vocab || t->ne[1] != rows || !ggml_is_matrix(t) || !ggml_is_contiguous(t)) {
++            t->ne[0] < 1 || t->ne[0]*rows > INT_MAX || t->ne[1] != rows || !ggml_is_matrix(t) || !ggml_is_contiguous(t)) {
+         return false;
+     }
++    // LocalAI 0394: the rows are read with the stride of the tensor, so the caller decides which vocabularies take the
++    // pick (llama_greedy_rows_vocab in llama-ext.h)
++    const int vocab = (int) t->ne[0];
+     auto & ctx = *static_cast<ggml_backend_cuda_context *>(backend->context);
+     const int cc = ggml_cuda_info().devices[ctx.device].cc;
+     if (cc < GGML_CUDA_CC_AMPERE || !t->buffer ||
+@@ -4438,8 +4440,8 @@
+     ggml_cuda_pool_alloc<int> ids(ctx.pool(), rows);
+     auto stream = ctx.stream();
+     const float * logits = static_cast<const float *>(t->data);
+-    reduce<false><<<dim3(tiles, rows), threads, 0, stream>>>(logits, partial.get(), ids.get());
+-    reduce<true><<<dim3(1, rows), threads, 0, stream>>>(logits, partial.get(), ids.get());
++    reduce<false><<<dim3(tiles, rows), threads, 0, stream>>>(logits, partial.get(), ids.get(), vocab);
++    reduce<true><<<dim3(1, rows), threads, 0, stream>>>(logits, partial.get(), ids.get(), vocab);
+     CUDA_CHECK(cudaGetLastError());
+     CUDA_CHECK(cudaMemcpyAsync(host, ids.get(), rows*sizeof(int), cudaMemcpyDeviceToHost, stream));
+     return true;
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -3267,7 +3267,7 @@
+                 // LocalAI 0367: the verify rows of speculative decoding are several rows of one sequence, in order, and
+                 // the drafter reads the hidden states, not the logits, so both limits differ from the plain rows
+                 if (greedy && !has_samplers && (greedy->verify || n_outputs >= llama_greedy_rows_min()) &&
+-                        n_outputs <= (greedy->verify ? LLAMA_GREEDY_ROWS_VERIFY_MAX : 8) && n_vocab == 248320 &&
++                        n_outputs <= (greedy->verify ? LLAMA_GREEDY_ROWS_VERIFY_MAX : 8) && llama_greedy_rows_vocab(n_vocab) &&
+                         n_outputs_prev == 0 && n_outputs == n_outputs_all && n_outputs == n_tokens_all &&
+                         (greedy->verify || ubatch.n_seqs_unq == n_tokens_all) && !ubatch.embd && !ubatch.embd_state &&
+                         !embd_all && (!cparams.embeddings_nextn || greedy->idle_mtp || greedy->verify) && !cparams.cb_eval && !cparams.ctx_other &&
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -89,6 +89,14 @@
+     return rows;
+ }
+ 
++// LocalAI 0394: the vocabulary sizes for which the device picks the greedy IDs (0108, 0220, 0367, 0390): 248,320 and
++// 262,144, the sizes where the pick and the screen of the output head are measured. The reduction itself serves any
++// size; a size joins this list when it is measured. The screen of the output head (localai.head.screen) uses this
++// test too, so the screen runs only in a step whose IDs the device picks.
++inline bool llama_greedy_rows_vocab(int64_t n_vocab) {
++    return n_vocab == 248320 || n_vocab == 262144;
++}
++
+ // Make the layer inputs enabled with llama_set_embeddings_layer_inp() read the input of the layer's attention
+ // instead of the layer input. Returns false if the model has no such tap (only hyper-connection models do).
+ LLAMA_API bool llama_set_embeddings_layer_inp_attn(struct llama_context * ctx, bool value);
