@@ -33,6 +33,10 @@ var knownPrefOnlyBackends = []schema.KnownBackend{
 	// core/gallery/importers/privacy-filter.go); the importer registry entry
 	// supersedes any pref-only line here, which the /backends/known merge would
 	// dedupe away.
+	// basalt: a .basalt model file is Basalt's own format, converted with its
+	// tools; a Hugging Face repository does not say whether it holds one, so
+	// there is nothing to detect.
+	{Name: "basalt", Modality: "text", AutoDetect: false, Description: "Basalt engine (experimental, NVIDIA Blackwell, CUDA 13): .basalt model files (preference-only)"},
 	{Name: "sglang", Modality: "text", AutoDetect: false, Description: "SGLang runtime (preference-only)"},
 	{Name: "trl", Modality: "text", AutoDetect: false, Description: "Transformers Reinforcement Learning (preference-only)"},
 	{Name: "mlx-vlm", Modality: "text", AutoDetect: false, Description: "MLX vision-language models (preference-only)"},

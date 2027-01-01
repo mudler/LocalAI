@@ -11,6 +11,7 @@ import (
 	"time"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
+	"github.com/mudler/LocalAI/pkg/lineengine"
 )
 
 // Default end-of-turn ids of the Qwen-family models Strata serves
@@ -245,18 +246,12 @@ func planPack(c *loadConfig, opts *pb.ModelOptions, kv map[string]string) (strin
 // every backend with the model and binds to the first Load that succeeds.
 func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 	c := loadConfig{ctxSize: int(opts.GetContextSize()), mainGPU: strings.TrimSpace(opts.GetMainGPU())}
-	kv := map[string]string{}
-	for _, o := range opts.GetOptions() {
-		k, v, _ := strings.Cut(o, ":")
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		if k == "env" {
-			if !strings.Contains(v, "=") {
-				return c, fmt.Errorf("strata: env option %q must be KEY=VALUE", v)
-			}
-			c.env = append(c.env, v)
-			continue
+	kv, many := lineengine.SplitOptions(opts.GetOptions(), "env")
+	for _, v := range many["env"] {
+		if !strings.Contains(v, "=") {
+			return c, fmt.Errorf("strata: env option %q must be KEY=VALUE", v)
 		}
-		kv[k] = v
+		c.env = append(c.env, v)
 	}
 	for k, v := range opts.GetEnvVars() {
 		c.env = append(c.env, k+"="+v)
@@ -346,27 +341,18 @@ func parseRuntime(c *loadConfig, kv map[string]string) {
 	c.python = kv["python"]
 	c.mediaMarker = kv["media_marker"]
 	if v := kv["engine_args"]; v != "" {
-		c.extraArgs = strings.Fields(v)
+		c.extraArgs = lineengine.SplitArgs(v)
 	}
 }
 
 // parseTimeouts reads the two timeouts and the end-of-turn ids.
 func parseTimeouts(c *loadConfig, kv map[string]string) error {
-	c.readyTimeout = 15 * time.Minute
-	if v := kv["ready_timeout"]; v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil || d <= 0 {
-			return fmt.Errorf("strata: bad ready_timeout %q", v)
-		}
-		c.readyTimeout = d
+	var err error
+	if c.readyTimeout, err = lineengine.PositiveDuration(kv, "ready_timeout", 15*time.Minute); err != nil {
+		return fmt.Errorf("strata: %w", err)
 	}
-	c.stopTimeout = defaultStopTimeout
-	if v := kv["stop_timeout"]; v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil || d <= 0 {
-			return fmt.Errorf("strata: bad stop_timeout %q", v)
-		}
-		c.stopTimeout = d
+	if c.stopTimeout, err = lineengine.PositiveDuration(kv, "stop_timeout", defaultStopTimeout); err != nil {
+		return fmt.Errorf("strata: %w", err)
 	}
 	if v := kv["eos_ids"]; v != "" {
 		c.eos = []int{}

@@ -353,6 +353,63 @@ jobs:
           body: ${{ steps.bump.outputs.message }}
           signoff: true
 
+  bump-basalt:
+    # The basalt backend ships the release archive Basalt publishes for Linux
+    # x86_64 and arm64 (CUDA 13). backend/go/basalt/Makefile pins the release
+    # tag, its commit and the SHA-256 of each archive; the script moves all of
+    # them, checking each against release.json and GitHub's asset digest.
+    # Releases, not main. If a release changes Basalt's Python dependencies,
+    # update backend/go/basalt/requirements.txt by hand in the bump PR.
+    if: github.repository == 'mudler/LocalAI'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bump Basalt release pins 🔧
+        id: bump
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash .github/bump_basalt.sh jesdga95/basalt backend/go/basalt/Makefile BASALT_VERSION
+          # The script exits 0 without writing these files when no pin changes.
+          # Open no pull request then.
+          if [ ! -s BASALT_VERSION_commit.txt ]; then
+            echo 'skipped=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo 'message<<EOF'
+            cat "BASALT_VERSION_message.txt"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo 'commit<<EOF'
+            cat "BASALT_VERSION_commit.txt"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+          rm -rfv BASALT_VERSION_message.txt BASALT_VERSION_commit.txt
+      - name: Create GitHub App token
+        if: steps.bump.outputs.skipped != 'true'
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.UPDATE_BOT_APP_ID }}
+          private-key: ${{ secrets.UPDATE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Create Pull Request
+        if: steps.bump.outputs.skipped != 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          commit-message: ':arrow_up: Update jesdga95/basalt'
+          title: 'chore: :arrow_up: Update jesdga95/basalt to `${{ steps.bump.outputs.commit }}`'
+          branch: "bump/BASALT_VERSION"
+          body: ${{ steps.bump.outputs.message }}
+          signoff: true
+
   bump-colibri:
     # The colibri backend fetches the release archives colibri publishes and,
     # for the Linux CUDA images, compiles the engines from the same release's

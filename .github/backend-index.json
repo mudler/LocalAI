@@ -13,6 +13,10 @@
       "path": "backend/go/avatarforcing-cpp/",
       "os": ["linux"]
     },
+    "basalt": {
+      "path": "backend/go/basalt/",
+      "os": ["linux"]
+    },
     "ced": {
       "path": "backend/go/ced/",
       "os": ["linux", "darwin"]

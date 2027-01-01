@@ -68,6 +68,7 @@ jobs:
       parakeet-cpp: ${{ steps.detect.outputs.parakeet-cpp }}
       nemo-speech-cpp: ${{ steps.detect.outputs.nemo-speech-cpp }}
       strata: ${{ steps.detect.outputs.strata }}
+      basalt: ${{ steps.detect.outputs.basalt }}
       colibri: ${{ steps.detect.outputs.colibri }}
       ds4: ${{ steps.detect.outputs.ds4 }}
       llama-cpp-omni: ${{ steps.detect.outputs.llama-cpp-omni }}
@@ -864,6 +865,46 @@ jobs:
       - name: Run the gRPC e2e suite against the stub engine
         run: |
           make test-extra-backend-strata
+  # The basalt backend's unit suite and the shared gRPC e2e suite, with a STUB
+  # engine and a synthetic model file. It needs no GPU and no model, and says
+  # nothing about the real engine; it covers the gRPC surface, Basalt's own
+  # prompt and reply code (fetched at the pinned commit by `make
+  # engine-source`), the batch slots and the tool-call parser.
+  tests-basalt-grpc:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.basalt == 'true' || needs.detect-changes.outputs.run-all == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Clone
+        uses: actions/checkout@v7
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.4'
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python dependencies of the helper
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: --no-deps -r backend/go/basalt/requirements.txt
+      - name: Proto Dependencies
+        run: |
+          curl -L -s https://github.com/protocolbuffers/protobuf/releases/download/v26.1/protoc-26.1-linux-x86_64.zip -o protoc.zip && \
+          unzip -j -d /usr/local/bin protoc.zip bin/protoc && \
+          rm protoc.zip
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.34.2
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@1958fcbe2ca8bd93af633f11e97d44e567e945af
+          PATH="$PATH:$HOME/go/bin" make protogen-go
+      - name: Unit tests, with Basalt's helper
+        run: |
+          make -C backend/go/basalt engine-source
+          BASALT_ROOT=$PWD/backend/go/basalt/sources/basalt BASALT_TEST_PYTHON=$(command -v python3) \
+            go test -race ./backend/go/basalt/ ./pkg/lineengine/
+      - name: Run the gRPC e2e suite against the stub engine
+        run: |
+          make test-extra-backend-basalt
   # The colibri backend's unit suite. The test binary stands in for `coli
   # serve` (a stub HTTP gateway), so it needs no model, no Python and no
   # colibri release: it covers the request translation, ChatDeltas, cancel,

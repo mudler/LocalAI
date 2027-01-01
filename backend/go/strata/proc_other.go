@@ -2,11 +2,15 @@
 
 package main
 
-import "os/exec"
+import (
+	"os/exec"
+
+	"github.com/mudler/LocalAI/pkg/lineengine"
+)
 
 // The experimental backend targets Linux; elsewhere the child ends when its
 // stdin closes at parent exit.
-func setChildAttrs(cmd *exec.Cmd) {}
+func setChildAttrs(cmd *exec.Cmd) { lineengine.SetChildAttrs(cmd) }
 
 func lockThreadForChild() {}
 
