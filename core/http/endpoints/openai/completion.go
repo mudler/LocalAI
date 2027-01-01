@@ -108,7 +108,10 @@ func CompletionEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eva
 			}
 		}
 
-		config.Grammar = input.Grammar
+		// An empty request grammar keeps the one from the model config.
+		if input.Grammar != "" {
+			config.Grammar = input.Grammar
+		}
 
 		// The request middleware also copies echo into the model config, which
 		// makes Finetune prepend the templated prompt. This endpoint echoes the

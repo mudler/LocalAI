@@ -621,7 +621,10 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			}
 		}
 
-		config.Grammar = input.Grammar
+		// An empty request grammar keeps the one from the model config.
+		if input.Grammar != "" {
+			config.Grammar = input.Grammar
+		}
 		// llama.cpp rejects response_format together with tools, so only hand
 		// response_format to the backend when the request sends no tools. With
 		// tools the Go grammar stays in place, as before.
