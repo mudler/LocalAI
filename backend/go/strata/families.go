@@ -51,6 +51,7 @@ func allFamilies() []familySpec {
 		{name: familyHy4, parse: parseHy4, engineEnv: familyHy4, helperArg: true, utf8: true, eosTexts: hy4EOSTexts, eosIDs: defaultHy4EOSIDs},
 		{name: familyInkling, parse: parseInkling, engineEnv: familyInkling, helperArg: true, utf8: true, eosTexts: inklingEOSTexts, eosIDs: defaultInklingEOSIDs},
 		{name: familyGlimmer, parse: parseGlimmer, engineEnv: familyGlimmer, helperArg: true, utf8: true, eosTexts: glimmerEOSTexts, eosIDs: defaultGlimmerEOSIDs},
+		{name: familyNemochonk, parse: parseNemochonk, engineEnv: familyNemochonk, helperArg: true, utf8: true, eosTexts: nemochonkEOSTexts, eosIDs: defaultNemochonkEOSIDs},
 		// DeepSeek V4.1: Strata ships an engine for it (strata-dsv41) since v0.2.39,
 		// but this backend does not drive it. The helper still knows the name.
 		{name: familyDeepSeek41, helperArg: true, refusal: "strata: family:deepseek41 is not supported: Strata v0.2.15 removed DeepSeek V4.1, and although it is back since v0.2.39 as the strata-dsv41 engine, this backend does not drive that engine"},
@@ -74,7 +75,7 @@ func familyOrQwen(name string) familySpec {
 }
 
 // supportedFamilies are the names a model can select, for error messages:
-// "qwen, hy4, inkling or glimmer".
+// "qwen, hy4, inkling, glimmer or nemochonk".
 func supportedFamilies() string {
 	var names []string
 	for _, f := range allFamilies() {

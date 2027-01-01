@@ -9,15 +9,15 @@ aliases = ["/features/strata/"]
 [Strata](https://github.com/Niko1221/Strata) runs very large mixture-of-experts models, such as a 125B Qwen, on one machine with a GPU, a lot of RAM and a lot of disk. Strata is a separate project. LocalAI wraps it in the experimental `strata` backend, which starts the Strata engine as a child process and talks to it over the engine's line protocol.
 
 {{% callout style="warning" %}}
-This backend is experimental. The Qwen path has been run against a real Strata engine and model. LocalAI's tests start the backend against a stub engine, not a real one, and they do not cover the gallery entries. The pack build has not been run on a real model file. The Hy4-Flash, Inkling 2 Mini and Muse-Glimmer entries have not been run on real hardware either: their tests use a stub engine and the real tokenizer data of the model file. The speed, memory and quality figures on this page are Strata's own.
+This backend is experimental. The Qwen path has been run against a real Strata engine and model. LocalAI's tests start the backend against a stub engine, not a real one, and they do not cover the gallery entries. The pack build has not been run on a real model file. The Hy4-Flash, Inkling 2 Mini, Muse-Glimmer and NemoChonk entries have not been run on real hardware either: their tests use a stub engine and the real tokenizer data of the model file. The speed, memory and quality figures on this page are Strata's own.
 {{% /callout %}}
 
-Qwen entries, Tencent Hy4-Flash, Inkling 2 Mini and Meta Muse-Glimmer 1.5 30B take text and images.
+Qwen entries, Tencent Hy4-Flash, Inkling 2 Mini, Meta Muse-Glimmer 1.5 30B and Mistral 5 NemoChonk-Nano-95B-A7B take text and images.
 
 ## What you need
 
 - A GPU from the [supported hardware](#supported-hardware) list.
-- RAM and disk as listed for the model in [Models](#models). Even the smallest Qwen entry downloads about 24 GB, and the largest ones more than 250 GB. Tencent Hy4-Flash needs at least 64 GiB of RAM and about 130 GB of disk. Inkling 2 Mini is much smaller: from about 9 GB of disk, and a 4 GiB GPU is enough to start. Muse-Glimmer 1.5 30B downloads about 15 to 17 GB and runs on a 12 GB card.
+- RAM and disk as listed for the model in [Models](#models). Even the smallest Qwen entry downloads about 24 GB, and the largest ones more than 250 GB. Tencent Hy4-Flash needs at least 64 GiB of RAM and about 130 GB of disk. Inkling 2 Mini is much smaller: from about 9 GB of disk, and a 4 GiB GPU is enough to start. Muse-Glimmer 1.5 30B downloads about 15 to 17 GB and runs on a 12 GB card. NemoChonk-Nano-95B-A7B downloads about 31 to 43 GB; Strata's own figure is that the IQ2_XS and IQ2_XXS builds fit a 32 GB card entirely, and the engine keeps the experts that do not fit in RAM or on the SSD.
 - An SSD or NVMe drive for the larger entries, because the n-gram table is read from disk.
 
 ## Installing
@@ -47,9 +47,9 @@ those hosts `local-ai backends install strata` reports that no variant fits the 
 
 The images are large because each engine package carries its own GPU runtime libraries
 (CUDA, ROCm or oneAPI). The ROCm image carries four engines, one per GPU family. Each image
-also carries the same set of engines for Tencent Hy4-Flash, for Inkling 2 Mini and for Muse-Glimmer 1.5 30B, which run on their own
-engine programs (`strata-hy4`, `strata-inkling` and `strata-glimmer`) and have their own packages; the launcher picks the one
-that matches the card, as it does for the Qwen engine. Upstream publishes the Hy4-Flash, Inkling and Muse-Glimmer engines for the same targets as above.
+also carries the same set of engines for Tencent Hy4-Flash, for Inkling 2 Mini, for Muse-Glimmer 1.5 30B and for NemoChonk-Nano-95B-A7B, which run on their own
+engine programs (`strata-hy4`, `strata-inkling`, `strata-glimmer` and `strata-nemochonk`) and have their own packages; the launcher picks the one
+that matches the card, as it does for the Qwen engine. Upstream publishes the Hy4-Flash, Inkling, Muse-Glimmer and NemoChonk engines for the same targets as above.
 
 ## Licensing
 
@@ -246,11 +246,57 @@ Options of the Muse-Glimmer entries (set in `options:`; the backend README lists
 The engine takes no `logprobs` and no logit bias, and the backend refuses a request for them. Any other engine flag
 (`--gpus 2`, `--parallel`, `--draft-k`) goes in `engine_args`.
 
+**NemoChonk-Nano-95B-A7B** (Mistral 5, 95.2B parameters of which 6.7B are active, text and image input, tool calling, three
+reasoning levels; Mistral 5 Ecosystem Open-Weight License). It runs on its own engine, `strata-nemochonk`, from one GGUF file:
+ISTA-DASLab's GSQ-RCO quantizations. Each entry downloads the model, Strata's DMTP5 drafter (1.0 GiB, lossless speculative
+decoding), the Vision pack (1.6 GiB) and the model's tokenizer files (22 MB, from Strata's repository) into one directory; the
+last three are shared, so they are downloaded once. There is no pack to build and no tokenizer to export: the tokenizer is the
+model's own `tokenizer.json` with its chat template.
+
+```bash
+local-ai models install nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata
+```
+
+| Gallery name | Format | Download | Strata's figures |
+|---|---|---|---|
+| `nemochonk-nano-95b-a7b-gsq-rco-iq3_s-strata` | GSQ-RCO IQ3_S, 37.22 GiB | about 43 GB | the smartest build, 99.9% of the base quality |
+| `nemochonk-nano-95b-a7b-gsq-rco-iq3_xxs-strata` | GSQ-RCO IQ3_XXS, 34.47 GiB | about 40 GB | near lossless, 99.8% |
+| `nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata` | GSQ-RCO IQ2_S, 31.71 GiB | about 37 GB | balanced, 98.7% |
+| `nemochonk-nano-95b-a7b-gsq-rco-iq2_xs-strata` | GSQ-RCO IQ2_XS, 28.95 GiB | about 34 GB | compact; fits a 32 GB card entirely |
+| `nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs-strata` | GSQ-RCO IQ2_XXS, 26.21 GiB | about 31 GB | the smallest; fits a 32 GB card easily |
+
+The quality and fit figures are Strata's, not measured by LocalAI. The entries set a context of 32768 tokens and the model card's
+sampling (temperature 1.0, top_p 1.0, min_p 0.005); without a temperature the engine decodes greedily. The reasoning effort of
+a request is `low`, `high` (the default) or `max`; `none` or `off` turn thinking off.
+
+What is and is not claimed. The entries run the official GSQ-RCO GGUF builds on the unified engine Strata calls ncx; the
+backend has not been run against a real engine and model, only against a stub, and the source of Strata at the pinned commit
+says that engine reads pictures. **Pictures are used only when the engine says so**: at load the backend reads the engine's
+`INFO` line and refuses a picture unless it says `images=1` and the engine is an ncx one. A model without its Vision pack, or on an
+engine that prints `images=0` (Strata's Intel SYCL engine does at the pinned commit; the Mac engine has no pictures), answers a
+picture with an error. Community GGUF builds (`nc_main` engine) and Strata's `.strata` packs (`NemoChonk-Nano-95B-A7B-Ultra.strata`,
+`-Compact.strata`) are not in the gallery; a `.strata` pack runs on the same options with a hand-written model config, and the
+community builds are not supported.
+
+Options of the NemoChonk entries (set in `options:`; the backend README lists all options):
+
+| Option | Meaning |
+|---|---|
+| `family:nemochonk` | Selects the NemoChonk engine and file layout. |
+| `native` | The model file (a `.gguf` or a `.strata` pack), relative to the model directory. |
+| `tokenizer_dir` | The folder with `tokenizer.json` and `chat_template.jinja` (default: `tokenizer/` next to the model). |
+| `drafter` | `auto` (default: the DMTP5 pack next to the model, if any), `off`, or a file name. |
+| `vision`, `vision_mode` | The Vision pack (`on`, `off` or a file name; the default file is used if it exists) and where it runs (`auto`, `cpu`, `gpu`). |
+| `kv`, `gpus`, `ram_gib`, `vram_gib`, `vram_reserve_mib` | The engine's `--kv` (`bf16`, `q8_0`, `q4_0`), `--gpus` (1 or 2) and memory limits. |
+
+The engine takes no `logprobs`, no logit bias and no repetition, frequency or presence penalty (the model card says never to use a
+repetition penalty), and the backend refuses a request that sets one. Any other engine flag goes in `engine_args`.
+
 **Licences.** Qwen3.8-Flash-Next models are under the Qwen Community License 1.0: free use, but it
 asks for a separate licence from Qwen if you run a Model as a Service or AI Work Assistant
 business with it, and for the model name to be shown in products above its user and revenue
 limits. Swift 1.5 adds UkisAI's Swift Open License 1.0. The NVIDIA checkpoint adds the NVIDIA
-Open Model License Agreement. Qwen3.6, Inkling 2 Mini and Muse-Glimmer 1.5 30B are Apache 2.0 (Muse-Glimmer comes with Meta's usage policy, which the model repository holds). Tencent Hy4-Flash is under the Tencent Hy
+Open Model License Agreement. Qwen3.6, Inkling 2 Mini and Muse-Glimmer 1.5 30B are Apache 2.0 (Muse-Glimmer comes with Meta's usage policy, which the model repository holds). NemoChonk-Nano-95B-A7B is under Mistral's own Mistral 5 Ecosystem Open-Weight License, as its model card says. Tencent Hy4-Flash is under the Tencent Hy
 License 1.0, derived from Apache 2.0 with extra commercial terms for very large Model as a
 Service businesses. Read the `LICENSE` file of the repository
 before you offer a model to other people. The ISTA-DASLab model cards also carry an Apache 2.0
@@ -260,7 +306,6 @@ text.
 Not supported by this backend, though Strata has an engine for each (see the backend README for why):
 
 - DeepSeek-V4.1-Flash-1214 (`strata-dsv41`, back since Strata v0.2.39; Strata v0.2.15 had removed the first version). The backend refuses `family:deepseek41`. The smallest build is about 97 GB and the engine needs its own Engram, drafter and vision files.
-- NemoChonk-Nano-95B-A7B (`strata-nemochonk`). It needs Strata's `strata_control` Python package and its own Tekken tokenizer tool, and its engine reads no images over the line protocol.
 - Qwen4-35B-A3B (`strata-q4-lite`). It takes different engine flags (`--max-ctx`), an MTP sidecar and a Loop file, which Strata still marks provisional.
 - Ling-3.2-Air (`strata-ling32`). It is a tiered engine (VRAM, RAM and SSD) that refuses `min_p` and the repetition penalties, and its AMD package is one `hip` build, not the per-GPU-family set the launcher picks from.
 
@@ -284,7 +329,7 @@ changes the placeholder used between LocalAI and Strata.
 
 ## Limits
 
-The backend has no embeddings, no grammar and no video or audio input, and it serves one request at a time. Qwen entries support images, logprobs, tool calls and reasoning. Hy4-Flash supports images, tool calls and reasoning, and no logprobs. Inkling 2 Mini supports images and tool calls, has no thinking mode, and no logprobs. Muse-Glimmer supports images, tool calls and reasoning, and no logprobs. The backend README has the full list.
+The backend has no embeddings, no grammar and no video or audio input, and it serves one request at a time. Qwen entries support images, logprobs, tool calls and reasoning. Hy4-Flash supports images, tool calls and reasoning, and no logprobs. Inkling 2 Mini supports images and tool calls, has no thinking mode, and no logprobs. Muse-Glimmer supports images, tool calls and reasoning, and no logprobs. NemoChonk supports tool calls and reasoning, images when the engine reports `images=1`, and no logprobs, logit bias or penalties. The backend README has the full list.
 
 ## Versions
 

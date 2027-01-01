@@ -27,7 +27,7 @@ HERE=$(dirname "$(realpath "$0")")
 # Every family named here has its packages in engines-<family>/ and its program strata-<family>. A family
 # whose program is named otherwise gets its own case before this one. To add a family: add its name here.
 case "${STRATA_ENGINE_FAMILY:-}" in
-hy4 | inkling | glimmer)
+hy4 | inkling | glimmer | nemochonk)
 	ENGINES="${STRATA_ENGINES_DIR:-$HERE/engines-$STRATA_ENGINE_FAMILY}"
 	BIN="${STRATA_ENGINE_BIN:-strata-$STRATA_ENGINE_FAMILY}"
 	;;

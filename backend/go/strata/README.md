@@ -36,7 +36,7 @@ renders the prompt with the model's own chat template.
 |---|---|---|
 | `engine_path` | no. Set by the image (env `STRATA_ENGINE_PATH`) | Path to the engine executable. |
 | `strata_root` | no. Set by the image (env `STRATA_ROOT`) | Strata source checkout. Must contain `tools/strata_tokenizer.py` and `serve/frontend.py`. |
-| `family` | no | `qwen` (default), `hy4` (Tencent Hy4-Flash, see "Hy4-Flash"), `inkling` (see "Inkling 2 Mini") or `glimmer` (Meta Muse-Glimmer, see "Muse-Glimmer 1.5 30B"). `deepseek41` is refused at load: this backend does not drive Strata's `strata-dsv41` engine. |
+| `family` | no | `qwen` (default), `hy4` (Tencent Hy4-Flash, see "Hy4-Flash"), `inkling` (see "Inkling 2 Mini") or `glimmer` (Meta Muse-Glimmer, see "Muse-Glimmer 1.5 30B") or `nemochonk` (Mistral 5 NemoChonk-Nano-95B-A7B, see "NemoChonk-Nano-95B-A7B"). `deepseek41` is refused at load: this backend does not drive Strata's `strata-dsv41` engine. |
 | `python` | no | Python executable. Default `python3`. |
 | `pack` | no | Pack directory, when it is not the model directory itself or its `pack/` subdirectory. |
 | `native`, `native_dense_gguf`, `ple_gguf`, `embd_gguf`, `expert_profile`, `mtp` | no | Files the engine reads next to the pack. Each becomes the engine flag of the same name (`--native`, `--native-dense-gguf`, `--ple-gguf`, `--embd-gguf`, `--expert-profile`, `--mtp`). A relative path is looked up in the pack directory, the models directory and the pack's parent. |
@@ -157,6 +157,60 @@ The model writes its reasoning in a `to=self` channel and a tool call to the too
 off switch). A forced tool call is written in the same spelling. The reply ends at `<|eot|>` or `<|end_of_text|>`. `logprobs` and
 `logit_bias` are refused: the engine has neither. The Qwen options (`pack`, `pack_gguf`, `mmproj`, `vision_exe`, ...) do not apply to this family.
 
+## NemoChonk-Nano-95B-A7B
+
+Mistral 5 NemoChonk-Nano-95B-A7B (95.2B parameters, 6.7B active, Tekken v15 tokenizer, text and image input, tool calls,
+reasoning) runs on a fifth engine program, `strata-nemochonk`, with the same `--serve` line protocol. Set `family:nemochonk`.
+The image carries its packages in `engines-nemochonk/` (pins `STRATA_NEMOCHONK_*`, Strata v0.2.44, engine 0.1.96, every target);
+the launcher uses them when `STRATA_ENGINE_FAMILY=nemochonk`, which the backend sets for this family.
+
+**What has been checked, and against what.** Everything below comes from reading the Strata sources at the pinned commit
+(`terminal/serve/nemochonk_kind.py`, `nemochonk_images.py`, `engine/src/nemochonk/ncx/ncx_serve.inc` and `ncx_main.cu`,
+`strata_control/nemochonk_family.py`) and from LocalAI's tests with a stub engine. The backend was **not** run against a real
+`strata-nemochonk` binary and a real model by this change unless the pull request says so. The engine that runs the
+official ISTA-DASLab GSQ-RCO GGUF builds and Strata's `.strata` packs is the unified one ("ncx"; INFO
+`engine=ncx-serve-0 ... mtp=0|1 images=0|1`). The community GGUFs and safetensors folders run on an older engine
+(`nc_main`, INFO `engine=strata-nemochonk-serve-0`) that reads pictures only over its HTTP route; the backend makes no claim about
+that path and never sends it a picture.
+
+A NemoChonk model is one file: an ISTA-DASLab GSQ-RCO GGUF (`NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf` and the IQ3_XXS,
+IQ2_S, IQ2_XS and IQ2_XXS builds) or a Strata `.strata` pack (Ultra, Compact). Next to it sit the DMTP5 drafter pack
+(`NemoChonk-Nano-95B-A7B-DMTP5.strata`, `--dmtp5`), the Vision pack (`NemoChonk-Nano-95B-A7B-Vision.strata`, `--vision`) and a
+`tokenizer/` folder with the model's own `tokenizer.json` (the Hugging Face file) and `chat_template.jinja`. The engine has no
+`--export-tokenizer`; the helper reads the folder with Strata's `tools/nemochonk_tokenizer.py` (`load_hf`), which refuses a file
+that is not the Tekken v15 split. The engine is started as
+`<engine_path> --model <file> --ctx N [--dmtp5 <file>] [--vision <file> [--vision-mode M]] [--kv T] [--gpus N] [--ram-gib X] [--vram-gib X] [--vram-reserve-mib X] [engine_args] --serve`.
+The engine ignores a flag it does not know, so the backend only sends the ones above. `main_gpu` is not used.
+
+| Option (family `nemochonk`) | Required | Meaning |
+|---|---|---|
+| `native` | yes | The model file, a `.gguf` or a `.strata` pack. |
+| `tokenizer_dir` | no | The folder with `tokenizer.json` and `chat_template.jinja`. Default: `tokenizer/` next to the model, then the model folder. |
+| `drafter` | no | `auto` or `dmtp5` (default: the DMTP5 pack next to the model, if there is one), `off`, or a file name. |
+| `vision` | no | The Vision pack: `on` (default file, must exist), `off`, or a file name. With no option, the default file is used when it exists. |
+| `vision_mode` | no | `--vision-mode`: `auto`, `cpu` or `gpu` (where the picture reader runs). Used only when a Vision pack is given. |
+| `kv` | no | `--kv`: `bf16`, `q8_0` or `q4_0`. |
+| `gpus` | no | `--gpus`: 1 or 2. |
+| `ram_gib`, `vram_gib`, `vram_reserve_mib` | no | The engine's memory limits (`--ram-gib`, `--vram-gib`, `--vram-reserve-mib`). The engine plans the rest by itself. |
+
+`context_size` defaults to 32768 (Strata's own default is 131072; the KV cache grows with it).
+
+**Pictures** are gated on what the engine prints. The engine prints `images=1` in its INFO line only when it was started with a Vision
+pack it could load; the backend reads that line at load and refuses a picture unless it says `images=1` **and** the engine name starts
+with `ncx` (the rule of Strata's `nemochonk_images.expands_in_serve`; the SYCL engine `ncsy` prints `images=0` at the pinned commit,
+and the Metal engine reads no pictures). A picture is a file (PNG, JPEG, BMP, GIF as they are, WebP as PNG) named by one `image=<path>`
+key on the `GEN` line. The chat template writes one `[IMG]` (id 10) per picture; the engine wants one per cell of the picture's grid
+(`gh` rows of `gw` times `[IMG]`, an `[IMG_BREAK]` (12) after each row, the last one `[IMG_END]` (13)), so the helper widens the
+prompt with `nemochonk_images.expand` after the files are written (the op `expand_images`). A picture above 64 megapixels is refused.
+
+Reasoning: `reasoning_effort` takes `low`, `high` or `max` (`medium` is `high`; `none`, `off` or `enable_thinking: false` leave the
+`[MODEL_SETTINGS]` block out, which is thinking off). Output is parsed by Strata's `NemochonkOutputParser` (`[THINK]...[/THINK]`
+reasoning, `[TOOL_CALLS]NAME[ARGS]{json}` calls); a forced tool call is written in the same spelling. The reply ends at `</s>` (id 2).
+The engine decodes greedily when a request names no temperature; the model card's sampling is temperature 1.0, top_p 1.0,
+min_p 0.005, which the gallery entries set. `logprobs`, `logit_bias`, and the repetition, frequency and presence penalties are
+refused: the engine has none of them and ignores unknown keys, so a request that set one would be answered without it (the model
+card also says never to use a repetition penalty).
+
 ## Model files
 
 A Strata model is not one file. The directory LocalAI points at holds, or the options name:
@@ -239,7 +293,7 @@ The EXIF orientation of a JPEG is not applied. Video and audio are refused.
 ## Not supported
 
 - Embeddings, grammar, mirostat, typical-p, tail-free sampling, video and audio input.
-- `logit_bias` is sent to the engine of a pack model (`--pack`). The Hy4-Flash, Inkling and Muse-Glimmer engines, and
+- `logit_bias` is sent to the engine of a pack model (`--pack`). The Hy4-Flash, Inkling, Muse-Glimmer and NemoChonk engines, and
   the Qwen engine of a model that runs without a pack (`pack_tool: tokenizer`), have no such key, so
   a request with `logit_bias` fails there instead of being answered without it. The same Qwen engine
   has no `logprobs` either, and a request that asks for them fails.

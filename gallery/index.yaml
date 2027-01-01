@@ -3793,6 +3793,421 @@
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq3_s-strata
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 3.25-bit
+    GSQ-RCO quantization (IQ3_S, 37.22 GiB), the smartest GGUF: 99.9% of the base model's quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 43 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+      sha256: 39f1a2f2c07d827973a198e65a7ede995d5e137cf6562e0012c11c0c21276409
+      uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+      sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+      sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+      sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:nemochonk
+      - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf
+    parameters:
+      min_p: 0.005
+      model: strata/models/nemochonk-nano-95b-a7b
+      temperature: 1.0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq3_xxs-strata
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 3-bit
+    GSQ-RCO quantization (IQ3_XXS, 34.47 GiB), near lossless: 99.8% of the base quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 40 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+      sha256: 2cf406d8e2e4d1ac09012c77a5e47a0933ff91d2a80b174dffa053b067285276
+      uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+      sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+      sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+      sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:nemochonk
+      - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_XXS.gguf
+    parameters:
+      min_p: 0.005
+      model: strata/models/nemochonk-nano-95b-a7b
+      temperature: 1.0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.75-bit
+    GSQ-RCO quantization (IQ2_S, 31.71 GiB), the balanced size: 98.7% of the base quality; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 37 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+      sha256: b069ce9b8cccaf8d7fd03c632e9558d175b5d6b530da5990813cab950755816d
+      uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+      sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+      sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+      sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:nemochonk
+      - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_S.gguf
+    parameters:
+      min_p: 0.005
+      model: strata/models/nemochonk-nano-95b-a7b
+      temperature: 1.0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_xs-strata
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.5-bit
+    GSQ-RCO quantization (IQ2_XS, 28.95 GiB), the compact size, which Strata says fits a 32 GB card entirely; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 34 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+      sha256: 4ad38de37c7f537aa6ee4d23699a890f2b1fd05d9c91f53325353e8ebc15997a
+      uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+      sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+      sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+      sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:nemochonk
+      - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XS.gguf
+    parameters:
+      min_p: 0.005
+      model: strata/models/nemochonk-nano-95b-a7b
+      temperature: 1.0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
+  name: nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs-strata
+  description: |
+    Mistral 5 NemoChonk-Nano-95B-A7B, a 95.2B-parameter mixture-of-experts model
+    (6.7B active) with text and image input, tool calling and three reasoning
+    levels (low, high, max; the default is high). This is ISTA-DASLab's 2.25-bit
+    GSQ-RCO quantization (IQ2_XXS, 26.21 GiB), the smallest size, which Strata says fits a 32 GB card easily and keeps most experts on a 24 GB card; the quality figure is Strata's
+    own, not measured by LocalAI. Strata's DMTP5 drafter (1.0 GiB) turns on lossless
+    speculative decoding and its Vision pack (1.6 GiB) reads images, but only on an
+    engine that reports image support; about 31 GB to download in all,
+    including the tokenizer files. The files of all NemoChonk entries share one
+    directory, so the drafter, the Vision pack and the tokenizer are downloaded
+    once. The engine keeps the experts that do not fit the card in RAM or on the
+    SSD by what the machine has. Runs only on the experimental strata backend, on
+    the NemoChonk engine that ships in its image, for NVIDIA, AMD and Intel GPUs
+    and Apple Silicon (no pictures on Metal). The sampling set here is the
+    model card's (temperature 1.0, top_p 1.0, min_p 0.005); never set a repetition
+    penalty, the backend refuses it. Licensed under the
+    Mistral 5 Ecosystem Open-Weight License (see the model card of
+    mistralai/NemoChonk-Nano-95B-A7B-Preview); read it first. The GGUF quantization
+    is by ISTA-DASLab; Strata is by Niko1221.
+  license: mistral-5-ecosystem-open-weight-license
+  urls:
+    - https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+    - https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+    - https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
+    - https://github.com/Niko1221/Strata
+  tags:
+    - llm
+    - chat
+    - multimodal
+    - vision
+    - reasoning
+    - function-calling
+    - strata
+    - gguf
+    - gpu
+    - cuda
+    - nvidia
+    - rocm
+    - amd
+    - sycl
+    - intel
+    - metal
+    - experimental
+  files:
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+      sha256: b989bc6f1353aae89e4678e8c46031fb3d699c4a245674e8d875a4c1f46b7906
+      uri: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/e91443894077fb5c48c426c242fe05e277bf9137/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-DMTP5.strata
+      sha256: af6e03223b72cf7533fee38bd378751f35c94bb081b6051ea75d68ab227aa86a
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-DMTP5.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/NemoChonk-Nano-95B-A7B-Vision.strata
+      sha256: 61441ddcea8bba6e78495407f3e85ce6b2d04b9c15a16012b664d32c4b7259bf
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/NemoChonk-Nano-95B-A7B-Vision.strata
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/tokenizer.json
+      sha256: d1a79d6979bfe8037c6ef5cb42812ce9e0740261cdcdcd3e42e6e0d7d81547e3
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/tokenizer.json
+    - filename: strata/models/nemochonk-nano-95b-a7b/tokenizer/chat_template.jinja
+      sha256: e4e23e1b23855c04f60e1b70371cf91e6d1f925e7e720b816a5df4ec5bcbf093
+      uri: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata/resolve/d3b310494081437ae27c6617e733d733ce43a098/tokenizer/chat_template.jinja
+  overrides:
+    backend: strata
+    context_size: 32768
+    function:
+      grammar:
+        disable: true
+    known_input_modalities:
+      - text
+      - image
+    known_usecases:
+      - chat
+      - vision
+    options:
+      - family:nemochonk
+      - native:NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf
+    parameters:
+      min_p: 0.005
+      model: strata/models/nemochonk-nano-95b-a7b
+      temperature: 1.0
+      top_p: 1.0
+    template:
+      use_tokenizer_template: true
+- url: github:mudler/LocalAI/gallery/virtual.yaml@master
   name: qwen3.5-4b-3d-coder-q8
   description: |
     CCORE's early preview fine-tune of Qwen3.5-4B for coding and Three.js

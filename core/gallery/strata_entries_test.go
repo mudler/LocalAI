@@ -30,7 +30,12 @@ import (
 //   - a Muse-Glimmer set (family:glimmer): one GGUF, the DFlash-2 drafter GGUF
 //     and the vision projector GGUF, all next to each other. The tokenizer is
 //     made from the GGUF by the engine, so none is downloaded and there is no
-//     pack. The entries share one directory.
+//     pack. The entries share one directory;
+//   - a NemoChonk set (family:nemochonk): one GGUF, Strata's DMTP5 drafter and
+//     Vision packs, and the model's tokenizer.json and chat_template.jinja in a
+//     tokenizer/ folder. The backend finds the drafter, the Vision pack and the
+//     tokenizer folder next to the model by their names, so only the model is
+//     an option. There is no pack. The entries share one directory.
 var _ = Describe("gallery/index.yaml strata entries", func() {
 	strataEntries := func() []gallery.GalleryModel {
 		entries, err := loadGalleryIndex()
@@ -75,6 +80,15 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 		return false
 	}
 
+	isNemochonk := func(e gallery.GalleryModel) bool {
+		for _, o := range optionList(e) {
+			if o == "family:nemochonk" {
+				return true
+			}
+		}
+		return false
+	}
+
 	isBuilt := func(e gallery.GalleryModel) bool {
 		for _, o := range optionList(e) {
 			if strings.HasPrefix(o, "pack_gguf:") {
@@ -95,6 +109,8 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 				Expect(dir).To(Equal("strata/models/inkling-2-mini"), e.Name)
 			} else if isGlimmer(e) {
 				Expect(dir).To(Equal("strata/models/muse-glimmer-1.5-30b"), e.Name)
+			} else if isNemochonk(e) {
+				Expect(dir).To(Equal("strata/models/nemochonk-nano-95b-a7b"), e.Name)
 			} else {
 				Expect(dir).To(Equal("strata/models/"+e.Name), e.Name)
 			}
@@ -149,6 +165,10 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 			if isGlimmer(e) {
 				Expect(seen).To(HaveKey("vision"), e.Name)
 				Expect(seen).To(HaveKey("drafter"), e.Name)
+				Expect(e.Overrides["known_input_modalities"]).To(ContainElement("image"), e.Name)
+				Expect(e.Overrides).ToNot(HaveKey("mmproj"), e.Name)
+			}
+			if isNemochonk(e) {
 				Expect(e.Overrides["known_input_modalities"]).To(ContainElement("image"), e.Name)
 				Expect(e.Overrides).ToNot(HaveKey("mmproj"), e.Name)
 			}
@@ -216,6 +236,26 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 				}
 				continue
 			}
+			if isNemochonk(e) {
+				opts := map[string]string{}
+				for _, o := range optionList(e) {
+					k, v, _ := strings.Cut(o, ":")
+					opts[k] = v
+				}
+				Expect(opts["native"]).To(MatchRegexp(`^NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ[0-9A-Z_]+\.gguf$`), e.Name)
+				// The backend looks for these by name next to the model.
+				for _, rel := range []string{
+					"NemoChonk-Nano-95B-A7B-DMTP5.strata", "NemoChonk-Nano-95B-A7B-Vision.strata",
+					"tokenizer/tokenizer.json", "tokenizer/chat_template.jinja",
+				} {
+					Expect(have).To(HaveKey(rel), "%s: %s is missing", e.Name, rel)
+				}
+				Expect(have).To(HaveLen(5), e.Name)
+				for rel := range have {
+					Expect(rel).ToNot(HavePrefix("pack/"), e.Name)
+				}
+				continue
+			}
 			if !isBuilt(e) {
 				for _, rel := range []string{
 					"pack/index.txt", "pack/native_experts.txt", "pack/dense.bin", "pack/experts.bin",
@@ -265,6 +305,7 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 			"mit":                       "MIT License",
 			"swift-open-license-1.0":    "Swift Open License 1.0",
 			"tencent-hy-license":        "Tencent Hy License",
+			"mistral-5-ecosystem-open-weight-license": "Mistral 5 Ecosystem Open-Weight License",
 		}
 		for _, e := range strataEntries() {
 			tmpl, _ := e.Overrides["template"].(map[string]any)
@@ -314,6 +355,9 @@ var _ = Describe("gallery/index.yaml strata entries", func() {
 			"inkling-2-mini-ud-q2_k_xl-strata", "inkling-2-mini-ud-iq2_xxs-strata", "inkling-2-mini-ud-iq1_m-strata",
 			"inkling-2-mini-ud-iq1_s-strata",
 			"muse-glimmer-1.5-30b-gsq-rco-iq2_xs-strata", "muse-glimmer-1.5-30b-gsq-rco-iq3_s-strata",
+			"nemochonk-nano-95b-a7b-gsq-rco-iq3_s-strata", "nemochonk-nano-95b-a7b-gsq-rco-iq3_xxs-strata",
+			"nemochonk-nano-95b-a7b-gsq-rco-iq2_s-strata", "nemochonk-nano-95b-a7b-gsq-rco-iq2_xs-strata",
+			"nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs-strata",
 		} {
 			Expect(names).To(HaveKey(want))
 		}

@@ -24,7 +24,8 @@ package main
 // request has logprobs=K, with K alternatives.
 //
 // STRATA_STUB_DELAY_MS sets the pause before each token, STRATA_STUB_LOG names
-// a file that receives every GEN line, STRATA_STUB_NOSTOP omits "stop" from READY.
+// a file that receives every GEN line, STRATA_STUB_NOSTOP omits "stop" from READY,
+// STRATA_STUB_INFO is appended to the INFO line (" engine=ncx-serve-0 images=1").
 
 import (
 	"bufio"
@@ -77,7 +78,7 @@ func runStub(mode string) {
 	if os.Getenv("STRATA_STUB_NOSTOP") != "" {
 		ready = "READY 4096"
 	}
-	say("INFO arch=stub")
+	say("INFO arch=stub%s", os.Getenv("STRATA_STUB_INFO"))
 	say("%s", ready)
 
 	delay, _ := strconv.Atoi(os.Getenv("STRATA_STUB_DELAY_MS"))

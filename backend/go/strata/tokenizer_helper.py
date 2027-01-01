@@ -21,6 +21,12 @@ family "glimmer" is Meta Muse-Glimmer 1.5 30B: the tokenizer directory is the on
 has no off switch) and the output parser is Strata's MuseOutputParser, which reads the `to=self` reasoning channel and
 the tool-call spelling (ATEM) of that model. A forced tool call is written in the same spelling.
 
+family "nemochonk" is Mistral 5 NemoChonk-Nano-95B-A7B: the "pack" argument is the folder with the model's own
+tokenizer.json (Hugging Face file, Tekken v15) and chat_template.jinja, read by Strata's nemochonk_tokenizer; the
+reasoning effort words are low, high and max (none leaves the settings block out), the output parser is Strata's
+NemochonkOutputParser ([THINK] reasoning, `[TOOL_CALLS]NAME[ARGS]{json}` calls). The op "expand_images" widens the one
+[IMG] the template writes per picture to the picture's grid, as the engine wants it (serve/nemochonk_images.py).
+
 family "deepseek41" is refused: this backend does not drive Strata's DeepSeek V4.1 engine (strata-dsv41; Strata
 dropped the model in v0.2.15 and brought it back in v0.2.39), so the helper does not render that model's prompts or read
 its tool calls. Any other family
@@ -35,6 +41,8 @@ Requests (one JSON object per line) and replies:
                                                   -> {"ok": true, "prompt": s}
   {"op": "prompt", "request": {...}}              -> {"ok": true, "ids": [...], "images": [...], "thinking": b,
                                                       "force": s, "tools": [...]|null}
+  {"op": "expand_images", "ids": [...], "files": [...]}
+                                                  -> {"ok": true, "ids": [...]}   (family nemochonk only)
   {"op": "parser_new", "id": n, "thinking": b, "tools": [...], "opening": s}
                                                   -> {"ok": true, "events": [...]}
   {"op": "parser_feed", "id": n, "text": s}       -> {"ok": true, "events": [...]}
@@ -90,6 +98,11 @@ def build_prompt(tk, template, req):
     thinking = kwargs.get("enable_thinking", True) is not False
     if FAMILY == "inkling":
         thinking = False  # the model has no thinking mode
+    if FAMILY == "nemochonk":
+        from serve import nemochonk_dialect  # noqa: E402
+
+        # No [MODEL_SETTINGS] block (reasoning none, or a forced call) is thinking off.
+        thinking = nemochonk_dialect.wants_thinking(kwargs)
     literals = frontend.literal_tags(list(getattr(tk, "control_tokens", ())) + list(EXTRA_LITERALS))
     marked, marked_tools, changed = frontend.mark_think_literals(messages, tools, literals)
     prompt = template.render(marked, tools=marked_tools, **kwargs)
@@ -103,6 +116,11 @@ def build_prompt(tk, template, req):
         prompt = inkling_dialect.finish_prompt(prompt, has_tools=bool(tools))
         if force:
             force = inkling_dialect.force_text(force)
+    if FAMILY == "nemochonk" and force:
+        from serve import nemochonk_dialect  # noqa: E402
+
+        # The forced call is opened in NemoChonk's spelling: [TOOL_CALLS]NAME[ARGS].
+        force = nemochonk_dialect.force_text(force)
     if FAMILY == "glimmer" and force:
         from serve import muse_dialect  # noqa: E402
 
@@ -124,6 +142,8 @@ def load(strata_root, pack, family=""):
     sys.path.insert(0, str(root / "tools"))
     import strata_tokenizer as st  # noqa: E402
 
+    if family == "nemochonk":
+        return load_nemochonk(root, pathlib.Path(pack))
     tdir = pathlib.Path(pack) / "tokenizer"
     vocab = json.loads((tdir / "vocab.json").read_text(encoding="utf-8"))
     tokens = [None] * len(vocab)
@@ -173,6 +193,22 @@ def load(strata_root, pack, family=""):
     return tk, cfg, template
 
 
+def load_nemochonk(root, tdir):
+    """The NemoChonk tokenizer and chat template, read from the model's own Hugging Face tokenizer.json (the folder
+    "pack" names holds it and chat_template.jinja). Strata's nemochonk_tokenizer checks that the file says what it
+    knows (the Tekken v15 split, plain byte-level BPE) and refuses anything else."""
+    global EXTRA_LITERALS, PARSER_CLASS
+    from serve import frontend  # noqa: E402
+    import nemochonk_tokenizer as nt  # noqa: E402
+
+    tk = nt.load_hf(tdir / "tokenizer.json")
+    template = frontend.ChatTemplate(tdir / "chat_template.jinja")
+    frontend.use_family("nemochonk")
+    PARSER_CLASS = frontend.NemochonkOutputParser
+    cfg = {"special_ids": {"bos": nt.BOS_ID, "eos": nt.EOS_ID, "pad": nt.PAD_ID}}
+    return tk, cfg, template
+
+
 def main():
     if len(sys.argv) < 3:
         print(json.dumps({"ok": False, "error": "usage: <strata_root> <pack_dir>"}), flush=True)
@@ -218,6 +254,12 @@ def main():
             elif op == "parser_drop":
                 PARSERS.pop(req["id"], None)
                 out = {}
+            elif op == "expand_images":
+                if FAMILY != "nemochonk":
+                    raise ValueError("expand_images is for the nemochonk family")
+                from serve import nemochonk_images  # noqa: E402
+
+                out = {"ids": nemochonk_images.expand(list(req["ids"]), list(req["files"]))}
             elif op == "template":
                 if template is None:
                     raise ValueError("the pack has no tokenizer/chat_template.jinja")

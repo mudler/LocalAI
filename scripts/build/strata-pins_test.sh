@@ -12,7 +12,7 @@
 #   3. A target Strata does not support (cpu, vulkan, Jetson) is refused with a
 #      message, not built into an empty image.
 #   4. Every package of the engine has a matching pin in every other family
-#      (Hy4-Flash, Inkling, Muse-Glimmer), with the file name upstream publishes;
+#      (Hy4-Flash, Inkling, Muse-Glimmer, NemoChonk), with the file name upstream publishes;
 #      the bump script, package.sh and the launcher know each of them, and the
 #      bump script also reads the families that are not wired yet.
 set -euo pipefail
@@ -70,11 +70,11 @@ all_packages="$(packages_for cublas 12 x86_64) $(packages_for cublas 13 x86_64) 
     $(packages_for hipblas "" x86_64) $(packages_for intel "" x86_64) $(make -C "$DIR" -s print-packages UNAME_S=Darwin UNAME_M=arm64)"
 
 # The families that run on their own engine program (Hy4-Flash, Inkling 2 Mini,
-# Muse-Glimmer; upstream publishes Glimmer for every target since Strata v0.2.42,
+# Muse-Glimmer, NemoChonk; upstream publishes Glimmer for every target since Strata v0.2.42,
 # SYCL included): one pin set per package, file names like upstream's, the bump
 # script reads them, and `make engine` fetches them into engines-<name>/ with the
 # program strata-<name>. Each entry is PINPREFIX:name:Label.
-for fam in HY4:hy4:Hy4 INKLING:inkling:Inkling GLIMMER:glimmer:Glimmer; do
+for fam in HY4:hy4:Hy4 INKLING:inkling:Inkling GLIMMER:glimmer:Glimmer NEMOCHONK:nemochonk:NemoChonk; do
     IFS=: read -r prefix name label <<<"$fam"
     for pkg in $all_packages; do
         for var in TAG VERSION SHA256; do

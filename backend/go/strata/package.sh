@@ -28,7 +28,7 @@ set -e
 CURDIR=$(dirname "$(realpath "$0")")
 
 # Families with their own engine program, strata-<family>, in engines-<family>/.
-FAMILIES="hy4 inkling glimmer"
+FAMILIES="hy4 inkling glimmer nemochonk"
 OPTIONAL_FAMILIES="glimmer"
 
 DIRS="engines python strata-src"
