@@ -254,6 +254,9 @@ localai_ext_hooks() {
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_moe_mxfp4", localai_ext_cuda_moe_mxfp4_switch_state(id), localai_ext_cuda_moe_mxfp4_switch_detail(id)); // LocalAI ext: moe mxfp4' \
         '            localai_report_switch(out, first, "localai_ext_head_screen_rows", localai_ext_cuda_head_screen_rows_switch_state(id)); // LocalAI ext: head screen rows'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_head_screen_rows", localai_ext_cuda_head_screen_rows_switch_state(id)); // LocalAI ext: head screen rows' \
+        '            localai_report_switch(out, first, "localai_ext_head_sketch", localai_ext_cuda_head_sketch_switch_state(id)); // LocalAI ext: head sketch'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \

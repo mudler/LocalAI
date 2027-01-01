@@ -63,7 +63,7 @@ test('speed rows: Off writes every switch of the row false, Automatic writes non
   assert.deepEqual(taking, ['options.localai_ext_moe_fp4', 'options.localai_ext_rows16', 'options.localai_gdn_heads', 'options.localai_gdn_ninfer', 'options.localai_gdn_qkv_bf16', 'options.localai_gdn_z_bf16', 'options.localai_int8_dense', 'options.localai_int8_dense_wide', 'options.localai_prompt_chunk'])
   // Only a switch that changes the output takes part in Maximum.
   assert.ok(schema.speedRows.flatMap(r => r.switches).filter(s => s.maximum).every(s => s.changesOutput && s.quality))
-  assert.deepEqual(replies.switches.filter(s => s.maximum).map(s => s.option).sort(), ['localai_li_small_tile', 'localai_mmvq_geom', 'localai_moe_groups'])
+  assert.deepEqual(replies.switches.filter(s => s.maximum).map(s => s.option).sort(), ['localai_ext_head_sketch', 'localai_li_small_tile', 'localai_mmvq_geom', 'localai_moe_groups'])
 })
 
 test('speed rows: a level is read back from the options, and a mix reads Custom', () => {
@@ -236,7 +236,7 @@ test('speed rows: on Maximum the line counts the Maximum steps that apply on thi
   // Thor or GB10: the backend turned every Maximum step on and says so.
   const measured = report(s => (s.maximum ? sw(s.option, 'on', 'maximum') : sw(s.option, 'off')))
   assert.deepEqual(rowLine(schema, values, prompts, 'max', measured), { key: 'maxApplies', params: { count: 9, total: 9 } })
-  assert.deepEqual(rowLine(schema, values, replies, 'max', measured), { key: 'maxApplies', params: { count: 3, total: 3 } })
+  assert.deepEqual(rowLine(schema, values, replies, 'max', measured), { key: 'maxApplies', params: { count: 4, total: 4 } })
   // A device of no measured class: Maximum turns nothing on. A step that Automatic turns on does not count.
   const other = report(s => sw(s.option, s.option === 'localai_int8_dense' ? 'on' : 'off'))
   assert.deepEqual(rowLine(schema, values, prompts, 'max', other), { key: 'maxApplies', params: { count: 0, total: 9 } })

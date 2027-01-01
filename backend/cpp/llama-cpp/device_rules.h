@@ -489,6 +489,7 @@ inline const std::vector<max_rule> & max_rules() {
         { "localai_mmvq_geom",       speed_row::replies, auto_mmvq_geom,          "0026 rules, Thor only (the Automatic rule); GB10 plain decode 2% to 4% slower" },
         { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },
         { "localai_moe_groups",      speed_row::replies, auto_moe_groups,         "0121 rules, Thor only (the Automatic rule); GB10 within noise" },
+        { "localai_ext_head_sketch", speed_row::replies, nvidia_unified_measured, "head sketch, Thor and GB10 (op microbench)" },
     };
     return rules;
 }

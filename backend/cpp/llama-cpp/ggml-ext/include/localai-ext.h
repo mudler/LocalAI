@@ -116,6 +116,7 @@ bool localai_ext_cuda_head_screen_allowed(int device, const ggml_tensor * op);
 void localai_ext_cuda_head_screen_forget(const void * base, size_t size); // called by localai_ext_cuda_forget
 const char * localai_ext_cuda_head_screen_switch_state(int device);
 const char * localai_ext_cuda_head_screen_rows_switch_state(int device);
+const char * localai_ext_cuda_head_sketch_switch_state(int device);
 
 // the entries of the table of internal ops of the CUDA backend (id, supported, forward)
 #define LOCALAI_EXT_CUDA_OP_ENTRIES \

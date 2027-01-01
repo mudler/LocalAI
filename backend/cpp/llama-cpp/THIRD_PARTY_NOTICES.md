@@ -92,6 +92,18 @@ A second set of files is derived from a later commit of the same project:
   Tensor Memory Accelerator into a ring of stages with mbarriers, and consumer warps run the int8 sums. The kernel
   is written for this patch. No Basalt or NInfer code is copied.
 
+## gufo
+
+- Project: gufo, https://github.com/gufo-org/gufo (read at commit 576680e)
+- Licence: MIT.
+- Used by: the sketch of the ggml extension operation `localai.head.screen` (`LLAMA_LOCALAI_EXT_HEAD_SKETCH`,
+  `ggml-ext/cuda/localai-ext-head-screen.cu`), as a source of the idea only (its head sketch, a RaBitQ-style code of the
+  output head after a random rotation): the head rows lose their mean, get a fixed random rotation and a code of a few
+  bits per value, and a step bounds every logit from the code with a probabilistic bound before the exact pass. The
+  rotation for 3072 values, the 2-bit level code, the layout, the bounds and the load check are our own. No gufo code
+  is copied. The screen of the output head with the 5-bit planes (`LLAMA_LOCALAI_EXT_HEAD_SCREEN`) also credits the
+  head screen of gufo for its idea.
+
 ## PrismML llama.cpp fork
 
 - Project: PrismML fork of llama.cpp, https://github.com/PrismML-Eng/llama.cpp

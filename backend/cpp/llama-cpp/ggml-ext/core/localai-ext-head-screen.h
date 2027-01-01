@@ -33,6 +33,12 @@
 // Exactness class: EXACT for the greedy pick (the largest value of each column has the bits of the upstream mat-vec).
 // The load check compares the exact pass with the upstream kernel over every row of the head before the node is used,
 // and the node is refused for a step width where they differ. Behind LLAMA_LOCALAI_EXT_HEAD_SCREEN.
+//
+// The sketch (localai_ext_head_sketch, off unless set): a step of 1 row can bound the rows with a 2-bit sketch of the
+// head instead (528 or 784 bytes per row for 2048 or 3072 values, against 1408 or 2112 bytes of the 5-bit planes). Its
+// bound is probabilistic: it fails for some row of a step with a probability of about 2^-45 per token (a row that can
+// be the largest is then left out and the token can differ). Exactness class: PROBABILISTIC BOUND, Maximum only. The
+// rows it keeps are computed exactly as above.
 
 #pragma once
 
@@ -45,6 +51,7 @@
 // flags of localai.head.screen
 #define LOCALAI_EXT_HEAD_SCREEN_FORCE 1 // a test: every NVIDIA GPU, any head size
 #define LOCALAI_EXT_HEAD_SCREEN_ROWS  2 // a step of 2 to 8 rows or a verify step: also needs localai_ext_head_screen_rows
+#define LOCALAI_EXT_HEAD_SCREEN_SKETCH 4 // a test: a step of 1 row takes the sketch of localai_ext_head_sketch
 
 // the most columns (rows of a step) of the node: the range of the device greedy pick
 #define LOCALAI_EXT_HEAD_SCREEN_MAX_COLS 8
@@ -78,6 +85,17 @@ static inline int head_screen_rows_mode() {
 }
 
 // LLAMA_LOCALAI_EXT_HEAD_SCREEN_BITS: the bits of the screen value, 5 (default) or 6. For measurements.
+// localai_ext_head_sketch (LLAMA_LOCALAI_EXT_HEAD_SKETCH): the screen of a 1-row step reads a 2-bit sketch of the head
+// instead of the 5-bit planes. Its bounds hold with a probability (a probabilistic bound, see localai-ext-head-screen.cu),
+// not always. Off when unset: the Maximum level of the replies row turns it on where it was measured.
+static inline int head_sketch_mode() {
+    const char * v = std::getenv("LLAMA_LOCALAI_EXT_HEAD_SKETCH");
+    if (v == nullptr || *v == '\0') {
+        return -1;
+    }
+    return std::atoi(v) != 0 ? 1 : 0;
+}
+
 static inline int head_screen_bits() {
     static const int bits = [] {
         const char * v = std::getenv("LLAMA_LOCALAI_EXT_HEAD_SCREEN_BITS");

@@ -83,7 +83,50 @@ struct hs_head {
                                            // few-row MMQ, 0 not checked yet, -1 refused
     int          fast[HS_MAX_COLS + 1] = {}; // per step width of 2 or more: 1 the screen pass takes at most HS_FAST_SHARE of the
                                              // time of the upstream head on this device, -1 it takes more, 0 not timed yet
+    int          sk_state = 0;        // the sketch (localai_ext_head_sketch): 1 built and checked, -1 refused, 0 not asked
+    int          sk_g     = 1;        // the Hadamard matrix of the sketch: H_K (1) or H12 (x) H_{K/12} (12)
+    uint8_t *    sk       = nullptr;  // the mean row, the two bit planes and {A, E} of every row, in one allocation
+    size_t       sk_bytes = 0;
 };
+
+// the parts of the sketch allocation of a head of K values and V rows
+struct hsk_parts {
+    float *    mean;
+    uint32_t * b1;
+    uint32_t * b0;
+    float2 *   coef;
+};
+
+size_t hsk_plane_words(const int64_t K, const int64_t V) {
+    return (size_t) ((V + 31)/32)*32*(size_t) (K/32);
+}
+
+size_t hsk_bytes(const int64_t K, const int64_t V) {
+    const size_t mean = ((size_t) K*sizeof(float) + 255) & ~(size_t) 255;
+    return mean + 2*hsk_plane_words(K, V)*sizeof(uint32_t) + (size_t) ((V + 31)/32)*32*sizeof(float2);
+}
+
+hsk_parts hsk_parts_of(uint8_t * base, const int64_t K, const int64_t V) {
+    hsk_parts p;
+    const size_t mean = ((size_t) K*sizeof(float) + 255) & ~(size_t) 255;
+    p.mean = (float *) base;
+    p.b1   = (uint32_t *) (base + mean);
+    p.b0   = p.b1 + hsk_plane_words(K, V);
+    p.coef = (float2 *) (p.b0 + hsk_plane_words(K, V));
+    return p;
+}
+
+// the Hadamard shape of a width: 1 for a power of two, 12 for 12 times a power of two, 0 when the sketch does not take it
+int hsk_shape(const int64_t K) {
+    if (K % 128 != 0 || K > 4096) {
+        return 0;
+    }
+    if ((K & (K - 1)) == 0) {
+        return 1;
+    }
+    const int64_t n = K/12;
+    return K % 12 == 0 && n >= 32 && (n & (n - 1)) == 0 ? 12 : 0;
+}
 
 std::mutex           hs_mutex;
 std::vector<hs_head> hs_heads;
@@ -954,6 +997,297 @@ __global__ void hs_fill_input(float * x, const int64_t n, const uint32_t seed) {
     x[i] = (i % 7 == 0) ? 4.0f*v : v;
 }
 
+// ---- the sketch (localai_ext_head_sketch)
+//
+// Idea: the head sketch of gufo (MIT), https://github.com/gufo-org/gufo, a RaBitQ-style code of the rotated head rows
+// (Gao and Long, SIGMOD 2024); an idea only, no code of it. The layout, the rotation for 3072 values, the 2-bit level
+// code and the bounds here are our own.
+//
+// At load, per head: the mean row m of the dequantised head; for every row r = w - m rotated by
+// R = (1/K) H D2 H D1 (D1, D2 fixed random signs, H the Hadamard matrix of size K: Sylvester for K = 2^a, the Paley
+// matrix of size 12 times Sylvester for K = 12 * 2^a); a level code c of 2 bits per value (-3, -1, +1, +3: the sign, and
+// whether |y| is above a threshold t of the row, the best of 11 multiples of the rms of y), and two floats per row:
+//   A = |r| / (|c| cos),  E = eps |r| sqrt(1 - cos^2) / (cos sqrt(K - 1)) + 2^-13 |w|,  cos = <c, y> / (|c| |y|).
+// Per step, with q = R x~ (x~ the dequantised q8_1 image that the exact pass reads):
+//   est = A <c, q> + <m, x~>,   upper = est + E |q|,   lower = est - E |q|.
+// The rounding of r into c leaves an error vector whose direction the random rotation makes random, so its product with
+// q is a sum of many small random terms: |error| < E |q| fails with the probability of a normal variable beyond eps
+// standard deviations. eps = 9.1: 2 * 4.6e-20 per row, under 2^-45 per token for 262144 rows (the union over the rows).
+// This is a probabilistic bound, not a proof: it is a property of the fixed rotation and the inputs, and the load check
+// can only test it on random inputs. The term 2^-13 |w| |q| covers the float rounding of the sketch and the exact pass.
+//
+// Layout: tiles of 32 rows; the two bit planes of a tile (b1 the sign, b0 with c = 2 b0 + 4 b1 - 3) are stored each as
+// 32-bit words, word g of row l of the tile at ((tile K/128 + g/4) 32 + l) 4 + g%4, so that a warp reads 128 values of
+// each of its 32 rows with one 16-byte load per lane. The pass keeps a table of the 16 sums of every group of 4 values
+// of q in shared memory (K * 16 bytes) and adds one entry per 4 values and plane.
+
+constexpr float HSK_EPS        = 9.1f;
+constexpr int   HSK_BUILD_T    = 1024;  // threads of a block of the build and query kernels
+constexpr int   HSK_PASS_T     = 256;   // threads of a block of the pass
+constexpr int   HSK_CHECKS     = 4;     // random inputs of the load check of the sketch
+
+// the rows of the Paley matrix of size 12 (q = 11): bit j set where entry j is -1
+__constant__ uint16_t hsk_h12[12] = { 0x000, 0xb89, 0x713, 0xe25, 0xc4b, 0x897, 0x12f, 0x25d, 0x4b9, 0x971, 0x2e3, 0x5c5 };
+
+__device__ __forceinline__ float hsk_sign(const uint32_t j, const uint32_t seed) {
+    uint32_t h = j*0x9E3779B1u ^ seed;
+    h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+    return (h & 1) ? -1.0f : 1.0f;
+}
+
+// b = H b / sqrt(K) in shared memory, H = H12 (x) H_N when g == 12, else H_N (N = K / g, a power of two)
+__device__ void hsk_hadamard(float * b, const int K, const int g) {
+    const int N = K/g;
+    for (int len = 1; len < N; len <<= 1) {
+        for (int p = threadIdx.x; p < K/2; p += blockDim.x) {
+            const int c = p/(N/2), r = p%(N/2);
+            const int i = c*N + (r/len)*2*len + r%len;
+            const float a = b[i], d = b[i + len];
+            b[i] = a + d;
+            b[i + len] = a - d;
+        }
+        __syncthreads();
+    }
+    if (g == 12) {
+        for (int col = threadIdx.x; col < N; col += blockDim.x) {
+            float v[12];
+            for (int a = 0; a < 12; a++) {
+                v[a] = b[a*N + col];
+            }
+            for (int a = 0; a < 12; a++) {
+                float s = 0.0f;
+                for (int c = 0; c < 12; c++) {
+                    s += ((hsk_h12[a] >> c) & 1) ? -v[c] : v[c];
+                }
+                b[a*N + col] = s;
+            }
+        }
+        __syncthreads();
+    }
+    const float sc = rsqrtf((float) K);
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        b[j] *= sc;
+    }
+    __syncthreads();
+}
+
+__device__ void hsk_rotate(float * b, const int K, const int g) {
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        b[j] *= hsk_sign((uint32_t) j, 0x51ED2701u);
+    }
+    __syncthreads();
+    hsk_hadamard(b, K, g);
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        b[j] *= hsk_sign((uint32_t) j, 0xA5A5F00Du);
+    }
+    __syncthreads();
+    hsk_hadamard(b, K, g);
+}
+
+// the sum over the block (red: blockDim.x / WARP_SIZE floats of shared memory)
+__device__ float hsk_block_sum(float v, float * red) {
+    for (int o = WARP_SIZE/2; o > 0; o >>= 1) {
+        v += __shfl_xor_sync(0xffffffffu, v, o, WARP_SIZE);
+    }
+    __syncthreads();
+    if (threadIdx.x % WARP_SIZE == 0) {
+        red[threadIdx.x/WARP_SIZE] = v;
+    }
+    __syncthreads();
+    float s = 0.0f;
+    for (int i = 0; i < (int) blockDim.x/WARP_SIZE; i++) {
+        s += red[i];
+    }
+    __syncthreads();
+    return s;
+}
+
+// the column sums of the dequantised head (sum: K doubles, zeroed)
+__global__ void hsk_col_sums(const block_q8_0 * w, const int64_t stride_row, const int K, const int64_t V, double * sum) {
+    const int nb = K/QK8_0;
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        double s = 0.0;
+        for (int64_t i = blockIdx.x; i < V; i += gridDim.x) {
+            const block_q8_0 & q = w[i*stride_row + j/QK8_0];
+            s += (double) __half2float(q.d)*q.qs[j%QK8_0];
+        }
+        atomicAdd(&sum[j], s);
+    }
+    GGML_UNUSED(nb);
+}
+
+__global__ void hsk_mean(const double * sum, const int K, const int64_t V, float * mean) {
+    const int j = blockIdx.x*blockDim.x + threadIdx.x;
+    if (j < K) {
+        mean[j] = (float) (sum[j]/(double) V);
+    }
+}
+
+// one block per row: the rotated residual, the level code and {A, E}
+__global__ void __launch_bounds__(HSK_BUILD_T)
+hsk_build(const block_q8_0 * w, const int64_t stride_row, const float * mean, const int K, const int g, const int64_t V,
+        uint32_t * b1, uint32_t * b0, float2 * coef) {
+    extern __shared__ float sm[];
+    float * b   = sm;
+    float * red = sm + K;
+    const int W = K/32;
+    for (int64_t i = blockIdx.x; i < V; i += gridDim.x) {
+        float w2 = 0.0f;
+        for (int j = threadIdx.x; j < K; j += blockDim.x) {
+            const block_q8_0 & q = w[i*stride_row + j/QK8_0];
+            const float v = __half2float(q.d)*q.qs[j%QK8_0];
+            w2 += v*v;
+            b[j] = v - mean[j];
+        }
+        __syncthreads();
+        w2 = hsk_block_sum(w2, red);
+        hsk_rotate(b, K, g);
+        float n2 = 0.0f;
+        for (int j = threadIdx.x; j < K; j += blockDim.x) {
+            n2 += b[j]*b[j];
+        }
+        n2 = hsk_block_sum(n2, red);
+        const float nr = sqrtf(n2), rms = nr*rsqrtf((float) K);
+        // the magnitude threshold: the multiple of the rms whose code has the largest cosine with y
+        float best_cos = -1.0f, best_t = rms, best_cn = sqrtf((float) K);
+        for (int k = 0; k < 11; k++) {
+            const float t = (0.6f + 0.1f*k)*rms;
+            float sa = 0.0f, nbig = 0.0f;
+            for (int j = threadIdx.x; j < K; j += blockDim.x) {
+                const float a = fabsf(b[j]);
+                const bool big = a > t;
+                sa   += big ? 3.0f*a : a;
+                nbig += big ? 1.0f : 0.0f;
+            }
+            sa   = hsk_block_sum(sa, red);
+            nbig = hsk_block_sum(nbig, red);
+            const float cn = sqrtf((float) K + 8.0f*nbig);
+            const float c  = nr > 0.0f ? sa/(cn*nr) : 0.0f;
+            if (c > best_cos) {
+                best_cos = c;
+                best_t   = t;
+                best_cn  = cn;
+            }
+        }
+        // the planes: thread j of a warp holds value j % 32 of word j / 32 (the block has whole warps, K % 128 == 0)
+        const int64_t tile = i/32, lane = i%32;
+        for (int j = threadIdx.x; j < K; j += blockDim.x) {
+            const unsigned s  = __ballot_sync(0xffffffffu, b[j] > 0.0f);
+            const unsigned gb = __ballot_sync(0xffffffffu, fabsf(b[j]) > best_t);
+            if (j % 32 == 0) {
+                const int wd = j/32;
+                const int64_t at = ((tile*(W/4) + wd/4)*32 + lane)*4 + wd%4;
+                b1[at] = s;
+                b0[at] = ~(s ^ gb); // c = 2 b0 + 4 b1 - 3: +3 and -1 have b0 set
+            }
+        }
+        if (threadIdx.x == 0) {
+            const float slack = 1.220703125e-4f*sqrtf(w2); // 2^-13 |w|
+            if (best_cos > 1e-3f) {
+                const float s2 = fmaxf(0.0f, 1.0f - best_cos*best_cos);
+                coef[i] = make_float2(nr/(best_cn*best_cos), HSK_EPS*nr*sqrtf(s2)/(best_cos*sqrtf((float) K - 1.0f)) + slack);
+            } else {
+                // the row is its mean (or the code says nothing about it): no estimate, a bound that keeps it
+                coef[i] = make_float2(0.0f, nr > 0.0f ? INFINITY : slack);
+            }
+        }
+        __syncthreads();
+    }
+}
+
+// the query of a step: q = R x~, the table of the 16 sums of every 4 values of q (K * 4 floats), then S = sum q, |q| and
+// <m, x~> (3 floats). One block of HSK_BUILD_T threads.
+__global__ void __launch_bounds__(HSK_BUILD_T)
+hsk_query(const block_q8_1 * y, const float * mean, const int K, const int g, float * lut, float * misc) {
+    extern __shared__ float sm[];
+    float * b   = sm;
+    float * red = sm + K;
+    float mx = 0.0f;
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        const block_q8_1 & q = y[j/QK8_1];
+        b[j] = __low2float(q.ds)*q.qs[j%QK8_1];
+        mx += b[j]*mean[j];
+    }
+    __syncthreads();
+    mx = hsk_block_sum(mx, red);
+    hsk_rotate(b, K, g);
+    float s = 0.0f, n2 = 0.0f;
+    for (int j = threadIdx.x; j < K; j += blockDim.x) {
+        s  += b[j];
+        n2 += b[j]*b[j];
+    }
+    s  = hsk_block_sum(s, red);
+    n2 = hsk_block_sum(n2, red);
+    for (int e = threadIdx.x; e < K*4; e += blockDim.x) {
+        const int p = e/16, n = e%16;
+        float v = 0.0f;
+        for (int k = 0; k < 4; k++) {
+            v += ((n >> k) & 1) ? b[4*p + k] : 0.0f;
+        }
+        lut[e] = v;
+    }
+    if (threadIdx.x == 0) {
+        misc[0] = s;
+        misc[1] = sqrtf(n2);
+        misc[2] = mx;
+    }
+}
+
+// the pass: a warp per tile of 32 rows, a lane per row; the upper bound of every row into up, the largest lower bound
+// into the threshold (the key of hs_key), as the screen does
+__global__ void __launch_bounds__(HSK_PASS_T)
+hsk_pass(const uint4 * b1, const uint4 * b0, const float2 * coef, const float * lut_g, const float * misc, const int K,
+        const int64_t V, float * up, float * lo, unsigned * thr) {
+    extern __shared__ float lut[];
+    for (int e = threadIdx.x; e < K*4; e += blockDim.x) {
+        lut[e] = lut_g[e];
+    }
+    __syncthreads();
+    const float S = misc[0], qn = misc[1], mx = misc[2];
+    const int lane = threadIdx.x % WARP_SIZE;
+    const int G4 = K/128; // 16-byte groups of a row in each plane
+    const int64_t n_tiles = (V + 31)/32;
+    float lmax = -INFINITY;
+    for (int64_t tile = (int64_t) blockIdx.x*(blockDim.x/WARP_SIZE) + threadIdx.x/WARP_SIZE; tile < n_tiles;
+            tile += (int64_t) gridDim.x*(blockDim.x/WARP_SIZE)) {
+        const uint4 * c1 = b1 + tile*G4*32 + lane;
+        const uint4 * c0 = b0 + tile*G4*32 + lane;
+        float a1 = 0.0f, a0 = 0.0f;
+#pragma unroll 2
+        for (int gi = 0; gi < G4; gi++) {
+            const uint4 u = __ldg(c1 + gi*32), v = __ldg(c0 + gi*32);
+            const float * L = lut + gi*4*8*16;
+            const unsigned w1[4] = { u.x, u.y, u.z, u.w };
+            const unsigned w0[4] = { v.x, v.y, v.z, v.w };
+#pragma unroll
+            for (int k = 0; k < 4; k++) {
+#pragma unroll
+                for (int n = 0; n < 8; n++) {
+                    a1 += L[(k*8 + n)*16 + ((w1[k] >> (4*n)) & 15)];
+                    a0 += L[(k*8 + n)*16 + ((w0[k] >> (4*n)) & 15)];
+                }
+            }
+        }
+        const int64_t i = tile*32 + lane;
+        if (i < V) {
+            const float2 cf = __ldg(coef + i);
+            const float est = cf.x*(2.0f*a0 + 4.0f*a1 - 3.0f*S) + mx;
+            const float e   = cf.y*qn;
+            up[i] = est + e;
+            if (lo != nullptr) {
+                lo[i] = est - e;
+            }
+            lmax = fmaxf(lmax, est - e);
+        }
+    }
+    for (int o = WARP_SIZE/2; o > 0; o >>= 1) {
+        lmax = fmaxf(lmax, __shfl_xor_sync(0xffffffffu, lmax, o, WARP_SIZE));
+    }
+    if (lane == 0 && lmax > -INFINITY) {
+        atomicMax(thr, hs_key(lmax));
+    }
+}
+
 // ---- launches
 
 template <int BITS>
@@ -1241,6 +1575,144 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
     return -1;
 }
 
+
+// ---- the sketch: launches, build and load check
+
+// the floats of the query of a step: the table (K * 4) and S, |q|, <m, x~>
+size_t hsk_query_floats(const int64_t K) {
+    return (size_t) K*4 + 4;
+}
+
+// one sketch screen of a step of 1 row: the upper bounds into up (and the lower bounds into lo, the load check), the
+// largest lower bound into thr[0]. q: the floats of hsk_query_floats
+void hsk_run(const hs_head & h, const block_q8_1 * y, float * q, float * up, float * lo, unsigned * thr, const int nsm,
+        cudaStream_t stream) {
+    const int K = (int) h.n_embd;
+    const hsk_parts p = hsk_parts_of(h.sk, h.n_embd, h.n_vocab);
+    const size_t smem_q = ((size_t) K + HSK_BUILD_T/WARP_SIZE)*sizeof(float);
+    hsk_query<<<1, HSK_BUILD_T, smem_q, stream>>>(y, p.mean, K, h.sk_g, q, q + (size_t) K*4);
+    const int64_t n_tiles = (h.n_vocab + 31)/32;
+    const int64_t per_block = HSK_PASS_T/WARP_SIZE;
+    const unsigned blocks = (unsigned) std::min<int64_t>((n_tiles + per_block - 1)/per_block, (int64_t) nsm*16);
+    hsk_pass<<<blocks, HSK_PASS_T, (size_t) K*16, stream>>>((const uint4 *) p.b1, (const uint4 *) p.b0, p.coef, q,
+        q + (size_t) K*4, K, h.n_vocab, up, lo, thr);
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// the free memory of the device, with the memory the system reports as available on a GPU that shares it
+size_t hsk_free_memory(const int device) {
+    size_t free_b = 0, total_b = 0;
+    if (cudaMemGetInfo(&free_b, &total_b) != cudaSuccess) {
+        (void) cudaGetLastError();
+        free_b = 0;
+    }
+    int integrated = 0;
+    if (cudaDeviceGetAttribute(&integrated, cudaDevAttrIntegrated, device) != cudaSuccess) {
+        (void) cudaGetLastError();
+        integrated = 0;
+    }
+    return integrated ? std::max(free_b, hs_mem_available()) : free_b;
+}
+
+// The sketch of a head (the lock is held): built from the Q8_0 values, then checked on HSK_CHECKS random inputs against
+// the upstream mat-vec, every row: a bound that does not hold refuses the sketch (a fault of the build; on such inputs
+// the probabilistic bound fails far too rarely to be seen). Returns 1 or -1.
+int hsk_build_head(hs_head & h, const ggml_tensor * w) {
+    using namespace localai_ext_adapter;
+    const int64_t K = w->ne[0], V = w->ne[1];
+    h.sk_g = hsk_shape(K);
+    if (h.sk_g == 0) {
+        if (localai_ext::trace()) {
+            fprintf(stderr, "localai-ext: head.sketch refused: %lld values per row (a multiple of 128 up to 4096, a power of two or 12 times one)\n",
+                (long long) K);
+        }
+        return -1;
+    }
+    ggml_cuda_set_device(h.device);
+    const size_t bytes = hsk_bytes(K, V);
+    if (hsk_free_memory(h.device) < bytes + ((size_t) 1 << 30)) {
+        if (localai_ext::trace()) {
+            fprintf(stderr, "localai-ext: head.sketch does not fit: %.0f MiB needed and 1 GiB more\n", (double) bytes/1048576.0);
+        }
+        return -1;
+    }
+    void * mem = nullptr;
+    if (cudaMalloc(&mem, bytes) != cudaSuccess) {
+        (void) cudaGetLastError();
+        return -1;
+    }
+    h.sk = (uint8_t *) mem;
+    h.sk_bytes = bytes;
+    const hsk_parts p = hsk_parts_of(h.sk, K, V);
+    ggml_backend_cuda_context tmp(h.device);
+    cudaStream_t stream = tmp.stream();
+    const int nsm = hs_nsm(h.device);
+    const int64_t stride_row = (int64_t) (w->nb[1]/sizeof(block_q8_0));
+    static std::once_flag attr_once;
+    std::call_once(attr_once, [] {
+        CUDA_CHECK(cudaFuncSetAttribute(hsk_pass, cudaFuncAttributeMaxDynamicSharedMemorySize, 4096*16));
+    });
+
+    // the planes of the rows past V in the last tile stay zero, and their bounds are never written
+    CUDA_CHECK(cudaMemsetAsync(h.sk, 0, bytes, stream));
+    {
+        ggml_cuda_pool_alloc<double> sums(tmp.pool(), (size_t) K);
+        CUDA_CHECK(cudaMemsetAsync(sums.get(), 0, (size_t) K*sizeof(double), stream));
+        hsk_col_sums<<<nsm*8, 256, 0, stream>>>((const block_q8_0 *) w->data, stride_row, (int) K, V, sums.get());
+        hsk_mean<<<(unsigned) ((K + 255)/256), 256, 0, stream>>>(sums.get(), (int) K, V, p.mean);
+        CUDA_CHECK(cudaGetLastError());
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+    }
+    const size_t smem_b = ((size_t) K + HSK_BUILD_T/WARP_SIZE)*sizeof(float);
+    hsk_build<<<(unsigned) std::min<int64_t>(V, (int64_t) nsm*16), HSK_BUILD_T, smem_b, stream>>>((const block_q8_0 *) w->data, stride_row,
+        p.mean, (int) K, h.sk_g, V, p.b1, p.b0, p.coef);
+    CUDA_CHECK(cudaGetLastError());
+
+    // the load check
+    const mm_path path = mm_path::mmvq;
+    const int64_t Kp = GGML_PAD(K, MATRIX_ROW_PADDING);
+    ggml_cuda_pool_alloc<float> x(tmp.pool(), (size_t) K);
+    ggml_cuda_pool_alloc<char>  q8(tmp.pool(), mul_mat_image_bytes(path, GGML_TYPE_Q8_0, K, 1));
+    ggml_cuda_pool_alloc<float> ref(tmp.pool(), (size_t) V);
+    ggml_cuda_pool_alloc<float> up(tmp.pool(), (size_t) V);
+    ggml_cuda_pool_alloc<float> lo(tmp.pool(), (size_t) V);
+    ggml_cuda_pool_alloc<float> q(tmp.pool(), hsk_query_floats(K));
+    ggml_cuda_pool_alloc<unsigned> thr(tmp.pool(), 1);
+    ggml_cuda_pool_alloc<unsigned long long> bad(tmp.pool(), 1);
+    GGML_UNUSED(Kp);
+    unsigned long long n_bad = 0;
+    for (int c = 0; c < HSK_CHECKS && n_bad == 0; c++) {
+        hs_fill_input<<<(unsigned) ((K + 255)/256), 256, 0, stream>>>(x.get(), K, 0x5eed1234u + 7919u*(uint32_t) c);
+        CUDA_CHECK(cudaGetLastError());
+        mul_mat_image_quantize(tmp, path, GGML_TYPE_Q8_0, x.get(), q8.get(), K, 1);
+        mul_mat_image_run(tmp, path, w, x.get(), q8.get(), K, 1, ref.get());
+        CUDA_CHECK(cudaMemsetAsync(thr.get(), 0, sizeof(unsigned), stream));
+        CUDA_CHECK(cudaMemsetAsync(bad.get(), 0, sizeof(unsigned long long), stream));
+        hsk_run(h, (const block_q8_1 *) q8.get(), q.get(), up.get(), lo.get(), thr.get(), nsm, stream);
+        hs_cmp_bounds<<<(unsigned) std::min<int64_t>((V + 255)/256, 1024), 256, 0, stream>>>(ref.get(), up.get(), lo.get(), V, bad.get());
+        CUDA_CHECK(cudaGetLastError());
+        CUDA_CHECK(cudaMemcpyAsync(&n_bad, bad.get(), sizeof(n_bad), cudaMemcpyDeviceToHost, stream));
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+    }
+    if (localai_ext::trace()) {
+        fprintf(stderr, "localai-ext: head.sketch %s: %.1f MiB (%lld rows, H %s), %llu values outside their bounds on %d random inputs\n",
+            n_bad == 0 ? "built and checked" : "refused", (double) bytes/1048576.0, (long long) V, h.sk_g == 12 ? "12 x 2^a" : "2^a",
+            n_bad, HSK_CHECKS);
+    }
+    if (n_bad != 0) {
+        CUDA_CHECK(cudaFree(h.sk));
+        h.sk = nullptr;
+        h.sk_bytes = 0;
+        return -1;
+    }
+    return 1;
+}
+
+// whether a 1-row step of this node takes the sketch: the switch (or the test flag) and a head the sketch takes
+bool hsk_wanted(const ggml_tensor * op) {
+    return (localai_ext_get_params(op).flags & LOCALAI_EXT_HEAD_SCREEN_SKETCH) != 0 || localai_ext::head_sketch_mode() == 1;
+}
+
 // The timing of a step width of 2 or more at load (the lock is held): the screen pass against the upstream head of this
 // width, on the input of the load check. The screen time does not depend on the input; the exact pass of the kept tiles
 // comes on top, so the screen must leave a share of the upstream time for it. Without this rule a width whose screen is
@@ -1405,6 +1877,9 @@ bool localai_ext_cuda_head_screen_allowed(const int device, const ggml_tensor * 
     if (h == nullptr || hs_warps(*h, op->src[0], ncols) <= 0) {
         return false;
     }
+    if (ncols == 1 && h->sk_state == 0 && hsk_wanted(op)) {
+        h->sk_state = hsk_build_head(*h, op->src[0]);
+    }
     // a forced node (the op tests) takes every width the load check accepts
     if (force || ncols == 1) {
         return true;
@@ -1436,6 +1911,9 @@ void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor *
         hs_head * h = hs_get(ctx.device, w, true, idle);
         if (h != nullptr && (h->nw[ncols] != 0 || idle)) {
             nw = hs_warps(*h, w, ncols);
+            if (idle && ncols == 1 && nw > 0 && h->sk_state == 0 && hsk_wanted(dst)) {
+                h->sk_state = hsk_build_head(*h, w);
+            }
             head = *h;
         }
         ggml_cuda_set_device(ctx.device);
@@ -1462,7 +1940,9 @@ void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor *
     ggml_cuda_pool_alloc<unsigned> thr(ctx.pool(), HS_MAX_COLS + 2);
     ggml_cuda_pool_alloc<int>      list(ctx.pool(), (size_t) V);
     const int64_t n_tiles = (V + HS_TILE - 1)/HS_TILE;
-    const bool    mma     = few || hs_use_mma(ncols);
+    // localai_ext_head_sketch: a step of 1 row reads the 2-bit sketch in place of the planes (a probabilistic bound)
+    const bool    sketch  = ncols == 1 && !few && head.sk_state == 1 && hsk_wanted(dst);
+    const bool    mma     = !sketch && (few || hs_use_mma(ncols));
     ggml_cuda_pool_alloc<int>      tiles(ctx.pool(), mma || few ? (size_t) n_tiles : 1);
     ggml_cuda_pool_alloc<float>    tile_up(ctx.pool(), mma ? (size_t) n_tiles*ncols : 1);
     int * count  = (int *) (thr.get() + HS_MAX_COLS);
@@ -1471,8 +1951,13 @@ void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor *
 
     float * out = (float *) dst->data;
     const int nsm = hs_nsm(ctx.device);
-    hs_run_screen(head, ncols, few ? HS_Y_FEW : HS_Y_MMVQ, q8, few ? 0 : (int) (Kp/QK8_1), nb, V, out, nullptr, thr.get(), nsm, stream,
-        mma ? tile_up.get() : nullptr);
+    if (sketch) {
+        ggml_cuda_pool_alloc<float> q(ctx.pool(), hsk_query_floats(K));
+        hsk_run(head, (const block_q8_1 *) q8, q.get(), out, nullptr, thr.get(), nsm, stream);
+    } else {
+        hs_run_screen(head, ncols, few ? HS_Y_FEW : HS_Y_MMVQ, q8, few ? 0 : (int) (Kp/QK8_1), nb, V, out, nullptr, thr.get(), nsm, stream,
+            mma ? tile_up.get() : nullptr);
+    }
     if (mma) {
         hs_mark_tiles<<<(unsigned) ((n_tiles + 255)/256), 256, 0, stream>>>(tile_up.get(), thr.get(), ncols, n_tiles, V, list.get(), count,
             tiles.get(), tcount);
@@ -1520,6 +2005,10 @@ void localai_ext_cuda_head_screen_forget(const void * base, const size_t size) {
                 ggml_cuda_set_device(h.device);
                 CUDA_CHECK(cudaFree(h.planes));
             }
+            if (h.sk != nullptr) {
+                ggml_cuda_set_device(h.device);
+                CUDA_CHECK(cudaFree(h.sk));
+            }
             hs_heads.erase(hs_heads.begin() + (std::ptrdiff_t) i);
         } else {
             i++;
@@ -1539,6 +2028,13 @@ const char * localai_ext_cuda_head_screen_rows_switch_state(const int device) {
         return "not_used";
     }
     return hs_device_ok(device, false) && hs_rows_ok(device, false) ? "on" : "off";
+}
+
+const char * localai_ext_cuda_head_sketch_switch_state(const int device) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+        return "not_used";
+    }
+    return hs_device_ok(device, false) && localai_ext::head_sketch_mode() == 1 ? "on" : "off";
 }
 
 #else // HIP and MUSA: the op is not available, the model builder emits the upstream graph
@@ -1571,6 +2067,11 @@ const char * localai_ext_cuda_head_screen_switch_state(const int device) {
 }
 
 const char * localai_ext_cuda_head_screen_rows_switch_state(const int device) {
+    GGML_UNUSED(device);
+    return "not_used";
+}
+
+const char * localai_ext_cuda_head_sketch_switch_state(const int device) {
     GGML_UNUSED(device);
     return "not_used";
 }

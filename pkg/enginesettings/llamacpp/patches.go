@@ -556,6 +556,13 @@ var PatchSwitches = []PatchSwitch{
 		Doc: "The output head screen also for steps of 2 to 8 rows: several greedy requests decoding together and the verify rows of speculative decoding (MTP). A tensor-core screen bounds every logit and only the rows that can be the largest are computed in full, with the sums of the upstream kernel, so the greedy tokens are the same (bit-identical). Greedy requests then keep the device greedy pick instead of backend sampling. At load each step width is timed on the GPU: a width whose screen is not clearly faster than the full head keeps the full head. Needs localai_ext_head_screen. Automatic runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (the same rule as localai_ext_head_screen). On runs it on every NVIDIA GPU of compute capability 8.0 or newer. Off keeps the full head for these steps. Discrete cards keep the upstream path unless the option is on.",
 	},
 	{
+		Row: RowReplies, ChangesOutput: true, Maximum: true,
+		Quality: "Probabilistic bound: the picked token is the one of the full head unless the bound fails, about once in 2^45 tokens; the rows it keeps are computed exactly.",
+		Option:  "localai_ext_head_sketch", Env: "LLAMA_LOCALAI_EXT_HEAD_SKETCH",
+		Patch: "ggml-ext/core/localai-ext-head-screen.h", Default: PatchOff, Hardware: "NVIDIA CUDA",
+		Doc: "Reply speed of greedy replies at steps of 1 token with the output head screen (localai_ext_head_screen): the screen reads a 2-bit sketch of the head in place of its 5-bit copy (each row rotated by a fixed random rotation, two bits per value: 129 MB for the head of Qwen4-35B-A3B, 203 MB for NemoChonk Nano), and only the rows that can hold the largest value are computed exactly. The bound of the sketch is a probabilistic bound, not a proof: it holds except with a probability of about 2^-45 per token, so in very rare steps the picked token can differ from the full head. On Jetson Thor the screen of one token took 0.65 ms in place of 1.55 ms for Qwen4-35B-A3B and 0.98 ms in place of 2.33 ms for NemoChonk Nano. Off by default. The Maximum level of the replies row turns it on for NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer. On runs it on every NVIDIA GPU of compute capability 8.0 or newer. Needs localai_ext_head_screen. The idea is from the head sketch of gufo (MIT); no code of it is used.",
+	},
+	{
 		Row:    RowReplies,
 		Option: "localai_verify_ids", Env: "LLAMA_LOCALAI_VERIFY_IDS",
 		Patch: "0367-greedy-verify-rows.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
