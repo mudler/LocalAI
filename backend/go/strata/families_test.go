@@ -42,8 +42,8 @@ var _ = Describe("family table", func() {
 		Expect(ok).To(BeTrue())
 		Expect(f.refusal).ToNot(BeEmpty())
 		Expect(f.parse).To(BeNil())
-		Expect(supportedFamilies()).To(Equal("qwen, hy4, inkling or glimmer"))
-		Expect(unknownFamilyError("llama")).To(MatchError(`strata: family "llama" must be qwen, hy4, inkling or glimmer`))
+		Expect(supportedFamilies()).To(Equal("qwen, hy4, inkling, glimmer or nemochonk"))
+		Expect(unknownFamilyError("llama")).To(MatchError(`strata: family "llama" must be qwen, hy4, inkling, glimmer or nemochonk`))
 	})
 
 	It("does not know a family it was not given", func() {
@@ -73,6 +73,6 @@ var _ = Describe("family table", func() {
 		_, err := parseLoad(&pb.ModelOptions{ModelFile: dir, Options: []string{"family:deepseek41"}})
 		Expect(err).To(MatchError(ContainSubstring("family:deepseek41 is not supported")))
 		_, err = parseLoad(&pb.ModelOptions{ModelFile: dir, Options: []string{"family:llama", "engine_path:" + exe}})
-		Expect(err).To(MatchError(ContainSubstring("must be qwen, hy4, inkling or glimmer")))
+		Expect(err).To(MatchError(ContainSubstring("must be qwen, hy4, inkling, glimmer or nemochonk")))
 	})
 })

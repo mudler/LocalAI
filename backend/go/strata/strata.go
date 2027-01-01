@@ -142,6 +142,12 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 		return fmt.Errorf("strata: %w", err)
 	}
 
+	if c.nemochonk != nil {
+		for _, n := range c.nemochonk.applyInfo(eng.Ready().Info) {
+			xlog.Info("strata: " + n)
+		}
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.freed != freedAt {
@@ -162,7 +168,7 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 	}
 	s.padID, s.startID, s.padLiteral = -1, -1, nil
 	// Hy4, Inkling and Glimmer: the engine reads pictures itself, so there is no encoder to start.
-	if c.hy4 == nil && c.inkling == nil && c.glimmer == nil && c.vision != nil {
+	if c.hy4 == nil && c.inkling == nil && c.glimmer == nil && c.nemochonk == nil && c.vision != nil {
 		s.vision = newImageEncoder(*c.vision)
 		if ids, err := tok.Encode(imagePadText, true); err == nil && len(ids) == 1 {
 			s.padID = ids[0]
@@ -172,7 +178,7 @@ func (s *Strata) Load(opts *pb.ModelOptions) error {
 		}
 		s.padLiteral, _ = tok.Encode(imagePadText, false)
 	}
-	xlog.Info("strata: engine ready", "context", eng.ctxLen, "stop_supported", eng.canStop, "vision", c.vision != nil || (c.hy4 != nil && c.hy4.useVision) || (c.inkling != nil && c.inkling.useVision) || c.glimmer.useVision())
+	xlog.Info("strata: engine ready", "context", eng.ctxLen, "stop_supported", eng.canStop, "vision", c.vision != nil || (c.hy4 != nil && c.hy4.useVision) || (c.inkling != nil && c.inkling.useVision) || c.glimmer.useVision() || (c.nemochonk != nil && c.nemochonk.images))
 	return nil
 }
 
@@ -484,6 +490,8 @@ func (s *Strata) preparePrompt(tok Tokenizer, opts *pb.PredictOptions) (prepared
 			text = strings.ReplaceAll(text, marker, inklingImageText)
 		case s.cfg.glimmer != nil:
 			text = strings.ReplaceAll(text, marker, glimmerImageText)
+		case s.cfg.nemochonk != nil:
+			text = strings.ReplaceAll(text, marker, nemochonkImageText)
 		default:
 			text = strings.ReplaceAll(text, marker, visionStartText+imagePadText+visionEndText)
 		}
@@ -496,6 +504,33 @@ func (s *Strata) preparePrompt(tok Tokenizer, opts *pb.PredictOptions) (prepared
 	p.IDs = ids
 	p.Tools = flattenTools(tools)
 	return p, nil
+}
+
+// nemochonkImages writes the pictures of a request to files for the engine and
+// widens each [IMG] of the prompt to the picture's whole grid. It refuses a
+// picture unless the engine said at its start that it reads them (INFO images=1).
+func (s *Strata) nemochonkImages(tok Tokenizer, p preparedPrompt) (keys []string, ids []int, release func(), err error) {
+	n := s.cfg.nemochonk
+	switch {
+	case !n.useVision():
+		return nil, nil, nil, errors.New("strata: this model cannot read images: the Vision pack is missing (or vision is off)")
+	case !n.images:
+		return nil, nil, nil, fmt.Errorf("strata: this engine cannot read images: it did not report images=1 (engine %q)", n.engineName)
+	}
+	exp, ok := tok.(imageExpander)
+	if !ok {
+		return nil, nil, nil, errors.New("strata: the tokenizer cannot lay out picture tokens")
+	}
+	keys, files, release, err := nemochonkImageKeys(p.Images)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("strata: %w", err)
+	}
+	ids, err = exp.ExpandImages(p.IDs, files)
+	if err != nil {
+		release()
+		return nil, nil, nil, fmt.Errorf("strata: %w", err)
+	}
+	return keys, ids, release, nil
 }
 
 // expandImages encodes the images and widens each image pad token to one per
@@ -653,6 +688,8 @@ func (s *Strata) noBiasEngine() string {
 		return "the Inkling engine"
 	case s.cfg.glimmer != nil:
 		return "the Muse-Glimmer engine"
+	case s.cfg.nemochonk != nil:
+		return "the NemoChonk engine"
 	case s.cfg.noPackFlag:
 		return "the Qwen engine of a model that runs without a pack"
 	}
@@ -753,6 +790,18 @@ func (s *Strata) run(ctx context.Context, opts *pb.PredictOptions, emit func(raw
 			}
 			if imageKeys, release, err = glimmerImageKeys(p.Images); err != nil {
 				return res, fmt.Errorf("strata: %w", err)
+			}
+		}
+	} else if s.cfg.nemochonk != nil {
+		if logprobsK(opts) >= 0 {
+			return res, errors.New("strata: logprobs are not supported by the NemoChonk engine")
+		}
+		if err := nemochonkRefusePenalties(opts); err != nil {
+			return res, err
+		}
+		if len(p.Images) > 0 {
+			if imageKeys, p.IDs, release, err = s.nemochonkImages(tok, p); err != nil {
+				return res, err
 			}
 		}
 	} else if embFile, release, err = s.expandImages(vis, &p); err != nil {

@@ -7,10 +7,10 @@
 # every package separately: its release tag, its version and its SHA-256. The
 # packages come in families, each with its own pin prefix: the engine
 # (strata-engine-..., STRATA_ENGINE_*), Hy4-Flash (strata-hy4-..., STRATA_HY4_*),
-# Inkling (strata-inkling-..., STRATA_INKLING_*) and Muse-Glimmer
-# (strata-glimmer-..., STRATA_GLIMMER_*), plus the families the backend does not
-# drive yet: DeepSeek V4.1 (strata-dsv41-..., STRATA_DSV41_*), NemoChonk
-# (strata-nemochonk-..., STRATA_NEMOCHONK_*), Qwen4 (strata-q4-lite-...,
+# Inkling (strata-inkling-..., STRATA_INKLING_*), Muse-Glimmer
+# (strata-glimmer-..., STRATA_GLIMMER_*) and NemoChonk (strata-nemochonk-...,
+# STRATA_NEMOCHONK_*), plus the families the backend does not drive yet: DeepSeek
+# V4.1 (strata-dsv41-..., STRATA_DSV41_*), Qwen4 (strata-q4-lite-...,
 # STRATA_Q4LITE_*) and Ling 3.2 (strata-ling32-..., STRATA_LING32_*). The script
 # only moves the pins the Makefile has: a family without pins is skipped, so a
 # family starts being bumped the day its pins are added. To add a family, add it to

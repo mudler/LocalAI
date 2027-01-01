@@ -244,6 +244,16 @@ func (h *helperTokenizer) Prompt(req promptRequest) (promptResult, error) {
 	return promptResult{IDs: r.IDs, Images: r.Images, Thinking: r.Thinking, Force: r.Force, Tools: r.Tools}, nil
 }
 
+// ExpandImages widens each [IMG] of the prompt to the grid of its picture
+// (nemochonk_images.expand). Only the NemoChonk helper knows the op.
+func (h *helperTokenizer) ExpandImages(ids []int, files []string) ([]int, error) {
+	var r helperReply
+	if err := h.call(map[string]any{"op": "expand_images", "ids": ids, "files": files}, &r); err != nil {
+		return nil, err
+	}
+	return r.IDs, nil
+}
+
 type helperParser struct {
 	h  *helperTokenizer
 	id int

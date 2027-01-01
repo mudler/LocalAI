@@ -41,6 +41,9 @@ GOCMD=go
 # Meta Muse-Glimmer 1.5 30B likewise runs on its own engine program, strata-glimmer
 # (file strata-glimmer-...), with the pins STRATA_GLIMMER_TAG_<pkg>,
 # STRATA_GLIMMER_VERSION_<pkg> and STRATA_GLIMMER_SHA256_<pkg>.
+# Mistral 5 NemoChonk-Nano-95B-A7B likewise runs on its own engine program,
+# strata-nemochonk (file strata-nemochonk-...), with the pins STRATA_NEMOCHONK_TAG_<pkg>,
+# STRATA_NEMOCHONK_VERSION_<pkg> and STRATA_NEMOCHONK_SHA256_<pkg>.
 # ---------------------------------------------------------------------------
 STRATA_VERSION?=v0.2.44
 STRATA_COMMIT?=464a7bde8c67caf98a65a971fa8bc9856720941c
@@ -161,6 +164,37 @@ STRATA_GLIMMER_TAG_linux_x86_64_sycl?=v0.2.42
 STRATA_GLIMMER_VERSION_linux_x86_64_sycl?=0.1.94
 STRATA_GLIMMER_SHA256_linux_x86_64_sycl?=a0a4740b2978578325399261eb3d235fab2fdf5989c778ef2270a3d55d40c8c6
 
+# NemoChonk-Nano-95B-A7B engine (strata-nemochonk, a separate program; same packages per target)
+# Taken from Strata v0.2.44, the release STRATA_COMMIT belongs to, so the Python side matches the engine.
+# The SHA-256 values are the digests GitHub computed for the uploaded assets (release API).
+STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda12?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda12?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda12?=4d4bc77cd6c532816a37cbff185d5536a8717e30c2da6ed9f9a650ffed94df08
+STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda13?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda13?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda13?=c37467ac11654083f82c10183945128e0c2c4d12ed39cd00698f7277f2c62441
+STRATA_NEMOCHONK_TAG_linux_aarch64_cuda_cuda13?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_aarch64_cuda_cuda13?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_aarch64_cuda_cuda13?=1ca3f1e0c999ff7e23d4752895cf37c094c66e5d10e60fe8dcde4cec699c00ea
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx9070?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx9070?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx9070?=0e32b012e283ba516e744f07eef44505127cad306db12bc7fb1b8b608335dace
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx7900?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx7900?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx7900?=9e736db8aae55b10d3a1f9716e9145bb2ed6f8717620dc0848397299e126f03e
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_rx6000?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_rx6000?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_rx6000?=445fd7fd473bd2a78a10db0233f5d61512da914c0b42181489b16004bd3fc437
+STRATA_NEMOCHONK_TAG_linux_x86_64_hip_halo?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_hip_halo?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_hip_halo?=c730cb4ddfc6ad4587b5a11dd76b524846fa12f0e32770c959281c0773198a93
+STRATA_NEMOCHONK_TAG_linux_x86_64_sycl?=v0.2.44
+STRATA_NEMOCHONK_VERSION_linux_x86_64_sycl?=0.1.96
+STRATA_NEMOCHONK_SHA256_linux_x86_64_sycl?=bdabbd945555dca6b1e4ee88cb20518d3f2b2d93c1fc1d70883d8a714866905f
+STRATA_NEMOCHONK_TAG_macos_arm64_metal?=v0.2.44
+STRATA_NEMOCHONK_VERSION_macos_arm64_metal?=0.1.96
+STRATA_NEMOCHONK_SHA256_macos_arm64_metal?=e483f687e1b72f9507301fcbaafcc791b0a2b83dc01225bf263b6f2ac47d0231
+
 STRATA_REPO?=https://github.com/Niko1221/Strata
 
 # llama.cpp, for its gguf-py folder only (the pack tool dequantizes with it).
@@ -243,7 +277,7 @@ asset_name=strata-engine-$(STRATA_ENGINE_VERSION_$(1))-$(subst x86-64,x86_64,$(s
 # build gets an empty engines-<name>/ and the launcher refuses the model.
 # ---------------------------------------------------------------------------
 # UPPER:lower:program of each family (pin prefix, directory suffix, engine program).
-STRATA_FAMILIES:=HY4:hy4:strata-hy4 INKLING:inkling:strata-inkling GLIMMER:glimmer:strata-glimmer
+STRATA_FAMILIES:=HY4:hy4:strata-hy4 INKLING:inkling:strata-inkling GLIMMER:glimmer:strata-glimmer NEMOCHONK:nemochonk:strata-nemochonk
 STRATA_OPTIONAL_FAMILIES:=GLIMMER
 
 PBS_TRIPLE_linux_x86_64=x86_64-unknown-linux-gnu
@@ -355,22 +389,23 @@ endef
 # chat template and serve/ling32_dialect.py when it inspects a Ling 3.2 one,
 # so both files ship too (Strata v0.2.27).
 # serve/frontend.py also imports serve/nemochonk_dialect.py (Strata v0.2.37),
-# so it ships. NemoChonk models are not supported: they also need upstream's
-# strata_control package, which the backend does not ship.
+# so it ships. NemoChonk also needs upstream's strata_control package; only
+# strata_control/nemochonk_family.py ships (see below).
 # Since v0.2.38 serve/frontend.py also imports serve/muse_dialect.py (Muse tool
 # calls), serve/dsml.py (the dsml output parser) and serve/server_parts/opencc_filter.py
 # (the display-field filter); the last is the only file of that package that ships,
 # with its __init__.py.
-# Shared files for the families that are not wired yet (NemoChonk, Qwen4, Ling 3.2)
-# are fetched now so that each family can be added without a
+# Shared files for the families that are not all wired yet (NemoChonk is, Qwen4 and
+# Ling 3.2 are not) are fetched so that each family can be added without a
 # change to this list and so that the module check covers them: the tokenizer
 # tools (tools/nemochonk_tokenizer.py, tools/qwen4_tok_intake.py,
 # tools/ling32_tokenizer.py), the NemoChonk picture helper
 # (serve/nemochonk_images.py) and strata_control/nemochonk_family.py, which
 # nemochonk_dialect.py and nemochonk_tokenizer.py import lazily. Of the
 # strata_control package only that module ships, with an empty __init__.py
-# written here (upstream's imports most of the package). Nothing in the backend
-# uses them yet. serve/ds_pictures.py (DeepSeek V4.1) is not fetched: it imports
+# written here (upstream's imports most of the package). The NemoChonk family uses
+# tools/nemochonk_tokenizer.py, serve/nemochonk_images.py and nemochonk_family.py;
+# the files of the other two are not used yet. serve/ds_pictures.py (DeepSeek V4.1) is not fetched: it imports
 # strata_control.dsv41_family and serve.server, which the DeepSeek family will
 # have to settle.
 # Since v0.2.15 iq_pack.py uses strata_gguf by default. llama.cpp's gguf-py,
@@ -430,4 +465,4 @@ clean:
 
 # Also drops everything fetched: engines, Python, sources and downloads.
 purge: clean
-	rm -rf engines engines-hy4 engines-inkling engines-glimmer python strata-src sources downloads
+	rm -rf engines engines-hy4 engines-inkling engines-glimmer engines-nemochonk python strata-src sources downloads
