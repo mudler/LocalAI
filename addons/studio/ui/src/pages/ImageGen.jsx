@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 // eslint-disable-next-line no-unused-vars
 import RequestPanel from '../components/RequestPanel'
 import { useParams, useOutletContext } from 'react-router-dom'
@@ -42,6 +42,7 @@ export default function ImageGen() {
   const [sourceName, setSourceName] = useState('')
   const [sourcePreview, setSourcePreview] = useState(null)
   const [refImages, setRefImages] = useState([])
+  const runRef = useRef(null)
   const { addEntry, selectEntry, selectedEntry, historyProps } = useMediaHistory('image')
   const ws = useWorkspace({ type: 'images', entries: historyProps.entries })
   const [lastId, setLastId] = useState(null)
@@ -65,9 +66,12 @@ export default function ImageGen() {
   const item = ws.itemById(activeEntry?.id)
 
   const run = async () => {
+    if (runRef.current) return
     if (!prompt.trim()) { addToast(t('image.toasts.noPrompt'), 'warning'); return }
     if (!model) { addToast(t('image.toasts.noModel'), 'warning'); return }
 
+    const controller = new AbortController()
+    runRef.current = controller
     setLoading(true)
     setImages([])
     setError(null)
@@ -85,7 +89,8 @@ export default function ImageGen() {
     setLastRequest(body)
 
     try {
-      const data = await imageApi.generate(body)
+      const data = await imageApi.generate(body, controller.signal)
+      if (controller.signal.aborted) return
       const results = data?.data || []
       setImages(results)
       if (!results.length) {
@@ -99,16 +104,38 @@ export default function ImageGen() {
         ws.end()
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       setError(err.message)
     } finally {
-      setLoading(false)
+      if (runRef.current === controller) {
+        runRef.current = null
+        setLoading(false)
+      }
     }
+  }
+
+  const stop = () => {
+    const controller = runRef.current
+    if (!controller) return
+    controller.abort()
+    runRef.current = null
+    setLoading(false)
+    addToast(t('image.toasts.stopped'), 'info')
   }
 
   const handleRefImages = async (files) => {
     const arr = []
     for (const f of files) arr.push(await fileToBase64(f))
     setRefImages(prev => [...prev, ...arr])
+  }
+
+  // Office and some browsers put a picture of copied text next to the text, so
+  // the words win and only a clipboard without text adds a reference image.
+  const handlePaste = (e) => {
+    const files = [...e.clipboardData.files].filter(f => f.type.startsWith('image/'))
+    if (!files.length || e.clipboardData.types.includes('text/plain')) return
+    e.preventDefault()
+    handleRefImages(files)
   }
 
   // Re-run with edits: this result's values go back into the form, and the form
@@ -216,13 +243,14 @@ export default function ImageGen() {
           rows={3}
           data-changed={changed.has('prompt') || undefined}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run() } }}
+          onPaste={handlePaste}
         />
         {!prompt && <Starters type="images" onPick={setPrompt} />}
       </ComposeCard>
 
       <RunArea>
         {loading ? (
-          <JobCard label={t('image.actions.generating')} detail={[model, size, t('studio.composer.countOption', { count })].join(' · ')} tiles={count} ratio={dims ? dims.width / dims.height : 1} />
+          <JobCard label={t('image.actions.generating')} detail={[model, size, t('studio.composer.countOption', { count })].join(' · ')} tiles={count} ratio={dims ? dims.width / dims.height : 1} onStop={stop} />
         ) : error ? (
           <FailedCard message={error} onRetry={run} />
         ) : displayImages.length > 0 ? (

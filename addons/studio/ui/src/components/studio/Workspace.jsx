@@ -329,10 +329,13 @@ function useElapsed() {
 //   label    "Making your picture"
 //   detail   model, size and count as the request carries them
 //   tiles    how many placeholder tiles to draw (pictures), 0 for none
-export function JobCard({ label, detail, tiles = 0, ratio = 1 }) {
+//   onStop   cancel the run; the button stays outside the live region so its
+//            label is not announced every second with the elapsed time
+export function JobCard({ label, detail, tiles = 0, ratio = 1, onStop }) {
   const elapsed = useElapsed()
+  const { t } = useTranslation('media')
   const n = Math.min(Math.max(tiles, 0), 4)
-  return (
+  const job = (
     <div className="studio-ws-job" role="status" aria-live="polite" data-testid="ws-job">
       <div className="studio-ws-job__text">
         <p className="studio-ws-job__title"><Icon name="spinner" spin /> <span>{label}</span> <span className="studio-ws-job__time">{elapsed}</span></p>
@@ -344,6 +347,17 @@ export function JobCard({ label, detail, tiles = 0, ratio = 1 }) {
           {Array.from({ length: n }, (_, i) => <span key={i} className="dk-skeleton dk-skeleton--block studio-ws-job__tile" style={cssVars({ '--ratio': ratio })} />)}
         </div>
       )}
+    </div>
+  )
+  if (!onStop) return job
+  return (
+    <div className="studio-ws-job-row">
+      {job}
+      <div className="studio-ws-job__actions">
+        <button type="button" className="dk-btn dk-btn--secondary dk-btn--sm" data-testid="ws-stop" onClick={onStop}>
+          <Icon name="stop" /> {t('studio.workspace.stop')}
+        </button>
+      </div>
     </div>
   )
 }

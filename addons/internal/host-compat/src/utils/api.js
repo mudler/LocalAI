@@ -98,7 +98,7 @@ export const imageApi = {
     form.append('scale', String(scale))
     return handleResponse(await coreFetch('/v1/images/upscale', { method: 'POST', body: form }))
   },
-  generate: (body) => postJSON(API_CONFIG.endpoints.imageGenerations, body),
+  generate: (body, signal) => postJSON(API_CONFIG.endpoints.imageGenerations, body, signal ? { signal } : {}),
 }
 
 export const videoApi = {
