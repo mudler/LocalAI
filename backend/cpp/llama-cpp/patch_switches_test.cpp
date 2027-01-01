@@ -77,6 +77,7 @@ int main() {
         { "localai_moe_reduce_order",     "LLAMA_LOCALAI_MOE_REDUCE_ORDER",     "0377" },
         { "localai_verify_ids",           "LLAMA_LOCALAI_VERIFY_IDS",           "0367" },
         { "localai_verify_ids_taps",      "LLAMA_LOCALAI_VERIFY_IDS_TAPS",      "0390" },
+        { "localai_exact_verify",         "LLAMA_LOCALAI_EXACT_VERIFY",         "0368" },
         { "localai_q1_mmvq",              "LLAMA_LOCALAI_Q1_MMVQ",              "0333" },
         { "localai_prefill_fusion",       "LLAMA_LOCALAI_PREFILL_FUSION",       "0134" },
         { "localai_ext_hc_pre",           "LLAMA_LOCALAI_EXT_HC_PRE",           "ggml-ext" },

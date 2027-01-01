@@ -55,6 +55,11 @@ static ggml_tensor * localai_ext_build_moe_few(const llm_graph_context & g, ggml
     if (n_tokens < 1 || n_tokens > LOCALAI_EXT_MOE_FEW_MAX_BUILD_TOKENS || n_expert_used > LOCALAI_EXT_MOE_FEW_MAX_K) {
         return nullptr;
     }
+    // exact verify (patch 0368): every step keeps the upstream expert products, which the exact path runs one token
+    // at a time, so a token of a batch gets the bits of a one-token step
+    if (llama_localai_exact_verify()) {
+        return nullptr;
+    }
     if (x->type != GGML_TYPE_F32 || !ggml_is_contiguous(x) || !ggml_is_contiguous(weights)) {
         return nullptr;
     }

@@ -32,6 +32,10 @@ ggml_tensor * localai_ext_build_head_screen(const llm_graph_context & g, ggml_te
             cur->ne[1] > LOCALAI_EXT_HEAD_SCREEN_MAX_COLS || !ggml_is_contiguous(cur)) {
         return nullptr;
     }
+    // exact verify (patch 0368): every step keeps the upstream product, which the exact path runs per column
+    if (llama_localai_exact_verify()) {
+        return nullptr;
+    }
     ggml_backend_dev_t dev = g.model.dev_output();
     if (dev == nullptr || ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
         return nullptr;

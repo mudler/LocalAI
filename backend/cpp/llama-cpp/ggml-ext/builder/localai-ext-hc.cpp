@@ -59,6 +59,11 @@ static bool localai_ext_build_hc_few(const llm_graph_context & g, ggml_tensor * 
     if (x->ne[3] != 1 || x->ne[2] < 1 || x->ne[2] > LOCALAI_EXT_HC_FEW_MAX_TOKENS || x->type != GGML_TYPE_F32) {
         return false;
     }
+    // exact verify (patch 0368): the node runs the matmul kernels of its width, so every step keeps the upstream nodes,
+    // whose products the exact path gives the bits of a one-token step at every width
+    if (llama_localai_exact_verify()) {
+        return false;
+    }
     if (!g.cparams.fused_dsv4_hc_pre) {
         return localai_ext_few_refuse("the fused hyper-connection op is off in this context", il);
     }

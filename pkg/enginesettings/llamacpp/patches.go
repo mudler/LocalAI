@@ -707,6 +707,13 @@ var PatchSwitches = []PatchSwitch{
 		Patch: "0361-server-prompt-lane.patch", Default: PatchOff, Hardware: "Every backend",
 		Doc: "Reply speed while a long prompt is read: a prompt of 4096 tokens or more, with nothing to reuse, that arrives while other requests write their replies is read in a second context on the same model, on a thread of its own, beside the decode steps of the other requests, and then moved into its slot. The replies slow down less during the read. On a GPU that shares memory with the CPU, with three replies and a 16K-token prompt (Qwen4-35B-A3B), they kept 44 percent of their speed instead of 12 percent at the default share of 0.45, and the prompt took about 3 percent longer. It costs a second context: memory for the context of one slot and its compute buffer, and a host buffer for the move (at most 1 GiB). The normal path stays for a prompt read alone, a shorter prompt, a prompt that reuses a cached prefix, a prompt with images or audio, a model with one slot, a draft model or an MTP head, LoRA adapters and the MoE cache. Context checkpoints are made at the same places as on the normal path. A prototype, off by default on every device; true turns it on.",
 	},
+	{
+		ChangesOutput: true,
+		Quality:       "Each row of 2 to 64 gets the bits that the same token gets when it is decoded alone, so with one reply at a time a greedy reply with a drafter (MTP, DFlash2) is the same as without one (24 of 24 on Jetson Thor, Qwen4-35B-A3B). The last bits, and so a greedy reply, can differ from the reply with the switch off.",
+		Option:        "localai_exact_verify", Env: "LLAMA_LOCALAI_EXACT_VERIFY",
+		Patch: "0368-exact-verify.patch", Default: PatchOff, Hardware: "NVIDIA CUDA; off by default",
+		Doc: "Exact verify: each row of a small batch (2 to 64 rows, such as the verify rows of speculative decoding) gets the same bits as the same token decoded alone, so with one reply at a time a greedy reply with a drafter (MTP, DFlash2) is the same as without one: 24 of 24 replies on Jetson Thor with Qwen4-35B-A3B. Several replies decoded at once can still differ. Off by default on every device, and Maximum does not turn it on. It costs decode speed: with MTP, one reply was 38% to 43% slower on Jetson Thor and 23% to 24% slower on NVIDIA GB10, eight replies at once 52% to 61% slower; without a drafter, 20% (Thor) and 11% (GB10) slower.",
+	},
 }
 
 // GroupPatches is the editor section of the patch switches.

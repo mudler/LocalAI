@@ -300,6 +300,7 @@
             "options_localai_gpu_sample_temp": "在 GPU 上进行温度采样",
             "options_localai_gpu_sample_penalty": "在 GPU 上应用惩罚",
             "options_localai_prompt_lane": "在回复旁读取长提示词（原型）",
+            "options_localai_exact_verify": "小批量中的精确行（需手动开启，会降低解码速度）",
       "options_localai_ngram_auto": "没有草稿模型时从文本本身起草",
       "options_spec_adaptive": "自适应草稿长度（旧选项）",
       "options_spec_mode": "草稿长度"
@@ -924,6 +925,7 @@
             "options_localai_gpu_sample_temp": "温度大于 0 并使用常见过滤器（top-k、top-p、min-p）的回复：由 GPU 选出 token，因此一步不再把整个词表的 logits 复制到 CPU 再在那里采样。在 Jetson Thor 上，这项 CPU 工作在一个请求时每步耗时 0.7 毫秒，四个请求时 2.9 毫秒；GPU 只需不到 0.1 毫秒。温度 1.0 时的回复速度，一个请求快 3%，四个请求快 7%，与温度 0 相同。带有惩罚、语法、logit bias、XTC、typical-p、Mirostat、DRY、top-n-sigma 或 token 概率的请求仍走 CPU 路径，同时超过 8 个的并发请求以及做草稿的模型（MTP 或草稿模型）也是如此。固定种子时，少数抽样中的 token 可能与 CPU 的不同，因为 GPU 的求和顺序不同；分布是相同的。当加载所用的每块 GPU 都与 CPU 共享内存时默认开启。已在 DGX Spark 和 Jetson Thor 上测量；同一规则也涵盖 Jetson Orin、AMD APU 和 Vulkan 下的集成 GPU，这些设备上未测量。其他情况下关闭。",
             "options_localai_gpu_sample_penalty": "使用重复、频率或存在惩罚且惩罚窗口为 1 到 1024 个 token 的回复（多个模型系列默认设置存在惩罚）：由 GPU 应用惩罚并选出 token，因此一步不再把整个词表的 logits 复制到 CPU 再在那里采样。带有 DRY、XTC、typical-p、Mirostat、top-n-sigma、logit 偏置、语法或 token 概率的请求仍走 CPU 路径，更大的窗口、同时超过 8 个请求以及使用草稿的模型（MTP 或草稿模型）也一样。存在或频率惩罚给出与 CPU 相同的 token；对于重复惩罚，CPU 做除法的地方 GPU 乘以其倒数，因此在罕见的近似平局中另一个 token 可能胜出。当负载中所有 GPU 与 CPU 共享内存时默认开启。已在 NVIDIA GB10, Jetson Thor 上测量；同一规则也适用于 Jetson Orin、AMD APU 和 Vulkan 下的集成 GPU，这些未测量。其他情况关闭。",
             "options_localai_prompt_lane": "读取长提示词时的回复速度：一个 4096 个 token 或更长、没有可复用内容的提示词，如果在其他请求正在写回复时到达，会在同一模型上的第二个上下文中、由独立线程读取，与其他请求的解码步骤并行，然后移入它的槽位。读取期间回复的变慢更少。在与 CPU 共享内存的 GPU 上，三个回复加一个 16K token 的提示词（Qwen4-35B-A3B），在默认份额 0.45 下，回复保持了 44% 的速度，而不是 12%，提示词多用了约 3% 的时间。代价是第二个上下文：一个槽位的上下文及其计算缓冲区所需的内存，以及用于移动的主机缓冲区（最多 1 GiB）。以下情况仍走普通路径：单独读取的提示词、较短的提示词、复用缓存前缀的提示词、带图像或音频的提示词、只有一个槽位的模型、草稿模型或 MTP 头、LoRA 适配器以及 MoE 缓存。上下文检查点在与普通路径相同的位置创建。这是一个原型，在所有设备上默认关闭；true 将其开启。",
+            "options_localai_exact_verify": "精确验证：小批量（2 到 64 行，例如推测解码的验证行）中的每一行得到的比特与同一个 token 单独解码时相同，因此每次只有一个回复时，带草稿（MTP、DFlash2）的贪心回复与不带草稿时一样：在 Jetson Thor 上使用 Qwen4-35B-A3B，24 个回复中 24 个相同。同时解码的多个回复仍可能不同。所有设备上默认关闭，最大级别也不会开启它。它会降低解码速度：使用 MTP 时，单个回复在 Jetson Thor 上慢 38% 到 43%，在 NVIDIA GB10 上慢 23% 到 24%，同时八个回复慢 52% 到 61%；不带草稿时慢 20%（Thor）和 11%（GB10）。",
       "options_localai_ngram_auto": "没有草稿模型也没有 MTP 时，服务器直接从文本本身提出候选词元：它复制当前词语上一次出现之后的内容，模型会校验每个候选词元，因此输出不变。它会测量起草的代价，并在不划算的地方停止，所以部分从磁盘运行的模型不会受损。在 GB10 上用 Qwen3-8B、1 路并发时，重复输入内容的回答（代码修改、引用）快了 2.7 到 5.4 倍；其他文本与不开启时的速度相差在 1% 以内。设置了 spec_type: none 的模型永远不会得到这种起草，即使此开关打开。关闭则保持 llama.cpp 的行为：没有草稿模型就不起草。"
     },
     "fieldHints": {
@@ -1022,6 +1024,7 @@
             "options_localai_gpu_sample_temp": "温度大于 0 的回复在 GPU 上选出下一个词。速度与温度 0 相同。当 GPU 与 CPU 共享内存时默认开启（已在 DGX Spark 和 Jetson Thor 上测量）。",
             "options_localai_gpu_sample_penalty": "使用重复、频率或存在惩罚的回复在 GPU 上选出下一个词。当 GPU 与 CPU 共享内存时默认开启（已在 NVIDIA GB10, Jetson Thor 上测量）。",
             "options_localai_prompt_lane": "长提示词在第二个上下文中读取，同时其他回复继续生成，因此它们变慢更少。提示词会稍慢一些，第二个上下文需要内存。默认关闭。",
+            "options_localai_exact_verify": "每次只有一个回复时，带草稿（MTP、DFlash2）的贪心回复与不带草稿时一样。默认关闭。解码会慢 11% 到 61%。",
       "options_localai_ngram_auto": "重复提示词内容的回答（如代码修改和引用）出得更快；其他回答不会变慢。",
       "options_fit_stream": "模型无法放入系统内存时的处理方式。自动仅在模型无法放入内存时，才从 SSD 读取专家。开始终从 SSD 读取专家。关拒绝加载这样的模型并给出明确的错误，而不是从 SSD 读取。整个实例的默认值是环境变量 LOCALAI_FIT_STREAM，本设置优先于它。流式加载只从 SSD 读取，从不写入。"
     },

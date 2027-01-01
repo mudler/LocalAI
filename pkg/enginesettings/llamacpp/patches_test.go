@@ -161,6 +161,7 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 			"localai_qkv_conv":             "LLAMA_LOCALAI_QKV_CONV",
 			"localai_qkv_conv_replay":      "LLAMA_LOCALAI_QKV_CONV_REPLAY",
 			"localai_prompt_lane":          "LLAMA_LOCALAI_PROMPT_LANE",
+			"localai_exact_verify":         "LLAMA_LOCALAI_EXACT_VERIFY",
 			"localai_gdn_close_split":      "LLAMA_LOCALAI_GDN_CLOSE_SPLIT",
 			"localai_attn_glue":            "LLAMA_LOCALAI_ATTN_GLUE",
 			"localai_prefill_fusion":       "LLAMA_LOCALAI_PREFILL_FUSION",
@@ -436,8 +437,9 @@ var _ = Describe("the switches of the LocalAI llama.cpp patches", func() {
 
 		It("puts every switch in a row, or names it as one that only the list of single switches shows", func() {
 			advancedOnly := []string{
-				"localai_mxfp4_gb10",  // Experimental, opt in only for the measured expert shapes.
-				"localai_prompt_lane", // Prototype, opt in only: it costs a second context and a longer prompt for steadier replies.
+				"localai_mxfp4_gb10",   // Experimental, opt in only for the measured expert shapes.
+				"localai_prompt_lane",  // Prototype, opt in only: it costs a second context and a longer prompt for steadier replies.
+				"localai_exact_verify", // Opt in only: it gives each row of a small batch the bits of a one-row step, and costs decode speed.
 				"localai_drop_page_cache", "localai_rdna35_q6k_mmq", "localai_rdna35_fa_wmma_nogqa",
 				"localai_moe_reduce_order", // Automatic: AMD RDNA3.5 with shared memory; on other hardware only a test switch.
 				"localai_metal_moe_fewrow", "localai_metal_fa_gqa",

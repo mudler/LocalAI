@@ -277,7 +277,7 @@ test('speed rows: the Advanced fold lists every switch once, grouped by row, the
   // The options of Maximum are no single switches: only the level of their row writes them.
   assert.ok(!groups.flatMap(g => g.items).some(i => i.maxOfRow))
   assert.deepEqual(groups[3].items.map(i => i.option).sort(), [
-    'localai_drop_page_cache', 'localai_metal_fa_gqa', 'localai_metal_moe_fewrow', 'localai_moe_reduce_order', 'localai_mxfp4_gb10', 'localai_prompt_lane', 'localai_rdna35_fa_wmma_nogqa', 'localai_rdna35_q6k_mmq',
+    'localai_drop_page_cache', 'localai_exact_verify', 'localai_metal_fa_gqa', 'localai_metal_moe_fewrow', 'localai_moe_reduce_order', 'localai_mxfp4_gb10', 'localai_prompt_lane', 'localai_rdna35_fa_wmma_nogqa', 'localai_rdna35_q6k_mmq',
   ])
   // Each item says whether it changes the output, and then how.
   for (const g of groups) for (const i of g.items) assert.equal(i.changesOutput, i.quality !== '', i.id)

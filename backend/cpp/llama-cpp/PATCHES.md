@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 147 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
+applies all 148 patches through `0390-greedy-verify-rows-taps.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -183,6 +183,7 @@ description. `patch` ignores all of it.
 | `0365-state-arena.patch` | `ggml/src/ggml-cuda/` (`batch-copy.cu`, new `localai-state-arena.cu{,h}`, the registry and the report) and `common/common.{h,cpp}`, NVIDIA CUDA. The host buffers of state saves (context checkpoints, prompt-cache saves, the idle save of 0138 and the buffers a restore reads) come from one pinned host arena that is registered once at load with the flags of the batched copy; the batched copy of upstream takes the device pointer of a span inside the arena and registers nothing per copy. A freed buffer goes back to the arena and the next save reuses it. The same bytes are copied, so the states are bit-identical. The arena is the RAM prompt cache limit plus a quarter (at least 512 MiB), at most an eighth of the host memory and half of the memory available after the load (`prompt_cache_policy::state_arena_bytes`, `grpc-server.cpp` reserves it); a buffer under 1 MiB or one that does not fit takes the heap and the registration per copy, as upstream. Not on HIP and MUSA (no batched copy there). Automatic when unset: on where every CUDA device is an NVIDIA GPU that shares the memory of the CPU, compute capability 11.0 or newer (`device_rules.h`, measured on Jetson Thor); a discrete card keeps the registration per copy. `LLAMA_LOCALAI_STATE_ARENA=0` (`localai_state_arena:false`) registers every copy as upstream, `LLAMA_LOCALAI_STATE_ARENA=1` (`localai_state_arena:true`) reserves the arena on any NVIDIA GPU. `LLAMA_LOCALAI_STATE_ARENA_MIB` sets the size for tests. See "Rules for 0365". |
 | `0366-cuda-attn-glue.patch` | CUDA, the full attention layers of Qwen4 (qwen4exp), prompt batches. For batches of 32 tokens or more the sigmoid output gate and its `MUL` run in the quantizer of the `attn_output` matmul: one kernel writes the int8 image and the per-token scales of the int8 GEMM of 0122, or the q8_1 input of MMQ. With the selected attention of the QSA patches, the graph builds the q pad right after the rope, and the fused `RMS_NORM`, `MUL` and `ROPE` of upstream writes the rope into the padded tensor and clears the tail rows, so the `PAD` copy is gone. The output is bit-identical. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_ATTN_GLUE=1` (`localai_attn_glue:true`) turns both on for every NVIDIA GPU, `2` the gate only, `3` the pad only, `LLAMA_LOCALAI_ATTN_GLUE=0` (`localai_attn_glue:false`) turns both off and keeps the upstream node order. Rules below. |
 | `0367-greedy-verify-rows.patch` | Speculative decoding (an MTP or n-gram drafter), greedy replies, models with a vocabulary of 248,320 tokens (Qwen4). Extends 0108 and 0220: the device picks the token ID of each verify row (the last token and the draft tokens of each reply, up to 64 rows in a step) with the reduction of 0108, and `common_sampler_sample_and_accept_n` takes the IDs, as `common_sampler_sample` already took one. The host argmax over 248,320 logits per row, one row after the other while the GPU waits, is gone from those steps. A tie, a NaN or an infinity in a row sends the whole step to the host sampler, so the accepted tokens are those of the host path (the output is bit-identical). The step takes the IDs only when every row belongs to a reply that samples the argmax and nothing else reads the logits; a replay, a rejection test, a synthetic acceptance, a grammar, token probabilities, a logit bias, an embedding row or a prompt row keep the host path. Automatic when unset: on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer (Jetson Thor, GB10), off elsewhere. `LLAMA_LOCALAI_VERIFY_IDS=1` (`localai_verify_ids:true`) turns it on for every NVIDIA GPU of compute capability 8.0 or newer, `LLAMA_LOCALAI_VERIFY_IDS=0` (`localai_verify_ids:false`) keeps the host argmax. `LLAMA_LOCALAI_VERIFY_IDS_CHECK=1` also reads the logits of each verify step and logs every row whose device ID differs from the host argmax (tests). Rules below. |
+| `0368-exact-verify.patch` | **Opt in, off by default on every device; Maximum does not turn it on.** CUDA. Exact verify: each row of a small batch (2 to 64 rows, such as the verify rows of speculative decoding) gets the same bits as the same token decoded alone, so with one reply at a time a greedy reply with a drafter (MTP, DFlash2) is the same as without one. The CUDA kernels pick a launch geometry or another kernel from the number of rows, and each one adds up a row in another order. With the switch, a product of 2 to 64 rows runs the kernel that one row gets on chunks of columns, the experts run one token at a time, flash attention runs one launch per row with a fixed split of the keys, the graph fusions are off, and the last layer runs on every row of a prompt also without a drafter. Measured on Jetson Thor with Qwen4-35B-A3B (NVFP4): 24 of 24 greedy replies the same with MTP, DFlash2 and no drafter at one reply at a time; at eight replies at once 4 of 24 (not exact). Cost: MTP 38% to 43% slower at one reply on Thor (23% to 24% on GB10), 55% to 61% at eight (52% on GB10); no drafter 20% slower on Thor (11% on GB10). `LLAMA_LOCALAI_EXACT_VERIFY=1` (`localai_exact_verify:true`) turns it on, `LLAMA_LOCALAI_EXACT_VERIFY=0` (`localai_exact_verify:false`) or unset keeps the usual kernels. Rules below. |
 | `0375-cuda-moe-group-needs-shared-experts.patch` | CUDA, MXFP4 and Q5_0 experts at 2 to 8 tokens (extends 0016). On the default setting the grouped expert mat-vec of 0016 runs only while the entries of the window repeat experts: the expected number of entries per distinct expert, `n / (E * (1 - (1 - 1/E)^n))` for `n` = tokens times used experts over `E` experts, must be at least 1.15. A model with many experts and few used (512 with 10 used: 1.02 to 1.08 at 2 to 8 tokens) shares almost nothing, and the grouped kernel (one block of one warp per entry) was 10 to 53 percent slower per call than the upstream kernel at 2 to 6 tokens, which put plain decode at 4 streams a few percent below stock llama.cpp. 32 experts with 4 used (1.18 to 1.55 at 3 to 8 tokens) keeps the grouped kernel. `LLAMA_LOCALAI_MOE_GROUP_SMALL=1` still forces it and `0` turns it off; no new switch. Rules below. |
 | `0376-cuda-int8-dense-bf16-rows.patch` | CUDA, the int8 GEMM of 0122 and 0146 and the GDN chain of 0128, prompt batches of Qwen4 (qwen4exp) where `localai.gdn` of the ggml extension runs. With the switch on, the model builder reads the qkv rows of each gated delta net layer as BF16: it casts the qkv matmul to BF16 (`ggml_cast`) and `localai.gdn` takes the BF16 rows. On CUDA a `MUL_MAT` whose only reader is a cast to BF16 runs as one int8 GEMM that writes the BF16 rows from its epilogue (`localai-int8-dense-cast.cu`; the same rounding as the cast, so the fusion itself is bit-identical), and `chain_prepare_kernel` reads BF16 rows (widened to F32 on load). The rows move 16 KB per token where they moved 32 KB. The values are rounded to BF16 before the convolution, so the output changes. The backend takes the BF16 rows only where the int8 path takes the weight (block 8 on); the other layers keep F32 rows. Off when unset. `LLAMA_LOCALAI_GDN_QKV_BF16=1` (`localai_gdn_qkv_bf16:true`) turns it on; the Maximum level of the prompts row turns it on for NVIDIA GPUs that share memory with the CPU. Rules below. |
 | `0377-hip-moe-reduce-order.patch` | CUDA and HIP, the weighted sum of the routed experts (`moe_weighted_reduction`, used for prompt batches). A LocalAI kernel with the body of the upstream one and the grid swapped to (column blocks, tokens), so the blocks that run at the same time belong to one token and read whole expert rows. With Qwen4-35B-A3B on a Radeon 8060S (gfx1151) the upstream grid reads 1 KiB of each row at 8 KiB and 64 KiB strides and gets about 55 GB/s; the new grid takes 0.7 ms per 2048-token batch, not 2.7 ms. Bit-identical. New switch `localai_moe_reduce_order`: unset is Automatic (AMD RDNA3.5 that shares the CPU memory), `LLAMA_LOCALAI_MOE_REDUCE_ORDER=0` or `localai_moe_reduce_order:false` keeps the upstream grid, `LLAMA_LOCALAI_MOE_REDUCE_ORDER=1` or `localai_moe_reduce_order:true` runs the new grid on every GPU. Rules below. |
@@ -4180,6 +4181,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0327 `localai_gdn_close_split` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_gdn_close_split_enabled(id)` and `localai_gdn_close_enabled(id)` (0125) are both true |
 | 0366 `localai_attn_glue` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_attn_glue_enabled(id, gate)` or `localai_attn_glue_enabled(id, pad)` is true |
 | 0367 `localai_verify_ids` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_enabled(id)` is true |
+| 0368 `localai_exact_verify` | Not asked of the patch: `patch_report.h` (rule `opt_in_gpu`) reports `not_used` without a GPU, `on` when `LLAMA_LOCALAI_EXACT_VERIFY` is `1`, and `off` otherwise |
 | 0390 `localai_verify_ids_taps` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_verify_ids_taps_enabled(id)` is true (it needs `localai_verify_ids_enabled(id)`) |
 | 0342 `localai_int8_dense_band` | `not_used` on a GPU that is not NVIDIA, then `on` when `localai_int8_dense_band_enabled(cc)` and `localai_int8_dense_enabled(cc)` (0122) are both true |
 | 0376 `localai_gdn_qkv_bf16` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_gdn_qkv_bf16_enabled()` is true and the int8 path of 0122 or 0146 is on for the GPU (`localai_int8_dense_enabled(cc)` or `localai_int8_dense_wide_enabled(cc)`), else `off` |
@@ -12132,6 +12134,51 @@ Tests: `bash tests/greedy-rows.sh llama.cpp sm_121a` (sm_110a on Thor; passes fo
 with ties, NaNs, infinities and signed zeros (the script took the reduction from a range of `ggml-cuda.cu` that no longer
 compiled; the range now starts at `struct maximum`). `device_rules_test` has the row of the rule.
 
+## Rules for 0368 (exact verify)
+
+Status: carried, opt in, off by default on every device. The switch is the model option `localai_exact_verify` (`true` writes
+`LLAMA_LOCALAI_EXACT_VERIFY=1`) or the variable itself. It has no row of the quick setup, so it is in the Advanced fold of the
+editor only, and it does not take part in Maximum or in Automatic: no device rule turns it on.
+
+What it gives. Each row of a small batch (2 to 64 rows) gets the same bits as the same token decoded alone, such as the
+verify rows of speculative decoding (MTP, DFlash2). With one reply at a time a greedy reply with a drafter is then the same
+as without one.
+
+What it does not give. Several replies decoded at once are not made exact. With the unified KV cache (the default)
+the keys of a reply sit at other cells than when it decodes alone, and the split of the attention sums follows the
+cells; on the server a step can also mix prompt rows with decode rows and pass the 64-row limit. A probe with one KV
+stream per reply and decode rows only gave 768 of 768 rows exact for four replies, but the server at eight replies
+with `kv_unified:false` gave 4 to 8 of 24 replies equal, the same as without the switch.
+
+How. A product of 2 to 64 rows runs the kernel that one row gets, with the one-row geometry: MMVQ on chunks of 8, 4,
+2 and 1 columns with the warps of the one-column launch, MMVF on chunks of up to 8 columns, every other kernel one
+column at a time. MUL_MAT_ID runs one token at a time. Flash attention runs one launch per row and stream, and the
+vector kernel of one row splits the keys into a fixed number of blocks, so a row that sees more masked keys adds up
+the same sums. The sparse attention of Qwen4 keeps one key list per token. The CUDA graph fusions are off (several
+fused nodes, such as a mat-vec with its GLU, run only for one row). Row sums and means use one block size at every
+row count. The LocalAI fusions that start at a row count (glue, hc norm, prefill families, int8 dense) skip 2 to 64
+rows, and the few-token ggml-ext nodes (hc.few, moe.few, head screen, q8 few) do not run. The last layer runs on every
+row of a prompt also without a drafter, as with one, so the first token is the same.
+
+Measured. Jetson Thor, Qwen4-35B-A3B NVFP4, 24 prompts x 128 tokens, greedy. A probe compared each row of batches of
+2, 4, 8, 16 and 17 rows with the same token decoded alone: 576 of 576 rows bit-identical at each size (without the
+switch: no row bit-identical from 2 rows up). Server, one reply at a time: plain, MTP and DFlash2 gave the same 24 of 24 replies,
+and two server starts gave the same replies (without the switch plain and MTP agreed on 6 of 24, and MTP replies
+changed from start to start, because the draft length follows time). GB10 (an earlier build without the row-sum
+fix, which does not change the speed): plain and MTP 24 of 24.
+
+Cost. Decode tokens per second per reply, switch off and on, two starts per arm in ABBA order:
+
+| | Jetson Thor | NVIDIA GB10 |
+|---|---|---|
+| MTP, one reply | 73-115 -> 43-66 (38% to 43% slower) | 89-132 -> 68-101 (23% to 24% slower) |
+| MTP, eight replies | 24-29 -> 9.5-13 (55% to 61% slower) | 33-41 -> 16-20 (52% slower) |
+| no drafter, one reply | 54.9 -> 44.0 (20% slower) | 62.0 -> 55.0 (11% slower) |
+| no drafter, eight replies | 23.4 -> 13.0 (44% slower) | 27.2 -> 18.1 (33% slower) |
+| DFlash2, one reply (Thor) | 66-125 -> 38-68 (40% to 48% slower) | not measured |
+
+The experts read one token at a time dominate the cost at eight replies; the chunked dense products and the graph
+fusions that are off dominate at one reply. A prompt (more than 64 rows) keeps the usual kernels.
 ## Rules for 0375 (the grouped expert mat-vec needs shared experts)
 
 Status: carried, fixes the default of 0016; no new switch. The editor switch `localai_moe_group_small` and the variable

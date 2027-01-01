@@ -1,0 +1,726 @@
+Upstream-PR: none (LocalAI correctness switch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+Exact verify: give each row of a small batch the bits that the same token gets
+when it is decoded alone (LLAMA_LOCALAI_EXACT_VERIFY=1, off by default).
+
+The CUDA kernels pick a launch geometry or another kernel from the number of
+rows of a product (the MMVQ geometry table, few-row MMQ, MMF, the small-M
+kernel, the flash attention templates and their split of the keys). Each one
+adds up a row in another order, so the verify rows of speculative decoding
+and the rows of several replies that decode in one step differ in the last
+bits from a one-row step, and a greedy reply can change.
+
+With the switch, a batch of 2 to 64 rows gives each row the bits of a
+one-row step:
+
+- a dense product runs the kernel that one row gets, with the geometry of
+  the one-row launch, on chunks of columns: MMVQ in chunks of 8, 4, 2 and
+  1 columns with the warps of the one-column launch, MMVF in chunks of up
+  to 8 columns, every other kernel one column at a time;
+- the experts of each token (MUL_MAT_ID) run one token at a time;
+- flash attention runs one launch per query row and sequence, and the
+  split of the keys of a one-row launch no longer follows the length of
+  the cache, so a row that sees more masked keys adds up the same sums;
+- the sparse attention of Qwen4 keeps one key list per token, as in a
+  one-token step;
+- the last layer runs on every row of a prompt also without a drafter, as
+  it does with one, so the first token is the same with and without a
+  drafter;
+- the graph fusions of the CUDA backend are off, because several fused
+  nodes (a mat-vec with its GLU or bias, the shared expert, a group of
+  mat-vecs) run only for one row;
+- the row sums and means use one block size for every row count (the
+  block size followed the number of rows);
+- the LocalAI fusions that start at a row count (the glue and norm
+  fusions, the prefill fusion families, the int8 dense path) do not run
+  on 2 to 64 rows, and the few-token nodes of ggml-ext (which run the
+  kernels of their own width) do not run at all.
+
+Several replies decoded in one step are not made exact: in the unified
+KV cache the keys of a reply are at other cells than when it decodes
+alone, and the split of the attention sums follows the cells; a server
+step can also mix prompt rows with decode rows and pass 64 rows.
+
+A larger batch, such as a prompt, keeps the usual kernels. The switch
+costs decode speed: the weights are read once per chunk and the fused
+nodes run as separate kernels.
+
+diff --git a/ggml/src/ggml-cuda/fattn-common.cuh b/ggml/src/ggml-cuda/fattn-common.cuh
+index 4054d32..9780797 100644
+--- a/ggml/src/ggml-cuda/fattn-common.cuh
++++ b/ggml/src/ggml-cuda/fattn-common.cuh
+@@ -8,6 +8,7 @@
+ #include "convert.cuh"
+ #include "cp-async.cuh"
+ #include "mma.cuh"
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ 
+ #include <cstdint>
+ 
+@@ -1004,15 +1005,20 @@ void launch_fattn(
+             dst_tmp_meta.alloc((size_t(blocks_num.x) * ncols * (2 + DV/2)));
+         }
+     } else {
++        // LocalAI: exact verify (0368): the split of the keys of a one-row launch does not follow the length of the
++        // cache, so a row that sees more (masked) keys in a verify step adds up the same partial sums
++        const bool exact_split     = Q->ne[1] == 1 && Q->ne[3] == 1 && localai_exact_verify(); // LocalAI
++        const int  ntiles_KV_split = exact_split ? LOCALAI_EXACT_FA_TILES : ntiles_KV; // LocalAI
++
+         // parallel_blocks must not be larger than what the tensor size allows:
+-        parallel_blocks = std::min(parallel_blocks, ntiles_KV);
++        parallel_blocks = std::min(parallel_blocks, ntiles_KV_split); // LocalAI: exact verify (0368)
+ 
+         // If ntiles_total % blocks_per_wave != 0 then some efficiency is lost due to tail effects.
+         // Test whether parallel_blocks can be set to a higher value for better efficiency.
+         const int blocks_per_wave = nsm * max_blocks_per_sm;
+         int nwaves_best = 0;
+         int efficiency_percent_best = 0;
+-        for (int parallel_blocks_test = parallel_blocks; parallel_blocks_test <= ntiles_KV; ++parallel_blocks_test) {
++        for (int parallel_blocks_test = parallel_blocks; parallel_blocks_test <= ntiles_KV_split; ++parallel_blocks_test) { // LocalAI: 0368
+             const int nblocks_total = ntiles_dst * parallel_blocks_test;
+             const int nwaves = (nblocks_total + blocks_per_wave - 1) / blocks_per_wave;
+             const int efficiency_percent = 100 * nblocks_total / (nwaves*blocks_per_wave);
+diff --git a/ggml/src/ggml-cuda/fattn.cu b/ggml/src/ggml-cuda/fattn.cu
+index bb95e43..f15b4f0 100644
+--- a/ggml/src/ggml-cuda/fattn.cu
++++ b/ggml/src/ggml-cuda/fattn.cu
+@@ -8,6 +8,7 @@
+ #include "fattn-tile.cuh"
+ #include "fattn-vec.cuh"
+ #include "fattn.cuh"
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ #include "localai-rdna35-fa.cuh" // LocalAI: patch 0041
+ 
+ template <int ncols1>
+@@ -1272,8 +1273,66 @@ size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * d
+     return f16_extra.end - (uintptr_t) dst->data;
+ }
+ 
++// LocalAI: exact verify (0368). A query row of a batch runs alone, each sequence slice alone, so it gets the
++// configuration of a one-row step (kernel, template, split of the keys) and the bits of that step.
++static bool localai_exact_fattn(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
++    const ggml_tensor * Q    = dst->src[0];
++    const ggml_tensor * mask = dst->src[3];
++    const ggml_tensor * rows = dst->src[5];
++    const ggml_tensor * K    = dst->src[1];
++    const ggml_tensor * V    = dst->src[2];
++    if ((!localai_exact_rows(Q->ne[1]) && !(Q->ne[3] > 1 && localai_exact_rows(Q->ne[1]*Q->ne[3]))) ||
++            Q->ne[1]*Q->ne[3] > LOCALAI_EXACT_MAX_ROWS) {
++        return false;
++    }
++    // F16 keys and values only: a conversion would use the memory after dst, which a view of one row does not own
++    if (K->type != GGML_TYPE_F16 || V->type != GGML_TYPE_F16 || (K->ne[3] > 1 && (K->ne[3] != Q->ne[3] || V->ne[3] != Q->ne[3]))) {
++        return false;
++    }
++    for (int64_t i3 = 0; i3 < Q->ne[3]; ++i3) {
++        for (int64_t i1 = 0; i1 < Q->ne[1]; ++i1) {
++            ggml_tensor q = *Q;
++            q.ne[1] = 1; q.ne[3] = 1;
++            q.data  = (char *) Q->data + i1*Q->nb[1] + i3*Q->nb[3];
++            ggml_tensor m;
++            if (mask) {
++                m = *mask;
++                m.ne[1] = 1;
++                m.data  = (char *) mask->data + i1*mask->nb[1] + (mask->ne[3] > 1 ? i3*mask->nb[3] : 0);
++                m.ne[3] = 1;
++                m.view_src = nullptr; // a view of one row: the kv_max of a whole localai.qsa.mask node does not apply
++            }
++            ggml_tensor r;
++            if (rows) {
++                r = *rows;
++                r.ne[1] = 1;
++                r.data  = (char *) rows->data + i3*rows->nb[1];
++            }
++            ggml_tensor k = *K;
++            ggml_tensor v = *V;
++            if (K->ne[3] > 1) { // one stream of a cache that is not unified
++                k.ne[3] = 1; k.data = (char *) K->data + i3*K->nb[3];
++                v.ne[3] = 1; v.data = (char *) V->data + i3*V->nb[3];
++            }
++            ggml_tensor d = *dst;
++            d.ne[2] = 1; d.ne[3] = 1;
++            d.data  = (char *) dst->data + i1*dst->nb[2] + i3*dst->nb[3];
++            d.src[0] = &q;
++            d.src[1] = &k;
++            d.src[2] = &v;
++            if (mask) { d.src[3] = &m; }
++            if (rows) { d.src[5] = &r; }
++            ggml_cuda_flash_attn_ext(ctx, &d);
++        }
++    }
++    return true;
++}
++
+ void ggml_cuda_flash_attn_ext(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+     ggml_cuda_set_device(ctx.device);
++    if (localai_exact_fattn(ctx, dst)) { // LocalAI: exact verify (0368)
++        return; // LocalAI
++    }
+     switch (ggml_cuda_get_best_fattn_kernel(ggml_cuda_get_device(), dst)) {
+         case BEST_FATTN_KERNEL_NONE:
+             GGML_ABORT("fatal error");
+diff --git a/ggml/src/ggml-cuda/ggml-cuda.cu b/ggml/src/ggml-cuda/ggml-cuda.cu
+index fa696f1..dbbe05f 100644
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -1,4 +1,5 @@
+ #include "ggml-cuda.h"
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ #include "ggml-impl.h"
+ #include "ggml-backend-impl.h"
+ 
+@@ -204,7 +205,9 @@ static bool ggml_cuda_register_host_enabled() {
+ }
+ 
+ static bool ggml_cuda_fusion_disabled() {
+-    static const bool disabled = ggml_cuda_env_flag("GGML_CUDA_DISABLE_FUSION");
++    // LocalAI: exact verify (0368): several fused nodes run only for one row (a mat-vec with its GLU or bias, the
++    // shared expert, a group of mat-vecs), so a row of a batch would not get the bits of a one-row step
++    static const bool disabled = ggml_cuda_env_flag("GGML_CUDA_DISABLE_FUSION") || localai_exact_verify();
+     return disabled;
+ }
+ 
+diff --git a/ggml/src/ggml-cuda/localai-exact-mm.cuh b/ggml/src/ggml-cuda/localai-exact-mm.cuh
+new file mode 100644
+index 0000000..007594e
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-exact-mm.cuh
+@@ -0,0 +1,90 @@
++#pragma once
++
++// LocalAI: exact verify (0368), the dense matrix products. Included by mm.cu before ggml_cuda_mul_mat.
++// See localai-exact.cuh for the rule. This file picks the kernel that one column of the product gets, with the same
++// tests in the same order as ggml_cuda_mul_mat, and runs the columns in chunks that keep that kernel's arithmetic.
++
++#include "localai-exact.cuh"
++
++// mm.cu includes mmq-few.cuh, mmvf.cuh, mmvq.cuh, mm-small-k.cuh and mm-small-m.cuh before this file
++
++static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst);
++
++enum localai_exact_kind {
++    LOCALAI_EXACT_NONE,   // not a product the exact path handles: the usual dispatch
++    LOCALAI_EXACT_MMVQ,   // chunks of 8, 4, 2 and 1 columns, one-column geometry
++    LOCALAI_EXACT_MMVF,   // chunks of up to 8 columns
++    LOCALAI_EXACT_COLUMN, // one launch per column through the usual dispatch
++};
++
++static localai_exact_kind localai_exact_pick(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1,
++        const ggml_tensor * dst) {
++    if (!localai_exact_rows(src1->ne[1]) || src1->ne[2] != 1 || src1->ne[3] != 1 || src0->ne[2] != 1 || src0->ne[3] != 1 ||
++            dst->ne[2] != 1 || dst->ne[3] != 1 || src1->nb[0] != ggml_type_size(src1->type) || dst->nb[0] != ggml_type_size(dst->type) ||
++            (src1->type != GGML_TYPE_F32 && src1->type != GGML_TYPE_BF16) || (dst->type != GGML_TYPE_F32 && dst->type != GGML_TYPE_BF16)) {
++        return LOCALAI_EXACT_NONE;
++    }
++    if (src0->buffer && ggml_backend_buffer_get_usage(src0->buffer) == GGML_BACKEND_BUFFER_USAGE_COMPUTE) {
++        return LOCALAI_EXACT_COLUMN; // the padding rules of a compute-buffer weight are those of the one-column call
++    }
++    const ggml_tensor s1 = localai_exact_cols(src1, 0, 1);
++    const ggml_tensor d1 = localai_exact_cols(dst,  0, 1);
++    const int cc        = ggml_cuda_info().devices[ctx.device].cc;
++    const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
++    if (ggml_cuda_should_use_mm_small_k(src0, &s1, &d1)) {
++        return LOCALAI_EXACT_COLUMN;
++    }
++    if (GGML_CUDA_CC_IS_NVIDIA(cc) && (ggml_cuda_should_use_gemv16(src0, &s1, &d1) ||
++            ggml_cuda_should_use_mm_small_m(src0, &s1, &d1, ggml_cuda_info().devices[ctx.device].nsm))) {
++        return LOCALAI_EXACT_COLUMN;
++    }
++    const bool mmq_few = ggml_cuda_should_use_mmq_few(src0, &s1, nullptr, &d1, cc);
++    if (!mmq_few && ggml_cuda_should_use_mmvf(src0, src1->type, dst->type, cc, warp_size, 1, /*mul_mat_id =*/ false, 1)) {
++        // the BF16 one-row kernel of short rows has no multi-column form
++        return src0->type == GGML_TYPE_BF16 ? LOCALAI_EXACT_COLUMN : LOCALAI_EXACT_MMVF;
++    }
++    if (src1->type == GGML_TYPE_F32 && ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, 1, /*mul_mat_id =*/ false)) {
++        return LOCALAI_EXACT_COLUMN;
++    }
++    if (!mmq_few && ggml_cuda_should_use_mmvq(src0->type, cc, 1)) {
++        return localai_exact_mmvq_supports(src0->type) && dst->type == GGML_TYPE_F32 ? LOCALAI_EXACT_MMVQ : LOCALAI_EXACT_COLUMN;
++    }
++    return LOCALAI_EXACT_COLUMN;
++}
++
++// returns -1 when the usual dispatch runs the product, else the value ggml_cuda_mul_mat returns (1: the weight scale
++// was folded into the result)
++static int localai_exact_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst) {
++    const localai_exact_kind kind = localai_exact_pick(ctx, src0, src1, dst);
++    if (kind == LOCALAI_EXACT_NONE) {
++        return -1;
++    }
++    const int64_t n = src1->ne[1];
++    int folded = 0;
++    for (int64_t j = 0; j < n; ) {
++        int64_t c = 1;
++        if (kind == LOCALAI_EXACT_MMVQ) {
++            c = n - j >= 8 ? 8 : n - j >= 4 ? 4 : n - j >= 2 ? 2 : 1;
++        } else if (kind == LOCALAI_EXACT_MMVF) {
++            c = std::min<int64_t>(n - j, MMVF_MAX_BATCH_SIZE);
++        }
++        const ggml_tensor s = localai_exact_cols(src1, j, c);
++        ggml_tensor       d = localai_exact_cols(dst,  j, c);
++        switch (kind) {
++            case LOCALAI_EXACT_MMVQ:
++                // without the scale fold: the weight scale op after the product multiplies the same sums by the same scale
++                localai_exact_mmvq_chunk_set(c > 1);
++                ggml_cuda_mul_mat_vec_q(ctx, src0, &s, nullptr, &d, nullptr);
++                localai_exact_mmvq_chunk_set(false);
++                break;
++            case LOCALAI_EXACT_MMVF:
++                ggml_cuda_mul_mat_vec_f(ctx, src0, &s, nullptr, &d);
++                break;
++            default:
++                folded = ggml_cuda_mul_mat(ctx, src0, &s, &d) ? 1 : 0;
++                break;
++        }
++        j += c;
++    }
++    return folded;
++}
+diff --git a/ggml/src/ggml-cuda/localai-exact-mmvq.cuh b/ggml/src/ggml-cuda/localai-exact-mmvq.cuh
+new file mode 100644
+index 0000000..9eea828
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-exact-mmvq.cuh
+@@ -0,0 +1,109 @@
++#pragma once
++
++// LocalAI: exact verify (0368), the MMVQ chunk launch. Included by mmvq.cu after the kernel and the geometry helpers.
++//
++// A column of the multi-column kernel adds the same products in the same order as the one-column kernel when both run
++// with the same number of warps: the warps split the K loop the same way, the warps are added up through shared memory
++// in the same order, and the warp reduction is the same butterfly. The rows per block and the number of columns do not
++// enter the sum of a (row, column) element. So a chunk of 2, 4 or 8 columns runs with the warps of the one-column
++// launch: the Thor geometry of 0026 when that one takes the one-column launch, else the upstream table with the
++// small-K and halved-iterations rules of the one-column launch. Dense products only (no ids), F32 results, one channel.
++
++#include "localai-exact.cuh"
++
++static thread_local bool localai_exact_mmvq_chunk_on = false;
++void localai_exact_mmvq_chunk_set(const bool on) { localai_exact_mmvq_chunk_on = on; }
++bool localai_exact_mmvq_chunk() { return localai_exact_mmvq_chunk_on; }
++
++static constexpr bool localai_exact_mmvq_type(const ggml_type type) {
++    switch (type) {
++        case GGML_TYPE_Q4_0:
++        case GGML_TYPE_Q4_1:
++        case GGML_TYPE_Q5_0:
++        case GGML_TYPE_Q5_1:
++        case GGML_TYPE_Q8_0:
++        case GGML_TYPE_Q4_K:
++        case GGML_TYPE_Q5_K:
++        case GGML_TYPE_Q6_K:
++        case GGML_TYPE_MXFP4:
++        case GGML_TYPE_NVFP4:
++            return true;
++        default:
++            return false;
++    }
++}
++
++template <ggml_type type, int c_ncols, int c_nwarps, int c_rows>
++static void localai_exact_mmvq_one(
++        const void * vx, const void * vy, float * dst, const uint32_t ncols_x, const uint32_t nrows_x, const uint32_t stride_row_x,
++        const uint32_t stride_col_y, const uint32_t stride_col_dst, const int warp_size, cudaStream_t stream) {
++    const dim3 block_nums((nrows_x + c_rows - 1) / c_rows, 1, 1);
++    const dim3 block_dims(warp_size, c_nwarps, 1);
++    const ggml_cuda_kernel_launch_params launch_params(block_nums, block_dims, 0, stream);
++    const ggml_cuda_mm_fusion_args_device fusion{};
++    const uint3 one = init_fastdiv_values(1);
++    ggml_cuda_kernel_launch(mul_mat_vec_q<type, c_ncols, false, false, false, c_nwarps, c_rows>, launch_params,
++        vx, vy, (const int32_t *) nullptr, fusion, (void *) dst, GGML_TYPE_F32, ncols_x, nrows_x, make_uint3(0, 0, 0),
++        stride_row_x, stride_col_y, stride_col_dst, one, 0u, 0u, 0u, one, 0u, 0u, 0u, 0u);
++}
++
++template <ggml_type type, int c_ncols>
++static bool localai_exact_mmvq_nwarps(const int nwarps, const bool geom,
++        const void * vx, const void * vy, float * dst, const uint32_t ncols_x, const uint32_t nrows_x, const uint32_t stride_row_x,
++        const uint32_t stride_col_y, const uint32_t stride_col_dst, const int warp_size, cudaStream_t stream) {
++#define LOCALAI_EXACT_ARGS vx, vy, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, warp_size, stream
++    if (geom) { // the 0026 geometry has 4 rows per block
++        switch (nwarps) {
++            case 1: localai_exact_mmvq_one<type, c_ncols, 1, 4>(LOCALAI_EXACT_ARGS); return true;
++            case 2: localai_exact_mmvq_one<type, c_ncols, 2, 4>(LOCALAI_EXACT_ARGS); return true;
++            default: return false;
++        }
++    }
++    switch (nwarps) {
++        case 1: localai_exact_mmvq_one<type, c_ncols, 1, 2>(LOCALAI_EXACT_ARGS); return true;
++        case 2: localai_exact_mmvq_one<type, c_ncols, 2, 2>(LOCALAI_EXACT_ARGS); return true;
++        case 4: localai_exact_mmvq_one<type, c_ncols, 4, 2>(LOCALAI_EXACT_ARGS); return true;
++        case 8: localai_exact_mmvq_one<type, c_ncols, 8, 1>(LOCALAI_EXACT_ARGS); return true;
++        default: return false;
++    }
++#undef LOCALAI_EXACT_ARGS
++}
++
++// returns false when the chunk can not take the one-column geometry; the caller then launches it as usual
++template <ggml_type type>
++static bool localai_exact_mmvq_launch(
++        const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device & fusion, float * dst,
++        const int ncols_x, const int nrows_x, const int ncols_dst, const int stride_row_x, const int stride_col_y,
++        const int stride_col_dst, const int nchannels_dst, const int nsamples_dst, const int cc, const mmvq_parameter_table_id table_id,
++        const int device, const int warp_size, cudaStream_t stream) {
++    if constexpr (localai_exact_mmvq_type(type)) {
++        if (!localai_exact_mmvq_chunk() || ids != nullptr || mmvq_has_fusion(fusion) || nchannels_dst != 1 || nsamples_dst != 1 ||
++                (ncols_dst != 2 && ncols_dst != 4 && ncols_dst != 8)) {
++            return false;
++        }
++        int  nwarps = 0;
++        bool geom   = false;
++        if constexpr (type == GGML_TYPE_Q5_K || type == GGML_TYPE_Q6_K || type == GGML_TYPE_Q8_0) {
++            if (warp_size == 32 && localai_mmvq_geom_enabled(device)) {
++                nwarps = localai_mmvq_geom_nwarps(type, false, 1, nrows_x, ncols_x);
++                geom   = nwarps > 0;
++            }
++        }
++        if (!geom) {
++            static constexpr bool can_halve_iters =
++                calc_nwarps(type, 1, MMVQ_PARAMETERS_GB10, false, true) != calc_nwarps(type, 1, MMVQ_PARAMETERS_GB10);
++            const auto flags = mmvq_flags_ncols_dst_1<type>(cc, table_id, warp_size, ncols_x, false);
++            nwarps = calc_nwarps(type, 1, table_id, flags.first, can_halve_iters && flags.second);
++        }
++        switch (ncols_dst) {
++            case 2: return localai_exact_mmvq_nwarps<type, 2>(nwarps, geom, vx, vy, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, warp_size, stream);
++            case 4: return localai_exact_mmvq_nwarps<type, 4>(nwarps, geom, vx, vy, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, warp_size, stream);
++            case 8: return localai_exact_mmvq_nwarps<type, 8>(nwarps, geom, vx, vy, dst, ncols_x, nrows_x, stride_row_x, stride_col_y, stride_col_dst, warp_size, stream);
++            default: return false;
++        }
++    } else {
++        GGML_UNUSED_VARS(vx, vy, ids, fusion, dst, ncols_x, nrows_x, ncols_dst, stride_row_x, stride_col_y, stride_col_dst,
++            nchannels_dst, nsamples_dst, cc, table_id, device, warp_size, stream);
++        return false;
++    }
++}
+diff --git a/ggml/src/ggml-cuda/localai-exact.cuh b/ggml/src/ggml-cuda/localai-exact.cuh
+new file mode 100644
+index 0000000..afafc56
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-exact.cuh
+@@ -0,0 +1,60 @@
++#pragma once
++
++// LocalAI: exact verify (patch 0368, switch localai_exact_verify, LLAMA_LOCALAI_EXACT_VERIFY=1, off by default).
++//
++// Without it, row r of a batch of n rows (the verify rows of speculative decoding, or the rows of several replies that
++// decode in one step) is not always bit-identical to the same token decoded alone: the kernels pick a launch geometry
++// or another kernel from the number of rows (MMVQ geometry, few-row MMQ, MMF with TF32, the small-M kernel, flash
++// attention templates), and each one adds up a row in another order. A greedy reply that a drafter verifies can then
++// differ from the reply of plain decoding, and two runs of the same request differ when other replies share the step.
++//
++// With the switch, a dense matrix product of 2 to LOCALAI_EXACT_MAX_ROWS rows (a larger batch, such as a
++// prompt, keeps the usual kernels) runs the kernel that one row gets, in
++// that geometry, on chunks of columns, so every row adds up its products in the order of a one-row step:
++//   - MMVQ: the multi-column kernel with the warps and rows of the one-column launch, chunks of 8, 4 and 2 columns,
++//     a last single column through the normal one-column launch;
++//   - MMVF: chunks of up to 8 columns (its block size comes from the row length only);
++//   - every other one-column kernel (small K, small M, BF16 mat-vec, ...): one launch per column.
++// The experts of a token (MUL_MAT_ID) run one token at a time. Flash attention runs one launch per query row and
++// sequence (fattn.cu), and the split of the keys of a one-row launch does not follow the length of the cache
++// (fattn-common.cuh), so a row that sees more masked keys in a verify step adds up the same partial sums.
++// The cost is a slower verify pass: the weights are read once per chunk instead of once per batch.
++
++#include "ggml.h"
++
++#include <cstdint>
++#include <cstdlib>
++
++#define LOCALAI_EXACT_MAX_ROWS 64
++// the tiles of keys that the split of a one-row flash attention launch assumes, whatever the length of the cache
++#define LOCALAI_EXACT_FA_TILES 64
++
++static inline bool localai_exact_verify() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_EXACT_VERIFY");
++        return env != nullptr && atoi(env) != 0;
++    }();
++    return on;
++}
++
++static inline bool localai_exact_rows(const int64_t n) {
++    return n > 1 && n <= LOCALAI_EXACT_MAX_ROWS && localai_exact_verify();
++}
++
++// set by the exact path of ggml_cuda_mul_mat around its MMVQ chunks of 2, 4 and 8 columns (defined in mmvq.cu)
++void localai_exact_mmvq_chunk_set(bool on);
++bool localai_exact_mmvq_chunk();
++// the weight types of the multi-column MMVQ kernel of the exact path (defined in mmvq.cu)
++bool localai_exact_mmvq_supports(ggml_type type);
++
++// a view of columns [j0, j0 + n) of a 2D tensor (columns are dim 1)
++static inline ggml_tensor localai_exact_cols(const ggml_tensor * t, const int64_t j0, const int64_t n) {
++    ggml_tensor v = *t;
++    v.ne[1] = n;
++    v.data  = (char *) t->data + j0*t->nb[1];
++    v.nb[2] = v.nb[1]*n;
++    v.nb[3] = v.nb[2];
++    v.buffer = nullptr; // no cached activation image (localai.q8.few) for a view that lives on the stack
++    v.extra  = nullptr; // no convert scratch of the producer: its rows are those of the whole tensor
++    return v;
++}
+diff --git a/ggml/src/ggml-cuda/localai-glue.cu b/ggml/src/ggml-cuda/localai-glue.cu
+index 1573db4..43c30e3 100644
+--- a/ggml/src/ggml-cuda/localai-glue.cu
++++ b/ggml/src/ggml-cuda/localai-glue.cu
+@@ -1,3 +1,4 @@
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ #include "common-arch.cuh"
+ #include "common-context.cuh"
+ #include "common-launch.cuh"
+@@ -169,6 +170,7 @@ static bool localai_glue_mm_match(const ggml_backend_cuda_context * ctx, const g
+     const int cc        = ggml_cuda_info().devices[ctx->device].cc;
+     const int warp_size = ggml_cuda_info().devices[ctx->device].warp_size;
+     return GGML_CUDA_CC_IS_NVIDIA(cc) && !ggml_cuda_op_mul_mat_use_fwht(mm) &&
++            !localai_exact_rows(T) && // LocalAI: exact verify (0368) runs these products per column
+             !ggml_cuda_should_use_mmq_few(src0, src1, nullptr, mm, cc) &&
+             !ggml_cuda_should_use_mmvf(src0, src1->type, mm->type, cc, warp_size, T, false) &&
+             !ggml_cuda_should_use_mmf(src0->type, cc, warp_size, src0->ne, src0->nb, T, false) &&
+diff --git a/ggml/src/ggml-cuda/localai-hc-norm.cu b/ggml/src/ggml-cuda/localai-hc-norm.cu
+index a4915ab..9ddce04 100644
+--- a/ggml/src/ggml-cuda/localai-hc-norm.cu
++++ b/ggml/src/ggml-cuda/localai-hc-norm.cu
+@@ -1,3 +1,4 @@
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ #include "common-arch.cuh"
+ #include "common-context.cuh"
+ #include "common-launch.cuh"
+@@ -459,6 +460,10 @@ static bool localai_hc_norm_match(const ggml_backend_cuda_context * ctx, const g
+     if (rms->ne[3] != 1 || T < 32 || T > UINT16_MAX || hc < 2) {
+         return false;
+     }
++    // LocalAI: exact verify (0368) runs the products of a small batch per column, from the written norm
++    if (localai_exact_rows(T)) {
++        return false;
++    }
+     // whole q8_1 blocks of 128 values, no padding of the matmul row, the float4 path of the norm
+     if (ncols % 128 != 0 || ncols/4 > 4096 || (hc*ncols) % MATRIX_ROW_PADDING != 0) {
+         return false;
+diff --git a/ggml/src/ggml-cuda/localai-pf-registry.cu b/ggml/src/ggml-cuda/localai-pf-registry.cu
+index 4eef861..e62ca9b 100644
+--- a/ggml/src/ggml-cuda/localai-pf-registry.cu
++++ b/ggml/src/ggml-cuda/localai-pf-registry.cu
+@@ -1,5 +1,6 @@
+ // LocalAI: the registry, switches, dispatcher and report of the prefill framework (patch 0134), see localai-pf.cuh.
+ 
++#include "localai-exact.cuh" // LocalAI: exact verify (0368)
+ #include "localai-pf.cuh"
+ #include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
+ #include "localai-pf-state.cuh"
+@@ -210,6 +211,9 @@ int localai_pf_try_fuse(ggml_backend_cuda_context * ctx, ggml_cgraph * cgraph, c
+         return 0;
+     }
+     ggml_tensor * node = cgraph->nodes[i];
++    if (localai_exact_rows(std::max(node->ne[1], node->ne[2]))) { // LocalAI: exact verify (0368), a small batch keeps the plain nodes
++        return 0;
++    }
+     for (size_t k = 0; k < families().size(); ++k) {
+         family_entry & e = *families()[k];
+         if (!st->family_on[k] || e.f.anchor != node->op) {
+@@ -308,6 +312,9 @@ int localai_pf_provide_impl(ggml_backend_cuda_context & ctx, ggml_tensor * dst)
+     if (st == nullptr || ctx.curr_stream_no != 0) {
+         return -1;
+     }
++    if (localai_exact_rows(std::max(dst->ne[1], dst->ne[2]))) { // LocalAI: exact verify (0368)
++        return -1;
++    }
+     for (size_t k = 0; k < providers().size(); ++k) {
+         provider_entry & e = *providers()[k];
+         if (!st->provider_on[k] || e.p.op != dst->op) {
+diff --git a/ggml/src/ggml-cuda/mean.cu b/ggml/src/ggml-cuda/mean.cu
+index 8016752..8d852dc 100644
+--- a/ggml/src/ggml-cuda/mean.cu
++++ b/ggml/src/ggml-cuda/mean.cu
+@@ -2,6 +2,7 @@
+ #include "common-launch.cuh"
+ #include "mean.cuh"
+ #include "reduce_rows.cuh"
++#include "localai-exact.cuh" // LocalAI: 0368
+ 
+ #ifdef GGML_CUDA_USE_CUB
+ #include <cub/cub.cuh>
+@@ -31,7 +32,7 @@ void ggml_cuda_op_mean(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+     cudaStreamCaptureStatus iscapturing;
+     CUDA_CHECK(cudaStreamIsCapturing(stream, &iscapturing));
+ #endif // USE_CUDA_GRAPH
+-    if ((nrows == 1) &&
++    if (!localai_exact_verify() && (nrows == 1) && // LocalAI: 0368
+ #ifdef USE_CUDA_GRAPH
+             // Determine if CUDA graphs are effectively disabled for this context
+             // (no graph instance exists and we're not capturing, OR graphs are explicitly enabled)
+@@ -68,7 +69,7 @@ void ggml_cuda_op_mean(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+     // Heuristic for block size selection to optimize occupancy.
+     // See discussion in: https://github.com/ggml-org/llama.cpp/pull/15132
+     dim3 block_dims;
+-    if ((nrows / nsm) < 2) {
++    if ((nrows / nsm) < 2 || localai_exact_verify()) { // LocalAI: 0368, one block size for every row count
+         block_dims = dim3(512, 1, 1);
+     } else {
+         block_dims = dim3(ncols < 1024 ? 32 : 128, 1, 1);
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index a03c6be..3aa1c8c 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -14,6 +14,7 @@
+ #include "mmvq.cuh"
+ #include "mm-small-k.cuh"
+ #include "mm-small-m.cuh"
++#include "localai-exact-mm.cuh" // LocalAI: exact verify (0368)
+ 
+ #include <cctype>
+ #include <cstring>
+@@ -510,6 +511,10 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
+         return false;
+     }
+ 
++    if (const int exact = localai_exact_mul_mat(ctx, src0, src1, dst); exact >= 0) { // LocalAI: exact verify (0368)
++        return exact == 1; // LocalAI
++    }
++
+     if (localai_int8_dense_mul_mat(ctx, src0, src1, dst)) { // LocalAI 0122: int8 W8A8 for dense prompt projections
+         return false;
+     }
+@@ -655,6 +660,20 @@ static bool ggml_cuda_mul_mat_id(ggml_backend_cuda_context & ctx, ggml_tensor *
+     const ggml_tensor * src1 = dst->src[1];
+     const ggml_tensor * ids  = dst->src[2];
+ 
++    // LocalAI: exact verify (0368): a token of a few-token batch gets its experts as a one-token step does
++    if (localai_exact_rows(src1->ne[2]) && ids->ne[1] == src1->ne[2] && dst->ne[2] == src1->ne[2] && src1->ne[3] == 1 && dst->ne[3] == 1) {
++        bool folded = false;
++        for (int64_t t = 0; t < src1->ne[2]; ++t) {
++            ggml_tensor s1 = *src1; s1.ne[2] = 1; s1.data = (char *) src1->data + t*src1->nb[2]; s1.nb[3] = s1.nb[2]; s1.buffer = nullptr; s1.extra = nullptr;
++            ggml_tensor id = *ids;  id.ne[1] = 1; id.data = (char *) ids->data + t*ids->nb[1]; id.nb[2] = id.nb[1]; id.nb[3] = id.nb[1];
++            ggml_tensor d  = *dst;  d.ne[2]  = 1; d.data  = (char *) dst->data + t*dst->nb[2];  d.nb[3]  = d.nb[2];
++            d.src[1] = &s1;
++            d.src[2] = &id;
++            folded = ggml_cuda_mul_mat_id(ctx, &d);
++        }
++        return folded;
++    }
++
+     GGML_ASSERT(src1->type == GGML_TYPE_F32 || src1->type == GGML_TYPE_BF16);
+     GGML_ASSERT(dst->type  == GGML_TYPE_F32 || dst->type  == GGML_TYPE_BF16);
+ 
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index 6246c6e..e9aabf6 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1506,6 +1506,12 @@ static std::pair<bool, bool> mmvq_flags_ncols_dst_1(const int cc, const mmvq_par
+     return {small_k, !small_k && should_halve_iters()};
+ }
+ 
++#include "localai-exact-mmvq.cuh" // LocalAI: exact verify (0368)
++
++bool localai_exact_mmvq_supports(const ggml_type type) { // LocalAI: exact verify (0368)
++    return localai_exact_mmvq_type(type); // LocalAI
++} // LocalAI
++
+ template <ggml_type type>
+ static void mul_mat_vec_q_switch_ncols_dst(
+         const void * vx, const void * vy, const int32_t * ids, const ggml_cuda_mm_fusion_args_device fusion, void * dst,
+@@ -1528,6 +1534,10 @@ static void mul_mat_vec_q_switch_ncols_dst(
+     const int warp_size = ggml_cuda_info().devices[device].warp_size;
+     const mmvq_parameter_table_id table_id  = get_device_table_id(cc);
+ 
++    if (type_dst == GGML_TYPE_F32 && localai_exact_mmvq_launch<type>(vx, vy, ids, fusion, (float *) dst, ncols_x, nrows_x, ncols_dst, // LocalAI: exact verify (0368)
++            stride_row_x, stride_col_y, stride_col_dst, nchannels_dst, nsamples_dst, cc, table_id, device, warp_size, stream)) { // LocalAI
++        return; // LocalAI
++    }
+     const bool has_ids = ids != nullptr;
+ 
+     if (has_ids && ncols_dst > 1 && type_dst == GGML_TYPE_F32 && localai_mul_mat_vec_q_moe_group_launch<type>( // LocalAI: grouped by expert (0016), F32 results only
+diff --git a/ggml/src/ggml-cuda/sumrows.cu b/ggml/src/ggml-cuda/sumrows.cu
+index a72f8bf..bd98bab 100644
+--- a/ggml/src/ggml-cuda/sumrows.cu
++++ b/ggml/src/ggml-cuda/sumrows.cu
+@@ -2,6 +2,7 @@
+ #include "common-launch.cuh"
+ #include "reduce_rows.cuh"
+ #include "sumrows.cuh"
++#include "localai-exact.cuh" // LocalAI: 0368
+ 
+ void sum_rows_f32_cuda(const float * x, float * dst, const int ncols, const int nrows, cudaStream_t stream) {
+     const int  id  = ggml_cuda_get_device();
+@@ -14,7 +15,7 @@ void sum_rows_f32_cuda(const float * x, float * dst, const int ncols, const int
+         return;
+     }
+     const dim3 block_nums(nrows, 1, 1);
+-    if ((nrows / nsm) < 2) {
++    if ((nrows / nsm) < 2 || localai_exact_verify()) { // LocalAI: 0368, one block size for every row count
+         const dim3 block_dims(512, 1, 1);
+         const ggml_cuda_kernel_launch_params launch_params = ggml_cuda_kernel_launch_params(block_nums, block_dims, 0, stream);
+         ggml_cuda_kernel_launch(reduce_rows_f32</*norm=*/false>, launch_params, x, dst, ncols);
+@@ -48,7 +49,7 @@ void ggml_cuda_op_sum_rows(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+     const int id  = ggml_cuda_get_device();
+     const int nsm = ggml_cuda_info().devices[id].nsm;
+     dim3 block_dims;
+-    if ((nrows / nsm) < 2) {
++    if ((nrows / nsm) < 2 || localai_exact_verify()) { // LocalAI: 0368, one block size for every row count
+         // Increase num threads to 512 for small nrows to better hide the latency
+         block_dims = dim3(512, 1, 1);
+     } else {
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index 759e072..12004a4 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -29,6 +29,15 @@
+ #include <string>
+ #include <unordered_set>
+ 
++// LocalAI: exact verify (0368)
++bool llama_localai_exact_verify() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_EXACT_VERIFY");
++        return env != nullptr && atoi(env) != 0;
++    }();
++    return on;
++}
++
+ // dedup helpers
+ 
+ static ggml_tensor * build_attn_inp_kq_mask(
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index e2a65c3..b79692e 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -1163,6 +1163,9 @@ struct llm_graph_amax_src1 {
+     ggml_tensor * scale_s; // scale to undo on the matmul result, or nullptr
+ };
+ 
++// LocalAI: exact verify (0368), LLAMA_LOCALAI_EXACT_VERIFY=1, read once
++bool llama_localai_exact_verify();
++
+ struct llm_graph_context {
+     const llama_model & model;
+ 
+@@ -1237,13 +1240,15 @@ struct llm_graph_context {
+     void cb(ggml_tensor * cur, const char * name, int il) const;
+ 
+     // true when the last layer must be narrowed to the output rows before the nextn hidden state is captured
++    // LocalAI: with exact verify (0368) the last layer always runs on every row, as in a load with a drafter, so the
++    // last row of a prompt gets the same bits with and without a drafter
+     bool crop_before_nextn(const ggml_tensor * inp_out_ids) const {
+-        return inp_out_ids != nullptr && (!cparams.embeddings_nextn || cparams.embeddings_nextn_masked);
++        return inp_out_ids != nullptr && !llama_localai_exact_verify() && (!cparams.embeddings_nextn || cparams.embeddings_nextn_masked);
+     }
+ 
+     // true when the nextn hidden state must be narrowed to the output rows after it is captured
+     bool crop_after_nextn(const ggml_tensor * inp_out_ids) const {
+-        return inp_out_ids != nullptr && cparams.embeddings_nextn && !cparams.embeddings_nextn_masked;
++        return inp_out_ids != nullptr && (llama_localai_exact_verify() || (cparams.embeddings_nextn && !cparams.embeddings_nextn_masked));
+     }
+ 
+     //
+diff --git a/src/models/qwen4exp.cpp b/src/models/qwen4exp.cpp
+index fee27fa..6b2e9a9 100644
+--- a/src/models/qwen4exp.cpp
++++ b/src/models/qwen4exp.cpp
+@@ -926,7 +926,8 @@ public:
+         if (!cparams.flash_attn || !cparams.fused_kv_rows || !cparams.fused_top_k_mask) {
+             return 0;
+         }
+-        return ubatch.n_tokens <= 8*ubatch.n_seqs_unq && ubatch.n_tokens <= 64 ? 1 : 8;
++        // LocalAI: exact verify (0368): every token of a small batch keeps its own list, as in a one-token step
++        return (ubatch.n_tokens <= 8*ubatch.n_seqs_unq || llama_localai_exact_verify()) && ubatch.n_tokens <= 64 ? 1 : 8;
+     }
+ 
+     ggml_tensor * k_idxs        = nullptr; // I64 [n_tokens]

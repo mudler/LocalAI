@@ -3233,6 +3233,21 @@
       "quality": "The lane reads a prompt in the steps of a prompt read alone, so the output is that of the prompt read with no other request decoding. On the normal path a prompt read beside decoding requests can be cut into other steps, so the last bits, and a greedy reply, can differ from the reply with the lane off. On the CPU, with the steps aligned, the reply was the same and the moved state byte-identical."
     },
     {
+      "key": "localai_exact_verify",
+      "target": "option",
+      "path": "options",
+      "option": "localai_exact_verify",
+      "type": "bool",
+      "default": "off",
+      "doc": "Exact verify: each row of a small batch (2 to 64 rows, such as the verify rows of speculative decoding) gets the same bits as the same token decoded alone, so with one reply at a time a greedy reply with a drafter (MTP, DFlash2) is the same as without one: 24 of 24 replies on Jetson Thor with Qwen4-35B-A3B. Several replies decoded at once can still differ. Off by default on every device, and Maximum does not turn it on. It costs decode speed: with MTP, one reply was 38% to 43% slower on Jetson Thor and 23% to 24% slower on NVIDIA GB10, eight replies at once 52% to 61% slower; without a drafter, 20% (Thor) and 11% (GB10) slower.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXACT_VERIFY",
+      "hardware": "NVIDIA CUDA; off by default",
+      "changes_output": true,
+      "quality": "Each row of 2 to 64 gets the bits that the same token gets when it is decoded alone, so with one reply at a time a greedy reply with a drafter (MTP, DFlash2) is the same as without one (24 of 24 on Jetson Thor, Qwen4-35B-A3B). The last bits, and so a greedy reply, can differ from the reply with the switch off."
+    },
+    {
       "key": "localai_maximum_prompts",
       "target": "option",
       "path": "options",
