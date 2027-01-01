@@ -131,6 +131,15 @@ int main() {
     screen_all.greedy_device_ids = true;
     check(use_backend_sampling(screen_all, plain, 16), "head screen rows: another request kind at 16 is not changed");
 
+    // The head sketch of a GPU with no device pick: only a lone greedy request keeps off the backend.
+    backend_sampling_model sketch_one = only;
+    sketch_one.greedy_device_ids = true;
+    sketch_one.greedy_device_ids_max_slots = 1;
+    check(!use_backend_sampling(sketch_one, greedy, 1), "head sketch: one greedy request keeps off the backend");
+    check(use_backend_sampling(sketch_one, greedy, 2), "head sketch: two greedy requests are sampled on the backend");
+    check(use_backend_sampling(sketch_one, greedy, 8), "head sketch: eight greedy requests are sampled on the backend");
+    check(!use_backend_sampling(sketch_one, plain, 1), "head sketch: another request kind keeps the CPU at 1");
+
     // The chain of a request.
     backend_sampling_chain chain;
     check(!backend_sampling_greedy_chain(chain), "no greedy pick, no greedy chain");

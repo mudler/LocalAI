@@ -323,6 +323,26 @@ static bool localai_head_screen_rows_on() {
     return true;
 }
 
+// Whether the head sketch (localai_ext_head_sketch, LLAMA_LOCALAI_EXT_HEAD_SKETCH) runs for a step of 1 row on every
+// GPU of this load where the library has no device greedy pick: an AMD GPU that shares the memory of the CPU, with
+// 32-lane waves, the test the HIP backend makes for each device (localai-ext-head-screen.cu). The switch is read after
+// the Maximum level has written it. A load with a sketch keeps a lone greedy request off the backend sampling so that
+// the step takes the head screen; several requests keep it, as the host then reads the full head of each step.
+static bool localai_head_sketch_one_slot_on() {
+    const char * sk = std::getenv("LLAMA_LOCALAI_EXT_HEAD_SKETCH");
+    const char * sc = std::getenv("LLAMA_LOCALAI_EXT_HEAD_SCREEN");
+    const auto & gpus = localai_load_gpus();
+    if (gpus.empty() || sk == nullptr || *sk == '\0' || std::atoi(sk) == 0 || (sc != nullptr && *sc != '\0' && std::atoi(sc) == 0)) {
+        return false;
+    }
+    for (const auto & d : gpus) {
+        if (d.v != localai_dev::vendor::amd || !d.shares_cpu_memory || d.warp_size != 32) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // configure_backend_sampling records, at load, what backend_sampling:auto
 // needs to know about the model.
 static void configure_backend_sampling(const common_params & params, int n_vocab) {
@@ -358,7 +378,12 @@ static void configure_backend_sampling(const common_params & params, int n_vocab
     const bool pick_vocab = false;
     (void) n_vocab;
 #endif
-    backend_sampling_auto_model.greedy_device_ids = !speculative && pick_vocab && localai_head_screen_rows_on();
+    const bool screen_rows = localai_head_screen_rows_on();
+    const bool sketch_one  = !screen_rows && localai_head_sketch_one_slot_on();
+    backend_sampling_auto_model.greedy_device_ids = !speculative && pick_vocab && (screen_rows || sketch_one);
+    if (sketch_one) {
+        backend_sampling_auto_model.greedy_device_ids_max_slots = 1;
+    }
     if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default || penalty_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;

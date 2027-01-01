@@ -34,6 +34,12 @@
 // upstream value lies within its bounds.
 // When no count matches, or a bound fails, the node is refused for that step width and the upstream head runs.
 
+// HIP: the 2-bit sketch of a 1-row step and its exact pass are built (the 5-bit planes, the tensor-core screens and the
+// few-row exact pass are CUDA only); the adapter shows its helpers to a unit that defines this before it includes it
+#if defined(GGML_USE_HIP)
+#define LOCALAI_EXT_HIP_HEAD 1
+#endif
+
 #include "localai-ext-adapter.cuh"
 #include "../localai-ext/localai-ext-switches.h"
 
@@ -45,7 +51,7 @@
 #include <mutex>
 #include <vector>
 
-#ifdef LOCALAI_EXT_CUDA
+#if defined(LOCALAI_EXT_CUDA) || defined(LOCALAI_EXT_HIP_HEAD)
 
 namespace {
 
@@ -204,6 +210,7 @@ __device__ __forceinline__ float hs_unkey(const unsigned k) {
     return __uint_as_float((k >> 31) ? (k & 0x7fffffffu) : ~k);
 }
 
+#ifdef LOCALAI_EXT_CUDA
 // ---- the planes
 
 // one thread per block of 32 values: the high nibbles, the extra bits and the scale of the block
@@ -408,6 +415,8 @@ hs_screen(const uint8_t * planes, const size_t row_bytes, const block_q8_1 * y, 
     }
 }
 
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
+
 // every value becomes minus infinity; a row whose upper bound reaches the threshold of a column goes to the list, and its
 // tile of 16 rows to the tile list (tiles may be null)
 __global__ void hs_mark(float * dst, const unsigned * thr, const int ncols, const int64_t n_rows, int * list, int * count,
@@ -428,7 +437,7 @@ __global__ void hs_mark(float * dst, const unsigned * thr, const int ncols, cons
                 v = -INFINITY;
             }
         }
-        const unsigned mask = __ballot_sync(0xffffffffu, keep);
+        const unsigned mask = (unsigned) ggml_cuda_ballot(keep);
         if (mask == 0) {
             continue;
         }
@@ -441,13 +450,14 @@ __global__ void hs_mark(float * dst, const unsigned * thr, const int ncols, cons
         if (lane == __ffs(mask) - 1) {
             base = atomicAdd(count, __popc(mask));
         }
-        base = __shfl_sync(0xffffffffu, base, __ffs(mask) - 1);
+        base = ggml_cuda_shfl(base, __ffs(mask) - 1, WARP_SIZE);
         if (keep) {
             list[base + __popc(mask & ((1u << lane) - 1u))] = (int) r;
         }
     }
 }
 
+#ifdef LOCALAI_EXT_CUDA
 // The tiles of 16 rows whose largest upper bound is not below the threshold of some column (the tensor-core screen): the
 // tile list (few-row exact pass) and the list of their rows (mat-vec exact pass). Every row of a kept tile gets its exact
 // value; a row that can hold the largest value of a column is in a kept tile.
@@ -476,6 +486,8 @@ __global__ void hs_mark_tiles(const float * tile_up, const unsigned * thr, const
         }
     }
 }
+
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
 
 // ---- the exact pass: the rows of the list (or every row) with the code of mul_mat_vec_q<GGML_TYPE_Q8_0, NC> (mmvq.cu)
 // for one row per block of NW warps
@@ -528,6 +540,7 @@ hs_exact(const void * vx, const int64_t stride_row_x, const block_q8_1 * y, cons
     }
 }
 
+#ifdef LOCALAI_EXT_CUDA
 // ---- 2 to 8 columns: the screen on int8 tensor cores, and the exact pass of the few-row MMQ
 //
 // The screen of hs_screen does the dot products of each column one after the other, so its time grows with the columns.
@@ -795,7 +808,7 @@ hs_screen_mma(const uint8_t * planes, const size_t row_bytes, const void * y, co
             for (int q = 0; q < 2; q++) {
 #pragma unroll
                 for (int o = 4; o < WARP_SIZE; o *= 2) {
-                    tile_u[q] = fmaxf(tile_u[q], __shfl_xor_sync(0xffffffffu, tile_u[q], o));
+                    tile_u[q] = fmaxf(tile_u[q], ggml_cuda_shfl_xor(tile_u[q], o, WARP_SIZE));
                 }
                 if (g == 0 && 2*t + q < NC) {
                     tile_up[(int64_t) (2*t + q)*n_tiles + tile] = tile_u[q];
@@ -808,7 +821,7 @@ hs_screen_mma(const uint8_t * planes, const size_t row_bytes, const void * y, co
     for (int q = 0; q < 2; q++) {
 #pragma unroll
         for (int o = 4; o < WARP_SIZE; o *= 2) {
-            lane_best[q] = fmaxf(lane_best[q], __shfl_xor_sync(0xffffffffu, lane_best[q], o));
+            lane_best[q] = fmaxf(lane_best[q], ggml_cuda_shfl_xor(lane_best[q], o, WARP_SIZE));
         }
     }
     if (g == 0) {
@@ -921,6 +934,8 @@ hs_exact_few(const char * x, const int64_t stride_row_x, const int4 * y, const i
 #endif
 }
 
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
+
 // ---- the check: the values of the node against the upstream ones
 
 __global__ void hs_cmp_bits(const float * a, const float * b, const int64_t n, unsigned long long * bad) {
@@ -1029,6 +1044,23 @@ constexpr int   HSK_CHECKS     = 4;     // random inputs of the load check of th
 // the rows of the Paley matrix of size 12 (q = 11): bit j set where entry j is -1
 __constant__ uint16_t hsk_h12[12] = { 0x000, 0xb89, 0x713, 0xe25, 0xc4b, 0x897, 0x12f, 0x25d, 0x4b9, 0x971, 0x2e3, 0x5c5 };
 
+// a read-only load of the sketch planes (HIP has no __ldg for every type)
+__device__ __forceinline__ uint4 hsk_ldg(const uint4 * p) {
+#if defined(GGML_USE_HIP)
+    return *p;
+#else
+    return __ldg(p);
+#endif
+}
+
+__device__ __forceinline__ float2 hsk_ldg(const float2 * p) {
+#if defined(GGML_USE_HIP)
+    return *p;
+#else
+    return __ldg(p);
+#endif
+}
+
 __device__ __forceinline__ float hsk_sign(const uint32_t j, const uint32_t seed) {
     uint32_t h = j*0x9E3779B1u ^ seed;
     h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
@@ -1087,7 +1119,7 @@ __device__ void hsk_rotate(float * b, const int K, const int g) {
 // the sum over the block (red: blockDim.x / WARP_SIZE floats of shared memory)
 __device__ float hsk_block_sum(float v, float * red) {
     for (int o = WARP_SIZE/2; o > 0; o >>= 1) {
-        v += __shfl_xor_sync(0xffffffffu, v, o, WARP_SIZE);
+        v += ggml_cuda_shfl_xor(v, o, WARP_SIZE);
     }
     __syncthreads();
     if (threadIdx.x % WARP_SIZE == 0) {
@@ -1172,8 +1204,8 @@ hsk_build(const block_q8_0 * w, const int64_t stride_row, const float * mean, co
         // the planes: thread j of a warp holds value j % 32 of word j / 32 (the block has whole warps, K % 128 == 0)
         const int64_t tile = i/32, lane = i%32;
         for (int j = threadIdx.x; j < K; j += blockDim.x) {
-            const unsigned s  = __ballot_sync(0xffffffffu, b[j] > 0.0f);
-            const unsigned gb = __ballot_sync(0xffffffffu, fabsf(b[j]) > best_t);
+            const unsigned s  = (unsigned) ggml_cuda_ballot(b[j] > 0.0f);
+            const unsigned gb = (unsigned) ggml_cuda_ballot(fabsf(b[j]) > best_t);
             if (j % 32 == 0) {
                 const int wd = j/32;
                 const int64_t at = ((tile*(W/4) + wd/4)*32 + lane)*4 + wd%4;
@@ -1255,7 +1287,7 @@ hsk_pass(const uint4 * b1, const uint4 * b0, const float2 * coef, const float * 
         float a1 = 0.0f, a0 = 0.0f;
 #pragma unroll 2
         for (int gi = 0; gi < G4; gi++) {
-            const uint4 u = __ldg(c1 + gi*32), v = __ldg(c0 + gi*32);
+            const uint4 u = hsk_ldg(c1 + gi*32), v = hsk_ldg(c0 + gi*32);
             const float * L = lut + gi*4*8*16;
             const unsigned w1[4] = { u.x, u.y, u.z, u.w };
             const unsigned w0[4] = { v.x, v.y, v.z, v.w };
@@ -1270,7 +1302,7 @@ hsk_pass(const uint4 * b1, const uint4 * b0, const float2 * coef, const float * 
         }
         const int64_t i = tile*32 + lane;
         if (i < V) {
-            const float2 cf = __ldg(coef + i);
+            const float2 cf = hsk_ldg(coef + i);
             const float est = cf.x*(2.0f*a0 + 4.0f*a1 - 3.0f*S) + mx;
             const float e   = cf.y*qn;
             up[i] = est + e;
@@ -1281,7 +1313,7 @@ hsk_pass(const uint4 * b1, const uint4 * b0, const float2 * coef, const float * 
         }
     }
     for (int o = WARP_SIZE/2; o > 0; o >>= 1) {
-        lmax = fmaxf(lmax, __shfl_xor_sync(0xffffffffu, lmax, o, WARP_SIZE));
+        lmax = fmaxf(lmax, ggml_cuda_shfl_xor(lmax, o, WARP_SIZE));
     }
     if (lane == 0 && lmax > -INFINITY) {
         atomicMax(thr, hs_key(lmax));
@@ -1290,6 +1322,7 @@ hsk_pass(const uint4 * b1, const uint4 * b0, const float2 * coef, const float * 
 
 // ---- launches
 
+#ifdef LOCALAI_EXT_CUDA
 template <int BITS>
 void hs_launch_screen(const int ncols, const uint8_t * planes, const size_t row_bytes, const block_q8_1 * y, const int stride_col_y,
         const int nb, const int64_t n_rows, float * up, float * lo, unsigned * thr, const int nsm, cudaStream_t stream) {
@@ -1306,6 +1339,8 @@ void hs_launch_screen(const int ncols, const uint8_t * planes, const size_t row_
     CUDA_CHECK(cudaGetLastError());
 }
 
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
+
 void hs_launch_exact(const int nw, const int ncols, const void * vx, const int64_t stride_row_x, const block_q8_1 * y,
         const int stride_col_y, const int blocks_per_row_x, const int * list, const int * count, const int64_t n_rows, float * dst,
         const int grid, cudaStream_t stream) {
@@ -1314,6 +1349,7 @@ void hs_launch_exact(const int nw, const int ncols, const void * vx, const int64
         case 4: HS_EXACT_CALL(4, NC); break; case 8: HS_EXACT_CALL(8, NC); break; default: GGML_ABORT("localai.head.screen: %d warps", nw); }
     switch (ncols) {
         case 1: HS_EXACT_NW(1) break;
+#ifdef LOCALAI_EXT_CUDA
         case 2: HS_EXACT_NW(2) break;
         case 3: HS_EXACT_NW(3) break;
         case 4: HS_EXACT_NW(4) break;
@@ -1321,6 +1357,7 @@ void hs_launch_exact(const int nw, const int ncols, const void * vx, const int64
         case 6: HS_EXACT_NW(6) break;
         case 7: HS_EXACT_NW(7) break;
         case 8: HS_EXACT_NW(8) break;
+#endif
         default: GGML_ABORT("localai.head.screen: %d columns", ncols);
     }
 #undef HS_EXACT_NW
@@ -1328,6 +1365,7 @@ void hs_launch_exact(const int nw, const int ncols, const void * vx, const int64
     CUDA_CHECK(cudaGetLastError());
 }
 
+#ifdef LOCALAI_EXT_CUDA
 // one launch of a hs_screen_mma instance: the shared memory limit raised once per instance (the template parameters
 // make the static flags of CUDA_SET_SHARED_MEMORY_LIMIT one per instance) for the largest head, a grid of as many blocks
 // as fit on the device at once (each warp then walks the tiles)
@@ -1409,6 +1447,8 @@ void hs_run_screen(const hs_head & h, const int ncols, const int yf, const void 
     }
 }
 
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
+
 int hs_nsm(const int device) {
     return ggml_cuda_info().devices[device].nsm;
 }
@@ -1433,6 +1473,18 @@ size_t hs_mem_available() {
     return kb*1024;
 }
 
+#ifndef LOCALAI_EXT_CUDA
+// HIP: the sketch needs no planes
+bool hs_build(hs_head & h, const ggml_tensor * w, const bool force) {
+    GGML_UNUSED(w);
+    GGML_UNUSED(force);
+    h.bits      = 0;
+    h.row_bytes = 0;
+    h.bytes     = 0;
+    h.planes    = nullptr;
+    return true;
+}
+#else
 bool hs_build(hs_head & h, const ggml_tensor * w, const bool force) {
     const int nb   = (int) (w->ne[0]/QK8_0);
     h.bits      = localai_ext::head_screen_bits();
@@ -1483,6 +1535,7 @@ bool hs_build(hs_head & h, const ggml_tensor * w, const bool force) {
     }
     return true;
 }
+#endif
 
 // The load check of one step width: the warps of the upstream mat-vec for this head, HS_NW_FEW where the upstream head of
 // this width is the few-row MMQ, or -1 (the lock is held)
@@ -1491,7 +1544,11 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
     const int device = h.device;
     const mm_path path = mul_mat_path(w, ncols, device);
     const int64_t K = w->ne[0], V = w->ne[1];
+#ifdef LOCALAI_EXT_CUDA
     if (path != mm_path::mmvq && !(path == mm_path::mmq_few && K % (HS_FEW_STAGE*HS_FEW_UNIT) == 0)) {
+#else
+    if (path != mm_path::mmvq) { // HIP: the sketch takes one column, and the head of one column is the mat-vec
+#endif
         if (localai_ext::trace()) {
             fprintf(stderr, "localai-ext: head.screen refused for %d columns: the upstream head takes neither the mat-vec nor the few-row MMQ\n", ncols);
         }
@@ -1508,7 +1565,9 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
     ggml_cuda_pool_alloc<char>  q8(tmp.pool(), mul_mat_image_bytes(path, GGML_TYPE_Q8_0, K, ncols));
     ggml_cuda_pool_alloc<float> ref(tmp.pool(), (size_t) V*ncols);
     ggml_cuda_pool_alloc<float> out(tmp.pool(), (size_t) V*ncols);
+#ifdef LOCALAI_EXT_CUDA
     ggml_cuda_pool_alloc<float> lo(tmp.pool(), (size_t) V*ncols);
+#endif
     ggml_cuda_pool_alloc<unsigned> thr(tmp.pool(), HS_MAX_COLS);
     ggml_cuda_pool_alloc<unsigned long long> bad(tmp.pool(), 1);
 
@@ -1519,6 +1578,7 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
 
     const int blocks = std::min<int64_t>((V*ncols + 255)/256, 1024);
     unsigned long long n_bad = 0;
+#ifdef LOCALAI_EXT_CUDA
     const int yf = few ? HS_Y_FEW : HS_Y_MMVQ;
     const int stride_col_y = few ? 0 : (int) (Kp/QK8_1);
 
@@ -1536,8 +1596,10 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
         }
         return -1;
     }
+#endif
 
     const int grid = hs_nsm(device)*HS_EXACT_PER_SM;
+#ifdef LOCALAI_EXT_CUDA
     if (few) {
         // the exact pass of the few-row MMQ over every tile has the bits of the upstream kernel
         CUDA_CHECK(cudaMemsetAsync(bad.get(), 0, sizeof(unsigned long long), stream));
@@ -1552,6 +1614,7 @@ int hs_check(const hs_head & h, const ggml_tensor * w, const int ncols) {
         }
         return n_bad == 0 ? HS_NW_FEW : -1;
     }
+#endif
 
     // the exact kernel over every row with the bits of the upstream mat-vec
     for (const int nw : { 4, 2, 8, 1 }) {
@@ -1606,11 +1669,7 @@ size_t hsk_free_memory(const int device) {
         (void) cudaGetLastError();
         free_b = 0;
     }
-    int integrated = 0;
-    if (cudaDeviceGetAttribute(&integrated, cudaDevAttrIntegrated, device) != cudaSuccess) {
-        (void) cudaGetLastError();
-        integrated = 0;
-    }
+    const bool integrated = ggml_cuda_info().devices[device].type == GGML_BACKEND_DEVICE_TYPE_IGPU;
     return integrated ? std::max(free_b, hs_mem_available()) : free_b;
 }
 
@@ -1648,10 +1707,12 @@ int hsk_build_head(hs_head & h, const ggml_tensor * w) {
     cudaStream_t stream = tmp.stream();
     const int nsm = hs_nsm(h.device);
     const int64_t stride_row = (int64_t) (w->nb[1]/sizeof(block_q8_0));
+#ifdef LOCALAI_EXT_CUDA
     static std::once_flag attr_once;
     std::call_once(attr_once, [] {
         CUDA_CHECK(cudaFuncSetAttribute(hsk_pass, cudaFuncAttributeMaxDynamicSharedMemorySize, 4096*16));
     });
+#endif
 
     // the planes of the rows past V in the last tile stay zero, and their bounds are never written
     CUDA_CHECK(cudaMemsetAsync(h.sk, 0, bytes, stream));
@@ -1713,6 +1774,7 @@ bool hsk_wanted(const ggml_tensor * op) {
     return (localai_ext_get_params(op).flags & LOCALAI_EXT_HEAD_SCREEN_SKETCH) != 0 || localai_ext::head_sketch_mode() == 1;
 }
 
+#ifdef LOCALAI_EXT_CUDA
 // The timing of a step width of 2 or more at load (the lock is held): the screen pass against the upstream head of this
 // width, on the input of the load check. The screen time does not depend on the input; the exact pass of the kept tiles
 // comes on top, so the screen must leave a share of the upstream time for it. Without this rule a width whose screen is
@@ -1776,6 +1838,8 @@ bool hs_timed_fast(const hs_head & h, const ggml_tensor * w, const int ncols) {
     return fast;
 }
 
+#endif // LOCALAI_EXT_CUDA: the 5-bit planes, the screens and the few-row exact pass are not built for HIP
+
 // LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS_MAX, a development selector for measurements: the widest step the screen takes
 // without a forced node (1 to 8, default 8)
 int hs_rows_max() {
@@ -1804,6 +1868,11 @@ bool hs_shape_ok(const ggml_tensor * op, const bool force) {
     if (op->ne[0] != w->ne[1] || op->ne[1] != x->ne[1] || !ggml_is_contiguous(op)) {
         return false;
     }
+#ifndef LOCALAI_EXT_CUDA
+    if (x->ne[1] != 1) {
+        return false; // HIP: a step of 1 row (the sketch)
+    }
+#endif
     // a head that is small enough to read does not need a screen. 2 to 8 columns, and the verify rows of speculative
     // decoding, take it with localai_ext_head_screen_rows only (the tensor-core screen, see hs_rows_ok); with the screen of a
     // warp per row 2 or more columns measured slower than the upstream head on Jetson Thor
@@ -1840,6 +1909,17 @@ int hs_warps(hs_head & h, const ggml_tensor * w, const int ncols) {
     return h.nw[ncols];
 }
 
+#ifndef LOCALAI_EXT_CUDA
+// HIP: an AMD GPU with a wave of 32 lanes (the tiles of the sketch are 32 rows). The sketch is the only form of the node
+// here, so the node needs its switch (localai_ext_head_sketch, or the test flag); localai_ext_head_screen 0 turns it off too.
+bool hs_device_ok(const int device, const bool force) {
+    if (device < 0 || device >= ggml_cuda_info().device_count || !GGML_CUDA_CC_IS_AMD(localai_ext_adapter::cc_of(device)) ||
+            localai_ext_adapter::warp_size_of(device) != WARP_SIZE) {
+        return false;
+    }
+    return force || (localai_ext::head_screen_mode() != 0 && localai_ext::head_sketch_mode() == 1);
+}
+#else
 bool hs_device_ok(const int device, const bool force) {
     if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device) ||
             localai_ext_adapter::warp_size_of(device) != WARP_SIZE || localai_ext_adapter::cc_of(device) < GGML_CUDA_CC_AMPERE) {
@@ -1848,6 +1928,7 @@ bool hs_device_ok(const int device, const bool force) {
     const int mode = localai_ext::head_screen_mode();
     return force || mode == 1 || (mode == -1 && localai_dev::auto_ext_head_screen(localai_dev_props(device)));
 }
+#endif
 
 // localai_ext_head_screen_rows: steps of 2 to 8 rows and the verify rows of speculative decoding (the node has the flag
 // LOCALAI_EXT_HEAD_SCREEN_ROWS). Needs the head screen itself (hs_device_ok) as well.
@@ -1859,7 +1940,11 @@ bool hs_rows_ok(const int device, const bool force) {
 } // namespace
 
 bool localai_ext_cuda_head_screen_supported(const ggml_tensor * op) {
+#ifdef LOCALAI_EXT_CUDA
     return hs_shape_ok(op, true);
+#else
+    return hs_shape_ok(op, true) && hsk_wanted(op); // HIP: the node is the sketch
+#endif
 }
 
 bool localai_ext_cuda_head_screen_allowed(const int device, const ggml_tensor * op) {
@@ -1868,9 +1953,16 @@ bool localai_ext_cuda_head_screen_allowed(const int device, const ggml_tensor * 
     if (!hs_device_ok(device, force) || !hs_shape_ok(op, force) || op->src[0]->data == nullptr) {
         return false;
     }
+#ifdef LOCALAI_EXT_CUDA
     if ((localai_ext_get_params(op).flags & LOCALAI_EXT_HEAD_SCREEN_ROWS) != 0 && !hs_rows_ok(device, force)) {
         return false;
     }
+#else
+    // HIP: no verify rows (the node of a step of 1 row only), and only when the sketch is wanted
+    if ((localai_ext_get_params(op).flags & LOCALAI_EXT_HEAD_SCREEN_ROWS) != 0 || !hsk_wanted(op)) {
+        return false;
+    }
+#endif
     std::lock_guard<std::mutex> lock(hs_mutex);
     hs_head * h = hs_get(device, op->src[0], force, true);
     const int ncols = (int) op->src[1]->ne[1];
@@ -1880,6 +1972,9 @@ bool localai_ext_cuda_head_screen_allowed(const int device, const ggml_tensor * 
     if (ncols == 1 && h->sk_state == 0 && hsk_wanted(op)) {
         h->sk_state = hsk_build_head(*h, op->src[0]);
     }
+#ifndef LOCALAI_EXT_CUDA
+    return h->sk_state == 1; // HIP: without the sketch there is no screen
+#else
     // a forced node (the op tests) takes every width the load check accepts
     if (force || ncols == 1) {
         return true;
@@ -1888,7 +1983,10 @@ bool localai_ext_cuda_head_screen_allowed(const int device, const ggml_tensor * 
         h->fast[ncols] = hs_timed_fast(*h, op->src[0], ncols) ? 1 : -1;
     }
     return h->fast[ncols] > 0;
+#endif
 }
+
+#ifdef LOCALAI_EXT_CUDA
 
 void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     using namespace localai_ext_adapter;
@@ -1990,6 +2088,82 @@ void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor *
     }
 }
 
+#else // HIP: the sketch of a step of 1 row and the exact pass over the rows it keeps
+
+void localai_ext_cuda_head_screen(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    using namespace localai_ext_adapter;
+    const ggml_tensor * w = dst->src[0];
+    const ggml_tensor * x = dst->src[1];
+    const int64_t K = w->ne[0], V = w->ne[1];
+    const int64_t Kp = GGML_PAD(K, MATRIX_ROW_PADDING);
+    const int     nb = (int) (K/QK8_0);
+    cudaStream_t  stream = ctx.stream();
+
+    int nw = -1;
+    hs_head head;
+    {
+        std::lock_guard<std::mutex> lock(hs_mutex);
+        hipStreamCaptureStatus cap = hipStreamCaptureStatusNone;
+        CUDA_CHECK(hipStreamIsCapturing(stream, &cap));
+        // a graph that is captured does not build the sketch or run the load check (both wait for the device)
+        const bool idle = cap == hipStreamCaptureStatusNone;
+        hs_head * h = hs_get(ctx.device, w, true, idle);
+        if (h != nullptr && (h->nw[1] != 0 || idle)) {
+            nw = hs_warps(*h, w, 1);
+            if (idle && nw > 0 && h->sk_state == 0 && hsk_wanted(dst)) {
+                h->sk_state = hsk_build_head(*h, w);
+            }
+            head = *h;
+        }
+        ggml_cuda_set_device(ctx.device);
+    }
+    if (nw <= 0 || head.sk_state != 1 || !hsk_wanted(dst)) {
+        // no sketch or a refused head: the upstream head
+        mul_mat_plain(ctx, w, (const float *) x->data, K, 1, (float *) dst->data);
+        return;
+    }
+
+    const mm_path path = mm_path::mmvq;
+    ggml_cuda_pool_alloc<char> q8_own(ctx.pool());
+    q8_own.alloc(mul_mat_image_bytes(path, GGML_TYPE_Q8_0, K, 1));
+    mul_mat_image_quantize(ctx, path, GGML_TYPE_Q8_0, (const float *) x->data, q8_own.get(), K, 1);
+
+    // the threshold, then the length of the row list
+    ggml_cuda_pool_alloc<unsigned> thr(ctx.pool(), HS_MAX_COLS + 2);
+    ggml_cuda_pool_alloc<int>      list(ctx.pool(), (size_t) V);
+    int * count  = (int *) (thr.get() + HS_MAX_COLS);
+    int * tcount = (int *) (thr.get() + HS_MAX_COLS + 1);
+    CUDA_CHECK(cudaMemsetAsync(thr.get(), 0, (HS_MAX_COLS + 2)*sizeof(unsigned), stream));
+
+    float * out = (float *) dst->data;
+    const int nsm = hs_nsm(ctx.device);
+    ggml_cuda_pool_alloc<float> q(ctx.pool(), hsk_query_floats(K));
+    hsk_run(head, (const block_q8_1 *) q8_own.get(), q.get(), out, nullptr, thr.get(), nsm, stream);
+    hs_mark<<<nsm*8, 256, 0, stream>>>(out, thr.get(), 1, V, list.get(), count, nullptr, tcount);
+    CUDA_CHECK(cudaGetLastError());
+    hs_launch_exact(nw, 1, w->data, (int64_t) (w->nb[1]/sizeof(block_q8_0)), (const block_q8_1 *) q8_own.get(), (int) (Kp/QK8_1), nb,
+        list.get(), count, V, out, nsm*HS_EXACT_PER_SM, stream);
+
+    if (hs_stats_on()) {
+        hs_stats * st = hs_stats_device();
+        if (st != nullptr) {
+            hs_count_stats<<<1, 1, 0, stream>>>(count, st);
+            CUDA_CHECK(cudaGetLastError());
+            if (hs_check_on()) {
+                ggml_cuda_pool_alloc<float>    ref(ctx.pool(), (size_t) V);
+                ggml_cuda_pool_alloc<unsigned> keys(ctx.pool(), 2*HS_MAX_COLS);
+                mul_mat_image_run(ctx, path, w, (const float *) x->data, q8_own.get(), K, 1, ref.get());
+                CUDA_CHECK(cudaMemsetAsync(keys.get(), 0, 2*HS_MAX_COLS*sizeof(unsigned), stream));
+                hs_col_max<<<dim3(64, 1), 256, 0, stream>>>(out, ref.get(), V, keys.get());
+                hs_check_step<<<dim3(64, 1), 256, 0, stream>>>(out, ref.get(), V, keys.get(), st);
+                CUDA_CHECK(cudaGetLastError());
+            }
+        }
+    }
+}
+
+#endif
+
 // a CUDA buffer is freed: the planes of the heads that lived in it go with it
 void localai_ext_cuda_head_screen_forget(const void * base, const size_t size) {
     if (base == nullptr || size == 0) {
@@ -2031,13 +2205,14 @@ const char * localai_ext_cuda_head_screen_rows_switch_state(const int device) {
 }
 
 const char * localai_ext_cuda_head_sketch_switch_state(const int device) {
-    if (device < 0 || device >= ggml_cuda_info().device_count || !localai_ext_adapter::is_nvidia(device)) {
+    if (device < 0 || device >= ggml_cuda_info().device_count ||
+            !(localai_ext_adapter::is_nvidia(device) || GGML_CUDA_CC_IS_AMD(localai_ext_adapter::cc_of(device)))) {
         return "not_used";
     }
     return hs_device_ok(device, false) && localai_ext::head_sketch_mode() == 1 ? "on" : "off";
 }
 
-#else // HIP and MUSA: the op is not available, the model builder emits the upstream graph
+#else // MUSA: the op is not available, the model builder emits the upstream graph
 
 bool localai_ext_cuda_head_screen_supported(const ggml_tensor * op) {
     GGML_UNUSED(op);
@@ -2076,4 +2251,4 @@ const char * localai_ext_cuda_head_sketch_switch_state(const int device) {
     return "not_used";
 }
 
-#endif // LOCALAI_EXT_CUDA
+#endif // LOCALAI_EXT_CUDA || LOCALAI_EXT_HIP_HEAD

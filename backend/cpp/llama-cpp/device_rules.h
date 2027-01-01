@@ -468,6 +468,12 @@ inline bool max_gdn_z_bf16(const props & d) {
     return nvidia_unified_at_least(d, 1200);
 }
 
+// localai_ext_head_sketch: the GPUs of the measurements (NVIDIA that shares the memory of the CPU, 11.0 or newer) and an
+// AMD RDNA3.5 GPU that shares it (the Ryzen AI and Strix Halo APUs, wave size 32).
+inline bool max_head_sketch(const props & d) {
+    return nvidia_unified_measured(d) || (amd_rdna3_5(d) && d.shares_cpu_memory);
+}
+
 inline const std::vector<max_rule> & max_rules() {
     // The Maximum rows were measured on Jetson Thor and GB10 (PATCHES.md, the speed rows and the rules of each
     // patch). Nothing else is admitted yet. mmvq_geom and moe_groups follow their Automatic rules (Thor only): on GB10
@@ -489,7 +495,7 @@ inline const std::vector<max_rule> & max_rules() {
         { "localai_mmvq_geom",       speed_row::replies, auto_mmvq_geom,          "0026 rules, Thor only (the Automatic rule); GB10 plain decode 2% to 4% slower" },
         { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },
         { "localai_moe_groups",      speed_row::replies, auto_moe_groups,         "0121 rules, Thor only (the Automatic rule); GB10 within noise" },
-        { "localai_ext_head_sketch", speed_row::replies, nvidia_unified_measured, "head sketch, Thor and GB10 (op microbench)" },
+        { "localai_ext_head_sketch", speed_row::replies, max_head_sketch,          "head sketch, Thor and GB10 (op microbench), Strix Halo (op microbench and 1-stream served decode)" },
     };
     return rules;
 }

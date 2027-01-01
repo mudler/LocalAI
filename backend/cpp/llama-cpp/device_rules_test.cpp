@@ -300,6 +300,10 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                 if (dc.gpus.empty() || thor || (!thor_only_row(m.option) && (gb10 || future))) {
                     continue;
                 }
+                // the head sketch was measured on Strix Halo as well: Maximum admits it there, as it did before the rules
+                if (std::string(m.option) == "localai_ext_head_sketch" && std::strncmp(dc.name, "Strix Halo", 10) == 0) {
+                    continue;
+                }
                 c[{ o, dc.name }] = std::strncmp(dc.name, "RTX 5090", 8) == 0 ? rtx5090
                                   : !thor_only_row(m.option) ? unmeasured
                                   : gb10 ? gb10_off

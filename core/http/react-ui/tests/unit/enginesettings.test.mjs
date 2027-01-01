@@ -183,7 +183,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_ext_moe_tiles': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 12.0 or newer',
     'options.localai_ext_head_screen': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_ext_head_screen_rows': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
-    'options.localai_ext_head_sketch': 'NVIDIA CUDA',
+    'options.localai_ext_head_sketch': 'NVIDIA CUDA and AMD ROCm (32-lane waves)',
     'options.localai_mxfp4_gb10': 'NVIDIA GB10',
     'options.localai_result_batch': 'Every backend',
     'options.localai_yield_park': 'GPU that shares memory with the CPU',
