@@ -448,28 +448,39 @@ var _ = Describe("DetectThinkingStartToken", func() {
 			Expect(token).To(BeEmpty())
 		})
 
-		It("should detect token even when far from end (Contains check)", func() {
+		It("should detect a trailing token even after a long prompt", func() {
 			prefix := strings.Repeat("x", 150)
 			prompt := prefix + "<|START_THINKING|>"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Current implementation uses Contains, so it finds tokens anywhere
 			Expect(token).To(Equal("<|START_THINKING|>"))
 		})
 
-		It("should detect token even when followed by non-whitespace (Contains check)", func() {
+		It("should ignore a token followed by non-whitespace", func() {
 			prompt := "Text <|START_THINKING|>more text"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Current implementation uses Contains, so it finds tokens anywhere
-			Expect(token).To(Equal("<|START_THINKING|>"))
+			// Only a trailing token is a prefill; a mention is not.
+			Expect(token).To(BeEmpty())
+		})
+
+		It("should ignore a thinking tag mentioned in a user message", func() {
+			prompt := "<|im_start|>user\nMy parser chokes on the <think> tag DeepSeek emits. How do I strip it?<|im_end|>\n<|im_start|>assistant\n"
+			token := DetectThinkingStartToken(prompt, nil)
+			Expect(token).To(BeEmpty())
+
+			extractor := NewReasoningExtractor(token, Config{})
+			for _, chunk := range []string{"Use a ", "regex: ", "strings.Replace."} {
+				extractor.ProcessToken(chunk)
+			}
+			Expect(extractor.Reasoning()).To(BeEmpty())
+			Expect(extractor.CleanedContent()).To(Equal("Use a regex: strings.Replace."))
 		})
 	})
 
 	Context("when multiple tokens are present", func() {
-		It("should return the first matching token (most specific)", func() {
+		It("should return the trailing token", func() {
 			prompt := "Text <|START_THINKING|> <thinking>"
 			token := DetectThinkingStartToken(prompt, nil)
-			// Should return the first one found (order matters)
-			Expect(token).To(Equal("<|START_THINKING|>"))
+			Expect(token).To(Equal("<thinking>"))
 		})
 	})
 })
@@ -1031,15 +1042,15 @@ var _ = Describe("Custom Thinking Start Tokens", func() {
 			prompt := "Text <thinking> <custom:think>"
 			config := &Config{ThinkingStartTokens: []string{"<custom:think>"}}
 			token := DetectThinkingStartToken(prompt, config)
-			// Custom token should be found first even if default token appears later
+			// The trailing custom token is the prefill
 			Expect(token).To(Equal("<custom:think>"))
 		})
 
-		It("should detect multiple custom tokens (first match)", func() {
+		It("should detect the trailing custom token", func() {
 			prompt := "Prompt <token1> <token2>"
 			config := &Config{ThinkingStartTokens: []string{"<token1>", "<token2>"}}
 			token := DetectThinkingStartToken(prompt, config)
-			Expect(token).To(Equal("<token1>"))
+			Expect(token).To(Equal("<token2>"))
 		})
 
 		It("should fall back to default tokens if custom tokens not found", func() {
