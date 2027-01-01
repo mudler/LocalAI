@@ -1,10 +1,12 @@
 package application
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/mudler/xlog"
 
+	"github.com/mudler/LocalAI/core/services/cloudproxy/modelauth"
 	"github.com/mudler/LocalAI/core/services/studio/agents"
 	"github.com/mudler/LocalAI/core/services/studio/connectors"
 	"github.com/mudler/LocalAI/core/services/studio/mcpconns"
@@ -89,6 +91,14 @@ func (a *Application) initStudioStore() {
 	}
 	a.studioStore, a.studioAgents, a.studioConnStore, a.studioStoreKind = s, ag, cs, kind
 	a.studioMCPStore = ms
+	// Keep the same key management as MCP. The model grant has its own
+	// storage and is never included in a user's connector list.
+	a.cloudAuth, err = modelauth.New(a.authDB, a.applicationConfig.DataPath, func(ctx context.Context) ([]byte, error) {
+		return cs.EnsureKey(ctx, connectors.NewKey)
+	})
+	if err != nil {
+		xlog.Warn("Cloud proxy OAuth unavailable", "error", err)
+	}
 	a.studioProjectStore = pj
 	if err := a.initStudioTriggerStore(); err != nil {
 		xlog.Warn("Triggers disabled: failed to initialise their store", "error", err)

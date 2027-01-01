@@ -68,3 +68,49 @@ var _ = Describe("Proxy remote", func() {
 		Expect(ProxyConfig{Remote: "c"}.validateCredentialSources()).To(Succeed())
 	})
 })
+
+var _ = Describe("Cloud proxy OAuth", func() {
+	It("requires explicit opt-in, independent of the wire format", func() {
+		var c ModelConfig
+		Expect(yaml.Unmarshal([]byte("name: m\nbackend: cloud-proxy\nproxy:\n  provider: openai\n"), &c)).To(Succeed())
+		Expect(c.Proxy.OAuth).To(BeEmpty())
+		c.Proxy.OAuth = "openai"
+		_, err := c.Validate()
+		Expect(err).NotTo(HaveOccurred())
+		c.Backend = "localai-proxy"
+		_, err = c.Validate()
+		Expect(err).To(HaveOccurred())
+	})
+
+	It("keeps mode unset for OAuth and defaults ordinary proxies to passthrough", func() {
+		cfg := ModelConfig{Name: "cloud", Backend: "cloud-proxy", Proxy: ProxyConfig{OAuth: "openai"}}
+		cfg.SetDefaults()
+		Expect(cfg.Proxy.Mode).To(BeEmpty())
+		Expect(cfg.IsCloudProxyBackendPassthrough()).To(BeFalse())
+		Expect(cfg.UsesCloudProxyForward()).To(BeTrue())
+		_, err := cfg.Validate()
+		Expect(err).NotTo(HaveOccurred())
+		for _, mode := range []string{ProxyModePassthrough, ProxyModeTranslate} {
+			cfg.Proxy.Mode = mode
+			cfg.SetDefaults()
+			_, err = cfg.Validate()
+			Expect(err).To(MatchError(ContainSubstring("omit proxy.mode")))
+		}
+		cfg.Proxy = ProxyConfig{}
+		cfg.SetDefaults()
+		Expect(cfg.Proxy.Mode).To(Equal(ProxyModePassthrough))
+		Expect(cfg.IsCloudProxyBackendPassthrough()).To(BeTrue())
+		Expect(cfg.UsesCloudProxyForward()).To(BeTrue())
+	})
+
+	It("rejects conflicting credentials, unsupported providers and alternate destinations", func() {
+		for _, p := range []ProxyConfig{
+			{OAuth: "other"}, {OAuth: "openai", Provider: "anthropic"},
+			{OAuth: "openai", Mode: "translate"}, {OAuth: "openai", Remote: "shared"},
+			{OAuth: "openai", APIKey: "secret"}, {OAuth: "openai", APIKeyEnv: "KEY"},
+			{OAuth: "openai", APIKeyFile: "key"}, {OAuth: "openai", UpstreamURL: OpenAIResponsesURL + ".example.org"},
+		} {
+			Expect(p.validateCredentialSources()).To(HaveOccurred())
+		}
+	})
+})

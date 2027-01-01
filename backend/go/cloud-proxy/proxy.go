@@ -24,6 +24,7 @@ import (
 const (
 	modePassthrough = "passthrough"
 	modeTranslate   = "translate"
+	modeOpenAIOAuth = "openai-oauth"
 
 	providerOpenAI    = "openai"
 	providerAnthropic = "anthropic"
@@ -37,8 +38,9 @@ const (
 type CloudProxy struct {
 	base.Base
 
-	cfg    atomic.Pointer[proxyConfig]
-	client *http.Client
+	cfg       atomic.Pointer[proxyConfig]
+	client    *http.Client
+	responses *http.Client
 }
 
 type proxyConfig struct {
@@ -60,7 +62,7 @@ func NewCloudProxy() *CloudProxy {
 	// on cross-host redirects), to an unvetted host and leak the key
 	// (GHSA-3mj3-57v2-4636). It also imposes no body deadline, so streaming
 	// SSE responses that legitimately last minutes are not truncated.
-	return &CloudProxy{client: httpclient.New()}
+	return &CloudProxy{client: httpclient.New(), responses: httpclient.New(httpclient.WithExternalOnly())}
 }
 
 func (c *CloudProxy) Load(opts *pb.ModelOptions) error {
@@ -81,6 +83,11 @@ func (c *CloudProxy) Load(opts *pb.ModelOptions) error {
 	}
 	switch mode {
 	case modePassthrough:
+	case modeOpenAIOAuth:
+		if po.GetUpstreamUrl() != responsesURL || po.GetProvider() != providerOpenAI ||
+			po.GetApiKey() != "" || po.GetApiKeyFile() != "" || po.GetApiKeyEnv() != "" {
+			return errors.New("cloud-proxy: invalid OpenAI OAuth options")
+		}
 	case modeTranslate:
 		switch po.GetProvider() {
 		case providerOpenAI:
@@ -286,13 +293,20 @@ func (c *CloudProxy) Forward(ctx context.Context, in <-chan *pb.ForwardRequest, 
 	if cfg == nil {
 		return grpcerrors.ModelNotLoaded("cloud-proxy")
 	}
-	if cfg.mode != modePassthrough {
+	if cfg.mode != modePassthrough && cfg.mode != modeOpenAIOAuth {
 		return fmt.Errorf("cloud-proxy: Forward only valid in passthrough mode (have %s)", cfg.mode)
 	}
 
 	first, ok := <-in
 	if !ok {
 		return errors.New("cloud-proxy: Forward stream closed before first request")
+	}
+
+	if cfg.mode == modeOpenAIOAuth {
+		return c.forwardResponses(ctx, cfg, first, out)
+	}
+	if first.GetOpenaiAccessToken() != "" {
+		return errors.New("cloud-proxy: OAuth requires an OpenAI OAuth model")
 	}
 
 	// Honour the per-request path only when the configured upstream_url
@@ -383,12 +397,16 @@ func (c *CloudProxy) Forward(ctx context.Context, in <-chan *pb.ForwardRequest, 
 	}
 	out <- &pb.ForwardReply{Status: int32(resp.StatusCode), Headers: headers}
 
+	return sendBody(resp.Body, out)
+}
+
+func sendBody(body io.Reader, out chan<- *pb.ForwardReply) error {
 	// Subsequent replies: body chunks. Use a fixed 8KB buffer — small
 	// enough that SSE token frames flush promptly, large enough that
 	// long chunked-transfer bodies aren't death by a thousand reads.
 	buf := make([]byte, 8*1024)
 	for {
-		n, rerr := resp.Body.Read(buf)
+		n, rerr := body.Read(buf)
 		if n > 0 {
 			chunk := make([]byte, n)
 			copy(chunk, buf[:n])

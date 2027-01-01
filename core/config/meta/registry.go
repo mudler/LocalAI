@@ -1277,6 +1277,14 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Component:   "input",
 			Order:       210,
 		},
+		"proxy.oauth": {
+			Section:     "proxy",
+			Label:       "Proxy OAuth",
+			Description: "OpenAI OAuth supports Responses and converts Chat Completions automatically. Selecting it removes Proxy Mode. Remove any proxy API key or remote settings, save and sign in on the Authorization tab.",
+			Component:   "select",
+			Options:     []FieldOption{{Value: "", Label: "Off"}, {Value: "openai", Label: "OpenAI"}},
+			Order:       211,
+		},
 		"proxy.api_key": {
 			Section:     "proxy",
 			Label:       "Proxy API Key",

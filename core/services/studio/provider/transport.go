@@ -193,6 +193,10 @@ func (u userTransport) answer(req *http.Request, resp *http.Response, err error)
 			return nil, cogito.Permanent(errors.New("the model could not be loaded " + session.MarkLoadFailed + ": " + cause))
 		}
 	}
+	if name := resp.Header.Get(model.CloudAuthorizationHeader); name != "" && resp.StatusCode == http.StatusPreconditionRequired {
+		_ = resp.Body.Close()
+		return nil, cogito.Permanent(fmt.Errorf("%s model %q", session.MarkCloudAuthorization, name))
+	}
 	if resp.Header.Get(model.UpstreamStatusHeader) != "" {
 		// The status is the upstream's own, so it says nothing about what the
 		// user may do on this server.

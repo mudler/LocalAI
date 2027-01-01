@@ -50,21 +50,28 @@ function AnswerStrip({ view }) {
   const tags = (entry?.tags || []).filter(tag => !['gguf'].includes(String(tag).toLowerCase())).slice(0, 4)
   return (
     <section className="modelpage-answer dk-card" aria-label={t('page.answer.label')} data-testid="model-page-answer">
-      <div className="modelpage-answer__cell" data-testid="answer-fit">
-        <span className="dk-eyebrow">{t('page.answer.fit')}</span>
-        {words ? (
-          <>
-            <strong className="modelpage-answer__head" data-tone={words.tone}>
-              <span className={`dk-dot dk-dot--${words.tone === 'ok' ? 'ok' : words.tone === 'warn' ? 'warn' : 'error'}`} /> {words.title}
-            </strong>
-            <span className="modelpage-answer__text">{words.text}</span>
-          </>
-        ) : (
-          <span className="modelpage-answer__text">
-            {estimateState.status === 'loading' ? t('page.answer.fitLoading') : t('page.answer.fitNone')}
-          </span>
-        )}
-      </div>
+      {profile?.backend === 'cloud-proxy' ? (
+        <div className="modelpage-answer__cell">
+          <span className="dk-eyebrow">{t('detail.backend')}</span>
+          <strong className="modelpage-answer__head">{profile.backend}</strong>
+        </div>
+      ) : (
+        <div className="modelpage-answer__cell" data-testid="answer-fit">
+          <span className="dk-eyebrow">{t('page.answer.fit')}</span>
+          {words ? (
+            <>
+              <strong className="modelpage-answer__head" data-tone={words.tone}>
+                <span className={`dk-dot dk-dot--${words.tone === 'ok' ? 'ok' : words.tone === 'warn' ? 'warn' : 'error'}`} /> {words.title}
+              </strong>
+              <span className="modelpage-answer__text">{words.text}</span>
+            </>
+          ) : (
+            <span className="modelpage-answer__text">
+              {estimateState.status === 'loading' ? t('page.answer.fitLoading') : t('page.answer.fitNone')}
+            </span>
+          )}
+        </div>
+      )}
       <div className="modelpage-answer__cell" data-testid="answer-does">
         <span className="dk-eyebrow">{t('page.answer.does')}</span>
         <div className="modelpage-answer__chips">

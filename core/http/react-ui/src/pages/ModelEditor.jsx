@@ -131,7 +131,16 @@ export default function ModelEditor() {
   const [savedYamlText, setSavedYamlText] = useState('')
   const [values, setValues] = useState({})
   const [initialValues, setInitialValues] = useState({})
-  const [activeFieldPaths, setActiveFieldPaths] = useState(new Set())
+  const [selectedPaths, setSelectedPaths] = useState(new Set())
+  const proxyOAuth = selectedPaths.has('proxy.oauth') && !!values['proxy.oauth']
+  // OAuth owns the wire format. Excluding mode here also makes the editor
+  // delete a saved mode in the same PATCH and restores it if OAuth is undone.
+  const activeFieldPaths = useMemo(() => {
+    if (!proxyOAuth || !selectedPaths.has('proxy.mode')) return selectedPaths
+    const active = new Set(selectedPaths)
+    active.delete('proxy.mode')
+    return active
+  }, [selectedPaths, proxyOAuth])
   const [collapsedSections, setCollapsedSections] = useState(new Set())
   const [configLoading, setConfigLoading] = useState(!isCreateMode)
   const [saving, setSaving] = useState(false)
@@ -174,7 +183,7 @@ export default function ModelEditor() {
     const flat = { ...template.fields }
     setValues(flat)
     setInitialValues({})
-    setActiveFieldPaths(new Set(Object.keys(flat)))
+    setSelectedPaths(new Set(Object.keys(flat)))
   }, [])
 
   // Auto-select template from URL query param (e.g. ?template=pipeline)
@@ -218,7 +227,7 @@ export default function ModelEditor() {
     const flat = flattenConfig(loadedConfig, leafPaths)
     setValues(flat)
     setInitialValues(structuredClone(flat))
-    setActiveFieldPaths(new Set(Object.keys(flat)))
+    setSelectedPaths(new Set(Object.keys(flat)))
   }, [loadedConfig, leafPaths])
 
   // Runtime tuning is drawn for a saved model whose backend an engine of the
@@ -229,10 +238,11 @@ export default function ModelEditor() {
   // Filter the form and field browser only. Saving and YAML still use all keys,
   // and the ordinary controls remain available if the engine schema fails.
   const formFields = useMemo(() => {
-    if (!showRuntime || !runtimeState.schema) return fields
+    const available = proxyOAuth ? fields.filter(f => f.path !== 'proxy.mode') : fields
+    if (!showRuntime || !runtimeState.schema) return available
     const keys = new Set(runtimeState.schema.items.map(item => item.key))
-    return fields.filter(({ path }) => !(['context_size', 'gpu_layers'].includes(path) && keys.has(path)))
-  }, [fields, showRuntime, runtimeState.schema])
+    return available.filter(({ path }) => !(['context_size', 'gpu_layers'].includes(path) && keys.has(path)))
+  }, [fields, showRuntime, runtimeState.schema, proxyOAuth])
 
   // Build field lookup
   const fieldsByPath = useMemo(() => {
@@ -427,6 +437,7 @@ export default function ModelEditor() {
         await modelsApi.patchConfig(name, config)
         watchLoadedModel(name)
         const kept = Object.fromEntries(Object.entries(values).filter(([path]) => activeFieldPaths.has(path)))
+        setSelectedPaths(activeFieldPaths)
         setValues(kept)
         setInitialValues(structuredClone(kept))
         try {
@@ -467,7 +478,7 @@ export default function ModelEditor() {
       const flat = flattenConfig(parsed || {}, leafPaths)
       setValues(flat)
       setInitialValues(structuredClone(flat))
-      setActiveFieldPaths(new Set(Object.keys(flat)))
+      setSelectedPaths(new Set(Object.keys(flat)))
     } catch { /* ignore parse failure */ }
     watchLoadedModel(parsedName || name)
     setTabSwitchWarning(false)
@@ -554,7 +565,7 @@ export default function ModelEditor() {
   }, [isCreateMode, tab, values, activeFieldPaths])
 
   const handleAddField = (field) => {
-    setActiveFieldPaths(prev => new Set(prev).add(field.path))
+    setSelectedPaths(prev => new Set(prev).add(field.path))
     if (!(field.path in values)) {
       setValues(prev => ({ ...prev, [field.path]: field.default ?? defaultForType(field.ui_type) }))
     }
@@ -571,12 +582,12 @@ export default function ModelEditor() {
   // A change to a field that may not be in the form yet, like known_usecases
   // from the cloud-proxy vision switch.
   const handleAddedFieldChange = (path, val) => {
-    setActiveFieldPaths(prev => (prev.has(path) ? prev : new Set(prev).add(path)))
+    setSelectedPaths(prev => (prev.has(path) ? prev : new Set(prev).add(path)))
     handleFieldChange(path, val)
   }
 
   const handleRemoveField = (path) => {
-    setActiveFieldPaths(prev => {
+    setSelectedPaths(prev => {
       const next = new Set(prev)
       next.delete(path)
       return next
@@ -599,11 +610,11 @@ export default function ModelEditor() {
   // Runtime tuning sets a key or, with undefined, unsets it.
   const handleRuntimeChange = (path, val) => {
     if (val === undefined) {
-      setActiveFieldPaths(prev => { const next = new Set(prev); next.delete(path); return next })
+      setSelectedPaths(prev => { const next = new Set(prev); next.delete(path); return next })
       setValues(prev => { const next = { ...prev }; delete next[path]; return next })
       return
     }
-    setActiveFieldPaths(prev => new Set(prev).add(path))
+    setSelectedPaths(prev => new Set(prev).add(path))
     handleFieldChange(path, val)
   }
 
@@ -611,7 +622,7 @@ export default function ModelEditor() {
     setConfirmDiscard(false)
     setSelectedTemplate(null)
     setValues({})
-    setActiveFieldPaths(new Set())
+    setSelectedPaths(new Set())
   }
 
   const toggleSection = (id) => {
@@ -784,7 +795,7 @@ export default function ModelEditor() {
                     setYamlText(savedYamlText)
                   } else {
                     setValues(structuredClone(initialValues))
-                    setActiveFieldPaths(new Set(Object.keys(initialValues)))
+                    setSelectedPaths(new Set(Object.keys(initialValues)))
                   }
                   setTabSwitchWarning(false)
                   setTab(tab === 'yaml' ? 'interactive' : 'yaml')
@@ -954,7 +965,7 @@ export default function ModelEditor() {
                             annotation={field.path === 'context_size' ? vramAnnotation : undefined}
                           />
                         ))}
-                        {s.id === 'proxy' && values.backend === 'cloud-proxy' && values['proxy.mode'] !== 'translate' && (
+                        {s.id === 'proxy' && values.backend === 'cloud-proxy' && (!activeFieldPaths.has('proxy.mode') || values['proxy.mode'] !== 'translate') && (
                           <ProxyVisionSwitch usecases={values.known_usecases} onChange={v => handleAddedFieldChange('known_usecases', v)} />
                         )}
                       </div>

@@ -1,15 +1,17 @@
 package main
 
 // cloud-proxy is a LocalAI backend that forwards request traffic to an
-// external HTTP provider (OpenAI, Anthropic, etc.). Two modes:
+// external HTTP provider (OpenAI, Anthropic, etc.). Backend modes:
 //
 //   - passthrough: serves the Forward RPC; the client wire format is
 //     preserved end-to-end, no translation.
+//   - openai-oauth: serves Forward for ChatGPT plan inference. Converts
+//     Chat Completions and forwards native Responses with a per-request token.
 //   - translate: serves Predict/PredictStream; the backend converts
 //     internal proto to the provider's wire format. (Phases 5–6.)
 //
 // LoadModel reads UpstreamURL/Mode/Provider/key references from
-// ProxyOptions and resolves the API key once at load time.
+// ProxyOptions and resolves static API keys once at load time.
 
 import (
 	"flag"

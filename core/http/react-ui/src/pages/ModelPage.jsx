@@ -44,6 +44,8 @@ import VariantsTab from '../components/models/page/VariantsTab'
 // eslint-disable-next-line no-unused-vars
 import UsageTab from '../components/models/page/UsageTab'
 // eslint-disable-next-line no-unused-vars
+import AuthorizationTab from '../components/models/page/AuthorizationTab'
+// eslint-disable-next-line no-unused-vars
 import ConfigTab from '../components/models/page/ConfigTab'
 // eslint-disable-next-line no-unused-vars
 import LogsTab from '../components/models/page/LogsTab'
@@ -79,6 +81,7 @@ export default function ModelPage() {
   const { models: installedList, loading: installedLoading, error: installedError, refetch: refetchInstalled } = useModels()
   const profile = installedList.find(m => m.id === id) || null
   const installed = !!profile
+  const cloudProxy = profile?.backend === 'cloud-proxy'
   // What this model takes on disk, for an admin. Read only for an installed one.
   const storage = useModelStorage(installed)
   const gallery = useGalleryEntry(id)
@@ -106,7 +109,7 @@ export default function ModelPage() {
 
   const estimateState = useModelEstimate(buildName, {
     installed: installed && buildName === id,
-    enabled: !!id && (gallery.status === 'ready' || installed),
+    enabled: !cloudProxy && !!id && (gallery.status === 'ready' || installed),
   })
   const [contextSize, setContextSize] = useState(CONTEXT_DEFAULT)
   const vramBytes = estimateState.data?.estimates?.[String(contextSize)]?.vramBytes
@@ -178,7 +181,9 @@ export default function ModelPage() {
   // --- tabs ---------------------------------------------------------------------
   const hasGallery = gallery.status === 'ready'
   const tabs = useMemo(() => {
-    const list = [{ id: 'overview', label: t('page.tabs.overview') }, { id: 'fit', label: t('page.tabs.fit') }]
+    const list = [{ id: 'overview', label: t('page.tabs.overview') }]
+    if (!cloudProxy) list.push({ id: 'fit', label: t('page.tabs.fit') })
+    else if (isAdmin) list.push({ id: 'authorization', label: t('page.tabs.authorization') })
     if (hasGallery) list.push({ id: 'variants', label: t('page.tabs.variants'), count: variants.length > 1 ? variants.length : null })
     if (installed) {
       list.push({ id: 'usage', label: t('page.tabs.usage') })
@@ -186,7 +191,7 @@ export default function ModelPage() {
       list.push({ id: 'logs', label: t('page.tabs.logs') })
     }
     return list
-  }, [t, hasGallery, installed, variants.length])
+  }, [t, hasGallery, installed, variants.length, cloudProxy, isAdmin])
   const requested = searchParams.get('tab')
   const tab = tabs.some(item => item.id === requested) ? requested : 'overview'
   const goTab = useCallback((next) => {
@@ -322,7 +327,7 @@ export default function ModelPage() {
   // --- the page --------------------------------------------------------------------
   const group = groupForEntity({ tags: entry?.tags, backend: entry?.backend || profile?.backend, name: id })
   const useCases = installed ? modelUseCases(profile) : []
-  const backend = entry?.backend || profile?.backend || ''
+  const backend = profile?.backend || entry?.backend || ''
   const license = entry?.license || ''
   const lede = entry?.description ? stripMarkdown(entry.description) : ''
   const stateLabel = !installed ? null
@@ -568,6 +573,7 @@ export default function ModelPage() {
       <div className="modelpage-panel" role="tabpanel" id="modelpage-panel" aria-labelledby={`modelpage-tab-${tab}`} tabIndex={0} data-testid={`model-page-panel-${tab}`}>
         {tab === 'overview' && <OverviewTab view={view} />}
         {tab === 'fit' && <FitTab view={view} />}
+        {tab === 'authorization' && <AuthorizationTab key={id} model={id} />}
         {tab === 'variants' && <VariantsTab view={view} />}
         {tab === 'usage' && <UsageTab view={view} />}
         {tab === 'config' && <ConfigTab view={view} />}

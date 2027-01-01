@@ -65,6 +65,20 @@ var _ = Describe("refused and failing model requests", func() {
 		}
 	})
 
+	It("Cloud authorization stops retries and identifies the model for the admin", func() {
+		tr := provider.NewTransport()
+		tr.SetHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set(model.CloudAuthorizationHeader, "my-cloud")
+			w.WriteHeader(http.StatusPreconditionRequired)
+		}))
+		_, err := get(tr.Client(nil), context.Background(), "http://studio.invalid/v1/chat/completions")
+		Expect(err).To(HaveOccurred())
+		Expect(cogito.IsPermanent(err)).To(BeTrue())
+		f := session.Classify(err)
+		Expect(f.Code).To(Equal(session.CodeCloudAuthorization))
+		Expect(f.Model).To(Equal("my-cloud"))
+	})
+
 	It("marks a model whose backend is not installed", func() {
 		tr := provider.NewTransport()
 		tr.SetHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

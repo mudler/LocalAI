@@ -1032,7 +1032,25 @@
       "tabs": "Abschnitte",
       "back": "Zurück zur Liste"
     },
+    "authorization": {
+      "usage": "ChatGPT-Nutzung und Zugriff",
+      "title": "OpenAI-Autorisierung",
+      "shared": "Alle Personen mit Zugriff auf dieses Modell können das verbundene ChatGPT-Abo nutzen. Verbinde nur ein Konto, das du dafür verwenden darfst.",
+      "disabled": "OAuth ist deaktiviert. Suche im Modelleditor nach „Proxy OAuth“ (proxy.oauth), füge das Feld hinzu, wähle OpenAI und speichere die Änderungen. Kehre dann zur Anmeldung hierher zurück.",
+      "instructions": "Nach der Anmeldung kann im neuen Tab ein Verbindungsfehler erscheinen. Kopiere die vollständige Adresse, die mit http://127.0.0.1:1455/auth/callback beginnt, aus der Adressleiste und füge sie innerhalb von 10 Minuten hier ein. Halte sie geheim.",
+      "callback": "Weiterleitungs-URL",
+      "finish": "Anmeldung abschließen",
+      "cancel": "Abbrechen",
+      "invalid": "Füge die vollständige Weiterleitungs-URL dieses Anmeldeversuchs ein.",
+      "connect": "Mit ChatGPT fortfahren",
+      "connected": "Mit ChatGPT verbunden",
+      "disconnect": "Verbindung trennen",
+      "revokeFailed": "Lokaler Zugriff entfernt. Widerrufe den Zugriff in den ChatGPT-Einstellungen, um die Abmeldung abzuschließen.",
+      "failed": "Autorisierung fehlgeschlagen. Prüfe die Modelleinstellungen und versuche es erneut.",
+      "retry": "Erneut versuchen"
+    },
     "tabs": {
+      "authorization": "Autorisierung",
       "label": "Abschnitte dieses Modells",
       "overview": "Übersicht",
       "fit": "Kompatibilität und Speicher",

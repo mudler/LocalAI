@@ -162,6 +162,8 @@ func init() {
 // must not be wrapped by a tool too (the spec below checks it); to add a tool
 // for one, move it to toolToHTTPRoute.
 var adminRoutesWithoutTool = map[string]string{
+	"GET /api/models/authorization/:name":  "administrator browser status for a shared model login",
+	"POST /api/models/authorization/:name": "only a person may consent or disconnect, and authorization codes must stay outside chat",
 	// The add-on routes are not assistant tools (the assistant is one
 	// process-wide server with no per-call principal); a person pins for
 	// everyone in the add-on menu.

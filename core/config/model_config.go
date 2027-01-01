@@ -308,7 +308,8 @@ type MITMModelConfig struct {
 }
 
 // @Description Cloud proxy configuration. The cloud-proxy backend
-// forwards a model's traffic to an external provider. Two modes:
+// forwards a model's traffic to an external provider. OAuth selects the
+// adapter automatically. Without OAuth, choose one of two modes:
 //
 //   - mode: passthrough — client and upstream must speak the same wire
 //     format; the backend ships the raw request body to the upstream
@@ -323,17 +324,22 @@ type MITMModelConfig struct {
 type ProxyConfig struct {
 	// UpstreamURL is the full POST endpoint, e.g.
 	// https://api.openai.com/v1/chat/completions or
-	// https://api.anthropic.com/v1/messages. Required.
+	// https://api.anthropic.com/v1/messages. Optional with OAuth.
 	UpstreamURL string `yaml:"upstream_url,omitempty" json:"upstream_url,omitempty"`
 
 	// Mode selects passthrough (wire-perfect) or translate (full
-	// control via internal proto). Empty defaults to passthrough.
+	// control via internal proto). Omit it for OAuth, which selects
+	// its own adapter. Otherwise it defaults to passthrough.
 	Mode string `yaml:"mode,omitempty" json:"mode,omitempty"`
 
 	// Provider identifies the upstream's wire format for translate
 	// mode (openai, anthropic). Ignored in passthrough mode — the
 	// wire format there is whatever the client sent.
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+
+	// OAuth selects an authorization flow independently of the upstream wire
+	// format. Credentials belong to a login and never enter model configuration.
+	OAuth string `yaml:"oauth,omitempty" json:"oauth,omitempty"`
 
 	// APIKey is a plaintext administrator-managed upstream credential.
 	// Mutually exclusive with APIKeyEnv and APIKeyFile.
@@ -378,8 +384,7 @@ type ProxyConfig struct {
 	Remote string `yaml:"remote,omitempty" json:"remote,omitempty"`
 }
 
-// Proxy mode names. Validate() normalises an empty Mode to
-// ProxyModePassthrough so downstream code only sees concrete values.
+// Proxy mode names for models without OAuth.
 const (
 	ProxyModePassthrough = "passthrough"
 	ProxyModeTranslate   = "translate"
@@ -403,11 +408,32 @@ func (p ProxyConfig) LogValue() slog.Value {
 	return slog.GroupValue(slog.String("mode", p.Mode), slog.String("provider", p.Provider))
 }
 
+const OpenAIResponsesURL = "https://api.openai.com/v1/responses"
+
 func (p ProxyConfig) validateCredentialSources() error {
 	sources := 0
 	for _, value := range []string{p.APIKey, p.APIKeyEnv, p.APIKeyFile} {
 		if value != "" {
 			sources++
+		}
+	}
+	if p.OAuth != "" {
+		if p.OAuth != ProxyProviderOpenAI {
+			return errors.New("proxy: unsupported OAuth provider")
+		}
+		if sources != 0 || p.Remote != "" {
+			return errors.New("proxy: OAuth cannot be combined with api_key, api_key_env, api_key_file or remote")
+		}
+		if p.Provider != "" && p.Provider != ProxyProviderOpenAI {
+			return errors.New("proxy: OpenAI OAuth requires the OpenAI provider")
+		}
+		if p.Mode != "" {
+			return errors.New("proxy: omit proxy.mode when proxy.oauth is set. OpenAI OAuth converts Chat Completions to Responses automatically")
+		}
+		switch p.UpstreamURL {
+		case "", OpenAIResponsesURL, "https://api.openai.com/v1/chat/completions":
+		default:
+			return errors.New("proxy: OpenAI OAuth requires the official OpenAI endpoint")
 		}
 	}
 	if sources > 1 {
@@ -454,10 +480,15 @@ func (p ProxyConfig) ResolveAPIKey(envLookup func(string) string) (string, error
 // passthrough (SetDefaults normalises it, but Validate accepts empty
 // too — handlers should not rely on a particular call order).
 func (c *ModelConfig) IsCloudProxyBackendPassthrough() bool {
-	if c.Backend != model.CloudProxyBackend {
-		return false
-	}
-	return c.Proxy.Mode == "" || c.Proxy.Mode == ProxyModePassthrough
+	return c.Backend == model.CloudProxyBackend && c.Proxy.OAuth == "" &&
+		(c.Proxy.Mode == "" || c.Proxy.Mode == ProxyModePassthrough)
+}
+
+// UsesCloudProxyForward distinguishes the Forward RPC from Predict.
+// OAuth uses Forward for chat but the backend translates the wire format.
+func (c *ModelConfig) UsesCloudProxyForward() bool {
+	return c.IsCloudProxyBackendPassthrough() ||
+		(c.Backend == model.CloudProxyBackend && c.Proxy.OAuth != "")
 }
 
 // @Description Intelligent routing configuration. When a model declares
@@ -2162,11 +2193,8 @@ func (cfg *ModelConfig) SetDefaults(opts ...ConfigLoaderOption) {
 	// JSON does not pass through UnmarshalYAML.
 	cfg.Backend = model.ResolveModelBackend(cfg.Backend)
 
-	// Cloud-proxy: normalise empty Mode so downstream consumers
-	// switch on two concrete values only. Validate accepts empty too,
-	// but SetDefaults is the chokepoint that runs before any
-	// inference path reads cfg.Proxy.Mode.
-	if cfg.Proxy.Mode == "" {
+	// OAuth selects its own adapter and must keep mode unset across reloads.
+	if cfg.Proxy.Mode == "" && cfg.Proxy.OAuth == "" {
 		cfg.Proxy.Mode = ProxyModePassthrough
 	}
 
@@ -2313,6 +2341,9 @@ func (c *ModelConfig) Validate() (bool, error) {
 		}
 	}
 	if c.Compression.Enabled {
+		if c.Proxy.OAuth != "" {
+			return false, fmt.Errorf("compression: cloud-proxy OAuth is unsupported")
+		}
 		if c.IsCloudProxyBackendPassthrough() {
 			return false, fmt.Errorf("compression: cloud-proxy passthrough is unsupported; configure proxy mode translate")
 		}
@@ -2429,6 +2460,9 @@ func (c *ModelConfig) Validate() (bool, error) {
 		}
 	}
 
+	if c.Proxy.OAuth != "" && c.Backend != model.CloudProxyBackend {
+		return false, errors.New("proxy: OAuth requires the cloud-proxy backend")
+	}
 	if err := c.Proxy.validateCredentialSources(); err != nil {
 		return false, err
 	}

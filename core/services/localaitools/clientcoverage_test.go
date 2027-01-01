@@ -48,6 +48,9 @@ var clientCoveredFeatures = []string{
 // backlog: a tool is wanted but does not exist. Any other reason is a
 // decision. A route listed here must not be wrapped by a tool too.
 var clientToolExemptions = map[string]string{
+	"GET /api/models/authorization/:name":  "administrator browser status for a shared model login",
+	"POST /api/models/authorization/:name": "only a person may consent or disconnect, and authorization codes must stay outside chat",
+
 	"GET /api/chats/:id/trace":            "a download for a person who debugs a chat: it holds every prompt and tool result of each turn, which a model would read back into its context",
 	"POST /api/chats/:id/addon-actions":   "a person's answer to an add-on's question; the route takes only their own browser session, so no model can answer for them",
 	"POST /api/chats/files/extract":       "a person's action on the Files page for large archives; the model unpacks small ones in its sandbox, and a tool would cost tokens on every turn",

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,6 +70,10 @@ func ResponsesEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, eval
 				return sendOpenResponsesError(c, 400, "invalid_request", "previous_response_id is not available in a zero-retention incognito conversation: send the whole conversation as input", "previous_response_id")
 			}
 			shouldStore = false
+		}
+
+		if cfg.Proxy.OAuth != "" {
+			return serveCloudResponses(c, cfg, input, ml, appConfig, store, responseID, createdAt, shouldStore)
 		}
 
 		// Handle previous_response_id if provided.
@@ -566,17 +571,15 @@ type previousResponseStoreSource struct {
 	connectionLocal bool
 }
 
-// resolvePreviousResponseMessagesFromSources resolves each hop against the
-// stores in priority order and reports whether the resulting chain contains
-// connection-local state. Every hop is owner-checked so a known response ID
-// cannot be used to replay another caller's conversation.
-func resolvePreviousResponseMessagesFromSources(sources []previousResponseStoreSource, responseID string, cfg *config.ModelConfig, callerID string) ([]schema.Message, bool, error) {
-	type chainEntry struct {
-		id       string
-		request  schema.OpenResponsesRequest
-		response schema.ORResponseResource
-	}
+type chainEntry struct {
+	id       string
+	request  schema.OpenResponsesRequest
+	response schema.ORResponseResource
+}
 
+// previousChain checks ownership of every ancestor before returning any
+// input. Both the local inference path and native Responses use it.
+func previousChain(sources []previousResponseStoreSource, responseID, callerID string) ([]chainEntry, bool, error) {
 	var chain []chainEntry
 	usedConnectionLocal := false
 	seen := make(map[string]struct{})
@@ -621,21 +624,38 @@ func resolvePreviousResponseMessagesFromSources(sources []previousResponseStoreS
 		currentID = request.PreviousResponseID
 	}
 
+	slices.Reverse(chain)
+	return chain, usedConnectionLocal, nil
+}
+
+// resolvePreviousResponseMessagesFromSources resolves each hop against the
+// stores in priority order and reports whether the resulting chain contains
+// connection-local state. Every hop is owner-checked so a known response ID
+// cannot be used to replay another caller's conversation.
+func resolvePreviousResponseMessagesFromSources(sources []previousResponseStoreSource, responseID string, cfg *config.ModelConfig, callerID string) ([]schema.Message, bool, error) {
+	chain, usedConnectionLocal, err := previousChain(sources, responseID, callerID)
+	if err != nil {
+		return nil, false, err
+	}
+	messages, err := chainMessages(chain, cfg, callerID)
+	return messages, usedConnectionLocal, err
+}
+
+func chainMessages(chain []chainEntry, cfg *config.ModelConfig, callerID string) ([]schema.Message, error) {
 	var messages []schema.Message
-	for i := len(chain) - 1; i >= 0; i-- {
-		entry := chain[i]
+	for _, entry := range chain {
 		inputMessages, err := convertORInputToMessages(entry.request.Input, cfg, callerID)
 		if err != nil {
-			return nil, false, fmt.Errorf("failed to convert previous input for %s: %w", entry.id, err)
+			return nil, fmt.Errorf("failed to convert previous input for %s: %w", entry.id, err)
 		}
 		outputMessages, err := convertOROutputItemsToMessages(entry.response.Output)
 		if err != nil {
-			return nil, false, fmt.Errorf("failed to convert previous response %s: %w", entry.id, err)
+			return nil, fmt.Errorf("failed to convert previous response %s: %w", entry.id, err)
 		}
 		messages = append(messages, inputMessages...)
 		messages = append(messages, outputMessages...)
 	}
-	return messages, usedConnectionLocal, nil
+	return messages, nil
 }
 
 // convertOROutputItemsToMessages converts Open Responses output items to internal Messages.

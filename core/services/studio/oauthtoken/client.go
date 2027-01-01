@@ -79,6 +79,7 @@ type Credentials struct{ ID, Secret string }
 
 // Tokens is a usable token answer.
 type Tokens struct {
+	IDToken                    string `json:"-"`
 	Access, Refresh, TokenType string
 	// ExpiresIn is the lifetime of the access token, clamped to minExpiry
 	// through maxExpiry. Zero means the service did not say.
@@ -187,6 +188,7 @@ func (c *Client) post(ctx context.Context, endpoint, clientAuth string, cred Cre
 }
 
 type tokenAnswer struct {
+	IDToken      string          `json:"id_token"`
 	AccessToken  string          `json:"access_token"`
 	TokenType    string          `json:"token_type"`
 	RefreshToken string          `json:"refresh_token"`
@@ -246,7 +248,7 @@ func (c *Client) TokenAt(ctx context.Context, endpoint, method string, cred Cred
 		!strings.EqualFold(a.TokenType, "bearer") || len(a.RefreshToken) > maxRefreshBytes {
 		return Tokens{}, ErrBadResponse
 	}
-	out := Tokens{Access: a.AccessToken, Refresh: a.RefreshToken, TokenType: "Bearer"}
+	out := Tokens{IDToken: a.IDToken, Access: a.AccessToken, Refresh: a.RefreshToken, TokenType: "Bearer"}
 	if len(a.ExpiresIn) > 0 && string(a.ExpiresIn) != "null" {
 		secs, err := strconv.ParseInt(strings.Trim(string(a.ExpiresIn), `"`), 10, 64)
 		if err != nil {

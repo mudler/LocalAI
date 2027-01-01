@@ -74,7 +74,7 @@ function OutdatedBackendAction({ backend }) {
 }
 
 export function ErrorCard({ failure, isAdmin, kept, onRetry, canRetry, auto, onStopTrying }) {
-  const { t } = useTranslation('chat')
+  const { t } = useTranslation(['chat', 'models'])
   const view = failureView(t, failure, { isAdmin })
   // The detail is shown only when it says more than the reason does.
   const detail = view.detail && view.detail !== view.reason ? view.detail : ''
@@ -101,6 +101,11 @@ export function ErrorCard({ failure, isAdmin, kept, onRetry, canRetry, auto, onS
             </button>
           )}
           {view.outdatedBackend && isAdmin && <OutdatedBackendAction backend={view.outdatedBackend} />}
+          {isAdmin && failure?.code === 'cloud_authorization' && failure.model && (
+            <Link to={`/app/models/${encodeURIComponent(failure.model)}?tab=authorization`} className="cx-btn" data-testid="chat-authorize">
+              {t('models:page.tabs.authorization')}
+            </Link>
+          )}
           {view.backendsLink && (
             <Link to="/app/backends" className="cx-btn" data-testid="chat-error-backends">
               {t('error.openBackends')}

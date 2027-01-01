@@ -16,25 +16,26 @@ import (
 // Codes of a failed turn. The chat page picks its plain-words text by code, so
 // the codes are part of the event payload: add new ones, do not rename.
 const (
-	CodeBackendMissing  = "model_backend_missing"  // the model's backend is not installed
-	CodeBackendOutdated = "model_backend_outdated" // the backend build is too old for the model
-	CodeCooldown        = "model_cooldown"         // a recent load failed and the model rests
-	CodeLoadFailed      = "model_load_failed"      // the model's backend did not start
-	CodeModelNotFound   = "model_not_found"        // no such model
-	CodeModelLoading    = "model_loading"          // the model was still loading when the turn's wait ran out
-	CodeUpstream        = "upstream"               // the provider or proxy behind the model failed
-	CodeUpstreamKey     = "upstream_key"           // the upstream refused the key
-	CodeUpstreamPath    = "upstream_path"          // the upstream has no such endpoint at that address
-	CodeUpstreamDown    = "upstream_unreachable"   // the upstream address does not resolve or answer
-	CodeTimeout         = "timeout"
-	CodeCancelled       = "cancelled"
-	CodeNotAllowed      = "not_allowed"
-	CodeQuota           = "quota"
-	CodeContext         = "context_too_small"
-	CodeUnknownTool     = "unknown_tool"
-	CodeToolBudget      = "tool_budget"
-	CodeToolSchema      = "tool_schema" // the model refused the definition of a tool
-	CodeAgent           = "agent"       // anything else
+	CodeBackendMissing     = "model_backend_missing"  // the model's backend is not installed
+	CodeBackendOutdated    = "model_backend_outdated" // the backend build is too old for the model
+	CodeCooldown           = "model_cooldown"         // a recent load failed and the model rests
+	CodeLoadFailed         = "model_load_failed"      // the model's backend did not start
+	CodeModelNotFound      = "model_not_found"        // no such model
+	CodeModelLoading       = "model_loading"          // the model was still loading when the turn's wait ran out
+	CodeUpstream           = "upstream"               // the provider or proxy behind the model failed
+	CodeCloudAuthorization = "cloud_authorization"
+	CodeUpstreamKey        = "upstream_key"         // the upstream refused the key
+	CodeUpstreamPath       = "upstream_path"        // the upstream has no such endpoint at that address
+	CodeUpstreamDown       = "upstream_unreachable" // the upstream address does not resolve or answer
+	CodeTimeout            = "timeout"
+	CodeCancelled          = "cancelled"
+	CodeNotAllowed         = "not_allowed"
+	CodeQuota              = "quota"
+	CodeContext            = "context_too_small"
+	CodeUnknownTool        = "unknown_tool"
+	CodeToolBudget         = "tool_budget"
+	CodeToolSchema         = "tool_schema" // the model refused the definition of a tool
+	CodeAgent              = "agent"       // anything else
 )
 
 // Marks the model client puts in the error of a model that could not be loaded.
@@ -48,8 +49,9 @@ const (
 	MarkLoadFailed = "[studio:load-failed]"
 	// MarkUpstreamKey and MarkUpstreamPath say that a cloud-proxy model's
 	// upstream answered 401 or 403, or 404 or 405.
-	MarkUpstreamKey  = "[studio:upstream-key]"
-	MarkUpstreamPath = "[studio:upstream-path]"
+	MarkCloudAuthorization = "[studio:cloud-authorization]"
+	MarkUpstreamKey        = "[studio:upstream-key]"
+	MarkUpstreamPath       = "[studio:upstream-path]"
 	// MarkStillLoading says that the model was still loading when the turn
 	// had waited as long as it may.
 	MarkStillLoading = "[studio:still-loading]"
@@ -145,6 +147,11 @@ func Classify(err error) Failure {
 		f.Reason = namedModel("The model", f.Model, " is still loading, so the turn was stopped. A large model can take many minutes to load: try again later.")
 	case isLoadFailure(lower):
 		f = loadFailure(f, msg, lower)
+	case strings.Contains(msg, MarkCloudAuthorization):
+		f.Code = CodeCloudAuthorization
+		f.Model = firstModel(quotedModelRe.FindStringSubmatch(msg))
+		f.Reason = "An administrator needs to authorize this model before you can retry."
+		f.Detail = ""
 	case strings.Contains(msg, MarkUpstreamKey):
 		f.Code = CodeUpstreamKey
 		f.Reason = "The upstream refused the key. Check the API key of this model in its settings."

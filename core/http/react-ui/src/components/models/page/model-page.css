@@ -273,3 +273,14 @@ a.modelpage-chip { cursor: pointer; text-decoration: none; color: inherit; }
    tabular figures. File names, paths and digests stay mono. */
 .modelpage .dk-table thead th { text-transform: none; letter-spacing: 0; }
 .modelpage .dk-table td.dk-num { font-family: var(--font-sans); }
+
+.modelpage-auth, .modelpage-auth form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.modelpage-auth :is(p, h3) { margin: 0; }
+.modelpage-auth .dk-input { width: 100%; min-width: 0; }
+.modelpage-auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }

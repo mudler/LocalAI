@@ -1,6 +1,7 @@
 package cloudproxy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -27,7 +28,14 @@ func ForwardViaBackend(
 	body []byte,
 	loader *model.ModelLoader,
 	appConfig *config.ApplicationConfig,
-) (resultErr error) {
+) error {
+	if cfg.Proxy.OAuth != "" {
+		return echo.NewHTTPError(http.StatusBadRequest, "OpenAI OAuth requires Chat Completions or Responses")
+	}
+	return forwardViaBackend(c.Request().Context(), cfg, body, loader, appConfig, "", "", relayHTTP(c, streaming(body)))
+}
+
+func forwardViaBackend(ctx context.Context, cfg *config.ModelConfig, body []byte, loader *model.ModelLoader, appConfig *config.ApplicationConfig, token, path string, relay forwardRelay) (resultErr error) {
 	// Passthrough forwards bypass core/backend/llm.go and therefore its
 	// trace.RecordBackendTrace call — instrument here so passthrough
 	// requests show up in the Traces UI alongside translate-mode ones.
@@ -59,7 +67,7 @@ func ForwardViaBackend(
 		}
 		// The trace carries the request body: a zero-retention request
 		// records none.
-		trace.RecordBackendTraceFor(c.Request().Context(), trace.BackendTrace{
+		trace.RecordBackendTraceFor(ctx, trace.BackendTrace{
 			Timestamp: startTime,
 			Duration:  time.Since(startTime),
 			Type:      trace.BackendTraceLLM,
@@ -72,14 +80,18 @@ func ForwardViaBackend(
 		})
 	}()
 
-	if cfg.Proxy.UpstreamURL == "" {
+	if token == "" && cfg.Proxy.UpstreamURL == "" {
 		return echo.NewHTTPError(http.StatusInternalServerError,
 			fmt.Sprintf("cloudproxy: proxy.upstream_url empty for model %q", cfg.Name))
 	}
 
-	body, err := rewriteModel(body, cfg.Proxy.UpstreamModel)
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	// The Responses adapter needs the original model alias for its replies.
+	if token == "" {
+		var err error
+		body, err = rewriteModel(body, cfg.Proxy.UpstreamModel)
+		if err != nil {
+			return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+		}
 	}
 
 	opts := corebackend.ModelOptions(*cfg, appConfig)
@@ -92,20 +104,21 @@ func ForwardViaBackend(
 		return echo.NewHTTPError(http.StatusInternalServerError, "cloudproxy: cloud-proxy backend doesn't speak gRPC")
 	}
 
-	ctx := c.Request().Context()
-	stream, err := be.Forward(ctx)
+	streamCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	stream, err := be.Forward(streamCtx)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadGateway, "cloudproxy: open Forward stream: "+err.Error())
 	}
 
-	// Single request message — first carries path/method/headers + the
-	// full body. Cloud-proxy's upstream_url has the canonical path so
-	// the Path field is informational; backend uses upstream_url.
+	// OAuth uses the path to distinguish the client protocol. The backend
+	// owns the upstream URL for either protocol.
 	if err := stream.Send(&pb.ForwardRequest{
-		Path:      "",
-		Method:    http.MethodPost,
-		Headers:   []*pb.ForwardHeader{{Name: "Content-Type", Value: "application/json"}},
-		BodyChunk: body,
+		Path:              path,
+		Method:            http.MethodPost,
+		Headers:           []*pb.ForwardHeader{{Name: "Content-Type", Value: "application/json"}},
+		BodyChunk:         body,
+		OpenaiAccessToken: token,
 	}); err != nil {
 		_ = stream.CloseSend()
 		return echo.NewHTTPError(http.StatusBadGateway, "cloudproxy: send request: "+err.Error())
@@ -132,6 +145,14 @@ func ForwardViaBackend(
 		}
 	}
 	bodyReader := &forwardReader{stream: stream}
+	// The gRPC client releases the connection and model lock on a terminal
+	// Recv. Early returns (notably a 401 or a disconnected browser) need it too.
+	defer func() {
+		if bodyReader.err == nil {
+			cancel()
+			_ = bodyReader.Close()
+		}
+	}()
 
 	isStream := streaming(body)
 	logFn := xlog.Info
@@ -145,13 +166,25 @@ func ForwardViaBackend(
 		"status", statusCode,
 		"stream", isStream)
 
-	if statusCode >= 400 {
-		return passthroughError(c, statusCode, contentType, bodyReader)
+	if token != "" && statusCode == http.StatusUnauthorized {
+		return errAuthorizationRejected
 	}
-	if isStream {
-		return forwardStream(c, bodyReader)
+	return relay(statusCode, contentType, bodyReader)
+}
+
+type forwardRelay func(int, string, io.Reader) error
+
+func relayHTTP(c echo.Context, isStream bool) forwardRelay {
+	return func(statusCode int, contentType string, bodyReader io.Reader) error {
+		if statusCode >= 400 {
+			return passthroughError(c, statusCode, contentType, bodyReader)
+		}
+		if isStream {
+			return forwardStream(c, bodyReader)
+		}
+		return forwardBuffered(c, statusCode, contentType, bodyReader)
 	}
-	return forwardBuffered(c, statusCode, contentType, bodyReader)
+
 }
 
 // forwardReader adapts a Backend_ForwardClient into an io.ReadCloser.

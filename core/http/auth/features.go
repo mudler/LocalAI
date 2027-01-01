@@ -455,6 +455,8 @@ var RouteFeatureRegistry = []RouteFeature{
 	// The sharing routes (/api/shares) have no row: a kind names the feature
 	// its resources need, and the owner's policy checks it on every call.
 	// Chat / Completions
+	{"GET", "/api/models/authorization/:name", FeatureChat},
+	{"POST", "/api/models/authorization/:name", FeatureChat},
 	{"POST", "/v1/chat/completions", FeatureChat},
 	{"POST", "/chat/completions", FeatureChat},
 	{"POST", "/v1/completions", FeatureChat},

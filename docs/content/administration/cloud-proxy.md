@@ -11,14 +11,10 @@ aliases = ["/features/cloud-proxy/"]
 {{< diagram "cloud-proxy-sequence" "Cloud proxy: a local API call is proxied to a hosted model while PII is redacted out and back" >}}
 
 LocalAI can forward chat-completion and Anthropic Messages requests to an
-external provider instead of running them through the local gRPC backend
-pipeline. Configure a model with `backend: cloud-proxy` and a `proxy.upstream_url`,
-and LocalAI bypasses templating, MCP injection, and the local model loader
-entirely - the upstream sees the body the client sent (with only the top-level
-`model` field optionally rewritten).
-
-The streaming PII filter still runs over the upstream's SSE stream, so cloud
-egress remains subject to the same redaction rules a local model would apply.
+external provider through the `cloud-proxy` gRPC backend. With API-key
+passthrough, the backend sends the client body to `proxy.upstream_url`
+after request-side filtering and optional model substitution. For ChatGPT
+plan access, see [OpenAI authorization](#openai-authorization-with-chatgpt).
 
 ## When to use this
 
@@ -42,22 +38,23 @@ in a [failover chain]({{%relref "/models/model-failover" %}}).
    `/v1/messages` (Anthropic-shaped).
 2. The standard auth and routing middleware runs.
 3. Per-model PII redaction runs request-side as it would for any model.
-4. The handler detects the `cloud-proxy` backend in passthrough mode and
+4. The handler detects the `cloud-proxy` backend in passthrough or OAuth mode and
    loads the cloud-proxy gRPC backend, which owns the outbound HTTP.
-5. The backend POSTs the body to `proxy.upstream_url` with provider-aware
+5. For API-key passthrough the backend POSTs to `proxy.upstream_url` with provider-aware
    authentication, then streams the SSE response back to core.
 6. The streaming PII filter rewrites per-token text in flight; the upstream's
    event names and metadata pass through unchanged.
 
-Passthrough mode is **wire-format-faithful** - it does not translate request
+API-key passthrough is **wire-format-faithful** - it does not translate request
 shapes between providers. A client posting an OpenAI-shaped body to an
 Anthropic upstream will get a confused upstream. Use the matching wire format,
 or switch to translate mode (below).
 
 ## Configuration
 
-The cloud-proxy backend has one knob - the provider it should authenticate
-against - and two modes:
+Without OAuth, choose a provider and one of the following modes. With
+`proxy.oauth` set, omit `proxy.mode`. The OAuth provider determines how
+the backend converts requests and replies.
 
 | `proxy.mode` | What it does | When to use |
 |---|---|---|
@@ -89,6 +86,105 @@ Direct keys require updated core and proxy backend binaries. In distributed
 installations, update workers and their proxy backends before frontends; older
 binaries can ignore this additive field and send unauthenticated requests.
 This does not add distributed model-environment propagation.
+
+### OpenAI authorization with ChatGPT
+
+An administrator can connect a ChatGPT account to one cloud model. **Anyone
+who can use the model can spend the connected plan's allowance.** Restrict
+model access before connecting. Use this only for workloads your account and
+workspace permit. For a service offered to other users, check your provider's
+terms and use a project API key when appropriate.
+
+```yaml
+name: my-chatgpt
+backend: cloud-proxy
+known_usecases: [chat]
+proxy:
+  provider: openai
+  oauth: openai
+  upstream_model: replace-with-a-model-available-on-your-plan
+```
+
+Use the model slug available to the account. In the full editor, search for **Proxy OAuth** and add the field. If present, remove
+`api_key`, `api_key_env`, `api_key_file` and `remote` before selecting
+**Proxy OAuth → OpenAI**. The editor removes **Proxy Mode** when you select
+OpenAI OAuth. In YAML, delete `proxy.mode` even if it says `passthrough`.
+Both explicit modes are rejected. Clients can use `/v1/chat/completions` or
+`/v1/responses`.
+
+Omit `upstream_url`. LocalAI accepts the official OpenAI chat completions or
+Responses URL from an existing configuration, and always sends this flow to
+`https://api.openai.com/v1/responses`. An OpenAI-compatible wire format
+alone never enables OAuth.
+
+1. Open **Models → your model → Authorization** as an administrator. This
+   replaces **Fit and memory** for installed cloud proxy models.
+2. Choose **Continue with ChatGPT** and complete sign-in in the new tab. If your
+   browser blocks the tab, follow the sign-in link that appears in LocalAI.
+3. After approval, the browser redirects to
+   `http://127.0.0.1:1455/auth/callback`. A connection error is expected
+   because no local listener is running. Copy the **entire address** including
+   the query string from the address bar. Return to the original LocalAI tab,
+   paste it into **Redirect URL** and choose **Finish sign-in** within ten
+   minutes. Keep the address private and clear your clipboard afterwards.
+   Use HTTPS for a remote LocalAI server. This manual flow requires a browser
+   that preserves the redirect URL on connection failure.
+   LocalAI checks the administrator, model, state, PKCE exchange and ID token
+   before saving the connection. The browser never receives the access or
+   refresh token.
+4. Use Chat, `POST /v1/chat/completions` or `POST /v1/responses`. A foreground
+   request with missing or rejected authorization returns HTTP 428 with
+   code `cloud_authorization`.
+   Administrators can open **Authorization** from the failed turn. Retry
+   the message after connecting. LocalAI does not replay it automatically.
+
+Update the `cloud-proxy` backend on each worker before enabling OAuth.
+The frontend handles sign-in and refresh. It sends only the current access
+token alongside the chat request via the Forward RPC. Use trusted workers
+and protect the connection to them. The backend requires the internal
+`openai-oauth` mode that LocalAI selects from `proxy.oauth`. Older binaries
+reject this mode when loading the model.
+
+For Chat Completions, the backend converts messages, images, function calls
+and their results to [OpenAI's streamed Responses format](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)
+and converts the result back to a chat completion.
+
+For Responses, send a native request, for example:
+
+```json
+{"model":"my-chatgpt","input":"Explain the last change.","stream":false,"store":false}
+```
+
+The backend keeps Responses items and events in their native format.
+LocalAI returns the final response object for a buffered request or streams
+events for `stream: true`. The Responses WebSocket uses the same upstream
+HTTP stream. Existing WebSocket restrictions on models with PII filtering
+still apply.
+
+OpenAI always receives `stream: true` and `store: false`. LocalAI handles
+storage, background jobs and `previous_response_id` locally. When you continue
+a response, LocalAI sends the earlier input and output to OpenAI as context.
+Use `store: false` to avoid keeping the response for later HTTP retrieval.
+WebSockets keep such turns only for the lifetime of that connection.
+
+The adapter converts system instructions to developer messages and places
+function definitions in an `additional_tools` item. Sampling controls and
+output limits are omitted upstream. Anthropic Messages, audio, hosted MCP
+and file search are unsupported. See the
+[provider's preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+
+The login uses the Chats credential store's sealing key, so keep Chats enabled.
+With an auth database, the `cloud_model_authorizations` table and refresh
+leases are shared by frontends. Without one, a single instance saves sealed
+records in `cloud-authorizations/` under the data directory. Protect the
+store, key and backups together. Disconnect before renaming, removing or
+reusing a model name. **Disconnect** clears the local tokens and attempts
+revocation. Review [ChatGPT usage and access](https://chatgpt.com/settings/usage)
+if revocation cannot be confirmed.
+
+The administrator UI reads `GET /api/models/authorization/{name}` and sends
+`POST` to the same path with action `start`, `complete` or `disconnect`.
+The callback code and state belong only in the interactive login.
 
 ### OpenAI passthrough
 
@@ -430,7 +526,7 @@ for the full router and PII-filter reference.
 
 ## Proxying to another LocalAI (`localai-proxy`)
 
-`cloud-proxy` forwards chat and Messages requests only. To serve a model from
+`cloud-proxy` supports chat, Messages and, with OpenAI OAuth, Responses. To serve a model from
 another LocalAI instance for every API it has, use `backend: localai-proxy`.
 The backend receives the request from the local pipeline like any other
 backend and sends it to the REST API of the upstream LocalAI. Because it is a
