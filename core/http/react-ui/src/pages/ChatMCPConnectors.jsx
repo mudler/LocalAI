@@ -10,6 +10,7 @@ import ConnectionsTabs from '../components/connectors/ConnectionsTabs'
 import { Button, Callout, EmptyState, LoadError, PageHeader, PaneLayout, SearchField, Segmented, PageLoading } from '../components/ui'
 import ConnectorRow from '../components/mcp/ConnectorRow'
 import ConnectorDetails from '../components/mcp/ConnectorDetails'
+import LoopbackSheet from '../components/mcp/LoopbackSheet'
 import ConnectorSheet from '../components/mcp/ConnectorSheet'
 import { useAuth } from '../context/AuthContext'
 import { chatMCPConnectorsApi } from '../utils/api'
@@ -127,11 +128,13 @@ export default function ChatMCPConnectors() {
     })
   }, [])
 
-  const test = useCallback(async (c) => {
+  const test = useCallback(async (c, detectOAuth = false) => {
     setTesting(x => ({ ...x, [c.id]: true }))
     let record
     try {
-      record = checkRecord(c, await chatMCPConnectorsApi.test(c.id))
+      const result = await chatMCPConnectorsApi.test(c.id, detectOAuth)
+      record = checkRecord(c, result)
+      if (detectOAuth && !record.ok && result.oauth_available === true) record.oauthAvailable = true
     } catch (e) {
       if (e?.status === 403) { fail(e); setTesting(x => ({ ...x, [c.id]: false })); return null }
       record = checkRecord(c, { ok: false, error: e?.message || t('errors.send') })
@@ -143,7 +146,8 @@ export default function ChatMCPConnectors() {
   }, [fail, load, remember, t])
 
   const location = useLocation()
-  const oauth = useOAuthConnections({ t, location, setParams, setError, fail, load, api: chatMCPConnectorsApi })
+  const [loopback, setLoopback] = useState(null)
+  const oauth = useOAuthConnections({ t, location, setParams, setError, fail, load, onLoopback: setLoopback, api: chatMCPConnectorsApi })
   const checkAfterLogin = useRef(oauth.returned?.outcome === 'ok' ? params.get('detail') : '')
   useEffect(() => {
     const c = items?.find(x => x.id === checkAfterLogin.current)
@@ -172,6 +176,24 @@ export default function ChatMCPConnectors() {
       addToast?.(on ? t('mcpPage.toasts.on', { name: c.name }) : t('mcpPage.toasts.off', { name: c.name }), 'success')
     } catch (e) {
       setItems(list => list.map(x => (x.id === c.id ? { ...x, enabled: !on } : x)))
+      fail(e)
+    } finally {
+      setBusy(x => ({ ...x, [c.id]: false }))
+    }
+  }
+
+  const setChatAccess = async (c, useInChats) => {
+    setError('')
+    setBusy(x => ({ ...x, [c.id]: true }))
+    try {
+      // PUT replaces the public settings. Omit credentials and OAuth fields
+      // to preserve the stored login, and keep command arguments verbatim.
+      const { name, transport, url, command, args, enabled } = c
+      const updated = await chatMCPConnectorsApi.update(c.id, {
+        name, transport, url, command, args, enabled, agents_only: !useInChats,
+      })
+      setItems(list => list.map(x => x.id === c.id ? updated : x))
+    } catch (e) {
       fail(e)
     } finally {
       setBusy(x => ({ ...x, [c.id]: false }))
@@ -225,7 +247,7 @@ export default function ChatMCPConnectors() {
   const openSheet = (form, focus) => { setError(''); setNote(''); setSheet({ form, focus, key: Date.now() }) }
   const openAdd = () => openSheet(emptyMCP())
   const openEdit = (c) => openSheet(formOf(c))
-  const openReauth = (c) => c.oauth ? oauth.connect(c) : openSheet(formOf(c), 'token')
+  const openReauth = (c) => c.oauth ? oauth.connect(c) : openSheet({ ...formOf(c), authMode: 'token' }, 'token')
   const closeSheet = () => { setSheet(null); load() }
 
   const detailId = params.get('detail') || ''
@@ -375,7 +397,7 @@ export default function ChatMCPConnectors() {
               </ul>
             )}
           </div>
-          {detail && (
+          {detail && !loopback && (
             <ConnectorDetails
               key={detail.id}
               c={detail}
@@ -385,6 +407,7 @@ export default function ChatMCPConnectors() {
               testing={Boolean(testing[detail.id])}
               busy={Boolean(busy[detail.id])}
               onClose={closeDetail}
+              onChatAccess={setChatAccess}
               onToggle={toggle}
               onTest={test}
               onEdit={openEdit}
@@ -396,6 +419,13 @@ export default function ChatMCPConnectors() {
         </PaneLayout>
       )}
 
+      {loopback && (
+        <LoopbackSheet login={loopback} onClose={() => setLoopback(null)} onConnected={() => {
+          checkAfterLogin.current = loopback.id
+          setLoopback(null)
+          load()
+        }} />
+      )}
       {sheet && (
         <ConnectorSheet
           key={sheet.key}
@@ -409,7 +439,7 @@ export default function ChatMCPConnectors() {
             openDetail(c.id)
             oauth.connect(c)
           }}
-          onTest={async (c) => (await test(c)) || checkRecord(c, { ok: false, error: t('errors.send') })}
+          onTest={async (c, detectOAuth) => (await test(c, detectOAuth)) || checkRecord(c, { ok: false, error: t('errors.send') })}
           onTurnOn={turnOn}
           onClose={closeSheet}
         />

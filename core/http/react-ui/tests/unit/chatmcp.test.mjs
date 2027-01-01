@@ -13,16 +13,16 @@ function storage(initial) {
 }
 
 test('chat MCP: secrets go only when they were typed, and can be cleared on purpose', () => {
-  const create = mcpPayload({ ...emptyMCP(), name: ' Docs ', url: ' https://mcp.example/x ', token: ' tok ', headers: [{ name: 'X-Team', value: 'blue' }, { name: '', value: 'x' }] })
+  const create = mcpPayload({ ...emptyMCP(), authMode: 'token', name: ' Docs ', url: ' https://mcp.example/x ', token: ' tok ', headers: [{ name: 'X-Team', value: 'blue' }, { name: '', value: 'x' }] })
   assert.equal(create.name, 'Docs')
   assert.equal(create.url, 'https://mcp.example/x')
   assert.equal(create.token, 'tok')
   assert.deepEqual(create.headers, { 'X-Team': 'blue' })
   assert.equal(create.transport, 'http')
-  const update = mcpPayload({ ...emptyMCP(), id: 'c1', name: 'Docs', url: 'https://mcp.example/x', has_token: true, has_headers: true })
+  const update = mcpPayload({ ...emptyMCP(), authMode: 'token', id: 'c1', name: 'Docs', url: 'https://mcp.example/x', has_token: true, has_headers: true })
   assert.equal('token' in update, false)
   assert.equal('headers' in update, false)
-  const clear = mcpPayload({ ...emptyMCP(), id: 'c1', name: 'Docs', url: 'https://mcp.example/x', clearToken: true, clearHeaders: true })
+  const clear = mcpPayload({ ...emptyMCP(), authMode: 'token', id: 'c1', name: 'Docs', url: 'https://mcp.example/x', clearToken: true, clearHeaders: true })
   assert.equal(clear.token, '')
   assert.deepEqual(clear.headers, {})
 })
@@ -215,10 +215,29 @@ test('tools counts: an add-on that waits for a connection is not counted as on',
 test('OAuth replaces static credentials and invalidates old checks on disconnect', () => {
   const c = { name: 'Mail', url: 'https://mail.example/mcp', transport: 'http', has_token: true, has_headers: true }
   const form = formOf(c)
-  const oauth = { ...form, oauth: true, client_id: ' mail ', requested_scopes: ' read ', token: 'hidden' }
+  const oauth = { ...form, authMode: 'oauth', client_id: ' mail ', requested_scopes: ' read ', token: 'hidden' }
   assert.notEqual(formFingerprint(form), formFingerprint(oauth))
   assert.deepEqual(mcpPayload(oauth), { name: 'Mail', url: c.url, transport: 'http', oauth: true, client_id: 'mail', requested_scopes: 'read', enabled: false, agents_only: false, token: '', headers: {} })
+  const loopback = { ...oauth, loopback_callback: true }
+  assert.notEqual(formFingerprint(loopback), formFingerprint(oauth))
+  assert.equal(mcpPayload(loopback).loopback_callback, true)
+  assert.equal(mcpPayload({ ...loopback, authMode: 'none' }).loopback_callback, undefined)
   const linked = { ...c, oauth: { state: 'connected' } }
-  assert.equal(mcpPayload({ ...formOf(linked), oauth: false }).oauth, false)
+  assert.equal(mcpPayload({ ...formOf(linked), authMode: 'none' }).oauth, false)
   assert.notEqual(connectorSig(linked), connectorSig({ ...linked, oauth: { state: 'not_connected' } }))
+})
+
+test('Auto tries anonymous access and never sends hidden credentials', () => {
+  assert.equal(emptyMCP().authMode, 'auto')
+  const saved = formOf({ transport: 'http', has_token: true, has_headers: true })
+  assert.equal(saved.authMode, 'token')
+  assert.equal(formOf({ oauth: { state: 'connected' } }).authMode, 'oauth')
+  assert.equal(formOf({ transport: 'http' }).authMode, 'none')
+  for (const authMode of ['none', 'auto']) {
+    const form = { ...saved, authMode, token: 'hidden', headers: [{ name: 'X-Key', value: 'hidden' }] }
+    assert.notEqual(formFingerprint(form), formFingerprint(saved))
+    assert.equal(mcpPayload(form).token, '')
+    assert.deepEqual(mcpPayload(form).headers, {})
+    assert.equal(mcpPayload(form).oauth, undefined)
+  }
 })

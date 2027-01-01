@@ -65,6 +65,8 @@ var _ = Describe("Chats MCP connectors endpoints", func() {
 		func(method, path string) {
 			Expect(s.do("", method, path, nil).Code).To(Equal(http.StatusUnauthorized))
 		},
+		Entry("loopback completion", http.MethodPost, "/api/chats/mcp-connectors/c1/oauth/complete"),
+		Entry("discovery", http.MethodPost, "/api/chats/mcp-connectors/discover"),
 		Entry("list", http.MethodGet, "/api/chats/mcp-connectors"),
 		Entry("create", http.MethodPost, "/api/chats/mcp-connectors"),
 		Entry("read", http.MethodGet, "/api/chats/mcp-connectors/c1"),
@@ -84,6 +86,27 @@ var _ = Describe("Chats MCP connectors endpoints", func() {
 	create := func(user string, body map[string]any) *httptest.ResponseRecorder {
 		return s.do(user, http.MethodPost, "/api/chats/mcp-connectors", body)
 	}
+
+	It("discovers a public MCP server without creating a connector", func() {
+		private = true
+		rec := s.do("alice", "POST", "/api/chats/mcp-connectors/discover", map[string]string{"url": mcpSrv.URL})
+		Expect(rec.Code).To(Equal(200), rec.Body.String())
+		result := decodeJSON(rec)
+		Expect(result["anonymous"]).To(BeTrue())
+		Expect(result["name"]).To(Equal("spec"))
+		Expect(result["version"]).To(Equal("1"))
+		Expect(result["capabilities"]).To(ContainElement("tools"))
+		Expect(result).NotTo(HaveKey("oauth"))
+		Expect(decodeJSON(s.do("alice", "GET", "/api/chats/mcp-connectors", nil))["connectors"]).To(BeEmpty())
+	})
+
+	It("applies MCP permissions and the private address policy to settings discovery", func() {
+		const endpoint = "/api/chats/mcp-connectors/discover"
+		body := map[string]string{"url": mcpSrv.URL}
+		denied["alice"] = true
+		Expect(s.do("alice", "POST", endpoint, body).Code).To(Equal(http.StatusForbidden))
+		Expect(s.do("bob", "POST", endpoint, body).Code).To(Equal(http.StatusBadRequest))
+	})
 
 	It("creates, reads, lists, switches, replaces, tests and deletes a connector, and never returns a secret", func() {
 		private = true

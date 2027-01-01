@@ -712,6 +712,8 @@ export const modelMCPServersApi = {
 // MCP connectors: the MCP servers a user defines for their chats. Tokens,
 // headers and environments only go in; the server never returns them.
 export const chatMCPConnectorsApi = {
+  discover: (url) => postJSON('/api/chats/mcp-connectors/discover', { url }),
+  oauthComplete: (id, callback_url) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/complete`, { callback_url }),
   oauthStart: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/start`, {}),
   oauthDisconnect: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/oauth/disconnect`, {}),
   list: () => fetchJSON('/api/chats/mcp-connectors'),
@@ -720,7 +722,7 @@ export const chatMCPConnectorsApi = {
   remove: (id) => fetchJSON(`/api/chats/mcp-connectors/${enc2(id)}`, { method: 'DELETE' }),
   enable: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/enable`, {}),
   disable: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/disable`, {}),
-  test: (id) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/test`, {}),
+  test: (id, detectOAuth = false) => postJSON(`/api/chats/mcp-connectors/${enc2(id)}/test${detectOAuth ? '?detect_oauth=true' : ''}`, {}),
 }
 
 // Projects: a folder of files and memory with tool defaults and chats.

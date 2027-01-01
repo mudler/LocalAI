@@ -17,6 +17,15 @@ import (
 	"github.com/mudler/LocalAI/pkg/httpclient"
 )
 
+// AuthError reports a rejected initialize without relying on SDK error text.
+type AuthError struct {
+	Err       error
+	Challenge http.Header
+}
+
+func (e *AuthError) Error() string { return e.Err.Error() }
+func (e *AuthError) Unwrap() error { return e.Err }
+
 // Connect prefers Streamable HTTP and retries with legacy SSE only when the
 // initial POST is rejected with 400, 404, or 405. The timeout covers both
 // handshakes; an established session lives until it is closed or ctx is canceled.
@@ -46,6 +55,8 @@ func Connect(ctx context.Context, client *mcp.Client, endpoint string, httpClien
 		return nil, deadline.Err()
 	}
 	switch status.code.Load() {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return nil, &AuthError{Err: err, Challenge: status.challenge}
 	case http.StatusBadRequest, http.StatusNotFound, http.StatusMethodNotAllowed:
 		origin, parseErr := url.Parse(endpoint)
 		if parseErr != nil {
@@ -64,15 +75,19 @@ func Connect(ctx context.Context, client *mcp.Client, endpoint string, httpClien
 // The SDK sends initialize as the first POST. Keep its status, rather than
 // allowing the initialized notification or a background GET to overwrite it.
 type initializeStatus struct {
-	base http.RoundTripper
-	seen atomic.Bool
-	code atomic.Int64
+	base      http.RoundTripper
+	seen      atomic.Bool
+	code      atomic.Int64
+	challenge http.Header
 }
 
 func (t *initializeStatus) RoundTrip(r *http.Request) (*http.Response, error) {
 	initial := r.Method == http.MethodPost && t.seen.CompareAndSwap(false, true)
 	response, err := t.base.RoundTrip(r)
 	if initial && err == nil {
+		if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden {
+			t.challenge = http.Header{"Www-Authenticate": response.Header.Values("WWW-Authenticate")}
+		}
 		t.code.Store(int64(response.StatusCode))
 	}
 	return response, err

@@ -8,7 +8,7 @@ export const PREFIX = 'connector:'
 
 export function emptyMCP() {
   return {
-    id: '', name: '', transport: 'http', url: '', command: '', argsText: '', enabled: false, agents_only: false,
+    id: '', name: '', authMode: 'auto', transport: 'http', url: '', command: '', argsText: '', enabled: false, agents_only: false,
     token: '', headers: [], env: [], clearToken: false, clearHeaders: false, clearEnv: false,
     has_token: false, has_headers: false, has_env: false,
   }
@@ -38,15 +38,17 @@ export function mcpPayload(form) {
     return body
   }
   body.url = (form.url || '').trim()
-  if (form.oauth) {
+  if (form.authMode === 'oauth') {
     body.oauth = true
+    if (form.loopback_callback) body.loopback_callback = true
     body.client_id = (form.client_id || '').trim()
     body.requested_scopes = (form.requested_scopes || '').trim()
+  } else if (form.oauth) body.oauth = false
+  if (form.authMode !== 'token') {
     if (form.has_token) body.token = ''
     if (form.has_headers) body.headers = {}
     return body
   }
-  if (form.wasOAuth) body.oauth = false
   const token = (form.token || '').trim()
   if (form.clearToken) body.token = ''
   else if (token) body.token = token
@@ -104,14 +106,15 @@ export function nameProblem(value, taken = []) {
 export function formFingerprint(form) {
   if (!form) return ''
   const rows = (list) => (list || []).filter(r => (r.name || '').trim() || (r.value || '')).map(r => [r.name, r.value])
-  return JSON.stringify([Boolean(form.oauth), form.client_id, form.requested_scopes, form.name, form.transport, form.url, form.command, form.argsText, form.token,
+  return JSON.stringify([form.authMode, Boolean(form.loopback_callback), form.client_id, form.requested_scopes, form.name, form.transport, form.url, form.command, form.argsText, form.token,
     rows(form.headers), rows(form.env), form.clearToken, form.clearHeaders, form.clearEnv, Boolean(form.agents_only)])
 }
 
 // The form of an existing connector: secrets are never read back, so they start
 // empty.
 export function formOf(c) {
-  return { ...emptyMCP(), ...c, wasOAuth: Boolean(c.oauth), argsText: (c.args || []).join('\n'), token: '', headers: [], env: [] }
+  const authMode = c.oauth ? 'oauth' : c.has_token || c.has_headers ? 'token' : 'none'
+  return { ...emptyMCP(), ...c, authMode, argsText: (c.args || []).join('\n'), token: '', headers: [], env: [] }
 }
 
 // --- the last connection test of each connector, kept in this browser ---

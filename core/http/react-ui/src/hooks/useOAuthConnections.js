@@ -10,7 +10,7 @@ import { oauthErrorKey, oauthErrorText, readOAuthReturn, returnPath, startBody }
 // handler (fail) and its reload (load). A page that wants to know about a typed
 // refusal of a start (needsApproval, for one) passes onTypedError(key), which returns true when it showed the
 // refusal itself and the error line stays empty.
-export function useOAuthConnections({ t, location, setParams, setError, fail, load, onTypedError, api = chatConnectorsApi }) {
+export function useOAuthConnections({ t, location, setParams, setError, fail, load, onTypedError, onLoopback, api = chatConnectorsApi }) {
   // The result of a login the service sent the browser back with, read once:
   // the query is stripped right away, so a reload does not say it again.
   const [returned, setReturned] = useState(() => readOAuthReturn(location.search))
@@ -39,6 +39,11 @@ export function useOAuthConnections({ t, location, setParams, setError, fail, lo
     setStarting(c.id)
     try {
       const r = await api.oauthStart(c.id, startBody(scopes, returnPath(location.pathname, location.search)))
+      if (r.loopback_callback && onLoopback) {
+        setStarting('')
+        onLoopback({ id: c.id, url: r.authorize_url })
+        return
+      }
       window.location.assign(r.authorize_url)
     } catch (e) {
       setStarting('')

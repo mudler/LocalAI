@@ -78,6 +78,7 @@ export default function ConnectorRow({ c, state, check, selected, testing, busy,
           <span className="ao-tile__head">
             <span className="ao-tile__title">{c.name}</span>
             <StateChip state={state} />
+            {c.agents_only && <Tag testId="mcp-row-agents-only">{t('mcpPage.sheet.agentsOnly')}</Tag>}
             {owned && <Tag icon="puzzle" testId="mcp-row-plugin">{t('mcpPage.plugin.tag', { name: pluginName || c.plugin_server || '' })}</Tag>}
           </span>
           <span className={`ao-tile__desc mcp-row__line mcp-row__line--${state}`} data-testid="mcp-row-line" title={line}>{line}</span>

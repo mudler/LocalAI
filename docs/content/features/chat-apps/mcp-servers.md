@@ -32,10 +32,14 @@ A side sheet opens:
 2. Give it a name (unique among your connectors) and an address. The sheet
    checks the address as you type: it must start with `http://` or `https://`
    and must not hold a user name or password.
-3. Under **Sign-in**, choose [OAuth 2.0](#oauth-sign-in) to sign in at the provider,
-   or add a bearer token or other headers if the server asks for
-   a key. Secret fields are masked; the eye button shows what you typed. They
-   are stored encrypted on the server and never shown again.
+3. Under **Authentication**, leave **Auto** selected to try the new remote
+   server without credentials. If the server rejects initialization with
+   HTTP 401 or 403 and provides matching OAuth metadata, LocalAI switches
+   the saved connector to OAuth and opens the provider’s sign-in page.
+   Other failures show the test error. You can also choose **None** to skip
+   OAuth discovery, [OAuth 2.0](#oauth-sign-in) to sign in directly, or
+   **Token or headers** to supply credentials. Switching away from **Token
+   or headers** removes stored credentials when you save.
 4. **Save and test** saves the connector switched off, then connects with what
    was saved and lists the tools, each with the description its server gives.
    If the test works, **Turn on** switches it on; **Keep it off** closes the
@@ -51,6 +55,11 @@ curl -X POST .../api/chats/mcp-connectors/<id>/test
 curl -X POST .../api/chats/mcp-connectors/<id>/enable
 ```
 
+
+To check for OAuth in an API client, test an anonymous connector with
+`POST /api/chats/mcp-connectors/{id}/test?detect_oauth=true`. If the response
+includes `"oauth_available": true`, update that connector with `"oauth": true`
+and [start sign-in](#oauth-sign-in). The test itself never changes the connector.
 
 With authentication on, add `-H "Authorization: Bearer $API_KEY"` to each request.
 
@@ -94,13 +103,52 @@ reason.
 
 A tool of a connector can have an interactive page; see [MCP Apps](#mcp-apps).
 
+### Discover settings
+
+Enter the remote address without a query or fragment, then choose **Discover
+settings** under **Authentication**. LocalAI tries an anonymous MCP
+initialization and reads public OAuth metadata. It does not send saved
+credentials, call tools, save a connector, register a client or start sign-in.
+
+- A public server can report its name, version, MCP protocol version and
+  support for tools, prompts and resources. Individual operations may still
+  require authentication.
+- For OAuth, the preview shows the issuer, registration methods, PKCE with
+  S256, token refresh, revocation and the resource’s scopes when advertised.
+  A listed registration method does not guarantee that the provider will
+  accept your callback. If neither method is advertised, enter a public
+  client ID from your provider.
+- If the server requires OAuth and advertises S256, **Auto** selects
+  **OAuth 2.0** so you can review the scopes before connecting. Discovery
+  keeps an explicit authentication choice. Changing the address clears the
+  previous results.
+
+The API equivalent is `POST /api/chats/mcp-connectors/discover` with
+`{"url":"https://mcp.example/mcp"}`. The response includes `anonymous` and
+available server details. The optional `oauth` object includes `issuer`,
+`dcr`, `cimd`, `pkce_s256`, `refresh_token`, `revocation`, `scopes_supported`
+and `default_scopes`. A false capability flag means it was not advertised
+or the endpoint was unsuitable for LocalAI.
+
 ### OAuth sign-in
 
 For a personal Streamable HTTP server, enter its HTTPS address without a query
 or fragment. Select **OAuth 2.0**. Leave the client ID and scopes blank for
 automatic setup. If the provider gave you a public client ID, enter it here.
-To request specific permissions, enter the provider's scope names separated
-by spaces. Saving with OAuth replaces any bearer token and custom headers.
+Choose **Discover settings** to see the permissions before saving.
+The checked defaults come from the server’s authentication challenge, or
+from the resource’s supported scopes if the challenge names none. Select
+the permissions you want or type scope names separated by spaces. LocalAI
+sends the same selection during dynamic registration and authorization.
+Changing the selection can require a new registration. Saving with OAuth
+replaces any bearer token and custom headers.
+
+LocalAI also selects `offline_access` by default when the MCP resource
+advertises it, including in Auto mode. This requests a refresh token so
+LocalAI can renew access. Clear the checkbox or supply an explicit scope
+list without `offline_access` to skip that request. If the provider returns
+`expires_in` after sign-in, connector details show when the current access
+token expires. A refresh can extend the connection beyond that time.
 
 1. Choose **Connect**. LocalAI saves the connector switched off, discovers the
    provider and opens its sign-in page in the same tab.
@@ -110,12 +158,22 @@ by spaces. Saving with OAuth replaces any bearer token and custom headers.
    pane. Turn the connector on when you want chats or agents to use it.
 
 LocalAI uses the authorization code flow with PKCE (S256). It prefers a
-supplied public client ID, then an HTTPS client metadata document at
-`/.well-known/localai-mcp-client.json`, then dynamic registration. A provider
-that fetches the document needs to reach that URL. If you register a client
+supplied public client ID, then dynamic client registration (DCR), then an
+HTTPS client metadata document at `/.well-known/localai-mcp-client.json`.
+When the provider supports both methods, LocalAI registers directly so the
+provider does not need network access to a private LocalAI instance.
+LocalAI reuses the issued client ID for the same issuer, callback and scopes. Your
+browser must still be able to reach the callback. If you register a client
 manually, select a public client without a secret and register the exact
 callback address, including any proxy path prefix. For example,
 `https://localai.example/api/chats/mcp-connectors/oauth/callback`.
+If the provider returns `invalid_redirect_uri`, compare the callback in the
+error with the address you use to reach LocalAI. Some providers allow dynamic
+registration only for native apps and require manual registration for a
+web callback. If the address is correct, try **Use a loopback callback**
+under **OAuth 2.0** (see [Loopback callbacks](#loopback-callbacks)) or register
+the web callback manually and enter the issued public client ID.
+
 Set `LOCALAI_BASE_URL` to the public HTTPS origin or configure a trusted
 reverse proxy. HTTP is accepted for loopback development. The private address
 policy also applies to discovery and token requests.
@@ -138,6 +196,35 @@ and `oauth.scopes` after the redirect. Use
 `POST /api/chats/mcp-connectors/{id}/oauth/disconnect` to disconnect.
 The response's `revoked` flag indicates whether the provider confirmed
 revocation.
+
+### Loopback callbacks
+
+Keep the default web callback when the provider accepts it. If the provider
+requires a localhost callback and allows a different loopback port for each
+login, you can finish sign-in manually, even when LocalAI runs on another machine.
+
+1. Under **Authentication**, choose **OAuth 2.0**, check **Use a loopback
+   callback** and save the connector. Choose **Connect** if prompted.
+2. Select **Open sign-in page** and approve access in the new tab.
+3. When the browser reaches `http://127.0.0.1:<port>/`, a connection error is
+   expected. LocalAI doesn't start a listener on your computer. Check that the
+   address matches the one shown in LocalAI, then copy the entire URL from the
+   address bar, including the query string.
+4. Return to the original tab, paste it into **Callback URL** and select
+   **Finish sign-in** within ten minutes of starting the login.
+
+The URL contains a private, single-use authorization code. Only paste the URL
+from your own sign-in. Avoid shared clipboards and never send the URL in chat.
+Use a trusted device because a local program listening on the chosen port
+could receive the redirect. LocalAI uses PKCE to bind the code to the login.
+
+For dynamic registration, LocalAI requests
+`http://localhost/api/chats/mcp-connectors/oauth/callback`. The sign-in request
+uses the same path on `127.0.0.1` with a randomly chosen port. For API clients,
+set `"loopback_callback": true` alongside `"oauth": true`. When the start response
+includes `"loopback_callback": true`, keep the original browser session and
+send the full URL as `{"callback_url":"..."}` to
+`POST /api/chats/mcp-connectors/{id}/oauth/complete`. Success returns HTTP 204.
 
 ### Secrets
 
@@ -183,6 +270,12 @@ with `***` first. The API returns it as `output` in the answer of
 `POST /api/chats/mcp-connectors/{id}/test`.
 
 ### How chats use them
+
+To reserve a connector for specific agents, open its details and turn off
+**Use in chats**. Leave the connector enabled and select it in each agent
+that needs it. This is the same as checking **Only for agents** in the edit
+form. You can set it before enabling the connector. Switching the connector
+off and back on preserves this choice.
 
 - **A chat with no agent** gets the tools of all your enabled connectors, next to
   the MCP servers its model has, except the connectors marked **Only for agents**.

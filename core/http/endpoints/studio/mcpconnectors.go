@@ -34,6 +34,7 @@ func mcpOut(m mcpconns.Connector) schema.ChatsMCPConnector {
 		Created: m.Created, Updated: m.Updated,
 		PluginInstall: m.PluginInstallID, PluginServer: m.PluginServer}
 	if status := m.OAuthStatus; status != nil {
+		out.LoopbackCallback = status.LoopbackCallback
 		out.ClientID = status.ClientID
 		out.RequestedScopes = status.Requested
 		out.OAuth = &schema.ChatsConnectorOAuth{State: status.State, Reason: status.Reason, Scopes: status.Scopes, ExpiresAt: status.Expires}
@@ -42,7 +43,7 @@ func mcpOut(m mcpconns.Connector) schema.ChatsMCPConnector {
 }
 
 func mcpIn(r schema.ChatsMCPConnectorWrite) mcpconns.Input {
-	return mcpconns.Input{OAuth: r.OAuth, ClientID: r.ClientID, Scopes: r.RequestedScopes, Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command, Args: r.Args,
+	return mcpconns.Input{OAuth: r.OAuth, LoopbackCallback: r.LoopbackCallback, ClientID: r.ClientID, Scopes: r.RequestedScopes, Name: r.Name, Transport: r.Transport, URL: r.URL, Command: r.Command, Args: r.Args,
 		Token: r.Token, Headers: r.Headers, Env: r.Env, Enabled: r.Enabled, AgentsOnly: r.AgentsOnly}
 }
 
@@ -70,7 +71,7 @@ func (h *Handlers) ListMCPConnectors(c echo.Context) error {
 
 // CreateMCPConnector creates an MCP connector.
 // @Summary Create an MCP connector.
-// @Description transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. OAuth connectors start disabled.
+// @Description transport is http (a remote server, streamable HTTP with a fall back to SSE) or stdio (a command run on the host, administrators only and refused in distributed mode). The address of an http connector must be http or https; an address on a private network is refused unless an administrator allows it (the mcp_connectors_allow_private setting), and the check is made again when the connection is opened. token, headers and env are sealed at rest and never returned. agents_only keeps the connector out of chats without an agent; a saved agent that names it still uses it. At most 20 connectors; names are unique per user. Set oauth to true for browser sign-in on HTTPS servers. Optionally supply a public client_id and space-separated requested_scopes. Set loopback_callback for manual OAuth completion in the same browser. OAuth connectors start disabled.
 // @Tags chats
 // @Param request body schema.ChatsMCPConnectorWrite true "the connector"
 // @Success 201 {object} schema.ChatsMCPConnector "The connector"
@@ -187,6 +188,7 @@ func (h *Handlers) DisableMCPConnector(c echo.Context) error { return h.setMCPEn
 // @Description Connects with the stored definition, with the same address and credential checks as a chat, and lists the tools, with the description each one has in tool_details. It works for a connector that is switched off. A server that cannot be used is a 200 with ok false and the reason, which never holds a header value. When a local command fails, output holds the last text it wrote to its error stream, with secrets removed.
 // @Tags chats
 // @Param id path string true "the connector's id"
+// @Param detect_oauth query bool false "Check for OAuth metadata when anonymous initialization returns 401 or 403"
 // @Success 200 {object} schema.ChatsMCPConnectorTest "The tools, or the reason"
 // @Router /api/chats/mcp-connectors/{id}/test [post]
 func (h *Handlers) TestMCPConnector(c echo.Context) error {
@@ -194,7 +196,7 @@ func (h *Handlers) TestMCPConnector(c echo.Context) error {
 	if !ok {
 		return nil
 	}
-	p, err := host.Test(c.Request().Context(), userID(c), c.Param("id"))
+	p, err := host.TestWithDiscovery(c.Request().Context(), userID(c), c.Param("id"), c.QueryParam("detect_oauth") == "true")
 	if err != nil {
 		return failMCP(c, err)
 	}
@@ -206,7 +208,7 @@ func (h *Handlers) TestMCPConnector(c echo.Context) error {
 	for _, d := range p.Details {
 		details = append(details, schema.ChatsMCPConnectorTool{Name: d.Name, Description: d.Description})
 	}
-	return c.JSON(http.StatusOK, schema.ChatsMCPConnectorTest{OK: p.Error == "", Tools: tools, ToolDetails: details, Error: p.Error, Output: p.Output})
+	return c.JSON(http.StatusOK, schema.ChatsMCPConnectorTest{OAuthAvailable: p.OAuthAvailable, OK: p.Error == "", Tools: tools, ToolDetails: details, Error: p.Error, Output: p.Output})
 }
 
 func toolsPanel(c echo.Context, h *Handlers) error {

@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 // oauthSecrets is sealed together with the connector's other credentials.
 // One pending login per connector bounds storage and supersedes abandoned flows.
 type oauthSecrets struct {
+	LoopbackCallback bool
 	ClientID, Scopes string
 	Registered       *oauthProvider
 	Pending          *pendingLogin
@@ -44,6 +46,7 @@ type oauthGrant struct {
 
 // OAuthStatus is the non-secret view of a personal connector.
 type OAuthStatus struct {
+	LoopbackCallback                   bool
 	ClientID, Requested, State, Reason string
 	Scopes                             []string
 	Expires                            *time.Time
@@ -53,7 +56,7 @@ func (o *oauthSecrets) status() *OAuthStatus {
 	if o == nil {
 		return &OAuthStatus{State: connectors.GrantReconnectNeeded, Reason: "unreadable"}
 	}
-	status := &OAuthStatus{ClientID: o.ClientID, Requested: o.Scopes, State: "not_connected", Reason: o.Reason}
+	status := &OAuthStatus{LoopbackCallback: o.LoopbackCallback, ClientID: o.ClientID, Requested: o.Scopes, State: "not_connected", Reason: o.Reason}
 	if g := o.Grant; g != nil {
 		status.State = connectors.GrantConnected
 		status.Scopes = g.Scopes
@@ -76,7 +79,7 @@ func configureOAuth(c *Connector, old Connector, in Input, sec *Secrets) error {
 		sec.Redact = nil
 		return nil
 	}
-	if c.Transport != TransportHTTP || !secureEndpoint(c.URL) || strings.Contains(c.URL, "?") {
+	if !supportsOAuth(*c) {
 		return bad("OAuth requires an HTTPS MCP address without query or fragment (HTTP is allowed on loopback)")
 	}
 	if sec.Token != "" || len(sec.Headers) > 0 {
@@ -94,10 +97,11 @@ func configureOAuth(c *Connector, old Connector, in Input, sec *Secrets) error {
 		if len(id) > MaxValueBytes || (id != "" && !contract.GraphicASCII(id)) || !validScopes(scopes) {
 			return bad("invalid OAuth client ID or scopes")
 		}
-		if id != o.ClientID || strings.Join(scopes, " ") != o.Scopes {
+		if in.LoopbackCallback != o.LoopbackCallback || id != o.ClientID || strings.Join(scopes, " ") != o.Scopes {
 			o.Grant = nil
 			o.Reason = ""
 		}
+		o.LoopbackCallback = in.LoopbackCallback
 		o.ClientID = id
 		o.Scopes = strings.Join(scopes, " ")
 	}
@@ -153,7 +157,10 @@ func (s *Service) saveLogin(ctx context.Context, c Connector, sec Secrets, chang
 	return next, nil
 }
 
+const OAuthCallbackPath = "/api/chats/mcp-connectors/oauth/callback"
+
 type LoginStart struct {
+	LoopbackCallback  bool
 	URL, State, Nonce string
 	Expires           time.Time
 }
@@ -168,11 +175,26 @@ func (s *Service) StartOAuth(ctx context.Context, user, id, callback, document s
 	if err != nil {
 		return LoginStart{}, err
 	}
+	// Register a stable loopback URI. The actual authorization and token
+	// requests must share the same port for this login (RFC 8252 section 7.3).
+	if sec.OAuth.LoopbackCallback {
+		callback = "http://localhost" + OAuthCallbackPath
+		document = ""
+	}
 	p, endpoint, scopes, err := s.discover(ctx, c, sec.OAuth, callback, document)
 	if err != nil {
 		return LoginStart{}, err
 	}
 
+	if sec.OAuth.LoopbackCallback {
+		var b [2]byte
+		if _, err := rand.Read(b[:]); err != nil {
+			return LoginStart{}, err
+		}
+		port := 49152 + (int(b[0])&63)*256 + int(b[1])
+		callback = "http://127.0.0.1:" + strconv.Itoa(port) + OAuthCallbackPath
+		p.Callback = callback
+	}
 	target, err := url.Parse(endpoint)
 	if err != nil {
 		return LoginStart{}, bad("invalid OAuth authorization endpoint")
@@ -205,7 +227,7 @@ func (s *Service) StartOAuth(ctx context.Context, user, id, callback, document s
 		q.Set("scope", strings.Join(scopes, " "))
 	}
 	target.RawQuery = q.Encode()
-	return LoginStart{URL: target.String(), State: login.State, Nonce: login.Nonce, Expires: login.Expires}, nil
+	return LoginStart{LoopbackCallback: sec.OAuth.LoopbackCallback, URL: target.String(), State: login.State, Nonce: login.Nonce, Expires: login.Expires}, nil
 }
 
 var (
@@ -214,6 +236,20 @@ var (
 )
 
 func (s *Service) CompleteOAuth(ctx context.Context, user, nonce, callback string, q url.Values) (string, error) {
+	return s.completeOAuth(ctx, user, nonce, callback, q, false)
+}
+
+// CompleteLoopback accepts only the literal redirect generated at start.
+// The pasted address is compared with sealed state and is never fetched.
+func (s *Service) CompleteLoopback(ctx context.Context, user, id, nonce, callback string, q url.Values) error {
+	if !strings.HasPrefix(q.Get("state"), id+".") || !strings.HasPrefix(callback, "http://127.0.0.1:") {
+		return ErrLoginState
+	}
+	_, err := s.completeOAuth(ctx, user, nonce, callback, q, true)
+	return err
+}
+
+func (s *Service) completeOAuth(ctx context.Context, user, nonce, callback string, q url.Values, loopback bool) (string, error) {
 	state := q.Get("state")
 	id, _, ok := strings.Cut(state, ".")
 	if !ok || len(id) != 24 || nonce == "" || !privacy.Allows(ctx, privacy.StoreContent) {
@@ -224,7 +260,7 @@ func (s *Service) CompleteOAuth(ctx context.Context, user, nonce, callback strin
 		return "", ErrLoginState
 	}
 	l := sec.OAuth.Pending
-	if l == nil || state != l.State || nonce != l.Nonce || !s.o.Clock().Before(l.Expires) ||
+	if sec.OAuth.LoopbackCallback != loopback || l == nil || state != l.State || nonce != l.Nonce || !s.o.Clock().Before(l.Expires) ||
 		l.Provider.Callback != callback || l.Provider.Resource != c.URL {
 		return "", ErrLoginState
 	}

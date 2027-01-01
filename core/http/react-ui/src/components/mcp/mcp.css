@@ -186,6 +186,7 @@
 .mcp-secret__input { width: 100%; padding-right: calc(var(--ctl-h-sm) + var(--sp-2)); }
 .mcp-secret__toggle { position: absolute; right: var(--sp-1); top: calc((100% - var(--ctl-h-sm)) / 2); }
 .mcp-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: var(--sp-2); align-items: center; }
+.mcp-scope { max-width: 100%; overflow-wrap: anywhere; }
 .mcp-choice { align-self: flex-start; min-height: var(--ctl-h-sm); font-size: var(--fs-small); }
 
 .mcp-test { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
