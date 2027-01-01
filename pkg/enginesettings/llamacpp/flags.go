@@ -530,7 +530,7 @@ var flags = []es.Flag{
 		Key: "spec_vocab_trim", Target: es.TargetOption, Path: "options", Option: "spec_vocab_trim",
 		Type: es.TypeEnum, Enum: []string{"auto", "off", "16384", "32768", "49152", "65536"}, Default: "auto", Group: GroupSpeculative, LocalAIOnly: true,
 		Doc: "How many token ids the MTP head scores for each drafted token. Without a shortlist the head scores the whole vocabulary, which on a model with a vocabulary of about 250,000 tokens is the largest weight a drafting step reads. " +
-			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so the output does not change: only how many drafts are accepted can change. " +
+			"A shortlist of the most common ids makes the step cheaper. The model still checks every drafted token over the whole vocabulary, so mainly how many drafts are accepted changes. The text is the same as without the shortlist, apart from small numeric differences between batched and single-row steps, which can change a few tokens where two tokens are almost equally likely. It is exactly the same only with localai_exact_verify on, which makes decoding slower. " +
 			"Auto (the default) picks the size from the vocabulary and keeps whichever of the shortlist and the full head is faster on the running server. " +
 			"Off scores the whole vocabulary. A number is the size of the shortlist. " +
 			"Also takes a number not in this list, or the path of a file of token ids (a JSON array, or one id per line), in the model options.",
