@@ -376,19 +376,25 @@ var _ = Describe("proposal routes", Label("proposals"), func() {
 			r.Header.Set(ConfirmHeader, "change-1")
 		}
 		for name, headers := range map[string]func(*http.Request){
-			"an API key with browser headers":      key,
-			"an API key alone":                     bearerOf(s.tokens["alice"]),
-			"a session with a bearer key":          func(r *http.Request) { tab(r); bearerOf(s.tokens["alice"])(r) },
-			"a session without the header":         without(tab, ConfirmHeader),
-			"a session naming another proposal":    with(tab, ConfirmHeader, "change-2"),
-			"a session marked as an MCP session":   with(tab, "Mcp-Session-Id", "abc"),
-			"a session marked as a tool call":      with(tab, "X-LocalAI-Tool-Call", "1"),
-			"a session marked as an agent":         with(tab, "X-LocalAI-Agent", "run-1"),
-			"a cross-site page":                    with(tab, "Sec-Fetch-Site", "cross-site"),
-			"a navigation":                         with(tab, "Sec-Fetch-Dest", "document"),
-			"a request without fetch destination":  without(tab, "Sec-Fetch-Dest"),
-			"another user's session":               humanTab(s.cookies["bob"], "change-1"),
-			"a stored token cookie plus a session": func(r *http.Request) { tab(r); r.AddCookie(&http.Cookie{Name: "token", Value: s.tokens["alice"]}) },
+			"an API key with browser headers":     key,
+			"an API key alone":                    bearerOf(s.tokens["alice"]),
+			"a session with a bearer key":         func(r *http.Request) { tab(r); bearerOf(s.tokens["alice"])(r) },
+			"a session without the header":        without(tab, ConfirmHeader),
+			"a session naming another proposal":   with(tab, ConfirmHeader, "change-2"),
+			"a session marked as an MCP session":  with(tab, "Mcp-Session-Id", "abc"),
+			"a session marked as a tool call":     with(tab, "X-LocalAI-Tool-Call", "1"),
+			"a session marked as an agent":        with(tab, "X-LocalAI-Agent", "run-1"),
+			"a cross-site page":                   with(tab, "Sec-Fetch-Site", "cross-site"),
+			"a navigation":                        with(tab, "Sec-Fetch-Dest", "document"),
+			"a request without fetch destination": without(tab, "Sec-Fetch-Dest"),
+			"another user's session":              humanTab(s.cookies["bob"], "change-1"),
+			"a stored key in the token cookie alone": func(r *http.Request) {
+				r.Header.Set("Sec-Fetch-Site", "same-origin")
+				r.Header.Set("Sec-Fetch-Mode", "cors")
+				r.Header.Set("Sec-Fetch-Dest", "empty")
+				r.Header.Set(ConfirmHeader, "change-1")
+				r.AddCookie(&http.Cookie{Name: "token", Value: s.tokens["alice"]})
+			},
 		} {
 			got := send(e, "POST", path, confirm, headers)
 			Expect(got.code).To(BeElementOf(400, 403), name)
