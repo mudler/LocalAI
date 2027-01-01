@@ -97,6 +97,7 @@ var notSwitches = map[string]string{
 	"LLAMA_LOCALAI_SOFTCAP_RELU_SQR_TRACE":   "prints one line per fused clamped squared ReLU node (0154), for debugging and tests",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T":        "the smallest prompt batch that takes the node localai.moe.fp4 (256 tokens), for tuning",
 	"LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN":       "development selector of the down tile of localai_ext_moe_mxfp4 (0 to 4, unset 2): the tiles give the same sums, only the time changes, for A/B tests",
+	"LLAMA_LOCALAI_EXT_MOE_MXFP4_UP":         "development selector of the up tile of localai_ext_moe_mxfp4 (0 to 9; unset 1 up to 8,192 tokens a call, 9 above): the tiles give the same bits, only the time changes, for A/B tests",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_ROWS":         "0 keeps the first tile of the down kernel of localai.moe.fp4 (same bits, slower), for measurement",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_FUSE":         "0 quantises the hidden columns of localai.moe.fp4 in a pass of their own, for measurement",
 	"LLAMA_LOCALAI_EXT_MOE_FP4_STEP_BITS":    "the rounding step of the sum of localai.moe.fp4 (8 to 22 bits under the bound), for measurement",

@@ -46,6 +46,10 @@
 #define LOCALAI_EXT_MOE_FP4_NOGATE 16 // MXFP4 experts with no gate (localai_ext_moe_mxfp4_new): src[3] and src[4] are both the up weights
 #define LOCALAI_EXT_MOE_FP4_SOFTCAP 32 // with NOGATE: the squared ReLU has the soft cap of eps and scale (see localai_ext_moe_mxfp4_new)
 #define LOCALAI_EXT_MOE_FP4_FIT    64 // without the half-of-memory rule (the MXFP4 form takes its copy layer by layer, with 8 GiB to spare)
+// the up tile of the MXFP4 form, bits 8 to 11 of the flags: 0 the switch LLAMA_LOCALAI_EXT_MOE_MXFP4_UP decides, n the
+// tile n - 1 (tests and measurement). Every up tile gives the same bits (see ext_moe_up_tiles in localai-ext-moe-fp4.cu).
+#define LOCALAI_EXT_MOE_FP4_UP_SHIFT 8
+#define LOCALAI_EXT_MOE_FP4_UP_MASK  (15 << LOCALAI_EXT_MOE_FP4_UP_SHIFT)
 
 // the variant of localai.moe.fp4: the sums of the expert products have another order than the upstream nodes
 #define LOCALAI_EXT_MOE_FP4_VARIANT 1

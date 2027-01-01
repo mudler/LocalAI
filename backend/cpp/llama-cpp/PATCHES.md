@@ -12477,6 +12477,21 @@ what the user sees. No patch of the series changes.
    and `4` 128-row tiles with 128 features. The terms of the down product are rounded to a quantum of the token before the
    atomic adds, so the tile does not change the sums: the greedy text was the same with all five tiles, and the KLD of
    tile `2` against tile `0` at 4K tokens was 0.000000 (same top token 99.95%).
+6. Up kernel. `LLAMA_LOCALAI_EXT_MOE_MXFP4_UP`, read once, selects the tile of the up product: `0` 128 assignments x 128
+   rows with a K step of 128 and 3 stages, `1` the same tile with a K step of 256 and 2 stages, `9` 64 assignments with a K
+   step of 256 and 2 stages (a job list of its own), `2` to `8` other shapes kept for measurement (5 stages; 64 rows; 64 or
+   256 assignments). Unset: `1` up to 8,192 tokens a call, `9` above. A warp
+   always holds 32 rows and each value is the same chain of MMAs over K in the same order, so every tile gives the same
+   bits (op test `LOCALAI_MOE_MXFP4_UP`: the node with each tile against tile `0` in one graph, no value differs). The jobs
+   of one expert already run next to each other (row tiles outside, the expert's jobs inside), the expert-major order of
+   Basalt (MIT; the idea only, no code is taken). Up product on GB10 (expert shape of NemoChonk Nano, routes drawn over all
+   512 experts, top 10, trace level 2): tile `0` 4.66, 8.13, 15.8 and 33.3 ms at 512, 4,096, 8,192 and 16,384 tokens;
+   tile `1` 13%, 18%, 22% and 18% shorter; tile `9` 14%, 12%, 11% and 33% shorter. First token with the default load (8
+   slots), tile `0` against tile `1`, two loads each in the order 0, 1, 1, 0, three prompts per length: 512 tokens 356 to
+   342 ms (4% shorter), 4K 1,500 to 1,456 ms (3% shorter), 16K 6,088 to 5,892 ms (3% shorter); every prompt of tile `1`
+   was faster than every prompt of tile `0` at 4K and 16K. Decode at 1, 4 and 8 streams is level (the node runs only for
+   batches of 256 tokens or more). Tiles of 256 assignments are slower up to 4,096 tokens: at about 80 routes an expert, a job is
+   about 30% full.
 
 `LLAMA_LOCALAI_EXT_MOE_MXFP4`, read once: `0` the upstream nodes; unset, Automatic: the node under the memory rule on the
 devices of `localai_dev::auto_ext_moe_mxfp4` (`device_rules.h`: NVIDIA, shares the memory of the CPU, compute capability

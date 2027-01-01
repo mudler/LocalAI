@@ -12,6 +12,11 @@
 //                               quantised activations. Fails when the error of the node is more than 1.25 times the error
 //                               of the upstream nodes. It prints both.
 //   LOCALAI_MOE_MXFP4_UPSTREAM  perf only: the upstream nodes alone, the baseline of the node
+//   LOCALAI_MOE_MXFP4_UP        the node with up tile `up` (flags, LLAMA_LOCALAI_EXT_MOE_MXFP4_UP) and with tile 0 in one
+//                               graph: the same bits.
+//   LOCALAI_MOE_MXFP4_UPTIME    perf: the node with up tile `up` alone (mode 5; as a test, against the CPU reference)
+// uniform: each token takes top_k distinct experts drawn at random from all of them, as a trained router spreads a batch
+// (init_mul_mat_id_ids gives every token the experts 0 to top_k - 1, so a batch reads top_k experts only)
 
 struct test_localai_moe_mxfp4 : public test_case {
     const int64_t n_embd;
@@ -23,33 +28,37 @@ struct test_localai_moe_mxfp4 : public test_case {
     const bool    softcap;  // relu(16 tanh(x/16))^2, as NemoChonk Nano; otherwise relu(x)^2
     const bool    skip;     // some ids are negative
     const bool    ids_view; // the ids are the first rows of a larger tensor, as a top-k view
+    const bool    uniform;  // routes drawn at random over all the experts (see above)
+    const int     up;       // the up tile (modes 4 and 5): 0 to 9
 
     static constexpr float limit = 16.0f;
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
-        return mode == 0 ? "LOCALAI_MOE_MXFP4" : mode == 1 ? "LOCALAI_MOE_MXFP4_SAME" : mode == 2 ? "LOCALAI_MOE_MXFP4_ERR" : "LOCALAI_MOE_MXFP4_UPSTREAM";
+        return mode == 0 ? "LOCALAI_MOE_MXFP4" : mode == 1 ? "LOCALAI_MOE_MXFP4_SAME" : mode == 2 ? "LOCALAI_MOE_MXFP4_ERR" :
+            mode == 4 ? "LOCALAI_MOE_MXFP4_UP" : mode == 5 ? "LOCALAI_MOE_MXFP4_UPTIME" : "LOCALAI_MOE_MXFP4_UPSTREAM";
     }
 
     std::string vars() override {
         return VARS_TO_STR5(n_embd, n_ff, n_expert, top_k, n_tokens) + ",softcap=" + std::to_string(softcap) +
-            ",skip=" + std::to_string(skip) + ",ids_view=" + std::to_string(ids_view);
+            ",skip=" + std::to_string(skip) + ",ids_view=" + std::to_string(ids_view) + ",uniform=" + std::to_string(uniform) +
+            ",up=" + std::to_string(up);
     }
 
     double max_nmse_err(ggml_backend_t backend) override {
         GGML_UNUSED(backend);
-        return mode == 0 ? 5e-4 : mode == 1 ? 0.0 : mode == 2 ? 0.5 : 1e9;
+        return mode == 0 || mode == 5 ? 5e-4 : mode == 1 || mode == 4 ? 0.0 : mode == 2 ? 0.5 : 1e9;
     }
 
     bool run_whole_graph() override { return true; }
     test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp
 
     double err(const float * a, const float * b, size_t n) override {
-        if (mode == 0 || mode == 3) {
+        if (mode == 0 || mode == 3 || mode == 5) {
             return test_case::err(a, b, n);
         }
         const size_t half = n / 2;
-        if (mode == 1) {
+        if (mode == 1 || mode == 4) {
             size_t bad = 0;
             for (size_t i = 0; i < half; i++) {
                 bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
@@ -65,9 +74,9 @@ struct test_localai_moe_mxfp4 : public test_case {
     }
 
     test_localai_moe_mxfp4(int64_t n_embd = 768, int64_t n_ff = 1024, int64_t n_expert = 64, int64_t top_k = 10, int64_t n_tokens = 300,
-            int mode = 0, bool softcap = true, bool skip = false, bool ids_view = false)
+            int mode = 0, bool softcap = true, bool skip = false, bool ids_view = false, bool uniform = false, int up = 0)
         : n_embd(n_embd), n_ff(n_ff), n_expert(n_expert), top_k(top_k), n_tokens(n_tokens), mode(mode), softcap(softcap), skip(skip),
-          ids_view(ids_view) {}
+          ids_view(ids_view), uniform(uniform), up(up) {}
 
     void initialize_tensors(ggml_context * ctx) override {
         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
@@ -87,6 +96,30 @@ struct test_localai_moe_mxfp4 : public test_case {
             }
         }
         init_mul_mat_id_ids(ctx, (int) n_expert, skip);
+        if (uniform) {
+            std::default_random_engine rng(1234);
+            for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+                if (t->type != GGML_TYPE_I32 || ggml_is_view_op(t->op)) {
+                    continue;
+                }
+                std::vector<int32_t> all(n_expert);
+                for (int64_t r = 0; r < ggml_nrows(t); r++) {
+                    for (int64_t e = 0; e < n_expert; e++) {
+                        all[e] = (int32_t) e;
+                    }
+                    std::vector<int32_t> data(t->ne[0]);
+                    for (int64_t i = 0; i < t->ne[0]; i++) {
+                        std::uniform_int_distribution<int64_t> pick(i, n_expert - 1); // a partial shuffle: distinct experts
+                        std::swap(all[i], all[pick(rng)]);
+                        data[i] = all[i % n_expert];
+                    }
+                    if (skip) {
+                        mask_skipped_ids(data, r);
+                    }
+                    ggml_backend_tensor_set(t, data.data(), r*t->nb[1], t->ne[0]*sizeof(int32_t));
+                }
+            }
+        }
     }
 
     // the nodes of build_moe_ffn for a block with no gate and LLM_FFN_RELU_SQR, from the expert input to the sum
@@ -127,7 +160,8 @@ struct test_localai_moe_mxfp4 : public test_case {
             ggml_set_name(out, "out");
             return out;
         }
-        const int flags = LOCALAI_EXT_MOE_FP4_FORCE | (mode == 2 ? LOCALAI_EXT_MOE_FP4_EXACT : 0);
+        const int flags = LOCALAI_EXT_MOE_FP4_FORCE | (mode == 2 ? LOCALAI_EXT_MOE_FP4_EXACT : 0) |
+            (mode == 4 || mode == 5 ? (up + 1) << LOCALAI_EXT_MOE_FP4_UP_SHIFT : 0);
         const float scale = softcap ? 1.0f/limit : 1.0f;
         ggml_tensor * node = localai_ext_moe_mxfp4_new(ctx, x, ids, weights, w_up, w_down, softcap, scale, limit, flags, 0);
         ggml_set_name(node, "localai_moe_mxfp4");
@@ -139,6 +173,11 @@ struct test_localai_moe_mxfp4 : public test_case {
         if (mode == 1) {
             ggml_tensor * again = localai_ext_moe_mxfp4_new(ctx, x, ids, weights, w_up, w_down, softcap, scale, limit, flags, 0);
             out = ggml_concat(ctx, flat(node), flat(again), 0);
+        } else if (mode == 4) {
+            // tile 0 on the same inputs
+            const int flags0 = LOCALAI_EXT_MOE_FP4_FORCE | (1 << LOCALAI_EXT_MOE_FP4_UP_SHIFT);
+            ggml_tensor * ref = localai_ext_moe_mxfp4_new(ctx, x, ids, weights, w_up, w_down, softcap, scale, limit, flags0, 0);
+            out = ggml_concat(ctx, flat(node), flat(ref), 0);
         } else if (mode == 2) {
             out = ggml_concat(ctx, flat(node), flat(upstream(ctx, x, ids, weights, w_up, w_down)), 0);
         }
@@ -167,11 +206,30 @@ static void localai_ext_register_moe_mxfp4_tests(std::vector<std::unique_ptr<tes
         test_cases.emplace_back(new test_localai_moe_mxfp4(768, 4096, 64, 10, n_tokens, 2, true));
     }
     test_cases.emplace_back(new test_localai_moe_mxfp4(768, 1024, 64, 10, 512, 2, false));
+    // every up tile gives the bits of tile 0: a short batch for each tile; for the tiles the rule picks (1 and 9) also
+    // routes over all of 512 experts, a few experts with many routes each, and skipped ids
+    for (int up = 1; up <= 9; up++) {
+        test_cases.emplace_back(new test_localai_moe_mxfp4(768, 1024, 64, 10, 33, 4, false, false, true, true, up));
+    }
+    for (int up : { 1, 9 }) {
+        test_cases.emplace_back(new test_localai_moe_mxfp4(768, 1024, 512, 10, 1024, 4, true, false, false, true, up));
+        test_cases.emplace_back(new test_localai_moe_mxfp4(768, 1024, 32, 10, 1000, 4, true, false, false, true, up));
+        test_cases.emplace_back(new test_localai_moe_mxfp4(768, 4096, 64, 10, 600, 4, true, true, false, false, up));
+    }
+    test_cases.emplace_back(new test_localai_moe_mxfp4(768, 1024, 512, 10, 1024, 0, true, false, false, true, 0));
 }
 
 static void localai_ext_register_moe_mxfp4_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
-    // one layer of NemoChonk Nano at 2048 and 4096 tokens: the node, then the upstream nodes it stands for
-    for (int64_t n_tokens : { 2048, 4096 }) {
+    // the up tiles at the widths of a prompt chunk, routes spread over the 512 experts as in the model
+    for (int64_t n_tokens : { 512, 4096, 8192, 16384 }) {
+        for (int up : { 0, 1, 9 }) {
+            test_cases.emplace_back(new test_localai_moe_mxfp4(768, 4096, 512, 10, n_tokens, 5, true, false, false, true, up));
+        }
+    }
+    // one layer of NemoChonk Nano from 1024 to 16384 tokens (the prompt chunk widths): the node, then the upstream nodes
+    // it stands for. The expert weights of a layer are read once per call, so the time per token shows how far a call
+    // is from its weight-read floor at each width.
+    for (int64_t n_tokens : { 1024, 2048, 4096, 8192, 16384 }) {
         for (int mode : { 0, 3 }) {
             test_cases.emplace_back(new test_localai_moe_mxfp4(768, 4096, 512, 10, n_tokens, mode, true));
         }

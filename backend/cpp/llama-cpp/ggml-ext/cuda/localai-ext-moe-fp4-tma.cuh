@@ -32,6 +32,10 @@
 //     shared memory, so the tile starts at offset 0, which the software swizzle addresses of the K256 tile need
 //   - device code only for sm_120a and sm_121a (BLACKWELL_MMA_AVAILABLE); other targets get an empty kernel that the
 //     host never launches
+//
+// Changed by Ettore Di Giacinto <mudler@localai.io>, 2027-01:
+//   - build_jobs writes a second job list of another column count from the counts of scan_routes, for up tiles of 64
+//     or 256 assignments
 
 #pragma once
 
@@ -215,6 +219,24 @@ static __global__ void scan_routes(const groups_t g, int * histograms, const int
     }
     const int jobs    = (count + columns - 1)/columns;
     const int end_job = inclusive_expert_scan(jobs, scan);
+    for (int j = 0; j < jobs; ++j) {
+        g.job_experts[end_job - jobs + j] = expert;
+        g.job_columns[end_job - jobs + j] = j*columns;
+    }
+    if (expert == n_expert - 1) {
+        *g.jobs = end_job;
+    }
+}
+
+// one block of n_expert threads: a second job list of `columns` assignments a job, from the counts of scan_routes (an
+// up tile whose column count is not the one of the first list writes its own list into the job arrays of g)
+static __global__ void build_jobs(const groups_t g, const int columns) {
+    __shared__ int scan[LOCALAI_EXT_MOE_MAX_EXPERTS/32];
+    const int n_expert = blockDim.x;
+    const int expert   = threadIdx.x;
+    const int count    = g.counts[expert];
+    const int jobs     = (count + columns - 1)/columns;
+    const int end_job  = inclusive_expert_scan(jobs, scan);
     for (int j = 0; j < jobs; ++j) {
         g.job_experts[end_job - jobs + j] = expert;
         g.job_columns[end_job - jobs + j] = j*columns;

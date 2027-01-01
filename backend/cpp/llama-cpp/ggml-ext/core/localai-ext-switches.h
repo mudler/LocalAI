@@ -156,6 +156,24 @@ static inline int moe_mxfp4_down() {
     }();
     return n;
 }
+// Measurement knob of the MXFP4 form, not a model option: LLAMA_LOCALAI_EXT_MOE_MXFP4_UP=n picks the tile of its up
+// product (the up tiles in localai-ext-moe-fp4.cu, 0 to 9; 0 128 assignments x 128 rows, K step 128, 3 stages). Every tile
+// gives the same bits: only the time changes. Unset (-1 here): tile 1 (K step 256, 2 stages) up to 8,192 tokens a call and
+// tile 9 (64 assignments, K step 256, 2 stages) above. On GB10 with the expert shape of NemoChonk Nano and routes over all
+// 512 experts, the up product took 8.13 / 15.8 / 33.3 ms at 4,096 / 8,192 / 16,384 tokens with tile 0, 18% / 22% / 18%
+// less with tile 1 and 12% / 11% / 33% less with tile 9. Read once.
+static inline int moe_mxfp4_up() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_MXFP4_UP");
+        const int x = v != nullptr && *v ? std::atoi(v) : -1;
+        return x >= 0 && x <= 9 ? x : -1;
+    }();
+    return n;
+}
+static inline int moe_mxfp4_up_tile(int n_tokens) {
+    const int n = moe_mxfp4_up();
+    return n >= 0 ? n : n_tokens > 8192 ? 9 : 1;
+}
 // Measurement knob of localai.moe.fp4: LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T, the smallest batch in tokens that the model
 // builder gives to the node. Unset: LOCALAI_EXT_MOE_FP4_MIN_TOKENS. Not a model option. Read once.
 #define LOCALAI_EXT_MOE_FP4_MIN_TOKENS 256
