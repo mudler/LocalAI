@@ -11,7 +11,7 @@ import (
 
 var _ = Describe("change proposals", func() {
 	It("names every kind and status once", func() {
-		Expect(ChangeKinds()).To(ConsistOf(ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangePageGrant, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery))
+		Expect(ChangeKinds()).To(ConsistOf(ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangePageGrant, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery, ChangeScriptAddon))
 		for _, k := range ChangeKinds() {
 			Expect(ValidChangeKind(string(k))).To(BeTrue(), "kind %s", k)
 		}

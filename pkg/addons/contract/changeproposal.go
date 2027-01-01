@@ -50,11 +50,18 @@ const (
 	// person. Only the delivery tool of the host proposes it, and only the
 	// person confirms it: no model, add-on or approval setting can.
 	ChangeDelivery ChangeKind = "delivery"
+	// ChangeScriptAddon is the source of a script add-on (addon.json,
+	// script/*.js). The host keeps the source in the person's home and, when
+	// they confirm, derives the manifest, lints it and stages a zip for the
+	// install dialog of the add-ons page. It installs nothing. It is proposed
+	// by a dedicated tool of the host, never by a model through
+	// propose_change.
+	ChangeScriptAddon ChangeKind = "script_addon"
 )
 
 // ChangeKinds lists every kind in a stable order.
 func ChangeKinds() []ChangeKind {
-	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangePageGrant, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery}
+	return []ChangeKind{ChangeMemory, ChangeProfile, ChangeSkill, ChangePage, ChangePageGrant, ChangeDashboard, ChangeKnowledge, ChangeVoiceProfile, ChangePlugin, ChangeDelivery, ChangeScriptAddon}
 }
 
 // ValidChangeKind reports whether s names a kind.

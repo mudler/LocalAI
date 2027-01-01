@@ -131,3 +131,6 @@ func sortedPaths(files map[string]string) []string {
 	sort.Strings(out)
 	return out
 }
+
+// ValidID reports whether id is the id of a script add-on.
+func ValidID(id string) bool { return idPattern.MatchString(id) }

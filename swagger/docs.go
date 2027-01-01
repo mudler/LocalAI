@@ -34376,7 +34376,8 @@ const docTemplate = `{
                 "knowledge",
                 "voice_profile",
                 "plugin",
-                "delivery"
+                "delivery",
+                "script_addon"
             ],
             "x-enum-varnames": [
                 "ChangeMemory",
@@ -34388,7 +34389,8 @@ const docTemplate = `{
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
                 "ChangePlugin",
-                "ChangeDelivery"
+                "ChangeDelivery",
+                "ChangeScriptAddon"
             ]
         },
         "contract.ChangeProposal": {
