@@ -83,7 +83,7 @@ A second set of files is derived from a later commit of the same project:
 - Also used by: the ggml extension operation `localai.qsa.score` (`LLAMA_LOCALAI_EXT_QSA_SCORE`, `ggml-ext/`), as a
   source of the idea only (release v0.11.0, its windowed block scores): the scores that the causal mask hides are not
   computed. No Basalt code is copied.
-- Also used by: the ggml extension operation `localai.head.screen` (`LLAMA_LOCALAI_EXT_HEAD_SCREEN`, `ggml-ext/`), as a
+- Also used by: the ggml extension operation `localai.head.screen` (`LLAMA_LOCALAI_EXT_HEAD_SCREEN` and `LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS`, `ggml-ext/`), as a
   source of the idea only (release v0.11.0, its int8 head screen): a pass over a smaller copy of the output head bounds
   every logit, and only the rows that can hold the largest value are computed exactly. The planes, the bounds and the
   exact pass are our own. No Basalt code is copied.

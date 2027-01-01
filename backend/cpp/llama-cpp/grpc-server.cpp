@@ -299,6 +299,30 @@ struct completion_in_flight {
 };
 
 #if LOCALAI_HAS_BACKEND_SAMPLING
+// Whether the screen of the output head runs for several rows and for greedy requests on the GPUs of this load: the
+// switches localai_ext_head_screen and localai_ext_head_screen_rows (LLAMA_LOCALAI_EXT_HEAD_SCREEN and
+// LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS: 0 off, 1 on for NVIDIA from compute capability 8.0, unset the rules of
+// device_rules.h), the same test the CUDA backend makes for each device (localai-ext-head-screen.cu).
+static bool localai_head_screen_rows_on() {
+    auto mode = [](const char * name) {
+        const char * v = std::getenv(name);
+        return v == nullptr || *v == '\0' ? -1 : (std::atoi(v) != 0 ? 1 : 0);
+    };
+    const int screen = mode("LLAMA_LOCALAI_EXT_HEAD_SCREEN");
+    const int rows   = mode("LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS");
+    const auto & gpus = localai_load_gpus();
+    if (gpus.empty() || screen == 0 || rows == 0) {
+        return false;
+    }
+    for (const auto & d : gpus) {
+        const bool nvidia = localai_dev::is_nvidia(d) && d.cc >= 800;
+        if (!nvidia || (screen == -1 && !localai_dev::auto_ext_head_screen(d)) || (rows == -1 && !localai_dev::auto_ext_head_screen_rows(d))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // configure_backend_sampling records, at load, what backend_sampling:auto
 // needs to know about the model.
 static void configure_backend_sampling(const common_params & params) {
@@ -325,6 +349,9 @@ static void configure_backend_sampling(const common_params & params) {
     const bool penalty_default = !speculative && llama_grpc::backend_sampling_penalty_switch(
         llama_grpc::backend_sampling_penalty_env(), localai_dev::auto_gpu_sample_penalty(localai_load_gpus()));
     backend_sampling_auto_model.penalty_chain = penalty_default;
+    // localai_ext_head_screen_rows (with localai_ext_head_screen): greedy requests keep the device greedy pick, where the
+    // screen of the output head runs (backend_sampling.h)
+    backend_sampling_auto_model.greedy_device_ids = !speculative && localai_head_screen_rows_on();
     if (backend_sampling_implicit && !params.sampling.backend_sampling && (greedy_default || temperature_default || penalty_default)) {
         backend_sampling_option = llama_grpc::backend_sampling_mode::automatic;
         backend_sampling_auto_model.greedy_only = true;

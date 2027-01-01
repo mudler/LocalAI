@@ -2,9 +2,10 @@
 // Author: Ettore Di Giacinto <mudler@localai.io>
 //
 // The model builder side of localai.head.screen (LLAMA_LOCALAI_EXT_HEAD_SCREEN): the output head of a decoding step
-// whose logits only feed the greedy pick of the device (patches 0108 and 0220). llama_context sets
-// llm_graph_params::localai_greedy_head for such a step (one ordered microbatch of 1 to 8 rows of a greedy request with no
-// sampler that reads the logits), and the flag is part of the reuse key of the graph, so a step that needs real logits
+// whose logits only feed the greedy pick of the device (patches 0108, 0220 and 0367). llama_context sets
+// llm_graph_params::localai_greedy_head for such a step (one ordered microbatch of 1 to 8 rows of greedy requests with no
+// sampler that reads the logits: 1 for rows of independent sequences, 2 for the verify rows of speculative decoding, whose
+// drafter reads the hidden states and not the logits), and the value is part of the reuse key of the graph, so a step that needs real logits
 // never runs a graph with this node. The function returns null, before it makes a node of the graph, when one
 // precondition fails: the flag, the switch, a plain Q8_0 head (no adapter, no Hadamard fold, no scale, no reduced draft
 // head), the shapes, the device of the head (through the backend, the proc address ggml_backend_localai_ext_allowed,
@@ -45,7 +46,12 @@ ggml_tensor * localai_ext_build_head_screen(const llm_graph_context & g, ggml_te
     if (allowed == nullptr) {
         return nullptr;
     }
-    ggml_tensor * node = localai_ext_head_screen_new(g.ctx0, w, cur, 0);
+    // a step of several rows, or the verify rows of speculative decoding (localai_greedy_head 2), also needs the rows switch
+    const int flags = cur->ne[1] > 1 || g.localai_greedy_head == 2 ? LOCALAI_EXT_HEAD_SCREEN_ROWS : 0;
+    if (flags != 0 && localai_ext::head_screen_rows_mode() == 0) {
+        return nullptr;
+    }
+    ggml_tensor * node = localai_ext_head_screen_new(g.ctx0, w, cur, flags);
     if (!allowed(dev, node)) {
         return nullptr;
     }

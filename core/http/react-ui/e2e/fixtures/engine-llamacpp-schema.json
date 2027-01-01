@@ -2866,6 +2866,19 @@
       "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
     },
     {
+      "key": "localai_ext_head_screen_rows",
+      "target": "option",
+      "path": "options",
+      "option": "localai_ext_head_screen_rows",
+      "type": "bool",
+      "default": "auto",
+      "doc": "The output head screen also for steps of 2 to 8 rows: several greedy requests decoding together and the verify rows of speculative decoding (MTP). A tensor-core screen bounds every logit and only the rows that can be the largest are computed in full, with the sums of the upstream kernel, so the greedy tokens are the same (bit-identical). Greedy requests then keep the device greedy pick instead of backend sampling. At load each step width is timed on the GPU: a width whose screen is not clearly faster than the full head keeps the full head. Needs localai_ext_head_screen. Automatic runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer (the same rule as localai_ext_head_screen). On runs it on every NVIDIA GPU of compute capability 8.0 or newer. Off keeps the full head for these steps. Discrete cards keep the upstream path unless the option is on.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer"
+    },
+    {
       "key": "localai_verify_ids",
       "target": "option",
       "path": "options",
@@ -4182,6 +4195,9 @@
         },
         {
           "key": "localai_ext_head_screen"
+        },
+        {
+          "key": "localai_ext_head_screen_rows"
         },
         {
           "key": "localai_verify_ids"

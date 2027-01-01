@@ -180,6 +180,8 @@ const std::vector<rule> & rules() {
         { "localai_fast_logprobs",     auto_fast_logprobs, auto_fast_logprobs },
         // new with its rule: the state measured on Jetson Thor (and GB10 by the same rule) is the first state of the table
         { "localai_ext_head_screen",   per_device(auto_ext_head_screen), per_device(auto_ext_head_screen) },
+        // new with its rule: the state measured on Jetson Thor and GB10 is the first state of the table
+        { "localai_ext_head_screen_rows", per_device(auto_ext_head_screen_rows), per_device(auto_ext_head_screen_rows) },
         // the Automatic rules of 0026 and 0121 (`cc == 1100 && integrated` in the patches), now written once here
         { "localai_mmvq_geom",         per_device(old_thor), per_device(auto_mmvq_geom) },
         { "localai_moe_groups",        per_device(old_thor), per_device(auto_moe_groups) },

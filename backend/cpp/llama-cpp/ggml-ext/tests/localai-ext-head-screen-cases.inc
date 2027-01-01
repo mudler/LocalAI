@@ -11,7 +11,8 @@
 //                              vec_dot of the CPU against its matmul there.
 //
 //   LOCALAI_HEAD_SCREEN        perf cases: the node alone, or (LOCALAI_HEAD_SCREEN_REF) the upstream MUL_MAT alone, on
-//                              the head of Qwen4-35B-A3B with an input that has one large logit, as a model step has.
+//                              the head of Qwen4-35B-A3B with an input that has one large logit, as a model step has,
+//                              for 1 to 8 rows (the upstream head also for 16).
 //
 // The node is forced (LOCALAI_EXT_HEAD_SCREEN_FORCE), so it runs on every NVIDIA GPU of the build for any head size. The
 // ties case copies row 0 of the head into row 1, so the largest value of a column whose maximum is in row 0 appears twice.
@@ -128,8 +129,12 @@ struct test_localai_head_screen : public test_case {
 
 static void localai_ext_register_head_screen_tests(std::vector<std::unique_ptr<test_case>> & test_cases) {
     // the head of Qwen4-35B-A3B (2048 wide, 248320 rows) for the widths of the device greedy pick, and smaller heads
-    for (int64_t n_tokens : { 1, 2, 4, 8 }) {
+    for (int64_t n_tokens : { 1, 2, 3, 4, 5, 8 }) {
         test_cases.emplace_back(new test_localai_head_screen(2048, 248320, n_tokens));
+    }
+    // the head of NemoChonk Nano (3072 wide, 262144 rows): 12 units of 256 values, 6 per pair of warps of the few-row MMQ
+    for (int64_t n_tokens : { 1, 4, 8 }) {
+        test_cases.emplace_back(new test_localai_head_screen(3072, 262144, n_tokens));
     }
     for (int64_t n_tokens : { 1, 3, 5, 6, 7 }) {
         test_cases.emplace_back(new test_localai_head_screen(2048, 32768, n_tokens));
@@ -141,9 +146,25 @@ static void localai_ext_register_head_screen_tests(std::vector<std::unique_ptr<t
 }
 
 static void localai_ext_register_head_screen_perf(std::vector<std::unique_ptr<test_case>> & test_cases) {
-    for (int64_t n_tokens : { 1, 2, 3 }) {
+    for (int64_t n_tokens : { 1, 2, 3, 4, 8 }) {
         for (int mode : { 1, 2 }) {
             test_cases.emplace_back(new test_localai_head_screen(2048, 248320, n_tokens, false, true, mode));
+        }
+    }
+    // the upstream head of a step of 16 rows (two column groups): the node takes at most 8
+    test_cases.emplace_back(new test_localai_head_screen(2048, 248320, 16, false, true, 2));
+    // the head of NemoChonk Nano
+    for (int64_t n_tokens : { 1, 2, 4, 8 }) {
+        for (int mode : { 1, 2 }) {
+            test_cases.emplace_back(new test_localai_head_screen(3072, 262144, n_tokens, false, true, mode));
+        }
+    }
+    // the upstream matmul of the dense Q8_0 projections of a Qwen4-35B-A3B layer (QKV, gate, attention and SSM output),
+    // for the growth of their time with the rows of a step
+    // the last two shapes (134 MB) do not fit in the L2 cache: the time of a weight read from memory, as in a model step
+    for (const auto & km : std::vector<std::pair<int64_t, int64_t>>{ { 2048, 8192 }, { 2048, 4096 }, { 4096, 2048 }, { 2048, 65536 }, { 4096, 32768 } }) {
+        for (int64_t n_tokens : { 1, 2, 3, 4, 8, 16 }) {
+            test_cases.emplace_back(new test_localai_head_screen(km.first, km.second, n_tokens, false, false, 2));
         }
     }
 }

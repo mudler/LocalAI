@@ -217,37 +217,43 @@ localai_ext_hooks() {
     # mark is a field of the graph parameters and of the reuse key, and qwen4exp emits the node in place of the head
     hook src/llama-graph.h after \
         '    const llama_vocab_subset * vocab_subset = nullptr;' \
-        '    bool localai_greedy_head = false; // LocalAI ext: the logits of this step only feed the greedy pick (localai.head.screen)'
+        '    int localai_greedy_head = 0; // LocalAI ext: the logits of this step only feed the greedy pick (localai.head.screen): 1 rows of independent sequences, 2 verify rows'
     hook src/llama-graph.h after \
         '            vocab_subset == other.vocab_subset && // LocalAI: llama_set_draft_vocab' \
         '            localai_greedy_head == other.localai_greedy_head && // LocalAI ext:'
     hook src/llama-graph.h after \
         '    const llama_vocab_subset * vocab_subset;' \
-        '    const bool localai_greedy_head; // LocalAI ext:'
+        '    const int localai_greedy_head; // LocalAI ext:'
     hook src/llama-graph.cpp after \
         '    vocab_subset     (params.vocab_subset),' \
         '    localai_greedy_head(params.localai_greedy_head), // LocalAI ext:'
     hook src/llama-context.h after \
         '    int decode(const llama_batch_ext & batch_inp, llama_greedy_rows * greedy = nullptr);' \
-        '    bool localai_greedy_head = false; // LocalAI ext: set by decode() for the graph of a step that only needs the greedy IDs'
+        '    int localai_greedy_head = 0; // LocalAI ext: set by decode() for the graph of a step that only needs the greedy IDs (2: verify rows)'
     hook src/llama-context.cpp after \
         '        /*.vocab_subset =*/ vocab_subset_active ? vocab_subset.get() : nullptr, // LocalAI: llama_set_draft_vocab' \
         '        /*.localai_greedy_head =*/ localai_greedy_head, // LocalAI ext:'
     hook src/llama-context.cpp before \
         '        const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx.get(), status);' \
-        '        localai_greedy_head = greedy != nullptr && logits.data != nullptr && !has_samplers && n_outputs >= llama_greedy_rows_min() && n_outputs <= 8 && n_vocab == 248320 && n_outputs_prev == 0 && n_outputs == n_outputs_all && n_outputs == n_tokens_all && ubatch.n_seqs_unq == n_tokens_all && !ubatch.embd && !ubatch.embd_state && !embd_all && (!cparams.embeddings_nextn || greedy->idle_mtp) && !cparams.cb_eval && !cparams.ctx_other && cparams.ctx_type == LLAMA_CONTEXT_TYPE_DEFAULT && !cparams.pipeline_parallel && model.devices.size() == 1 && std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(), [](bool on) { return on; }) && [&] { const auto & ids = balloc->get_out_ids(); if (ids.size() != (size_t) n_outputs) { return false; } for (int i = 0; i < (int) n_outputs; ++i) { if (ids[i] != i || ubatch.n_seq_id[i] != 1) { return false; } } return true; }(); // LocalAI ext: the conditions of the device greedy pick (0108)'
+        '        localai_greedy_head = (greedy != nullptr && logits.data != nullptr && !has_samplers && (greedy->verify || n_outputs >= llama_greedy_rows_min()) && n_outputs <= 8 && n_vocab == 248320 && n_outputs_prev == 0 && n_outputs == n_outputs_all && n_outputs == n_tokens_all && (greedy->verify || ubatch.n_seqs_unq == n_tokens_all) && !ubatch.embd && !ubatch.embd_state && !embd_all && (!cparams.embeddings_nextn || greedy->idle_mtp || greedy->verify) && !cparams.cb_eval && !cparams.ctx_other && cparams.ctx_type == LLAMA_CONTEXT_TYPE_DEFAULT && !cparams.pipeline_parallel && model.devices.size() == 1 && std::none_of(cparams.embeddings_layer_inp.begin(), cparams.embeddings_layer_inp.end(), [](bool on) { return on; }) && [&] { const auto & ids = balloc->get_out_ids(); if (ids.size() != (size_t) n_outputs) { return false; } for (int i = 0; i < (int) n_outputs; ++i) { if (ids[i] != i || ubatch.n_seq_id[i] != 1) { return false; } } return true; }()) ? (greedy->verify ? 2 : 1) : 0; // LocalAI ext: the conditions of the device greedy pick (0108, 0220, 0367)'
     hook src/llama-context.cpp after \
         '        const auto * res = process_ubatch(ubatch, ctx_type_to_graph_type(cparams.ctx_type), mctx.get(), status);' \
-        '        localai_greedy_head = false; // LocalAI ext: only the graph of this step'
+        '        localai_greedy_head = 0; // LocalAI ext: only the graph of this step'
     hook src/models/qwen4exp.cpp after \
         '    ggml_tensor * cur = head_mix.cur;' \
         '    if (ggml_tensor * ext_logits = localai_ext_build_head_screen(*this, model.output, cur)) { cb(cur, "result_norm", -1); res->t_embd = cur; cb(ext_logits, "result_output", -1); res->t_logits = ext_logits; return; } // LocalAI ext: the screened head'
+    hook src/models/nemochonk.cpp before \
+        '    res->t_logits = build_lora_mm(model.output, x);' \
+        '    if (ggml_tensor * ext_logits = draft ? nullptr : localai_ext_build_head_screen(*this, model.output, x)) { res->t_logits = ext_logits; cb(res->t_logits, "result_output", -1); return; } // LocalAI ext: the screened head'
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_moe_down", localai_ext_cuda_moe_down_switch_state(id)); // LocalAI ext: moe down' \
         '            localai_report_switch(out, first, "localai_ext_head_screen", localai_ext_cuda_head_screen_switch_state(id)); // LocalAI ext: head screen'
     hook ggml/src/ggml-cuda/localai-patch-report.cu after \
         '            localai_report_switch(out, first, "localai_ext_head_screen", localai_ext_cuda_head_screen_switch_state(id)); // LocalAI ext: head screen' \
         '            localai_report_switch(out, first, "localai_ext_moe_mxfp4", localai_ext_cuda_moe_mxfp4_switch_state(id), localai_ext_cuda_moe_mxfp4_switch_detail(id)); // LocalAI ext: moe mxfp4'
+    hook ggml/src/ggml-cuda/localai-patch-report.cu after \
+        '            localai_report_switch(out, first, "localai_ext_moe_mxfp4", localai_ext_cuda_moe_mxfp4_switch_state(id), localai_ext_cuda_moe_mxfp4_switch_detail(id)); // LocalAI ext: moe mxfp4' \
+        '            localai_report_switch(out, first, "localai_ext_head_screen_rows", localai_ext_cuda_head_screen_rows_switch_state(id)); // LocalAI ext: head screen rows'
     # H7: a CUDA buffer is freed: the planes of localai.moe.fp4 that came from its weights go with it
     hook ggml/src/ggml-cuda/ggml-cuda.cu after \
         '    localai_int8_dense_forget(ctx->dev_ptr, ggml_backend_buffer_get_size(buffer)); // LocalAI 0122' \

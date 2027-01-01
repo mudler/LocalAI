@@ -122,6 +122,15 @@ int main() {
     check(!use_backend_sampling(only, plain, 16), "greedy-only: another request kind keeps the CPU at 16");
     check(!use_backend_sampling(only, plain, 1), "greedy-only: another request kind keeps the CPU at 1");
 
+    // localai_ext_head_screen_rows: a greedy request keeps the device greedy pick, other kinds are not changed.
+    backend_sampling_model screen = only;
+    screen.greedy_device_ids = true;
+    check(!use_backend_sampling(screen, greedy, 1), "head screen rows: a greedy request keeps the device greedy pick");
+    check(!use_backend_sampling(screen, greedy, 8), "head screen rows: eight greedy requests keep the device greedy pick");
+    backend_sampling_model screen_all = gpu;
+    screen_all.greedy_device_ids = true;
+    check(use_backend_sampling(screen_all, plain, 16), "head screen rows: another request kind at 16 is not changed");
+
     // The chain of a request.
     backend_sampling_chain chain;
     check(!backend_sampling_greedy_chain(chain), "no greedy pick, no greedy chain");

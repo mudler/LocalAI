@@ -486,6 +486,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_moe_half: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_ext_moe_tiles: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 12.0 or newer',
       localai_ext_head_screen: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
+      localai_ext_head_screen_rows: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_result_batch: 'Every backend',
       localai_yield_park: 'GPU that shares memory with the CPU',
       localai_gpu_sample_temp: 'GPU that shares memory with the CPU',

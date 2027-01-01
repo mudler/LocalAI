@@ -93,6 +93,7 @@ inline constexpr patch_switch patch_switches[] = {
     { "localai_ext_moe_half",         "LLAMA_LOCALAI_EXT_MOE_HALF"          }, // ggml-ext
     { "localai_ext_moe_tiles",        "LLAMA_LOCALAI_EXT_MOE_TILES"         }, // ggml-ext
     { "localai_ext_head_screen",      "LLAMA_LOCALAI_EXT_HEAD_SCREEN"       }, // ggml-ext
+    { "localai_ext_head_screen_rows", "LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS"  }, // ggml-ext, steps of 2 to 8 rows
     { "localai_ext_gdn",              "LLAMA_LOCALAI_EXT_GDN"              }, // ggml-ext, op localai.gdn
     { "localai_ext_gdn_replay",       "LLAMA_LOCALAI_EXT_GDN_REPLAY"       }, // ggml-ext, localai.gdn in a replay context
     { "localai_gdn_qkv_bf16",         "LLAMA_LOCALAI_GDN_QKV_BF16"         }, // patches/0376

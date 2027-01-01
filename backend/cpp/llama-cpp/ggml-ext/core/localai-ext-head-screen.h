@@ -2,7 +2,7 @@
 // Author: Ettore Di Giacinto <mudler@localai.io>
 // Idea: a coarse pass over the output head that bounds every logit, and an exact pass only over the rows that can
 // still be the largest, comes from Basalt (MIT), https://github.com/jesdga95/basalt, v0.11.0, its int8 head screen
-// (an idea only, no code of it). The bounds, the planes and the exact pass here are our own.
+// (an idea only, no code of it). The tensor-core screen of several rows follows the same idea (its i8p_screen_kernel). The bounds, the planes and the exact pass here are our own.
 //
 // LocalAI ggml extension: the output head of a greedy decoding step as one node, localai.head.screen. Included at the
 // end of localai-ext-ops.h. Public ggml.h API only.
@@ -13,7 +13,9 @@
 // file, no new rounding), and gets for every row a lower and an upper bound of its logit. A row whose upper bound is
 // below the largest lower bound of its column can not be the largest logit. Only the other rows (a few tens in a
 // decoding step) are read in full Q8_0 and get their exact logit, with the sums of the upstream mat-vec kernel; every
-// other row gets minus infinity.
+// other row gets minus infinity. A step of 2 to 8 rows and the verify rows of speculative decoding (2 to 8 drafted
+// tokens of one sequence) take the node with localai_ext_head_screen_rows as well; the exact pass of such a step follows
+// the upstream kernel of its width (the mat-vec or the few-row MMQ).
 //
 //   dst[r, j] = mul_mat(w, x)[r, j]   when row r can hold the largest logit of column j (or of another column)
 //             = -inf                   otherwise
@@ -42,6 +44,7 @@
 
 // flags of localai.head.screen
 #define LOCALAI_EXT_HEAD_SCREEN_FORCE 1 // a test: every NVIDIA GPU, any head size
+#define LOCALAI_EXT_HEAD_SCREEN_ROWS  2 // a step of 2 to 8 rows or a verify step: also needs localai_ext_head_screen_rows
 
 // the most columns (rows of a step) of the node: the range of the device greedy pick
 #define LOCALAI_EXT_HEAD_SCREEN_MAX_COLS 8
@@ -62,6 +65,18 @@ static inline int head_screen_mode() {
     return std::atoi(v) != 0 ? 1 : 0;
 }
 
+// LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS (model option localai_ext_head_screen_rows): the screen also for steps of 2 to 8 rows
+// (several greedy sequences, or the verify rows of speculative decoding), with the tensor-core screen kernel and, where the
+// upstream head of that width is the few-row MMQ, an exact pass with its sums. -1 unset (Automatic), 0 off, 1 on. Read at
+// each graph build, like head_screen_mode().
+static inline int head_screen_rows_mode() {
+    const char * v = std::getenv("LLAMA_LOCALAI_EXT_HEAD_SCREEN_ROWS");
+    if (v == nullptr || *v == '\0') {
+        return -1;
+    }
+    return std::atoi(v) != 0 ? 1 : 0;
+}
+
 // LLAMA_LOCALAI_EXT_HEAD_SCREEN_BITS: the bits of the screen value, 5 (default) or 6. For measurements.
 static inline int head_screen_bits() {
     static const int bits = [] {
@@ -73,7 +88,7 @@ static inline int head_screen_bits() {
 }
 } // namespace localai_ext
 
-// localai.head.screen: w [n_embd, n_vocab] Q8_0 (the output head), x [n_embd, T] F32 with T in 1..8. Result
+// localai.head.screen: w [n_embd, n_vocab] Q8_0 (the output head), x [n_embd, T] F32 with T in 1..8; flags as above. Result
 // [n_vocab, T] F32, as mul_mat(w, x).
 static inline ggml_tensor * localai_ext_head_screen_new(ggml_context * ctx, ggml_tensor * w, ggml_tensor * x, int flags) {
     ggml_tensor * args[2] = { w, x };

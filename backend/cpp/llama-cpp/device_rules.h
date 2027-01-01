@@ -227,6 +227,13 @@ inline bool auto_ext_moe_down(const props & d) {
 inline bool auto_ext_head_screen(const props & d) {
     return nvidia_unified_measured(d);
 }
+// extension localai_ext_head_screen_rows (the greedy tokens are the same, as for localai_ext_head_screen): the screen for
+// steps of 2 to 8 rows and for the verify rows of speculative decoding, and greedy requests take the device greedy pick
+// so that the screen runs. The same rule as localai_ext_head_screen: NVIDIA with shared memory, compute capability 11.0 or
+// newer; a discrete card is outside the rule (the planes take memory of the card).
+inline bool auto_ext_head_screen_rows(const props & d) {
+    return nvidia_unified_measured(d);
+}
 // 0365 localai_state_arena (same output): the host buffers of state saves in one pinned arena that is registered once.
 // Measured on Jetson Thor and GB10. A discrete card is outside the rule: there the arena is host memory that the kernel cannot
 // page out, and the copy over PCIe was not measured.
