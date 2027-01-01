@@ -206,15 +206,7 @@ func parseInkling(c loadConfig, kv map[string]string, opts *pb.ModelOptions) (lo
 		*o.dst = strconv.FormatFloat(f, 'f', -1, 64)
 	}
 
-	// The launcher picks the engine package by this variable; a user who runs
-	// strata-inkling directly through engine_path is not affected by it.
-	hasFamily := false
-	for _, e := range c.env {
-		hasFamily = hasFamily || strings.HasPrefix(e, engineFamilyEnv+"=")
-	}
-	if !hasFamily {
-		c.env = append(c.env, engineFamilyEnv+"="+familyInkling)
-	}
+	c.setEngineFamily(familyInkling)
 
 	c.inkling = h
 	return c, nil

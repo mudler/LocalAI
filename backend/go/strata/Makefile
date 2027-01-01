@@ -230,9 +230,21 @@ endif
 engine_dir=$(patsubst linux_x86_64_cuda_%,%,$(patsubst linux_aarch64_cuda_%,%,$(patsubst linux_x86_64_hip_%,hip-%,$(patsubst linux_x86_64_sycl,sycl,$(patsubst macos_arm64_metal,metal,$(1))))))
 # Package key -> upstream file name: linux_x86_64_hip_halo -> linux-x86_64-hip-halo
 asset_name=strata-engine-$(STRATA_ENGINE_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_hy4=strata-hy4-$(STRATA_HY4_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_inkling=strata-inkling-$(STRATA_INKLING_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
-asset_name_glimmer=strata-glimmer-$(STRATA_GLIMMER_VERSION_$(1))-$(subst x86-64,x86_64,$(subst _,-,$(1))).tar.gz
+
+# ---------------------------------------------------------------------------
+# Engine families besides the Qwen engine. Each one is a separate program
+# shipped as its own packages (file strata-<name>-...), fetched into
+# engines-<name>/ and selected by the launcher with STRATA_ENGINE_FAMILY=<name>
+# (strata-engine). The rules for them come from one template (family_rules,
+# below), so adding a family means: its pins (STRATA_<NAME>_TAG|VERSION|SHA256_<pkg>),
+# its entry in STRATA_FAMILIES, a case in strata-engine, and a prefix in
+# .github/bump_strata.sh. package.sh reads engines-*/ by itself.
+# A family in STRATA_OPTIONAL_FAMILIES may lack a pin for some target: that
+# build gets an empty engines-<name>/ and the launcher refuses the model.
+# ---------------------------------------------------------------------------
+# UPPER:lower:program of each family (pin prefix, directory suffix, engine program).
+STRATA_FAMILIES:=HY4:hy4:strata-hy4 INKLING:inkling:strata-inkling GLIMMER:glimmer:strata-glimmer
+STRATA_OPTIONAL_FAMILIES:=GLIMMER
 
 PBS_TRIPLE_linux_x86_64=x86_64-unknown-linux-gnu
 PBS_TRIPLE_linux_aarch64=aarch64-unknown-linux-gnu
@@ -243,7 +255,7 @@ SRC_DIR=sources/strata
 LLAMA_DIR=sources/llama.cpp
 STAMP=.stamp
 
-.PHONY: strata package-stub engine engine-packages engine-packages-hy4 engine-packages-inkling engine-packages-glimmer engine-python engine-source build package test clean purge print-packages print-asset check-pins check-serve-modules
+.PHONY: strata package-stub engine engine-packages $(foreach f,$(STRATA_FAMILIES),engine-packages-$(word 2,$(subst :, ,$(f))) print-asset-$(word 2,$(subst :, ,$(f)))) engine-python engine-source build package test clean purge print-packages print-asset check-pins check-serve-modules
 
 strata:
 	CGO_ENABLED=0 $(GOCMD) build -ldflags "$(LD_FLAGS)" -tags "$(GO_TAGS)" -o strata ./
@@ -254,31 +266,19 @@ print-packages:
 print-asset:
 	@echo "$(call asset_name,$(PKG))"
 
-print-asset-hy4:
-	@echo "$(call asset_name_hy4,$(PKG))"
-
-print-asset-inkling:
-	@echo "$(call asset_name_inkling,$(PKG))"
-
-print-asset-glimmer:
-	@echo "$(call asset_name_glimmer,$(PKG))"
-
 # Fails with one clear line when a pin is malformed (used by
 # scripts/build/strata-pins_test.sh and handy before a bump PR).
 # No recipe below uses $(MAKE): Dockerfile.golang probes `make -n engine`, and
 # make still runs recipe lines that mention $(MAKE) under -n.
 check-pins:
 	@fail=0; \
-	$(foreach v,$(filter STRATA_ENGINE_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_HY4_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_INKLING_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_GLIMMER_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; ) \
-	$(foreach v,$(filter STRATA_ENGINE_SHA256_% STRATA_HY4_SHA256_% STRATA_INKLING_SHA256_% STRATA_GLIMMER_SHA256_% PBS_SHA256_%,$(.VARIABLES)),echo '$($(v))' | grep -Eq '^[0-9a-f]{64}$$' || { echo 'bad pin $(v)' >&2; fail=1; }; ) \
+	$(foreach fam,ENGINE $(foreach f,$(STRATA_FAMILIES),$(word 1,$(subst :, ,$(f)))),$(foreach v,$(filter STRATA_$(fam)_SHA256_%,$(.VARIABLES)),echo '$($(subst _SHA256_,_TAG_,$(v)))' | grep -Eq '^v[0-9][0-9.]*$$' || { echo 'bad or missing tag for $(v)' >&2; fail=1; }; echo '$($(subst _SHA256_,_VERSION_,$(v)))' | grep -Eq '^[0-9][0-9.]*$$' || { echo 'bad or missing version for $(v)' >&2; fail=1; }; )) \
+	$(foreach v,$(filter $(foreach fam,ENGINE $(foreach f,$(STRATA_FAMILIES),$(word 1,$(subst :, ,$(f)))),STRATA_$(fam)_SHA256_%) PBS_SHA256_%,$(.VARIABLES)),echo '$($(v))' | grep -Eq '^[0-9a-f]{64}$$' || { echo 'bad pin $(v)' >&2; fail=1; }; ) \
 	echo "$(STRATA_COMMIT)" | grep -Eq '^[0-9a-f]{40}$$' || { echo "bad STRATA_COMMIT" >&2; fail=1; }; \
 	echo "$(LLAMA_CPP_COMMIT)" | grep -Eq '^[0-9a-f]{40}$$' || { echo "bad LLAMA_CPP_COMMIT" >&2; fail=1; }; \
 	exit $$fail
 
-engine: engine-packages engine-packages-hy4 engine-packages-inkling engine-packages-glimmer engine-python engine-source
+engine: engine-packages $(foreach f,$(STRATA_FAMILIES),engine-packages-$(word 2,$(subst :, ,$(f)))) engine-python engine-source
 
 # The upstream engine package(s) for this target, verified and unpacked into
 # engines/<name>/. Each archive is deleted after unpacking to keep the layer small.
@@ -291,26 +291,23 @@ engine-packages:
 	@set -e; \
 	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name,$(pkg))' '$(STRATA_ENGINE_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_ENGINE_TAG_$(pkg))' '$(STRATA_ENGINE_VERSION_$(pkg))'; )
 
-# The Hy4-Flash engine package(s) for the same target, into engines-hy4/<name>/.
-# Same package set as above, so the check there already refused an unsupported target.
-engine-packages-hy4:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; \
-	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_hy4,$(pkg))' '$(STRATA_HY4_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_HY4_TAG_$(pkg))' '$(STRATA_HY4_VERSION_$(pkg))' engines-hy4 strata-hy4; )
+# The engine package(s) of a family for the same target, into engines-<name>/.
+# Same package set as above, so the check there already refused an unsupported
+# target. Arguments: NAME (pin prefix), name (directory), program. The template
+# is expanded by $(call), so everything make should read later (when a rule runs,
+# or when asset_name_<name> is called) is escaped with a doubled dollar sign.
+define family_rules
+asset_name_$(2)=$(3)-$$(STRATA_$(1)_VERSION_$$(1))-$$(subst x86-64,x86_64,$$(subst _,-,$$(1))).tar.gz
 
-# The Inkling 2 Mini engine package(s) for the same target, into engines-inkling/<name>/.
-engine-packages-inkling:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; \
-	$(foreach pkg,$(STRATA_PACKAGES),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_inkling,$(pkg))' '$(STRATA_INKLING_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_INKLING_TAG_$(pkg))' '$(STRATA_INKLING_VERSION_$(pkg))' engines-inkling strata-inkling; )
+print-asset-$(2):
+	@echo "$$(call asset_name_$(2),$$(PKG))"
 
-# The Muse-Glimmer engine package(s) for the same target, into engines-glimmer/<name>/.
-# A package with no Glimmer pin is left out, so that build gets an empty
-# engines-glimmer/ and the launcher refuses the model with a message.
-engine-packages-glimmer:
-	@if [ -z "$(STRATA_PACKAGES)" ]; then exit 1; fi
-	@set -e; mkdir -p engines-glimmer; \
-	$(foreach pkg,$(STRATA_PACKAGES),$(if $(STRATA_GLIMMER_SHA256_$(pkg)),sh ./fetch-engine.sh '$(call engine_dir,$(pkg))' '$(call asset_name_glimmer,$(pkg))' '$(STRATA_GLIMMER_SHA256_$(pkg))' '$(STRATA_REPO)/releases/download/$(STRATA_GLIMMER_TAG_$(pkg))' '$(STRATA_GLIMMER_VERSION_$(pkg))' engines-glimmer strata-glimmer; ,echo 'strata: Strata has no Muse-Glimmer package for $(pkg); the image will not run that model'; ))
+engine-packages-$(2):
+	@if [ -z "$$(STRATA_PACKAGES)" ]; then exit 1; fi
+	@set -e; mkdir -p engines-$(2); \
+	$$(foreach pkg,$$(STRATA_PACKAGES),$$(if $$(if $$(filter $(1),$$(STRATA_OPTIONAL_FAMILIES)),$$(STRATA_$(1)_SHA256_$$(pkg)),yes),sh ./fetch-engine.sh '$$(call engine_dir,$$(pkg))' '$$(call asset_name_$(2),$$(pkg))' '$$(STRATA_$(1)_SHA256_$$(pkg))' '$$(STRATA_REPO)/releases/download/$$(STRATA_$(1)_TAG_$$(pkg))' '$$(STRATA_$(1)_VERSION_$$(pkg))' engines-$(2) $(3); ,echo 'strata: Strata has no $(3) package for $$(pkg); the image will not run that model'; ))
+endef
+$(foreach f,$(STRATA_FAMILIES),$(eval $(call family_rules,$(word 1,$(subst :, ,$(f))),$(word 2,$(subst :, ,$(f))),$(word 3,$(subst :, ,$(f))))))
 
 # Portable CPython plus the pinned, hash-checked packages the helper imports.
 engine-python:
@@ -364,6 +361,18 @@ endef
 # calls), serve/dsml.py (the dsml output parser) and serve/server_parts/opencc_filter.py
 # (the display-field filter); the last is the only file of that package that ships,
 # with its __init__.py.
+# Shared files for the families that are not wired yet (NemoChonk, Qwen4, Ling 3.2)
+# are fetched now so that each family can be added without a
+# change to this list and so that the module check covers them: the tokenizer
+# tools (tools/nemochonk_tokenizer.py, tools/qwen4_tok_intake.py,
+# tools/ling32_tokenizer.py), the NemoChonk picture helper
+# (serve/nemochonk_images.py) and strata_control/nemochonk_family.py, which
+# nemochonk_dialect.py and nemochonk_tokenizer.py import lazily. Of the
+# strata_control package only that module ships, with an empty __init__.py
+# written here (upstream's imports most of the package). Nothing in the backend
+# uses them yet. serve/ds_pictures.py (DeepSeek V4.1) is not fetched: it imports
+# strata_control.dsv41_family and serve.server, which the DeepSeek family will
+# have to settle.
 # Since v0.2.15 iq_pack.py uses strata_gguf by default. llama.cpp's gguf-py,
 # fetched at the commit Strata pins into third_party/llama.cpp/gguf-py under
 # the Strata tree, stays available as the STRATA_GGUF_PY alternative.
@@ -373,7 +382,7 @@ engine-source:
 	rm -rf $(SRC_DIR) strata-src; mkdir -p $(SRC_DIR) strata-src; \
 	cd $(SRC_DIR) && git init -q && git remote add origin $(STRATA_REPO) && \
 	git sparse-checkout init --no-cone && \
-	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /serve/nemochonk_dialect.py /serve/muse_dialect.py /serve/dsml.py /serve/server_parts/__init__.py /serve/server_parts/opencc_filter.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py /terminal/serve/nemochonk_dialect.py /terminal/serve/muse_dialect.py /terminal/serve/dsml.py /terminal/serve/server_parts/__init__.py /terminal/serve/server_parts/opencc_filter.py && \
+	git sparse-checkout set /LICENSE /tools/strata_tokenizer.py /tools/iq_pack.py /tools/exit_with_parent.py /tools/gguf_reader.py /tools/_paths.py /tools/strata_gguf.py /tools/strata_gguf_core.py /tools/strata_quants.py /tools/strata_quant_tables.py /serve/__init__.py /serve/frontend.py /serve/hy4_dialect.py /serve/toolformat.py /serve/qwen4_dialect.py /serve/ling32_dialect.py /tools/hy4_tokenizer.py /serve/inkling_dialect.py /tools/inkling_tokenizer.py /serve/nemochonk_dialect.py /serve/muse_dialect.py /serve/dsml.py /serve/server_parts/__init__.py /serve/server_parts/opencc_filter.py /terminal/tools/strata_tokenizer.py /terminal/tools/iq_pack.py /terminal/tools/exit_with_parent.py /terminal/tools/gguf_reader.py /terminal/tools/_paths.py /terminal/tools/strata_gguf.py /terminal/tools/strata_gguf_core.py /terminal/tools/strata_quants.py /terminal/tools/strata_quant_tables.py /terminal/serve/__init__.py /terminal/serve/frontend.py /terminal/serve/hy4_dialect.py /terminal/serve/toolformat.py /terminal/serve/qwen4_dialect.py /terminal/serve/ling32_dialect.py /terminal/tools/hy4_tokenizer.py /terminal/serve/inkling_dialect.py /terminal/tools/inkling_tokenizer.py /terminal/serve/nemochonk_dialect.py /terminal/serve/muse_dialect.py /terminal/serve/dsml.py /terminal/serve/server_parts/__init__.py /terminal/serve/server_parts/opencc_filter.py /tools/nemochonk_tokenizer.py /tools/qwen4_tok_intake.py /tools/ling32_tokenizer.py /serve/nemochonk_images.py /terminal/tools/nemochonk_tokenizer.py /terminal/tools/qwen4_tok_intake.py /terminal/tools/ling32_tokenizer.py /terminal/serve/nemochonk_images.py /terminal/strata_control/nemochonk_family.py && \
 	git fetch -q --depth 1 --filter=blob:none origin $(STRATA_COMMIT) && \
 	git checkout -q FETCH_HEAD; \
 	cd "$(CURDIR)"; \
@@ -387,10 +396,12 @@ engine-source:
 	mkdir -p strata-src/tools strata-src/serve strata-src/third_party/llama.cpp; \
 	cp $(SRC_DIR)/LICENSE strata-src/LICENSE; \
 	PYSRC=$(SRC_DIR); [ -d $(SRC_DIR)/terminal/tools ] && PYSRC=$(SRC_DIR)/terminal; \
-	cp $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
+	cp $$PYSRC/tools/nemochonk_tokenizer.py $$PYSRC/tools/qwen4_tok_intake.py $$PYSRC/tools/ling32_tokenizer.py $$PYSRC/tools/hy4_tokenizer.py $$PYSRC/tools/inkling_tokenizer.py $$PYSRC/tools/strata_tokenizer.py $$PYSRC/tools/iq_pack.py $$PYSRC/tools/exit_with_parent.py $$PYSRC/tools/gguf_reader.py $$PYSRC/tools/_paths.py $$PYSRC/tools/strata_gguf.py $$PYSRC/tools/strata_gguf_core.py $$PYSRC/tools/strata_quants.py $$PYSRC/tools/strata_quant_tables.py strata-src/tools/; \
 	cp -r $(LLAMA_DIR)/gguf-py strata-src/third_party/llama.cpp/gguf-py; \
 	cp $(LLAMA_DIR)/LICENSE strata-src/third_party/llama.cpp/LICENSE; \
-	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/nemochonk_dialect.py $$PYSRC/serve/muse_dialect.py $$PYSRC/serve/dsml.py $$PYSRC/serve/toolformat.py strata-src/serve/; \
+	cp $$PYSRC/serve/__init__.py $$PYSRC/serve/frontend.py $$PYSRC/serve/hy4_dialect.py $$PYSRC/serve/inkling_dialect.py $$PYSRC/serve/qwen4_dialect.py $$PYSRC/serve/ling32_dialect.py $$PYSRC/serve/nemochonk_dialect.py $$PYSRC/serve/muse_dialect.py $$PYSRC/serve/dsml.py $$PYSRC/serve/toolformat.py $$PYSRC/serve/nemochonk_images.py strata-src/serve/; \
+	mkdir -p strata-src/strata_control; : > strata-src/strata_control/__init__.py; \
+	cp $$PYSRC/strata_control/nemochonk_family.py strata-src/strata_control/; \
 	mkdir -p strata-src/serve/server_parts; \
 	cp $$PYSRC/serve/server_parts/__init__.py $$PYSRC/serve/server_parts/opencc_filter.py strata-src/serve/server_parts/; \
 	touch strata-src/$(STAMP)-$(STRATA_COMMIT)

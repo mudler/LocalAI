@@ -178,15 +178,7 @@ func parseHy4(c loadConfig, kv map[string]string, opts *pb.ModelOptions) (loadCo
 		*o.dst = strconv.FormatFloat(f, 'f', -1, 64)
 	}
 
-	// The launcher picks the engine package by this variable; a user who runs
-	// strata-hy4 directly through engine_path is not affected by it.
-	hasFamily := false
-	for _, e := range c.env {
-		hasFamily = hasFamily || strings.HasPrefix(e, engineFamilyEnv+"=")
-	}
-	if !hasFamily {
-		c.env = append(c.env, engineFamilyEnv+"="+familyHy4)
-	}
+	c.setEngineFamily(familyHy4)
 
 	c.hy4 = h
 	return c, nil

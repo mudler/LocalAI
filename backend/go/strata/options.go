@@ -262,18 +262,15 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 		c.env = append(c.env, k+"="+v)
 	}
 	c.family = familyQwen
-	switch f := kv["family"]; f {
-	case "", familyQwen:
-	case familyHy4:
-		c.family = familyHy4
-	case familyInkling:
-		c.family = familyInkling
-	case familyGlimmer:
-		c.family = familyGlimmer
-	case familyDeepSeek41:
-		return c, errors.New("strata: family:deepseek41 is not supported: Strata v0.2.15 removed DeepSeek V4.1, and although it is back since v0.2.39 as the strata-dsv41 engine, this backend does not drive that engine")
-	default:
-		return c, fmt.Errorf("strata: family %q must be %s, %s, %s or %s", f, familyQwen, familyHy4, familyInkling, familyGlimmer)
+	if f := kv["family"]; f != "" {
+		spec, ok := lookupFamily(f)
+		if !ok {
+			return c, unknownFamilyError(f)
+		}
+		if spec.refusal != "" {
+			return c, errors.New(spec.refusal)
+		}
+		c.family = spec.name
 	}
 	envName := "STRATA_ENGINE_PATH"
 	c.enginePath = kv["engine_path"]
@@ -289,14 +286,8 @@ func parseLoad(opts *pb.ModelOptions) (loadConfig, error) {
 	}
 	c.enginePath = enginePath
 
-	if c.family == familyHy4 {
-		return parseHy4(c, kv, opts)
-	}
-	if c.family == familyInkling {
-		return parseInkling(c, kv, opts)
-	}
-	if c.family == familyGlimmer {
-		return parseGlimmer(c, kv, opts)
+	if spec := familyOrQwen(c.family); spec.parse != nil {
+		return spec.parse(c, kv, opts)
 	}
 
 	pack, dirs, err := planPack(&c, opts, kv)

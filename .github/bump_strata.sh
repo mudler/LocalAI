@@ -4,11 +4,17 @@
 # The strata backend does not build the engine. It fetches the engine packages
 # upstream publishes with its releases. Upstream versions each platform on its
 # own and does not attach every package to every release, so the Makefile pins
-# every package separately: its release tag, its version and its SHA-256. There
-# are four families of packages: the engine (strata-engine-...), the Hy4-Flash
-# engine (strata-hy4-...), the Inkling engine (strata-inkling-...) and the
-# Muse-Glimmer engine (strata-glimmer-...), each with its own pins. This
-# script moves those pins, plus STRATA_VERSION and STRATA_COMMIT (the newest
+# every package separately: its release tag, its version and its SHA-256. The
+# packages come in families, each with its own pin prefix: the engine
+# (strata-engine-..., STRATA_ENGINE_*), Hy4-Flash (strata-hy4-..., STRATA_HY4_*),
+# Inkling (strata-inkling-..., STRATA_INKLING_*) and Muse-Glimmer
+# (strata-glimmer-..., STRATA_GLIMMER_*), plus the families the backend does not
+# drive yet: DeepSeek V4.1 (strata-dsv41-..., STRATA_DSV41_*), NemoChonk
+# (strata-nemochonk-..., STRATA_NEMOCHONK_*), Qwen4 (strata-q4-lite-...,
+# STRATA_Q4LITE_*) and Ling 3.2 (strata-ling32-..., STRATA_LING32_*). The script
+# only moves the pins the Makefile has: a family without pins is skipped, so a
+# family starts being bumped the day its pins are added. To add a family, add it to
+# FAMILIES below. This script moves those pins, plus STRATA_VERSION and STRATA_COMMIT (the newest
 # release and its commit; the Python modules come from it). bump_deps.sh only
 # handles one commit variable, hence this script.
 #
@@ -57,9 +63,19 @@ if not releases:
     sys.exit("Refusing to bump: no release found")
 
 text = open(makefile).read()
-families = {"ENGINE": "strata-engine", "HY4": "strata-hy4", "INKLING": "strata-inkling", "GLIMMER": "strata-glimmer"}
+# pin prefix -> (package file prefix, label for the pull request text)
+FAMILIES = {
+    "ENGINE": ("strata-engine", "engine"),
+    "HY4": ("strata-hy4", "Hy4 engine"),
+    "INKLING": ("strata-inkling", "Inkling engine"),
+    "GLIMMER": ("strata-glimmer", "Glimmer engine"),
+    "DSV41": ("strata-dsv41", "DeepSeek V4.1 engine"),
+    "NEMOCHONK": ("strata-nemochonk", "NemoChonk engine"),
+    "Q4LITE": ("strata-q4-lite", "Qwen4 engine"),
+    "LING32": ("strata-ling32", "Ling 3.2 engine"),
+}
 plan, tags = [], [releases[0]["tag_name"]]
-for fam, prefix in families.items():
+for fam, (prefix, label) in FAMILIES.items():
     for pkg in re.findall(rf"^STRATA_{fam}_SHA256_([a-z0-9_]+)\?=", text, re.M):
         # linux_x86_64_cuda_cuda12 -> linux-x86_64-cuda-cuda12
         suffix = pkg.replace("_", "-").replace("x86-64", "x86_64")
@@ -79,7 +95,7 @@ for fam, prefix in families.items():
         tag, idx, name, ver, digest = found
         if idx > 0:
             print(f"::notice title=Strata package from an older release::{name} is not in {releases[0]['tag_name']}; taking it from {tag}")
-        plan.append("\t".join([fam, pkg, tag, ver, name, digest.removeprefix("sha256:")]))
+        plan.append("\t".join([fam, pkg, tag, ver, name, digest.removeprefix("sha256:"), label]))
         if tag not in tags:
             tags.append(tag)
 open(f"{work}/plan.tsv", "w").write("\n".join(plan) + ("\n" if plan else ""))
@@ -128,7 +144,7 @@ for tag in os.listdir(f"{work}/sums"):
 
 changes = []
 for row in open(f"{work}/plan.tsv").read().splitlines():
-    fam, pkg, tag, ver, name, digest = row.split("\t")
+    fam, pkg, tag, ver, name, digest, label = row.split("\t")
     lines = [l for l in sums[tag] if re.fullmatch(rf"[0-9a-f]{{64}}  {re.escape(name)}", l)]
     if len(lines) != 1:
         sys.exit(f"Refusing to bump: SHA256SUMS.txt of {tag} has {len(lines)} entries for {name}")
@@ -138,7 +154,6 @@ for row in open(f"{work}/plan.tsv").read().splitlines():
         sys.exit(f"Refusing to bump: SHA256SUMS.txt and the GitHub asset digest disagree for {name} ({sha} vs '{digest}')")
     old = (get(f"STRATA_{fam}_TAG_{pkg}"), get(f"STRATA_{fam}_VERSION_{pkg}"), get(f"STRATA_{fam}_SHA256_{pkg}"))
     if old != (tag, ver, sha):
-        label = {"HY4": "Hy4 engine", "INKLING": "Inkling engine", "GLIMMER": "Glimmer engine"}.get(fam, "engine")
         changes.append(f"- {label} `{pkg}`: {old[0]} / {old[1]} -> {tag} / {ver}")
         put(f"STRATA_{fam}_TAG_{pkg}", tag)
         put(f"STRATA_{fam}_VERSION_{pkg}", ver)

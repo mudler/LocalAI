@@ -246,13 +246,8 @@ func (s *Strata) restartEngine(ctx context.Context, dead *engine) (*engine, erro
 // falls back to their known ids.
 func defaultEOS(tok Tokenizer, family string) []int {
 	names, fallback := []string{"<|endoftext|>", "<|im_end|>"}, defaultEOSIDs
-	switch family {
-	case familyHy4:
-		names, fallback = hy4EOSTexts, defaultHy4EOSIDs
-	case familyInkling:
-		names, fallback = inklingEOSTexts, defaultInklingEOSIDs
-	case familyGlimmer:
-		names, fallback = glimmerEOSTexts, defaultGlimmerEOSIDs
+	if f := familyOrQwen(family); len(f.eosTexts) > 0 {
+		names, fallback = f.eosTexts, f.eosIDs
 	}
 	var out []int
 	for _, t := range names {

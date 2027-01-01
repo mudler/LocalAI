@@ -6,28 +6,36 @@
 #   strata-engine   launcher for the Strata engine (picks engines/<name>)
 #   engines/<name>/ upstream engine package(s), each with its own CUDA / ROCm /
 #                   oneAPI / Metal runtime and RUNPATH $ORIGIN
-#   engines-hy4/<name>/
-#                   the same targets for Tencent Hy4-Flash, whose engine is
-#                   the separate program strata-hy4
-#   engines-inkling/<name>/
-#                   the same targets for Thinking Machines Inkling 2 Mini,
-#                   whose engine is the separate program strata-inkling
-#   engines-glimmer/<name>/
-#                   the same targets for Meta Muse-Glimmer 1.5 30B, whose
-#                   engine is the separate program strata-glimmer. Empty on
-#                   Linux Intel (SYCL): upstream publishes no package there.
+#   engines-<family>/<name>/
+#                   the same targets for a family that runs on its own engine
+#                   program, strata-<family> (see FAMILIES below): Tencent
+#                   Hy4-Flash (hy4), Thinking Machines Inkling 2 Mini (inkling)
+#                   and Meta Muse-Glimmer 1.5 30B (glimmer). A family listed in
+#                   OPTIONAL_FAMILIES may be empty for a target (upstream
+#                   publishes no package there).
 #   python/         portable CPython with regex and jinja2
 #   strata-src/     the Strata Python modules the tokenizer helper imports
 #
-# Everything under engines/, python/ and strata-src/ comes from `make engine`.
+# Everything under engines*/, python/ and strata-src/ comes from `make engine`.
 # No GPU runtime is added from the build image: the engine packages already
 # carry theirs, and a second copy would only add size and risk a mismatch.
+#
+# To add a family: add it to FAMILIES here, to STRATA_FAMILIES in the Makefile
+# and to the launcher (strata-engine).
 
 set -e
 
 CURDIR=$(dirname "$(realpath "$0")")
 
-for d in engines engines-hy4 engines-inkling engines-glimmer python strata-src; do
+# Families with their own engine program, strata-<family>, in engines-<family>/.
+FAMILIES="hy4 inkling glimmer"
+OPTIONAL_FAMILIES="glimmer"
+
+DIRS="engines python strata-src"
+for f in $FAMILIES; do
+	DIRS="engines-$f $DIRS"
+done
+for d in $DIRS; do
 	if [ ! -d "$CURDIR/$d" ]; then
 		echo "ERROR: $CURDIR/$d is missing, run 'make engine' first" >&2
 		exit 1
@@ -37,7 +45,7 @@ if [ ! -x "$CURDIR/strata" ]; then
 	echo "ERROR: $CURDIR/strata is missing, run 'make strata' first" >&2
 	exit 1
 fi
-for d in engines engines-hy4 engines-inkling; do
+for d in engines $(for f in $FAMILIES; do case " $OPTIONAL_FAMILIES " in *" $f "*) ;; *) echo "engines-$f" ;; esac; done); do
 	if [ -z "$(ls -A "$CURDIR/$d")" ]; then
 		echo "ERROR: $CURDIR/$d is empty" >&2
 		exit 1
@@ -53,9 +61,9 @@ chmod +x "$CURDIR/package/run.sh" "$CURDIR/package/strata-engine"
 
 # cp -a keeps the symlinks that the CUDA / ROCm library packages use.
 cp -af "$CURDIR/engines" "$CURDIR/package/engines"
-cp -af "$CURDIR/engines-hy4" "$CURDIR/package/engines-hy4"
-cp -af "$CURDIR/engines-inkling" "$CURDIR/package/engines-inkling"
-cp -af "$CURDIR/engines-glimmer" "$CURDIR/package/engines-glimmer"
+for f in $FAMILIES; do
+	cp -af "$CURDIR/engines-$f" "$CURDIR/package/engines-$f"
+done
 cp -af "$CURDIR/python" "$CURDIR/package/python"
 cp -af "$CURDIR/strata-src" "$CURDIR/package/strata-src"
 
@@ -70,26 +78,18 @@ for e in "$CURDIR"/package/engines/*/; do
 		exit 1
 	fi
 done
-for e in "$CURDIR"/package/engines-hy4/*/; do
-	if [ ! -x "${e}strata-hy4" ]; then
-		echo "ERROR: ${e}strata-hy4 is not executable" >&2
-		exit 1
-	fi
-done
-for e in "$CURDIR"/package/engines-inkling/*/; do
-	if [ ! -x "${e}strata-inkling" ]; then
-		echo "ERROR: ${e}strata-inkling is not executable" >&2
-		exit 1
-	fi
-done
-
-for e in "$CURDIR"/package/engines-glimmer/*/; do
-	[ -d "$e" ] || continue # an empty folder: the target has no Glimmer package
-	if [ ! -x "${e}strata-glimmer" ]; then
-		echo "ERROR: ${e}strata-glimmer is not executable" >&2
-		exit 1
-	fi
+for f in $FAMILIES; do
+	for e in "$CURDIR"/package/engines-"$f"/*/; do
+		[ -d "$e" ] || continue # an empty folder: the target has no package for this family
+		if [ ! -x "${e}strata-$f" ]; then
+			echo "ERROR: ${e}strata-$f is not executable" >&2
+			exit 1
+		fi
+	done
 done
 
 echo "Packaging completed successfully"
-ls -liah "$CURDIR/package/" "$CURDIR/package/engines/" "$CURDIR/package/engines-hy4/" "$CURDIR/package/engines-inkling/" "$CURDIR/package/engines-glimmer/"
+ls -liah "$CURDIR/package/" "$CURDIR/package/engines/"
+for f in $FAMILIES; do
+	ls -liah "$CURDIR/package/engines-$f/"
+done

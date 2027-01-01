@@ -76,6 +76,15 @@ STRATA_ENGINE_SHA256_linux_x86_64_sycl?=$(sha $E-0.1.59-linux-x86_64-sycl.tar.gz
 STRATA_ENGINE_TAG_linux_x86_64_hip_halo?=v0
 STRATA_ENGINE_VERSION_linux_x86_64_hip_halo?=0.1.50
 STRATA_ENGINE_SHA256_linux_x86_64_hip_halo?=$(printf '%064d' 7)
+STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda12?=v1
+STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda12?=0.1.90
+STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda12?=$(sha strata-nemochonk-0.1.90-linux-x86_64-cuda-cuda12.tar.gz)
+STRATA_Q4LITE_TAG_linux_x86_64_cuda_cuda12?=v1
+STRATA_Q4LITE_VERSION_linux_x86_64_cuda_cuda12?=0.1.90
+STRATA_Q4LITE_SHA256_linux_x86_64_cuda_cuda12?=$(sha strata-q4-lite-0.1.90-linux-x86_64-cuda-cuda12.tar.gz)
+STRATA_LING32_TAG_linux_x86_64_hip_halo?=v0
+STRATA_LING32_VERSION_linux_x86_64_hip_halo?=0.1.83
+STRATA_LING32_SHA256_linux_x86_64_hip_halo?=$(printf '%064d' 9)
 MK
 }
 
@@ -98,7 +107,9 @@ V1="$E-0.1.59-linux-x86_64-cuda-cuda12.tar.gz,$E-0.1.59-linux-aarch64-cuda-cuda1
 
 # 1. Mixed versions, a package missing from the newest release, a package in no
 # release: v2 has a newer x86 engine, the same aarch64 engine and no sycl package. hip_halo is in no release.
-make_stub "$TMP/s1" "v2:$E-0.1.60-linux-x86_64-cuda-cuda12.tar.gz,$E-0.1.59-linux-aarch64-cuda-cuda13.tar.gz" "v1:$V1"
+# The new families (NemoChonk, Qwen4, Ling 3.2 ...) are read by the same rules: NemoChonk and Qwen4 have
+# a newer package in v2 (Qwen4's name has a hyphen), Ling has none in any release (its pin stays).
+make_stub "$TMP/s1" "v2:$E-0.1.60-linux-x86_64-cuda-cuda12.tar.gz,$E-0.1.59-linux-aarch64-cuda-cuda13.tar.gz,strata-nemochonk-0.1.94-linux-x86_64-cuda-cuda12.tar.gz,strata-q4-lite-0.1.94-linux-x86_64-cuda-cuda12.tar.gz" "v1:$V1"
 run_case mixed "$TMP/s1"
 [ "$RC" = 0 ] || fail "mixed: exit $RC, want 0"
 [ "$(pin STRATA_VERSION)" = v2 ] || fail "mixed: STRATA_VERSION is $(pin STRATA_VERSION)"
@@ -116,10 +127,19 @@ grep -q '::notice.*linux-x86_64-sycl' "$CASE/out.txt" || fail "mixed: no notice 
 [ "$(pin STRATA_ENGINE_VERSION_linux_x86_64_hip_halo)" = 0.1.50 ] || fail "no release: version changed"
 [ "$(pin STRATA_ENGINE_SHA256_linux_x86_64_hip_halo)" = "$(printf '%064d' 7)" ] || fail "no release: sha changed"
 grep -q '::warning.*linux-x86_64-hip-halo' "$CASE/out.txt" || fail "no release: no warning"
+[ "$(pin STRATA_NEMOCHONK_TAG_linux_x86_64_cuda_cuda12)" = v2 ] || fail "new family: NemoChonk tag"
+[ "$(pin STRATA_NEMOCHONK_VERSION_linux_x86_64_cuda_cuda12)" = 0.1.94 ] || fail "new family: NemoChonk version"
+[ "$(pin STRATA_NEMOCHONK_SHA256_linux_x86_64_cuda_cuda12)" = "$(sha strata-nemochonk-0.1.94-linux-x86_64-cuda-cuda12.tar.gz)" ] || fail "new family: NemoChonk sha"
+[ "$(pin STRATA_Q4LITE_VERSION_linux_x86_64_cuda_cuda12)" = 0.1.94 ] || fail "new family: Qwen4 version"
+[ "$(pin STRATA_Q4LITE_SHA256_linux_x86_64_cuda_cuda12)" = "$(sha strata-q4-lite-0.1.94-linux-x86_64-cuda-cuda12.tar.gz)" ] || fail "new family: Qwen4 sha"
+[ "$(pin STRATA_LING32_TAG_linux_x86_64_hip_halo)" = v0 ] || fail "new family: Ling tag changed with no release"
+grep -q '::warning.*strata-ling32.*linux-x86_64-hip-halo' "$CASE/out.txt" || fail "new family: no warning for the Ling package that is in no release"
 # Output files the workflow reads.
 grep -q "^v2 ($COMMIT)\$" "$CASE/STRATA_VERSION_commit.txt" || fail "mixed: commit file"
 grep -q 'linux_x86_64_cuda_cuda12.: v1 / 0.1.59 -> v2 / 0.1.60' "$CASE/STRATA_VERSION_message.txt" || fail "mixed: message misses the x86 change"
 grep -q 'linux_aarch64_cuda_cuda13.: v1 / 0.1.59 -> v2 / 0.1.59' "$CASE/STRATA_VERSION_message.txt" || fail "mixed: message misses the aarch64 tag move"
+grep -q 'NemoChonk engine .linux_x86_64_cuda_cuda12.: v1 / 0.1.90 -> v2 / 0.1.94' "$CASE/STRATA_VERSION_message.txt" || fail "mixed: message misses the NemoChonk change"
+grep -q 'Qwen4 engine .linux_x86_64_cuda_cuda12.: v1 / 0.1.90 -> v2 / 0.1.94' "$CASE/STRATA_VERSION_message.txt" || fail "mixed: message misses the Qwen4 change"
 ! grep -q 'sycl' "$CASE/STRATA_VERSION_message.txt" || fail "mixed: message lists an unchanged package"
 
 # 2. A second run on the result changes nothing and writes no output file.
