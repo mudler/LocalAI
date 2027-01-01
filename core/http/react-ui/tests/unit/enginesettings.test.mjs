@@ -169,7 +169,7 @@ test('engine settings: the patch switches carry their variable and hardware, in 
     'options.localai_ext_gdn_replay': 'Where localai_ext_gdn runs',
     'options.localai_gdn_qkv_bf16': 'NVIDIA CUDA',
     'options.localai_gdn_z_bf16': 'NVIDIA CUDA',
-    'options.localai_int8_dense_tma': 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 12.0 or newer',
+    'options.localai_int8_dense_tma': 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_ext_hc_link': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
     'options.localai_q1_mmvq': 'NVIDIA CUDA',
     'options.localai_ext_hc_few_pair': 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',

@@ -127,8 +127,8 @@ inline bool nvidia_unified_thor(const props & d) {
 inline bool auto_attn_glue(const props & d) {
     return nvidia_unified_measured(d);
 }
-// 0392 localai_int8_dense_tma (bit-identical: the int8 GEMM of 0122 with TMA loads). Automatic runs it on the unified-memory class at 12.0 or newer, measured on GB10 (Qwen4 and NemoChonk end to end); Jetson Thor is not measured yet; discrete cards were not measured.
-inline bool auto_int8_dense_tma(const props & d) { return nvidia_unified_at_least(d, 1200); }
+// 0392 localai_int8_dense_tma (bit-identical: the int8 GEMM of 0122 with TMA loads). Automatic runs it on the unified-memory class (Jetson Thor and GB10, 11.0 or newer), measured on both (GB10 with Qwen4 and NemoChonk end to end; Jetson Thor with Qwen4, first token 2.4% shorter at 4K and 2.1% at 16K, nothing slower); discrete cards were not measured.
+inline bool auto_int8_dense_tma(const props & d) { return nvidia_unified_measured(d); }
 // 0367 localai_verify_ids (bit-identical: the greedy token of each verify row of speculative decoding is picked on the device
 // by the reduction of 0108, a tie, NaN or infinity leaving the row to the host sampler). Automatic runs it on the unified-memory
 // class measured end to end: Jetson Thor and GB10. On Thor the host argmax over the 248,320 logits of a row costs 0.2 ms per

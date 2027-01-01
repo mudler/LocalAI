@@ -475,7 +475,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_ext_gdn_replay: 'Where localai_ext_gdn runs',
       localai_gdn_qkv_bf16: 'NVIDIA CUDA',
       localai_gdn_z_bf16: 'NVIDIA CUDA',
-      localai_int8_dense_tma: 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 12.0 or newer',
+      localai_int8_dense_tma: 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_ext_hc_link: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_q1_mmvq: 'NVIDIA CUDA',
       localai_ext_hc_few_pair: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',

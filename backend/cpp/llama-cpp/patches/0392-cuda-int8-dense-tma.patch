@@ -26,7 +26,8 @@ li8d_gemm runs as before.
 
 Switch: LLAMA_LOCALAI_INT8_DENSE_TMA, read once. Unset = the rule
 auto_int8_dense_tma of device_rules.h (NVIDIA GPUs that share memory with
-the CPU, compute capability 12.0 or newer: GB10, where it was measured),
+the CPU, compute capability 11.0 or newer: Jetson Thor and GB10, where it
+was measured),
 0 = off, 1 = on for every NVIDIA GPU of compute capability 9.0 or newer.
 
 diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
