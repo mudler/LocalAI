@@ -103,7 +103,8 @@ var _ = Describe("Selecting a worker that is approved and healthy", func() {
 		unapproved := register("unapproved", 1024*gib, false)
 
 		Expect(registry.MarkUnhealthy(ctx, unapproved.ID)).To(Succeed())
-		Expect(registry.MarkHealthy(ctx, unapproved.ID)).To(Succeed())
+		// Upstream refuses the promotion with ErrNodeNotApproved.
+		Expect(registry.MarkHealthy(ctx, unapproved.ID)).To(MatchError(ErrNodeNotApproved))
 		Expect(status(unapproved)).To(Equal(StatusPending))
 	})
 
