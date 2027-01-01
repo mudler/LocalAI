@@ -114,6 +114,22 @@ test('tool labels: the web tools say what they did on the web', () => {
   assert.equal(toolLabel('web_fetch', 'not a url', '').arg, 'not a url')
 })
 
+test('tool labels: reading what compaction took out reads as earlier messages', () => {
+  const read = toolLabel('read_artifact', 'artifact://13', '   1| user: hello')
+  assert.equal(read.verb, 'recall')
+  assert.equal(read.arg, '')
+  assert.equal(read.argTitle, 'artifact://13')
+  assert.equal(read.result, null)
+
+  const found = toolLabel('search_artifacts', 'invoice', 'artifact://1, line 4:\n3| a\n4> invoice\n5| b\n\nartifact://2, line 9:\n9> invoice\n')
+  assert.equal(found.verb, 'recallsearch')
+  assert.equal(found.arg, 'invoice')
+  assert.deepEqual(found.result, { key: 'steps.matches', values: { count: 2 } }, 'the context lines are not matches')
+  assert.deepEqual(toolResult('recallsearch', 'No matches found.'), { key: 'steps.noMatches' })
+  assert.equal(toolVerb('read_file'), 'read')
+  assert.equal(toolVerb('search_files'), 'search')
+})
+
 test('tool labels: an add-on tool reads as its words, and the host word "confirmed" is a flag', () => {
   assert.deepEqual(addonToolParts('addon__business__document-issue'), { addonId: 'business', tool: 'document issue' })
   assert.equal(addonToolParts('read_file'), null)

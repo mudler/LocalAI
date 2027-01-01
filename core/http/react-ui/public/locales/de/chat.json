@@ -511,6 +511,8 @@
       "fetch": "Abgerufen",
       "websearch": "Im Web gesucht nach",
       "webfetch": "Gelesen",
+      "recall": "Frühere Nachrichten gelesen",
+      "recallsearch": "Frühere Nachrichten durchsucht nach",
       "delegate": "Einen Agenten gefragt",
       "used": "Verwendet"
     },
@@ -692,6 +694,8 @@
       "search": "Sucht",
       "list": "Listet auf",
       "read": "Liest",
+      "recall": "Liest frühere Nachrichten",
+      "recallsearch": "Durchsucht frühere Nachrichten",
       "create": "Erstellt",
       "write": "Schreibt",
       "change": "Ändert",

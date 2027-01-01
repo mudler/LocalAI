@@ -511,6 +511,8 @@
       "fetch": "Mengambil",
       "websearch": "Mencari di web:",
       "webfetch": "Membaca",
+      "recall": "Membaca pesan sebelumnya",
+      "recallsearch": "Mencari di pesan sebelumnya:",
       "delegate": "Bertanya ke agen",
       "used": "Memakai"
     },
@@ -692,6 +694,8 @@
       "search": "Mencari",
       "list": "Mendaftar",
       "read": "Membaca",
+      "recall": "Membaca pesan sebelumnya",
+      "recallsearch": "Mencari di pesan sebelumnya",
       "create": "Membuat",
       "write": "Menulis",
       "change": "Mengubah",

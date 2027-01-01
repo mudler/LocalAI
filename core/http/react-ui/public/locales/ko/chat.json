@@ -511,6 +511,8 @@
       "fetch": "가져옴",
       "websearch": "웹 검색함:",
       "webfetch": "읽음",
+      "recall": "이전 메시지 읽음",
+      "recallsearch": "이전 메시지 검색함:",
       "delegate": "에이전트에게 요청함",
       "used": "사용함"
     },
@@ -692,6 +694,8 @@
       "search": "검색 중",
       "list": "목록 보는 중",
       "read": "읽는 중",
+      "recall": "이전 메시지 읽는 중",
+      "recallsearch": "이전 메시지 검색 중",
       "create": "만드는 중",
       "write": "쓰는 중",
       "change": "바꾸는 중",

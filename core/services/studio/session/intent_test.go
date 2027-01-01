@@ -45,7 +45,7 @@ var _ = Describe("calls whose outcome is not known", func() {
 	})
 
 	It("lists the tools that only read, and nothing that writes", func() {
-		for _, n := range []string{"read", "grep", "read_file", "search_collection", "web_fetch", "search_chats"} {
+		for _, n := range []string{"read", "grep", "read_file", "search_collection", "web_fetch", "search_chats", "read_artifact", "search_artifacts"} {
 			Expect(session.ReadOnlyTool(n)).To(BeTrue(), n)
 		}
 		for _, n := range []string{"bash", "write", "edit", "write_file", "delete_file", "send_message", "spawn_agent", "propose_change", "update_trigger"} {

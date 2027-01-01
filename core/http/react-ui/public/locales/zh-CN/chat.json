@@ -620,6 +620,8 @@
       "fetch": "已获取",
       "websearch": "已在网上搜索",
       "webfetch": "已读取",
+      "recall": "已读取较早的消息",
+      "recallsearch": "已在较早的消息中搜索",
       "delegate": "已询问智能体",
       "used": "已使用"
     },
@@ -743,6 +745,8 @@
       "search": "正在搜索",
       "list": "正在列出",
       "read": "正在读取",
+      "recall": "正在读取较早的消息",
+      "recallsearch": "正在搜索较早的消息",
       "create": "正在创建",
       "write": "正在写入",
       "change": "正在修改",

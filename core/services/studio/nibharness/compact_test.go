@@ -3,7 +3,9 @@ package nibharness_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -53,6 +55,81 @@ var _ = Describe("compaction on request", func() {
 		before, after, err := hs.(session.Compactor).Compact(context.Background())
 		Expect(err).NotTo(HaveOccurred())
 		Expect(after).To(Equal(before))
+	})
+})
+
+var _ = Describe("what a compaction took out", func() {
+	readFile := session.Tool{
+		Name: "read_file", Description: "read a file", Schema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`),
+		Run: func(context.Context, json.RawMessage) (string, error) {
+			return "", errors.New("the path has a name that is not allowed")
+		},
+	}
+	offered := func(llm *recordingLLM) []string { return llm.tools[len(llm.tools)-1] }
+
+	// The studio closes the harness after each turn, so the chat reads the
+	// artifact in a harness started again from the exported state.
+	compactedState := func() []byte {
+		llm := &recordingLLM{}
+		hs := start(llm, session.HarnessEnv{Tools: []session.Tool{readFile}})
+		for i := range 8 {
+			send(hs, fmt.Sprintf("message %d %s", i, strings.Repeat("words ", 40)))
+		}
+		Expect(offered(llm)).To(Equal([]string{"read_file"}), "nothing to read yet, so no tool for it")
+		_, _, err := hs.(session.Compactor).Compact(context.Background())
+		Expect(err).NotTo(HaveOccurred())
+		raw, err := hs.Export()
+		Expect(err).NotTo(HaveOccurred())
+		return raw
+	}
+	// toolResult is the result of the call that llm made.
+	toolResult := func(llm *callingLLM) string {
+		last := llm.messages[len(llm.messages)-1]
+		for _, m := range last {
+			if m.Role == "tool" && m.ToolCallID == "call-1" {
+				return m.Content
+			}
+		}
+		return ""
+	}
+
+	It("is read with the tool that the summary names", func() {
+		raw := compactedState()
+		var st resumeDoc
+		Expect(json.Unmarshal(raw, &st)).To(Succeed())
+		var note string
+		for _, m := range st.Context {
+			if strings.Contains(m.Content, "artifact://") {
+				note = m.Content
+			}
+		}
+		named := regexp.MustCompile(`(artifact://\d+) — use the (\w+) tool`).FindStringSubmatch(note)
+		Expect(named).NotTo(BeNil(), "the summary says how to read the artifact: %s", note)
+
+		llm := &callingLLM{call: named[2], args: fmt.Sprintf(`{"path":%q}`, named[1])}
+		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{readFile}, Resume: raw})
+		send(hs, "what was my first message?")
+		Expect(offered(&llm.recordingLLM)).To(ContainElements("read_file", named[2], "search_artifacts"))
+		Expect(toolResult(llm)).To(ContainSubstring("message 0 words"))
+	})
+
+	It("is searched", func() {
+		llm := &callingLLM{call: "search_artifacts", args: `{"pattern":"message 0"}`}
+		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{readFile}, Resume: compactedState()})
+		send(hs, "what was my first message?")
+		Expect(toolResult(llm)).To(HavePrefix("artifact://1, line 1:"))
+	})
+
+	It("is read in a chat saved with a summary that names nib's own read tool", func() {
+		raw, err := json.Marshal(map[string]any{
+			"context":   []openai.ChatCompletionMessage{{Role: "user", Content: "SUMMARY\n\nFull conversation before compaction is available at artifact://13 — use the read tool with this path to page through it"}},
+			"artifacts": []map[string]any{{"id": 13, "tool": "compaction", "created": "2026-12-01T00:00:00Z", "content": "user: message 0 words\n"}},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		llm := &callingLLM{call: "read_artifact", args: `{"path":"artifact://13"}`}
+		hs := startLLM(llm, session.HarnessEnv{Tools: []session.Tool{readFile}, Resume: raw})
+		send(hs, "what was my first message?")
+		Expect(toolResult(llm)).To(ContainSubstring("message 0 words"))
 	})
 })
 

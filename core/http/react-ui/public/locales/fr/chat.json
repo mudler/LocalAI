@@ -504,6 +504,8 @@
       "fetch": "Récupéré",
       "websearch": "Recherché sur le web :",
       "webfetch": "Lu",
+      "recall": "Messages précédents lus",
+      "recallsearch": "Recherché dans les messages précédents :",
       "delegate": "A consulté un agent",
       "used": "A utilisé"
     },
@@ -685,6 +687,8 @@
       "search": "Recherche",
       "list": "Liste",
       "read": "Lecture",
+      "recall": "Lecture des messages précédents",
+      "recallsearch": "Recherche dans les messages précédents",
       "create": "Création",
       "write": "Écriture",
       "change": "Modification",

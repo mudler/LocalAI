@@ -620,6 +620,8 @@
       "fetch": "Getirildi",
       "websearch": "Web'de arandı:",
       "webfetch": "Okundu",
+      "recall": "Önceki mesajlar okundu",
+      "recallsearch": "Önceki mesajlarda arandı:",
       "delegate": "Bir ajana soruldu",
       "used": "Kullanıldı"
     },
@@ -743,6 +745,8 @@
       "search": "Arıyor",
       "list": "Listeliyor",
       "read": "Okuyor",
+      "recall": "Önceki mesajları okuyor",
+      "recallsearch": "Önceki mesajlarda arıyor",
       "create": "Oluşturuyor",
       "write": "Yazıyor",
       "change": "Değiştiriyor",

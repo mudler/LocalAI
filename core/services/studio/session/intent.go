@@ -36,6 +36,8 @@ var readOnlyTools = map[string]bool{
 	"load_skill": true, "list_agents": true, "list_triggers": true,
 	// They wait for something else and change nothing themselves.
 	"wait_agents": true, "wait_for": true,
+	// The tool loop's own readers of what compaction took out of the context.
+	"read_artifact": true, "search_artifacts": true,
 }
 
 // ReadOnlyTool reports whether the tool name is on the list of tools that only

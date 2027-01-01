@@ -10,6 +10,11 @@
 // Checked in order: the first verb with a word in the name wins, so
 // "search_files" is a search and "list_collections" a listing.
 const VERBS = [
+  // The tools that read what compaction took out of the model's context
+  // (read_artifact, search_artifacts). "Artifact" is the tool loop's word for
+  // that text; to a person it is the earlier part of the chat.
+  ['recallsearch', (w) => w[0] === 'search' && w[1] === 'artifacts'],
+  ['recall', (w) => w[0] === 'read' && w[1] === 'artifact'],
   // The built-in web tools (web_search, web_fetch) read as what they did on
   // the web, before the generic verbs claim "search" and "fetch".
   ['websearch', (w) => w.includes('web') && w.includes('search')],
@@ -122,6 +127,11 @@ export function toolResult(verb, output) {
     const n = (out.match(/^\d+\. /gm) || []).length
     return n > 0 ? { key: 'steps.results', values: { count: n } } : null
   }
+  if (verb === 'recallsearch') {
+    if (/^No (matches found|artifacts available)/.test(out)) return { key: 'steps.noMatches' }
+    const n = (out.match(/^artifact:\/\/\d+, line \d+:$/gm) || []).length
+    return n > 0 ? { key: 'steps.matches', values: { count: n } } : null
+  }
   if (verb === 'list') {
     if (/^the folder is empty\.?$/i.test(out)) return { key: 'steps.emptyFolder' }
     let entries
@@ -165,6 +175,8 @@ export function toolLabel(name, summary, output) {
   let arg = full && FILE_VERBS.has(verb) ? baseName(full) : full
   // A page read from the web shows its host; the full address is the title.
   if (verb === 'webfetch' && full) arg = hostOf(full) || full
+  // The path of an artifact says nothing to a person; it stays in the title.
+  if (verb === 'recall') arg = ''
   return {
     verb,
     tool: addon ? addon.tool : String(name || ''),

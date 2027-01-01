@@ -16,6 +16,12 @@ compacted so the model can go on. The transcript keeps every message; only what
 the model sees shrinks. A `compacted` event reports the size before and after.
 The window comes from `context_size` in the model's configuration.
 
+The model gets a summary of the older part, and can still look up the original
+text. After the first compaction it has two more tools: `read_artifact` reads
+the text page by page, and `search_artifacts` searches it. They read only what
+was compacted in the same chat, so they have no switch and ask for no approval.
+A model with a context window below 8192 tokens does not get them.
+
 ### Reasoning of earlier turns
 
 A chat asks the model's chat template to keep the reasoning of earlier turns

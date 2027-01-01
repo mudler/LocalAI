@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/cogito"
 	"github.com/mudler/nib/chat"
 	"github.com/mudler/nib/config"
+	nibmcp "github.com/mudler/nib/mcp"
 	"github.com/mudler/nib/types"
 	"github.com/sashabaranov/go-openai"
 
@@ -107,7 +108,9 @@ func (h *harness) Start(ctx context.Context, env session.HarnessEnv) (session.Ha
 	}
 	// An empty BuiltinTools list means "every nib tool", including its shell, so
 	// a chat with no host tools gets an allowlist that names nothing.
-	names := []string{noBuiltinTools}
+	// The artifact tools read what compaction took out of the context. nib
+	// offers them only once there is something to read.
+	names := append([]string{noBuiltinTools}, artifactTools...)
 	var srv *toolServer
 	var transports []mcp.Transport
 	// wait_for and wait_agents are nib's own tools, wired to the host through
@@ -433,8 +436,14 @@ func toolOK(r chat.ToolResult) bool {
 }
 
 // noBuiltinTools is an allowlist entry that matches no nib tool, so a chat with
-// no host tools enables none of nib's own.
+// no host tools enables none of nib's own, apart from artifactTools.
 const noBuiltinTools = "studio-no-builtin-tools"
+
+// artifactTools are nib's tools that read the text a compaction summarized,
+// which nib keeps in the chat's state under artifact://N. They see nothing but
+// that state, so they need no switch and no approval. The host's read_file
+// cannot open such a path.
+var artifactTools = []string{nibmcp.ReadArtifactTool, nibmcp.SearchArtifactsTool}
 
 // TranscriptState builds the resume document of a chat from the visible
 // messages of its transcript: the user's and the assistant's. The tool calls

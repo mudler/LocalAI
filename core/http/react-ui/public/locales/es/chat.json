@@ -511,6 +511,8 @@
       "fetch": "Descargado",
       "websearch": "Buscado en la web:",
       "webfetch": "Leído",
+      "recall": "Mensajes anteriores leídos",
+      "recallsearch": "Buscado en los mensajes anteriores:",
       "delegate": "Consultó a un agente",
       "used": "Usó"
     },
@@ -692,6 +694,8 @@
       "search": "Buscando",
       "list": "Listando",
       "read": "Leyendo",
+      "recall": "Leyendo los mensajes anteriores",
+      "recallsearch": "Buscando en los mensajes anteriores",
       "create": "Creando",
       "write": "Escribiendo",
       "change": "Cambiando",

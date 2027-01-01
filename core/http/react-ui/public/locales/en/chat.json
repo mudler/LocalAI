@@ -620,6 +620,8 @@
       "fetch": "Fetched",
       "websearch": "Searched the web for",
       "webfetch": "Read",
+      "recall": "Read earlier messages",
+      "recallsearch": "Searched earlier messages for",
       "delegate": "Asked an agent",
       "used": "Used"
     },
@@ -743,6 +745,8 @@
       "search": "Searching",
       "list": "Listing",
       "read": "Reading",
+      "recall": "Reading earlier messages",
+      "recallsearch": "Searching earlier messages",
       "create": "Creating",
       "write": "Writing",
       "change": "Changing",
