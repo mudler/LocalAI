@@ -197,6 +197,7 @@ func (a *Application) applyClusterMemorySettings(rs config.RuntimeSettings) {
 	if wd := a.modelLoader.GetWatchDog(); wd != nil {
 		wd.SetForceEvictionWhenBusy(cfg.ForceEvictionWhenBusy)
 		wd.SetSizeAwareEviction(cfg.SizeAwareEviction)
+		wd.SetVRAMRequirementEviction(cfg.VRAMRequirementEviction)
 	}
 	// The workers get the disk prompt cache settings over their control verbs.
 	a.kickPromptCache()

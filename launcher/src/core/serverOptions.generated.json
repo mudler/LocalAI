@@ -3068,6 +3068,18 @@
     "runtimeKey": "vram_persistent_cache"
   },
   {
+    "flag": "vram-requirement-eviction",
+    "env": [
+      "LOCALAI_VRAM_REQUIREMENT_EVICTION",
+      "VRAM_REQUIREMENT_EVICTION"
+    ],
+    "type": "bool",
+    "default": "false",
+    "group": "backends",
+    "help": "Evict the oldest idle models until the required eligible GPUs have enough free VRAM for a model that declares vram_requirement (default: false)",
+    "runtimeKey": "vram_requirement_eviction"
+  },
+  {
     "flag": "vram-total",
     "env": [
       "LOCALAI_VRAM_TOTAL"

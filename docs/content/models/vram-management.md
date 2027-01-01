@@ -235,6 +235,133 @@ nodes* a model is eligible for) - the two filters apply in sequence. Use
 `NodeSelector` to target hardware classes; use `concurrency_groups` to keep
 specific models from co-residing on whichever node hosts them.
 
+## Solution 1c: Model-declared VRAM requirements (opt-in)
+
+Some backends can estimate how much GPU memory a model needs, but LocalAI
+cannot derive that number reliably for every backend. A model can therefore
+declare its own requirement as a structured `vram_requirement` map:
+
+- `per_gpu`: minimum free memory each required GPU must have (for example `11GiB` or `12GB`).
+- `total`: minimum combined free memory across the top-`k` eligible GPUs (for example `24GiB`).
+- `gpus`: number of eligible GPUs required (`0` or omitted uses the defaults below).
+
+String shorthand (such as `vram_requirement: 11GiB`) is not supported. Size
+values must be greater than zero and include an explicit unit (`B`, `KB`, `MB`,
+`GB`, `TB`, `KiB`, `MiB`, `GiB`, or `TiB`); bare numbers like `"11"`,
+percentages, and fractions are rejected during config validation.
+
+### Examples
+
+Single GPU:
+
+```yaml
+name: qwen3-asr
+backend: vllm
+vram_requirement:
+  per_gpu: 11GiB
+```
+
+vLLM tensor parallelism (2 GPUs; omitting `gpus` would also default to `2` from `tensor_parallel_size`):
+
+```yaml
+name: llama-70b-tp2
+backend: vllm
+tensor_parallel_size: 2
+vram_requirement:
+  per_gpu: 20GiB
+  total: 40GiB
+  gpus: 2
+```
+
+llama.cpp multi-GPU split (aggregate free VRAM across all eligible GPUs, or set `gpus` / `per_gpu` to tighten the requirement):
+
+```yaml
+name: mistral-large-gguf
+backend: llama-cpp
+vram_requirement:
+  total: 24GiB
+```
+
+### Validation and default GPU count
+
+Config validation rejects invalid declarations:
+
+- `gpus` cannot be negative.
+- Setting `gpus > 0` requires at least one of `per_gpu` or `total`.
+- When both `per_gpu` and `total` are set:
+  - if effective `gpus == 1`, `total` must equal `per_gpu`;
+  - if effective `gpus > 1`, `total` must be at least `gpus * per_gpu`.
+
+When `gpus` is omitted or `0`:
+
+- If only `per_gpu` is set: uses `tensor_parallel_size` when `> 1`, otherwise `1`.
+- If `total` is set: uses `tensor_parallel_size` when `> 1`, otherwise `0` (meaning all eligible GPUs, resolved at load time).
+- If `gpus > 0` is set explicitly, it always wins.
+
+### Enabling the policy
+
+The behavior is gated by an explicit opt-in switch, which is **off by default**
+so existing deployments are unchanged:
+
+```bash
+LOCALAI_VRAM_REQUIREMENT_EVICTION=true ./local-ai
+# or
+./local-ai --vram-requirement-eviction
+```
+
+It can also be toggled at runtime as `vram_requirement_eviction` under
+**Settings → Models in memory** and is part of the memory settings.
+
+### Scheduling semantics
+
+When the switch is on and the requested model declares `vram_requirement`:
+
+1. Before a cold load, LocalAI reads per-GPU memory usage and selects eligible
+   GPUs. Devices with `UsageUnknown` are ignored. If the model sets
+   `CUDA_VISIBLE_DEVICES` or `HIP_VISIBLE_DEVICES` to numeric indices, only
+   those indices are eligible (non-index selectors such as GPU UUIDs fall back
+   to all detected GPUs). If no trustworthy eligible GPUs remain, the check is
+   a no-op.
+2. Let `k` be the resolved GPU count (or all eligible GPUs when `gpus` is `0`
+   and `total > 0`).
+3. **Static check:** at least `k` eligible GPUs must have `TotalVRAM >= per_gpu`
+   and the sum of the `k` largest `TotalVRAM` values among those GPUs must be
+   at least `total`. Otherwise LocalAI logs a warning and skips eviction.
+4. **Fit check (top-`k`):** let `G` be the eligible GPUs with
+   `FreeVRAM >= per_gpu` (when `per_gpu` is unset, all eligible GPUs qualify).
+   The requirement is satisfied when `len(G) >= k` and the sum of the `k`
+   largest `FreeVRAM` values in `G` is at least `total`.
+5. Otherwise LocalAI evicts one oldest idle, non-pinned LocalAI model at a time
+   using the `memory` stop reason (so it is not classified as a crash). Models
+   that are busy, currently loading, or have a zero `lastUsed` timestamp are
+   skipped.
+6. After each stop, LocalAI polls GPU free memory for a short bounded window
+   (up to ~1.5s) so asynchronous driver release can finish before deciding to
+   evict another model.
+7. If only busy candidates remain, LocalAI waits and retries using the existing
+   LRU retry window (`lru_eviction_max_retries` / `lru_eviction_retry_interval`).
+
+### Scope and interactions
+
+- **Single-node scope:** the check runs in the local model loader only.
+  Distributed placement does not yet use `vram_requirement`.
+- **No GPU placement guarantee:** `vram_requirement` is a pre-load scheduling
+  and eviction hint only. It does not pin or assign the backend process to
+  specific GPUs, and it does not alter backend memory options such as vLLM's
+  `gpu_memory_utilization`.
+- **External processes:** processes outside LocalAI (including models served by
+  other containers) are not tracked and are never evicted.
+- **Models without `vram_requirement`:** unaffected.
+- **`model_swap: false`:** LocalAI never evicts another model. If a statically
+  feasible `vram_requirement` is not met, the load waits for the LRU retry
+  window and then fails with `503` and `Retry-After`.
+- **`force_eviction_when_busy`:** not used by this policy; busy models are
+  always skipped and waited on via the retry window.
+- **`size_aware_eviction`:** not used by this policy; candidates are always
+  evicted oldest `lastUsed` first.
+- **`--max-active-backends` and memory reclaimer:** this policy runs before the
+  count-based LRU cap and complements the periodic memory reclaimer.
+
 ## Solution 2: Watchdog Mechanisms
 
 For more flexible memory management, LocalAI provides watchdog mechanisms that automatically unload models based on their activity state. This allows multiple models to be loaded simultaneously, but automatically frees memory when models become inactive or stuck.

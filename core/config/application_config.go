@@ -360,6 +360,7 @@ type ApplicationConfig struct {
 	// Eviction settings
 	ForceEvictionWhenBusy    bool          // Force eviction even when models have active API calls (default: false for safety)
 	SizeAwareEviction        bool          // Evict largest models first rather than least-recently-used (default: false)
+	VRAMRequirementEviction  bool          // Evict oldest idle models until eligible GPUs meet a model's vram_requirement (default: false)
 	LRUEvictionMaxRetries    int           // Maximum number of retries when waiting for busy models to become idle (default: 30)
 	LRUEvictionRetryInterval time.Duration // Interval between retries when waiting for busy models (default: 1s)
 	// DisableModelSwap stops a load from unloading another model to make
@@ -1093,9 +1094,10 @@ func (o *ApplicationConfig) GetEffectiveMaxActiveBackends() int {
 // (*Application).startWatchdog so the /api/settings start/stop decision and
 // the startup path agree on a single source of truth: the watchdog runs when
 // idle/busy checks are enabled (WatchDog), when LRU eviction is active
-// (effective max active backends > 0), or when the memory reclaimer is on.
+// (effective max active backends > 0), when the memory reclaimer is on, or
+// when the VRAM-requirement policy needs the watchdog at load time.
 func (o *ApplicationConfig) WatchdogShouldRun() bool {
-	return o.WatchDog || o.GetEffectiveMaxActiveBackends() > 0 || o.MemoryReclaimerEnabled
+	return o.WatchDog || o.GetEffectiveMaxActiveBackends() > 0 || o.MemoryReclaimerEnabled || o.VRAMRequirementEviction
 }
 
 // WithForceEvictionWhenBusy sets whether to force eviction even when models have active API calls
@@ -1112,6 +1114,15 @@ func WithForceEvictionWhenBusy(enabled bool) AppOption {
 func WithSizeAwareEviction(enabled bool) AppOption {
 	return func(o *ApplicationConfig) {
 		o.SizeAwareEviction = enabled
+	}
+}
+
+// WithVRAMRequirementEviction enables the VRAM-requirement eviction policy.
+// Only models whose config declares vram_requirement participate; the switch
+// is off by default so existing deployments are unchanged.
+func WithVRAMRequirementEviction(enabled bool) AppOption {
+	return func(o *ApplicationConfig) {
+		o.VRAMRequirementEviction = enabled
 	}
 }
 

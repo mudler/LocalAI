@@ -303,6 +303,12 @@ var _ = Describe("ApplicationConfig RuntimeSettings Conversion", func() {
 			Expect(appConfig.WatchdogShouldRun()).To(BeFalse())
 		})
 
+		It("keeps the watchdog available for the VRAM-requirement policy", func() {
+			appConfig := &ApplicationConfig{VRAMRequirementEviction: true}
+
+			Expect(appConfig.WatchdogShouldRun()).To(BeTrue())
+		})
+
 		// Backward compatibility: an API client that posts only watchdog_enabled
 		// (idle/busy nil) keeps the explicit value — the idle/busy derivation
 		// only kicks in when those fields are actually present in the body.

@@ -43,6 +43,10 @@ type Options struct {
 	// already loaded do not pay for the estimate.
 	modelSize func() int64
 
+	// vramRequirement specifies the minimum free VRAM required before this
+	// model is loaded. A zero value leaves the vram_requirement_eviction policy idle.
+	vramRequirement VRAMRequirement
+
 	// envVars contains model-specific environment variables to pass to the backend process
 	envVars map[string]string
 }
@@ -180,6 +184,33 @@ func WithModelSizeBytes(bytes int64) Option {
 func WithModelSizeEstimate(estimate func() int64) Option {
 	return func(o *Options) {
 		o.modelSize = estimate
+	}
+}
+
+// VRAMRequirement specifies the minimum free GPU memory required before a cold
+// load proceeds when vram_requirement_eviction is enabled.
+type VRAMRequirement struct {
+	// PerGPU is the minimum free memory (bytes) on each required GPU.
+	PerGPU uint64
+	// Total is the minimum combined free memory (bytes) across the k best
+	// eligible GPUs.
+	Total uint64
+	// GPUs is the number of eligible GPUs required. Zero means all eligible
+	// GPUs when Total > 0 (or 1 when only PerGPU > 0).
+	GPUs int
+}
+
+// IsZero reports whether no VRAM requirement is configured.
+func (r VRAMRequirement) IsZero() bool {
+	return r.PerGPU == 0 && r.Total == 0
+}
+
+// WithVRAMRequirement sets the minimum free VRAM requirement that eligible
+// GPUs must satisfy before a cold load may proceed. The watchdog only acts
+// on it when the vram_requirement_eviction policy is enabled.
+func WithVRAMRequirement(req VRAMRequirement) Option {
+	return func(o *Options) {
+		o.vramRequirement = req
 	}
 }
 

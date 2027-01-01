@@ -1,8 +1,12 @@
 package model
 
 import (
+	"cmp"
 	"errors"
+	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -10,6 +14,11 @@ import (
 	"github.com/mudler/LocalAI/pkg/xsysinfo"
 	process "github.com/mudler/go-processmanager"
 	"github.com/mudler/xlog"
+)
+
+const (
+	defaultVRAMReleaseTimeout      = 1500 * time.Millisecond
+	defaultVRAMReleasePollInterval = 100 * time.Millisecond
 )
 
 // WatchDog tracks all the requests from GRPC clients.
@@ -66,6 +75,16 @@ type WatchDog struct {
 	// When enabled, bigger models are evicted before smaller ones regardless of recency.
 	sizeAwareEviction bool
 	modelSizes        map[string]int64 // modelID → file size in bytes
+
+	// VRAM-requirement eviction checks the free memory of eligible GPUs before
+	// a cold load. Only a model whose config carries vram_requirement takes
+	// part; the switch defaults to off.
+	vramRequirementEviction bool
+	// gpuMemory, vramSleep, and release polling durations are seams for tests.
+	gpuMemory               func() []xsysinfo.GPUMemoryInfo
+	vramReleaseTimeout      time.Duration
+	vramReleasePollInterval time.Duration
+	vramSleep               func(time.Duration)
 
 	// Pinned models are excluded from idle, LRU, and memory-pressure eviction
 	pinnedModels map[string]bool
@@ -126,6 +145,11 @@ func NewWatchDog(opts ...WatchDogOption) *WatchDog {
 		forceEvictionWhenBusy:    o.forceEvictionWhenBusy,
 		sizeAwareEviction:        o.sizeAwareEviction,
 		modelSizes:               make(map[string]int64),
+		vramRequirementEviction:  o.vramRequirementEviction,
+		gpuMemory:                xsysinfo.GetGPUMemoryUsage,
+		vramReleaseTimeout:       defaultVRAMReleaseTimeout,
+		vramReleasePollInterval:  defaultVRAMReleasePollInterval,
+		vramSleep:                time.Sleep,
 	}
 }
 
@@ -210,6 +234,22 @@ func (wd *WatchDog) GetSizeAwareEviction() bool {
 	wd.Lock()
 	defer wd.Unlock()
 	return wd.sizeAwareEviction
+}
+
+// SetVRAMRequirementEviction enables or disables VRAM-requirement eviction.
+// Models without a vram_requirement are never affected.
+func (wd *WatchDog) SetVRAMRequirementEviction(enabled bool) {
+	wd.Lock()
+	defer wd.Unlock()
+	wd.vramRequirementEviction = enabled
+}
+
+// GetVRAMRequirementEviction reports whether VRAM-requirement eviction is
+// enabled.
+func (wd *WatchDog) GetVRAMRequirementEviction() bool {
+	wd.Lock()
+	defer wd.Unlock()
+	return wd.vramRequirementEviction
 }
 
 // SetPinnedModels replaces the set of pinned model names.
@@ -671,6 +711,311 @@ func (wd *WatchDog) EnforceLRULimit(pendingLoads int) EnforceLRULimitResult {
 	return EnforceLRULimitResult{
 		EvictedCount: stopped,
 		NeedMore:     needMore,
+	}
+}
+
+// parseVisibleGPUIndices extracts integer GPU indices from a model's
+// CUDA_VISIBLE_DEVICES or HIP_VISIBLE_DEVICES env var. ok is false when a
+// selector cannot be matched against GPUMemoryInfo.Index (for example a GPU
+// UUID), in which case callers fall back to all detected GPUs.
+func parseVisibleGPUIndices(env map[string]string) (allowed map[int]bool, restricted bool, ok bool) {
+	if len(env) == 0 {
+		return nil, false, true
+	}
+	raw, exists := env["CUDA_VISIBLE_DEVICES"]
+	if !exists {
+		raw, exists = env["HIP_VISIBLE_DEVICES"]
+	}
+	if !exists {
+		return nil, false, true
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "none") || strings.EqualFold(trimmed, "void") {
+		return map[int]bool{}, true, true
+	}
+	allowed = make(map[int]bool)
+	for part := range strings.SplitSeq(trimmed, ",") {
+		tok := strings.TrimSpace(part)
+		if tok == "" {
+			continue
+		}
+		idx, err := strconv.Atoi(tok)
+		if err != nil {
+			return nil, true, false
+		}
+		if idx < 0 {
+			// Negative entries hide this and any subsequent devices.
+			return allowed, true, true
+		}
+		allowed[idx] = true
+	}
+	return allowed, true, true
+}
+
+func filterEligibleGPUs(gpus []xsysinfo.GPUMemoryInfo, allowed map[int]bool, useFilter bool) []xsysinfo.GPUMemoryInfo {
+	eligible := make([]xsysinfo.GPUMemoryInfo, 0, len(gpus))
+	for _, gpu := range gpus {
+		if gpu.UsageUnknown {
+			continue
+		}
+		if useFilter && !allowed[gpu.Index] {
+			continue
+		}
+		eligible = append(eligible, gpu)
+	}
+	return eligible
+}
+
+func effectiveVRAMGPUCount(req VRAMRequirement, eligibleCount int) int {
+	if req.GPUs > 0 {
+		return req.GPUs
+	}
+	if req.Total > 0 {
+		return eligibleCount
+	}
+	return 1
+}
+
+func saturatingSumTopK(vals []uint64, k int) uint64 {
+	slices.SortFunc(vals, func(a, b uint64) int {
+		return cmp.Compare(b, a)
+	})
+	var sum uint64
+	for i := 0; i < k && i < len(vals); i++ {
+		if vals[i] > math.MaxUint64-sum {
+			return math.MaxUint64
+		}
+		sum += vals[i]
+	}
+	return sum
+}
+
+func vramRequirementStaticallyPossible(eligible []xsysinfo.GPUMemoryInfo, req VRAMRequirement, k int) bool {
+	if k <= 0 || len(eligible) < k {
+		return false
+	}
+	capTotals := make([]uint64, 0, len(eligible))
+	for _, gpu := range eligible {
+		if gpu.TotalVRAM >= req.PerGPU {
+			capTotals = append(capTotals, gpu.TotalVRAM)
+		}
+	}
+	if len(capTotals) < k {
+		return false
+	}
+	if req.Total == 0 {
+		return true
+	}
+	return saturatingSumTopK(capTotals, k) >= req.Total
+}
+
+// vramRequirementFits reports whether at least k eligible GPUs satisfy the
+// per-GPU free floor and the top-k largest of those have combined free VRAM at
+// least req.Total. Unknown usage is excluded before calling this helper.
+func vramRequirementFits(eligible []xsysinfo.GPUMemoryInfo, req VRAMRequirement, k int) bool {
+	if k <= 0 || len(eligible) < k {
+		return false
+	}
+	freeVals := make([]uint64, 0, len(eligible))
+	for _, gpu := range eligible {
+		if gpu.FreeVRAM >= req.PerGPU {
+			freeVals = append(freeVals, gpu.FreeVRAM)
+		}
+	}
+	if len(freeVals) < k {
+		return false
+	}
+	if req.Total == 0 {
+		return true
+	}
+	return saturatingSumTopK(freeVals, k) >= req.Total
+}
+
+func (wd *WatchDog) loadingModelSet(pm ProcessManager) map[string]bool {
+	lister, ok := pm.(interface{ LoadingModelIDs() []string })
+	if !ok {
+		return nil
+	}
+	ids := lister.LoadingModelIDs()
+	if len(ids) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set
+}
+
+func (wd *WatchDog) pollVRAMAfterEviction(
+	gpuMemory func() []xsysinfo.GPUMemoryInfo,
+	allowed map[int]bool,
+	useFilter bool,
+	req VRAMRequirement,
+	k int,
+	timeout, interval time.Duration,
+	sleep func(time.Duration),
+) []xsysinfo.GPUMemoryInfo {
+	eligible := filterEligibleGPUs(gpuMemory(), allowed, useFilter)
+	if len(eligible) < k || vramRequirementFits(eligible, req, k) || timeout <= 0 || sleep == nil {
+		return eligible
+	}
+	if interval <= 0 {
+		interval = timeout
+	}
+	// Driver teardown can release VRAM asynchronously after the backend exits;
+	// poll for a bounded window before evicting another model.
+	for waited := time.Duration(0); waited < timeout; {
+		step := min(interval, timeout-waited)
+		sleep(step)
+		waited += step
+		eligible = filterEligibleGPUs(gpuMemory(), allowed, useFilter)
+		if len(eligible) < k || vramRequirementFits(eligible, req, k) {
+			return eligible
+		}
+	}
+	return eligible
+}
+
+// NeedsVRAMRoom reports whether a cold load with req currently lacks sufficient
+// free VRAM on eligible GPUs when vram_requirement_eviction is enabled. Used
+// by model_swap=false to wait without evicting. Statically impossible
+// requirements and missing/unknown telemetry return false so loads do not hang.
+func (wd *WatchDog) NeedsVRAMRoom(req VRAMRequirement, env map[string]string) bool {
+	wd.Lock()
+	enabled := wd.vramRequirementEviction
+	gpuMemory := wd.gpuMemory
+	wd.Unlock()
+	if !enabled || req.IsZero() || gpuMemory == nil {
+		return false
+	}
+	allowed, restricted, ok := parseVisibleGPUIndices(env)
+	useFilter := restricted && ok
+	eligible := filterEligibleGPUs(gpuMemory(), allowed, useFilter)
+	if len(eligible) == 0 {
+		return false
+	}
+	k := effectiveVRAMGPUCount(req, len(eligible))
+	if !vramRequirementStaticallyPossible(eligible, req, k) {
+		return false
+	}
+	return !vramRequirementFits(eligible, req, k)
+}
+
+// EnforceVRAMRequirement evicts the oldest idle, non-pinned LocalAI model one
+// at a time until eligible GPUs satisfy req. It is equivalent to
+// EnforceVRAMRequirementWithEnv(req, nil).
+func (wd *WatchDog) EnforceVRAMRequirement(req VRAMRequirement) EnforceLRULimitResult {
+	return wd.EnforceVRAMRequirementWithEnv(req, nil)
+}
+
+// EnforceVRAMRequirementWithEnv evicts the oldest idle, non-pinned LocalAI
+// model one at a time until the top-k eligible GPUs (optionally filtered by
+// CUDA_VISIBLE_DEVICES or HIP_VISIBLE_DEVICES in env) satisfy req.
+//
+// It is a no-op unless the vram_requirement_eviction switch is enabled and req
+// is non-zero. GPUs with UsageUnknown are ignored; if no trustworthy eligible
+// GPUs exist, or if the requirement cannot fit statically on the eligible GPUs,
+// nothing is evicted. Models that are busy, pinned, currently loading, or have
+// a zero lastUsed timestamp are skipped. External processes are never evicted,
+// and there is no GPU placement guarantee for the subsequent load.
+//
+// Evicted models are stopped with StopMemory so they are not classified as
+// crashes. After each successful stop, free VRAM is polled for a short bounded
+// window before considering another eviction.
+//
+// NeedMore is true when every remaining eviction candidate was busy (or a
+// shutdown failed), so the caller's existing retry window can wait.
+func (wd *WatchDog) EnforceVRAMRequirementWithEnv(req VRAMRequirement, env map[string]string) EnforceLRULimitResult {
+	result := EnforceLRULimitResult{}
+	wd.Lock()
+	enabled := wd.vramRequirementEviction
+	gpuMemory := wd.gpuMemory
+	timeout := wd.vramReleaseTimeout
+	interval := wd.vramReleasePollInterval
+	sleep := wd.vramSleep
+	pm := wd.pm
+	wd.Unlock()
+	if !enabled || req.IsZero() || gpuMemory == nil {
+		return result
+	}
+
+	allowed, restricted, ok := parseVisibleGPUIndices(env)
+	if restricted && !ok {
+		xlog.Debug("[WatchDog] Ignoring non-index GPU visibility filter for VRAM requirement check")
+	}
+	useFilter := restricted && ok
+
+	eligible := filterEligibleGPUs(gpuMemory(), allowed, useFilter)
+	if len(eligible) == 0 {
+		// No trustworthy eligible GPU telemetry: leave scheduling alone rather
+		// than evicting models on a guess.
+		return result
+	}
+	k := effectiveVRAMGPUCount(req, len(eligible))
+	if !vramRequirementStaticallyPossible(eligible, req, k) {
+		xlog.Warn("[WatchDog] VRAM requirement cannot fit on eligible GPUs; skipping eviction",
+			"per_gpu_bytes", req.PerGPU, "total_bytes", req.Total, "gpus", k, "eligible_gpus", len(eligible))
+		return result
+	}
+
+	for {
+		if vramRequirementFits(eligible, req, k) {
+			return result
+		}
+
+		// Query loading models outside wd.Lock() to preserve lock ordering.
+		loadingSet := wd.loadingModelSet(pm)
+
+		wd.Lock()
+		models := make([]modelUsageInfo, 0, len(wd.addressModelMap))
+		for address, model := range wd.addressModelMap {
+			lastUsed := wd.lastUsed[address]
+			if lastUsed.IsZero() {
+				// Skip models that are still loading or have not handled a
+				// request yet rather than treating zero time as oldest LRU.
+				continue
+			}
+			if loadingSet[model] {
+				continue
+			}
+			models = append(models, modelUsageInfo{
+				address:   address,
+				model:     model,
+				lastUsed:  lastUsed,
+				sizeBytes: wd.modelSizes[model],
+			})
+		}
+		if len(models) == 0 {
+			wd.Unlock()
+			return result
+		}
+		// This policy is deliberately LRU, independent of size-aware ordering:
+		// the request is asking for room, not for the largest victim.
+		slices.SortFunc(models, func(a, b modelUsageInfo) int {
+			return cmp.Or(
+				a.lastUsed.Compare(b.lastUsed),
+				strings.Compare(a.model, b.model),
+				strings.Compare(a.address, b.address),
+			)
+		})
+		evicted, skippedBusy := wd.collectEvictionsLocked(models, 1, false)
+		wd.Unlock()
+
+		if len(evicted) == 0 {
+			result.NeedMore = skippedBusy > 0
+			return result
+		}
+		stopped := wd.shutdownEvictedStopped(withReason(evicted, StopMemory), "VRAM requirement eviction")
+		if stopped == 0 {
+			result.NeedMore = true
+			return result
+		}
+		result.EvictedCount += stopped
+		eligible = wd.pollVRAMAfterEviction(gpuMemory, allowed, useFilter, req, k, timeout, interval, sleep)
+		if len(eligible) < k {
+			return result
+		}
 	}
 }
 

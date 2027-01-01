@@ -301,6 +301,7 @@ type ModelMemoryPolicy struct {
 	ModelSwap                 *bool    `json:"model_swap,omitempty" jsonschema:"Unload the least recently used idle model to make room for another. Off: the request waits, then gets a 503 with Retry-After."`
 	DistributedMemoryEviction *bool    `json:"distributed_memory_eviction,omitempty" jsonschema:"Distributed mode: unload idle models on a worker node to make room for a model whose size is estimated from its weight file. Such a load is never refused."`
 	SizeAwareEviction         *bool    `json:"size_aware_eviction,omitempty" jsonschema:"Unload the largest model first instead of the least recently used."`
+	VRAMRequirementEviction   *bool    `json:"vram_requirement_eviction,omitempty" jsonschema:"Unload oldest idle models until the required eligible GPUs have enough free VRAM for a model that declares vram_requirement. Single-node only."`
 	ForceEvictionWhenBusy     *bool    `json:"force_eviction_when_busy,omitempty" jsonschema:"Also unload models that are serving requests. Interrupts those requests."`
 	LRUEvictionMaxRetries     *int     `json:"lru_eviction_max_retries,omitempty" jsonschema:"How many times a load waits for a busy model to become idle."`
 	LRUEvictionRetryInterval  *string  `json:"lru_eviction_retry_interval,omitempty" jsonschema:"The wait between those tries, e.g. 1s."`

@@ -107,6 +107,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'memory-reclaimer-threshold', category: 'performance', type: 'float', section: 'when-memory-runs-short', min: 0, max: 1 },
   { flag: 'model-swap', category: 'performance', type: 'bool', section: 'when-memory-runs-short' },
   { flag: 'size-aware-eviction', category: 'performance', type: 'bool', section: 'when-memory-runs-short' },
+  { flag: 'vram-requirement-eviction', category: 'performance', type: 'bool', section: 'when-memory-runs-short' },
   { flag: 'force-eviction-when-busy', category: 'performance', type: 'bool', section: 'when-memory-runs-short', warning: 'evict' },
   { flag: 'lru-eviction-max-retries', category: 'performance', type: 'int', section: 'when-memory-runs-short', min: 0 },
   { flag: 'lru-eviction-retry-interval', category: 'performance', type: 'dur', section: 'when-memory-runs-short' },

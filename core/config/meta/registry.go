@@ -287,6 +287,36 @@ func DefaultRegistry() map[string]FieldMetaOverride {
 			Advanced:    true,
 			Order:       23,
 		},
+		"vram_requirement.per_gpu": {
+			Section:     "llm",
+			Label:       "VRAM Requirement (Per GPU)",
+			Description: "Minimum free memory each required GPU must have before loading when vram_requirement_eviction is enabled (for example 11GiB or 12GB)",
+			Component:   "input",
+			Placeholder: "11GiB",
+			VRAMImpact:  true,
+			Advanced:    true,
+			Order:       24,
+		},
+		"vram_requirement.total": {
+			Section:     "llm",
+			Label:       "VRAM Requirement (Total)",
+			Description: "Minimum combined free memory across the top-k eligible GPUs before loading when vram_requirement_eviction is enabled (for example 24GiB)",
+			Component:   "input",
+			Placeholder: "24GiB",
+			VRAMImpact:  true,
+			Advanced:    true,
+			Order:       25,
+		},
+		"vram_requirement.gpus": {
+			Section:     "llm",
+			Label:       "VRAM Requirement (GPUs)",
+			Description: "Number of eligible GPUs required before loading when vram_requirement_eviction is enabled; 0 uses tensor_parallel_size if > 1, otherwise 1 for per_gpu-only or all eligible GPUs when total is set",
+			Component:   "number",
+			Min:         f64(0),
+			VRAMImpact:  true,
+			Advanced:    true,
+			Order:       26,
+		},
 
 		// --- Parameters ---
 		"parameters.temperature": {

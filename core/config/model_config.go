@@ -235,6 +235,12 @@ type ModelConfig struct {
 	// See docs/content/models/vram-management.md for usage.
 	ConcurrencyGroups []string `yaml:"concurrency_groups,omitempty" json:"concurrency_groups,omitempty"`
 
+	// VRAMRequirement declares the minimum free GPU memory required before
+	// this model is loaded. It is only used when the
+	// vram_requirement_eviction policy is enabled; models without it keep
+	// the existing scheduling behavior.
+	VRAMRequirement *VRAMRequirementConfig `yaml:"vram_requirement,omitempty" json:"vram_requirement,omitempty"`
+
 	Options   []string `yaml:"options,omitempty" json:"options,omitempty"`
 	Overrides []string `yaml:"overrides,omitempty" json:"overrides,omitempty"`
 
@@ -2302,6 +2308,9 @@ func (c *ModelConfig) Validate() (bool, error) {
 		if d, err := time.ParseDuration(c.LoadTimeout); err != nil || d <= 0 {
 			return false, fmt.Errorf("load_timeout: %q is not a positive duration such as \"40m\"", c.LoadTimeout)
 		}
+	}
+	if err := c.validateVRAMRequirement(); err != nil {
+		return false, err
 	}
 	for _, operation := range c.ThreeDOperations() {
 		for _, parameter := range operation.Parameters {

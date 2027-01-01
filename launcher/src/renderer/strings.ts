@@ -455,6 +455,7 @@ export const S = {
     'memory-reclaimer-threshold': { label: 'Memory is full at', help: '0.95 means 95 percent.' },
     'model-swap': { label: 'Swap models to make room', help: 'Off: new requests wait, then are turned away.' },
     'size-aware-eviction': { label: 'Unload the largest first', help: 'Instead of the least recently used.' },
+    'vram-requirement-eviction': { label: 'Meet a model\'s VRAM need', help: 'Unload the oldest idle models until the required GPUs have enough free memory, for models that declare vram_requirement.' },
     'force-eviction-when-busy': { label: 'Unload even while answering', help: 'Running replies may be cut off.' },
     'lru-eviction-max-retries': { label: 'Tries while all models are busy', help: '' },
     'lru-eviction-retry-interval': { label: 'Wait between tries', help: '' },

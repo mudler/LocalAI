@@ -90,8 +90,9 @@ func (a *Application) startWatchdog() error {
 	lruLimit := appConfig.GetEffectiveMaxActiveBackends()
 
 	// Create watchdog if enabled OR if LRU limit is set OR if memory reclaimer is enabled
+	// OR if the VRAM-requirement policy needs the watchdog for load-time eviction
 	// LRU eviction requires watchdog infrastructure even without busy/idle checks
-	if appConfig.WatchDog || lruLimit > 0 || appConfig.MemoryReclaimerEnabled {
+	if appConfig.WatchDog || lruLimit > 0 || appConfig.MemoryReclaimerEnabled || appConfig.VRAMRequirementEviction {
 		wd := model.NewWatchDog(
 			model.WithProcessManager(a.modelLoader),
 			model.WithBusyTimeout(appConfig.WatchDogBusyTimeout),
@@ -103,6 +104,7 @@ func (a *Application) startWatchdog() error {
 			model.WithMemoryReclaimer(appConfig.MemoryReclaimerEnabled, appConfig.MemoryReclaimerThreshold),
 			model.WithForceEvictionWhenBusy(appConfig.ForceEvictionWhenBusy),
 			model.WithSizeAwareEviction(appConfig.SizeAwareEviction),
+			model.WithVRAMRequirementEviction(appConfig.VRAMRequirementEviction),
 		)
 
 		// Create new stop channel BEFORE setting up any goroutines
