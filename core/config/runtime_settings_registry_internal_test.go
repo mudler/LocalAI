@@ -67,6 +67,7 @@ var _ = Describe("runtime settings registry", func() {
 		src.MemoryReclaimerThreshold = 0.5
 		src.ForceEvictionWhenBusy = true
 		src.SizeAwareEviction = true
+		src.VRAMRequirementEviction = true
 		src.LRUEvictionMaxRetries = 42
 		src.LRUEvictionRetryInterval = 3 * time.Second
 		src.Threads = 7
@@ -114,6 +115,14 @@ var _ = Describe("runtime settings registry", func() {
 		dst.ApplyRuntimeSettings(&s1)
 		s2 := dst.ToRuntimeSettings()
 		Expect(s2).To(Equal(s1))
+	})
+
+	It("signals a watchdog restart when vram_requirement_eviction changes", func() {
+		dst := NewApplicationConfig()
+		on := true
+		Expect(dst.ApplyRuntimeSettings(&RuntimeSettings{VRAMRequirementEviction: &on})).To(BeTrue())
+		Expect(dst.VRAMRequirementEviction).To(BeTrue())
+		Expect(dst.WatchdogShouldRun()).To(BeTrue())
 	})
 })
 

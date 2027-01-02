@@ -34,6 +34,11 @@ type WatchDogOptions struct {
 
 	// Size-aware eviction: sort candidates by model file size (largest first)
 	sizeAwareEviction bool
+
+	// VRAM-requirement eviction: when a cold load declares vram_requirement,
+	// evict the oldest idle models until the required eligible GPUs have enough
+	// free memory. Default off; models without a requirement are unaffected.
+	vramRequirementEviction bool
 }
 
 // WatchDogOption is a function that configures WatchDogOptions
@@ -134,6 +139,15 @@ func WithForceEvictionWhenBusy(force bool) WatchDogOption {
 func WithSizeAwareEviction(enabled bool) WatchDogOption {
 	return func(o *WatchDogOptions) {
 		o.sizeAwareEviction = enabled
+	}
+}
+
+// WithVRAMRequirementEviction enables VRAM-requirement eviction.
+// It only acts for models that declare vram_requirement in their config.
+// Default: false.
+func WithVRAMRequirementEviction(enabled bool) WatchDogOption {
+	return func(o *WatchDogOptions) {
+		o.vramRequirementEviction = enabled
 	}
 }
 

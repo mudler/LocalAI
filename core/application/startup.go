@@ -860,7 +860,7 @@ func initializeWatchdog(application *Application, options *config.ApplicationCon
 	application.ModelLoader().SetModelSwap(options.ModelSwapEnabled())
 
 	// Create watchdog if enabled OR if LRU limit is set OR if memory reclaimer is enabled
-	if options.WatchDog || lruLimit > 0 || options.MemoryReclaimerEnabled {
+	if options.WatchDog || lruLimit > 0 || options.MemoryReclaimerEnabled || options.VRAMRequirementEviction {
 		wd := model.NewWatchDog(
 			model.WithProcessManager(application.ModelLoader()),
 			model.WithBusyTimeout(options.WatchDogBusyTimeout),
@@ -872,6 +872,7 @@ func initializeWatchdog(application *Application, options *config.ApplicationCon
 			model.WithMemoryReclaimer(options.MemoryReclaimerEnabled, options.MemoryReclaimerThreshold),
 			model.WithForceEvictionWhenBusy(options.ForceEvictionWhenBusy),
 			model.WithSizeAwareEviction(options.SizeAwareEviction),
+			model.WithVRAMRequirementEviction(options.VRAMRequirementEviction),
 		)
 		application.ModelLoader().SetWatchDog(wd)
 

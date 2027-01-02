@@ -201,6 +201,7 @@ type RunCMD struct {
 	VRAMBudget                         string        `env:"LOCALAI_VRAM_BUDGET" help:"Cap VRAM used for model allocation on this node, as a percentage (e.g. 80%) or absolute amount (e.g. 12GB). Empty uses all detected VRAM." group:"backends"`
 	ForceEvictionWhenBusy              bool          `env:"LOCALAI_FORCE_EVICTION_WHEN_BUSY,FORCE_EVICTION_WHEN_BUSY" default:"false" help:"Force eviction even when models have active API calls (default: false for safety)" group:"backends"`
 	SizeAwareEviction                  bool          `env:"LOCALAI_SIZE_AWARE_EVICTION,SIZE_AWARE_EVICTION" default:"false" help:"Evict the largest loaded model first rather than the least-recently-used one, keeping small utility models resident and maximizing freed memory per eviction" group:"backends"`
+	VRAMRequirementEviction            bool          `env:"LOCALAI_VRAM_REQUIREMENT_EVICTION,VRAM_REQUIREMENT_EVICTION" default:"false" help:"Evict the oldest idle models until the required eligible GPUs have enough free VRAM for a model that declares vram_requirement (default: false)" group:"backends"`
 	LRUEvictionMaxRetries              int           `env:"LOCALAI_LRU_EVICTION_MAX_RETRIES,LRU_EVICTION_MAX_RETRIES" default:"30" help:"Maximum number of retries when waiting for busy models to become idle before eviction (default: 30)" group:"backends"`
 	ModelSwap                          bool          `env:"LOCALAI_MODEL_SWAP,MODEL_SWAP" default:"true" negatable:"" help:"Unload the least recently used idle model to make room for another when the active model limit or the memory is reached. When false, the request waits for the LRU retry window, then gets a 503 with Retry-After (default: true)" group:"backends"`
 	DistributedMemoryEviction          bool          `env:"LOCALAI_DISTRIBUTED_MEMORY_EVICTION" default:"false" help:"Distributed mode: unload least recently used idle models on a node to make room for a model whose size estimate is read from its local weight file. Such a load is never refused; without this, the model loads beside the others. A worker can override it for its node (default: false)" group:"backends"`
@@ -1145,6 +1146,9 @@ func (r *RunCMD) Run(ctx *cliContext.Context) (result error) {
 	}
 	if r.SizeAwareEviction {
 		opts = append(opts, config.WithSizeAwareEviction(true))
+	}
+	if r.VRAMRequirementEviction {
+		opts = append(opts, config.WithVRAMRequirementEviction(true))
 	}
 	if r.LRUEvictionMaxRetries > 0 {
 		opts = append(opts, config.WithLRUEvictionMaxRetries(r.LRUEvictionMaxRetries))

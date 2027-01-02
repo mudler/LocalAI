@@ -497,11 +497,30 @@ func (ml *ModelLoader) enforceGroupExclusivity(modelID string) {
 	}, maxRetries, retryInterval, "group-exclusivity")
 }
 
+// enforceVRAMRequirement evicts the oldest idle models until the eligible GPUs
+// have the free memory declared by the requested model. The watchdog's own
+// option gates the policy, so callers can always call this when a requirement
+// is present; models without a requirement never reach it.
+func (ml *ModelLoader) enforceVRAMRequirement(req VRAMRequirement, env map[string]string) {
+	if ml.wd == nil {
+		return
+	}
+
+	ml.mu.Lock()
+	maxRetries := ml.lruEvictionMaxRetries
+	retryInterval := ml.lruEvictionRetryInterval
+	ml.mu.Unlock()
+
+	retryEnforce(func() EnforceLRULimitResult {
+		return ml.wd.EnforceVRAMRequirementWithEnv(req, env)
+	}, maxRetries, retryInterval, "VRAM-requirement")
+}
+
 // waitForRoom is the load gate with model swap off. It never unloads a
 // model: it waits up to the LRU retry window for room to free up (an idle
 // unload, a stop) and then refuses with a retryable error, so the request
 // does not load over the limit.
-func (ml *ModelLoader) waitForRoom(modelID string) error {
+func (ml *ModelLoader) waitForRoom(modelID string, req VRAMRequirement, env map[string]string) error {
 	if ml.wd == nil {
 		return nil
 	}
@@ -511,7 +530,7 @@ func (ml *ModelLoader) waitForRoom(modelID string) error {
 	ml.mu.Unlock()
 
 	for attempt := 0; ; attempt++ {
-		if !ml.wd.NeedsRoom(modelID, ml.GetLoadingCount()) {
+		if !ml.wd.NeedsRoom(modelID, ml.GetLoadingCount()) && !ml.wd.NeedsVRAMRoom(req, env) {
 			return nil
 		}
 		if attempt >= maxRetries-1 {
@@ -647,9 +666,17 @@ func (ml *ModelLoader) Load(opts ...Option) (grpc.Backend, error) {
 	if ml.ModelSwapEnabled() {
 		ml.enforceGroupExclusivity(o.modelID)
 
+		// A model that declares a VRAM requirement may need several idle
+		// models evicted before eligible GPUs have enough free memory. Do
+		// that before the count-based LRU cap, which then enforces any
+		// remaining limit.
+		if !o.vramRequirement.IsZero() {
+			ml.enforceVRAMRequirement(o.vramRequirement, o.envVars)
+		}
+
 		// Enforce LRU limit before loading a new model
 		ml.enforceLRULimit()
-	} else if err := ml.waitForRoom(o.modelID); err != nil {
+	} else if err := ml.waitForRoom(o.modelID, o.vramRequirement, o.envVars); err != nil {
 		return nil, err
 	}
 

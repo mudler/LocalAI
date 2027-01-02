@@ -276,6 +276,17 @@ func ModelOptions(c config.ModelConfig, so *config.ApplicationConfig, opts ...mo
 		return estimateModelSizeBytes(c, modelsPath)
 	}))
 
+	if so.VRAMRequirementEviction && c.VRAMRequirement != nil {
+		if req, err := c.ResolveVRAMRequirement(); err != nil {
+			// Invalid configs are rejected during Validate(); log at Debug here
+			// so a bypassed config does not spam warnings on every request.
+			xlog.Debug("Ignoring invalid vram_requirement",
+				"model", c.ModelID(), "error", err)
+		} else if !req.IsZero() {
+			defOpts = append(defOpts, model.WithVRAMRequirement(req))
+		}
+	}
+
 	if c.Environment != nil && len(c.Environment) > 0 {
 		defOpts = append(defOpts, model.WithEnvVars(c.Environment))
 	}

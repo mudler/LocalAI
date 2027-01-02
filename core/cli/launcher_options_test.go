@@ -160,6 +160,7 @@ var launcherRuntimeFlags = map[string]string{
 	"reclaim-staging-policy":               "reclaim_staging_policy",
 	"single-active-backend":                "single_backend",
 	"size-aware-eviction":                  "size_aware_eviction",
+	"vram-requirement-eviction":            "vram_requirement_eviction",
 	"threads":                              "threads",
 	"tracing-max-body-bytes":               "tracing_max_body_bytes",
 	"tracing-max-items":                    "tracing_max_items",

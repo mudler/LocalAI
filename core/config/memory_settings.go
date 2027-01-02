@@ -21,7 +21,7 @@ var MemorySettingKeys = append([]string{
 	"watchdog_idle_timeout", "watchdog_busy_timeout", "watchdog_interval",
 	"max_active_backends", "single_backend",
 	"memory_reclaimer_enabled", "memory_reclaimer_threshold",
-	"force_eviction_when_busy", "size_aware_eviction",
+	"force_eviction_when_busy", "size_aware_eviction", "vram_requirement_eviction",
 	"lru_eviction_max_retries", "lru_eviction_retry_interval",
 	"model_swap", "vram_budget", "distributed_memory_eviction",
 }, PromptCacheSettingKeys...)

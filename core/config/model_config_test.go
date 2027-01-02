@@ -657,6 +657,140 @@ concurrency_groups:
 		})
 	})
 
+	Context("VRAMRequirement", func() {
+		parseYAML := func(body string) (*ModelConfig, error) {
+			tmp, err := os.CreateTemp("", "vramrequirement.yaml")
+			Expect(err).ToNot(HaveOccurred())
+			defer func() { _ = os.Remove(tmp.Name()) }()
+			_, err = tmp.WriteString(body)
+			Expect(err).ToNot(HaveOccurred())
+			configs, err := readModelConfigsFromFile(tmp.Name())
+			if err != nil {
+				return nil, err
+			}
+			Expect(configs).To(HaveLen(1))
+			return configs[0], nil
+		}
+
+		It("parses structured vram_requirement fields from YAML", func() {
+			cfg, err := parseYAML(`name: asr
+backend: vllm
+vram_requirement:
+  per_gpu: 11GiB
+`)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(cfg.VRAMRequirement).To(Equal(&VRAMRequirementConfig{PerGPU: "11GiB"}))
+			valid, err := cfg.Validate()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(valid).To(BeTrue())
+			req, err := cfg.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(req.PerGPU).To(Equal(uint64(11 << 30)))
+			Expect(req.Total).To(Equal(uint64(0)))
+			Expect(req.GPUs).To(Equal(1))
+		})
+
+		It("rejects string shorthand for vram_requirement", func() {
+			_, err := parseYAML(`name: asr
+backend: vllm
+vram_requirement: 11GiB
+`)
+			Expect(err).To(HaveOccurred())
+		})
+
+		It("leaves vram_requirement nil when unset", func() {
+			cfg := &ModelConfig{Name: "plain"}
+			Expect(cfg.VRAMRequirement).To(BeNil())
+			req, err := cfg.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(req.IsZero()).To(BeTrue())
+		})
+
+		It("treats an empty vram_requirement map as unset", func() {
+			cfg := &ModelConfig{
+				Name:            "empty",
+				Backend:         "vllm",
+				VRAMRequirement: &VRAMRequirementConfig{},
+			}
+			valid, err := cfg.Validate()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(valid).To(BeTrue())
+			req, err := cfg.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(req.IsZero()).To(BeTrue())
+		})
+
+		It("applies default GPU count rules", func() {
+			// per_gpu only + tp<=1 -> gpus=1
+			c1 := &ModelConfig{Name: "m1", Backend: "vllm", VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB"}}
+			r1, err := c1.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r1.GPUs).To(Equal(1))
+
+			// per_gpu only + tp>1 -> gpus=tp
+			c2 := &ModelConfig{Name: "m2", Backend: "vllm", LLMConfig: LLMConfig{TensorParallelSize: 4}, VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB"}}
+			r2, err := c2.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r2.GPUs).To(Equal(4))
+
+			// total only + tp<=1 -> gpus=0 (all eligible GPUs resolved by watchdog)
+			c3 := &ModelConfig{Name: "m3", Backend: "llama-cpp", VRAMRequirement: &VRAMRequirementConfig{Total: "24GiB"}}
+			r3, err := c3.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r3.Total).To(Equal(uint64(24 << 30)))
+			Expect(r3.GPUs).To(Equal(0))
+
+			// total only + tp>1 -> gpus=tp
+			c4 := &ModelConfig{Name: "m4", Backend: "vllm", LLMConfig: LLMConfig{TensorParallelSize: 2}, VRAMRequirement: &VRAMRequirementConfig{Total: "24GiB"}}
+			r4, err := c4.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r4.GPUs).To(Equal(2))
+
+			// explicit gpus>0 overrides tensor_parallel_size
+			c5 := &ModelConfig{Name: "m5", Backend: "vllm", LLMConfig: LLMConfig{TensorParallelSize: 4}, VRAMRequirement: &VRAMRequirementConfig{PerGPU: "8GiB", Total: "20GiB", GPUs: 2}}
+			r5, err := c5.ResolveVRAMRequirement()
+			Expect(err).ToNot(HaveOccurred())
+			Expect(r5.PerGPU).To(Equal(uint64(8 << 30)))
+			Expect(r5.Total).To(Equal(uint64(20 << 30)))
+			Expect(r5.GPUs).To(Equal(2))
+		})
+
+		DescribeTable("validates sizes, units, gpus, and contradictions",
+			func(cfg *ModelConfig, wantErr string) {
+				cfg.Name = "m"
+				cfg.Backend = "vllm"
+				valid, err := cfg.Validate()
+				if wantErr != "" {
+					Expect(valid).To(BeFalse())
+					Expect(err).To(HaveOccurred())
+					Expect(err.Error()).To(ContainSubstring(wantErr))
+				} else {
+					Expect(err).ToNot(HaveOccurred())
+					Expect(valid).To(BeTrue())
+				}
+			},
+			Entry("valid GiB/GB/MiB/B", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "512MiB", Total: "2GB", GPUs: 2}}, ""),
+			Entry("valid gpus=1 with matching total", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "12GiB", Total: "12GiB", GPUs: 1}}, ""),
+			Entry("valid gpus=1 decimal and binary equal bytes", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "1000B", Total: "1KB", GPUs: 1}}, ""),
+			Entry("valid gpus>1 total >= gpus*per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB", Total: "24GiB", GPUs: 2}}, ""),
+			Entry("rejects bare number per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "11"}}, "size unit"),
+			Entry("rejects bare number total", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{Total: "24"}}, "size unit"),
+			Entry("rejects percentage", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "50%"}}, "size unit"),
+			Entry("rejects fraction", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "0.5"}}, "size unit"),
+			Entry("rejects zero size", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "0GiB"}}, "greater than zero"),
+			Entry("rejects whitespace-only size", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{Total: "   "}}, "size unit"),
+			Entry("rejects negative size", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "-4GiB"}}, "invalid size"),
+			Entry("rejects invalid suffix text", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{Total: "abcGB"}}, "invalid size"),
+			Entry("rejects negative gpus", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "8GiB", GPUs: -1}}, "must not be negative"),
+			Entry("rejects gpus>0 without sizes", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{GPUs: 2}}, "requires per_gpu or total"),
+			Entry("rejects gpus=1 total > per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB", Total: "20GiB", GPUs: 1}}, "must equal per_gpu"),
+			Entry("rejects gpus=1 total < per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB", Total: "8GiB", GPUs: 1}}, "must equal per_gpu"),
+			Entry("rejects gpus>1 total < gpus*per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB", Total: "19GiB", GPUs: 2}}, "at least gpus"),
+			Entry("rejects tp>1 default total < tp*per_gpu", &ModelConfig{LLMConfig: LLMConfig{TensorParallelSize: 2}, VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10GiB", Total: "18GiB"}}, "at least gpus"),
+			Entry("rejects overflow in gpus*per_gpu", &ModelConfig{VRAMRequirement: &VRAMRequirementConfig{PerGPU: "10TiB", Total: "20TiB", GPUs: 1 << 30}}, "at least gpus"),
+		)
+	})
+
 	// When templating is delegated to the backend (use_tokenizer_template),
 	// the backend also owns tool-call grammar generation and parsing. A
 	// LocalAI-generated grammar sent alongside would override the backend's

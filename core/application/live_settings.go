@@ -121,6 +121,12 @@ func (a *Application) applyLiveSettings(settings config.RuntimeSettings, base Li
 			xlog.Info("Updated watchdog force eviction when busy setting", "forceEvictionWhenBusy", *settings.ForceEvictionWhenBusy)
 		}
 	}
+	if settings.VRAMRequirementEviction != nil {
+		if wd := a.ModelLoader().GetWatchDog(); wd != nil {
+			wd.SetVRAMRequirementEviction(*settings.VRAMRequirementEviction)
+			xlog.Info("Updated watchdog VRAM requirement eviction setting", "vramRequirementEviction", *settings.VRAMRequirementEviction)
+		}
+	}
 	if settings.LRUEvictionMaxRetries != nil || settings.LRUEvictionRetryInterval != nil {
 		a.ModelLoader().SetLRUEvictionRetrySettings(cfg.LRUEvictionMaxRetries, cfg.LRUEvictionRetryInterval)
 		xlog.Info("Updated LRU eviction retry settings", "maxRetries", cfg.LRUEvictionMaxRetries, "retryInterval", cfg.LRUEvictionRetryInterval)
