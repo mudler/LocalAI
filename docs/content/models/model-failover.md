@@ -189,8 +189,9 @@ request to the next target. The client does not see the failure.
   target that refuses the *account* rather than the request is a failed
   target: LocalAI marks it down and moves to the next target. This covers a
   `401` (invalid key), `402` (billing), `403` (no permission), `429` (rate
-  limit or spend cap) and a `400` whose message names a credit balance, a
-  usage or spend limit, billing or `insufficient_quota` (Anthropic answers an
+  limit or spend cap) and a `400` whose `error.message`, `type` or `code`
+  names a credit balance, a usage or spend limit, `billing_error`,
+  `billing_hard_limit_reached` or `insufficient_quota` (Anthropic answers an
   empty credit balance and a reached spend limit with a `400`). A chain
   "cloud model, then local model" therefore keeps answering when the cloud
   account runs out of credit. Any other 4xx of the provider is returned to the

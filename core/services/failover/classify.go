@@ -2,7 +2,9 @@ package failover
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -108,7 +110,7 @@ func IsUpstreamRefusal(status int, body string) bool {
 	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden, http.StatusTooManyRequests:
 		return true
 	case http.StatusBadRequest:
-		b := strings.ToLower(body)
+		b := strings.ToLower(upstreamErrorText(body))
 		for _, m := range upstreamLimitMarkers {
 			if strings.Contains(b, m) {
 				return true
@@ -124,8 +126,31 @@ var upstreamLimitMarkers = []string{
 	"usage limit",
 	"spend limit",
 	"spending limit",
-	"billing",
+	"billing_error",
+	"billing_hard_limit_reached",
 	"insufficient_quota",
+}
+
+// upstreamErrorText returns error.message, error.type and error.code of a
+// provider's answer, or nothing when it is not that JSON. The rest of the body
+// can repeat the request, and a user's own words must not take a target down.
+// The answer may follow a "cloud-proxy: upstream 400: " prefix.
+func upstreamErrorText(body string) string {
+	start := strings.IndexByte(body, '{')
+	if start < 0 {
+		return ""
+	}
+	var answer struct {
+		Error struct {
+			Message any `json:"message"`
+			Type    any `json:"type"`
+			Code    any `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.NewDecoder(strings.NewReader(body[start:])).Decode(&answer); err != nil {
+		return ""
+	}
+	return fmt.Sprint(answer.Error.Message, "\n", answer.Error.Type, "\n", answer.Error.Code)
 }
 
 func retryableStatus(code int) bool {
