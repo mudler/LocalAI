@@ -928,10 +928,17 @@ func (s *Service) current(ctx context.Context, user string, c Connector) (*sessi
 // embeds and the full result for an app. It never runs a failed call again: a
 // tool can change state, and the server may have run it.
 func (s *Service) call(ctx context.Context, user string, c Connector, name string, args json.RawMessage) (string, []File, json.RawMessage, error) {
-	var in map[string]any
+	// A tool without parameters is called with an empty object, never null:
+	// many MCP servers validate the arguments against an object schema and
+	// reject null ("got null, want object"), and a model may send "", "null"
+	// or nothing at all for such a tool.
+	in := map[string]any{}
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &in); err != nil {
 			return "", nil, nil, fmt.Errorf("the arguments of %s are not a JSON object", name)
+		}
+		if in == nil {
+			in = map[string]any{}
 		}
 	}
 	se, err := s.current(ctx, user, c)
