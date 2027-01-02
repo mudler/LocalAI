@@ -2714,6 +2714,7 @@
     nvidia: cuda12-transformers
     nvidia-cuda-12: cuda12-transformers
     nvidia-cuda-13: cuda13-transformers
+    windows: windows-transformers
   channel: latest
   description: |
     Transformers acts as the model-definition framework for state-of-the-art machine learning models in text, computer vision, audio, video, and multimodal model, for both inference and training.
@@ -22632,6 +22633,7 @@
     metal: metal-transformers-development
     nvidia: cuda12-transformers-development
     nvidia-cuda-13: cuda13-transformers-development
+    windows: windows-transformers-development
   channel: development
   description: |
     Transformers acts as the model-definition framework for state-of-the-art machine learning models in text, computer vision, audio, video, and multimodal model, for both inference and training.
@@ -39774,4 +39776,63 @@
   urls:
     - https://github.com/jesdga95/basalt
     - https://github.com/mudler/LocalAI/tree/master/backend/go/basalt
+  version: 0.0.0-development
+- alias: transformers
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:latest-windows-amd64-transformers
+  capabilities:
+    amd: rocm-transformers
+    intel: intel-transformers
+    metal: metal-transformers
+    nvidia: cuda12-transformers
+    nvidia-cuda-12: cuda12-transformers
+    nvidia-cuda-13: cuda13-transformers
+    windows: windows-transformers
+  channel: latest
+  description: |
+    Transformers for Windows
+  icon: https://avatars.githubusercontent.com/u/25720743?s=200&v=4
+  id: windows-transformers
+  kind: backend
+  license: apache-2.0
+  mirrors:
+    - oci://localai/localai-backends:latest-windows-amd64-transformers
+  mutable: true
+  name: windows-transformers
+  os: windows
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - multimodal
+  urls:
+    - https://github.com/huggingface/transformers
+  version: 0.0.0-latest
+- alias: transformers
+  arch: amd64
+  artifact: oci://quay.io/go-skynet/local-ai-backends:master-windows-amd64-transformers
+  capabilities:
+    amd: rocm-transformers-development
+    intel: intel-transformers-development
+    metal: metal-transformers-development
+    nvidia: cuda12-transformers-development
+    nvidia-cuda-13: cuda13-transformers-development
+    windows: windows-transformers-development
+  channel: development
+  description: |
+    Transformers for Windows
+  icon: https://avatars.githubusercontent.com/u/25720743?s=200&v=4
+  id: windows-transformers-development
+  kind: backend
+  license: apache-2.0
+  mirrors:
+    - oci://localai/localai-backends:master-windows-amd64-transformers
+  mutable: true
+  name: windows-transformers-development
+  os: windows
+  schemaVersion: 1
+  tags:
+    - text-to-text
+    - multimodal
+  urls:
+    - https://github.com/huggingface/transformers
   version: 0.0.0-development

@@ -102,6 +102,7 @@ const includesWindows = [
   { backend: "llama-cpp", lang: "go", "tag-suffix": "-windows-amd64-llama-cpp" },
   { backend: "localai-proxy", lang: "go", "tag-suffix": "-windows-amd64-localai-proxy" },
   { backend: "cloud-proxy", lang: "go", "tag-suffix": "-windows-amd64-cloud-proxy" },
+  { backend: "transformers", lang: "python", "tag-suffix": "-windows-amd64-transformers" },
 ];
 
 const run = (changedFiles, previousMatrix) =>
@@ -473,6 +474,42 @@ test("the Windows Go build script rebuilds only the Go Windows entries", () => {
   assert.deepEqual(filtered, []);
   assert.deepEqual(filteredDarwin, []);
   assert.deepEqual(names(filteredWindows), ["cloud-proxy", "localai-proxy"]);
+});
+
+test("transformers resolves to backend/python on Windows", () => {
+  assert.equal(
+    inferBackendPathWindows({
+      backend: "transformers",
+      lang: "python",
+      "tag-suffix": "-windows-amd64-transformers",
+    }),
+    "backend/python/transformers/"
+  );
+});
+
+test("a Python backend source change triggers only its Windows build", () => {
+  const { filteredWindows, changedBackends } = run([
+    "backend/python/transformers/backend.py",
+  ]);
+
+  assert.deepEqual(names(filteredWindows), ["transformers"]);
+  assert.ok(changedBackends.has("transformers"));
+});
+
+test("the shared Python runtime rebuilds the Python Windows entries", () => {
+  const { filteredWindows } = run(["backend/python/common/libbackend.ps1"]);
+
+  assert.deepEqual(names(filteredWindows), ["transformers"]);
+});
+
+test("the Windows Python build script rebuilds the Python Windows entries", () => {
+  const { filtered, filteredDarwin, filteredWindows } = run([
+    "scripts/build/python-windows.ps1",
+  ]);
+
+  assert.deepEqual(filtered, []);
+  assert.deepEqual(filteredDarwin, []);
+  assert.deepEqual(names(filteredWindows), ["transformers"]);
 });
 
 test("editing the Windows matrix entry rebuilds it", () => {
