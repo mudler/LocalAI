@@ -132,7 +132,7 @@ func (mgs *BackendEndpointService) GetOpStatusEndpoint() echo.HandlerFunc {
 	return func(c echo.Context) error {
 		status := mgs.backendApplier.GetStatus(c.Param("uuid"))
 		if status == nil {
-			return fmt.Errorf("could not find any status for ID")
+			return c.JSON(http.StatusNotFound, schema.ErrorResponse{Error: &schema.APIError{Code: http.StatusNotFound, Message: "could not find any status for ID"}})
 		}
 		return c.JSON(200, status)
 	}
