@@ -198,6 +198,39 @@ a specific model, set `upstream_model` to its id from the OrcaRouter catalog
 (in `provider/model-name` form). Leave
 `upstream_model` empty to pass the client's `model` field through unchanged.
 
+### GMI Cloud passthrough
+
+[GMI Cloud](https://docs.gmicloud.ai/inference-engine/api-reference/llm-api-reference)
+hosts models behind an OpenAI-compatible chat-completions API. Point a
+cloud-proxy model at it with `provider: openai`:
+
+```yaml
+name: gmi-deepseek
+backend: cloud-proxy
+
+proxy:
+  mode: passthrough
+  provider: openai
+  upstream_url: https://api.gmi-serving.com/v1/chat/completions
+  api_key_env: GMI_API_KEY
+  upstream_model: deepseek-ai/DeepSeek-V4.1-Flash
+
+pii:
+  enabled: true
+```
+
+Then start LocalAI with the key in the environment:
+
+```bash
+export GMI_API_KEY=...
+local-ai run
+```
+
+Clients hit `http://localhost:8080/v1/chat/completions` with `"model":
+"gmi-deepseek"` and LocalAI forwards the request to GMI Cloud. To use another
+model, set `upstream_model` to its id from the
+[GMI Cloud model list](https://docs.gmicloud.ai/model-quickstarts/text/overview).
+
 ### Other OpenAI-compatible providers
 
 Most third-party providers (Together, Groq, DeepInfra, OpenRouter, …) speak
