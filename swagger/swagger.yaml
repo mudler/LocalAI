@@ -2559,6 +2559,7 @@ definitions:
     - voice_profile
     - plugin
     - delivery
+    - script_addon
     type: string
     x-enum-varnames:
     - ChangeMemory
@@ -2571,6 +2572,7 @@ definitions:
     - ChangeVoiceProfile
     - ChangePlugin
     - ChangeDelivery
+    - ChangeScriptAddon
   contract.ChangeProposal:
     properties:
       agent:

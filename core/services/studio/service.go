@@ -139,6 +139,9 @@ type Deps struct {
 	// AddonTools supplies the tools of the installed add-ons the user may use.
 	// Nil: a chat has none.
 	AddonTools AddonTools
+	// ScriptAddons builds the script add-ons that a confirmed script_addon
+	// change describes (see scriptaddonchange.go). Nil: the kind refuses.
+	ScriptAddons ScriptAddons
 	// Plugins gives the plugins in the Claude Code plugin format that
 	// contribute to a turn. It is read at each turn. Nil: no plugins.
 	Plugins plugins.TurnViewer

@@ -34584,7 +34584,8 @@
                 "knowledge",
                 "voice_profile",
                 "plugin",
-                "delivery"
+                "delivery",
+                "script_addon"
             ],
             "x-enum-varnames": [
                 "ChangeMemory",
@@ -34596,7 +34597,8 @@
                 "ChangeKnowledge",
                 "ChangeVoiceProfile",
                 "ChangePlugin",
-                "ChangeDelivery"
+                "ChangeDelivery",
+                "ChangeScriptAddon"
             ]
         },
         "contract.ChangeProposal": {
