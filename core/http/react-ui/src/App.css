@@ -6541,20 +6541,36 @@ button.collapsible-header:focus-visible {
 /* One accent for the active section; a hue per section only decorated. */
 .me-section-icon { color: var(--color-text-muted); }
 
-/* On a phone the section rail cannot sit beside the form: the form rows were
-   squeezed into a few characters. Stack the rail above the content as a
-   scrolling row of sections, and let a form row wrap its control below. */
-@media (max-width: 720px) {
-  .set-layout { flex-direction: column; }
+/* Below a wide screen the rail would take 200px from the form and push the
+   command preview of Runtime tuning under it, so the rail is a row of
+   sections above the content. It stays in view, except on a phone, where
+   the height is needed for the form. */
+@media (max-width: 1439px) {
+  .set-layout {
+    --editor-rail-h: calc(var(--control-h) + 2 * var(--spacing-sm) + 1px);
+    flex-direction: column;
+  }
   .set-rail {
-    width: 100%;
-    position: static;
     display: flex;
     gap: var(--spacing-xs);
+    width: 100%;
     overflow-x: auto;
-    padding-bottom: var(--spacing-sm);
+    position: sticky;
+    z-index: 5;
+    align-self: stretch;
+    padding: var(--spacing-sm) var(--spacing-lg);
+    margin-bottom: var(--spacing-md);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-primary);
   }
   .set-rail__item { width: auto; flex: none; white-space: nowrap; margin-bottom: 0; }
+  /* A jump to a section must not leave its heading under the row. */
+  .me-body > * { scroll-margin-top: var(--editor-rail-h); }
+  .set-layout .me-body { flex: none; min-width: 0; padding-left: var(--spacing-lg); }
+}
+@media (max-width: 720px) {
+  .set-layout { --editor-rail-h: 0px; }
+  .set-rail { position: static; }
 }
 
 /* ===========================================================================

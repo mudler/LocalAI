@@ -626,10 +626,10 @@ export default function ModelEditor() {
   const loading = metaLoading || configLoading
   const showTemplateSelector = isCreateMode && !selectedTemplate
 
-  if (loading) return <div className="page page--medium loading-center"><PageLoading /></div>
+  if (loading) return <div className="page loading-center"><PageLoading /></div>
   if (metaError) {
     return (
-      <div className="page page--medium">
+      <div className="page">
         <EmptyState variant="unavailable" body={`Failed to load config metadata: ${metaError}`} />
       </div>
     )
@@ -641,7 +641,7 @@ export default function ModelEditor() {
 
   return (
     <FormContextProvider formData={values}>
-    <div className="page page--medium p-0">
+    <div className="page p-0">
       {/* Header */}
       <div className="me-head">
         <div>

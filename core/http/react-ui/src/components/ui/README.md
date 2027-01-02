@@ -152,8 +152,8 @@ width the table does not list and on a style sheet that sets `--page-max`.
 | Archetype | Width | Use it for | Examples |
 |---|---|---|---|
 | `narrow` | 760 px | One record, a short form, a notice | Quantize, Add machine, Not found |
-| `medium` | 1080 px | Settings, editors, wizards, reading, Home | Settings, Import, Model editor, Account, Sharing |
-| default (no modifier) | 1600 px | Lists, overviews, dashboards, tables, and the detail of one record | Agents, Skills, Nodes, Usage, Collections, an automation |
+| `medium` | 1080 px | Settings, editors, wizards, reading, Home | Settings, Import, Account, Sharing |
+| default (no modifier) | 1600 px | Lists, overviews, dashboards, tables, and the detail of one record | Agents, Skills, Nodes, Usage, Collections, an automation, Model editor |
 | `wide` | 2000 px | Workbenches that read better wide: logs, traces, the model and backend catalogues | Backend logs, Traces, Models, Backends |
 
 Rules:
