@@ -26,11 +26,12 @@ const secret = "sk-SECRET-0123456789"
 // fakeRemote is a LocalAI that lists a changeable set of models.
 type fakeRemote struct {
 	*httptest.Server
-	mu     sync.Mutex
-	models []string
-	status int // when not zero, every call answers it
-	key    string
-	calls  int
+	mu       sync.Mutex
+	models   []string
+	contexts map[string]int // advertised context_length, by model id
+	status   int            // when not zero, every call answers it
+	key      string
+	calls    int
 }
 
 func newFakeRemote(models ...string) *fakeRemote {
@@ -53,13 +54,21 @@ func newFakeRemote(models ...string) *fakeRemote {
 		case "/v1/models":
 			data := []map[string]any{}
 			for _, m := range f.models {
-				data = append(data, map[string]any{"id": m})
+				entry := map[string]any{"id": m}
+				if size := f.contexts[m]; size > 0 {
+					entry["context_length"] = size
+				}
+				data = append(data, entry)
 			}
 			writeJSON(w, map[string]any{"data": data})
 		case "/v1/models/capabilities":
 			data := []map[string]any{}
 			for _, m := range f.models {
-				data = append(data, map[string]any{"id": m, "capabilities": []string{"chat", "tools"}})
+				entry := map[string]any{"id": m, "capabilities": []string{"chat", "tools"}}
+				if size := f.contexts[m]; size > 0 {
+					entry["context_size"] = size
+				}
+				data = append(data, entry)
 			}
 			writeJSON(w, map[string]any{"data": data})
 		default:
@@ -73,6 +82,12 @@ func (f *fakeRemote) set(models ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.models = models
+}
+
+func (f *fakeRemote) setContexts(contexts map[string]int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.contexts = contexts
 }
 
 func (f *fakeRemote) fail(status int) {
@@ -391,6 +406,54 @@ var _ = Describe("Service", func() {
 			remote.set("alpha", "beta")
 			got, _ = e.svc.Refresh(ctx, c.ID)
 			Expect(got.Unavailable).To(BeEmpty(), "a model that returns is available again")
+		})
+		It("records the advertised context_size and updates it on refresh", func() {
+			remote.setContexts(map[string]int{"alpha": 32768})
+			c := create(chat("alpha")...).Remote
+			Expect(e.read("alpha")).To(ContainSubstring("context_size: 32768"))
+			Expect(e.config("alpha").ContextSize).To(HaveValue(Equal(32768)))
+
+			remote.setContexts(map[string]int{"alpha": 131072})
+			got, err := e.svc.Refresh(ctx, c.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.Entries).To(ConsistOf("alpha"))
+			Expect(e.read("alpha")).To(ContainSubstring("context_size: 131072"))
+			Expect(e.config("alpha").ContextSize).To(HaveValue(Equal(131072)))
+
+			remote.setContexts(nil)
+			got, err = e.svc.Refresh(ctx, c.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(got.Entries).To(ConsistOf("alpha"))
+			Expect(e.read("alpha")).NotTo(ContainSubstring("context_size"))
+			Expect(e.config("alpha").ContextSize).To(BeNil())
+		})
+		It("does not overwrite an explicit context_size on an edited entry", func() {
+			remote.setContexts(map[string]int{"alpha": 32768})
+			c := create(chat("alpha")...).Remote
+			_, err := e.admin.PatchConfig(ctx, "alpha", map[string]any{"context_size": 65536})
+			Expect(err).NotTo(HaveOccurred())
+
+			remote.setContexts(map[string]int{"alpha": 131072})
+			_, err = e.svc.Refresh(ctx, c.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(e.read("alpha")).To(ContainSubstring("context_size: 65536"))
+			Expect(e.read("alpha")).NotTo(ContainSubstring("131072"))
+			Expect(e.config("alpha").ContextSize).To(HaveValue(Equal(65536)))
+		})
+		It("uses the context_size discovered for a model when it is adopted", func() {
+			c := create(chat("alpha")...).Remote
+			remote.set("alpha", "beta")
+			remote.setContexts(map[string]int{"alpha": 32768, "beta": 65536})
+			got, err := e.svc.Refresh(ctx, c.ID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ids(got.New)).To(Equal([]string{"beta"}))
+			Expect(got.New[0].ContextSize).To(Equal(65536))
+
+			res, err := e.svc.Adopt(ctx, c.ID, []remotes.UpstreamModel{{ID: "beta", Usecases: []string{"chat"}}})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(res.Created).To(Equal([]string{"beta"}))
+			Expect(e.read("beta")).To(ContainSubstring("context_size: 65536"))
+			Expect(e.config("beta").ContextSize).To(HaveValue(Equal(65536)))
 		})
 		It("leaves an entry that a person edited untouched", func() {
 			c := create(chat("alpha")...).Remote

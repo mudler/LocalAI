@@ -1,11 +1,14 @@
 package openai
 
 import (
+	"os"
+
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
 	model "github.com/mudler/LocalAI/pkg/model"
+	"gopkg.in/yaml.v3"
 	"gorm.io/gorm"
 	"slices"
 )
@@ -42,7 +45,9 @@ func ListModelCapabilitiesEndpoint(bcl *config.ModelConfigLoader, ml *model.Mode
 				// Mirror the request path: SetDefaults applies the application
 				// default only when the model leaves context_size unset. An
 				// explicit 0 or -1 falls through to the backend fallback there.
-				if cfg.ContextSize == nil && appConfig != nil && appConfig.ContextSize > 0 {
+				// A proxy model runs no local context, so an unrelated local
+				// application default is not its context size.
+				if cfg.ContextSize == nil && appConfig != nil && appConfig.ContextSize > 0 && !cfg.IsRemoteProxy() {
 					cfg.ContextSize = &appConfig.ContextSize
 				}
 				entry.Capabilities = cfg.Capabilities()
@@ -59,7 +64,9 @@ func ListModelCapabilitiesEndpoint(bcl *config.ModelConfigLoader, ml *model.Mode
 				entry.ThreeDOperations = cfg.ThreeDOperations()
 				entry.InputModalities = cfg.InputModalities()
 				entry.OutputModalities = cfg.OutputModalities()
-				if ctx := backend.EffectiveRequestContextSize(cfg); ctx > 0 {
+				if cfg.IsRemoteProxy() {
+					entry.ContextSize = remoteContextSize(cfg)
+				} else if ctx := backend.EffectiveRequestContextSize(cfg); ctx > 0 {
 					entry.ContextSize = ctx
 				}
 			}
@@ -71,6 +78,36 @@ func ListModelCapabilitiesEndpoint(bcl *config.ModelConfigLoader, ml *model.Mode
 			Data:   dataModels,
 		})
 	}
+}
+
+// remoteContextSize returns the context_size explicitly configured on a
+// remote model, or 0 when none is declared. A proxy backend has no local
+// inference context: neither the backend fallback nor an application default
+// is this model's window. Reading the YAML avoids a loader-injected global
+// default and lets unknown stay unknown until the upstream or an administrator
+// supplies a size.
+func remoteContextSize(cfg config.ModelConfig) int {
+	path := cfg.GetModelConfigFile()
+	if path == "" {
+		if cfg.ContextSize != nil && *cfg.ContextSize > 0 {
+			return *cfg.ContextSize
+		}
+		return 0
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	var declared struct {
+		ContextSize *int `yaml:"context_size"`
+	}
+	if err := yaml.Unmarshal(raw, &declared); err != nil {
+		return 0
+	}
+	if declared.ContextSize != nil && *declared.ContextSize > 0 {
+		return *declared.ContextSize
+	}
+	return 0
 }
 
 // modelConfigFor returns the config that describes what a listed model can

@@ -300,4 +300,64 @@ alias: missing-model
 		Expect(entry.ContextSize).To(BeZero())
 		Expect(entry.Capabilities).To(BeEmpty())
 	})
+
+	It("reports the configured context_size of a remote proxy", func() {
+		writeConfig("remote-known", `
+name: remote-known
+backend: localai-proxy
+known_usecases:
+  - FLAG_CHAT
+context_size: 131072
+proxy:
+  remote: c1
+  upstream_model: qwen
+`)
+		writeConfig("remote-known-alias", `
+name: remote-known-alias
+alias: remote-known
+`)
+		appConf.ContextSize = 8192
+		resp := call()
+		for _, name := range []string{"remote-known", "remote-known-alias"} {
+			entry := entryFor(resp, name)
+			Expect(entry).NotTo(BeNil(), name)
+			Expect(entry.ContextSize).To(Equal(131072), name)
+		}
+	})
+
+	It("reports an unknown context_size for a remote proxy with none configured", func() {
+		writeConfig("remote-unknown", `
+name: remote-unknown
+backend: localai-proxy
+known_usecases:
+  - FLAG_CHAT
+proxy:
+  remote: c1
+  upstream_model: llama
+`)
+		writeConfig("remote-explicit-zero", `
+name: remote-explicit-zero
+backend: cloud-proxy
+known_usecases:
+  - FLAG_CHAT
+context_size: 0
+proxy:
+  remote: c2
+  upstream_model: gpt
+`)
+		writeConfig("remote-unknown-alias", `
+name: remote-unknown-alias
+alias: remote-unknown
+`)
+		appConf.ContextSize = 8192
+		resp := call()
+		for _, name := range []string{"remote-unknown", "remote-unknown-alias", "remote-explicit-zero"} {
+			entry := entryFor(resp, name)
+			Expect(entry).NotTo(BeNil(), name)
+			Expect(entry.ContextSize).To(BeZero(), name)
+			raw, err := json.Marshal(entry)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(raw)).NotTo(ContainSubstring(`"context_size"`), name)
+		}
+	})
 })
