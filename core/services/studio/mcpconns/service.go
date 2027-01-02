@@ -125,6 +125,9 @@ type session struct {
 	version int64
 	conn    *conn
 	last    time.Time
+	// suspect is set when a request on the session failed. The next use
+	// pings the session before it trusts it.
+	suspect bool
 	// private is true when the session was opened while the administrator
 	// allowed private addresses. It must not outlive that permission.
 	private bool
@@ -646,18 +649,32 @@ func (s *Service) backingOff(c Connector, version int64) error {
 }
 
 // session returns the open session of a connector, opening one when there is
-// none or when the record changed since it was opened.
+// none, when the record changed since it was opened, or when a suspect one
+// does not answer a ping.
 func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	version := c.Updated.UnixNano()
 	s.mu.Lock()
-	if se := s.sess[c.ID]; se != nil {
-		if se.owner == c.Owner && se.version == version && !s.stale(se) {
-			se.last = s.o.Clock()
-			s.mu.Unlock()
-			return se, nil
-		}
+	se := s.sess[c.ID]
+	if se != nil && (se.owner != c.Owner || se.version != version || s.stale(se)) {
 		delete(s.sess, c.ID)
 		defer se.conn.close()
+		se = nil
+	}
+	if se != nil {
+		suspect := se.suspect
+		se.last = s.o.Clock()
+		s.mu.Unlock()
+		if !suspect {
+			return se, nil
+		}
+		alive, err := s.alive(ctx, c.ID, se)
+		if err != nil {
+			return nil, err
+		}
+		if alive {
+			return se, nil
+		}
+		s.mu.Lock()
 	}
 	if err := s.backingOff(c, version); err != nil {
 		s.mu.Unlock()
@@ -679,7 +696,7 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	s.mu.Lock()
 	delete(s.failures, c.ID)
 	s.mu.Unlock()
-	se := &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate(), hidden: sec.Redact}
+	se = &session{owner: c.Owner, version: version, conn: cn, last: s.o.Clock(), private: s.o.AllowPrivate(), hidden: sec.Redact}
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -694,6 +711,48 @@ func (s *Service) session(ctx context.Context, c Connector) (*session, error) {
 	s.sess[c.ID] = se
 	s.mu.Unlock()
 	return se, nil
+}
+
+// alive pings a suspect session and forgets it when it does not answer. The
+// error is set only when ctx ended, which says nothing about the session.
+func (s *Service) alive(ctx context.Context, id string, se *session) (bool, error) {
+	pctx, cancel := context.WithTimeout(ctx, s.o.ConnectTimeout)
+	defer cancel()
+	// Ping can block past its context: the SDK then sends a cancellation
+	// notice and waits for the server to take it.
+	done := make(chan error, 1)
+	go func() { done <- se.conn.cs.Ping(pctx, nil) }()
+	var err error
+	select {
+	case err = <-done:
+	case <-pctx.Done():
+		err = pctx.Err()
+	}
+	if err != nil && ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		se.suspect = false
+		return true, nil
+	}
+	xlog.Warn("mcpconns: a session does not answer, reconnecting", "connector", id, "error", redact(err.Error(), Connector{}, Secrets{Redact: se.conn.secrets(se.hidden)}))
+	if s.sess[id] == se {
+		delete(s.sess, id)
+		// Close waits for the requests in flight, which may never end.
+		go se.conn.close()
+	}
+	return false, nil
+}
+
+// suspect makes the next use of the session ping it. A failed request does
+// not close the session: after a timeout or a cancellation it is usually
+// healthy, and other turns share it.
+func (s *Service) suspect(se *session) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	se.suspect = true
 }
 
 // stale says that the administrator's policy no longer allows the session.
@@ -814,15 +873,15 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 		}
 		tools = append(tools, Tool{ConnectorID: c.ID, Connector: c.Name, Name: name, Description: scrub(t.Description, hidden), Schema: schema, Meta: t.Meta,
 			Run: func(ctx context.Context, args json.RawMessage) (string, error) {
-				out, _, _, err := s.call(ctx, c, se, name, args)
+				out, _, _, err := s.call(ctx, user, c, name, args)
 				return out, err
 			},
 			RunFiles: func(ctx context.Context, args json.RawMessage) (string, []File, error) {
-				out, files, _, err := s.call(ctx, c, se, name, args)
+				out, files, _, err := s.call(ctx, user, c, name, args)
 				return out, files, err
 			},
 			RunApp: func(ctx context.Context, args json.RawMessage) (mcpapps.CallResult, error) {
-				out, files, raw, err := s.call(ctx, c, se, name, args)
+				out, files, raw, err := s.call(ctx, user, c, name, args)
 				if err == nil && len(files) > 0 {
 					out = strings.TrimLeft(out+"\n"+appFilesNote, "\n")
 				}
@@ -832,38 +891,58 @@ func (s *Service) toolsOf(ctx context.Context, user string, c Connector) ([]Tool
 	return tools, ""
 }
 
+// current returns the session for a tool of c that was handed out earlier.
+// The tool holds no session: a session can be replaced during a turn. The
+// record and the permissions are read again, so that a replacement is never
+// opened for a connector that may no longer be used.
+func (s *Service) current(ctx context.Context, user string, c Connector) (*session, error) {
+	if err := s.permit(ctx, user); err != nil {
+		return nil, err
+	}
+	now, err := s.o.Store.Get(ctx, c.ID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, fmt.Errorf("the connector %s could not be read: %w", c.Name, err)
+	}
+	if err != nil || now.Owner != c.Owner || !now.Enabled {
+		s.drop(c.ID)
+		return nil, fmt.Errorf("the connector %s was switched off or removed", c.Name)
+	}
+	if !now.Updated.Equal(c.Updated) {
+		// The tool came from the old definition, maybe of another server.
+		return nil, fmt.Errorf("the connector %s changed; its tools are renewed in the next turn", c.Name)
+	}
+	if now.Transport == TransportStdio {
+		if err := s.stdioAllowed(ctx, user); err != nil {
+			s.drop(c.ID)
+			return nil, err
+		}
+	}
+	se, err := s.session(ctx, now)
+	if err != nil {
+		return nil, fmt.Errorf("the connector %s cannot be reached: %w", c.Name, err)
+	}
+	return se, nil
+}
+
 // call runs a tool and returns the text for the model, the files the result
-// embeds and the full result for an app.
-func (s *Service) call(ctx context.Context, c Connector, se *session, name string, args json.RawMessage) (string, []File, json.RawMessage, error) {
+// embeds and the full result for an app. It never runs a failed call again: a
+// tool can change state, and the server may have run it.
+func (s *Service) call(ctx context.Context, user string, c Connector, name string, args json.RawMessage) (string, []File, json.RawMessage, error) {
 	var in map[string]any
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &in); err != nil {
 			return "", nil, nil, fmt.Errorf("the arguments of %s are not a JSON object", name)
 		}
 	}
-	s.mu.Lock()
-	stale := s.stale(se)
-	if stale && s.sess[c.ID] == se {
-		// The administrator turned private addresses off after this tool was
-		// handed out. Close the session; the next turn connects under the new rule.
-		delete(s.sess, c.ID)
-		defer se.conn.close()
-	}
-	s.mu.Unlock()
-	if stale {
-		return "", nil, nil, fmt.Errorf("the connector %s is on a private address, which an administrator no longer allows", c.Name)
+	se, err := s.current(ctx, user, c)
+	if err != nil {
+		return "", nil, nil, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.o.CallTimeout)
 	defer cancel()
 	res, err := se.conn.cs.CallTool(cctx, &mcp.CallToolParams{Name: name, Arguments: in})
 	if err != nil {
-		// A broken session is dropped so that the next turn reconnects.
-		s.mu.Lock()
-		if s.sess[c.ID] == se {
-			delete(s.sess, c.ID)
-			defer se.conn.close()
-		}
-		s.mu.Unlock()
+		s.suspect(se)
 		if cctx.Err() != nil {
 			return "", nil, nil, fmt.Errorf("the tool %s of %s did not answer within %s", name, c.Name, s.o.CallTimeout)
 		}
@@ -975,6 +1054,7 @@ func (s *Service) ReadResource(ctx context.Context, user, id, uri string) (mcpap
 	defer cancel()
 	res, err := se.conn.cs.ReadResource(cctx, &mcp.ReadResourceParams{URI: uri})
 	if err != nil {
+		s.suspect(se)
 		sec, _ := s.open(ctx, c)
 		return mcpapps.Resource{}, fmt.Errorf("the connector could not read the resource: %s", redact(err.Error(), c, sec))
 	}
