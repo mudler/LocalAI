@@ -2092,6 +2092,7 @@
     nvidia: cuda12-transformers
     nvidia-cuda-12: cuda12-transformers
     nvidia-cuda-13: cuda13-transformers
+    windows: windows-transformers
 - name: diffusers
   alias: diffusers
   license: apache-2.0
@@ -15653,6 +15654,7 @@
     metal: metal-transformers-development
     nvidia: cuda12-transformers-development
     nvidia-cuda-13: cuda13-transformers-development
+    windows: windows-transformers-development
 - name: cuda12-transformers
   alias: transformers
   license: apache-2.0
@@ -27332,3 +27334,46 @@
   uri: quay.io/go-skynet/local-ai-backends:master-nvidia-l4t-cuda-13-arm64-basalt
   mirrors:
     - localai/localai-backends:master-nvidia-l4t-cuda-13-arm64-basalt
+- name: windows-transformers
+  alias: transformers
+  license: apache-2.0
+  icon: https://avatars.githubusercontent.com/u/25720743?s=200&v=4
+  description: |
+    Transformers for Windows
+  urls:
+    - https://github.com/huggingface/transformers
+  tags:
+    - text-to-text
+    - multimodal
+  capabilities:
+    amd: rocm-transformers
+    intel: intel-transformers
+    metal: metal-transformers
+    nvidia: cuda12-transformers
+    nvidia-cuda-12: cuda12-transformers
+    nvidia-cuda-13: cuda13-transformers
+    windows: windows-transformers
+  uri: quay.io/go-skynet/local-ai-backends:latest-windows-amd64-transformers
+  mirrors:
+    - localai/localai-backends:latest-windows-amd64-transformers
+- name: windows-transformers-development
+  alias: transformers
+  license: apache-2.0
+  icon: https://avatars.githubusercontent.com/u/25720743?s=200&v=4
+  description: |
+    Transformers for Windows
+  urls:
+    - https://github.com/huggingface/transformers
+  tags:
+    - text-to-text
+    - multimodal
+  capabilities:
+    amd: rocm-transformers-development
+    intel: intel-transformers-development
+    metal: metal-transformers-development
+    nvidia: cuda12-transformers-development
+    nvidia-cuda-13: cuda13-transformers-development
+    windows: windows-transformers-development
+  uri: quay.io/go-skynet/local-ai-backends:master-windows-amd64-transformers
+  mirrors:
+    - localai/localai-backends:master-windows-amd64-transformers

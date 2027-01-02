@@ -102,6 +102,8 @@ const includesWindows = [
   { backend: "llama-cpp", lang: "go", "tag-suffix": "-windows-amd64-llama-cpp" },
   { backend: "localai-proxy", lang: "go", "tag-suffix": "-windows-amd64-localai-proxy" },
   { backend: "cloud-proxy", lang: "go", "tag-suffix": "-windows-amd64-cloud-proxy" },
+  { backend: "faster-whisper", lang: "python", "tag-suffix": "-windows-amd64-faster-whisper" },
+  { backend: "transformers", lang: "python", "tag-suffix": "-windows-amd64-transformers" },
 ];
 
 const run = (changedFiles, previousMatrix) =>
@@ -473,6 +475,53 @@ test("the Windows Go build script rebuilds only the Go Windows entries", () => {
   assert.deepEqual(filtered, []);
   assert.deepEqual(filteredDarwin, []);
   assert.deepEqual(names(filteredWindows), ["cloud-proxy", "localai-proxy"]);
+});
+
+test("faster-whisper resolves to backend/python on Windows", () => {
+  assert.equal(
+    inferBackendPathWindows({
+      backend: "faster-whisper",
+      lang: "python",
+      "tag-suffix": "-windows-amd64-faster-whisper",
+    }),
+    "backend/python/faster-whisper/"
+  );
+});
+
+test("transformers resolves to backend/python on Windows", () => {
+  assert.equal(
+    inferBackendPathWindows({
+      backend: "transformers",
+      lang: "python",
+      "tag-suffix": "-windows-amd64-transformers",
+    }),
+    "backend/python/transformers/"
+  );
+});
+
+test("a Python backend source change triggers only its Windows build", () => {
+  const { filteredWindows, changedBackends } = run([
+    "backend/python/faster-whisper/backend.py",
+  ]);
+
+  assert.deepEqual(names(filteredWindows), ["faster-whisper"]);
+  assert.ok(changedBackends.has("faster-whisper"));
+});
+
+test("the shared Python runtime rebuilds the Python Windows entries", () => {
+  const { filteredWindows } = run(["backend/python/common/libbackend.ps1"]);
+
+  assert.deepEqual(names(filteredWindows), ["faster-whisper", "transformers"]);
+});
+
+test("the Windows Python build script rebuilds the Python Windows entries", () => {
+  const { filtered, filteredDarwin, filteredWindows } = run([
+    "scripts/build/python-windows.ps1",
+  ]);
+
+  assert.deepEqual(filtered, []);
+  assert.deepEqual(filteredDarwin, []);
+  assert.deepEqual(names(filteredWindows), ["faster-whisper", "transformers"]);
 });
 
 test("editing the Windows matrix entry rebuilds it", () => {
