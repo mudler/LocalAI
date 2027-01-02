@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -593,6 +594,41 @@ var _ = Describe("Service", func() {
 		_, err = cluster.svc.Create(ctx, "u1", in)
 		Expect(err).To(MatchError(mcpconns.ErrInvalid), "stdio in a cluster")
 		Expect(err.Error()).To(ContainSubstring("distributed"))
+	})
+
+	It("refuses a local command when mcp_stdio is off, even for an administrator, and stops a saved one", func() {
+		ctx := specCtx()
+		self, err := os.Executable()
+		Expect(err).NotTo(HaveOccurred())
+		env := map[string]string{"MCPCONNS_HELPER": "1"}
+		in := mcpconns.Input{Name: "Local", Transport: mcpconns.TransportStdio, Command: self, Env: &env, Enabled: true}
+
+		var refused atomic.Bool
+		e := newEnv(func(o *mcpconns.Options) {
+			o.StdioRefused = func() error {
+				if refused.Load() {
+					return errors.New("stdio MCP servers are turned off on this server (mcp_stdio is off)")
+				}
+				return nil
+			}
+		})
+		e.admin.Store(true)
+		c, err := e.svc.Create(ctx, "u1", in)
+		Expect(err).NotTo(HaveOccurred())
+
+		refused.Store(true)
+		_, err = e.svc.Create(ctx, "u1", in)
+		Expect(err).To(MatchError(mcpconns.ErrForbidden), "a new local command while it is off")
+		Expect(err.Error()).To(ContainSubstring("mcp_stdio is off"))
+		tools, missing := e.svc.Resolve(ctx, "u1", []string{c.ID}, false)
+		Expect(tools).To(BeEmpty(), "a saved local command still ran")
+		Expect(missing).To(HaveLen(1))
+
+		// A remote server is not affected: the check is only on the stdio transport.
+		_, err = e.svc.Create(ctx, "u1", mcpconns.Input{Name: "Remote", Transport: mcpconns.TransportHTTP, URL: "https://example.com/mcp", Enabled: true})
+		if err != nil {
+			Expect(err.Error()).NotTo(ContainSubstring("mcp_stdio"))
+		}
 	})
 
 	It("builds a stdio environment that is minimal plus the sealed one", func() {

@@ -32,9 +32,10 @@ func (a *Application) initStudioMCPConnectors() {
 		IsAdmin:      a.studioIsAdmin,
 		AllowPrivate: func() bool { return a.applicationConfig.MCPConnectorsAllowPrivate },
 		// A local command would run on whichever frontend serves the request.
-		Distributed: a.Distributed() != nil,
-		CallTimeout: a.studioMCPCallTimeout(),
-		FileLimits:  a.studioMCPFileLimits,
+		Distributed:  a.Distributed() != nil,
+		StdioRefused: a.applicationConfig.MCPStdioError,
+		CallTimeout:  a.studioMCPCallTimeout(),
+		FileLimits:   a.studioMCPFileLimits,
 	})
 	if err != nil {
 		return

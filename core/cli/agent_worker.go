@@ -52,6 +52,11 @@ type AgentWorkerCMD struct {
 	StateDir          string `name:"state-dir" env:"LOCALAI_DATA_PATH" type:"path" default:"${basepath}/data" help:"Directory where the agent worker keeps its own credential" group:"registration"`
 	HeartbeatInterval string `env:"LOCALAI_HEARTBEAT_INTERVAL" default:"10s" help:"Interval between heartbeats" group:"registration"`
 
+	// MCPStdio off refuses every stdio MCP server that a frontend asks this
+	// worker to start. The frontend applies its own setting first and sends
+	// none when it forbids them; this is the worker's own floor.
+	MCPStdio string `env:"LOCALAI_MCP_STDIO" default:"" enum:",off,admin,on" help:"off: never start a stdio MCP server on this worker, whatever the frontend asks. Empty, admin and on: start what the frontend sends (the frontend applies its own mcp_stdio setting first)" group:"distributed"`
+
 	// Removed: the worker no longer runs agents or jobs. These are accepted and
 	// ignored so a deployment that sets them keeps starting.
 	RemovedAgentWorkerOptions `embed:""`
@@ -113,6 +118,9 @@ func (cmd *AgentWorkerCMD) routes() ([]worker.Route, error) {
 
 func (cmd *AgentWorkerCMD) Run(ctx *cliContext.Context) error {
 	cmd.RemovedAgentWorkerOptions.warn()
+	if cmd.MCPStdio == config.MCPStdioOff {
+		mcpTools.SetStdioPolicy(config.NewApplicationConfig(config.WithMCPStdio(config.MCPStdioOff)).MCPStdioError)
+	}
 	xlog.Info("Starting agent worker", "nats", sanitize.URL(cmd.NatsURL), "register_to", cmd.RegisterTo)
 
 	routes, err := cmd.routes()

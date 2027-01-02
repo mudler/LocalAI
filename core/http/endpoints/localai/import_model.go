@@ -205,6 +205,11 @@ func ImportModelEndpoint(cl *config.ModelConfigLoader, gs *galleryop.GalleryServ
 		// Validate without calling SetDefaults() — runtime defaults should not
 		// be persisted to disk. SetDefaults() is called when loading configs
 		// for inference via LoadModelConfigsFromPath().
+		if modelConfig.DefinesStdioMCP() {
+			if err := appConfig.MCPStdioError(); err != nil {
+				return c.JSON(http.StatusBadRequest, ModelResponse{Success: false, Error: err.Error()})
+			}
+		}
 		if valid, vErr := modelConfig.Validate(); !valid {
 			msg := "Invalid configuration"
 			if vErr != nil {

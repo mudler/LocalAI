@@ -161,6 +161,11 @@ func (s *ConfigService) patchConfig(ctx context.Context, name string, patch map[
 	if err := yaml.Unmarshal(yamlData, &updated); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
 	}
+	if updated.DefinesStdioMCP() {
+		if err := s.AppConfig.MCPStdioError(); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
+		}
+	}
 	if valid, vErr := updated.Validate(); !valid {
 		if vErr != nil {
 			return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, vErr)
@@ -285,6 +290,11 @@ func (s *ConfigService) editYAML(ctx context.Context, name string, body []byte) 
 	}
 	if req.Name == "" {
 		return nil, fmt.Errorf("%w: name field is required", ErrInvalidConfig)
+	}
+	if req.DefinesStdioMCP() {
+		if err := s.AppConfig.MCPStdioError(); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrInvalidConfig, err)
+		}
 	}
 	if valid, _ := req.Validate(); !valid {
 		return nil, ErrInvalidConfig

@@ -237,6 +237,10 @@ func connectNamedSession(ctx context.Context, serverName, kind string,
 		xlog.Debug("[MCP remote server] Connected", "name", serverName, "url", server.URL)
 		return NamedSession{Name: serverName, Type: "remote", Session: mcpSession, state: track(mcpSession)}
 	}
+	if err := stdioRefusal(); err != nil {
+		xlog.Warn("Refusing to start a stdio MCP server", "name", serverName, "reason", err)
+		return NamedSession{Name: serverName, Type: "stdio", Error: err.Error()}
+	}
 	server := stdio.Servers[serverName]
 	xlog.Debug("[MCP stdio server] Configuration", "name", serverName, "server", server)
 	command, tail := newStdioCommand(server)
@@ -250,6 +254,24 @@ func connectNamedSession(ctx context.Context, serverName, kind string,
 	xlog.Debug("[MCP stdio server] Connected", "name", serverName, "command", command)
 	rememberTail(mcpSession, tail, server)
 	return NamedSession{Name: serverName, Type: "stdio", Session: mcpSession, state: track(mcpSession)}
+}
+
+// stopRefusedStdio ends the live sessions of stdio servers when the policy no
+// longer lets them run, and keeps the reason in their place. The caller holds
+// m.mu.
+func (m *modelSessions) stopRefusedStdio() {
+	err := stdioRefusal()
+	if err == nil {
+		return
+	}
+	for _, e := range m.servers {
+		if e.ns.Type != "stdio" || e.ns.Session == nil {
+			continue
+		}
+		xlog.Warn("Stopping a stdio MCP server the policy no longer allows", "name", e.ns.Name, "reason", err)
+		_ = e.ns.Session.Close()
+		e.ns = NamedSession{Name: e.ns.Name, Type: "stdio", Error: err.Error()}
+	}
 }
 
 // connect connects e again and counts the failures for its backoff.
@@ -364,6 +386,7 @@ func namedSessions(
 			}
 			parallel(len(m.servers), func(i int) { m.connect(trace, m.servers[i], remote, stdio) })
 		} else {
+			m.stopRefusedStdio()
 			m.refresh(trace, remote, stdio)
 		}
 		all = make([]NamedSession, len(m.servers))

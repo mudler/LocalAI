@@ -18,6 +18,7 @@ import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/gallery"
 	"github.com/mudler/LocalAI/core/http/auth"
+	mcpTools "github.com/mudler/LocalAI/core/http/endpoints/mcp"
 	"github.com/mudler/LocalAI/core/services/failover"
 	"github.com/mudler/LocalAI/core/services/galleryop"
 	"github.com/mudler/LocalAI/core/services/messaging"
@@ -50,6 +51,9 @@ import (
 
 func New(opts ...config.AppOption) (*Application, error) {
 	options := config.NewApplicationConfig(opts...)
+	// A stdio MCP server runs a command here: ask mcp_stdio before each start,
+	// at the value it has at that moment.
+	mcpTools.SetStdioPolicy(options.MCPStdioError)
 	ctx, cleanupWorkspace := workspaceStartupCleanup(options.Context, options)
 	options.Context = ctx
 

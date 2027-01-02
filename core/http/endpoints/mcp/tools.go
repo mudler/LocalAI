@@ -245,7 +245,11 @@ func SessionsFromMCPConfig(
 		allSessions = append(allSessions, mcpSession)
 	}
 
-	for _, server := range stdio.Servers {
+	for name, server := range stdio.Servers {
+		if err := stdioRefusal(); err != nil {
+			xlog.Warn("Refusing to start a stdio MCP server", "name", name, "reason", err)
+			continue
+		}
 		xlog.Debug("[MCP stdio server] Configuration", "server", server)
 		command, tail := newStdioCommand(server)
 		transport := &mcp.CommandTransport{Command: command}
@@ -416,6 +420,20 @@ func ExecuteMCPToolCall(ctx context.Context, tools []MCPToolInfo, toolName strin
 	return resultText(result), nil
 }
 
+// withoutRefusedStdio is the stdio config to send to an agent worker: empty
+// when the policy refuses stdio servers, so the frontend never asks a worker
+// to start a command that it would not start itself.
+func withoutRefusedStdio(stdio config.MCPGenericConfig[config.MCPSTDIOServers]) config.MCPGenericConfig[config.MCPSTDIOServers] {
+	if len(stdio.Servers) == 0 {
+		return stdio
+	}
+	if err := stdioRefusal(); err != nil {
+		xlog.Warn("Not sending stdio MCP servers to an agent worker", "reason", err)
+		return config.MCPGenericConfig[config.MCPSTDIOServers]{}
+	}
+	return stdio
+}
+
 // ExecuteMCPToolCallRemote routes an MCP tool execution request to an agent worker.
 // Used in distributed mode when the frontend doesn't hold MCP sessions locally.
 // Only the servers of enabledServers are asked (all of them when it is empty).
@@ -441,6 +459,7 @@ func ExecuteMCPToolCallRemote(
 			return "", fmt.Errorf("invalid tool arguments JSON: %w", err)
 		}
 	}
+	stdio = withoutRefusedStdio(stdio)
 
 	req := mcpRemote.MCPToolRequest{
 		ModelName:      modelName,
@@ -478,6 +497,7 @@ func DiscoverMCPToolsRemote(
 		return nil, fmt.Errorf("agent control not configured for distributed MCP")
 	}
 
+	stdio = withoutRefusedStdio(stdio)
 	req := mcpRemote.MCPDiscoveryRequest{
 		ModelName:      modelName,
 		RemoteServers:  remote,

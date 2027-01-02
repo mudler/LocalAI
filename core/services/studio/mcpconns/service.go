@@ -57,6 +57,11 @@ type Options struct {
 	// Distributed refuses local commands: they would run on whichever frontend
 	// serves the request.
 	Distributed bool
+	// StdioRefused says why the setting mcp_stdio forbids local commands now,
+	// or nil. Nil function: the setting forbids nothing. It is read at each
+	// save and each start, so a connector saved before the setting turned a
+	// command off no longer starts.
+	StdioRefused func() error
 	// FileLimits are the limits of the files kept from one tool result. Nil:
 	// the defaults. It is read at each call.
 	FileLimits                               func() FileLimits
@@ -323,6 +328,11 @@ func (s *Service) permit(ctx context.Context, user string) error {
 
 // stdioAllowed says why a local command may not run, or nil.
 func (s *Service) stdioAllowed(ctx context.Context, user string) error {
+	if s.o.StdioRefused != nil {
+		if err := s.o.StdioRefused(); err != nil {
+			return fmt.Errorf("%w: %v", ErrForbidden, err)
+		}
+	}
 	if s.o.Distributed {
 		return bad("a local command cannot run in distributed mode: it would run on whichever frontend answers. Use an http server")
 	}
