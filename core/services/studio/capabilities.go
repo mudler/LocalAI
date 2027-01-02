@@ -109,6 +109,10 @@ type Commands struct {
 	// FallbackReason "off" (switched off for the chat or not named by its
 	// agent) or why it cannot run.
 	Fallback, FallbackReason string
+	// HostChosen is set when the built-in bash serves because the chat chose
+	// to run its commands on this machine (see hostBypass), although an add-on
+	// that isolates commands is installed.
+	HostChosen bool
 	// Draft is set when the chat does not exist yet. No execution status can be
 	// read for it, so Isolation is unknown by construction, not by a failure.
 	Draft bool
@@ -307,7 +311,9 @@ func (s *Service) commandsFor(ctx context.Context, p string, rec session.ChatRec
 		c.ExecutionStatus = executionStatusView(ctx, p, c.Addon)
 	}
 	tools = s.applyBuiltins(tools, s.builtinsFor(ctx, a, rec, false))
-	return shellSwitched(s.withHostBash(c, tools), s.hiddenFor(ctx, rec)), nil
+	out := shellSwitched(s.withHostBash(c, tools), s.hiddenFor(ctx, rec))
+	out.HostChosen = out.State == CommandsAvailable && out.Provider == BuiltinProvider && s.hostBypass(ctx, rec)
+	return out, nil
 }
 
 // commandsWhere is where a command of an add-on starts and what it keeps.

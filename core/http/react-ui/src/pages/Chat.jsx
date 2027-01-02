@@ -12,6 +12,7 @@ import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatReach, useDraftReach } from '../hooks/useChatReach'
 import { reachKey } from '../utils/chatReach'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useChatHostCommands } from '../hooks/useChatHostCommands'
 import { useLive } from '../hooks/useLive'
 import { useModels } from '../hooks/useModels'
 import { CAP_TRANSCRIPT, CAP_TTS } from '../utils/capabilities'
@@ -428,6 +429,7 @@ function ChatPage() {
   // A new chat has the same two rows from the draft endpoints; its choices are
   // saved with the chat when it is created (createWithDraft).
   const sandboxProfile = useChatSandboxProfile(activeId, chat.ticks.egress)
+  const hostCommands = useChatHostCommands(activeId, chat.ticks.egress)
   const egress = useChatEgress(activeId, chat.ticks.egress, { model: draftModel, agentId, profilesApply: Boolean(sandboxProfile.applies) })
   // Switching an add-on or a tool group on or off changes who runs the commands
   // and whether the network controls apply, so the network view is read again.
@@ -1343,6 +1345,8 @@ function ChatPage() {
     // The sandbox profile and the network picked before the chat existed.
     const profileError = await sandboxProfile.saveDraft(id)
     if (profileError) addToast(tc(`sandboxProfile.${profileError}`), 'error')
+    const hostError = await hostCommands.saveDraft(id)
+    if (hostError) addToast(tc(`hostCommands.${hostError}`), 'error')
     const networkError = await egress.saveDraft(id)
     if (networkError) addToast(networkError, 'error')
     if (draftEffort) {
@@ -1924,6 +1928,7 @@ function ChatPage() {
               pickerRef={pickerRef}
               egress={egress}
               sandboxProfile={sandboxProfile}
+              hostCommands={hostCommands}
               toolsExtra={subAgents}
               chips={composerChips}
               slotContext={composerSlotContext}

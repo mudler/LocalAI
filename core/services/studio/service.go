@@ -413,6 +413,9 @@ type CreateInput struct {
 	// turn builds its tools with them. Empty leaves what a new chat has.
 	SandboxProfile string
 	Network        egress.Preset
+	// HostCommands runs the chat's commands on this machine instead of in the
+	// add-on that isolates them (see SetHostCommands), with the same checks.
+	HostCommands bool
 }
 
 // Switches are the lists of a chat's switches: the add-ons, MCP servers and
@@ -1242,6 +1245,15 @@ func (s *Service) CreateAs(ctx context.Context, user string, in CreateInput, ori
 			return session.ChatRecord{}, err
 		}
 		rec.Egress.Profile = in.SandboxProfile
+	}
+	if in.HostCommands {
+		if origin.Kind != "" {
+			return session.ChatRecord{}, ErrHostCommandsChat
+		}
+		if err := s.checkHostCommandsOn(ctx, rec.Principal); err != nil {
+			return session.ChatRecord{}, err
+		}
+		rec.Egress.HostCommands = true
 	}
 	if privacy.FromContext(ctx).Incognito() && (origin.Kind != "" || rec.ProjectID != "") {
 		// An incognito chat is a person's, and lives outside the projects:

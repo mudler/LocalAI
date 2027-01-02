@@ -412,6 +412,15 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 			replaces[d.AddonID] = append(replaces[d.AddonID], d.Shadows)
 		}
 	}
+	// A chat whose commands run on this machine (see hostBypass) gets no
+	// bash, and no stand-in for it, from an add-on: the built-in bash serves.
+	// The add-on's other tools stay.
+	bypass := s.hostBypass(ctx, rec)
+	if bypass {
+		for id := range replaces {
+			replaces[id] = slices.DeleteFunc(replaces[id], func(n string) bool { return n == commandTool })
+		}
+	}
 	var tools []session.Tool
 	pol, guarded := s.actPolicy(ctx, rec)
 	gate, _ := s.d.AddonTools.(AddonGate)
@@ -423,6 +432,9 @@ func (s *Service) addonToolsHeld(ctx context.Context, a workspace.Actor, rec ses
 	writes := &autoTurn{}
 	for _, d := range defs {
 		have[d.AddonID] = true
+		if bypass && d.Shadows == commandTool {
+			continue
+		}
 		// The tools a provider fills a role with are offered only while it is
 		// the provider the person picked and the chat has the slot on.
 		if providers.hidden(d.AddonID, d.Name) {

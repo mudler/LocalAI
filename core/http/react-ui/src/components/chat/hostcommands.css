@@ -1,0 +1,19 @@
+/* The host commands row of the chat's Tools menu. Tokens only. */
+.chat-host-commands {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--color-border-divider);
+  font-size: var(--fs-meta);
+}
+.chat-host-commands__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.chat-host-commands__label { font-weight: 600; color: var(--color-text-primary); }
+.chat-host-commands__note,
+.chat-host-commands__error { margin: 0; color: var(--color-text-secondary); }
+.chat-host-commands__error { color: var(--color-error); }

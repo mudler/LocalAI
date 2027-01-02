@@ -1952,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Exécuter sur cette machine",
+    "offNote": "Les commandes de ce chat s'exécutent dans le bac à sable.",
+    "onNote": "Les commandes de ce chat s'exécutent directement sur cette machine.",
+    "warning": "Aucune isolation. Les commandes peuvent lire ce que LocalAI peut lire et atteindre votre réseau. Seul ce chat est concerné.",
+    "asks": "Chaque commande attend votre accord.",
+    "inactive": "Le serveur ne peut pas le faire pour ce chat pour le moment, donc ses commandes s'exécutent toujours dans le bac à sable.",
+    "notAllowed": "Seul un administrateur peut l'activer, et seulement si le serveur exécute des commandes sur cette machine.",
+    "adminError": "Seul un administrateur peut exécuter les commandes d'un chat sur cette machine.",
+    "offError": "Ce serveur n'exécute pas de commandes sur cette machine.",
+    "noSandboxError": "Aucun bac à sable n'est installé, il n'y a donc rien à contourner.",
+    "chatError": "Ce chat ne peut pas exécuter de commandes sur cette machine.",
+    "saveError": "Le choix n'a pas pu être enregistré."
+  },
   "harness": {
     "title": "La fenêtre de contexte de ce modèle est trop petite pour le chat",
     "admin": {
