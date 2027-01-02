@@ -901,11 +901,13 @@ func gRPCPredictOpts(c config.ModelConfig, modelPath string) *pb.PredictOptions 
 }
 
 // mergeRequestMetadata lets request metadata override config defaults, except
-// for the keys gRPCPredictOpts derives from the grammar and response_format:
-// backends constrain output from those, so they must not come from the client.
+// for the keys gRPCPredictOpts derives from the grammar and response_format
+// (backends constrain output from those, so they must not come from the client)
+// and the chat_template_kwargs blob, which gRPCPredictOpts builds from the model
+// config and the request metadata and a client must not replace.
 func mergeRequestMetadata(opts *pb.PredictOptions, metadata map[string]string) {
 	for k, v := range metadata {
-		if k == llguidanceGrammarMetadataKey || k == responseFormatMetadataKey {
+		if k == "chat_template_kwargs" || k == llguidanceGrammarMetadataKey || k == responseFormatMetadataKey {
 			continue
 		}
 		opts.Metadata[k] = v

@@ -526,6 +526,19 @@ var _ = Describe("gRPCPredictOpts chat_template_kwargs metadata", func() {
 		Expect(blob).To(HaveKeyWithValue("preserve_thinking", true))
 	})
 
+	It("keeps the blob when the request metadata is merged again at predict time", func() {
+		cfg := baseCfg()
+		cfg.ChatTemplateKwargs = map[string]any{"preserve_thinking": true}
+		md := map[string]string{"chat_template_kwargs": "{\"preserve_thinking\": false}"}
+		cfg.RequestMetadata = md
+		// ModelInference merges the request metadata over the predict options.
+		opts := gRPCPredictOpts(cfg, "/tmp/models")
+		mergeRequestMetadata(opts, md)
+		var blob map[string]any
+		Expect(json.Unmarshal([]byte(opts.Metadata["chat_template_kwargs"]), &blob)).To(Succeed())
+		Expect(blob).To(HaveKeyWithValue("preserve_thinking", true))
+	})
+
 	It("sends the llguidance form of a schema grammar, and never one from the client", func() {
 		cfg := baseCfg()
 		g, err := cfg.SchemaGrammar(functions.JSONFunctionStructure{AnyOf: []functions.Item{{
