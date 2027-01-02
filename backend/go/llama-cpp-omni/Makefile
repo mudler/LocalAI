@@ -24,7 +24,7 @@ GOCMD?=go
 # Fork pin. .github/workflows/bump_deps.yaml rewrites the line that holds
 # this variable's name followed by its assignment, so only the assignment
 # below spells it that way.
-LLAMA_OMNI_VERSION?=47bc1885be04786a5bc4f117a7dc3ad9961eeb0b
+LLAMA_OMNI_VERSION?=a02f9be732df21d9645f654d862a545fd5730cfb
 LLAMA_OMNI_REPO?=https://github.com/tc-mb/llama.cpp-omni
 OMNI_SRC=sources/llama.cpp-omni
 OMNI_BUILD=$(OMNI_SRC)/build
