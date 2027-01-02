@@ -2,6 +2,7 @@ package ollama
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -11,6 +12,7 @@ import (
 	"github.com/mudler/LocalAI/core/http/middleware"
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/templates"
+	"github.com/mudler/LocalAI/pkg/functions"
 	"github.com/mudler/LocalAI/pkg/model"
 	"github.com/mudler/xlog"
 )
@@ -34,18 +36,26 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			return ollamaError(c, 400, err.Error())
 		}
 
-		// Convert Ollama messages to OpenAI format
+		// Convert Ollama messages and tools to OpenAI format
 		openAIMessages := ollamaMessagesToOpenAI(input.Messages)
+		openAITools, funcs := ollamaToolsToOpenAI(input.Tools)
+		shouldUseFn := len(funcs) > 0
 
 		// Build an OpenAI-compatible request
 		openAIReq := &schema.OpenAIRequest{
 			PredictionOptions: schema.PredictionOptions{
 				BasicModelRequest: schema.BasicModelRequest{Model: input.Model},
 			},
-			Messages: openAIMessages,
-			Stream:   input.IsStream(),
-			Context:  input.Context,
-			Cancel:   input.Cancel,
+			Messages:  openAIMessages,
+			Tools:     openAITools,
+			Functions: funcs,
+			Stream:    input.IsStream(),
+			Context:   input.Context,
+			Cancel:    input.Cancel,
+		}
+		if shouldUseFn {
+			// llama.cpp rejects response_format alongside tools.
+			cfg.ResponseFormatGrammar = false
 		}
 
 		if input.Options != nil {
@@ -61,18 +71,18 @@ func ChatEndpoint(cl *config.ModelConfigLoader, ml *model.ModelLoader, evaluator
 			}
 		}
 
-		predInput := evaluator.TemplateMessages(*openAIReq, openAIReq.Messages, cfg, nil, false)
+		predInput := evaluator.TemplateMessages(*openAIReq, openAIReq.Messages, cfg, funcs, shouldUseFn)
 		xlog.Debug("Ollama Chat - Prompt (after templating)", "prompt_len", len(predInput))
 
 		if input.IsStream() {
-			return handleOllamaChatStream(c, input, cfg, ml, cl, appConfig, predInput, openAIReq)
+			return handleOllamaChatStream(c, input, cfg, ml, cl, appConfig, predInput, openAIReq, funcs)
 		}
 
-		return handleOllamaChatNonStream(c, input, cfg, ml, cl, appConfig, predInput, openAIReq)
+		return handleOllamaChatNonStream(c, input, cfg, ml, cl, appConfig, predInput, openAIReq, funcs)
 	}
 }
 
-func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest) error {
+func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions) error {
 	startTime := time.Now()
 	var result string
 
@@ -80,10 +90,33 @@ func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, 
 		result = s
 	}
 
-	_, tokenUsage, _, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, nil)
+	_, tokenUsage, chatDeltas, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, cb, nil)
 	if err != nil {
 		xlog.Error("Ollama chat inference failed", "error", err)
 		return ollamaError(c, 500, fmt.Sprintf("model inference failed: %v", err))
+	}
+
+	content := result
+	var ollamaToolCalls []any
+	if len(funcs) > 0 {
+		toolCalls := functions.ToolCallsFromChatDeltas(chatDeltas)
+		fromDeltas := len(toolCalls) > 0
+		if !fromDeltas && result != "" {
+			toolCalls = functions.ParseFunctionCall(result, cfg.FunctionsConfig)
+		}
+		toolCalls = filterDeclaredToolCalls(toolCalls, funcs)
+		if len(toolCalls) > 0 {
+			ollamaToolCalls = funcResultsToOllamaToolCalls(toolCalls)
+			if fromDeltas {
+				var sb strings.Builder
+				for _, d := range chatDeltas {
+					sb.WriteString(d.Content)
+				}
+				content = sb.String()
+			} else {
+				content = ""
+			}
+		}
 	}
 
 	totalDuration := time.Since(startTime)
@@ -92,8 +125,9 @@ func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, 
 		Model:     input.Model,
 		CreatedAt: time.Now().UTC(),
 		Message: schema.OllamaMessage{
-			Role:    "assistant",
-			Content: result,
+			Role:      "assistant",
+			Content:   content,
+			ToolCalls: ollamaToolCalls,
 		},
 		Done:            true,
 		DoneReason:      doneReason(tokenUsage.Completion, cfg.Maxtokens),
@@ -105,14 +139,18 @@ func handleOllamaChatNonStream(c echo.Context, input *schema.OllamaChatRequest, 
 	return c.JSON(200, resp)
 }
 
-func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest) error {
+func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg *config.ModelConfig, ml *model.ModelLoader, cl *config.ModelConfigLoader, appConfig *config.ApplicationConfig, predInput string, openAIReq *schema.OpenAIRequest, funcs functions.Functions) error {
 	c.Response().Header().Set("Content-Type", "application/x-ndjson")
 	c.Response().Header().Set("Cache-Control", "no-cache")
 	c.Response().Header().Set("Connection", "keep-alive")
 
 	startTime := time.Now()
+	var rawStream strings.Builder
 
 	tokenCallback := func(token string, usage backend.TokenUsage) bool {
+		if len(funcs) > 0 {
+			rawStream.WriteString(token)
+		}
 		chunk := schema.OllamaChatResponse{
 			Model:     input.Model,
 			CreatedAt: time.Now().UTC(),
@@ -125,13 +163,33 @@ func handleOllamaChatStream(c echo.Context, input *schema.OllamaChatRequest, cfg
 		return writeNDJSON(c, chunk)
 	}
 
-	_, tokenUsage, _, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, func(s string, choices *[]schema.Choice) {}, tokenCallback)
+	_, tokenUsage, chatDeltas, err := openaiEndpoint.ComputeChoices(openAIReq, predInput, cfg, cl, appConfig, ml, func(s string, choices *[]schema.Choice) {}, tokenCallback)
 	if err != nil {
 		xlog.Error("Ollama chat stream inference failed", "error", err)
 		// Ollama ends a failed stream with an {"error": ...} object, which
 		// clients raise; a bare done chunk would look like an empty reply.
 		writeNDJSON(c, map[string]string{"error": fmt.Sprintf("model inference failed: %v", err)})
 		return nil
+	}
+
+	if len(funcs) > 0 {
+		toolCalls := functions.ToolCallsFromChatDeltas(chatDeltas)
+		if len(toolCalls) == 0 && rawStream.Len() > 0 {
+			toolCalls = functions.ParseFunctionCall(rawStream.String(), cfg.FunctionsConfig)
+		}
+		toolCalls = filterDeclaredToolCalls(toolCalls, funcs)
+		if len(toolCalls) > 0 {
+			writeNDJSON(c, schema.OllamaChatResponse{
+				Model:     input.Model,
+				CreatedAt: time.Now().UTC(),
+				Message: schema.OllamaMessage{
+					Role:      "assistant",
+					Content:   "",
+					ToolCalls: funcResultsToOllamaToolCalls(toolCalls),
+				},
+				Done: false,
+			})
+		}
 	}
 
 	// Send final done message
