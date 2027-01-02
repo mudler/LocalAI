@@ -33367,6 +33367,14 @@ const docTemplate = `{
                     ],
                     "example": "running"
                 },
+                "theme": {
+                    "description": "Theme is the validated colour data of a theme add-on (kind \"theme\"),\nfrom the verified manifest. The web UI lists it in the Appearance tab\nand validates it again before it draws it; it is data, with no code.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/contract.ThemeData"
+                        }
+                    ]
+                },
                 "title": {
                     "description": "Title and Description are the default-language text of the manifest.\nTitles and Descriptions carry every language when the manifest\nlocalizes the text, keyed by BCP 47 tag; they are absent otherwise.",
                     "type": "string",
@@ -35158,6 +35166,29 @@ const docTemplate = `{
                 }
             }
         },
+        "contract.ThemeData": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "$ref": "#/definitions/contract.Localized"
+                },
+                "roles": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "schema": {
+                    "type": "integer"
+                },
+                "title": {
+                    "$ref": "#/definitions/contract.Localized"
+                }
+            }
+        },
         "contract.ToolDefinition": {
             "type": "object",
             "properties": {
@@ -35527,14 +35558,14 @@ const docTemplate = `{
         "enginesettings.Capability": {
             "type": "string",
             "enum": [
+                "drafting",
                 "command-line",
-                "tensor-placement",
-                "drafting"
+                "tensor-placement"
             ],
             "x-enum-varnames": [
+                "CapabilityDrafting",
                 "CapabilityCommandLine",
-                "CapabilityTensorPlacement",
-                "CapabilityDrafting"
+                "CapabilityTensorPlacement"
             ]
         },
         "enginesettings.Choice": {
@@ -40289,6 +40320,10 @@ const docTemplate = `{
                     "description": "Folder is the folder that was listed; empty for the whole directory.",
                     "type": "string"
                 },
+                "next_offset": {
+                    "description": "NextOffset is the offset of the next page when truncated is true.",
+                    "type": "integer"
+                },
                 "truncated": {
                     "description": "Truncated says that more files match than Files holds.",
                     "type": "boolean"
@@ -40320,10 +40355,6 @@ const docTemplate = `{
                 },
                 "routes": {
                     "description": "Routes limits the connections of the worker: nats, websocket. Empty allows any.",
-                "next_offset": {
-                    "description": "NextOffset is the offset of the next page when truncated is true.",
-                    "type": "integer"
-                },
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -40419,6 +40450,15 @@ const docTemplate = `{
                 "bytes": {
                     "type": "integer"
                 },
+                "lora": {
+                    "description": "LoRA is yes, no or unknown, read from the content of the file.",
+                    "type": "string",
+                    "enum": [
+                        "yes",
+                        "no",
+                        "unknown"
+                    ]
+                },
                 "path": {
                     "description": "Path is relative to the models directory.",
                     "type": "string"
@@ -40449,15 +40489,6 @@ const docTemplate = `{
                 },
                 "pending_cleanup": {
                     "type": "integer"
-                },
-                "lora": {
-                    "description": "LoRA is yes, no or unknown, read from the content of the file.",
-                    "type": "string",
-                    "enum": [
-                        "yes",
-                        "no",
-                        "unknown"
-                    ]
                 },
                 "success": {
                     "type": "boolean"
@@ -46602,7 +46633,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "type": {
-                    "description": "\"enabled\" | \"disabled\"",
+                    "description": "\"enabled\" | \"adaptive\" | \"disabled\"",
                     "type": "string"
                 }
             }

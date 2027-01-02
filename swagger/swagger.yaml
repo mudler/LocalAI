@@ -1634,6 +1634,13 @@ definitions:
         - stopped
         example: running
         type: string
+      theme:
+        allOf:
+        - $ref: '#/definitions/contract.ThemeData'
+        description: |-
+          Theme is the validated colour data of a theme add-on (kind "theme"),
+          from the verified manifest. The web UI lists it in the Appearance tab
+          and validates it again before it draws it; it is data, with no code.
       title:
         description: |-
           Title and Description are the default-language text of the manifest.
@@ -3102,6 +3109,21 @@ definitions:
           type: string
         type: array
     type: object
+  contract.ThemeData:
+    properties:
+      description:
+        $ref: '#/definitions/contract.Localized'
+      roles:
+        additionalProperties:
+          additionalProperties:
+            type: string
+          type: object
+        type: object
+      schema:
+        type: integer
+      title:
+        $ref: '#/definitions/contract.Localized'
+    type: object
   contract.ToolDefinition:
     properties:
       approval:
@@ -3457,14 +3479,14 @@ definitions:
     type: object
   enginesettings.Capability:
     enum:
+    - drafting
     - command-line
     - tensor-placement
-    - drafting
     type: string
     x-enum-varnames:
+    - CapabilityDrafting
     - CapabilityCommandLine
     - CapabilityTensorPlacement
-    - CapabilityDrafting
   enginesettings.Choice:
     properties:
       doc:
@@ -7187,6 +7209,9 @@ definitions:
       folder:
         description: Folder is the folder that was listed; empty for the whole directory.
         type: string
+      next_offset:
+        description: NextOffset is the offset of the next page when truncated is true.
+        type: integer
       truncated:
         description: Truncated says that more files match than Files holds.
         type: boolean
@@ -7209,9 +7234,6 @@ definitions:
       label:
         description: Label is a note for the list, for example the name of the machine.
         type: string
-      next_offset:
-        description: NextOffset is the offset of the next page when truncated is true.
-        type: integer
       routes:
         description: 'Routes limits the connections of the worker: nats, websocket.
           Empty allows any.'
@@ -7287,6 +7309,13 @@ definitions:
     properties:
       bytes:
         type: integer
+      lora:
+        description: LoRA is yes, no or unknown, read from the content of the file.
+        enum:
+        - "yes"
+        - "no"
+        - unknown
+        type: string
       path:
         description: Path is relative to the models directory.
         type: string
@@ -7309,13 +7338,6 @@ definitions:
       pending_cleanup:
         type: integer
       success:
-      lora:
-        description: LoRA is yes, no or unknown, read from the content of the file.
-        enum:
-        - "yes"
-        - "no"
-        - unknown
-        type: string
         type: boolean
     type: object
   localai.ModelUpgradeRunResponse:
@@ -11913,7 +11935,7 @@ definitions:
       budget_tokens:
         type: integer
       type:
-        description: '"enabled" | "disabled"'
+        description: '"enabled" | "adaptive" | "disabled"'
         type: string
     type: object
   schema.AnthropicTool:
@@ -42496,6 +42518,26 @@ paths:
         in: query
         name: folder
         type: string
+      - description: Only files with this extension
+        in: query
+        name: extension
+        type: string
+      - description: Only files whose name contains this text, any letter case
+        in: query
+        name: name
+        type: string
+      - description: Only files with this LoRA status
+        enum:
+        - "yes"
+        - "no"
+        - unknown
+        in: query
+        name: lora
+        type: string
+      - description: Matching files to skip
+        in: query
+        name: offset
+        type: integer
       - description: Maximum number of files (default 200, at most 1000)
         in: query
         name: limit
@@ -42518,26 +42560,6 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: List the files of the models directory
-      - description: Only files with this extension
-        in: query
-        name: extension
-        type: string
-      - description: Only files whose name contains this text, any letter case
-        in: query
-        name: name
-        type: string
-      - description: Only files with this LoRA status
-        enum:
-        - "yes"
-        - "no"
-        - unknown
-        in: query
-        name: lora
-        type: string
-      - description: Matching files to skip
-        in: query
-        name: offset
-        type: integer
       tags:
       - models
     post:
