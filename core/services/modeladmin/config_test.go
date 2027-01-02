@@ -134,6 +134,18 @@ var _ = Describe("ConfigService", func() {
 	})
 
 	Describe("PatchConfig", func() {
+		It("tells the loader's change listeners about the edit", func() {
+			writeModelYAML(svc, dir, "qwen", map[string]any{"backend": "llama-cpp"})
+			var seen []bool
+			svc.Loader.AddOnChange(func() {
+				cfg, ok := svc.Loader.GetModelConfig("qwen")
+				seen = append(seen, ok && cfg.IsPinned())
+			})
+			_, err := svc.PatchConfig(ctx, "qwen", map[string]any{"pinned": true})
+			Expect(err).ToNot(HaveOccurred())
+			Expect(seen).To(ContainElement(true))
+		})
+
 		It("rejects a patched name change before mutating any state", func() {
 			lifecycle := &fakeRevisionLifecycle{}
 			svc.Lifecycle = lifecycle

@@ -78,7 +78,11 @@ func (bcl *ModelConfigLoader) AdoptModelConfig(file string, prepared *PreparedMo
 		cfg.MMProj = prepared.mmproj
 	}
 	bcl.Lock()
-	defer bcl.Unlock()
 	bcl.configs[cfg.Name] = *cfg
+	callbacks := bcl.snapshotOnChangeLocked()
+	bcl.Unlock()
+	// A UI edit arrives here, so the watchdog must hear of it like a reload.
+	// The lock is free first: a callback reads the loader.
+	runOnChange(callbacks)
 	return nil
 }
