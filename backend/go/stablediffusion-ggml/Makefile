@@ -12,7 +12,7 @@ JOBS?=$(shell nproc --ignore=1 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || e
 
 # stablediffusion.cpp (ggml)
 STABLEDIFFUSION_GGML_REPO?=https://github.com/leejet/stable-diffusion.cpp
-STABLEDIFFUSION_GGML_VERSION?=400a53052b71177602590abfb33f8a39829d7d0a
+STABLEDIFFUSION_GGML_VERSION?=cf692c31b0e1b3a4c2a537c61260ba2ed516c0b7
 
 CMAKE_ARGS+=-DGGML_MAX_NAME=128
 
