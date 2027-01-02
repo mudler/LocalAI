@@ -36,6 +36,13 @@ type openAIRequest struct {
 	PresencePenalty  *float64        `json:"presence_penalty,omitempty"`
 	Tools            json.RawMessage `json:"tools,omitempty"`
 	ToolChoice       json.RawMessage `json:"tool_choice,omitempty"`
+	// StreamOptions asks for the usage frame. OpenAI sends no usage on a
+	// stream unless include_usage is set.
+	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"`
+}
+
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type openAIMessage struct {
@@ -121,6 +128,23 @@ type openAIResponseMessage struct {
 	Role      string           `json:"role"`
 	Content   openAIContent    `json:"content"`
 	ToolCalls []openAIToolCall `json:"tool_calls,omitempty"`
+	openAIReasoningFields
+}
+
+// openAIReasoningFields are the separate reasoning fields of a message or
+// delta. DeepSeek, vLLM and llama.cpp send reasoning_content; vLLM (newer
+// releases), Groq and OpenRouter send reasoning.
+type openAIReasoningFields struct {
+	ReasoningContent string `json:"reasoning_content,omitempty"`
+	Reasoning        string `json:"reasoning,omitempty"`
+}
+
+// text returns the reasoning carried in the separate fields.
+func (r openAIReasoningFields) text() string {
+	if r.ReasoningContent != "" {
+		return r.ReasoningContent
+	}
+	return r.Reasoning
 }
 
 type openAIChoice struct {
@@ -141,6 +165,7 @@ type openAIStreamChoice struct {
 		Content   openAIContent    `json:"content"`
 		Role      string           `json:"role,omitempty"`
 		ToolCalls []openAIToolCall `json:"tool_calls,omitempty"`
+		openAIReasoningFields
 	} `json:"delta"`
 	FinishReason string `json:"finish_reason,omitempty"`
 }
@@ -172,6 +197,9 @@ func buildOpenAIRequest(opts *pb.PredictOptions, cfg *proxyConfig, stream bool) 
 	// temperature as deprecated, and clients typically send only default
 	// sampling values rather than user intent — let the upstream apply its
 	// own defaults.
+	if stream {
+		req.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
+	}
 	if n := opts.GetTokens(); n > 0 {
 		req.MaxTokens = &n
 	}
@@ -329,6 +357,37 @@ func (c *CloudProxy) doOpenAIRequest(ctx context.Context, cfg *proxyConfig, body
 	return resp, nil
 }
 
+// openOpenAIStream sends a streaming request and returns the response once
+// the upstream has accepted it. Some OpenAI-compatible servers refuse fields
+// they do not know, so a refusal that names stream_options is retried once
+// without it: the stream then works, with no usage reported.
+func (c *CloudProxy) openOpenAIStream(ctx context.Context, cfg *proxyConfig, body []byte) (*http.Response, error) {
+	for {
+		resp, err := c.doOpenAIRequest(ctx, cfg, body)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode < 400 {
+			return resp, nil
+		}
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		_ = resp.Body.Close()
+		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
+			if bytes.Contains(errBody, []byte("stream_options")) {
+				var fields map[string]json.RawMessage
+				if err := json.Unmarshal(body, &fields); err == nil && fields["stream_options"] != nil {
+					delete(fields, "stream_options")
+					if body, err = json.Marshal(fields); err != nil {
+						return nil, fmt.Errorf("cloud-proxy: marshal request: %w", err)
+					}
+					continue
+				}
+			}
+		}
+		return nil, fmt.Errorf("cloud-proxy: upstream %d: %s", resp.StatusCode, string(errBody))
+	}
+}
+
 // predictOpenAIRich is the non-streaming translate path. Returns a
 // fully-populated *pb.Reply with assistant content, tool calls, and
 // token usage. The gRPC server forwards the Reply verbatim.
@@ -358,6 +417,7 @@ func (c *CloudProxy) predictOpenAIRich(ctx context.Context, cfg *proxyConfig, op
 
 	choice := parsed.Choices[0]
 	content := choice.Message.Content
+	content.Reasoning += choice.Message.openAIReasoningFields.text()
 	reply := &pb.Reply{
 		Message: []byte(content.Text),
 	}
@@ -394,16 +454,11 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 	if err != nil {
 		return fmt.Errorf("cloud-proxy: marshal request: %w", err)
 	}
-	resp, err := c.doOpenAIRequest(ctx, cfg, body)
+	resp, err := c.openOpenAIStream(ctx, cfg, body)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 400 {
-		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-		return fmt.Errorf("cloud-proxy: upstream %d: %s", resp.StatusCode, string(errBody))
-	}
 
 	scanner := bufio.NewScanner(resp.Body)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
@@ -421,21 +476,11 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 			xlog.Debug("cloud-proxy: skip malformed SSE chunk", "error", err)
 			continue
 		}
-		// Usage frames may arrive separately from content frames when
-		// stream_options.include_usage is set; emit a usage-only Reply
-		// in that case so the consumer sees the totals.
-		if chunk.Usage != nil && len(chunk.Choices) == 0 {
-			if !sendReply(ctx, results, &pb.Reply{
-				PromptTokens: int32(chunk.Usage.PromptTokens),
-				Tokens:       int32(chunk.Usage.CompletionTokens),
-			}) {
-				return ctx.Err()
-			}
-			continue
-		}
 		for _, ch := range chunk.Choices {
 			reply := &pb.Reply{}
-			if text, reasoning := ch.Delta.Content.Text, ch.Delta.Content.Reasoning; text != "" || reasoning != "" {
+			text := ch.Delta.Content.Text
+			reasoning := ch.Delta.Content.Reasoning + ch.Delta.openAIReasoningFields.text()
+			if text != "" || reasoning != "" {
 				if text != "" {
 					reply.Message = []byte(text)
 				}
@@ -454,6 +499,19 @@ func (c *CloudProxy) predictOpenAIStreamRich(ctx context.Context, cfg *proxyConf
 				continue
 			}
 			if !sendReply(ctx, results, reply) {
+				return ctx.Err()
+			}
+		}
+		// OpenAI sends usage in a frame of its own when
+		// stream_options.include_usage is set; Mistral, Groq and vLLM may
+		// attach it to the last frame that still has a choice. The consumer
+		// takes the counts from the latest Reply, so the totals go after
+		// the frame's own content.
+		if chunk.Usage != nil {
+			if !sendReply(ctx, results, &pb.Reply{
+				PromptTokens: int32(chunk.Usage.PromptTokens),
+				Tokens:       int32(chunk.Usage.CompletionTokens),
+			}) {
 				return ctx.Err()
 			}
 		}

@@ -316,6 +316,12 @@ array of typed parts, as sent by Mistral's reasoning models and other
 OpenAI-compatible APIs. Text parts become the answer and `thinking` parts
 become the reasoning (the `reasoning` field of the chat response), in
 both non-streaming and streaming responses. Parts of other types are ignored.
+The `reasoning_content` field (DeepSeek, vLLM, llama.cpp) and the
+`reasoning` field (Groq, OpenRouter, newer vLLM) become the reasoning too.
+
+Streaming requests ask for token usage with
+`stream_options.include_usage`. If the upstream refuses that field, the
+request is sent again without it, and the reply then reports no usage.
 
 ```yaml
 name: mistral-large
