@@ -9,7 +9,8 @@ import (
 // quantizationToken matches one filename segment that names a weight format.
 //
 // The alternatives, in order: the GGUF k-quant/legacy family with any number of
-// trailing qualifiers (`q8_0`, `q4_k_m`, `iq2_xxs`, `pq2_0`, `q2_0_g128`), the
+// trailing qualifiers (`q8_0`, `q4_k_m`, `iq2_xxs`, `pq2_0`, `q2_0_g128`) and
+// the ternary types (`tq1_0`, `tq2_0`, the packed `ptq1_0`), the
 // float formats (`f16`, `fp16`, `bf16`, `f32`) including the vendor 4-bit ones
 // (`nvfp4`, `mxfp4`), and the bit-count spellings the MLX and AWQ ecosystems
 // use (`4bit`, `int8`).
@@ -17,7 +18,7 @@ import (
 // It is anchored at both ends because it is applied to an already-split
 // segment. Matching mid-string would let a repo or model name containing a
 // quant-shaped substring be reported as the quantization.
-var quantizationToken = regexp.MustCompile(`^(?:p?i?q[0-9]+(?:_[0-9a-z]+)*|f(?:p)?(?:8|16|32)|bf16|(?:nv|mx)fp[0-9]+|int[0-9]+|[0-9]+bit)$`)
+var quantizationToken = regexp.MustCompile(`^(?:p?[it]?q[0-9]+(?:_[0-9a-z]+)*|f(?:p)?(?:8|16|32)|bf16|(?:nv|mx)fp[0-9]+|int[0-9]+|[0-9]+bit)$`)
 
 // weightExtensions are stripped before a filename is split into segments, so a
 // model whose quantization is the last thing in its name (`...-Q8_0.gguf`) is

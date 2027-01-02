@@ -19,6 +19,11 @@ var _ = Describe("quantizationFromFilename", func() {
 		Entry("a multi-qualifier quant", "Ternary-Bonsai-27B-Q2_0_g128.gguf", "Q2_0_G128"),
 		Entry("a k-quant", "Qwen3-8B-Q4_K_M.gguf", "Q4_K_M"),
 		Entry("an i-quant", "Qwen3-8B-IQ2_XXS.gguf", "IQ2_XXS"),
+		// llama.cpp's ternary types, and the packed ternary build of the
+		// Bonsai 2 family that sits next to a Q2_0 build in the gallery.
+		Entry("a ternary quant", "Qwen3.8-Flash-Next-Gyro-S-TQ1_0.gguf", "TQ1_0"),
+		Entry("the other ternary quant", "Qwen3.8-Flash-Next-Gyro-M-TQ2_0.gguf", "TQ2_0"),
+		Entry("a packed ternary quant", "Ternary-Bonsai-2-2B-PTQ1_0.gguf", "PTQ1_0"),
 		Entry("a float format", "Qwen3-8B-f16.gguf", "F16"),
 		Entry("bfloat16", "Qwen3-8B-bf16.safetensors", "BF16"),
 		Entry("an MLX bit count", "Qwen3-8B-4bit.safetensors", "4BIT"),
@@ -97,6 +102,23 @@ var _ = Describe("quantizationOfEntry", func() {
 		entry.AdditionalFiles = []File{{Filename: "models/Qwen3-8B-Q6_K.gguf"}}
 
 		Expect(quantizationOfEntry(entry)).To(Equal("Q6_K"))
+	})
+
+	It("does not report the projector of a ternary build from the file list", func() {
+		// The strata shape: the model parameter names a directory, so the
+		// file list decides, and the ternary weights come before a BF16
+		// mmproj. Missing the ternary format reported the projector's.
+		entry := &GalleryModel{
+			Overrides: map[string]any{
+				"parameters": map[string]any{"model": "strata/models/qwen3.8-flash-next-gyro-s"},
+			},
+		}
+		entry.AdditionalFiles = []File{
+			{Filename: "strata/models/qwen3.8-flash-next-gyro-s/Qwen3.8-Flash-Next-Gyro-S-TQ1_0.gguf"},
+			{Filename: "strata/models/qwen3.8-flash-next-gyro-s/mmproj-Qwen3.8-Flash-Next-BF16.gguf"},
+		}
+
+		Expect(quantizationOfEntry(entry)).To(Equal("TQ1_0"))
 	})
 
 	It("reports nothing for a nil entry", func() {
