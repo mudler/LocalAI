@@ -415,6 +415,70 @@ longer holds the chat, and the reaper, or the next turn, clears it. The
 network cards of the Sandbox follow the same rule. The setting is a runtime
 setting like the others.
 
+### Run one chat on this machine, with the Sandbox installed
+
+With the Sandbox installed, the commands of every chat run in it. Some work
+needs the machine itself, for example an MCP server that drives a program
+installed on it. You do not have to switch the Sandbox off for every chat:
+choose it for one chat.
+
+In the chat's **Tools** menu, the row **Run on this machine** is under the
+sandbox profile. It is off by default. When you turn it on, the chat gets the
+built-in `bash` instead of the Sandbox's `bash`. The Sandbox keeps serving every
+other chat, and its other tools (media, documents) keep working in this one.
+The row says plainly that there is no isolation and that the commands can read
+what LocalAI can read and reach your network. The row is not drawn when no
+add-on that isolates commands is installed: the built-in `bash` serves then
+(see [Commands on this machine](#commands-on-this-machine)), and there is
+nothing to choose. The same switch is on the Home page, before the first
+message.
+
+Running on this machine is not a new permission. It uses the rules of the
+built-in `bash` and adds two:
+
+- **Administrators only.** Only an administrator can turn it on
+  (`403` for anyone else). With no accounts, the one person is the
+  administrator. Anyone who owns the chat can turn it off.
+- **Only where the server allows it.** The setting `chats_host_exec` must be
+  `ask` or `on`. When it is `off` the request is `409 host_commands_off`. In
+  `ask` mode every command still waits for an administrator's yes in the chat,
+  and the audit and the label on the call ("ran on this machine") are the same
+  as for the built-in `bash`.
+
+The server checks everything again at each command, not only when the switch is
+turned on. An administrator who loses the role, a setting turned to `off`, a
+chat whose agent works in one folder, or a chat that an unattended run started
+puts the commands back in the Sandbox, never on the machine. A sub-agent follows
+its parent chat. Saved agents have no such field: their commands stay in the
+Sandbox.
+
+For scripts and other clients that call the API, the choice is stored with the
+chat and has the same routes as the sandbox profile:
+
+```bash
+# Start a chat whose commands run on this machine (default: the Sandbox)
+curl -s localhost:8080/api/chats -H 'Content-Type: application/json' \
+  -d '{"model":"my-model","host_commands":true}'
+
+# Read the choice, and change it later
+curl -s localhost:8080/api/chats/3f1c.../host-commands
+curl -s -X PUT localhost:8080/api/chats/3f1c.../host-commands \
+  -H 'Content-Type: application/json' -d '{"enabled":false}'
+```
+
+`GET` answers `available` (a Sandbox serves you, so the choice means
+something), `allowed` (you may turn it on, with a `reason` when not),
+`selected` (the stored choice), `active` (the next command really runs on this
+machine) and `consent` (`ask` when each command waits for a yes).
+`GET /api/chats/host-commands` says what a new chat may choose. A `PUT` with
+`"enabled": true` is `403` for a person who is not an administrator,
+`409 host_commands_off` when `chats_host_exec` is `off`,
+`409 host_commands_no_sandbox` when no add-on isolates commands, and
+`409 host_commands_chat` for a sub-agent or an unattended chat. `POST /api/chats`
+takes `host_commands` with the same checks, and a refusal refuses the whole
+request. `GET /api/chats/{id}/addons` carries `commands_host_chosen: true` while
+the commands of the chat run on this machine because of the choice.
+
 ### What the web interface is told
 
 `GET /api/chats/{id}/addons` says the same for the web interface in

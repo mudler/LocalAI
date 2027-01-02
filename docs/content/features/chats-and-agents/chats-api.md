@@ -123,6 +123,11 @@ curl -s localhost:8080/api/chats -H 'Content-Type: application/json' -d '{
 }'
 ```
 
+`host_commands: true` runs the commands of the new chat on this machine instead
+of in the Sandbox. It needs an administrator and a server that allows commands
+on this machine, and the default stays the Sandbox. See [Run one chat on this
+machine]({{% relref "/features/chats-and-agents/chats-commands#run-one-chat-on-this-machine-with-the-sandbox-installed" %}}).
+
 ### Start a chat with its switches
 
 A chat can start with tools, add-ons and skills already switched off, and with
