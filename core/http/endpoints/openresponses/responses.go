@@ -371,7 +371,7 @@ func convertORInputToMessages(input any, cfg *config.ModelConfig, callerID strin
 			case "function_call_output":
 				// Convert function call output to tool role message
 				callID, _ := itemMap["call_id"].(string)
-				outputStr := functionCallOutputText(itemMap["output"])
+				outputStr := schema.ORFunctionCallOutputText(itemMap["output"])
 				// The call id links the result to its call. nameToolResults
 				// fills in the function name from the matching call.
 				messages = append(messages, schema.Message{
@@ -453,42 +453,6 @@ func convertORFunctionCallItemToMessage(itemMap map[string]any) (schema.Message,
 	}, nil
 }
 
-// functionCallOutputText returns what the model sees of a tool result. The
-// output of a function_call_output is a string or a list of content parts; a
-// list of text parts is the tool's text, joined as for a message. Any other
-// value is passed on as JSON.
-func functionCallOutputText(output any) string {
-	if str, ok := output.(string); ok {
-		return str
-	}
-	var parts []schema.ORContentPart
-	switch v := output.(type) {
-	case []schema.ORContentPart:
-		parts = v
-	case []any:
-		raw, err := json.Marshal(v)
-		if err == nil && json.Unmarshal(raw, &parts) != nil {
-			parts = nil
-		}
-	}
-	if len(parts) > 0 {
-		var text string
-		textOnly := true
-		for _, part := range parts {
-			if part.Type != "input_text" && part.Type != "output_text" {
-				textOnly = false
-				break
-			}
-			text += part.Text
-		}
-		if textOnly {
-			return text
-		}
-	}
-	outputBytes, _ := json.Marshal(output)
-	return string(outputBytes)
-}
-
 func stringPtr(s string) *string {
 	if s == "" {
 		return nil
@@ -519,7 +483,7 @@ func convertORItemToMessage(item *schema.ORItemField, responseID string) (schema
 		}, nil
 	case "function_call_output":
 		// Convert function call output to tool role message
-		outputStr := functionCallOutputText(item.Output)
+		outputStr := schema.ORFunctionCallOutputText(item.Output)
 		return schema.Message{
 			Role:          "tool",
 			ToolCallID:    item.CallID,
@@ -703,7 +667,7 @@ func convertOROutputItemsToMessages(outputItems []schema.ORItemField) ([]schema.
 			messages = append(messages, msg)
 		case "function_call_output":
 			// Convert function call output to tool role message
-			outputStr := functionCallOutputText(item.Output)
+			outputStr := schema.ORFunctionCallOutputText(item.Output)
 			messages = append(messages, schema.Message{
 				Role:          "tool",
 				ToolCallID:    item.CallID,

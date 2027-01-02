@@ -173,6 +173,43 @@ type ORContentPart struct {
 	Detail      string         `json:"detail,omitempty"` // low|high|auto for images
 }
 
+// ORFunctionCallOutputText returns what the model sees of a tool result. The
+// output of a function_call_output is a string or a list of content parts; a
+// list of text parts is the tool's text, joined as for a message. Any other
+// value is passed on as JSON. The PII adapter scans this same text, so the
+// filter and the model cannot see different content.
+func ORFunctionCallOutputText(output any) string {
+	if str, ok := output.(string); ok {
+		return str
+	}
+	var parts []ORContentPart
+	switch v := output.(type) {
+	case []ORContentPart:
+		parts = v
+	case []any:
+		raw, err := json.Marshal(v)
+		if err == nil && json.Unmarshal(raw, &parts) != nil {
+			parts = nil
+		}
+	}
+	if len(parts) > 0 {
+		var text string
+		textOnly := true
+		for _, part := range parts {
+			if part.Type != "input_text" && part.Type != "output_text" {
+				textOnly = false
+				break
+			}
+			text += part.Text
+		}
+		if textOnly {
+			return text
+		}
+	}
+	outputBytes, _ := json.Marshal(output)
+	return string(outputBytes)
+}
+
 // OROutputTextContentPart is an alias for ORContentPart used specifically for output_text
 type OROutputTextContentPart = ORContentPart
 

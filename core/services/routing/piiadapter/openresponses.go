@@ -2,11 +2,8 @@
 package piiadapter
 
 import (
-	"encoding/json"
-
 	"github.com/mudler/LocalAI/core/schema"
 	"github.com/mudler/LocalAI/core/services/routing/pii"
-	"github.com/mudler/xlog"
 )
 
 // Top-level positions in an Open Responses request. Real input-item
@@ -70,10 +67,11 @@ func isORTextPart(part map[string]any) bool {
 // output. Without it the same content that is blocked on
 // /v1/chat/completions could be sent unfiltered through /v1/responses.
 //
-// A function_call_output whose output is not a string (including arrays)
-// is forwarded by the handler as its JSON encoding, so that encoding is
-// scanned as one span; a redaction replaces the value with the redacted
-// JSON string, which the handler then forwards verbatim.
+// A function_call_output whose output is not a string is forwarded by the
+// handler as one string: the joined text of a list of text parts, or else the
+// JSON encoding of the value. That string is scanned as one span; a redaction
+// replaces the output with the redacted string, which the handler then
+// forwards verbatim.
 func OpenResponses() pii.Adapter {
 	return pii.Adapter{
 		Scan: func(parsed any) []pii.ScannedText {
@@ -100,15 +98,12 @@ func OpenResponses() pii.Adapter {
 					if field == "" {
 						continue
 					}
-					// The handler serializes all non-string tool output, including
-					// arrays. Scan that whole JSON, not just typed text parts.
+					// Scan the one string the handler forwards, not each part:
+					// a value can be split across parts.
 					if _, isString := item[field].(string); field == "output" && !isString {
-						b, err := json.Marshal(item[field])
-						if err != nil {
-							xlog.Warn("pii: cannot encode function_call_output for scanning", "error", err)
-							continue
+						if text := schema.ORFunctionCallOutputText(item[field]); text != "" {
+							out = append(out, pii.ScannedText{Index: encOR(i, -1), Text: text})
 						}
-						out = append(out, pii.ScannedText{Index: encOR(i, -1), Text: string(b)})
 						continue
 					}
 					switch v := item[field].(type) {

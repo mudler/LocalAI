@@ -121,8 +121,22 @@ var _ = Describe("OpenResponses adapter", func() {
 	},
 		Entry("string elements", `["sk-secret"]`, `["[REDACTED]"]`),
 		Entry("object elements", `[{"token":"sk-secret"}]`, `[{"token":"[REDACTED]"}]`),
-		Entry("text parts with additional fields", `[{"extra":"sk-secret","text":"clean","type":"input_text"}]`, `[{"extra":"[REDACTED]","text":"clean","type":"input_text"}]`),
+		Entry("text and media parts", `[{"text":"sk-secret","type":"input_text"},{"file_id":"f1","type":"input_image"}]`, `[{"text":"[REDACTED]","type":"input_text"},{"file_id":"f1","type":"input_image"}]`),
 	)
+
+	It("scans tool output text parts as the joined text the handler forwards", func() {
+		// A value split across parts reaches the model whole, and characters
+		// that JSON escapes reach it unescaped.
+		req := parseOR(`{"model":"m","input":[{"type":"function_call_output","call_id":"c1","output":[
+			{"type":"input_text","text":"a&b sk-"},
+			{"type":"output_text","text":"secret\nend","extra":"never forwarded"}
+		]}]}`)
+		got := a.Scan(req)
+		Expect(got).To(HaveLen(1))
+		Expect(got[0].Text).To(Equal("a&b sk-secret\nend"))
+		applyAll(a, req, redactSecret)
+		Expect(orItems(req)[0].(map[string]any)["output"]).To(Equal("a&b [REDACTED]\nend"))
+	})
 
 	It("preserves clean array tool output when there are no updates", func() {
 		req := parseOR(`{"model":"m","input":[{"type":"function_call_output","call_id":"c1","output":["clean",{"ok":true}]}]}`)

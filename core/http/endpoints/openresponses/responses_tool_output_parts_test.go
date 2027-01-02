@@ -3,6 +3,7 @@ package openresponses
 import (
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/schema"
+	"github.com/mudler/LocalAI/core/services/routing/piiadapter"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -51,4 +52,24 @@ var _ = Describe("function_call_output with content parts", func() {
 		Expect(msgs[0].StringContent).To(Equal(`{"temp":21}`))
 		Expect(msgs[1].StringContent).To(Equal(`{"temp":21}`))
 	})
+
+	DescribeTable("gives the model the same text that the PII filter scans", func(output any) {
+		input := []any{map[string]any{"type": "function_call_output", "call_id": "call_6", "output": output}}
+		msgs, err := convertORInputToMessages(input, cfg, "")
+		Expect(err).NotTo(HaveOccurred())
+		scanned := piiadapter.OpenResponses().Scan(&schema.OpenResponsesRequest{Input: input})
+		Expect(scanned).To(HaveLen(1))
+		Expect(scanned[0].Text).To(Equal(msgs[0].StringContent))
+	},
+		Entry("a string", "john.doe@example.com"),
+		Entry("text parts that split a value", []any{
+			map[string]any{"type": "input_text", "text": "john.doe@"},
+			map[string]any{"type": "input_text", "text": "example.com a&b"},
+		}),
+		Entry("text and media parts", []any{
+			map[string]any{"type": "input_text", "text": "john.doe@example.com"},
+			map[string]any{"type": "input_image", "image_url": "https://example.com/a.png"},
+		}),
+		Entry("an object", map[string]any{"mail": "john.doe@example.com"}),
+	)
 })
