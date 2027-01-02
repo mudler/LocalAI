@@ -137,6 +137,10 @@ type ConnectorOptions struct {
 	AddonActions delegations.Store
 	// NotificationAllowed rechecks the grant of a stored notification action.
 	NotificationAllowed func(context.Context, delegations.Action) bool
+	// NotificationRefusal is NotificationAllowed with the reason: it returns ""
+	// when the answer may go on, else a short reason for the log and whether
+	// a retry may help. It is used in place of NotificationAllowed when set.
+	NotificationRefusal func(context.Context, delegations.Action) (reason string, retry bool)
 	// MessagingAddons lists the add-ons that owner may use and that can send
 	// them messages. Nil: the chats offer no delivery tool.
 	MessagingAddons func(ctx context.Context, owner string) ([]MessagingAddon, error)

@@ -186,6 +186,13 @@ func (a *Application) startStudioConnectors(svc *studio.Service) {
 			h := a.addonNotifications.Load()
 			return h != nil && h.NotificationAllowed(ctx, action)
 		}
+		opts.NotificationRefusal = func(ctx context.Context, action delegations.Action) (string, bool) {
+			h := a.addonNotifications.Load()
+			if h == nil {
+				return "host_starting", true
+			}
+			return notificationRefusalReason(h.NotificationRefusal(ctx, action))
+		}
 	} else {
 		xlog.Warn("Connectors: the actions of add-on messages are unavailable", "error", err)
 	}
@@ -341,4 +348,28 @@ func (a *Application) messagingAddons(ctx context.Context, owner string) ([]stud
 		out = append(out, studio.MessagingAddon{ID: app.ID, Name: cmp.Or(app.Title, app.ID)})
 	}
 	return out, nil
+}
+
+// notificationRefusalReason names a refusal of hostops.DelegatedHost for the
+// log, and says whether a retry may clear it. It is "" for nil.
+func notificationRefusalReason(err error) (string, bool) {
+	switch {
+	case err == nil:
+		return "", false
+	case errors.Is(err, hostops.ErrNotificationUnverified):
+		return "grant_unverified", true
+	case errors.Is(err, hostops.ErrNotificationDelegation):
+		return "delegation_changed", false
+	case errors.Is(err, hostops.ErrNotificationOwner):
+		return "owner_may_not_use", false
+	case errors.Is(err, hostops.ErrNotificationResource):
+		return "resource_not_allowed", false
+	case errors.Is(err, hostops.ErrNotificationAddonOff):
+		return "addon_off", false
+	case errors.Is(err, hostops.ErrNotificationPurpose):
+		return "purpose_not_declared", false
+	case errors.Is(err, hostops.ErrNotificationRoute):
+		return "route_not_chosen", false
+	}
+	return "grant_refused", false
 }

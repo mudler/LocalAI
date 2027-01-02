@@ -126,6 +126,75 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		Expect(x.store.Pending(ctx, "notes", 10)).To(BeEmpty())
 	})
 
+	Describe("a question that carries a route", func() {
+		var verdict atomic.Value // the reason and retry flag the grant check gives now
+		type answer struct {
+			reason string
+			retry  bool
+		}
+		setupRouted := func() (rig, delegations.Action) {
+			verdict.Store(answer{})
+			sh, bot := newShared(), newScriptedBot()
+			store, err := delegations.NewFileStore("")
+			Expect(err).NotTo(HaveOccurred())
+			addon := studiobot.Telegram(&transport.API{BaseURL: bot.srv.URL, Client: bot.srv.Client()})
+			addon.Kind.Actions = true
+			r := newConnRigOpts(sh, connStore(), studiobot.NewTransport(addon), connSay("Hello from the agent."), nil, func(o *studio.ConnectorOptions) {
+				o.AddonActions = store
+				o.NotificationRefusal = func(context.Context, delegations.Action) (string, bool) {
+					v := verdict.Load().(answer)
+					return v.reason, v.retry
+				}
+			})
+			r.bot = bot
+			b := r.bind(studio.ConnectorInput{Allow: []string{"11"}, NotifyChat: "11"})
+			d, err := store.Put(ctx, alice, "notes", b.ID, "", sh.clock.Now())
+			Expect(err).NotTo(HaveOccurred())
+			now := sh.clock.Now()
+			row := delegations.Action{Token: "fresh", Notification: "n", AddonID: "notes", Delegation: d.ID, UserID: alice, Binding: b.ID, Chat: "11", CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+				Action: "pause", Label: "Pause it", Route: &delegations.NotificationRoute{Purpose: "questions", ResourceID: "r1", AgentID: "ag", Kind: "telegram"}}
+			Expect(store.AddActions(ctx, []delegations.Action{row})).To(Succeed())
+			return rig{r: r, bot: bot, store: store, b: b, d: d}, row
+		}
+
+		It("answers a fresh tap when the grant check passes", func() {
+			x, row := setupRouted()
+			tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the answer", func() bool { return len(x.bot.answers()) == 1 })
+			Expect(x.bot.answers()[0]).To(Equal("Got it: Pause it."))
+		})
+
+		It("keeps the action open and asks to try again when the grant could not be checked", func() {
+			x, row := setupRouted()
+			verdict.Store(answer{"grant_unverified", true})
+			tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the refusal", func() bool { return len(x.bot.answers()) == 1 })
+			Expect(x.bot.answers()[0]).To(Equal("This action could not be checked right now. Try again in a moment."))
+			Expect(x.store.Pending(ctx, "notes", 10)).To(BeEmpty())
+			verdict.Store(answer{})
+			tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the answer", func() bool { return len(x.bot.answers()) == 2 })
+			Expect(x.bot.answers()[1]).To(Equal("Got it: Pause it."))
+		})
+
+		It("says the action is gone when the check refuses for good", func() {
+			x, row := setupRouted()
+			verdict.Store(answer{"purpose_not_declared", false})
+			tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the refusal", func() bool { return len(x.bot.answers()) == 1 })
+			Expect(x.bot.answers()[0]).To(Equal("This action is no longer available."))
+		})
+
+		It("says an action was already answered", func() {
+			x, row := setupRouted()
+			tap(x.bot, 1, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the answer", func() bool { return len(x.bot.answers()) == 1 })
+			tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+row.Token)
+			waitFor("the second answer", func() bool { return len(x.bot.answers()) == 2 })
+			Expect(x.bot.answers()[1]).To(Equal("This action was already answered."))
+		})
+	})
+
 	It("takes a Slack mention and a followed thread reply in the selected channel only", func() {
 		store, err := delegations.NewFileStore("")
 		Expect(err).NotTo(HaveOccurred())
@@ -176,7 +245,7 @@ var _ = Describe("add-on actions in a messaging app", func() {
 		Expect(x.bot.answers()[1]).To(Equal("Got it: Wait."))
 		tap(x.bot, 2, 11, contract.DelegatedActionsPrefix+toks[0])
 		waitFor("the second answer", func() bool { return len(x.bot.answers()) == 3 })
-		Expect(x.bot.answers()[2]).To(Equal("This action is no longer available."))
+		Expect(x.bot.answers()[2]).To(Equal("This action was already answered."))
 
 		got, err := x.store.Pending(ctx, "notes", 10)
 		Expect(err).NotTo(HaveOccurred())
