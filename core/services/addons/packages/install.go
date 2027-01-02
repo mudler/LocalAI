@@ -213,8 +213,13 @@ func (i *Installer) Stage(ctx context.Context, r catalog.Release, progress func(
 		}
 		// The archive is pinned by its SHA256, so a redirect changes where
 		// the bytes come from and never what is accepted; only the release
-		// download hosts are followed (see catalog.ReleaseAssetHosts).
-		opts := []httpclient.Option{httpclient.WithRedirectHosts(catalog.ReleaseAssetHosts...)}
+		// download hosts and the library's own are followed (see
+		// catalog.RedirectOptions).
+		var library catalog.Source
+		if i.Catalog.Sources != nil {
+			library, _ = i.Catalog.Sources.Configured(r.SourceID)
+		}
+		opts := catalog.RedirectOptions(library, r.Artifact)
 		if archiveTransport != nil {
 			opts = append(opts, httpclient.WithTransport(archiveTransport))
 		}

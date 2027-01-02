@@ -331,7 +331,7 @@ writes keep the operation identity and outcome-unknown rule of the lifecycle act
 | `catalog-details` | read | request `addonId`; `sourceId`, `version` | `{release, installed}`; `installed` is `null` or `{version, generation, enabled}` |
 | `catalog-sources` | read | none | `{sources}`; each source has `refresh` once the owner fetched it |
 | `addons-installed` | read | none | `{addons}`, the installed view below; `preinstallFailures` when entries of a [preinstall file]({{% relref "/addons/install-and-update#preinstall-add-ons" %}}) failed |
-| `catalog-source-save` | write | one source: `id`, `name`, `url`, `enabled`, `policy`, `authReference`; `removed: true` deletes it | the stored source |
+| `catalog-source-save` | write | one source: `id`, `name`, `url`, `enabled`, `policy`, `authReference`, `redirectHosts`; `removed: true` deletes it | the stored source |
 | `catalog-source-refresh` | write | `sourceId` | `{sourceId, count, checkedAt, lastSuccess}` |
 | `upgrade` | write | `sourceId`, `version` | the operation status |
 

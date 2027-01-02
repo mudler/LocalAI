@@ -204,3 +204,31 @@ test.describe('Library sources: Use official libraries', () => {
     await page.request.delete('/api/library/sources/mine')
   })
 })
+
+test.describe('Library sources: redirect hosts', () => {
+  test('keeps the redirect hosts of an add-on source, and clears them', async ({ page }) => {
+    await openLibraries(page)
+    await page.getByRole('button', { name: 'Add a library' }).click()
+    const sheet = page.getByTestId('source-editor')
+    await sheet.getByLabel('Name').fill('Behind a CDN')
+    await sheet.getByLabel('Catalog URL').fill('https://library.example/index.yaml')
+    await sheet.getByLabel('Redirect hosts (optional)').fill('https://cdn.example.com')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(sheet.getByText('Enter host names only')).toBeVisible()
+    await sheet.getByLabel('Redirect hosts (optional)').fill('cdn.example.com\nfiles.example.org')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(ROW(page, 'behind-a-cdn')).toBeVisible()
+
+    await page.reload()
+    await openLibraries(page)
+    await ROW(page, 'behind-a-cdn').getByRole('button', { name: /^Edit/ }).click()
+    await expect(sheet.getByLabel('Redirect hosts (optional)')).toHaveValue('cdn.example.com\nfiles.example.org')
+    await sheet.getByLabel('Redirect hosts (optional)').fill('')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await expect(sheet).toHaveCount(0)
+    await ROW(page, 'behind-a-cdn').getByRole('button', { name: /^Edit/ }).click()
+    await expect(sheet.getByLabel('Redirect hosts (optional)')).toHaveValue('')
+    // The specs share one server: leave it as it was found.
+    expect((await page.request.delete('/api/library/sources/behind-a-cdn')).ok()).toBe(true)
+  })
+})

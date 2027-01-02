@@ -217,6 +217,13 @@ the library to the redirect host. Any other redirect fails the refresh, and the 
 names the reason. The content keeps its own checks: the signature policy of the library and
 the digest of each entry.
 
+A library behind another CDN, object store or mirror can list those hosts in
+`redirectHosts` (**Redirect hosts** on the Libraries tab): at most eight plain host
+names, without a scheme, port or wildcard. The same rules apply to them as to the GitHub
+hosts. A redirect that stays on the host of the library is followed without listing it,
+still over https and still only to a public address. Sending `"redirectHosts": []` with
+`catalog-source-save` clears the list; a save without the field keeps it.
+
 The index has the same format as the other libraries (see
 [Catalog document and limits]({{% relref "/addons/contract-reference/packages-and-runtime#catalog-document-and-limits" %}})). A package that the named
 workflow run did not build and sign is refused at install.

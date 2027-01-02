@@ -60,6 +60,28 @@ var _ = Describe("WithRedirectHosts", func() {
 		}
 	})
 
+	It("follows a redirect to an origin host, and still only over https", func() {
+		base := client("https://203.0.113.2/asset", "203.0.113.9")
+		base.CheckRedirect = New(WithRedirectHosts("203.0.113.9"), WithRedirectOrigins("203.0.113.2")).CheckRedirect
+		resp, err := request(base)
+		Expect(err).NotTo(HaveOccurred())
+		DeferCleanup(resp.Body.Close)
+		Expect(hits.Load()).To(Equal(int32(1)))
+
+		plain := client("http://203.0.113.2/asset", "203.0.113.9")
+		plain.CheckRedirect = base.CheckRedirect
+		_, err = request(plain)
+		Expect(err).To(MatchError(ErrRedirectBlocked))
+	})
+
+	It("refuses an origin host that is not a public address", func() {
+		c := client("https://192.168.1.10/asset", "203.0.113.9")
+		c.CheckRedirect = New(WithRedirectHosts("203.0.113.9"), WithRedirectOrigins("192.168.1.10")).CheckRedirect
+		_, err := request(c)
+		Expect(err).To(MatchError(ErrRedirectBlocked))
+		Expect(hits.Load()).To(BeZero())
+	})
+
 	It("follows a redirect to an allowed https host and drops the first host's headers", func() {
 		resp, err := request(client("https://203.0.113.2/asset?sig=abc", "203.0.113.2"))
 		Expect(err).NotTo(HaveOccurred())

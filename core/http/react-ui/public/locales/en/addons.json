@@ -233,7 +233,8 @@
       "either": "Use the exact identity or the pattern, not both.",
       "sourceRepository": "Enter an https address, such as https://github.com/owner/repo.",
       "urlEmpty": "Enter the address of the index.",
-      "mirrors": "Each mirror must start with https://, http://, github:, oci:// or file://, and at most 8 are allowed."
+      "mirrors": "Each mirror must start with https://, http://, github:, oci:// or file://, and at most 8 are allowed.",
+      "redirectHosts": "Enter host names only, such as cdn.example.com, one per line and at most 8."
     },
     "fields": {
       "enabled": "Enabled",
@@ -248,7 +249,8 @@
       "sourceRepository": "Source repository (optional)",
       "kind": "Kind",
       "format": "Index format",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Redirect hosts (optional)"
     },
     "formats": {
       "library": "Library index",
@@ -262,7 +264,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify. An add-on verifies against a pattern only when the source repository is also set.",
       "sourceRepository": "The https address of the repository the signature must be made for, such as https://github.com/owner/repo. LocalAI compares it exactly with the signing certificate.",
       "format": "A library index uses the shared library entry shape. A gallery index is a model or backend gallery, as the gallery flags name it.",
-      "mirrors": "Fallback addresses, one per line, tried in order when the main address cannot be fetched."
+      "mirrors": "Fallback addresses, one per line, tried in order when the main address cannot be fetched.",
+      "redirectHosts": "Other hosts this library may redirect its downloads to, one per line. Its own host and the GitHub download hosts are already allowed."
     },
     "kind": {
       "addon": "Add-on",

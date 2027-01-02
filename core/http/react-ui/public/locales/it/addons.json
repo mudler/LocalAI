@@ -230,7 +230,8 @@
       "either": "Usa l'identità esatta o il pattern, non entrambi.",
       "sourceRepository": "Inserisci un indirizzo https, ad esempio https://github.com/owner/repo.",
       "urlEmpty": "Inserisci l'indirizzo dell'indice.",
-      "mirrors": "Ogni mirror deve iniziare con https://, http://, github:, oci:// o file://, e ne sono consentiti al massimo 8."
+      "mirrors": "Ogni mirror deve iniziare con https://, http://, github:, oci:// o file://, e ne sono consentiti al massimo 8.",
+      "redirectHosts": "Inserisci solo nomi host, come cdn.example.com, uno per riga e al massimo 8."
     },
     "fields": {
       "enabled": "Abilitata",
@@ -245,7 +246,8 @@
       "sourceRepository": "Repository di origine (facoltativo)",
       "kind": "Kind",
       "format": "Formato dell'indice",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Host di reindirizzamento (facoltativo)"
     },
     "hints": {
       "id": "Lettere minuscole, cifre e trattini. Non può cambiare in seguito.",
@@ -254,7 +256,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "L'indirizzo https del repository per il quale deve essere fatta la firma, ad esempio https://github.com/owner/repo. LocalAI lo confronta esattamente con il certificato di firma.",
       "format": "Un indice di libreria usa il formato di voce della libreria condivisa. Un indice di galleria è una galleria di modelli o di backend, come lo indicano i flag della galleria.",
-      "mirrors": "Indirizzi alternativi, uno per riga, tentati in ordine quando l'indirizzo principale non può essere recuperato."
+      "mirrors": "Indirizzi alternativi, uno per riga, tentati in ordine quando l'indirizzo principale non può essere recuperato.",
+      "redirectHosts": "Altri host verso cui questa libreria può reindirizzare i download, uno per riga. Il suo host e gli host di download di GitHub sono già consentiti."
     },
     "lastGood": "Ultimo caricamento {{when}}",
     "lastRefresh": "Aggiornata {{when}}, {{count}} voci",

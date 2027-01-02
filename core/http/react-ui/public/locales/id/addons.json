@@ -230,7 +230,8 @@
       "either": "Gunakan identitas persis atau pola, bukan keduanya.",
       "sourceRepository": "Masukkan alamat https, seperti https://github.com/owner/repo.",
       "urlEmpty": "Masukkan alamat indeks.",
-      "mirrors": "Setiap mirror harus dimulai dengan https://, http://, github:, oci://, atau file://, dan maksimal 8 mirror diperbolehkan."
+      "mirrors": "Setiap mirror harus dimulai dengan https://, http://, github:, oci://, atau file://, dan maksimal 8 mirror diperbolehkan.",
+      "redirectHosts": "Masukkan nama host saja, seperti cdn.example.com, satu per baris dan maksimal 8."
     },
     "fields": {
       "enabled": "Aktif",
@@ -245,7 +246,8 @@
       "sourceRepository": "Repositori sumber (opsional)",
       "kind": "Kind",
       "format": "Format indeks",
-      "mirrors": "Mirrors"
+      "mirrors": "Mirrors",
+      "redirectHosts": "Host pengalihan (opsional)"
     },
     "hints": {
       "id": "Huruf kecil, angka, dan tanda hubung. Tidak dapat diubah nanti.",
@@ -254,7 +256,8 @@
       "identityRegex": "An anchored pattern, from ^ to $, used instead of the exact identity. Backend libraries use it so builds from master and from tags both verify.",
       "sourceRepository": "Alamat https repositori yang tandatangnya harus dibuat, seperti https://github.com/owner/repo. LocalAI membandingkannya secara persis dengan sertifikat penandatangan.",
       "format": "Indeks pustaka menggunakan bentuk entri pustaka bersama. Indeks galeri adalah galeri model atau backend, seperti yang dinamai oleh flag galeri.",
-      "mirrors": "Alamat cadangan, satu per baris, dicoba berurutan saat alamat utama tidak dapat diambil."
+      "mirrors": "Alamat cadangan, satu per baris, dicoba berurutan saat alamat utama tidak dapat diambil.",
+      "redirectHosts": "Host lain yang boleh menjadi tujuan pengalihan unduhan pustaka ini, satu per baris. Host pustaka itu sendiri dan host unduhan GitHub sudah diizinkan."
     },
     "lastGood": "Terakhir dimuat {{when}}",
     "lastRefresh": "Disegarkan {{when}}, {{count}} entri",
