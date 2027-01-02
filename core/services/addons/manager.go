@@ -2389,6 +2389,9 @@ func (m *Manager) DeclaredCapabilities(ctx context.Context, id string, generatio
 	out.Events = slices.Clone(c.Events)
 	out.CredentialHosts = slices.Clone(c.CredentialHosts)
 	out.Subscribes = slices.Clone(c.Subscribes)
+	if c.Theme != nil {
+		out.Theme = c.Theme.Clone()
+	}
 	if c.ModelSearch != nil {
 		ms := *c.ModelSearch
 		ms.Sorts, ms.Filters = slices.Clone(ms.Sorts), slices.Clone(ms.Filters)
