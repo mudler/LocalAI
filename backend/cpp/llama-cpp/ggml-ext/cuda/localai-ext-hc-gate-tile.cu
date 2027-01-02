@@ -16,10 +16,30 @@
 // reads x from shared memory and the step does not wait on global memory. The weight rows come in 16-byte loads; the
 // scales of the weight blocks are laid out so that a thread reads those of its two rows in four float4 loads; the rows
 // of x are padded so that the four tokens a warp reads at once fall in other banks. Dynamic shared memory: 94,720 bytes
-// for F32 streams, 78,336 bytes for 16-bit streams (two blocks per SM on Jetson Thor and GB10).
+// for F32 streams, 78,336 bytes for 16-bit streams, and 4,608 bytes more with the staged stores below.
+//
+// Three schedules (every value is computed by the same thread with the same expressions in the same order in all of
+// them, so the bits are the same):
+//   0  the kernel as described above, with no bound on the registers. The compilers give it 206 to 246 registers for
+//      the archs of the backend build, so one block runs per SM.
+//   1  schedule 0 compiled for two blocks per SM (__launch_bounds__(256, 2): at most 128 registers). Only for a
+//      measurement.
+//   2  schedule 1, and the grid and the stores serve the memory: the values of the row are the first index of the grid
+//      and the tokens the second, so the blocks that run together read whole rows of x and write whole rows of the mix;
+//      and the mix of a step goes to shared memory first, then to global memory in 16-byte stores of whole 128-byte rows
+//      (one store of 4 floats per thread and step, in place of 4-byte stores of 8 values of 4 tokens per warp).
+// The choice is a property of the device: schedule 2 where the kernel of schedule 1 gets one block per SM (the memory
+// waits of the single block are not hidden by another one; GB10), else schedule 0, the kernel as it was. On a device
+// that fits two blocks (Jetson Thor) schedule 2 was slower, and schedule 1 is not measured end to end, so it keeps
+// schedule 0. LLAMA_LOCALAI_EXT_HC_GATE_SCHED (development, read once) forces one for a measurement: 0, 1 or 2; unset
+// the choice of the device.
 
 #include "localai-ext-hc-gate-tile.cuh"
 #include "localai-ext-rows16.cuh"
+
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
 
 #ifdef LOCALAI_EXT_CUDA
 
@@ -46,14 +66,17 @@ struct localai_ext_hct_layout {
     static constexpr int x_bytes   = EXT_HCT_TT*localai_ext_hct_xs<X>::v*(int) sizeof(X);
     static constexpr int sc_bytes  = EXT_HCT_TT*EXT_HCT_HC*4;
     static constexpr int buf_bytes = img_bytes + x_bytes + sc_bytes;
+    static constexpr int out_bytes = EXT_HCT_TT*(EXT_HCT_TI + 4)*4; // the mix of a step (schedule 2), rows padded by 4 floats
     static constexpr int total     = w_bytes + wd_bytes + wn_bytes + 2*buf_bytes;
+    static constexpr int total_mem = total + out_bytes;
     static_assert(2*buf_bytes >= EXT_HCT_HC*EXT_HCT_TI*EXT_HCT_WRAW, "the raw weight rows are staged in the buffers");
     static_assert(w_bytes % 16 == 0 && wd_bytes % 16 == 0 && wn_bytes % 16 == 0 && img_bytes % 16 == 0 && x_bytes % 16 == 0 &&
         sc_bytes % 16 == 0, "the parts of the shared memory must start on 16 bytes");
 };
 
-template <typename X>
-static __global__ void __launch_bounds__(256) localai_ext_hc_gate_tile_kernel(
+// MINB: the blocks per SM of __launch_bounds__; MEM: the grid order and the staged stores of schedule 2
+template <typename X, int MINB, bool MEM>
+static __global__ void __launch_bounds__(256, MINB) localai_ext_hc_gate_tile_kernel(
         const X * x, const float * w, const float * scales, const char * wq, const int64_t wq_nb1,
         const block_q8_1_mmq * y, float * dst,
         const int n_embd, const int64_t n_tokens, const int64_t sd0, const int64_t sd1, const float scale, const bool wq_aligned) {
@@ -72,12 +95,14 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_tile_kernel(
     float * s_wd  = (float *) (s_mem + L::w_bytes);
     float * s_wn  = (float *) (s_mem + L::w_bytes + L::wd_bytes);
     char  * s_buf = s_mem + L::w_bytes + L::wd_bytes + L::wn_bytes;
+    float * s_out = (float *) (s_buf + 2*L::buf_bytes); // MEM
+    constexpr int OS = EXT_HCT_TI + 4;                   // floats per token in s_out
 
     const int     lane   = threadIdx.x;
     const int     wp     = threadIdx.y;
     const int     tid    = wp*32 + lane;
-    const int     i0base = blockIdx.y*EXT_HCT_TI;
-    const int64_t tseg   = (int64_t) blockIdx.x*EXT_HCT_SEG;
+    const int     i0base = (MEM ? blockIdx.x : blockIdx.y)*EXT_HCT_TI;
+    const int64_t tseg   = (int64_t) (MEM ? blockIdx.y : blockIdx.x)*EXT_HCT_SEG;
     const int64_t tend   = tseg + EXT_HCT_SEG < n_tokens ? tseg + EXT_HCT_SEG : n_tokens;
 
     // the weight rows of the block and the norm weights of its 32 values: constants of the model, read before the
@@ -239,7 +264,7 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_tile_kernel(
             const int     il = ig*16 + tile_C::get_i(l);
             const int     tk = tg*8 + tile_C::get_j(l);
             const int64_t it = t0 + tk;
-            if (it >= n_tokens) {
+            if (!MEM && it >= n_tokens) {
                 continue;
             }
             // localai_ext_hc_norm_pre, with x, its row scale and w from shared memory
@@ -251,12 +276,26 @@ static __global__ void __launch_bounds__(256) localai_ext_hc_gate_tile_kernel(
                 const float wv = 1.0f / (1.0f + expf(-sum[ih][l]));
                 s += xv * wv;
             }
-            dst[(i0base + il)*sd0 + it*sd1] = scale * s;
+            if (MEM) {
+                s_out[tk*OS + il] = scale * s; // a token past the end: from the zeros of its inputs, not stored below
+            } else {
+                dst[(i0base + il)*sd0 + it*sd1] = scale * s;
+            }
         }
-        __syncthreads(); // every thread is done with buffer bf before the next step loads into it
+        __syncthreads(); // every thread is done with buffer bf before the next step loads into it (and s_out is complete)
+        if (MEM) {
+            // 8 threads of 16 bytes per token. The next write of s_out is after the __syncthreads of the next step.
+            const int     tk = tid / 8;
+            const int     c  = tid % 8;
+            const int64_t it = t0 + tk;
+            if (it < n_tokens) {
+                *(float4 *) (dst + i0base + it*sd1 + c*4) = *(const float4 *) (s_out + tk*OS + c*4);
+            }
+        }
     }
 #else
     GGML_UNUSED_VARS(x, w, scales, wq, wq_nb1, y, dst, n_embd, n_tokens, sd0, sd1, scale, wq_aligned);
+    GGML_UNUSED(MINB); GGML_UNUSED(MEM);
     NO_DEVICE_CODE;
 #endif // defined(AMPERE_MMA_AVAILABLE) && defined(CP_ASYNC_AVAILABLE)
 }
@@ -271,24 +310,88 @@ bool localai_ext_hc_gate_tile_use(const int device, const int64_t n_tokens, cons
     if (mode == 0 || !localai_ext_adapter::has_int8_mma(device)) {
         return false;
     }
-    const size_t need = rows16 ? localai_ext_hct_layout<half>::total : localai_ext_hct_layout<float>::total;
+    const size_t need = rows16 ? localai_ext_hct_layout<half>::total : localai_ext_hct_layout<float>::total; // schedule 1
     if (ggml_cuda_info().devices[device].smpbo < need) {
         return false;
     }
     return mode == 1 || (localai_dev::auto_ext_hc_gate_tile(localai_dev_props(device)) && n_tokens >= EXT_HCT_AUTO_MIN_T);
 }
 
+template <typename X, bool MEM>
+static int localai_ext_hct_smem() {
+    return MEM ? localai_ext_hct_layout<X>::total_mem : localai_ext_hct_layout<X>::total;
+}
+
+template <typename X, int MINB, bool MEM>
+static void localai_ext_hc_gate_tile_launch(const X * x, const float * w, const float * scales, const char * wq, int64_t wq_nb1,
+        const void * gq, float * dst, int n_embd, int64_t T, float scale, cudaStream_t stream) {
+    const int smem = localai_ext_hct_smem<X, MEM>();
+    CUDA_SET_SHARED_MEMORY_LIMIT((localai_ext_hc_gate_tile_kernel<X, MINB, MEM>), smem);
+    const unsigned nseg = (unsigned) ((T + EXT_HCT_SEG - 1)/EXT_HCT_SEG);
+    const unsigned nrow = (unsigned) (n_embd/EXT_HCT_TI);
+    const dim3 grid(MEM ? nrow : nseg, MEM ? nseg : nrow, 1);
+    const ggml_cuda_kernel_launch_params lp(grid, dim3(32, 8, 1), smem, stream);
+    ggml_cuda_kernel_launch(localai_ext_hc_gate_tile_kernel<X, MINB, MEM>, lp, x, w, scales, wq, wq_nb1, (const block_q8_1_mmq *) gq,
+        dst, n_embd, T, (int64_t) 1, (int64_t) n_embd, scale, (uintptr_t) wq % 16 == 0 && wq_nb1 % 16 == 0);
+    CUDA_CHECK(cudaGetLastError());
+}
+
+// LLAMA_LOCALAI_EXT_HC_GATE_SCHED, read once: 0, 1 or 2 forces that schedule; unset (or another value) -1, the choice of
+// the device
+static int localai_ext_hct_sched_forced() {
+    static const int v = [] {
+        const char * e = std::getenv("LLAMA_LOCALAI_EXT_HC_GATE_SCHED");
+        const int s = e != nullptr ? std::atoi(e) : -1;
+        return s >= 0 && s <= 2 ? s : -1;
+    }();
+    return v;
+}
+
+// The schedule of the device for streams of type X, computed once per device and type: 2 when the kernel of schedule 1
+// gets one block per SM and the device has the shared memory of schedule 2, else 0. One line on stderr per device and type.
+template <typename X>
+static int localai_ext_hct_sched_of(const int device) {
+    static std::mutex mtx;
+    static int sched[GGML_CUDA_MAX_DEVICES] = { 0 }; // the schedule plus 1; 0: not computed yet
+    std::lock_guard<std::mutex> lock(mtx);
+    if (sched[device] == 0) {
+        const int smem = localai_ext_hct_smem<X, false>();
+        CUDA_SET_SHARED_MEMORY_LIMIT((localai_ext_hc_gate_tile_kernel<X, 2, false>), smem);
+        int blocks = 0;
+        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&blocks, localai_ext_hc_gate_tile_kernel<X, 2, false>, 256, smem) != cudaSuccess) {
+            (void) cudaGetLastError();
+            blocks = 0;
+        }
+        const bool room = ggml_cuda_info().devices[device].smpbo >= (size_t) localai_ext_hct_layout<X>::total_mem;
+        sched[device] = (blocks == 1 && room ? 2 : 0) + 1;
+        const int forced = localai_ext_hct_sched_forced();
+        fprintf(stderr, "localai ext: hc gate tile kernel, device %d, %s streams: %d block(s) per SM, schedule %d%s\n", device,
+            sizeof(X) == 4 ? "F32" : "16-bit", blocks, forced >= 0 ? forced : sched[device] - 1,
+            forced >= 0 ? " (LLAMA_LOCALAI_EXT_HC_GATE_SCHED)" : "");
+    }
+    return sched[device] - 1;
+}
+
 template <typename X>
 static void localai_ext_hc_gate_tile_run(const X * x, const float * w, const float * scales, const char * wq, int64_t wq_nb1,
         const void * gq, float * dst, int n_embd, int64_t T, float scale, cudaStream_t stream) {
     GGML_ASSERT(n_embd % EXT_HCT_TI == 0);
-    const int smem = localai_ext_hct_layout<X>::total;
-    CUDA_SET_SHARED_MEMORY_LIMIT(localai_ext_hc_gate_tile_kernel<X>, smem);
-    const dim3 grid((unsigned) ((T + EXT_HCT_SEG - 1)/EXT_HCT_SEG), (unsigned) (n_embd/EXT_HCT_TI), 1);
-    const ggml_cuda_kernel_launch_params lp(grid, dim3(32, 8, 1), smem, stream);
-    ggml_cuda_kernel_launch(localai_ext_hc_gate_tile_kernel<X>, lp, x, w, scales, wq, wq_nb1, (const block_q8_1_mmq *) gq, dst,
-        n_embd, T, (int64_t) 1, (int64_t) n_embd, scale, (uintptr_t) wq % 16 == 0 && wq_nb1 % 16 == 0);
-    CUDA_CHECK(cudaGetLastError());
+    int device;
+    CUDA_CHECK(cudaGetDevice(&device));
+    const int forced = localai_ext_hct_sched_forced();
+    int sched = localai_ext_hct_sched_of<X>(device);
+    if (forced >= 0) {
+        sched = forced;
+    }
+    if (sched == 2 && ((uintptr_t) dst % 16 != 0 || (T + EXT_HCT_SEG - 1)/EXT_HCT_SEG > 65535 ||
+            ggml_cuda_info().devices[device].smpbo < (size_t) localai_ext_hct_layout<X>::total_mem)) {
+        sched = 0; // schedule 2 needs dst on 16 bytes, the segments in the second index of the grid and the room for s_out
+    }
+    switch (sched) {
+        case 0:  localai_ext_hc_gate_tile_launch<X, 1, false>(x, w, scales, wq, wq_nb1, gq, dst, n_embd, T, scale, stream); break;
+        case 2:  localai_ext_hc_gate_tile_launch<X, 2, true >(x, w, scales, wq, wq_nb1, gq, dst, n_embd, T, scale, stream); break;
+        default: localai_ext_hc_gate_tile_launch<X, 2, false>(x, w, scales, wq, wq_nb1, gq, dst, n_embd, T, scale, stream); break;
+    }
 }
 
 void localai_ext_hc_gate_tile(const float * x, const float * w, const float * scales, const char * wq, int64_t wq_nb1,

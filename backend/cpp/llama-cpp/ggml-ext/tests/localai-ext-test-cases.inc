@@ -70,7 +70,23 @@ struct test_localai_hc_pre : public test_case {
     test_group group(ggml_tensor *) override { return TEST_GROUP_OTHER; } // registered from other.cpp
 
     // exact: the output holds the node first, then the upstream nodes. The test fails when one value differs in its bits.
+    // LLAMA_LOCALAI_EXT_TEST_HASH=1: the inputs come from a fixed seed (the same in every run) and each case prints a hash of
+    // the bits of the output of the backend, so that two runs (for example two schedules of a kernel, selected by a
+    // variable) can be compared bit for bit. The CPU comparison of the case is still made.
+    static bool test_hash() {
+        static const bool on = [] { const char * e = getenv("LLAMA_LOCALAI_EXT_TEST_HASH"); return e != nullptr && atoi(e) != 0; }();
+        return on;
+    }
+
     double err(const float * a, const float * b, size_t n) override {
+        if (test_hash()) {
+            uint64_t h = 1469598103934665603ull; // FNV-1a over the bytes
+            const unsigned char * p = (const unsigned char *) a;
+            for (size_t i = 0; i < n*sizeof(float); i++) {
+                h = (h ^ p[i]) * 1099511628211ull;
+            }
+            printf("    hc.pre hash %s %s: %016llx\n", op_desc(nullptr).c_str(), vars().c_str(), (unsigned long long) h);
+        }
         if (!exact) {
             return test_case::err(a, b, n);
         }
@@ -90,16 +106,34 @@ struct test_localai_hc_pre : public test_case {
 
     // weights that keep the gate in the range of the sigmoid, so that an error in it shows in the output
     void initialize_tensors(ggml_context * ctx) override {
+        uint32_t seed = 12345;
         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
             const std::string name = ggml_get_name(t);
+            float lo = -1.0f, hi = 1.0f;
             if (name == "w_norm") {
-                init_tensor_uniform(t, 0.5f, 1.5f);
+                lo = 0.5f; hi = 1.5f;
             } else if (name == "w_down" || name == "w_inject") {
-                init_tensor_uniform(t, -0.08f, 0.08f);
+                lo = -0.08f; hi = 0.08f;
             } else if (name == "w_up") {
-                init_tensor_uniform(t, -0.15f, 0.15f);
+                lo = -0.15f; hi = 0.15f;
+            }
+            if (!test_hash()) {
+                init_tensor_uniform(t, lo, hi);
+                continue;
+            }
+            // the fixed seed of LLAMA_LOCALAI_EXT_TEST_HASH (one stream per tensor, in the order of the graph)
+            std::mt19937 gen(seed++);
+            std::uniform_real_distribution<float> dist(lo, hi);
+            std::vector<float> v(ggml_nelements(t));
+            for (float & f : v) {
+                f = dist(gen);
+            }
+            if (t->type == GGML_TYPE_F32) {
+                ggml_backend_tensor_set(t, v.data(), 0, v.size()*sizeof(float));
             } else {
-                init_tensor_uniform(t);
+                std::vector<uint8_t> q(ggml_nbytes(t));
+                ggml_quantize_chunk(t->type, v.data(), q.data(), 0, ggml_nrows(t), t->ne[0], nullptr);
+                ggml_backend_tensor_set(t, q.data(), 0, q.size());
             }
         }
     }
@@ -864,6 +898,10 @@ static void localai_ext_register_perf(std::vector<std::unique_ptr<test_case>> & 
     for (bool rows16 : { false, true }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 2048, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, rows16));
     }
+    // the gate tile kernel at the batches of a long prompt (16-bit streams, the Maximum level)
+    for (int64_t n_tokens : { 4096, 16384 }) {
+        test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, true));
+    }
     for (int64_t n_tokens : { 1, 4, 8, 16 }) {
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, true, false, false, true));
     }
@@ -899,6 +937,10 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
         }
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q5_K, split, false, true));
         test_cases.emplace_back(new test_localai_hc_pre(1024, 4, 256, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, false, true));
+        // the gate tile kernel (from 256 tokens): a segment and a half, whole segments, a long prompt
+        for (int64_t n_tokens : { 256, 384, 4096, 16384 }) {
+            test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, false, true));
+        }
     }
     // the streams of nemochonk: 2 to 4 streams, both row types, against the CPU reference and against the upstream nodes
     for (bool write : { false, true }) {
@@ -956,7 +998,7 @@ static void localai_ext_register_tests(std::vector<std::unique_ptr<test_case>> &
         // the integer gate kernels (dp4a and tensor cores, LLAMA_LOCALAI_EXT_HC_GATE_MMA): token counts around the step of 32
         // tokens and the block of 256 tokens of the tensor-core kernel, the two sides of the automatic limit of 1024 tokens,
         // and a ubatch of 8192
-        for (int64_t n_tokens : { 63, 64, 65, 255, 256, 287, 288, 289, 511, 513, 1023, 1024, 1025, 2047, 8192 }) {
+        for (int64_t n_tokens : { 63, 64, 65, 255, 256, 287, 288, 289, 511, 512, 513, 1023, 1024, 1025, 2047, 8192, 16384 }) {
             test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 256, n_tokens, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));
         }
         test_cases.emplace_back(new test_localai_hc_pre(2048, 4, 512, 257, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, split, true));
