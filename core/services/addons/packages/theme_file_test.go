@@ -4,6 +4,7 @@ package packages
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +24,20 @@ const themeManifestJSON = `{
 
 func themeInstaller(t *testing.T, level uint64) *Installer {
 	t.Helper()
-	return &Installer{Root: t.TempDir(), Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: level, OS: "linux", Arch: "amd64"}}
+	// StageFile refuses a root that other users can open, and t.TempDir is
+	// 0755. Name a folder below it, which StageFile makes private.
+	root := filepath.Join(t.TempDir(), "root")
+	// Commit makes the package read-only. Open it again so that TempDir can
+	// remove it; cleanups run last in, first out.
+	t.Cleanup(func() {
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				_ = os.Chmod(p, 0o700) // #nosec G302 -- a test folder
+			}
+			return nil
+		})
+	})
+	return &Installer{Root: root, Host: contract.HostCompatibility{Host: 1, API: contract.HostAPIVersion, Protocol: 1, SDK: 1, DataFormat: 1, FeatureLevel: level, OS: "linux", Arch: "amd64"}}
 }
 
 func themeZip(t *testing.T, manifest string, extra ...zipformat.Entry) string {
