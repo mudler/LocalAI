@@ -497,6 +497,7 @@ func (wd *WatchDog) RestoreState(state WatchDogState) {
 	// Sizes are registered once, when a model loads, so without them the
 	// size-aware eviction order is lost for every model loaded before the
 	// restart.
+	wd.modelSizes = make(map[string]int64, len(state.ModelSizes))
 	for k, v := range state.ModelSizes {
 		wd.modelSizes[k] = v
 	}
