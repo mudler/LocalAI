@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"math"
 	"unsafe"
 
 	pb "github.com/mudler/LocalAI/pkg/grpc/proto"
@@ -40,4 +41,25 @@ var _ = Describe("temperature", func() {
 
 		Expect(got).To(Equal([]float32{0.4, 0.4}))
 	})
+
+	DescribeTable("keeps an out-of-range temperature from hanging whisper.cpp",
+		func(requested, want float32) {
+			w := &Whisper{}
+			req := &pb.TranscriptRequest{Dst: speechAfterSilence("", 1), Language: "en", Temperature: requested}
+
+			_, err := w.AudioTranscription(context.Background(), req)
+			Expect(err).ToNot(HaveOccurred())
+
+			results := make(chan *pb.TranscriptStreamResponse, 8)
+			Expect(w.AudioTranscriptionStream(context.Background(), req, results)).To(Succeed())
+
+			Expect(got).To(Equal([]float32{want, want}))
+		},
+		Entry("upper bound", float32(1), float32(1)),
+		Entry("above 1", float32(1.5), float32(1)),
+		Entry("negative", float32(-1e9), float32(0)),
+		Entry("NaN", float32(math.NaN()), float32(0)),
+		Entry("+Inf", float32(math.Inf(1)), float32(0)),
+		Entry("-Inf", float32(math.Inf(-1)), float32(0)),
+	)
 })

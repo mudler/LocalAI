@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -186,6 +187,18 @@ func (w *Whisper) VAD(req *pb.VADRequest) (pb.VADResponse, error) {
 	}, nil
 }
 
+// whisperTemperature limits a request temperature to the range whisper.cpp can
+// decode. Its fallback schedule runs from the temperature up to 1.0, so a value
+// above 1 or NaN gives an empty schedule: no decode runs and whisper_full loops
+// forever. A large negative value makes the schedule very long.
+func whisperTemperature(t float32) float32 {
+	v := float64(t)
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0
+	}
+	return min(t, 1)
+}
+
 func (w *Whisper) AudioTranscription(ctx context.Context, opts *pb.TranscriptRequest) (pb.TranscriptResult, error) {
 	if err := ctx.Err(); err != nil {
 		return pb.TranscriptResult{}, status.Error(codes.Canceled, "transcription cancelled")
@@ -243,7 +256,7 @@ func (w *Whisper) AudioTranscription(ctx context.Context, opts *pb.TranscriptReq
 		wg.Wait()
 	}()
 
-	ret := CppTranscribe(opts.Threads, opts.Language, opts.Translate, opts.Diarize, data, uintptr(len(data)), segsLenPtr, opts.Prompt, opts.Temperature)
+	ret := CppTranscribe(opts.Threads, opts.Language, opts.Translate, opts.Diarize, data, uintptr(len(data)), segsLenPtr, opts.Prompt, whisperTemperature(opts.Temperature))
 	if ret == 2 {
 		return pb.TranscriptResult{}, status.Error(codes.Canceled, "transcription cancelled")
 	}
@@ -379,7 +392,7 @@ func (w *Whisper) AudioTranscriptionStream(ctx context.Context, opts *pb.Transcr
 
 	segsLen := uintptr(0xdeadbeef)
 	segsLenPtr := unsafe.Pointer(&segsLen)
-	ret := CppTranscribe(opts.Threads, opts.Language, opts.Translate, opts.Diarize, data, uintptr(len(data)), segsLenPtr, opts.Prompt, opts.Temperature)
+	ret := CppTranscribe(opts.Threads, opts.Language, opts.Translate, opts.Diarize, data, uintptr(len(data)), segsLenPtr, opts.Prompt, whisperTemperature(opts.Temperature))
 	if ret == 2 {
 		return status.Error(codes.Canceled, "transcription cancelled")
 	}
