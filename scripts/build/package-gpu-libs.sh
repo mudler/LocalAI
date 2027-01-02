@@ -916,12 +916,9 @@ package_intel_libs() {
     # differently and keep using the host's driver, so copying one for them would
     # add several hundred megabytes that nothing would ever load.
     #
-    # Only the Level Zero side is copied. llama.cpp reaches an Intel GPU through
-    # Level Zero, which hands the driver ready-compiled programs and so needs
-    # only the compiler's back end. The OpenCL driver can be handed source code
-    # instead, so it also needs the compiler's front end, and that pulls in a
-    # copy of clang: around 139 MB for a path nothing here takes. A user who
-    # wants OpenCL has their machine's own.
+    # oneDNN compiles an OpenCL probe to check for fused attention. A host
+    # driver can fail that probe when it loads our version of IGC. Ship the
+    # matching OpenCL driver and compiler front end alongside Level Zero.
     case "${BUILD_TYPE:-}" in
         sycl*)
             local intel_driver_lib_dirs
@@ -930,12 +927,17 @@ package_intel_libs() {
                 intel_driver_lib_dirs=(${INTEL_DRIVER_LIB_DIRS})
             else
                 intel_driver_lib_dirs=(
+                    "/usr/lib/x86_64-linux-gnu/intel-opencl"
                     "/usr/lib/x86_64-linux-gnu"
                     "/usr/lib"
                 )
             fi
             local driver_libs=(
                 "libze_intel_gpu.so*"   # the driver Level Zero talks to
+                "libigdrcl.so*"         # the driver OpenCL talks to
+                "libigdfcl.so*"         # the OpenCL compiler front end
+                "libopencl-clang*.so*"  # clang libraries the OpenCL compiler uses
+                "libiga64.so*"          # Intel Graphics Assembler
                 "libigc.so*"            # turns compute programs into instructions for the card
                 "libigdgmm.so*"         # manages graphics memory
             )
