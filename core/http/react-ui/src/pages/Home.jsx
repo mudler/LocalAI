@@ -18,7 +18,9 @@ import ChatComposer from '../components/chat/ChatComposer'
 import { useChatEgress } from '../hooks/useChatEgress'
 import { useChatDeleted } from '../hooks/useChatDelete'
 import { useChatSandboxProfile } from '../hooks/useChatSandboxProfile'
+import { useChatHostCommands } from '../hooks/useChatHostCommands'
 import { errorKey as sandboxProfileErrorKey } from '../utils/chatSandboxProfile'
+import { errorKey as hostCommandsErrorKey } from '../utils/chatHostCommands'
 import { useDraftReach } from '../hooks/useChatReach'
 import { levelOf } from '../utils/chatReach'
 // eslint-disable-next-line no-unused-vars -- used as JSX
@@ -167,6 +169,8 @@ export default function Home() {
   // The sandbox profile and the network of the new chat: picked here, and part
   // of the request that creates it (createChat).
   const sandboxProfile = useChatSandboxProfile(null, 0)
+  const hostCommands = useChatHostCommands(null, 0)
+  const { draftPick: pickedHostCommands } = hostCommands
   const egress = useChatEgress(null, 0, { model: composer.draftModel, agentId: composer.agentId, profilesApply: Boolean(sandboxProfile.applies) })
   const { draftPick: pickedProfile } = sandboxProfile
   const { draftPick: pickedNetwork } = egress
@@ -525,10 +529,12 @@ export default function Home() {
     let chat
     try {
       chat = await chatsApi.create(draftModel, undefined, agentId, false, drafted || undefined, incognito ? undefined : (projectId || undefined),
-        { sandboxProfile: pickedProfile(), network: pickedNetwork() })
+        { sandboxProfile: pickedProfile(), network: pickedNetwork(), hostCommands: pickedHostCommands() })
     } catch (e) {
       const key = sandboxProfileErrorKey(e)
-      throw key ? new Error(tc(`sandboxProfile.${key}`)) : e
+      if (key) throw new Error(tc(`sandboxProfile.${key}`))
+      const hostKey = hostCommandsErrorKey(e)
+      throw hostKey ? new Error(tc(`hostCommands.${hostKey}`)) : e
     }
     if (incognito) rememberIncognitoChat(chat.id, chat.incognito || incognito)
     // The shared projects picked in the composer are pulled into the new chat.
@@ -550,7 +556,7 @@ export default function Home() {
       }
     }
     return chat
-  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedNetwork, incognito])
+  }, [draftModel, agentId, projectId, pulledDraft, draftEffort, switches, composer.plugins, addToast, tpj, tch, tc, pickedProfile, pickedHostCommands, pickedNetwork, incognito])
   const doSubmit = useCallback(async (override) => {
     const own = typeof override !== 'string'
     let text = (own ? message : override).trim()
@@ -998,6 +1004,7 @@ export default function Home() {
             <ChatComposer
               composer={composer}
               sandboxProfile={sandboxProfile}
+              hostCommands={hostCommands}
               egress={egress}
               filesOn={chatServer.files && incognito !== ZERO_RETENTION}
               loadedIds={loadedIds}

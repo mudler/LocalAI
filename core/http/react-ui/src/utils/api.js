@@ -281,13 +281,14 @@ export const chatsApi = {
   // switches are the drafted switches of a new chat (useChatSwitches): the
   // chat is stored with them.
   // picks are the sandbox profile and the network preset of a new chat,
-  // { sandboxProfile, network }, each empty to keep what a new chat has.
+  // { sandboxProfile, network, hostCommands }, each empty to keep what a new chat has.
   create: (model, title, agentId, assistant, switches, projectId, picks) => postJSON(API_CONFIG.endpoints.chats, {
     ...(model ? { model } : {}), ...(title ? { title } : {}), ...(agentId ? { agent_id: agentId } : {}),
     ...(assistant ? { assistant: true } : {}), ...(switches ? { switches } : {}),
     ...(projectId ? { project_id: projectId } : {}),
     ...(picks?.sandboxProfile ? { sandbox_profile: picks.sandboxProfile } : {}),
     ...(picks?.network ? { network: picks.network } : {}),
+    ...(picks?.hostCommands ? { host_commands: true } : {}),
   }),
   get: (id) => fetchJSON(API_CONFIG.endpoints.chat(id)),
   delete: (id) => fetchJSON(API_CONFIG.endpoints.chat(id), { method: 'DELETE' }),
@@ -692,6 +693,16 @@ export const chatSandboxProfileApi = {
   list: () => fetchJSON('/api/chats/sandbox-profiles'),
   admin: () => fetchJSON('/api/chats/admin/sandbox-profiles'),
   prepare: (id) => fetchJSON(`/api/chats/admin/sandbox-profiles/${enc(id)}/prepare`, { method: 'POST' }),
+}
+
+// Where the commands of a chat run: in the add-on that isolates them, or, for
+// an administrator who chose so for this chat only, on this machine. get/set
+// are the chat's own choice; draft is what a chat that does not exist yet may
+// choose.
+export const chatHostCommandsApi = {
+  get: (chat) => fetchJSON(`/api/chats/${enc2(chat)}/host-commands`),
+  set: (chat, enabled) => fetchJSON(`/api/chats/${enc2(chat)}/host-commands`, { method: 'PUT', body: JSON.stringify({ enabled }) }),
+  draft: () => fetchJSON('/api/chats/host-commands'),
 }
 
 // The built-in chat tools an add-on may replace (Settings > Tools) and the

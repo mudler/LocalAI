@@ -1952,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Executar nesta máquina",
+    "offNote": "Os comandos deste chat são executados no sandbox.",
+    "onNote": "Os comandos deste chat são executados diretamente nesta máquina.",
+    "warning": "Sem isolamento. Os comandos podem ler o que o LocalAI pode ler e acessar sua rede. Afeta apenas este chat.",
+    "asks": "Cada comando aguarda o seu sim.",
+    "inactive": "O servidor não pode fazer isso para este chat agora, então os comandos dele continuam sendo executados no sandbox.",
+    "notAllowed": "Somente um administrador pode ativar isto, e somente quando o servidor executa comandos nesta máquina.",
+    "adminError": "Somente um administrador pode executar os comandos de um chat nesta máquina.",
+    "offError": "Este servidor não executa comandos nesta máquina.",
+    "noSandboxError": "Nenhum sandbox está instalado, então não há nada a contornar.",
+    "chatError": "Este chat não pode executar comandos nesta máquina.",
+    "saveError": "Não foi possível salvar a escolha."
+  },
   "harness": {
     "title": "A janela de contexto deste modelo é pequena demais para o chat",
     "admin": {

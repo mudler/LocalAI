@@ -2258,6 +2258,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Run on this machine",
+    "offNote": "Commands of this chat run in the sandbox.",
+    "onNote": "Commands of this chat run directly on this machine.",
+    "warning": "No isolation. Commands can read what LocalAI can read and reach your network. Only this chat is affected.",
+    "asks": "Each command waits for your yes.",
+    "inactive": "The server cannot do this for this chat now, so its commands still run in the sandbox.",
+    "notAllowed": "Only an administrator can turn this on, and only when the server runs commands on this machine.",
+    "adminError": "Only an administrator can run the commands of a chat on this machine.",
+    "offError": "This server does not run commands on this machine.",
+    "noSandboxError": "No sandbox is installed, so there is nothing to bypass.",
+    "chatError": "This chat cannot run commands on this machine.",
+    "saveError": "The choice could not be saved."
+  },
   "harness": {
     "title": "The context window of this model is too small for the chat",
     "admin": {

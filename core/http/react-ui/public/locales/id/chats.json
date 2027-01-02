@@ -1952,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Jalankan di mesin ini",
+    "offNote": "Perintah chat ini berjalan di sandbox.",
+    "onNote": "Perintah chat ini berjalan langsung di mesin ini.",
+    "warning": "Tanpa isolasi. Perintah dapat membaca apa yang dapat dibaca LocalAI dan menjangkau jaringan Anda. Hanya chat ini yang terpengaruh.",
+    "asks": "Setiap perintah menunggu persetujuan Anda.",
+    "inactive": "Server tidak dapat melakukannya untuk chat ini sekarang, jadi perintahnya tetap berjalan di sandbox.",
+    "notAllowed": "Hanya administrator yang dapat mengaktifkannya, dan hanya saat server menjalankan perintah di mesin ini.",
+    "adminError": "Hanya administrator yang dapat menjalankan perintah sebuah chat di mesin ini.",
+    "offError": "Server ini tidak menjalankan perintah di mesin ini.",
+    "noSandboxError": "Tidak ada sandbox yang terpasang, jadi tidak ada yang perlu dilewati.",
+    "chatError": "Chat ini tidak dapat menjalankan perintah di mesin ini.",
+    "saveError": "Pilihan tidak dapat disimpan."
+  },
   "harness": {
     "title": "Jendela konteks model ini terlalu kecil untuk chat",
     "admin": {

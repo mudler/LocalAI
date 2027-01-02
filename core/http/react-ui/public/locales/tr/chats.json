@@ -2258,6 +2258,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Bu makinede çalıştır",
+    "offNote": "Bu sohbetin komutları sanal alanda (sandbox) çalışır.",
+    "onNote": "Bu sohbetin komutları doğrudan bu makinede çalışır.",
+    "warning": "Yalıtım yok. Komutlar LocalAI'ın okuyabildiği her şeyi okuyabilir ve ağınıza erişebilir. Yalnızca bu sohbet etkilenir.",
+    "asks": "Her komut onayınızı bekler.",
+    "inactive": "Sunucu şu anda bu sohbet için bunu yapamıyor, bu yüzden komutları yine sanal alanda çalışır.",
+    "notAllowed": "Bunu yalnızca bir yönetici açabilir ve yalnızca sunucu komutları bu makinede çalıştırıyorsa.",
+    "adminError": "Bir sohbetin komutlarını bu makinede yalnızca bir yönetici çalıştırabilir.",
+    "offError": "Bu sunucu komutları bu makinede çalıştırmaz.",
+    "noSandboxError": "Kurulu bir sanal alan yok, bu yüzden atlanacak bir şey yok.",
+    "chatError": "Bu sohbet komutları bu makinede çalıştıramaz.",
+    "saveError": "Seçim kaydedilemedi."
+  },
   "harness": {
     "title": "Bu modelin bağlam penceresi sohbet için çok küçük",
     "admin": {

@@ -1952,6 +1952,20 @@
       }
     }
   },
+  "hostCommands": {
+    "label": "Auf diesem Rechner ausführen",
+    "offNote": "Befehle dieses Chats laufen in der Sandbox.",
+    "onNote": "Befehle dieses Chats laufen direkt auf diesem Rechner.",
+    "warning": "Keine Isolation. Befehle können lesen, was LocalAI lesen kann, und Ihr Netzwerk erreichen. Nur dieser Chat ist betroffen.",
+    "asks": "Jeder Befehl wartet auf Ihr Ja.",
+    "inactive": "Der Server kann das für diesen Chat gerade nicht tun, daher laufen seine Befehle weiter in der Sandbox.",
+    "notAllowed": "Nur ein Administrator kann das einschalten, und nur wenn der Server Befehle auf diesem Rechner ausführt.",
+    "adminError": "Nur ein Administrator kann die Befehle eines Chats auf diesem Rechner ausführen.",
+    "offError": "Dieser Server führt keine Befehle auf diesem Rechner aus.",
+    "noSandboxError": "Es ist keine Sandbox installiert, daher gibt es nichts zu umgehen.",
+    "chatError": "Dieser Chat kann keine Befehle auf diesem Rechner ausführen.",
+    "saveError": "Die Auswahl konnte nicht gespeichert werden."
+  },
   "harness": {
     "title": "Das Kontextfenster dieses Modells ist für den Chat zu klein",
     "admin": {
