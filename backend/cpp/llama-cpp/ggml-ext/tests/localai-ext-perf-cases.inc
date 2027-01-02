@@ -6,6 +6,10 @@
 //
 //   LOCALAI_MOE_FP4_PERF       `copies` nodes localai.moe.fp4 on the same inputs, summed
 //   LOCALAI_MOE_FP4_UPSTREAM   `copies` times the upstream nodes the node stands for (with the fusions of the backend), summed
+//   LOCALAI_MOE_FP4_GATETIME   the node with gate tile `tile` (0 to 6, flags; LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE decides
+//                              for the others). For the time of the gate+up product, run it with LLAMA_LOCALAI_EXT_TRACE=2
+//                              and take the median of the gate= field of the "moe.fp4 times" lines.
+// The routes of every case are drawn over all the experts (the ids of init_mul_mat_id_ids name the first top_k experts only).
 //
 // The perf mode of test-backend-ops repeats only the last node of a graph, so each case holds its copies itself and
 // reports a size that makes the harness run the graph once per measurement: the time it prints is the time of one graph,
@@ -25,14 +29,15 @@ struct test_localai_moe_fp4_perf : public test_case {
     const int     copies;
     const bool    upstream;
     const int     rows; // 0: the node with the first tile of the down kernel (the default is the second one)
+    const int     tile; // -1: the switch decides; 0 to 6: the gate tile
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
-        return upstream ? "LOCALAI_MOE_FP4_UPSTREAM" : "LOCALAI_MOE_FP4_PERF";
+        return upstream ? "LOCALAI_MOE_FP4_UPSTREAM" : tile >= 0 ? "LOCALAI_MOE_FP4_GATETIME" : "LOCALAI_MOE_FP4_PERF";
     }
 
     std::string vars() override {
-        return VARS_TO_STR7(n_embd, n_ff, n_expert, top_k, n_tokens, copies, rows);
+        return VARS_TO_STR7(n_embd, n_ff, n_expert, top_k, n_tokens, copies, rows) + ",tile=" + std::to_string(tile);
     }
 
     bool run_whole_graph() override { return true; }
@@ -44,8 +49,8 @@ struct test_localai_moe_fp4_perf : public test_case {
         return (size_t) 64 << 30;
     }
 
-    test_localai_moe_fp4_perf(int64_t n_embd, int64_t n_ff, int64_t n_expert, int64_t top_k, int64_t n_tokens, int copies, bool upstream, int rows = 1)
-        : n_embd(n_embd), n_ff(n_ff), n_expert(n_expert), top_k(top_k), n_tokens(n_tokens), copies(copies), upstream(upstream), rows(rows) {}
+    test_localai_moe_fp4_perf(int64_t n_embd, int64_t n_ff, int64_t n_expert, int64_t top_k, int64_t n_tokens, int copies, bool upstream, int rows = 1, int tile = -1)
+        : n_embd(n_embd), n_ff(n_ff), n_expert(n_expert), top_k(top_k), n_tokens(n_tokens), copies(copies), upstream(upstream), rows(rows), tile(tile) {}
 
     void initialize_tensors(ggml_context * ctx) override {
         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
@@ -110,7 +115,8 @@ struct test_localai_moe_fp4_perf : public test_case {
         for (int c = 0; c < copies; c++) {
             ggml_tensor * cur = nullptr;
             if (!upstream) {
-                cur = localai_ext_moe_fp4_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down, LOCALAI_EXT_MOE_FP4_FORCE | (rows ? 0 : LOCALAI_EXT_MOE_FP4_JOBS), 0);
+                cur = localai_ext_moe_fp4_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down, LOCALAI_EXT_MOE_FP4_FORCE | (rows ? 0 : LOCALAI_EXT_MOE_FP4_JOBS) |
+                    (tile >= 0 ? (tile + 1) << LOCALAI_EXT_MOE_FP4_UP_SHIFT : 0), 0);
             } else {
                 // the nodes of build_moe_ffn from the expert input to the sum
                 ggml_tensor * in = ggml_reshape_3d(ctx, x, n_embd, 1, n_tokens);
@@ -146,6 +152,12 @@ static void localai_ext_register_perf_tests(std::vector<std::unique_ptr<test_cas
         }
         if (n_tokens >= 1024) {
             test_cases.emplace_back(new test_localai_moe_fp4_perf(2048, 512, 256, 8, n_tokens, copies, false, 0));
+        }
+    }
+    // the gate tiles at the widths of a prompt chunk, one node a graph
+    for (int64_t n_tokens : { 512, 1024, 2048, 4096, 8192, 16384 }) {
+        for (int tile = 0; tile <= 6; tile++) {
+            test_cases.emplace_back(new test_localai_moe_fp4_perf(2048, 512, 256, 8, n_tokens, 1, false, 1, tile));
         }
     }
 }

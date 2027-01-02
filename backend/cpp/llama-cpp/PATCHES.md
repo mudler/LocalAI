@@ -8117,6 +8117,18 @@ the SiLU, the product and the weighted sum between them. The node does the same 
    all the jobs for one tile of 64 output rows, then the next 64 rows: the part of the output that is
    written stays small. `LLAMA_LOCALAI_EXT_MOE_FP4_ROWS=0` (measurement only) keeps the first tile (128
    values per step, the tasks go over the rows of one job first). Both give the same bits.
+6. Gate tile. `LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE`, read once, selects the tile of the gate+up product: `2` (unset) 64
+   assignments x 128 rows a branch with a K step of 256 and 2 stages (a job list of its own); `0` 128 x 128 rows, K 128, 3
+   stages (the tile before); `1` 128 x 64, K 256, 2 stages; `3` 192 x 64, K 256, 2 stages; `4` 128 x 64, K 128, 4 stages; `5`
+   64 x 64, K 256, 3 stages; `6` 256 x 64, K 128, 3 stages. A tile of two branches with 128 rows and a K step of 256 needs 106
+   KB of shared memory, more than a block has on 12.x, so the K 256 tiles take 64 rows a branch or 64 assignments (the K-stage
+   idea is the one of Basalt, MIT; the idea only, no code is taken). A warp still holds 32 rows of each branch and each value
+   is the same chain of MMAs over K, so every tile gives the bits of tile `0` (op test `LOCALAI_MOE_FP4_GATE`: the node with
+   each tile against tile `0` in one graph, routes drawn over all the experts; 42 cases). Gate+up product on GB10 (2,190 MHz
+   of 3,003, Qwen4 shape 2048 x 512, 256 experts, top 8, routes over all the experts, trace level 2, 4 processes a cell in
+   both orders): tile `0` 1.48, 1.51, 1.56, 1.88, 2.48 and 4.49 ms at 512, 1,024, 2,048, 4,096, 8,192 and 16,384 tokens; tile
+   `2` 3.4%, 3.2%, 1.6%, 12.5%, 6.6% and 5.0% shorter, and every process of tile `2` is shorter than every process of tile `0`
+   at each width. The other tiles are longer at 4,096 tokens (tile `1` 12% longer). Tile `2` is the default at every width.
 
 The order of the adds. Several experts of a token add into one output row from different blocks, in an
 order that is not fixed. Each term is first rounded to a multiple of a power of two chosen per token from a

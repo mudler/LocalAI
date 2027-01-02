@@ -174,6 +174,23 @@ static inline int moe_mxfp4_up_tile(int n_tokens) {
     const int n = moe_mxfp4_up();
     return n >= 0 ? n : n_tokens > 8192 ? 9 : 1;
 }
+// Development selector of the NVFP4 form of localai.moe.fp4, not a model option: LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE=n picks
+// the tile of its gate+up product (the gate tiles in localai-ext-moe-fp4.cu, 0 to 6; 0 128 assignments x 128 rows a branch,
+// K step 128, 3 stages; 2 64 assignments x 128 rows, K step 256, 2 stages). Every tile gives the same bits: only the time
+// changes. Unset (-1 here): tile 2. Read once.
+static inline int moe_fp4_gate() {
+    static const int n = [] {
+        const char * v = std::getenv("LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE");
+        const int x = v != nullptr && *v ? std::atoi(v) : -1;
+        return x >= 0 && x <= 6 ? x : -1;
+    }();
+    return n;
+}
+static inline int moe_fp4_gate_tile(int n_tokens) {
+    (void) n_tokens;
+    const int n = moe_fp4_gate();
+    return n >= 0 ? n : 2;
+}
 // Measurement knob of localai.moe.fp4: LLAMA_LOCALAI_EXT_MOE_FP4_MIN_T, the smallest batch in tokens that the model
 // builder gives to the node. Unset: LOCALAI_EXT_MOE_FP4_MIN_TOKENS. Not a model option. Read once.
 #define LOCALAI_EXT_MOE_FP4_MIN_TOKENS 256

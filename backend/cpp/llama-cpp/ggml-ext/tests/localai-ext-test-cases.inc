@@ -175,6 +175,10 @@ struct test_localai_hc_pre : public test_case {
 //   LOCALAI_MOE_FP4_ERR    the node and the upstream nodes it stands for in one graph. The CPU side of the node does
 //                          not quantise the inputs (the value both approximate). The test prints the error of the node
 //                          and of the upstream nodes against it and fails when the node is more than 10% worse.
+//   LOCALAI_MOE_FP4_GATE   the node with gate tile `tile` (flags, LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE) and with tile 0 in
+//                          one graph: the same bits. With `uniform` each token takes top_k distinct experts drawn at random
+//                          from all of them, as a trained router spreads a batch (init_mul_mat_id_ids gives every token
+//                          the experts 0 to top_k - 1).
 struct test_localai_moe_fp4 : public test_case {
     const int64_t n_embd;
     const int64_t n_ff;
@@ -186,22 +190,26 @@ struct test_localai_moe_fp4 : public test_case {
     const bool    scales;   // the weights have a scale per expert
     const bool    ids_view; // the ids are the first rows of a larger tensor, as a top-k view
     const bool    skewed;   // a few experts take most of the tokens and the input has a heavy tail, as in a model
+    const int     tile;     // the gate tile (mode 4): 0 to 6
+    const bool    uniform;  // routes drawn at random over all the experts
 
     std::string op_desc(ggml_tensor * t) override {
         GGML_UNUSED(t);
-        return mode == 0 ? "LOCALAI_MOE_FP4" : mode == 1 ? "LOCALAI_MOE_FP4_SAME" : mode == 2 ? "LOCALAI_MOE_FP4_ERR" : "LOCALAI_MOE_FP4_ROWS";
+        return mode == 0 ? "LOCALAI_MOE_FP4" : mode == 1 ? "LOCALAI_MOE_FP4_SAME" : mode == 2 ? "LOCALAI_MOE_FP4_ERR" :
+            mode == 4 ? "LOCALAI_MOE_FP4_GATE" : "LOCALAI_MOE_FP4_ROWS";
     }
 
     std::string vars() override {
         return VARS_TO_STR5(n_embd, n_ff, n_expert, top_k, n_tokens) + ",skip=" + std::to_string(skip) +
-            ",scales=" + std::to_string(scales) + ",ids_view=" + std::to_string(ids_view) + ",skewed=" + std::to_string(skewed);
+            ",scales=" + std::to_string(scales) + ",ids_view=" + std::to_string(ids_view) + ",skewed=" + std::to_string(skewed) +
+            ",tile=" + std::to_string(tile) + ",uniform=" + std::to_string(uniform);
     }
 
     // the CPU reference makes the same quantised values; a rare other choice between two scale candidates of nearly the
     // same error stays below this
     double max_nmse_err(ggml_backend_t backend) override {
         GGML_UNUSED(backend);
-        return mode == 0 ? 5e-4 : mode == 1 ? 0.0 : mode == 2 ? 0.5 : 1e-6;
+        return mode == 0 ? 5e-4 : mode == 1 || mode == 4 ? 0.0 : mode == 2 ? 0.5 : 1e-6;
     }
 
     bool run_whole_graph() override { return true; }
@@ -212,7 +220,7 @@ struct test_localai_moe_fp4 : public test_case {
             return test_case::err(a, b, n);
         }
         const size_t half = n / 2;
-        if (mode == 1) {
+        if (mode == 1 || mode == 4) {
             size_t bad = 0;
             for (size_t i = 0; i < half; i++) {
                 bad += memcmp(&a[i], &a[half + i], sizeof(float)) != 0;
@@ -265,9 +273,9 @@ struct test_localai_moe_fp4 : public test_case {
     }
 
     test_localai_moe_fp4(int64_t n_embd = 2048, int64_t n_ff = 512, int64_t n_expert = 256, int64_t top_k = 8, int64_t n_tokens = 130,
-            int mode = 0, bool skip = false, bool scales = true, bool ids_view = false, bool skewed = false)
+            int mode = 0, bool skip = false, bool scales = true, bool ids_view = false, bool skewed = false, int tile = 0, bool uniform = false)
         : n_embd(n_embd), n_ff(n_ff), n_expert(n_expert), top_k(top_k), n_tokens(n_tokens), mode(mode), skip(skip), scales(scales),
-          ids_view(ids_view), skewed(skewed) {}
+          ids_view(ids_view), skewed(skewed), tile(tile), uniform(uniform) {}
 
     void initialize_tensors(ggml_context * ctx) override {
         for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
@@ -287,6 +295,30 @@ struct test_localai_moe_fp4 : public test_case {
             }
         }
         init_mul_mat_id_ids(ctx, (int) n_expert, skip);
+        if (uniform) {
+            std::default_random_engine urng(1234);
+            for (ggml_tensor * t = ggml_get_first_tensor(ctx); t != nullptr; t = ggml_get_next_tensor(ctx, t)) {
+                if (t->type != GGML_TYPE_I32 || ggml_is_view_op(t->op)) {
+                    continue;
+                }
+                std::vector<int32_t> all(n_expert);
+                for (int64_t r = 0; r < ggml_nrows(t); r++) {
+                    for (int64_t e = 0; e < n_expert; e++) {
+                        all[e] = (int32_t) e;
+                    }
+                    std::vector<int32_t> data(t->ne[0]);
+                    for (int64_t i = 0; i < t->ne[0]; i++) {
+                        std::uniform_int_distribution<int64_t> pick(i, n_expert - 1); // a partial shuffle: distinct experts
+                        std::swap(all[i], all[pick(urng)]);
+                        data[i] = all[i % n_expert];
+                    }
+                    if (skip) {
+                        mask_skipped_ids(data, r);
+                    }
+                    ggml_backend_tensor_set(t, data.data(), r*t->nb[1], t->ne[0]*sizeof(int32_t));
+                }
+            }
+        }
         if (!skewed) {
             return;
         }
@@ -374,7 +406,8 @@ struct test_localai_moe_fp4 : public test_case {
             ggml_set_name(s_down, "s_down");
         }
 
-        const int flags = LOCALAI_EXT_MOE_FP4_FORCE | (mode == 2 ? LOCALAI_EXT_MOE_FP4_EXACT : 0);
+        const int flags = LOCALAI_EXT_MOE_FP4_FORCE | (mode == 2 ? LOCALAI_EXT_MOE_FP4_EXACT : 0) |
+            (mode == 4 ? (tile + 1) << LOCALAI_EXT_MOE_FP4_UP_SHIFT : 0);
         ggml_tensor * node = localai_ext_moe_fp4_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down, flags, 0);
         ggml_set_name(node, "localai_moe_fp4");
 
@@ -386,6 +419,11 @@ struct test_localai_moe_fp4 : public test_case {
             ggml_tensor * again = localai_ext_moe_fp4_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down,
                 flags | (mode == 3 ? LOCALAI_EXT_MOE_FP4_JOBS : 0), 0);
             out = ggml_concat(ctx, flat(node), flat(again), 0);
+        } else if (mode == 4) {
+            // tile 0 on the same inputs
+            const int flags0 = LOCALAI_EXT_MOE_FP4_FORCE | (1 << LOCALAI_EXT_MOE_FP4_UP_SHIFT);
+            ggml_tensor * ref = localai_ext_moe_fp4_new(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down, flags0, 0);
+            out = ggml_concat(ctx, flat(node), flat(ref), 0);
         } else if (mode == 2) {
             out = ggml_concat(ctx, flat(node), flat(upstream(ctx, x, ids, weights, w_gate, w_up, w_down, s_gate, s_up, s_down)), 0);
         }
@@ -622,6 +660,20 @@ static void localai_ext_register_moe_tests(std::vector<std::unique_ptr<test_case
     }
     test_cases.emplace_back(new test_localai_moe_fp4(512, 256, 32, 4, 2048, 2));
     test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 256, 8, 2048, 2, false, true, false, true));
+
+    // every gate tile gives the bits of tile 0, on the planes path: routes over all 256 experts of the Qwen4 shape (a batch, and
+    // a short batch through an ids view), a few experts with many routes each (more than one job an expert), skipped ids,
+    // a skewed batch, and two small shapes (a feed-forward size of 768 rows, 512 wide). The CPU backend computes a reference
+    // for every case, so the batches are kept small.
+    for (int tile = 1; tile <= 6; tile++) {
+        test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 256, 8, 200, 4, false, true, false, false, tile, true));
+        test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 256, 8, 33, 4, false, true, true, false, tile, true));
+        test_cases.emplace_back(new test_localai_moe_fp4(1024, 512, 32, 8, 700, 4, false, true, false, false, tile, true));
+        test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 64, 8, 150, 4, true, true, false, false, tile, true));
+        test_cases.emplace_back(new test_localai_moe_fp4(2048, 512, 256, 8, 150, 4, false, true, false, true, tile, false));
+        test_cases.emplace_back(new test_localai_moe_fp4(1024, 768, 64, 2, 400, 4, false, true, false, false, tile, true));
+        test_cases.emplace_back(new test_localai_moe_fp4(512, 256, 64, 8, 600, 4, false, true, false, false, tile, true));
+    }
 }
 
 // localai.hc.post: mode 0 the node against the CPU reference, mode 1 the F32 node and DSV4_HC_POST with its fused

@@ -76,6 +76,19 @@ typedef shape<true, 256,  64, 2, 2, 8, 256, false, 1, 1> ext_moe_up7_shape;
 // 8 and 9: 64 assignments at K 256, 3 or 2 stages
 typedef shape<true,  64, 128, 3, 4, 4, 256, false, 1, 1> ext_moe_up8_shape;
 typedef shape<true,  64, 128, 2, 4, 4, 256, false, 1, 1> ext_moe_up9_shape;
+// the gate tiles of the NVFP4 form (LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE): 0 the tile above (128 assignments x 128 rows a
+// branch, K step 128, 3 stages). A tile of two branches with 128 rows and a K step of 256 needs 106 KB of shared memory,
+// more than a block has on 12.x, so the K step 256 tiles take 64 rows a branch (one warp still holds 32 rows of each
+// branch) or 64 assignments. 1 128 x 64 rows, K 256, 2 stages; 2 64 x 128 rows, K 256, 2 stages; 3 192 x 64, K 256,
+// 2 stages; 4 128 x 64, K 128, 4 stages; 5 64 x 64, K 256, 3 stages; 6 256 x 64, K 128, 3 stages. Every tile adds the same
+// products in the same order over K, so every tile gives the same bits. Tiles of another column count than
+// EXT_MOE_COLUMNS take a job list of their own (build_jobs).
+typedef shape<true, 128,  64, 2, 2, 8, 256, false, 1> ext_moe_gate1_shape;
+typedef shape<true,  64, 128, 2, 4, 4, 256, false, 1> ext_moe_gate2_shape;
+typedef shape<true, 192,  64, 2, 2, 6, 256, false, 1> ext_moe_gate3_shape;
+typedef shape<true, 128,  64, 4, 2, 8, 128, false, 1> ext_moe_gate4_shape;
+typedef shape<true,  64,  64, 3, 2, 4, 256, false, 1> ext_moe_gate5_shape;
+typedef shape<true, 256,  64, 3, 2, 8, 128, false, 1> ext_moe_gate6_shape;
 // the other down tiles of the MXFP4 form (LLAMA_LOCALAI_EXT_MOE_MXFP4_DOWN 2, 3, 4): the row tiles of a job run next
 // to each other, so the hidden columns of the job are read from L2 by every row tile
 typedef shape<false, 128,  64, 2, 2, 4, 256, false, 1> ext_moe_down_s256_shape;
@@ -119,6 +132,29 @@ static_assert(ext_moe_up_tile_ok<ext_moe_up_shape>() && ext_moe_up_tile_ok<ext_m
         ext_moe_up_tile_ok<ext_moe_up3_shape>() && ext_moe_up_tile_ok<ext_moe_up4_shape>() && ext_moe_up_tile_ok<ext_moe_up5_shape>() &&
         ext_moe_up_tile_ok<ext_moe_up6_shape>() && ext_moe_up_tile_ok<ext_moe_up7_shape>() && ext_moe_up_tile_ok<ext_moe_up8_shape>() &&
         ext_moe_up_tile_ok<ext_moe_up9_shape>(), "an up tile of the MXFP4 form");
+
+// the gate tile n of the NVFP4 form: f(tag) with tag a value of its shape type
+template <class F>
+static void ext_moe_gate_tile(const int n, F && f) {
+    switch (n) {
+        case 1:  f(ext_moe_gate1_shape{}); break;
+        case 2:  f(ext_moe_gate2_shape{}); break;
+        case 3:  f(ext_moe_gate3_shape{}); break;
+        case 4:  f(ext_moe_gate4_shape{}); break;
+        case 5:  f(ext_moe_gate5_shape{}); break;
+        case 6:  f(ext_moe_gate6_shape{}); break;
+        default: f(ext_moe_gate_shape{}); break;
+    }
+}
+
+template <class S>
+static constexpr bool ext_moe_gate_tile_ok() {
+    return S::warp_features == LOCALAI_EXT_MOE_HIDDEN_PIECE && S::act == 0 && S::gate && S::branches == 2 &&
+        sizeof(tile_t<S>) + sizeof(dest_t<S>) <= 99*1024; // the shared memory of a block on 12.x
+}
+static_assert(ext_moe_gate_tile_ok<ext_moe_gate_shape>() && ext_moe_gate_tile_ok<ext_moe_gate1_shape>() && ext_moe_gate_tile_ok<ext_moe_gate2_shape>() &&
+        ext_moe_gate_tile_ok<ext_moe_gate3_shape>() && ext_moe_gate_tile_ok<ext_moe_gate4_shape>() && ext_moe_gate_tile_ok<ext_moe_gate5_shape>() &&
+        ext_moe_gate_tile_ok<ext_moe_gate6_shape>(), "a gate tile of the NVFP4 form");
 
 // ---- 1. the planes of the weights ----
 
@@ -985,10 +1021,25 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
     const int jobs_cap = localai_ext_moe_jobs_cap(n_asg, n_expert, EXT_MOE_COLUMNS);
     const int tiles    = (n_asg + LOCALAI_EXT_MOE_HIST_ASSIGNMENTS - 1)/LOCALAI_EXT_MOE_HIST_ASSIGNMENTS;
     // the up tile of the MXFP4 form, and its own job list when its column count is not EXT_MOE_COLUMNS
+    // (the NVFP4 form has the same field for its gate tile, LLAMA_LOCALAI_EXT_MOE_FP4_GATE_TILE)
     const int up_field = (p.flags & LOCALAI_EXT_MOE_FP4_UP_MASK) >> LOCALAI_EXT_MOE_FP4_UP_SHIFT;
-    const int up_tile  = mxfp4 ? (up_field > 0 ? std::min(up_field - 1, 9) : localai_ext::moe_mxfp4_up_tile(T)) : 0;
+    const auto with_tile = [&](const int n, auto && f) {
+        if (mxfp4) {
+            ext_moe_up_tile(n, f);
+        } else {
+            ext_moe_gate_tile(n, f);
+        }
+    };
+    int up_tile = mxfp4 ? (up_field > 0 ? std::min(up_field - 1, 9) : localai_ext::moe_mxfp4_up_tile(T)) :
+                          (up_field > 0 ? std::min(up_field - 1, 6) : localai_ext::moe_fp4_gate_tile(T));
     int up_columns = EXT_MOE_COLUMNS;
-    ext_moe_up_tile(up_tile, [&](auto tag) { up_columns = decltype(tag)::columns; });
+    with_tile(up_tile, [&](auto tag) {
+        // a K step of 256 needs n_embd in whole steps: the default tile takes the others
+        if (n_embd % decltype(tag)::step_k != 0) {
+            up_tile = 0;
+        }
+    });
+    with_tile(up_tile, [&](auto tag) { up_columns = decltype(tag)::columns; });
     const int up_jobs_cap = up_columns == EXT_MOE_COLUMNS ? 0 : localai_ext_moe_jobs_cap(n_asg, n_expert, up_columns);
     ggml_cuda_pool_alloc<int> route(ctx.pool(), (size_t) tiles*n_expert + 3*n_expert + 1 + 2*jobs_cap + 4 + n_asg + 2*up_jobs_cap + 4);
     int * hist = route.get();
@@ -1039,13 +1090,10 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         planes_t pg = { in_codes.get(), in_scales.get(), T, planes->gu_codes, planes->gu_scales, (int64_t) n_expert*(mxfp4 ? 1 : 2)*n_ff };
         planes_t pd = { h_codes.get(), h_scales.get(), n_asg, planes->dn_codes, planes->dn_scales, (int64_t) n_expert*n_embd };
         bool up_ok = false;
-        if (mxfp4) {
-            ext_moe_up_tile(up_tile, [&](auto tag) {
-                up_ok = localai_ext_moe::make_maps<decltype(tag)>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B);
-            });
-        }
-        const bool ok = (mxfp4 ? up_ok :
-                                 localai_ext_moe::make_maps<ext_moe_gate_shape>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B)) &&
+        with_tile(up_tile, [&](auto tag) {
+            up_ok = localai_ext_moe::make_maps<decltype(tag)>(gate_maps, pg, n_embd, CU_TENSOR_MAP_L2_PROMOTION_L2_128B);
+        });
+        const bool ok = up_ok &&
             (down_tile == 0 ? localai_ext_moe::make_maps<ext_moe_down_rows_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
              down_tile == 2 ? localai_ext_moe::make_maps<ext_moe_down_s256_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
              down_tile == 3 ? localai_ext_moe::make_maps<ext_moe_down_f128_shape>(down_maps, pd, n_ff, CU_TENSOR_MAP_L2_PROMOTION_NONE) :
@@ -1099,7 +1147,6 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         A.g               = g;
         A.k               = n_embd;
         A.rows            = n_ff;
-        A.steps           = n_embd/ext_moe_gate_shape::step_k;
         A.top_k           = top_k;
         A.in_scale_stride = n_embd/16;
         A.bank_rows       = (mxfp4 ? 1 : 2)*n_ff;
@@ -1117,17 +1164,13 @@ void localai_ext_cuda_moe_fp4(ggml_backend_cuda_context & ctx, ggml_tensor * dst
         A.act_softcap     = (p.flags & LOCALAI_EXT_MOE_FP4_SOFTCAP) != 0;
         A.act_scale       = p.eps;
         A.act_cap         = p.scale;
-        if (mxfp4) {
-            ext_moe_up_tile(up_tile, [&](auto tag) {
-                using U = decltype(tag);
-                args_t U_args = A;
-                U_args.g     = g_up;
-                U_args.steps = n_embd/U::step_k;
-                localai_ext_moe::launch<U>(gate_maps, U_args, up_jobs_cap > 0 ? up_jobs_cap : jobs_cap, n_sm, 1, stream);
-            });
-        } else {
-            localai_ext_moe::launch<ext_moe_gate_shape>(gate_maps, A, jobs_cap, n_sm, 1, stream);
-        }
+        with_tile(up_tile, [&](auto tag) {
+            using U = decltype(tag);
+            args_t U_args = A;
+            U_args.g     = g_up;
+            U_args.steps = n_embd/U::step_k;
+            localai_ext_moe::launch<U>(gate_maps, U_args, up_jobs_cap > 0 ? up_jobs_cap : jobs_cap, n_sm, 1, stream);
+        });
     }
     mark(2);
 
