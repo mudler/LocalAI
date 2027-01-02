@@ -368,7 +368,7 @@ func (h *Handlers) Create(c echo.Context) error {
 	}
 	user := userID(c)
 	in := studiosvc.CreateInput{Title: req.Title, Model: req.Model, AgentID: req.AgentID, Assistant: req.Assistant, ProjectID: req.ProjectID, Collections: req.Collections,
-		SandboxProfile: req.SandboxProfile, Network: egress.Preset(req.Network)}
+		SandboxProfile: req.SandboxProfile, Network: egress.Preset(req.Network), HostCommands: req.HostCommands}
 	if sw := req.Switches; sw != nil {
 		in.Switches = studiosvc.Switches{AddonsOff: sw.AddonsOff, McpOff: sw.McpOff, BuiltinsOff: sw.BuiltinsOff, BuiltinsOn: sw.BuiltinsOn, SkillsOff: sw.SkillsOff, PluginsOff: sw.PluginsOff, Connections: sw.Connections}
 	}

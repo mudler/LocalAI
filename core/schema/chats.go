@@ -44,6 +44,11 @@ type ChatsCreateRequest struct {
 	// PUT /api/chats/{id}/egress takes it, with the same checks and errors. A
 	// refused preset refuses the whole request.
 	Network string `json:"network,omitempty"`
+	// HostCommands runs the commands of the chat on this machine instead of in
+	// the add-on that isolates them, as PUT /api/chats/{id}/host-commands
+	// sets it, with the same checks and errors (administrators only, and only
+	// where the server runs commands on this machine). Unset: isolated.
+	HostCommands bool `json:"host_commands,omitempty"`
 }
 
 // ChatsSwitches are the switches of a chat, each list in the form its own
@@ -1771,6 +1776,35 @@ type ChatsAddonList struct {
 	// now (off, ask or on), so a client can say that the built-in bash is off
 	// when no add-on runs commands. Every signed-in user may read it.
 	CommandsHostExec string `json:"commands_host_exec,omitempty"`
+	// CommandsHostChosen is true when the commands run on this machine because
+	// this chat chose so (PUT /api/chats/{id}/host-commands), although an
+	// add-on that isolates commands is installed.
+	CommandsHostChosen bool `json:"commands_host_chosen,omitempty"`
+}
+
+// ChatsHostCommands is the choice of a chat to run its commands on this
+// machine instead of in the add-on that isolates them.
+type ChatsHostCommands struct {
+	// Available is true when an add-on that isolates commands serves you, so
+	// the choice means something. The interface hides the switch when it is
+	// false.
+	Available bool `json:"available"`
+	// Allowed is true when you may turn it on: you are an administrator and
+	// the server's setting chats_host_exec is ask or on. Reason says why not.
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason,omitempty"`
+	// Selected is the choice as stored; Active says the next command really
+	// runs on this machine (the server may refuse it later, for example when
+	// the chat's agent works in one folder).
+	Selected bool `json:"selected"`
+	Active   bool `json:"active"`
+	// Consent is ask when each command waits for a yes in the chat.
+	Consent string `json:"consent,omitempty"`
+}
+
+// ChatsHostCommandsSet sets the choice of a chat.
+type ChatsHostCommandsSet struct {
+	Enabled bool `json:"enabled"`
 }
 
 // ChatsHostExecConsent answers the card that asks to run one command on this

@@ -12082,6 +12082,12 @@ definitions:
         type: string
       commands_fallback_reason:
         type: string
+      commands_host_chosen:
+        description: |-
+          CommandsHostChosen is true when the commands run on this machine because
+          this chat chose so (PUT /api/chats/{id}/host-commands), although an
+          add-on that isolates commands is installed.
+        type: boolean
       commands_host_exec:
         description: |-
           CommandsHostExec is the mode of the setting chats_host_exec as it applies
@@ -16060,6 +16066,13 @@ definitions:
         items:
           type: string
         type: array
+      host_commands:
+        description: |-
+          HostCommands runs the commands of the chat on this machine instead of in
+          the add-on that isolates them, as PUT /api/chats/{id}/host-commands
+          sets it, with the same checks and errors (administrators only, and only
+          where the server runs commands on this machine). Unset: isolated.
+        type: boolean
       model:
         description: Model is the model the conversation talks to. It cannot change
           later.
@@ -16882,6 +16895,38 @@ definitions:
         type: integer
       title:
         type: string
+    type: object
+  schema.ChatsHostCommands:
+    properties:
+      active:
+        type: boolean
+      allowed:
+        description: |-
+          Allowed is true when you may turn it on: you are an administrator and
+          the server's setting chats_host_exec is ask or on. Reason says why not.
+        type: boolean
+      available:
+        description: |-
+          Available is true when an add-on that isolates commands serves you, so
+          the choice means something. The interface hides the switch when it is
+          false.
+        type: boolean
+      consent:
+        description: Consent is ask when each command waits for a yes in the chat.
+        type: string
+      reason:
+        type: string
+      selected:
+        description: |-
+          Selected is the choice as stored; Active says the next command really
+          runs on this machine (the server may refuse it later, for example when
+          the chat's agent works in one folder).
+        type: boolean
+    type: object
+  schema.ChatsHostCommandsSet:
+    properties:
+      enabled:
+        type: boolean
     type: object
   schema.ChatsHostConsent:
     properties:
@@ -32268,6 +32313,78 @@ paths:
       summary: Resume a chat's goal.
       tags:
       - chats
+  /api/chats/{id}/host-commands:
+    get:
+      description: 'Says whether an add-on that isolates commands (the Sandbox) serves
+        you, so the choice to run this chat''s commands on this machine means something
+        (available), whether you may turn it on (allowed: an administrator, on a server
+        whose setting chats_host_exec is ask or on; reason says why not), the choice
+        as stored (selected), and whether the next command really runs on this machine
+        (active). consent is ask when each command waits for a yes in the chat. Another
+        user''s chat is 404.'
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "200":
+          description: The choice of the chat
+          schema:
+            $ref: '#/definitions/schema.ChatsHostCommands'
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Read where the commands of a chat run.
+      tags:
+      - chats
+    put:
+      description: 'Only for this chat, the commands run directly on this machine,
+        with no isolation, instead of in the add-on that isolates them; the add-on
+        keeps serving every other chat and its other tools. It needs an administrator
+        (403 otherwise), a server whose setting chats_host_exec is ask or on (409
+        host_commands_off) and an add-on that isolates commands (409 host_commands_no_sandbox).
+        Every rule of the built-in bash applies: in ask mode each command waits for
+        an administrator''s yes in the chat. The choice is checked again at each command,
+        so a demoted user or a setting turned off puts the chat back in the sandbox.
+        Turning it off always works. A sub-agent follows its parent (409). New chats
+        can take the same choice as host_commands in the create request. The default
+        is the sandbox.'
+      parameters:
+      - description: conversation id
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: the choice
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/schema.ChatsHostCommandsSet'
+      responses:
+        "200":
+          description: The choice of the chat
+          schema:
+            $ref: '#/definitions/schema.ChatsHostCommands'
+        "403":
+          description: Administrators only
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "404":
+          description: No such conversation, or it is another user's
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+        "409":
+          description: The server does not run commands on this machine, no sandbox
+            is installed, or the chat is a sub-agent
+          schema:
+            $ref: '#/definitions/schema.ErrorResponse'
+      summary: Run the commands of a chat on this machine, or back in the sandbox.
+      tags:
+      - chats
   /api/chats/{id}/host-exec/consent:
     post:
       description: 'When chats_host_exec is ask, each command of the chat''s built-in
@@ -36683,6 +36800,21 @@ paths:
           schema:
             $ref: '#/definitions/schema.ErrorResponse'
       summary: Undo a change.
+      tags:
+      - chats
+  /api/chats/host-commands:
+    get:
+      description: 'Like GET /api/chats/{id}/host-commands for a chat that does not
+        exist yet: available (an add-on that isolates commands serves you) and allowed
+        (you may run a chat''s commands on this machine), with the reason when not.
+        Nothing is selected or active. To start a chat this way, send host_commands
+        in the create request.'
+      responses:
+        "200":
+          description: What a new chat may choose
+          schema:
+            $ref: '#/definitions/schema.ChatsHostCommands'
+      summary: Read where the commands of a new chat may run.
       tags:
       - chats
   /api/chats/import:
