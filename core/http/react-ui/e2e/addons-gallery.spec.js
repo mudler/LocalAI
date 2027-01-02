@@ -234,25 +234,28 @@ test.describe('Add-ons: apps', () => {
   test('apps: the list refreshes on a bounded interval, backs off on errors and stops when left', async ({ page }) => {
     await signIn(page, MEMBER, { addons: true })
     await page.clock.install()
-    const state = await mockAddons(page, { appsList: (n) => (n === 2 || n === 3 ? fail(503, 'addon_error') : null) })
+    // At load the list is read twice: by this page and by the theme list of the
+    // shell, which reads it once and not on a timer. So the reads that fail are
+    // the first two refreshes, the third and fourth requests.
+    const state = await mockAddons(page, { appsList: (n) => (n === 3 || n === 4 ? fail(503, 'addon_error') : null) })
     await page.goto('/app/addons')
     await expect(page.locator('[data-app="notes"]')).toBeVisible()
-    expect(state.log.appsList).toBe(1)
+    await expect.poll(() => state.log.appsList).toBe(2)
     // From here only runFor moves the page clock, so a slow machine cannot make
     // a refresh come early.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50)
     await page.clock.runFor(4_900)
-    expect(state.log.appsList).toBe(1)
+    expect(state.log.appsList).toBe(2)
     await page.clock.runFor(200)
-    await expect.poll(() => state.log.appsList).toBe(2)
+    await expect.poll(() => state.log.appsList).toBe(3)
     // The failure doubles the wait, and the old list stays visible and flagged.
     await expect(page.getByTestId('addons-stale')).toBeVisible()
     await page.clock.runFor(9_000)
-    expect(state.log.appsList).toBe(2)
+    expect(state.log.appsList).toBe(3)
     await page.clock.runFor(1_500)
-    await expect.poll(() => state.log.appsList).toBe(3)
-    await page.clock.runFor(21_000)
     await expect.poll(() => state.log.appsList).toBe(4)
+    await page.clock.runFor(21_000)
+    await expect.poll(() => state.log.appsList).toBe(5)
     await expect(page.getByTestId('addons-stale')).toHaveCount(0)
     // Leave for a route without a mounted add-on consumer (Home keeps commands current).
     await page.evaluate(() => { window.history.pushState({}, '', '/app/polling-left'); window.dispatchEvent(new PopStateEvent('popstate')) })

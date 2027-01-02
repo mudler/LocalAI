@@ -130,7 +130,7 @@ export const operateHub = {
       labelKey: 'hub.traffic',
       folded: true,
       signal: { key: 'traces', kind: 'error' },
-      // Seven pages. Alerts is not among them: LocalAI has no alert rules, so
+      // Six pages. Alerts is not among them: LocalAI has no alert rules, so
       // there is nothing for that page to hold.
       items: [
         { path: '/app/traffic', labelKey: 'items.overview', icon: 'chart-line', adminOnly: true, exact: true },

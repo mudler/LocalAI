@@ -187,7 +187,7 @@ test.describe('Administration sidebar: groups and gating', () => {
     await expect(item(page, '/app/usage')).toBeHidden()
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(traffic.getByRole('link')).toHaveCount(7)
+    await expect(traffic.getByRole('link')).toHaveCount(6)
     await item(page, '/app/usage').click()
     await expect(page).toHaveURL(/\/app\/usage$/)
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')

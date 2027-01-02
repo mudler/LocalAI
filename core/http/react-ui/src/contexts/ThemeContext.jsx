@@ -121,6 +121,14 @@ export function ThemeProvider({ children }) {
     reading.current?.abort()
     const ctl = new AbortController()
     reading.current = ctl
+    // With add-ons off the apps route answers 503, so do not call it. An
+    // unreadable /api/features counts as on.
+    const on = await fetch(apiUrl('/api/features'), { signal: ctl.signal })
+      .then((r) => r.json())
+      .then((f) => f?.addons !== false)
+      .catch(() => true)
+    if (ctl.signal.aborted) return
+    if (!on) { setThemesState([]); return }
     const out = await readAddonThemes({ url: apiUrl('/api/addons/apps'), signal: ctl.signal })
     if (ctl.signal.aborted || out.failed) return
     setThemesState(out.list)

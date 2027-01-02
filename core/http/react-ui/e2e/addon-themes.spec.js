@@ -42,6 +42,11 @@ async function fakeUi(page, initial = {}) {
 // fakeApps answers the apps list with what `state.apps` holds now.
 async function fakeApps(page, apps) {
   const state = { apps }
+  // The page asks for the apps only when the server has add-ons on.
+  await page.route('**/api/features', async (route) => {
+    const res = await route.fetch()
+    await route.fulfill({ json: { ...(await res.json()), addons: true } })
+  })
   await page.route(/\/api\/addons\/apps(\?.*)?$/, (route) => route.fulfill({ json: { apps: state.apps } }))
   return state
 }

@@ -46,7 +46,7 @@ test.describe('Settings: groups and search', () => {
     // the page of the add-on that has it, not here.
     // A field that acts only on a distributed frontend is not on the page of
     // a single install, which is what this fixture is.
-    const page_ = FIELDS.filter(f => !ownedByControl(f.key) && !f.cluster)
+    const page_ = FIELDS.filter(f => !ownedByControl(f.key) && !f.cluster && !f.distributed)
     const expected = page_.filter(f => !f.custom).map(f => f.key)
     expect([...seen].filter(k => !expected.includes(k)), 'shown but not in the schema').toEqual([])
     expect(expected.filter(k => !seen.has(k)), 'in the schema but in no group').toEqual([])

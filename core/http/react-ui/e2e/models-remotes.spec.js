@@ -41,7 +41,7 @@ test.describe('Models page: connect a remote', () => {
     await open(page)
     await openAddMenu(page)
     const menu = page.getByRole('menu', { name: 'Ways to add a model' })
-    await expect(menu.getByRole('menuitem')).toHaveText([/^Write a configuration/, /^Import a model/, /^Connect a remote/])
+    await expect(menu.getByRole('menuitem')).toHaveText([/^Write a configuration/, /^Import a model/, /^Test a gallery entry/, /^Connect a remote/])
   })
 
   test('the menu item opens a sheet and Escape returns focus to the menu button', async ({ page }) => {
