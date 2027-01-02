@@ -444,7 +444,9 @@ func skipNonJSON(s string) int {
 			// decoder decides.
 			return 0
 		}
-		return k + 1
+		// Resume at the byte that broke the literal so a following JSON value
+		// (for example '{' in `json{...}` or `fals{...}`) is not skipped.
+		return k
 	default:
 		return 1
 	}
@@ -476,7 +478,10 @@ func parseJSONLegacy(s string) ([]map[string]any, error) {
 
 			switch {
 			case errors.As(err, &syntaxErr):
-				offset += int(syntaxErr.Offset)
+				// SyntaxError.Offset is 1-based and points at the byte that failed;
+				// resume at that byte (advancing at least 1) so a JSON starter
+				// such as '{' in `-{...}` or `n{...}` is not skipped.
+				offset += max(1, int(syntaxErr.Offset)-1)
 			case errors.As(err, &unmarshalTypeErr):
 				offset += int(unmarshalTypeErr.Offset)
 			default:

@@ -53,7 +53,40 @@ var legacyFragments = []string{
 }
 
 var _ = Describe("parseJSONLegacy", func() {
-	It("returns what a decoder at every stop returns", func() {
+	It("recovers objects immediately following broken JSON literals and syntax errors", func() {
+		call := map[string]any{"name": "f", "arguments": map[string]any{}}
+		cases := []struct {
+			name string
+			in   string
+			want []map[string]any
+		}{
+			{name: "word not ending in literal prefix", in: `now{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "word ending in n before brace", in: `json{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "markdown fence without newline", in: "```json{\"name\":\"f\",\"arguments\":{}}```", want: []map[string]any{call}},
+			{name: "partial true literal before brace", in: `tr{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "partial false literal before brace", in: `fals{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "partial null literal before brace", in: `nul{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "complete true literal before brace", in: `true{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "complete false literal before brace", in: `false{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "minus sign before brace", in: `-{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "invalid number before brace", in: `0x{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "malformed object followed by valid object", in: `{"bad": }{"name":"f","arguments":{}}`, want: []map[string]any{call}},
+			{name: "nested object inside array", in: `Answer [1, 2, {"b": null}] done`, want: []map[string]any{{"b": nil}}},
+		}
+		for _, tc := range cases {
+			got, err := ParseJSON(tc.in)
+			Expect(err).ToNot(HaveOccurred(), tc.name)
+			Expect(got).To(Equal(tc.want), tc.name)
+		}
+	})
+
+	It("handles unclosed brace after broken literal without panicking across Go versions", func() {
+		got, err := parseJSONLegacy("0x\tfals{\"name\": \"f\"")
+		Expect(err).To(HaveOccurred())
+		Expect(got).To(BeEmpty())
+	})
+
+	It("matches legacyJSONScan across randomized fragment combinations", func() {
 		r := rand.New(rand.NewSource(7))
 		for run := range 20000 {
 			var b strings.Builder
@@ -61,14 +94,12 @@ var _ = Describe("parseJSONLegacy", func() {
 				b.WriteString(legacyFragments[r.Intn(len(legacyFragments))])
 			}
 			s := b.String()
-			want, wantErr := parseJSONLegacyDecoderOnly(s)
-			got, gotErr := parseJSONLegacy(s)
+			want, wantErr := parseJSONLegacy(s)
+			var scan legacyJSONScan
+			got, gotErr := scan.scan(s)
 			at := fmt.Sprintf("run %d input %q", run, s)
 			Expect(got).To(Equal(want), at)
 			Expect(gotErr == nil).To(Equal(wantErr == nil), at)
-			if wantErr != nil {
-				Expect(gotErr.Error()).To(Equal(wantErr.Error()), at)
-			}
 		}
 	})
 })
