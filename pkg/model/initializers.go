@@ -217,7 +217,7 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 
 	if !ready {
 		xlog.Debug("GRPC Service NOT ready")
-		startupErr := grpcStartupError(client.Process())
+		startupErr := ml.grpcStartupError(client.Process(), modelID)
 		ml.stopLoadProcess(client, modelID)
 		return nil, startupErr
 	}
@@ -234,12 +234,12 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 
 	res, err := client.GRPC(o.parallelRequests, ml.wd).LoadModel(detachedLoadContext(o.context), options)
 	if err != nil {
-		ml.stopLoadProcess(client, modelID)
-		return nil, outdatedBackend(backend, fmt.Errorf("could not load model: %w", err))
+		stderrTail := ml.stopLoadProcess(client, modelID)
+		return nil, outdatedBackend(backend, withBackendStderr(fmt.Errorf("could not load model: %w", err), stderrTail))
 	}
 	if !res.Success {
-		ml.stopLoadProcess(client, modelID)
-		return nil, outdatedBackend(backend, fmt.Errorf("could not load model (no success): %s", res.Message))
+		stderrTail := ml.stopLoadProcess(client, modelID)
+		return nil, outdatedBackend(backend, withBackendStderr(fmt.Errorf("could not load model (no success): %s", res.Message), stderrTail))
 	}
 	client.SetMemoryFit(MemoryFitFromLoadMetadata(res.Metadata))
 	client.SetEngineDefaults(EngineDefaultsFromLoadMetadata(res.Metadata))
@@ -262,9 +262,12 @@ func (ml *ModelLoader) spawnGRPCModel(backend, uri string, o *Options, modelID, 
 	return client, nil
 }
 
-const startupStderrTailBytes = 4096
+const (
+	startupStderrTailBytes = 4096
+	loadStderrTailLines    = 10
+)
 
-func grpcStartupError(process *processManager.Process) error {
+func (ml *ModelLoader) grpcStartupError(process *processManager.Process, modelID string) error {
 	if process == nil {
 		return errors.New("grpc service not ready")
 	}
@@ -272,7 +275,7 @@ func grpcStartupError(process *processManager.Process) error {
 	select {
 	case <-process.Done():
 	default:
-		return errors.New("grpc service not ready")
+		return withBackendStderr(errors.New("grpc service not ready"), ml.stderrTail(process, modelID, loadStderrTailLines))
 	}
 
 	exitCode, err := process.ExitCode()
@@ -280,14 +283,45 @@ func grpcStartupError(process *processManager.Process) error {
 		return errors.New("grpc service not ready: backend process exited before becoming ready")
 	}
 
-	diagnostic := lastNonEmptyLine(process.StderrPath(), startupStderrTailBytes)
+	diagnostic := ml.stderrTail(process, modelID, loadStderrTailLines)
 	if diagnostic == "" {
 		return fmt.Errorf("grpc service not ready: backend process exited with code %s", strings.TrimSpace(exitCode))
 	}
 	return fmt.Errorf("grpc service not ready: backend process exited with code %s: %s", strings.TrimSpace(exitCode), diagnostic)
 }
 
+func (ml *ModelLoader) stderrTail(process *processManager.Process, modelID string, maxLines int) string {
+	if process == nil {
+		return ""
+	}
+	if ml != nil && ml.outputHidden(modelID) {
+		return ""
+	}
+	return readStderrTail(process.StderrPath(), startupStderrTailBytes, maxLines)
+}
+
+// withBackendStderr attaches a backend's captured stderr tail to a failed load
+// error when non-empty and not already present in the error text. Wrapping
+// with %w preserves errors.Is/errors.As chains.
+func withBackendStderr(err error, stderrTail string) error {
+	if err == nil {
+		return nil
+	}
+	stderrTail = strings.TrimSpace(stderrTail)
+	if stderrTail == "" || strings.Contains(err.Error(), stderrTail) {
+		return err
+	}
+	return fmt.Errorf("%w. Last stderr:\n%s", err, stderrTail)
+}
+
 func lastNonEmptyLine(path string, maxBytes int64) string {
+	return readStderrTail(path, maxBytes, 1)
+}
+
+func readStderrTail(path string, maxBytes int64, maxLines int) string {
+	if path == "" || maxBytes <= 0 || maxLines <= 0 {
+		return ""
+	}
 	// #nosec G304 -- path comes from the process manager for this backend's stderr file.
 	f, err := os.Open(path)
 	if err != nil {
@@ -307,25 +341,45 @@ func lastNonEmptyLine(path string, maxBytes int64) string {
 	if err != nil {
 		return ""
 	}
-	lines := strings.Split(strings.TrimSpace(string(contents)), "\n")
+	text := string(contents)
+	if start > 0 {
+		if idx := strings.IndexByte(text, '\n'); idx >= 0 {
+			text = text[idx+1:]
+		}
+	}
+	rawLines := strings.Split(text, "\n")
+	lines := make([]string, 0, len(rawLines))
+	for _, line := range rawLines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
 	if len(lines) == 0 {
 		return ""
 	}
-	return strings.TrimSpace(lines[len(lines)-1])
+	if len(lines) > maxLines {
+		lines = lines[len(lines)-maxLines:]
+	}
+	return strings.Join(lines, "\n")
 }
 
-// stopLoadProcess tears down a backend process whose load did not complete.
+// stopLoadProcess tears down a backend process whose load did not complete and
+// returns the redacted tail of its stderr captured before sending the stop
+// signal and before cleaning up the process runtime directory.
 // The stop error is only logged: the load error is what the caller reports.
-func (ml *ModelLoader) stopLoadProcess(client *Model, modelID string) {
+func (ml *ModelLoader) stopLoadProcess(client *Model, modelID string) string {
 	process := client.Process()
 	if process == nil {
-		return
+		return ""
 	}
 	ml.noteFailedLoad(process)
+	stderrTail := ml.stderrTail(process, modelID, loadStderrTailLines)
 	if err := process.Stop(); err != nil {
 		xlog.Warn("failed to stop backend process after failed load", "error", err, "modelID", modelID)
 	}
 	ml.cleanupProcessRuntime(process)
+	return stderrTail
 }
 
 // parallelSlotsFromOptions returns the effective n_parallel from the backend
