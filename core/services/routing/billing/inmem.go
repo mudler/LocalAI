@@ -1,7 +1,9 @@
 package billing
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"sync"
 	"time"
 
@@ -50,6 +52,11 @@ func (b *memoryBackend) Record(_ context.Context, r *auth.UsageRecord) error {
 }
 
 func (b *memoryBackend) Aggregate(_ context.Context, q AggregateQuery) ([]auth.UsageBucket, error) {
+	dim, err := auth.NormalizeUsageGroupBy(q.GroupBy)
+	if err != nil {
+		return nil, err
+	}
+
 	since := periodStart(q.Period)
 	bucketWidth := bucketWidthFor(q.Period)
 	dateFmt := bucketFormatFor(q.Period)
@@ -57,6 +64,7 @@ func (b *memoryBackend) Aggregate(_ context.Context, q AggregateQuery) ([]auth.U
 	type aggKey struct {
 		bucket   string
 		model    string
+		backend  string
 		userID   string
 		userName string
 	}
@@ -78,15 +86,24 @@ func (b *memoryBackend) Aggregate(_ context.Context, q AggregateQuery) ([]auth.U
 		bucketTime := r.CreatedAt.Truncate(bucketWidth)
 		key := aggKey{
 			bucket:   bucketTime.Format(dateFmt),
-			model:    r.Model,
 			userID:   r.UserID,
 			userName: r.UserName,
+		}
+		switch dim {
+		case auth.UsageGroupByBackend:
+			key.backend = normalizeBackend(r.Backend)
+		case auth.UsageGroupByModelBackend:
+			key.model = r.Model
+			key.backend = normalizeBackend(r.Backend)
+		default:
+			key.model = r.Model
 		}
 		entry, ok := agg[key]
 		if !ok {
 			entry = &auth.UsageBucket{
 				Bucket:   key.bucket,
 				Model:    key.model,
+				Backend:  key.backend,
 				UserID:   key.userID,
 				UserName: key.userName,
 			}
@@ -112,7 +129,22 @@ func (b *memoryBackend) Aggregate(_ context.Context, q AggregateQuery) ([]auth.U
 	for _, v := range agg {
 		out = append(out, *v)
 	}
+	slices.SortFunc(out, func(a, b auth.UsageBucket) int {
+		return cmp.Or(
+			cmp.Compare(a.Bucket, b.Bucket),
+			cmp.Compare(a.Model, b.Model),
+			cmp.Compare(a.Backend, b.Backend),
+			cmp.Compare(a.UserID, b.UserID),
+		)
+	})
 	return out, nil
+}
+
+func normalizeBackend(backend string) string {
+	if backend == "" {
+		return auth.UsageBackendUnknown
+	}
+	return backend
 }
 
 func (b *memoryBackend) Close() error { return nil }

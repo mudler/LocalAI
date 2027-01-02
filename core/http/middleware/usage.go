@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/privacy"
 	"github.com/mudler/LocalAI/core/services/routing/billing"
+	"github.com/mudler/LocalAI/pkg/distributedhdr"
 	"github.com/mudler/xlog"
 )
 
@@ -123,6 +125,7 @@ func UsageMiddleware(recorder *billing.Recorder, fallbackUser *auth.User) echo.M
 				CreatedAt:              startTime,
 				RequestedModel:         requested,
 				ServedModel:            served,
+				Backend:                backendFromContext(c),
 				PreFilterPromptTokens:  pre,
 				PostFilterPromptTokens: post,
 				CorrelationID:          correlationIDFromContext(c),
@@ -266,6 +269,36 @@ func modelsFromContext(c echo.Context, fallback string) (string, string) {
 		served = v
 	}
 	return requested, served
+}
+
+// backendFromContext resolves the immutable serving backend identifier at
+// request completion (after routing and any failover retries have finalized):
+//  1. Explicit ContextKeyServedBackend if stamped on echo.Context.
+//  2. Winning distributed worker node ID from an existing distributedhdr holder
+//     ("node:<id>"), without mutating context or exposing HTTP headers.
+//  3. Active ModelConfig on echo.Context: remote connection ID ("remote:<id>")
+//     when proxying to a remote backend, otherwise the configured backend name.
+//
+// Returns "" when no serving backend identity is available; grouped queries
+// normalize empty values to auth.UsageBackendUnknown ("unknown").
+func backendFromContext(c echo.Context) string {
+	if v, ok := c.Get(ContextKeyServedBackend).(string); ok && v != "" {
+		return v
+	}
+	if req := c.Request(); req != nil {
+		if nodeID := distributedhdr.Load(distributedhdr.Holder(req.Context())); nodeID != "" {
+			return "node:" + nodeID
+		}
+	}
+	if cfg, ok := c.Get(CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig); ok && cfg != nil {
+		if cfg.Proxy.Remote != "" {
+			return "remote:" + cfg.Proxy.Remote
+		}
+		if cfg.Backend != "" {
+			return cfg.Backend
+		}
+	}
+	return ""
 }
 
 func promptTokensFromContext(c echo.Context, fallback int64) (int64, int64) {

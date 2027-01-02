@@ -16,6 +16,13 @@ const (
 	// model name is used as the served value.
 	ContextKeyServedModel = "routing.served_model"
 
+	// ContextKeyServedBackend is an optional explicit override for the
+	// immutable serving backend identifier recorded on UsageRecord.Backend.
+	// When unset, UsageMiddleware resolves the serving backend from the
+	// winning distributed node holder or the active ModelConfig (remote ID
+	// or backend engine name).
+	ContextKeyServedBackend = "routing.served_backend"
+
 	// ContextKeyPreFilterPromptTokens / ContextKeyPostFilterPromptTokens
 	// are set by the PII middleware to record how many prompt tokens
 	// the user sent vs how many made it past redaction. When both are
