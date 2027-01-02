@@ -224,12 +224,12 @@ did not load is not a change: it is on the
 ## Cancelling, retrying and dismissing
 
 These are on the operation rows. **Pause**, **Cancel**, **Retry** and
-**Dismiss** are labelled buttons. The Activity tab has **Cancel**, **Retry**
-and **Dismiss**; **Pause** is on the Changes page and on the Overview. The Backends page also shows the
-progress of a backend install in the backend's own row, with its **Cancel**.
+**Dismiss** are labelled buttons. The Activity tab in the notification inbox
+also shows **Pause** for an eligible model install. The Backends page shows
+the progress of a backend install in its own row, with **Cancel**.
 
-- **Pause** stops a running download and keeps the bytes already fetched, so
-  installing the same model or backend again continues from there.
+- **Pause** stops an eligible model download and keeps the bytes already
+  fetched. Use **Resume** to continue the same install.
 - **Cancel** is offered while an operation is queued, whatever it is, and while
   an install is running. It is not offered once a removal has started: a
   removal in progress cannot be interrupted, so the window to call one off is
@@ -239,7 +239,8 @@ progress of a backend install in the backend's own row, with its **Cancel**.
   than starting over. A cancelled operation leaves **Running**
   and appears in **History** as cancelled.
 
-  **Cancel waits for 8 seconds before it is sent.** The row says "Cancelling
+  **In Changes, Overview and the inbox, Cancel waits for 8 seconds before it
+  is sent.** The row says "Cancelling
   unless you undo" and a toast offers **Undo**. The server cannot take a cancel
   back, so the wait in the browser is the whole undo: while it runs nothing has
   been stopped and the download carries on. Closing the toast cancels at once,
@@ -267,8 +268,9 @@ with the `variant` you want rather than using **Retry**. See
 
 **Pause** is on a model install that is queued or downloads. It keeps the part
 that is downloaded and the request (the variant and the settings you chose), and
-the install waits in **Running**. **Resume** starts it again. Other work has no
-**Pause**: a backend image, for example, would start from zero.
+the install waits in **Running**. Use **Pause** and **Resume** from Changes,
+the Overview, the inbox's Activity tab, or the model's details page. A backend
+image download only offers **Cancel** because it cannot resume.
 
 - The download goes on from the part that is on the disk of the server, when the
   origin supports HTTP Range requests. Otherwise that file starts again.

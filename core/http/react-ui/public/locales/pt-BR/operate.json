@@ -299,6 +299,7 @@
     "timeLeft": "{{value}} restantes",
     "pause": "Pausar",
     "pauseLabel": "Pausar {{name}} e manter os dados baixados",
+    "pauseFailed": "Não foi possível pausar: {{message}}",
     "resume": "Retomar",
     "resumeLabel": "Retomar {{name}}",
     "resumeFailed": "Não foi possível retomar: {{message}}",

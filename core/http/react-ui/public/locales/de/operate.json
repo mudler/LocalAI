@@ -299,6 +299,7 @@
     "timeLeft": "{{value}} übrig",
     "pause": "Pausieren",
     "pauseLabel": "{{name}} pausieren und geladene Daten behalten",
+    "pauseFailed": "Pausieren nicht möglich: {{message}}",
     "resume": "Fortsetzen",
     "resumeLabel": "{{name}} fortsetzen",
     "resumeFailed": "Fortsetzen nicht möglich: {{message}}",

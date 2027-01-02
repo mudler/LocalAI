@@ -154,6 +154,35 @@ test.describe('Operations in the inbox: the Activity tab', () => {
     expect(await body.evaluate(el => getComputedStyle(el).overflowY)).toBe('auto')
   })
 
+  test('Pause is only offered for a pausable job and sends its job ID', async ({ page }) => {
+    await stubInbox(page, unreadInbox())
+    const ops = makeOps({ operations: [
+      op('qwen3-14b', { pausable: true, jobID: 'download-1' }),
+      op('llama-cpp', { isBackend: true, pausable: false }),
+    ] })
+    await stubOps(page, ops)
+    await openPanel(page)
+    const panel = panelOf(page)
+    await expect(panel.getByRole('button', { name: /^Pause/ })).toHaveCount(1)
+    await panel.getByRole('button', { name: 'Pause qwen3-14b and keep downloaded data' }).click()
+    await expect.poll(() => ops.calls).toEqual(['POST /api/operations/download-1/pause'])
+  })
+
+  test('a refused pause leaves the download running and reports the reason', async ({ page }) => {
+    await stubInbox(page, unreadInbox())
+    await stubOps(page, makeOps({ operations: [op('qwen3-14b', { pausable: true })] }))
+    await page.route('**/api/operations/*/pause', route => route.fulfill({
+      status: 400, json: { error: 'The download can no longer be paused' },
+    }))
+    await openPanel(page)
+    const panel = panelOf(page)
+    const pause = panel.getByRole('button', { name: /^Pause qwen3-14b/ })
+    await pause.click()
+    await expect(panel.getByRole('alert')).toContainText('The download can no longer be paused')
+    await expect(pause).toBeEnabled()
+    await expect(panel.getByRole('heading', { name: /^Paused/ })).toHaveCount(0)
+  })
+
   test('a paused install is listed with Resume, and nothing counts it as running', async ({ page }) => {
     await stubInbox(page, unreadInbox())
     const ops = makeOps({ paused: [{ id: 'g@qwen3-14b', name: 'qwen3-14b', jobID: 'job-paused', progress: 40 }] })

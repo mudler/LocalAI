@@ -42,7 +42,7 @@ function LoadedOn({ t, language, nodes }) {
 // state when it is already here).
 // eslint-disable-next-line no-unused-vars
 function AnswerStrip({ view }) {
-  const { t, entry, installed, running, profile, useCases, installing, progress, failedOp, estimateState, leaves, sizeBytes } = view
+  const { t, entry, installed, running, profile, useCases, installing, installPaused, pausedLabel, progress, failedOp, estimateState, leaves, sizeBytes } = view
   const words = fitWords(view)
   const { language } = useTranslation('models').i18n
   // A cluster names the workers that hold the model, once each.
@@ -81,7 +81,9 @@ function AnswerStrip({ view }) {
       </div>
       <div className="modelpage-answer__cell" data-testid="answer-state">
         <span className="dk-eyebrow">{installed ? t('page.answer.state') : t('page.answer.install')}</span>
-        {installing ? (
+        {installPaused ? (
+          <strong className="modelpage-answer__head">{pausedLabel}</strong>
+        ) : installing ? (
           <>
             <strong className="modelpage-answer__head">{progress > 0 ? t('page.answer.installingPct', { percent: progress }) : t('page.answer.installing')}</strong>
             <span className="modelpage-answer__text">{t('page.answer.installingNote')}</span>

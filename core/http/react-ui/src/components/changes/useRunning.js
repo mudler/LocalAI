@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { useResume } from '../../hooks/useResume'
+import { usePauseResume } from '../../hooks/usePauseResume'
 import { useUndoableCancel } from '../../hooks/useUndoableCancel'
 import { outsideRun, whoOfRun } from '../../utils/changes'
 
@@ -13,7 +13,7 @@ export function useRunning({ upgrade, feed, rows, userNames, addToast }) {
   const operations = useMemo(() => [...outsideRun(feed.operations.filter(op => !op.error), run), ...paused], [feed.operations, paused, run])
   const listed = useMemo(() => [...feed.operations, ...paused], [feed.operations, paused])
   const undo = useUndoableCancel({ operations: listed, cancel: feed.cancelOperation })
-  const resume = useResume(feed.resumeOperation, addToast)
+  const { pause, resume, pending } = usePauseResume(feed, addToast)
   const names = useMemo(() => new Map((rows || []).map(r => [r.id, r.name])), [rows])
   const nameOf = useCallback(item => item.title || names.get(item.key) || item.name, [names])
   const who = run ? whoOfRun(run, userNames) : null
@@ -23,7 +23,7 @@ export function useRunning({ upgrade, feed, rows, userNames, addToast }) {
     undo,
     list: {
       run, operations, nameOf, who, busy: upgrade.busy, onCancelRun: upgrade.cancel, onCancelItem: upgrade.cancelItem,
-      cancelling: undo.waitingFor, onCancel: undo.request, onPause: feed.pauseOperation, onResume: resume.request, resuming: resume.pending,
+      cancelling: undo.waitingFor, onCancel: undo.request, onPause: pause, onResume: resume, installRequest: pending,
     },
   }
 }

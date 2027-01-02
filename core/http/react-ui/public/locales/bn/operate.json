@@ -213,6 +213,7 @@
     "undo": "বাতিল করুন",
     "pause": "বিরতি",
     "pauseLabel": "{{name}} বিরতি দিন এবং ডাউনলোড করা ডেটা রাখুন",
+    "pauseFailed": "বিরতি দেওয়া যায়নি: {{message}}",
     "resume": "আবার চালান",
     "resumeLabel": "{{name}} আবার চালান",
     "resumeFailed": "আবার চালানো যায়নি: {{message}}",

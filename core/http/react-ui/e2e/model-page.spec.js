@@ -420,7 +420,40 @@ test.describe('Model page - an Explore model', () => {
     await expect(installing).toContainText('38%')
     await expect(installing).toContainText('7.5 GB of 19.9 GB')
     await expect(page.getByTestId('model-page-cancel')).toBeVisible()
+    await expect(installing.getByRole('button', { name: /^Pause/ })).toHaveCount(0)
     await expect(page.getByTestId('answer-state')).toContainText('Installing 38%')
+  })
+
+  test('Pause keeps the install on the model page and Resume follows the new job', async ({ page }) => {
+    const model = 'qwen3-32b-instruct'
+    const state = await mockLedger(page)
+    await mockPlacement(page)
+    const job = { name: model, jobID: 'job-1', progress: 38, currentBytes: 7.5 * GB, totalBytes: 19.9 * GB }
+    const live = { ...job, pausable: true, cancellable: true }
+    let feed = { operations: [live] }
+    const calls = []
+    await page.route('**/api/operations', route => route.fulfill({ json: feed }))
+    await page.route('**/api/operations/*/*', route => {
+      const path = new URL(route.request().url()).pathname
+      calls.push(`${route.request().method()} ${path}`)
+      feed = path.endsWith('/pause') ? { operations: [], paused: [job] } : { operations: [{ ...live, jobID: 'job-2', progress: 45 }] }
+      return route.fulfill({ json: {} })
+    })
+    await page.goto(`/app/models/${model}`)
+    const primary = page.getByTestId('model-page-primary')
+    const pause = primary.getByRole('button', { name: `Pause ${model} and keep downloaded data` })
+    await expect(pause).toBeVisible()
+    await pause.click()
+    await expect(page.getByTestId('answer-state')).toContainText('Paused')
+    await expect(primary).toContainText('7.5 GB of 19.9 GB')
+    await expect(page.getByTestId('model-page-install')).toHaveCount(0)
+    await tab(page, 'variants').click()
+    await expect(page.getByTestId('file-row').first()).toContainText('Paused')
+    await primary.getByRole('button', { name: `Resume ${model}` }).click()
+    await expect(primary).toContainText('45%')
+    await pause.click()
+    await expect.poll(() => calls).toEqual(['POST /api/operations/job-1/pause', 'POST /api/operations/job-1/resume', 'POST /api/operations/job-2/pause'])
+    expect(state.installs).toEqual([])
   })
 })
 

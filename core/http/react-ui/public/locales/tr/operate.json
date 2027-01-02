@@ -213,6 +213,7 @@
     "undo": "Geri al",
     "pause": "Duraklat",
     "pauseLabel": "{{name}} işlemini duraklat ve indirilen veriyi sakla",
+    "pauseFailed": "Duraklatılamadı: {{message}}",
     "resume": "Sürdür",
     "resumeLabel": "{{name}} işlemini sürdür",
     "resumeFailed": "Sürdürülemedi: {{message}}",

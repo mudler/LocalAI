@@ -39,7 +39,7 @@ function useBuildFits(variants, contextSize) {
 export default function VariantsTab({ view }) {
   const {
     t, id, entry, variants, variantsState, build, autoBuild, pickBuild, install, installing, installedIds,
-    budget, ramAvailable, contextSize, progress,
+    budget, ramAvailable, contextSize, progress, installPaused, pausedLabel,
   } = view
   const activeBuild = build || autoBuild || id
   const bytesByBuild = useBuildFits(variants, contextSize)
@@ -48,6 +48,10 @@ export default function VariantsTab({ view }) {
   const files = filesEntry?.additionalFiles || filesEntry?.files || []
   const activeVariant = variants.find(v => v.model === activeBuild)
   const isInstalled = installedIds.has(activeBuild)
+  const fileStatus = isInstalled ? t('page.variants.onDisk')
+    : installPaused ? pausedLabel
+      : installing ? t('page.variants.downloading', { percent: progress })
+        : t('page.variants.notDownloaded')
 
   const fitOf = (variant) => {
     const bytes = bytesByBuild[`${variant.model}|${contextSize}`]
@@ -187,7 +191,7 @@ export default function VariantsTab({ view }) {
                   <tr key={`${f.filename || f.uri}-${i}`} data-testid="file-row">
                     <td className="dk-table-id dk-mono">{f.filename || '—'}</td>
                     <td className="modelpage-table__source dk-hide-phone dk-mono" title={f.uri}>{f.uri || '—'}</td>
-                    <td>{installing && activeBuild === (build || autoBuild || id) && !isInstalled ? t('page.variants.downloading', { percent: progress }) : isInstalled ? t('page.variants.onDisk') : t('page.variants.notDownloaded')}</td>
+                    <td>{fileStatus}</td>
                     <td className="dk-table-id dk-mono dk-hide-phone" title={f.sha256}>{f.sha256 ? `${f.sha256.slice(0, 16)}…` : '—'}</td>
                   </tr>
                 ))}

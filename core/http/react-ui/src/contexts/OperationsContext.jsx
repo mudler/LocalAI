@@ -148,16 +148,15 @@ export function OperationsProvider({ children, pollInterval = 1000 }) {
     }
   }, [fetchOperations])
 
+  // Both actions reject when the server refuses, so the caller can say why.
   const pauseOperation = useCallback(async (jobID) => {
     try {
       await operationsApi.pause(jobID)
+    } finally {
       await fetchOperations()
-    } catch (err) {
-      setError(err.message)
     }
   }, [fetchOperations])
 
-  // Rejects when the server refuses, so the caller can say why nothing started.
   const resumeOperation = useCallback(async (jobID) => {
     try {
       await operationsApi.resume(jobID)

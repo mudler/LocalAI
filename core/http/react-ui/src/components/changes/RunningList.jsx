@@ -21,13 +21,13 @@ import './changes.css'
 //   operations  the live operations outside the run, and the paused installs
 //   nameOf(item)  the name the lists use for an item of the run
 //   who         who started the run, as Who takes it
-export default function RunningList({ run, operations, nameOf, who, busy, startOpen = false, onCancelRun, onCancelItem, cancelling, onCancel, onPause, onResume, resuming }) {
+export default function RunningList({ run, operations, nameOf, who, busy, startOpen = false, onCancelRun, onCancelItem, cancelling, onCancel, onPause, onResume, installRequest }) {
   return (
     <ul className="uc-list cg-list" data-testid="changes-running">
       {run && <RunRow run={run} nameOf={nameOf} who={who} busy={busy} startOpen={startOpen} onCancelRun={onCancelRun} onCancelItem={onCancelItem} />}
       {operations.map(op => (
         <li key={op.jobID || op.id} className="cg-op">
-          <OperationCard operation={op} cancelling={cancelling?.jobID === op.jobID} onCancel={onCancel} onPause={onPause} onResume={onResume} resuming={resuming === op.jobID} />
+          <OperationCard operation={op} cancelling={cancelling?.jobID === op.jobID} onCancel={onCancel} onPause={onPause} onResume={onResume} installRequest={installRequest} />
         </li>
       ))}
     </ul>

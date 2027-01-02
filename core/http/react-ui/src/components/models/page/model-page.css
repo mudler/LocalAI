@@ -90,6 +90,7 @@ a.modelpage-chip { cursor: pointer; text-decoration: none; color: inherit; }
 .modelpage-install__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--dk-space-3); font-size: var(--dk-text-13); }
 .modelpage-install__foot { display: flex; justify-content: space-between; align-items: center; gap: var(--dk-space-3); }
 .modelpage-install__foot .modelpage-primary__sub { text-align: left; font-variant-numeric: tabular-nums; }
+.modelpage-install__actions { display: flex; align-items: center; gap: var(--dk-space-2); }
 
 .modelpage-callout { margin: var(--dk-space-3) 0 0; }
 

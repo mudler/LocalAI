@@ -299,6 +299,7 @@
     "timeLeft": "{{value}} 남음",
     "pause": "일시정지",
     "pauseLabel": "{{name}} 일시 중지 및 다운로드된 데이터 유지",
+    "pauseFailed": "일시 중지할 수 없음: {{message}}",
     "resume": "재개",
     "resumeLabel": "{{name}} 재개",
     "resumeFailed": "재개할 수 없습니다: {{message}}",
