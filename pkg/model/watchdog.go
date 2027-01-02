@@ -403,6 +403,7 @@ type WatchDogState struct {
 	IdleTime        map[string]time.Time
 	LastUsed        map[string]time.Time
 	AddressMap      map[string]*process.Process
+	ModelSizes      map[string]int64
 }
 
 // GetState returns the current state of models tracked by the watchdog
@@ -442,6 +443,11 @@ func (wd *WatchDog) GetState() WatchDogState {
 		addressMap[k] = v
 	}
 
+	modelSizes := make(map[string]int64, len(wd.modelSizes))
+	for k, v := range wd.modelSizes {
+		modelSizes[k] = v
+	}
+
 	return WatchDogState{
 		AddressModelMap: addressModelMap,
 		BusyTime:        busyTime,
@@ -449,6 +455,7 @@ func (wd *WatchDog) GetState() WatchDogState {
 		IdleTime:        idleTime,
 		LastUsed:        lastUsed,
 		AddressMap:      addressMap,
+		ModelSizes:      modelSizes,
 	}
 }
 
@@ -487,6 +494,12 @@ func (wd *WatchDog) RestoreState(state WatchDogState) {
 	wd.idleTime = state.IdleTime
 	wd.lastUsed = state.LastUsed
 	wd.addressMap = state.AddressMap
+	// Sizes are registered once, when a model loads, so without them the
+	// size-aware eviction order is lost for every model loaded before the
+	// restart.
+	for k, v := range state.ModelSizes {
+		wd.modelSizes[k] = v
+	}
 
 	xlog.Info("[WatchDog] Restored model state", "modelCount", len(wd.addressModelMap))
 }

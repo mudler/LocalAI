@@ -1384,5 +1384,33 @@ var _ = Describe("WatchDog", func() {
 			wd.RegisterModelSize("model1", 50*1024*1024)
 			// Just verifying no panic and size can be re-registered
 		})
+
+		It("should keep registered sizes when state is restored into a new watchdog", func() {
+			wd.RegisterModelSize("model1", 100*1024*1024)
+			wd.RegisterModelSize("model2", 400*1024*1024)
+
+			wd.AddAddressModelMap("addr1", "model1")
+			wd.Mark("addr1")
+			wd.UnMark("addr1")
+			time.Sleep(10 * time.Millisecond)
+
+			wd.AddAddressModelMap("addr2", "model2")
+			wd.Mark("addr2")
+			wd.UnMark("addr2")
+
+			// RestartWatchdog hands the loaded models to a fresh watchdog.
+			restarted := model.NewWatchDog(
+				model.WithProcessManager(pm),
+				model.WithLRULimit(2),
+				model.WithForceEvictionWhenBusy(true),
+				model.WithSizeAwareEviction(true),
+			)
+			restarted.RestoreState(wd.GetState())
+
+			result := restarted.EnforceLRULimit(0)
+			Expect(result.EvictedCount).To(Equal(1))
+			Expect(pm.getShutdownCalls()).To(ContainElement("model2")) // still largest first
+			Expect(pm.getShutdownCalls()).ToNot(ContainElement("model1"))
+		})
 	})
 })
