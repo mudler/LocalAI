@@ -22,17 +22,17 @@
 // them, so the bits are the same):
 //   0  the kernel as described above, with no bound on the registers. The compilers give it 206 to 246 registers for
 //      the archs of the backend build, so one block runs per SM.
-//   1  schedule 0 compiled for two blocks per SM (__launch_bounds__(256, 2): at most 128 registers). Only for a
-//      measurement.
+//   1  schedule 0 compiled for two blocks per SM (__launch_bounds__(256, 2): at most 128 registers). The choice of
+//      a device where that kernel gets two blocks or more per SM (Jetson Thor).
 //   2  schedule 1, and the grid and the stores serve the memory: the values of the row are the first index of the grid
 //      and the tokens the second, so the blocks that run together read whole rows of x and write whole rows of the mix;
 //      and the mix of a step goes to shared memory first, then to global memory in 16-byte stores of whole 128-byte rows
 //      (one store of 4 floats per thread and step, in place of 4-byte stores of 8 values of 4 tokens per warp).
-// The choice is a property of the device: schedule 2 where the kernel of schedule 1 gets one block per SM (the memory
-// waits of the single block are not hidden by another one; GB10), else schedule 0, the kernel as it was. On a device
-// that fits two blocks (Jetson Thor) schedule 2 was slower, and schedule 1 is not measured end to end, so it keeps
-// schedule 0. LLAMA_LOCALAI_EXT_HC_GATE_SCHED (development, read once) forces one for a measurement: 0, 1 or 2; unset
-// the choice of the device.
+// The choice is a property of the device, made once: schedule 2 where the kernel of schedule 1 gets one block per SM (the
+// memory waits of the single block are not hidden by another one; GB10), schedule 1 where it gets two blocks or more
+// (Jetson Thor: the first token of a 16K prompt is sooner than with schedule 0, schedule 2 was slower there), else
+// schedule 0, the kernel as it was. LLAMA_LOCALAI_EXT_HC_GATE_SCHED (development, read once) forces one for a
+// measurement: 0, 1 or 2; unset the choice of the device.
 
 #include "localai-ext-hc-gate-tile.cuh"
 #include "localai-ext-rows16.cuh"
@@ -348,7 +348,8 @@ static int localai_ext_hct_sched_forced() {
 }
 
 // The schedule of the device for streams of type X, computed once per device and type: 2 when the kernel of schedule 1
-// gets one block per SM and the device has the shared memory of schedule 2, else 0. One line on stderr per device and type.
+// gets one block per SM and the device has the shared memory of schedule 2, 1 when it gets two blocks or more, else 0.
+// One line on stderr per device and type.
 template <typename X>
 static int localai_ext_hct_sched_of(const int device) {
     static std::mutex mtx;
@@ -363,7 +364,7 @@ static int localai_ext_hct_sched_of(const int device) {
             blocks = 0;
         }
         const bool room = ggml_cuda_info().devices[device].smpbo >= (size_t) localai_ext_hct_layout<X>::total_mem;
-        sched[device] = (blocks == 1 && room ? 2 : 0) + 1;
+        sched[device] = (blocks >= 2 ? 1 : blocks == 1 && room ? 2 : 0) + 1;
         const int forced = localai_ext_hct_sched_forced();
         fprintf(stderr, "localai ext: hc gate tile kernel, device %d, %s streams: %d block(s) per SM, schedule %d%s\n", device,
             sizeof(X) == 4 ? "F32" : "16-bit", blocks, forced >= 0 ? forced : sched[device] - 1,
