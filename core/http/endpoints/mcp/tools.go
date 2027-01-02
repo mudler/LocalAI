@@ -348,10 +348,17 @@ func callMCPTool(ctx context.Context, tools []MCPToolInfo, server, toolName stri
 		return nil, fmt.Errorf("MCP tool %q not found", toolName)
 	}
 
-	var args map[string]any
+	// A tool without parameters is called with an empty object, never null:
+	// many MCP servers validate the arguments against an object schema and
+	// reject null ("got null, want object"), and a model may send "", "null"
+	// or nothing at all for such a tool.
+	args := map[string]any{}
 	if arguments != "" {
 		if err := json.Unmarshal([]byte(arguments), &args); err != nil {
 			return nil, fmt.Errorf("failed to parse arguments for tool %q: %w", toolName, err)
+		}
+		if args == nil {
+			args = map[string]any{}
 		}
 	}
 
