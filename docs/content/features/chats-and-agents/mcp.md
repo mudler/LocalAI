@@ -155,6 +155,20 @@ Configure local command-based MCP servers:
 - **`args`**: Array of command-line arguments
 - **`env`**: Environment variables (optional)
 
+#### Who may use stdio servers
+
+A stdio server runs a command on the machine that runs LocalAI, with its files and network. The setting `mcp_stdio` (`--mcp-stdio`, `LOCALAI_MCP_STDIO`, Settings, Access and security) decides who may save and start one:
+
+| Value | Effect |
+|-------|--------|
+| `off` | No stdio server is saved or started. |
+| `admin` | Only an administrator saves one. The default when accounts are on. |
+| `on` | The same rules as `admin`, with no account needed. The default when accounts are off: the one person who reaches the API is its administrator already. |
+
+The setting applies to the `mcp.stdio` block of a model config (and the `profile.mcp` block of an alias), to the local-command connectors of the chats, and to the servers that a frontend sends to an agent worker. It is checked when a config is saved, through the model editor, the model import and the config API, and again each time a server starts. A config that was saved before the setting turned `off`, or that came from a gallery, is not run: the server is listed with the reason `stdio MCP servers are turned off on this server`, and a session that was live is closed at the next tool call. Remote HTTP servers (`mcp.remote`) are never affected, and `LOCALAI_DISABLE_MCP` still turns off all MCP.
+
+To forbid stdio servers and keep the remote ones, set `LOCALAI_MCP_STDIO=off`.
+
 If a stdio server fails to start, to answer or to run a tool, LocalAI adds the last 4 KB of its error stream to the error, after a line `command output:`, and to the server log. The first line of the error does not change. The values you set in `env` are replaced with `***` first.
 
 #### Automatic activation (`auto`)

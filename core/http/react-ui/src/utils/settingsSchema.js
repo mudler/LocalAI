@@ -266,6 +266,9 @@ export const FIELDS = [
   { key: 'mcp_connectors_allow_private', group: 'access', was: 'chats', kind: 'bool', label: 'MCP connectors may reach private networks',
     desc: 'Let the MCP servers that users add as connectors in the chats use addresses on private networks: this machine, link-local, private ranges and cloud metadata. Off, a connector can only reach public hosts, and every connection and redirect is checked at connect time. Turn it on only if your users are trusted: a connector can then probe your internal network through this server.',
     default: false, fallback: false, apply: 'live' },
+  { key: 'mcp_stdio', group: 'access', was: 'chats', kind: 'select', options: ['', 'off', 'admin', 'on'], label: 'Stdio MCP servers (commands on this machine)',
+    desc: 'Who may save and start an MCP server of the stdio kind, which runs a command on this machine with its network and files. off: none, and a stdio server that is already saved does not start. admin: only an administrator saves one. on: the same rules as admin, with no account needed. Empty is the default: admin with accounts, on without. Remote HTTP MCP servers are never affected.',
+    default: '', apply: 'live' },
 
   // ---- Debugging and traces ------------------------------------------------
   { key: 'debug', group: 'debug', was: 'performance', kind: 'bool', label: 'Verbose debug logging',
