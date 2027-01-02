@@ -3871,8 +3871,8 @@
     parameters:
       min_p: 0.005
       model: strata/models/nemochonk-nano-95b-a7b
-      temperature: 1.0
-      top_p: 1.0
+      temperature: 1
+      top_p: 1
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -3954,8 +3954,8 @@
     parameters:
       min_p: 0.005
       model: strata/models/nemochonk-nano-95b-a7b
-      temperature: 1.0
-      top_p: 1.0
+      temperature: 1
+      top_p: 1
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -4037,8 +4037,8 @@
     parameters:
       min_p: 0.005
       model: strata/models/nemochonk-nano-95b-a7b
-      temperature: 1.0
-      top_p: 1.0
+      temperature: 1
+      top_p: 1
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -4120,8 +4120,8 @@
     parameters:
       min_p: 0.005
       model: strata/models/nemochonk-nano-95b-a7b
-      temperature: 1.0
-      top_p: 1.0
+      temperature: 1
+      top_p: 1
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
@@ -4203,8 +4203,8 @@
     parameters:
       min_p: 0.005
       model: strata/models/nemochonk-nano-95b-a7b
-      temperature: 1.0
-      top_p: 1.0
+      temperature: 1
+      top_p: 1
     template:
       use_tokenizer_template: true
 - url: github:mudler/LocalAI/gallery/virtual.yaml@master
