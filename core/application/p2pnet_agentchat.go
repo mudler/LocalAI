@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -337,6 +338,12 @@ func (rt *p2pRuntime) pairedInstances(ctx context.Context) (map[string]string, e
 func (s agentChatService) RemoteAgents(ctx context.Context) ([]p2papi.RemoteAgent, error) {
 	rt, c, err := s.center()
 	if err != nil {
+		// Remote agents are extra: with P2P off or not sharing there are none,
+		// which is an empty list and not a 409 the Agents page has to log.
+		var me *p2papi.ModeError
+		if errors.As(err, &me) {
+			return []p2papi.RemoteAgent{}, nil
+		}
 		return nil, err
 	}
 	_ = c
