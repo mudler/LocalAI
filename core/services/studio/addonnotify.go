@@ -373,14 +373,27 @@ func answeredByOwner(b connectors.Binding, m contract.ConnectorMessage, conversa
 // place, whose answer level is checked here.
 func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Binding, m contract.ConnectorMessage, a delegations.Action, via string, v hostmsg.Voice) string {
 	store := c.o.AddonActions
+	// refuse logs why an answer was turned away, without the token or any
+	// text, and gives the person the message that fits the reason.
+	refuse := func(reason, key string) string {
+		c.log.Info("studio: an answer to an add-on action was refused", "binding", b.ID, "addon", a.AddonID, "via", via, "reason", reason)
+		return v.T(key)
+	}
 	// The answer must come from the chat that got the message, on the
 	// binding that sent it.
 	if a.Binding != b.ID || a.UserID != b.Owner || a.Chat != m.Chat {
-		return v.T("addon_action.gone")
+		return refuse("other_chat", "addon_action.gone")
 	}
 	// The person may have taken the binding away from the add-on, or cleared
 	// the delegation, since the message was sent.
 	d, ok, err := store.ByID(ctx, a.Delegation)
+	if err != nil {
+		c.log.Warn("studio: could not read the delegation of an add-on action", "binding", b.ID, "error", err)
+		return refuse("delegation_unreadable", "addon_action.retry")
+	}
+	if !ok || d.UserID != b.Owner || d.AddonID != a.AddonID {
+		return refuse("delegation_gone", "addon_action.gone")
+	}
 	// A message posted into a conversation goes on the connection of that
 	// conversation, which need not be the delegated one.
 	// A message sent by purpose may have gone to any connection of the
@@ -392,8 +405,17 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 	if place {
 		allowed = true
 	}
-	if a.Route != nil {
-		allowed = allowed && c.o.NotificationAllowed != nil && c.o.NotificationAllowed(ctx, a)
+	// A conversation message is judged by its conversation below.
+	if a.Route != nil && a.Conversation == "" {
+		if !allowed {
+			return refuse("connection_removed", "addon_action.gone")
+		}
+		if why, retry := c.notificationRefusal(ctx, a); why != "" {
+			if retry {
+				return refuse(why, "addon_action.retry")
+			}
+			return refuse(why, "addon_action.gone")
+		}
 	}
 	if a.Conversation != "" {
 		allowed = d.ConversationsAllowed() && conversationStands(ctx, store, a)
@@ -405,25 +427,44 @@ func (c *Connectors) consumeAddonAction(ctx context.Context, b connectors.Bindin
 		} else {
 			allowed = allowed && a.Thread == m.Thread && c.groupOwner(ctx, b, a.HostChat, m)
 		}
-	}
-	if err != nil || !ok || !allowed || d.UserID != b.Owner || d.AddonID != a.AddonID {
-		return v.T("addon_action.gone")
+		if !allowed {
+			return refuse("conversation_closed", "addon_action.gone")
+		}
+	} else if !allowed {
+		return refuse("connection_removed", "addon_action.gone")
 	}
 	if place {
 		if why := c.placeAnswerRefusal(b, m, d, a); why != "" {
-			return v.T(why)
+			return refuse("place_"+strings.TrimPrefix(why, "addon_action."), why)
 		}
 	}
 	won, err := store.Consume(ctx, a.Token, delegations.Sender{ID: m.SenderID, Name: m.SenderName, Username: m.SenderUsername,
 		Owner: answeredByOwner(b, m, a.Conversation, place, c.o.Clock())}, via, c.o.Clock())
 	if err != nil && !errors.Is(err, delegations.ErrNotFound) {
 		c.log.Warn("studio: could not record the answer to an add-on action", "binding", b.ID, "error", err)
+		return refuse("consume_failed", "addon_action.retry")
+	}
+	if err == nil && !won && !a.ExpiresAt.IsZero() && !c.o.Clock().Before(a.ExpiresAt) {
+		return refuse("expired", "addon_action.gone")
 	}
 	if err != nil || !won {
-		return v.T("addon_action.gone")
+		return refuse("already_answered", "addon_action.answered")
 	}
 	c.log.Info("studio: an add-on action was answered", "binding", b.ID, "addon", a.AddonID, "via", via)
 	return v.T("addon_action.sent", "label", a.Label)
+}
+
+// notificationRefusal asks the grant of the message again. It returns a
+// reason for the log, or "" when the answer may go on, and whether the check
+// failed for a cause that a retry may clear.
+func (c *Connectors) notificationRefusal(ctx context.Context, a delegations.Action) (reason string, retry bool) {
+	switch {
+	case c.o.NotificationRefusal != nil:
+		return c.o.NotificationRefusal(ctx, a)
+	case c.o.NotificationAllowed != nil && c.o.NotificationAllowed(ctx, a):
+		return "", false
+	}
+	return "grant_refused", false
 }
 
 // OwnerAddonBindings lists the bindings of an owner that can carry the

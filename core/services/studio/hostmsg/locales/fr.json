@@ -243,6 +243,8 @@
   "addon_action.gone": "Cette action n'est plus disponible.",
   "addon_action.owner_only": "Seule la personne qui a configuré ceci peut répondre.",
   "addon_action.verified_only": "Seules les personnes vérifiées peuvent répondre.",
+  "addon_action.retry": "Cette action n'a pas pu être vérifiée pour le moment. Réessayez dans un instant.",
+  "addon_action.answered": "Cette action a déjà reçu une réponse.",
   "thing.in_1h": "Dans 1 h",
   "thing.hint": "Répondez « 1h » pour un nouveau rappel dans 1 heure.",
   "thing.late": "En retard",

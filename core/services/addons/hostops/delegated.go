@@ -965,28 +965,73 @@ func (h *DelegatedHost) recordUnavailable(ctx context.Context, c Call, d delegat
 	h.recordDelivery(ctx, c, d, destination, v)
 }
 
+// Why a stored action of a message may not be answered now. Each one is a
+// different thing for the person: ErrNotificationUnverified is a check that
+// could not be made, so the answer may work a moment later; the others are
+// the decision of the grant.
+var (
+	ErrNotificationUnverified = errors.New("the grant of the message could not be checked now")
+	ErrNotificationDelegation = errors.New("the person no longer delegates the add-on")
+	ErrNotificationOwner      = errors.New("the owner may no longer use the add-on")
+	ErrNotificationResource   = errors.New("the resource of the message is no longer allowed")
+	ErrNotificationAddonOff   = errors.New("the add-on is not enabled")
+	ErrNotificationPurpose    = errors.New("the add-on no longer declares the purpose of the message")
+	ErrNotificationRoute      = errors.New("the connection of the message is no longer chosen for it")
+)
+
 // NotificationAllowed rechecks a queued message, file or answer against
 // the same grant, owner, agent and chat. No text or file data is retained.
 func (h *DelegatedHost) NotificationAllowed(ctx context.Context, a delegations.Action) bool {
+	return h.NotificationRefusal(ctx, a) == nil
+}
+
+// NotificationRefusal is NotificationAllowed with the reason: nil when the
+// action may go on, else one of the ErrNotification errors. The check fails
+// closed either way; the reason says whether a retry can help.
+func (h *DelegatedHost) NotificationRefusal(ctx context.Context, a delegations.Action) error {
 	r := a.Route
+	if r == nil {
+		return ErrNotificationRoute
+	}
 	d, ok, err := h.Store.ByID(ctx, a.Delegation)
-	if r == nil || err != nil || !ok || d.UserID != a.UserID || d.AddonID != a.AddonID {
-		return false
+	switch {
+	case err != nil:
+		return fmt.Errorf("%w: %w", ErrNotificationUnverified, err)
+	case !ok || d.UserID != a.UserID || d.AddonID != a.AddonID:
+		return ErrNotificationDelegation
 	}
 	if h.MayUse != nil && h.MayUse(ctx, d.UserID, a.AddonID) != nil {
-		return false
+		return ErrNotificationOwner
 	}
 	if r.ResourceID != "" && h.ResourceAllowed != nil && !h.ResourceAllowed(d.UserID, a.AddonID, r.ResourceID) {
-		return false
+		return ErrNotificationResource
 	}
-	if r.Purpose != "" && !slices.Contains(h.declared(ctx, a.AddonID).Purposes, r.Purpose) {
-		return false
+	if r.Purpose != "" {
+		if h.Addon == nil {
+			// No source of the declared purposes: none is declared.
+			return ErrNotificationPurpose
+		}
+		f, found, err := h.Addon(ctx, a.AddonID)
+		switch {
+		case err != nil:
+			return fmt.Errorf("%w: %w", ErrNotificationUnverified, err)
+		case !found:
+			return ErrNotificationAddonOff
+		case !slices.Contains(f.Purposes, r.Purpose):
+			return ErrNotificationPurpose
+		}
 	}
-	targets, _ := h.notifyTargets(ctx, a.AddonID, d, *r)
-	return slices.ContainsFunc(targets, func(b NotifyBinding) bool {
+	targets, why := h.notifyTargets(ctx, a.AddonID, d, *r)
+	if slices.ContainsFunc(targets, func(b NotifyBinding) bool {
 		// A place is the grant of a chat, whichever agent the bot has now.
 		return b.ID == a.Binding && b.NotifyChat == a.Chat && (r.Place || b.AgentID == r.AgentID) && b.Kind == r.Kind
-	})
+	}) {
+		return nil
+	}
+	if errors.Is(why, ErrNotificationUnverified) || (why != nil && !errors.Is(why, ErrConflict) && !errors.Is(why, errNotAllowed)) {
+		return fmt.Errorf("%w: %w", ErrNotificationUnverified, why)
+	}
+	return ErrNotificationRoute
 }
 
 // The delegation ID is random and changes on revocation. Include it so
@@ -1081,7 +1126,10 @@ func (h *DelegatedHost) connectionTargets(ctx context.Context, addonID string, d
 					return nil, &refusal{"the agent of the chosen connection is unavailable"}
 				}
 			}
-			if err != nil || !contract.ValidAgentLimit(lim) || !lim.Allows(resource, false) {
+			if err != nil {
+				return nil, fmt.Errorf("%w (%w)", &refusal{"cannot read the resources of the chosen connection"}, ErrNotificationUnverified)
+			}
+			if !contract.ValidAgentLimit(lim) || !lim.Allows(resource, false) {
 				return nil, &refusal{"the chosen connection cannot take messages for this resource"}
 			}
 		}
@@ -1096,7 +1144,10 @@ func (h *DelegatedHost) connectionTargets(ctx context.Context, addonID string, d
 					continue
 				}
 				lim, err := sc.AgentLimit(ctx, d.UserID, b.AgentID, addonID)
-				if err != nil || !contract.ValidAgentLimit(lim) {
+				if err != nil {
+					return nil, fmt.Errorf("%w (%w)", &refusal{"cannot check the resources of a default connection"}, ErrNotificationUnverified)
+				}
+				if !contract.ValidAgentLimit(lim) {
 					return nil, &refusal{"cannot check the resources of a default connection"}
 				}
 				if lim != nil && lim.Allows(resource, false) {

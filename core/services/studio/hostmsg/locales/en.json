@@ -243,6 +243,8 @@
   "addon_action.gone": "This action is no longer available.",
   "addon_action.owner_only": "Only the person who set this up can answer it.",
   "addon_action.verified_only": "Only verified people can answer this.",
+  "addon_action.retry": "This action could not be checked right now. Try again in a moment.",
+  "addon_action.answered": "This action was already answered.",
   "thing.in_1h": "In 1 hour",
   "thing.hint": "Reply \"1h\" to be reminded in 1 hour.",
   "thing.late": "Late",
