@@ -231,6 +231,18 @@ var _ = Describe("Settings endpoints", func() {
 		Expect(rec.Code).To(Equal(http.StatusBadRequest), "a built-in skill an add-on may not replace")
 	})
 
+	It("saves mcp_stdio and rejects a value it does not know", func() {
+		rec := post(`{"mcp_stdio":"always"}`)
+		Expect(rec.Code).To(Equal(http.StatusBadRequest))
+		Expect(rec.Body.String()).To(ContainSubstring("Invalid mcp_stdio"))
+		rec = post(`{"mcp_stdio":"off"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(app.ApplicationConfig().MCPStdioError()).To(HaveOccurred())
+		rec = post(`{"mcp_stdio":"admin"}`)
+		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())
+		Expect(app.ApplicationConfig().MCPStdioError()).To(Succeed())
+	})
+
 	It("saves a pin for a built-in skill in the same map as the tools", func() {
 		rec := post(`{"chats_tool_providers":{"bash":"sandbox","xlsx":"office"}}`)
 		Expect(rec.Code).To(Equal(http.StatusOK), rec.Body.String())

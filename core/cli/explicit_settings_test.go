@@ -73,7 +73,7 @@ var _ = Describe("explicitly set security settings", func() {
 				"generatedcontentpath": GinkgoT().TempDir(), "uploadpath": GinkgoT().TempDir(), "version": "test"})
 			Expect(err).NotTo(HaveOccurred())
 			value := "true"
-			if slices.Contains([]string{"p2p-mode", "chats-host-exec"}, s.flag) {
+			if slices.Contains([]string{"p2p-mode", "chats-host-exec", "mcp-stdio"}, s.flag) {
 				value = "off"
 			}
 			_, err = parser.Parse([]string{"run", "--" + s.flag + "=" + value})

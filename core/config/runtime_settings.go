@@ -305,6 +305,11 @@ type RuntimeSettings struct {
 	ChatsHostExec      *string            `json:"chats_host_exec,omitempty"`
 	ChatsToolProviders *map[string]string `json:"chats_tool_providers,omitempty"`
 
+	// MCPStdio says who may save and start stdio MCP servers, which run a
+	// command on this machine: off, admin or on; empty is the default (admin
+	// with accounts, on without). Remote HTTP servers are never affected.
+	MCPStdio *string `json:"mcp_stdio,omitempty"`
+
 	// Branding / whitelabeling. Text fields are user-facing; *File fields hold
 	// just the basename of an uploaded asset under {DynamicConfigsDir}/branding/.
 	// All optional — empty values fall back to bundled LocalAI defaults.

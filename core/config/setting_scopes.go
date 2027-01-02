@@ -97,7 +97,7 @@ var clusterSettingKeys = []string{
 	"chats_work_folder", "chats_index_files", "chats_index_max_text_bytes",
 	"chats_extract_max_bytes", "chats_extract_max_entries", "chats_extract_7z_rar",
 	"chats_suggestions", "shared_pages_enabled", "user_page_shares_enabled", "home_page_area_enabled",
-	"chats_host_exec", "chats_tool_providers",
+	"chats_host_exec", "chats_tool_providers", "mcp_stdio",
 	// P2P: whether every frontend runs a host, and how it is found. Each
 	// frontend still has its own identity and host.
 	"p2p_mode", "p2p_public_dht", "p2p_bootstrap_peers",
@@ -266,6 +266,10 @@ var securityRank = map[string]func(RuntimeSettings) int{
 	// ask in both cases, and looser than off in one.
 	"chats_host_exec": func(s RuntimeSettings) int {
 		return map[string]int{"on": 0, "ask": 1, "": 2, "off": 3}[*s.ChatsHostExec]
+	},
+	// Empty is admin with accounts and on without: between on and admin.
+	"mcp_stdio": func(s RuntimeSettings) int {
+		return map[string]int{"on": 0, "": 1, "admin": 2, "off": 3}[*s.MCPStdio]
 	},
 	"chats_egress_ceiling":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressCeiling) },
 	"chats_egress_default":         func(s RuntimeSettings) int { return egressRank(*s.ChatsEgressDefault) },

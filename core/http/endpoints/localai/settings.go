@@ -284,6 +284,12 @@ func UpdateSettingsEndpoint(app *application.Application) echo.HandlerFunc {
 				Error:   "Invalid chats_host_exec: use off, ask or on",
 			})
 		}
+		if settings.MCPStdio != nil && !config.ValidMCPStdio(*settings.MCPStdio) {
+			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
+				Success: false,
+				Error:   "Invalid mcp_stdio: use off, admin or on",
+			})
+		}
 		if v := settings.ChatsToolBudgetPercent; v != nil && !config.ValidToolBudgetPercent(*v) {
 			return c.JSON(http.StatusBadRequest, schema.SettingsResponse{
 				Success: false,

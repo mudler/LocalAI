@@ -139,6 +139,10 @@ var _ = Describe("Setting scopes", func() {
 		exec := func(v string) RuntimeSettings { return RuntimeSettings{ChatsHostExec: new(v)} }
 		Expect(StricterSettings(exec(""), exec("ask")).SetKeys()).To(ConsistOf("chats_host_exec"))
 		Expect(StricterSettings(exec("off"), exec("")).SetKeys()).To(ConsistOf("chats_host_exec"))
+		stdio := func(v string) RuntimeSettings { return RuntimeSettings{MCPStdio: new(v)} }
+		Expect(StricterSettings(stdio("on"), stdio("admin")).SetKeys()).To(BeEmpty())
+		Expect(StricterSettings(stdio("admin"), stdio("")).SetKeys()).To(ConsistOf("mcp_stdio"))
+		Expect(StricterSettings(stdio("off"), stdio("admin")).SetKeys()).To(ConsistOf("mcp_stdio"))
 		Expect(StricterSettings(exec("ask"), exec("")).IsEmpty()).To(BeTrue())
 	})
 })

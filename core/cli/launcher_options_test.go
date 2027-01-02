@@ -81,6 +81,7 @@ var launcherRuntimeFlags = map[string]string{
 	"backend-logs-retention-days":          "backend_logs_retention_days",
 	"blob-cache-size-mib":                  "blob_cache_size_mib",
 	"chats-host-exec":                      "chats_host_exec",
+	"mcp-stdio":                            "mcp_stdio",
 	"collections-chunk-overlap":            "collections_chunk_overlap",
 	"collections-database-url":             "collections_database_url",
 	"collections-db-path":                  "collections_db_path",

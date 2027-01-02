@@ -1724,6 +1724,22 @@
     "help": "Longest an agent job may run"
   },
   {
+    "flag": "mcp-stdio",
+    "env": [
+      "LOCALAI_MCP_STDIO"
+    ],
+    "type": "string",
+    "enum": [
+      "",
+      "off",
+      "admin",
+      "on"
+    ],
+    "group": "api",
+    "help": "Who may save and start stdio MCP servers, which run a command on this machine: off (none), admin (only an administrator saves one) or on. Empty: admin with accounts, on without. Remote HTTP MCP servers are never affected",
+    "runtimeKey": "mcp_stdio"
+  },
+  {
     "flag": "memory-reclaimer-threshold",
     "env": [
       "LOCALAI_MEMORY_RECLAIMER_THRESHOLD",

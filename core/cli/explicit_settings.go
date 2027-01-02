@@ -25,6 +25,7 @@ var explicitSecuritySettings = []explicitSecuritySetting{
 	{"csrf", "disable-csrf", []string{"LOCALAI_DISABLE_CSRF"}},
 	{"p2p_mode", "p2p-mode", []string{"LOCALAI_P2P_MODE"}},
 	{"chats_host_exec", "chats-host-exec", []string{"LOCALAI_CHATS_HOST_EXEC"}},
+	{"mcp_stdio", "mcp-stdio", []string{"LOCALAI_MCP_STDIO"}},
 	{"automations_skip_approvals", "automations-skip-approvals", []string{"LOCALAI_AUTOMATIONS_SKIP_APPROVALS"}},
 	{"shared_pages_enabled", "disable-shared-pages", []string{"LOCALAI_DISABLE_SHARED_PAGES"}},
 	{"user_page_shares_enabled", "disable-user-page-shares", []string{"LOCALAI_DISABLE_USER_PAGE_SHARES"}},

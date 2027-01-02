@@ -463,6 +463,10 @@ type ApplicationConfig struct {
 	// for each command) or on. Empty: off with accounts, ask without.
 	// Runtime-toggleable via /api/settings (chats_host_exec).
 	ChatsHostExec string
+	// MCPStdio says who may save and start stdio MCP servers, which run a
+	// command on this machine: off, admin or on. Empty: admin with accounts,
+	// on without. Runtime-toggleable via /api/settings (mcp_stdio).
+	MCPStdio string
 	// ChatsAutoResume makes the server go on by itself with a chat turn that
 	// a restart interrupted (LOCALAI_CHATS_AUTO_RESUME). Read at startup.
 	ChatsAutoResume bool
@@ -1894,6 +1898,11 @@ func WithChatsHostExec(mode string) AppOption {
 	return func(o *ApplicationConfig) {
 		o.SetChatsHostExec(mode)
 	}
+}
+
+// WithMCPStdio sets who may save and start stdio MCP servers: off, admin or on.
+func WithMCPStdio(mode string) AppOption {
+	return func(o *ApplicationConfig) { o.SetMCPStdio(mode) }
 }
 
 // WithDisableSharedPages turns off the pages of shared folders.

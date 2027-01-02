@@ -131,6 +131,7 @@ export const SERVER_SETTINGS_CATALOG: readonly ServerSettingEntry[] = [
   { flag: 'disable-triggers', category: 'chats', type: 'bool', inverted: true },
   { flag: 'automations-skip-approvals', category: 'chats', type: 'bool', warning: 'noapproval' },
   { flag: 'disable-mcp', category: 'chats', type: 'bool', section: 'tools-and-bots', inverted: true },
+  { flag: 'mcp-stdio', category: 'chats', type: 'enum', section: 'tools-and-bots', options: ['', 'off', 'admin', 'on'] },
   { flag: 'disable-connectors', category: 'chats', type: 'bool', section: 'tools-and-bots', inverted: true },
   { flag: 'disable-connector-talkback', category: 'chats', type: 'bool', section: 'tools-and-bots', inverted: true },
   { flag: 'incognito', category: 'chats', type: 'enum', section: 'privacy-and-stored-replies', options: ['', 'allow', 'forbid'] },

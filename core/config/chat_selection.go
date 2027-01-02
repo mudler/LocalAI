@@ -9,6 +9,7 @@ import (
 // ChatSelection is a detached current snapshot, not an execution permission.
 type ChatSelection struct {
 	HostExec      string
+	MCPStdio      string
 	ToolProviders map[string]string
 }
 
@@ -27,7 +28,7 @@ func (o *ApplicationConfig) selectionState() *chatSelectionState {
 	chatSelectionInit.Lock()
 	defer chatSelectionInit.Unlock()
 	if o.chatSelection == nil {
-		o.chatSelection = &chatSelectionState{value: ChatSelection{HostExec: o.ChatsHostExec, ToolProviders: maps.Clone(o.ChatsToolProviders)}}
+		o.chatSelection = &chatSelectionState{value: ChatSelection{HostExec: o.ChatsHostExec, MCPStdio: o.MCPStdio, ToolProviders: maps.Clone(o.ChatsToolProviders)}}
 	}
 	return o.chatSelection
 }
@@ -49,6 +50,15 @@ func (o *ApplicationConfig) SetChatsHostExec(v string) {
 		s.value.HostExec = v
 	}
 	o.ChatsHostExec = v
+}
+
+// SetMCPStdio sets who may save and start stdio MCP servers (mcp_stdio).
+func (o *ApplicationConfig) SetMCPStdio(v string) {
+	s := o.selectionState()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.value.MCPStdio = v
+	o.MCPStdio = v
 }
 
 func (o *ApplicationConfig) SetChatsToolProviders(v map[string]string) {
