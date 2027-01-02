@@ -582,7 +582,11 @@ func (bcl *ModelConfigLoader) GetModelConfigsByFilterContext(ctx context.Context
 	}
 
 	completed = true
-	// TODO: I don't think this one needs to Sort on name... but we'll see what breaks.
+	// Callers take the first entry as the default model, so the order must
+	// not be the random order of the map.
+	slices.SortFunc(res, func(a, b ModelConfig) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
 
 	return res
 }
