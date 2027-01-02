@@ -86,7 +86,7 @@ func (c *AddonsLintCMD) lint(ctx context.Context) (lint.Report, error) {
 		return lint.Report{}, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := unpackLintZip(c.Path, dir); err != nil {
+	if opt.Modes, err = unpackLintZip(c.Path, dir); err != nil {
 		return lint.Report{}, err
 	}
 	opt.Source = false
@@ -101,34 +101,36 @@ func verifyLintSkills(skills fs.FS, m contract.Manifest) error {
 
 // unpackLintZip writes the files of a zip that InspectFile has accepted into
 // dir. The paths, entry types and sizes were verified there; the digest list
-// is not a file of the package.
-func unpackLintZip(p, dir string) error {
+// is not a file of the package. It returns the mode that each entry records.
+func unpackLintZip(p, dir string) (map[string]fs.FileMode, error) {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = zr.Close() }()
+	modes := map[string]fs.FileMode{}
 	for _, zf := range zr.File {
 		name, safe := zipformat.CleanName(zf)
 		if !safe {
-			return fmt.Errorf("unsafe path in %s", p)
+			return nil, fmt.Errorf("unsafe path in %s", p)
 		}
 		if zf.Mode().IsDir() || name == zipformat.ManifestName {
 			continue
 		}
 		target := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-			return err
+			return nil, err
 		}
+		modes[name] = zf.Mode()
 		mode := os.FileMode(0o600)
 		if zf.Mode().Perm()&0o111 != 0 {
 			mode = 0o700
 		}
 		if err := copyZipEntry(zf, target, mode); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return modes, nil
 }
 
 func copyZipEntry(zf *zip.File, target string, mode os.FileMode) error {

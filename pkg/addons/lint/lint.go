@@ -110,6 +110,10 @@ type Options struct {
 	// executable is not built yet, so it is not checked. UI files and images
 	// still are.
 	Source bool
+	// Modes holds the file modes that the package records, by name. A caller
+	// that unpacked an archive sets it, because Windows does not keep the
+	// execute bit on disk. A file that is not in it keeps its mode on disk.
+	Modes map[string]fs.FileMode
 }
 
 // Dir lints the unpacked package in dir.
@@ -150,7 +154,7 @@ func Dir(dir string, opt Options) Report {
 	}
 	// A theme add-on is data: it has no executable to check.
 	if !opt.Source && !m.IsTheme() {
-		lintExecutable(root, m, goos, &rep)
+		lintExecutable(root, m, goos, opt.Modes, &rep)
 	}
 	if u := m.Capabilities.UI; u != nil {
 		for _, a := range append([]string{u.Entry}, u.CSS...) {
@@ -235,7 +239,7 @@ func regularFile(root *os.Root, name string) bool {
 // regular file, and it is runnable on the system the package is for. Windows
 // has no execute bit, so there the name must end in .exe; a package that runs
 // in WSL 2 is a Linux program and is not checked for a bit.
-func lintExecutable(root *os.Root, m contract.Manifest, goos string, rep *Report) {
+func lintExecutable(root *os.Root, m contract.Manifest, goos string, modes map[string]fs.FileMode, rep *Report) {
 	if !fs.ValidPath(m.Executable) {
 		return // ValidateManifest already reported the path
 	}
@@ -253,7 +257,11 @@ func lintExecutable(root *os.Root, m contract.Manifest, goos string, rep *Report
 		}
 		return
 	}
-	if info.Mode()&0o100 == 0 {
+	mode := info.Mode()
+	if recorded, ok := modes[m.Executable]; ok {
+		mode = recorded
+	}
+	if mode&0o100 == 0 {
 		rep.add(Error, CodeExecutableMode, m.Executable, "the executable %s does not have the owner execute bit (chmod +x)", m.Executable)
 	}
 }
