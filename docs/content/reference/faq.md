@@ -51,10 +51,12 @@ Model sizes vary significantly depending on the model and quantization level:
 - **Medium models (7-13B parameters)**: 4-8 GB  
 - **Large models (30B+ parameters)**: 15-30+ GB
 
-**Quantization levels** (smaller files, slightly reduced quality):
-- `Q4_K_M`: ~75% of original size
-- `Q4_K_S`: ~60% of original size
-- `Q2_K`: ~50% of original size
+**Quantization levels** (approximate file size relative to F16 for [Llama 3.1 8B](https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md#quantization), the percentages vary by model):
+- `Q4_K_M`: ~31%
+- `Q4_K_S`: ~29%
+- `Q2_K`: ~20%
+
+Try a few tasks you know the answers to before relying on a small model at 2 or 3 bits. Some files load normally but struggle with basic coding tasks.
 
 **Storage recommendations**:
 - Ensure you have at least 2-3x the model size available for downloads and temporary files
