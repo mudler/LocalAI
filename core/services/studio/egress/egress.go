@@ -151,6 +151,10 @@ type ChatState struct {
 	// and the environment they run in. Empty: the agent's or the default
 	// profile.
 	Profile string `json:"profile,omitempty"`
+	// HostCommands is set when an administrator chose, for this chat only,
+	// to run its commands on this machine instead of in the add-on that
+	// isolates them. Unset: the isolating add-on serves, as for any chat.
+	HostCommands bool `json:"host_commands,omitempty"`
 }
 
 // Limits of the state of one chat.
@@ -173,7 +177,7 @@ func (s ChatState) Clone() ChatState {
 
 // Empty says whether s holds nothing.
 func (s ChatState) Empty() bool {
-	return s.Preset == "" && s.Profile == "" && len(s.Rules) == 0 && len(s.Cards) == 0 && len(s.Once) == 0
+	return s.Preset == "" && s.Profile == "" && !s.HostCommands && len(s.Rules) == 0 && len(s.Cards) == 0 && len(s.Once) == 0
 }
 
 // Rule returns the ordinary rule of a host and port.
