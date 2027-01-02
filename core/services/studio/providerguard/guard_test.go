@@ -138,6 +138,9 @@ var allowed = []entry{
 	// Ordinary words that equal an id or a title.
 	{"core/schema/chats.go", `example:"Sandbox"`, "a sample value in the API documentation"},
 	{locales + "de/pages.json", "Sie öffnen sich hier in einer Sandbox", "German for the isolated frame of a page: the ordinary noun"},
+	{locales + "de/chats.json", "Befehle dieses Chats laufen in der Sandbox", "German for the isolated environment of the commands of a chat: the ordinary noun"},
+	{locales + "de/chats.json", "seine Befehle weiter in der Sandbox", "German for the isolated environment of the commands of a chat: the ordinary noun"},
+	{locales + "de/chats.json", "keine Sandbox installiert", "German for the isolated environment of the commands of a chat: the ordinary noun"},
 	{"core/http/auth/usage.go", `web`, "usage source of a request from the web UI session"},
 	{"core/services/studio/builtins/builtins.go", `web`, "the id of the built-in Web tool group of chats"},
 	{ui + "pages/Home.jsx", `data-testid="home-assistant"`, "test id of the LocalAI assistant button on the Home page: the built-in assistant, not the add-on"},
