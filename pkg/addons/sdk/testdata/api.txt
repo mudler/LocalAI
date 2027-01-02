@@ -148,6 +148,7 @@ contract: field Capabilities.Undo bool "json:\"undo,omitempty\""
 contract: field Capabilities.Connector *contract.ConnectorCapability "json:\"connector,omitempty\""
 contract: field Capabilities.SkillDefinitions []contract.SkillDefinition "json:\"skillDefinitions,omitempty\""
 contract: field Capabilities.UI *contract.UI "json:\"ui,omitempty\""
+contract: field Capabilities.Theme *contract.ThemeData "json:\"theme,omitempty\""
 contract: field Capabilities.ExecutionProvider *contract.ExecutionProvider "json:\"executionProvider,omitempty\""
 contract: field Capabilities.HostOperations *contract.HostOperations "json:\"hostOperations,omitempty\""
 contract: field Capabilities.Network *contract.NetworkCapability "json:\"network,omitempty\""
@@ -488,7 +489,8 @@ contract: field Manifest.LibrarySources json.RawMessage "json:\"librarySources,o
 contract: field Manifest.SchemaVersion int "json:\"schemaVersion\""
 contract: field Manifest.ID string "json:\"id\""
 contract: field Manifest.Version string "json:\"version\""
-contract: field Manifest.Executable string "json:\"executable\""
+contract: field Manifest.Kind string "json:\"kind,omitempty\""
+contract: field Manifest.Executable string "json:\"executable,omitempty\""
 contract: field Manifest.OS string "json:\"os\""
 contract: field Manifest.Arch string "json:\"arch\""
 contract: field Manifest.OSSettings *contract.OSSettings "json:\"osSettings,omitempty\""
@@ -503,6 +505,7 @@ contract: field Manifest.Setup *contract.Localized "json:\"setup,omitempty\""
 contract: field Manifest.I18n map[string]contract.Translation "json:\"i18n,omitempty\""
 contract: field Manifest.Data *contract.DataSettings "json:\"data,omitempty\""
 contract: method (Manifest) GrantsSubscribe() bool
+contract: method (Manifest) IsTheme() bool
 contract: method (Manifest) KindLanguages() []string
 contract: method (Manifest) KindSetup(kindID string, tag string) string
 contract: method (Manifest) KindText(kindID string, tag string) (title string, description string)
@@ -579,6 +582,14 @@ contract: type SkillDefinition struct
 contract: field SkillDefinition.Name string "json:\"name\""
 contract: field SkillDefinition.Shadows string "json:\"shadows,omitempty\""
 contract: field SkillDefinition.Slot *contract.SlotDefinition "json:\"slot,omitempty\""
+contract: type ThemeData struct
+contract: field ThemeData.Schema int "json:\"schema\""
+contract: field ThemeData.Title *contract.Localized "json:\"title\""
+contract: field ThemeData.Description *contract.Localized "json:\"description,omitempty\""
+contract: field ThemeData.Roles map[string]map[string]string "json:\"roles\""
+contract: method (ThemeData) Clone() *contract.ThemeData
+contract: method (ThemeData) Resolve(mode string) map[string]string
+contract: method (ThemeData) Validate() error
 contract: type ToolDefinition struct
 contract: field ToolDefinition.ChatOutputs bool "json:\"chatOutputs,omitempty\""
 contract: field ToolDefinition.Name string "json:\"name\""
