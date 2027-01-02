@@ -800,5 +800,8 @@
     "noneBefore": "에서 복제본 로그 열기",
     "noneLink": "노드 페이지",
     "supporting": "노드 {{node}}의 백엔드 로그"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

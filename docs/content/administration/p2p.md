@@ -113,6 +113,126 @@ or ownership change ends pending comparisons. Completed pairs remain in
 the shared device store. Set the same startup options on every frontend
 that can run the identity.
 
+## Sharing center
+
+Paired instances can share things with each other from one place, **Cluster ->
+Sharing**. A **share** names a resource, the audience that may use it and what
+they may do with it:
+
+| Kind | What is shared | Access |
+|---|---|---|
+| `folder` | A folder under the data path | read |
+| `collection` | A Files collection of an account | read |
+| `agent` | A saved agent, with the tools you name | invoke (chat) |
+| `worker` | The compute of this machine, lent to a peer | lend |
+
+The audience is every paired instance (`all`), listed instances (`peers`), the
+members of [sharing groups](#sharing-groups) (`groups`), or the devices of
+local accounts (`people`). Pairing stays the root of trust: an instance that is
+not paired is refused at the handshake, whatever a share says. There is no API
+key on the wire: the identity of a call is the paired peer ID.
+
+Sharing needs mode `share` and a data path, and runs on the P2P connection that
+pairing opened: no extra port. One stream, `/localai/share/1`, carries
+everything: `catalog` (what a peer offers me), `open` (start one call on a
+share: `kind`, the share ID, the operation) and `cancel`. The older streams
+`/localai/fileshare/1` and `/localai/agentchat/1` stay as aliases and ask the
+same checks. One function decides every call (kind, state, audience, access),
+and a revocation ends the running calls at once: deleting or pausing a share,
+changing its audience, editing a sharing group, or revoking a device.
+
+**I share** lists your shares with their audience and state, and **Share
+something** opens the one Share modal: the kind, the resource, the audience and
+the access. Each row can be paused, edited or revoked. **Shared with me** lists
+what the paired instances offer you, and the device cards at the top show what
+flows each way for every paired device.
+
+### Folders and collections
+
+Read-only. The owner shares a folder under the data path (for example `docs`)
+or a collection. The server refuses a path that leaves the data path (`..`, a
+symlink that points outside), the data path itself, and the folders that hold
+the P2P identity key or the share list. Symlinks inside a shared folder are not
+followed or listed. A collection is shown as one flat folder of its documents.
+
+The other instance **mounts** a share in Files and reads it with the `remote`
+parameter of the Files routes, where `remote` is `<peer ID>:<share ID>` (the
+`ref` that the catalog gives):
+
+```bash
+curl "$LOCALAI/api/chats/files?remote=$REF&path=/"
+curl -O -J "$LOCALAI/api/chats/files/content?remote=$REF&path=/notes/todo.txt"
+```
+
+Only administrators may read a mounted share, because a mount belongs to the
+instance. Every write route refuses the parameter (`403 read_only`). Nothing
+syncs: a file is pulled when you open it and kept in a **pull cache**; **Clear
+cache** empties it and keeps the mount.
+
+A file moves in chunks of up to 8 MiB, each on its own stream, and a transfer
+that stops resumes where it stopped, as long as the file did not change. A
+relayed path is fine for listing, but a bulk transfer needs a direct connection
+or a relay without a data limit (see [What "Limited" means](#what-limited-means)).
+When the owner revokes the share the other instance drops the mount and its
+cache; when the owner is only offline, the cache answers, marked `remote.stale`,
+and a file never read gives `502 owner_offline`.
+
+### Agents with tools
+
+An agent share runs the chat on the owner, as the account that owns the agent,
+with the owner's models and instructions. The caller's system messages and
+tools are dropped. A share exposes **no tool** unless the owner names it
+(`params.tools`, from the tools of the agent: `addon:<id>`, `mcp:<name>`,
+`skill:<name>`). With tools named, the turn runs as a chat of the agent on the
+owner (origin `p2p`), the named tools execute there with the owner's
+connections, and every other tool of the agent is off. The caller sees the text
+and the names of the tool calls (`localai_tool` chunks), never their arguments
+or credentials. A tool that needs a consent (a host command, an egress rule)
+ends the turn, since nobody is there to answer for a peer.
+
+```bash
+curl -X POST $LOCALAI/api/p2p/shares -H 'Authorization: Bearer ADMIN_KEY' \
+  -H 'Content-Type: application/json' -d '{
+    "kind": "agent", "ref": "AGENT_ID",
+    "audience": {"mode": "peers", "peers": ["12D3KooW..."]},
+    "params": {"tools": ["addon:notes"]}
+  }'
+```
+
+### Lending a worker
+
+A `worker` share lends the compute of this machine to a paired instance
+without a new invite: the pairing is the trust. The borrower asks for a lease
+(**Use this worker** under Shared with me). On the lender, **Review** opens the
+approval: what the machine offers (GPU memory, CPU, memory) and the caps for
+this borrower; **Approve** activates the lease, **Refuse** ends it. A share
+with `auto_approve` accepts borrowers of its audience. While the lease is open
+the lender sends a heartbeat on its control stream. On approval the borrower
+registers a node in its registry, shown as **Lent by <peer>** and not placed
+on until an administrator approves it. When the lender revokes the lease or
+the share, or the audience drops the borrower, the borrower drains the node and
+deregisters it. The tunnel lanes of the lent worker are those of a worker that
+joined with an invite; this release carries the lease, the approval, the
+heartbeat and the revoke, and registers the node.
+
+### Sharing API
+
+| Route | What |
+|---|---|
+| `GET /api/p2p/shares` | The shares of this instance |
+| `POST /api/p2p/shares` | Make one: `kind`, `ref`, `name`, `audience`, `params` |
+| `PATCH /api/p2p/shares/{id}` | Change name, audience, state (`active`, `paused`) or settings |
+| `DELETE /api/p2p/shares/{id}` | Revoke |
+| `GET /api/p2p/shares/resources?kind=` | What can be shared, and the peers, groups and people to choose |
+| `GET /api/p2p/shared-with-me` | The catalogs of the paired instances |
+| `POST`, `DELETE /api/p2p/shares/remote/mounts[/{peer}/{share}]` | Mount, unmount |
+| `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}/cache` | Empty the pull cache |
+| `GET /api/p2p/leases`, `POST /api/p2p/leases/{id}` | Leases of lent workers; decide `approve`, `deny`, `revoke` |
+| `POST /api/p2p/shared-with-me/borrow` | Ask a peer to lend a worker |
+
+Shares live in `<data path>/p2p/shares.json` on the frontend that runs the P2P
+identity; the pull cache is in `<data path>/p2p/fileshare-cache`.
+
 ## Pair a device or a remote
 
 Sharing needs mode `share` (**Connect and share**). In another mode the
@@ -237,6 +357,68 @@ authentication.
 If both networks block direct connections and the relay does not answer, the
 page says so and lists what helps: run a relay, forward UDP and TCP port 4001, or
 try from another network.
+
+## Chat with an agent on another instance
+
+Two paired instances can share agents. The owner shares a saved agent with the
+peers it paired with, and a paired peer lists it as a **remote** agent and
+chats with it. The chat runs on the **owner**, with the owner's models and
+instructions. Nothing of the other machine is read: only the chat messages and
+the streamed answer cross the connection.
+
+Requirements: both instances run P2P in `share` mode and are
+[paired]({{% relref "/administration/p2p" %}}#pair-two-localai-instances-on-the-same-lan)
+with each other, once from each side. Agents and accounts must be on.
+
+### Share an agent (owner)
+
+Share an agent from **Cluster -> Sharing** (see [Agents with tools](#agents-with-tools)),
+or with the older route, which keeps working and shares with no tool:
+
+```bash
+curl -X POST http://localhost:8080/api/p2p/agent-shares \
+  -H 'Authorization: Bearer ADMIN_KEY' -H 'Content-Type: application/json' \
+  -d '{"agent_id": "AGENT_ID", "peers": ["12D3KooW..."], "name": "Writer"}'
+```
+
+A peer sees the name and the description of the share, never the agent ID, the
+owner account or the instructions.
+
+**Revocation is immediate.** Stopping a share, narrowing its audience so that it
+no longer names a peer, or revoking the device of a peer ends the chats that are
+running on it, and the next request is refused.
+
+### Chat with a remote agent (client)
+
+```bash
+# The agents the paired peers share with this instance
+curl -H 'Authorization: Bearer KEY' http://localhost:8080/api/p2p/remote-agents
+
+# Chat: the body is a normal chat completion request; the answer streams back
+curl -N -X POST http://localhost:8080/api/p2p/remote-agents/PEER_ID/SHARE_ID/chat/completions \
+  -H 'Authorization: Bearer KEY' -H 'Content-Type: application/json' \
+  -d '{"messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+Each remote agent comes with `instance`, the name of the owner instance (the
+name of the paired device), and `remote: true`, for a badge such as *on Home
+Server*. The calls need the `p2p_pair` feature, like the other routes a user has for P2P. They go to the
+local server, which forwards them over the P2P stream `/localai/agentchat/1`.
+
+### How the chat runs
+
+- The owner runs the request as the account that owns the agent, through its
+  own chat route, so that account's feature gates, model allowlist and quota
+  apply. No API key crosses the connection: the paired peer ID is the
+  credential, and the same pairing that lets the peer in is the one you revoke.
+- The agent's model and instructions are used. The system messages and the
+  tools of the caller are dropped, and the answer always streams.
+- A share that names no tool is a plain model chat. A share that names tools
+  runs them on the owner, as above; the other tools of the agent stay off.
+- The caller's local files are never exposed. A folder is visible to the
+  agent only if the owner instance has it mounted.
+- Distributed mode: the agent chat is served by the frontend that runs the P2P
+  identity only.
 
 ## Users pair their own phones
 
@@ -446,6 +628,14 @@ names the mode.
 | `DELETE /api/p2p/invites/{id}` | Cancels a pending invite and its relay pass. |
 | `GET /api/p2p/devices` | The devices, with the path of each one: `direct`, `hole_punched` or `relayed`, and the relay limits. A remote has `all_models` or `models`, what its key may use. A LAN pair has `lan_paired: true`. Each device has `owner_id`, `owner_name` and `sign_in`. `?owner=<user ID>` lists the devices of one user. |
 | `PATCH /api/p2p/devices/{id}` | Renames a device: `{label}`. |
+| `GET /api/p2p/shares` | The folder shares this instance offers: `id`, `name`, `kind` (`path`; `collection` is reserved), `path`, `access` (`read`), `peers` and `created_at`. |
+| `POST /api/p2p/shares` | Shares a folder: `{name, path, peers}`. `path` is inside the data path (relative, or absolute inside it). `access` may be `read` only. A path outside the data path, the data path itself, the identity folder or a file gets `400`; a name in use gets `409`; `peers` must be paired peers. |
+| `DELETE /api/p2p/shares/{id}` | Revokes a share and closes the streams that read it. |
+| `GET /api/p2p/shares/remote` | "Shared with you": for each paired instance, whether it answered, whether the path is relayed, and its shares with `ref` and `mounted`; and the `mounts`. |
+| `POST /api/p2p/shares/remote/mounts` | Mounts a share in Files, read-only: `{peer, share}`. |
+| `DELETE /api/p2p/shares/remote/mounts/{peer}/{share}` | Unmounts it and deletes its cache. |
+| `GET /api/p2p/agent-shares`, `POST /api/p2p/agent-shares`, `DELETE /api/p2p/agent-shares/{id}` | The agents this instance shares with paired peers (administrators). `POST` takes `{agent_id, name, description, peers}`; a peer that is not paired gets `400`. See [Chat with an agent on another instance](#chat-with-an-agent-on-another-instance). |
+| `GET /api/p2p/remote-agents`, `POST /api/p2p/remote-agents/{peer}/{share}/chat/completions` | The agents paired peers share with this instance, and a streamed chat with one of them (users with the `p2p_pair` feature). |
 | `DELETE /api/p2p/devices/{id}` | Revokes a device. |
 | `GET`, `POST /api/p2p/relays` | Lists the relays, or adds one: `{addr, label, claim_code}`. |
 | `DELETE /api/p2p/relays/{id}` | Removes a relay. |

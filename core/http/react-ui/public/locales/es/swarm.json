@@ -800,5 +800,8 @@
     "noneBefore": "Abre los registros de una réplica desde la",
     "noneLink": "página Nodos",
     "supporting": "Registros del backend del nodo {{node}}"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

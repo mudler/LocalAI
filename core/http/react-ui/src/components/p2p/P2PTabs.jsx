@@ -6,9 +6,11 @@ export const P2P_PATH = '/app/p2p'
 export const P2P_SETTINGS_PATH = '/app/p2p/settings'
 export const P2P_FEDERATION_PATH = '/app/p2p/federation'
 export const P2P_GROUPS_PATH = '/app/p2p/groups'
+export const P2P_SHARING_PATH = '/app/p2p/sharing'
 
 const TABS = [
   { path: P2P_PATH, key: 'devices', exact: true },
+  { path: P2P_SHARING_PATH, key: 'sharing' },
   { path: P2P_FEDERATION_PATH, key: 'federation' },
   { path: P2P_GROUPS_PATH, key: 'groups' },
   { path: P2P_SETTINGS_PATH, key: 'settings' },

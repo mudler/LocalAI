@@ -800,5 +800,8 @@
     "openWorkers": "Open workers",
     "addWorker": "Add a worker",
     "host": "Runs inside the LocalAI process. It is not a worker."
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

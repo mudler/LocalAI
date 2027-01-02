@@ -800,5 +800,8 @@
     "noneBefore": "Öffnen Sie die Protokolle eines Replikats auf der",
     "noneLink": "Knoten-Seite",
     "supporting": "Backend-Logs vom Knoten {{node}}"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }

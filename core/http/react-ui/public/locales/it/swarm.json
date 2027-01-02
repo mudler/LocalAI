@@ -800,5 +800,8 @@
     "noneBefore": "Apri i log di una replica dalla",
     "noneLink": "pagina Nodi",
     "supporting": "Log del backend dal nodo {{node}}"
+  },
+  "lent": {
+    "by": "Lent by {{name}}"
   }
 }
