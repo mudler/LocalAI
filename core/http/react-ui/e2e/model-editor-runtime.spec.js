@@ -313,7 +313,7 @@ test.describe('Runtime tuning: speed rows', () => {
     await level(page, 'prompts', 'off').click()
     await expect(level(page, 'prompts', 'off')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('rt-speed-prompts-line')).toHaveText('Off: every step of this row is off, as in plain llama.cpp.')
-    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 45 settings changed')
+    await expect(page.getByTestId('rt-applied')).toContainText('Faster prompts: Off: 46 settings changed')
     await expect(level(page, 'replies', 'auto')).toHaveAttribute('aria-checked', 'true')
     await save(page).click()
     await expect.poll(() => state.patches.length).toBe(1)
@@ -478,6 +478,7 @@ test.describe('Runtime tuning: speed rows', () => {
       localai_gdn_z_bf16: 'NVIDIA CUDA',
       localai_int8_dense_tma: 'NVIDIA CUDA, compute capability 9.0 or newer; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_int8_dense_early: 'NVIDIA CUDA, compute capability 8.0 or newer',
+      localai_top_k_chunk: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 12.0 or newer',
       localai_ext_hc_link: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',
       localai_q1_mmvq: 'NVIDIA CUDA',
       localai_ext_hc_few_pair: 'NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer',

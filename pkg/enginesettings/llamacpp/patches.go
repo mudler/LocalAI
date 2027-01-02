@@ -491,6 +491,12 @@ var PatchSwitches = []PatchSwitch{
 	},
 	{
 		Row:    RowPrompts,
+		Option: "localai_top_k_chunk", Env: "LLAMA_LOCALAI_TOP_K_CHUNK",
+		Patch: "0397-cuda-top-k-chunk-l2.patch", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 12.0 or newer",
+		Doc: "Prompt reading of models with a sparse-attention indexer that keeps the top 2,048 keys per token (NemoChonk Nano, DeepSeek V4.1): the radix Top-K of the indexer scores runs on groups of rows whose scores fit in two thirds of the L2 cache, at most 512 rows, so its four passes and the gather read the scores from the L2 instead of memory. Tables of fewer than 4,096 columns keep the upstream groups. Each row keeps the same selection and tie rule, so the output is bit-identical. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 12.0 or newer (DGX Spark, GB10): with the prompt chunk of 4,096 tokens, a NemoChonk prompt of 16K tokens is 1.4% faster there. Jetson Thor keeps the upstream groups, because the grouped op was slower there at most shapes. Discrete GPUs keep the upstream groups unless it is on, because none was measured. On runs it on every GPU. Off keeps the upstream groups.",
+	},
+	{
+		Row:    RowPrompts,
 		Option: "localai_ext_hc_link", Env: "LLAMA_LOCALAI_EXT_HC_LINK",
 		Patch: "ggml-ext/core/localai-ext-hc-link.h", Default: PatchAuto, Hardware: "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 11.0 or newer",
 		Doc: "Prompt speed of Qwen4 models where localai_ext_hc_pre runs, for batches of 32 tokens or more: the step that writes the hyper-connection streams after a block (localai_ext_hc_post or localai_ext_ffn_post) also computes the norm and the 8-bit copy of the streams that the next mix reads, so the next mix does not read the streams again. The output is bit-identical. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 11.0 or newer: on Jetson Thor a prompt of 4K tokens is 2.6% faster and one of 16K tokens 1.8% faster. On runs it on every NVIDIA GPU. Off keeps the norm in the next mix. Discrete GPUs keep it off unless the option is on, because none was measured.",

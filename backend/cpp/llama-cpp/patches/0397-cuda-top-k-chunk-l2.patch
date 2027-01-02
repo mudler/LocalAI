@@ -1,0 +1,129 @@
+Upstream-PR: none (LocalAI performance patch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: size the radix Top-K chunk to the L2, for any batch.
+
+0347 chunked the rows of the radix Top-K so that its four passes and
+the gather read the scores from the L2. It ran only on one GPU (a test
+of the compute capability of GB10) and only for 512 rows, 2048 selected
+keys and 16,384 or more columns: the shape of its measurement. With the
+prompt chunk of 4096 tokens, the indexer Top-K of NemoChonk has 4096
+rows and none of it ran.
+
+The chunk is now the number of rows whose scores fit in two thirds of
+the L2 of the device, at most 512 rows, for tables of 4096 columns or
+more. The selection and the tie rule of each row do not change, so the
+output is bit-identical. The patch report of the CUDA backend says on
+or off.
+
+Switch: LLAMA_LOCALAI_TOP_K_CHUNK, read once. Unset = the automatic rule
+of device_rules.h (NVIDIA GPUs that share the memory of the CPU at
+compute capability 12.0 or newer), 0 = the upstream chunk everywhere,
+1 = on for every GPU.
+
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -19,6 +19,7 @@
+ #include "localai-verify-ids-taps.cuh" // 0390
+ #include "localai-q1-mmvq.cuh"         // 0333
+ #include "localai-li-small-tile.cuh"     // 0096
++#include "localai-top-k-chunk.cuh"       // 0397
+ #include "localai-fa-ncols2.cuh"      // 0012
+ #include "localai-pdl-stage.cuh"      // 0014
+ #include "localai-mxfp4-gb10.h"
+@@ -256,6 +257,10 @@
+             localai_report_switch(out, first, "localai_li_small_tile",
+                 localai_li_small_tile_enabled(id) ? "on" : "off");
+ 
++            // 0397: the radix Top-K in chunks whose scores fit in two thirds of the L2; the automatic rule of device_rules.h.
++            localai_report_switch(out, first, "localai_top_k_chunk",
++                localai_top_k_chunk_enabled(id) ? "on" : "off");
++
+             // 0097: the norm of the hyper-connection mix without the normalised stream; the automatic choice runs it on GB10 and Thor.
+             localai_report_switch(out, first, "localai_hc_norm",
+                 !localai_hc_norm_supported(cc) ? "not_used" : localai_hc_norm_enabled(id) ? "on" : "off");
+diff --git a/ggml/src/ggml-cuda/localai-top-k-chunk.h b/ggml/src/ggml-cuda/localai-top-k-chunk.h
+--- a/ggml/src/ggml-cuda/localai-top-k-chunk.h
++++ b/ggml/src/ggml-cuda/localai-top-k-chunk.h
+@@ -2,15 +2,22 @@
+ #pragma once
+ 
+ #include <algorithm>
++#include <cstddef>
+ #include <cstdint>
+ 
+-// Keep the scores revisited by the four radix passes within the measured GB10 budget.
+-constexpr int64_t localai_top_k_chunk_rows(int64_t histogram_rows, bool gb10, int64_t nrows, int ncols, int k) {
+-    if (!gb10 || k != 2048 || nrows != 512 || ncols < 16384 || ncols > 1048576) {
++// LocalAI 0397: the rows of one chunk of the radix Top-K. The four radix passes and the gather read the scores of a
++// chunk five times. When those scores fit in two thirds of the L2, the last four reads come from the L2 and not from
++// memory. on: the switch localai_top_k_chunk (localai-top-k-chunk.cuh). A table of fewer than 4096 columns, or an
++// unknown L2 size, keeps the chunk of the histogram bound. At most 512 rows, the largest chunk that was measured; above
++// 64 rows the count is a multiple of 32. The selection of each row and the tie rule do not change.
++constexpr int64_t localai_top_k_chunk_rows(int64_t histogram_rows, bool on, size_t l2_bytes, int64_t ncols) {
++    if (!on || l2_bytes == 0 || ncols < 4096) {
+         return histogram_rows;
+     }
+-
+-    constexpr int64_t score_bytes = 22LL * 1024 * 1024;
+-    const int64_t score_rows = score_bytes / (ncols * sizeof(float));
+-    return std::min(histogram_rows, std::min<int64_t>(128, score_rows));
++    const int64_t budget = (int64_t) (l2_bytes / 3 * 2);
++    int64_t rows = std::min<int64_t>(budget / (ncols * (int64_t) sizeof(float)), 512);
++    if (rows > 64) {
++        rows -= rows % 32;
++    }
++    return std::max<int64_t>(1, std::min(histogram_rows, rows));
+ }
+diff --git a/ggml/src/ggml-cuda/top-k.cu b/ggml/src/ggml-cuda/top-k.cu
+--- a/ggml/src/ggml-cuda/top-k.cu
++++ b/ggml/src/ggml-cuda/top-k.cu
+@@ -3,6 +3,7 @@
+ #include "argsort.cuh"
+ #include "top-k.cuh"
+ #include "localai-top-k-chunk.h"
++#include "localai-top-k-chunk.cuh" // LocalAI 0397
+ 
+ // Adjusted implementation thresholds from #28547, can be overridden at build time
+ #ifndef GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC
+@@ -263,8 +264,8 @@
+ 
+     // chunk the rows to bound the histogram memory to 64 MB
+     const int64_t histogram_rows = ggml_cuda_chunk_nrows((size_t) blocks_per_row * NBINS * sizeof(int), nrows);
+-    const bool gb10 = ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_GB10;
+-    const int64_t chunk_nrows = localai_top_k_chunk_rows(histogram_rows, gb10, nrows, ncols, k);
++    const int64_t chunk_nrows = localai_top_k_chunk_rows(histogram_rows, localai_top_k_chunk_enabled(device),
++        localai_dev_props(device).l2_bytes, ncols); // LocalAI 0397
+ 
+     ggml_cuda_pool_alloc<top_k_radix_state> states_alloc(pool, chunk_nrows);
+     ggml_cuda_pool_alloc<int> histograms_alloc(pool, (size_t) chunk_nrows * blocks_per_row * NBINS);
+diff --git a/ggml/src/ggml-cuda/localai-top-k-chunk.cuh b/ggml/src/ggml-cuda/localai-top-k-chunk.cuh
+new file mode 100644
+--- /dev/null
++++ b/ggml/src/ggml-cuda/localai-top-k-chunk.cuh
+@@ -0,0 +1,24 @@
++#pragma once
++
++// LocalAI 0397: the switch of the radix Top-K chunk sized to the L2 (localai-top-k-chunk.h).
++//
++// Switch: LLAMA_LOCALAI_TOP_K_CHUNK, read once. Unset = the automatic rule of device_rules.h (NVIDIA GPUs that share
++// the memory of the CPU at compute capability 12.0 or newer), 0 = the upstream chunk everywhere, 1 = on for every GPU.
++// Bit-identical: the same radix selection runs on every row, only fewer rows go through it at a time.
++
++#include "common.cuh"
++#include "localai-device-props.cuh" // the rules of the automatic defaults (device_rules.h)
++
++#include <cstdlib>
++
++static bool localai_top_k_chunk_enabled(const int device) {
++    // -1 (unset) = only where it measured faster
++    static const int mode = [] {
++        const char * env = getenv("LLAMA_LOCALAI_TOP_K_CHUNK");
++        return env != nullptr ? (atoi(env) != 0 ? 1 : 0) : -1;
++    }();
++    if (mode >= 0) {
++        return mode == 1;
++    }
++    return localai_dev::auto_top_k_chunk(localai_dev_props(device));
++}

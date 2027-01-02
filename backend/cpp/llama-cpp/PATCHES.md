@@ -168,7 +168,7 @@ description. `patch` ignores all of it.
 | `0343-nemochonk-sparse-fa.patch` | Pass the 2048-entry NemoChonk indexer bound to Flash Attention. The backend chooses the kernel. See the checks below. |
 | `0344-prompt-sweep.patch` | `common/`, `tools/server/`, DeepSeek V4.1 with a MoE cache: after the memory fit the logical batch grows to 16384 tokens, the micro-batch stays. llama.cpp skips the layers after the last K/V source layer in every micro-batch of a call but the last, and one micro-batch per call left nothing to skip. A request that is alone gets the long call. Same output: the checkpoint cuts near the end of a prompt stay where the short batch puts them. On by default. `LLAMA_LOCALAI_PROMPT_SWEEP=0`, or the model option `localai_prompt_sweep:false`, keeps one micro-batch per call; a number sets the size. The sizes are in `prompt_sweep.h` (unit test `prompt_sweep_test.cpp`). Rules below. |
 | `0346-cuda-gb10-indexer-prefill.patch` | CUDA GB10 Lightning Indexer reuses a key tile across 16 tokens for long 512-token batches. See the dispatch and numerical checks below. |
-| `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide GB10 radix Top-K batches. See the chunk and selection checks below. |
+| `0347-cuda-gb10-top-k.patch` | Bound the score working set for wide radix Top-K batches. 0397 replaces its GB10-only gate with an L2 rule and a switch. See the chunk and selection checks below. |
 | `0350-mtp-prompt-lite.patch` | llama.cpp library, all backends; a model with an MTP head drafting (Qwen4, NemoChonk). While the target reads a prompt, and after each check of drafted tokens, the MTP draft context decodes the same tokens with no output row, only to leave the K/V and indexer cells of its block behind for the next drafts. It ran the whole block (query, attention, feed-forward network and experts, head). After the graph is built, every node that no write into the memory of the context depends on is set to `GGML_OP_NONE` in place, so the kept nodes keep their order, their use counts and their kernels, and the cells hold the same bits. The decode of that context also waited on the host for the target rows before it built its graph; the wait now comes right before the compute, so the graph is built while the target still runs. Off in the library. Automatic when unset: the server turns it on for a load whose GPUs are all NVIDIA GPUs that share the CPU memory, compute capability 11.0 or newer (DGX Spark, Jetson Thor), or AMD GPUs that share the CPU memory (a Strix Halo: first token 1% to 2% sooner, same decode speed, 2 rounds); a discrete card keeps the whole block. `LLAMA_LOCALAI_MTP_PROMPT_LITE=1` (`localai_mtp_prompt_lite:true`) turns it on everywhere, `LLAMA_LOCALAI_MTP_PROMPT_LITE=0` (`localai_mtp_prompt_lite:false`) runs the whole block and waits first. Rules below. |
 | `0351-moe-fit-user-tier.patch` | `common/`, all backends. A MoE cache size that the user sets (`moe_cache_mib`) without a host tier size is kept exactly. The streaming fit (0083) used it as a minimum and grew it to the room on the GPU. Only a cache that the fit reserved itself is sized again. A user size also stays when the prompt ubatch does not fit (0089), and the read-ahead slots (0084) come on top of it, or read-ahead goes off. The rules are `grown_device_tier`, `device_tier_floor` and `place_read_ahead` in `moe_stream_policy.h` (unit tested). No switch: it is a fix. |
 | `0352-cuda-int8-dense-reclaimable-memory.patch` | CUDA, the int8 dense path of 0122 and 0146 on a GPU that shares the memory of the CPU (GB10, Jetson). The int8 rows of a weight are built only when the device has their bytes plus 1 GiB free. The check read the free memory of the driver, which leaves the file cache out: after a model file was read it failed with most of the memory available, and the weights that came later stayed on MMQ with no message. The check now counts the memory that the kernel gives back on demand (`MemAvailable`), as the memory report of the backend does at load, and the first failure writes one warning. A GPU with its own memory keeps the value of the driver. The output changes only where the old check failed. `LLAMA_LOCALAI_INT8_DENSE_FREE=driver` restores the old reading (tests, no model option). Rules below: "Rules for 0352". |
@@ -196,6 +196,7 @@ description. `patch` ignores all of it.
 | `0394-greedy-rows-vocab-262144.patch` | NVIDIA CUDA, greedy replies, models with a vocabulary of 262,144 tokens (NemoChonk Nano). Extends 0108, 0220, 0367 and 0390 to this vocabulary: the reduction of 0108 reads the rows with the stride of the logits tensor instead of a constant size of 248,320, and one test in `src/llama-ext.h`, `llama_greedy_rows_vocab`, names the vocabulary sizes that take the device pick (248,320 and 262,144, the measured sizes). The screen of the output head (`localai.head.screen`, `localai_ext_head_screen_rows`) uses the same test, so the screen runs only in a step whose IDs the device picks, and the server keeps backend sampling for a greedy request of a model with another vocabulary. No switch of its own: the switches of the patches it extends apply (`LLAMA_LOCALAI_GREEDY_ROWS_MIN`, `LLAMA_LOCALAI_VERIFY_IDS`, `LLAMA_LOCALAI_VERIFY_IDS_TAPS`). A tie, a NaN or an infinity in a row sends the step to the host sampler, so the output is bit-identical. The same change fixes the builder of the 5-bit planes of the screen on a GPU that shares memory with the CPU: `cudaMemGetInfo` leaves out the page cache there, so after the load of a large model file (53 GB for NemoChonk Nano) the planes were refused for lack of free memory; the builder now also counts `MemAvailable`, as the CUDA backend of ggml does on such a device. Jetson Thor, NemoChonk Nano, ubatch 2048, 8 slots, 2 boots each way against both screens off (the upstream head): plain decode 3.9% and 4.1% faster at 1 stream (documents, structured text) and 3.8% and 2.0% faster at 8 streams, every boot with the screen faster than every boot without; MTP with a separate draft file at 1 stream 1.6% faster on structured text (every boot faster) and 1.3% faster on documents in the mean (one boot of three below). 24 greedy prompts gave the same text with the screens on and off, plain and MTP, and `LLAMA_LOCALAI_EXT_HEAD_SCREEN_CHECK=1` counted 0 differing values over 2,763 plain and 852 MTP steps. |
 | `0395-cuda-gdn-ninfer-gdp.patch` | CUDA, the kernels of 0128 for the GDP layers of NemoChonk Nano (24 heads of 128, three steps per token, 64 live value columns of 128), called only by the operation `localai.gdp` of the ggml extension (`ggml-ext/core/localai-ext-gdp.h`). Adds `gdp_prepare_kernel`, which does the in-place convolution of 0322 with its window and store (or reads the convolution output), the L2 norms of q and k, the BF16 packets of the three steps (zeros for the q of the first two), the gate of the first step and the BF16 value rows, then the gate and solve part of 0128; and a form of the recurrence that reads the 64 live value columns where they are and writes only the live columns of the last step. The arithmetic is that of the kernels it replaces, so the output has the same bits. The idea of one chain kernel comes from Basalt (MIT, https://github.com/jesdga95/basalt, `localai.gdn`); no code of it. Switch: the one of the op, `LLAMA_LOCALAI_EXT_GDP` (`localai_ext_gdp`). The paths of 0128 and 0320 do not change. |
 | `0396-cuda-int8-dense-early-blocks.patch` | CUDA, the int8 GEMM of 0122 and 0146, prompt batches of Qwen4 (qwen4exp). The int8 path leaves the dense projections of blocks 0 to 7 on MMQ (`LOCALAI_INT8_DENSE_FIRST_LAYER`, a cut chosen against an older quality limit). With the switch on, the first block of the int8 path is 0, so every block of the int8 classes leaves MMQ. On Qwen4-35B-A3B these blocks are about a fifth of the dense projection time of a prompt, and MMQ takes 2.5 to 2.7 times as long per projection as the int8 GEMM. Switch `LLAMA_LOCALAI_INT8_DENSE_EARLY`, read once: unset or `LLAMA_LOCALAI_INT8_DENSE_EARLY=0` (`localai_int8_dense_early:false`) off, `LLAMA_LOCALAI_INT8_DENSE_EARLY=1` (`localai_int8_dense_early:true`) on; changes the output. `LLAMA_LOCALAI_INT8_DENSE_FIRST`, when set, still wins (tests). The Maximum level of the prompts row turns it on for the NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer (GB10); Jetson Thor keeps it off (MTP decode was slower there). See "Rules for 0396". |
+| `0397-cuda-top-k-chunk-l2.patch` | CUDA, the radix Top-K of 0347 (the sparse-attention indexers of NemoChonk Nano and DeepSeek V4.1 keep the top 2,048 keys per token). 0347 chunked the rows only on GB10 and only for 512-row batches, so with the default prompt chunk of 4,096 tokens it did not run. The chunk is now the number of rows whose scores fit in two thirds of the L2, at most 512 rows, a multiple of 32 above 64 rows, for tables of 4,096 columns or more; the histogram limit still applies. Each row keeps the same selection and tie rule: the output is bit-identical. Switch `LLAMA_LOCALAI_TOP_K_CHUNK`, read once: unset = the automatic rule `auto_top_k_chunk` of `device_rules.h` (NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer, GB10), `LLAMA_LOCALAI_TOP_K_CHUNK=0` (`localai_top_k_chunk:false`) the upstream chunk everywhere, `LLAMA_LOCALAI_TOP_K_CHUNK=1` (`localai_top_k_chunk:true`) on for every GPU. See "Rules for 0397". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -11541,6 +11542,9 @@ generated IDs at every depth with the benchmark's compare command.
 
 ## Rules for 0347 (GB10 radix Top-K)
 
+0397 replaces the gate and the budget below with an L2 rule and a switch;
+see "Rules for 0397". The text below is the rule that 0347 added.
+
 For a 512-row FP32 matrix on GB10 with 16,384 through 1,048,576 columns
 and k = 2,048, limit each radix chunk to 128 rows and 22 MiB of scores.
 The four radix passes revisit those scores. The budget limits how much
@@ -11566,9 +11570,10 @@ On GB10, check that all three cases run and pass.
 test-backend-ops test -b CUDA0 -o TOP_K -p 'ne=\[(16383|16384|65537),512,1,1\],k=2048,'
 ```
 
-The first two widths straddle the lower bound. At 65,537 columns the
-budget permits 87 rows, leaving a final group of 77 rows. That case
-includes ties at the selection threshold.
+The first two widths straddle the lower bound of 0347. At 65,537 columns
+the budget of 0347 permitted 87 rows, leaving a final group of 77 rows;
+with the rule of 0397 and a 24 MiB L2 it permits 63 rows, leaving a final
+group of 8 rows. That case includes ties at the selection threshold.
 
 For the progressive benchmark in 0343, vary only 0347. Before sending
 the first request to each server, start a separate sampler and keep it
@@ -12850,3 +12855,53 @@ NemoChonk Nano on GB10, 8 streams: the per-stream decode rate looked 12% lower w
 output, so more of the 8 requests keep generating instead of stopping after one token. At the same number of generating streams the
 rates are level (7 streams: 19.2 to 20.4 tok/s without, 19.1 to 20.7 with). A minimum batch of 1024 tokens for the early blocks
 changed nothing there and lost the 512-token gain, so it is not used.
+
+## Rules for 0397 (the radix Top-K chunk sized to the L2)
+
+Status: carried, Auto on NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer (GB10; rule
+`auto_top_k_chunk` of `device_rules.h`). Jetson Thor and discrete GPUs keep the upstream chunk unless the switch is on. Switch
+`LLAMA_LOCALAI_TOP_K_CHUNK`, read once by the CUDA backend: unset = the rule, `0` off, `1` on for every GPU. The model option
+`localai_top_k_chunk` writes it. The patch report of 0090 says on or off.
+
+What. The radix Top-K reads its FP32 scores five times: four radix passes and the gather. 0347 ran it in chunks of rows so that
+those reads come from the L2, but only on GB10 (a test of the compute capability) and only for 512 rows, k = 2,048 and 16,384 or
+more columns. The indexer of NemoChonk Nano runs one Top-K per indexer layer on a table of the context length by the prompt chunk;
+at the default chunk of 4,096 tokens the table has 4,096 rows, so 0347 did not run. 0397 drops the row, k and card tests and
+sizes the chunk from the L2 of the device:
+
+- tables of fewer than 4,096 columns, or a device that reports no L2, keep the chunk of the histogram limit;
+- otherwise rows = two thirds of the L2 divided by the bytes of one row of scores, at most 512, rounded down to a multiple
+  of 32 when above 64, at least 1, and never more than the histogram limit.
+
+With a 24 MiB L2 (GB10): 256 rows at 16,384 columns, 320 at 12,288, 512 at 8,192 and 4,096, 63 at 65,537 columns.
+`patches/tests/0347-cuda-gb10-top-k.cpp` checks these values at compile time.
+
+Hook. There is no upstream hook: the patch edits `top-k.cu` where 0347 calls the chunk rule, `localai-top-k-chunk.h` (created
+by 0347) and `localai-patch-report.cu`, and adds `localai-top-k-chunk.cuh` (the switch).
+
+Numerics. Each row is selected on its own with the same passes and tie rule, so the chunk changes which rows run together and
+not the result. On GB10, NemoChonk Nano 95B-A7B (the public GGUF), prompt chunk 4,096: the 8 indexer score tensors and the 8
+selected index sets (sorted) of every chunk were hashed with and without chunking (and with the 16-token indexer tile of 0346
+forced on at the same time): 24 tensors at a 4K prompt and 96 at a 16K prompt, 0 differences, and the logits were the same
+bits. `test-backend-ops -o TOP_K` passed 539 of 539 cases with the test diff of 0347 and extra 4,100-row cases (with ties).
+
+Speed. GB10 at the Maximum level, NemoChonk Nano, prompt chunk 4,096, two boots per arm in ABBA order, the mean first token of
+two prompts per boot. With 128-row chunks (the 0347 budget, before the L2 rule): 4K 1,243.8 ms against 1,242.0 ms (level), 16K
+5,039.7 ms against 5,098.2 ms (1.15% sooner, both boots faster than both boots without). The L2 rule was then chosen from the op
+times: at 16,384 x 4,096 one Top-K took 8,238 us upstream, 5,558 us in 128-row chunks and 4,050 us in 256-row chunks; at
+12,288 x 4,096, 256 rows were 1.96 times as fast as upstream (the rule takes 320, not measured); at 8,192 x 4,096, 512 rows 1.66 times; at 4,096 x 4,096, 512
+rows 1.45 times, where 128 rows were slower than upstream (0.74 times).
+
+The L2 rule itself, end to end (GB10, SM clock 2,184 to 2,190 MHz of 3,003, Maximum level, prompt chunk 4,096, two boots per
+arm in the order off, on, on, off, the mean first token of two prompts per boot; off is `LLAMA_LOCALAI_TOP_K_CHUNK=0`, on is
+the automatic rule, which took 256 rows at 16K and 512 rows at 4K): 4K 1,250.9 ms off (1,253.1 and 1,248.7) against
+1,239.6 ms on (1,243.7 and 1,235.6), 0.9% sooner; 16K 5,104.7 ms off (5,106.2 and 5,103.2) against 5,035.1 ms on (5,037.6 and
+5,032.6), 1.36% sooner (69.6 ms). Each boot with the rule was faster than each boot without, at both lengths, and the greedy
+text was the same in all four boots. The eval tests `TOP_K` (537 of 537) and `LIGHTNING_INDEXER` (295 of 295) passed on GB10.
+
+Jetson Thor (32 MiB L2): 128-row chunks were slower than upstream at every shape; 512-row chunks gained 6% to 10% only at 8,192
+to 16,384 columns and lost at 4,096. So Thor keeps the upstream chunk. Discrete GPUs were not measured, so they keep it too.
+
+The 16-token indexer tile of 0346 at batches of 1,024 tokens or more was measured in the same runs and is not carried: on GB10
+the op was 7% to 14% faster at 2,048 tokens or more, but the first token of a 16K prompt came only 0.5% sooner and that of a 4K
+prompt 0.3% later; on Jetson Thor the tile was about 18% slower.

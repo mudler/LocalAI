@@ -120,6 +120,13 @@ inline bool auto_prefill_fusion(const props & d) {
 inline bool nvidia_unified_thor(const props & d) {
     return is_nvidia(d) && d.shares_cpu_memory && d.cc == 1100;
 }
+// 0397 localai_top_k_chunk (bit-identical: the radix Top-K runs on chunks of rows whose scores fit in two thirds of the L2,
+// each row keeps its selection). Automatic runs it on NVIDIA GPUs that share the memory of the CPU at compute capability
+// 12.0 or newer (GB10). On GB10 the NemoChonk 16K prompt at the 4096-token chunk came 1.4% sooner; on Jetson Thor the
+// chunked op was slower at most shapes (PATCHES.md), so Thor keeps the upstream chunk. Discrete cards were not measured.
+inline bool auto_top_k_chunk(const props & d) {
+    return nvidia_unified_at_least(d, 1200);
+}
 // 0366 localai_attn_glue (bit-identical: the output gate in the quantiser of wo, the q pad in the rope). Automatic runs
 // it on the unified-memory class measured end to end: Jetson Thor and GB10. On GB10 (new pin, 8 boots) the 4K prompt was
 // 1.4% faster, every round faster, and the 16K prompt 1.0% faster by the mean (3 of 4 rounds faster, the fourth 0.09%

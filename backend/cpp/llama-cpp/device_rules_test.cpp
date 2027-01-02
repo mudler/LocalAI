@@ -195,6 +195,9 @@ const std::vector<rule> & rules() {
         { "localai_state_arena",       per_device(auto_state_arena), per_device(auto_state_arena) },
         // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: written apart here from the rule
         { "localai_attn_glue",         per_device(old_thor_or_gb10), per_device(auto_attn_glue) },
+        // 0347 ran only on GB10 (`cc == GGML_CUDA_CC_GB10`); 0397 makes it a switch with the rule "NVIDIA, shares the CPU
+        // memory, cc >= 12.0"
+        { "localai_top_k_chunk",       per_device(old_gb10), per_device(auto_top_k_chunk) },
         // new with its rule (the one-slot chunk): the state measured on GB10 and Jetson Thor is the first state of the table
         { "localai_prompt_chunk_one_slot", auto_prompt_chunk_one_slot, auto_prompt_chunk_one_slot },
         // Thor and GB10 (cc 11.0 and 12.1, shared memory), off on discrete cards: written apart here from the rule
@@ -250,6 +253,9 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
         // localai_ext_moe_tiles is new: "NVIDIA, shares the CPU memory, cc >= 12.0", measured on GB10
         c[{ "localai_ext_moe_tiles", "integrated NVIDIA cc 13.0 (hypothetical)" }] = "integrated NVIDIA at or above the measured 12.0: the generic rule admits it (no such device yet)";
         c[{ "localai_ext_moe_tiles", "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
+        // localai_top_k_chunk (0397): "NVIDIA, shares the CPU memory, cc >= 12.0" in place of the card test of GB10 (0347)
+        c[{ "localai_top_k_chunk", "integrated NVIDIA cc 13.0 (hypothetical)" }] = "integrated NVIDIA at or above the measured 12.0: the generic rule admits it (no such device yet)";
+        c[{ "localai_top_k_chunk", "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;
         // localai_ext_hc_few_pair: "NVIDIA, shares the CPU memory, cc >= 11.0" in place of the card test of GB10
         c[{ "localai_ext_hc_few_pair", "integrated NVIDIA cc 13.0 (hypothetical)" }] = later;
         c[{ "localai_ext_hc_few_pair", "discrete NVIDIA cc 12.1 (hypothetical)" }]   = disc;

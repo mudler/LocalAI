@@ -2764,6 +2764,19 @@
       "quality": "Mean KL 0.0704 at a 4K context (wiki text) and 0.0210 at a 16K context (code) against the exact path, where the Maximum level without this switch gives 0.0694 and 0.0203, the same top token at 89.4% and 96.0% (89.7% and 95.8% without it) (Qwen4-35B-A3B on GB10); on Jetson Thor 0.0224 and 0.0084 (0.0195 and 0.0069 without it), the same top token at 94.1% and 97.4% (94.3% and 97.7% without it)."
     },
     {
+      "key": "localai_top_k_chunk",
+      "target": "option",
+      "path": "options",
+      "option": "localai_top_k_chunk",
+      "type": "bool",
+      "default": "auto",
+      "doc": "Prompt reading of models with a sparse-attention indexer that keeps the top 2,048 keys per token (NemoChonk Nano, DeepSeek V4.1): the radix Top-K of the indexer scores runs on groups of rows whose scores fit in two thirds of the L2 cache, at most 512 rows, so its four passes and the gather read the scores from the L2 instead of memory. Tables of fewer than 4,096 columns keep the upstream groups. Each row keeps the same selection and tie rule, so the output is bit-identical. Auto runs it on NVIDIA GPUs that share memory with the CPU, at compute capability 12.0 or newer (DGX Spark, GB10): with the prompt chunk of 4,096 tokens, a NemoChonk prompt of 16K tokens is 1.4% faster there. Jetson Thor keeps the upstream groups, because the grouped op was slower there at most shapes. Discrete GPUs keep the upstream groups unless it is on, because none was measured. On runs it on every GPU. Off keeps the upstream groups.",
+      "group": "localai_patches",
+      "localai_only": true,
+      "env": "LLAMA_LOCALAI_TOP_K_CHUNK",
+      "hardware": "NVIDIA CUDA; Automatic: NVIDIA with shared memory, 12.0 or newer"
+    },
+    {
       "key": "localai_ext_hc_link",
       "target": "option",
       "path": "options",
@@ -4116,6 +4129,9 @@
           "changes_output": true,
           "quality": "Mean KL 0.0704 at a 4K context (wiki text) and 0.0210 at a 16K context (code) against the exact path, where the Maximum level without this switch gives 0.0694 and 0.0203, the same top token at 89.4% and 96.0% (89.7% and 95.8% without it) (Qwen4-35B-A3B on GB10); on Jetson Thor 0.0224 and 0.0084 (0.0195 and 0.0069 without it), the same top token at 94.1% and 97.4% (94.3% and 97.7% without it).",
           "maximum": true
+        },
+        {
+          "key": "localai_top_k_chunk"
         },
         {
           "key": "localai_ext_hc_link"
