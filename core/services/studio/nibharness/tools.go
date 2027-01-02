@@ -38,6 +38,7 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 		}
 		schema = normalizeObjectSchemas(schema)
 		run, name := tl.Run, tl.Name
+		readOnly := tl.ReadOnly || session.ReadOnlyTool(tl.Name)
 		srv.AddTool(&mcp.Tool{Name: tl.Name, Description: tl.Description, InputSchema: schema},
 			func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 				// Cogito sets this metadata from ToolChoice.ID on tools/call. Never
@@ -57,10 +58,10 @@ func newToolServer(tools []session.Tool, withProgress func(context.Context, func
 				}
 				out, err := run(ctx, req.Params.Arguments)
 				if err != nil {
-					guard.after(key, "error: "+err.Error())
+					guard.after(key, "error: "+err.Error(), readOnly)
 					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
 				}
-				guard.after(key, out)
+				guard.after(key, out, readOnly)
 				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: out}}}, nil
 			})
 	}

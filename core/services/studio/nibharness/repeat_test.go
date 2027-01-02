@@ -23,6 +23,9 @@ type repeatingLLM struct {
 	call  string
 	args  func(n int) string
 	calls int
+	// between, when set, is a tool called without arguments on every second
+	// request.
+	between string
 }
 
 func (r *repeatingLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
@@ -33,8 +36,36 @@ func (r *repeatingLLM) CreateChatCompletion(ctx context.Context, req openai.Chat
 		r.calls++
 		n := r.calls
 		r.mu.Unlock()
-		msg = openai.ChatCompletionMessage{Role: "assistant", ToolCalls: []openai.ToolCall{{ID: fmt.Sprintf("call-%d", n), Type: "function",
-			Function: openai.FunctionCall{Name: r.call, Arguments: r.args(n)}}}}
+		fn := openai.FunctionCall{Name: r.call, Arguments: r.args(n)}
+		if r.between != "" && n%2 == 0 {
+			fn = openai.FunctionCall{Name: r.between, Arguments: "{}"}
+		}
+		msg = openai.ChatCompletionMessage{Role: "assistant", ToolCalls: []openai.ToolCall{{ID: fmt.Sprintf("call-%d", n), Type: "function", Function: fn}}}
+	}
+	return cogito.LLMReply{ChatCompletionResponse: openai.ChatCompletionResponse{Choices: []openai.ChatCompletionChoice{{Message: msg}}}},
+		cogito.LLMUsage{PromptTokens: 10, TotalTokens: 11}, nil
+}
+
+// testAndEditLLM runs the same test command, edits, and runs it again, until
+// the third run of the command.
+type testAndEditLLM struct {
+	recordingLLM
+	calls int
+}
+
+func (l *testAndEditLLM) CreateChatCompletion(ctx context.Context, req openai.ChatCompletionRequest) (cogito.LLMReply, cogito.LLMUsage, error) {
+	l.record("CreateChatCompletion", req.Messages, req.Tools)
+	l.mu.Lock()
+	l.calls++
+	n := l.calls
+	l.mu.Unlock()
+	msg := openai.ChatCompletionMessage{Role: "assistant", Content: "The test passes."}
+	if len(req.Tools) > 0 && n <= 5 {
+		fn := openai.FunctionCall{Name: "bash", Arguments: `{"cmd":"make test"}`}
+		if n%2 == 0 {
+			fn = openai.FunctionCall{Name: "edit", Arguments: fmt.Sprintf(`{"try":%d}`, n)}
+		}
+		msg = openai.ChatCompletionMessage{Role: "assistant", ToolCalls: []openai.ToolCall{{ID: fmt.Sprintf("call-%d", n), Type: "function", Function: fn}}}
 	}
 	return cogito.LLMReply{ChatCompletionResponse: openai.ChatCompletionResponse{Choices: []openai.ChatCompletionChoice{{Message: msg}}}},
 		cogito.LLMUsage{PromptTokens: 10, TotalTokens: 11}, nil
@@ -196,5 +227,47 @@ var _ = Describe("a tool call the model repeats", func() {
 		Expect(tool.count()).To(Equal(4), "the same call runs again in a new turn")
 		Expect(llm.toolRequests()-before).To(Equal(4), "the new turn has its own count")
 		Expect(ev.paused()).To(Equal(2))
+	})
+
+	It("runs the same test command again after each edit", func() {
+		llm := &testAndEditLLM{}
+		tests, edits := 0, 0
+		schema := json.RawMessage(`{"type":"object","properties":{"cmd":{"type":"string"},"try":{"type":"integer"}}}`)
+		tools := []session.Tool{
+			{Name: "bash", Description: "run a command", Schema: schema, Run: func(context.Context, json.RawMessage) (string, error) {
+				tests++
+				if edits >= 2 {
+					return "PASS", nil
+				}
+				return "FAIL: TestX", nil
+			}},
+			{Name: "edit", Description: "edit a file", Schema: schema, Run: func(context.Context, json.RawMessage) (string, error) {
+				edits++
+				return "ok", nil
+			}},
+		}
+		ev := &pausedEvents{}
+		hs := start(&llm.recordingLLM, session.HarnessEnv{Tools: tools, Emit: ev.emit},
+			func(m *nibharness.Model) { m.LLM = llm; m.Agent.Iterations = limit })
+		send(hs, "fix the test")
+
+		Expect(edits).To(Equal(2))
+		Expect(tests).To(Equal(3), "the run after the second edit is the one that passes")
+		Expect(ev.paused()).To(BeZero())
+	})
+
+	It("still stops a repeated call when only reading tools run in between", func() {
+		llm := &repeatingLLM{call: "tool_search", args: func(int) string { return `{"query":"nfon"}` }, between: "list_files"}
+		search := &searchTool{}
+		list := session.Tool{Name: "list_files", Description: "list files", ReadOnly: true, Schema: json.RawMessage(`{"type":"object"}`),
+			Run: func(context.Context, json.RawMessage) (string, error) { return "a.txt", nil }}
+		ev := &pausedEvents{}
+		hs := start(&llm.recordingLLM, session.HarnessEnv{Tools: []session.Tool{search.tool(), list}, Emit: ev.emit},
+			func(m *nibharness.Model) { m.LLM = llm; m.Agent.Iterations = limit })
+		send(hs, "call the phone system")
+
+		Expect(search.count()).To(Equal(2))
+		Expect(llm.toolRequests()).To(BeNumerically("<", 10), "the loop ends long before the step limit of %d", limit)
+		Expect(ev.paused()).To(Equal(1))
 	})
 })

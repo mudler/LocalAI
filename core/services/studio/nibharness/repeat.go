@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sync"
 )
 
@@ -11,7 +12,9 @@ import (
 // hit) tends to send the very same call again, and again, until the step limit
 // ends the turn: 40 identical calls and minutes of generation for one answer.
 // The guard below notices a call that repeats an earlier call of the same turn
-// with the same tool, the same arguments and, so far, the same result.
+// with the same tool, the same arguments and, so far, the same result. A call
+// that may have changed something in between makes the earlier results stale: a
+// test command that fails the same way twice can pass after the next edit.
 const (
 	// repeatRuns is how often an identical call runs while its result stays
 	// the same. Two lets a model retry once after a passing failure.
@@ -94,9 +97,15 @@ func (g *repeatGuard) before(key string) string {
 }
 
 // after records the result of a call that ran; an error counts with its text.
-func (g *repeatGuard) after(key, result string) {
+// Unless the tool only reads, the other calls are forgotten: they may give
+// another result now. The call itself stays, so a model that repeats one
+// changing call is still stopped.
+func (g *repeatGuard) after(key, result string, readOnly bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if !readOnly {
+		maps.DeleteFunc(g.calls, func(k string, _ *repeatedCall) bool { return k != key })
+	}
 	if g.calls == nil {
 		g.calls = map[string]*repeatedCall{}
 	}

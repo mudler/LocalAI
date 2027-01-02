@@ -91,7 +91,7 @@ type Tool struct {
 	// short can be made again without a check. The chat records every other call
 	// before it runs (RoleToolIntent). False, the default, is the safe side:
 	// a tool nobody classified is treated as one that may change something. The
-	// harness does not read it.
+	// harness uses it to tell whether the results of earlier calls may be stale.
 	ReadOnly bool
 	// Private says that the tool reads the person's own data (their files,
 	// documents or collections). Such a tool may only read, yet tool.call

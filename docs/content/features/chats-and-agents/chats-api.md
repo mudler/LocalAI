@@ -423,8 +423,12 @@ same result twice is not run a third time: the model gets a note that it
 already has this result and should answer with what it has. If it sends the
 call once more, the tool loop ends there and the model writes its answer, as
 at the step limit. A call with other arguments always runs, and so does a call
-whose result changes (a job that makes progress). Each turn starts with no
-calls remembered. The line and the `paused` event still name the step limit,
+whose result changes (a job that makes progress). When a tool that may change
+something runs (an edit, a command), the other calls are forgotten, so a test
+command can run again after each edit. A status tool that answers with the same
+text every time ("running") counts as a repeated call: give it a result that
+changes, such as the elapsed time, or use a tool that waits. Each turn starts
+with no calls remembered. The line and the `paused` event still name the step limit,
 not the steps the turn used.
 
 On the right, the context meter shows how full the model's context was at the
