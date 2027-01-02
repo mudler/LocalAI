@@ -472,6 +472,14 @@ inline bool max_gdn_z_bf16(const props & d) {
     return nvidia_unified_at_least(d, 1200);
 }
 
+// 0396 localai_int8_dense_early: Maximum runs it on NVIDIA GPUs that share the memory of the CPU at compute capability 12.0 or
+// newer (GB10). On Jetson Thor (11.0) the prompts were 1.8% to 3.4% shorter, but speculative decoding with MTP on the
+// structured prompts was 5% to 11% slower on the same prompts (2 boots per arm, outside the spread of the repeated rounds), so
+// Thor keeps it off.
+inline bool max_int8_dense_early(const props & d) {
+    return nvidia_unified_at_least(d, 1200);
+}
+
 // localai_ext_head_sketch: the GPUs of the measurements (NVIDIA that shares the memory of the CPU, 11.0 or newer) and an
 // AMD RDNA3.5 GPU that shares it (the Ryzen AI and Strix Halo APUs, wave size 32).
 inline bool max_head_sketch(const props & d) {
@@ -495,6 +503,7 @@ inline const std::vector<max_rule> & max_rules() {
         { "localai_ext_rows16",      speed_row::prompts, nvidia_unified_measured, "rows16 rules, Thor and GB10" },
         { "localai_gdn_qkv_bf16",    speed_row::prompts, nvidia_unified_measured, "0376 rules, Thor and GB10" },
         { "localai_gdn_z_bf16",      speed_row::prompts, max_gdn_z_bf16,          "0391 rules, GB10; Thor MTP struct1 5.3% slower" },
+        { "localai_int8_dense_early", speed_row::prompts, max_int8_dense_early,    "0396 rules, GB10; Thor MTP struct1 5% to 11% slower" },
         { "localai_prompt_chunk",    speed_row::prompts, nvidia_unified_measured, "prompt chunk rules, GB10 and Thor" },
         { "localai_mmvq_geom",       speed_row::replies, auto_mmvq_geom,          "0026 rules, Thor only (the Automatic rule); GB10 plain decode 2% to 4% slower" },
         { "localai_li_small_tile",   speed_row::replies, nvidia_unified_measured, "0096 rules, Thor and GB10" },

@@ -4,7 +4,7 @@ LocalAI's pimped llama.cpp backend: upstream llama.cpp with our patches, kept cl
 Credit goes to llama.cpp and to the authors of the upstream pull requests we carry.
 
 The backend pins `LLAMA_VERSION` in `Makefile` to llama.cpp commit
-applies all 152 patches through `0395-cuda-gdn-ninfer-gdp.patch` in filename order.
+applies all 153 patches through `0396-cuda-int8-dense-early-blocks.patch` in filename order.
 
 If a patch fails to apply, the build stops.
 
@@ -195,6 +195,7 @@ description. `patch` ignores all of it.
 | `0392-cuda-int8-dense-tma.patch` | CUDA, the int8 GEMM of 0122 and 0146 (prompt batches, the weights those patches take). A second kernel does the same int32 sums with another load: one producer warp asks the Tensor Memory Accelerator (TMA) for a tile of 128 tokens and 128 or 256 weight rows (128 bytes of K at a time, 128-byte swizzle) into a ring of 2 or 3 stages with mbarriers, 8 consumer warps read it with `ldmatrix` and run `mma.sync` m16n8k32 s8, and one block per SM walks the output tiles. It runs where the kernel of 0122 runs when K and N are multiples of 128, on an NVIDIA GPU of compute capability 9.0 or newer that gives a block 99 KB of shared memory, and when the build has device code for 9.0 or newer; else the kernel of 0122 runs as before. Same int32 sums and same output expression: an F32 result has the same bits, and a BF16 result (0376) is the round to nearest of the same value, so the output does not change. The design follows the int8 prefill GEMM of Basalt (MIT), itself after NInfer (Apache-2.0); the code is written for this patch and no code is copied (see `THIRD_PARTY_NOTICES.md`). Switch `LLAMA_LOCALAI_INT8_DENSE_TMA`, read once: unset follows the rule `auto_int8_dense_tma` of `device_rules.h` (on for NVIDIA GPUs that share memory with the CPU at compute capability 11.0 or newer, Jetson Thor and GB10, off elsewhere), `LLAMA_LOCALAI_INT8_DENSE_TMA=0` (`localai_int8_dense_tma:false`) keeps the `cp.async` kernel, `LLAMA_LOCALAI_INT8_DENSE_TMA=1` (`localai_int8_dense_tma:true`) turns it on for every NVIDIA GPU of compute capability 9.0 or newer. The output is bit-identical. See "Rules for 0392". |
 | `0394-greedy-rows-vocab-262144.patch` | NVIDIA CUDA, greedy replies, models with a vocabulary of 262,144 tokens (NemoChonk Nano). Extends 0108, 0220, 0367 and 0390 to this vocabulary: the reduction of 0108 reads the rows with the stride of the logits tensor instead of a constant size of 248,320, and one test in `src/llama-ext.h`, `llama_greedy_rows_vocab`, names the vocabulary sizes that take the device pick (248,320 and 262,144, the measured sizes). The screen of the output head (`localai.head.screen`, `localai_ext_head_screen_rows`) uses the same test, so the screen runs only in a step whose IDs the device picks, and the server keeps backend sampling for a greedy request of a model with another vocabulary. No switch of its own: the switches of the patches it extends apply (`LLAMA_LOCALAI_GREEDY_ROWS_MIN`, `LLAMA_LOCALAI_VERIFY_IDS`, `LLAMA_LOCALAI_VERIFY_IDS_TAPS`). A tie, a NaN or an infinity in a row sends the step to the host sampler, so the output is bit-identical. The same change fixes the builder of the 5-bit planes of the screen on a GPU that shares memory with the CPU: `cudaMemGetInfo` leaves out the page cache there, so after the load of a large model file (53 GB for NemoChonk Nano) the planes were refused for lack of free memory; the builder now also counts `MemAvailable`, as the CUDA backend of ggml does on such a device. Jetson Thor, NemoChonk Nano, ubatch 2048, 8 slots, 2 boots each way against both screens off (the upstream head): plain decode 3.9% and 4.1% faster at 1 stream (documents, structured text) and 3.8% and 2.0% faster at 8 streams, every boot with the screen faster than every boot without; MTP with a separate draft file at 1 stream 1.6% faster on structured text (every boot faster) and 1.3% faster on documents in the mean (one boot of three below). 24 greedy prompts gave the same text with the screens on and off, plain and MTP, and `LLAMA_LOCALAI_EXT_HEAD_SCREEN_CHECK=1` counted 0 differing values over 2,763 plain and 852 MTP steps. |
 | `0395-cuda-gdn-ninfer-gdp.patch` | CUDA, the kernels of 0128 for the GDP layers of NemoChonk Nano (24 heads of 128, three steps per token, 64 live value columns of 128), called only by the operation `localai.gdp` of the ggml extension (`ggml-ext/core/localai-ext-gdp.h`). Adds `gdp_prepare_kernel`, which does the in-place convolution of 0322 with its window and store (or reads the convolution output), the L2 norms of q and k, the BF16 packets of the three steps (zeros for the q of the first two), the gate of the first step and the BF16 value rows, then the gate and solve part of 0128; and a form of the recurrence that reads the 64 live value columns where they are and writes only the live columns of the last step. The arithmetic is that of the kernels it replaces, so the output has the same bits. The idea of one chain kernel comes from Basalt (MIT, https://github.com/jesdga95/basalt, `localai.gdn`); no code of it. Switch: the one of the op, `LLAMA_LOCALAI_EXT_GDP` (`localai_ext_gdp`). The paths of 0128 and 0320 do not change. |
+| `0396-cuda-int8-dense-early-blocks.patch` | CUDA, the int8 GEMM of 0122 and 0146, prompt batches of Qwen4 (qwen4exp). The int8 path leaves the dense projections of blocks 0 to 7 on MMQ (`LOCALAI_INT8_DENSE_FIRST_LAYER`, a cut chosen against an older quality limit). With the switch on, the first block of the int8 path is 0, so every block of the int8 classes leaves MMQ. On Qwen4-35B-A3B these blocks are about a fifth of the dense projection time of a prompt, and MMQ takes 2.5 to 2.7 times as long per projection as the int8 GEMM. Switch `LLAMA_LOCALAI_INT8_DENSE_EARLY`, read once: unset or `LLAMA_LOCALAI_INT8_DENSE_EARLY=0` (`localai_int8_dense_early:false`) off, `LLAMA_LOCALAI_INT8_DENSE_EARLY=1` (`localai_int8_dense_early:true`) on; changes the output. `LLAMA_LOCALAI_INT8_DENSE_FIRST`, when set, still wins (tests). The Maximum level of the prompts row turns it on for the NVIDIA GPUs that share memory with the CPU at compute capability 12.0 or newer (GB10); Jetson Thor keeps it off (MTP decode was slower there). See "Rules for 0396". |
 | `0345-moe-prefetch-recent.patch` | MoE streaming read-ahead (0084): picks the experts to read ahead by a moving average of the last micro-batches, never one that the device tier holds, and after the last layer of a skipping micro-batch (0344) reads ahead for the first layer. Same bytes, same result. The switch of 0084 covers it; `LLAMA_LOCALAI_MOE_PREFETCH_RECENT=0` picks as 0084 did. Rules below. |
 | `0348-ds4-gguf.patch` | DeepSeek V4.1, all backends. Loads the GGUF files that the ds4 engine publishes (one Engram table per layer in rows of E4M3 codes and scales, Hugging Face names for the hyperparameters) without a conversion. The format is detected from the metadata, so there is no switch; other files take the same path as before. The tables stay mapped from the file, and a CPU op decodes the rows that a batch looks up. Rules below. |
 | `0349-sampler-penalties-by-count.patch` | All backends, host sampler chain. The repeat, frequency and presence penalties visit the tokens of the penalty window and index the candidate directly, where they looked up all 248,000 candidates of the vocabulary in a hash map (about 2 ms per row per step on Qwen4). Same arithmetic and result, so no switch. See "Rules for 0349". |
@@ -4247,6 +4248,7 @@ CUDA or HIP switch comes from the patch's own code.
 | 0376 `localai_gdn_qkv_bf16` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_gdn_qkv_bf16_enabled()` is true and the int8 path of 0122 or 0146 is on for the GPU (`localai_int8_dense_enabled(cc)` or `localai_int8_dense_wide_enabled(cc)`), else `off` |
 | 0391 `localai_gdn_z_bf16` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_gdn_z_bf16_enabled()` is true, the GDN close of 0125 and 0327 is on (`localai_gdn_close_enabled`, `localai_gdn_close_split_enabled`) and the int8 path of 0122 or 0146 is on for the GPU, else `off` |
 | 0392 `localai_int8_dense_tma` | `not_used` on a GPU that is not NVIDIA or older than Hopper (compute capability 9.0), then `on` when `localai_int8_dense_tma_enabled(id)` is true (the switch, or the rule `auto_int8_dense_tma` when it is unset) and the int8 path of 0122 or 0146 is on for the GPU (`localai_int8_dense_enabled(cc)` or `localai_int8_dense_wide_enabled(cc)`), else `off` |
+| 0396 `localai_int8_dense_early` | `not_used` on a GPU that is not NVIDIA or older than Ampere, then `on` when `localai_int8_dense_early_enabled()` is true and the int8 path of 0122 or 0146 is on for the GPU (`localai_int8_dense_enabled(cc)` or `localai_int8_dense_wide_enabled(cc)`), else `off` |
 | 0333 `localai_q1_mmvq` | `not_used` on a GPU that is not NVIDIA, then `localai_q1_mmvq_enabled(id)` |
 | 0016 `localai_moe_group_small` | On CUDA and HIP, `localai_moe_group_small_types()`, a small accessor at the end of `mmvq.cu` that asks `localai_moe_group_small_enabled()` for every supported type; on Automatic the types go to `detail` |
 | 0026 `localai_mmvq_geom` | `localai_mmvq_geom_enabled()` on devices with a warp size of 32, as required by `localai_mmvq_geom_launch()` |
@@ -12767,3 +12769,57 @@ token comes 0.6% sooner at 512 tokens (447.6 against 445.1 ms), 2.4% sooner at 4
 at 16,384 (7185.0 against 7035.0 ms), each boot with the switch faster than each boot without at 4K and 16K. Decode at 1 and 8
 streams is level (0.2% slower to 0.6% faster, inside the boot spreads), and the KLD is the same in every chunk at 4K and 16K
 on two texts. So the Automatic rule is `nvidia_unified_measured` (the unified-memory class at 11.0 or newer).
+
+## Rules for 0396 (the int8 dense projections from block 0)
+
+Status: carried, off by default, Maximum level of the prompts row on NVIDIA GPUs that share memory with the CPU at compute
+capability 12.0 or newer (GB10; rule `max_int8_dense_early` of `device_rules.h`). Jetson Thor is left out: see MTP on Jetson Thor
+below. Switch `LLAMA_LOCALAI_INT8_DENSE_EARLY`, read once by the CUDA
+backend: unset or `0` off, `1` on. The model option `localai_int8_dense_early` writes it. `LLAMA_LOCALAI_INT8_DENSE_FIRST`, when set,
+still wins over it (tests). It acts where the int8 GEMM of 0122 or 0146 runs. The patch report of 0090 says on, off or not used.
+
+What. The int8 path of 0122 (and the wide groups of 0146) leaves the dense projections of blocks 0 to 7 on MMQ
+(`LOCALAI_INT8_DENSE_FIRST_LAYER`). The cut was chosen against an older quality limit. On Qwen4-35B-A3B these blocks are about a
+fifth of the dense projection time of a prompt, and MMQ takes 2.5 to 2.7 times as long per projection as the int8 GEMM. With the
+switch on, the first block of the int8 path is 0, so every block of the int8 classes leaves MMQ.
+
+Hook. There is no upstream hook: the patch edits `localai-int8-dense-policy.cuh` and `localai-patch-report.cu`, files that the series
+creates.
+
+Numerics. The int8 path rounds the activation and the weights, so the output changes. KLD against the exact path, Qwen4-35B-A3B,
+the Maximum level without the switch against the Maximum level with it:
+
+| Device, text, context | KLD without | KLD with | top-1 without | top-1 with |
+|---|---|---|---|---|
+| GB10, wiki text, 4K | 0.0694 | 0.0704 | 89.7% | 89.4% |
+| GB10, code, 16K | 0.0203 | 0.0210 | 95.8% | 96.0% |
+| Thor, wiki text, 4K | 0.0195 | 0.0224 | 94.3% | 94.1% |
+| Thor, code, 16K | 0.0069 | 0.0084 | 97.7% | 97.4% |
+
+Discrete GPUs: no Maximum rule admits them and the switch is off when unset, so they keep blocks 0 to 7 on MMQ unless the variable
+or the option turns it on. Not measured on a discrete card.
+
+Measured. End to end, Qwen4-35B-A3B NVFP4 at the Maximum level, the first token of one stream. On GB10: two boots per arm in ABBA
+order, and every boot with the switch was faster than every boot without it.
+
+| Device | Prompt tokens | Without | With | First token |
+|---|---|---|---|---|
+| GB10 | 4096 | 678.7 ms | 660.3 ms | 2.7% sooner |
+| GB10 | 16,384 | 2,675.4 ms | 2,595.5 ms | 3.0% sooner |
+| Thor | 4096 | 1,748.6 ms | 1,689.4 ms | 3.4% sooner |
+| Thor | 16,384 | 7,050.5 ms | 6,828.3 ms | 3.2% sooner |
+
+At 512 tokens the first token comes 0.9% sooner on GB10 and 1.8% sooner on Thor. Decode is level on Thor, and on GB10 at 1, 4 and
+8 streams.
+
+MTP on Jetson Thor. Two boots per arm in ABBA order (Maximum level), speculative decoding with the MTP head, tok/s per stream. The
+same structured-prompt group gave 110.8 and 109.2 without the switch and 104.8 and 99.1 with it, 5% to 11% slower, outside the
+spread of the repeated rounds. Other MTP cells were level or faster (the documents group, median 62.4 tok/s without and 69.0 tok/s
+with). The Maximum rule of 0396 therefore admits compute capability 12.0 or newer only.
+
+MTP decode on GB10: one boot per arm, inside the boot spread.
+
+NemoChonk Nano on GB10, 8 streams: the per-stream decode rate looked 12% lower with the switch, but the switch changes the greedy
+output, so more of the 8 requests keep generating instead of stopping after one token. At the same number of generating streams the
+rates are level (7 streams: 19.2 to 20.4 tok/s without, 19.1 to 20.7 with). A minimum batch of 1024 tokens for the early blocks
+changed nothing there and lost the 512-token gain, so it is not used.

@@ -218,6 +218,7 @@ inline report_rule report_rule_of(const std::string & option) {
         { "localai_gdn_qkv_bf16",        report_rule::cuda           }, // 0376
         { "localai_gdn_z_bf16",          report_rule::cuda           }, // 0391
         { "localai_int8_dense_tma",      report_rule::cuda           }, // 0392
+        { "localai_int8_dense_early",    report_rule::cuda           }, // 0396
         { "localai_ext_hc_link",         report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_pick",        report_rule::cuda           }, // ggml-ext
         { "localai_ext_qsa_score",       report_rule::cuda           }, // ggml-ext

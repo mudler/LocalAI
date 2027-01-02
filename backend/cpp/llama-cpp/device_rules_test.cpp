@@ -60,9 +60,9 @@ bool thor_only_row(const std::string & option) {
     return option == "localai_mmvq_geom" || option == "localai_moe_groups";
 }
 
-// the Maximum row that leaves Jetson Thor out on purpose: 0391 made MTP on structured prompts slower there (see changes())
+// the Maximum rows that leave Jetson Thor out on purpose: 0391 and 0396 made MTP on structured prompts slower there (see changes())
 bool thor_off_row(const std::string & option) {
-    return option == "localai_gdn_z_bf16";
+    return option == "localai_gdn_z_bf16" || option == "localai_int8_dense_early";
 }
 
 const std::vector<device_class> & classes() {
@@ -295,7 +295,9 @@ const std::map<std::pair<std::string, std::string>, std::string> & changes() {
                 // that follow their Automatic rule); a CPU load gets nothing either way (Maximum wrote the switch
                 // before, but no CUDA switch acts there)
                 if (thor && thor_off_row(m.option)) {
-                    c[{ o, dc.name }] = "Jetson Thor: MTP on the structured prompts was 5.3% slower with 0391 (4 boots, beyond the boot spread in both pairs): Maximum leaves it off";
+                    c[{ o, dc.name }] = m.option == std::string("localai_int8_dense_early")
+                        ? "Jetson Thor: MTP on the structured prompts was 5% to 11% slower with 0396 (2 boots per arm, outside the spread of the repeated rounds): Maximum leaves it off"
+                        : "Jetson Thor: MTP on the structured prompts was 5.3% slower with 0391 (4 boots, beyond the boot spread in both pairs): Maximum leaves it off";
                     continue;
                 }
                 if (dc.gpus.empty() || thor || (!thor_only_row(m.option) && (gb10 || future))) {
@@ -567,6 +569,24 @@ int main(int argc, char ** argv) {
     for (const max_rule & m : max_rules()) {
         if (!thor_only_row(m.option) && !max_admits(m, { nvidia(1210, true, 48, 24, true) })) {
             std::fprintf(stderr, "FAIL: Maximum no longer admits %s on GB10\n", m.option);
+            failures++;
+        }
+    }
+    // 0396 localai_int8_dense_early: Maximum turns it on for GB10, not for Jetson Thor (MTP was slower there) and not for a discrete card.
+    for (const max_rule & m : max_rules()) {
+        if (std::string(m.option) != "localai_int8_dense_early") {
+            continue;
+        }
+        if (!max_admits(m, { nvidia(1210, true, 48, 24, true) })) {
+            std::fprintf(stderr, "FAIL: Maximum does not admit %s on GB10\n", m.option);
+            failures++;
+        }
+        if (max_admits(m, { nvidia(1100, true, 20, 32, false) })) {
+            std::fprintf(stderr, "FAIL: Maximum admits %s on Jetson Thor\n", m.option);
+            failures++;
+        }
+        if (max_admits(m, { nvidia(1200, false, 170, 96, true) }) || max_admits(m, { nvidia(860, false, 82, 24, true) })) {
+            std::fprintf(stderr, "FAIL: Maximum admits %s on a discrete card\n", m.option);
             failures++;
         }
     }

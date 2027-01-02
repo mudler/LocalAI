@@ -1,0 +1,65 @@
+Upstream-PR: none (LocalAI performance patch)
+Author: Ettore Di Giacinto <mudler@localai.io>
+
+CUDA: let the int8 dense projections start at block 0.
+
+The int8 path of 0122 (and the wide groups of 0146) leaves the dense
+projections of blocks 0 to 7 on MMQ (LOCALAI_INT8_DENSE_FIRST_LAYER). The
+cut was chosen against an older quality limit. On Qwen4-35B-A3B these
+blocks are about a fifth of the dense projection time of a prompt, and MMQ
+takes 2.5 to 2.7 times as long per projection as the int8 GEMM.
+
+Add LLAMA_LOCALAI_INT8_DENSE_EARLY. With 1, the first block of the int8
+path is 0, so every block of the int8 classes leaves MMQ. This changes the
+output. LLAMA_LOCALAI_INT8_DENSE_FIRST, when set, still wins (tests). The
+patch report of the CUDA backend says on, off or not used.
+
+Switch: LLAMA_LOCALAI_INT8_DENSE_EARLY, read once. Unset or 0 off, 1 on.
+Off, nothing of this patch runs.
+
+diff --git a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+index 68dc166..5947cce 100644
+--- a/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
++++ b/ggml/src/ggml-cuda/localai-int8-dense-policy.cuh
+@@ -33,10 +33,24 @@ static bool localai_int8_dense_enabled(const int cc) {
+     return cc == LOCALAI_INT8_DENSE_CC_THOR || cc == LOCALAI_INT8_DENSE_CC_GB10;
+ }
+ 
++// LocalAI 0396: LLAMA_LOCALAI_INT8_DENSE_EARLY, read once. 1: the int8 path takes its classes from block 0, so the blocks
++// below LOCALAI_INT8_DENSE_FIRST_LAYER leave MMQ too (this changes the output). Unset or 0: off. The Maximum level of the
++// model editor writes 1 where device_rules.h measured it.
++static bool localai_int8_dense_early_enabled() {
++    static const bool on = [] {
++        const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_EARLY");
++        return env != nullptr && atoi(env) != 0;
++    }();
++    return on;
++}
++
+ static int localai_int8_dense_first_layer() {
+     static const int first = [] {
+         const char * env = getenv("LLAMA_LOCALAI_INT8_DENSE_FIRST");
+-        return env == nullptr ? LOCALAI_INT8_DENSE_FIRST_LAYER : atoi(env);
++        if (env != nullptr) {
++            return atoi(env); // for tests; wins over LLAMA_LOCALAI_INT8_DENSE_EARLY
++        }
++        return localai_int8_dense_early_enabled() ? 0 : LOCALAI_INT8_DENSE_FIRST_LAYER; // LocalAI 0396
+     }();
+     return first;
+ }
+diff --git a/ggml/src/ggml-cuda/localai-patch-report.cu b/ggml/src/ggml-cuda/localai-patch-report.cu
+index 70da49e..3791214 100644
+--- a/ggml/src/ggml-cuda/localai-patch-report.cu
++++ b/ggml/src/ggml-cuda/localai-patch-report.cu
+@@ -207,6 +207,11 @@ const char * ggml_backend_cuda_localai_patch_report(void) {
+                 !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_HOPPER ? "not_used"
+                 : localai_int8_dense_tma_enabled(id) && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
+ 
++            // 0396: the int8 dense projections from block 0; off unless set to 1 (the Maximum level writes 1 where device_rules.h measured it).
++            localai_report_switch(out, first, "localai_int8_dense_early",
++                !GGML_CUDA_CC_IS_NVIDIA(cc) || cc < GGML_CUDA_CC_AMPERE ? "not_used"
++                : localai_int8_dense_early_enabled() && (localai_int8_dense_enabled(cc) || localai_int8_dense_wide_enabled(cc)) ? "on" : "off");
++
+             // 0134: the prefill framework; the exact fusions it runs on this GPU (planned/fired counts once a graph ran)
+             {
+                 std::string detail;
