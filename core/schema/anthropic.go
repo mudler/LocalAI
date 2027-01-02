@@ -138,6 +138,12 @@ func (ar *AnthropicRequest) PassthroughJSON() ([]byte, error) {
 			delete(out, name)
 		}
 	}
+	// The messages always come from the struct, which is what the PII filter
+	// scans. A message with both "content" and "Content" has only one of them
+	// scanned, so the client's JSON must not reach the upstream.
+	if messages, ok := now["messages"]; ok {
+		out["messages"] = messages
+	}
 	return json.Marshal(out)
 }
 

@@ -72,6 +72,12 @@ var _ = Describe("AnthropicRequest.PassthroughJSON", func() {
 		Expect(m["messages"]).To(Equal([]any{map[string]any{"role": "user", "content": "seen"}}))
 	})
 
+	It("does not forward a second spelling of a message field, which was not scanned", func() {
+		req := decode(`{"model":"m","max_tokens":1,"messages":[{"role":"user","content":"unscanned","Content":"scanned"}]}`)
+		Expect(req.Messages[0].Content).To(Equal("scanned"))
+		Expect(fields(req)["messages"]).To(Equal([]any{map[string]any{"role": "user", "content": "scanned"}}))
+	})
+
 	It("marshals a request that was built in code", func() {
 		Expect(fields(&AnthropicRequest{Model: "m", MaxTokens: 1})).To(HaveKeyWithValue("model", "m"))
 	})
