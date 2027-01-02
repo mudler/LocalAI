@@ -168,8 +168,8 @@ An administrator can allow private addresses with the runtime setting
 restart needed). Turn it on only when your users are trusted: with it, a connector
 can reach services on the server's own network. Cloud metadata addresses stay
 refused even then, and a request does not use a proxy from the environment. Turning it off closes the open
-sessions that were made to such addresses: a tool handed out before is refused,
-and the next turn connects again under the new rule. Likewise, a user who stops
+sessions that were made to such addresses. The next use connects again under the
+new rule, so a tool handed out before cannot reach a private address. Likewise, a user who stops
 being an administrator loses their running local commands at their next use.
 
 A local command (`stdio`) runs without a shell, with a minimal environment
@@ -218,6 +218,11 @@ with `***` first. The API returns it as `output` in the answer of
   offer a tool with the same name, each gets the connector's name in front:
   `docs__search`, `mail__search` (the connector's name in lower case, two underscores, the tool). The names do not change while the connectors stay as they are.
 - **Limits.** A call has the time limit of the model's MCP tools (360 seconds), so a research or document tool that takes minutes finishes, and its output is cut at 64 KiB like the output of the chat's own tools.
+- **A failed call is not run again**, because a tool can change data. A call that
+  times out or that you stop does not close the session, which other chats may be
+  using. Before the next use, LocalAI pings the session and connects again if it
+  does not answer within 15 seconds, also in the middle of a turn. A tool whose
+  connector was changed, switched off or deleted during the turn is refused.
 - **Files.** A tool can return files as embedded resources in its result. They are
   part of the chat's own files: they are saved in the chat's work folder, under
   `tool-files/<8 hex characters>/` (one folder for each call), and the result
